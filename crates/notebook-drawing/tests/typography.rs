@@ -1,4 +1,4 @@
-use notebook_drawing::{KindTypography, TypeSettings, Typography};
+use notebook_drawing::{KindTypography, NoteDateTypeSettings, TypeSettings, Typography};
 use text_layout::ParagraphStyle;
 
 #[test]
@@ -276,6 +276,9 @@ fn a_fingerprint_is_left_as_it_is_at_the_defaults_and_differs_for_each_setting_c
             first_line_indent: 10_000,
             ..defaults
         },
+        with_note_date(0, 1),
+        with_note_date(0, 2),
+        with_note_date(10_000, 1),
     ];
     let mut fingerprints: Vec<[u8; 8]> = changed
         .iter()
@@ -284,5 +287,38 @@ fn a_fingerprint_is_left_as_it_is_at_the_defaults_and_differs_for_each_setting_c
     fingerprints.push(fonts);
     fingerprints.sort_unstable();
     fingerprints.dedup();
-    assert_eq!(fingerprints.len(), 6);
+    assert_eq!(fingerprints.len(), 9);
+}
+
+const fn with_note_date(size: u32, space_below: u8) -> TypeSettings {
+    TypeSettings {
+        note_date: Some(NoteDateTypeSettings { size, space_below }),
+        ..TypeSettings::at_text_size(17)
+    }
+}
+
+#[test]
+fn a_note_date_goes_from_body_text_to_a_large_heading_with_whole_lines_of_body_text_below() {
+    let note_dates = [(0, 0), (5_000, 1), (10_000, 3)].map(|(size, space_below)| {
+        let typography = Typography::of(with_note_date(size, space_below));
+        let note_date = typography.note_date.expect("a note date shows");
+        (
+            note_date.paragraph.font_size,
+            note_date.paragraph.line_height,
+            note_date.paragraph.weight,
+            note_date.space_below,
+            typography.note_date_height(),
+        )
+    });
+    assert_eq!(
+        note_dates,
+        [
+            (17, 26, 400, 0, 26),
+            (22, 30, 400, 26, 56),
+            (26, 34, 400, 78, 112),
+        ]
+    );
+
+    let without = Typography::of(TypeSettings::at_text_size(17));
+    assert_eq!((without.note_date, without.note_date_height()), (None, 0));
 }

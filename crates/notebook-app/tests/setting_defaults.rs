@@ -1,6 +1,6 @@
 use notebook_drawing::{DEFAULT_TEXT_WIDTH, TypeSettings};
 use notebook_model::StoredSettings;
-use notebook_settings::{Settings, SettingsDeviceFacts, SettingsPlatform};
+use notebook_settings::{NoteDateShown, Settings, SettingsDeviceFacts, SettingsPlatform};
 
 #[test]
 fn the_drawings_defaults_and_the_settings_defaults_are_the_same_literal_values() {
@@ -20,6 +20,7 @@ fn the_drawings_defaults_and_the_settings_defaults_are_the_same_literal_values()
         block_spacing: 3077,
         list_item_spacing: 3077,
         first_line_indent: 0,
+        note_date: None,
     };
     assert_eq!(TypeSettings::at_text_size(13), defaults);
     assert_eq!(
@@ -30,9 +31,11 @@ fn the_drawings_defaults_and_the_settings_defaults_are_the_same_literal_values()
             block_spacing: settings.block_spacing,
             list_item_spacing: settings.list_item_spacing,
             first_line_indent: settings.first_line_indent,
+            note_date: None,
         },
         defaults
     );
+    assert_eq!(settings.note_date_shown, NoteDateShown::None);
     assert_eq!(DEFAULT_TEXT_WIDTH, 544);
     assert_eq!(settings.text_width, 544);
 }

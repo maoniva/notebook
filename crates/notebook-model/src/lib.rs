@@ -28,8 +28,8 @@ mod time_zone;
 
 pub use block::{Block, BlockError, BlockParts, Kind, NoteBlock};
 pub use date_words::{
-    date_and_time_words, date_with_year_words, how_long_ago_words, time_or_day_words,
-    written_day_with_year_words, written_day_words,
+    date_and_time_words, date_with_year_words, how_long_ago_words, note_date_words,
+    time_or_day_words, written_day_with_year_words, written_day_words,
 };
 pub use fragment::{Fragment, FragmentBlock, FragmentError};
 pub use id::{BlockId, Id, IdTextError, NoteId, NotebookId, Time};

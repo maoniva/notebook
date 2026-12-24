@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
-use drawing::{Colour, DisplayItem};
+use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use notebook_drawing::{
-    BlockLayout, FoundWordDrawn, TextLayoutEnvironment, Theme, TypeSettings, ViewportContents,
-    ViewportPicture, ViewportSelection, draw_viewport, draw_viewport_with_moved_blocks,
-    lay_out_block,
+    BlockLayout, FoundWordDrawn, NoteDateTypeSettings, TextLayoutEnvironment, Theme, TypeSettings,
+    ViewportContents, ViewportPicture, ViewportSelection, draw_note_dates, draw_viewport,
+    draw_viewport_with_moved_blocks, lay_out_block, lay_out_note_date,
 };
 use notebook_model::{
     Block, BlockId, Formats, Id, Kind, ListPlace, NoteId, Selection, TextOffset, TextPosition, Time,
@@ -349,4 +349,46 @@ fn a_highlight_fills_behind_its_text_in_the_themes_highlight() {
             format!("3 glyphs at 20 0 {INK}")
         ]
     );
+}
+
+#[test]
+fn a_note_date_is_drawn_at_its_opacitys_share_of_a_see_through_ink() {
+    let (mut view, _) = laid_out_alone(&block(Kind::Body, 0, "Milk"), None);
+    view.set_note_date_height(52);
+    let environment = TextLayoutEnvironment {
+        type_settings: TypeSettings {
+            note_date: Some(NoteDateTypeSettings {
+                size: 0,
+                space_below: 1,
+            }),
+            ..ENVIRONMENT.type_settings
+        },
+        ..ENVIRONMENT
+    };
+    let words = "December 19, 2026".to_owned();
+    let note_date =
+        lay_out_note_date(&mut Fonts::bundled(), words, environment).expect("a note date shows");
+    let note_dates = HashMap::from([(view.notes()[0].id, note_date)]);
+    let picture = ViewportPicture {
+        theme: Theme {
+            ink: Colour {
+                alpha: 128,
+                ..Theme::LIGHT.ink
+            },
+            ..Theme::LIGHT
+        },
+        ..PICTURE
+    };
+
+    let mut display_list = DisplayList::new();
+    draw_note_dates(&view, &note_dates, picture, 6_000, &mut display_list);
+    let alphas: Vec<u8> = display_list
+        .items()
+        .iter()
+        .map(|item| match item {
+            DisplayItem::GlyphRun(run) => run.colour.alpha,
+            other => panic!("a note date draws glyphs, not {other:?}"),
+        })
+        .collect();
+    assert_eq!(alphas, [77]);
 }
