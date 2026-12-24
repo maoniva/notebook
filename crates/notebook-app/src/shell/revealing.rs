@@ -13,9 +13,7 @@ impl NotebookShell {
             .host_state
             .clone()
             .map_or(0, |state| self.height_seen_above_keyboard(&state));
-        let covered_top = self.host_state.as_ref().map_or(0, |state| {
-            u64::from(whole_pixels_covering(state.area.covered.top))
-        });
+        let covered_top = u64::from(self.covered_top());
         let Some(view) = self.view.as_mut() else {
             return;
         };
@@ -32,6 +30,12 @@ impl NotebookShell {
         if view.viewport_offset() != viewport_offset {
             self.scroller_move = Some(ScrollerMove::Animate);
         }
+    }
+
+    pub(super) fn covered_top(&self) -> u32 {
+        self.host_state
+            .as_ref()
+            .map_or(0, |state| whole_pixels_covering(state.area.covered.top))
     }
 
     pub(super) fn follow_keyboard(&mut self, before: Option<&HostState>, state: &HostState) {

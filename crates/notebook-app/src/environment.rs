@@ -1,7 +1,7 @@
 use drawing::Colour;
 use geometry::whole_pixels_at_most;
 use host_contract::{Appearance, HostState};
-use notebook_drawing::{SIDE_MARGIN, SeparatorLook, Theme, ViewportPicture};
+use notebook_drawing::{NoteSeparatorLook, SIDE_MARGIN, Theme, ViewportPicture};
 
 /// The part of the app area the notebook view lays its text in, with the side margin on each side: the whole area
 /// with no sidebars beside it, and the middle part between them with.
@@ -43,7 +43,11 @@ pub fn area_width(state: &HostState) -> u16 {
     u16::try_from(whole_pixels_at_most(state.area.size.width)).unwrap_or(0)
 }
 
-pub fn picture(state: &HostState, column: TextColumn, separator: SeparatorLook) -> ViewportPicture {
+pub fn picture(
+    state: &HostState,
+    column: TextColumn,
+    separator: NoteSeparatorLook,
+) -> ViewportPicture {
     ViewportPicture {
         area: state.area.size,
         text_left: column.text_left(),

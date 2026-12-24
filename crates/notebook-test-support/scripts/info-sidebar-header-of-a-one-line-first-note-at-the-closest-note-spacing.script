@@ -1,0 +1,21 @@
+# A header of the info sidebar is pinned at 54 and leaves with its note's last line. At a note spacing of 0% the first
+# note's one line ends at 60, above where a header under the pin top would end, so at the notebook's start the header is
+# cut to its last 6 pixels. The next note's lies whole above its first line. At the default spacing both lie whole.
+note
+  body "Milk"
+note
+  body "Bread"
+host linux desktop
+app area 900 by 600
+launched at 2026-11-22 09:00:00
+setting note_spacing 0
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect viewport offset 0
+expect block tops 26 113
+expect group 1 "Note Dates" at 670 54, 230 by 6
+expect group 2 "Note Dates" at 670 69, 230 by 44
+wait 1000 ms
+refresh

@@ -296,6 +296,15 @@ impl NotebookView {
         )
     }
 
+    /// The viewport offset that goes to `note`: its note view's top, or less where its top margin is shorter than the
+    /// `covered` pixels at the top of the viewport, so that its first block lies just below them. `None` when the view
+    /// holds no such note.
+    #[must_use]
+    pub fn viewport_offset_at_note(&self, note: NoteId, covered: u32) -> Option<u64> {
+        let clear = (self.placed.note_content(note)?.top).saturating_sub(u64::from(covered));
+        Some(self.note_view_top(note)?.min(clear))
+    }
+
     /// The top of each note separator, in notebook order.
     #[must_use]
     pub fn note_separators(&self) -> &[u64] {

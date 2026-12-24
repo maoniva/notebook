@@ -1,6 +1,7 @@
 //! Points, sizes and rectangles, in pixels that do not depend on the screen's density.
 
 mod pixels;
+mod shares;
 mod whole_numbers;
 
 pub use pixels::{
@@ -10,6 +11,7 @@ pub use pixels::{
     whole_pixels_at_most_from_zero, whole_pixels_covering, whole_pixels_difference,
     whole_pixels_nearest, whole_pixels_toward_zero, whole_pixels_u16,
 };
+pub use shares::{WHOLE_SHARE, share_of_the_way};
 pub use whole_numbers::{opacity_nearest, whole_count_nearest};
 
 /// A place, measured right and down from an origin.

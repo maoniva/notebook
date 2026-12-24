@@ -224,8 +224,8 @@ _Avoid_: Scroll (as a name for this), scroll view, canvas, document
 
 **Note view**:
 A note as laid out in a notebook view: its blocks, with a top margin above them and a bottom margin below. A note
-shorter than the viewport gets margins large enough for it to be seen alone. Neither margin is ever less than the
-minimum the theme sets.
+shorter than the viewport gets margins large enough for it to be seen alone. At the default note
+spacing neither margin is less than the minimum the theme sets; a lower one takes both down towards one line.
 _Avoid_: Note page, slot
 _Not in code_: note page
 

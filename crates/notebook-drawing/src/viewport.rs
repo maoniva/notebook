@@ -8,7 +8,7 @@ use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_view::NotebookView;
 
 use crate::block_layout::{BlockDrawing, BlockLayout, DrawnBlock, SelectedInBlock};
-use crate::separator_look::SeparatorLook;
+use crate::note_separator_look::NoteSeparatorLook;
 use crate::theme::{NOTE_VIEW_MARGINS, Theme};
 
 /// Where and how a viewport is drawn.
@@ -31,7 +31,7 @@ pub struct ViewportPicture {
     /// while the viewport offset stays a whole pixel, and a glyph's edges stay on the device pixels at rest.
     pub scroller_fraction: f32,
     /// How the note separators look.
-    pub separator: SeparatorLook,
+    pub separator: NoteSeparatorLook,
 }
 
 /// The selection as a viewport is drawn with it.

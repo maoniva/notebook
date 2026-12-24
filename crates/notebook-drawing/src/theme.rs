@@ -1,5 +1,5 @@
 use drawing::Colour;
-use geometry::whole_pixels_u16;
+use geometry::{WHOLE_SHARE, whole_pixels_u16};
 use notebook_view::{NoteSpacing, NoteViewMargins};
 use text_layout::{ParagraphStyle, TextColours};
 
@@ -129,6 +129,9 @@ pub const INFO_SIDEBAR_WIDTHS: SidebarWidths = SidebarWidths {
 /// The least width the text column asks the window to keep for it beside the open sidebars, in pixels.
 pub const LEAST_TEXT_COLUMN_WIDTH: u16 = 440;
 
+/// The width of a note separator at the least width setting, in pixels, or the width of narrower text.
+pub const LEAST_NOTE_SEPARATOR_WIDTH: u16 = 40;
+
 /// The least height of a desktop window's inside, in pixels.
 pub const LEAST_WINDOW_HEIGHT: u16 = 360;
 
@@ -205,7 +208,6 @@ pub struct Typography {
 }
 
 const BASE_TEXT_SIZE: u16 = 17;
-const WHOLE_LINE: u64 = 10_000;
 const LIGHTEST_WEIGHT: u16 = 100;
 const HEAVIEST_WEIGHT: u16 = 900;
 
@@ -304,7 +306,7 @@ impl TypeSettings {
         let numerator = u64::from(BASE.body.paragraph.line_height)
             * u64::from(self.text_size)
             * u64::from(self.line_height)
-            * WHOLE_LINE;
+            * u64::from(WHOLE_SHARE);
         let denominator = u64::from(BASE_TEXT_SIZE) * u64::from(DEFAULT_LINE_HEIGHT);
         u32::try_from((numerator + denominator / 2) / denominator).unwrap_or(u32::MAX)
     }
@@ -344,7 +346,7 @@ fn share_of_a_line(share: u32, settings: TypeSettings, line_height: Factor) -> u
         * u64::from(line_height.numerator);
     rounded(
         line * u64::from(share),
-        u64::from(BASE_TEXT_SIZE) * u64::from(line_height.denominator) * WHOLE_LINE,
+        u64::from(BASE_TEXT_SIZE) * u64::from(line_height.denominator) * u64::from(WHOLE_SHARE),
     )
 }
 

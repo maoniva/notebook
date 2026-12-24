@@ -14,8 +14,9 @@ status bar and its fade, and only a pull past the start brings it clear.
 
 ## What was weighed
 
-- **Leave each margin as the spec says.** It asks for one line at 0%, of every margin, and only the oldest note of a
-  notebook is touched, at the end a person seldom scrolls to. Chosen for now.
+- **Leave each margin as the spec says.** It asks for one line at 0%, of every margin. Going to a note stops
+  early enough to clear the covered part, and every note but the first can be scrolled clear of it, so what is left is
+  the first note at the start of the notebook, the end a person seldom scrolls to. Chosen for now.
 - **Room above the first note of what the host covers.** The first line would always be clear. The notebook view would
   gain blank paper at its start whose height differs by device and by how the phone is held, beside the blank paper it
   keeps already where blocks turn out shorter than their estimate.

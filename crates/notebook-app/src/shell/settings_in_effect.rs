@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use host_contract::{Appearance, AppearanceAsked, HostRequest, HostState, HostTime, PointerKind};
 use notebook_drawing::{
-    DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH, NOTE_VIEW_MARGINS, SeparatorLook, TypeSettings,
+    DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH, NOTE_VIEW_MARGINS, NoteSeparatorLook, TypeSettings,
     Typography,
 };
 use notebook_editor::Action;
@@ -64,18 +64,18 @@ impl NotebookShell {
             .in_effect
             .as_ref()
             .map_or(NoteSpacing::WIDEST, |in_effect| NoteSpacing {
-                line: self.type_settings().line_in_ten_thousandths(),
+                line_height: self.type_settings().line_in_ten_thousandths(),
                 share: in_effect.note_spacing,
             })
     }
 
-    pub(super) fn separator_look(&self) -> SeparatorLook {
+    pub(super) fn note_separator_look(&self) -> NoteSeparatorLook {
         self.settings
             .in_effect
             .as_ref()
-            .map_or(SeparatorLook::DEFAULT, |in_effect| SeparatorLook {
-                opacity: in_effect.note_separator_opacity,
-                width: in_effect.note_separator_width,
+            .map_or(NoteSeparatorLook::DEFAULT, |in_effect| NoteSeparatorLook {
+                opacity_share: in_effect.note_separator_opacity,
+                width_share: in_effect.note_separator_width,
             })
     }
 

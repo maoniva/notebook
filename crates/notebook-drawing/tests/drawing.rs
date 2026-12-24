@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use drawing::{Colour, DisplayItem};
 use geometry::{Point, Rect, Size};
 use notebook_drawing::{
-    BlockLayout, FoundWordDrawn, SeparatorLook, TextLayoutEnvironment, Theme, TypeSettings,
+    BlockLayout, FoundWordDrawn, NoteSeparatorLook, TextLayoutEnvironment, Theme, TypeSettings,
     ViewportContents, ViewportPicture, ViewportSelection, draw_viewport,
     draw_viewport_with_moved_blocks, lay_out_block,
 };
@@ -29,7 +29,7 @@ const PICTURE: ViewportPicture = ViewportPicture {
     theme: Theme::LIGHT,
     bounce: 0,
     scroller_fraction: 0.0,
-    separator: SeparatorLook::DEFAULT,
+    separator: NoteSeparatorLook::DEFAULT,
 };
 
 enum Drawn {
@@ -355,7 +355,7 @@ fn a_highlight_fills_behind_its_text_in_the_themes_highlight() {
     );
 }
 
-fn separator_drawn_at(separator: SeparatorLook, text_width: u16) -> Vec<DisplayItem> {
+fn separator_drawn_at(separator: NoteSeparatorLook, text_width: u16) -> Vec<DisplayItem> {
     let note = |number: u8| NoteEntry {
         id: NoteId::new(Id::new(Time::from_unix_millis(0), [number; 10])),
         block_count: 1,
@@ -369,7 +369,10 @@ fn separator_drawn_at(separator: SeparatorLook, text_width: u16) -> Vec<DisplayI
             bottom_margin: 0,
             separator_height: 1,
             room_above_short_note_percent: 40,
-            spacing: NoteSpacing { line: 0, share: 0 },
+            spacing: NoteSpacing {
+                line_height: 0,
+                share: 0,
+            },
         },
         300,
     );
@@ -395,13 +398,13 @@ const fn separator_line(left: f32, width: f32, alpha: u8) -> DisplayItem {
 
 #[test]
 fn a_note_separator_is_drawn_centred_from_forty_pixels_to_the_width_of_the_text() {
-    let width = |width: u32| SeparatorLook {
-        width,
-        ..SeparatorLook::DEFAULT
+    let width = |width_share: u32| NoteSeparatorLook {
+        width_share,
+        ..NoteSeparatorLook::DEFAULT
     };
 
     assert_eq!(
-        separator_drawn_at(SeparatorLook::DEFAULT, 360),
+        separator_drawn_at(NoteSeparatorLook::DEFAULT, 360),
         [separator_line(20.0, 360.0, 255)]
     );
     assert_eq!(
@@ -420,9 +423,9 @@ fn a_note_separator_is_drawn_centred_from_forty_pixels_to_the_width_of_the_text(
 
 #[test]
 fn a_note_separator_is_drawn_at_its_opacity_and_not_at_all_at_none() {
-    let opacity = |opacity: u32| SeparatorLook {
-        opacity,
-        ..SeparatorLook::DEFAULT
+    let opacity = |opacity_share: u32| NoteSeparatorLook {
+        opacity_share,
+        ..NoteSeparatorLook::DEFAULT
     };
 
     assert_eq!(

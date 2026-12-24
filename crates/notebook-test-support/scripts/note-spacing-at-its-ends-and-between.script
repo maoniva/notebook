@@ -3,7 +3,8 @@
 #
 # The viewport is 900 and a line 26. The first note's blocks are 44 and 34 tall, so at 100% its margins are 200 + 168 and
 # 200 + 254 and its separator lies at 900; the second's 27 blocks are 918 tall between margins of 200. At 50% the
-# margins are 197, 240, 113 and 113, and at 0% each is 26. With a mouse the notebook view then goes on by 38, so that the
+# margins are 197, 240, 113 and 113, and at 0% each is 26. The third note, of 34, has margins of 386 and 480 at 100% and
+# 206 and 253 at 50%, so the second's bottom margin shows between its last block and the separator. With a mouse the notebook view then goes on by 38, so that the
 # new note control's place of 64 fits below the last note.
 note
   small heading "Short"
@@ -36,17 +37,19 @@ note
   body "Line 25"
   body "Line 26"
   body "Line 27"
+note
+  body "Last"
 host linux desktop
 app area 1000 by 900
 launched at 2026-12-24 09:00:00
 
 refresh
-expect notebook height 2219
+expect notebook height 3120
 press keys for appearance
 wait 400 ms
 refresh
 expect slider "Note spacing" reads "100%"
-scroll 3000 pixels up at 300 300
+scroll 9000 pixels up at 300 300
 wait 1000 ms
 refresh
 expect block tops 368 412
@@ -54,27 +57,48 @@ scroll 300 pixels down at 300 300
 wait 1000 ms
 refresh
 expect block tops 368 412 1101 1135 1169
+scroll 9000 pixels down at 300 300
+wait 1000 ms
+refresh
+scroll 300 pixels up at 300 300
+wait 1000 ms
+refresh
+expect viewport offset 1920
+expect block tops 1917 1951 1985 2606
+expect drawn in 0 296 600 by 7 fill paper 0 0 1000 by 900, fill separator 228 299 544 by 1 and no others
 
 press slider "Note spacing"
 release on slider "Note spacing"
 refresh
 expect slider "Note spacing" reads "50%"
 expect library setting note_spacing 5000
-expect notebook height 1660
-scroll 3000 pixels up at 300 300
+expect notebook height 2154
+scroll 9000 pixels up at 300 300
 wait 1000 ms
 refresh
 expect block tops 197 241 629 663 697 731 765 799 833 867
 expect drawn in 0 510 600 by 10 fill paper 0 0 1000 by 900, fill separator 228 515 544 by 1 and no others
+scroll 9000 pixels down at 300 300
+wait 1000 ms
+refresh
+expect viewport offset 1254
+expect block tops 1241 1275 1309 1343 1377 1411 1445 1479 1513 1867
+expect drawn in 0 403 600 by 7 fill paper 0 0 1000 by 900, fill separator 228 406 544 by 1 and no others
 
 press slider "Note spacing"
 move pointer to 600 500
 release at 600 500
 refresh
 expect slider "Note spacing" reads "0%"
-expect notebook height 1139
-scroll 3000 pixels up at 300 300
+expect notebook height 1226
+scroll 9000 pixels up at 300 300
 wait 1000 ms
 refresh
 expect block tops 26 70 157 191 225 259 293 327 361 395 429 463 497 531 565 599 633 667 701 735 769 803 837 871
 expect drawn in 0 125 600 by 10 fill paper 0 0 1000 by 900, fill separator 228 130 544 by 1 and no others
+scroll 9000 pixels down at 300 300
+wait 1000 ms
+refresh
+expect viewport offset 326
+expect block tops 293 327 361 395 429 463 497 531 565 599 633 667 701 735 769 803 837 871 905 939 973 1007 1041 1128
+expect drawn in 0 772 600 by 7 fill paper 0 0 1000 by 900, fill separator 228 775 544 by 1 and no others
