@@ -2,10 +2,10 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{App, Frame, HostEvent, HostEventKind, PointerPhase};
 use interface_kit::{
-    Animated, CoastTimes, DragAxis, DrawContext, Goal, GroupNumbers, KitApp, KitParts, Motion,
-    View, animated, animation, column, shown_when,
+    Animated, CoastTimes, DragAxis, DrawContext, Goal, GroupNumbers, KitApp, KitParts, Leaf,
+    Motion, View, animated, animation, column, leaf, shown_when,
 };
-use reactive_values::{CheckSwitch, Reactive, set_check_switch};
+use reactive_values::{CheckSwitch, Reactive, Readable, derived, set_check_switch};
 
 use crate::support::finger_event_of;
 use crate::view_tree::{at, drawn_fills, frame_at, never_kept, sized, state};
@@ -131,13 +131,13 @@ fn started_app_of(root: fn(&Values) -> View<Action>) -> KitApp<Model, Values, Ac
 fn finger(
     app: &mut KitApp<Model, Values, Action>,
     millis: u64,
-    finger: u64,
+    pointer_id: u64,
     phase: PointerPhase,
     point: Point,
 ) {
     app.handle_event(at(
         millis,
-        HostEventKind::Pointer(finger_event_of(finger, phase, point.x, point.y)),
+        HostEventKind::Pointer(finger_event_of(pointer_id, phase, point.x, point.y)),
     ));
 }
 
@@ -194,6 +194,48 @@ fn a_value_is_let_go_toward_its_goal_when_the_handle_that_held_it_goes_away() {
     finger(&mut app, 40, 2, PointerPhase::Down, Point::new(10.0, 10.0));
     app.draw_frame(frame_at(50));
     finger(&mut app, 60, 1, PointerPhase::Move, Point::new(70.0, 70.0));
+    let frame = app.draw_frame(frame_at(10_000));
+
+    assert_eq!(
+        rects_drawn(&frame),
+        vec![
+            Rect::new(Point::new(300.0, 0.0), Size::new(0.0, 1.0)),
+            Rect::new(Point::new(0.0, 20.0), Size::new(60.0, 40.0)),
+        ]
+    );
+}
+
+struct ModalLeaf;
+
+impl Leaf<Action> for ModalLeaf {
+    fn measure(&self) -> Size {
+        Size::new(100.0, 40.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+
+    fn is_modal(&self) -> bool {
+        true
+    }
+}
+
+fn box_under_a_modal_overlay_once_hidden(values: &Values) -> View<Action> {
+    let shown = values.shown;
+    let covered = derived("box covered", move || !shown.get());
+    column((hide_button(values), dragged_box(()))).overlay(covered, "modal overlay", (), |()| {
+        leaf("modal leaf", ModalLeaf)
+    })
+}
+
+#[test]
+fn a_drag_whose_finger_lifts_under_a_modal_overlay_lets_its_value_go_and_sends_no_release() {
+    let mut app = started_app_of(box_under_a_modal_overlay_once_hidden);
+    finger(&mut app, 10, 1, PointerPhase::Down, Point::new(10.0, 30.0));
+    finger(&mut app, 20, 1, PointerPhase::Move, Point::new(40.0, 30.0));
+    finger(&mut app, 30, 2, PointerPhase::Down, Point::new(10.0, 10.0));
+    app.draw_frame(frame_at(40));
+
+    finger(&mut app, 50, 1, PointerPhase::Up, Point::new(40.0, 30.0));
     let frame = app.draw_frame(frame_at(10_000));
 
     assert_eq!(

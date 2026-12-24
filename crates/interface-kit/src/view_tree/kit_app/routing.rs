@@ -1,5 +1,6 @@
 use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, PointerEvent, PointerPhase, RequestId, ServiceResult,
+    EventOutcome, HostEvent, HostEventKind, HostTime, PointerButton, PointerEvent, PointerPhase,
+    RequestId, ServiceResult,
 };
 
 use crate::view_tree::kit_app::KitApp;
@@ -12,6 +13,15 @@ pub const fn cancelled(pointer: &PointerEvent) -> PointerEvent {
         phase: PointerPhase::Cancel,
         button: None,
         ..*pointer
+    }
+}
+
+/// Whether `pointer` ends its press: its primary button lifts, or the platform takes it away.
+pub fn lifts(pointer: &PointerEvent) -> bool {
+    match pointer.phase {
+        PointerPhase::Up => pointer.button == Some(PointerButton::Primary),
+        PointerPhase::Cancel => true,
+        _ => false,
     }
 }
 
@@ -53,7 +63,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let scrolled = taken_by_scroller && is_scroll(event);
         let taken = scrolled || self.route_to_views(event) || taken_by_scroller;
         self.let_go_of_release_press_when_its_pointer_lifts(event);
-        self.drop_waiting_drag_when_its_pointer_lifts(event);
+        self.cancel_drag_when_its_pointer_lifts(event);
         self.leave_finger_to_a_press_sent_on_its_down(event);
         self.remember_pointer_with_taken_press(event, taken);
         if taken {
@@ -63,10 +73,22 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
+    pub(super) fn cancel_what_the_pointer_began(&mut self, pointer: &PointerEvent, time: HostTime) {
+        let cancel = cancelled(pointer);
+        let _ = self.route_pointer(&cancel, time);
+        self.cancel_leaf_hold(time);
+        self.pointer_with_taken_press = None;
+        let cancel_event = HostEvent {
+            time,
+            kind: HostEventKind::Pointer(cancel),
+        };
+        let _ = self.offer_to_scrollers(&cancel_event);
+    }
+
     fn let_go_of_presses_the_views_do_not_see_lift(&mut self, event: &HostEvent) {
         self.let_go_when_the_pressing_pointer_lifts(event);
         self.let_go_of_release_press_when_its_pointer_lifts(event);
-        self.drop_waiting_drag_when_its_pointer_lifts(event);
+        self.cancel_drag_when_its_pointer_lifts(event);
         self.cancel_row_hold_whose_pointer_lifts(event);
     }
 

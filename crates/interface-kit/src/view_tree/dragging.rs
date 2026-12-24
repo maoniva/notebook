@@ -5,153 +5,142 @@ use geometry::Point;
 use host_contract::{HostTime, PointerId};
 
 use crate::animation::{Animated, DragAxis, DragRelease};
-use crate::kit_scroller::FINGER_DRAG_DISTANCE;
+use crate::kit_scroller::{PressedMove, pressed_move};
 use crate::view_tree::sent::Sent;
 use crate::view_tree::view::{Drag, DragStart};
 
 const RELEASE_SPEED_WINDOW: Duration = Duration::from_millis(100);
 
-/// What a move of the pointer makes of a drag that waits for it to go far enough.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WaitingDragMove {
-    /// It has not gone far enough either way: the drag goes on waiting.
-    TooShort,
-    /// It went along the drag's axis: the drag may hold its value.
-    Along,
-    /// It went across the drag's axis: the drag is given up.
-    Across,
+/// The drag a press on a handle began, until the pointer lifts.
+pub enum BegunDrag<A> {
+    /// It waits for the pointer to go far enough along its axis, and holds nothing yet.
+    Waiting(WaitingDrag<A>),
+    /// It holds its value.
+    Holding(HoldingDrag<A>),
 }
 
-/// A press on a handle for a drag: the value it holds or waits to hold, where the pointer went down and where the value
-/// was held first, and how far the pointer had moved at its last moves, back to the last one at least 100 ms old, for
-/// the value's speed at the release.
-pub struct Dragging<A> {
-    pointer: PointerId,
-    value: Animated,
-    axis: DragAxis,
-    least_place: f64,
-    release: Rc<dyn Fn(DragRelease) -> Option<Sent<A>>>,
-    pressed_at: Point,
-    held_from: Option<f64>,
-    moves: Vec<(HostTime, f64)>,
-}
-
-impl<A> Dragging<A> {
+impl<A> BegunDrag<A> {
     /// The drag that a press of `pointer` at `point` at `time` begins, which holds `drag`'s value where it shows, or
     /// waits to.
     pub fn start(drag: &Drag<A>, pointer: PointerId, point: Point, time: HostTime) -> Self {
-        let mut dragging = Self {
+        let waiting = WaitingDrag(DragPress {
             pointer,
             value: drag.value,
             axis: drag.axis,
             least_place: drag.least_place,
             release: Rc::clone(&drag.release),
             pressed_at: point,
-            held_from: None,
-            moves: vec![(time, 0.0)],
-        };
-        if drag.start == DragStart::OnPress {
-            dragging.hold();
-        }
-        dragging
-    }
-
-    /// Holds the value where it shows.
-    pub fn hold(&mut self) {
-        let place = self.value.place();
-        self.held_from = Some(place);
-        self.value.hold_at(place);
-    }
-
-    /// Whether it still waits for the pointer to go far enough to hold its value.
-    pub const fn is_waiting(&self) -> bool {
-        self.held_from.is_none()
-    }
-
-    /// Follows the pointer to `point` at `time` while the drag waits, and says what the move makes of it.
-    pub fn follow_while_waiting(&mut self, point: Point, time: HostTime) -> WaitingDragMove {
-        self.note_move(point, time);
-        let (right, down) = (
-            (point.x - self.pressed_at.x).abs(),
-            (point.y - self.pressed_at.y).abs(),
-        );
-        let (along, across) = match self.axis {
-            DragAxis::X => (right, down),
-            DragAxis::Y => (down, right),
-        };
-        if along.max(across) < FINGER_DRAG_DISTANCE {
-            WaitingDragMove::TooShort
-        } else if along > across {
-            WaitingDragMove::Along
-        } else {
-            WaitingDragMove::Across
+            travels: vec![(time, 0.0)],
+        });
+        match drag.start {
+            DragStart::OnPress => Self::Holding(waiting.hold()),
+            DragStart::OnceMoved => Self::Waiting(waiting),
         }
     }
 
-    /// Sets the value it holds to where it was held first plus how far the pointer at `point` moved along the axis, at
-    /// `time`, and no lower than its least place.
-    pub fn move_to(&mut self, point: Point, time: HostTime) {
-        self.note_move(point, time);
-        self.value.hold_at(self.last_place());
+    const fn press(&self) -> &DragPress<A> {
+        match self {
+            Self::Waiting(WaitingDrag(press)) | Self::Holding(HoldingDrag { press, .. }) => press,
+        }
     }
 
     /// The value it holds, or waits to.
     pub const fn value(&self) -> Animated {
-        self.value
+        self.press().value
     }
 
     /// Whether `pointer` is the one that began the drag, the only one it follows.
     pub fn is_followed(&self, pointer: PointerId) -> bool {
-        self.pointer == pointer
+        self.press().pointer == pointer
     }
 
     /// Lets the value go where it was last held, still, toward the goal it has, as when the platform takes the pointer
     /// away or the handle is gone: the drag is dropped, and no release is sent. A drag that waits lets nothing go.
     pub fn cancel(self) {
-        if !self.is_waiting() {
-            self.value.let_go_if_held();
+        match self {
+            Self::Waiting(_) => {}
+            Self::Holding(HoldingDrag { press, .. }) => press.value.let_go_if_held(),
         }
     }
+}
 
-    /// Lets the value go where the pointer at `point` leaves it at `time`, at the pointer's speed, and gives the action
-    /// the release sends, if any.
+struct DragPress<A> {
+    pointer: PointerId,
+    value: Animated,
+    axis: DragAxis,
+    least_place: f64,
+    release: Rc<dyn Fn(DragRelease) -> Option<Sent<A>>>,
+    pressed_at: Point,
+    travels: Vec<(HostTime, f64)>,
+}
+
+impl<A> DragPress<A> {
+    fn follow(&mut self, point: Point, time: HostTime) -> f64 {
+        let travel = along(self.axis, point) - along(self.axis, self.pressed_at);
+        self.travels.push((time, travel));
+        while self.travels.len() > 2
+            && time.0.saturating_sub(self.travels[0].0.0) > RELEASE_SPEED_WINDOW
+        {
+            self.travels.remove(0);
+        }
+        travel
+    }
+}
+
+/// A drag that waits for the pointer to go far enough, and leaves its press to the views under the pointer.
+pub struct WaitingDrag<A>(DragPress<A>);
+
+impl<A> WaitingDrag<A> {
+    /// Follows the pointer to `point` at `time`, and says what its way there makes of the drag.
+    pub fn follow(&mut self, point: Point, time: HostTime) -> PressedMove {
+        self.0.follow(point, time);
+        pressed_move(self.0.axis, self.0.pressed_at, point)
+    }
+
+    /// Holds the value where it shows.
+    pub fn hold(self) -> HoldingDrag<A> {
+        let Self(press) = self;
+        let held_from = press.value.place();
+        press.value.hold_at(held_from);
+        HoldingDrag { press, held_from }
+    }
+}
+
+/// A drag that holds its value: where the value was held first, and how far the pointer had gone at each of its moves
+/// of the last 100 ms, and at its last two however old, for the value's speed at the release.
+pub struct HoldingDrag<A> {
+    press: DragPress<A>,
+    held_from: f64,
+}
+
+impl<A> HoldingDrag<A> {
+    /// Sets the value to where it was held first plus how far the pointer at `point` went along the axis, at `time`,
+    /// and no lower than its least place, and gives that place.
+    pub fn move_to(&mut self, point: Point, time: HostTime) -> f64 {
+        let travel = self.press.follow(point, time);
+        let place = self.place_after(travel);
+        self.press.value.hold_at(place);
+        place
+    }
+
+    /// Lets the value go where the pointer at `point` leaves it at `time`, at the pointer's speed over the moves of the
+    /// last 100 ms, or since the last one when it is older, and gives the action the release sends, if any. A pointer
+    /// that rested before those moves is no slower for it.
     pub fn release(mut self, point: Point, time: HostTime) -> Option<Sent<A>> {
-        self.move_to(point, time);
-        let (first_at, first_moved) = self.moves[0];
-        let place = self.last_place();
+        let place = self.move_to(point, time);
+        let (first_at, first_travel) = self.press.travels[0];
         let seconds = time.0.saturating_sub(first_at.0).as_secs_f64();
         let speed = if seconds > 0.0 {
-            (place - self.place_moved(first_moved)) / seconds
+            (place - self.place_after(first_travel)) / seconds
         } else {
             0.0
         };
-        self.value.let_go(place, speed);
-        (self.release)(DragRelease { place, speed })
+        self.press.value.let_go(place, speed);
+        (self.press.release)(DragRelease { place, speed })
     }
 
-    fn note_move(&mut self, point: Point, time: HostTime) {
-        let moved = along(self.axis, point) - along(self.axis, self.pressed_at);
-        self.moves.push((time, moved));
-        while self.moves.len() > 2
-            && time.0.saturating_sub(self.moves[1].0.0) >= RELEASE_SPEED_WINDOW
-        {
-            self.moves.remove(0);
-        }
-    }
-
-    fn last_place(&self) -> f64 {
-        let (_, moved) = *self
-            .moves
-            .last()
-            .expect("a drag keeps the move it began with, or a later one");
-        self.place_moved(moved)
-    }
-
-    fn place_moved(&self, moved: f64) -> f64 {
-        let held_from = self
-            .held_from
-            .expect("a drag that waits has no place for its value");
-        (held_from + moved).max(self.least_place)
+    fn place_after(&self, travel: f64) -> f64 {
+        (self.held_from + travel).max(self.press.least_place)
     }
 }
 

@@ -80,7 +80,7 @@ pub fn dragging_the_sheet<A: Clone + 'static>(
 ) -> View<A> {
     header.drag_once_moved(motion.lowered(), DragAxis::Y, 0.0, move |release| {
         host.get_untracked_for_kit()
-            .closes_sheet_let_go(release)
+            .sheet_closes_when_let_go(release)
             .then(|| close.clone())
     })
 }

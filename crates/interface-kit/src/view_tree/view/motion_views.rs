@@ -54,34 +54,36 @@ impl<A: 'static> View<A> {
     /// the release sends the action `release` gives of where it let the value go and how fast the pointer moved, for
     /// the app to set the value's goal, toward which it carries on at that speed.
     #[must_use]
-    pub fn drag(mut self, value: Animated, axis: DragAxis, release: fn(DragRelease) -> A) -> Self {
-        self.motion.kept_animated.push(value);
-        self.motion.drag = Some(Drag {
+    pub fn drag(self, value: Animated, axis: DragAxis, release: fn(DragRelease) -> A) -> Self {
+        self.handle_for(Drag {
             value,
             axis,
             start: DragStart::OnPress,
             least_place: f64::NEG_INFINITY,
             release: Rc::new(move |drag_release| Some(Sent::Action(release(drag_release)))),
-        });
-        self
+        })
     }
 
     #[must_use]
     pub(crate) fn drag_once_moved(
-        mut self,
+        self,
         value: Animated,
         axis: DragAxis,
         least_place: f64,
         release: impl Fn(DragRelease) -> Option<A> + 'static,
     ) -> Self {
-        self.motion.kept_animated.push(value);
-        self.motion.drag = Some(Drag {
+        self.handle_for(Drag {
             value,
             axis,
             start: DragStart::OnceMoved,
             least_place,
             release: Rc::new(move |drag_release| release(drag_release).map(Sent::Action)),
-        });
+        })
+    }
+
+    fn handle_for(mut self, drag: Drag<A>) -> Self {
+        self.motion.kept_animated.push(drag.value);
+        self.motion.drag = Some(drag);
         self
     }
 

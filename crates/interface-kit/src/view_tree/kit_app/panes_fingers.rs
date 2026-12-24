@@ -148,16 +148,4 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         response.taken
     }
-
-    pub(super) fn cancel_what_the_pointer_began(&mut self, pointer: &PointerEvent, time: HostTime) {
-        let cancel = cancelled(pointer);
-        let _ = self.route_pointer(&cancel, time);
-        self.cancel_leaf_hold(time);
-        self.pointer_with_taken_press = None;
-        let cancel_event = HostEvent {
-            time,
-            kind: HostEventKind::Pointer(cancel),
-        };
-        let _ = self.offer_to_scrollers(&cancel_event);
-    }
 }

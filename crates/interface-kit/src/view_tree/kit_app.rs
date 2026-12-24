@@ -17,7 +17,7 @@ use crate::animation::set_current_frame_time;
 use crate::describing::{ControlDescriptions, ControlId, DescribedControls, DescribesControls};
 use crate::keyboard_focus::KeyboardFocus;
 use crate::theme::Theme;
-use crate::view_tree::dragging::Dragging;
+use crate::view_tree::dragging::BegunDrag;
 use crate::view_tree::layer::{LayerKind, ROOT_PATH};
 use crate::view_tree::leaf::{FrameValues, Leaf};
 use crate::view_tree::leaf_context::KitRequests;
@@ -155,7 +155,7 @@ pub struct KitApp<M, V, A> {
     text_input_taker: Option<leaf_events::TextInputTaker>,
     lent_document: Option<LeafDocument<A>>,
     drawn_again: Vec<String>,
-    dragging: Option<Dragging<A>>,
+    dragging: Option<BegunDrag<A>>,
     row_hold: Option<row_holds::RowHold>,
     pointer_with_taken_press: Option<PointerId>,
     touched_panes: Option<PanesParts<A>>,

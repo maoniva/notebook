@@ -1,6 +1,7 @@
 # A press on Done let go within ten pixels presses it. One that goes further down moves the sheet and presses nothing,
-# though the finger lifts over Done again. The sheet shut by Escape while a finger holds it falls from there, and what
-# the finger does then moves nothing and sends nothing.
+# though the finger lifts over Done again, and one that goes further up presses nothing either, though the sheet stays
+# in its place. The sheet shut by Escape while a finger holds it falls from there, and what the finger does then moves
+# nothing and sends nothing.
 controls panel
 host ios
 app area 390 by 600
@@ -27,6 +28,14 @@ refresh
 expect no actions applied
 wait 2000 ms
 refresh
+expect dialog "Panel" at 0 50, 390 by 550
+
+finger down at 350 70
+finger moves to 350 30
+finger moves to 350 70
+finger up at 350 70
+refresh
+expect no actions applied
 expect dialog "Panel" at 0 50, 390 by 550
 
 finger down at 350 70

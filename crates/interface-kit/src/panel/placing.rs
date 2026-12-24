@@ -96,7 +96,7 @@ impl PanelHost {
     }
 
     /// Whether a sheet that a drag of it let go closes: past a third of its height, or on its way down fast enough.
-    pub fn closes_sheet_let_go(&self, release: DragRelease) -> bool {
+    pub fn sheet_closes_when_let_go(&self, release: DragRelease) -> bool {
         match self.arrangement {
             PanelArrangement::Floating { .. } => false,
             PanelArrangement::Sheet { height, .. } => {
