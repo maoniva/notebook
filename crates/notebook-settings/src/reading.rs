@@ -1,6 +1,5 @@
-use notebook_model::SettingValue;
+use notebook_model::{DatePattern, SettingValue};
 
-use crate::date_pattern::date_pattern_reads;
 use crate::declared::{Setting, SettingDefault, SettingRange};
 
 fn default_value(setting: &Setting, body_text_size: u16) -> SettingValue {
@@ -29,7 +28,7 @@ pub fn read_into_range(
             nearest_offered(offered, *number).map(SettingValue::Number)
         }
         (SettingRange::DatePattern, Some(SettingValue::Text(pattern)))
-            if date_pattern_reads(pattern) =>
+            if DatePattern::read(pattern).is_ok() =>
         {
             Some(SettingValue::Text(pattern.clone()))
         }

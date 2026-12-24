@@ -1,7 +1,6 @@
 use notebook_model::{
     LocalTime, Time, TimeZone, TimeZoneChange, date_and_time_words, date_with_year_words,
-    how_long_ago_words, note_date_words, time_or_day_words, written_day_with_year_words,
-    written_day_words,
+    how_long_ago_words, time_or_day_words, written_day_with_year_words, written_day_words,
 };
 
 const HOUR: i64 = 3_600;
@@ -223,20 +222,6 @@ fn a_date_and_time_leaves_out_the_year_of_now_in_utc() {
             "Jan 1, 12:00 AM",
             "Dec 31, 2025 at 11:59 PM",
             "Feb 29, 2024 at 12:00 AM",
-        ]
-    );
-}
-
-#[test]
-fn a_note_date_names_its_month_in_full_and_its_year() {
-    assert_eq!(
-        [-1, 0, 20_446, 20_779, 20_806].map(note_date_words),
-        [
-            "December 31, 1969",
-            "January 1, 1970",
-            "December 24, 2025",
-            "November 22, 2026",
-            "December 19, 2026",
         ]
     );
 }

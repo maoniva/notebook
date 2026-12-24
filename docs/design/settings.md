@@ -691,7 +691,7 @@ Every date the app shows is the day and hour it was where the person is (#705). 
 - **Where.** The note list, the info sidebar's dates, Note Actions' Created and Edited, the calendar's today, and the
   day shown for a note with no written day, and the note date. There is one way of writing a
   date, in `notebook-model`, at layer 0, as pure functions of a time, the time of now and a time zone, and of a
-  pattern once a custom one is built (#707), so that `notebook-drawing` and both sidebars reach it; how a sidebar
+  pattern for the note date, so that `notebook-drawing` and both sidebars reach it; how a sidebar
   chooses between relative and full dates stays in the sidebar. The zone the date functions take is a value of
   `notebook-model`, `TimeZone`: the offsets from UTC and the times they change, in the model's own type, which finds
   the offset in effect at a time. The host gives the zone in `Preferences::time_zone` as a value of `host-contract`'s
@@ -712,6 +712,9 @@ Every date the app shows is the day and hour it was where the person is (#705). 
   `EE`, `y`, `yyy` and `ddd` do not read. Any other letter outside quotes, ASCII or not, or a quote left open, makes
   the pattern one that does not read: it changes nothing, marks the field with the reason, and a stored one reads as
   the default pattern.
+  `DatePattern::read` in `notebook-model` is the one reader: it gives the pattern, which writes a day by `words`, or
+  the `DatePatternProblem` that says why there is none. `notebook-settings` reads a stored pattern through it, and
+  the note date is written by it.
 
 ## The platform's font
 

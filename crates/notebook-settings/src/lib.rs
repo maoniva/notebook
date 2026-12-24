@@ -5,7 +5,6 @@
 //! Every value here is pure: no storage, no clock and no platform. A change is given its time, and the device's
 //! facts come from the host.
 
-mod date_pattern;
 mod declared;
 mod in_effect;
 mod reading;

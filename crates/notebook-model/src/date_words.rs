@@ -1,3 +1,4 @@
+use crate::civil_day::CivilDay;
 use crate::time_zone::{SECONDS_IN_A_DAY, SECONDS_IN_A_MINUTE, SECONDS_IN_AN_HOUR};
 use crate::{LocalTime, Time, TimeZone};
 const LONG_UNITS: [(i64, &str); 4] = [
@@ -6,21 +7,6 @@ const LONG_UNITS: [(i64, &str); 4] = [
     (7 * SECONDS_IN_A_DAY, "week"),
     (SECONDS_IN_A_DAY, "day"),
 ];
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-const SHORT_MONTH_BYTES: usize = 3;
 
 /// How long before `now` `date` was, in its largest whole unit, such as "Just now", "5m ago", "3h ago" or
 /// "3 days ago". A date after `now` is "Just now".
@@ -87,18 +73,6 @@ pub fn written_day_with_year_words(day: i32) -> String {
     CivilDay::of(day).with_year_words()
 }
 
-/// A day in words as a note date shows it, its month in full and its year always, as "December 19, 2026".
-#[must_use]
-pub fn note_date_words(day: i32) -> String {
-    let civil_day = CivilDay::of(day);
-    format!(
-        "{} {}, {}",
-        civil_day.whole_month_name(),
-        civil_day.day_of_month,
-        civil_day.year
-    )
-}
-
 /// `time` in `zone` as its time alone, such as "3:42 PM", when it falls on the day of `now`, and otherwise as its
 /// day, such as "Nov 22" or "Nov 22, 2025".
 #[must_use]
@@ -127,46 +101,4 @@ fn clock_words(local: LocalTime) -> String {
     };
     let half = if local.hour < 12 { "AM" } else { "PM" };
     format!("{hour_of_twelve}:{:02} {half}", local.minute)
-}
-
-struct CivilDay {
-    year: i64,
-    month: i64,
-    day_of_month: i64,
-}
-
-impl CivilDay {
-    fn of(days_since_epoch: i32) -> Self {
-        let shifted = i64::from(days_since_epoch) + 719_468;
-        let era = shifted.div_euclid(146_097);
-        let day_of_era = shifted.rem_euclid(146_097);
-        let year_of_era =
-            (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-        let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-        let month_from_march = (5 * day_of_year + 2) / 153;
-        let day_of_month = day_of_year - (153 * month_from_march + 2) / 5 + 1;
-        let month = if month_from_march < 10 {
-            month_from_march + 3
-        } else {
-            month_from_march - 9
-        };
-        let year = year_of_era + era * 400 + i64::from(month <= 2);
-        Self {
-            year,
-            month,
-            day_of_month,
-        }
-    }
-
-    fn with_year_words(&self) -> String {
-        format!("{} {}, {}", self.month_name(), self.day_of_month, self.year)
-    }
-
-    fn month_name(&self) -> &'static str {
-        &self.whole_month_name()[..SHORT_MONTH_BYTES]
-    }
-
-    fn whole_month_name(&self) -> &'static str {
-        MONTHS[usize::try_from(self.month - 1).unwrap_or(0)]
-    }
 }
