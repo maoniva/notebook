@@ -222,7 +222,7 @@ fn the_last_appearance_asked_for_is_handed_over_once_and_the_platforms_own_goes_
 {
     let mut host = asking(|kind| match kind {
         HostEventKind::Started(_) => vec![
-            HostRequest::SetAppearance(AppearanceAsked::ThePlatforms),
+            HostRequest::SetAppearance(AppearanceAsked::PlatformsOwn),
             HostRequest::SetAppearance(AppearanceAsked::Always(Appearance::Dark)),
         ],
         _ => Vec::new(),

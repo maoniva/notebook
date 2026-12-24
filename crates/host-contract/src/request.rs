@@ -67,9 +67,9 @@ pub enum HostRequest {
 /// The appearance the app asks the host to draw what the platform draws in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum AppearanceAsked {
-    /// The platform's own, followed as it changes.
+    /// The platform's own, whichever it is, which the window goes on following where the platform tells of its changes.
     #[default]
-    ThePlatforms,
+    PlatformsOwn,
     /// This one, whatever the platform's own is or becomes.
     Always(Appearance),
 }
@@ -79,7 +79,7 @@ impl AppearanceAsked {
     #[must_use]
     pub const fn on_platform(self, platform: Appearance) -> Appearance {
         match self {
-            Self::ThePlatforms => platform,
+            Self::PlatformsOwn => platform,
             Self::Always(appearance) => appearance,
         }
     }

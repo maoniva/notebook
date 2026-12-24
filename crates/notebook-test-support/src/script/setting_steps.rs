@@ -184,7 +184,7 @@ pub(super) fn appearance_asked(values: &mut Values) -> Result<AppearanceAsked, S
         &[
             ("light", AppearanceAsked::Always(Appearance::Light)),
             ("dark", AppearanceAsked::Always(Appearance::Dark)),
-            ("platform's", AppearanceAsked::ThePlatforms),
+            ("platform's", AppearanceAsked::PlatformsOwn),
         ],
     )
 }

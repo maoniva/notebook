@@ -313,7 +313,7 @@ fn report_finished_frames(frames: FinishedFrames, frame_log: Option<&FrameLog>) 
 /// platform's, so that the window goes on following it.
 pub fn draw_window_in(window: &NSWindow, asked: AppearanceAsked) {
     let in_place_of_the_platforms = match asked {
-        AppearanceAsked::ThePlatforms => None,
+        AppearanceAsked::PlatformsOwn => None,
         AppearanceAsked::Always(appearance) => Some(named_appearance(appearance)),
     };
     window.setAppearance(in_place_of_the_platforms.as_deref());

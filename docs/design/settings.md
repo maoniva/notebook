@@ -466,8 +466,8 @@ switched to may hold values of its own.
   the library's value of every setting of the panel: the synced ones under no platform and under this device's
   settings platform, and the device ones. Another platform's weight is left alone. It is disabled while every
   library value equals its default, however it came to, and a value of a setting whose row a later ticket adds counts
-  and is cleared too. It leaves a notebook's own values and every flag as they
-  are. Putting back one slider is a change to its default and asks nothing.
+  and is cleared too. It leaves a notebook's own values and every flag as they are. Putting back one slider is a
+  change to its default and asks nothing.
 
 ## How the settings reach the views
 
@@ -613,7 +613,8 @@ the interface for them, when it comes, adds its actions and nothing beneath them
   same selection.
 - **Keys while it shows.** The kit's panel keeps every key, so `NotebookApp` turns a key for an action that applies
   over the pane, its own key and the text size keys, into the choice of the menu bar's item of that name, as the Mac
-  sends it (`NamedAction::applies_over_the_settings_pane`).
+  sends it (`NamedAction::applies_over_the_settings_pane`). While a dialog asks, the pane's own among them, the pane's
+  key and menu item do nothing.
 - **Its scroller** on a host that owns its scrollers lies wholly inside the notebook's and clear of the note list's
   under a mouse, and with a finger wholly inside the pane of the strip that fills the screen, as the scripts
   `settings-pane-scroller-lies-clear-of-the-sidebars-on-macos` and
@@ -774,8 +775,9 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
   never branches on it: it is the key a value is stored and sent under, as a device id is. A later platform names
   itself with no change to shared code.
 - **The app sends `SetAppearance`** at launch and whenever the mode in effect changes. Under System it asks for the
-  platform's own, so that the host leaves the window following the platform; under Light and Dark it asks for that one
-  whatever the platform's is, so that the platform's change leaves the window as it is.
+  platform's own, so that an Apple host leaves the window following the platform; under Light and Dark it asks for that
+  one whatever the platform's is, so that the platform's change leaves the window as it is. What the Linux host does is
+  in `docs/design/host-contract.md`, "The appearance the platform draws in".
 - **The Mac's "Appearance…"** joins the app menu with Cmd+, and names `ToggleSettingsPane`, as the menu bar's other
   items name theirs. The menu bar's description gains an item in the app menu.
 - **The light haptic** of a slider is the existing `PlayHaptic` service with the haptic `Caught`, asked only where `HostAbilities::haptics`

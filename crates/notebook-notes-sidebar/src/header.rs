@@ -154,8 +154,8 @@ impl NotesSidebarHeader {
 
     /// Puts its buttons where a phone's strip shows them, as the Swift app's iPhone sidebar did: the note order button,
     /// 44 square, at the trailing end of the notebook's title, the Appearance button as large before it, and New
-    /// Note as a circle 46 across at the trailing end
-    /// of the foot, beside the search field, where `room` places them while the note list has scrolled `scrolled`.
+    /// Note as a circle 46 across at the trailing end of the foot, beside the search field, where `room` places them while
+    /// the note list has scrolled `scrolled`.
     pub fn place_on_strip(&mut self, room: NotesSidebarOnStrip, shown: Rect, scrolled: f64) {
         let title_scale = crate::title_scale(scrolled);
         let note_order = room.note_order(title_scale);

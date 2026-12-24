@@ -112,7 +112,7 @@ impl NotebookShell {
                 in_effect.appearance_mode
             });
         match mode {
-            AppearanceMode::System => AppearanceAsked::ThePlatforms,
+            AppearanceMode::System => AppearanceAsked::PlatformsOwn,
             AppearanceMode::Light => AppearanceAsked::Always(Appearance::Light),
             AppearanceMode::Dark => AppearanceAsked::Always(Appearance::Dark),
         }

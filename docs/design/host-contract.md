@@ -924,9 +924,9 @@ The person can choose to have the app light or dark whatever the platform is (#1
 draws its frames itself, and the platform draws the title bar, the scroll bars, the edit menu and the on-screen keyboard:
 
 - **`SetAppearance`** is sent as the app starts and whenever the person's mode changes, with `AppearanceAsked`:
-  `ThePlatforms` under System, and `Always(Light)` or `Always(Dark)` under the other two.
+  `PlatformsOwn` under System, and `Always(Light)` or `Always(Dark)` under the other two.
 - **`Preferences::appearance` stays the platform's own** whatever was asked, so that the app can go back to it.
-- **An Apple host gives its window an appearance for `Always` and none for `ThePlatforms`.** The request says which, as
+- **An Apple host gives its window an appearance for `Always` and none for `PlatformsOwn`.** The request says which, as
   the host cannot tell Dark chosen on a dark platform from System on one: the first has to stay dark as the platform
   turns light, and the second has to follow. A window with an appearance of its own hears nothing of the platform's
   changes, which change nothing it shows; the layout pass that follows a request reads the platform's again.

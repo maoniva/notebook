@@ -39,7 +39,7 @@ enum MenuBarEditMenuActsOn {
         has_characters_selected: bool,
         in_dialog_or_pane: bool,
     },
-    DialogWithNoFieldFocused,
+    DialogOrPaneWithNoFieldFocused,
     AnotherControlFocused(StepsTheMenuBarOffers),
 }
 
@@ -179,7 +179,7 @@ impl NotebookShell {
             };
         }
         if in_dialog_or_pane {
-            return MenuBarEditMenuActsOn::DialogWithNoFieldFocused;
+            return MenuBarEditMenuActsOn::DialogOrPaneWithNoFieldFocused;
         }
         let steps = StepsTheMenuBarOffers {
             to_undo: TextInputDocument::has_step_to_undo(self),
@@ -289,7 +289,7 @@ impl MenuBarEditMenuActsOn {
                 NamedAction::StartSearch => always_if(!in_dialog_or_pane),
                 _ => MenuBarItemEnabled::Never,
             },
-            Self::DialogWithNoFieldFocused => MenuBarItemEnabled::Never,
+            Self::DialogOrPaneWithNoFieldFocused => MenuBarItemEnabled::Never,
             Self::AnotherControlFocused(steps) => steps
                 .enabled(action)
                 .unwrap_or_else(|| always_if(action.applies_while_another_control_has_the_focus())),

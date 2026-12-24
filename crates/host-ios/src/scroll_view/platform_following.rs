@@ -192,7 +192,7 @@ impl HostScrollView {
 
     pub(super) fn draw_window_in(&self, asked: AppearanceAsked) {
         let style = match asked {
-            AppearanceAsked::ThePlatforms => UIUserInterfaceStyle::Unspecified,
+            AppearanceAsked::PlatformsOwn => UIUserInterfaceStyle::Unspecified,
             AppearanceAsked::Always(Appearance::Dark) => UIUserInterfaceStyle::Dark,
             AppearanceAsked::Always(Appearance::Light) => UIUserInterfaceStyle::Light,
         };

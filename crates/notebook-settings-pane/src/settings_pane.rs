@@ -1,5 +1,5 @@
 use host_contract::ScrollerName;
-use interface_kit::{PanelContent, Theme, View, panel};
+use interface_kit::{ControlSizes, PanelContent, View, panel};
 use notebook_model::SettingValue;
 use notebook_settings::{Setting, SettingsInEffect};
 use reactive_values::Reactive;
@@ -57,7 +57,7 @@ pub fn settings_pane<A: Clone + From<SettingsPaneAction> + 'static>(
         name: SETTINGS_PANE,
         title: "Appearance",
         scroller: SETTINGS_PANE_SCROLLER,
-        line_length: f32::from(Theme::LIGHT.sizes.form_row_height),
+        line_length: f32::from(ControlSizes::MOUSE.form_row_height),
         close: SettingsPaneAction::Close.into(),
         body: appearance_page(props),
         foot: None,

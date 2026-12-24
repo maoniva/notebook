@@ -484,7 +484,7 @@ fn a_button_pressed_and_released_reaches_the_app_at_the_pointer() {
 fn the_appearance_the_app_asks_for_is_a_change_the_window_makes_once() {
     for (asked, drawn_in) in [
         (AppearanceAsked::Always(Appearance::Dark), Appearance::Dark),
-        (AppearanceAsked::ThePlatforms, Appearance::Light),
+        (AppearanceAsked::PlatformsOwn, Appearance::Light),
     ] {
         let mut host = WindowHost::new(
             RecordingApp::responding(move |kind| match kind {
