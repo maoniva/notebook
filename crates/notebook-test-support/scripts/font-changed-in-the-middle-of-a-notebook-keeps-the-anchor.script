@@ -1,0 +1,33 @@
+# The font changed in the middle of a notebook lays the notes out anew with the next frame, in fewer lines where they
+# are narrower, and leaves the block at the viewport anchor where it was on screen. Inter chosen again puts the same
+# blocks as far apart as before; the notes above them, laid out by then, are 36 shorter than they were estimated.
+library small
+host linux desktop
+app area 1000 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+click at 350 300
+refresh
+scroll 1500 pixels up
+wait 1000 ms
+refresh
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 3096 3286 3372 3458 3622 3682
+press keys for appearance
+wait 400 ms
+refresh
+
+click segment "EB Garamond" in group "Font"
+refresh
+expect setting font "eb_garamond"
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 3034 3172 3232 3292 3430 3464 3899
+
+click segment "Inter" in group "Font"
+refresh
+expect setting font "inter"
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 3060 3250 3336 3422 3586 3646
+wait 1000 ms
+refresh

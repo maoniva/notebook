@@ -20,11 +20,10 @@ const SPACES_BELOW: [(u8, &str, &str); 4] = [
 pub fn note_date_shown_choice<A: Clone + From<SettingsPaneAction> + 'static>(
     props: SettingsPaneProps,
 ) -> View<A> {
-    let chosen = library_value(props, "settings pane note date shown", 0, |library| {
+    let chosen = library_value(props, "settings pane note date shown", Some(0), |library| {
         NOTE_DATE_SHOWN_CHOICES
             .iter()
             .position(|(_, shown)| *shown == library.note_date_shown)
-            .unwrap_or(0)
     });
     let segments = NOTE_DATE_SHOWN_CHOICES.map(|(stored_name, shown)| {
         let (name, words) = match shown {
@@ -83,12 +82,16 @@ fn note_date_rows<A: Clone + From<SettingsPaneAction> + 'static>(
 fn space_below_choice<A: Clone + From<SettingsPaneAction> + 'static>(
     props: SettingsPaneProps,
 ) -> View<A> {
-    let chosen = library_value(props, "settings pane note date space below", 1, |library| {
-        SPACES_BELOW
-            .iter()
-            .position(|(lines, _, _)| *lines == library.note_date_space_below)
-            .unwrap_or(1)
-    });
+    let chosen = library_value(
+        props,
+        "settings pane note date space below",
+        Some(1),
+        |library| {
+            SPACES_BELOW
+                .iter()
+                .position(|(lines, _, _)| *lines == library.note_date_space_below)
+        },
+    );
     let segments = SPACES_BELOW.map(|(lines, name, words)| {
         setting_segment(
             name,

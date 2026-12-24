@@ -1,5 +1,5 @@
 use host_contract::PointerKind;
-use text_layout::ParagraphStyle;
+use text_layout::{FontFamily, ParagraphStyle};
 
 use super::ControlSizes;
 
@@ -52,30 +52,35 @@ impl ControlSizes {
         list_hover_action_picture_size: 9,
         list_swipe_picture_size: 16,
         label: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 14,
             line_height: 18,
             weight: 500,
             bold_weight: 750,
         },
         words: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 13,
             line_height: 18,
             weight: 500,
             bold_weight: 750,
         },
         segment_label: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 11,
             line_height: 14,
             weight: 600,
             bold_weight: 750,
         },
         list_first_line: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 13,
             line_height: 18,
             weight: 400,
             bold_weight: 500,
         },
         list_second_line: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 11,
             line_height: 14,
             weight: 400,
@@ -97,12 +102,14 @@ impl ControlSizes {
         menu_edge_room: 8,
         submenu_overlap: 4,
         menu_item: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 13,
             line_height: 18,
             weight: 400,
             bold_weight: 600,
         },
         menu_second_line: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 11,
             line_height: 14,
             weight: 400,
@@ -118,6 +125,7 @@ impl ControlSizes {
         text_field_corner_radius: 6,
         text_field_caret_width: 2,
         text_field: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 13,
             line_height: 18,
             weight: 400,
@@ -137,24 +145,28 @@ impl ControlSizes {
         dialog_button_corner_radius: 7,
         dialog_button_gap: 8,
         dialog_title: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 15,
             line_height: 20,
             weight: 600,
             bold_weight: 700,
         },
         dialog_message: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 13,
             line_height: 18,
             weight: 400,
             bold_weight: 600,
         },
         dialog_button: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 13,
             line_height: 18,
             weight: 500,
             bold_weight: 600,
         },
         problem_line: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 11,
             line_height: 14,
             weight: 400,
@@ -167,18 +179,21 @@ impl ControlSizes {
         calendar_panel_padding: 12,
         calendar_panel_corner_radius: 14,
         calendar_header: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 13,
             line_height: 18,
             weight: 600,
             bold_weight: 750,
         },
         calendar_weekday: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 11,
             line_height: 14,
             weight: 400,
             bold_weight: 600,
         },
         calendar_day: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 12,
             line_height: 16,
             weight: 400,
@@ -190,6 +205,7 @@ impl ControlSizes {
         form_title_gap: 4,
         choice_height: 28,
         choice_segment_width: 72,
+        choice_segment_least_side_room: 6,
         slider_height: 28,
         slider_corner_radius: 8,
         slider_side_room: 10,
@@ -249,30 +265,35 @@ impl ControlSizes {
         list_hover_action_picture_size: 9,
         list_swipe_picture_size: 16,
         label: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 17,
             line_height: 22,
             weight: 500,
             bold_weight: 750,
         },
         words: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 15,
             line_height: 20,
             weight: 500,
             bold_weight: 750,
         },
         segment_label: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 13,
             line_height: 16,
             weight: 600,
             bold_weight: 750,
         },
         list_first_line: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 15,
             line_height: 20,
             weight: 400,
             bold_weight: 600,
         },
         list_second_line: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 13,
             line_height: 16,
             weight: 400,
@@ -294,12 +315,14 @@ impl ControlSizes {
         menu_edge_room: 8,
         submenu_overlap: 4,
         menu_item: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 17,
             line_height: 22,
             weight: 400,
             bold_weight: 600,
         },
         menu_second_line: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 13,
             line_height: 16,
             weight: 400,
@@ -315,6 +338,7 @@ impl ControlSizes {
         text_field_corner_radius: 6,
         text_field_caret_width: 2,
         text_field: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 17,
             line_height: 22,
             weight: 400,
@@ -334,24 +358,28 @@ impl ControlSizes {
         dialog_button_corner_radius: 12,
         dialog_button_gap: 8,
         dialog_title: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 17,
             line_height: 22,
             weight: 600,
             bold_weight: 700,
         },
         dialog_message: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 15,
             line_height: 20,
             weight: 400,
             bold_weight: 600,
         },
         dialog_button: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 17,
             line_height: 22,
             weight: 500,
             bold_weight: 600,
         },
         problem_line: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 13,
             line_height: 16,
             weight: 400,
@@ -364,18 +392,21 @@ impl ControlSizes {
         calendar_panel_padding: 12,
         calendar_panel_corner_radius: 14,
         calendar_header: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 17,
             line_height: 22,
             weight: 600,
             bold_weight: 750,
         },
         calendar_weekday: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 11,
             line_height: 14,
             weight: 400,
             bold_weight: 600,
         },
         calendar_day: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 17,
             line_height: 22,
             weight: 400,
@@ -387,6 +418,7 @@ impl ControlSizes {
         form_title_gap: 4,
         choice_height: 36,
         choice_segment_width: 84,
+        choice_segment_least_side_room: 6,
         slider_height: 36,
         slider_corner_radius: 10,
         slider_side_room: 12,

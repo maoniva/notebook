@@ -7,11 +7,12 @@ use notebook_drawing::{
 use notebook_editor::Action;
 use notebook_model::{NotebookId, SettingValue};
 use notebook_settings::{
-    AppearanceMode, NoteDateShown, Setting, SettingChange, SettingsDeviceFacts, SettingsHolder,
-    SettingsInEffect, SettingsPlatform,
+    AppearanceMode, Font, NoteDateShown, Setting, SettingChange, SettingsDeviceFacts,
+    SettingsHolder, SettingsInEffect, SettingsPlatform,
 };
 use notebook_settings_pane::{SettingsPaneAction, ShownSettings};
 use notebook_view::ViewportAnchor;
+use text_layout::FontFamily;
 
 use super::NotebookShell;
 
@@ -241,12 +242,19 @@ impl NotebookShell {
     }
 }
 
-/// The settings in effect that the type and spacing of the blocks and note dates are made from.
+/// The settings in effect that the type and spacing of the blocks and note dates are made from. A font without every
+/// weight is laid out at its lightest.
 pub const fn type_settings_in(in_effect: &SettingsInEffect) -> TypeSettings {
+    let family = family_of(in_effect.font);
     TypeSettings {
+        family,
         text_size: in_effect.text_size,
         line_height: in_effect.line_height,
-        weight: in_effect.font_weight,
+        weight: if in_effect.font.has_every_weight() {
+            in_effect.font_weight
+        } else {
+            *family.weights().start()
+        },
         block_spacing: in_effect.block_spacing,
         list_item_spacing: in_effect.list_item_spacing,
         first_line_indent: in_effect.first_line_indent,
@@ -257,5 +265,12 @@ pub const fn type_settings_in(in_effect: &SettingsInEffect) -> TypeSettings {
                 space_below: in_effect.note_date_space_below,
             }),
         },
+    }
+}
+
+const fn family_of(font: Font) -> FontFamily {
+    match font {
+        Font::Inter | Font::System => FontFamily::Inter,
+        Font::EbGaramond => FontFamily::EbGaramond,
     }
 }

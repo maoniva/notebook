@@ -8,7 +8,7 @@ use host_apple::{FinishedFrames, LayerDrawing, NotPresented, WarmUpStep, WarmUpV
 use host_contract::Frame;
 use host_shared::FrameLog;
 use objc2_metal::MTLPixelFormat;
-use text_layout::{EmojiSizing, Fonts, Paragraph, ParagraphStyle, TextColours};
+use text_layout::{EmojiSizing, FontFamily, Fonts, Paragraph, ParagraphStyle, TextColours};
 
 use crate::layer_drawing_support::{layer_drawing, read_back};
 
@@ -154,6 +154,7 @@ fn apple_color_emoji_is_drawn_in_colour_by_core_text_from_its_file() {
     let mut fonts = Fonts::bundled();
     fonts.add_emoji_font(Path::new(APPLE_COLOR_EMOJI), EmojiSizing::CoreText);
     let style = ParagraphStyle {
+        family: FontFamily::Inter,
         font_size: 14,
         line_height: 18,
         weight: 400,

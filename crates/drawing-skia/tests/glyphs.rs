@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use drawing::{Colour, DisplayItem, DisplayList, FontData, Glyph, GlyphRun};
 use geometry::{Point, Rect, Size};
-use text_layout::{Fonts, Paragraph, ParagraphStyle, TextColours};
+use text_layout::{FontFamily, Fonts, Paragraph, ParagraphStyle, TextColours};
 
 use crate::drawn::{drawn, pixel};
 use crate::stored_image::assert_matches_stored_image;
@@ -14,6 +14,7 @@ const INK: Colour = Colour::opaque(30, 30, 40);
 
 const fn body(weight: u16) -> ParagraphStyle {
     ParagraphStyle {
+        family: FontFamily::Inter,
         font_size: 17,
         line_height: 26,
         weight,

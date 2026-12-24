@@ -568,6 +568,7 @@ fn the_notebooks_report_holds_switching_notebooks_to_its_budget() {
 
 fn layout_settings_log(slow_line_height_ms: f64) -> String {
     [
+        "font",
         "weight",
         "text width",
         "paragraph spacing",
