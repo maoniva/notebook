@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use host_contract::ScrollerName;
 use interface_kit::{ControlSizes, PanelContent, View, panel};
 use notebook_model::SettingValue;
@@ -43,7 +45,7 @@ pub struct ShownSettings {
 #[derive(Clone, Copy, Debug)]
 pub struct SettingsPaneProps {
     /// The settings it shows, or `None` until they are read at launch, when nothing opens it.
-    pub settings: Reactive<Option<ShownSettings>>,
+    pub settings: Reactive<Option<Arc<ShownSettings>>>,
 }
 
 /// The settings pane: the kit's panel, titled "Appearance", holding the page of theme settings.

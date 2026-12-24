@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use host_contract::{Appearance, AppearanceAsked, HostRequest, HostState, HostTime};
 use notebook_drawing::DEFAULT_TEXT_SIZE;
 use notebook_editor::Action;
@@ -14,7 +16,7 @@ use super::NotebookShell;
 #[derive(Clone, Debug, Default)]
 pub(super) struct ShellSettings {
     in_effect: Option<SettingsInEffect>,
-    in_settings_pane: Option<ShownSettings>,
+    in_settings_pane: Option<Arc<ShownSettings>>,
     followed_with_the_next_frame: bool,
     chosen_body_text_size: Option<u16>,
     platform_appearance: Option<Appearance>,
@@ -37,7 +39,7 @@ impl NotebookShell {
         self.settings.in_effect.as_ref()
     }
 
-    pub(crate) const fn settings_in_settings_pane(&self) -> Option<&ShownSettings> {
+    pub(crate) const fn settings_in_settings_pane(&self) -> Option<&Arc<ShownSettings>> {
         self.settings.in_settings_pane.as_ref()
     }
 
@@ -140,9 +142,11 @@ impl NotebookShell {
     }
 
     fn hold_settings_in_settings_pane(&mut self) {
-        self.settings.in_settings_pane = self.library.settings().map(|settings| ShownSettings {
-            library: settings.in_effect_in(None),
-            defaults: settings.defaults(),
+        self.settings.in_settings_pane = self.library.settings().map(|settings| {
+            Arc::new(ShownSettings {
+                library: settings.in_effect_in(None),
+                defaults: settings.defaults(),
+            })
         });
     }
 

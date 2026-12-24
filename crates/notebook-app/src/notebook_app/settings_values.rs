@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use notebook_settings::SettingsInEffect;
 use notebook_settings_pane::{SettingsPaneProps, ShownSettings};
 use reactive_values::{Derived, Reactive, Readable, derived};
@@ -8,7 +10,7 @@ use crate::shell::NotebookShell;
 pub(super) struct SettingsValues {
     pub(super) in_effect: Reactive<Option<SettingsInEffect>>,
     pub(super) text_size: Derived<Option<u16>>,
-    in_settings_pane: Reactive<Option<ShownSettings>>,
+    in_settings_pane: Reactive<Option<Arc<ShownSettings>>>,
 }
 
 impl SettingsValues {

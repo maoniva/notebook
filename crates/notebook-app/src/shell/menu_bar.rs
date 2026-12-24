@@ -127,9 +127,16 @@ impl NotebookShell {
         })
     }
 
-    /// Whether `event` is the key or the menu bar's item that opens and closes the settings pane.
+    /// Whether `event` is the key or the menu bar's item that opens and closes the settings pane, come while the pane
+    /// or a dialog shows, so that a dialog may be asking.
     #[must_use]
-    pub fn event_toggles_the_settings_pane(&self, event: &HostEvent) -> bool {
+    pub fn event_toggles_the_settings_pane_where_a_dialog_may_ask(
+        &self,
+        event: &HostEvent,
+    ) -> bool {
+        if !self.dialog_or_settings_pane_shows() {
+            return false;
+        }
         let action = match &event.kind {
             HostEventKind::Key(key) => self.action_of_key(key),
             kind => chosen_menu_bar_action(kind),
