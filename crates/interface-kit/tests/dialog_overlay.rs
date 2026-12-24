@@ -12,6 +12,7 @@ use interface_kit::{
 use reactive_values::{Reactive, derived, set_time_limit_clock};
 
 use crate::leaf_platform_events::{PlatformTaker, TAKEN};
+use crate::support::press_key_with_text;
 use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -294,16 +295,7 @@ fn a_dialog_lets_past_its_field_only_a_key_whose_text_can_be_typed() {
 
 fn press_with_text_in_the_field(key: Key, text: &str, modifiers: Modifiers) -> EventOutcome {
     let mut app = started_with(root_with_field_dialog);
-    app.handle_event(at(
-        10,
-        HostEventKind::Key(KeyEvent {
-            key,
-            state: KeyState::Pressed,
-            repeat: false,
-            modifiers,
-            text: Some(text.to_owned()),
-        }),
-    ))
+    press_key_with_text(&mut app, 10, key, text, modifiers)
 }
 
 fn assert_a_key_reaches_nothing_under_the_dialog(root: fn(&Values) -> View<Action>) {

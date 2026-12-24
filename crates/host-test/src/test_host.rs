@@ -8,7 +8,7 @@ use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PointerEvent,
     RequestId, ScrollEvent, Scroller, Scrolling, ServiceRequest, ServiceResult, TextCommand,
-    TextInputRequest, ThreadWaker, WindowPlace,
+    TextInputRequest, ThreadWaker, WindowPlace, can_be_typed,
 };
 
 use host_shared::offer_thread_working_time_to_time_limit;
@@ -218,14 +218,16 @@ impl<A: App> TestHost<A> {
     /// Sends a key going down or up, or drops a release whose press was never sent and gives `None`.
     ///
     /// A pressed key the app ignores, with text, is typed through the text input document over the selection when
-    /// text input is started, as on a real host, and dropped otherwise.
-    pub fn send_key(&mut self, key: KeyEvent) -> Option<EventOutcome> {
+    /// text input is started, as on a real host, and dropped otherwise. As on a real host too, text that cannot be
+    /// typed, such as a control character, is left out of the event.
+    pub fn send_key(&mut self, mut key: KeyEvent) -> Option<EventOutcome> {
         let pressed = key.state == KeyState::Pressed;
         if pressed {
             self.pressed_keys.insert(key.key.clone());
         } else if !self.pressed_keys.remove(&key.key) {
             return None;
         }
+        key.text = key.text.filter(|text| can_be_typed(text));
         let typed_text = key.text.clone().filter(|_| pressed);
         let outcome = self.deliver(HostEventKind::Key(key));
         if let Some(text) = typed_text

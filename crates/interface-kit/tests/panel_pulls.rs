@@ -1,7 +1,7 @@
 use geometry::{Rect, Size};
 use host_contract::{
-    App, HostEvent, HostEventKind, HostState, Key, KeyEvent, KeyState, Modifiers, NamedKey,
-    PointerKind, PointerPhase, ScrollerMotion, ScrollerName, Scrolling,
+    App, HostEvent, HostEventKind, HostState, NamedKey, PointerKind, PointerPhase, ScrollerMotion,
+    ScrollerName, Scrolling,
 };
 use interface_kit::{
     ControlId, DescribesControls, DialogBody, DialogButton, DialogButtonKind, DialogContent,
@@ -10,7 +10,9 @@ use interface_kit::{
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
-use crate::support::{NoProps, finger_event_of, kit_app_offered_its_thread_s_working_time, mouse};
+use crate::support::{
+    NoProps, finger_event_of, key, kit_app_offered_its_thread_s_working_time, mouse,
+};
 use crate::view_tree::{at, frame_at, never_kept, sized, state};
 
 const AMOUNTS: SliderAmounts = SliderAmounts {
@@ -170,15 +172,7 @@ impl Run {
     }
 
     fn answer_by_return(&mut self, millis: u64) {
-        let return_key = KeyEvent {
-            key: Key::Named(NamedKey::Enter),
-            state: KeyState::Pressed,
-            repeat: false,
-            modifiers: Modifiers::NONE,
-            text: None,
-        };
-        self.app
-            .handle_event(at(millis, HostEventKind::Key(return_key)));
+        key(&mut self.app, millis, NamedKey::Enter);
         self.app.draw_frame(frame_at(millis));
     }
 

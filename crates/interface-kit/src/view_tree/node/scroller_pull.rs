@@ -104,6 +104,6 @@ impl ScrollerPull {
     }
 }
 
-const fn was_caught_on_its_way_back(scroller_offset: f64) -> bool {
-    scroller_offset < 0.0
+const fn was_caught_on_its_way_back(drag_began_at: f64) -> bool {
+    drag_began_at < 0.0
 }

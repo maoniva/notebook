@@ -499,7 +499,8 @@ KeyEvent {
   host drops every release whose press it did not deliver, so the app may rely on a release following a press.
 - **`text` holds only what can be typed.** `can_be_typed(text)`, beside `KeyEvent`, says so: some text, with no control
   character in it, such as the ones a platform gives for Backspace, Return, Tab or Escape. A host leaves out any other
-  text a platform reports, so such a key's event has none.
+  text a platform reports, so such a key's event has none. A shortcut may still have text: the Linux host passes on
+  the "a" winit reports for Control+A, where the Mac's gives none, so the app reads the modifiers too.
 - **Typed text goes through the text input document**, never through the key event. `handle_event` returns
   `EventOutcome::Handled` or `EventOutcome::Ignored`. When the app ignores a pressed key that has `text`, and text
   input is started, the host replaces the selection with that text through `TextInputDocument::replace_range`, the
