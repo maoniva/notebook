@@ -1,3 +1,5 @@
+use geometry::Point;
+
 mod animated;
 mod glide;
 mod motion;
@@ -18,11 +20,22 @@ pub enum DragAxis {
     Y,
 }
 
+impl DragAxis {
+    pub(crate) const fn along_and_across(self, from: Point, to: Point) -> (f32, f32) {
+        let (right, down) = (to.x - from.x, to.y - from.y);
+        match self {
+            Self::X => (right, down),
+            Self::Y => (down, right),
+        }
+    }
+}
+
 /// Where a drag let its value go, and how fast the pointer moved then.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DragRelease {
     /// The value's place when it was let go.
     pub place: f64,
-    /// The pointer's speed along the drag's axis over the last 100 ms of its moves, a second.
+    /// The pointer's speed along the drag's axis, a second, over the last 100 ms of its moves. When those lie less than
+    /// 12 ms apart or went less than a pixel, it is measured from the last move before them.
     pub speed: f64,
 }

@@ -29,11 +29,8 @@ pub enum PressedMove {
 
 /// What a pointer pressed at `from` and now at `to` has made of its press, for a drag along `axis`.
 pub fn pressed_move(axis: DragAxis, from: Point, to: Point) -> PressedMove {
-    let (right, down) = ((to.x - from.x).abs(), (to.y - from.y).abs());
-    let (along, across) = match axis {
-        DragAxis::X => (right, down),
-        DragAxis::Y => (down, right),
-    };
+    let (along, across) = axis.along_and_across(from, to);
+    let (along, across) = (along.abs(), across.abs());
     if along.max(across) < FINGER_DRAG_DISTANCE {
         PressedMove::TooShort
     } else if along > across {

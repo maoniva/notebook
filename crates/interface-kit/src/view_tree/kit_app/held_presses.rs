@@ -4,7 +4,7 @@ use host_contract::{
 use reactive_values::Reactive;
 
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::kit_app::routing::lifts;
+use crate::view_tree::kit_app::routing::ends_press;
 use crate::view_tree::sent::Sent;
 
 /// A press held on a view that sent its action when it went down: the pointer holding it and the view's held value.
@@ -123,7 +123,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn let_go_of_release_press_when_its_pointer_lifts(&mut self, event: &HostEvent) {
         if let HostEventKind::Pointer(pointer) = &event.kind
-            && lifts(pointer)
+            && ends_press(pointer)
         {
             self.let_go_of_release_press_held_by(pointer.pointer);
         }

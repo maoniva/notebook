@@ -1897,10 +1897,11 @@ a running animation declares a layer.
   over the last 100 ms of its moves, from the events' own times; the app's `apply` sets the goal, such as the nearest
   resting place with a spring or a coast's resting place, and the value carries on from the place and at the speed it
   was let go with. One route serves the strip's pan, a sheet's drag and, later, a pinch, whose scale is a value along
-  no axis (`docs/not-yet.md`). A pointer that rested before those moves is no
-  slower for it, and one that is let go with no move in that time has its speed since the last. A value held when its
-  handle goes away, or when its pointer lifts under a modal overlay, is let go still, toward its goal, and nothing is
-  sent.
+  no axis (`docs/not-yet.md`). So a rest of more than 100 ms before a flick does not slow it, and a shorter one does.
+  When the moves of the last 100 ms lie less than 12 ms apart, or went less than a pixel, the speed is measured from
+  the last move before them, so that a pixel's shift as a finger lifts is no flick, and a pointer that made a single
+  move has a speed. A value held when its handle goes away, or when its pointer lifts under a modal overlay, is let go
+  still, toward its goal, and nothing is sent.
 - **A handle that waits** (#811), `drag_once_moved` inside the kit, leaves a press to the views under the pointer until
   it has moved `FINGER_DRAG_DISTANCE`, 10: more along the axis than across, the drag cancels what the press began and
   holds the value; otherwise it is given up until the next press. It takes the value no lower than a least place, and

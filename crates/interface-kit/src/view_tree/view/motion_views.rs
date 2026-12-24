@@ -55,7 +55,7 @@ impl<A: 'static> View<A> {
     /// the app to set the value's goal, toward which it carries on at that speed.
     #[must_use]
     pub fn drag(self, value: Animated, axis: DragAxis, release: fn(DragRelease) -> A) -> Self {
-        self.handle_for(Drag {
+        self.with_drag(Drag {
             value,
             axis,
             start: DragStart::OnPress,
@@ -72,7 +72,7 @@ impl<A: 'static> View<A> {
         least_place: f64,
         release: impl Fn(DragRelease) -> Option<A> + 'static,
     ) -> Self {
-        self.handle_for(Drag {
+        self.with_drag(Drag {
             value,
             axis,
             start: DragStart::OnceMoved,
@@ -81,7 +81,7 @@ impl<A: 'static> View<A> {
         })
     }
 
-    fn handle_for(mut self, drag: Drag<A>) -> Self {
+    fn with_drag(mut self, drag: Drag<A>) -> Self {
         self.motion.kept_animated.push(drag.value);
         self.motion.drag = Some(drag);
         self
