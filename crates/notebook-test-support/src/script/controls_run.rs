@@ -39,10 +39,10 @@ use crate::script::touch_steps::{Finger, TouchStep};
 
 /// A script whose scene names a page of controls, run against the kit's test app on the test host.
 ///
-/// It takes the steps a page of controls has: the screen, time, the app area and what covers it, the mouse at a point or on a control, the
-/// wheel, keys, fingers, the haptics and the text input asked for, what the app describes, and a frame's stored image.
-/// The steps about notes fail. The reactive values' time limit reads a stopped clock, so a slow machine does not fail a
-/// script.
+/// It takes the steps a page of controls has: the screen, time, the app area and what covers it, the mouse at a point or
+/// on a control, the wheel, keys, fingers, the haptics and the text input asked for, what the app describes, and a
+/// frame's stored image. The steps about notes fail. The reactive values' time limit reads a stopped clock, so a slow
+/// machine does not fail a script.
 pub struct ControlsRun {
     host: TestHost<ControlsApp>,
     stored_images: StoredImages,

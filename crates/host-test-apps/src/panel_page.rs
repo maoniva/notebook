@@ -8,9 +8,7 @@ use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::controls_app::ControlsAction;
 use crate::list_page::{ListPageRow, rows_list};
-use crate::menu_page::{
-    LABEL, WHOLE_AREA, button_style_in_turn, fill_paper, page_button, page_line,
-};
+use crate::menu_page::{LABEL, WHOLE_AREA, fill_paper, page_button, page_line, style_around_words};
 
 /// Where the panel page's Open Panel button lies.
 pub const OPEN_PANEL_BUTTON: Rect = Rect::new(Point::new(20.0, 16.0), Size::new(120.0, 28.0));
@@ -110,7 +108,7 @@ fn panel_button(name: &'static str, label: &'static str) -> View<ControlsAction>
     page_button(name, label, OPEN_PANEL_BUTTON)
         .style(Style {
             shrink: 0.0,
-            ..button_style_in_turn(Size::new(80.0, 28.0))
+            ..style_around_words(Size::new(80.0, 28.0))
         })
         .describe(Role::Button, label)
         .on_press(ControlsAction::Panel(PanelAction::Pressed(label)))

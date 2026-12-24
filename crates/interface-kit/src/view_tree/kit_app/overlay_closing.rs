@@ -22,12 +22,9 @@ pub struct FocusWayIntoOverlays {
 }
 
 impl FocusWayIntoOverlays {
-    /// Takes the open overlays that have the focus as they open, each by its path with the control the focus goes to,
+    /// Remembers the open overlays that have the focus as they open, each by its path with the control the focus goes to,
     /// the topmost last, and gives the control of the topmost one that was not open before.
-    pub fn control_of_overlay_just_opened(
-        &mut self,
-        open_now: &[(u64, ControlId)],
-    ) -> Option<ControlId> {
+    pub fn note_open_overlays(&mut self, open_now: &[(u64, ControlId)]) -> Option<ControlId> {
         let paths = open_now.iter().map(|(path, _)| *path).collect();
         let before = std::mem::replace(&mut self.overlays_focused_as_opened, paths);
         open_now

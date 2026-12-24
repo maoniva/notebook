@@ -20,9 +20,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn focus_overlays_just_opened(&mut self) {
         let open_now = self.open_overlays_focused_at_start();
-        let just_opened = self
-            .focus_way_into_overlays
-            .control_of_overlay_just_opened(&open_now);
+        let just_opened = self.focus_way_into_overlays.note_open_overlays(&open_now);
         if let Some(control) = just_opened {
             self.focus.move_to(control, FocusCause::App);
             self.note_focus_way_into_overlays();

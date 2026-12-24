@@ -241,24 +241,24 @@ own result. It holds exactly what its view shows.
   leave the focus where it was given back. A focus that was never moved into the overlay stays where it is. An overlay
   of views one of whose views is marked `focused_at_start`, as the kit's panel is, has the focus on that view as it
   opens, and while it is open no key goes past the overlays to the page but Escape, where none of them closes by it, and
-  one that types text, with neither Control nor Command held, while a field of an overlay has the text input, which goes
-  on to the host (#197). The ring leaves the closing overlay's views at once, while they still go away; it stays on a
-  view of an overlay that another overlay opened over, where the focus still is, as on a view of the page. A menu or a
-  calendar passes on what it does not take, such as Backspace or a paste, so the views and the shell under it may act on
-  it (`docs/not-yet.md`). A dialog is modal: of the events it is offered, it hands back to the host only a key that
-  types text, for the host's text input, and nothing under it sees any of them. A view marked `describe_in` has its
-  overlays described inside the control it names; a view that describes itself, such as the info sidebar's Note Actions
-  button since #565, has its overlays described inside its own control. While an overlay takes the pointer, the views
-  under it still follow where the pointer is for hovering. An overlay opened by a view inside another, such as a panel's
-  menu or its dialog, is mounted, laid out and drawn like one of the tree, just above the overlay its opener lies in,
-  and is described inside its opener's control there (#760). It is offered events first, and Escape or a press outside
-  it closes it alone. What a menu does not take goes to the overlay of views under it, not past it to the tree: a key or
-  a text command to its focused view, a pointer to the topmost open overlay with a view at the point, and Tab, which
-  closes the menu, moves on among that overlay's views. A menu or a dialog of one leaf takes none of the kit's focus, so
-  it stays on the button that opened it by key, and where it was when a press opened it. An overlay goes with the one
-  its opener lies in, and is not opened again while that one goes away. It sends no closing action then, so the app's
-  value is left as it was, and the overlay shows again when the lower one opens next unless the app turned that value
-  false.
+  one that types text, with neither Control nor Command held and no control character for its text, while a field of an
+  overlay has the text input, which goes on to the host (#197). The ring leaves the closing overlay's views at once,
+  while they still go away; it stays on a view of an overlay that another overlay opened over, where the focus still is,
+  as on a view of the page. A menu or a calendar passes on what it does not take, such as Backspace or a paste, so the
+  views and the shell under it may act on it (`docs/not-yet.md`). A dialog is modal: of the events it is offered, it
+  hands back to the host only a key that types text, for the host's text input, and nothing under it sees any of them. A
+  view marked `describe_in` has its overlays described inside the control it names; a view that describes itself, such
+  as the info sidebar's Note Actions button since #565, has its overlays described inside its own control. While an
+  overlay takes the pointer, the views under it still follow where the pointer is for hovering. An overlay opened by a
+  view inside another, such as a panel's menu or its dialog, is mounted, laid out and drawn like one of the tree, just
+  above the overlay its opener lies in, and is described inside its opener's control there (#760). It is offered events
+  first, and Escape or a press outside it closes it alone. What a menu does not take goes to the overlay of views under
+  it, not past it to the tree: a key or a text command to its focused view, a pointer to the topmost open overlay with a
+  view at the point, and Tab, which closes the menu, moves on among that overlay's views. A menu or a dialog of one leaf
+  takes none of the kit's focus, so it stays on the button that opened it by key, and where it was when a press opened
+  it. An overlay goes with the one its opener lies in, and is not opened again while that one goes away. It sends no
+  closing action then, so the app's value is left as it was, and the overlay shows again when the lower one opens next
+  unless the app turned that value false.
 - Notebook's menus, dialogs and calendar are such overlays (#339): the notebook switcher's menu and its notebook
   dialogs over the switcher, the note order menu and Delete All over the note order button, a row's menu and its
   Delete dialogs over the row, and the note actions menu, the written day's calendar or its dialog, and Delete Note's

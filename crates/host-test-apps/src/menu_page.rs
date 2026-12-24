@@ -106,8 +106,8 @@ fn fill_button(context: &DrawContext, display_list: &mut DisplayList) {
     });
 }
 
-/// The style of a page's button laid out in turn among its siblings, `size` large, its words inset from its top left.
-pub const fn button_style_in_turn(size: Size) -> Style {
+/// The style of a view `size` large around words inset from its top left, as a page's button or handle is.
+pub const fn style_around_words(size: Size) -> Style {
     Style {
         width: Length::Fixed(size.width),
         height: Length::Fixed(size.height),
@@ -123,7 +123,7 @@ pub fn page_button(name: &'static str, label: &'static str, rect: Rect) -> View<
         .named(name)
         .style(Style {
             placing: Placing::At(rect.origin),
-            ..button_style_in_turn(rect.size)
+            ..style_around_words(rect.size)
         })
         .draw(fill_button)
         .hit_kind(HitKind::Control)

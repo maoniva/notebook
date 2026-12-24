@@ -7,7 +7,7 @@ use crate::bar_coming::{BarComing, bar_coming};
 use crate::bar_motion::BarMotion;
 use crate::describing::Role;
 use crate::dialog::draw_panel_surface;
-use crate::room::uncovered_room;
+use crate::room::insets_with_keyboard;
 use crate::side_panels::{SidebarSide, sidebar_button_place};
 use crate::theme::Theme;
 use crate::view_tree::{
@@ -48,17 +48,17 @@ impl PanelHost {
         let theme = Theme::for_host(state);
         let sizes = &theme.sizes;
         let area = &state.area;
-        let uncovered = uncovered_room(area);
+        let covered = insets_with_keyboard(area);
         let edge_room = f32::from(sizes.sidebar_button_inset);
         let button =
             sidebar_button_place(SidebarSide::Right, area.size, area.window_buttons, sizes);
         let below_button =
             button.origin.y + button.size.height + f32::from(sizes.sidebar_button_gap);
         let room = Insets::new(
-            below_button.max(uncovered.origin.y),
-            area.covered.right + edge_room,
-            area.size.height - uncovered.origin.y - uncovered.size.height + edge_room,
-            area.covered.left + edge_room,
+            below_button.max(covered.top),
+            covered.right + edge_room,
+            covered.bottom + edge_room,
+            covered.left + edge_room,
         );
         Self {
             theme,

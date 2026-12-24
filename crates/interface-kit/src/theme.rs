@@ -146,7 +146,8 @@ pub struct ControlSizes {
     /// How tall the button that opens a sidebar is.
     pub sidebar_button_height: u16,
     /// How far in from the top of the area and from its side the button that opens a sidebar sits, where the platform
-    /// draws no window buttons over the area.
+    /// draws no window buttons over the area, and the least room between a floating panel and the sides, the bottom and
+    /// an on-screen keyboard.
     pub sidebar_button_inset: u16,
     /// The room between the window's own buttons and the button that opens the left sidebar, where the platform
     /// draws its buttons over the area, and between the right sidebar's button and a floating panel below it.
