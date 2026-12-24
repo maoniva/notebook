@@ -570,18 +570,18 @@ The stepper, the switch and the swatch of the November note are not built; the p
 `notebook-app` sets it up in the root's scope, hands it the settings in effect, and applies the actions it names.
 
 - **The page.** Four groups in the spec's order, Text, Paragraphs and lists, Between notes and Note date, with Reset
-  Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. #201 adds Weight, Line height and
-  Note width to Text, and the group Paragraphs and lists, with Paragraph spacing, First line indent and List item
-  spacing. #202 adds Font to Text, above Weight. Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows Appearance
-  alone, with no way to change page.
-- **Which row is which control.** Mode and Show are choices. Font is a choice of Inter, System and EB Garamond on
-  every host, as the spec reads: where the host names no font of its own, System is offered and drawn as Inter
-  ("The platform's font"). Until #709 the row offers Inter and EB Garamond, and a library whose font is System shows
-  neither chosen. #709 must fit a third segment: "EB Garamond" makes every segment 97 pixels wide under a mouse, so
-  three do not fit beside the label in the panel's 320, and the row would wrap them below it. Weight is a choice, shown while the
-  chosen font has all three weights. Format is a menu row, whose Custom shows a text field, a live example and a key
-  to the codes (#707). Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown where
-  the primary pointer is a finger. Opacity, Size, Format and Space below show only while Show is not None.
+  Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. #201 adds Weight, Line height
+  and Note width to Text, and the group Paragraphs and lists, with Paragraph spacing, First line indent and List item
+  spacing. #202 adds Font to Text, above Weight. Phase 4.3's provider keys and prompts become further pages of this
+  panel; until then it shows Appearance alone, with no way to change page.
+- **Which row is which control.** Mode and Show are choices. Font is a choice of Inter, System and EB Garamond on every
+  host, as the spec reads: where the host names no font of its own, System is offered and drawn as Inter ("The
+  platform's font"). Until #709 the row offers Inter and EB Garamond, and a library whose font is System shows neither
+  chosen. #709 must fit a third segment: "EB Garamond" makes every segment 97 pixels wide under a mouse, so three do
+  not fit beside the label in the panel's 320, and the row would wrap them below it. Weight is a choice, shown while
+  the chosen font has all three weights. Format is a menu row, whose Custom shows a text field, a live example and a
+  key to the codes (#707). Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown
+  where the primary pointer is a finger. Opacity, Size, Format and Space below show only while Show is not None.
 - **A slider's words.** The text size and the note width in pixels, such as "13" and "544"; the line height as a
   factor, such as "1.53"; the spacings in lines, such as "0.3"; the first line indent in widths of 0, such as "1.5";
   the note spacing as a percentage; the opacities from 0 to 1, such as "0.6"; the divider width and the date's size as
@@ -895,7 +895,7 @@ Each is added by the ticket that leaves it out.
 
 - The interface for a notebook's own settings, and for keeping a setting on this device (#195).
 - Removing the entries of a setting no build knows any more (#196).
-- EB Garamond's Greek, Cyrillic and Vietnamese (#202).
+- EB Garamond's Greek, Cyrillic and the Vietnamese letters U+1EA0 to U+1EF1 (#202).
 - Dates and the names of days and months in other languages, and the time of day in the note date (#707).
 - More fonts, a setting for the interface's own type, Dynamic Type, and reading the Linux desktop's dark mode, which
   the spec leaves out (#203). Custom colours are #200.

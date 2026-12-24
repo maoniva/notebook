@@ -31,9 +31,9 @@ const SLIDERS: [(&str, &str); 5] = [
 /// Times a change of each setting the notes are laid out at but the text size, as `measure-layout-settings` does.
 ///
 /// It opens the library file at `library_file` in a 1200 by 900 window of the test host with the settings pane open.
-/// It presses EB Garamond and Inter in turn, and Semilight and Regular, then drags each slider back and forth between a
-/// quarter and three quarters of its way, 20 changes of each setting, writing `change layout setting <setting>: ms=..` for each: the app's part
-/// of the pointer's event and the frame after it, in milliseconds.
+/// It presses EB Garamond and Inter in turn, and Semilight and Regular, then drags each slider back and forth between
+/// a quarter and three quarters of its way, 20 changes of each setting, writing `change layout setting <setting>:
+/// ms=..` for each: the app's part of the pointer's event and the frame after it, in milliseconds.
 ///
 /// # Errors
 ///

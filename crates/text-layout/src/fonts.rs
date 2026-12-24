@@ -145,8 +145,8 @@ impl Fonts {
         }
     }
 
-    /// Every font text was laid out with or can be without another being added, in the order they were added: Inter's,
-    /// the emoji font once one is added, and EB Garamond's once a paragraph asks for them.
+    /// Every font added so far, in the order they were added: Inter's, the emoji font once one is added, and EB
+    /// Garamond's once a paragraph asks for them.
     #[must_use]
     pub fn font_data(&self) -> Vec<FontData> {
         let mut fonts: Vec<(&(u64, u32), &FontData)> = self.font_data_by_blob.iter().collect();

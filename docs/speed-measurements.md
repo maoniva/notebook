@@ -1102,10 +1102,9 @@ A second run of typing gave 2.58 and 16.17 ms. The Mac's own budgets were not me
 
 Ticket #202 bundled EB Garamond, whose 486,692 bytes every launch hashes into the layout fingerprint. On 24 December
 2026, under the quiet lease with the notes in the written order, the cold open on the large generated library held its
-budgets with each font chosen, the font stored in each copy of the library before its launches, by a line added for the runs to
-`copy_large_library` (`xtask/src/speed/measuring.rs`) that inserts the row `(NULL, 'font', '', 'eb_garamond', 1)`, or
-`inter`, into `synced_settings`. Medians in
-milliseconds, a run each:
+budgets with each font chosen, the font stored in each copy of the library before its launches, by a line added for the
+runs to `copy_large_library` (`xtask/src/speed/measuring.rs`) that inserts the row `(NULL, 'font', '', 'eb_garamond',
+1)`, or `inter`, into `synced_settings`. Medians in milliseconds, two runs of each:
 
 | Font | After an install, within 240 | First launch, within 150 | Later launch, within 150 | After a reboot, within 240 |
 |---|---|---|---|---|
