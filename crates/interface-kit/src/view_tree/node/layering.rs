@@ -3,7 +3,9 @@ use geometry::{Point, Rect, Size, Vector};
 use reactive_values::{Derived, GatheredReads, Reactive, Readable, revision};
 
 use crate::keyboard_focus::draw_focus_ring;
-use crate::view_tree::layer::{FrameDrawing, GroupNumbers, LayerContent, LayerKind};
+use crate::view_tree::layer::{
+    FrameDrawing, GroupNumbers, LayerContent, LayerKind, MovingGroupNumbers,
+};
 use crate::view_tree::leaf::{DrawContext, Leaf, leaf_identity};
 use crate::view_tree::node::Node;
 use crate::view_tree::node::ShownFocusRing;
@@ -24,7 +26,7 @@ pub struct NodeLayering {
     kind: Option<LayerKind>,
     layer_while: Option<Derived<bool>>,
     declared: bool,
-    group_numbers: Option<Derived<GroupNumbers>>,
+    group_numbers: Option<Derived<MovingGroupNumbers>>,
     group_numbers_now: GroupNumbers,
     laid_out_in_layer: Point,
     place_in_content: Point,
@@ -52,7 +54,7 @@ impl NodeLayering {
     pub const fn new(
         kind: Option<LayerKind>,
         layer_while: Option<Derived<bool>>,
-        group_numbers: Option<Derived<GroupNumbers>>,
+        group_numbers: Option<Derived<MovingGroupNumbers>>,
     ) -> Self {
         Self {
             kind,
@@ -91,11 +93,11 @@ impl NodeLayering {
     }
 
     /// Reads the view's group numbers for this frame's layout, and keeps them for its group.
-    pub fn read_group_numbers(&mut self) -> GroupNumbers {
-        self.group_numbers_now = self
-            .group_numbers
-            .map_or(GroupNumbers::NONE, |numbers| numbers.get());
-        self.group_numbers_now
+    pub fn read_group_numbers(&mut self) -> MovingGroupNumbers {
+        let numbers =
+            (self.group_numbers).map_or(MovingGroupNumbers::NONE, |numbers| numbers.get());
+        self.group_numbers_now = numbers.now;
+        numbers
     }
 
     /// Keeps the view's laid-out place in the layer it is in, and gives where its children are laid out from in

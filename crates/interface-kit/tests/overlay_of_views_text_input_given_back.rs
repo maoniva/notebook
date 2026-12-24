@@ -406,6 +406,7 @@ fn an_overlay_entered_from_a_button_of_the_one_under_it_gives_the_focus_back_to_
     press_key(&mut app, 40, tab());
     press_key(&mut app, 50, Key::Named(NamedKey::Enter));
     press_key(&mut app, 60, tab());
+    press_key(&mut app, 65, tab());
     let in_the_upper = focused(&app);
     press_key(&mut app, 70, Key::Named(NamedKey::Escape));
     let once_the_upper_closed = focused(&app);

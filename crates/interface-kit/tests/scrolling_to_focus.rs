@@ -1,17 +1,18 @@
-use geometry::{Point, Rect};
+use geometry::{Point, Rect, Vector};
 use host_contract::{App, Haptics, Key, NamedKey, ScrollAxis, ScrollBar, ScrollerName};
 use interface_kit::{
-    ControlId, ControlSizes, Direction, FocusCause, FocusRequest, KitApp, Length, ListLook,
-    ListRows, OverlayOfViews, Placing, Role, ScrollViewOptions, Style, TextFieldEvents,
-    TextFieldLook, TextFieldShape, View, column, leaf, list, row, scroll_view, text_field,
+    ControlId, ControlSizes, Direction, Ease, Easing, FocusCause, FocusRequest, Goal, GroupNumbers,
+    KitApp, Length, ListLook, ListRows, Motion, OverlayOfViews, Placing, Role, ScrollViewOptions,
+    Style, TextFieldEvents, TextFieldLook, TextFieldShape, View, animated, animation, column, leaf,
+    list, row, scroll_view, text_field,
 };
 use reactive_values::Reactive;
 
 use crate::scrolled_views::wheel_lines_at;
 use crate::support::{NoProps, WHOLE_AREA, click};
 use crate::view_tree::logged_app::{
-    BUTTON, Logged, Model, Values, described_button, focused, place_of, press_key, press_shift_tab,
-    started, tab,
+    BUTTON, Logged, Model, Values, described_button, focused, letter, place_of, press_key,
+    press_shift_tab, started, tab,
 };
 use crate::view_tree::{at, frame_at, rect, sized};
 use crate::views_follower::{ViewsFollower, ask_for_focus};
@@ -147,29 +148,31 @@ fn a_scroll_view_moves_by_whole_pixels_and_settles_on_a_control_almost_as_tall()
     );
 }
 
+fn word_field() -> View<Logged> {
+    text_field(
+        "word",
+        "Word",
+        TextFieldLook {
+            shape: TextFieldShape::Rounded,
+            leading: None,
+            placeholder: String::new(),
+        },
+        TextFieldEvents {
+            edited: |_| Logged::App,
+            finished: |_| Logged::App,
+        },
+    )
+    .style(Style {
+        shrink: 0.0,
+        ..sized(60.0, 28.0)
+    })
+}
+
 fn field_cut_in_part(_: &Values) -> View<Logged> {
     column((scrolled_down(
         "outer",
         100.0,
-        column((
-            button_named("above"),
-            room(70.0),
-            text_field(
-                "word",
-                "Word",
-                TextFieldLook {
-                    shape: TextFieldShape::Rounded,
-                    leading: None,
-                    placeholder: String::new(),
-                },
-                TextFieldEvents {
-                    edited: |_| Logged::App,
-                    finished: |_| Logged::App,
-                },
-            )
-            .style(sized(60.0, 28.0)),
-            room(100.0),
-        )),
+        column((button_named("above"), room(70.0), word_field(), room(100.0))),
     ),))
 }
 
@@ -594,6 +597,105 @@ fn the_buttons_of_the_rows_a_list_mounts_are_stops_shown_clear_of_the_list_s_roo
             (1, rect(8.0, 38.0, 60.0, 10.0)),
             (2, rect(8.0, 62.0, 60.0, 10.0)),
             (1, rect(8.0, 38.0, 60.0, 10.0)),
+        ]
+    );
+}
+
+fn slid_down(place: f64) -> GroupNumbers {
+    GroupNumbers {
+        offset: Vector::new(0.0, geometry::pixels_from_f64(place)),
+        ..GroupNumbers::NONE
+    }
+}
+
+fn scroll_view_that_slides_out_of_a_clip_and_back(values: &Values) -> View<Logged> {
+    let place_by_log = values.log.map(|log| Goal {
+        place: if log.len() % 2 == 1 { 100.0 } else { 0.0 },
+        motion: Motion::Eased(Ease {
+            easing: Easing::Linear,
+            millis: 100,
+        }),
+    });
+    let two_buttons = column((button_named("first"), room(150.0), button_named("last")));
+    column((
+        column((animation(
+            animated("slid", place_by_log, 0.1),
+            |place| slid_down(*place),
+            scrolled_down("outer", 100.0, two_buttons),
+        ),))
+        .style(sized(100.0, 100.0))
+        .clips(),
+        leaf("views follower", ViewsFollower),
+    ))
+}
+
+fn place_of_first_once_last_is_focused_while_sliding(slides_begun: u64) -> Rect {
+    let mut app = started(
+        scroll_view_that_slides_out_of_a_clip_and_back,
+        Haptics::NotPlayed,
+    );
+    for slide in 1..=slides_begun {
+        press_key(&mut app, slide * 200, letter("n"));
+        app.draw_frame(frame_at(slide * 200 + 20));
+    }
+    ask_for_focus(
+        &mut app,
+        slides_begun * 200 + 30,
+        FocusRequest::MoveTo {
+            control: control_named("last"),
+            cause: FocusCause::App,
+        },
+    );
+    if slides_begun % 2 == 1 {
+        press_key(&mut app, 900, letter("n"));
+    }
+    app.draw_frame(frame_at(910));
+    app.draw_frame(frame_at(2000));
+    assert_eq!(focused(&app), [control_named("last")]);
+    place_of(&app, control_named("first"))
+}
+
+#[test]
+fn a_scroll_view_a_clipping_view_cuts_away_wholly_where_it_comes_to_rest_stays_as_it_is() {
+    assert_eq!(
+        place_of_first_once_last_is_focused_while_sliding(1),
+        rect(0.0, 0.0, 60.0, 20.0)
+    );
+}
+
+#[test]
+fn a_scroll_view_sliding_back_into_sight_shows_the_focused_control_where_it_comes_to_rest() {
+    assert_eq!(
+        place_of_first_once_last_is_focused_while_sliding(2),
+        rect(0.0, 0.0, 60.0, 0.0)
+    );
+}
+
+fn field_far_down(_: &Values) -> View<Logged> {
+    column((scrolled_down(
+        "outer",
+        100.0,
+        column((
+            button_named("above"),
+            room(300.0),
+            word_field(),
+            button_named("below"),
+        )),
+    ),))
+}
+
+#[test]
+fn a_text_field_never_drawn_is_a_stop_in_its_order() {
+    let mut app = started(field_far_down, Haptics::NotPlayed);
+
+    let visited = [10, 20, 30].map(|millis| press_and_find(&mut app, millis, tab()));
+
+    assert_eq!(
+        visited,
+        [
+            ("above", rect(0.0, 0.0, 60.0, 20.0)),
+            ("word", rect(0.0, 72.0, 60.0, 28.0)),
+            ("below", rect(0.0, 80.0, 60.0, 20.0)),
         ]
     );
 }

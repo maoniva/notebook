@@ -13,7 +13,7 @@ use taffy::{NodeId, TaffyTree};
 use crate::animation::AnimatedState;
 use crate::describing::moved_from_place;
 use crate::view_tree::keyed::KeyedParts;
-use crate::view_tree::layer::{GroupNumbers, child_path};
+use crate::view_tree::layer::{MovingGroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, FrameValues, Leaf};
 use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::style::Style;
@@ -46,6 +46,7 @@ mod rows;
 mod scroller_pull;
 mod scrolling_to_focus;
 pub use scroller_pull::ScrollerPull;
+pub use scrolling_to_focus::ScrolledTo;
 mod scrolling;
 pub use scrolling::{NodeScroller, reaches_every_scroll_view};
 mod still_looks;
@@ -148,7 +149,7 @@ struct NodeValues {
     shown_focus_ring: Reactive<Option<ShownFocusRing>>,
     measured: Option<Derived<Size>>,
     drawing: Derived<DisplayList>,
-    group_numbers: Option<Derived<GroupNumbers>>,
+    group_numbers: Option<Derived<MovingGroupNumbers>>,
     styled: Option<Derived<Style>>,
 }
 
@@ -162,7 +163,7 @@ struct ValuesOf<'view, A> {
     shown_while_row_hovered: bool,
     takes_press: bool,
     style_from: Option<Box<dyn Fn() -> Style>>,
-    group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
+    group_numbers: Option<Box<dyn Fn() -> MovingGroupNumbers>>,
 }
 
 impl<'view, A> ValuesOf<'view, A> {

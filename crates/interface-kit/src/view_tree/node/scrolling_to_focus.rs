@@ -8,12 +8,13 @@ use crate::view_tree::node::scrolling::NodeScroller;
 
 const LAYOUT_TOLERANCE: f64 = 0.01;
 
-/// Where a control is once the scroll views inside a view have scrolled to it, in the app area, and whether one of them
-/// moved.
+/// Where a control is once the scroll views inside a view have scrolled to it, in the app area, whether one of them
+/// moved, and whether one waits to scroll until some of it shows, which only its place now keeps it from.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScrolledTo {
     rect: Rect,
     pub moved: bool,
+    pub waits: bool,
 }
 
 struct ControlInRegion {
@@ -84,6 +85,7 @@ impl NodeScroller {
         ScrolledTo {
             rect: clipped_to(control.moved_by(self.axis().move_along(back)), region),
             moved,
+            waits: !self.is_placed() && wanted.total_cmp(&before).is_ne(),
         }
     }
 }
@@ -92,8 +94,8 @@ impl<A: Clone + 'static> Node<A> {
     /// Scrolls each scroll view around `control` inside this view, the innermost first, by the least that shows the
     /// whole control, or its start where it is longer than the scroll view, and to the content's start for the first
     /// of its `stops` where that shows it whole. One that an outer scroll view cuts away wholly moves only once it is
-    /// laid out again where the outer one shows it, so the caller lays out and asks again until nothing moves. A scroll
-    /// view that another clipping view cuts off in part shows the control in the part of it left in sight, and one cut off wholly stays as it is.
+    /// laid out again where the outer one shows it, so the caller lays out and asks again until nothing moves, and one
+    /// that lies out of the app area on its way to its place waits until some of it shows. A scroll view that another clipping view cuts off in part shows the control in the part of it left in sight, and one cut off wholly stays as it is.
     pub fn scroll_to_control(
         &self,
         control: ControlId,
@@ -107,6 +109,7 @@ impl<A: Clone + 'static> Node<A> {
             return Some(ScrolledTo {
                 rect: rect.map_or(self.rect, |rect| moved_to_place(rect, self.rect.origin)),
                 moved: false,
+                waits: false,
             });
         }
         let mut inside =
@@ -137,6 +140,7 @@ impl<A: Clone + 'static> Node<A> {
         }
         Some(ScrolledTo {
             moved: scrolled_here.moved || inside.moved,
+            waits: scrolled_here.waits || inside.waits,
             ..scrolled_here
         })
     }

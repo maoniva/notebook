@@ -47,6 +47,45 @@ impl GroupNumbers {
     };
 }
 
+/// A view's group numbers now, and how far its motion or a drag has it from where it comes to rest.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MovingGroupNumbers {
+    pub now: GroupNumbers,
+    pub offset_from_rest: Vector,
+}
+
+impl MovingGroupNumbers {
+    /// The numbers of a group drawn at its laid-out place, at rest.
+    pub const NONE: Self = Self::at_rest(GroupNumbers::NONE);
+
+    /// Numbers that no motion takes anywhere.
+    pub const fn at_rest(now: GroupNumbers) -> Self {
+        Self {
+            now,
+            offset_from_rest: Vector::new(0.0, 0.0),
+        }
+    }
+
+    /// The numbers `now` of a group on its way to `rest`.
+    pub const fn on_the_way_to(rest: GroupNumbers, now: GroupNumbers) -> Self {
+        Self {
+            now,
+            offset_from_rest: Vector::new(
+                now.offset.x - rest.offset.x,
+                now.offset.y - rest.offset.y,
+            ),
+        }
+    }
+
+    /// The numbers with the group moved by `offset` too, by a motion that comes to rest at no offset.
+    pub fn moved_by_a_motion(mut self, offset: Vector) -> Self {
+        let sum = |one: Vector| Vector::new(one.x + offset.x, one.y + offset.y);
+        self.now.offset = sum(self.now.offset);
+        self.offset_from_rest = sum(self.offset_from_rest);
+        self
+    }
+}
+
 const PATH_START: u64 = 0xcbf2_9ce4_8422_2325;
 const PATH_PRIME: u64 = 0x0100_0000_01b3;
 

@@ -67,6 +67,7 @@ pub enum AnimatedState {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AnimatedNow {
     place: f64,
+    rest_place: f64,
     state: AnimatedState,
 }
 
@@ -124,6 +125,7 @@ impl FollowedGoal {
             following.resting = true;
             return AnimatedNow {
                 place,
+                rest_place: self.goal.place,
                 state: AnimatedState::Held,
             };
         }
@@ -169,6 +171,7 @@ impl FollowedGoal {
         }
         AnimatedNow {
             place: animated_move.place_and_speed(time).0,
+            rest_place: animated_move.goal(),
             state: AnimatedState::Moving,
         }
     }
@@ -177,6 +180,7 @@ impl FollowedGoal {
 const fn still_at(place: f64) -> AnimatedNow {
     AnimatedNow {
         place,
+        rest_place: place,
         state: AnimatedState::Still,
     }
 }
@@ -220,6 +224,11 @@ impl Animated {
         self.now.get().place
     }
 
+    /// Where it comes to rest: its goal's place, also while a gesture holds it elsewhere.
+    pub(crate) fn rest_place(self) -> f64 {
+        self.now.get().rest_place
+    }
+
     pub(crate) fn state(self) -> AnimatedState {
         self.now.get().state
     }
@@ -260,6 +269,10 @@ impl Animated {
 impl Property<f64> for Animated {
     fn read_with<R>(&self, read: impl FnOnce(&f64) -> R) -> R {
         read(&self.place())
+    }
+
+    fn read_at_rest_with<R>(&self, read: impl FnOnce(&f64) -> R) -> Option<R> {
+        Some(read(&self.rest_place()))
     }
 
     fn animated_value(&self) -> Option<Animated> {
