@@ -685,12 +685,16 @@ not taken in.
    effect again, laying out anew when the text size differs (`follow_changed_settings`). A change of settings alone cuts
    nothing out of the undo history.
 
+   Before the change is applied, `notebook-app` lays out every loaded block that has no layout yet, among them those that
+   loaded while the app waited for storage. Only the change's own height is then counted in the note heights (the scripts
+   `remote-change-that-renumbers-a-list-while-more-of-it-loads-keeps-the-note-height` and
+   `remote-change-to-a-loaded-block-not-laid-out-yet-keeps-the-note-height`).
+
    `notebook-app` then moves the selection by an action when the change moved its
    text; lays out the changed blocks that are loaded; updates the note heights it estimates; and tells the sync
-   thread which items were refused. Every loaded block that has no layout yet is laid out before the change is
-   applied, those loaded while the app waited for storage among them, so that only the change's own height is counted
-   (the scripts `remote-change-that-renumbers-a-list-while-more-of-it-loads-keeps-the-note-height` and
-   `remote-change-to-a-loaded-block-not-laid-out-yet-keeps-the-note-height`).
+   thread which items were refused. A block the change moves to where the loaded blocks do not reach keeps the height it
+   had, in the note that holds it now (the script
+   `remote-change-moving-a-loaded-block-out-of-reach-keeps-the-note-height`).
 5. **The sync thread reads the refused records again** and merges them anew: a save of the person's landed between
    steps 1 and 4, or was made by step 4 itself.
 

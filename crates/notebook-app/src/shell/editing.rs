@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use host_contract::{HostRequest, InputChanges, TextInputRequest};
+use notebook_drawing::BlockLayout;
 use notebook_editing::Patch;
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteBlock, NoteId, Time};
@@ -58,21 +59,12 @@ impl NotebookShell {
         change: &ChangeToLayOut<'_>,
         apply: impl FnOnce(&mut OpenLibrary, Time),
     ) {
-        self.lay_out_blocks_loaded_since_the_laid_out_run();
+        self.lay_out_loaded_blocks_missing_from_the_laid_out_run();
         let mut height_changes: HashMap<NoteId, i64> =
             change.changed_notes.iter().map(|note| (*note, 0)).collect();
-        let mut changed_blocks = change.remove.to_vec();
-        changed_blocks.extend(change.put.iter().map(|put| put.block.id()));
-        let note_of: HashMap<BlockId, NoteId> = self
-            .library
-            .loaded_blocks()
-            .iter()
-            .map(|note_block| (note_block.block.id(), note_block.note))
-            .collect();
-        for block in &changed_blocks {
-            if let (Some(note), Some(layout)) = (note_of.get(block), self.layouts.remove(block)) {
-                *height_changes.entry(*note).or_default() -= i64::from(layout.height());
-            }
+        let heights_before = self.let_go_of_layouts_of_changed_blocks(change);
+        for (note, height) in heights_before.values() {
+            *height_changes.entry(*note).or_default() -= i64::from(*height);
         }
         let edit_time = self.wall_time(self.last_event_time);
         apply(&mut self.library, edit_time);
@@ -87,8 +79,11 @@ impl NotebookShell {
             }
         }
         for put in change.put {
-            if let Some(layout) = self.layouts.get(&put.block.id()) {
-                *height_changes.entry(put.note).or_default() += i64::from(layout.height());
+            let block = put.block.id();
+            let height_now = self.layouts.get(&block).map(BlockLayout::height);
+            let moved_out_of_reach = heights_before.get(&block).map(|(_, height)| *height);
+            if let Some(height) = height_now.or(moved_out_of_reach) {
+                *height_changes.entry(put.note).or_default() += i64::from(height);
             }
         }
         let run = self.laid_out_run();
@@ -115,6 +110,27 @@ impl NotebookShell {
                 view.remove_note(*removed);
             }
         }
+    }
+
+    fn let_go_of_layouts_of_changed_blocks(
+        &mut self,
+        change: &ChangeToLayOut<'_>,
+    ) -> HashMap<BlockId, (NoteId, u32)> {
+        let note_of: HashMap<BlockId, NoteId> = self
+            .library
+            .loaded_blocks()
+            .iter()
+            .map(|note_block| (note_block.block.id(), note_block.note))
+            .collect();
+        let put = change.put.iter().map(|put| put.block.id());
+        let changed_blocks = change.remove.iter().copied().chain(put);
+        changed_blocks
+            .filter_map(|block| {
+                let note = *note_of.get(&block)?;
+                let layout = self.layouts.remove(&block)?;
+                Some((block, (note, layout.height())))
+            })
+            .collect()
     }
 
     pub(super) fn loaded_block(&self, block: BlockId) -> Option<&notebook_model::Block> {

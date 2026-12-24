@@ -90,7 +90,7 @@ impl NotebookShell {
             .all(|note_block| self.layouts.contains_key(&note_block.block.id()))
     }
 
-    pub(super) fn lay_out_blocks_loaded_since_the_laid_out_run(&mut self) {
+    pub(super) fn lay_out_loaded_blocks_missing_from_the_laid_out_run(&mut self) {
         let Some(state) = &self.host_state else {
             return;
         };

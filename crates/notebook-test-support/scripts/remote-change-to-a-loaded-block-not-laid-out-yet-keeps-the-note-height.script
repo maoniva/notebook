@@ -142,7 +142,7 @@ on B: expect window closes
 on B: launch again
 on B: refresh
 
-# On A, a letter at the end of the 15th line, which B's frame below does not lay out. The key lays out every line
+# On A, a letter at the end of the 15th block, which B's frame below does not lay out. The key lays out every block
 # loaded around the notebook's start, so the second click finds the 15th.
 on A: scroll 9000 pixels up
 on A: refresh
@@ -159,7 +159,7 @@ on A: wait 1000 ms
 on A: refresh
 sync A
 
-# The jump to the notebook's start loads the lines around it, and its frame lays out only those the viewport shows.
+# The jump to the notebook's start loads the blocks around it, and its frame lays out only those the viewport shows.
 on B: scroll 9000 pixels up
 on B: refresh
 on B: expect block tops 200 234 268 302 336 370
