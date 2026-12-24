@@ -1,0 +1,62 @@
+# A button inside an overlay of several views opens its dialog over the overlay. The dialog's field takes the typing, its
+# buttons take presses and keys, and Escape or an answer closes the dialog alone: the overlay is still open, with the
+# keyboard's focus on the button when a key opened the dialog from it.
+controls overlay
+host linux desktop
+app area 400 by 480
+
+refresh
+click button "Open With Menu"
+refresh
+expect button "Rename…" at 278 210, 80 by 28
+click button "Rename…"
+expect handled
+refresh
+expect dialog "Rename Fruit" is modal
+expect dialog "Rename Fruit" holds text "Choose a new name for the fruit.", text field "Name" focused, button "Cancel", button "Rename"
+expect field selection 0 to 6
+click at 10 10
+expect handled
+refresh
+expect dialog "Rename Fruit" is modal
+type "Plums"
+refresh
+click button "Rename"
+refresh
+expect no dialog "Rename Fruit"
+expect text "Fruit: Plums" is plain
+expect button "First" is plain
+wait 300 ms
+refresh
+
+press key shift tab
+expect focus on button "Rename…"
+press key return
+expect handled
+refresh
+type "Figs"
+press key return
+refresh
+expect no dialog "Rename Fruit"
+expect text "Fruit: Figs" is plain
+expect focus on button "Rename…"
+wait 300 ms
+refresh
+
+press key space
+refresh
+expect dialog "Rename Fruit" is modal
+press key escape
+expect handled
+refresh
+expect no dialog "Rename Fruit"
+expect text "Fruit: Figs" is plain
+expect button "First" is plain
+expect focus on button "Rename…" drawn
+wait 300 ms
+refresh
+press key escape
+expect handled
+refresh
+expect no button "First"
+expect focus on button "Open With Menu"

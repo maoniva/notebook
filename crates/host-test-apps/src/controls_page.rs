@@ -92,7 +92,11 @@ pub enum ControlsPage {
     /// and the overlay's button the mouse is over, or "Nothing", and "Scrolled" and how far the scroll view has
     /// scrolled. A button labelled "Open With Field" at [`crate::OPEN_WITH_FIELD_BUTTON`], named `open with field
     /// button`, opens the same panel with a rounded text field labelled "Word", named `overlay field`, beside its Close
-    /// button, and a line says "Typed" and the field's text, or how the field was last finished. A text field of the
+    /// button, and a line says "Typed" and the field's text, or how the field was last finished. A button labelled
+    /// "Open With Menu" at [`crate::OPEN_WITH_MENU_BUTTON`], named `open with menu button`, opens the same panel with
+    /// that field and, at [`crate::OVERLAY_MENU_BUTTON`] and [`crate::OVERLAY_DIALOG_BUTTON`], the menu page's menu
+    /// button "Fruit", named `overlay menu button`, and the dialog page's button "Rename…", named `overlay rename
+    /// button`; two lines say what the menu page's and the dialog page's lines do. A text field of the
     /// page's own, labelled "Page Word" and named `page field`, lies at [`crate::PAGE_FIELD`]. Under where the
     /// overlay's panel lies, at the same place and 260 tall, is a list labelled "Rows" of the list page's rows.
     Overlay,

@@ -278,13 +278,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn route_text_command(&mut self, command: TextCommand) -> bool {
         let focused = self.focus.focused();
-        let overlay = self.overlays_mounted.open_overlay_of_views_that_may_hold(
-            &self.tree,
-            &self.focus,
-            focused,
-        );
-        overlay
-            .is_some_and(|overlay| overlay.text_command_taken(focused, command, &mut self.requests))
+        self.overlays_mounted
+            .open_overlays_of_views_that_may_hold(&self.tree, &self.focus, focused)
+            .into_iter()
+            .rev()
+            .any(|overlay| overlay.text_command_taken(focused, command, &mut self.requests))
             || self
                 .tree
                 .text_command_taken(focused, command, &mut self.requests)
@@ -292,7 +290,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn route_platform_event(&mut self, event: &HostEvent) -> bool {
         [
-            self.focused_text_input_leaf_of_overlay_of_views(),
+            self.focused_leaf_of_overlay_of_views(self.focus.focused())
+                .filter(|(leaf, _)| leaf.text_input_content_type().is_some()),
             self.tree_leaf_for_text_input(),
         ]
         .into_iter()
@@ -426,13 +425,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.tree
             .overlay_text_input_leaf()
             .map(|(_, leaf, place)| (leaf, place))
-            .or_else(|| self.focused_text_input_leaf_of_overlay_of_views())
+            .or_else(|| {
+                self.focused_leaf_of_uncovered_overlay_of_views(self.focus.focused())
+                    .filter(|(leaf, _)| leaf.text_input_content_type().is_some())
+            })
             .or_else(|| self.tree_leaf_for_text_input())
-    }
-
-    fn focused_text_input_leaf_of_overlay_of_views(&self) -> Option<(Rc<dyn Leaf<A>>, Point)> {
-        self.focused_leaf_of_overlay_of_views(self.focus.focused())
-            .filter(|(leaf, _)| leaf.text_input_content_type().is_some())
     }
 
     fn tree_leaf_for_text_input(&self) -> Option<(Rc<dyn Leaf<A>>, Point)> {

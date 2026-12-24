@@ -2,7 +2,7 @@ use host_contract::{HostEvent, HostEventKind};
 
 use crate::describing::ControlDescriptions;
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::node::KeyboardAndWindowFocus;
+use crate::view_tree::node::{KeyboardAndWindowFocus, Node};
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) const fn follow_window_focus(&mut self, event: &HostEvent) {
@@ -26,18 +26,19 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         descriptions
     }
 
-    pub(super) fn describe_open_overlay_of_views(&self) -> Option<ControlDescriptions> {
-        let overlay = self.open_overlay_of_views()?;
-        let mut descriptions = ControlDescriptions::default();
-        overlay.describe(None, self.keyboard_and_window_focus(), &mut descriptions);
-        Some(descriptions)
+    pub(super) fn describe_topmost_overlay_of_views(&self) -> Option<ControlDescriptions> {
+        let topmost = self.open_overlays_of_views().pop()?;
+        Some(self.describe_views_of_overlay(topmost))
     }
 
-    pub(super) fn describe_open_overlay_at(&self, path: u64) -> ControlDescriptions {
+    pub(super) fn describe_open_overlay_at(&self, path: u64) -> Option<ControlDescriptions> {
+        let open = self.tree.open_overlay_at(path)?;
+        Some(self.describe_views_of_overlay(open))
+    }
+
+    fn describe_views_of_overlay(&self, overlay: &Node<A>) -> ControlDescriptions {
         let mut descriptions = ControlDescriptions::default();
-        self.tree.visit_open_overlay_at(path, &mut |open| {
-            open.describe(None, self.keyboard_and_window_focus(), &mut descriptions);
-        });
+        overlay.describe(None, self.keyboard_and_window_focus(), &mut descriptions);
         descriptions
     }
 }

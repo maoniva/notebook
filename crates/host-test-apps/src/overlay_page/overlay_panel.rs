@@ -10,10 +10,13 @@ use reactive_values::Reactive;
 
 use crate::animation_page::offset_across;
 use crate::controls_app::ControlsAction;
-use crate::menu_page::{LABEL, WHOLE_AREA};
+use crate::dialog_page::opening_rename_dialog;
+use crate::menu_page::{
+    LABEL, MenuPlace, WHOLE_AREA, menu_opened_by_key, opening_fruit_menu, page_button,
+};
 use crate::overlay_page::{
-    OVERLAY_LINE_HEIGHT, OVERLAY_LINES, OVERLAY_PANEL, OverlayAction, OverlayButton,
-    OverlayPanelContents,
+    FruitValues, OVERLAY_DIALOG_BUTTON, OVERLAY_LINE_HEIGHT, OVERLAY_LINES, OVERLAY_MENU_BUTTON,
+    OVERLAY_PANEL, OverlayAction, OverlayButton, OverlayPanelContents,
 };
 
 const OVERLAY_LINE_NAMES: [&str; OVERLAY_LINES as usize] = [
@@ -162,20 +165,48 @@ fn close_button_and_field(contents: OverlayPanelContents) -> View<ControlsAction
     let close = overlay_button("close button", "Close", OverlayAction::Close);
     match contents {
         OverlayPanelContents::WithoutField => close,
-        OverlayPanelContents::WithField => row((close, overlay_field())).style(Style {
-            gap: 8.0,
-            align_children: Alignment::Start,
-            ..Style::ROW
-        }),
+        OverlayPanelContents::WithField | OverlayPanelContents::WithFieldMenuAndDialog => {
+            row((close, overlay_field())).style(Style {
+                gap: 8.0,
+                align_children: Alignment::Start,
+                ..Style::ROW
+            })
+        }
     }
 }
 
-/// What the panel holds, how far its scroll view has scrolled and the goal of its handle's place.
+fn overlay_opener(name: &'static str, label: &'static str, place: Rect) -> View<ControlsAction> {
+    page_button(name, label, place).style(overlay_button_style(place.size))
+}
+
+fn menu_and_dialog_buttons(fruit: FruitValues) -> View<ControlsAction> {
+    row((
+        opening_fruit_menu(
+            overlay_opener("overlay menu button", "Fruit", OVERLAY_MENU_BUTTON),
+            fruit.menu,
+            MenuPlace::InOverlay,
+            "Fruit",
+        )
+        .on_key(|key| menu_opened_by_key(MenuPlace::InOverlay, key)),
+        opening_rename_dialog(
+            overlay_opener("overlay rename button", "Rename…", OVERLAY_DIALOG_BUTTON),
+            fruit.dialog,
+        ),
+    ))
+    .style(Style {
+        gap: 8.0,
+        ..Style::ROW
+    })
+}
+
+/// What the panel holds, how far its scroll view has scrolled, the goal of its handle's place, and what its menu and
+/// its dialog show and change.
 #[derive(Clone, Copy)]
 pub struct OverlayViewsValues {
     pub contents: OverlayPanelContents,
     pub scrolled: Reactive<f64>,
     pub handle_goal: Reactive<Goal>,
+    pub fruit: FruitValues,
 }
 
 /// The overlay page's overlay: its panel of views.
@@ -184,7 +215,14 @@ pub fn views_overlay(values: OverlayViewsValues) -> View<ControlsAction> {
         contents,
         scrolled,
         handle_goal,
+        fruit,
     } = values;
+    let last_row = match contents {
+        OverlayPanelContents::WithoutField | OverlayPanelContents::WithField => {
+            dragged_handle(handle_goal)
+        }
+        OverlayPanelContents::WithFieldMenuAndDialog => menu_and_dialog_buttons(fruit),
+    };
     let panel = column((
         row((
             followed_while_hovered(
@@ -210,7 +248,7 @@ pub fn views_overlay(values: OverlayViewsValues) -> View<ControlsAction> {
         }),
         scrolled_lines(scrolled),
         close_button_and_field(contents),
-        dragged_handle(handle_goal),
+        last_row,
     ))
     .named("overlay panel")
     .style(Style {

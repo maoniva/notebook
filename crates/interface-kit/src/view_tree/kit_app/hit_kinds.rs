@@ -16,9 +16,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn topmost_answer<T>(&self, ask: impl Fn(&Node<A>) -> Option<T>) -> Option<T> {
+        let mut topmost = None;
         self.tree
-            .topmost_open_overlay()
-            .and_then(&ask)
-            .or_else(|| ask(&self.tree))
+            .visit_open_overlays(&mut |open| topmost = ask(open).or_else(|| topmost.take()));
+        topmost.or_else(|| ask(&self.tree))
     }
 }

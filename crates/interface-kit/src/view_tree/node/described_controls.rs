@@ -68,6 +68,7 @@ impl<A: Clone + 'static> Node<A> {
         }
         for open in self.overlays.iter().filter_map(NodeOverlay::open) {
             open.visit_described_controls(visit)?;
+            open.visit_controls_described_in_overlays(visit)?;
         }
         ControlFlow::Continue(())
     }

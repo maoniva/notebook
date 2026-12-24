@@ -21,7 +21,9 @@ use crate::list_page::{ListPageRow, ListPageRowAction, list_page, list_page_rows
 use crate::menu_page::{MenuPageValues, OpenMenu, chosen_words, menu_page};
 mod applying_overlay_pages;
 
-use crate::overlay_page::{OverlayAction, OverlayPageModel, OverlayPageValues, overlay_page};
+use crate::overlay_page::{
+    FruitValues, OverlayAction, OverlayPageModel, OverlayPageValues, overlay_page,
+};
 use crate::store_page::store_page;
 use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
 use applying_overlay_pages::apply_to_overlay_pages;
@@ -192,6 +194,17 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
     }
 }
 
+fn stamp_menu(model: &ControlsModel, values: MenuPageValues) {
+    values.open.set(model.open_menu);
+    values.chosen.set(chosen_words(model.chosen));
+    values.area_height.set(model.area_height);
+}
+
+fn stamp_dialog(model: &ControlsModel, values: DialogPageValues) {
+    values.name.set(model.fruit_name.clone());
+    values.asking.set(model.asking);
+}
+
 fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
     match model.page {
         ControlsPage::Views => values.pressed.set(model.pressed),
@@ -207,15 +220,8 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
             values.form_open.set(model.form_open);
             values.form_done_words.set(model.form_done_words.clone());
         }
-        ControlsPage::Menu => {
-            values.menu.open.set(model.open_menu);
-            values.menu.chosen.set(chosen_words(model.chosen));
-            values.menu.area_height.set(model.area_height);
-        }
-        ControlsPage::Dialog => {
-            values.dialog.name.set(model.fruit_name.clone());
-            values.dialog.asking.set(model.asking);
-        }
+        ControlsPage::Menu => stamp_menu(model, values.menu),
+        ControlsPage::Dialog => stamp_dialog(model, values.dialog),
         ControlsPage::Calendar => {
             values.calendar.day.set(model.day);
             values.calendar.open.set(model.calendar_open);
@@ -223,6 +229,8 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
         ControlsPage::Bar => values.bar.stamp(model.bar),
         ControlsPage::Overlay => {
             values.overlay.stamp(&model.overlay);
+            stamp_menu(model, values.menu);
+            stamp_dialog(model, values.dialog);
             values.marked_row.set(model.marked_row);
         }
         ControlsPage::Form => values.form.stamp(&model.form),
@@ -300,7 +308,15 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
         ControlsPage::Dialog => dialog_page(values.dialog),
         ControlsPage::Calendar => calendar_page(values.calendar),
         ControlsPage::Bar => bar_page(values.bar),
-        ControlsPage::Overlay => overlay_page(values.overlay, values.rows, values.marked_row),
+        ControlsPage::Overlay => overlay_page(
+            values.overlay,
+            FruitValues {
+                menu: values.menu,
+                dialog: values.dialog,
+            },
+            values.rows,
+            values.marked_row,
+        ),
         ControlsPage::Form => form_page(values.form),
     }
 }

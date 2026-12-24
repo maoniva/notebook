@@ -4,54 +4,77 @@ use crate::describing::ControlId;
 use crate::keyboard_focus::KeyboardFocus;
 use crate::view_tree::node::Node;
 
-/// Which overlays the last layout mounted, so that a walk of the views looks for one only when there is one.
+/// How many overlays the last layout mounted, so that a walk of the views looks for one only when there is one.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct OverlaysMounted {
-    any: bool,
-    any_of_views: bool,
+    of_one_leaf: usize,
+    of_views: usize,
 }
 
 impl OverlaysMounted {
     /// Adds `overlay` to the mounted ones.
     pub const fn add_mounted<A: Clone + 'static>(&mut self, overlay: &Node<A>) {
-        self.any = true;
-        self.any_of_views |= !overlay.is_one_leaf();
+        if overlay.is_one_leaf() {
+            self.of_one_leaf += 1;
+        } else {
+            self.of_views += 1;
+        }
     }
 
     /// Whether an overlay made of views is mounted, rather than only ones of one leaf.
     pub const fn has_overlay_of_views(self) -> bool {
-        self.any_of_views
+        self.of_views > 0
     }
 
-    /// The open overlay of views in `tree`, looked for only when one was mounted at the last layout.
-    pub fn open_overlay_of_views<A: Clone + 'static>(self, tree: &Node<A>) -> Option<&Node<A>> {
-        if self.any_of_views {
-            tree.open_overlay_of_views()
+    /// Whether the topmost open overlay of `tree` is one leaf, which lies over every overlay of views.
+    pub fn one_leaf_is_topmost<A: Clone + 'static>(self, tree: &Node<A>) -> bool {
+        self.of_one_leaf > 0 && tree.open_overlay_leaf().is_some()
+    }
+
+    /// The paths of the open overlays of views in `tree` that lie under the overlay of views at `path`, the lowest
+    /// first.
+    pub fn paths_of_overlays_of_views_under<A: Clone + 'static>(
+        self,
+        tree: &Node<A>,
+        path: u64,
+    ) -> Vec<u64> {
+        if self.of_views > 1 {
+            tree.paths_of_overlays_of_views_under(path)
         } else {
-            None
+            Vec::new()
         }
     }
 
-    /// The open overlay of views in `tree` when the control `focused` may be in it, which spares looking through its
-    /// views while the focus is on the main control or the one focused at start.
-    pub fn open_overlay_of_views_that_may_hold<'tree, A: Clone + 'static>(
+    /// The open overlays of views in `tree`, the topmost last, looked for only when one was mounted at the last layout.
+    pub fn open_overlays_of_views<A: Clone + 'static>(self, tree: &Node<A>) -> Vec<&Node<A>> {
+        if self.has_overlay_of_views() {
+            tree.open_overlays_of_views()
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// The open overlays of views in `tree`, the topmost last, when the control `focused` may be in one, which spares
+    /// looking through their views while the focus is on the main control or the one focused at start.
+    pub fn open_overlays_of_views_that_may_hold<'tree, A: Clone + 'static>(
         self,
         tree: &'tree Node<A>,
         focus: &KeyboardFocus,
         focused: ControlId,
-    ) -> Option<&'tree Node<A>> {
+    ) -> Vec<&'tree Node<A>> {
         if focus.may_be_in_an_overlay(focused) {
-            self.open_overlay_of_views(tree)
+            self.open_overlays_of_views(tree)
         } else {
-            None
+            Vec::new()
         }
     }
 
-    /// The views of `tree` that take a pointer or a scroll at `point`: the open overlay of views' when one of its views
-    /// lies there, and the tree's otherwise.
+    /// The views of `tree` that take a pointer or a scroll at `point`: those of the topmost open overlay of views that
+    /// has a view there, and the tree's otherwise.
     pub fn views_at<A: Clone + 'static>(self, tree: &Node<A>, point: Point) -> &Node<A> {
-        self.open_overlay_of_views(tree)
-            .filter(|overlay| overlay.has_view_at(point))
+        self.open_overlays_of_views(tree)
+            .into_iter()
+            .rfind(|overlay| overlay.has_view_at(point))
             .unwrap_or(tree)
     }
 
@@ -62,7 +85,7 @@ impl OverlaysMounted {
         visit: &mut impl FnMut(&Node<A>),
     ) {
         visit(tree);
-        if self.any {
+        if self.of_one_leaf + self.of_views > 0 {
             tree.visit_open_overlays(visit);
         }
     }
@@ -74,7 +97,7 @@ impl OverlaysMounted {
         visit: &mut impl FnMut(&Node<A>),
     ) {
         visit(tree);
-        if self.any {
+        if self.of_one_leaf + self.of_views > 0 {
             tree.visit_mounted_overlays(visit);
         }
     }

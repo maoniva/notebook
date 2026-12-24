@@ -9,10 +9,10 @@ use crate::view_tree::node::{Mounting, ParentPlace, compute_layout};
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn lay_out(&mut self, area: Size, scale: f32) {
-        let overlay_with_focus = self.overlay_with_focus();
+        let overlay_with_focus = self.overlay_with_focus_and_those_under_it();
         time_part(LAYOUT, || self.untimed_lay_out(area, scale));
         if let Some(overlay) = overlay_with_focus {
-            self.give_focus_back_once_closed(overlay);
+            self.give_focus_back_once_closed(&overlay);
         }
         self.note_focus_way_into_overlays();
     }
@@ -50,9 +50,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         self.tree.read_layout(&mut self.layouts, &place);
         self.overlays_mounted = OverlaysMounted::default();
-        for overlay in self.tree.overlays_mut() {
+        self.tree.visit_mounted_overlays_mut(&mut |overlay| {
             overlay.lay_out_overlay(&mut self.layouts, area, place.clone());
             self.overlays_mounted.add_mounted(overlay);
-        }
+        });
     }
 }

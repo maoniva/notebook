@@ -10,6 +10,7 @@ use reactive_values::{Reactive, Readable, derived};
 
 use crate::controls_app::ControlsAction;
 use crate::list_page::PAPER;
+use crate::overlay_page::OVERLAY_MENU_BUTTON;
 
 /// Where the menu page's menu button lies.
 pub const MENU_BUTTON: Rect = Rect::new(Point::new(20.0, 20.0), Size::new(120.0, 28.0));
@@ -26,6 +27,8 @@ pub enum MenuPlace {
     Fruit,
     /// The menu of the button labelled "Low Fruit".
     LowFruit,
+    /// The menu of the button labelled "Fruit" inside the overlay page's overlay.
+    InOverlay,
     /// The context menu at a point of the app area.
     Point(Point),
 }
@@ -164,6 +167,7 @@ fn fruit_menu(props: MenuProps) -> View<ControlsAction> {
                 MenuFrom::Control(low_menu_button(area_height.get())),
                 "Low Fruit",
             ),
+            MenuPlace::InOverlay => (MenuFrom::Control(OVERLAY_MENU_BUTTON), "Fruit"),
             MenuPlace::Point(point) => (MenuFrom::Point(point), "Fruit"),
         };
         MenuShown {
@@ -189,6 +193,7 @@ fn opens(place: MenuPlace) -> fn(&Option<OpenMenu>) -> bool {
     match place {
         MenuPlace::Fruit => |open| open.is_some_and(|open| open.place == MenuPlace::Fruit),
         MenuPlace::LowFruit => |open| open.is_some_and(|open| open.place == MenuPlace::LowFruit),
+        MenuPlace::InOverlay => |open| open.is_some_and(|open| open.place == MenuPlace::InOverlay),
         MenuPlace::Point(_) => {
             |open| open.is_some_and(|open| matches!(open.place, MenuPlace::Point(_)))
         }
@@ -200,6 +205,9 @@ fn expanded_while(place: MenuPlace) -> fn(&Option<OpenMenu>) -> ControlStates {
         MenuPlace::LowFruit => |open| {
             ControlStates::NONE.with_if(ControlState::Expanded, opens(MenuPlace::LowFruit)(open))
         },
+        MenuPlace::InOverlay => |open| {
+            ControlStates::NONE.with_if(ControlState::Expanded, opens(MenuPlace::InOverlay)(open))
+        },
         MenuPlace::Fruit | MenuPlace::Point(_) => |open| {
             let fruit = opens(MenuPlace::Fruit)(open)
                 || opens(MenuPlace::Point(Point::new(0.0, 0.0)))(open);
@@ -208,14 +216,15 @@ fn expanded_while(place: MenuPlace) -> fn(&Option<OpenMenu>) -> ControlStates {
     }
 }
 
-fn menu_button(
+/// `button` as the menu button labelled `label` that opens the menu of fruit at `place`.
+pub fn opening_fruit_menu(
+    button: View<ControlsAction>,
     values: MenuPageValues,
     place: MenuPlace,
-    name: &'static str,
     label: &'static str,
 ) -> View<ControlsAction> {
     let open = values.open;
-    page_button(name, label, MENU_BUTTON)
+    button
         .describe(Role::MenuButton, label)
         .describe_states_from(open, expanded_while(place))
         .on_press(ControlsAction::MenuOpened(OpenMenu {
@@ -230,9 +239,19 @@ fn menu_button(
         )
 }
 
-fn key_opens_menu(key: &KeyEvent) -> Option<ControlsAction> {
+fn menu_button(
+    values: MenuPageValues,
+    place: MenuPlace,
+    name: &'static str,
+    label: &'static str,
+) -> View<ControlsAction> {
+    opening_fruit_menu(page_button(name, label, MENU_BUTTON), values, place, label)
+}
+
+/// The action that opens the menu at `place` by `key`, when it is one that opens a menu.
+pub fn menu_opened_by_key(place: MenuPlace, key: &KeyEvent) -> Option<ControlsAction> {
     opens_menu(key).then_some(ControlsAction::MenuOpened(OpenMenu {
-        place: MenuPlace::Fruit,
+        place,
         by_key: true,
     }))
 }
@@ -262,7 +281,7 @@ pub fn menu_page(values: MenuPageValues) -> View<ControlsAction> {
     .named("menu page")
     .style(WHOLE_AREA)
     .draw(fill_paper)
-    .on_key(key_opens_menu)
+    .on_key(|key| menu_opened_by_key(MenuPlace::Fruit, key))
     .on_secondary_press(|point| {
         ControlsAction::MenuOpened(OpenMenu {
             place: MenuPlace::Point(point),
