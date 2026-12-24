@@ -213,6 +213,13 @@ pub fn press_control_tab(app: &mut KitApp<Model, Values, Logged>, millis: u64) -
     ))
 }
 
+pub fn press_shift_tab(app: &mut KitApp<Model, Values, Logged>, millis: u64) -> EventOutcome {
+    app.handle_event(at(
+        millis,
+        HostEventKind::Key(key_event(tab(), Modifiers::NONE.with(ModifierKey::Shift))),
+    ))
+}
+
 pub fn focused(app: &KitApp<Model, Values, Logged>) -> Vec<ControlId> {
     app.control_descriptions()
         .as_slice()

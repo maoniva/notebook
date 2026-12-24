@@ -61,6 +61,7 @@ mod pointer_following;
 mod scrolled_list;
 mod scrolled_views;
 mod scrolling_to_focus;
+mod scrolling_to_focus_by_cause;
 mod side_panels_under_test;
 mod sidebar_swipe;
 mod sidebars;

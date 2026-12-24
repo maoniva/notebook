@@ -1,4 +1,4 @@
-use geometry::{Point, Rect};
+use geometry::{Point, Rect, Size, pixels_from_f64};
 use host_contract::{
     HostEvent, HostEventKind, HostRequest, HostTime, ScrollAxis, ScrollBar, Scroller,
     ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
@@ -94,6 +94,26 @@ pub struct KitScrollerPlace {
     pub line_length: f32,
 }
 
+/// How far a scroll view's content is scrolled, and the farthest it can be.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ScrolledRange {
+    axis: ScrollAxis,
+    offset: f64,
+    farthest_offset: f64,
+}
+
+impl ScrolledRange {
+    /// What `rect`, which lies in the content as it is scrolled now, covers over every offset the content can have.
+    pub fn sweep(self, rect: Rect) -> Rect {
+        let to_farthest = pixels_from_f64(self.offset - self.farthest_offset);
+        let swept = self.axis.move_along(pixels_from_f64(self.farthest_offset));
+        Rect::new(
+            rect.origin.moved_by(self.axis.move_along(to_farthest)),
+            Size::new(rect.size.width + swept.x, rect.size.height + swept.y),
+        )
+    }
+}
+
 /// What a kit scroller did with an event.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct KitScrollerResponse {
@@ -176,8 +196,12 @@ impl KitScroller {
         self.place.is_some()
     }
 
-    pub(crate) fn farthest_offset_where_placed(&self) -> Option<f64> {
-        self.is_placed().then(|| self.farthest_offset())
+    pub(crate) fn scrolled_range(&self, region: Size, content_length: f64) -> ScrolledRange {
+        ScrolledRange {
+            axis: self.axis,
+            offset: self.offset,
+            farthest_offset: self.farthest_offset_in(region, content_length),
+        }
     }
 
     /// Moves it to `offset`, applied as `moved` says. A [`ScrollerMove::KeepMotion`] carries a drag or a momentum
@@ -359,14 +383,18 @@ impl KitScroller {
 
     fn farthest_offset(&self) -> f64 {
         self.place.map_or(0.0, |place| {
-            let length = self.axis.of_size(place.region.size);
-            let farthest = (place.content_length - f64::from(length)).max(0.0);
-            if self.makes_momentum() {
-                farthest.floor()
-            } else {
-                farthest
-            }
+            self.farthest_offset_in(place.region.size, place.content_length)
         })
+    }
+
+    fn farthest_offset_in(&self, region: Size, content_length: f64) -> f64 {
+        let length = self.axis.of_size(region);
+        let farthest = (content_length - f64::from(length)).max(0.0);
+        if self.makes_momentum() {
+            farthest.floor()
+        } else {
+            farthest
+        }
     }
 
     const fn stop(&mut self) {

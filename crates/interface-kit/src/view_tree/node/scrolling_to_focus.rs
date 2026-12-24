@@ -1,7 +1,7 @@
-use geometry::{Point, Rect, Size, pixels_from_f64};
+use geometry::{Rect, pixels_from_f64};
 use host_contract::ScrollAxis;
 
-use crate::describing::{ControlId, clipped_to, moved_to_place};
+use crate::describing::{ControlId, clipped_to, has_area, moved_to_place};
 use crate::kit_scroller::axis::AlongAxis;
 use crate::view_tree::node::Node;
 use crate::view_tree::node::scrolling::NodeScroller;
@@ -88,35 +88,15 @@ impl NodeScroller {
     }
 }
 
-/// The sight of a view that nothing around it cuts off.
-pub const UNLIMITED_SIGHT: Rect = Rect::new(
-    Point::new(-f32::MAX / 2.0, -f32::MAX / 2.0),
-    Size::new(f32::MAX, f32::MAX),
-);
-
-const fn unlimited_along(axis: ScrollAxis, sight: Rect) -> Rect {
-    match axis {
-        ScrollAxis::Horizontal => Rect::new(
-            Point::new(UNLIMITED_SIGHT.origin.x, sight.origin.y),
-            Size::new(UNLIMITED_SIGHT.size.width, sight.size.height),
-        ),
-        ScrollAxis::Vertical => Rect::new(
-            Point::new(sight.origin.x, UNLIMITED_SIGHT.origin.y),
-            Size::new(sight.size.width, UNLIMITED_SIGHT.size.height),
-        ),
-    }
-}
-
 impl<A: Clone + 'static> Node<A> {
     /// Scrolls each scroll view around `control` inside this view, the innermost first, by the least that shows the
     /// whole control, or its start where it is longer than the scroll view, and to the content's start for the first
     /// of its `stops` where that shows it whole. One that an outer scroll view cuts away wholly moves only once it is
     /// laid out again where the outer one shows it, so the caller lays out and asks again until nothing moves. A scroll
-    /// view that another clipping view cuts off in part shows the control in the part of it left in `sight`.
+    /// view that another clipping view cuts off in part shows the control in the part of it left in sight, and one cut off wholly stays as it is.
     pub fn scroll_to_control(
         &self,
         control: ControlId,
-        sight: Rect,
         stops: &dyn Fn() -> Vec<ControlId>,
     ) -> Option<ScrolledTo> {
         if self.is_hidden() || (!self.holds.focusable_views && self.row_key.is_none()) {
@@ -129,29 +109,26 @@ impl<A: Clone + 'static> Node<A> {
                 moved: false,
             });
         }
-        let sight = if self.clips_children() {
-            clipped_to(self.rect, sight)
-        } else {
-            sight
+        let mut inside =
+            (self.children.iter()).find_map(|child| child.scroll_to_control(control, stops))?;
+        if !self.clips_children() {
+            return Some(inside);
+        }
+        let Some(scroller) =
+            (self.scroller.as_ref()).filter(|scroller| has_area(scroller.in_sight()))
+        else {
+            inside.rect = clipped_to(inside.rect, self.rect);
+            return Some(inside);
         };
-        let sight_inside = (self.scroller.as_ref())
-            .map_or(sight, |scroller| unlimited_along(scroller.axis(), sight));
-        let inside = (self.children.iter())
-            .find_map(|child| child.scroll_to_control(control, sight_inside, stops))?;
-        let Some(scroller) = &self.scroller else {
-            return Some(ScrolledTo {
-                rect: clipped_to(inside.rect, sight),
-                ..inside
-            });
-        };
+        let in_sight = scroller.in_sight();
         let is_first_stop = || {
             (stops().into_iter())
                 .find(|stop| (self.children.iter()).any(|child| child.holds_control_inside(*stop)))
                 .is_some_and(|first| first == control)
         };
         let region = (self.list.as_ref())
-            .and_then(|list| list.rect_between_rooms(self.rect).overlap(sight))
-            .unwrap_or(sight);
+            .and_then(|list| list.rect_between_rooms(self.rect).overlap(in_sight))
+            .unwrap_or(in_sight);
         let scrolled_here = scroller.scroll_to(inside.rect, region, is_first_stop);
         if scrolled_here.moved
             && let Some(list) = &self.list

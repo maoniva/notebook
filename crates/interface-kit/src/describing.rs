@@ -1,7 +1,6 @@
-use geometry::{Point, Rect, Size, pixels_from_f64};
-use host_contract::ScrollAxis;
+use geometry::{Point, Rect, Size};
 
-use crate::kit_scroller::axis::AlongAxis;
+use crate::kit_scroller::ScrolledRange;
 
 /// One control, or one part of one, as a person would name it.
 #[derive(Clone, Debug, PartialEq)]
@@ -250,7 +249,7 @@ impl ControlDescriptions {
         {
             description.rect = clipped_to(description.rect, region);
             if let Some(range) = scrolled.filter(|_| has_area(*at_any_offset)) {
-                *at_any_offset = range.swept_by(*at_any_offset);
+                *at_any_offset = range.sweep(*at_any_offset);
             }
             *at_any_offset = clipped_to(*at_any_offset, region);
         }
@@ -366,25 +365,6 @@ pub fn clipped_to(rect: Rect, region: Rect) -> Rect {
     Rect::new(start, Size::new(end.x - start.x, end.y - start.y))
 }
 
-fn has_area(rect: Rect) -> bool {
+pub fn has_area(rect: Rect) -> bool {
     rect.size.width > 0.0 && rect.size.height > 0.0
-}
-
-/// How far a scroll view's content is scrolled, of how far it can be.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ScrolledRange {
-    pub axis: ScrollAxis,
-    pub offset: f64,
-    pub farthest_offset: f64,
-}
-
-impl ScrolledRange {
-    fn swept_by(self, rect: Rect) -> Rect {
-        let to_farthest = pixels_from_f64(self.offset - self.farthest_offset);
-        let swept = self.axis.move_along(pixels_from_f64(self.farthest_offset));
-        Rect::new(
-            rect.origin.moved_by(self.axis.move_along(to_farthest)),
-            Size::new(rect.size.width + swept.x, rect.size.height + swept.y),
-        )
-    }
 }

@@ -960,8 +960,9 @@ it, a list and a bar too, scrolls by the least that shows the whole control, or 
 scroll view, by whole pixels and at once, as a `Jump` of the host's scroller where the host owns it. For the first stop
 of its content a scroll view goes back to its start where that shows the control whole, so the room and the words above
 it show too. Of two scroll views, one inside the other, each scrolls as far as it needs. One that another clipping view
-cuts off in part shows the control in the part left in sight, and a list keeps it clear of its rooms, as it does a row it
-reveals. A control already wholly in view there scrolls nothing.
+or the app area's edge cuts off in part shows the control in the part left in sight, which the layout works out as if
+every scroll view around it could scroll without end, so what is a stop and where it scrolls to depend on no offset. One
+cut off wholly stays as it is, and a list keeps the control clear of its rooms, as it does a row it reveals. A control already wholly in view there scrolls nothing.
 
 Neither does any event of the pointer or of a scroll, the host's scroller's included, whatever it focuses, such as the
 opener of an overlay a press shut or the control an overlay a press opened starts on. The event in which the app asked

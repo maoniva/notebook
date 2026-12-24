@@ -1,26 +1,22 @@
 use geometry::{Point, Rect};
-use host_contract::{
-    App, Haptics, HostEventKind, Key, NamedKey, PointerPhase, ScrollAxis, ScrollBar,
-    ScrollerMotion, ScrollerName,
-};
+use host_contract::{App, Haptics, Key, NamedKey, ScrollAxis, ScrollBar, ScrollerName};
 use interface_kit::{
     ControlId, ControlSizes, Direction, FocusCause, FocusRequest, KitApp, Length, ListLook,
     ListRows, OverlayOfViews, Placing, Role, ScrollViewOptions, Style, TextFieldEvents,
-    TextFieldLook, TextFieldShape, View, column, leaf, list, row, scroll_view, shown_when,
-    text_field,
+    TextFieldLook, TextFieldShape, View, column, leaf, list, row, scroll_view, text_field,
 };
 use reactive_values::Reactive;
 
 use crate::scrolled_views::wheel_lines_at;
-use crate::support::{NoProps, WHOLE_AREA, click, mouse, mouse_at};
+use crate::support::{NoProps, WHOLE_AREA, click};
 use crate::view_tree::logged_app::{
-    BUTTON, Logged, Model, Values, described_button, focused, letter, place_of, press_key, started,
-    tab,
+    BUTTON, Logged, Model, Values, described_button, focused, place_of, press_key, press_shift_tab,
+    started, tab,
 };
 use crate::view_tree::{at, frame_at, rect, sized};
-use crate::views_follower::{ViewsFollower, ask_for_focus, give_follower_a_focus_request};
+use crate::views_follower::{ViewsFollower, ask_for_focus};
 
-type TestApp = KitApp<Model, Values, Logged>;
+pub type TestApp = KitApp<Model, Values, Logged>;
 
 const fn scrolling(name: &'static str, axis: ScrollAxis) -> ScrollViewOptions {
     ScrollViewOptions {
@@ -31,7 +27,7 @@ const fn scrolling(name: &'static str, axis: ScrollAxis) -> ScrollViewOptions {
     }
 }
 
-fn scrolled_down(name: &'static str, height: f32, content: View<Logged>) -> View<Logged> {
+pub fn scrolled_down(name: &'static str, height: f32, content: View<Logged>) -> View<Logged> {
     scroll_view(scrolling(name, ScrollAxis::Vertical), content)
         .named(name)
         .style(Style {
@@ -40,18 +36,18 @@ fn scrolled_down(name: &'static str, height: f32, content: View<Logged>) -> View
         })
 }
 
-fn button_named(name: &'static str) -> View<Logged> {
+pub fn button_named(name: &'static str) -> View<Logged> {
     described_button(name, name, BUTTON)
 }
 
-fn room(height: f32) -> View<Logged> {
+pub fn room(height: f32) -> View<Logged> {
     column(()).style(Style {
         shrink: 0.0,
         ..sized(10.0, height)
     })
 }
 
-const fn control_named(name: &'static str) -> ControlId {
+pub const fn control_named(name: &'static str) -> ControlId {
     ControlId::new(name, 0)
 }
 
@@ -408,6 +404,79 @@ fn a_control_in_a_scroll_view_whose_end_another_view_cuts_off_is_a_stop_shown_cl
     );
 }
 
+fn cut_off_scroll_view_inside_another(_: &Values) -> View<Logged> {
+    column((scrolled_down(
+        "outer",
+        100.0,
+        column((
+            button_named("top"),
+            room(200.0),
+            column((scrolled_down(
+                "inner",
+                100.0,
+                column((
+                    button_named("inner first"),
+                    room(150.0),
+                    button_named("inner last"),
+                )),
+            ),))
+            .style(Style {
+                shrink: 0.0,
+                ..sized(100.0, 80.0)
+            })
+            .clips(),
+            room(150.0),
+            button_named("bottom"),
+        )),
+    ),))
+}
+
+#[test]
+fn the_controls_of_a_cut_off_scroll_view_scrolled_out_of_another_are_stops_both_ways() {
+    let mut forward = started(cut_off_scroll_view_inside_another, Haptics::NotPlayed);
+    let mut backward = started(cut_off_scroll_view_inside_another, Haptics::NotPlayed);
+
+    let visited_forward =
+        [10, 20, 30, 40].map(|millis| press_and_find(&mut forward, millis, tab()).0);
+    let visited_backward = [10, 20, 30, 40].map(|millis| {
+        press_shift_tab(&mut backward, millis);
+        let control = focused(&backward)[0];
+        (control.control, place_of(&backward, control))
+    });
+
+    assert_eq!(
+        visited_forward,
+        ["top", "inner first", "inner last", "bottom"]
+    );
+    assert_eq!(
+        visited_backward,
+        [
+            ("bottom", rect(0.0, 80.0, 60.0, 20.0)),
+            ("inner last", rect(0.0, 0.0, 60.0, 20.0)),
+            ("inner first", rect(0.0, 0.0, 60.0, 20.0)),
+            ("top", rect(0.0, 0.0, 60.0, 20.0)),
+        ]
+    );
+}
+
+fn scroll_view_past_the_app_area(_: &Values) -> View<Logged> {
+    column((scrolled_down(
+        "outer",
+        1000.0,
+        column((room(920.0), button_named("only"))),
+    ),))
+}
+
+#[test]
+fn a_control_past_the_app_area_s_end_is_scrolled_into_the_app_area() {
+    let mut app = started(scroll_view_past_the_app_area, Haptics::NotPlayed);
+
+    assert_eq!(
+        press_and_find(&mut app, 10, tab()),
+        ("only", rect(0.0, 280.0, 60.0, 20.0))
+    );
+}
+
 fn a_button_below_focused_at_start(_: &Values) -> View<Logged> {
     column((scrolled_down(
         "outer",
@@ -426,7 +495,7 @@ fn a_control_focused_at_start_is_scrolled_to() {
     );
 }
 
-fn two_buttons_beside_follower(_: &Values) -> View<Logged> {
+pub fn two_buttons_beside_follower(_: &Values) -> View<Logged> {
     column((
         scrolled_down(
             "outer",
@@ -459,177 +528,6 @@ fn a_control_the_app_moves_the_focus_to_is_scrolled_to() {
     assert_eq!(
         place_of(&app, control_named("last")),
         rect(0.0, 80.0, 60.0, 20.0)
-    );
-}
-
-const LAST_OUT_OF_SIGHT: Rect = rect(0.0, 100.0, 60.0, 0.0);
-const LAST_SCROLLED_TO: Rect = rect(0.0, 80.0, 60.0, 20.0);
-
-const fn focus_on_last_by_the_app() -> FocusRequest {
-    FocusRequest::MoveTo {
-        control: control_named("last"),
-        cause: FocusCause::App,
-    }
-}
-
-fn place_of_last_two_frames_later(app: &mut TestApp, millis: u64) -> Rect {
-    app.draw_frame(frame_at(millis));
-    app.draw_frame(frame_at(millis + 10));
-    assert_eq!(focused(app), [control_named("last")]);
-    place_of(app, control_named("last"))
-}
-
-#[test]
-fn a_scroll_or_a_pointer_event_that_moves_the_focus_scrolls_nothing_to_it() {
-    let moves_of_the_focus = [
-        wheel_lines_at(1.0, 300.0, 250.0),
-        HostEventKind::ScrollerMoved {
-            scroller: ScrollerName("another"),
-            scroller_offset: 10.0,
-            motion: ScrollerMotion::Settled,
-        },
-        HostEventKind::Pointer(mouse(PointerPhase::Down, 300.0, 250.0)),
-        HostEventKind::Pointer(mouse(PointerPhase::Move, 300.0, 250.0)),
-    ];
-    for event in moves_of_the_focus {
-        let mut app = started(two_buttons_beside_follower, Haptics::NotPlayed);
-        give_follower_a_focus_request(focus_on_last_by_the_app());
-        app.handle_event(at(10, event));
-
-        assert_eq!(
-            place_of_last_two_frames_later(&mut app, 20),
-            LAST_OUT_OF_SIGHT
-        );
-    }
-}
-
-fn last_button_below(_: NoProps) -> View<Logged> {
-    column((room(130.0), button_named("last")))
-}
-
-fn button_that_shows_the_last_beside_follower(values: &Values) -> View<Logged> {
-    column((
-        scrolled_down(
-            "outer",
-            100.0,
-            column((
-                button_named("show the last"),
-                shown_when(
-                    values.log.map(|log| !log.is_empty()),
-                    "below",
-                    NoProps,
-                    last_button_below,
-                ),
-            )),
-        ),
-        leaf("views follower", ViewsFollower),
-    ))
-}
-
-#[test]
-fn a_press_scrolls_nothing_to_a_control_it_shows_and_the_app_focuses_for_it() {
-    let mut app = started(
-        button_that_shows_the_last_beside_follower,
-        Haptics::NotPlayed,
-    );
-    give_follower_a_focus_request(focus_on_last_by_the_app());
-    mouse_at(&mut app, 10, PointerPhase::Down, 30.0, 10.0);
-
-    assert_eq!(
-        place_of_last_two_frames_later(&mut app, 20),
-        LAST_OUT_OF_SIGHT
-    );
-}
-
-#[test]
-fn a_key_scrolls_to_a_control_it_shows_though_the_pointer_moves_before_the_next_frame() {
-    let mut app = started(
-        button_that_shows_the_last_beside_follower,
-        Haptics::NotPlayed,
-    );
-    press_key(&mut app, 10, tab());
-    give_follower_a_focus_request(focus_on_last_by_the_app());
-    press_key(&mut app, 20, Key::Named(NamedKey::Enter));
-    let in_the_event = place_of(&app, control_named("last"));
-    mouse_at(&mut app, 21, PointerPhase::Move, 300.0, 250.0);
-
-    assert_eq!(in_the_event, LAST_SCROLLED_TO);
-    assert_eq!(
-        place_of_last_two_frames_later(&mut app, 30),
-        LAST_SCROLLED_TO
-    );
-}
-
-#[test]
-fn a_focus_asked_for_in_one_event_and_moved_in_a_later_one_scrolls_as_the_first_says() {
-    let mut asked_by_the_pointer = started(
-        button_that_shows_the_last_beside_follower,
-        Haptics::NotPlayed,
-    );
-    give_follower_a_focus_request(focus_on_last_by_the_app());
-    mouse_at(
-        &mut asked_by_the_pointer,
-        10,
-        PointerPhase::Move,
-        300.0,
-        250.0,
-    );
-    press_key(&mut asked_by_the_pointer, 11, letter("n"));
-
-    let mut asked_by_the_app = started(
-        button_that_shows_the_last_beside_follower,
-        Haptics::NotPlayed,
-    );
-    ask_for_focus(&mut asked_by_the_app, 10, focus_on_last_by_the_app());
-    mouse_at(&mut asked_by_the_app, 11, PointerPhase::Down, 30.0, 10.0);
-
-    assert_eq!(
-        place_of_last_two_frames_later(&mut asked_by_the_pointer, 20),
-        LAST_OUT_OF_SIGHT
-    );
-    assert_eq!(
-        place_of_last_two_frames_later(&mut asked_by_the_app, 20),
-        LAST_SCROLLED_TO
-    );
-}
-
-fn overlay_with_the_focus_below(_: NoProps) -> View<Logged> {
-    column((scrolled_down(
-        "in the overlay",
-        100.0,
-        column((room(150.0), button_named("last").focused_at_start())),
-    ),))
-    .style(WHOLE_AREA)
-}
-
-fn opener_of_overlay_with_the_focus_below(values: &Values) -> View<Logged> {
-    column((button_named("open").overlay_of_views(
-        values.log.map(|log| !log.is_empty()),
-        "overlay",
-        NoProps,
-        OverlayOfViews {
-            set_up: overlay_with_the_focus_below,
-            close: Logged::Pressed("shut"),
-        },
-    ),))
-}
-
-#[test]
-fn an_overlay_scrolls_to_its_control_focused_at_start_when_a_key_opens_it_and_not_when_a_press_does()
- {
-    let mut by_a_press = started(opener_of_overlay_with_the_focus_below, Haptics::NotPlayed);
-    click(&mut by_a_press, 10, 30.0, 10.0);
-    let mut by_a_key = started(opener_of_overlay_with_the_focus_below, Haptics::NotPlayed);
-    press_key(&mut by_a_key, 10, tab());
-    press_key(&mut by_a_key, 20, Key::Named(NamedKey::Enter));
-
-    assert_eq!(
-        place_of_last_two_frames_later(&mut by_a_press, 30),
-        LAST_OUT_OF_SIGHT
-    );
-    assert_eq!(
-        place_of_last_two_frames_later(&mut by_a_key, 30),
-        LAST_SCROLLED_TO
     );
 }
 

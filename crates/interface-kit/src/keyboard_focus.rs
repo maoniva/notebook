@@ -68,7 +68,7 @@ pub struct KeyboardFocus {
     focused: ControlId,
     shows: bool,
     scroll_to_focus_wanted: bool,
-    scrolls_to_moved_focus: bool,
+    event_scrolls_to_focus: bool,
 }
 
 impl KeyboardFocus {
@@ -81,7 +81,7 @@ impl KeyboardFocus {
             focused: main,
             shows: false,
             scroll_to_focus_wanted: false,
-            scrolls_to_moved_focus: true,
+            event_scrolls_to_focus: true,
         }
     }
 
@@ -179,7 +179,7 @@ impl KeyboardFocus {
     /// A press of the pointer gave `control` the focus, or the app or a key did.
     pub fn move_to(&mut self, control: ControlId, by: FocusCause) {
         if control != self.focused || by == FocusCause::Pointer {
-            self.scroll_to_focus_wanted = self.scrolls_to_moved_focus && by != FocusCause::Pointer;
+            self.scroll_to_focus_wanted = self.event_scrolls_to_focus && by != FocusCause::Pointer;
         }
         self.focused = control;
         match by {
@@ -189,12 +189,12 @@ impl KeyboardFocus {
         }
     }
 
-    pub(crate) const fn scrolls_to_moved_focus(&self) -> bool {
-        self.scrolls_to_moved_focus
+    pub(crate) const fn event_scrolls_to_focus(&self) -> bool {
+        self.event_scrolls_to_focus
     }
 
-    pub(crate) const fn replace_scrolls_to_moved_focus(&mut self, scrolls: bool) -> bool {
-        std::mem::replace(&mut self.scrolls_to_moved_focus, scrolls)
+    pub(crate) const fn set_event_scrolls_to_focus(&mut self, scrolls: bool) {
+        self.event_scrolls_to_focus = scrolls;
     }
 
     pub(crate) const fn scroll_to_focus_wanted(&self) -> bool {

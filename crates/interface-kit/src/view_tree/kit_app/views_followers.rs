@@ -14,7 +14,7 @@ pub struct FocusRequestsHeld {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct FocusRequestTaken {
     request: FocusRequest,
-    scrolls_to_focus: bool,
+    event_scrolls_to_focus: bool,
 }
 
 /// A move of the focus that a leaf that follows the views asked for, kept while no view describes its
@@ -24,7 +24,7 @@ struct FocusRequestTaken {
 pub struct FocusMove {
     control: ControlId,
     cause: FocusCause,
-    scrolls_to_focus: bool,
+    event_scrolls_to_focus: bool,
     taken_in_frame: u64,
 }
 
@@ -47,6 +47,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.tell_each_follower_of_views();
         if self.apply_focus_requests() {
             self.tell_each_follower_of_views();
+            self.take_focus_requests_to_apply_later();
         }
     }
 
@@ -71,10 +72,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .visit_tree_and_open(&self.tree, &mut |views| {
                 views.take_followers_focus_requests(&mut requests);
             });
-        let scrolls_to_focus = self.focus.scrolls_to_moved_focus();
+        let event_scrolls_to_focus = self.focus.event_scrolls_to_focus();
         let taken = requests.into_iter().map(|request| FocusRequestTaken {
             request,
-            scrolls_to_focus,
+            event_scrolls_to_focus,
         });
         self.focus_requests.taken.extend(taken);
     }
@@ -93,7 +94,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) fn take_focus_requests_made_by_actions(&mut self) {
+    pub(super) fn take_focus_requests_to_apply_later(&mut self) {
         let held = self.focus_requests.taken.len();
         self.take_followers_focus_requests();
         if self.focus_requests.taken.len() > held {
@@ -124,7 +125,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let taken_in_frame = self.focus_requests.frames_drawn;
         for FocusRequestTaken {
             request,
-            scrolls_to_focus,
+            event_scrolls_to_focus,
         } in requests
         {
             self.focus_requests.waiting = None;
@@ -133,7 +134,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     let focus_move = FocusMove {
                         control,
                         cause,
-                        scrolls_to_focus,
+                        event_scrolls_to_focus,
                         taken_in_frame,
                     };
                     self.move_focus_or_wait(focus_move, &described);
@@ -142,7 +143,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     }
                 }
                 FocusRequest::BackToStart { cause } => {
-                    self.move_focus_scrolling_to_it(scrolls_to_focus, |focus| {
+                    self.move_focus_as_in_the_event_that_asked(event_scrolls_to_focus, |focus| {
                         focus.go_back_to_start(&described, cause);
                     });
                 }
@@ -157,22 +158,27 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn move_focus_or_wait(&mut self, focus_move: FocusMove, described: &DescribedControls) {
         if self.focus.may_focus(focus_move.control, described) {
-            self.move_focus_scrolling_to_it(focus_move.scrolls_to_focus, |focus| {
-                focus.move_to(focus_move.control, focus_move.cause);
-            });
+            self.move_focus_as_in_the_event_that_asked(
+                focus_move.event_scrolls_to_focus,
+                |focus| {
+                    focus.move_to(focus_move.control, focus_move.cause);
+                },
+            );
         } else if !described.describes(focus_move.control) {
             self.focus_requests.waiting = Some(focus_move);
         }
     }
 
-    fn move_focus_scrolling_to_it(
+    fn move_focus_as_in_the_event_that_asked(
         &mut self,
-        scrolls: bool,
+        event_scrolls_to_focus: bool,
         move_focus: impl FnOnce(&mut KeyboardFocus),
     ) {
-        let scrolls_now = self.focus.replace_scrolls_to_moved_focus(scrolls);
+        let event_now_scrolls = self.focus.event_scrolls_to_focus();
+        self.focus
+            .set_event_scrolls_to_focus(event_scrolls_to_focus);
         move_focus(&mut self.focus);
-        self.focus.replace_scrolls_to_moved_focus(scrolls_now);
+        self.focus.set_event_scrolls_to_focus(event_now_scrolls);
     }
 }
 

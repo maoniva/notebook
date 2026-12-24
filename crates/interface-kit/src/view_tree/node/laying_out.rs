@@ -6,6 +6,8 @@ use reactive_values::{Readable, set_up_in_scope_for_kit};
 use taffy::NodeId;
 
 use crate::animation::Glide;
+use crate::describing::clipped_to;
+use crate::kit_scroller::axis::AlongAxis;
 use crate::view_tree::layer::GroupNumbers;
 
 use crate::view_tree::layer::child_path;
@@ -13,7 +15,8 @@ use crate::view_tree::node::{Layouts, Mounting, Node};
 
 /// Where a view's parent lies, which its own place is read from: its corner in the app area, the place its children
 /// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
-/// the device pixels' scale, the host's state, once the host has started the app, and whether a view around it is out
+/// the part of it that stays in sight wherever the scroll views around are scrolled to, as if each had no end along its
+/// axis, the device pixels' scale, the host's state, once the host has started the app, and whether a view around it is out
 /// of the person's reach.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParentPlace {
@@ -21,6 +24,7 @@ pub struct ParentPlace {
     pub in_layer: Point,
     pub layer_drawn: Point,
     pub shown: Rect,
+    pub in_sight: Rect,
     pub scale: f32,
     pub host_state: HostStateSeen,
     pub out_of_reach: bool,
@@ -222,7 +226,8 @@ impl<A: Clone + 'static> Node<A> {
         );
         let children_in_layer = self.layering.read_laid_out_in_layer(in_layer);
         let out_of_reach = self.hide_views_of_hovered_row_if_out_of_reach() || parent.out_of_reach;
-        self.lay_out_scroller(layouts, parent, out_of_reach);
+        let in_sight = self.part_in_sight(parent);
+        self.lay_out_scroller(layouts, parent, in_sight, out_of_reach);
         let inside = ParentPlace {
             origin: self.rect.origin,
             in_layer: children_in_layer,
@@ -231,14 +236,9 @@ impl<A: Clone + 'static> Node<A> {
             } else {
                 parent.layer_drawn
             },
-            shown: if self.clips_children() {
-                parent
-                    .shown
-                    .overlap(self.rect)
-                    .unwrap_or_else(|| Rect::new(self.rect.origin, Size::new(0.0, 0.0)))
-            } else {
-                parent.shown
-            },
+            shown: self.part_shown(parent),
+            in_sight: (self.scroller.as_ref())
+                .map_or(in_sight, |scroller| scroller.axis().endless_along(in_sight)),
             scale: parent.scale,
             host_state: parent.host_state.clone(),
             out_of_reach,
@@ -252,7 +252,32 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    fn lay_out_scroller(&self, layouts: &Layouts, parent: &ParentPlace, out_of_reach: bool) {
+    fn part_shown(&self, parent: &ParentPlace) -> Rect {
+        if self.clips_children() {
+            parent
+                .shown
+                .overlap(self.rect)
+                .unwrap_or_else(|| Rect::new(self.rect.origin, Size::new(0.0, 0.0)))
+        } else {
+            parent.shown
+        }
+    }
+
+    fn part_in_sight(&self, parent: &ParentPlace) -> Rect {
+        if self.clips_children() {
+            clipped_to(self.rect, parent.in_sight)
+        } else {
+            parent.in_sight
+        }
+    }
+
+    fn lay_out_scroller(
+        &self,
+        layouts: &Layouts,
+        parent: &ParentPlace,
+        in_sight: Rect,
+        out_of_reach: bool,
+    ) {
         let Some(content) = self.children.first().and_then(|child| child.layout_id) else {
             return;
         };
@@ -267,6 +292,7 @@ impl<A: Clone + 'static> Node<A> {
             } else {
                 parent.shown
             },
+            in_sight,
         );
     }
 }
