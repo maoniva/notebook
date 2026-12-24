@@ -4,7 +4,9 @@ use host_contract::{
 };
 
 use super::{ControlsRun, not_on_a_page};
-use crate::script::scroller_steps::{ScrollerStep, check_host_owns_scrollers, live_scroller};
+use crate::script::scroller_steps::{
+    ScrollerStep, check_host_owns_scrollers, check_scroller_at, live_scroller,
+};
 use crate::script::toolbar_steps::ToolbarStep;
 
 impl ControlsRun {
@@ -38,14 +40,22 @@ impl ControlsRun {
     }
 
     pub(super) fn take_scroller_step(&mut self, step: &ScrollerStep) -> Result<(), String> {
-        let ScrollerStep::Move { name, to, motion } = step else {
-            return Err(not_on_a_page());
-        };
-        check_host_owns_scrollers(self.host.state().abilities.scrolling)?;
-        let scroller = live_scroller(self.host.scrollers().iter().copied(), name)?;
-        let offset = to.offset_moved_from(scroller.scroller_offset);
-        self.last_outcome = Some(self.host.move_scroller(scroller.name, offset, *motion));
-        Ok(())
+        let live = |name: &str| live_scroller(self.host.scrollers().iter().copied(), name);
+        match step {
+            ScrollerStep::Move { name, to, motion } => {
+                check_host_owns_scrollers(self.host.state().abilities.scrolling)?;
+                let scroller = live(name)?;
+                let offset = to.offset_moved_from(scroller.scroller_offset);
+                self.last_outcome = Some(self.host.move_scroller(scroller.name, offset, *motion));
+                Ok(())
+            }
+            ScrollerStep::ExpectAt {
+                name,
+                offset,
+                extent,
+            } => check_scroller_at(&live(name)?, *offset, *extent),
+            _ => Err(not_on_a_page()),
+        }
     }
 
     pub(super) fn set_app_area(&mut self, area: AppArea) -> EventOutcome {

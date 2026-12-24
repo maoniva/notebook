@@ -1,0 +1,59 @@
+# In a room lower than its content the panel's body scrolls by the least that shows the control Tab or Shift+Tab reaches
+# whole, also one cut away wholly, and back to its top for the first. One already in view scrolls nothing. The body is
+# scrolled by 174 less where "Line 3" lies: 0 at "First", 52 at "Word" and 162 at "Last", which ends where the body does.
+controls panel
+host linux desktop
+app area 700 by 300
+
+refresh
+click button "Open Panel"
+wait 200 ms
+refresh
+expect dialog "Panel" at 368 46, 320 by 242
+press key tab
+refresh
+expect focus on button "First" drawn
+expect button "First" at 384 62, 80 by 28
+expect text "Line 3" at 384 174, 44 by 20
+press key tab
+refresh
+expect focus on text field "Word" drawn
+expect text field "Word" at 384 98, 160 by 28
+expect text "Line 3" at 384 174, 44 by 20
+press key tab
+refresh
+expect focus on button "Last" drawn
+expect button "Last" at 384 260, 80 by 28
+expect text "Line 14" at 384 232, 44 by 20
+press key tab
+refresh
+expect focus on button "First" drawn
+expect button "First" at 384 62, 80 by 28
+expect text "Line 3" at 384 174, 44 by 20
+
+press key shift tab
+refresh
+expect focus on button "Last" drawn
+expect button "Last" at 384 260, 80 by 28
+press key shift tab
+refresh
+expect focus on text field "Word" drawn
+expect text field "Word" at 384 46, 160 by 28
+expect text "Line 3" at 384 122, 44 by 20
+press key shift tab
+refresh
+expect focus on button "First" drawn
+expect button "First" at 384 62, 80 by 28
+expect text "Line 3" at 384 174, 44 by 20
+
+scroll 0.5 lines down at 500 200
+refresh
+expect text "Line 3" at 384 164, 44 by 20
+press key tab
+refresh
+expect focus on text field "Word" drawn
+expect text "Line 3" at 384 164, 44 by 20
+press key shift tab
+refresh
+expect focus on button "First" drawn
+expect text "Line 3" at 384 164, 44 by 20

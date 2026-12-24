@@ -1,7 +1,7 @@
 use std::cell::Cell;
 
 use drawing::DisplayList;
-use geometry::Size;
+use geometry::{Rect, Size};
 use host_contract::ModifierKey;
 use host_contract::{
     App, EventOutcome, Haptics, HostEvent, HostEventKind, HostTime, Key, KeyEvent, KeyState,
@@ -213,6 +213,13 @@ pub fn press_control_tab(app: &mut KitApp<Model, Values, Logged>, millis: u64) -
     ))
 }
 
+pub fn press_shift_tab(app: &mut KitApp<Model, Values, Logged>, millis: u64) -> EventOutcome {
+    app.handle_event(at(
+        millis,
+        HostEventKind::Key(key_event(tab(), Modifiers::NONE.with(ModifierKey::Shift))),
+    ))
+}
+
 pub fn focused(app: &KitApp<Model, Values, Logged>) -> Vec<ControlId> {
     app.control_descriptions()
         .as_slice()
@@ -220,6 +227,16 @@ pub fn focused(app: &KitApp<Model, Values, Logged>) -> Vec<ControlId> {
         .filter(|description| description.states.contains(ControlState::Focused))
         .map(|description| description.id)
         .collect()
+}
+
+/// Where the frame describes `control`, in the app area.
+pub fn place_of(app: &KitApp<Model, Values, Logged>, control: ControlId) -> Rect {
+    app.control_descriptions()
+        .as_slice()
+        .iter()
+        .find(|description| description.id == control)
+        .expect("the control is described")
+        .rect
 }
 
 pub fn letter(letter: &str) -> Key {

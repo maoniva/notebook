@@ -67,6 +67,8 @@ pub struct KeyboardFocus {
     focused_at_start: Option<ControlId>,
     focused: ControlId,
     shows: bool,
+    scroll_to_focus_wanted: bool,
+    event_scrolls_to_focus: bool,
 }
 
 impl KeyboardFocus {
@@ -78,6 +80,8 @@ impl KeyboardFocus {
             focused_at_start: None,
             focused: main,
             shows: false,
+            scroll_to_focus_wanted: false,
+            event_scrolls_to_focus: true,
         }
     }
 
@@ -86,7 +90,7 @@ impl KeyboardFocus {
     pub fn start_on(&mut self, control: ControlId) {
         self.focused_at_start = Some(control);
         if self.focused == self.main {
-            self.focused = control;
+            self.move_to(control, FocusCause::App);
         }
     }
 
@@ -173,13 +177,32 @@ impl KeyboardFocus {
     }
 
     /// A press of the pointer gave `control` the focus, or the app or a key did.
-    pub const fn move_to(&mut self, control: ControlId, by: FocusCause) {
+    pub fn move_to(&mut self, control: ControlId, by: FocusCause) {
+        if control != self.focused || by == FocusCause::Pointer {
+            self.scroll_to_focus_wanted = self.event_scrolls_to_focus && by != FocusCause::Pointer;
+        }
         self.focused = control;
         match by {
             FocusCause::Pointer => self.shows = false,
             FocusCause::Key => self.shows = true,
             FocusCause::App => {}
         }
+    }
+
+    pub(crate) const fn event_scrolls_to_focus(&self) -> bool {
+        self.event_scrolls_to_focus
+    }
+
+    pub(crate) const fn set_event_scrolls_to_focus(&mut self, scrolls: bool) {
+        self.event_scrolls_to_focus = scrolls;
+    }
+
+    pub(crate) const fn scroll_to_focus_wanted(&self) -> bool {
+        self.scroll_to_focus_wanted
+    }
+
+    pub(crate) const fn take_scroll_to_focus_wanted(&mut self) -> bool {
+        std::mem::replace(&mut self.scroll_to_focus_wanted, false)
     }
 
     /// A key used the focused control, such as pressing a button, so that the focus is drawn.
@@ -234,8 +257,7 @@ impl KeyboardFocus {
             None if backward => count - 1,
             None => 0,
         };
-        self.focused = stops[to];
-        self.shows = true;
+        self.move_by_key_to(stops[to]);
         true
     }
 
@@ -265,8 +287,8 @@ impl KeyboardFocus {
         if holds_segments_alone(group, all) {
             return false;
         }
-        let parts: Vec<ControlId> = parts_of(group, all)
-            .filter(|description| is_stop(description) && shows_some_area(description))
+        let parts: Vec<ControlId> = (controls.shown_at_some_offset())
+            .filter(|description| description.parent == Some(group) && is_stop(description))
             .map(|description| description.id)
             .collect();
         let to = match (
@@ -279,17 +301,22 @@ impl KeyboardFocus {
             (None, false) => (!parts.is_empty()).then_some(0),
         };
         if let Some(to) = to {
-            self.focused = parts[to];
-            self.shows = true;
+            self.move_by_key_to(parts[to]);
         }
         true
+    }
+
+    const fn move_by_key_to(&mut self, control: ControlId) {
+        self.focused = control;
+        self.shows = true;
+        self.scroll_to_focus_wanted = true;
     }
 
     pub(crate) fn first_stop(controls: &ControlDescriptions) -> Option<ControlId> {
         Self::stops(controls).first().copied()
     }
 
-    fn stops(controls: &ControlDescriptions) -> Vec<ControlId> {
+    pub(crate) fn stops(controls: &ControlDescriptions) -> Vec<ControlId> {
         let all = controls.as_slice();
         let group_stops: Vec<ControlId> = all
             .iter()
@@ -301,20 +328,15 @@ impl KeyboardFocus {
             .filter(|description| description.role == Role::TextField)
             .map(|description| description.id)
             .collect();
-        all.iter()
+        (controls.shown_at_some_offset())
             .filter(|description| {
                 description.parent.is_none_or(|parent| {
                     !group_stops.contains(&parent) && !text_fields.contains(&parent)
                 }) && (group_stops.contains(&description.id) || is_stop(description))
-                    && shows_some_area(description)
             })
             .map(|description| description.id)
             .collect()
     }
-}
-
-fn shows_some_area(description: &ControlDescription) -> bool {
-    description.rect.size.width > 0.0 && description.rect.size.height > 0.0
 }
 
 /// Adds the focus ring around `rect`, outside it by half the ring's width.

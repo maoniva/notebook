@@ -33,3 +33,10 @@ pub(super) const fn is_about_the_host(event: &HostEvent) -> bool {
         HostEventKind::Started(_) | HostEventKind::StateChanged(_)
     )
 }
+
+pub(super) const fn is_pointer_or_scroll(event: &HostEvent) -> bool {
+    matches!(
+        event.kind,
+        HostEventKind::Pointer(_) | HostEventKind::Scroll(_) | HostEventKind::ScrollerMoved { .. }
+    )
+}

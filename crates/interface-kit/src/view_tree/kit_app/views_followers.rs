@@ -1,14 +1,20 @@
 use crate::describing::{ControlId, DescribedControls};
-use crate::keyboard_focus::FocusCause;
+use crate::keyboard_focus::{FocusCause, KeyboardFocus};
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::views_seen::{FocusRequest, FocusSeen, ViewsSeen};
 
 /// The focus requests the kit took from the leaves that follow the views and has not yet applied.
 #[derive(Debug, Default)]
 pub struct FocusRequestsHeld {
-    taken: Vec<FocusRequest>,
+    taken: Vec<FocusRequestTaken>,
     waiting: Option<FocusMove>,
     frames_drawn: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct FocusRequestTaken {
+    request: FocusRequest,
+    event_scrolls_to_focus: bool,
 }
 
 /// A move of the focus that a leaf that follows the views asked for, kept while no view describes its
@@ -18,6 +24,7 @@ pub struct FocusRequestsHeld {
 pub struct FocusMove {
     control: ControlId,
     cause: FocusCause,
+    event_scrolls_to_focus: bool,
     taken_in_frame: u64,
 }
 
@@ -40,6 +47,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.tell_each_follower_of_views();
         if self.apply_focus_requests() {
             self.tell_each_follower_of_views();
+            self.take_focus_requests_to_apply_later();
         }
     }
 
@@ -58,11 +66,18 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .visit_tree_and_open(&self.tree, &mut |views| views.tell_views_followers(&seen));
     }
 
-    fn take_followers_focus_requests(&self, requests: &mut Vec<FocusRequest>) {
+    fn take_followers_focus_requests(&mut self) {
+        let mut requests = Vec::new();
         self.overlays_mounted
             .visit_tree_and_open(&self.tree, &mut |views| {
-                views.take_followers_focus_requests(requests);
+                views.take_followers_focus_requests(&mut requests);
             });
+        let event_scrolls_to_focus = self.focus.event_scrolls_to_focus();
+        let taken = requests.into_iter().map(|request| FocusRequestTaken {
+            request,
+            event_scrolls_to_focus,
+        });
+        self.focus_requests.taken.extend(taken);
     }
 
     fn views_seen(&self) -> ViewsSeen {
@@ -79,11 +94,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) fn take_focus_requests_made_by_actions(&mut self) {
-        let mut taken = Vec::new();
-        self.take_followers_focus_requests(&mut taken);
-        if !taken.is_empty() {
-            self.focus_requests.taken.append(&mut taken);
+    pub(super) fn take_focus_requests_to_apply_later(&mut self) {
+        let held = self.focus_requests.taken.len();
+        self.take_followers_focus_requests();
+        if self.focus_requests.taken.len() > held {
             self.want_frame();
         }
     }
@@ -95,8 +109,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn apply_focus_requests(&mut self) -> bool {
-        let mut requests = std::mem::take(&mut self.focus_requests.taken);
-        self.take_followers_focus_requests(&mut requests);
+        self.take_followers_focus_requests();
+        let requests = std::mem::take(&mut self.focus_requests.taken);
         let waiting = self.focus_requests.waiting.take();
         if requests.is_empty() && waiting.is_none() {
             return false;
@@ -109,13 +123,18 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.move_focus_or_wait(waiting, &described);
         }
         let taken_in_frame = self.focus_requests.frames_drawn;
-        for request in requests {
+        for FocusRequestTaken {
+            request,
+            event_scrolls_to_focus,
+        } in requests
+        {
             self.focus_requests.waiting = None;
             match request {
                 FocusRequest::MoveTo { control, cause } => {
                     let focus_move = FocusMove {
                         control,
                         cause,
+                        event_scrolls_to_focus,
                         taken_in_frame,
                     };
                     self.move_focus_or_wait(focus_move, &described);
@@ -124,7 +143,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     }
                 }
                 FocusRequest::BackToStart { cause } => {
-                    self.focus.go_back_to_start(&described, cause);
+                    self.move_focus_as_in_the_event_that_asked(event_scrolls_to_focus, |focus| {
+                        focus.go_back_to_start(&described, cause);
+                    });
                 }
             }
         }
@@ -137,10 +158,27 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn move_focus_or_wait(&mut self, focus_move: FocusMove, described: &DescribedControls) {
         if self.focus.may_focus(focus_move.control, described) {
-            self.focus.move_to(focus_move.control, focus_move.cause);
+            self.move_focus_as_in_the_event_that_asked(
+                focus_move.event_scrolls_to_focus,
+                |focus| {
+                    focus.move_to(focus_move.control, focus_move.cause);
+                },
+            );
         } else if !described.describes(focus_move.control) {
             self.focus_requests.waiting = Some(focus_move);
         }
+    }
+
+    fn move_focus_as_in_the_event_that_asked(
+        &mut self,
+        event_scrolls_to_focus: bool,
+        move_focus: impl FnOnce(&mut KeyboardFocus),
+    ) {
+        let event_now_scrolls = self.focus.event_scrolls_to_focus();
+        self.focus
+            .set_event_scrolls_to_focus(event_scrolls_to_focus);
+        move_focus(&mut self.focus);
+        self.focus.set_event_scrolls_to_focus(event_now_scrolls);
     }
 }
 
