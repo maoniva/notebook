@@ -21,11 +21,14 @@ impl NotebookShell {
     }
 
     pub(super) fn key_names_action_here(&self, action: NamedAction) -> bool {
+        if action == NamedAction::ToggleSettingsPane && self.dialog_shows() {
+            return false;
+        }
         self.model.notebook_view_focused() || self.applies_off_the_notebook_view(action)
     }
 
     pub(super) fn applies_off_the_notebook_view(&self, action: NamedAction) -> bool {
-        if self.search_field_has_focus() || self.dialog_shows() {
+        if self.search_field_has_focus() || self.dialog_or_settings_pane_shows() {
             action.applies_wherever_the_focus_is()
         } else {
             action.applies_while_another_control_has_the_focus()

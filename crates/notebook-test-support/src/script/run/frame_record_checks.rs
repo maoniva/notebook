@@ -28,7 +28,7 @@ impl ScriptRun {
             return Ok(());
         };
         let app = self.host.app();
-        let appearance = self.host.state().preferences.appearance;
+        let appearance = self.appearance_drawn_in();
         let laid_out = laid_out_items(frame);
         let colours = RecordColours::of(appearance);
         check_block_tops_against_frame(frame, app)?;

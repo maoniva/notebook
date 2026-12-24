@@ -13,6 +13,7 @@ impl Action {
             Self::Named(NamedAction::ChangeTextSize(_))
                 | Self::NamedByKey(NamedAction::ChangeTextSize(_))
                 | Self::SetSetting { .. }
+                | Self::ResetAppearance
                 | Self::ClearSetting { .. }
                 | Self::KeepSettingOnThisDevice { .. }
         )
@@ -59,7 +60,9 @@ impl Action {
             | Self::Search(_)
             | Self::OpenSearchHit(_)
             | Self::SetWrittenDay { .. }
+            | Self::CloseSettingsPane
             | Self::SetSetting { .. }
+            | Self::ResetAppearance
             | Self::ClearSetting { .. }
             | Self::KeepSettingOnThisDevice { .. } => false,
         }
@@ -110,7 +113,9 @@ impl Action {
             | Self::Search(_)
             | Self::OpenSearchHit(_)
             | Self::SetWrittenDay { .. }
+            | Self::CloseSettingsPane
             | Self::SetSetting { .. }
+            | Self::ResetAppearance
             | Self::ClearSetting { .. }
             | Self::KeepSettingOnThisDevice { .. } => false,
         }

@@ -1663,6 +1663,12 @@ one of each of the views below too, and `form-with-one-of-each-under-a-mouse` an
 (#198) compare the whole page in a narrow room with a stored image: the field "Name" marked, the row "Wide" wrapped, the
 choice, the menu row and the slider. The page lies in a scroll view, so it scrolls where the app area is lower than it.
 
+### The form's button
+
+`form_button(name, label, enabled, pressed)` is a button of a form that does one thing, such as Reset Appearance (#199):
+a `bar_button` worded `label` at the form's sizes, in the host's theme, at the leading side. It sends `pressed` on the
+release of a press and on Return or Space, and while `enabled` is false it is drawn faded and described as disabled.
+
 ### The choice
 
 As built (#754), `choice(name, label, chosen, segments)` in `choice.rs` is the bar's segmented control at the form's

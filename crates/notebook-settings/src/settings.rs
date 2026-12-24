@@ -148,6 +148,12 @@ impl Settings {
         }
     }
 
+    /// Every setting's default on this device, which the library's values are once none is stored.
+    #[must_use]
+    pub fn defaults(&self) -> SettingsInEffect {
+        Self::from_stored(StoredSettings::default(), self.device_facts).in_effect_in(None)
+    }
+
     /// The library's own value, as stored or as a change not settled holds it, which the settings pane shows and
     /// writes.
     #[must_use]

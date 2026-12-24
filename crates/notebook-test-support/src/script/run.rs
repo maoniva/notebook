@@ -3,7 +3,8 @@ use std::path::PathBuf;
 use drawing_skia::Image;
 use geometry::Point;
 use host_contract::{
-    EventOutcome, HostRequest, KeyEvent, KeyState, PointerShape, ScrollDelta, ScrollPhase,
+    Appearance, EventOutcome, HostRequest, KeyEvent, KeyState, PointerShape, ScrollDelta,
+    ScrollPhase,
 };
 use notebook_editor::ActionRow;
 use notebook_store::Save;
@@ -34,6 +35,7 @@ pub use launching::{DeviceSync, RunPlace};
 pub use sync_checks::DeviceStart;
 use sync_checks::made_library;
 
+mod appearance_checks;
 mod block_checks;
 mod clipboard_checks;
 mod control_checks;
@@ -87,8 +89,9 @@ pub struct ScriptRun {
     fingers_at: Option<Point>,
     sync: Option<DeviceSync>,
     scripted_sync: Option<ScriptedSync>,
-    menu_bar: Vec<host_contract::MenuBarMenu>,
+    menu_bar: host_contract::MenuBar,
     menu_bar_asked_for: bool,
+    appearance_asked: Option<Appearance>,
     counting_instructions: bool,
     frame_drawn_unnoted: bool,
 }
@@ -168,7 +171,8 @@ impl ScriptRun {
             fingers_at: None,
             sync,
             scripted_sync,
-            menu_bar: Vec::new(),
+            menu_bar: host_contract::MenuBar::default(),
+            appearance_asked: None,
             menu_bar_asked_for: false,
             counting_instructions: scene.counting_start == CountingStart::Launch,
             frame_drawn_unnoted: false,
@@ -201,16 +205,20 @@ impl ScriptRun {
     fn take_requests(&mut self) {
         let requests = self.host.take_requests();
         for request in &requests {
-            if let HostRequest::PointerShape(shape) = request {
-                self.pointer_shape = Some(*shape);
+            match request {
+                HostRequest::PointerShape(shape) => self.pointer_shape = Some(*shape),
+                HostRequest::SetAppearance(appearance) => {
+                    self.appearance_asked = Some(*appearance);
+                }
+                _ => {}
             }
         }
         self.haptics.take_requests(&requests);
         self.clipboard.take_requests(&requests);
         self.text_input_requests.take_requests(&requests);
         for request in &requests {
-            if let HostRequest::SetMenuBar(menus) = request {
-                self.menu_bar.clone_from(menus);
+            if let HostRequest::SetMenuBar(menu_bar) = request {
+                self.menu_bar.clone_from(menu_bar);
                 self.menu_bar_asked_for = true;
             }
         }
@@ -337,6 +345,7 @@ impl ScriptRun {
             Expectation::Selection { anchor, head } => self.check_selection(*anchor, *head),
             Expectation::CaretDrawn(expected) => self.check_caret_drawn(*expected),
             Expectation::OnlyBlocksLoaded(from, to) => self.check_only_blocks_loaded(*from, *to),
+            Expectation::AppearanceAsked(expected) => self.check_appearance_asked(*expected),
             Expectation::NoBlockLoadedTwice => self.check_no_block_loaded_twice(),
             Expectation::PointerShape(expected) => self.check_pointer_shape(*expected),
             Expectation::NoteBlocks { note, blocks } => self.check_note_blocks(*note, blocks),
@@ -348,16 +357,12 @@ impl ScriptRun {
             }
             Expectation::SelectionRectsAnswered(rects) => self.check_selection_rects(rects),
             Expectation::FillsDrawn(fill, expected) => self.check_fills_drawn(*fill, expected),
-            Expectation::NoFillDrawn(fill) => check_no_fill_drawn(
-                self.host.last_frame(),
-                self.host.state().preferences.appearance,
-                *fill,
-            ),
-            Expectation::DrawnIn(expected) => check_drawn_in(
-                self.host.last_frame(),
-                self.host.state().preferences.appearance,
-                expected,
-            ),
+            Expectation::NoFillDrawn(fill) => {
+                check_no_fill_drawn(self.host.last_frame(), self.appearance_drawn_in(), *fill)
+            }
+            Expectation::DrawnIn(expected) => {
+                check_drawn_in(self.host.last_frame(), self.appearance_drawn_in(), expected)
+            }
             Expectation::NoteCount(count) => self.check_note_count(*count),
             Expectation::Control(name, rect) => self.check_control(name, *rect),
             Expectation::ControlInk(name, ink) => self.check_control_ink(name, *ink),

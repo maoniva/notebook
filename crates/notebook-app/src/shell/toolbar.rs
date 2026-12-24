@@ -170,6 +170,7 @@ impl NotebookShell {
 
     pub(super) fn show_toolbar_for_mouse_move(&mut self, time: HostTime) {
         if self.model.toolbar() == ToolbarShowing::Hidden
+            && !self.model.settings_pane_open()
             && self.selection_holds_characters()
             && self.model.selection() != self.toolbar.hidden_over
         {

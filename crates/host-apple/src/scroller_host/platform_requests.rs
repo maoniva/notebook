@@ -1,6 +1,6 @@
 use host_contract::{
-    App, EventOutcome, HostEventKind, HostTime, MenuBarMenu, PointerShape, RequestId, ScrollEvent,
-    ServiceRequest, WindowGrowth, WindowPlace,
+    App, Appearance, EventOutcome, HostEventKind, HostTime, MenuBar, PointerShape, RequestId,
+    ScrollEvent, ServiceRequest, WindowGrowth, WindowPlace,
 };
 
 use geometry::Size;
@@ -25,14 +25,19 @@ pub(super) struct PlatformRequests {
     pub(super) pasted_formats: Option<Vec<String>>,
     window_place: Option<WindowPlace>,
     window_changes: Vec<WindowChange>,
-    menu_bar: Vec<MenuBarMenu>,
+    appearance: Option<Appearance>,
+    menu_bar: MenuBar,
     menu_bar_changed: bool,
 }
 
 impl PlatformRequests {
-    pub(super) fn set_menu_bar(&mut self, menus: Vec<MenuBarMenu>) {
-        self.menu_bar = menus;
+    pub(super) fn set_menu_bar(&mut self, menu_bar: MenuBar) {
+        self.menu_bar = menu_bar;
         self.menu_bar_changed = true;
+    }
+
+    pub(super) const fn set_appearance(&mut self, appearance: Appearance) {
+        self.appearance = Some(appearance);
     }
 
     pub(super) fn change_window(&mut self, change: WindowChange) {
@@ -121,9 +126,15 @@ impl<A: App> ScrollerHost<A> {
         self.deliver(now, HostEventKind::Scroll(scroll))
     }
 
-    /// The menus the app last put in the menu bar, if it changed them since the last call, which the caller shows
-    /// after the platform's own.
-    pub fn take_menu_bar(&mut self) -> Option<Vec<MenuBarMenu>> {
+    /// The appearance the app asked the platform to draw in since the last call, the last of several, which the caller
+    /// gives the window where it is not the platform's own.
+    pub const fn take_appearance(&mut self) -> Option<Appearance> {
+        self.platform.appearance.take()
+    }
+
+    /// What the app last put in the menu bar, if it changed it since the last call, which the caller shows beside the
+    /// platform's own.
+    pub fn take_menu_bar(&mut self) -> Option<MenuBar> {
         std::mem::take(&mut self.platform.menu_bar_changed).then(|| self.platform.menu_bar.clone())
     }
 
@@ -136,10 +147,7 @@ impl<A: App> ScrollerHost<A> {
             clipboard,
             ..
         } = &mut self.platform;
-        let item = menu_bar
-            .iter()
-            .flat_map(MenuBarMenu::items)
-            .find(|item| item.action == action);
+        let item = menu_bar.items().find(|item| item.action == action);
         item.is_some_and(|item| {
             item.enabled.is_enabled_now(|formats| {
                 clipboard

@@ -105,7 +105,7 @@ HostState
 
 | Field | What it is | Where the host gets it |
 |---|---|---|
-| `appearance: Appearance` | `Light` or `Dark` | The platform's setting. Linux through winit's theme, `Light` when winit does not know. macOS from the content view's effective appearance. |
+| `appearance: Appearance` | `Light` or `Dark` | The platform's setting. Linux through winit's theme, `Light` when winit does not know. macOS from the program's effective appearance and iOS from the window scene's, which `SetAppearance` does not change (#199). |
 | `double_click_interval: Duration` | The longest gap between two clicks or taps that count as one double click | The platform's setting where it has one, 500 ms otherwise. macOS from `NSEvent.doubleClickInterval`. |
 | `caret_blink_interval: Option<Duration>` | How long the caret stays on, and then off. `None` means it does not blink. | The platform's setting where it has one, 500 ms otherwise |
 | `reduce_motion: bool` | The person asked for less animation | The platform's accessibility setting, `false` where there is none. macOS from `NSWorkspace.accessibilityDisplayShouldReduceMotion`. |
@@ -913,16 +913,35 @@ and the primary selection on Linux, each a row.
 | `SetScroller(Scroller)`, `RemoveScroller(ScrollerName)` | As under "Scrolling" |
 | `Close` | Close the window, after `CloseRequested` |
 | `ShowEditMenu` | Show the platform's edit menu at the selection, without cut, copy, paste and select all. Sent only to a host whose `edit_menu` is `OnRequest` (below, and `docs/design/toolbar.md`). |
-| `SetMenuBar(Vec<MenuBarMenu>)` | As under "The menu bar" |
+| `SetMenuBar(MenuBar)` | As under "The menu bar" |
+| `SetAppearance(Appearance)` | As under "The appearance the platform draws in" |
 
 None of these has a reply. Their effect shows in later events.
+
+### The appearance the platform draws in
+
+The person can choose to have the app light or dark whatever the platform is (#199, `docs/design/settings.md`). The app
+draws its frames itself, and the platform draws the title bar, the scroll bars, the edit menu and the on-screen keyboard:
+
+- **`SetAppearance`** is sent as the app starts and whenever the appearance it draws in changes. Under the mode System
+  it names the platform's own, so the contract needs no "follow the platform".
+- **`Preferences::appearance` stays the platform's own** whatever was asked, so that the app can go back to it.
+- **An Apple host gives its window an appearance only where the one asked for is not the platform's**, and otherwise
+  none, so that the window goes on following the platform and the host hears of its changes. A window with an
+  appearance of its own hears of none, so the host reads the platform's again as it carries out a request, and each
+  layout pass reads it too.
+
+| | Linux desktop | macOS | iOS | Test host |
+|---|---|---|---|---|
+| `SetAppearance` | winit's theme for the window, which its frame follows where winit draws it | the window's `appearance` | the window's `overrideUserInterfaceStyle` | kept for a script to read |
 
 ### The menu bar
 
 Ticket #139 adds the platform's menu bar, which the Mac has and the other platforms do not:
 
 ```
-HostRequest::SetMenuBar(Vec<MenuBarMenu>)
+HostRequest::SetMenuBar(MenuBar)
+MenuBar { application_menu: Vec<MenuBarItem>, menus: Vec<MenuBarMenu> }
 MenuBarMenu { title: String, entries: Vec<MenuBarEntry> }
 MenuBarEntry::Item(MenuBarItem) | Separator
 MenuBarItem { label: String, key: Option<MenuBarKey>, action: String, enabled: MenuBarItemEnabled }
@@ -931,7 +950,8 @@ MenuBarItemEnabled::Always | Never | WhileClipboardHolds(Vec<String>)
 HostEventKind::MenuBarItemChosen { action: String }
 ```
 
-- **The app says what its menus hold**, after the platform's own application menu, which keeps Quit. It sends the
+- **The app says what its menus hold**, after the platform's own application menu. That menu keeps Quit, and the app's
+  `application_menu` items lie at its top over a separator: "Appearance…" since #199. The app sends the
   whole menu bar after `Started` and again whenever any of it changes, such as an item that reads Hide in place of
   Show once its sidebar opens. Each request replaces the one before.
 - **An item names an action** of the action table (`notebook-editor`), by its name, such as `"show or hide notes
@@ -955,14 +975,14 @@ HostEventKind::MenuBarItemChosen { action: String }
   where the app takes a choice as a press of the item's key. Undo and Redo follow `has_step_to_undo` and
   `has_step_to_redo` of the text input document, so the menu and the iPhone's undo gestures agree. A field has no use
   for Undo, Redo, Copy as Markdown and Paste and Match Style, as it keeps no steps and holds plain text; a dialog with
-  no field focused has none for any of the items, and Find is disabled under any dialog. With the focus on another
+  no field focused has none for any of the items, and Find is disabled under any dialog. The open settings pane counts as a dialog here. With the focus on another
   control, such as the note list, Find is enabled, and so are Undo and Redo while there is a step, so that a note
   deleted from the note list comes back from there (#693). The keys of the other items are ignored there.
 - **No reply.** A host with no menu bar ignores the request, and the app's keys reach the same actions there.
 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
-| `SetMenuBar` | ignored: the window has no menu bar (`docs/not-yet.md`) | each menu an `NSMenu` after the application menu, each item an `NSMenuItem` with the key as its key equivalent and the action's name as its represented object, sending `menuBarItemChosen:` to the content view, which answers `validateMenuItem:` with whether it is enabled. Menus that hold the same entries as those shown are changed in place, so an open menu and the items `AppKit` adds to a menu titled Edit stay | ignored | kept for a script to read and choose from |
+| `SetMenuBar` | ignored: the window has no menu bar (`docs/not-yet.md`) | each menu an `NSMenu` after the application menu, each item an `NSMenuItem` with the key as its key equivalent and the action's name as its represented object, sending `menuBarItemChosen:` to the content view, which answers `validateMenuItem:` with whether it is enabled. Menus that hold the same entries as those shown are changed in place, so an open menu and the items `AppKit` adds to a menu titled Edit stay. The application menu's items go at the top of the `NSMenu` that holds Quit, and are changed in place too | ignored | kept for a script to read and choose from |
 
 ## What lies under a point
 

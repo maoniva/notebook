@@ -48,6 +48,8 @@ pub struct InterfaceValues {
     pub chrome: Reactive<ChromeShowing>,
     /// The model's `search_text`.
     pub search_text: Reactive<String>,
+    /// Whether the model's `settings_pane` is open.
+    pub settings_pane_open: Reactive<bool>,
 }
 
 /// The reactive values of `model`, made in the current scope.
@@ -71,6 +73,7 @@ pub fn make_interface_values(model: &InterfaceModel) -> InterfaceValues {
         note_list_shows,
         chrome,
         search_text,
+        settings_pane,
     } = model.fields();
     InterfaceValues {
         selection: Reactive::new("selection", *selection),
@@ -90,6 +93,7 @@ pub fn make_interface_values(model: &InterfaceModel) -> InterfaceValues {
         note_list_shows: Reactive::new("note list shows", *note_list_shows),
         chrome: Reactive::new("chrome", *chrome),
         search_text: Reactive::new("search text", search_text.clone()),
+        settings_pane_open: Reactive::new("settings pane open", settings_pane.is_open()),
     }
 }
 
@@ -114,6 +118,7 @@ pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) 
         note_list_shows,
         chrome,
         search_text,
+        settings_pane,
     } = model.fields();
     values.selection.set(*selection);
     values.typing_format.set(*typing_format);
@@ -133,6 +138,7 @@ pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) 
     values.note_order.set(*note_order);
     values.note_list_shows.set(*note_list_shows);
     values.chrome.set(*chrome);
+    values.settings_pane_open.set(settings_pane.is_open());
     values
         .search_text
         .set_when_changed(|held| held == search_text, || search_text.clone());

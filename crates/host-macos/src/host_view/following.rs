@@ -1,14 +1,17 @@
 use std::time::{Duration, Instant};
 
-use host_contract::{HostTime, PointerShape, TextInputRequest, WindowGrowthMotion, WindowPlace};
+use host_contract::{
+    Appearance, HostTime, PointerShape, TextInputRequest, WindowGrowthMotion, WindowPlace,
+};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
 use objc2::{AnyThread, DefinedClass, MainThreadOnly, sel};
 use objc2_app_kit::{NSCursor, NSEvent, NSTrackingArea, NSTrackingAreaOptions, NSWindow};
 use objc2_foundation::{NSPoint, NSRect, NSRunLoop, NSRunLoopCommonModes, NSSize, NSTimer};
 
+use crate::host_views::draw_window_in;
 use crate::host_window::set_window_chrome_opacity;
-use crate::menu_bar::show_app_menus;
+use crate::menu_bar::show_app_menu_bar;
 use crate::{WindowGrowing, WindowMoving};
 
 use super::HostContentView;
@@ -50,16 +53,16 @@ impl HostContentView {
     }
 
     pub(super) fn follow_app(&self) {
-        let Some((requests, pointer_shape, window_changes, menu_bar, (wake_at, now))) =
+        let Some((requests, pointer_shape, (window_changes, appearance), menu_bar, (wake_at, now))) =
             self.take_what_to_follow()
         else {
             return;
         };
-        if let Some(menus) = menu_bar {
+        if let Some(menu_bar) = menu_bar {
             let target: &AnyObject = self.as_ref();
             // SAFETY: the content view answers `menuBarItemChosen:` and `validateMenuItem:` with the item as their one
             // argument on the main thread, and lives as long as the program's one window, whose menus these are.
-            unsafe { show_app_menus(self.mtm(), &menus, target) };
+            unsafe { show_app_menu_bar(self.mtm(), &menu_bar, target) };
         }
         for request in requests {
             self.follow_text_input(request);
@@ -67,6 +70,10 @@ impl HostContentView {
         if let Some(window) = self.window() {
             for change in window_changes {
                 self.change_window(&window, change);
+            }
+            if let Some(appearance) = appearance {
+                draw_window_in(self.mtm(), &window, appearance);
+                self.setNeedsLayout(true);
             }
         }
         if let Some(shape) = pointer_shape {
@@ -227,7 +234,7 @@ impl HostContentView {
         Some((
             host.take_text_input_requests(),
             host.take_pointer_shape(),
-            host.take_window_changes(),
+            (host.take_window_changes(), host.take_appearance()),
             host.take_menu_bar(),
             (host.wake_at(), now),
         ))
@@ -278,8 +285,8 @@ impl HostContentView {
 type WhatToFollow = (
     Vec<TextInputRequest>,
     Option<PointerShape>,
-    Vec<WindowChange>,
-    Option<Vec<host_contract::MenuBarMenu>>,
+    (Vec<WindowChange>, Option<Appearance>),
+    Option<host_contract::MenuBar>,
     (Option<HostTime>, HostTime),
 );
 

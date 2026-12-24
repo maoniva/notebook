@@ -50,6 +50,10 @@ impl<A: App> WindowHost<A> {
                 HostRequest::GrowWindow { left, right, .. } => {
                     self.window_changes.push(WindowChange::Grow { left, right });
                 }
+                HostRequest::SetAppearance(appearance) => {
+                    self.window_changes
+                        .push(WindowChange::Appearance(appearance));
+                }
                 HostRequest::Service { .. }
                 | HostRequest::TextInput(TextInputRequest::RaiseKeyboard)
                 | HostRequest::SetScroller(_)

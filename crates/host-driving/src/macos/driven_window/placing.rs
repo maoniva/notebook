@@ -1,7 +1,8 @@
 use geometry::Size;
 use host_apple::WindowChange;
 use host_contract::{App, EventOutcome, WindowPlace};
-use host_macos::parts::set_window_chrome_opacity;
+use host_macos::parts::{named_appearance, set_window_chrome_opacity};
+use objc2_app_kit::NSAppearanceCustomization;
 
 use super::DrivenWindow;
 
@@ -42,6 +43,10 @@ impl<A: App> DrivenWindow<A> {
                 }
                 WindowChange::LeastSize(_) => {}
             }
+        }
+        if let Some(appearance) = self.host.take_appearance() {
+            self.window
+                .setAppearance(Some(&named_appearance(appearance)));
         }
         if widened_by <= 0.0 {
             return;

@@ -1,0 +1,35 @@
+# On the Mac the application's own menu holds "Appearance…", with the command key and a comma, which opens the settings
+# pane and, chosen again, closes it. While the pane is open the item still acts, and the Edit menu's
+# items, which would act on the notes under it, are disabled.
+note
+  body "Milk"
+host macos desktop
+app area 700 by 600
+launched at 2026-12-24 09:00:00
+
+refresh
+expect menu bar application menu holds "Appearance…" key , for "appearance"
+
+choose menu bar item "Appearance…"
+expect handled
+wait 400 ms
+refresh
+expect dialog "Appearance" is focused
+expect menu bar items disabled "Paste", "Select All", "Find"
+
+choose menu bar item "Appearance…"
+expect handled
+wait 400 ms
+refresh
+expect no dialog "Appearance"
+
+press key command ","
+expect handled
+wait 400 ms
+refresh
+expect dialog "Appearance" is focused
+press key command ","
+expect handled
+wait 400 ms
+refresh
+expect no dialog "Appearance"

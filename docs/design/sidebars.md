@@ -613,13 +613,16 @@ control of the notes sidebar takes a finger's sizes, and so do its menus. `Notes
   Its first row starts T + 86 down and its last ends B + 96 + K up, and its rows scroll under the title and the foot.
 - **The title** is the notebook switcher (`NotebookSwitcher::place_as_title`): the notebook's name, 32 on 38 bold,
   starting 24 in and T + 16 down, a chevron 15 across 4 after it, and the count, 13 on 16 in the secondary ink, 1
-  below it. A name too long is cut so that the chevron ends before the note order button starts. It is described as
+  below it. A name too long is cut so that the chevron ends before the Appearance button starts (#199). It is described as
   before, `menu button "<name>"` reading the count, and a press opens the notebooks' menu below it. As the list
   scrolls s from its start, all of it shrinks from its top left corner, at T + 2, to `max(0.62, 1 - s / 220)` of its
   size, the count fades out between 30 and 90, and paper comes in behind the band over the first 24, solid for 0.55
   of its depth and fading out to 26 below it.
 - **The note order button** is 44 square, its trailing edge 12 in from the sidebar's, at T + 2 + 33 × scale − 22, so it
-  rises with the shrinking title. The Swift app's Settings button stood before it (`docs/not-yet.md`).
+  rises with the shrinking title.
+- **The Appearance button** (#199) is 44 square, directly before the note order button and level with it, where the
+  Swift app's Settings button stood: two sliders, 20 across. It opens the settings pane, and so do Return and Space on
+  it. Only the strip has it: under a mouse the pane opens from its key or the Mac's application menu.
 - **The foot** holds the search field, 46 tall from 16 in, and New Note, a circle 46 across 16 in from the trailing
   edge, 12 apart, their foot B + 14 above the sidebar's, or K + 12 while the keyboard shows. New Note is the header's
   button, placed there; a header button on the strip takes its size from where it is placed.
@@ -638,7 +641,7 @@ least size and growing it", "What no scroller takes reaches the app", and the ro
 | `HostAbilities::window_growth` | `EitherSide` on X11, `RightSide` on Wayland, where a program cannot move its window, and `Never` while maximised or full screen | `EitherSide`, and `Never` in full screen | `Never` | what the test says |
 | `HostRequest::GrowWindow { left, right, motion }` | resizes at once, moving the window left by `left` on X11; `motion` is ignored (`docs/not-yet.md`) | sets the window's frame, stepped along the spring `motion` names (#139), within the screen's visible frame | never sent | widens its area at once, up to a width the test may set |
 | A sideways trackpad gesture or wheel click that no scroller takes | already sent as `ScrollEvent`s | sent as `ScrollEvent`s, without its momentum (#139) | none: no trackpad | sent on to the app, by the nesting rule it already plays, for a wheel and for the fingers alike |
-| `HostRequest::SetMenuBar` | ignored (`docs/not-yet.md`) | the menus after the application menu (#139) | ignored | kept for a script |
+| `HostRequest::SetMenuBar` | ignored (`docs/not-yet.md`) | the menus after the application menu (#139), and items at the top of that menu (#199) | ignored | kept for a script |
 | A finger's pan across the axis of the scroller under it, with no parent to take it | no fingers yet (`docs/not-yet.md`) | none | the scroller's pan does not begin, so the touch goes on as `PointerEvent`s | as iOS |
 | `AppArea::window_buttons` | `None` | the rectangle of the three window buttons; `None` in full screen | `None` | under `macos desktop`, the macOS host's for its window with an empty toolbar, 19 19, 60 by 14; otherwise `None` |
 | `PointerShape::ResizeSideways` | winit's `EwResize` | `NSCursor`'s left and right resize cursor | ignored | recorded |
@@ -672,6 +675,7 @@ field adds it to the glossary's **Interface model**.
 | How dates read | `DatesRead`: `Full`, `Relative` | Whether the info sidebar's dates read as "3 days ago" | `ToggleRelativeDates` | saving it |
 | The notebook view's focus | `bool` | Whether the notebook view has the keyboard's focus, beside window focus; `true` at launch. The kit's `KeyboardFocus` decides it, and the shell follows it through `ViewsSeen::focus` (`docs/design/components.md`, "The keyboard's focus") | `FocusNotebookView(bool)`, which the shell sends when the focus moves onto the notebook view or off it (#129) | nothing: drawing leaves out the caret while it is `false`, as for an unfocused window |
 | The chrome | `ChromeShowing` | Whether typing or Escape hid the chrome, whether it rests after a scroll, and which sidebars show in full ("When chrome fades") | `Type`, `Compose`, `Cancel`, `ToggleSidebar`, `ShowChrome`, `RestChrome`, `KeepSidebarInFull` | nothing: drawing reads it |
+| Whether the settings pane is open | `bool` | Whether the Appearance panel shows (#199); `false` at launch, and no device keeps it | `ToggleSettingsPane`, `CloseSettingsPane` | nothing: the root shows the pane as an overlay while it is `true`. `toolbar()` answers `Hidden` meanwhile, typing hides no chrome, and drawing leaves out the caret |
 
 A device keeps the open sidebars, the current notebook, the note order and how dates read, and the sidebars'
 widths, which are not in the model; none of them syncs (`docs/design/storage.md`). Dates read `Full` until the
@@ -702,7 +706,8 @@ the model's `Type`, so it never hides the chrome.
 Named actions join the action table in `notebook-editor`, so keys, controls, the Mac's menu bar (#139) and scripts
 name them. Keys are given as on the Mac and, after the stroke, as on Linux.
 
-**The menu bar** (#139, `docs/design/host-contract.md`, "The menu bar") holds, after the application menu, File with New
+**The menu bar** (#139, `docs/design/host-contract.md`, "The menu bar") holds "Appearance…" (⌘, , `"appearance"`, #199)
+at the top of the application menu and, after the application menu, File with New
 Note (⌘N, `"new note"`), Edit (#700) and View with Show Notes List or Hide Notes List (⌘1) and Show Note Info or Hide
 Note Info (⌘2), naming `ToggleSidebar`. An item reads Hide while its sidebar is open and shown in full, which is when
 the action closes it, as in the Swift app, and Show otherwise; the app sends the menu bar again when a label changes.
@@ -716,6 +721,7 @@ The spec's "Show or Hide Notes List" is this pair of labels.
 | `ShowRecentlyDeleted`, `ShowNotes` | "show recently deleted", "show notes" | none | Sets what the note list shows; `ShowRecentlyDeleted` empties the search text |
 | `StartSearch` | "search" | Cmd+F / Ctrl+F | Opens the notes sidebar, shown in full, and asks for the keyboard's focus in the search field. The Swift app had no key for search; without one the field cannot be reached by the keyboard alone (user story 22). |
 | `ToggleRelativeDates` | "relative or full dates" | none | Switches how dates read |
+| `ToggleSettingsPane` | "appearance" | Cmd+, / Ctrl+, | Opens the settings pane or closes it (`docs/design/settings.md`, "The settings pane"). Opening it brings back hidden chrome and puts back a dragged list item. |
 | `NewNotebook`, `RenameNotebook`, `DeleteNotebook` | "new notebook", "rename notebook", "delete notebook" | none | Asks for the dialog. `DeleteNotebook` is taken only while the library holds more than one notebook. Not built: the switcher's menu opens the dialogs itself (`docs/not-yet.md`). |
 | `NewNote` | "new note" | Cmd+N / Ctrl+N, as now, and the New Note button | As now, and empties the search text and goes back to `Notes`, and the keyboard's focus leaves the search field for the notebook view; under `Strip` it goes to the notebook view |
 | `Cancel` | "cancel" | Escape, as now | The order below |

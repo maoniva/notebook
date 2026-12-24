@@ -1,0 +1,48 @@
+# Reset Appearance, at the end of the settings pane, is disabled while every setting is at its default. It asks first:
+# Cancel leaves the settings as they are, and Reset puts each back at its default.
+note
+  body "Milk"
+host linux desktop
+app area 700 by 600
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+expect button "Reset Appearance" is disabled
+click segment "Dark"
+press slider "Font size"
+release on slider "Font size"
+refresh
+expect button "Reset Appearance" is plain
+expect setting appearance_mode "dark"
+expect setting text_size 21
+
+click button "Reset Appearance"
+refresh
+wait 400 ms
+refresh
+expect dialog "Reset Appearance?" is modal
+expect dialog "Reset Appearance?" holds text "Every setting here goes back to its default.", button "Cancel" focused, button "Reset" destructive
+click button "Cancel"
+wait 400 ms
+refresh
+expect no dialog "Reset Appearance?"
+expect dialog "Appearance" is focused
+expect setting appearance_mode "dark"
+expect setting text_size 21
+
+click button "Reset Appearance"
+refresh
+wait 400 ms
+refresh
+click button "Reset"
+wait 400 ms
+refresh
+expect library setting appearance_mode cleared
+expect library setting text_size cleared
+expect appearance asked light
+expect segment "System" is on
+expect slider "Font size" reads "17"
+expect button "Reset Appearance" is disabled

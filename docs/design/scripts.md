@@ -389,7 +389,7 @@ these, written in `expect drawn in` as shown:
 | A filled path | `filled path <colour> <x> <y> <w> by <h>` | The box of its path's points, control points included |
 | A glyph run | `text <colour> <x> <y> <w> by <h> "<font's full name>" <axis> <value> ... size <s> baseline <b>` | Its ink: the boxes of its glyphs' outlines |
 
-A colour is written by its name in the notebook's theme or the kit's, for the appearance the host has now (`paper`,
+A colour is written by its name in the notebook's theme or the kit's, for the appearance the app draws in now, which it last asked the host for (`paper`,
 `ink`, `checked ink`, `highlight`, `separator`, `selection`, `found word`, `row edge`, `row fill`, `row shadow`,
 `menu highlight fill`, `on fill`, `held fill`, `divider`, `segment track`, `segment on fill`, `slider fill`, `focus ring`, `disabled
 ink`, `label highlight`, `marked row fill`, `secondary ink`, `panel fill`, `destructive`, `on destructive`, `field
@@ -435,6 +435,8 @@ drawing every image again leaves each behaviour checked.
 |---|---|
 | `expect menu bar items enabled "<label>", ...`, `expect menu bar items disabled "<label>", ...` | Whether the person could choose each item now, where an item that turns on the clipboard is looked up in what the script's clipboard holds |
 | `expect menu bar asked for`, `expect menu bar not asked for` | Whether the app asked for a menu bar (`SetMenuBar`) since the last such expectation, or since the start |
+| `expect menu bar application menu holds "<label>" key <k> for "<action>", ...` | The items the app last asked for at the top of the application menu, in order, each written as below |
+| `expect appearance asked light`, `expect appearance asked dark` | The appearance the app last asked the host to draw in (`SetAppearance`): the one of the mode in effect |
 | `expect menu bar menu "<title>" holds "<label>" key <k> for "<action>", ...` | The menu of that title in the menu bar the app last asked for (`SetMenuBar`), with every item in order: what it reads, its key with the command modifier, or `none`, and the name of the action it sends. `alt`, `shift` or both stand before a key held with them. After the action, `disabled` is an item that cannot be chosen, and `while clipboard holds "<format>" or "<format>"` one that can while the clipboard holds one of those formats. `separator` in place of an item is a separator |
 
 The notes sidebar is described as `group "Notes Sidebar"` while any of it shows, and its button as

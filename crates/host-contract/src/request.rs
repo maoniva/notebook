@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use geometry::Size;
 
-use crate::{HostTime, Scroller, ScrollerName};
+use crate::{Appearance, HostTime, Scroller, ScrollerName};
 
 /// Something the app asks of the host. The host takes requests after every call it makes to the app.
 #[derive(Clone, Debug, PartialEq)]
@@ -53,10 +53,34 @@ pub enum HostRequest {
     /// them. They are at 1 until the first, and the host may draw them at 1 whatever was asked, as for a person who
     /// uses a screen reader. A host whose window has no buttons over the app area ignores it.
     SetWindowChromeOpacity(f32),
+    /// What the platform draws itself over and around the app area is drawn in this appearance from now on: the title
+    /// bar, the scroll bars, the edit menu and the on-screen keyboard. The app sends it as it starts and whenever it
+    /// changes, and sends the platform's own when the person asks it to follow the platform. The host goes on
+    /// reporting the platform's own in [`Preferences::appearance`](crate::Preferences::appearance).
+    SetAppearance(Appearance),
     /// The menus the app puts in the platform's menu bar, after the platform's own, in place of the ones before. A
     /// host with no menu bar ignores it. Choosing an item sends
     /// [`HostEventKind::MenuBarItemChosen`](crate::HostEventKind::MenuBarItemChosen) with its action.
-    SetMenuBar(Vec<MenuBarMenu>),
+    SetMenuBar(MenuBar),
+}
+
+/// What the app holds of the menu bar: items in the platform's own application menu, and menus after it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct MenuBar {
+    /// The items at the top of the application menu, which the platform titles with the app's name and where it keeps
+    /// its own items, such as Quit, below a separator.
+    pub application_menu: Vec<MenuBarItem>,
+    /// The menus after the application menu, in order.
+    pub menus: Vec<MenuBarMenu>,
+}
+
+impl MenuBar {
+    /// Every item, the application menu's first, without the separators.
+    pub fn items(&self) -> impl Iterator<Item = &MenuBarItem> {
+        self.application_menu
+            .iter()
+            .chain(self.menus.iter().flat_map(MenuBarMenu::items))
+    }
 }
 
 /// A menu of the menu bar: its title and what it holds, in order.

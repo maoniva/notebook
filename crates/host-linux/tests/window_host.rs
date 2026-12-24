@@ -10,7 +10,7 @@ use host_contract::{
     PointerShape, Preferences, RequestId, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling,
     ServiceFailure, ServiceRequest, ServiceResult,
 };
-use host_linux::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
+use host_linux::{KeyPress, SurfaceSize, WheelDelta, WindowChange, WindowHost};
 
 use host_test_apps::RecordingApp;
 
@@ -478,6 +478,24 @@ fn a_button_pressed_and_released_reaches_the_app_at_the_pointer() {
             Some(PointerButton::Primary)
         )
     );
+}
+
+#[test]
+fn the_appearance_the_app_asks_for_is_a_change_the_window_makes_once() {
+    let mut host = WindowHost::new(
+        RecordingApp::responding(|kind| match kind {
+            HostEventKind::Started(_) => vec![HostRequest::SetAppearance(Appearance::Dark)],
+            _ => Vec::new(),
+        }),
+        AT_SCALE_TWO,
+        AT_START,
+    );
+
+    assert_eq!(
+        host.take_window_changes(),
+        [WindowChange::Appearance(Appearance::Dark)]
+    );
+    assert_eq!(host.take_window_changes(), []);
 }
 
 #[test]

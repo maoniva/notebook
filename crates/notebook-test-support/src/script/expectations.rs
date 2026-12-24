@@ -1,5 +1,5 @@
 use geometry::{Point, Rect};
-use host_contract::{EventOutcome, PointerShape, WindowPlace};
+use host_contract::{Appearance, EventOutcome, PointerShape, WindowPlace};
 use notebook_model::Time;
 
 use crate::script::block_lines::BlockLine;
@@ -42,6 +42,7 @@ pub enum Expectation {
     BlocksLoaded(BlockName, BlockName),
     OnlyBlocksLoaded(BlockName, BlockName),
     NoBlockLoadedTwice,
+    AppearanceAsked(Appearance),
     Selection {
         anchor: PositionName,
         head: PositionName,

@@ -227,11 +227,7 @@ const STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Input(InputStep::WindowFocus(false)))
     }),
     ("appearance changes to", |values| {
-        let appearance = values.one_of(
-            "light or dark",
-            &[("light", Appearance::Light), ("dark", Appearance::Dark)],
-        )?;
-        Ok(Step::Input(InputStep::Appearance(appearance)))
+        Ok(Step::Input(InputStep::Appearance(light_or_dark(values)?)))
     }),
     ("time zone", |values| {
         Ok(Step::Input(InputStep::TimeZone(
@@ -327,6 +323,11 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("expect selection from", read_expect_selection),
     ("expect blocks loaded from", read_expect_blocks_loaded),
+    ("expect appearance asked", |values| {
+        Ok(Step::Expect(Expectation::AppearanceAsked(light_or_dark(
+            values,
+        )?)))
+    }),
     ("expect no block loaded twice", |_| {
         Ok(Step::Expect(Expectation::NoBlockLoadedTwice))
     }),
@@ -486,4 +487,11 @@ fn read_wait(values: &mut Values) -> Result<Step, String> {
     let millis = values.number("a whole number of milliseconds")?;
     values.exactly("ms")?;
     Ok(Step::Input(InputStep::Wait(Duration::from_millis(millis))))
+}
+
+fn light_or_dark(values: &mut Values) -> Result<Appearance, String> {
+    values.one_of(
+        "light or dark",
+        &[("light", Appearance::Light), ("dark", Appearance::Dark)],
+    )
 }

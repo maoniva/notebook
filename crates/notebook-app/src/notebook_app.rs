@@ -4,17 +4,18 @@ use std::rc::Rc;
 
 use geometry::Point;
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
-    PointerEvent, TextInputDocument, ThreadWaker, WindowPlace,
+    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
+    HostTime, PointerEvent, TextInputDocument, ThreadWaker, WindowPlace,
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
-    Length, Placing, RowGlide, RowReveal, SidePanelsEdgePointer, SidePanelsPlace, Style, View,
-    column, component, current_event_time, panes_place, shown_when, side_panels_place,
+    Length, OverlayOfViews, Placing, RowGlide, RowReveal, SidePanelsEdgePointer, SidePanelsPlace,
+    Style, View, column, component, current_event_time, panes_place, shown_when, side_panels_place,
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, NoteActionsItem};
 use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{NoteRowPress, NotesFound, NotesSidebarMenuItem};
+use notebook_settings_pane::{SettingsPaneAction, settings_pane};
 use notebook_store::Storage;
 use notebook_toolbar::toolbar_views;
 use reactive_values::{Reactive, Worker};
@@ -77,6 +78,7 @@ enum AppNews {
     ActionOffTheNotebookView(notebook_editor::NamedAction),
     NewNoteInHeader,
     NoteOrderInHeader,
+    AppearanceInHeader,
     NotebookSwitcherPressed,
     SidebarButtonPressed(notebook_editor::Sidebar),
     SidebarEdgePointer(SidePanelsEdgePointer),
@@ -101,6 +103,13 @@ enum AppNews {
     AnyPointer(PointerEvent, HostTime),
     StripPanStarted(HostTime),
     StripSettled(usize, HostTime),
+    SettingsPane(SettingsPaneAction),
+}
+
+impl From<SettingsPaneAction> for AppNews {
+    fn from(action: SettingsPaneAction) -> Self {
+        Self::SettingsPane(action)
+    }
 }
 
 fn make_values(shell: &SharedShell) -> RootValues {
@@ -171,6 +180,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
             .borrow_mut()
             .run_action_off_the_notebook_view(action, current_event_time()),
         AppNews::NewNoteInHeader => shell.borrow_mut().press_new_note_in_header(),
+        AppNews::AppearanceInHeader => shell.borrow_mut().press_appearance_in_header(),
         AppNews::NoteOrderInHeader => shell.borrow_mut().press_note_order_in_header(),
         AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
         AppNews::SidebarButtonPressed(sidebar) => shell.borrow_mut().press_sidebar_button(sidebar),
@@ -204,6 +214,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::AnyPointer(pointer, time) => shell.borrow_mut().follow_any_pointer(&pointer, time),
         AppNews::StripPanStarted(time) => shell.borrow_mut().start_strip_pan(time),
         AppNews::StripSettled(pane, time) => shell.borrow_mut().settle_strip(pane, time),
+        AppNews::SettingsPane(action) => shell.borrow_mut().take_settings_pane_action(action),
     }
     shell
 }
@@ -260,7 +271,16 @@ fn root(values: &RootValues) -> View<AppNews> {
         width: Length::Fill,
         height: Length::Fill,
         ..Style::COLUMN
-    });
+    })
+    .overlay_of_views(
+        values.interface.settings_pane_open,
+        "settings pane overlay",
+        values.settings.settings_pane_props(),
+        OverlayOfViews {
+            set_up: settings_pane,
+            close: AppNews::SettingsPane(SettingsPaneAction::Close),
+        },
+    );
     values.warm_up_dialog.dialog_over(views)
 }
 
@@ -384,6 +404,14 @@ impl NotebookApp {
         self.shell.borrow()
     }
 
+    fn in_the_mode_in_effect(&self, mut event: HostEvent) -> HostEvent {
+        if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &mut event.kind
+        {
+            self.shell.borrow_mut().draw_in_mode_in_effect(state);
+        }
+        event
+    }
+
     fn changed(self, change: impl FnOnce(&mut NotebookShell)) -> Self {
         change(&mut self.shell.borrow_mut());
         self
@@ -397,8 +425,21 @@ impl App for NotebookApp {
             .key_in_place_of_menu_bar_choice(&event, || {
                 self.kit.focused_field_selection().is_some()
             })
+            .or_else(|| {
+                self.shell()
+                    .choice_in_place_of_key_over_settings_pane(&event)
+            })
             .unwrap_or(event);
-        self.kit.handle_event(event)
+        let time = event.time;
+        let outcome = self.kit.handle_event(self.in_the_mode_in_effect(event));
+        let changed_mode = self.shell().state_in_changed_mode();
+        if let Some(state) = changed_mode {
+            self.kit.handle_event(HostEvent {
+                time,
+                kind: HostEventKind::StateChanged(state),
+            });
+        }
+        outcome
     }
 
     fn warm_up_display_list(&mut self, number: usize) -> Option<::drawing::DisplayList> {

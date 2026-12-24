@@ -1,6 +1,6 @@
 use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, HostRequest, InputSelection, MenuBarEntry, MenuBarItem,
-    MenuBarItemEnabled, MenuBarKey, MenuBarMenu, ModifierKey, TextInputDocument,
+    EventOutcome, HostEvent, HostEventKind, HostRequest, InputSelection, MenuBar, MenuBarEntry,
+    MenuBarItem, MenuBarItemEnabled, MenuBarKey, MenuBarMenu, ModifierKey, TextInputDocument,
 };
 use notebook_editor::{ACTIONS, ActionRow, ChordKey, NamedAction, PasteStyle, Sidebar};
 
@@ -68,7 +68,7 @@ impl NotebookShell {
         focused_field_selection: impl FnOnce() -> Option<InputSelection>,
     ) {
         self.menu_bar.field_selection =
-            if self.model.notebook_view_focused() && !self.dialog_shows() {
+            if self.model.notebook_view_focused() && !self.dialog_or_settings_pane_shows() {
                 None
             } else {
                 focused_field_selection()
@@ -85,8 +85,8 @@ impl NotebookShell {
         };
         if self.menu_bar.made_from != Some(shows) {
             self.menu_bar.made_from = Some(shows);
-            let menus = part_timing::time_part(MAKE_MENU_BAR, || menu_bar_menus(shows));
-            self.requests.push(HostRequest::SetMenuBar(menus));
+            let menu_bar = part_timing::time_part(MAKE_MENU_BAR, || menu_bar(shows));
+            self.requests.push(HostRequest::SetMenuBar(menu_bar));
         }
     }
 
@@ -110,7 +110,7 @@ impl NotebookShell {
         field_has_focus: impl FnOnce() -> bool,
     ) -> Option<HostEvent> {
         let row = chosen_menu_bar_row(&event.kind)?;
-        let dialog_shows = self.dialog_shows();
+        let dialog_shows = self.dialog_or_settings_pane_shows();
         let acts_as_its_key = if row.action == NamedAction::StartSearch {
             dialog_shows
         } else {
@@ -127,6 +127,28 @@ impl NotebookShell {
         })
     }
 
+    /// The menu bar's choice to take in place of `event`, when it is a key for an action that applies over the open
+    /// settings pane, which keeps every key, so that the key does there what the menu bar's item does on the Mac.
+    #[must_use]
+    pub fn choice_in_place_of_key_over_settings_pane(
+        &self,
+        event: &HostEvent,
+    ) -> Option<HostEvent> {
+        let HostEventKind::Key(key) = &event.kind else {
+            return None;
+        };
+        let action = self
+            .action_of_key(key)
+            .filter(|action| action.applies_over_the_settings_pane())
+            .filter(|_| self.model.settings_pane_open())?;
+        Some(HostEvent {
+            time: event.time,
+            kind: HostEventKind::MenuBarItemChosen {
+                action: action_row(action)?.name.to_owned(),
+            },
+        })
+    }
+
     const fn sidebars_the_menu_bar_hides(&self) -> SidebarsTheMenuBarHides {
         let open = self.model.open_sidebars();
         let chrome = self.model.chrome();
@@ -137,7 +159,7 @@ impl NotebookShell {
     }
 
     fn menu_bar_edit_menu_acts_on(&self) -> MenuBarEditMenuActsOn {
-        let in_dialog = self.dialog_shows();
+        let in_dialog = self.dialog_or_settings_pane_shows();
         if let Some(selection) = self.menu_bar.field_selection {
             return MenuBarEditMenuActsOn::TextField {
                 has_characters_selected: selection.anchor != selection.head,
@@ -160,6 +182,17 @@ impl NotebookShell {
             has_characters_selected: selection.is_some_and(|selection| !selection.is_caret()),
             steps,
         }
+    }
+}
+
+fn menu_bar(shows: WhatTheMenuBarShows) -> MenuBar {
+    MenuBar {
+        application_menu: vec![menu_bar_item(
+            "Appearance…",
+            NamedAction::ToggleSettingsPane,
+            MenuBarItemEnabled::Always,
+        )],
+        menus: menu_bar_menus(shows),
     }
 }
 
@@ -273,13 +306,21 @@ fn chosen_menu_bar_row(event: &HostEventKind) -> Option<&'static ActionRow> {
 }
 
 fn item(label: &str, action: NamedAction, enabled: MenuBarItemEnabled) -> MenuBarEntry {
-    let row = ACTIONS.iter().find(|row| row.action == action);
-    MenuBarEntry::Item(MenuBarItem {
+    MenuBarEntry::Item(menu_bar_item(label, action, enabled))
+}
+
+fn menu_bar_item(label: &str, action: NamedAction, enabled: MenuBarItemEnabled) -> MenuBarItem {
+    let row = action_row(action);
+    MenuBarItem {
         label: label.to_owned(),
         key: row.and_then(menu_bar_key),
         action: row.map_or("", |row| row.name).to_owned(),
         enabled,
-    })
+    }
+}
+
+fn action_row(action: NamedAction) -> Option<&'static ActionRow> {
+    ACTIONS.iter().find(|row| row.action == action)
 }
 
 fn menu_bar_key(row: &ActionRow) -> Option<MenuBarKey> {

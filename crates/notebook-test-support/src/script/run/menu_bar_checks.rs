@@ -1,7 +1,7 @@
 use host_contract::MenuBarMenu;
 
 use super::ScriptRun;
-use crate::script::menu_bar_steps::{MenuBarStep, menu_words};
+use crate::script::menu_bar_steps::{MenuBarStep, items_words, menu_words};
 
 impl ScriptRun {
     pub(super) fn take_menu_bar_step(&mut self, step: &MenuBarStep) -> Result<(), String> {
@@ -13,6 +13,17 @@ impl ScriptRun {
                 Ok(())
             }
             MenuBarStep::ExpectMenu(expected) => self.check_menu_bar_menu(expected),
+            MenuBarStep::ExpectApplicationMenu(expected) => {
+                let items = &self.menu_bar.application_menu;
+                if items == expected {
+                    return Ok(());
+                }
+                Err(format!(
+                    "expected the application menu to hold {}, but it holds {}",
+                    items_words(expected),
+                    items_words(items)
+                ))
+            }
             MenuBarStep::ExpectItems { labels, enabled } => labels
                 .iter()
                 .try_for_each(|label| self.check_menu_bar_item_enabled(label, *enabled)),
@@ -34,8 +45,7 @@ impl ScriptRun {
     fn check_menu_bar_item_enabled(&self, label: &str, expected: bool) -> Result<(), String> {
         let item = self
             .menu_bar
-            .iter()
-            .flat_map(MenuBarMenu::items)
+            .items()
             .find(|item| item.label == label)
             .ok_or_else(|| format!("no item of the menu bar reads \"{label}\""))?;
         let enabled = item
@@ -53,7 +63,7 @@ impl ScriptRun {
     }
 
     fn check_menu_bar_menu(&self, expected: &MenuBarMenu) -> Result<(), String> {
-        let menus = &self.menu_bar;
+        let menus = &self.menu_bar.menus;
         match menus.iter().find(|menu| menu.title == expected.title) {
             Some(menu) if menu == expected => Ok(()),
             Some(menu) => Err(format!(

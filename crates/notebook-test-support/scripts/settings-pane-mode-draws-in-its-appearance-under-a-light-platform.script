@@ -1,0 +1,36 @@
+# Dark, chosen in the settings pane, draws everything in the dark appearance while the platform is light, and tells the
+# host, whose title bar, menus and scroll bars follow. Under System the app follows the platform again as it changes.
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 700 by 600
+launched at 2026-12-24 09:00:00
+
+refresh
+expect appearance asked light
+press keys for appearance
+wait 400 ms
+refresh
+expect segment "System" is on
+click segment "Dark"
+expect handled
+refresh
+expect appearance asked dark
+expect segment "Dark" is on
+expect device pixels at 2 590 0 0 0, 0 0 0
+appearance changes to dark
+refresh
+expect appearance asked dark
+click segment "Light"
+refresh
+expect appearance asked light
+expect device pixels at 2 590 255 254 252, 255 254 252
+
+click segment "System"
+refresh
+expect appearance asked dark
+expect device pixels at 2 590 0 0 0, 0 0 0
+appearance changes to light
+refresh
+expect appearance asked light
+expect device pixels at 2 590 255 254 252, 255 254 252

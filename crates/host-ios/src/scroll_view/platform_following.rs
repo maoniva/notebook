@@ -173,15 +173,35 @@ impl HostScrollView {
         }
     }
 
-    pub(super) fn appearance(&self) -> Appearance {
+    pub(super) fn platforms_own_appearance(&self) -> Appearance {
+        let scene = self.window().and_then(|window| window.windowScene());
         // SAFETY: `traitCollection` is read on the main thread, which `MainThreadOnly` guarantees for `self`, from
-        // a valid view, and returns a valid trait collection whose `userInterfaceStyle` is a plain enumeration.
-        let style = unsafe { self.traitCollection().userInterfaceStyle() };
+        // a valid scene or view, and returns a valid trait collection whose `userInterfaceStyle` is a plain
+        // enumeration.
+        let style = unsafe {
+            scene
+                .map_or_else(|| self.traitCollection(), |scene| scene.traitCollection())
+                .userInterfaceStyle()
+        };
         if style == UIUserInterfaceStyle::Dark {
             Appearance::Dark
         } else {
             Appearance::Light
         }
+    }
+
+    pub(super) fn draw_window_in(&self, appearance: Appearance) {
+        let style = if appearance == self.platforms_own_appearance() {
+            UIUserInterfaceStyle::Unspecified
+        } else if appearance == Appearance::Dark {
+            UIUserInterfaceStyle::Dark
+        } else {
+            UIUserInterfaceStyle::Light
+        };
+        if let Some(window) = self.window() {
+            window.setOverrideUserInterfaceStyle(style);
+        }
+        self.need_layout();
     }
 }
 

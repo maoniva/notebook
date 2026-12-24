@@ -6,8 +6,8 @@ use super::{Action, InterfaceModel, LoadedNotebook};
 use crate::actions::TextSizeChange;
 use crate::caret_movement::SelectionWithCaretGoal;
 
-/// Gives back the change to the settings `action` names, as `SetSetting`, `ClearSetting` and
-/// `KeepSettingOnThisDevice` do, and says whether it named one.
+/// Gives back the change to the settings `action` names, as `SetSetting`, `ResetAppearance`,
+/// `ClearSetting` and `KeepSettingOnThisDevice` do, and says whether it named one.
 pub fn give_setting_change(
     action: Action,
     applying: &mut Applying<'_, impl LoadedNotebook>,
@@ -24,6 +24,7 @@ pub fn give_setting_change(
             value,
             settled,
         },
+        Action::ResetAppearance => SettingChange::ResetAppearance,
         Action::ClearSetting { holder, setting } => SettingChange::Clear { holder, setting },
         Action::KeepSettingOnThisDevice { setting, kept } => {
             SettingChange::KeepOnThisDevice { setting, kept }

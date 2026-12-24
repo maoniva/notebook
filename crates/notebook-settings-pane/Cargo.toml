@@ -1,0 +1,22 @@
+[package]
+name = "notebook-settings-pane"
+description = "What the settings pane shows: the page of theme settings, in the kit's panel."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+host-contract = { path = "../host-contract" }
+interface-kit = { path = "../interface-kit" }
+notebook-model = { path = "../notebook-model" }
+notebook-settings = { path = "../notebook-settings" }
+reactive-values = { path = "../reactive-values" }

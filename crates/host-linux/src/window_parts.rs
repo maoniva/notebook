@@ -1,9 +1,9 @@
 use drawing::FrameSize;
 use geometry::{Size, device_pixels_covering};
-use host_contract::{Frame, PointerShape, WindowPlace};
+use host_contract::{Appearance, Frame, PointerShape, WindowPlace};
 use winit::cursor::CursorIcon;
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
-use winit::window::{Window, WindowAttributes};
+use winit::window::{Theme, Window, WindowAttributes};
 
 use super::window_host::{SurfaceSize, WindowChange};
 use host_shared::FrameLog;
@@ -94,6 +94,7 @@ pub fn change_window(window: &dyn Window, changes: &[WindowChange]) {
                 ));
                 least = Some(size);
             }
+            WindowChange::Appearance(appearance) => window.set_theme(Some(theme_of(appearance))),
             WindowChange::Grow { left, right } => {
                 width += f64::from(left + right);
                 moved_left += f64::from(left);
@@ -113,5 +114,12 @@ pub fn change_window(window: &dyn Window, changes: &[WindowChange]) {
     {
         let x = f64::from(position.x) - (moved_left * scale).round();
         window.set_outer_position(PhysicalPosition::new(x, f64::from(position.y)).into());
+    }
+}
+
+const fn theme_of(appearance: Appearance) -> Theme {
+    match appearance {
+        Appearance::Light => Theme::Light,
+        Appearance::Dark => Theme::Dark,
     }
 }

@@ -1,9 +1,12 @@
-use host_contract::{HostRequest, HostState, HostTime};
+use host_contract::{Appearance, HostRequest, HostState, HostTime};
 use notebook_drawing::DEFAULT_TEXT_SIZE;
+use notebook_editor::Action;
 use notebook_model::{NotebookId, SettingValue};
 use notebook_settings::{
-    Setting, SettingChange, SettingsDeviceFacts, SettingsInEffect, SettingsPlatform,
+    AppearanceMode, Setting, SettingChange, SettingsDeviceFacts, SettingsHolder, SettingsInEffect,
+    SettingsPlatform,
 };
+use notebook_settings_pane::{SettingsPaneAction, ShownSettings};
 use notebook_view::ViewportAnchor;
 
 use super::NotebookShell;
@@ -11,7 +14,11 @@ use super::NotebookShell;
 #[derive(Clone, Debug, Default)]
 pub(super) struct ShellSettings {
     in_effect: Option<SettingsInEffect>,
+    in_settings_pane: Option<ShownSettings>,
+    followed_with_the_next_frame: bool,
     chosen_body_text_size: Option<u16>,
+    platform_appearance: Option<Appearance>,
+    appearance_told: Option<Appearance>,
 }
 
 impl NotebookShell {
@@ -30,6 +37,30 @@ impl NotebookShell {
         self.settings.in_effect.as_ref()
     }
 
+    pub(crate) const fn settings_in_settings_pane(&self) -> Option<&ShownSettings> {
+        self.settings.in_settings_pane.as_ref()
+    }
+
+    /// Does what a control of the settings pane asks for.
+    pub fn take_settings_pane_action(&mut self, action: SettingsPaneAction) {
+        let action = match action {
+            SettingsPaneAction::ResetAppearance => Action::ResetAppearance,
+            SettingsPaneAction::Close => Action::CloseSettingsPane,
+            SettingsPaneAction::Set {
+                setting,
+                value,
+                settled,
+            } => Action::SetSetting {
+                holder: SettingsHolder::Library,
+                setting,
+                value,
+                settled,
+            },
+        };
+        let _ = self.apply_action(action, self.last_event_time);
+        self.requests.push(HostRequest::Frame);
+    }
+
     pub(crate) fn library_setting(&self, setting: &Setting) -> Option<SettingValue> {
         self.library.settings()?.library_value(setting)
     }
@@ -44,7 +75,53 @@ impl NotebookShell {
         self.settings.chosen_body_text_size = Some(body_text_size);
     }
 
-    pub(super) fn hold_settings_at_start(&mut self, state: &HostState) {
+    /// Puts the appearance of the mode in effect in place of the platform's own in `state`, which the host sends as it
+    /// starts the app and as the platform changes, so that every view reads the appearance the app draws in. The
+    /// settings are held first as the app starts, since the first frame is drawn in the mode they give.
+    pub fn draw_in_mode_in_effect(&mut self, state: &mut HostState) {
+        if self.host_state.is_none() {
+            self.hold_settings_at_start(state);
+        }
+        self.settings.platform_appearance = Some(state.preferences.appearance);
+        state.preferences.appearance = self.appearance_in_effect(state.preferences.appearance);
+    }
+
+    /// The host's state with the appearance of the mode in effect, once that is no longer the one the app draws in.
+    #[must_use]
+    pub fn state_in_changed_mode(&self) -> Option<HostState> {
+        let state = self.host_state()?;
+        let appearance = self.appearance_in_effect(self.settings.platform_appearance?);
+        if appearance == state.preferences.appearance {
+            return None;
+        }
+        let mut state = state.clone();
+        state.preferences.appearance = appearance;
+        Some(state)
+    }
+
+    fn appearance_in_effect(&self, platform: Appearance) -> Appearance {
+        let mode = self
+            .settings
+            .in_effect
+            .as_ref()
+            .map_or(AppearanceMode::System, |in_effect| {
+                in_effect.appearance_mode
+            });
+        match mode {
+            AppearanceMode::System => platform,
+            AppearanceMode::Light => Appearance::Light,
+            AppearanceMode::Dark => Appearance::Dark,
+        }
+    }
+
+    pub(super) fn tell_host_the_appearance(&mut self, appearance: Appearance) {
+        if self.settings.appearance_told != Some(appearance) {
+            self.settings.appearance_told = Some(appearance);
+            self.requests.push(HostRequest::SetAppearance(appearance));
+        }
+    }
+
+    fn hold_settings_at_start(&mut self, state: &HostState) {
         self.library.wait_for_replies();
         self.library.hold_settings(SettingsDeviceFacts {
             settings_platform: SettingsPlatform::new(state.abilities.settings_platform),
@@ -53,7 +130,15 @@ impl NotebookShell {
                 .chosen_body_text_size
                 .unwrap_or(state.preferences.body_text_size),
         });
+        self.hold_settings_in_settings_pane();
         self.hold_settings_in_effect(self.settings_in_effect_in(None));
+    }
+
+    fn hold_settings_in_settings_pane(&mut self) {
+        self.settings.in_settings_pane = self.library.settings().map(|settings| ShownSettings {
+            library: settings.in_effect_in(None),
+            defaults: settings.defaults(),
+        });
     }
 
     pub(super) fn settings_in_effect_in(
@@ -69,6 +154,8 @@ impl NotebookShell {
     }
 
     pub(super) fn follow_changed_settings(&mut self, kept: Option<ViewportAnchor>) {
+        self.settings.followed_with_the_next_frame = false;
+        self.hold_settings_in_settings_pane();
         let text_size_before = self.text_size();
         self.hold_settings_in_effect(self.settings_in_effect_in(self.model.current_notebook()));
         if self.text_size() != text_size_before {
@@ -86,12 +173,26 @@ impl NotebookShell {
         if changes.is_empty() {
             return;
         }
+        let settled = changes
+            .iter()
+            .any(|change| !matches!(change, SettingChange::Set { settled: false, .. }));
         for change in changes {
             self.library.change_setting(change, self.wall_time(time));
         }
         self.ask_for_the_save_wake();
         self.requests.push(HostRequest::Frame);
-        self.follow_changed_settings(kept);
+        if settled {
+            self.follow_changed_settings(kept);
+        } else {
+            self.hold_settings_in_settings_pane();
+            self.settings.followed_with_the_next_frame = true;
+        }
+    }
+
+    pub(super) fn follow_settings_changed_since_the_last_frame(&mut self) {
+        if self.settings.followed_with_the_next_frame {
+            self.follow_changed_settings(self.place_to_keep());
+        }
     }
 
     pub(super) fn take_settings_of_notebook_shown(&mut self) {

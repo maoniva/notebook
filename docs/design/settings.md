@@ -477,9 +477,10 @@ decision 37). No view keeps a handle on the open library.
 - **`notebook-app` turns them into three values**: the notebook view's typography, margins and separator, which
   `notebook-drawing` and `notebook-view` are made with; the theme of the mode in effect, `notebook_drawing::Theme`
   and `interface_kit::Theme`; and the settings themselves, which the pane's rows read.
-- **The mode in effect** is the setting's, or under System the host's `Preferences::appearance`. The kit's views take
-  it from the root's scope in place of reading `Preferences::appearance` in `Theme::for_host`, so the kit and the
-  notebook view are always in one mode. An open menu or dialog keeps the theme it opened with, as `docs/not-yet.md`
+- **The mode in effect** is the setting's, or under System the host's `Preferences::appearance`. As built (#199),
+  `NotebookApp` puts its appearance in place of the platform's in every `HostState` it hands on, to the kit and the
+  shell alike, and hands them the state again when the mode in effect changes. Every view that reads
+  `Preferences::appearance`, as `Theme::for_host` does, so draws in one mode with no second source to read. An open menu or dialog keeps the theme it opened with, as `docs/not-yet.md`
   says today.
 - **The kit's own type**, its labels and the pane's, stays in Inter at its own sizes whatever the settings say.
 - **What is drawn again.** A stamp marks dirty only the views that read a value that changed: a slider moving draws
@@ -568,7 +569,7 @@ The stepper, the switch and the swatch of the November note are not built; the p
 `notebook-app` sets it up in the root's scope, hands it the settings in effect, and applies the actions it names.
 
 - **The page.** Four groups in the spec's order, Text, Paragraphs and lists, Between notes and Note date, with Reset
-  Appearance at the end. Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows
+  Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows
   Appearance alone, with no way to change page.
 - **Which row is which control.** Mode and Show are choices. Font is a choice of Inter, System and EB Garamond on
   every host, as the spec reads: where the host names no font of its own, System is offered and drawn as Inter
@@ -593,7 +594,7 @@ The stepper, the switch and the swatch of the November note are not built; the p
 
 | Action | Name | Keys | What applying it does |
 |---|---|---|---|
-| `ToggleSettingsPane` | "appearance" | Cmd+, / Ctrl+, | Opens the pane, or closes it when open; opening ends an open composition, hides the toolbar and puts a dragged list item back. The Mac's "Appearance…" and the iPhone's button name it |
+| `ToggleSettingsPane` | "appearance" | Cmd+, / Ctrl+, | Opens the pane, or closes it when open; opening ends an open composition, brings back hidden chrome and puts a dragged list item back. The Mac's "Appearance…" and the iPhone's button name it |
 | `CloseSettingsPane` | none | | Closes it. Sent when the panel closes |
 | `SetSetting { setting, value, settled }` | none | | Gives back a change to the library's value |
 | `ResetAppearance` | none | | Gives back the reset, after the dialog's confirmation |
@@ -607,7 +608,16 @@ the interface for them, when it comes, adds its actions and nothing beneath them
 - **The button** with a finger is a header button labelled "Appearance" in the notes sidebar's header. Under a mouse
   there is none.
 - **While it shows** the chrome does not hide, no caret is drawn, and the toolbar is gone; they come back as it
-  closes. The notebook view's focus is `false` meanwhile, and typing into a field of the pane is not the model's
+  closes. The model keeps whether the toolbar shows and answers that it is hidden meanwhile, so it comes back over the
+  same selection.
+- **Keys while it shows.** The kit's panel keeps every key, so `NotebookApp` turns a key for an action that applies
+  over the pane, its own key and the text size keys, into the choice of the menu bar's item of that name, as the Mac
+  sends it (`NamedAction::applies_over_the_settings_pane`).
+- **Its scroller** on a host that owns its scrollers lies wholly inside the notebook's and clear of the note list's
+  under a mouse, and with a finger wholly inside the pane of the strip that fills the screen, as the scripts
+  `settings-pane-scroller-lies-clear-of-the-sidebars-on-macos` and
+  `settings-pane-opens-from-the-notes-sidebar-with-a-finger` show.
+- **Focus.** The notebook view's focus is `false` meanwhile, and typing into a field of the pane is not the model's
   `Type`.
 - **Escape** reaches the pane before it is an action, as it reaches a dialog (`docs/design/sidebars.md`, "The order of
   Escape", step 1): a focused field or an open menu takes it first, and the pane closes on the next.
@@ -757,7 +767,7 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
 | `HostAbilities::settings_platform: &'static str` | The name this host's each-platform settings travel under (#196), which `notebook-app` makes a `SettingsPlatform` of, since `host-contract` depends on no crate of the settings | `macos`, `ios`, `linux`; the test host whichever a script's `host` line names |
 | `HostAbilities::system_font_files: Option<SystemFontFiles>` | The upright and italic files of the platform's own font (#709) | macOS: `SFNS.ttf` and `SFNSItalic.ttf`, from `NSFont`'s URL attribute. iOS: the files UIKit's system font names. Linux: none |
 | `Preferences::time_zone: TimeZoneOffsets` | What the app needs to turn a time into the person's local day and hour: a type of `host-contract`'s own holding the offsets from UTC and the times they change from 1970 to 2100, sent again when it changes, from which `notebook-app` builds `notebook-model`'s `TimeZone` (#705) | The platform's zone; the test host's is set by a script |
-| `HostRequest::SetAppearance(Appearance)` | Draw what the platform draws itself in this mode: the keyboard, the edit menu, the title bar, a scroller (#199) | macOS: the window's appearance. iOS: the window's interface style. Linux: winit's theme |
+| `HostRequest::SetAppearance(Appearance)` | Draw what the platform draws itself in this mode: the keyboard, the edit menu, the title bar, a scroller (#199) | macOS: the window's appearance. iOS: the window's interface style. Linux: winit's theme. The Apple hosts set none where it is the platform's own (`docs/design/host-contract.md`, "The appearance the platform draws in") |
 
 - **The settings platform is data, not a platform check** (ADR 0006). Shared code never compares it with a literal and
   never branches on it: it is the key a value is stored and sent under, as a device id is. A later platform names
