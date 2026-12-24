@@ -4,18 +4,18 @@ use std::time::Duration;
 use drawing::DisplayList;
 use geometry::Size;
 use host_contract::{
-    App, EventOutcome, Haptics, HostEventKind, HostRequest, HostTime, RequestId, ServiceRequest,
+    App, EventOutcome, HostEventKind, HostRequest, HostTime, RequestId, ServiceRequest,
     ServiceResult,
 };
 use interface_kit::{
-    ControlId, DrawContext, FocusCause, FocusRequest, FocusSeen, KitApp, Leaf, LeafContext, Role,
-    View, button, column, leaf,
+    ControlId, DrawContext, FocusCause, FocusRequest, FocusSeen, Leaf, LeafContext, Role, View,
+    button, column, leaf,
 };
 use reactive_values::Reactive;
 
 use crate::support::{NoProps, WHOLE_AREA};
 use crate::view_tree::logged_app::{
-    BUTTON, Logged, Model, Values, focused, log_view, logged, press_key, started, tab,
+    BUTTON, Logged, Values, focused, log_view, logged, press_key, started_with_window_focus, tab,
 };
 use crate::view_tree::{at, frame_at};
 use crate::views_follower::{
@@ -105,12 +105,6 @@ fn page_under_a_follower(values: &Values) -> View<Logged> {
 
 fn page_under_a_clipboard_checker(values: &Values) -> View<Logged> {
     page_under(values, overlay_with_a_clipboard_checker)
-}
-
-fn started_with_window_focus(root: fn(&Values) -> View<Logged>) -> KitApp<Model, Values, Logged> {
-    let mut app = started(root, Haptics::NotPlayed);
-    app.handle_event(at(1, HostEventKind::WindowFocus(true)));
-    app
 }
 
 #[test]

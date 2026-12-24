@@ -246,9 +246,7 @@ impl<A: Clone + 'static> Node<A> {
     /// Whether the overlay at `path` is open, rather than going or gone.
     pub fn has_open_overlay_at(&self, path: u64) -> bool {
         let mut is_open = false;
-        self.visit_overlays(&mut |overlay| {
-            is_open |= overlay.open().is_some_and(|open| open.path == path);
-        });
+        self.visit_open_overlays(&mut |open| is_open |= open.path == path);
         is_open
     }
 

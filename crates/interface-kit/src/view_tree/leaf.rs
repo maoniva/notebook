@@ -245,8 +245,8 @@ pub trait Leaf<A>: 'static {
 
     /// Takes the host's reply to a service it put, with an id of its own, on the requests it drained, as a leaf of
     /// the tree or of an overlay, and says whether it used it; a reply it ignores goes on to the app's
-    /// `other_events`. The kit keeps which leaf drained each service, at its place when it drained it, until the reply comes or that leaf is gone; a
-    /// later leaf that drains the same id takes its reply.
+    /// `other_events`. The kit keeps which leaf drained each service, at its place when it drained it, until the reply
+    /// comes or that leaf is gone; a later leaf that drains the same id takes its reply.
     fn reply_to_drained(
         &self,
         id: RequestId,
@@ -282,11 +282,10 @@ pub trait Leaf<A>: 'static {
     /// an event's actions are applied. The kit moves the focus, follows the text input to it and tells those leaves the
     /// new focus. `None` asks nothing. Requests from several leaves are applied in tree order, an open overlay's
     /// after the tree's, so the last usable one wins. A `MoveTo` whose control no view describes yet is kept and
-    /// applied once a view describes it, within the
-    /// same event when an action of that event shows it; when it starts to wait the kit asks for a frame, and it ends
-    /// when a newer request replaces it or when the first frame drawn after the one it was taken in still shows no such
-    /// view, or, for a request made while actions are applied in an event that does not lay the tree out again, the
-    /// frame after the one that first tries it.
+    /// applied once a view describes it, within the same event when an action of that event shows it; when it starts to
+    /// wait the kit asks for a frame, and it ends when a newer request replaces it or when the first frame drawn after
+    /// the one it was taken in still shows no such view, or, for a request made while actions are applied in an event
+    /// that does not lay the tree out again, the frame after the one that first tries it.
     fn take_focus_request(&self) -> Option<FocusRequest> {
         None
     }

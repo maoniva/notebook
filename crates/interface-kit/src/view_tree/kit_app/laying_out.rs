@@ -14,6 +14,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let Some(overlay) = overlay_with_focus {
             self.give_focus_back_once_closed(overlay);
         }
+        self.remember_text_input_control_under_overlay();
     }
 
     fn untimed_lay_out(&mut self, area: Size, scale: f32) {
@@ -51,7 +52,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.overlays_mounted = OverlaysMounted::default();
         for overlay in self.tree.overlays_mut() {
             overlay.lay_out_overlay(&mut self.layouts, area, place.clone());
-            self.overlays_mounted.note(overlay);
+            self.overlays_mounted.add_mounted(overlay);
         }
     }
 }

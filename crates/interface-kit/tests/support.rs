@@ -1,8 +1,8 @@
 use drawing::{DisplayItem, DisplayList, Group, PathStep};
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, EventOutcome, Frame, HostEventKind, Key, KeyEvent, KeyState, Modifiers, NamedKey,
-    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
+    App, EventOutcome, Frame, HostEventKind, HostRequest, Key, KeyEvent, KeyState, Modifiers,
+    NamedKey, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, TextInputRequest,
 };
 use host_shared::offer_thread_working_time_to_time_limit;
 use interface_kit::{KitApp, KitParts, Length, Placing, Style, Theme};
@@ -162,4 +162,16 @@ fn focus_ring_outlines_in(items: &DisplayList) -> Vec<Rect> {
         }
     }
     outlines
+}
+
+/// Each start and stop of the host's text input among `requests`, in order.
+pub fn text_input_requests(requests: &[HostRequest]) -> Vec<&'static str> {
+    requests
+        .iter()
+        .filter_map(|request| match request {
+            HostRequest::TextInput(TextInputRequest::Start { .. }) => Some("start"),
+            HostRequest::TextInput(TextInputRequest::Stop) => Some("stop"),
+            _ => None,
+        })
+        .collect()
 }

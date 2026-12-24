@@ -2,9 +2,7 @@ use std::cell::Cell;
 
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host_contract::{
-    App, Haptics, HostEventKind, HostTime, Key, KeyEvent, KeyState, Modifiers, NamedKey,
-};
+use host_contract::{App, HostEventKind, HostTime, Key, KeyEvent, KeyState, Modifiers, NamedKey};
 use interface_kit::{
     ControlId, DrawContext, KitApp, Leaf, OverlayOfViews, Placing, Role, Style, View, button,
     column, leaf,
@@ -12,7 +10,8 @@ use interface_kit::{
 
 use crate::support::{NoProps, WHOLE_AREA, click, outlines_of_focus_rings};
 use crate::view_tree::logged_app::{
-    BUTTON, Log, Logged, Model, Values, focused, log_view, logged, press_key, started, tab,
+    BUTTON, Log, Logged, Model, Values, focused, log_view, logged, press_key,
+    started_with_window_focus, tab,
 };
 use crate::view_tree::{at, frame_at};
 
@@ -106,12 +105,6 @@ fn page_with_another_button(values: &Values) -> View<Logged> {
         log_view(values),
     ))
     .named("root")
-}
-
-fn started_with_window_focus(root: fn(&Values) -> View<Logged>) -> KitApp<Model, Values, Logged> {
-    let mut app = started(root, Haptics::NotPlayed);
-    app.handle_event(at(1, HostEventKind::WindowFocus(true)));
-    app
 }
 
 #[test]

@@ -13,7 +13,6 @@ use crate::describing::{ControlId, moved_from_place, moved_to_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::dragging::Dragging;
 use crate::view_tree::kit_app::held_presses::{HeldPress, HeldView, ReleasePress};
-use crate::view_tree::kit_app::overlay_views::overlay_of_views_that_may_hold;
 use crate::view_tree::kit_app::routing::cancelled;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
 use crate::view_tree::kit_app::{KitApp, LeafHold};
@@ -279,9 +278,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn route_text_command(&mut self, command: TextCommand) -> bool {
         let focused = self.focus.focused();
-        let overlay = overlay_of_views_that_may_hold(
+        let overlay = self.overlays_mounted.open_overlay_of_views_that_may_hold(
             &self.tree,
-            self.overlays_mounted.has_one_of_views(),
             &self.focus,
             focused,
         );
@@ -308,6 +306,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn follow_text_input(&mut self) {
+        self.remember_text_input_control_under_overlay();
         let input_leaf = self.text_input_leaf();
         let content_type = input_leaf
             .as_ref()

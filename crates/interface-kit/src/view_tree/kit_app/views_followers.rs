@@ -80,11 +80,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn take_focus_requests_made_by_actions(&mut self) {
-        let mut taken = std::mem::take(&mut self.focus_requests.taken);
-        let taken_before = taken.len();
+        let mut taken = Vec::new();
         self.take_followers_focus_requests(&mut taken);
-        self.focus_requests.taken = taken;
-        if self.focus_requests.taken.len() > taken_before {
+        if !taken.is_empty() {
+            self.focus_requests.taken.append(&mut taken);
             self.want_frame();
         }
     }

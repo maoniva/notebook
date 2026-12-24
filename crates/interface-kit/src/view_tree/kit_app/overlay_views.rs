@@ -5,51 +5,11 @@ use host_contract::{HostEvent, HostEventKind, PointerKind, PointerPhase};
 
 use crate::animation::Animated;
 use crate::describing::ControlId;
-use crate::keyboard_focus::KeyboardFocus;
 use crate::theme::Theme;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::node::{Node, reaches_every_scroll_view};
 use crate::view_tree::view::Drag;
-
-/// The open overlay of views in `tree`, looked for only when one was mounted at the last layout.
-pub fn open_overlay_of_views<A: Clone + 'static>(
-    tree: &Node<A>,
-    overlay_of_views_mounted: bool,
-) -> Option<&Node<A>> {
-    if overlay_of_views_mounted {
-        tree.open_overlay_of_views()
-    } else {
-        None
-    }
-}
-
-/// The open overlay of views in `tree` when the control `focused` may be in it, which spares looking through its views
-/// while the focus is on the main control or the one focused at start.
-pub fn overlay_of_views_that_may_hold<'tree, A: Clone + 'static>(
-    tree: &'tree Node<A>,
-    overlay_of_views_mounted: bool,
-    focus: &KeyboardFocus,
-    focused: ControlId,
-) -> Option<&'tree Node<A>> {
-    if focus.may_be_in_an_overlay(focused) {
-        open_overlay_of_views(tree, overlay_of_views_mounted)
-    } else {
-        None
-    }
-}
-
-/// The views of `tree` that take a pointer or a scroll at `point`: the open overlay of views' when one of its views lies
-/// there, and the tree's otherwise.
-pub fn views_at<A: Clone + 'static>(
-    tree: &Node<A>,
-    overlay_of_views_mounted: bool,
-    point: Point,
-) -> &Node<A> {
-    open_overlay_of_views(tree, overlay_of_views_mounted)
-        .filter(|overlay| overlay.has_view_at(point))
-        .unwrap_or(tree)
-}
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn overlay_of_views_holds(&self, point: Point) -> bool {
@@ -58,24 +18,20 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn views_at(&self, point: Point) -> &Node<A> {
-        views_at(&self.tree, self.overlays_mounted.has_one_of_views(), point)
+        self.overlays_mounted.views_at(&self.tree, point)
     }
 
     pub(super) fn open_overlay_of_views(&self) -> Option<&Node<A>> {
-        open_overlay_of_views(&self.tree, self.overlays_mounted.has_one_of_views())
+        self.overlays_mounted.open_overlay_of_views(&self.tree)
     }
 
     pub(super) fn focused_leaf_of_overlay_of_views(
         &self,
         focused: ControlId,
     ) -> Option<(Rc<dyn Leaf<A>>, Point)> {
-        overlay_of_views_that_may_hold(
-            &self.tree,
-            self.overlays_mounted.has_one_of_views(),
-            &self.focus,
-            focused,
-        )?
-        .focused_leaf(focused)
+        self.overlays_mounted
+            .open_overlay_of_views_that_may_hold(&self.tree, &self.focus, focused)?
+            .focused_leaf(focused)
     }
 
     pub(super) fn press_of_path_is_over(
@@ -140,7 +96,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if !may_be_in_overlay && !self.overlay_may_show_focus.get() {
             return;
         }
-        if self.overlays_mounted.has_one_of_views() {
+        if self.overlays_mounted.has_overlay_of_views() {
             self.tree.visit_overlays_of_views(&mut |overlay| {
                 overlay.show_focus(focused, self.focus.ring_shows(), ring_theme);
             });
