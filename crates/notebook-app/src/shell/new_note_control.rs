@@ -124,15 +124,19 @@ impl NotebookShell {
     }
 
     fn fade_new_note_control(&mut self, time: HostTime, shift: NotesShift) -> bool {
+        let covered = self.dialog_or_settings_pane_shows();
         let place = self
             .control_place_on_screen(shift)
-            .filter(|_| !self.toolbar_shown() && !self.dialog_or_settings_pane_shows());
+            .filter(|_| !self.toolbar_shown() && !covered);
         let Some(state) = &self.host_state else {
             return false;
         };
         let Some(control) = self.new_note_control.shown.as_mut() else {
             return false;
         };
+        if covered {
+            control.mouse_at = None;
+        }
         let Some(place) = place else {
             return control
                 .fade
