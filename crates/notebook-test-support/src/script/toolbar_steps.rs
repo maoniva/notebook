@@ -1,6 +1,6 @@
 use drawing::Colour;
 use geometry::{Insets, Point, Rect, Scaling, Size};
-use host_contract::{ClippedPlace, InputOffset, InputSelection};
+use host_contract::{AppArea, ClippedPlace, InputOffset, InputSelection};
 
 use crate::script::steps::{ReadStep, Step};
 use crate::script::window_steps::app_area_size;
@@ -27,6 +27,26 @@ pub enum ToolbarStep {
     ExpectPasteControlOpacity { opacity: u8, takes_presses: bool },
     ExpectPasteControlScaling(Scaling),
     PressPlatformPasteControl,
+}
+
+impl ToolbarStep {
+    /// The app area `area` once the platform covers it as this step says, or none for a step that covers nothing.
+    pub fn area_covered(&self, area: &AppArea) -> Option<AppArea> {
+        let mut covered_area = *area;
+        match self {
+            Self::Covered(covered) => covered_area.covered = *covered,
+            Self::Keyboard(height) => {
+                covered_area.keyboard = height.map(|height| {
+                    Rect::new(
+                        Point::new(0.0, area.size.height - height),
+                        Size::new(area.size.width, height),
+                    )
+                });
+            }
+            _ => return None,
+        }
+        Some(covered_area)
+    }
 }
 
 /// A toolbar control as a script expects it: the name of its action, and whether it is on and enabled.

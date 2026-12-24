@@ -12,7 +12,7 @@ mod places;
 mod state;
 mod swipe;
 
-pub use buttons::{SidebarButtonDrawing, right_sidebar_button_place};
+pub use buttons::{SidebarButtonDrawing, sidebar_button_place};
 pub use places::{
     OpenSidebars, SidePanelsEdgePointer, SidePanelsRoom, SidePanelsSizes, SidePanelsStart,
     SidePanelsSwipe, SidebarPlace, SidebarPlaces, SidebarSide, SidebarWidthRange, SidebarWidths,

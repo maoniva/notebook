@@ -1,10 +1,12 @@
+mod platform_steps_on_a_page;
+
 use std::time::Duration;
 
 use geometry::{Point, Rect};
 use host_contract::{
     ClipboardContent, EventOutcome, HostRequest, Key, KeyEvent, KeyState, Modifiers, PointerButton,
     PointerEvent, PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase,
-    Scrolling, ServiceRequest, ServiceResult, TextCommand,
+    Scrolling, ServiceRequest, ServiceResult,
 };
 use host_test::{TestHost, draw_image};
 use host_test_apps::{ControlsApp, ControlsPage};
@@ -33,12 +35,11 @@ use crate::script::steps::{Expectation, InputStep, Step};
 use crate::script::text_input_checks::{
     ScriptTextInputRequests, check_caret_rect_answered, check_composing_range,
 };
-use crate::script::toolbar_steps::ToolbarStep;
 use crate::script::touch_steps::{Finger, TouchStep};
 
 /// A script whose scene names a page of controls, run against the kit's test app on the test host.
 ///
-/// It takes the steps a page of controls has: the screen, time, the app area, the mouse at a point or on a control, the
+/// It takes the steps a page of controls has: the screen, time, the app area and what covers it, the mouse at a point or on a control, the
 /// wheel, keys, fingers, the haptics and the text input asked for, what the app describes, and a frame's stored image.
 /// The steps about notes fail. The reactive values' time limit reads a stopped clock, so a slow machine does not fail a
 /// script.
@@ -124,10 +125,7 @@ impl ControlsRun {
             Step::Touch(TouchStep::ExpectTextInputRequests(expected)) => {
                 self.text_input_requests.check(expected)
             }
-            Step::Toolbar(ToolbarStep::PlatformSendsSelectAll) => {
-                self.last_outcome = Some(self.host.send_text_command(TextCommand::SelectAll));
-                Ok(())
-            }
+            Step::Toolbar(platform_step) => self.take_platform_step(platform_step),
             Step::Clipboard(ClipboardStep::ExpectPlainText(expected)) => {
                 self.check_clipboard(expected)
             }

@@ -295,9 +295,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             });
         let taken = match taken_in_topmost_overlay {
             KeyTaken::NotHere | KeyTaken::Ignored => {
-                if self.escape_closes_overlay_of_views(key)
-                    || self.topmost_overlay_of_views_keeps_key(key)
-                {
+                if self.escape_closes_overlay_of_views(key) {
                     return true;
                 }
                 self.offer_key_under_topmost_overlay_of_views(focused, key)
@@ -329,7 +327,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .skip(1)
             .map(|lower| lower.offer_key(focused, key, &mut self.requests))
             .find(|taken| !matches!(taken, KeyTaken::NotHere | KeyTaken::Ignored))
-            .unwrap_or_else(|| self.tree.offer_key(focused, key, &mut self.requests))
+            .unwrap_or_else(|| {
+                if self.an_overlay_of_views_keeps_key(key) {
+                    KeyTaken::ByViewAround
+                } else {
+                    self.tree.offer_key(focused, key, &mut self.requests)
+                }
+            })
     }
 
     fn route_to_views(&mut self, event: &HostEvent) -> bool {

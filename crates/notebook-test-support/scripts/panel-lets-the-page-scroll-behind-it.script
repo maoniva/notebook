@@ -8,12 +8,12 @@ refresh
 click button "Open Panel"
 wait 200 ms
 refresh
-expect list row "Row 2" at 8 126, 684 by 52
+expect list row "Row 2" at 8 112, 684 by 52
 scroll 1 lines down at 100 300
 expect handled
 refresh
-expect list row "Row 2" at 8 68, 684 by 52
+expect list row "Row 2" at 8 54, 684 by 52
 expect dialog "Panel" at 368 46, 320 by 420
 scroll 1 lines down at 500 300
 refresh
-expect list row "Row 2" at 8 68, 684 by 52
+expect list row "Row 2" at 8 54, 684 by 52

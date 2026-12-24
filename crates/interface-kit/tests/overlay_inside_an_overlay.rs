@@ -86,7 +86,23 @@ fn lower_overlay(values: Values) -> View<Logged> {
     .style(WHOLE_AREA)
 }
 
+fn lower_overlay_focused_as_it_opens(values: Values) -> View<Logged> {
+    column((
+        lower_overlay(values),
+        described_button("first focused", "first focused", BUTTON).focused_at_start(),
+    ))
+    .style(WHOLE_AREA)
+}
+
 fn page(values: &Values) -> View<Logged> {
+    page_opening(values, lower_overlay)
+}
+
+fn page_with_a_lower_overlay_focused_as_it_opens(values: &Values) -> View<Logged> {
+    page_opening(values, lower_overlay_focused_as_it_opens)
+}
+
+fn page_opening(values: &Values, set_up: fn(Values) -> View<Logged>) -> View<Logged> {
     column((
         described_button("opener", "open lower", BUTTON).overlay_of_views(
             values.log.map(|log| {
@@ -96,7 +112,7 @@ fn page(values: &Values) -> View<Logged> {
             "lower overlay",
             *values,
             OverlayOfViews {
-                set_up: lower_overlay,
+                set_up,
                 close: Logged::Pressed("shut lower"),
             },
         ),
@@ -246,5 +262,20 @@ fn an_overlay_the_page_left_open_shows_again_when_the_overlay_around_it_opens_ag
     press_key(&mut app, 40, letter("n"));
 
     assert!(!once_shut);
+    assert!(describes(&app, "in upper"));
+}
+
+#[test]
+fn an_overlay_focused_as_it_opens_keeps_the_keys_from_the_page_under_one_opened_from_inside_it() {
+    let mut app = started_with_window_focus(page_with_a_lower_overlay_focused_as_it_opens);
+    click(&mut app, 10, OPENER_X, 10.0);
+    let as_it_opened = focused(&app);
+    click(&mut app, 20, PANEL_X, TO_UPPER_Y);
+    let upper_opened = describes(&app, "in upper");
+    let outcome = press_key(&mut app, 30, letter("n"));
+
+    assert_eq!(as_it_opened, vec![ControlId::new("first focused", 0)]);
+    assert!(upper_opened);
+    assert_eq!(outcome, EventOutcome::Handled);
     assert!(describes(&app, "in upper"));
 }

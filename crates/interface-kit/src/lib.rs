@@ -55,6 +55,7 @@ mod panel;
 mod panes;
 mod picture;
 mod plus;
+mod room;
 mod second_press;
 mod side_panels;
 mod slider;

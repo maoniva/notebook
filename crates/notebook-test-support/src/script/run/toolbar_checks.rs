@@ -9,20 +9,11 @@ use crate::script::toolbar_steps::{ExpectedControl, ToolbarStep};
 impl ScriptRun {
     pub(super) fn take_toolbar_step(&mut self, step: &ToolbarStep) -> Result<(), String> {
         let outcome = match *step {
-            ToolbarStep::Covered(covered) => {
-                let keyboard = self.host.state().area.keyboard;
-                self.host.cover_app_area(covered, keyboard)?
-            }
-            ToolbarStep::Keyboard(height) => {
-                let state = self.host.state();
-                let size = state.area.size;
-                let keyboard = height.map(|height| {
-                    Rect::new(
-                        geometry::Point::new(0.0, size.height - height),
-                        geometry::Size::new(size.width, height),
-                    )
-                });
-                self.host.cover_app_area(state.area.covered, keyboard)?
+            ToolbarStep::Covered(_) | ToolbarStep::Keyboard(_) => {
+                let area = step
+                    .area_covered(&self.host.state().area)
+                    .ok_or("the step covers no part of the app area")?;
+                self.host.cover_app_area(area.covered, area.keyboard)?
             }
             ToolbarStep::PlatformSelects(selection) => self.host.select_by_platform(selection)?,
             ToolbarStep::PlatformSendsSelectAll => self.host.select_all_by_platform()?,

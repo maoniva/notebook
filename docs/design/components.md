@@ -240,24 +240,25 @@ own result. It holds exactly what its view shows.
   not stop on that control, such as a group's. Escape held down closes one overlay alone: its repeats close no other and
   leave the focus where it was given back. A focus that was never moved into the overlay stays where it is. An overlay
   of views one of whose views is marked `focused_at_start`, as the kit's panel is, has the focus on that view as it
-  opens, and while it is the topmost it keeps every key none of its views takes but Escape, which closes it, and one
-  that types text while a field of it has the text input, which goes on to the host (#197). The ring
-  leaves the closing overlay's views at once, while they still go away; it stays on a view of an overlay that another
-  overlay opened over, where the focus still is, as on a view of the page. A menu or a calendar passes on what it does
-  not take, such as Backspace or a paste, so the views and the shell under it may act on it (`docs/not-yet.md`). A
-  dialog is modal: of the events it is offered, it hands back to the host only a key that types text, for the host's
-  text input, and nothing under it sees any of them. A view marked `describe_in` has its overlays described inside the
-  control it names; a view that describes itself, such as the info sidebar's Note Actions button since #565, has its
-  overlays described inside its own control. While an overlay takes the pointer, the views under it still follow where
-  the pointer is for hovering. An overlay opened by a view inside another, such as a panel's menu or its dialog, is
-  mounted, laid out and drawn like one of the tree, just above the overlay its opener lies in, and is described inside
-  its opener's control there (#760). It is offered events first, and Escape or a press outside it closes it alone. What
-  a menu does not take goes to the overlay of views under it, not past it to the tree: a key or a text command to its
-  focused view, a pointer to the topmost open overlay with a view at the point, and Tab, which closes the menu, moves on
-  among that overlay's views. A menu or a dialog of one leaf takes none of the kit's focus, so it stays on the button
-  that opened it by key, and where it was when a press opened it. An overlay goes with the one its opener lies in, and
-  is not opened again while that one goes away. It sends no closing action then, so the app's value is left as it was,
-  and the overlay shows again when the lower one opens next unless the app turned that value false.
+  opens, and while it is open no key goes past the overlays to the page but Escape, where none of them closes by it, and
+  one that types text, with neither Control nor Command held, while a field of an overlay has the text input, which goes
+  on to the host (#197). The ring leaves the closing overlay's views at once, while they still go away; it stays on a
+  view of an overlay that another overlay opened over, where the focus still is, as on a view of the page. A menu or a
+  calendar passes on what it does not take, such as Backspace or a paste, so the views and the shell under it may act on
+  it (`docs/not-yet.md`). A dialog is modal: of the events it is offered, it hands back to the host only a key that
+  types text, for the host's text input, and nothing under it sees any of them. A view marked `describe_in` has its
+  overlays described inside the control it names; a view that describes itself, such as the info sidebar's Note Actions
+  button since #565, has its overlays described inside its own control. While an overlay takes the pointer, the views
+  under it still follow where the pointer is for hovering. An overlay opened by a view inside another, such as a panel's
+  menu or its dialog, is mounted, laid out and drawn like one of the tree, just above the overlay its opener lies in,
+  and is described inside its opener's control there (#760). It is offered events first, and Escape or a press outside
+  it closes it alone. What a menu does not take goes to the overlay of views under it, not past it to the tree: a key or
+  a text command to its focused view, a pointer to the topmost open overlay with a view at the point, and Tab, which
+  closes the menu, moves on among that overlay's views. A menu or a dialog of one leaf takes none of the kit's focus, so
+  it stays on the button that opened it by key, and where it was when a press opened it. An overlay goes with the one
+  its opener lies in, and is not opened again while that one goes away. It sends no closing action then, so the app's
+  value is left as it was, and the overlay shows again when the lower one opens next unless the app turned that value
+  false.
 - Notebook's menus, dialogs and calendar are such overlays (#339): the notebook switcher's menu and its notebook
   dialogs over the switcher, the note order menu and Delete All over the note order button, a row's menu and its
   Delete dialogs over the row, and the note actions menu, the written day's calendar or its dialog, and Delete Note's
@@ -1560,22 +1561,28 @@ pub struct PanelContent<A> {
   `sidebar_button_gap`, 8, below the button that opens the right sidebar, or below what the platform covers at the top
   where that reaches lower, as a Mac window's title bar does. It is `panel_width`, 320, wide, or as wide as the room
   where that is narrower, as tall as its body, and at most as tall as the room, which ends 12 above the bottom edge or
-  an on-screen keyboard. Its body scrolls inside it. Where the button lies is worked out by
-  `right_sidebar_button_place`, which the side panels place it by too.
+  an on-screen keyboard. Its body scrolls inside it. Where the button lies is worked out by `sidebar_button_place`,
+  which the side panels place it by too.
 - **Its surface** is a dialog's: the fill, the hairline, the corners and the shadow (`draw_panel_surface`). There is no
   scrim, and the views behind it take the wheel and the trackpad beside it and are drawn as they change.
 - **Closing.** Escape that nothing inside took and a primary press outside send the overlay's closing action, and the
-  press reaches nothing else.
+  press reaches nothing else. Escape in a text field of it is the field's own, as in any overlay of views, so the panel
+  stays open until Escape is pressed with the focus on another of its views. A secondary press outside leaves it open,
+  as it leaves every overlay of views, and goes to what lies there.
 - **Keys.** Its view is `focused_at_start`, so it has the focus as it opens and keeps every key ("Views and
-  components"). It is no stop, so Tab goes to the first of its views and round them, and no ring is drawn around it, as
-  none is around any control described as a `Dialog`. The focus goes back as from any overlay of views.
+  components"). It is no stop, so Tab goes to the first of its views and round those that show; a control its body has
+  scrolled wholly out of sight is no stop yet, and nothing scrolls the body to it (`docs/not-yet.md`). No ring is drawn
+  around the panel, as none is around any control described as a `Dialog`. The focus goes back as from any overlay of
+  views.
 - **How it comes and goes.** Its animation view fades it on a `BarComing`, by `Theme::control_fade`, as a dialog fades.
   A leaf with no size inside it follows the host's state for its place and its theme, and starts the fade out as the
   overlay closes, so nothing is drawn again while it fades. It declares no layer of its own.
 - **Described** as a `Dialog` labelled by its title, not `Modal`, since the views behind it can be scrolled.
 
-With a finger it floats too for now; the sheet is in `docs/not-yet.md`. The `ControlsApp` page `panel` shows it over a
-list, and the scripts named `panel-` check it.
+With a finger it floats too for now; the sheet is in `docs/not-yet.md`. On a host that owns its scrollers the panel's
+scroller must lie wholly inside a scroller behind it or clear of it, as the host contract asks, so a page that opens it
+there has a scroller spanning where it floats, as the notebook view's spans the app area, or none under it. The
+`ControlsApp` page `panel` shows it over a list, and the scripts named `panel-` check it.
 
 ## The form
 

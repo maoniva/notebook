@@ -344,6 +344,13 @@ pub fn presses_button(key: &KeyEvent) -> bool {
         }
 }
 
+/// Whether `key` types text into what holds the text input, rather than being a shortcut or a key with no text.
+pub const fn types_text(key: &KeyEvent) -> bool {
+    key.text.is_some()
+        && !key.modifiers.contains(ModifierKey::Control)
+        && !key.modifiers.contains(ModifierKey::Command)
+}
+
 /// Whether `key` opens a menu button's menu while it has the keyboard's focus: Return, Space, Down or Up.
 #[must_use]
 pub fn opens_menu(key: &KeyEvent) -> bool {

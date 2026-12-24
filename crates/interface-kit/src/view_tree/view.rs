@@ -312,8 +312,8 @@ impl<A> View<A> {
     /// that describes nothing at the start, such as one shown only once the app's data loads, gets the focus after the
     /// event or frame in which it is first described, if the focus is on the main control then.
     ///
-    /// In an overlay of several views, the view has the focus as the overlay opens, and the overlay, while it is the
-    /// topmost, keeps every key but Escape and one that types text into its focused field.
+    /// In an overlay of several views, the view has the focus as the overlay opens, and while it is open no key goes
+    /// to the page under it but Escape and one that types text into a focused field of an overlay.
     #[must_use]
     pub const fn focused_at_start(mut self) -> Self {
         self.focused_at_start = true;

@@ -168,8 +168,8 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    /// The control that has the keyboard's focus when the app starts: the first that a view marked to have it
-    /// describes, in tree order.
+    /// The control that has the keyboard's focus when the app starts, or when this overlay opens: the first that a
+    /// view marked to have it describes, in tree order.
     pub fn focused_at_start(&self) -> Option<ControlId> {
         if self.holds.only_plain_views {
             return None;

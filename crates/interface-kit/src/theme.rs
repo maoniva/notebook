@@ -87,7 +87,7 @@ pub struct Theme {
     pub text_selection: Colour,
     /// What dims the app area behind a dialog.
     pub scrim: Colour,
-    /// A dialog's shadow where it is deepest.
+    /// A dialog's shadow, and a floating panel's, where it is deepest.
     pub panel_shadow: Colour,
 }
 
@@ -149,7 +149,7 @@ pub struct ControlSizes {
     /// draws no window buttons over the area.
     pub sidebar_button_inset: u16,
     /// The room between the window's own buttons and the button that opens the left sidebar, where the platform
-    /// draws its buttons over the area.
+    /// draws its buttons over the area, and between the right sidebar's button and a floating panel below it.
     pub sidebar_button_gap: u16,
     /// The width and height of the picture on the button that opens a sidebar.
     pub sidebar_button_picture_size: u16,
@@ -255,11 +255,11 @@ pub struct ControlSizes {
     pub dialog_width: u16,
     /// The least room between a dialog's panel and the sides of the room it is centred in.
     pub dialog_side_room: u16,
-    /// The radius of the corners of a dialog's panel.
+    /// The radius of the corners of a dialog's panel and of a floating panel.
     pub dialog_corner_radius: u16,
     /// The room between a dialog's edge and what it holds.
     pub dialog_padding: u16,
-    /// How far a dialog's shadow is blurred, as the deviation of a Gaussian blur.
+    /// How far a dialog's shadow, and a floating panel's, is blurred, as the deviation of a Gaussian blur.
     pub dialog_shadow_blur_deviation: u16,
     /// The room between a dialog's title and its message.
     pub dialog_title_gap: u16,

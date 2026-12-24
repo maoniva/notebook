@@ -8,13 +8,15 @@ use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::controls_app::ControlsAction;
 use crate::list_page::{ListPageRow, rows_list};
-use crate::menu_page::{LABEL, WHOLE_AREA, fill_paper, page_button, page_line};
+use crate::menu_page::{
+    LABEL, WHOLE_AREA, button_style_in_turn, fill_paper, page_button, page_line,
+};
 
 /// Where the panel page's Open Panel button lies.
 pub const OPEN_PANEL_BUTTON: Rect = Rect::new(Point::new(20.0, 16.0), Size::new(120.0, 28.0));
 
 /// How far below the top of the app area the panel page's list begins.
-pub const PANEL_PAGE_LIST_TOP: f32 = 60.0;
+pub const PANEL_PAGE_LIST_TOP: f32 = 46.0;
 
 /// How tall the body of the panel page's panel is.
 pub const PANEL_BODY_HEIGHT: f32 = 420.0;
@@ -107,11 +109,8 @@ impl PanelPageValues {
 fn panel_button(name: &'static str, label: &'static str) -> View<ControlsAction> {
     page_button(name, label, OPEN_PANEL_BUTTON)
         .style(Style {
-            width: Length::Fixed(80.0),
-            height: Length::Fixed(28.0),
-            padding: Insets::new(5.0, 10.0, 0.0, 10.0),
             shrink: 0.0,
-            ..Style::COLUMN
+            ..button_style_in_turn(Size::new(80.0, 28.0))
         })
         .describe(Role::Button, label)
         .on_press(ControlsAction::Panel(PanelAction::Pressed(label)))
