@@ -8,7 +8,9 @@
 
 mod appearance_page;
 mod library_value;
+mod note_date_rows;
 mod reset_appearance;
+mod setting_segment;
 mod setting_sliders;
 mod settings_pane;
 

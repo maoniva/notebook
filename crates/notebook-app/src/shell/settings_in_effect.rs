@@ -1,12 +1,14 @@
 use std::sync::Arc;
 
 use host_contract::{Appearance, AppearanceAsked, HostRequest, HostState, HostTime, PointerKind};
-use notebook_drawing::{DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH, TypeSettings, Typography};
+use notebook_drawing::{
+    DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH, NoteDateTypeSettings, TypeSettings, Typography,
+};
 use notebook_editor::Action;
 use notebook_model::{NotebookId, SettingValue};
 use notebook_settings::{
-    AppearanceMode, Font, Setting, SettingChange, SettingsDeviceFacts, SettingsHolder,
-    SettingsInEffect, SettingsPlatform,
+    AppearanceMode, Font, NoteDateShown, Setting, SettingChange, SettingsDeviceFacts,
+    SettingsHolder, SettingsInEffect, SettingsPlatform,
 };
 use notebook_settings_pane::{SettingsPaneAction, ShownSettings};
 use notebook_view::ViewportAnchor;
@@ -240,8 +242,8 @@ impl NotebookShell {
     }
 }
 
-/// The settings in effect that a block's type and spacing are made from. A font without every weight is laid out at its
-/// lightest.
+/// The settings in effect that the type and spacing of the blocks and note dates are made from. A font without every
+/// weight is laid out at its lightest.
 pub const fn type_settings_in(in_effect: &SettingsInEffect) -> TypeSettings {
     let family = family_of(in_effect.font);
     TypeSettings {
@@ -256,6 +258,13 @@ pub const fn type_settings_in(in_effect: &SettingsInEffect) -> TypeSettings {
         block_spacing: in_effect.block_spacing,
         list_item_spacing: in_effect.list_item_spacing,
         first_line_indent: in_effect.first_line_indent,
+        note_date: match in_effect.note_date_shown {
+            NoteDateShown::None => None,
+            NoteDateShown::Written | NoteDateShown::Modified => Some(NoteDateTypeSettings {
+                size: in_effect.note_date_size,
+                space_below: in_effect.note_date_space_below,
+            }),
+        },
     }
 }
 

@@ -18,7 +18,7 @@ pub struct EstimatedPlace {
     /// How far the block's top is from the top of the note's first block, in whole pixels.
     pub top_in_note: u64,
     /// How far the block's top is from the top of the notebook view, in whole pixels: below the place asked for when
-    /// that place is in the note view's top margin.
+    /// that place is in the note view's top margin or on its note date.
     pub block_top: u64,
 }
 
@@ -82,7 +82,7 @@ impl NotebookView {
     }
 
     /// The place `notebook_y` pixels from the top of the notebook view, as the note heights estimate it: in the
-    /// last note view that starts at or above it, the block whose share of the note height, each block taking an
+    /// last note view that starts at or above it, the block whose share of the blocks' height, each block taking an
     /// equal share, holds it. `None` when the view holds no note.
     #[must_use]
     pub fn estimated_place(&self, notebook_y: u64) -> Option<EstimatedPlace> {
@@ -98,11 +98,11 @@ impl NotebookView {
         let entry = self.notes[index];
         let content = self.placed.note_contents.get(index).copied()?;
         let block_count = entry.block_count.max(1);
-        let note_height = content.note_height.max(1);
+        let blocks_height = content.blocks_height.max(1);
         let y_in_note = notebook_y.saturating_sub(content.top);
-        let order = (u128::from(y_in_note) * u128::from(block_count) / u128::from(note_height))
+        let order = (u128::from(y_in_note) * u128::from(block_count) / u128::from(blocks_height))
             .min(u128::from(block_count - 1));
-        let top_in_note = order * u128::from(note_height) / u128::from(block_count);
+        let top_in_note = order * u128::from(blocks_height) / u128::from(block_count);
         let top_in_note = u64::try_from(top_in_note).unwrap_or(u64::MAX);
         Some(EstimatedPlace {
             note: entry.id,

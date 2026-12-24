@@ -1,7 +1,5 @@
 use host_contract::PointerKind;
-use interface_kit::{
-    ChoiceSegment, View, choice, form, form_group, form_row, form_row_across, shown_when,
-};
+use interface_kit::{View, choice, form, form_group, form_row, form_row_across, shown_when};
 use notebook_model::SettingValue;
 use notebook_settings::{
     APPEARANCE_MODE, APPEARANCE_MODE_CHOICES, AppearanceMode, FONT, FONT_CHOICES, FONT_WEIGHT, Font,
@@ -9,7 +7,9 @@ use notebook_settings::{
 use reactive_values::{Readable, derived};
 
 use crate::library_value::library_value;
+use crate::note_date_rows::{note_date_rows_while_one_shows, note_date_shown_choice};
 use crate::reset_appearance::reset_appearance;
+use crate::setting_segment::setting_segment;
 use crate::setting_sliders::{
     block_spacing_slider, first_line_indent_slider, line_height_slider, list_item_spacing_slider,
     text_size_slider, text_width_slider,
@@ -45,6 +45,13 @@ pub fn appearance_page<A: Clone + From<SettingsPaneAction> + 'static>(
                 form_row_across(list_item_spacing_slider(props)),
             ),
         ),
+        form_group(
+            "Note date",
+            (
+                form_row("Show", note_date_shown_choice(props)),
+                note_date_rows_while_one_shows(props),
+            ),
+        ),
         form_row_across(reset_appearance(props)),
     ))
 }
@@ -61,16 +68,12 @@ fn mode_choice<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPan
             AppearanceMode::Light => ("settings pane mode light", "Light"),
             AppearanceMode::Dark => ("settings pane mode dark", "Dark"),
         };
-        ChoiceSegment {
+        setting_segment(
             name,
             words,
-            action: SettingsPaneAction::Set {
-                setting: &APPEARANCE_MODE,
-                value: SettingValue::Text(stored_name.to_owned()),
-                settled: true,
-            }
-            .into(),
-        }
+            &APPEARANCE_MODE,
+            SettingValue::Text(stored_name.to_owned()),
+        )
     });
     choice("settings pane mode", "Mode", chosen, segments.into())
 }
@@ -103,15 +106,13 @@ fn font_choice<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPan
         offered_fonts().position(|offered| offered.font == library.font)
     });
     let segments = offered_fonts()
-        .map(|offered| ChoiceSegment {
-            name: offered.view_name,
-            words: offered.words,
-            action: SettingsPaneAction::Set {
-                setting: &FONT,
-                value: SettingValue::Text(offered.stored_name.to_owned()),
-                settled: true,
-            }
-            .into(),
+        .map(|offered| {
+            setting_segment(
+                offered.view_name,
+                offered.words,
+                &FONT,
+                SettingValue::Text(offered.stored_name.to_owned()),
+            )
         })
         .collect();
     choice("settings pane font", "Font", chosen, segments)
@@ -138,15 +139,13 @@ fn weight_choice<A: Clone + From<SettingsPaneAction> + 'static>(
             .iter()
             .position(|(weight, _, _)| *weight == library.font_weight)
     });
-    let segments = WEIGHTS.map(|(weight, name, words)| ChoiceSegment {
-        name,
-        words,
-        action: SettingsPaneAction::Set {
-            setting: &FONT_WEIGHT,
-            value: SettingValue::Number(weight.into()),
-            settled: true,
-        }
-        .into(),
+    let segments = WEIGHTS.map(|(weight, name, words)| {
+        setting_segment(
+            name,
+            words,
+            &FONT_WEIGHT,
+            SettingValue::Number(weight.into()),
+        )
     });
     choice("settings pane weight", "Weight", chosen, segments.into())
 }

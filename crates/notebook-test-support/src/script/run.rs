@@ -332,6 +332,7 @@ impl ScriptRun {
             Expectation::PaperInPlaceOfBlocks(pixels) => self.check_paper_drawn(*pixels),
             Expectation::ListDrag(expectation) => self.check_list_drag(expectation),
             Expectation::TextSize(expected) => self.check_text_size(*expected),
+            Expectation::NoteDates(expected) => self.check_note_dates(expected),
             Expectation::ListNumbers(expected) => self.check_list_numbers(expected),
             Expectation::FrameLike(name) => self.check_frame_like(name),
             Expectation::SameFrameDrawnAgain => self.check_same_frame_drawn_again(),

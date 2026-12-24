@@ -43,12 +43,11 @@ pub fn choice<A: Clone + 'static>(
     let theme = derived_for_kit("choice theme at its words' width", move || {
         form_row_theme.with(|theme| theme_at_width_of_words(theme, &words))
     });
-    let chosen_index = derived_for_kit("chosen choice", move || chosen.read_with(|chosen| *chosen));
     let actions: Vec<A> = segments
         .iter()
         .map(|segment| segment.action.clone())
         .collect();
-    let control = segmented_control(theme, chosen_index, 0_u32, segments.len(), move |chosen| {
+    let control = segmented_control(theme, chosen, 0_u32, segments.len(), move |chosen| {
         segments
             .into_iter()
             .enumerate()

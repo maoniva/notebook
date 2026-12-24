@@ -7,8 +7,20 @@ const LONG_UNITS: [(i64, &str); 4] = [
     (SECONDS_IN_A_DAY, "day"),
 ];
 const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
 ];
+const SHORT_MONTH_BYTES: usize = 3;
 
 /// How long before `now` `date` was, in its largest whole unit, such as "Just now", "5m ago", "3h ago" or
 /// "3 days ago". A date after `now` is "Just now".
@@ -75,6 +87,18 @@ pub fn written_day_with_year_words(day: i32) -> String {
     CivilDay::of(day).with_year_words()
 }
 
+/// A day in words as a note date shows it, its month in full and its year always, as "December 19, 2026".
+#[must_use]
+pub fn note_date_words(day: i32) -> String {
+    let civil_day = CivilDay::of(day);
+    format!(
+        "{} {}, {}",
+        civil_day.whole_month_name(),
+        civil_day.day_of_month,
+        civil_day.year
+    )
+}
+
 /// `time` in `zone` as its time alone, such as "3:42 PM", when it falls on the day of `now`, and otherwise as its
 /// day, such as "Nov 22" or "Nov 22, 2025".
 #[must_use]
@@ -139,6 +163,10 @@ impl CivilDay {
     }
 
     fn month_name(&self) -> &'static str {
+        &self.whole_month_name()[..SHORT_MONTH_BYTES]
+    }
+
+    fn whole_month_name(&self) -> &'static str {
         MONTHS[usize::try_from(self.month - 1).unwrap_or(0)]
     }
 }

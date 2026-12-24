@@ -1,4 +1,6 @@
-use text_layout::{CaretOffset, FontFamily, Fonts, LineLayout, Paragraph, ParagraphStyle};
+use text_layout::{
+    CaretOffset, FontFamily, Fonts, LineLayout, Paragraph, ParagraphStyle, TextStyle,
+};
 
 const SAMPLE: &str = "Notebook keeps every note in one continuous scroll, so a person can read a whole notebook \
                       from top to bottom without opening anything.";
@@ -126,4 +128,22 @@ fn the_digit_zero_is_as_wide_as_its_style_makes_it() {
     ]
     .map(|style| fonts.digit_zero_width(style));
     assert_eq!(widths, [10.724_609, 21.449_219, 10.724_609]);
+}
+
+#[test]
+fn a_line_too_wide_is_cut_with_an_ellipsis_in_place_of_going_on_below() {
+    let mut fonts = Fonts::bundled();
+    let whole = fonts.lay_out_paragraph(Paragraph::plain("December 19, 2026", BODY), u16::MAX);
+
+    let fitting = fonts.lay_out_line_cut_to_width("December 19, 2026", BODY, TextStyle::PLAIN, 360);
+    assert_eq!(fitting, whole);
+
+    let cut = fonts.lay_out_line_cut_to_width("December 19, 2026", BODY, TextStyle::PLAIN, 100);
+    let ellipsis_after_the_day =
+        fonts.lay_out_paragraph(Paragraph::plain("December…", BODY), u16::MAX);
+    assert_eq!(cut, ellipsis_after_the_day);
+    assert_eq!(
+        [(whole.width(), whole.height()), (cut.width(), cut.height())],
+        [(156.901_37, 26), (97.044_43, 26)]
+    );
 }

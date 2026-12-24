@@ -46,6 +46,7 @@ mod new_note_control;
 mod new_note_pull;
 mod note_actions;
 mod note_copying;
+mod note_dates;
 mod note_deleting;
 mod note_list;
 mod note_order;

@@ -5,8 +5,8 @@ pub const DEFAULT_LINE_HEIGHT: u32 = 15294;
 const DEFAULT_WEIGHT: u16 = 400;
 const DEFAULT_SPACING: u32 = 3077;
 
-/// The settings the type and spacing of a notebook view's blocks are made from: the part of the text layout environment
-/// the person chooses, but for the text width.
+/// The settings the type and spacing of a notebook view's blocks and note dates are made from: the part of the text
+/// layout environment the person chooses, but for the text width.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TypeSettings {
     /// The family of the text's fonts.
@@ -23,6 +23,17 @@ pub struct TypeSettings {
     pub list_item_spacing: u32,
     /// How far in the first line of a body block at indent 0 starts, in ten-thousandths of the width of the digit 0.
     pub first_line_indent: u32,
+    /// How each note's note date is set, or `None` when no note date shows.
+    pub note_date: Option<NoteDateTypeSettings>,
+}
+
+/// The settings a note date's height is made from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct NoteDateTypeSettings {
+    /// Its size, in ten-thousandths of the way from body text to a large heading.
+    pub size: u32,
+    /// The space below it, in whole lines of body text.
+    pub space_below: u8,
 }
 
 impl TypeSettings {
@@ -37,6 +48,7 @@ impl TypeSettings {
             block_spacing: DEFAULT_SPACING,
             list_item_spacing: DEFAULT_SPACING,
             first_line_indent: 0,
+            note_date: None,
         }
     }
 
@@ -53,21 +65,23 @@ impl TypeSettings {
             block_spacing,
             list_item_spacing,
             first_line_indent,
+            note_date,
         } = self;
         if self == Self::at_text_size(text_size) {
             return layout_fingerprint;
         }
-        fingerprint_with(
-            layout_fingerprint,
-            &[
-                line_height,
-                u32::from(weight),
-                block_spacing,
-                list_item_spacing,
-                first_line_indent,
-                family_number(family),
-            ],
-        )
+        let mut mixed_in = vec![
+            line_height,
+            u32::from(weight),
+            block_spacing,
+            list_item_spacing,
+            first_line_indent,
+            family_number(family),
+        ];
+        if let Some(note_date) = note_date {
+            mixed_in.extend([note_date.size, u32::from(note_date.space_below)]);
+        }
+        fingerprint_with(layout_fingerprint, &mixed_in)
     }
 }
 
