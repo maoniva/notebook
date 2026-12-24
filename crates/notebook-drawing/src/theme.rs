@@ -203,8 +203,8 @@ pub struct Typography {
 }
 
 const BASE_TEXT_SIZE: u16 = 17;
-const WHOLE_LINE: u64 = 10_000;
-const WHOLE_WAY: u64 = 10_000;
+/// A setting held in ten-thousandths at the whole of what it is a share of.
+pub const WHOLE_SHARE: u64 = 10_000;
 const LIGHTEST_WEIGHT: u16 = 100;
 const HEAVIEST_WEIGHT: u16 = 900;
 
@@ -322,17 +322,17 @@ fn note_date_typography(
     body: ParagraphStyle,
     large_heading: ParagraphStyle,
 ) -> KindTypography {
-    let way = u64::from(note_date.size).min(WHOLE_WAY);
-    let part_way = |from: u16, to: u16| {
+    let size_share = u64::from(note_date.size).min(WHOLE_SHARE);
+    let between = |from: u16, to: u16| {
         rounded(
-            u64::from(from) * (WHOLE_WAY - way) + u64::from(to) * way,
-            WHOLE_WAY,
+            u64::from(from) * (WHOLE_SHARE - size_share) + u64::from(to) * size_share,
+            WHOLE_SHARE,
         )
     };
     KindTypography {
         paragraph: ParagraphStyle {
-            font_size: part_way(body.font_size, large_heading.font_size),
-            line_height: part_way(body.line_height, large_heading.line_height),
+            font_size: between(body.font_size, large_heading.font_size),
+            line_height: between(body.line_height, large_heading.line_height),
             ..body
         },
         space_above: 0,
@@ -368,7 +368,7 @@ fn share_of_a_line(share: u32, settings: TypeSettings, line_height: Factor) -> u
         * u64::from(line_height.numerator);
     rounded(
         line * u64::from(share),
-        u64::from(BASE_TEXT_SIZE) * u64::from(line_height.denominator) * WHOLE_LINE,
+        u64::from(BASE_TEXT_SIZE) * u64::from(line_height.denominator) * WHOLE_SHARE,
     )
 }
 

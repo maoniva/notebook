@@ -139,4 +139,8 @@ fn a_line_too_wide_is_cut_with_an_ellipsis_in_place_of_going_on_below() {
     let ellipsis_after_the_day =
         fonts.lay_out_paragraph(Paragraph::plain("December…", BODY), u16::MAX);
     assert_eq!(cut, ellipsis_after_the_day);
+    assert_eq!(
+        [(whole.width(), whole.height()), (cut.width(), cut.height())],
+        [(156.901_37, 26), (97.044_43, 26)]
+    );
 }

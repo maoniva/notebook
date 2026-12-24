@@ -1,9 +1,11 @@
 use std::collections::HashMap;
 
 use drawing::DisplayList;
-use geometry::{Point, pixels_from_whole};
+use geometry::Point;
 use host_contract::PointerPhase;
-use notebook_drawing::{ViewportPicture, draw_note_dates, lay_out_note_date, screen_y_anywhere};
+use notebook_drawing::{
+    ViewportPicture, a_drawn_note_date_holds, draw_note_dates, lay_out_note_date,
+};
 use notebook_model::{NoteId, NoteSummary, note_date_words};
 use notebook_settings::NoteDateShown;
 
@@ -68,21 +70,11 @@ impl NotebookShell {
         let (Some(state), Some(view)) = (self.host_state.as_ref(), self.view.as_ref()) else {
             return false;
         };
-        if self.notebook_view_drawing.note_dates.is_empty() {
-            return false;
-        }
-        let picture = self.bounced_picture(state);
-        view.note_dates_in_viewport()
-            .into_iter()
-            .any(|(note, top)| {
-                let laid_out = self.notebook_view_drawing.note_dates.get(&note);
-                let y = screen_y_anywhere(view, picture, top);
-                laid_out.zip(y).is_some_and(|(note_date, y)| {
-                    note_date.holds(Point::new(
-                        point.x - pixels_from_whole(picture.text_left),
-                        point.y - y,
-                    ))
-                })
-            })
+        a_drawn_note_date_holds(
+            view,
+            &self.notebook_view_drawing.note_dates,
+            self.bounced_picture(state),
+            point,
+        )
     }
 }

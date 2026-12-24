@@ -1,18 +1,16 @@
-# A new note shows its note date with its first frame, and a note date with no room for its words is cut with an
-# ellipsis and stays on its line.
+# A new note shows its own note date with its first frame.
 note written 2026-12-01
   body "Milk"
 host linux desktop
-app area 200 by 600
+app area 1000 by 600
 launched at 2026-12-24 09:00:00
 setting note_date_shown "written"
-setting note_date_size 10000
 
 refresh
-expect drawn note dates "December…" at 24 242
-expect block tops 302
+expect drawn note dates "December 1, 2026" at 228 245
+expect block tops 297
 press keys for new note
 refresh
-expect drawn note dates "December…" at 24 242
-expect block tops 903
+expect drawn note dates "December 24, 2026" at 228 245
+expect block tops 898
 repeat until no frame, wait 100 ms, refresh

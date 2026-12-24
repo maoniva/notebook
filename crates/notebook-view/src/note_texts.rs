@@ -14,9 +14,9 @@ pub struct NoteText {
 }
 
 impl NotebookView {
-    /// Where the text of each note lies, its blocks without its margins and its note date, for the notes whose text overlaps the
-    /// stretch from `top` to `bottom` of the notebook view, in notebook order. A
-    /// note whose blocks are not all laid out is given by its estimated note height.
+    /// Where the text of each note lies, its blocks without its margins and its note date, for the notes whose
+    /// text overlaps the stretch from `top` to `bottom` of the notebook view, in notebook order. A note whose blocks
+    /// are not all laid out is given by its estimated note height less its note date.
     #[must_use]
     pub fn note_texts_overlapping(&self, top: u64, bottom: u64) -> Vec<NoteText> {
         let contents = &self.placed.note_contents;

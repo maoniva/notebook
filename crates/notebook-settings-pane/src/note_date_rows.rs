@@ -1,11 +1,12 @@
-use interface_kit::{ChoiceSegment, View, choice, column, form_row, form_row_across, shown_when};
+use interface_kit::{View, choice, column, form_row, form_row_across, shown_when};
 use notebook_model::SettingValue;
 use notebook_settings::{
-    NOTE_DATE_SHOWN, NOTE_DATE_SHOWN_CHOICES, NOTE_DATE_SPACE_BELOW, NoteDateShown, Setting,
+    NOTE_DATE_SHOWN, NOTE_DATE_SHOWN_CHOICES, NOTE_DATE_SPACE_BELOW, NoteDateShown,
 };
 use reactive_values::{Derived, Readable, derived};
 
 use crate::library_value::library_value;
+use crate::setting_segment::setting_segment;
 use crate::setting_sliders::{note_date_opacity_slider, note_date_size_slider};
 use crate::settings_pane::{SettingsPaneAction, SettingsPaneProps};
 
@@ -31,7 +32,7 @@ pub fn note_date_shown_choice<A: Clone + From<SettingsPaneAction> + 'static>(
             NoteDateShown::Written => ("settings pane note date written", "Written"),
             NoteDateShown::Modified => ("settings pane note date edited", "Edited"),
         };
-        segment(
+        setting_segment(
             name,
             words,
             &NOTE_DATE_SHOWN,
@@ -89,7 +90,7 @@ fn space_below_choice<A: Clone + From<SettingsPaneAction> + 'static>(
             .unwrap_or(1)
     });
     let segments = SPACES_BELOW.map(|(lines, name, words)| {
-        segment(
+        setting_segment(
             name,
             words,
             &NOTE_DATE_SPACE_BELOW,
@@ -102,22 +103,4 @@ fn space_below_choice<A: Clone + From<SettingsPaneAction> + 'static>(
         chosen,
         segments.into(),
     )
-}
-
-fn segment<A: From<SettingsPaneAction>>(
-    name: &'static str,
-    words: &'static str,
-    setting: &'static Setting,
-    value: SettingValue,
-) -> ChoiceSegment<A> {
-    ChoiceSegment {
-        name,
-        words,
-        action: SettingsPaneAction::Set {
-            setting,
-            value,
-            settled: true,
-        }
-        .into(),
-    }
 }

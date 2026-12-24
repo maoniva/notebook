@@ -7,11 +7,9 @@ use notebook_model::NoteId;
 use notebook_view::NotebookView;
 use text_layout::{Fonts, ParagraphLayout, TextColours, TextStyle};
 
-use crate::theme::Typography;
+use crate::theme::{Typography, WHOLE_SHARE};
 use crate::type_settings::TextLayoutEnvironment;
 use crate::viewport::{ViewportPicture, screen_y_anywhere};
-
-const WHOLE_OPACITY: u32 = 10_000;
 
 /// A note date laid out: its words on one line, cut with an ellipsis where they do not fit the text width.
 #[derive(Clone, Debug, PartialEq)]
@@ -28,14 +26,8 @@ impl NoteDateLayout {
         self.words == words && self.environment == environment
     }
 
-    /// Whether its words lie at `point`, measured from its top left corner.
-    #[must_use]
-    pub fn holds(&self, point: Point) -> bool {
-        Rect::new(
-            Point::default(),
-            Size::new(self.line.width(), pixels_from_whole_u32(self.line.height())),
-        )
-        .contains(point)
+    fn size(&self) -> Size {
+        Size::new(self.line.width(), pixels_from_whole_u32(self.line.height()))
     }
 }
 
@@ -57,7 +49,35 @@ pub fn lay_out_note_date(
     })
 }
 
-/// Draws the note dates the viewport of `view` shows, each in the ink at `opacity`, in ten-thousandths. A note whose
+/// Whether the words of a note date that [`draw_note_dates`] draws from the same arguments lie at `point`.
+#[must_use]
+pub fn a_drawn_note_date_holds<S: BuildHasher>(
+    view: &NotebookView,
+    note_dates: &HashMap<NoteId, NoteDateLayout, S>,
+    picture: ViewportPicture,
+    point: Point,
+) -> bool {
+    placed_note_dates(view, note_dates, picture)
+        .iter()
+        .any(|(_, note_date, corner)| Rect::new(*corner, note_date.size()).contains(point))
+}
+
+fn placed_note_dates<'dates, S: BuildHasher>(
+    view: &NotebookView,
+    note_dates: &'dates HashMap<NoteId, NoteDateLayout, S>,
+    picture: ViewportPicture,
+) -> Vec<(NoteId, &'dates NoteDateLayout, Point)> {
+    let left = pixels_from_whole(picture.text_left);
+    view.note_dates_in_viewport()
+        .into_iter()
+        .filter_map(|(note, top)| {
+            let corner = Point::new(left, screen_y_anywhere(view, picture, top)?);
+            Some((note, note_dates.get(&note)?, corner))
+        })
+        .collect()
+}
+
+/// Draws the note dates the viewport of `view` shows, each in the ink at `opacity`, in ten-thousandths of the ink's own. A note whose
 /// note date is not in `note_dates` draws none.
 pub fn draw_note_dates<S: BuildHasher>(
     view: &NotebookView,
@@ -67,25 +87,16 @@ pub fn draw_note_dates<S: BuildHasher>(
     display_list: &mut DisplayList,
 ) {
     let ink = Colour {
-        alpha: alpha_at(opacity),
+        alpha: share_of_alpha(picture.theme.ink.alpha, opacity),
         ..picture.theme.ink
     };
     let colours = TextColours {
         ink,
         highlight: picture.theme.highlight,
     };
-    for (note, top) in view.note_dates_in_viewport() {
-        let (Some(note_date), Some(y)) =
-            (note_dates.get(&note), screen_y_anywhere(view, picture, top))
-        else {
-            continue;
-        };
+    for (note, note_date, corner) in placed_note_dates(view, note_dates, picture) {
         let mut drawn = DisplayList::new();
-        note_date.line.draw(
-            Point::new(pixels_from_whole(picture.text_left), y),
-            colours,
-            &mut drawn,
-        );
+        note_date.line.draw(corner, colours, &mut drawn);
         for item in drawn.into_items() {
             display_list.push(match item {
                 DisplayItem::GlyphRun(run) => DisplayItem::GlyphRun(GlyphRun {
@@ -104,8 +115,8 @@ pub const fn note_date_label(note: NoteId) -> u128 {
     u128::from_be_bytes(note.id().to_bytes())
 }
 
-fn alpha_at(opacity: u32) -> u8 {
-    let most = u32::from(u8::MAX);
-    let nearest = (opacity.min(WHOLE_OPACITY) * most + WHOLE_OPACITY / 2) / WHOLE_OPACITY;
-    u8::try_from(nearest).unwrap_or(u8::MAX)
+fn share_of_alpha(alpha: u8, share: u32) -> u8 {
+    let share = u64::from(share).min(WHOLE_SHARE);
+    let nearest = (share * u64::from(alpha) + WHOLE_SHARE / 2) / WHOLE_SHARE;
+    u8::try_from(nearest).unwrap_or(alpha)
 }
