@@ -4,19 +4,16 @@ use super::ScriptRun;
 use crate::drawn_items::{DrawnRow, first_row_drawn, laid_out_items};
 use crate::script::drawn_fills::{chosen_segments_of, same_place, toolbars_of};
 use crate::script::drawn_in_steps::themes;
-use crate::script::toolbar_steps::{ExpectedControl, ToolbarStep, keyboard_place};
+use crate::script::toolbar_steps::{ExpectedControl, ToolbarStep};
 
 impl ScriptRun {
     pub(super) fn take_toolbar_step(&mut self, step: &ToolbarStep) -> Result<(), String> {
         let outcome = match *step {
-            ToolbarStep::Covered(covered) => {
-                let keyboard = self.host.state().area.keyboard;
-                self.host.cover_app_area(covered, keyboard)?
-            }
-            ToolbarStep::Keyboard(height) => {
-                let area = self.host.state().area;
-                let keyboard = height.map(|height| keyboard_place(area.size, height));
-                self.host.cover_app_area(area.covered, keyboard)?
+            ToolbarStep::Covered(_) | ToolbarStep::Keyboard(_) => {
+                let area = step
+                    .app_area_after(self.host.state().area)
+                    .ok_or("expected a step that changes what covers the app area")?;
+                self.host.cover_app_area(area.covered, area.keyboard)?
             }
             ToolbarStep::PlatformSelects(selection) => self.host.select_by_platform(selection)?,
             ToolbarStep::PlatformSendsSelectAll => self.host.select_all_by_platform()?,

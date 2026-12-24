@@ -3,9 +3,7 @@ use std::rc::Rc;
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect};
 use host_contract::{HitKind, HostTime, KeyEvent, PointerEvent};
-use reactive_values::{
-    Derived, Reactive, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope,
-};
+use reactive_values::{Derived, Reactive, ScopeId, ScopeOwner, current_scope_id};
 
 use crate::describing::{ControlId, ControlStates, Role};
 use crate::theme::Theme;
@@ -17,7 +15,11 @@ use crate::view_tree::scrolled::ScrollerParts;
 use crate::view_tree::style::{Alignment, Style};
 use crate::view_tree::{property::Property, sent::Sent};
 
+mod component_views;
 mod describing_views;
+pub use component_views::{
+    component, component_set_up_by, component_set_up_later, shown_when, shown_when_set_up_by,
+};
 pub use describing_views::DescribedFocus;
 mod following_views;
 mod key_views;
@@ -459,40 +461,4 @@ pub fn button<A>(label: impl Property<String>) -> View<A> {
     )
     .draw(draw_button)
     .hit_kind(HitKind::Control)
-}
-
-/// A component: the plain function `set_up`, given `props`, set up once in a scope of its own named `name`, which is
-/// dropped with the view it returns. The view is named `name` unless the set-up named it.
-#[must_use]
-pub fn component<A, P: Copy + 'static>(
-    name: &'static str,
-    props: P,
-    set_up: fn(P) -> View<A>,
-) -> View<A> {
-    let (mut view, owner) = scope(name, || set_up(props));
-    if view.named_by_builder {
-        view.name = name;
-        view.named_by_builder = false;
-    }
-    view.scope_owners.push(owner);
-    view
-}
-
-/// A view that holds the component `set_up`, as [`component`] sets it up, while a property's value is true.
-///
-/// The component is set up when the value becomes true, in a scope inside the one this view was built in, and dropped
-/// with its scope when the value becomes false.
-#[must_use]
-pub fn shown_when<A: 'static, P: Copy + 'static>(
-    shown: impl Property<bool>,
-    name: &'static str,
-    props: P,
-    set_up: fn(P) -> View<A>,
-) -> View<A> {
-    let mut view = View::new("shown when", Style::COLUMN, Vec::new());
-    view.shown_when = Some(ShownWhen {
-        shown: derived_for_kit("shown when", move || shown.read_with(|shown| *shown)),
-        set_up: Box::new(move || component(name, props, set_up)),
-    });
-    view
 }

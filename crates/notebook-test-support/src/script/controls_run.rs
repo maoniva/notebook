@@ -4,9 +4,9 @@ use std::time::Duration;
 
 use geometry::{Point, Rect};
 use host_contract::{
-    ClipboardContent, EventOutcome, HostRequest, Key, KeyEvent, KeyState, Modifiers, PointerButton,
-    PointerEvent, PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase,
-    Scrolling, ServiceRequest, ServiceResult,
+    AppArea, ClipboardContent, EventOutcome, HostRequest, Key, KeyEvent, KeyState, Modifiers,
+    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent,
+    ScrollPhase, Scrolling, ServiceRequest, ServiceResult,
 };
 use host_test::{TestHost, draw_image};
 use host_test_apps::{ControlsApp, ControlsPage};
@@ -160,9 +160,11 @@ impl ControlsRun {
                 return Ok(());
             }
             InputStep::AppArea(size) => {
-                let mut state = self.host.state().clone();
-                state.area.size = *size;
-                self.host.set_state(state)
+                let area = self.host.state().area;
+                self.set_app_area(AppArea {
+                    size: *size,
+                    ..area
+                })
             }
             InputStep::Appearance(appearance) => {
                 let mut state = self.host.state().clone();

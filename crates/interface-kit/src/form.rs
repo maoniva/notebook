@@ -2,44 +2,14 @@ use drawing::DisplayList;
 use geometry::{Insets, Point, Size};
 use host_contract::HostState;
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
-use text_layout::ParagraphLayout;
 
 use crate::describing::Role;
 use crate::theme::Theme;
+use crate::themed_words::themed_words;
 use crate::view_tree::{
     Alignment, Children, DrawContext, Leaf, Length, Placing, Style, TextLook, View, column, leaf,
     row,
 };
-use crate::view_tree::{draw_line, lay_out_line, line_size};
-
-struct FormWords {
-    laid_out: Derived<ParagraphLayout>,
-    look: Derived<TextLook>,
-}
-
-impl FormWords {
-    fn new(words: String, look: fn(&Theme) -> TextLook, theme: Reactive<Theme>) -> Self {
-        let look = derived_for_kit("form words look", move || theme.with(look));
-        Self {
-            laid_out: derived_for_kit("form words layout", move || {
-                look.with(|look| lay_out_line(&words, look.paragraph))
-            }),
-            look,
-        }
-    }
-}
-
-impl<A> Leaf<A> for FormWords {
-    fn measure(&self) -> Size {
-        self.laid_out.with(line_size)
-    }
-
-    fn draw(&self, _: &DrawContext, display_list: &mut DisplayList) {
-        let ink = self.look.with(|look| look.ink);
-        self.laid_out
-            .with(|layout| draw_line(layout, ink, display_list));
-    }
-}
 
 const fn group_title_look(theme: &Theme) -> TextLook {
     TextLook {
@@ -53,10 +23,6 @@ const fn row_label_look(theme: &Theme) -> TextLook {
         paragraph: theme.sizes.label,
         ink: theme.ink,
     }
-}
-
-fn form_words<A>(words: &str, look: fn(&Theme) -> TextLook, theme: Reactive<Theme>) -> View<A> {
-    leaf("form words", FormWords::new(words.to_owned(), look, theme))
 }
 
 struct ThemeFollower {
@@ -176,7 +142,7 @@ pub fn form<A>(groups: impl Children<A>) -> View<A> {
 pub fn form_group<A>(title: &'static str, rows: impl Children<A>) -> View<A> {
     let (theme, follower) = host_theme("form group theme");
     let title_view =
-        column((form_words(title, group_title_look, theme),)).style_from(theme, title_style);
+        column((themed_words(title, group_title_look, theme),)).style_from(theme, title_style);
     let mut children = vec![follower, title_view];
     children.extend(rows.into_views());
     column(children).named(title).describe(Role::Group, title)
@@ -193,7 +159,7 @@ pub fn form_row<A>(label: &'static str, view: View<A>) -> View<A> {
     let (theme, follower) = host_theme("form row theme");
     row((
         follower,
-        column((form_words(label, row_label_look, theme)
+        column((themed_words(label, row_label_look, theme)
             .named(label)
             .describe(Role::Text, label),))
         .style_from(theme, label_line_style),
