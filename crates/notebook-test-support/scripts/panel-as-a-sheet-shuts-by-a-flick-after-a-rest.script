@@ -1,0 +1,58 @@
+# A finger that rests on the sheet's header, or in the middle of a drag, before it flicks down closes the sheet by the
+# speed of the flick alone: the rest slows nothing. One that flicks and then rests before it lifts has no speed left.
+controls panel
+host ios
+app area 390 by 600
+
+covered insets 50 0 34 0
+refresh
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+finger down at 100 76
+wait 100 ms
+finger moves to 100 96
+wait 16 ms
+finger moves to 100 116
+wait 16 ms
+finger up at 100 126
+refresh
+expect actions applied "app: Panel(Close)"
+expect no dialog "Panel"
+wait 2000 ms
+refresh
+
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+finger down at 100 76
+wait 16 ms
+finger moves to 100 96
+wait 300 ms
+finger moves to 100 116
+wait 16 ms
+finger moves to 100 136
+wait 16 ms
+finger up at 100 156
+refresh
+expect actions applied "app: Panel(Close)"
+expect no dialog "Panel"
+wait 2000 ms
+refresh
+
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+finger down at 100 76
+wait 16 ms
+finger moves to 100 116
+wait 16 ms
+finger moves to 100 156
+wait 200 ms
+finger up at 100 156
+refresh
+expect no actions applied
+expect dialog "Panel" at 0 130, 390 by 550

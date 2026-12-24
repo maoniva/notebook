@@ -4,6 +4,8 @@ use host_contract::{
     ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
 };
 
+use crate::animation::DragAxis;
+
 mod app_scrolling;
 pub mod axis;
 pub mod momentum;
@@ -13,6 +15,30 @@ use momentum::{MOMENTUM_REFRESH_INTERVAL, Momentum, SpeedTrack};
 
 /// How far a finger moves along a scroller's region before its touch becomes a drag of it.
 pub const FINGER_DRAG_DISTANCE: f32 = 10.0;
+
+/// What the way a pointer went from where it was pressed makes of its press.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PressedMove {
+    /// It has not gone [`FINGER_DRAG_DISTANCE`] either way yet.
+    TooShort,
+    /// It went more along the axis than across it.
+    Along,
+    /// It went across the axis at least as far as along it.
+    Across,
+}
+
+/// What a pointer pressed at `from` and now at `to` has made of its press, for a drag along `axis`.
+pub fn pressed_move(axis: DragAxis, from: Point, to: Point) -> PressedMove {
+    let (along, across) = axis.along_and_across(from, to);
+    let (along, across) = (along.abs(), across.abs());
+    if along.max(across) < FINGER_DRAG_DISTANCE {
+        PressedMove::TooShort
+    } else if along > across {
+        PressedMove::Along
+    } else {
+        PressedMove::Across
+    }
+}
 
 /// Whether `event` is the host's move of one of its scrollers.
 ///

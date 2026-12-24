@@ -14,8 +14,9 @@ mod bar;
 
 pub use amounts::SliderAmounts;
 
+use crate::animation::DragAxis;
 use crate::describing::{Role, ValueSteps};
-use crate::kit_scroller::FINGER_DRAG_DISTANCE;
+use crate::kit_scroller::{PressedMove, pressed_move};
 use crate::second_press::{CLICK_DISTANCE, DOUBLE_TAP_DISTANCE, PressAt};
 use crate::theme::Theme;
 use crate::view_tree::{DrawContext, Leaf, LeafContext, Property, View, leaf};
@@ -118,24 +119,6 @@ struct SliderDrag {
     value_before: i64,
     value_sent: i64,
     sent_unsettled: bool,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum FingerMove {
-    TooShort,
-    Sideways,
-    UpOrDown,
-}
-
-fn finger_move(from: Point, to: Point) -> FingerMove {
-    let (across, along) = ((to.x - from.x).abs(), (to.y - from.y).abs());
-    if across.max(along) < FINGER_DRAG_DISTANCE {
-        FingerMove::TooShort
-    } else if across > along {
-        FingerMove::Sideways
-    } else {
-        FingerMove::UpOrDown
-    }
 }
 
 struct SliderLeaf<A> {
@@ -241,15 +224,15 @@ impl<A> SliderLeaf<A> {
     fn follow(&self, pointer: &PointerEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         match self.hold.get() {
             Hold::FingerNotYetMoved { down_at, .. } => {
-                match finger_move(down_at, pointer.position) {
-                    FingerMove::TooShort => {}
-                    FingerMove::Sideways => {
+                match pressed_move(DragAxis::X, down_at, pointer.position) {
+                    PressedMove::TooShort => {}
+                    PressedMove::Along => {
                         let place = self.amounts.place_of(self.value.get(), self.width.get());
                         self.last_press.set(None);
                         self.start_drag(pointer.pointer, place - down_at.x);
                         self.drag_to(pointer.position.x, context);
                     }
-                    FingerMove::UpOrDown => {
+                    PressedMove::Across => {
                         self.last_press.set(None);
                         self.hold.set(Hold::Nothing);
                         return EventOutcome::Ignored;
@@ -383,7 +366,7 @@ impl<A: 'static> Leaf<A> for SliderLeaf<A> {
             && match self.hold.get() {
                 Hold::Nothing => false,
                 Hold::FingerNotYetMoved { down_at, .. } => {
-                    finger_move(down_at, finger.position) == FingerMove::Sideways
+                    pressed_move(DragAxis::X, down_at, finger.position) == PressedMove::Along
                 }
                 Hold::Drag(_) => true,
             }

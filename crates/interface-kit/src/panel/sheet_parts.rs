@@ -1,7 +1,10 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect, Size};
-use reactive_values::{Derived, Readable, derived_for_kit};
+use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
+use super::motion::PanelMotion;
+use super::placing::PanelHost;
+use crate::animation::DragAxis;
 use crate::bar_button_content::BarButtonContent;
 use crate::bar_views::bar_button;
 use crate::theme::Theme;
@@ -64,6 +67,21 @@ pub fn sheet_header<A: 'static>(title: &'static str, close: A, theme: Derived<Th
     .draw_from(theme, |theme, context, display_list| {
         let top = context.size().height - f32::from(theme.sizes.row_edge_width);
         draw_line_at(top, theme, context, display_list);
+    })
+}
+
+/// `header` as the handle that a finger drags its sheet down by, which sends `close` when it lets the sheet go far
+/// enough down or fast enough.
+pub fn dragging_the_sheet<A: Clone + 'static>(
+    header: View<A>,
+    close: A,
+    host: Reactive<PanelHost>,
+    motion: PanelMotion,
+) -> View<A> {
+    header.drag_once_moved(motion.lowered(), DragAxis::Y, 0.0, move |release| {
+        host.get_untracked_for_kit()
+            .sheet_closes_when_let_go(release)
+            .then(|| close.clone())
     })
 }
 

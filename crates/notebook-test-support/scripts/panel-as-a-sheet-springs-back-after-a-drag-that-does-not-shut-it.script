@@ -1,0 +1,82 @@
+# A sheet let go still 100 pixels down, short of a third of its height, stays open, sends nothing and springs back to
+# its place, and so does one the platform takes the finger from, however far down it is. A drag upward or sideways from
+# its header moves nothing, and a finger that comes back down from above moves the sheet only from where it went down.
+# One caught as it springs back moves on from there.
+controls panel
+host ios
+app area 390 by 600
+
+covered insets 50 0 34 0
+refresh
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+finger down at 100 76
+wait 200 ms
+finger moves to 100 176
+refresh
+expect dialog "Panel" at 0 150, 390 by 550
+wait 200 ms
+finger up at 100 176
+refresh
+expect no actions applied
+expect dialog "Panel" at 0 150, 390 by 550
+wait 100 ms
+refresh
+expect nothing drawn again
+expect dialog "Panel" at 0 86, 390 by 550
+finger down at 100 110
+finger moves to 100 130
+refresh
+expect dialog "Panel" at 0 106, 390 by 550
+wait 200 ms
+finger up at 100 130
+wait 2000 ms
+refresh
+expect dialog "Panel" at 0 50, 390 by 550
+
+finger down at 100 76
+wait 16 ms
+finger moves to 100 376
+refresh
+expect dialog "Panel" at 0 350, 390 by 550
+finger cancelled at 100 376
+refresh
+expect no actions applied
+expect dialog "Panel" at 0 350, 390 by 550
+wait 2000 ms
+refresh
+expect dialog "Panel" at 0 50, 390 by 550
+
+finger down at 100 90
+wait 16 ms
+finger moves to 100 20
+refresh
+expect dialog "Panel" at 0 50, 390 by 550
+wait 200 ms
+finger moves to 100 100
+refresh
+expect dialog "Panel" at 0 60, 390 by 550
+wait 200 ms
+finger moves to 100 20
+wait 16 ms
+finger up at 100 5
+refresh
+expect no actions applied
+expect dialog "Panel" at 0 50, 390 by 550
+wait 50 ms
+refresh
+expect dialog "Panel" at 0 50, 390 by 550
+
+finger down at 100 76
+wait 16 ms
+finger moves to 140 80
+wait 16 ms
+finger moves to 140 400
+refresh
+expect dialog "Panel" at 0 50, 390 by 550
+finger up at 140 400
+refresh
+expect no actions applied
+expect dialog "Panel" at 0 50, 390 by 550

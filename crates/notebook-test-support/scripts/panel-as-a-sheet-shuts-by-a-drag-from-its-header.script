@@ -1,0 +1,54 @@
+# A finger that goes ten pixels down from the sheet's header takes the sheet with it, moved by its group's offset alone,
+# with no frame while the finger is still. Let go still, 194 pixels down, past a third of the sheet's 550, it closes, by
+# one action, and falls from where the finger let it go.
+controls panel
+host ios
+app area 390 by 600
+
+covered insets 50 0 34 0
+refresh
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+refresh
+expect no frame
+finger down at 100 76
+finger moves to 100 84
+refresh
+expect no frame
+expect dialog "Panel" at 0 50, 390 by 550
+wait 16 ms
+finger moves to 100 90
+refresh
+expect nothing drawn again
+expect dialog "Panel" at 0 64, 390 by 550
+wait 16 ms
+finger moves to 105 280
+refresh
+expect nothing drawn again
+expect dialog "Panel" at 0 254, 390 by 550
+refresh
+expect no frame
+wait 200 ms
+finger moves to 105 270
+refresh
+expect nothing drawn again
+expect dialog "Panel" at 0 244, 390 by 550
+wait 200 ms
+finger up at 105 270
+refresh
+expect no dialog "Panel"
+expect actions applied "app: Panel(Close)"
+expect nothing drawn again
+expect drawn in 200 250 1 by 1 rounded rect panel fill 0 244 390 by 356 radius 24
+wait 50 ms
+refresh
+expect no actions applied
+expect nothing drawn again
+expect drawn in 200 350 1 by 1 rounded rect panel fill 0 342 390 by 258 radius 24
+wait 2000 ms
+refresh
+wait 1000 ms
+refresh
+expect no frame

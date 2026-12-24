@@ -1,10 +1,14 @@
 use geometry::{Insets, Point, Size};
 use host_contract::{AppArea, HostState, PointerKind};
 
+use crate::animation::DragRelease;
 use crate::room::covered_insets_with_keyboard;
 use crate::side_panels::{SidebarSide, sidebar_button_place};
 use crate::theme::{ControlSizes, Theme};
 use crate::view_tree::{Alignment, Length, Placing, Style};
+
+const SHEET_CLOSES_PAST_SHARE: f64 = 1.0 / 3.0;
+const SHEET_CLOSES_PAST_SPEED: f64 = 600.0;
 
 /// What a panel reads of the host: its theme, and how it lies in the app area.
 #[derive(Clone, Copy, PartialEq)]
@@ -89,6 +93,17 @@ impl PanelHost {
 
     pub const fn is_sheet(&self) -> bool {
         matches!(self.arrangement, PanelArrangement::Sheet { .. })
+    }
+
+    /// Whether a sheet that a drag of it let go closes: past a third of its height, or on its way down fast enough.
+    pub fn sheet_closes_when_let_go(&self, release: DragRelease) -> bool {
+        match self.arrangement {
+            PanelArrangement::Floating { .. } => false,
+            PanelArrangement::Sheet { height, .. } => {
+                release.place > f64::from(height) * SHEET_CLOSES_PAST_SHARE
+                    || release.speed > SHEET_CLOSES_PAST_SPEED
+            }
+        }
     }
 }
 
