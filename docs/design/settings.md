@@ -493,9 +493,9 @@ segmented control, scroll views and animation views (`docs/design/components.md`
 
 **An overlay of several views** (#720), built first, since everything below lies on one. Today every view of one takes
 pointers, scrolls, keys, the focus and text input (#757, #758, #781, #796, #759), and Escape and a press outside shut it
-and give the focus back to the open overlay it came from, or to what had the text input before, or else to its opener
-(#782, #759). An overlay opened by a view inside another is shown over it and closes alone (#760,
-`docs/design/components.md`, "Views and components").
+and give the focus back to the open overlay it came from, or to the main control when that overlay has no stop, and with
+no overlay open under it to what had the text input before, or else to its opener (#782, #759, #760). An overlay opened
+by a view inside another is shown over it and closes alone (#760, `docs/design/components.md`, "Views and components").
 
 - Every view inside an open overlay takes pointers, scrolls, keys and text commands by the rules the views of the
   tree follow: hit by place, hovered, held, and focused by Tab and by a press. What no view in it takes goes where it

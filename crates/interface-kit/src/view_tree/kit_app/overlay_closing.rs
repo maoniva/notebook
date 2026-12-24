@@ -9,9 +9,10 @@ use crate::view_tree::node::OverlayWithFocus;
 use crate::view_tree::sent::Sent;
 
 /// The way the focus went into the overlays of views it is in, kept while one is mounted: the overlays it went into,
-/// one from another, with the one it is in last, each with the control it came from and whether that had the text
-/// input, for the focus to go back to once the overlay closes. The control last seen focused spares looking for the
-/// overlay again until the focus moves.
+/// the lowest first and the one it is in last, each with the control it came from and whether that had the text input,
+/// for the focus to go back to once the overlay closes. An overlay the focus goes back down to from one over it, never
+/// having been in it, takes the way into the one it left. The control last seen focused spares looking for the overlay
+/// again until the focus moves.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FocusWayIntoOverlays {
     last_seen: Option<ControlId>,
@@ -112,13 +113,24 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.focus_way_into_overlays.entered.truncate(place + 1);
             return;
         }
-        let had_text_input_before =
-            before.is_some_and(|control| self.would_have_text_input(control));
-        self.focus_way_into_overlays.entered.push(EnteredOverlay {
+        let under = self
+            .overlays_mounted
+            .paths_of_overlays_of_views_under(&self.tree, overlay.path);
+        let still_under = entered
+            .iter()
+            .rposition(|entry| under.contains(&entry.path))
+            .map_or(0, |place| place + 1);
+        let way_in = entered.get(still_under).copied();
+        let entry = EnteredOverlay {
             path: overlay.path,
-            came_from: before,
-            had_text_input_before,
-        });
+            came_from: way_in.map_or(before, |left| left.came_from),
+            had_text_input_before: way_in.map_or_else(
+                || before.is_some_and(|control| self.would_have_text_input(control)),
+                |left| left.had_text_input_before,
+            ),
+        };
+        self.focus_way_into_overlays.entered.truncate(still_under);
+        self.focus_way_into_overlays.entered.push(entry);
     }
 
     fn would_have_text_input(&self, control: ControlId) -> bool {

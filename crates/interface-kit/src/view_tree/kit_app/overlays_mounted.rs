@@ -21,6 +21,11 @@ impl OverlaysMounted {
         }
     }
 
+    /// Whether an overlay of either kind is mounted.
+    pub const fn has_overlay(self) -> bool {
+        self.of_one_leaf + self.of_views > 0
+    }
+
     /// Whether an overlay made of views is mounted, rather than only ones of one leaf.
     pub const fn has_overlay_of_views(self) -> bool {
         self.of_views > 0
@@ -85,7 +90,7 @@ impl OverlaysMounted {
         visit: &mut impl FnMut(&Node<A>),
     ) {
         visit(tree);
-        if self.of_one_leaf + self.of_views > 0 {
+        if self.has_overlay() {
             tree.visit_open_overlays(visit);
         }
     }
@@ -97,7 +102,7 @@ impl OverlaysMounted {
         visit: &mut impl FnMut(&Node<A>),
     ) {
         visit(tree);
-        if self.of_one_leaf + self.of_views > 0 {
+        if self.has_overlay() {
             tree.visit_mounted_overlays(visit);
         }
     }

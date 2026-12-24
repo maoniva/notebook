@@ -1,6 +1,6 @@
 # An input method composes in the text field inside an overlay of several views. A menu opened from inside the overlay
-# takes the text input, which ends the composition and keeps its text, and once the menu closes the field has the text
-# input again and types on after that text.
+# stops the text input, and a dialog takes it for a field of its own. Either ends the composition and keeps its text, and
+# once it closes the field has the text input again and types on after that text.
 controls overlay
 host linux desktop
 app area 400 by 480
@@ -30,5 +30,27 @@ type "x"
 refresh
 expect text field "Word" reads "figsにほx"
 expect text "Typed figsにほx" is plain
+wait 300 ms
+refresh
+
+input method composes "へと"
+expect composing range 11 to 17
+click button "Rename…"
+refresh
+expect dialog "Rename Fruit" is modal
+expect text input requests stop, start, raise keyboard
+expect no composing range
+expect field selection 0 to 6
+press key escape
+refresh
+expect no dialog "Rename Fruit"
+expect text input requests stop, start, raise keyboard
+expect focus on text field "Word"
+expect no composing range
+expect text field "Word" reads "figsにほxへと"
+expect text "Typed figsにほxへと" is plain
+type "y"
+refresh
+expect text field "Word" reads "figsにほxへとy"
 wait 300 ms
 refresh

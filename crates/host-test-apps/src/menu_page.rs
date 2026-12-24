@@ -10,7 +10,6 @@ use reactive_values::{Reactive, Readable, derived};
 
 use crate::controls_app::ControlsAction;
 use crate::list_page::PAPER;
-use crate::overlay_page::OVERLAY_MENU_BUTTON;
 
 /// Where the menu page's menu button lies.
 pub const MENU_BUTTON: Rect = Rect::new(Point::new(20.0, 20.0), Size::new(120.0, 28.0));
@@ -27,8 +26,8 @@ pub enum MenuPlace {
     Fruit,
     /// The menu of the button labelled "Low Fruit".
     LowFruit,
-    /// The menu of the button labelled "Fruit" inside the overlay page's overlay.
-    InOverlay,
+    /// The menu of the button labelled "Fruit" inside an overlay, which lies there in the app area.
+    InOverlay(Rect),
     /// The context menu at a point of the app area.
     Point(Point),
 }
@@ -167,7 +166,7 @@ fn fruit_menu(props: MenuProps) -> View<ControlsAction> {
                 MenuFrom::Control(low_menu_button(area_height.get())),
                 "Low Fruit",
             ),
-            MenuPlace::InOverlay => (MenuFrom::Control(OVERLAY_MENU_BUTTON), "Fruit"),
+            MenuPlace::InOverlay(button) => (MenuFrom::Control(button), "Fruit"),
             MenuPlace::Point(point) => (MenuFrom::Point(point), "Fruit"),
         };
         MenuShown {
@@ -193,7 +192,9 @@ fn opens(place: MenuPlace) -> fn(&Option<OpenMenu>) -> bool {
     match place {
         MenuPlace::Fruit => |open| open.is_some_and(|open| open.place == MenuPlace::Fruit),
         MenuPlace::LowFruit => |open| open.is_some_and(|open| open.place == MenuPlace::LowFruit),
-        MenuPlace::InOverlay => |open| open.is_some_and(|open| open.place == MenuPlace::InOverlay),
+        MenuPlace::InOverlay(_) => {
+            |open| open.is_some_and(|open| matches!(open.place, MenuPlace::InOverlay(_)))
+        }
         MenuPlace::Point(_) => {
             |open| open.is_some_and(|open| matches!(open.place, MenuPlace::Point(_)))
         }
@@ -205,8 +206,9 @@ fn expanded_while(place: MenuPlace) -> fn(&Option<OpenMenu>) -> ControlStates {
         MenuPlace::LowFruit => |open| {
             ControlStates::NONE.with_if(ControlState::Expanded, opens(MenuPlace::LowFruit)(open))
         },
-        MenuPlace::InOverlay => |open| {
-            ControlStates::NONE.with_if(ControlState::Expanded, opens(MenuPlace::InOverlay)(open))
+        MenuPlace::InOverlay(_) => |open| {
+            let in_overlay = opens(MenuPlace::InOverlay(MENU_BUTTON))(open);
+            ControlStates::NONE.with_if(ControlState::Expanded, in_overlay)
         },
         MenuPlace::Fruit | MenuPlace::Point(_) => |open| {
             let fruit = opens(MenuPlace::Fruit)(open)

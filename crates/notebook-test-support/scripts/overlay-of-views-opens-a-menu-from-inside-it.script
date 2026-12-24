@@ -44,11 +44,11 @@ press key return
 expect handled
 refresh
 expect menu item "Apples" is on, focused
-press key down
+press key end
 press key return
 expect handled
 refresh
-expect text "Chose Apricots" is plain
+expect text "Chose Throw Away" is plain
 expect focus on menu button "Fruit"
 wait 300 ms
 refresh

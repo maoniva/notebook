@@ -19,6 +19,7 @@ use crate::view_tree::kit_app::{KitApp, LeafHold};
 use crate::view_tree::leaf::{Leaf, LeafIdentity, is_same_leaf, leaf_identity};
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
+use crate::view_tree::node::holds_text_input;
 use crate::view_tree::view::PressSends;
 
 #[derive(Clone, Copy)]
@@ -291,7 +292,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route_platform_event(&mut self, event: &HostEvent) -> bool {
         [
             self.focused_leaf_of_overlay_of_views(self.focus.focused())
-                .filter(|(leaf, _)| leaf.text_input_content_type().is_some()),
+                .filter(|(leaf, _)| holds_text_input(leaf.as_ref())),
             self.tree_leaf_for_text_input(),
         ]
         .into_iter()
@@ -427,7 +428,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .map(|(_, leaf, place)| (leaf, place))
             .or_else(|| {
                 self.focused_leaf_of_uncovered_overlay_of_views(self.focus.focused())
-                    .filter(|(leaf, _)| leaf.text_input_content_type().is_some())
+                    .filter(|(leaf, _)| holds_text_input(leaf.as_ref()))
             })
             .or_else(|| self.tree_leaf_for_text_input())
     }

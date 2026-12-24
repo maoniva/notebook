@@ -15,8 +15,8 @@ use crate::menu_page::{
     LABEL, MenuPlace, WHOLE_AREA, menu_opened_by_key, opening_fruit_menu, page_button,
 };
 use crate::overlay_page::{
-    FruitValues, OVERLAY_DIALOG_BUTTON, OVERLAY_LINE_HEIGHT, OVERLAY_LINES, OVERLAY_MENU_BUTTON,
-    OVERLAY_PANEL, OverlayAction, OverlayButton, OverlayPanelContents,
+    MenuAndDialogValues, OVERLAY_LINE_HEIGHT, OVERLAY_LINES, OVERLAY_MENU_BUTTON, OVERLAY_PANEL,
+    OVERLAY_RENAME_BUTTON, OverlayAction, OverlayButton, OverlayPanelContents,
 };
 
 const OVERLAY_LINE_NAMES: [&str; OVERLAY_LINES as usize] = [
@@ -38,6 +38,7 @@ const OVERLAY_BUTTON_SIZE: Size = Size::new(80.0, 28.0);
 const OVERLAY_FIELD_WIDTH: f32 = 92.0;
 const HANDLE_SIZE: Size = Size::new(40.0, 28.0);
 const HANDLE_RESTS_WITHIN: f64 = 0.1;
+const MENU_IN_PANEL: MenuPlace = MenuPlace::InOverlay(OVERLAY_MENU_BUTTON);
 
 fn fill_overlay_button(context: &DrawContext, display_list: &mut DisplayList) {
     let theme = Theme::LIGHT;
@@ -179,17 +180,17 @@ fn overlay_opener(name: &'static str, label: &'static str, place: Rect) -> View<
     page_button(name, label, place).style(overlay_button_style(place.size))
 }
 
-fn menu_and_dialog_buttons(fruit: FruitValues) -> View<ControlsAction> {
+fn menu_and_dialog_buttons(fruit: MenuAndDialogValues) -> View<ControlsAction> {
     row((
         opening_fruit_menu(
             overlay_opener("overlay menu button", "Fruit", OVERLAY_MENU_BUTTON),
             fruit.menu,
-            MenuPlace::InOverlay,
+            MENU_IN_PANEL,
             "Fruit",
         )
-        .on_key(|key| menu_opened_by_key(MenuPlace::InOverlay, key)),
+        .on_key(|key| menu_opened_by_key(MENU_IN_PANEL, key)),
         opening_rename_dialog(
-            overlay_opener("overlay rename button", "Rename…", OVERLAY_DIALOG_BUTTON),
+            overlay_opener("overlay rename button", "Rename…", OVERLAY_RENAME_BUTTON),
             fruit.dialog,
         ),
     ))
@@ -206,7 +207,7 @@ pub struct OverlayViewsValues {
     pub contents: OverlayPanelContents,
     pub scrolled: Reactive<f64>,
     pub handle_goal: Reactive<Goal>,
-    pub fruit: FruitValues,
+    pub fruit: MenuAndDialogValues,
 }
 
 /// The overlay page's overlay: its panel of views.

@@ -1,19 +1,16 @@
-use std::cell::Cell;
-
-use drawing::DisplayList;
-use geometry::{Point, Size};
-use host_contract::{App, EventOutcome, HitKind, HostTime, Key, NamedKey, PointerPhase};
+use geometry::Point;
+use host_contract::{App, EventOutcome, HitKind, Key, NamedKey, PointerPhase};
 use interface_kit::{
-    ControlId, DescribesControls, DrawContext, KitApp, Leaf, MenuContent, MenuEvents, MenuFrom,
-    MenuItem, MenuShown, OverlayOfViews, Placing, Role, Style, View, button, column, leaf, menu,
+    ControlId, DescribesControls, KitApp, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuShown,
+    OverlayOfViews, Placing, Style, View, column, menu,
 };
 use reactive_values::Reactive;
 
 use crate::support::{NoProps, WHOLE_AREA, click, mouse_at};
 use crate::view_tree::frame_at;
 use crate::view_tree::logged_app::{
-    BUTTON, Log, Logged, Model, Values, focused, letter, log_view, logged, press_key,
-    started_with_window_focus, tab,
+    BUTTON, Logged, Model, Values, described_button, focused, letter, log_view, logged, press_key,
+    slow_to_go, started_with_window_focus, tab,
 };
 
 const PANEL_X: f32 = 110.0;
@@ -22,48 +19,6 @@ const TO_MENU_Y: f32 = 10.0;
 const TO_UPPER_Y: f32 = 30.0;
 const SHUT_LOWER_Y: f32 = 50.0;
 const UPPER_BUTTON_X: f32 = 210.0;
-
-struct NeverStillOnceClosed {
-    closed: Cell<bool>,
-}
-
-impl Leaf<Logged> for NeverStillOnceClosed {
-    fn measure(&self) -> Size {
-        Size::new(0.0, 0.0)
-    }
-
-    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
-
-    fn close(&self, _: HostTime) {
-        self.closed.set(true);
-    }
-
-    fn is_still(&self) -> bool {
-        !self.closed.get()
-    }
-}
-
-fn slow_to_go() -> View<Logged> {
-    leaf(
-        "slow",
-        NeverStillOnceClosed {
-            closed: Cell::new(false),
-        },
-    )
-}
-
-fn is_open(log: &Log, opened: &'static str, closed: &'static str) -> bool {
-    log.holds(&Logged::Pressed(opened)) && !log.holds(&Logged::Pressed(closed))
-}
-
-fn described_button(name: &'static str, pressed: &'static str) -> View<Logged> {
-    button(name)
-        .named(name)
-        .style(BUTTON)
-        .hit_kind(HitKind::Control)
-        .describe(Role::Button, name)
-        .on_press(Logged::Pressed(pressed))
-}
 
 fn one_item_menu(_: NoProps) -> View<Logged> {
     menu(
@@ -95,7 +50,8 @@ const fn placed_at(x: f32) -> Style {
 
 fn upper_overlay(_: NoProps) -> View<Logged> {
     column((
-        column((described_button("in upper", "in upper"),)).style(placed_at(200.0)),
+        column((described_button("in upper", "in upper", BUTTON).hit_kind(HitKind::Control),))
+            .style(placed_at(200.0)),
         slow_to_go(),
     ))
     .style(WHOLE_AREA)
@@ -104,16 +60,18 @@ fn upper_overlay(_: NoProps) -> View<Logged> {
 fn lower_overlay(values: Values) -> View<Logged> {
     column((
         column((
-            described_button("to menu", "open menu").overlay(
-                values.log.map(|log| is_open(log, "open menu", "shut menu")),
-                "menu overlay",
-                NoProps,
-                one_item_menu,
-            ),
-            described_button("to upper", "open upper").overlay_of_views(
+            described_button("to menu", "open menu", BUTTON)
+                .hit_kind(HitKind::Control)
+                .overlay(
+                    values.log.map(|log| log.is_open("open menu", "shut menu")),
+                    "menu overlay",
+                    NoProps,
+                    one_item_menu,
+                ),
+            described_button("to upper", "open upper", BUTTON).overlay_of_views(
                 values
                     .log
-                    .map(|log| is_open(log, "open upper", "shut upper")),
+                    .map(|log| log.is_open("open upper", "shut upper")),
                 "upper overlay",
                 NoProps,
                 OverlayOfViews {
@@ -121,7 +79,7 @@ fn lower_overlay(values: Values) -> View<Logged> {
                     close: Logged::Pressed("shut upper"),
                 },
             ),
-            described_button("shut", "shut lower"),
+            described_button("shut", "shut lower", BUTTON),
         ))
         .style(placed_at(100.0)),
         slow_to_go(),
@@ -131,10 +89,11 @@ fn lower_overlay(values: Values) -> View<Logged> {
 
 fn page(values: &Values) -> View<Logged> {
     column((
-        described_button("opener", "open lower").overlay_of_views(
-            values
-                .log
-                .map(|log| is_open(log, "open lower", "shut lower") && !log.holds(&Logged::App)),
+        described_button("opener", "open lower", BUTTON).overlay_of_views(
+            values.log.map(|log| {
+                log.is_open("open lower", "shut lower")
+                    && log.app_key_was_pressed_an_even_number_of_times()
+            }),
             "lower overlay",
             *values,
             OverlayOfViews {
@@ -258,4 +217,35 @@ fn an_overlay_goes_with_the_overlay_it_was_opened_from_inside_and_does_not_open_
         mouse_at(&mut app, 80, PointerPhase::Down, UPPER_BUTTON_X, 10.0),
         EventOutcome::Ignored
     );
+}
+
+#[test]
+fn an_overlay_opened_twice_from_inside_another_gives_the_focus_to_the_control_it_came_from_each_time()
+ {
+    let mut app = started_with_the_lower_overlay_open();
+    click(&mut app, 20, PANEL_X, TO_UPPER_Y);
+    press_key(&mut app, 30, tab());
+    press_key(&mut app, 40, Key::Named(NamedKey::Escape));
+    let once_closed_first = focused(&app);
+    press_key(&mut app, 50, tab());
+    click(&mut app, 60, PANEL_X, TO_UPPER_Y);
+    press_key(&mut app, 70, tab());
+    let in_the_upper_again = focused(&app);
+    press_key(&mut app, 80, Key::Named(NamedKey::Escape));
+
+    assert_eq!(once_closed_first, vec![ControlId::new("to upper", 0)]);
+    assert_eq!(in_the_upper_again, vec![ControlId::new("in upper", 0)]);
+    assert_eq!(focused(&app), vec![ControlId::new("shut", 0)]);
+}
+
+#[test]
+fn an_overlay_the_page_left_open_shows_again_when_the_overlay_around_it_opens_again() {
+    let mut app = started_with_the_lower_overlay_open();
+    click(&mut app, 20, PANEL_X, TO_UPPER_Y);
+    press_key(&mut app, 30, letter("n"));
+    let once_shut = describes(&app, "in upper");
+    press_key(&mut app, 40, letter("n"));
+
+    assert!(!once_shut);
+    assert!(describes(&app, "in upper"));
 }

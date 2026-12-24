@@ -22,7 +22,7 @@ use crate::menu_page::{MenuPageValues, OpenMenu, chosen_words, menu_page};
 mod applying_overlay_pages;
 
 use crate::overlay_page::{
-    FruitValues, OverlayAction, OverlayPageModel, OverlayPageValues, overlay_page,
+    MenuAndDialogValues, OverlayAction, OverlayPageModel, OverlayPageValues, overlay_page,
 };
 use crate::store_page::store_page;
 use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
@@ -310,7 +310,7 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
         ControlsPage::Bar => bar_page(values.bar),
         ControlsPage::Overlay => overlay_page(
             values.overlay,
-            FruitValues {
+            MenuAndDialogValues {
                 menu: values.menu,
                 dialog: values.dialog,
             },

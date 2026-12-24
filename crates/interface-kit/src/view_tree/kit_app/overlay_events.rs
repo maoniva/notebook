@@ -10,6 +10,7 @@ use crate::describing::{ControlId, moved_from_place};
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::LeafContext;
+use crate::view_tree::node::holds_text_input;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn outcome_an_overlay_settles(&mut self, event: &HostEvent) -> Option<EventOutcome> {
@@ -58,7 +59,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub fn focused_field_selection(&self) -> Option<InputSelection> {
         let (_, leaf, _) = self
             .text_input_leaf()
-            .filter(|(_, leaf, _)| leaf.text_input_content_type().is_some())?;
+            .filter(|(_, leaf, _)| holds_text_input(leaf.as_ref()))?;
         leaf.text_input().map(|document| document.selection())
     }
 
