@@ -26,7 +26,6 @@ fn read_kept_image(values: &mut Values<'_>) -> Result<KeptImageDrawnAgain, Strin
     })
 }
 
-/// Fails unless the last frame `layer_checks` drew from kept images drew `expected` again, from back to front.
 pub(in crate::script) fn check_kept_images_drawn_again(
     layer_checks: Option<&LayerChecks>,
     expected: &[KeptImageDrawnAgain],

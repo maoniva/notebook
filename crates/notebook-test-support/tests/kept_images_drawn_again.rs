@@ -48,8 +48,11 @@ expect surfaces 2
 expect no kept image drawn again
 ";
 
-    assert_eq!(failure_of("kept-images-of-two-stretches", text), "9: expected no kept image drawn again, but the last frame had kept images drawn again \
-         \"notebook\" piece 0, \"notebook view\" piece 0, \"root, stretch 2\" piece 0");
+    assert_eq!(
+        failure_of("kept-images-of-two-stretches", text),
+        "9: expected no kept image drawn again, but the last frame had kept images drawn again \
+         \"notebook\" piece 0, \"notebook view\" piece 0, \"root, stretch 2\" piece 0"
+    );
 }
 
 #[test]

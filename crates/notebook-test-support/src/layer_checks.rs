@@ -72,7 +72,6 @@ impl Default for LayerChecks {
 }
 
 impl LayerChecks {
-    /// The kept images the last frame checked drew again, from back to front, or `None` when no frame has been checked.
     pub(crate) fn kept_images_drawn_again(&self) -> Option<&[KeptImageDrawnAgain]> {
         self.kept_images_drawn_again.as_deref()
     }

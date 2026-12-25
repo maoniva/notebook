@@ -20,7 +20,9 @@ use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
 use crate::script::drawn_in_steps::check_drawn_in;
 use crate::script::focus_ring_checks::{check_focus_drawn, check_focus_not_drawn};
-use crate::script::frame_checks::{compare_with_stored_image, no_frame_to_compare};
+use crate::script::frame_checks::{
+    compare_with_stored_image, no_frame_to_compare, said_drawn_again,
+};
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
@@ -289,6 +291,18 @@ impl ControlsRun {
             draw_image(frame),
             DrawnOn::Processor,
         )
+    }
+
+    fn check_drawn_again(&self, expected: &[String]) -> Result<(), String> {
+        let drawn = self.host.app().drawn_again();
+        if drawn == expected {
+            return Ok(());
+        }
+        Err(format!(
+            "expected {}, but the last frame drew {}",
+            said_drawn_again(expected),
+            said_drawn_again(drawn)
+        ))
     }
 
     fn with_text_input(&mut self) -> Result<(), String> {

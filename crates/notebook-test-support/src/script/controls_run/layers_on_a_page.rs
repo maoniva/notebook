@@ -2,9 +2,7 @@ use geometry::Rect;
 
 use super::ControlsRun;
 use crate::layer_checks::KeptImageDrawnAgain;
-use crate::script::frame_checks::{
-    check_actions_applied, check_layer_groups_covering, said_drawn_again,
-};
+use crate::script::frame_checks::{check_actions_applied, check_layer_groups_covering};
 use crate::script::kept_image_steps::check_kept_images_drawn_again;
 
 impl ControlsRun {
@@ -27,17 +25,5 @@ impl ControlsRun {
 
     pub(super) fn check_layer_groups(&self, expected: &[Rect]) -> Result<(), String> {
         check_layer_groups_covering(self.host.last_frame(), expected)
-    }
-
-    pub(super) fn check_drawn_again(&self, expected: &[String]) -> Result<(), String> {
-        let drawn = self.host.app().drawn_again();
-        if drawn == expected {
-            return Ok(());
-        }
-        Err(format!(
-            "expected {}, but the last frame drew {}",
-            said_drawn_again(expected),
-            said_drawn_again(drawn)
-        ))
     }
 }

@@ -16,7 +16,6 @@ use crate::script::drawn_frames::DrawnFrames;
 use crate::script::drawn_in_steps::check_drawn_in;
 use crate::script::frame_checks::{compare_with_stored_image, no_frame_to_compare};
 use crate::script::haptic_steps::ScriptHaptics;
-use crate::script::kept_image_steps::check_kept_images_drawn_again;
 use crate::script::key_steps::press_key;
 use crate::script::library_names::LibraryNames;
 use crate::script::recorded_storage::RecordedStorage;
@@ -285,9 +284,7 @@ impl ScriptRun {
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
             Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
             Expectation::NoBlockDrawnAgain => self.check_no_block_drawn_again(),
-            Expectation::KeptImagesDrawnAgain(expected) => {
-                check_kept_images_drawn_again(self.layer_checks.as_ref(), expected)
-            }
+            Expectation::KeptImagesDrawnAgain(expected) => self.check_kept_images(expected),
             Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
             Expectation::ActionsApplied(expected) => self.check_actions_applied(expected),
             Expectation::Setting(setting) => self.check_setting(setting),
