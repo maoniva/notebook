@@ -456,7 +456,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
     }
 
     fn takes_keys_before_text_input(&self) -> bool {
-        self.topmost_overlay_leaf_takes_keys_that_type()
+        self.topmost_overlay_leaf_takes_keys_before_text_input()
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {

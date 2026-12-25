@@ -10,7 +10,6 @@
 mod application;
 #[cfg(target_os = "macos")]
 mod child_scroll_views;
-#[cfg(target_os = "macos")]
 mod host_input;
 #[cfg(target_os = "macos")]
 mod host_view;
@@ -45,18 +44,25 @@ mod window_watcher;
 
 /// What the host's window is made of, for a window that a program drives and for the platform's own text view in the
 /// same window and scroll view, both of which `host-driving` builds from these parts.
-#[cfg(target_os = "macos")]
+///
+/// Where keys go needs no `AppKit`, so it is built on every platform and tested on Linux.
 pub mod parts {
+    #[cfg(target_os = "macos")]
     pub use crate::application::{make_window, stop_application};
     pub use crate::host_input::{
         KeyRoute, KeysToApp, Typing, do_command, mouse_event, press_key, release_key,
     };
+    #[cfg(target_os = "macos")]
     pub use crate::host_views::{
         HostViews, draw_frame, lay_out_pass, named_appearance, view_size_of,
     };
+    #[cfg(target_os = "macos")]
     pub use crate::host_window::set_window_chrome_opacity;
+    #[cfg(target_os = "macos")]
     pub use crate::scroll_view::{host_scroll_view, phase_of};
+    #[cfg(target_os = "macos")]
     pub use crate::text_input_client::first_rect;
+    #[cfg(target_os = "macos")]
     pub use crate::window_chrome::WINDOW_CHROME_OPACITY_UNTIL_ASKED;
 }
 

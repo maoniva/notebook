@@ -51,7 +51,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         (taken || leaf.is_modal()).then_some(outcome)
     }
 
-    pub(super) fn topmost_overlay_leaf_takes_keys_that_type(&self) -> bool {
+    pub(super) fn topmost_overlay_leaf_takes_keys_before_text_input(&self) -> bool {
         self.tree
             .open_overlay_leaf()
             .is_some_and(|(leaf, _)| leaf.takes_keys_before_text_input())

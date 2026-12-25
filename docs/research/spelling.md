@@ -102,6 +102,7 @@ the menu sends something else, below.
   else changed (#717).
 - **"No Replacements Found"** is the menu's one row for a word with no suggestion, such as "xqzvk". It is drawn grey and
   a tap on it changed nothing.
+- **In the dark** the app's own underlines looked right in the simulator (#717).
 - **iOS drew no second underline** under any word the app underlined.
 - **Links.** `NSDataDetector` found `https://exampel.com/recieve`, `joe@exampel.com` and `exampel.com` alone, and also
   "recieve.it", but not "recieve.So". The menu still offered "example" for "exampel" in the address.
@@ -116,6 +117,7 @@ the menu sends something else, below.
   the calls were written down: iOS never made `replaceRange:withText:`, the call #716 changed. The keys came about 310 ms
   apart, and a pause of 500 ms ends an undo step, so a late key would split "Eggs" in two and leave what was found. The
   two failing runs were not written down, so that is inferred. #717 ran it 10 times more and none failed.
+  So nothing seen shows that #716 changed anything there.
 
 The pictures are on the Linux machine in `/var/tmp/notebook-rust/iphone-spelling/pictures/`.
 

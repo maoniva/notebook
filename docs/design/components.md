@@ -198,10 +198,10 @@ own result. It holds exactly what its view shows.
   false; it is dropped once they are still. A view may own several overlays, such as a button's menu and the dialog one
   of its items opens; of those open, the last in the order the view declares them lies on top and is offered events. The
   kit offers a one-leaf overlay's leaf, such as a menu's, a dialog's or a calendar's, pointers, keys, scrolls, text
-  commands and the platform's edit menu and paste control; a menu, which leaves the host's text input where it was, also
-  answers `App::takes_keys_before_text_input`, so that the macOS host gives it the keys that type
-  (`docs/design/host-contract.md`, "Keys"). Any other event, such as a menu bar item chosen, a drag of
-  the platform's selection handles or the keyboard's caret floating, goes past it to what is under it
+  commands and the platform's edit menu and paste control; a menu and a calendar, which leave the host's text input
+  where it was, also answer `App::takes_keys_before_text_input`, so that the macOS host gives them the keys that type
+  (`docs/design/host-contract.md`, "Keys"). Any other event, such as a menu bar item chosen, a drag of the platform's
+  selection handles or the keyboard's caret floating, goes past it to what is under it
   (`docs/not-yet.md`). An overlay whose own view is not a leaf is an overlay of views (#757): while it is the topmost
   open one, a pointer or a scroll at a point where one of its views lies goes to its views by the rules the views of the
   tree follow, hit by place, followed for hovering, held while pressed and scrolled by its scroll views, and one

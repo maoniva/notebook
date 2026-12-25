@@ -175,7 +175,8 @@ it: the action only hides the toolbar. `docs/design/toolbar.md` points here for 
 
 - **The keys go to the menu while it is open**: an arrow, a letter and Return choose in it and type nothing over the word.
   The macOS host gives a key that types to the text input system first, so it asks the app whether something over the
-  text takes it (`docs/design/host-contract.md`, "Keys").
+  text takes it (`docs/design/host-contract.md`, "Keys"). A key the menu has no use for, such as a full stop or
+  Backspace, still goes on to the text and changes the word (`docs/not-yet.md`, "A modal menu and calendar").
 - **A suggestion** replaces the word by the action below, and is an undo step of its own.
 - **Learn Spelling and Ignore Spelling** send the word as it is written. The app takes the underline from every kept
   word with the same text at once, marks every kept answer as old, and forgets the unanswered requests to find words,
@@ -533,10 +534,10 @@ scenarios of `tools/ios-scenarios/`, in the simulator.
 | Story of #685 | Shown by |
 |---|---|
 | 1. A red dotted line under a word the Mac does not know | `misspelled-words-are-underlined-on-macos`, `misspelled-words-are-underlined-in-the-dark`; in the program's window |
-| 2. The word being typed left alone | `misspelled-word-being-typed-is-not-underlined` |
+| 2. The word being typed left alone | `misspelled-word-being-typed-is-not-underlined`, `misspelled-words-are-underlined-on-macos` |
 | 3. Suggestions, Learn Spelling and Ignore Spelling on a right-click | `right-click-on-a-misspelled-word-offers-suggestions`, `learn-spelling-takes-the-underline-from-every-place`, `ignore-spelling-lasts-until-the-app-closes`, `keys-choose-in-the-menu-of-a-misspelled-word-on-macos`; in the program's window, but for learning and ignoring |
 | 4. The toolbar on a right-click anywhere else | `right-click-beside-a-misspelled-word-shows-the-toolbar`; in the program's window |
-| 5. Corrected words, text replacements, quotes and dashes, as System Settings say | `typed-text-is-replaced-on-macos`, `typed-text-is-replaced-only-by-the-kinds-switched-on`; in the program's window, but for text replacements, which are the person's own; `host-macos`'s `macos_spell_checker` tests |
+| 5. Corrected words, text replacements, quotes and dashes, as System Settings say | `a-corrected-word-keeps-its-formats`, `typed-text-is-replaced-on-macos`, `typed-text-is-replaced-only-by-the-kinds-switched-on`; in the program's window, but for text replacements, which are the person's own; `host-macos`'s `macos_spell_checker` tests |
 | 6. One Undo gives back what was typed | `a-corrected-word-undone-is-left-as-typed`, `a-smart-quote-undone-stays-straight`; in the program's window |
 | 7. Checking and correcting switched in the Edit menu | `spelling-is-checked-and-corrected-by-the-switches-in-the-edit-menu`, `a-spelling-switch-follows-the-platforms-until-chosen`; in the program's window |
 | 8. Underlines on the iPhone, and suggestions on a tap | `a-suggestion-of-the-iphone-replaces-the-tapped-word`; s29 |
@@ -560,6 +561,7 @@ Each row comes with the ticket that leaves the thing out:
 | Keeping a text replacement made of marks alone, such as "--", from being made a dash after a second space | #714 |
 | A checker on Linux | #717 |
 | Checking the search field, dialogs and the settings pane's field | #717 |
+| A menu taking the letters, Space and Return, and a calendar taking the Space and Return, of a hardware keyboard on the iPhone | #717 |
 
 ## Options weighed
 

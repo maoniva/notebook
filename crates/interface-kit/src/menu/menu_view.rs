@@ -177,7 +177,7 @@ impl<K: MenuItemKey + 'static, A: 'static> Leaf<A> for MenuLeaf<K, A> {
         self.opened
             .borrow()
             .as_ref()
-            .is_none_or(|(_, menu)| menu.is_open())
+            .is_some_and(|(_, menu)| menu.is_open())
     }
 
     fn pointer(

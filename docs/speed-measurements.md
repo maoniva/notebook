@@ -2097,8 +2097,9 @@ Checking was on in every run of `phase-spelling`.
   likely cause and was not tried.
 - `trace typing` ends by itself now. It asked the window to close by `performClose`, which did nothing once typing had
   faded the window's buttons.
-- On Linux every instruction count was within its baseline. The three with a checker were a typed key beside two
-  underlined words 3,464,820, a corrected word 3,405,843 and ten turns of the wheel 50,013,988.
+- On Linux every instruction count was within the 1% allowed over its baseline. The three with a checker were 0.07 to
+  0.29% over theirs: a typed key beside two underlined words 3,464,820 against 3,456,016, a corrected word 3,405,843
+  against 3,403,436 and ten turns of the wheel 50,013,988 against 49,871,128.
 - The simulator was not timed with checking on.
 
 ## Scrolling on the Mac

@@ -72,8 +72,9 @@ pub(super) fn play(played: &Played) {
 }
 
 fn close_though_its_buttons_are_faded(window: &NSWindow) {
-    if let Some(delegate) = window.delegate()
-        && delegate.windowShouldClose(window)
+    if window
+        .delegate()
+        .is_none_or(|delegate| delegate.windowShouldClose(window))
     {
         window.close();
     }

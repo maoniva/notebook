@@ -28,8 +28,10 @@ pub trait App {
     }
 
     /// Whether something over the text takes a key that types before the text does, such as an open menu, whose keys
-    /// choose among its items, so that a host whose platform's text input system sees typing first gives the app the key
-    /// instead. By default nothing does.
+    /// choose among its items.
+    ///
+    /// A host whose platform's text input system sees typing first gives the app the key instead. By default nothing
+    /// takes it.
     fn takes_keys_before_text_input(&self) -> bool {
         false
     }
