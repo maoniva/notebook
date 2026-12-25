@@ -1,0 +1,20 @@
+# A band drawn ahead of a scroll holds only the rows that were drawn by then. Here band 2, from 512 to 768, comes ahead
+# with the rows up to 600, one viewport past what shows. A scroll that brings it into sight has the rows past 600 drawn
+# too, so the band is drawn again in the same frame and shows no gap.
+controls list
+host linux desktop
+app area 400 by 300
+
+refresh
+scroll 100 pixels down at 100 100
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "scrolled content" piece 0 band 2
+scroll 250 pixels down at 100 100
+refresh
+expect kept images drawn again "scrolled content" piece 0 band 2
+expect kept images drawn ahead "scrolled content" piece 0 band 3
+expect list row "Row 11" at 8 238, 244 by 52
+force frame
+expect no kept image drawn again
+expect no kept image drawn ahead

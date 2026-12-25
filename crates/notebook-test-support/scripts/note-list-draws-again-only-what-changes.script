@@ -1,6 +1,6 @@
-# The note list draws again only what changes: a wheel's line scrolls its content layer, drawing only the row coming
-# into view, with the places of its actions; the mouse moving onto a row draws its action that shows on hover and not
-# the row, and moving to the next row draws both actions.
+# The note list draws again only what changes: the mouse moving onto a row draws its action that shows on hover and not
+# the row, and moving to the next row draws both actions. What the wheel's line before them draws is in
+# `note-list-scroll-draws-only-the-bands-that-newly-show`.
 note
   body "Monday"
 note
@@ -29,7 +29,6 @@ sidebars at first launch of the app
 refresh
 scroll 1 lines down at 100 250
 refresh
-expect drawn again note list row 5279264910897934516, shown when, shown when, shown when, note list delete
 
 move pointer to list row 2
 refresh

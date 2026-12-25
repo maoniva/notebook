@@ -1,0 +1,63 @@
+# A scroll of the note list of the large generated library draws only the bands of its content that newly show, and one
+# band ahead at most in a frame, and scrolling back draws nothing.
+library large
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-09 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect kept images drawn again "notebook" piece 0, "notebook view" piece 0, "left panel" piece 0, "scrolled content" piece 0 band 0, "scrolled content" piece 0 band 1, "scrolled content" piece 0 band 2, "left panel" piece 1, "notebook" piece 4
+expect no kept image drawn ahead
+scroll 150 pixels down at 125 400
+refresh
+expect kept images drawn again "scrolled content" piece 0 band 3
+expect kept images drawn ahead "scrolled content" piece 0 band 4
+expect nothing drawn again
+scroll 150 pixels down at 125 400
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "scrolled content" piece 0 band 5
+scroll 150 pixels down at 125 400
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "scrolled content" piece 0 band 5
+scroll 150 pixels down at 125 400
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "scrolled content" piece 0 band 6
+scroll 150 pixels down at 125 400
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "scrolled content" piece 0 band 7
+scroll 150 pixels down at 125 400
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "scrolled content" piece 0 band 7
+scroll 150 pixels down at 125 400
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "scrolled content" piece 0 band 8
+scroll 150 pixels down at 125 400
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+
+# At rest nothing is drawn ahead.
+force frame
+expect no kept image drawn again
+expect no kept image drawn ahead
+
+# Back over what was drawn.
+scroll 150 pixels up at 125 400
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+scroll 150 pixels up at 125 400
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+scroll 150 pixels up at 125 400
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead

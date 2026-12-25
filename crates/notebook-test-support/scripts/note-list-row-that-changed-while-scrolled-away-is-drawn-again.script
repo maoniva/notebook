@@ -1,0 +1,147 @@
+# A row of the note list that changes while it is scrolled far out of sight, as the marked row does when the notebook view
+# scrolls on to another note, is drawn as it now is once it is scrolled back: no image kept of its band before is used,
+# which the runner's check of each kept image against its layer drawn afresh finds.
+note
+  body "Groceries"
+note
+  body "Errands 2"
+note
+  body "Errands 3"
+note
+  body "Errands 4"
+note
+  body "Errands 5"
+note
+  body "Errands 6"
+note
+  body "Errands 7"
+note
+  body "Errands 8"
+note
+  body "Errands 9"
+note
+  body "Errands 10"
+note
+  body "Errands 11"
+note
+  body "Errands 12"
+note
+  body "Errands 13"
+note
+  body "Errands 14"
+note
+  body "Errands 15"
+note
+  body "Errands 16"
+note
+  body "Errands 17"
+note
+  body "Errands 18"
+note
+  body "Errands 19"
+note
+  body "Errands 20"
+note
+  body "Errands 21"
+note
+  body "Errands 22"
+note
+  body "Errands 23"
+note
+  body "Errands 24"
+note
+  body "Errands 25"
+note
+  body "Errands 26"
+note
+  body "Errands 27"
+note
+  body "Errands 28"
+note
+  body "Errands 29"
+note
+  body "Errands 30"
+note
+  body "Errands 31"
+note
+  body "Errands 32"
+note
+  body "Errands 33"
+note
+  body "Errands 34"
+note
+  body "Errands 35"
+note
+  body "Errands 36"
+note
+  body "Errands 37"
+note
+  body "Errands 38"
+note
+  body "Errands 39"
+note
+  body "Errands 40"
+note
+  body "Errands 41"
+note
+  body "Errands 42"
+note
+  body "Errands 43"
+note
+  body "Errands 44"
+note
+  body "Errands 45"
+note
+  body "Errands 46"
+note
+  body "Errands 47"
+note
+  body "Errands 48"
+note
+  body "Errands 49"
+note
+  body "Errands 50"
+note
+  body "Errands 51"
+note
+  body "Errands 52"
+note
+  body "Errands 53"
+note
+  body "Errands 54"
+note
+  body "Errands 55"
+note
+  body "Errands 56"
+note
+  body "Errands 57"
+note
+  body "Errands 58"
+note
+  body "Errands 59"
+note
+  body "Errands 60"
+host linux desktop
+app area 1200 by 400
+launched at 2026-12-25 09:00:00
+sidebars at first launch of the app
+
+refresh
+click list row "Groceries"
+refresh
+wait 600 ms
+refresh
+expect list row 1 is marked
+scroll 1000 pixels down at 125 200
+refresh
+scroll 1000 pixels down at 125 200
+refresh
+scroll 6 lines down at 700 250
+refresh
+wait 600 ms
+refresh
+scroll 1000 pixels up at 125 200
+refresh
+scroll 1000 pixels up at 125 200
+refresh
+expect list row 1 is plain

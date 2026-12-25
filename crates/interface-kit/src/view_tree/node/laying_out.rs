@@ -6,18 +6,21 @@ use reactive_values::{Readable, set_up_in_scope_for_kit};
 use taffy::NodeId;
 
 use crate::animation::Glide;
-use crate::describing::clipped_to;
+use crate::describing::{clipped_to, has_area};
 use crate::kit_scroller::axis::AlongAxis;
 use crate::view_tree::layer::{MovingGroupNumbers, drawn_area_inside_pane};
 
 use crate::view_tree::layer::LayersOff;
 use crate::view_tree::layer::child_path;
+use crate::view_tree::node::scrolling::ScrolledExtent;
 use crate::view_tree::node::{Layouts, Mounting, Node};
 
 /// Where a view's parent lies, which its own place is read from: its corner in the app area, the place its children
 /// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
 /// the area whose views draw and whose rows a list mounts, which is the part that shows widened to the whole of each
-/// pane around that shows in it, the part of the app area that stays in sight wherever the scroll views around are
+/// pane around that shows in it and, in the content of each scroll view around, to its drawn extent and as far past it
+/// as a row's shadow reaches, the same area not widened for scroll views, whose rows alone a list describes and takes
+/// input for, the part of the app area that stays in sight wherever the scroll views around are
 /// scrolled to, as if each had no end along its axis, and wherever a motion or a drag has the views around, as if each
 /// lay where it comes to rest, the device pixels' scale, the host's state, once the host has started the app, whether a
 /// view around it is out of the person's reach, and the kinds of layer that are off.
@@ -28,6 +31,7 @@ pub struct ParentPlace {
     pub layer_drawn: Point,
     pub shown: Rect,
     pub drawn: Rect,
+    pub drawn_without_extents: Rect,
     pub in_sight: Rect,
     pub scale: f32,
     pub host_state: HostStateSeen,
@@ -214,12 +218,7 @@ impl<A: Clone + 'static> Node<A> {
             layout.location.x + numbers.now.offset.x,
             layout.location.y + numbers.now.offset.y,
         );
-        if size != self.rect.size {
-            self.size.set(size);
-            if let Some(leaf) = &self.leaf {
-                leaf.sized(size);
-            }
-        }
+        self.write_size(size);
         self.rect = Rect::new(sum(parent.origin, location), size);
         self.last_walk.shown_area = parent.shown;
         let in_layer = sum(parent.in_layer, location);
@@ -234,6 +233,7 @@ impl<A: Clone + 'static> Node<A> {
         let out_of_reach = self.hide_views_of_hovered_row_if_out_of_reach() || parent.out_of_reach;
         let in_sight = self.part_in_sight(parent.in_sight.moved_by(numbers.offset_from_rest));
         self.lay_out_scroller(layouts, parent, in_sight, out_of_reach);
+        let drawn = self.lay_out_drawn_area(layouts, parent);
         let inside = ParentPlace {
             origin: self.rect.origin,
             in_layer: children_in_layer,
@@ -243,7 +243,8 @@ impl<A: Clone + 'static> Node<A> {
                 parent.layer_drawn
             },
             shown: self.clipped_to_own_rect(parent.shown),
-            drawn: self.drawn_area_inside(parent.drawn),
+            drawn,
+            drawn_without_extents: self.drawn_area_inside(parent.drawn_without_extents),
             in_sight: (self.scroller.as_ref())
                 .map_or(in_sight, |scroller| scroller.axis().endless_along(in_sight)),
             scale: parent.scale,
@@ -258,6 +259,43 @@ impl<A: Clone + 'static> Node<A> {
         for child in &mut self.children {
             child.read_layout(layouts, &inside);
         }
+    }
+
+    fn write_size(&self, size: Size) {
+        if size != self.rect.size {
+            self.size.set(size);
+            if let Some(leaf) = &self.leaf {
+                leaf.sized(size);
+            }
+        }
+    }
+
+    fn lay_out_drawn_area(&mut self, layouts: &Layouts, parent: &ParentPlace) -> Rect {
+        let viewport = self.drawn_area_inside(parent.drawn);
+        self.lay_out_drawn_extent(layouts, viewport, parent.layers_off)
+            .map_or(viewport, |extent| extent.drawn_area)
+    }
+
+    fn lay_out_drawn_extent(
+        &mut self,
+        layouts: &Layouts,
+        viewport: Rect,
+        layers_off: LayersOff,
+    ) -> Option<ScrolledExtent> {
+        let scroller = self.scroller.as_ref()?;
+        let content = self.children.first_mut()?;
+        let extent = if content.layering.may_declare_layer(layers_off) && has_area(viewport) {
+            let laid_out = layouts
+                .layout(content.layout_id?)
+                .expect("a mounted view's layout node is in the layout tree");
+            let content_start = Point::new(laid_out.location.x, laid_out.location.y);
+            Some(scroller.draw_extent_around(viewport, sum(self.rect.origin, content_start)))
+        } else {
+            scroller.draw_only_what_shows();
+            None
+        };
+        (content.layering).cover_while_it_draws(extent.map(|extent| extent.covered));
+        extent
     }
 
     fn write_drawn_rect(&self) {

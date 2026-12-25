@@ -51,8 +51,8 @@ fn moved_left(offset: f64) -> GroupNumbers {
 /// It is the one view that names a host's scroller (ADR 0015, rule 11 of `docs/architecture.md`): on a host with
 /// scrollers it keeps one named `options.scroller`, and on any other it scrolls by a wheel, a trackpad and a finger's
 /// drag over it with momentum of its own. Its content is laid out at its own length along the axis, and declares a
-/// layer of the kind [`LayerKind::ScrolledContent`] that a scroll moves by its group's offset alone, so a scroll draws
-/// again only what comes into view.
+/// layer of the kind [`LayerKind::ScrolledContent`] that a scroll moves by its group's offset alone, and its views
+/// are drawn one viewport's length past each end of what shows, so most scrolls draw no view.
 #[must_use]
 pub fn scroll_view<A>(options: ScrollViewOptions, content: View<A>) -> View<A> {
     let offset = Reactive::new_for_kit("scroll offset", 0.0_f64);

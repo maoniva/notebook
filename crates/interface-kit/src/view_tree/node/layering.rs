@@ -1,3 +1,4 @@
+mod counted_drawing;
 mod item_check;
 mod last_drawn;
 mod leaf_content;
@@ -41,6 +42,7 @@ pub struct NodeLayering {
     last_drawn: Option<Box<LastDrawnLayer>>,
     last_drawn_in_root_s_layer: Option<Box<LastDrawnLayer>>,
     checked: Option<CheckedItems>,
+    covered_while_it_draws: Option<Rect>,
 }
 
 #[derive(Clone, Copy)]
@@ -71,6 +73,7 @@ impl NodeLayering {
             last_drawn: None,
             last_drawn_in_root_s_layer: None,
             checked: None,
+            covered_while_it_draws: None,
         }
     }
 
@@ -110,7 +113,7 @@ impl NodeLayering {
         layers_off: LayersOff,
     ) -> Point {
         self.laid_out_in_layer = laid_out_in_layer;
-        let declared = self.kind.is_some_and(|kind| !layers_off.holds(kind))
+        let declared = self.may_declare_layer(layers_off)
             && self.layer_while.is_none_or(|layer_while| layer_while.get());
         if declared {
             self.set_layer(LayerOfView::Declared);
@@ -122,6 +125,18 @@ impl NodeLayering {
         } else {
             laid_out_in_layer
         }
+    }
+
+    /// Whether the view declares a layer, or does while a value is true, with the kinds in `layers_off` off.
+    pub fn may_declare_layer(&self, layers_off: LayersOff) -> bool {
+        self.kind.is_some_and(|kind| !layers_off.holds(kind))
+    }
+
+    /// While its views draw anything, the layer the view declares covers `area`, in the layer's coordinates, rather than
+    /// the views' rectangles. Every item that falls in `area` is drawn, so an empty place in it is as much the layer's
+    /// content as a view, and what comes or goes outside it changes none of it.
+    pub const fn cover_while_it_draws(&mut self, area: Option<Rect>) {
+        self.covered_while_it_draws = area;
     }
 
     /// Declares no layer from now on.
@@ -155,83 +170,6 @@ impl NodeLayering {
             self.checked = None;
         }
     }
-
-    fn note_layer_drawn(&mut self, own: &mut LayerContent) {
-        LastDrawnLayer::note(&mut self.last_drawn, own);
-    }
-
-    /// Notes that the root's layer holds `drawn` once this overlay is drawn in it: what the root draws, the overlays
-    /// below and this one.
-    pub fn note_drawn_in_root_s_layer(&mut self, drawn: &mut LayerContent) {
-        LastDrawnLayer::note(&mut self.last_drawn_in_root_s_layer, drawn);
-    }
-
-    fn drew(&self) -> bool {
-        self.drew_in_own_rect || (self.leaf_content.as_ref()).is_some_and(|leaf| leaf.covers())
-    }
-
-    #[inline]
-    fn count_drawing(
-        &mut self,
-        drawing: &mut ViewDrawing,
-        newest_read_stamp: u64,
-        own_rect: Rect,
-        content: &mut LayerContent,
-    ) {
-        if self.leaf_content.is_some() || drawing.leaf_content.is_some() {
-            self.count_leaf_content(drawing, newest_read_stamp, own_rect, content);
-            return;
-        }
-        content.note_stamp(newest_read_stamp);
-        self.count_own_rect(!drawing.items.items().is_empty(), own_rect, content);
-    }
-
-    fn count_leaf_content(
-        &mut self,
-        drawing: &mut ViewDrawing,
-        newest_read_stamp: u64,
-        own_rect: Rect,
-        content: &mut LayerContent,
-    ) {
-        let said = drawing.leaf_content.take();
-        let draws_in_own_rect = !(said.as_ref())
-            .map_or(&drawing.items, |said| &said.around_the_leaf)
-            .items()
-            .is_empty();
-        let leaf = self.leaf_content.get_or_insert_default();
-        if self.in_drawn_area {
-            leaf.take(said);
-        }
-        let from_layer_s_corner = Vector::new(own_rect.origin.x, own_rect.origin.y);
-        leaf.count_in(content, self.in_drawn_area, from_layer_s_corner);
-        if !leaf.is_said() {
-            content.note_stamp(newest_read_stamp);
-        }
-        self.count_own_rect(draws_in_own_rect, own_rect, content);
-    }
-
-    #[inline]
-    fn count_own_rect(&mut self, draws: bool, own_rect: Rect, content: &mut LayerContent) {
-        if draws {
-            content.cover(own_rect);
-        }
-        if self.drew_in_own_rect != draws {
-            self.drew_in_own_rect = draws;
-            content.cover_changes.push(if draws {
-                CoverChange::came(own_rect)
-            } else {
-                CoverChange::went(own_rect)
-            });
-        }
-    }
-
-    fn last_covered(&self) -> Option<Rect> {
-        self.last_drawn.as_ref().and_then(|last| last.covered)
-    }
-
-    fn content_number_unchanged(&self) -> bool {
-        (self.last_drawn.as_ref()).is_some_and(|last| last.content_number_unchanged)
-    }
 }
 
 impl<A: Clone + 'static> Node<A> {
@@ -239,6 +177,25 @@ impl<A: Clone + 'static> Node<A> {
     /// layer it is in, or of its own if it declares one. Its place in that layer is its laid-out place there rounded
     /// to whole device pixels, and the group's offset moves it there from its parent's, `parent_in_layer`.
     pub fn group(
+        &mut self,
+        frame: &FrameDrawing,
+        parent_in_layer: Point,
+        content: &mut LayerContent,
+    ) -> Group {
+        if self.row_in_layer.is_none() {
+            return self.group_kept_or_drawn(frame, parent_in_layer, content);
+        }
+        let totals_around = std::mem::take(&mut content.totals);
+        let frame = frame.for_row(self.rect);
+        let group = self.group_kept_or_drawn(&frame, parent_in_layer, content);
+        if let Some(row) = &mut self.row_in_layer {
+            content.totals = row.totals_in_layer(&group, content.totals);
+        }
+        content.take_in_totals(totals_around);
+        group
+    }
+
+    fn group_kept_or_drawn(
         &mut self,
         frame: &FrameDrawing,
         parent_in_layer: Point,
@@ -321,6 +278,8 @@ impl<A: Clone + 'static> Node<A> {
         let inside =
             around_views_inside.with_layer_handed_on(self.hands_layer_on_to_views_inside(frame));
         let group = self.group_in_content(&inside, &mut own);
+        own.totals.covered =
+            (own.totals.covered).map(|views| self.layering.covered_while_it_draws.unwrap_or(views));
         let covered_before = self.layering.last_covered();
         self.layering.note_layer_drawn(&mut own);
         let drawn_in_layer_around =
@@ -332,10 +291,16 @@ impl<A: Clone + 'static> Node<A> {
         if drawn_in_layer_around {
             content.note_stamp(self.layering.moved_at);
             content.take_in_layer(&own, place_in_layer);
+            self.forget_drawings_of_rows_that_left();
             return group;
         }
         if self.layering.kind == Some(LayerKind::Root) {
             content.take_in_layer(&own, place_in_layer);
+        }
+        if self.layering.content_number_unchanged() {
+            self.keep_only_fingerprints_of_rows_that_left();
+        } else {
+            self.forget_drawings_of_rows_that_left();
         }
         group.layered(self.layer_of(&own))
     }
@@ -448,6 +413,13 @@ impl<A: Clone + 'static> Node<A> {
         let newest_read_stamp = self.drawing.newest_read_stamp();
         (self.layering).count_drawing(&mut drawing, newest_read_stamp, own_rect, content);
         let mut items = drawing.items;
+        if let Some(rows) = &self.rows {
+            if !frame.draws_past_viewport {
+                rows.rows_that_left.forget_drawings();
+            }
+            let rows_gone = rows.rows_that_left.take_covered_since_drawn();
+            (content.cover_changes).extend(rows_gone.into_iter().map(CoverChange::went));
+        }
         self.push_children_groups(frame, content, &mut items);
         Group::new(items)
             .scaled(self.layering.group_numbers_now.scaling)
@@ -472,7 +444,13 @@ impl<A: Clone + 'static> Node<A> {
             }
             return;
         }
-        let clipped = frame.inside_clip(self.rect);
+        let clipped = match &self.scroller {
+            Some(scroller) => {
+                let extent = scroller.scrolled_extent();
+                frame.inside_scroll_view(self.rect, extent.map(|extent| extent.drawn_area))
+            }
+            None => frame.inside_clip(self.rect),
+        };
         let mut clipped_items = DisplayList::new();
         clipped_items.make_room_for(self.children.len());
         for child in &mut self.children {

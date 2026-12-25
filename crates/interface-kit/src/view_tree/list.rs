@@ -26,7 +26,7 @@ use crate::view_tree::view::View;
 #[derive(Clone, Copy, Debug)]
 pub struct ListRows<A, D, P> {
     /// The key of a row's data, the same for as long as the row means the same thing, never 0, which is the list's
-    /// own part, and no other row's. A list whose rows in view break either panics naming the list and the key.
+    /// own part, and no other row's. A list whose rows set up break either panics naming the list and the key.
     pub key_of: fn(&D) -> u64,
     /// What every row is given besides its key and its data.
     pub props: P,
@@ -287,9 +287,10 @@ pub struct ListParts<A> {
     pub swipe: Option<RowSwipeParts<A>>,
 }
 
-/// A list of rows of one height, by key, in a scroll view, of which only the rows in view are set up.
+/// A list of rows of one height, by key, in a scroll view, of which only the rows in view and those one viewport
+/// past each end of it are set up.
 ///
-/// It keeps a row while any part of it shows, lays each row out by its style at the list's width less its sides and at
+/// It describes a row, and gives it presses, while any part of it shows. It lays each row out by its style at the list's width less its sides and at
 /// the theme's row height, and moves rows by its content layer's offset without drawing them again. A row's view is
 /// named after the list and its key, and is described, through [`View::describe`] in its set-up, as a part of the list
 /// with its place among all the rows. While the list has the keyboard's focus, the arrow keys, Home, End, Page Up and
