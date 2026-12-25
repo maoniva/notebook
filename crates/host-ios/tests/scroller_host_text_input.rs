@@ -5,10 +5,12 @@ use host_apple::{ScrollViewPlace, ScrollerHost, StartingState, Utf16Range, ViewS
 use host_contract::{
     App, Appearance, Capitalize, EventOutcome, HitKind, HostEventKind, HostRequest, HostTime,
     InputChanges, InputContentType, Key, KeyEvent, KeyState, Modifiers, NamedKey, Preferences,
-    ReturnKey, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerMove, ScrollerName,
-    TextCommand, TextDirection, TextInputRequest, TextUnit,
+    RequestId, ReturnKey, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerMove,
+    ScrollerName, ServiceFailure, ServiceRequest, ServiceResult, TextCommand, TextDirection,
+    TextInputRequest, TextUnit,
 };
 use host_ios::IOS_ABILITIES;
+use host_shared::{MisspelledWordsFound, PlatformMisspelledWordFinder};
 
 use host_test_apps::{DocumentApp, RecordingApp};
 
@@ -270,4 +272,68 @@ const fn place(
         scroller_offset,
         motion,
     }
+}
+
+#[derive(Debug)]
+struct FinderAtOnce;
+
+impl PlatformMisspelledWordFinder for FinderAtOnce {
+    fn find_misspelled_words(&mut self, text: String, found: MisspelledWordsFound) {
+        let start = text.find("teh").expect("the text holds the word");
+        found(std::iter::once(start..start + 3).collect());
+    }
+}
+
+#[test]
+fn a_host_that_finds_words_answers_which_are_misspelled_and_nothing_else_about_spelling() {
+    let services = || {
+        [
+            ServiceRequest::FindMisspelledWords {
+                text: "é teh".to_owned(),
+            },
+            ServiceRequest::SuggestSpellings {
+                text: "é teh".to_owned(),
+                word: 3..6,
+            },
+            ServiceRequest::IgnoreSpelling {
+                word: "teh".to_owned(),
+            },
+        ]
+    };
+    let mut host = hosting(RecordingApp::responding(move |kind| match kind {
+        HostEventKind::Started(_) => (1..)
+            .zip(services())
+            .map(|(id, service)| HostRequest::Service {
+                id: RequestId(id),
+                service,
+            })
+            .collect(),
+        _ => Vec::new(),
+    }));
+    host.use_misspelled_word_finder(Box::new(FinderAtOnce));
+
+    host.end_layout_pass(AT_START);
+    host.pass_thread_wakes(LATER);
+
+    let mut answered: Vec<(u64, ServiceResult)> = host
+        .app()
+        .events
+        .iter()
+        .filter_map(|event| match &event.kind {
+            HostEventKind::ServiceReply { id, result } => Some((id.0, result.clone())),
+            _ => None,
+        })
+        .collect();
+    answered.sort_by_key(|(id, _)| *id);
+    assert_eq!(
+        answered,
+        [
+            (
+                1,
+                ServiceResult::MisspelledWordsFound(std::iter::once(3..6).collect())
+            ),
+            (2, ServiceResult::Failed(ServiceFailure::Unavailable)),
+            (3, ServiceResult::Failed(ServiceFailure::Unavailable)),
+        ]
+    );
 }

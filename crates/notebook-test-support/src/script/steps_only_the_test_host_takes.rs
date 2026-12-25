@@ -1,6 +1,7 @@
 use host_test::PlatformReplacementKind;
 
 use crate::script::described_steps::DescribedStep;
+use crate::script::input_method_steps::InputMethodInput;
 use crate::script::menu_bar_steps::MenuBarStep;
 use crate::script::sidebar_steps::SidebarStep;
 use crate::script::spelling_steps::SpellingStep;
@@ -21,6 +22,8 @@ impl Step {
     ///   app's own engine.
     /// - It is a mouse's leave of the window or its cancel. The Linux host does not pass on winit's `CursorLeft`,
     ///   and neither driven window has a call for either.
+    /// - It is iOS putting a word in place of another as an undo step of its own: `keyboard corrects` and
+    ///   `platform suggests`. There is no driven window on iOS.
     /// - It is a finger's touch: `finger` and `second finger`, `tap at`, `tap <control>` and
     ///   `finger down on <control>`. No driven window passes a touch.
     ///
@@ -30,7 +33,11 @@ impl Step {
             Self::Input(
                 InputStep::Appearance(_)
                 | InputStep::TimeZone(_)
-                | InputStep::MouseLeaveOrCancel(..),
+                | InputStep::MouseLeaveOrCancel(..)
+                | InputStep::InputMethod(
+                    InputMethodInput::Corrects { .. }
+                    | InputMethodInput::PutsSuggestionOverSelection(_),
+                ),
             )
             | Self::Sidebar(
                 SidebarStep::WindowGrowth(_)

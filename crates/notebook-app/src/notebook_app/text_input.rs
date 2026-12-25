@@ -64,6 +64,12 @@ impl TextInputDocument for NotebookApp {
         self.shell.borrow_mut().replace_range(range, text);
     }
 
+    fn replace_range_as_own_step(&mut self, range: InputRange, text: &str) {
+        self.shell
+            .borrow_mut()
+            .replace_range_as_own_step(range, text);
+    }
+
     fn set_composing(&mut self, composition: Composition) {
         self.shell.borrow_mut().set_composing(composition);
     }

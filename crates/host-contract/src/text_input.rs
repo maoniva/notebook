@@ -56,6 +56,13 @@ pub trait TextInputDocument {
     /// Replaces a range with text, ends any composition, and puts the caret after the new text.
     fn replace_range(&mut self, range: InputRange, text: &str);
 
+    /// Replaces a range as [`replace_range`](Self::replace_range) does, for a word the platform puts in place of
+    /// another, such as a suggestion a person chose or a word its keyboard corrected: it is an undo step of its own
+    /// and keeps the word's formats. A document that keeps no undo steps leaves it to `replace_range`.
+    fn replace_range_as_own_step(&mut self, range: InputRange, text: &str) {
+        self.replace_range(range, text);
+    }
+
     /// Replaces a range with composing text, which becomes the composing range. Empty text removes the
     /// composition, and does nothing when there is none.
     fn set_composing(&mut self, composition: Composition);

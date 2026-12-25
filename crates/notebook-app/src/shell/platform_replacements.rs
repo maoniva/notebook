@@ -95,6 +95,7 @@ impl NotebookShell {
             Action::MakeReplacements {
                 replacements,
                 caret: CaretAfterReplacements::KeptInText,
+                ..
             } => self.follow_platform_replacements(replacements, &changed),
             action if writes_or_deletes(action) && !composing => {
                 self.follow_text_input_change(before, &changed)
@@ -336,6 +337,7 @@ impl NotebookShell {
             let make = Action::MakeReplacements {
                 replacements,
                 caret: CaretAfterReplacements::KeptInText,
+                known_to_text_input: false,
             };
             self.apply_action(make, self.last_event_time);
         }

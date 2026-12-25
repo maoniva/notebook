@@ -175,10 +175,10 @@ impl<'a> Utf16Document<'a> {
             .map(|offset| self.units(offset))
     }
 
-    /// Replaces a range with text, ends any composition and puts the caret after the new text.
-    pub fn replace(&mut self, range: Utf16Range, text: &str) {
+    /// Puts a word in place of the one in a range, as an undo step of its own where the document keeps undo steps.
+    pub fn replace_as_own_step(&mut self, range: Utf16Range, text: &str) {
         let range = self.input_range(range);
-        self.document.replace_range(range, text);
+        self.document.replace_range_as_own_step(range, text);
         self.read_again();
     }
 

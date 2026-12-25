@@ -39,7 +39,7 @@ No record is contradicted.
 ## The host contract
 
 `host-contract` gains one ability, one preference and five services, below. It also gains a submenu and a check mark in
-the menu bar ("The two switches", #715) and one call of the text input document ("The iPhone", #716). The services are
+the menu bar ("The two switches", #715) and one call of the text input document ("The iPhone"). The services are
 like the clipboard's: each request is a `HostRequest::Service { id, service }` and gets exactly one
 `HostEventKind::ServiceReply { id, result }`, later and never from inside the call that drained it.
 
@@ -288,7 +288,7 @@ switches"). A request the checker fails to answer is forgotten, and its word sta
 stays there, and the caret goal that moving up and down keeps is kept.
 
 **How one becomes an edit.** #713 built it for a suggestion alone, as `MakeReplacement { over, text }`, one replacement
-with the caret after it. #714 widened it to `MakeReplacements { replacements, caret }`, as follows, and #716 adds
+with the caret after it. #714 widened it to `MakeReplacements { replacements, caret }`, as follows, and #716 added
 `known_to_text_input`. One action, `MakeReplacements { replacements, caret, known_to_text_input }`, serves a suggestion
 and a platform replacement. It takes a list, each with its own range and text, and makes
 them as edits joined in one undo step, that:
@@ -384,31 +384,42 @@ never becomes a dash.
 - **Underlines**: the app's, by `FindMisspelledWords`, as on the Mac.
 - **Suggestions**: iOS's menu. A tap on a misspelled word selects it and shows the menu above it, where the finger's
   toolbar would be. The app does nothing for the tap and opens no menu, and the text view's traits stay as they are.
-  A choice arrives as `replaceRange:withText:` over the selected word.
+- **How a choice arrives.** One in the menu comes as the action `replace:`, with a private `UITextReplacement` that
+  holds the range and the text. `UITextView` answers it and `UITextInput` does not name it, so a view of our own that
+  lacks it closes the menu and changes nothing. The host answers it, but reads only a sender whose class is named
+  `UITextReplacement` and which answers `range`, `originalText` and `replacementText`. It does nothing for any other,
+  nor where the text in `range` is no longer `originalText`, the word the menu opened for. It tells UIKit before and
+  after that the text changes, since the view makes the change and not the keyboard. One in the bar over the keyboard
+  comes as `replaceRange:withText:`.
 - **A choice as an undo step.** `replace_range` does not make it one: it takes a replacement of exactly the selection
-  for typing over it, and what is typed next joins it. So #716 adds a call to `TextInputDocument`,
-  `replace_range_as_own_step(range, text)`. The iOS host makes it for `replaceRange:withText:`, and goes on calling
-  `replace_range` for `insertText:`. A choice and a word the keyboard corrected are then each a step of their own and
+  for typing over it, and what is typed next joins it. So #716 added a call to `TextInputDocument`,
+  `replace_range_as_own_step(range, text)`. The iOS host makes it for `replace:` and `replaceRange:withText:`, and goes
+  on calling `replace_range` for `insertText:`. A choice and a word the keyboard corrected are then each a step of their own and
   keep the word's formats, as on the Mac.
   - The shell answers it with `MakeReplacements`, `AfterNewText` and `known_to_text_input`. It does what `replace_range`
     does instead for an empty range, a range across blocks, empty text, text with a line break, and while a composition
     is open.
+  - A format turned on or off for what is typed next stays when the caret was after the word replaced, as it is when
+    the keyboard corrects one, though the new word keeps the old one's formats.
   - Its default calls `replace_range`, which is right for a document with no undo steps, such as a text field's. The
     documents that pass calls on, `LeafDocument` and the two of `notebook-app`, pass this one on too.
-- **Notes that change with #716**: the document's calls and the table of platform calls in
-  `docs/design/host-contract.md`, and `Type` and the table of inputs in `docs/design/interface-model.md`. Both name the
-  new call already.
 - **The underline and the menu can disagree.** The underline follows `UITextChecker` and the two rules for languages and
   addresses under "What each host does". The menu is iOS's own judgement. An underlined word may offer nothing, and a
-  word with no underline may offer something. #716 tries words of a second language, addresses and a word with no
-  suggestions, and writes down where they differ.
+  word with no underline may offer something. Tried in the simulator (`docs/research/spelling.md`):
+
+  | Word | Underline | iOS's menu |
+  |---|---|---|
+  | "recieve" in a sentence | Yes | "receive" and "relieve" |
+  | "xqzvk" | Yes | "No Replacements Found", which cannot be chosen |
+  | "exampel" in `https://exampel.com/recieve` | No | "example" |
+  | "gelesen", for a person who prefers English and German | No | "No Replacements Found", with the word selected |
 - **One tap or two.** On a word typed just before, iOS places the caret at the first tap and shows its menu at the
   second. That is left as it is, as a row in `docs/not-yet.md`.
 - **Never twice.** iOS draws no red underline in this view, and its blue line lies under a word it has corrected,
-  which the checker knows. If a later iOS draws red ones, the scenario of #716 shows both, and the host reports
-  `None`.
+  which the checker knows. If a later iOS draws red ones, the scenario s29 fails, since it counts the rows of dots and
+  the uneven ones, and the host then reports `None`.
 - **The Check Spelling switch cannot be read**, so the underlines come whatever it says. The iPhone has no switch of
-  Notebook's own, by the spec. #716 adds the row to `docs/not-yet.md`.
+  Notebook's own, by the spec. It is a row in `docs/not-yet.md`.
 - **The words the keyboard corrects** come through the new call too, with no request of the app's. The change rule
   under "Where misspelled words are kept" takes the underline off a word the keyboard replaces.
 
@@ -426,7 +437,7 @@ never becomes a dash.
   frame has 16. Each Apple host asks its checker from one thread of its own, one text at a time, and
   hands each answer to the main thread, where it becomes a `ServiceReply`. The Mac's checker gave the same answers off
   the main thread in 1,000 tries, though Apple's documentation does not promise it
-  (`docs/open-questions/0024-the-macs-spell-checker-off-the-main-thread.md`).
+  (`docs/open-questions/0024-apples-spell-checkers-off-the-main-thread.md`).
   `requestCheckingOfString:` is called in the order asked, after any word learned or ignored before it, and answers on a
   thread of its own, in no promised order. None is needed: the app matches the answers to requests to find words by
   `RequestId` and text, and those to `ReplaceTyped` by `RequestId` alone.
@@ -434,8 +445,15 @@ never becomes a dash.
 - **iOS and languages.** `UITextChecker` has to be told a language. The host marks a word only if every one of the
   person's preferred languages that the checker has finds it misspelled, so a person who writes in two languages sees
   neither marked in full. Each language is one more pass, of 2 ms for 1,000 words.
+  - A language the checker has for another region alone is checked as that region writes it, and one it has for none is
+    left out.
+  - The checker names languages in which it marks nothing, such as Hebrew and Arabic. Such a language would find every
+    word right and take every underline away, so the host asks each language once about "xqzvk" and leaves out those
+    that find it right. A person who prefers only such languages sees no underlines, a row in `docs/not-yet.md`.
 - **iOS and addresses.** `UITextChecker` marks parts of links and mail addresses, and the Mac's does not. The iOS host
-  drops what lies in a link that `NSDataDetector` finds. This was not tried; #716 tries it.
+  drops what lies in a link that `NSDataDetector` finds: web addresses with and without `https://` and mail addresses.
+  It also takes a full stop with no space after it for an address where the next word is the name of a domain, so
+  "recieve.it" gets no underline, a row in `docs/not-yet.md`.
 - **Nothing leaves the device.** Both checkers are the system's own, and the app sends a word to no service.
 - **The test host's checker** knows a short list and nothing else: "recieve" (receive, relieve), "teh" (the, ten),
   "anothr" (another), "somethign" (something), "dosen't" (doesn't, with either apostrophe) and "xqzvk" (no suggestion).
@@ -466,7 +484,8 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
 | `expect misspelled words underlined "<word>" at <x>,<y> width <w>, ...` | The rows of dots the frame drew, as literals |
 | `expect spelling learned "<word>"` | What the test host's checker was taught |
 | `platform replacement <kind> on`, `off` | The host's switch for one kind: `corrected words`, `text replacements`, `quotes`, `dashes`, `capitals`, `full stops`. While every one is off, a request about text just typed is answered at once, also when answers are held. |
-| `platform suggests "<text>" for the selection` | A choice in iOS's menu: `replace_range_as_own_step` over the selected word (#716) |
+| `platform suggests "<text>" for the selection` | A choice in iOS's menu: `replace_range_as_own_step` over the selected word |
+| `keyboard corrects <start> to <end> with "<text>"` | A word iOS's keyboard corrects: the same call over that range |
 
 - The carrying over of kept words is tested through scripts that type, undo and sync before, in and after a word.
 - #712's scripts edit inside an underlined word, undo it, and see the underline come back after the pause.
@@ -490,8 +509,11 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
     "the " with the date still selected and the caret in the column it started from.
 - #713's scripts release the right button and move the mouse after the right-click: no toolbar shows before the menu
   opens or while it is open, and one shows after it has closed and after a scroll dropped the answer.
-- #716 has a scenario in `tools/ios-scenarios/` that taps an underlined word, chooses in iOS's menu, types a space, and
-  undoes each by itself.
+- #716's scripts tap an underlined word on iOS's host, choose each suggestion and undo it, and have the keyboard
+  correct a word, which leaves no underline and is undone in one step.
+- s29 in `tools/ios-scenarios/` taps an underlined word, chooses in iOS's menu, types a space and has the keyboard
+  correct a word, and undoes each by itself. It counts the underlines in its pictures, with one and with two preferred
+  languages.
 - #715's scripts choose each switch both ways, turn both off while answers are held, change the platform's switch before
   and after a choice, launch again, and sync with a second device.
 - `host-shared`'s capital and full stop are tested in its own test program against literal texts.
@@ -506,6 +528,9 @@ Each row comes with the ticket that leaves the thing out:
 |---|---|
 | Following iOS's Check Spelling switch, which an app cannot read | #716 |
 | Suggestions at the first tap on a word just typed, where iOS shows them at the second | #716 |
+| Underlines on the iPhone for a person all of whose languages iOS's checker marks nothing in, such as Hebrew | #716 |
+| An underline on the iPhone for a misspelled word that a full stop joins to the next, such as "recieve.it" | #716 |
+| Taking a choice in iOS's menu in a way the App Store accepts | #716 |
 | The right capital for "i", "i'm" and the like where the checker gives none, or gives one that is wrong, as "I" for the Italian "i" | #714 |
 | A platform replacement for a word whose answer had not come when something in its block was deleted, or typed elsewhere in it | #714 |
 | Keeping a text replacement made of marks alone, such as "--", from being made a dash after a second space | #714 |

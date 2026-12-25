@@ -242,6 +242,7 @@ impl NotebookShell {
                     let replacement = Action::MakeReplacements {
                         replacements: vec![Replacement { over, text }],
                         caret: CaretAfterReplacements::AfterNewText,
+                        known_to_text_input: false,
                     };
                     self.apply_action(replacement, time);
                 }

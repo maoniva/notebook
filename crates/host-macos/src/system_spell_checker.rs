@@ -4,12 +4,11 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Mutex, PoisonError};
 
 use block2::RcBlock;
-use host_contract::{
-    InputOffset, PlatformReplacement, input_offset_from_utf16, utf16_from_input_offset,
-};
+use host_apple::{bytes_of_platform_range, platform_range};
+use host_contract::PlatformReplacement;
 use host_shared::{
-    CheckerReplacements, MisspelledWordsFound, PlatformSpellChecker, SpellingsSuggested,
-    TypedTextReplaced, TypingSwitches, capital_for_i, typed_text_replacements,
+    CheckerReplacements, MisspelledWordsFound, PlatformMisspelledWordFinder, PlatformSpellChecker,
+    SpellingsSuggested, TypedTextReplaced, TypingSwitches, capital_for_i, typed_text_replacements,
 };
 use objc2::MainThreadMarker;
 use objc2::rc::{Retained, autoreleasepool};
@@ -88,11 +87,13 @@ impl SystemSpellChecker {
     }
 }
 
-impl PlatformSpellChecker for SystemSpellChecker {
+impl PlatformMisspelledWordFinder for SystemSpellChecker {
     fn find_misspelled_words(&mut self, text: String, found: MisspelledWordsFound) {
         self.ask(Asked::MisspelledWords { text, found });
     }
+}
 
+impl PlatformSpellChecker for SystemSpellChecker {
     fn suggest_spellings(
         &mut self,
         text: String,
@@ -218,7 +219,7 @@ fn request_check(
     // takes the arguments AppKit's documentation names. What the block holds can be sent to the thread AppKit calls it
     // on: a string and a `Send` function behind a lock. The shared checker is called off the main thread, which Apple's
     // documentation neither allows nor forbids; 1,000 answers there matched the main thread's
-    // (docs/open-questions/0024-the-macs-spell-checker-off-the-main-thread.md).
+    // (docs/open-questions/0024-apples-spell-checkers-off-the-main-thread.md).
     let _ = unsafe {
         checker
             .requestCheckingOfString_range_types_options_inSpellDocumentWithTag_completionHandler(
@@ -236,22 +237,10 @@ fn misspelled_words(text: &str, results: &NSArray<NSTextCheckingResult>) -> Vec<
     let mut words: Vec<Range<usize>> = results
         .iter()
         .filter(|result| result.resultType() == NSTextCheckingType::Spelling)
-        .map(|result| range_in(text, &result))
+        .map(|result| bytes_of_platform_range(text, result.range()))
         .collect();
     words.sort_by_key(|word| word.start);
     words
-}
-
-fn platform_range(text: &str, range: &Range<usize>) -> NSRange {
-    let units = |offset| utf16_from_input_offset(text, InputOffset(offset));
-    let start = units(range.start);
-    NSRange::new(start, units(range.end) - start)
-}
-
-fn range_in(text: &str, result: &NSTextCheckingResult) -> Range<usize> {
-    let range = result.range();
-    let offset = |units| input_offset_from_utf16(text, units).0;
-    offset(range.location)..offset(range.location + range.length)
 }
 
 fn misspelled_words_and_kinds_switched_on() -> u64 {
@@ -347,7 +336,7 @@ fn checker_replacements(
     let looked_at = CheckedText::check(checker, document_tag, text);
     let mut made = CheckerReplacements::default();
     for result in &looked_at.results {
-        let range = range_in(text, &result);
+        let range = bytes_of_platform_range(text, result.range());
         if range.start < replaceable.start || replaceable.end < range.end {
             continue;
         }

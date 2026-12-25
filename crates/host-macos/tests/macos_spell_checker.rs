@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use host_contract::PlatformReplacement;
 use host_macos::SystemSpellChecker;
-use host_shared::PlatformSpellChecker;
+use host_shared::{PlatformMisspelledWordFinder, PlatformSpellChecker};
 use objc2_foundation::{NSArgumentDomain, NSDictionary, NSString, NSUserDefaults};
 
 #[test]
