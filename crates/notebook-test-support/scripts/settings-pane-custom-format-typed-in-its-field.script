@@ -1,7 +1,8 @@
 # Custom in the settings pane's Format menu shows a text field holding the pattern of the format before, today's date in
 # it, and a key to the codes, and stores nothing by itself. A pattern typed that reads is stored, and the note date and
 # the example are written in it. One that does not read marks the field with the reason, which stands in the example's
-# place, and leaves the stored pattern and the note date as they were. Choosing a format of the menu hides the field.
+# place, and leaves the stored pattern and the note date as they were. Choosing a format of the menu hides the field and
+# ends a text refused there: Custom chosen again starts from that format.
 note written 2025-12-20
   body "Milk"
 host linux desktop
@@ -98,3 +99,11 @@ expect menu button "Format" reads "Dec 24, 2026"
 expect no text field "Custom format"
 expect library setting note_date_format "MMM d, yyyy"
 expect drawn note dates "Dec 20, 2025" at 228 405
+
+click menu button "Format"
+refresh
+click menu item "Custom"
+wait 400 ms
+refresh
+expect text field "Custom format" reads "MMM d, yyyy"
+expect text field "Custom format" has no problem

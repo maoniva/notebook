@@ -14,19 +14,18 @@ impl NotebookShell {
     }
 
     pub(super) fn type_custom_note_date_format(&mut self, typed: String) {
-        let reads = DatePattern::read(&typed).is_ok();
-        self.edit_custom_note_date_format(Some(typed.clone()));
-        if reads {
+        if self.model.settings_pane_open() && DatePattern::read(&typed).is_ok() {
             let _ = self.apply_action(
                 Action::SetSetting {
                     holder: SettingsHolder::Library,
                     setting: &NOTE_DATE_FORMAT,
-                    value: SettingValue::Text(typed),
+                    value: SettingValue::Text(typed.clone()),
                     settled: true,
                 },
                 self.last_event_time,
             );
         }
+        self.edit_custom_note_date_format(Some(typed));
     }
 
     pub(super) fn finish_custom_note_date_format(&mut self, end: FieldEnd) {
@@ -45,11 +44,7 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn end_custom_note_date_format(&mut self) {
-        self.edit_custom_note_date_format(None);
-    }
-
-    pub(super) fn end_custom_note_date_format_over_another_pattern(
+    pub(super) fn end_custom_note_date_format_as_another_pattern_is_stored(
         &mut self,
         pattern_before: Option<&str>,
     ) {
@@ -57,7 +52,7 @@ impl NotebookShell {
         if pattern.as_deref() != pattern_before
             && pattern.as_deref() != self.model.custom_note_date_format()
         {
-            self.end_custom_note_date_format();
+            self.edit_custom_note_date_format(None);
         }
     }
 

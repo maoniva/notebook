@@ -52,8 +52,8 @@ pub struct ShownSettings {
 pub struct SettingsPaneProps {
     /// The settings it shows, or `None` until they are read at launch, when nothing opens it.
     pub settings: Reactive<Option<Arc<ShownSettings>>>,
-    /// The text in the custom format's field, which may not read as a pattern, or `None` while the note date's format is
-    /// the library's, neither chosen as Custom nor typed since.
+    /// The text in the custom format's field, which may not read as a pattern, or `None` while neither
+    /// Custom was chosen nor a text typed, or since it ended. The interface model says when it ends.
     pub custom_note_date_format: Reactive<Option<String>>,
     /// Today in the person's time zone, as days since the Unix epoch, which the formats of the note date are shown as.
     pub today: Reactive<i32>,

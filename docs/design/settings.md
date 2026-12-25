@@ -753,7 +753,8 @@ Every date the app shows is the day and hour it was where the person is (#705). 
   d`, and two single quotes are one. Any character but a letter, a single quote or a line break stands for itself.
   Outside quotes a run of the same letter is read whole, and reads as a code only when the whole run is one of the
   ten, so `MMMMM`, `EE`, `y`, `yyy` and `ddd` do not read. Any other letter outside quotes, ASCII or not, a quote left
-  open, or a line break, in quotes or outside, which would put the note date on two lines, makes the pattern one that
+  open, a line break, in quotes or outside, which would put the note date on two lines, or nothing but white space, in
+  quotes or outside, which would show no date, makes the pattern one that
   does not read: it changes nothing, marks the field with the reason, and a stored one reads as the default pattern.
   `DatePattern::read` in `notebook-model` is the one reader: it gives the pattern, which writes a day by `words`, or
   the `DatePatternProblem` that says why there is none. `notebook-settings` reads a stored pattern through it, and the

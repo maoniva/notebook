@@ -30,7 +30,7 @@ pub struct DatePattern {
 /// Why a pattern does not read as a [`DatePattern`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DatePatternProblem {
-    /// It holds nothing but white space.
+    /// It writes nothing but white space, in quotes or outside.
     Empty,
     /// It is longer than 64 bytes.
     TooLong,
@@ -69,9 +69,6 @@ impl DatePattern {
     ///
     /// The first [`DatePatternProblem`] it has, from its start.
     pub fn read(pattern: &str) -> Result<Self, DatePatternProblem> {
-        if pattern.trim().is_empty() {
-            return Err(DatePatternProblem::Empty);
-        }
         if pattern.len() > LONGEST_PATTERN_BYTES {
             return Err(DatePatternProblem::TooLong);
         }
@@ -86,6 +83,9 @@ impl DatePattern {
                 parts.push(character_part(character)?);
                 &rest[character.len_utf8()..]
             };
+        }
+        if parts.iter().all(DatePatternPart::is_white_space) {
+            return Err(DatePatternProblem::Empty);
         }
         Ok(Self {
             text: pattern.to_owned(),
@@ -111,6 +111,12 @@ impl DatePattern {
             }
         }
         words
+    }
+}
+
+impl DatePatternPart {
+    const fn is_white_space(&self) -> bool {
+        matches!(self, Self::Character(character) if character.is_whitespace())
     }
 }
 

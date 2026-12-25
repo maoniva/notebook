@@ -1,6 +1,8 @@
 use notebook_editor::{
     Action, InterfaceModel, NamedAction, OpenSidebars, TextRange, ToolbarShowing,
 };
+use notebook_model::SettingValue;
+use notebook_settings::{NOTE_DATE_FORMAT, SettingsHolder};
 
 use crate::interface_model::{FixedNotebook, apply, at, block_id};
 
@@ -111,4 +113,28 @@ fn the_custom_format_s_text_is_kept_only_while_the_settings_pane_is_open() {
     toggled(&mut model);
 
     assert_eq!(model.custom_note_date_format(), None);
+}
+
+#[test]
+fn setting_the_library_s_pattern_and_resetting_appearance_each_end_the_custom_format_s_text() {
+    for ending in [
+        Action::SetSetting {
+            holder: SettingsHolder::Library,
+            setting: &NOTE_DATE_FORMAT,
+            value: SettingValue::Text("d.M.yy".to_owned()),
+            settled: true,
+        },
+        Action::ResetAppearance,
+    ] {
+        let mut model = InterfaceModel::new();
+        toggled(&mut model);
+        applied(
+            &mut model,
+            Action::EditCustomNoteDateFormat(Some("d.M.yy".to_owned())),
+        );
+
+        applied(&mut model, ending);
+
+        assert_eq!(model.custom_note_date_format(), None);
+    }
 }

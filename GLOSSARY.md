@@ -211,7 +211,8 @@ keyboard is floating the caret, whether the window has the keyboard's focus, whe
 sidebars are open and whether they lie beside the notebook view or on a phone's strip with it, whether the info
 sidebar's dates read as relative or in full, whether typing or Escape hid the chrome, a scroll rested it and which
 sidebars show in full, the current notebook, the note order, whether the note list shows the notebook's notes or
-Recently Deleted, the search text, and whether the settings pane is open. It changes only when an action is applied.
+Recently Deleted, the search text, whether the settings pane is open, and the text in its field for a custom format of
+the note date. It changes only when an action is applied.
 _Avoid_: UI model, view model, session
 _Not in code_: ui model, view model
 

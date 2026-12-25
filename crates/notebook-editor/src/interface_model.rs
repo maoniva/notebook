@@ -220,7 +220,7 @@ pub enum Action {
     /// while the pane is open.
     CloseSettingsPane,
     /// Puts the text in the settings pane's field for a custom format of the note date, whether or not it reads as a
-    /// pattern, or takes away the field's text with `None`. It is taken only while the pane is open.
+    /// pattern, or ends it with `None` ([`InterfaceModel::custom_note_date_format`]). It is taken only while the pane is open.
     EditCustomNoteDateFormat(Option<String>),
     /// Sets a holder's value of a setting, as a row of the settings pane does. A change not settled, such as each move
     /// of a slider's drag, is read at once and saved only by the settled one that ends it. No change is an undo step.
@@ -419,6 +419,7 @@ impl InterfaceModel {
         let mut applying = Applying::new(notebook);
         let composes = matches!(action, Action::Compose { .. });
         changed.hide_chrome_for_typing(&action);
+        changed.end_custom_note_date_format_as_settings_change(&action);
         let taken = match action {
             Action::Named(named) => changed.apply_named_by_control(named, &mut applying)?,
             Action::NamedByKey(named) => changed.apply_named_by_key(named, &mut applying)?,

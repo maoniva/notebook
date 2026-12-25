@@ -8,8 +8,8 @@ use notebook_drawing::{
 use notebook_editor::Action;
 use notebook_model::{NotebookId, SettingValue};
 use notebook_settings::{
-    AppearanceMode, Font, NOTE_DATE_FORMAT, NoteDateShown, Setting, SettingChange,
-    SettingsDeviceFacts, SettingsHolder, SettingsInEffect, SettingsPlatform,
+    AppearanceMode, Font, NoteDateShown, Setting, SettingChange, SettingsDeviceFacts,
+    SettingsHolder, SettingsInEffect, SettingsPlatform,
 };
 use notebook_settings_pane::{SettingsPaneAction, ShownSettings};
 use notebook_view::{NoteSpacing, NoteViewMargins, ViewportAnchor};
@@ -99,37 +99,34 @@ impl NotebookShell {
 
     /// Does what a control of the settings pane asks for.
     pub fn take_settings_pane_action(&mut self, action: SettingsPaneAction) {
-        match action {
-            SettingsPaneAction::ResetAppearance => {
-                self.end_custom_note_date_format();
-                let _ = self.apply_action(Action::ResetAppearance, self.last_event_time);
-            }
-            SettingsPaneAction::Close => {
-                let _ = self.apply_action(Action::CloseSettingsPane, self.last_event_time);
-            }
-            SettingsPaneAction::ChooseCustomNoteDateFormat => self.choose_custom_note_date_format(),
-            SettingsPaneAction::TypeCustomNoteDateFormat(typed) => {
-                self.type_custom_note_date_format(typed);
-            }
-            SettingsPaneAction::FinishCustomNoteDateFormat(end) => {
-                self.finish_custom_note_date_format(end);
-            }
+        let applied = match action {
+            SettingsPaneAction::ResetAppearance => Some(Action::ResetAppearance),
+            SettingsPaneAction::Close => Some(Action::CloseSettingsPane),
             SettingsPaneAction::Set {
                 setting,
                 value,
                 settled,
-            } => {
-                if *setting == NOTE_DATE_FORMAT {
-                    self.end_custom_note_date_format();
-                }
-                let set = Action::SetSetting {
-                    holder: SettingsHolder::Library,
-                    setting,
-                    value,
-                    settled,
-                };
-                let _ = self.apply_action(set, self.last_event_time);
+            } => Some(Action::SetSetting {
+                holder: SettingsHolder::Library,
+                setting,
+                value,
+                settled,
+            }),
+            SettingsPaneAction::ChooseCustomNoteDateFormat => {
+                self.choose_custom_note_date_format();
+                None
             }
+            SettingsPaneAction::TypeCustomNoteDateFormat(typed) => {
+                self.type_custom_note_date_format(typed);
+                None
+            }
+            SettingsPaneAction::FinishCustomNoteDateFormat(end) => {
+                self.finish_custom_note_date_format(end);
+                None
+            }
+        };
+        if let Some(action) = applied {
+            let _ = self.apply_action(action, self.last_event_time);
         }
         self.requests.push(HostRequest::Frame);
     }
@@ -208,11 +205,11 @@ impl NotebookShell {
                 .chosen_body_text_size
                 .unwrap_or(state.preferences.body_text_size),
         });
-        self.hold_settings_in_settings_pane();
+        self.follow_settings_in_settings_pane();
         self.hold_settings_in_effect(self.settings_in_effect_in(None));
     }
 
-    fn hold_settings_in_settings_pane(&mut self) {
+    fn follow_settings_in_settings_pane(&mut self) {
         let pattern_before = self.note_date_pattern_in_settings_pane();
         self.settings.in_settings_pane = self.library.settings().map(|settings| {
             Arc::new(ShownSettings {
@@ -220,7 +217,7 @@ impl NotebookShell {
                 defaults: settings.defaults(),
             })
         });
-        self.end_custom_note_date_format_over_another_pattern(pattern_before.as_deref());
+        self.end_custom_note_date_format_as_another_pattern_is_stored(pattern_before.as_deref());
     }
 
     pub(super) fn settings_in_effect_in(
@@ -239,7 +236,7 @@ impl NotebookShell {
 
     pub(super) fn follow_changed_settings(&mut self, kept: Option<ViewportAnchor>) {
         self.settings.followed_with_the_next_frame = false;
-        self.hold_settings_in_settings_pane();
+        self.follow_settings_in_settings_pane();
         let environment_before = self.text_layout_environment_now();
         let spacing_before = self.note_spacing();
         self.hold_settings_in_effect(self.settings_in_effect_in(self.model.current_notebook()));
@@ -284,7 +281,7 @@ impl NotebookShell {
         if settled {
             self.follow_changed_settings(kept);
         } else {
-            self.hold_settings_in_settings_pane();
+            self.follow_settings_in_settings_pane();
             self.settings.followed_with_the_next_frame = true;
         }
     }
