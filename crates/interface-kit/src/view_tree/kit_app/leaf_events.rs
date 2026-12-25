@@ -152,7 +152,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return false;
         };
         let (action, haptic, held) = (press.action.clone(), press.haptic, press.held);
-        let (sends, path, enabled) = (press.sends, press.path, press.enabled);
+        let (sends_when, path, enabled) = (press.sends_when, press.path, press.enabled);
         self.let_go_of_held_press();
         self.let_go_of_release_press();
         if !enabled {
@@ -160,7 +160,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return true;
         }
         held.set(true);
-        if sends == PressSends::OnRelease {
+        if sends_when == PressSends::OnRelease {
             self.release_press = Some(ReleasePress {
                 pointer: pointer.pointer,
                 view: Some(HeldView {

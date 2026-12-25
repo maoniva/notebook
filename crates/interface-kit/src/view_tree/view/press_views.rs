@@ -30,7 +30,7 @@ pub enum PressSends {
 pub struct ViewPressParts<A> {
     /// What it sends.
     pub action: Sent<A>,
-    /// When it sends it.
+    /// When it sends `action`.
     pub sends_when: PressSends,
     /// What a finger's press sends in place of `action`, when it is let go over the view, if it differs from a mouse's
     /// or a pen's.

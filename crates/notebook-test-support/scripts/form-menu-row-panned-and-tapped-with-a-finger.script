@@ -1,7 +1,7 @@
 # With a finger, the form page's menu row "Colour" opens its menu on the release: a pan of the body that starts on the
 # row scrolls it and opens nothing, and a tap on the row opens the menu from where the row is drawn once the finger
-# lifts. A touch let go off the row or taken away opens nothing, and another finger that lifts over the menu chooses
-# nothing, since no press went down on it.
+# lifts, and closes it when it is open. A touch let go off the row or taken away opens nothing, and another finger that
+# lifts over the menu chooses nothing, since no press went down on it.
 controls form
 host ios leaving scrolling to the app
 app area 600 by 400

@@ -13,7 +13,7 @@ pub struct ViewPress<'tree, A> {
     pub action: &'tree Sent<A>,
     pub haptic: Option<Haptic>,
     pub held: Reactive<bool>,
-    pub sends: PressSends,
+    pub sends_when: PressSends,
     pub path: u64,
     /// Whether the view takes its press now.
     pub enabled: bool,
@@ -80,12 +80,12 @@ impl<A: Clone + 'static> Node<A> {
 
     fn own_press(&self, kind: PointerKind) -> Option<ViewPress<'_, A>> {
         self.press.as_ref().zip(self.held).map(|(press, held)| {
-            let (action, sends) = press.sent_by(kind);
+            let (action, sends_when) = press.sent_by(kind);
             ViewPress {
                 action,
                 haptic: self.press_taking.haptic,
                 held,
-                sends,
+                sends_when,
                 path: self.path,
                 enabled: self.is_enabled(),
             }

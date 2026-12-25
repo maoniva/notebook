@@ -145,7 +145,7 @@ pub enum MenuOpenedBy {
     Key,
     /// A press as it went down, which may be dragged onto an item and released there to choose it.
     Press,
-    /// A press let go: only a press on the menu itself chooses an item.
+    /// A press let go, which chooses nothing: only a key or a press on the menu itself does.
     Release,
 }
 
