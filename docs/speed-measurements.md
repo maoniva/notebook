@@ -2038,19 +2038,19 @@ ticket began from:
 |---|---|---|---|
 | Refreshes that wanted a frame and got none, scrolling the notebook view, 18 runs each in turns at one sitting | 51 to 78 of 350 to 377, 17.7 in 100 in all, 20.7 at most, 4 runs over the budget | 48 to 77 of 347 to 376, 17.6 in 100 in all, 20.5 at most, 7 runs over the budget | At most 19 in 100 |
 | Drawing a frame, scrolling the notebook view, 7 runs each | 95 in 100 within 7.70 to 7.92 ms | 95 in 100 within 7.63 to 8.01 ms | 9 ms |
-| Drawing a frame, typing | 95 in 100 within 8.44 ms | 95 in 100 within 8.76 ms | 9 ms |
-| Handling a typed key | 95 in 100 within 2.09 ms | 95 in 100 within 2.03 ms | none |
+| Drawing a frame, typing | 95 in 100 within 8.44 ms | 95 in 100 within 8.75 and 8.67 ms, 2 runs | 9 ms |
+| Handling a typed key | 95 in 100 within 2.09 ms | 95 in 100 within 1.99 and 2.04 ms, 2 runs | none |
 | Cold open on a later launch | median 224.4 ms | median 224.9 ms | 300 ms |
 
-- **The budget for refreshes was not held in every run, with the checker or without it**, and the checker does not
-  change the average. #870 records it. In the last two runs with the checker 23 in 100 of the frames that no answer came
+- **The budget for refreshes was not held in every run, with the checker or without it**: 7 of 18 runs were over with
+  it and 4 of 18 without, though the averages are equal. #870 records it. In the last two runs with the checker 23 in 100 of the frames that no answer came
   during took more than 22 ms to follow the one before, against 25 in 100 before the ticket, so the answers are not what
   makes a refresh go without a frame.
 - An earlier sitting of 7 runs each gave 16.4 in 100 before and 18.1 with the checker. The host then sent the app a wake
   before each answer and laid the window out after it. It does neither now, unless the answer asks for a frame.
 - `trace typing` did not end by itself on either commit: its display link stopped after the last key, so its trace was
-  not written. The typing rows are read from the frame log. They, the drawing and the cold open are from the earlier
-  sitting.
+  not written. The typing rows are read from the frame log. Those with the checker are of the code as it ended;
+  the drawing in a scroll and the cold open are from the earlier sitting.
 - On Linux a typed key beside two underlined words counts 3,456,016 instructions, against 3,355,640 without a checker,
   and ten turns of the wheel with each block asked about, none with a misspelled word, 49,871,128 against 49,847,955.
 

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use geometry::{Insets, Size};
@@ -422,7 +424,7 @@ impl PlatformSpellChecker for CheckerOnAThread {
 }
 
 #[test]
-fn a_checker_s_answer_from_another_thread_reaches_the_app_once_and_as_no_wake_of_its_own() {
+fn a_checker_s_answer_from_another_thread_signals_the_host_and_reaches_the_app_once_with_no_wake() {
     let mut host = asking(|kind| match kind {
         HostEventKind::Started(_) => vec![HostRequest::Service {
             id: RequestId(4),
@@ -435,7 +437,7 @@ fn a_checker_s_answer_from_another_thread_reaches_the_app_once_and_as_no_wake_of
     let checker = CheckerOnAThread::default();
     let answering = Rc::clone(&checker.answering);
     host.use_spell_checker(Box::new(checker));
-    let replies = |host: &ScrollerHost<RecordingApp>| -> Vec<HostEventKind> {
+    let replies_and_wakes = |host: &ScrollerHost<RecordingApp>| -> Vec<HostEventKind> {
         host.app()
             .events
             .iter()
@@ -449,15 +451,22 @@ fn a_checker_s_answer_from_another_thread_reaches_the_app_once_and_as_no_wake_of
             .collect()
     };
 
+    let signals = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&signals);
+    host.signal_thread_wakes_with(move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+    });
+
     host.end_layout_pass(AT_START);
     for thread in answering.take() {
         thread.join().expect("the checker answers");
     }
+    assert_eq!(signals.load(Ordering::SeqCst), 1);
     host.pass_thread_wakes(AT_100);
     host.pass_thread_wakes(AT_500);
 
     assert_eq!(
-        replies(&host),
+        replies_and_wakes(&host),
         [HostEventKind::ServiceReply {
             id: RequestId(4),
             result: ServiceResult::MisspelledWordsFound(std::iter::once(3..6).collect()),

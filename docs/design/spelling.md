@@ -33,7 +33,7 @@ No record is contradicted.
 | ADR 0005, own text layout and drawing | The app draws the underlines from its own layout. |
 | ADR 0006, one host contract | What a host's checker can do is an ability. Shared code asks for it and never which platform it is on. |
 | ADR 0007, the platform queries our text | A checker is given a string and never the text input document, since it is asked about blocks the document may not hold. |
-| ADR 0008, no async runtime | A host answers by event, from a queue of its own. |
+| ADR 0008, no async runtime | A host answers by event, from a thread of its own. |
 | ADR 0014, actions change the interface model | A right-click on an underlined word is an action. The misspelled words themselves stay outside the model ("The menu on the Mac"). |
 
 ## The host contract

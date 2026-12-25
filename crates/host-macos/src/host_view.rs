@@ -408,11 +408,11 @@ impl HostContentView {
         let wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(content_view) = content_view.load() {
                 content_view.note_happening("woken by a thread", "");
-                let wants_layout = content_view.with_host(|host, now| {
+                let host_wants_layout = content_view.with_host(|host, now| {
                     host.pass_thread_wakes(now);
                     host.wants_layout()
                 });
-                if wants_layout != Some(false) {
+                if host_wants_layout.unwrap_or(true) {
                     content_view.layoutSubtreeIfNeeded();
                 }
             }
