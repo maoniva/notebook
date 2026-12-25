@@ -357,6 +357,7 @@ fn a_host_keeping_requests_gives_each_request_the_app_made_once_in_order() {
             _ => Vec::new(),
         }),
         SMALL_SURFACE,
+        SpellChecker::None,
         AT_START,
     );
     host.turn_wheel(
@@ -390,6 +391,7 @@ fn a_host_keeping_requests_leaves_its_host_services_for_the_caller_to_answer() {
             _ => Vec::new(),
         }),
         SMALL_SURFACE,
+        SpellChecker::None,
         AT_START,
     );
 

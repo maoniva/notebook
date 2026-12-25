@@ -29,6 +29,8 @@ mod scroll_passing;
 #[cfg(target_os = "macos")]
 mod scroll_view;
 mod scroller_motion;
+#[cfg(target_os = "macos")]
+mod system_spell_checker;
 mod text_commands;
 #[cfg(target_os = "macos")]
 mod text_input_client;
@@ -103,7 +105,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     covered_top: host_contract::CoveredTop::Backed,
     secrets: host_contract::Secrets::Unavailable,
     window_growth: host_contract::WindowGrowth::EitherSide,
-    spell_checker: SpellChecker::None,
+    spell_checker: SpellChecker::FindsAndReplaces,
     settings_platform: "macos",
 };
 

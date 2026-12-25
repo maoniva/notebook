@@ -88,6 +88,7 @@ impl DrivenHost {
                 surface_size: state.area.size,
                 appearance: state.preferences.appearance,
                 scale: Some(state.area.scale),
+                spell_checker: state.abilities.spell_checker,
                 frame_log: Box::new(frame_log),
                 checks_the_warm_up: std::env::var_os(WARM_UP_CHECK_VARIABLE).is_some(),
             },

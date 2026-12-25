@@ -1,5 +1,5 @@
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Size, pixels_from_whole};
 
 use crate::theme::MISSPELLED_UNDERLINES;
 
@@ -13,8 +13,10 @@ pub fn draw_misspelled_underline(
 ) {
     let sizes = MISSPELLED_UNDERLINES;
     let top = left_bottom.y - sizes.raise - sizes.dot;
-    let mut left = 0.0;
-    while left + sizes.dot <= width {
+    let whole_dots = (0..)
+        .map(|dot| pixels_from_whole(dot) * (sizes.dot + sizes.gap))
+        .take_while(|left| left + sizes.dot <= width);
+    for left in whole_dots {
         display_list.push(DisplayItem::FillRoundedRect {
             rect: Rect::new(
                 Point::new(left_bottom.x + left, top),
@@ -23,6 +25,5 @@ pub fn draw_misspelled_underline(
             corner_radius: sizes.dot / 2.0,
             colour,
         });
-        left += sizes.dot + sizes.gap;
     }
 }

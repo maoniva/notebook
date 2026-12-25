@@ -95,7 +95,7 @@ fn starts_the_app_with_the_macos_state_for_the_window() {
                 covered_top: host_contract::CoveredTop::Backed,
                 secrets: host_contract::Secrets::Unavailable,
                 window_growth: host_contract::WindowGrowth::EitherSide,
-                spell_checker: SpellChecker::None,
+                spell_checker: SpellChecker::FindsAndReplaces,
                 settings_platform: "macos",
             },
             preferences: preferences(),

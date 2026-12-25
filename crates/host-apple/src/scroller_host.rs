@@ -6,8 +6,8 @@ use geometry::{
 };
 use host_contract::{
     App, AppArea, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Lifecycle, Preferences, RequestId, Scroller, ScrollerMotion,
-    ScrollerMove, ScrollerName, ServiceRequest, ServiceResult,
+    HostRequest, HostState, HostTime, Lifecycle, Preferences, Scroller, ScrollerMotion,
+    ScrollerMove, ScrollerName, ServiceRequest,
 };
 use host_shared::{ThreadWakes, offer_thread_working_time_to_time_limit};
 
@@ -169,7 +169,8 @@ impl<A: App> ScrollerHost<A> {
         self.thread_wakes.signal_with(signal);
     }
 
-    /// Tells the app a thread woke it, if one did since the last time. The caller then asks for its layout pass if
+    /// Tells the app a thread woke it, if one did since the last time, and hands it the answers that came late from
+    /// another thread, such as the checker's of spelling. The caller then asks for its layout pass if
     /// [`Self::wants_layout`] says so.
     pub fn pass_thread_wakes(&mut self, now: HostTime) {
         while self.thread_wakes.take() {
@@ -178,6 +179,7 @@ impl<A: App> ScrollerHost<A> {
                 kind: HostEventKind::WokenByThread,
             });
             self.take_app_requests();
+            self.pass_late_answers(now);
         }
     }
 
@@ -208,16 +210,6 @@ impl<A: App> ScrollerHost<A> {
     /// Every request the app made since the last call, in order, for a host made with [`Self::driven`].
     pub fn take_kept_requests(&mut self) -> Vec<HostRequest> {
         self.driven.as_mut().map(std::mem::take).unwrap_or_default()
-    }
-
-    /// Passes the driver's answer to the host service request `id` on to the app.
-    pub fn answer_service(
-        &mut self,
-        id: RequestId,
-        result: ServiceResult,
-        now: HostTime,
-    ) -> EventOutcome {
-        self.deliver(now, HostEventKind::ServiceReply { id, result })
     }
 
     /// Tells the app of a new view size or scale, if either changed.
@@ -351,17 +343,6 @@ impl<A: App> ScrollerHost<A> {
             width: device_pixels(self.view.width, self.view.scale),
             height: device_pixels(self.view.height, self.view.scale),
         }
-    }
-
-    /// Ends a layout pass: answers each host service the app asked for since the last pass, each reply an event of
-    /// its own, from the clipboard given to [`Self::use_clipboard`], or unavailable when there is none. A host made
-    /// with [`Self::driven`] answers none, and leaves them to its driver.
-    pub fn end_layout_pass(&mut self, now: HostTime) {
-        if self.driven.is_some() {
-            self.platform.services_to_answer.clear();
-            return;
-        }
-        self.answer_services(now);
     }
 
     fn deliver(&mut self, now: HostTime, kind: HostEventKind) -> EventOutcome {

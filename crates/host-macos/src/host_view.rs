@@ -19,6 +19,7 @@ use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of, w
 use super::macos_abilities;
 use super::pasteboard::Pasteboard;
 use super::scroll_view::HostScrollView;
+use super::system_spell_checker::SystemSpellChecker;
 use super::text_input_client::marked_text_attributes;
 use super::trackpad_haptics::TrackpadHaptics;
 use host_apple::{
@@ -409,6 +410,7 @@ impl HostContentView {
             host.use_key_store(Box::new(SyncedKeychain));
         }
         host.use_haptics(Box::new(TrackpadHaptics::of_default_performer()));
+        host.use_spell_checker(Box::new(SystemSpellChecker::default()));
         let content_view = Weak::new(self);
         let wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(content_view) = content_view.load() {

@@ -12,7 +12,7 @@ use host_contract::{
     ServiceResult, WindowPlace,
 };
 use host_macos::MACOS_ABILITIES;
-use host_shared::{PlatformClipboard, PlatformHaptics};
+use host_shared::{MisspelledWordsFound, PlatformClipboard, PlatformHaptics, PlatformSpellChecker};
 
 use host_test_apps::RecordingApp;
 
@@ -405,4 +405,57 @@ fn a_paste_s_item_stays_enabled_on_a_host_with_no_clipboard() {
     let mut host = host_with_an_edit_menu_in_the_menu_bar();
 
     assert!(host.menu_bar_item_is_enabled("paste"));
+}
+
+#[derive(Debug, Default)]
+struct CheckerOnAThread {
+    answering: Rc<RefCell<Vec<std::thread::JoinHandle<()>>>>,
+}
+
+impl PlatformSpellChecker for CheckerOnAThread {
+    fn find_misspelled_words(&mut self, text: String, found: MisspelledWordsFound) {
+        let start = text.find("teh").expect("the text holds the word");
+        let answering =
+            std::thread::spawn(move || found(std::iter::once(start..start + 3).collect()));
+        self.answering.borrow_mut().push(answering);
+    }
+}
+
+#[test]
+fn a_checker_s_answer_from_another_thread_reaches_the_app_once_the_wake_is_passed_on() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![HostRequest::Service {
+            id: RequestId(4),
+            service: ServiceRequest::FindMisspelledWords {
+                text: "é teh".to_owned(),
+            },
+        }],
+        _ => Vec::new(),
+    });
+    let checker = CheckerOnAThread::default();
+    let answering = Rc::clone(&checker.answering);
+    host.use_spell_checker(Box::new(checker));
+    let replies = |host: &ScrollerHost<RecordingApp>| -> Vec<HostEventKind> {
+        host.app()
+            .events
+            .iter()
+            .map(|event| event.kind.clone())
+            .filter(|kind| matches!(kind, HostEventKind::ServiceReply { .. }))
+            .collect()
+    };
+
+    host.end_layout_pass(AT_START);
+    for thread in answering.take() {
+        thread.join().expect("the checker answers");
+    }
+    host.pass_thread_wakes(AT_100);
+    host.pass_thread_wakes(AT_500);
+
+    assert_eq!(
+        replies(&host),
+        [HostEventKind::ServiceReply {
+            id: RequestId(4),
+            result: ServiceResult::MisspelledWordsFound(std::iter::once(3..6).collect()),
+        }]
+    );
 }
