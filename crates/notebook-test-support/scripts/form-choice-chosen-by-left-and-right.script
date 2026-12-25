@@ -9,6 +9,9 @@ refresh
 press key shift tab
 press key shift tab
 press key shift tab
+press key shift tab
+press key shift tab
+press key shift tab
 expect focus on group "Size"
 expect segment "Medium" is on
 

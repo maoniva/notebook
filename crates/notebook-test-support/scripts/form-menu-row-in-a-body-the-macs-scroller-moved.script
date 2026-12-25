@@ -23,6 +23,9 @@ expect no menu "Colour"
 
 press key shift tab
 press key shift tab
+press key shift tab
+press key shift tab
+press key shift tab
 refresh
 expect focus on menu button "Colour"
 move scroller "form page" to 100 settled
