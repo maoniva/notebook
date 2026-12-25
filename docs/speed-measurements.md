@@ -1234,11 +1234,13 @@ What moves a count between runs, as each trap was looked for:
   | `closing-the-info-sidebar` | 10,128,138 to 10,136,872 | 0.09% | 10,128,295 to 10,138,001 | 0.10% |
   | `opening-the-info-sidebar` | 12,169,274 to 12,194,202 | 0.20% | 12,164,065 to 12,192,391 | 0.23% |
 
-  No list of drawn items grows in a counted step of these two any more: a note date, a note separator and the caret
-  each draw into a list that never outgrows its first room. Lists still grow where a paragraph is drawn for the first
+  #884 also had `DisplayList::push` print each growth of a list past its room in the counted steps of every script, the
+  interface kit's lists among them. In these two interactions there was none. The lists of a note date, a note separator
+  and the caret never outgrow their first room, and that of the composing underlines is made only while text is
+  composed, which neither script does. In other interactions lists still grow where a paragraph is drawn for the first
   time (`crates/text-layout/src/paragraph.rs`), where the Appearance preview draws a whole viewport (`draw_viewport`),
-  and in a few of the interface kit's views, at most 64 times in an interaction. They are left as they are, since no
-  interaction spread by more than 0.23% in the seven runs on the Linux machine.
+  and in the kit's overlays and text fields: most often, 64 times, in `dragging-a-slider-over-the-appearance-preview`.
+  They are left as they are, since no interaction spread by more than 0.23% in the seven runs on the Linux machine.
 - **The wall clock.** The test host's time is the script's and the app reads no clock of its own. The storage thread
   checkpoints its write-ahead log after 50 ms idle by the wall clock, which can fall in a counted step under
   Valgrind's slowdown; in sixteen runs of `scrolling-the-notebook-view` at once, `checkpoint_past` ran in no counted
@@ -1248,16 +1250,15 @@ What moves a count between runs, as each trap was looked for:
 - **The machine.** The runner's counts are within 0.4% of this machine's, by glibc's choice of `memcpy` for each
   processor and the fonts each has: so the baselines come from the runner alone.
 
-The gate allows 1% of growth (`xtask/src/instruction_counts/rule.rs`). With each baseline the middle of its runs, no
-run measured fell more than 0.19% from its baseline (`scrolling-the-notebook-view`), so unchanged code passes.
-A count may shrink by any amount: on 10 December 2026 a shrink past 1% failed too, and the small savings of
-several merges, together past it, failed pushes of the phase branch that had grown nothing. A pull request that
-shrinks a count by much lowers its baseline, or a later growth can take the room back unseen. To set a baseline again,
-put the job's line of each count that moved from its log into a file, from the interaction's name on, and run `cargo
-xtask instruction-counts --measured <file> --write "<why>"`; a change that adds a script adds its baseline the same
-way. When a job ran more than once, take each run's log with `gh api --allow-escape-sequences
-repos/maoniva/notebook/actions/jobs/<job>/logs`: `gh run view --job <job> --log` prints the latest run's log for every
-one of them.
+The gate allows 1% of growth (`xtask/src/instruction_counts/rule.rs`). Where a baseline is the middle of several runs
+of the job, no run measured was more than 0.20% from it (`opening-the-info-sidebar`), so unchanged code passes. A count
+may shrink by any amount: on 10 December 2026 a shrink past 1% failed too, and the small savings of several merges,
+together past it, failed pushes of the phase branch that had grown nothing. A pull request that shrinks a count by much
+lowers its baseline, or a later growth can take the room back unseen. To set a baseline again, put the job's line of
+each count that moved from its log into a file, from the interaction's name on, and run `cargo xtask instruction-counts
+--measured <file> --write "<why>"`; a change that adds a script adds its baseline the same way. When a job ran more
+than once, take each run's log with `gh api --allow-escape-sequences repos/maoniva/notebook/actions/jobs/<job>/logs`:
+`gh run view --job <job> --log` prints the latest run's log for every one of them.
 
 ## A first use on Linux
 
