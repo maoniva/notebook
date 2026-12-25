@@ -45,11 +45,13 @@ pub struct WatchedHost {
 /// drawing differs that way would draw it.
 pub type FrameChange = fn(usize, &Frame) -> Frame;
 
-/// The frames a watched host gives after its frame change: how many the test host has drawn, and the last, changed.
+/// The frames a watched host gives after its frame change: how many the test host has drawn, the last, changed, and
+/// whether the runner checks their layer groups.
 #[derive(Default)]
 pub struct ChangedFrames {
     pub drawn: usize,
     pub last: Option<Frame>,
+    pub checks_layers: bool,
 }
 
 /// The image a watched host gives of its last frame: the test host's, with each channel of its first pixel lowered by
@@ -95,6 +97,10 @@ impl ScriptHost for WatchedHost {
 
     fn selection_rects_answered(&mut self) -> Option<Vec<geometry::Rect>> {
         ScriptHost::selection_rects_answered(&mut self.host)
+    }
+
+    fn checks_layers(&self) -> bool {
+        self.changed_frames.checks_layers
     }
 
     fn state(&self) -> &HostState {

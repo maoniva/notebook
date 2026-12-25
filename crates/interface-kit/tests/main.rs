@@ -75,6 +75,7 @@ mod view_tree;
 mod view_tree_keys;
 mod views_by_key;
 mod views_follower;
+mod views_gone_from_layers;
 mod warming_up;
 mod worker_wakes;
 

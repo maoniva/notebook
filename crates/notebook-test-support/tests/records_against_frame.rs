@@ -24,6 +24,15 @@ fn script_path(name: &str) -> PathBuf {
 }
 
 fn run_with_frames_changed(name: &str, text: &str, change: FrameChange) -> Result<(), String> {
+    run_giving_changed_frames(name, text, change, false)
+}
+
+pub fn run_giving_changed_frames(
+    name: &str,
+    text: &str,
+    change: FrameChange,
+    checks_layers: bool,
+) -> Result<(), String> {
     run_script_on(&script_path(name), text, &mut |app, state, _, _| {
         let host: Box<dyn ScriptHost> = Box::new(WatchedHost {
             host: TestHost::new(app, state),
@@ -33,7 +42,10 @@ fn run_with_frames_changed(name: &str, text: &str, change: FrameChange) -> Resul
             drawn_image: None,
             planted_frame: None,
             frame_change: Some(change),
-            changed_frames: ChangedFrames::default(),
+            changed_frames: ChangedFrames {
+                checks_layers,
+                ..ChangedFrames::default()
+            },
         });
         Ok(Some(host))
     })
@@ -75,7 +87,7 @@ fn items_changed(
     changed
 }
 
-fn frame_changed(frame: &Frame, change: fn(&DisplayItem) -> Option<DisplayItem>) -> Frame {
+pub fn frame_changed(frame: &Frame, change: fn(&DisplayItem) -> Option<DisplayItem>) -> Frame {
     Frame {
         display_list: items_changed(&frame.display_list, change),
         ..frame.clone()

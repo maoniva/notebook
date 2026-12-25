@@ -199,12 +199,10 @@ impl<A: Clone + 'static> Node<A> {
         content.note_stamp(self.layering.moved_at);
         let sized_at = self.size.changed_at();
         content.note_stamp(sized_at);
-        if let Some(shown_when) = &self.shown_when {
-            content.note_stamp(shown_when.shown.changed_at());
-        }
-        if let Some(layer_while) = self.layering.layer_while {
-            content.note_stamp(layer_while.changed_at());
-        }
+        let shown_at = (self.shown_when.as_ref()).map(|shown_when| shown_when.shown.changed_at());
+        let declared_at = (self.layering.layer_while).map(|layer_while| layer_while.changed_at());
+        let shown_or_declared_at = shown_at.max(declared_at).unwrap_or(0);
+        content.note_stamp(shown_or_declared_at);
         if !self.layering.declared {
             if let Some(numbers) = self.layering.group_numbers {
                 content.note_stamp(numbers.changed_at());
@@ -216,6 +214,7 @@ impl<A: Clone + 'static> Node<A> {
         let mut own = LayerContent::new(self.drawn_place);
         own.note_stamp(frame.scale_stamp);
         own.note_stamp(sized_at);
+        own.note_stamp(shown_or_declared_at);
         let group = self.group_in_content(frame, &mut own).moved(offset);
         self.layering.note_views_that_came_or_went(&mut own);
         let content_number = own.newest_stamp;
@@ -285,6 +284,9 @@ impl<A: Clone + 'static> Node<A> {
             DisplayList::new()
         };
         content.note_stamp(self.drawing.newest_read_stamp());
+        if let Some(keyed) = &self.keyed {
+            content.note_stamp(keyed.keys.changed_at());
+        }
         let own_rect = Rect::new(place_in_content, self.rect.size);
         let draws = !items.items().is_empty();
         if draws {

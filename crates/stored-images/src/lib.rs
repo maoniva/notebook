@@ -286,29 +286,48 @@ pub fn compare_pixels(stored: &[u8], drawn: &[u8], drawn_on: DrawnOn) -> PixelsC
     }
 }
 
+/// Which pixels of `drawn` differ from `stored` by more than [`DrawnOn::channel_difference`] in a channel, the ones
+/// [`compare_pixels`] counts, each by its number from 0, row by row from the top.
+#[must_use]
+pub fn places_of_pixels_differing(stored: &[u8], drawn: &[u8], drawn_on: DrawnOn) -> Vec<usize> {
+    pixels_differing(stored, drawn, 4, drawn_on.channel_difference()).collect()
+}
+
 fn count_pixels_differing(
     stored: &[u8],
     drawn: &[u8],
     channels_per_pixel: usize,
     channel_difference: u8,
 ) -> usize {
+    pixels_differing(stored, drawn, channels_per_pixel, channel_difference).count()
+}
+
+fn pixels_differing(
+    stored: &[u8],
+    drawn: &[u8],
+    channels_per_pixel: usize,
+    channel_difference: u8,
+) -> impl Iterator<Item = usize> {
     let run_length = PIXELS_COMPARED_AT_ONCE * channels_per_pixel;
     stored
         .chunks(run_length)
         .zip(drawn.chunks(run_length))
-        .filter(|(stored, drawn)| stored != drawn)
-        .flat_map(|(stored, drawn)| {
-            stored
-                .chunks(channels_per_pixel)
-                .zip(drawn.chunks(channels_per_pixel))
+        .enumerate()
+        .filter(|(_, (stored, drawn))| stored != drawn)
+        .flat_map(move |(run, (stored, drawn))| {
+            (run * PIXELS_COMPARED_AT_ONCE..).zip(
+                stored
+                    .chunks(channels_per_pixel)
+                    .zip(drawn.chunks(channels_per_pixel)),
+            )
         })
-        .filter(|(stored, drawn)| {
+        .filter(move |(_, (stored, drawn))| {
             stored
                 .iter()
                 .zip(*drawn)
                 .any(|(stored, drawn)| stored.abs_diff(*drawn) > channel_difference)
         })
-        .count()
+        .map(|(pixel, _)| pixel)
 }
 
 fn pixels_of_png(bytes: &[u8]) -> Option<PngPixels> {

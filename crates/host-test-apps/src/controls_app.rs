@@ -405,6 +405,8 @@ impl ControlsApp {
     }
 
     /// The name of the view that declares the layer of `key`, or `None` when no view does.
+    ///
+    /// A layer group carries only its key, so the script runner's layer checks name the one at fault through this.
     #[must_use]
     pub fn name_of_layer(&self, key: u64) -> Option<String> {
         self.kit.name_of_layer(key)

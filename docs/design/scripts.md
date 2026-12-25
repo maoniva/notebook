@@ -382,12 +382,14 @@ images, as a renderer that keeps layers does (`docs/design/frame-layers.md`), an
   such as one whose drawing changed. One that keeps its number while it scrolls to more of the same content passes. The
   failure names the layer group.
 
-A layer group is named after the view that declared it, and a later stretch's part of the root as `root, stretch 2`.
+A layer group is named after the view that declared it, a later stretch's part of the root as `root, stretch 2`, and one
+no view declares by its key.
 Each device of a script keeps the images of its own layers, and starts again with none when its app is launched again.
 The stored images still come from the straight-through drawing `draw_image` makes.
-The checks run wherever the check for missed reads does, so not in a script that counts instructions. They are left out
-of the generated runs, whose steps are many and which look for faults in what the notebook holds, and of a host with a
-real window, whose own renderer draws its frames. The two drawings are made at the same time, the straight-through one
+The checks run wherever the check for missed reads does, so not in a script that counts instructions, but are left out of
+the generated runs, whose steps are many (`docs/not-yet.md` has both), and of a host with a real window, whose own
+renderer draws its frames. A frame the runner draws once a script has ended is not checked either: the script fails
+unless it is the same as the last. The two drawings are made at the same time, the straight-through one
 on a thread of its own.
 
 **Keeping it so.** `cargo xtask check drawn-expectations` (rule 23 of `docs/architecture.md`) fails when a function of

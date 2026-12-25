@@ -350,3 +350,26 @@ fn an_overlay_drawn_in_the_root_s_layer_for_its_slot_counts_in_what_the_root_cov
     assert_eq!(before, unchanged);
     assert_ne!(unchanged.content_number, filled_otherwise.content_number);
 }
+
+#[test]
+fn a_layer_is_named_after_the_view_that_declares_it_also_when_that_is_an_overlay() {
+    let mut app = started_with_window_focus(page_under_a_box_that_shows_the_log);
+    let frame = app.draw_frame(frame_at(20));
+
+    let mut names = Vec::new();
+    for item in frame.display_list.items() {
+        let DisplayItem::Group(root) = item else {
+            continue;
+        };
+        for group in
+            std::iter::once(root).chain(root.items.items().iter().filter_map(|item| match item {
+                DisplayItem::Group(group) => Some(group),
+                _ => None,
+            }))
+        {
+            names.extend(group.layer.map(|layer| app.name_of_layer(layer.key)));
+        }
+    }
+    assert_eq!(names, [Some("root".to_owned()), Some("overlay".to_owned())]);
+    assert_eq!(app.name_of_layer(7), None);
+}

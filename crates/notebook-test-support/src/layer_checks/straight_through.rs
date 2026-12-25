@@ -4,8 +4,6 @@ use drawing::DisplayList;
 use drawing_skia::{Image, ProcessorRenderer};
 use geometry::{Scale, Size};
 
-use super::draw;
-
 #[derive(Debug)]
 pub(super) struct StraightThrough {
     to_draw: Sender<ListsToDraw>,
@@ -30,7 +28,7 @@ impl Default for StraightThrough {
             let mut renderer = ProcessorRenderer::new();
             for asked in asked {
                 let images = (asked.lists.iter())
-                    .map(|list| draw(&mut renderer, list, asked.size, asked.scale))
+                    .map(|list| renderer.draw_new_image(list, asked.size, asked.scale))
                     .collect();
                 drop(asked.drawn.send(images));
             }

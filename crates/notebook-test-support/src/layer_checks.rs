@@ -1,22 +1,14 @@
 mod straight_through;
 
-use std::collections::HashMap;
-
-use drawing::{DisplayItem, DisplayList, FrameRenderer, Group, Layer};
-use drawing_skia::{Image, ImageSize, LayerGroupDrawing, ProcessorRenderer};
-use geometry::{
-    Point, Rect, Scale, Scaling, Size, Turn, Vector, pixels_from_whole_u32, whole_pixels_covering,
-    whole_pixels_u16,
-};
+use drawing::{DisplayItem, DisplayList, Group, Layer};
+use drawing_skia::{Image, LayerGroupDrawing, ProcessorRenderer};
+use geometry::{Point, Rect, Scale, Scaling, Size, Turn, Vector, pixels_from_whole_u32};
 use host_contract::Frame;
 use reactive_values::{CheckSwitch, check_switch};
-use stored_images::{COUNTED_CHANNEL_DIFFERENCE, DrawnOn, compare_pixels};
+use stored_images::{DrawnOn, compare_pixels, places_of_pixels_differing};
 use straight_through::StraightThrough;
 
-/// How many pixels of a frame may differ between its two drawings while a layer group in it is scaled or turned.
-///
-/// Its kept image is enlarged and a little soft then. `docs/design/frame-layers.md` says which frame needed it.
-pub const PIXELS_DIFFERING_WITH_A_SCALED_LAYER_GROUP: usize = 2_705;
+const PIXELS_DIFFERING_WITH_A_SCALED_LAYER_GROUP: usize = 2_705;
 
 /// Checks each frame of one app against what a renderer that keeps layers does with it.
 ///
@@ -29,7 +21,7 @@ pub const PIXELS_DIFFERING_WITH_A_SCALED_LAYER_GROUP: usize = 2_705;
 pub struct LayerChecks {
     straight_through: StraightThrough,
     from_kept_images: ProcessorRenderer,
-    layers_before: HashMap<u64, DrawnLayer>,
+    layers_before: Vec<DrawnLayer>,
     frames_checked: usize,
 }
 
@@ -38,6 +30,13 @@ struct DrawnLayer {
     layer: Layer,
     stretch: usize,
     own_items: DisplayList,
+}
+
+struct LayerDiffering {
+    key: u64,
+    stretch: usize,
+    place: Rect,
+    pixels: usize,
 }
 
 struct FrameToCheck<'frame> {
@@ -55,7 +54,7 @@ impl Default for LayerChecks {
         Self {
             straight_through: StraightThrough::default(),
             from_kept_images,
-            layers_before: HashMap::new(),
+            layers_before: Vec::new(),
             frames_checked: 0,
         }
     }
@@ -108,10 +107,12 @@ impl LayerChecks {
     fn check_content_numbers(
         &self,
         frame: &FrameToCheck<'_>,
-        layers: &HashMap<u64, DrawnLayer>,
+        layers: &[DrawnLayer],
     ) -> Result<(), String> {
-        for (key, now) in layers {
-            let Some(before) = self.layers_before.get(key).filter(|before| {
+        for now in layers {
+            let same_key =
+                (self.layers_before.iter()).find(|before| before.layer.key == now.layer.key);
+            let Some(before) = same_key.filter(|before| {
                 before.layer.content_number == now.layer.content_number
                     && before.own_items != now.own_items
             }) else {
@@ -137,7 +138,7 @@ impl LayerChecks {
                 return Err(format!(
                     "the layer `{}` draws other pixels in frame {} than in the frame before, inside what it covers in \
                      both, and its content number did not change",
-                    frame.name_of(*key, now.stretch),
+                    frame.name_of(now.layer.key, now.stretch),
                     frame.number,
                 ));
             }
@@ -149,7 +150,7 @@ impl LayerChecks {
         let straight_through =
             (self.straight_through).start(frame.stretches.clone(), frame.size, frame.scale);
         let from_kept_images: Vec<Image> = (frame.stretches.iter())
-            .map(|stretch| draw(&mut self.from_kept_images, stretch, frame.size, frame.scale))
+            .map(|stretch| (self.from_kept_images).draw_new_image(stretch, frame.size, frame.scale))
             .collect();
         let drawings: Vec<[Image; 2]> = (straight_through.images().into_iter())
             .zip(from_kept_images)
@@ -183,51 +184,73 @@ impl LayerChecks {
 }
 
 impl FrameToCheck<'_> {
-    fn layers(&self) -> HashMap<u64, DrawnLayer> {
-        let mut layers = HashMap::new();
+    fn layers(&self) -> Vec<DrawnLayer> {
+        let mut layers = Vec::new();
         for (stretch, list) in self.stretches.iter().enumerate() {
             visit_layer_groups(list, Vector::new(0.0, 0.0), &mut |group, layer, _| {
                 let own_items = without_layer_groups(&group.items);
-                layers.insert(
-                    layer.key,
-                    DrawnLayer {
-                        layer,
-                        stretch,
-                        own_items,
-                    },
-                );
+                layers.push(DrawnLayer {
+                    layer,
+                    stretch,
+                    own_items,
+                });
             });
         }
         layers
     }
 
     fn name_of(&self, key: u64, stretch: usize) -> String {
-        (self.name_of_layer)(key).unwrap_or_else(|| format!("root, stretch {}", stretch + 1))
+        (self.name_of_layer)(key).unwrap_or_else(|| {
+            if self.is_later_part_of_the_root(key, stretch) {
+                format!("root, stretch {}", stretch + 1)
+            } else {
+                format!("of no view, with the key {key}")
+            }
+        })
+    }
+
+    fn is_later_part_of_the_root(&self, key: u64, stretch: usize) -> bool {
+        let first_group = self.stretches[stretch]
+            .items()
+            .iter()
+            .find_map(|item| match item {
+                DisplayItem::Group(group) => Some(group),
+                _ => None,
+            });
+        stretch > 0
+            && first_group
+                .and_then(|group| group.layer)
+                .is_some_and(|layer| layer.key == key)
     }
 
     fn topmost_layer_nearest_to_most_differing_pixels(&self, drawings: &[[Image; 2]]) -> String {
-        let mut counts: HashMap<Option<String>, usize> = HashMap::new();
-        for ((stretch, list), [straight_through, from_kept_images]) in
-            self.stretches.iter().enumerate().zip(drawings)
-        {
-            let mut places = Vec::new();
+        let mut layers = Vec::new();
+        for (stretch, (list, drawn)) in self.stretches.iter().zip(drawings).enumerate() {
+            let first_in_stretch = layers.len();
             visit_layer_groups(list, Vector::new(0.0, 0.0), &mut |_, layer, offset| {
-                places.push((layer.key, layer.covered.moved_by(offset)));
-            });
-            for at in places_differing(straight_through, from_kept_images, self.scale) {
-                let topmost = (places.iter().rev()).min_by(|(_, one), (_, other)| {
-                    distance_outside(*one, at).total_cmp(&distance_outside(*other, at))
+                layers.push(LayerDiffering {
+                    key: layer.key,
+                    stretch,
+                    place: layer.covered.moved_by(offset),
+                    pixels: 0,
                 });
-                let name = topmost.map(|(key, _)| self.name_of(*key, stretch));
-                *counts.entry(name).or_default() += 1;
+            });
+            let in_stretch = &mut layers[first_in_stretch..];
+            for at in points_differing(drawn, self.scale) {
+                let topmost = (in_stretch.iter_mut().rev()).min_by(|one, other| {
+                    distance_outside(one.place, at).total_cmp(&distance_outside(other.place, at))
+                });
+                if let Some(layer) = topmost {
+                    layer.pixels += 1;
+                }
             }
         }
-        (counts.into_iter())
-            .max_by_key(|(_, count)| *count)
-            .and_then(|(name, _)| name)
+        (layers.iter().rev())
+            .max_by_key(|layer| layer.pixels)
+            .filter(|layer| layer.pixels > 0)
             .map_or_else(
                 || "no layer".to_owned(),
-                |name| format!("the layer `{name}`"),
+                |layer| format!("the layer `{}`", self.name_of(layer.key, layer.stretch)),
             )
     }
 }
@@ -240,24 +263,23 @@ fn distance_outside(place: Rect, at: Point) -> f32 {
     across.hypot(down)
 }
 
-fn places_differing(
-    straight_through: &Image,
-    from_kept_images: &Image,
+fn points_differing(
+    [straight_through, from_kept_images]: &[Image; 2],
     scale: Scale,
 ) -> impl Iterator<Item = Point> {
-    let width = u32::from(straight_through.width().max(1));
-    let pixels = |image: &'_ Image| image.premultiplied_rgba().as_chunks::<4>().0.to_vec();
-    (0..)
-        .zip(pixels(straight_through))
-        .zip(pixels(from_kept_images))
-        .filter(|((_, one), other)| {
-            (one.iter().zip(other))
-                .any(|(one, other)| one.abs_diff(*other) > COUNTED_CHANNEL_DIFFERENCE)
-        })
-        .map(move |((index, _), _): ((u32, _), _)| {
-            let middle = |whole: u32| (pixels_from_whole_u32(whole) + 0.5) / scale.0;
-            Point::new(middle(index % width), middle(index / width))
-        })
+    let width = usize::from(straight_through.width().max(1));
+    places_of_pixels_differing(
+        straight_through.premultiplied_rgba(),
+        from_kept_images.premultiplied_rgba(),
+        DrawnOn::GraphicsCard,
+    )
+    .into_iter()
+    .map(move |pixel| {
+        let middle = |whole: usize| {
+            (pixels_from_whole_u32(u32::try_from(whole).unwrap_or(u32::MAX)) + 0.5) / scale.0
+        };
+        Point::new(middle(pixel % width), middle(pixel / width))
+    })
 }
 
 fn visit_layer_groups(
@@ -327,19 +349,4 @@ fn list_of(item: DisplayItem) -> DisplayList {
     let mut list = DisplayList::new();
     list.push(item);
     list
-}
-
-fn draw(renderer: &mut ProcessorRenderer, list: &DisplayList, size: Size, scale: Scale) -> Image {
-    let mut image = Image::blank(ImageSize {
-        width: whole_pixels_u16(whole_pixels_covering(size.width * scale.0)),
-        height: whole_pixels_u16(whole_pixels_covering(size.height * scale.0)),
-    });
-    let drawn = renderer.draw_frame(list, scale, &mut image);
-    assert!(
-        drawn.is_ok() || image.premultiplied_rgba().is_empty(),
-        "an image of {} by {} pixels must be drawable",
-        image.width(),
-        image.height()
-    );
-    image
 }
