@@ -139,7 +139,7 @@ const fn row_rect(y: f32) -> Rect {
 }
 
 #[test]
-fn a_list_sets_up_and_draws_only_the_rows_any_part_of_which_shows() {
+fn a_list_sets_up_and_draws_only_the_rows_that_show_or_lie_within_a_viewport_past_what_shows() {
     let mut app = started(240, rows_list);
 
     let frame = app.draw_frame(frame_at(0));
@@ -148,14 +148,10 @@ fn a_list_sets_up_and_draws_only_the_rows_any_part_of_which_shows() {
     row_fills(&frame.display_list, Point::new(0.0, 0.0), &mut fills);
     assert_eq!(
         fills,
-        vec![
-            row_rect(8.0),
-            row_rect(66.0),
-            row_rect(124.0),
-            row_rect(182.0),
-            row_rect(240.0),
-            row_rect(298.0)
+        [
+            8.0, 66.0, 124.0, 182.0, 240.0, 298.0, 356.0, 414.0, 472.0, 530.0, 588.0, 646.0
         ]
+        .map(row_rect)
     );
     assert_eq!(
         app.drawn_again(),
@@ -168,7 +164,13 @@ fn a_list_sets_up_and_draws_only_the_rows_any_part_of_which_shows() {
             "rows row 3",
             "rows row 4",
             "rows row 5",
-            "rows row 6"
+            "rows row 6",
+            "rows row 7",
+            "rows row 8",
+            "rows row 9",
+            "rows row 10",
+            "rows row 11",
+            "rows row 12"
         ]
     );
 }
@@ -216,24 +218,25 @@ fn a_list_lays_its_rows_out_at_the_row_height_gap_and_sides_of_the_sizes_it_is_g
     let finger_row = |y| Rect::new(Point::new(12.0, y), Size::new(236.0, 64.0));
     assert_eq!(
         fills,
-        vec![
-            finger_row(8.0),
-            finger_row(78.0),
-            finger_row(148.0),
-            finger_row(218.0),
-            finger_row(288.0)
+        [
+            8.0, 78.0, 148.0, 218.0, 288.0, 358.0, 428.0, 498.0, 568.0, 638.0
         ]
+        .map(finger_row)
     );
 }
 
 #[test]
-fn a_scroll_step_draws_only_the_row_coming_into_view() {
+fn a_scroll_step_draws_nothing_until_the_viewport_nears_the_end_of_the_rows_drawn() {
     assert_eq!(
         drawn_again_per_scroll_step(240),
         vec![
-            vec!["rows row 7".to_owned()],
-            vec!["rows row 8".to_owned()],
-            vec!["rows row 9".to_owned()]
+            Vec::new(),
+            Vec::new(),
+            vec![
+                "rows row 13".to_owned(),
+                "rows row 14".to_owned(),
+                "rows row 15".to_owned()
+            ]
         ]
     );
 }
@@ -243,9 +246,13 @@ fn rows_repeated_to_24_000_draw_the_same_views_again_per_scroll_step_as_240() {
     assert_eq!(
         drawn_again_per_scroll_step(24_000),
         vec![
-            vec!["rows row 7".to_owned()],
-            vec!["rows row 8".to_owned()],
-            vec!["rows row 9".to_owned()]
+            Vec::new(),
+            Vec::new(),
+            vec![
+                "rows row 13".to_owned(),
+                "rows row 14".to_owned(),
+                "rows row 15".to_owned()
+            ]
         ]
     );
 }
@@ -280,7 +287,7 @@ fn list_keeping_a_handle(values: &Values) -> View<Action> {
 fn a_row_s_handle_read_after_the_row_scrolled_away_panics_naming_the_list_and_the_row_s_key() {
     let mut app = started(240, list_keeping_a_handle);
     app.draw_frame(frame_at(0));
-    app.handle_event(at(10, wheel_lines_at(2.0, 100.0, 100.0)));
+    app.handle_event(at(10, wheel_lines_at(20.0, 100.0, 100.0)));
     app.draw_frame(frame_at(20));
     let kept = KEPT_ROW_DATA
         .with(Cell::get)

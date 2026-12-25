@@ -1,0 +1,40 @@
+# A scroll of a scroll view's content, here the panel's body, draws only the bands that newly show, one ahead at most in
+# a frame, and scrolling back draws nothing.
+controls panel
+host linux desktop
+app area 700 by 300
+
+refresh
+click button "Open Panel"
+wait 200 ms
+refresh
+expect kept images drawn again "panel page" piece 0, "panel page" piece 1, "page panel" piece 0, "scrolled content" piece 0 band 0
+expect no kept image drawn ahead
+scroll 60 pixels down at 500 200
+refresh
+expect kept images drawn again "scrolled content" piece 0 band 1
+expect no kept image drawn ahead
+expect nothing drawn again
+scroll 60 pixels down at 500 200
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+scroll 60 pixels down at 500 200
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+scroll 60 pixels down at 500 200
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+scroll 100 pixels up at 500 200
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+scroll 140 pixels up at 500 200
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+force frame
+expect no kept image drawn again
+expect no kept image drawn ahead

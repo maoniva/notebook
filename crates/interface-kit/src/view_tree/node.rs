@@ -42,6 +42,7 @@ mod pressing;
 mod reach;
 mod row_gestures;
 mod rows;
+mod rows_that_left;
 mod scroller_pull;
 mod scrolling_to_focus;
 pub use scroller_pull::ScrollerPull;
@@ -64,6 +65,7 @@ pub use overlays::OverlayWithFocus;
 use reach::NodeReach;
 pub use rows::NodeList;
 use rows::NodeRows;
+use rows_that_left::RowInLayer;
 use view_drawing::{ViewDrawing, draw_view};
 use views_held::ViewsHeld;
 
@@ -115,6 +117,7 @@ pub struct Node<A> {
     rows: Option<NodeRows<A>>,
     keyed: Option<KeyedParts<A>>,
     row_key: Option<u64>,
+    row_in_layer: Option<Box<RowInLayer>>,
     part: u64,
     hover_shown: Option<Reactive<bool>>,
     root_size: Option<Size>,
@@ -140,6 +143,7 @@ struct LastWalk {
     drawing_runs: u64,
     measured_size: Option<Size>,
     shown_area: Rect,
+    drawn_past_viewport: bool,
 }
 
 struct NodeValues {
@@ -304,6 +308,7 @@ impl<A: Clone + 'static> Node<A> {
             rows,
             keyed: view.keyed,
             row_key: None,
+            row_in_layer: None,
             part: 0,
             hover_shown: values.hover_shown,
             root_size: None,
@@ -384,7 +389,9 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     fn is_hidden(&self) -> bool {
-        self.is_hidden_until_its_row_is_hovered() || self.reach.is_out_of_reach()
+        self.last_walk.drawn_past_viewport
+            || self.is_hidden_until_its_row_is_hovered()
+            || self.reach.is_out_of_reach()
     }
 
     fn is_hidden_until_its_row_is_hovered(&self) -> bool {
@@ -396,8 +403,13 @@ impl<A: Clone + 'static> Node<A> {
         moved_from_place(point, self.drawn_place)
     }
 
-    /// Whether every leaf is at rest and no animated value a view keeps is moving.
+    /// Whether every leaf is at rest and no animated value a view keeps is moving, but for those in a list's rows drawn
+    /// past its viewport.
     pub fn is_still(&self) -> bool {
+        self.last_walk.drawn_past_viewport || self.holds_nothing_that_moves()
+    }
+
+    fn holds_nothing_that_moves(&self) -> bool {
         self.leaf.as_ref().is_none_or(|leaf| leaf.is_still())
             && self
                 .motion

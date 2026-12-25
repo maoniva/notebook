@@ -4,6 +4,7 @@
 
 mod colour;
 mod display_list;
+mod fingerprint;
 mod font_data;
 mod font_variation;
 mod frame_renderer;

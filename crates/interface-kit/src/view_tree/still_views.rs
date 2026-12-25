@@ -102,6 +102,7 @@ impl<A: Clone + 'static> StillViews<A> {
                 layer_drawn: origin,
                 shown: Rect::new(origin, self.area.size),
                 drawn: Rect::new(origin, self.area.size),
+                drawn_without_extents: Rect::new(origin, self.area.size),
                 in_sight: Rect::new(origin, self.area.size),
                 scale: self.area.scale.0,
                 host_state: HostStateSeen::default(),

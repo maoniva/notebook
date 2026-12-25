@@ -1228,8 +1228,8 @@ What moves a count between runs, as each trap was looked for:
   inside `realloc`. Seven runs of every script there spread `opening-the-info-sidebar` by 1.4% and the interactions
   but these two by at most 0.17%. The job counted `closing-the-info-sidebar` from 12,017,456 to 12,459,491 in three
   runs of the same code, 3.7%, most likely for the same reason. The baselines of both are therefore the highest counts
-  seen and not the middle ones, and a growth of up to about 5% can pass unseen until the list takes its room at once
-  (#884).
+  seen and not the middle ones, and a growth of up to about 5% can pass unseen until they come down. The list
+  takes its room at once since #877, and they come down once runs of the job count steadily (#884).
 - **The wall clock.** The test host's time is the script's and the app reads no clock of its own. The storage thread
   checkpoints its write-ahead log after 50 ms idle by the wall clock, which can fall in a counted step under
   Valgrind's slowdown; in sixteen runs of `scrolling-the-notebook-view` at once, `checkpoint_past` ran in no counted

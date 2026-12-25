@@ -1,8 +1,8 @@
 # On the iPhone the slot of the platform's selection views follows the text field that has the text input, and each
 # stretch of the frame that it makes is drawn by one renderer with one table of kept images. On the overlay page the list
 # "Rows", whose content is a layer, comes after the page's field and before the overlay, so it lies over the selection
-# views while the page's field has the input, and under them while the overlay's field has it. Its kept image is good on
-# either side: only the root's own images are drawn again, whose parts the slot cuts anew.
+# views while the page's field has the input, and under them while the overlay's field has it. Its bands are good on either
+# side: only the root's own images are drawn again, whose parts the slot cuts anew.
 #
 # The app area is as tall as the page, so that the root is kept whole and not as bands.
 #
@@ -12,7 +12,7 @@ host ios
 app area 400 by 346
 
 refresh
-expect kept images drawn again "overlay page" piece 0, "scrolled content" piece 0, "overlay page" piece 1
+expect kept images drawn again "overlay page" piece 0, "scrolled content" piece 0 band 0, "scrolled content" piece 0 band 1, "overlay page" piece 1
 
 # With no slot yet the list lies in the only stretch. A tap on the page's field brings a slot before it, so the list lies
 # in the second stretch, before that stretch's piece 1.
