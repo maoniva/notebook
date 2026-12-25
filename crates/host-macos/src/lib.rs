@@ -78,6 +78,8 @@ pub use pasteboard::Pasteboard;
 pub use screen_region::{ScreenRegion, WINDOW_REGION_VARIABLE};
 pub use scroll_passing::{AcrossAxisGestures, AppKitScroll};
 pub use scroller_motion::{ScrollEventPhase, ScrollerMotionTracker};
+#[cfg(target_os = "macos")]
+pub use system_spell_checker::SystemSpellChecker;
 pub use text_commands::{standard_selector, text_command_for_selector};
 #[cfg(target_os = "macos")]
 pub use trackpad_haptics::TrackpadHaptics;
