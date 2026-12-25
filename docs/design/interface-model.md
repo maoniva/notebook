@@ -301,6 +301,7 @@ does, so the toolbar's own Select All keeps it shown.
 | `NewNote` | "new note" | Reads `NotebookEnd`, then `WholeNote` of the newest note when its loaded part is blank. Goes to the newest note when it is blank, or makes an `Alone` edit of `AddNote`, an undo step of its own (#692); a caret in its first block, and hides the toolbar; asks `JumpToNoteView`, `Reveal` of the caret, `TellTextInput` and `RaiseKeyboard`, so that typing goes into the note at once. The notes sidebar's New Note button names it too. |
 | `Cancel` | "cancel" | Puts the dragged list item back. With no list item dragged, hides the toolbar and keeps the selection, and is taken only when the toolbar showed (#99). |
 | `ChangeTextSize(change)` | "larger text size" and so on | Gives a `SettingChange` of `text_size`: of the current notebook's value when it holds one and of the library's otherwise, one pixel larger or smaller within 10 to 32, or cleared for the default; makes the selection's caret goal none. |
+| `ToggleCheckSpelling`, `ToggleCorrectSpelling` | "check spelling", "correct spelling" | Gives a `SettingChange` of the library's `check_spelling` or `correct_spelling` to the other of on and off (`docs/design/spelling.md`, "The two switches"). No key names them: the menu bar's Spelling submenu does, wherever the keyboard's focus is. |
 | `ShowEditMenu` | "show edit menu" | Hides the toolbar and asks `ShowEditMenu`. It is the toolbar's more menu item, named so that the toolbar names it like any control; today the menu's button sends `AppNews::EditMenuAsked`. |
 
 After every action, named or not, that moved the selection from one note into another with no edit but making a
@@ -434,7 +435,7 @@ view and the layouts, and changes nothing but its own gestures' state. It hands 
 |---|---|
 | A key | `NamedByKey` of the named action `action_for_key` finds under the host's key conventions, or nothing, and the key goes on to the platform |
 | A text command | `NamedByKey` of the named action `action_for_text_command` finds, or nothing |
-| A choice of a menu bar item | `NamedByKey` of the named action the item names, or nothing where that action's key is ignored; while a dialog is open or a text field has the focus, an item of the menu bar's Edit menu is taken as its key instead |
+| A choice of a menu bar item | `NamedByKey` of the named action the item names, or nothing where that action's key is ignored; while a dialog is open or a text field has the focus, an item of the menu bar's Edit menu outside its Spelling submenu is taken as its key instead |
 | `replace_range(range, text)` | `Type { over, text }`, with the range turned into text positions through `InputText` |
 | `replace_range_as_own_step(range, text)`, from #716 on | `MakeReplacements`, its range turned the same way, or `Type` where `docs/design/spelling.md`, "The iPhone", says so |
 | `set_composing(composition)` | `Compose`, its range turned the same way |

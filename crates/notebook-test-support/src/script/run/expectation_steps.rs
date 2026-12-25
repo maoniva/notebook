@@ -115,6 +115,7 @@ const fn menu_bar_step_is_expectation(step: &MenuBarStep) -> bool {
         MenuBarStep::ExpectMenu(_)
         | MenuBarStep::ExpectApplicationMenu(_)
         | MenuBarStep::ExpectItems { .. }
+        | MenuBarStep::ExpectItemsChecked { .. }
         | MenuBarStep::ExpectAskedFor(_) => true,
         MenuBarStep::Choose(_) => false,
     }

@@ -62,13 +62,21 @@ impl Spelling {
 }
 
 impl NotebookShell {
-    fn checks_spelling(&self) -> bool {
+    fn has_spell_checker(&self) -> bool {
         self.host_state
             .as_ref()
             .is_some_and(|state| state.abilities.spell_checker != SpellChecker::None)
     }
 
-    pub(super) fn suggests_spellings(&self) -> bool {
+    fn checks_spelling(&self) -> bool {
+        self.has_spell_checker()
+            && self
+                .settings
+                .spelling_in_effect()
+                .is_some_and(|spelling| spelling.check_spelling)
+    }
+
+    pub(super) fn checker_finds_and_replaces(&self) -> bool {
         self.host_state
             .as_ref()
             .is_some_and(|state| state.abilities.spell_checker == SpellChecker::FindsAndReplaces)
@@ -116,11 +124,22 @@ impl NotebookShell {
         self.wakes.spelling_pause = None;
     }
 
+    pub(super) fn forget_misspelled_words(&mut self) {
+        self.spelling.kept.clear();
+        self.spelling.unanswered.clear();
+        self.spelling.text_changed_at.clear();
+        self.wakes.spelling_pause = None;
+        self.forget_spelling_menu();
+    }
+
     pub(super) fn ask_about_spelling_near_viewport(&mut self) {
-        if !std::mem::take(&mut self.spelling.frame_advanced) || !self.checks_spelling() {
+        if !std::mem::take(&mut self.spelling.frame_advanced) || !self.has_spell_checker() {
             return;
         }
         self.let_go_of_words_not_loaded();
+        if !self.checks_spelling() {
+            return;
+        }
         let now = self.frame_time;
         self.spelling
             .text_changed_at

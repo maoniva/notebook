@@ -53,7 +53,7 @@ enum SpellingMenuStage {
 
 impl NotebookShell {
     pub(super) fn underlined_word_at(&self, point: Point) -> Option<RightClickedWord> {
-        if !self.suggests_spellings() {
+        if !self.checker_finds_and_replaces() {
             return None;
         }
         let placing = self.placing_caret()?;

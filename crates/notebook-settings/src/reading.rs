@@ -1,19 +1,25 @@
 use notebook_model::{DatePattern, SettingValue};
 
 use crate::declared::{Setting, SettingDefault, SettingRange};
+use crate::settings_platform::SettingsDeviceFacts;
 
-fn default_value(setting: &Setting, body_text_size: u16) -> SettingValue {
+fn default_value(setting: &Setting, device_facts: &SettingsDeviceFacts) -> SettingValue {
     match setting.default {
         SettingDefault::Number(number) => SettingValue::Number(number),
         SettingDefault::Text(text) => SettingValue::Text(text.to_owned()),
-        SettingDefault::BodyTextSize => SettingValue::Number(i64::from(body_text_size)),
+        SettingDefault::BodyTextSize => {
+            SettingValue::Number(i64::from(device_facts.body_text_size))
+        }
+        SettingDefault::ReplacesMisspelledWords => {
+            SettingValue::Number(i64::from(device_facts.replaces_misspelled_words))
+        }
     }
 }
 
 pub fn read_into_range(
     setting: &Setting,
     stored: Option<&SettingValue>,
-    body_text_size: u16,
+    device_facts: &SettingsDeviceFacts,
 ) -> SettingValue {
     let read = match (setting.range, stored) {
         (SettingRange::Named(names), Some(SettingValue::Text(text)))
@@ -37,7 +43,7 @@ pub fn read_into_range(
         }
         _ => None,
     };
-    read.unwrap_or_else(|| default_value(setting, body_text_size))
+    read.unwrap_or_else(|| default_value(setting, device_facts))
 }
 
 pub fn date_pattern_in_range(pattern: &str) -> DatePattern {
