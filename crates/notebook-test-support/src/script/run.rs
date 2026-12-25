@@ -57,7 +57,6 @@ mod selection_checks;
 mod setting_checks;
 mod sidebar_checks;
 mod sync_checks;
-pub(in crate::script) mod system_font_stand_in;
 mod taking;
 mod toolbar_checks;
 mod touch_checks;

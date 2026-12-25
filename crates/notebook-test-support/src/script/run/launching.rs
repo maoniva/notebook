@@ -16,7 +16,7 @@ use notebook_store::{Save, ViewportAnchorToSave};
 
 use crate::generated_library::write_library_file;
 use crate::script::recorded_storage::RecordedStorage;
-use crate::script::run::system_font_stand_in::{place_stand_in, stand_in_files};
+use crate::script::scene::system_font_stand_in::{place_stand_in, stand_in_files};
 use crate::script::scene::{
     BlocksLaidOutInAFrame, DefaultTextSize, SidebarsAtFirstLaunch, SystemFont,
 };

@@ -18,6 +18,7 @@ mod launch_conditions;
 mod library;
 mod settings;
 mod steps_ahead;
+pub(in crate::script) mod system_font_stand_in;
 
 use device_places::{DevicePlace, check_device_places};
 use devices::read_devices;
