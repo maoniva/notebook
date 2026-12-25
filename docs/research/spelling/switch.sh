@@ -27,28 +27,28 @@ for e in json.load(sys.stdin):
   bash "$scenarios/hid.sh" "tap:$place"
   sleep 2
 }
-checks_spelling() {
+check_spelling_state() {
   value="$(xcrun simctl spawn "$SCENARIO_UDID" defaults read com.apple.keyboard.preferences \
     KeyboardCheckSpelling 2>/dev/null)"
   [ "${value:-1}" = 1 ] && echo on || echo off
 }
-toggle() {
-  [ "$(checks_spelling)" = "$1" ] && return
+set_check_spelling() {
+  [ "$(check_spelling_state)" = "$1" ] && return
   xcrun simctl terminate "$SCENARIO_UDID" com.apple.Preferences 2>/dev/null
   xcrun simctl launch "$SCENARIO_UDID" com.apple.Preferences >/dev/null
   sleep 3
   row General && row Keyboard && row "Check Spelling" || return 1
   xcrun simctl io "$SCENARIO_UDID" screenshot "$SCENARIO_RESULTS/settings-$1.png" >/dev/null 2>&1
-  [ "$(checks_spelling)" = "$1" ] || { echo "Check Spelling is not $1"; return 1; }
+  [ "$(check_spelling_state)" = "$1" ] || { echo "Check Spelling is not $1"; return 1; }
 }
 idb connect "$SCENARIO_UDID" >/dev/null
 bash "$scenarios/scenario.sh" install "$1"
-trap 'toggle on; bash "$scenarios/scenario.sh" uninstall' EXIT
+trap 'set_check_spelling on; bash "$scenarios/scenario.sh" uninstall' EXIT
 before="$(state)"
-toggle off || exit 1
+set_check_spelling off || exit 1
 diff <(echo "$before") <(state)
 export SIMCTL_CHILD_NOTEBOOK_TRY_CORRECT=no
 SCENARIO_MODES="ref app" bash "$scenarios/run-scenario.sh" switch-off at:20:tap sleep:2 at:142:tap sleep:2 shot:one-tap \
   select:221 "soft: recieve " sleep:2 shot:typed
-toggle on
+set_check_spelling on
 diff <(echo "$before") <(state)

@@ -38,9 +38,10 @@ No record is contradicted.
 
 ## The host contract
 
-`host-contract` gains one ability, one preference and five services. They are host services like the clipboard's: each
-request is a `HostRequest::Service { id, service }` and gets exactly one `HostEventKind::ServiceReply { id, result }`,
-later and never from inside the call that drained it.
+`host-contract` gains one ability, one preference and five services, below. It also gains a submenu and a check mark in
+the menu bar ("The two switches", #715) and one call of the text input document ("The iPhone", #716). The services are
+like the clipboard's: each request is a `HostRequest::Service { id, service }` and gets exactly one
+`HostEventKind::ServiceReply { id, result }`, later and never from inside the call that drained it.
 
 ```
 HostAbilities::spell_checker: SpellChecker
@@ -54,7 +55,7 @@ ServiceRequest::FindMisspelledWords { text: String }
     -> ServiceResult::MisspelledWordsFound(Vec<Range<usize>>)
 ServiceRequest::SuggestSpellings { text: String, word: Range<usize> }
     -> ServiceResult::SpellingsSuggested(Vec<String>)
-ServiceRequest::ReplaceTyped { text: String, typed: Range<usize>, with_corrected_words: bool }
+ServiceRequest::ReplaceTyped { text: String, replaceable: Range<usize>, with_corrected_words: bool }
     -> ServiceResult::TypedReplaced(Vec<PlatformReplacement>)
 ServiceRequest::LearnSpelling { word: String }
     -> ServiceResult::SpellingLearned
@@ -157,10 +158,11 @@ drops the answer. `Failed` opens the menu with "No Suggestions".
 
 - **A suggestion** replaces the word by the action below, and is an undo step of its own.
 - **Learn Spelling and Ignore Spelling** send the word as it is written. The app takes the underline from every kept
-  word with the same text at once. When the reply comes it marks every kept answer as old and forgets the requests to
-  find words sent before it, whose answers are then dropped, so the blocks near the viewport are due; the old underlines
-  stay until the new answers come, so nothing flashes. An ignored word is ignored in every notebook until the app
-  closes.
+  word with the same text at once, marks every kept answer as old, and forgets the unanswered requests to find words,
+  whose answers are then dropped. The blocks near the viewport are therefore due, and their other underlines stay until
+  the new answers come, so nothing flashes. A host carries out requests in the order they were sent, so every answer
+  asked for after the choice knows of it, and nothing waits for the reply. An ignored word is ignored in every notebook
+  until the app closes.
 - A word learned or forgotten in another app shows once a block is next asked about.
 - **Anywhere else**, also on a misspelled word that is not underlined, a right-click shows the toolbar as
   `docs/design/toolbar.md` says.
@@ -177,44 +179,64 @@ A platform replacement is what the platform puts in place of text just typed. "C
 transcription (`GLOSSARY.md`).
 
 - **On the iPhone** the keyboard makes them, through the text input document ("The iPhone").
-- **With `FindsAndReplaces`** the app asks. When text input adds a space, a line break, a quote or a closing mark such
-  as `)`, the shell sends `ReplaceTyped` with the block's text and a stretch of it, `typed`, that ends at the caret. A
-  line break asks about the block it ended.
+- **With `FindsAndReplaces`** the app asks. When text input adds a space, a line break, a quote or a closing
+  bracket (`)`, `]`, `}`), the shell sends `ReplaceTyped` with the block's text and `replaceable`, a stretch of it that
+  ends at the caret. A line break asks about the block it ended, with that block's typed stretch as it was before the
+  break. Other marks ask nothing until the space after them, since the `.` of `a.com` ends no word.
 
-**Only text just typed.** The shell keeps the **typed stretch**: the text that text input has put in one block, in one
-piece, ending at the caret. Backspace at its end shortens it. It starts again, empty, when the caret moves by anything
-but typing, and at a paste, an Undo, a Redo, any other action that changes the text, a line break, or a remote change to
-the block. A platform replacement does not empty it: the stretch then holds the new text in place of the old, so that a
-second space after a corrected word still makes a full stop. `typed` starts at the later of two places: the start of the
-typed stretch, and the start of the last run of characters other than spaces.
+**Only text just typed.** Every replacement, of any kind, lies wholly in `replaceable`. The host gives no other, and the
+app drops one that does not. The host still reads the whole text: to tell the language, to find where words start, and
+to give a quote its direction.
 
-- In a paragraph just typed, `typed` holds the word that just ended, a quote, or the hyphens of a dash, and both spaces
-  after it when a second one was typed.
-- With the caret put after an old or a pasted "recieve", a space makes `typed` the space alone, and the word stays.
-- The host replaces a word only if all of it lies in `typed`, and finds the words in the whole text. With "eve " typed
-  after an old "reci", the word "recieve" starts before `typed` and stays.
-- What comes before `typed` is still read: a quote's direction and a full stop for two spaces depend on it.
+The shell keeps the **typed stretch**: the text that text input has put in one block, in one piece, ending at the caret.
+Backspace at its end shortens it. It starts again, empty, when the caret moves by anything but typing, and at a paste,
+an Undo, a Redo, any other action that changes the text, a line break, or a remote change to the block. A platform
+replacement does not empty it: the stretch then holds the new text in place of the old. `replaceable` starts at the
+later of two places: the start of the typed stretch, and the start of the last run of characters other than spaces.
+
+- In a block just typed, `replaceable` holds the word that just ended, a quote, or the hyphens of a dash, and both
+  spaces after it when a second one was typed.
+- With the caret put after an old or a pasted "recieve", a space makes `replaceable` that space alone, and the word
+  stays.
+- With "eve " typed after an old "reci", the word "recieve" starts before `replaceable` and stays.
+- An old or a pasted `"` or `--` earlier in the block stays, though `checkString:` over the block returns it.
+- **Two spaces** become a full stop only when both lie in `replaceable`. With the caret put after an old "word ", one
+  more space changes nothing, since the first is not text just typed. After a corrected word they do, as the typed
+  stretch goes on over it.
 
 **An apostrophe does not end a word.** `'` or `’` after a letter asks for the smart quote alone. The app sets
 `with_corrected_words` to false in that request, and the host gives only replacements of the apostrophe itself. "doesn'"
 is not taken for a finished word. The rest waits for the character that ends it.
 
-The app takes the answer if the block's text still starts with the sent text up to the end of `typed`, so typing on
-after it loses nothing, and drops it otherwise. It asks nothing while a composition is open.
+**Taking an answer.** For each unanswered request the shell keeps where its `replaceable` lies in the block now, and
+moves that with each platform replacement made before it. So "recieve teh " typed faster than the checker answers gets
+both words corrected.
 
-**How one becomes an edit.** One action, `ReplaceText { replacements, caret }`, serves a suggestion and a platform
-replacement. It takes a list, each with its own range and text, and makes one edit of them all that:
+- It takes the answer if the block still holds the same text there, and moves the answer's ranges along with it. Typing
+  on, a line break or a move of the caret loses nothing.
+- An Undo, a Redo, a paste, any other action that changes the block's text or a remote change to it forgets the block's
+  unanswered requests.
+- An answer whose `replaceable` was itself changed is dropped. Two spaces typed before the word's own answer has come
+  can therefore stay two spaces.
+- The app asks nothing while a composition is open, and drops an answer that comes during one, so none interrupts it.
 
-- gives each new text the formats of the first character it replaces. Text typed over a word takes the typing's formats
-  instead, which is a row in `docs/not-yet.md`, so this is not `Action::Type`;
+**How one becomes an edit.** One action, `MakeReplacements { replacements, caret, made_by_platform }`, serves a
+suggestion and a platform replacement. It takes a list, each with its own range and text, and makes one edit of them all
+that:
+
+- gives each new text the formats of the first character it replaces, so no range is empty and no text holds a line
+  break. Text typed over a word takes the typing's formats instead, which is a row in `docs/not-yet.md`, so this is not
+  `Action::Type`;
 - puts the caret as `caret` says: `KeptInText`, where it was in the text around the replacements, so typing goes on, or
-  `AfterNewText`, for a word that was selected;
-- is an undo step of its own: it ends the open step before and after. All replacements of one answer are one step.
+  `AfterNewText`, for a word that was selected, which also hides the toolbar and asks `Reveal` as `Type` does;
+- is an undo step of its own: it ends the open step before and after. All replacements of one answer are one step;
+- asks `TellTextInput`, but for `made_by_platform`, which is true only on the iPhone ("The iPhone"): there the platform
+  knows of the change, as with `Type`.
 
 **Undone, a replacement stays undone**, with nothing kept for it. Undo empties the typed stretch, so what it gave back
-lies before every later `typed`. Type `"`, which becomes `“`; Undo; type "hello" and a space: `typed` is "hello " and
-the straight quote stays. After Undo of a corrected word, a space typed again after it asks about the space alone. A
-word deleted and typed anew is new text, and is asked about.
+lies before every later `replaceable`, where nothing is replaced. Type `"`, which becomes `“`; Undo; type "hello" and a
+space: `replaceable` is "hello " and the straight quote stays. After Undo of a corrected word, a space typed again after
+it asks about that space alone, and changes nothing. A word deleted and typed anew is new text, and is asked about.
 
 **A list comes first.** The marker typed at a block's start makes its list, as the polish spec (#684) built it, in the
 same action as its space, before the shell looks at what ended. That empties the typed stretch and asks nothing, so "- "
@@ -227,18 +249,26 @@ never becomes a dash.
 | Text replacement, quotes, dashes | `checkString:` over the block, with the types whose switches are on | each one's switch is on |
 | A corrected word | `correctionForWordRange:` | `with_corrected_words` is true |
 | "i", and a capital at a sentence's start | the host, by the rule below | the switch for capitals is on |
-| A full stop for two spaces | the host: a letter, a digit or a closing mark, then two spaces | its switch is on |
+| A full stop for two spaces | the host: a letter, a digit, a closing quote or a closing bracket, then two spaces | its switch is on |
 
 - The checker does not follow these switches itself, but for the capital in what it corrects, and gives no capital for
   a word spelled right and no full stop. So the host picks the types and makes those two, by pure functions in
   `host-shared` that Linux tests.
-- **The capital.** The host looks at the whole run between spaces, and leaves it alone unless it is lowercase letters,
-  with apostrophes and hyphens between them, and quotes, brackets and closing marks at its ends. So `https://a.com`,
-  `joe@a.com`, `a.com`, `foo_bar`, "iPhone" and "i.e." stay as typed. Such a run gets a capital when it starts the
-  block, or follows a run that ends in `.`, `!` or `?`. A run with another full stop inside, as "e.g.", or of one letter
-  and a full stop ends no sentence. The word "i" gets one anywhere. After "etc." the capital is wrong, and one Undo
-  takes it back.
-- Where two fall on the same word, a text replacement wins over a corrected word, and the capital goes over either.
+- **The capital.** The host looks at each whole run between spaces, as the other replacements leave it, and leaves it
+  alone unless it is lowercase letters, with apostrophes and hyphens between them, and with opening marks before them
+  and closing marks after them. So `https://a.com`, `joe@a.com`, `a.com`, `foo_bar`, "iPhone" and "i.e." stay as typed.
+  - Opening marks are `(`, `[`, `{` and quotes. Closing marks are `.`, `,`, `:`, `;`, `!`, `?`, `)`, `]`, `}`, `…` and
+    quotes.
+  - Such a run gets a capital when it starts the block, or follows a run that ends a sentence: one that ends in `.`, `!`
+    or `?`, once closing quotes and brackets after it are taken off, as in `.”` or `.)`. A run with another full stop
+    inside, as "e.g.", or of one letter and a full stop ends none.
+  - "i", "i'm", "i'll", "i've" and "i'd" get one anywhere, but only in English text, since "i" is a word of other
+    languages. The function is told whether the text is English. #714 tries whether `checkString:` tells the language it
+    found, and leaves this rule out, as a row in `docs/not-yet.md`, if it does not.
+  - After "etc." or "vs." the capital is wrong, and one Undo takes it back.
+- Where two fall on the same word, a text replacement wins over a corrected word. The capital goes over a corrected word
+  and never over a text replacement, which the person wrote as they want it: "eml" for `joe@a.com` stays so at a block's
+  start.
 - The host never sends `recordResponse:` or any other call that teaches the checker, except for Learn Spelling.
 
 ## The two switches
@@ -251,7 +281,8 @@ never becomes a dash.
 - They are settings of `docs/design/settings.md`, held by the library's device values and with no row in the settings
   pane. A default that comes from the host is what `text_size` has, so a switch a person never chose goes on following
   System Settings, and one they chose follows it no more.
-- **`check_spelling`** at 0 forgets every kept word at once and asks nothing. At 1 the blocks near the viewport are due.
+- **`check_spelling`** at 0 forgets every kept word and every unanswered request to find words at once, and asks
+  nothing. At 1 the blocks near the viewport are due.
 - **A notebook holds no value of either**, as of `appearance_mode`: they say how this device behaves, not how a notebook
   looks. #715 adds both to the table in `docs/design/settings.md` and to its sentence on what a notebook may hold.
 - **`correct_spelling`** is what the app sends as `with_corrected_words` in `ReplaceTyped`, and governs corrected words
@@ -268,10 +299,17 @@ never becomes a dash.
   A choice arrives as `replaceRange:withText:` over the selected word.
 - **A choice as an undo step.** `replace_range` does not make it one: it takes a replacement of exactly the selection
   for typing over it, and what is typed next joins it. So #716 adds a call to `TextInputDocument`,
-  `replace_by_platform(range, text)`. The iOS host makes it for `replaceRange:withText:` with text, and goes on calling
-  `replace_range` for `insertText:`. The app answers it with `ReplaceText` and `AfterNewText`, so a choice and a word
-  the keyboard corrected are each a step of their own and keep the word's formats, as on the Mac. While a composition is
-  open it does what `replace_range` does.
+  `replace_range_as_own_step(range, text)`. The iOS host makes it for `replaceRange:withText:`, and goes on calling
+  `replace_range` for `insertText:`. A choice and a word the keyboard corrected are then each a step of their own and
+  keep the word's formats, as on the Mac.
+  - The shell answers it with `MakeReplacements`, `AfterNewText` and `made_by_platform`. It does what `replace_range`
+    does instead for an empty range, a range across blocks, empty text, text with a line break, and while a composition
+    is open.
+  - Its default calls `replace_range`, which is right for a document with no undo steps, such as a text field's. The
+    documents that pass calls on, `LeafDocument` and the two of `notebook-app`, pass this one on too.
+- **Notes that change with #716**: the document's calls and the table of platform calls in
+  `docs/design/host-contract.md`, and `Type` and the table of inputs in `docs/design/interface-model.md`. Both name the
+  new call already.
 - **The underline and the menu can disagree.** The underline follows `UITextChecker` and the two rules for languages and
   addresses under "What each host does". The menu is iOS's own judgement. An underlined word may offer nothing, and a
   word with no underline may offer something. #716 tries words of a second language, addresses and a word with no
@@ -283,8 +321,8 @@ never becomes a dash.
   `None`.
 - **The Check Spelling switch cannot be read**, so the underlines come whatever it says. The iPhone has no switch of
   Notebook's own, by the spec. #716 adds the row to `docs/not-yet.md`.
-- **The words the keyboard corrects** go on as now. The change rule under "Where misspelled words are kept" takes the
-  underline off a word the keyboard replaces.
+- **The words the keyboard corrects** come through the new call too, with no request of the app's. The change rule
+  under "Where misspelled words are kept" takes the underline off a word the keyboard replaces.
 
 ## What each host does
 
@@ -300,8 +338,8 @@ never becomes a dash.
   frame has 16. Each Apple host runs its checker on one serial queue, and hands each answer to the main thread, where it
   becomes a `ServiceReply`. The Mac's checker gave the same answers off the main thread in 1,000 tries, though Apple's
   documentation does not promise it (`docs/open-questions/0024-the-macs-spell-checker-off-the-main-thread.md`).
-  `requestCheckingOfString:` answers on a thread of its own, in no promised order; the app matches answers by
-  `RequestId` and text, so none is needed.
+  `requestCheckingOfString:` is called in the order asked, after any word learned or ignored before it, and answers on a
+  thread of its own, in no promised order; the app matches answers by `RequestId` and text, so none is needed.
 - **The checker starts at the first request**, never on the launch path (`docs/architecture.md`).
 - **iOS and languages.** `UITextChecker` has to be told a language. The host marks a word only if every one of the
   person's preferred languages that the checker has finds it misspelled, so a person who writes in two languages sees
@@ -335,12 +373,13 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
 | `expect misspelled words underlined "<word>" at <x>,<y> width <w>, ...` | The rows of dots the frame drew, as literals |
 | `expect spelling learned "<word>"` | What the test host's checker was taught |
 | `platform replacement <kind> on`, `off` | The host's switch for one kind: `corrected words`, `text replacements`, `quotes`, `dashes`, `capitals`, `full stops` |
-| `platform suggests "<text>" for the selection` | A choice in iOS's menu: `replace_by_platform` over the selected word (#716) |
+| `platform suggests "<text>" for the selection` | A choice in iOS's menu: `replace_range_as_own_step` over the selected word (#716) |
 
 - The carrying over of kept words is tested through scripts that type, undo and sync before, in and after a word.
 - #712's scripts edit inside an underlined word, undo it, and see the underline come back after the pause.
-- #714's scripts type a space after an old and after a pasted misspelled word, undo a smart quote and type on, and start
-  blocks with an address and with "iPhone".
+- #714's scripts type a space after an old and after a pasted misspelled word, undo a smart quote and type on, type
+  a word after an old straight quote, type one space after an old space, type two misspelled words while answers are
+  held, start a composition while one is held, and start blocks with an address and with "iPhone".
 - #716 has a scenario in `tools/ios-scenarios/` that taps an underlined word, chooses in iOS's menu, types a space, and
   undoes each by itself.
 - `host-shared`'s capital and full stop are tested in its own test program against literal texts.
@@ -355,6 +394,7 @@ Each row comes with the ticket that leaves the thing out:
 |---|---|
 | Following iOS's Check Spelling switch, which an app cannot read | #716 |
 | Suggestions at the first tap on a word just typed, where iOS shows them at the second | #716 |
+| A capital for "i" in English text, if the checker does not tell the language it found | #714 |
 | A checker on Linux | #717 |
 | Checking the search field, dialogs and the settings pane's field | #717 |
 

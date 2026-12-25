@@ -400,6 +400,8 @@ block's start, so text with no spaces never reaches the end a step has after ten
 piece with the space before its word goes whole into the new step. Text with a line break makes `EndUndoStep` first, as
 Return does. A range that is neither the selection nor, for a deletion, beside the caret is a replacement the platform
 makes in text already typed, such as a corrected word: an undo step of its own, with `EndUndoStep` before and after it.
+From #716 on, iOS's come by `replace_range_as_own_step` and turn into `MakeReplacements` instead
+(`docs/design/spelling.md`).
 An edit that is refused ends no step. Undoing the edit, or a composition over text already typed, puts back the
 selection from before the platform asked, not `over`. With a composition open: when `over` covers it, the composition is
 let go of and the text goes in with `EndUndoStep` before and after it, and `JoinLatestUndoSteps` after when the
@@ -432,6 +434,7 @@ view and the layouts, and changes nothing but its own gestures' state. It hands 
 | A text command | `NamedByKey` of the named action `action_for_text_command` finds, or nothing |
 | A choice of a menu bar item | `NamedByKey` of the named action the item names, or nothing where that action's key is ignored; while a dialog is open or a text field has the focus, an item of the menu bar's Edit menu is taken as its key instead |
 | `replace_range(range, text)` | `Type { over, text }`, with the range turned into text positions through `InputText` |
+| `replace_range_as_own_step(range, text)`, from #716 on | `MakeReplacements`, its range turned the same way, or `Type` where `docs/design/spelling.md`, "The iPhone", says so |
 | `set_composing(composition)` | `Compose`, its range turned the same way |
 | `end_composing()` | `EndComposing` |
 | `set_selection(selection)` | `SelectFromPlatform`, turned the same way |

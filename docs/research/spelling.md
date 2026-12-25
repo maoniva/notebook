@@ -119,16 +119,16 @@ off. A switch was changed by naming it on the program's command line, which reac
 - 1,000 corrected words asked on a queue off the main thread, while the main thread checked blocks, all gave the answers
   the main thread had given.
 
-### Which typing substitutions it returns
+### Which platform replacements it returns
 
-| Substitution | What gives it | Whether the checker follows the switch |
+| Platform replacement | What gives it | Whether the checker follows the switch |
 |---|---|---|
 | Smart quotes, `"` and `'` | `checkString:` with the type for quotes, each quote by the text before it | No: they come with the switch off |
 | Dashes, `--` and `---` to `—`, and `...` to `…` | The type for dashes | No |
 | The person's text replacements | The type for replacements. The one the owner has was found; it was counted and not printed | The switch stayed on in every run, so not seen |
 | A corrected word | `correctionForWordRange:` | No |
-| "dont" to "don’t" | The type for corrections, which gave nothing for "teh" and "recieve" | No |
-| "i" to "I", and "dont" to "Don’t" at a sentence's start | The type for corrections | Yes, the one for capitals |
+| "dont" to "don’t" | `NSTextCheckingTypeCorrection`, which gave nothing for "teh" and "recieve" | No |
+| "i" to "I", and "dont" to "Don’t" at a sentence's start | `NSTextCheckingTypeCorrection` | Yes, the one for capitals |
 | A capital for any other word at a sentence's start | Nothing: "hello. world " came back unchanged with every type | |
 | A full stop for two spaces | Nothing | |
 
@@ -137,7 +137,7 @@ off. A switch was changed by naming it on the program's command line, which reac
 
 ### Which settings it reports
 
-- `NSSpellChecker` reports six switches of System Settings: text replacement, spelling correction, quotes, dashes,
+- `NSSpellChecker` reports six switches of System Settings: text replacements, corrected words, quotes, dashes,
   capitals and the full stop. Each but text replacement followed the switch named on the command line; that one stayed
   on.
 - **There is none for checking while typing.** The class has no such property. A new `NSTextView` starts with it off,

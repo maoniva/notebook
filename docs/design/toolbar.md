@@ -177,8 +177,10 @@ The owner's rule (spec #87, ticket #99):
 - A click that only places the caret shows nothing, and hides a toolbar that showed.
 - A right-click shows it, on the notebook view and not on a view over it, such as the toolbar's own bar or a sidebar
   (`docs/design/components.md`). Outside the selection it first puts the caret where it was clicked; inside a
-  selection that holds characters it keeps the selection. From #713 on, a right-click on an underlined misspelled word
-  selects the word and opens the spelling menu instead, and no toolbar shows (`docs/design/spelling.md`).
+  selection that holds characters it keeps the selection. From #713 on, where the host's spell checker also replaces,
+  a right-click on an underlined misspelled word selects the word and opens the spelling menu instead
+  (`docs/design/spelling.md`). No toolbar shows while that menu is open. Once it closes with the word still selected,
+  the next move of the mouse shows the toolbar, as after a double click.
 - A note date selected alone hides it, and none shows for it, since the toolbar with a mouse has no control for one
   (`docs/design/settings.md`, "The note date in a selection").
 - It shows when a selection holds characters and the mouse moves: when the button of a drag is released, after a
