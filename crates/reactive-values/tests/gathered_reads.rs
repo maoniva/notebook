@@ -82,3 +82,31 @@ fn a_drop_of_a_scope_counts_as_a_change_since_a_derived_value_between_may_be_gon
     assert_eq!(revision(), 2);
     assert_eq!(reads.newest_stamp(), 2);
 }
+
+#[test]
+fn two_gatherings_taken_in_turns_over_shared_values_each_find_every_write() {
+    let ((count, other, left, right, both), _owner) = scope("pair", || {
+        let count = Reactive::new("count", 1_u32);
+        let other = Reactive::new("other", 1_u32);
+        let left = derived("left", move || count.get() + 1);
+        let right = derived("right", move || other.get() + 1);
+        let both = derived("both", move || left.get() + right.get());
+        (count, other, left, right, both)
+    });
+    both.get();
+    let mut first = GatheredReads::default();
+    let mut second = GatheredReads::default();
+    first.gather(left);
+    second.gather(both);
+    first.gather(right);
+    second.gather(left);
+    first.gather(both);
+
+    count.set(2);
+    assert_eq!(first.newest_stamp(), 2);
+    assert_eq!(second.newest_stamp(), 2);
+
+    other.set(2);
+    assert_eq!(first.newest_stamp(), 3);
+    assert_eq!(second.newest_stamp(), 3);
+}

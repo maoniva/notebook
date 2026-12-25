@@ -27,8 +27,8 @@ thread_local! {
 pub struct LastGathering(Cell<u64>);
 
 impl LastGathering {
-    /// Whether `gathered` had not reached the value yet, which it now has.
-    pub const fn is_first_reach_of(&self, gathered: &GatheredReads) -> bool {
+    /// Marks the value as reached by `gathered`, and answers whether that is the first time.
+    pub const fn mark_reached_by(&self, gathered: &GatheredReads) -> bool {
         self.0.replace(gathered.number) != gathered.number
     }
 }

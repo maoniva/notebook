@@ -97,7 +97,7 @@ impl<T: PartialEq + 'static> ArenaValue for DerivedNode<T> {
     }
 
     fn gather_written_reads(self: Rc<Self>, gathered: &mut GatheredReads) {
-        if self.last_gathering.is_first_reach_of(gathered) {
+        if self.last_gathering.mark_reached_by(gathered) {
             self.sources.borrow().gather_written_reads(gathered);
         }
     }
