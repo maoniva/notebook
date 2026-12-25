@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use drawing::{DisplayItem, DisplayList};
+use drawing::{DisplayItem, DisplayList, ROOT_LAYER_KEY, layer_key_after};
 use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
 
 use crate::view_tree::leaf::LeafIdentity;
@@ -82,34 +82,23 @@ impl MovingGroupNumbers {
     }
 }
 
-const PATH_START: u64 = 0xcbf2_9ce4_8422_2325;
-const PATH_PRIME: u64 = 0x0100_0000_01b3;
-
 /// The path of the child at `child_index` among the children of the view at `parent_path`, as an FNV-1a hash of every
 /// step from the root, so that a view made again in the same place has the same path.
 pub fn child_path(parent_path: u64, child_index: usize) -> u64 {
     let child_index =
         u64::try_from(child_index).expect("a view has fewer children than u64 counts");
-    child_index
-        .to_le_bytes()
-        .iter()
-        .fold(parent_path, |hash, byte| {
-            (hash ^ u64::from(*byte)).wrapping_mul(PATH_PRIME)
-        })
+    layer_key_after(parent_path, child_index.to_le_bytes())
 }
 
-pub const ROOT_PATH: u64 = PATH_START;
+pub const ROOT_PATH: u64 = ROOT_LAYER_KEY;
 
 const ROW_STEP: u8 = 0xff;
 
 /// The path of the list's row of `key` among the rows of the view at `parent_path`: a step of the row's key, marked
 /// apart from a child's place.
 pub fn row_path(parent_path: u64, key: u64) -> u64 {
-    std::iter::once(ROW_STEP)
-        .chain(key.to_le_bytes())
-        .fold(parent_path, |hash, byte| {
-            (hash ^ u64::from(byte)).wrapping_mul(PATH_PRIME)
-        })
+    let step = std::iter::once(ROW_STEP).chain(key.to_le_bytes());
+    layer_key_after(parent_path, step)
 }
 
 /// What every view's group is drawn with in one frame: the device pixels' scale, the stamp of its last change, the

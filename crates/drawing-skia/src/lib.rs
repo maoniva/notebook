@@ -13,7 +13,7 @@
 //! and skia-bindings names only for macOS. The two features name the same types, and a build turns on one of them.
 //!
 //! [`ProcessorRenderer`], and [`GraphicsCardRenderer`] on Vulkan, can keep the display list's layer groups as images and
-//! compose each frame from them, which [`LayerDrawing`] switches on; [`FrameLayers`] says what is kept. Until it is
+//! compose each frame from them, which [`LayerGroupDrawing`] switches on; [`FrameLayers`] says what is kept. Until it is
 //! switched on, every layer group is drawn as the plain group with the same items.
 //!
 //! With `vulkan` or `metal`, or with `graphite-vulkan` or `graphite-metal` in their place, [`OffScreenDrawing`] draws into a
@@ -45,7 +45,7 @@ mod vulkan;
 #[cfg(any(feature = "vulkan", feature = "metal"))]
 mod warm_up;
 
-pub use frame_layers::{FrameLayers, KeptImageName, LayerDrawing};
+pub use frame_layers::{FrameLayers, KeptImageName, LayerGroupDrawing};
 #[cfg(feature = "vulkan")]
 pub use graphics_card::{
     Card, CardChoice, FRAMES_MADE_AGAIN_BEFORE_GIVING_UP, FRAMES_REFUSED_BEFORE_GIVING_UP,

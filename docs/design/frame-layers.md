@@ -74,20 +74,27 @@ the frame's target:
 ### How close the pixels are
 
 A layer group at whole device pixels, with no scaling and no turn, was meant to give exactly the pixels of drawing it
-straight through. On Skia's processor target it does so only in part (#312, at scales 1, 2 and 3):
+straight through. On Skia's processor target it does so only in part (#312, at scales 1, 2 and 3, with 600 random
+places and sizes for each kind of item):
 
-- **Exactly the same**: whatever lies on opaque paper of the layer's own, such as text, lines and shadows on the root; a
-  shadow, an emoji or one see-through rectangle in a layer with nothing behind it; a layer under clips with square
-  corners; and a layer that fades, which is one picture either way.
-- **Off by at most 2 in a channel**: smooth edges, such as a glyph's or a line's, and overlapping see-through items, in
-  a layer with no paper of its own. Blending an item into a clear image and the image onto what lies beneath rounds
-  once more than blending the item there.
+- **Exactly the same**: text, emoji, shadows and rectangles on whole device pixels that lie on opaque paper of the
+  layer's own, an inner layer of them under clips with square corners among them; a shadow, an emoji or one see-through
+  rectangle in a layer with nothing behind it; and a layer of text or rectangles that fades, which is one picture
+  either way.
+- **Off by at most 2 in a channel**: text, rectangles between device pixels, and overlapping see-through items, in a
+  layer with no paper of its own. Blending an item into a clear image and the image onto what lies beneath rounds once
+  more than blending the item there.
+- **Further off along the edges of paths and rounded rectangles**, by up to 103 for a filled path, 67 for a line and 65
+  for a rounded rectangle, on opaque paper too, and on up to about 220 pixels of an item. Skia's processor target covers
+  the smooth edge of the same path otherwise when the path moves by whole pixels, or is cut by the edge of what it is
+  drawn onto or by a clip. Two frames drawn straight through differ by the same 67 when one line moves.
 - **Further off along a clip's rounded corner**, by 38 in the worst case measured, where a layer's items hide one
   another. Straight through, the corner's smooth edge cuts each item by itself, so a little of a hidden item shows
   there. Composed, it cuts the finished image once, and nothing hidden shows. The composed corner is the truer one.
 
-So the two ways are compared under the counted pixel rule on every frame. How a corner's few pixels count towards it is
-for #313 to see on the scripts.
+So the two ways are compared under the counted pixel rule on every frame. The rule's count is set for a graphics card's
+frame, and a frame with many lines and rounded shapes in moved layers, such as the toolbar's pictures, uses some of it up
+here; whether it is enough is for #313 to see on the scripts.
 
 ## Stretches
 
@@ -96,6 +103,10 @@ for #313 to see on the scripts.
 - **The root is kept once per stretch.** `DisplayList::split_at_slots` gives the part of a layer group that lies in each
   stretch after the first a key of its own, worked out from the group's key and the stretch's place, so a key is unique
   among the stretches of a frame. The first stretch keeps the group's own key.
+- **Where a split falls is part of the content number.** The kit does not raise the root's content number when a slot
+  comes, goes or moves to between other items, since the root's own content is the same; but each stretch's part is not.
+  So the split works each part's content number out from the group's and from where among the items the slots before and
+  after the stretch lie. A slot that only moves on the screen changes neither.
 - **One Skia context holds every stretch's surface** on the iPhone (#321). Kept images belong to the context and never
   to a swapchain or a drawable: a resized window keeps them, and losing the device or the context lets go of them all.
 
@@ -132,7 +143,7 @@ For #315.
 
 ## The two switches
 
-- **The renderer's switch**, `LayerDrawing`, says whether a frame is drawn straight through or from kept images. Drawn
+- **The renderer's switch**, `LayerGroupDrawing`, says whether a frame is drawn straight through or from kept images. Drawn
   straight through, a frame neither reads the table nor changes it. It is a setting of the renderer and not of the app.
 - **The kit's switch** (#313) names the kinds of layer that are off: a view of an off kind draws its group with no key,
   into its parent's layer.
@@ -143,7 +154,8 @@ Both are set by the test host, the measuring build and the Linux measuring progr
 
 For the test host and the scenarios, `FrameLayers` says which kept images the last frame drew again and which it only
 composed, each named by its layer's key and its piece's number, in the order they were composed, and the bytes kept. A
-host that draws a frame in stretches reads it after each.
+host that draws a frame in stretches reads it after each. Until #313 only `drawing-skia`'s tests read it, since what a
+frame drew again cannot be seen in its pixels.
 
 ## The two checks
 
@@ -158,4 +170,4 @@ Both are the test host's (#313), and run on every script.
 
 Composing asks the graphics card for programs of its own. A graphics card renderer's warm-up therefore also composes a
 small layer group from a kept image, made in a table that is thrown away: whole, cut by a clip, crossed by a rounded
-corner, faded and turned.
+corner, faded, moved by part of a device pixel, scaled and turned.

@@ -1,7 +1,10 @@
 mod exact_pixels;
 
-use drawing::{Colour, DisplayItem, DisplayList, FrameRenderer, Group, Layer, RoundedRectShadow};
-use drawing_skia::{Image, ImageSize, KeptImageName, LayerDrawing, ProcessorRenderer};
+use drawing::{
+    ClippedPlace, Colour, DisplayItem, DisplayList, FrameRenderer, Group, Layer, PlatformViewSlot,
+    RoundedRectShadow,
+};
+use drawing_skia::{Image, ImageSize, KeptImageName, LayerGroupDrawing, ProcessorRenderer};
 use geometry::{Point, Rect, Scale, Scaling, Size, Turn, Vector};
 
 const PAPER: Colour = Colour::opaque(255, 254, 252);
@@ -44,7 +47,7 @@ const fn piece(layer_key: u64, piece: usize) -> KeptImageName {
 
 fn keeping_layers() -> ProcessorRenderer {
     let mut renderer = ProcessorRenderer::new();
-    renderer.set_layer_drawing(LayerDrawing::FromKeptImages);
+    renderer.set_layer_group_drawing(LayerGroupDrawing::FromKeptImages);
     renderer
 }
 
@@ -243,7 +246,7 @@ fn a_frame_drawn_straight_through_leaves_what_is_kept_as_it_was() {
     frame_by(&mut renderer, &kept_frame, 1.0);
     let changed = still_screen_with(2, spinner(2).moved(Vector::new(10.0, 10.0)));
 
-    renderer.set_layer_drawing(LayerDrawing::StraightThrough);
+    renderer.set_layer_group_drawing(LayerGroupDrawing::StraightThrough);
     let straight_through = frame_by(&mut renderer, &changed, 1.0);
 
     assert_eq!(
@@ -254,40 +257,92 @@ fn a_frame_drawn_straight_through_leaves_what_is_kept_as_it_was() {
         renderer.frame_layers().drawn_again(),
         [piece(ROOT, 0), piece(SPINNER, 0)]
     );
-    renderer.set_layer_drawing(LayerDrawing::FromKeptImages);
+    renderer.set_layer_group_drawing(LayerGroupDrawing::FromKeptImages);
     frame_by(&mut renderer, &kept_frame, 1.0);
     assert_eq!(renderer.frame_layers().drawn_again(), []);
+}
+
+const fn selection_views_slot() -> DisplayItem {
+    let covered = rect(0.0, 0.0, 60.0, 40.0);
+    DisplayItem::PlatformViewSlot(PlatformViewSlot::SelectionViews(ClippedPlace {
+        rect: covered,
+        clip: covered,
+        clip_corner_radius: 0.0,
+    }))
+}
+
+fn stretches_of_a_root_of(items: impl IntoIterator<Item = DisplayItem>) -> Vec<DisplayList> {
+    let root = Group::new(list(items)).layered(layer(ROOT, 1, rect(0.0, 0.0, 60.0, 40.0)));
+    list([DisplayItem::Group(root)]).split_at_slots().stretches
+}
+
+fn assert_drawn_as_straight_through(renderer: &mut ProcessorRenderer, stretches: &[DisplayList]) {
+    for (number, stretch) in stretches.iter().enumerate() {
+        assert_eq!(
+            frame_by(renderer, stretch, 1.0),
+            frame_by(&mut ProcessorRenderer::new(), stretch, 1.0),
+            "stretch {number}"
+        );
+    }
 }
 
 #[test]
 fn the_stretches_of_a_frame_keep_the_root_once_each_in_one_table() {
     let mut renderer = keeping_layers();
-    let covered = rect(0.0, 0.0, 60.0, 40.0);
-    let place = drawing::ClippedPlace {
-        rect: covered,
-        clip: covered,
-        clip_corner_radius: 0.0,
-    };
-    let slot = DisplayItem::PlatformViewSlot(drawing::PlatformViewSlot::SelectionViews(place));
-    let below = fill(covered, PAPER);
+    let below = fill(rect(0.0, 0.0, 60.0, 40.0), PAPER);
     let above = fill(rect(4.0, 4.0, 10.0, 10.0), INK);
     let moving = DisplayItem::Group(spinner(1));
-    let stretches = |items: [DisplayItem; 4]| {
-        let root = Group::new(list(items)).layered(layer(ROOT, 1, covered));
-        list([DisplayItem::Group(root)]).split_at_slots().stretches
-    };
-    let under = stretches([below.clone(), moving.clone(), slot.clone(), above.clone()]);
-    frame_by(&mut renderer, &under[0], 1.0);
-    frame_by(&mut renderer, &under[1], 1.0);
+    let slot = selection_views_slot();
+    let under =
+        stretches_of_a_root_of([below.clone(), moving.clone(), slot.clone(), above.clone()]);
+    assert_drawn_as_straight_through(&mut renderer, &under);
 
-    frame_by(&mut renderer, &under[0], 1.0);
-    assert_eq!(renderer.frame_layers().drawn_again(), []);
-    frame_by(&mut renderer, &under[1], 1.0);
-    assert_eq!(renderer.frame_layers().drawn_again(), []);
+    for stretch in &under {
+        frame_by(&mut renderer, stretch, 1.0);
+        assert_eq!(renderer.frame_layers().drawn_again(), []);
+    }
 
-    let over = stretches([below, slot, moving, above]);
-    frame_by(&mut renderer, &over[1], 1.0);
+    let over = stretches_of_a_root_of([below, slot, moving, above]);
+    assert_drawn_as_straight_through(&mut renderer, &over);
     assert_eq!(renderer.frame_layers().only_composed(), [piece(SPINNER, 0)]);
+}
+
+#[test]
+fn a_slot_that_comes_goes_or_moves_among_the_roots_items_leaves_no_stale_part_of_the_root() {
+    let mut renderer = keeping_layers();
+    let below = fill(rect(0.0, 0.0, 60.0, 30.0), PAPER);
+    let above = fill(rect(4.0, 25.0, 10.0, 10.0), INK);
+    let slot = selection_views_slot();
+    let between = stretches_of_a_root_of([below.clone(), slot.clone(), above.clone()]);
+    let first = stretches_of_a_root_of([slot, below.clone(), above.clone()]);
+    let whole = stretches_of_a_root_of([below, above]);
+
+    for stretches in [&between, &first, &between, &whole, &between, &whole] {
+        assert_drawn_as_straight_through(&mut renderer, stretches);
+    }
+}
+
+#[test]
+fn an_inner_layer_that_comes_or_goes_draws_the_layer_around_it_again() {
+    let mut renderer = keeping_layers();
+    let covered = rect(0.0, 0.0, 60.0, 40.0);
+    let root_of = |items: Vec<DisplayItem>| {
+        list([DisplayItem::Group(
+            Group::new(list(items)).layered(layer(ROOT, 1, covered)),
+        )])
+    };
+    let paper = fill(covered, PAPER);
+    let inner = DisplayItem::Group(spinner(1));
+    frame_by(&mut renderer, &root_of(vec![paper.clone()]), 1.0);
+
+    frame_by(&mut renderer, &root_of(vec![paper.clone(), inner]), 1.0);
+    assert_eq!(
+        renderer.frame_layers().drawn_again(),
+        [piece(ROOT, 0), piece(SPINNER, 0)]
+    );
+
+    frame_by(&mut renderer, &root_of(vec![paper]), 1.0);
+    assert_eq!(renderer.frame_layers().drawn_again(), [piece(ROOT, 0)]);
 }
 
 #[test]

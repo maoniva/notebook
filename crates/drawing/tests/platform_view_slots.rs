@@ -6,7 +6,7 @@ use geometry::{Point, Rect, Scaling, Size, Vector};
 
 const INK: Colour = Colour::opaque(28, 27, 24);
 
-const ROOT_KEY_IN_SECOND_STRETCH: u64 = 243_925_555_158_729_764;
+const ROOT_KEY_IN_SECOND_STRETCH: u64 = 13_254_165_369_098_851_020;
 
 const fn fill(x: f32, y: f32) -> DisplayItem {
     DisplayItem::FillRect {
@@ -141,12 +141,20 @@ fn slots_split_the_list_into_the_stretches_between_them_each_slot_in_the_app_are
         split.stretches,
         vec![
             list(vec![DisplayItem::Group(
-                Group::new(list(vec![fill(0.0, 0.0), DisplayItem::Group(first_pane)]))
-                    .layered(layer(1))
+                Group::new(list(vec![fill(0.0, 0.0), DisplayItem::Group(first_pane)])).layered(
+                    Layer {
+                        content_number: 4_844_898_662_679_715_163,
+                        ..layer(1)
+                    }
+                )
             )]),
             list(vec![DisplayItem::Group(
-                Group::new(list(vec![DisplayItem::Group(second_pane), fill(3.0, 3.0)]))
-                    .layered(layer(ROOT_KEY_IN_SECOND_STRETCH))
+                Group::new(list(vec![DisplayItem::Group(second_pane), fill(3.0, 3.0)])).layered(
+                    Layer {
+                        content_number: 3_773_910_282_268_080_887,
+                        ..layer(ROOT_KEY_IN_SECOND_STRETCH)
+                    }
+                )
             )]),
             DisplayList::new(),
         ]
@@ -235,7 +243,7 @@ fn a_layer_group_split_at_slots_has_a_key_of_its_own_in_each_stretch_and_one_tha
         vec![
             vec![1],
             vec![ROOT_KEY_IN_SECOND_STRETCH, 2],
-            vec![243_928_853_693_614_397],
+            vec![1_504_367_516_292_067_631],
         ]
     );
 }
@@ -262,4 +270,35 @@ fn a_list_knows_whether_a_layer_group_is_anywhere_in_it() {
 
     assert!(!list(vec![DisplayItem::Group(plain)]).holds_layer_group());
     assert!(list(vec![DisplayItem::Group(Group::new(list(vec![inside])))]).holds_layer_group());
+}
+
+fn content_numbers_of_stretches(items: Vec<DisplayItem>) -> Vec<u64> {
+    let root = Group::new(list(items)).layered(layer(1));
+    list(vec![DisplayItem::Group(root)])
+        .split_at_slots()
+        .stretches
+        .iter()
+        .filter_map(|stretch| match stretch.items().first() {
+            Some(DisplayItem::Group(group)) => group.layer.map(|layer| layer.content_number),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_part_of_a_split_layer_group_has_another_content_number_when_the_slots_around_it_lie_elsewhere()
+{
+    let (below, above) = (fill(1.0, 1.0), fill(2.0, 2.0));
+    let slot = selection_views(0.0, 0.0);
+
+    let whole = content_numbers_of_stretches(vec![below.clone(), above.clone()]);
+    let between = content_numbers_of_stretches(vec![below.clone(), slot.clone(), above.clone()]);
+    let first = content_numbers_of_stretches(vec![slot, below.clone(), above.clone()]);
+    let slot_moved_on_the_screen =
+        content_numbers_of_stretches(vec![below, selection_views(7.0, 9.0), above]);
+
+    assert_eq!(whole, [1]);
+    assert_eq!(between, slot_moved_on_the_screen);
+    assert_ne!(between[0], whole[0]);
+    assert_ne!(between[1], first[0]);
 }

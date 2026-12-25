@@ -3,7 +3,7 @@ use geometry::Scale;
 use skia_safe::{Canvas, Color};
 
 use crate::frame_drawing::FrameDrawing;
-use crate::{FrameLayers, Image, LayerDrawing};
+use crate::{FrameLayers, Image, LayerGroupDrawing};
 
 /// Draws display lists onto images on the processor, on the calling thread, with Skia's processor target.
 ///
@@ -34,8 +34,9 @@ impl ProcessorRenderer {
 
     /// Draws the frames from now on straight through or from kept images. Until it is called they are drawn straight
     /// through. What is kept stays kept either way.
-    pub const fn set_layer_drawing(&mut self, layer_drawing: LayerDrawing) {
-        self.frame_drawing.set_layer_drawing(layer_drawing);
+    pub const fn set_layer_group_drawing(&mut self, layer_group_drawing: LayerGroupDrawing) {
+        self.frame_drawing
+            .set_layer_group_drawing(layer_group_drawing);
     }
 
     /// The frame layers kept, for a reader of what a frame drew again.

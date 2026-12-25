@@ -15,7 +15,7 @@ use crate::vulkan::{
     surface_of_swapchain_image,
 };
 use crate::warm_up::CompiledProgram;
-use crate::{Image, ImageSize, LayerDrawing};
+use crate::{Image, ImageSize, LayerGroupDrawing};
 use swapchain_failures::{make_again, not_presented_after};
 
 pub use preparation::{PreparationTimes, RendererPreparation, RendererSettings};
@@ -76,8 +76,9 @@ impl GraphicsCardRenderer {
 
     /// Draws the frames from now on straight through or from kept images. Until it is called they are drawn straight
     /// through. What is kept stays kept either way.
-    pub const fn set_layer_drawing(&mut self, layer_drawing: LayerDrawing) {
-        self.frame_drawing.set_layer_drawing(layer_drawing);
+    pub const fn set_layer_group_drawing(&mut self, layer_group_drawing: LayerGroupDrawing) {
+        self.frame_drawing
+            .set_layer_group_drawing(layer_group_drawing);
     }
 
     /// Writes Vulkan's pipeline cache to the folder pipelines are kept in, when one was given and Skia has compiled

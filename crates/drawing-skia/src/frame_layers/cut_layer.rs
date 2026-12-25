@@ -95,11 +95,11 @@ fn cut<'list>(
                     let inside = with(around.iter().copied(), Around::Coordinates(group));
                     cut(&group.items, &inside, parts, pieces);
                 } else {
-                    let clips_left_to_the_fade = around
+                    let coordinates_without_clips = around
                         .iter()
                         .copied()
                         .filter(|around| matches!(around, Around::Coordinates(_)));
-                    let inside = with(clips_left_to_the_fade, Around::Coordinates(group));
+                    let inside = with(coordinates_without_clips, Around::Coordinates(group));
                     parts.push(Part::Faded {
                         around: Rc::clone(around),
                         opacity: group.opacity,

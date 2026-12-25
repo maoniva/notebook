@@ -1,6 +1,6 @@
 use geometry::{Rect, Scaling, Vector};
 
-use crate::{Colour, DisplayItem, DisplayList, Group};
+use crate::{Colour, DisplayItem, DisplayList, Group, Layer, ROOT_LAYER_KEY, layer_key_after};
 
 /// Where a view of the platform's goes in a display list, which a host lays between the list's stretches.
 ///
@@ -96,7 +96,9 @@ impl ClippedPlace {
 ///
 /// A layer group that holds a slot, as only the root does, lies in several stretches, each drawing another part of
 /// it. The first stretch's part keeps the group's key and each later one has a key worked out from that key and the
-/// stretch's number, so that a key stays unique within a frame.
+/// stretch's number, so that a key stays unique within a frame. Each part's content number is worked out from the
+/// group's and from where among the list's items the slots before and after the stretch lie, so that it changes when a
+/// slot comes, goes or moves to between other items, though the group's own content does not.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SplitAtSlots {
     /// What is drawn before the first slot, between each two, and after the last, from back to front.
@@ -134,7 +136,10 @@ fn joined(stretches: &[DisplayList]) -> DisplayList {
 
 enum Piece {
     Items(DisplayList),
-    Slot(PlatformViewSlot),
+    Slot {
+        slot: PlatformViewSlot,
+        place_among_items: u64,
+    },
 }
 
 impl DisplayList {
@@ -164,22 +169,35 @@ impl DisplayList {
             return split;
         }
         let split_layer_keys = self.keys_of_layer_groups_with_slots();
-        let mut stretch = Self::new();
-        for piece in pieces_at_slots(self, Vector::new(0.0, 0.0)) {
+        let mut stretch = Vec::new();
+        let mut slot_before = NO_SLOT;
+        for piece in pieces_at_slots(self, Vector::new(0.0, 0.0), ROOT_LAYER_KEY) {
             match piece {
-                Piece::Items(items) => {
-                    let number = split.stretches.len();
-                    for item in items.into_items() {
-                        stretch.push(keyed_for_stretch(item, number, &split_layer_keys));
-                    }
-                }
-                Piece::Slot(slot) => {
+                Piece::Items(items) => stretch.extend(items.into_items()),
+                Piece::Slot {
+                    slot,
+                    place_among_items,
+                } => {
+                    let part = StretchPart {
+                        number: split.slots.len(),
+                        slot_before,
+                        slot_after: place_among_items,
+                    };
+                    let items = std::mem::take(&mut stretch);
+                    split.stretches.push(part.list_of(items, &split_layer_keys));
                     split.slots.push(slot);
-                    split.stretches.push(std::mem::take(&mut stretch));
+                    slot_before = place_among_items;
                 }
             }
         }
-        split.stretches.push(stretch);
+        let last = StretchPart {
+            number: split.slots.len(),
+            slot_before,
+            slot_after: NO_SLOT,
+        };
+        split
+            .stretches
+            .push(last.list_of(stretch, &split_layer_keys));
         split
     }
 
@@ -196,29 +214,52 @@ impl DisplayList {
     }
 }
 
-fn keyed_for_stretch(
-    mut item: DisplayItem,
+const NO_SLOT: u64 = 0;
+const STRETCH_STEP: u8 = 0xfe;
+
+struct StretchPart {
     number: usize,
-    split_layer_keys: &[u64],
-) -> DisplayItem {
-    if number > 0
-        && let DisplayItem::Group(group) = &mut item
-        && let Some(layer) = &mut group.layer
-        && split_layer_keys.contains(&layer.key)
-    {
-        layer.key = key_in_stretch(layer.key, number);
-    }
-    item
+    slot_before: u64,
+    slot_after: u64,
 }
 
-const STRETCH_STEP: u64 = 0xfe;
-const KEY_PRIME: u64 = 0x0100_0000_01b3;
+impl StretchPart {
+    fn list_of(&self, items: Vec<DisplayItem>, split_layer_keys: &[u64]) -> DisplayList {
+        let mut list = DisplayList::new();
+        list.make_room_for(items.len());
+        for mut item in items {
+            if let DisplayItem::Group(group) = &mut item
+                && let Some(layer) = &mut group.layer
+                && split_layer_keys.contains(&layer.key)
+            {
+                *layer = self.layer_of_part(*layer);
+            }
+            list.push(item);
+        }
+        list
+    }
 
-fn key_in_stretch(key: u64, number: usize) -> u64 {
-    let number = u64::try_from(number).unwrap_or(u64::MAX);
-    [STRETCH_STEP, number]
-        .into_iter()
-        .fold(key, |hash, step| (hash ^ step).wrapping_mul(KEY_PRIME))
+    fn layer_of_part(&self, whole: Layer) -> Layer {
+        let key = if self.number == 0 {
+            whole.key
+        } else {
+            let step = std::iter::once(STRETCH_STEP).chain(bytes_of(self.number));
+            layer_key_after(whole.key, step)
+        };
+        let slots_around = [self.slot_before, self.slot_after];
+        Layer {
+            key,
+            content_number: layer_key_after(
+                whole.content_number,
+                slots_around.into_iter().flat_map(u64::to_le_bytes),
+            ),
+            ..whole
+        }
+    }
+}
+
+fn bytes_of(count: usize) -> [u8; 8] {
+    u64::try_from(count).unwrap_or(u64::MAX).to_le_bytes()
 }
 
 fn gather_slots(list: &DisplayList, offset: Vector, slots: &mut Vec<PlatformViewSlot>) {
@@ -236,21 +277,28 @@ fn gather_slots(list: &DisplayList, offset: Vector, slots: &mut Vec<PlatformView
     }
 }
 
-fn pieces_at_slots(list: &DisplayList, offset: Vector) -> Vec<Piece> {
+fn pieces_at_slots(list: &DisplayList, offset: Vector, list_place: u64) -> Vec<Piece> {
     let mut pieces = Vec::new();
     let mut current = DisplayList::new();
+    let mut items_before = 0;
     for item in list.items() {
+        let place = layer_key_after(list_place, bytes_of(items_before));
+        if let DisplayItem::PlatformViewSlot(slot) = item {
+            take_slot(slot.moved_by(offset), place, &mut current, &mut pieces);
+            continue;
+        }
+        items_before += 1;
         match item {
-            DisplayItem::PlatformViewSlot(slot) => {
-                take_slot(slot.moved_by(offset), &mut current, &mut pieces);
-            }
             DisplayItem::Group(group) if group.items.holds_slot() => {
-                for piece in pieces_at_slots(&group.items, offset.plus(group.offset)) {
+                for piece in pieces_at_slots(&group.items, offset.plus(group.offset), place) {
                     match piece {
                         Piece::Items(items) => {
                             current.push(DisplayItem::Group(group_holding(group, items)));
                         }
-                        Piece::Slot(slot) => take_slot(slot, &mut current, &mut pieces),
+                        Piece::Slot {
+                            slot,
+                            place_among_items,
+                        } => take_slot(slot, place_among_items, &mut current, &mut pieces),
                     }
                 }
             }
@@ -259,14 +307,17 @@ fn pieces_at_slots(list: &DisplayList, offset: Vector) -> Vec<Piece> {
                 corner_radius,
                 items,
             } if items.holds_slot() => {
-                for piece in pieces_at_slots(items, offset) {
+                for piece in pieces_at_slots(items, offset, place) {
                     match piece {
                         Piece::Items(items) => current.push(DisplayItem::Clip {
                             rect: *rect,
                             corner_radius: *corner_radius,
                             items,
                         }),
-                        Piece::Slot(slot) => take_slot(slot, &mut current, &mut pieces),
+                        Piece::Slot {
+                            slot,
+                            place_among_items,
+                        } => take_slot(slot, place_among_items, &mut current, &mut pieces),
                     }
                 }
             }
@@ -279,11 +330,19 @@ fn pieces_at_slots(list: &DisplayList, offset: Vector) -> Vec<Piece> {
     pieces
 }
 
-fn take_slot(slot: PlatformViewSlot, current: &mut DisplayList, pieces: &mut Vec<Piece>) {
+fn take_slot(
+    slot: PlatformViewSlot,
+    place_among_items: u64,
+    current: &mut DisplayList,
+    pieces: &mut Vec<Piece>,
+) {
     if !current.items().is_empty() {
         pieces.push(Piece::Items(std::mem::take(current)));
     }
-    pieces.push(Piece::Slot(slot));
+    pieces.push(Piece::Slot {
+        slot,
+        place_among_items,
+    });
 }
 
 const fn group_holding(group: &Group, items: DisplayList) -> Group {

@@ -13,12 +13,12 @@ pub use vulkan::{CompiledProgram, SwapchainFrame, compiled_programs, warm_up_lik
 use items_alone::one_of_each_kind_alone;
 use kept_images::kept_images_composed_each_way;
 
+use crate::LayerGroupDrawing;
+
 /// A display list a warm-up draws, and how its layer groups are drawn.
-pub enum ListToWarmUpWith {
-    /// Each layer group as the plain group with the same items.
-    StraightThrough(drawing::DisplayList),
-    /// Each layer group from its kept images.
-    FromKeptImages(drawing::DisplayList),
+pub struct ListToWarmUpWith {
+    pub display_list: drawing::DisplayList,
+    pub layer_group_drawing: LayerGroupDrawing,
 }
 
 /// The display lists a warm-up draws, in order, each drawn and flushed apart from the others: one list of
@@ -37,11 +37,22 @@ pub fn lists_to_warm_up_with(
         moved_by_a_device_pixel(display_list, scale),
     ];
     lists.extend(one_of_each_kind_alone(display_list, scale));
-    let straight_through = lists.into_iter().map(ListToWarmUpWith::StraightThrough);
-    let from_kept_images = kept_images_composed_each_way(scale)
+    let drawn = |layer_group_drawing| {
+        move |display_list| ListToWarmUpWith {
+            display_list,
+            layer_group_drawing,
+        }
+    };
+    let from_kept_images = kept_images_composed_each_way(scale);
+    lists
         .into_iter()
-        .map(ListToWarmUpWith::FromKeptImages);
-    straight_through.chain(from_kept_images).collect()
+        .map(drawn(LayerGroupDrawing::StraightThrough))
+        .chain(
+            from_kept_images
+                .into_iter()
+                .map(drawn(LayerGroupDrawing::FromKeptImages)),
+        )
+        .collect()
 }
 
 fn moved_by_a_device_pixel(

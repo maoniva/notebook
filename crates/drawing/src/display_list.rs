@@ -345,7 +345,8 @@ impl Group {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Layer {
     /// A number the same on every frame for the same layer group, and unique within a frame. The part of a layer group
-    /// that lies in a later stretch of a list split at its slots has a key of its own.
+    /// that lies in a later stretch of a list split at its slots has a key of its own
+    /// ([`SplitAtSlots`](crate::SplitAtSlots)).
     pub key: u64,
     /// A number that changes only when the layer group's content changes: the same key with the same content number
     /// promises the same content, of which the items may draw another part as the covered rectangle moves.

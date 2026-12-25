@@ -386,7 +386,9 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
 - **Layer groups.** A group with a `Layer` is a layer group: it carries a key, the same on every frame and unique within
   one, a content number, which changes only when its content does and stays when the items draw another part of the same
   content, and the rectangle its items cover in its own coordinates. The kit makes the three
-  (`docs/design/components.md`). A renderer may keep a layer group as images and compose the frame from them
+  (`docs/design/components.md`). A layer group that holds a slot, as only the root does, is split with the list: its part
+  in each stretch after the first has a key of its own, and each part a content number that also changes when the slots
+  around it come to lie between other items. A renderer may keep a layer group as images and compose the frame from them
   (`docs/design/frame-layers.md`), and draws it otherwise exactly as the plain group with the same items, as every host
   has its renderer do today.
 

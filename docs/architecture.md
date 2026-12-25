@@ -485,16 +485,17 @@ Time and randomness are passed in from outside, so a test can run the whole path
     `has_app_frame_on_screen`, `Running::warm_up`, `ScrollViewIvars::warm_up_step`, `Launch::first_use`,
     `IosOptions::first_use` and `tests/warm_up.rs`; and `host-driving`'s `linux/driven_window/warming_up.rs` with
     its `checks_the_warm_up` option, which the script driver sets from `NOTEBOOK_WARM_UP_CHECK`.
-  - `drawing-skia`: the `warm_up` module; on Metal, `GraphicsCardRenderer::warm_up_like`, `TextureLike`, `MetalTexture::like`
-    and `GraphicsCardRenderer::off_screen_texture_like`; the
-    programs kept in memory for the session,
+  - `drawing-skia`: the `warm_up` module and `FrameDrawing::warm_up_with`; on Metal, the closure
+    `GraphicsCardRenderer::draw_onto` takes, which only the warm-up needs, and
+    `GraphicsCardRenderer::warm_up_like`, `TextureLike`, `MetalTexture::like` and
+    `GraphicsCardRenderer::off_screen_texture_like`; the programs kept in memory for the session,
     `vulkan/kept_pipelines/in_memory.rs` (`ProgramsKeptInMemory`) with `KeptPipelines::keeping_in_memory`,
-    `RendererPreparation::for_warm_up`
-    and `keeping_programs_in_memory_within`, `GraphicsCardRenderer::programs_in_memory` and
-    `take_programs_built_from_memory`, which build a program Ganesh builds again for another clip, batch or render
-    pass without compiling it; and the naming of compiled programs for the check: `KeptPipelines::nowhere` and
-    `naming` with the descriptions it captures, `RendererSettings`, `RendererPreparation::naming_compiled_programs`
-    and `GraphicsCardRenderer::take_compiled_programs`, with `WindowDrawing::log_compiled_programs` in `host-linux`.
+    `RendererPreparation::for_warm_up` and `keeping_programs_in_memory_within`,
+    `GraphicsCardRenderer::programs_in_memory` and `take_programs_built_from_memory`, which build a program Ganesh
+    builds again for another clip, batch or render pass without compiling it; and the naming of compiled programs
+    for the check: `KeptPipelines::nowhere` and `naming` with the descriptions it captures, `RendererSettings`,
+    `RendererPreparation::naming_compiled_programs` and `GraphicsCardRenderer::take_compiled_programs`, with
+    `WindowDrawing::log_compiled_programs` in `host-linux`.
   - The checks: `tools/warm-up-check-linux.sh` and its `livetree task warm-up-check`, and `speed first-use`'s lines on
     programs compiled after the warm-up in `xtask`.
 

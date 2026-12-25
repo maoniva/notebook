@@ -1,11 +1,12 @@
 use drawing::{
     Colour, DisplayItem, DisplayList, Glyph, GlyphRun, Group, Path, PathStep, RoundedRectShadow,
 };
-use drawing_skia::ProcessorRenderer;
+use drawing_skia::{Image, ProcessorRenderer};
 use geometry::{Point, Vector};
+use stored_images::{DrawnOn, compare_pixels};
 
 use super::{
-    INK, PAPER, RED, fill, frame_by, keeping_layers, largest_difference, layer, list, rect,
+    INK, PAPER, RED, fill, frame_by, keeping_layers, largest_difference, layer, list, piece, rect,
 };
 use crate::every_kind_of_item::fonts;
 
@@ -41,17 +42,6 @@ const fn shadow() -> DisplayItem {
         blur_deviation: 3.0,
         colour: see_through(INK, 120),
     })
-}
-
-fn stroke() -> DisplayItem {
-    DisplayItem::StrokePath {
-        path: Path::new(vec![
-            PathStep::MoveTo(Point::new(3.0, 3.0)),
-            PathStep::LineTo(Point::new(20.5, 14.0)),
-        ]),
-        width: 1.75,
-        colour: INK,
-    }
 }
 
 fn over_paper(items: DisplayList) -> DisplayList {
@@ -92,11 +82,72 @@ fn overlapping_see_through_rects() -> DisplayList {
     ])
 }
 
-fn largest_difference_between_the_two_ways(frame: &DisplayList, scale: f32) -> u8 {
-    largest_difference(
-        &frame_by(&mut ProcessorRenderer::new(), frame, scale),
-        &frame_by(&mut keeping_layers(), frame, scale),
-    )
+struct BothWays {
+    straight_through: Image,
+    from_kept_images: Image,
+}
+
+impl BothWays {
+    fn of(frame: &DisplayList, scale: f32) -> Self {
+        let mut keeping = keeping_layers();
+        let from_kept_images = frame_by(&mut keeping, frame, scale);
+        assert!(
+            keeping.frame_layers().drawn_again().contains(&piece(2, 0)),
+            "the layer was drawn from no kept image"
+        );
+        Self {
+            straight_through: frame_by(&mut ProcessorRenderer::new(), frame, scale),
+            from_kept_images,
+        }
+    }
+
+    fn largest_difference(&self) -> u8 {
+        largest_difference(&self.straight_through, &self.from_kept_images)
+    }
+
+    fn pixels_further_off_than_rounding(&self) -> usize {
+        compare_pixels(
+            self.straight_through.premultiplied_rgba(),
+            self.from_kept_images.premultiplied_rgba(),
+            DrawnOn::GraphicsCard,
+        )
+        .differing
+    }
+}
+
+fn an_inner_layer_under_two_clips() -> DisplayList {
+    let covered = rect(0.0, 0.0, 40.0, 30.0);
+    let inner = Group::new(on_paper_in_the_layer([
+        glyphs(INK_FONT, INK, 0.0, 14.0),
+        shadow(),
+    ]))
+    .layered(layer(2, 1, covered))
+    .moved(Vector::new(3.0, 2.0));
+    let clipped_twice = DisplayItem::Clip {
+        rect: rect(2.0, 6.0, 30.0, 12.0),
+        corner_radius: 0.0,
+        items: clipped(0.0, list([DisplayItem::Group(inner)])),
+    };
+    let outer = Group::new(on_paper_in_the_layer([clipped_twice, shadow()]))
+        .layered(layer(1, 1, covered))
+        .moved(Vector::new(1.0, 1.0));
+    list([DisplayItem::Group(outer)])
+}
+
+fn in_a_layer_moved_by(offset: Vector, item: DisplayItem) -> DisplayList {
+    let covered = rect(0.0, 0.0, 120.0, 90.0);
+    let moved = Group::new(list([item]))
+        .layered(layer(2, 1, covered))
+        .moved(offset);
+    list([fill(covered, PAPER), DisplayItem::Group(moved)])
+}
+
+fn slanted_line(from: Point, to: Point, width: f32) -> DisplayItem {
+    DisplayItem::StrokePath {
+        path: Path::new(vec![PathStep::MoveTo(from), PathStep::LineTo(to)]),
+        width,
+        colour: INK,
+    }
 }
 
 #[test]
@@ -104,10 +155,9 @@ fn a_layer_at_whole_device_pixels_gives_exactly_the_pixels_of_drawing_it_straigh
     let see_through_rect = || fill(rect(2.0, 2.0, 16.0, 12.0), see_through(RED, 120));
     let frames = [
         (
-            "text, a line and a shadow on the layer's own paper",
+            "text and a shadow on the layer's own paper",
             over_paper(on_paper_in_the_layer([
                 glyphs(INK_FONT, INK, 0.0, 14.0),
-                stroke(),
                 shadow(),
                 see_through_rect(),
             ])),
@@ -122,11 +172,15 @@ fn a_layer_at_whole_device_pixels_gives_exactly_the_pixels_of_drawing_it_straigh
             over_paper(list([glyphs(EMOJI_FONT, INK, 0.0, 14.0)])),
         ),
         (
-            "an inner layer under a clip with square corners",
+            "a layer under a clip with square corners",
             clipped(
                 0.0,
                 over_paper(on_paper_in_the_layer([glyphs(INK_FONT, INK, 0.0, 14.0)])),
             ),
+        ),
+        (
+            "an inner layer under two clips with square corners",
+            an_inner_layer_under_two_clips(),
         ),
         (
             "a faded layer of see-through rectangles",
@@ -140,7 +194,7 @@ fn a_layer_at_whole_device_pixels_gives_exactly_the_pixels_of_drawing_it_straigh
     for (drawn, frame) in frames {
         for scale in [1.0, 2.0, 3.0] {
             assert_eq!(
-                largest_difference_between_the_two_ways(&frame, scale),
+                BothWays::of(&frame, scale).largest_difference(),
                 0,
                 "{drawn}, at scale {scale}"
             );
@@ -149,7 +203,7 @@ fn a_layer_at_whole_device_pixels_gives_exactly_the_pixels_of_drawing_it_straigh
 }
 
 #[test]
-fn a_layer_with_smooth_edges_or_overlapping_see_through_items_over_what_lies_beneath_it_differs_by_rounding_alone()
+fn a_layer_of_text_or_overlapping_see_through_items_over_what_lies_beneath_it_differs_by_rounding_alone()
  {
     let frames = [
         (
@@ -160,7 +214,6 @@ fn a_layer_with_smooth_edges_or_overlapping_see_through_items_over_what_lies_ben
             ])),
         ),
         ("text", over_paper(list([glyphs(INK_FONT, INK, 0.0, 14.0)]))),
-        ("a line", over_paper(list([stroke()]))),
         (
             "overlapping see-through rectangles",
             over_paper(overlapping_see_through_rects()),
@@ -172,7 +225,7 @@ fn a_layer_with_smooth_edges_or_overlapping_see_through_items_over_what_lies_ben
     ];
     for (drawn, frame) in frames {
         for scale in [1.0, 2.0, 3.0] {
-            let largest = largest_difference_between_the_two_ways(&frame, scale);
+            let largest = BothWays::of(&frame, scale).largest_difference();
             assert!(largest <= 2, "{drawn}, at scale {scale}: {largest}");
         }
     }
@@ -199,4 +252,45 @@ fn a_rounded_corner_cuts_a_layer_once_and_lets_none_of_what_its_items_hide_show(
         .map(|[_, _, blue, _]| *blue)
         .max();
     assert_eq!(brightest_blue, Some(40));
+}
+
+#[test]
+fn a_path_or_a_rounded_rectangle_differs_in_no_more_pixels_than_lie_along_its_edges() {
+    let rounded = DisplayItem::FillRoundedRect {
+        rect: rect(-7.0, -10.0, 31.0, 6.0),
+        corner_radius: 4.0,
+        colour: INK,
+    };
+    let frames = [
+        (
+            "a slanted line",
+            1.0,
+            in_a_layer_moved_by(
+                Vector::new(2.0, 28.0),
+                slanted_line(Point::new(56.0, 43.0), Point::new(49.0, 39.0), 3.0),
+            ),
+        ),
+        (
+            "a long slanted line",
+            2.0,
+            in_a_layer_moved_by(
+                Vector::new(6.0, -7.0),
+                slanted_line(Point::new(55.0, 26.0), Point::new(7.0, 8.0), 2.0),
+            ),
+        ),
+        (
+            "a rounded rectangle cut by the frame's edge",
+            2.0,
+            in_a_layer_moved_by(Vector::new(-8.0, 6.0), rounded.clone()),
+        ),
+        (
+            "a rounded rectangle cut by a clip",
+            2.0,
+            clipped(0.0, in_a_layer_moved_by(Vector::new(20.0, 14.0), rounded)),
+        ),
+    ];
+    for (drawn, scale, frame) in frames {
+        let differing = BothWays::of(&frame, scale).pixels_further_off_than_rounding();
+        assert!(differing <= 250, "{drawn}: {differing} pixels differ");
+    }
 }

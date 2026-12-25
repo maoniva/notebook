@@ -48,9 +48,9 @@ struct Compositor<'frame> {
 impl Compositor<'_> {
     fn compose_layer_group(&mut self, group: &Group, layer: &Layer) {
         let cut = CutLayer::new(&group.items);
-        let kept = self.frame_layers.layers.remove(&layer.key);
-        let mut frame_layer = kept
-            .filter(|kept| kept.is_still_good(layer, self.scale, cut.pieces.len()))
+        let mut frame_layer = self
+            .frame_layers
+            .take_still_good(layer, self.scale, cut.pieces.len())
             .unwrap_or_else(|| self.draw_again(layer, &cut));
         self.canvas.save();
         if let ([Part::Piece(_)], [LayerPiece::Kept(image)]) =
@@ -69,7 +69,7 @@ impl Compositor<'_> {
             }
         }
         self.canvas.restore();
-        self.frame_layers.layers.insert(layer.key, frame_layer);
+        self.frame_layers.keep(layer, frame_layer);
     }
 
     fn compose_parts(

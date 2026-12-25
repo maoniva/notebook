@@ -12,7 +12,7 @@ pub use compositor::compose_frame;
 
 /// How a renderer draws the layer groups of a frame: the renderer's switch, which is no setting of the app.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum LayerDrawing {
+pub enum LayerGroupDrawing {
     /// Each as the plain group with the same items, neither reading what is kept of earlier frames nor changing it.
     #[default]
     StraightThrough,
@@ -128,6 +128,21 @@ impl FrameLayers {
                     LayerPiece::DrawsNothing | LayerPiece::NotKept => None,
                 })
         })
+    }
+
+    fn take_still_good(
+        &mut self,
+        layer: &Layer,
+        scale: Scale,
+        piece_count: usize,
+    ) -> Option<FrameLayer> {
+        self.layers
+            .remove(&layer.key)
+            .filter(|kept| kept.is_still_good(layer, scale, piece_count))
+    }
+
+    fn keep(&mut self, layer: &Layer, frame_layer: FrameLayer) {
+        self.layers.insert(layer.key, frame_layer);
     }
 
     const fn start_frame(&mut self) {
