@@ -216,17 +216,13 @@ impl<A: Clone + 'static> Node<A> {
             }
         }
         self.rect = Rect::new(sum(parent.origin, location), size);
-        if let Some(placed_into) = self.placed_into
-            && placed_into.get_untracked_for_kit() != self.rect
-        {
-            placed_into.set(self.rect);
-        }
         self.last_walk.shown_area = parent.shown;
         let in_layer = sum(parent.in_layer, location);
         self.drawn_place = sum(
             parent.layer_drawn,
             in_layer.rounded_to_device_pixels(parent.scale),
         );
+        self.write_drawn_rect();
         let children_in_layer = self.layering.read_laid_out_in_layer(in_layer);
         let out_of_reach = self.hide_views_of_hovered_row_if_out_of_reach() || parent.out_of_reach;
         let in_sight = self.part_in_sight(parent.in_sight.moved_by(numbers.offset_from_rest));
@@ -252,6 +248,15 @@ impl<A: Clone + 'static> Node<A> {
         }
         for child in &mut self.children {
             child.read_layout(layouts, &inside);
+        }
+    }
+
+    fn write_drawn_rect(&self) {
+        let drawn_rect = Rect::new(self.drawn_place, self.rect.size);
+        if let Some(drawn_rect_kept_in) = self.drawn_rect_kept_in
+            && drawn_rect_kept_in.get_untracked_for_kit() != drawn_rect
+        {
+            drawn_rect_kept_in.set(drawn_rect);
         }
     }
 

@@ -1,4 +1,4 @@
-use host_contract::Haptic;
+use host_contract::{Haptic, PointerKind};
 
 use crate::view_tree::property::Property;
 use crate::view_tree::sent::Sent;
@@ -23,6 +23,20 @@ pub enum PressSends {
     OnDown,
     /// When the press is let go over the view: a press let go elsewhere, or cancelled, sends nothing.
     OnRelease,
+    /// When a mouse's press goes down, and when a finger's is let go over the view, so that a pan of a scroll view
+    /// around it that starts on the view sends nothing.
+    ByPointerKind,
+}
+
+impl PressSends {
+    /// Whether a press of a pointer of `kind` sends when it is let go, rather than as it goes down.
+    pub const fn on_release_of(self, kind: PointerKind) -> bool {
+        match self {
+            Self::OnDown => false,
+            Self::OnRelease => true,
+            Self::ByPointerKind => matches!(kind, PointerKind::Finger),
+        }
+    }
 }
 
 /// What a view's press sends, and when.
@@ -79,23 +93,25 @@ impl<A> View<A> {
     }
 
     #[must_use]
-    pub(crate) fn on_press_sent(mut self, sent: Sent<A>) -> Self {
-        self.press = Some(ViewPressParts {
-            action: sent,
-            sends_when: PressSends::OnDown,
-        });
+    pub(crate) fn on_press_sent(self, sent: Sent<A>) -> Self {
+        self.sending_when(PressSends::OnDown, sent)
+    }
+
+    #[must_use]
+    pub(crate) fn on_press_or_a_fingers_release_sent(self, sent: Sent<A>) -> Self {
+        self.sending_when(PressSends::ByPointerKind, sent)
+    }
+
+    fn sending_when(mut self, sends_when: PressSends, action: Sent<A>) -> Self {
+        self.press = Some(ViewPressParts { action, sends_when });
         self
     }
 
     /// The view sending `action` when a press on it is let go over it, unless a view over it takes the press first. It
     /// is held while the press stays over it; a press let go elsewhere, or cancelled, sends nothing.
     #[must_use]
-    pub fn on_release(mut self, action: A) -> Self {
-        self.press = Some(ViewPressParts {
-            action: Sent::Action(action),
-            sends_when: PressSends::OnRelease,
-        });
-        self
+    pub fn on_release(self, action: A) -> Self {
+        self.sending_when(PressSends::OnRelease, Sent::Action(action))
     }
 
     /// The view asking the host to play `haptic` when its press sends its action, by the pointer or by Return or

@@ -140,7 +140,7 @@ pub struct View<A> {
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
     pub(crate) visit_timing: VisitTiming,
-    pub(crate) placed_into: Option<Reactive<Rect>>,
+    pub(crate) drawn_rect_kept_in: Option<Reactive<Rect>>,
 }
 
 impl<A> std::fmt::Debug for View<A> {
@@ -193,13 +193,13 @@ impl<A> View<A> {
             described_place: DescribedPlace::IN_TREE,
             scope: current_scope_id(),
             scope_owners: Vec::new(),
-            placed_into: None,
+            drawn_rect_kept_in: None,
         }
     }
 
     #[must_use]
-    pub(crate) const fn placed_into(mut self, place: Reactive<Rect>) -> Self {
-        self.placed_into = Some(place);
+    pub(crate) const fn drawn_rect_kept_in(mut self, kept_in: Reactive<Rect>) -> Self {
+        self.drawn_rect_kept_in = Some(kept_in);
         self
     }
 

@@ -5,15 +5,15 @@ use reactive_values::Reactive;
 use crate::nearest_control::nearest_control;
 use crate::view_tree::node::Node;
 use crate::view_tree::sent::Sent;
-use crate::view_tree::view::{FingerPresses, PressSends};
+use crate::view_tree::view::FingerPresses;
 
 /// What a press of the pointer on a view does: the action it sends, the haptic it plays with it, and the view's held
-/// value, which the press sets until the pointer lets go, when it sends its action, and where the view is.
+/// value, which the press sets until the pointer lets go, whether it sends its action only then, and where the view is.
 pub struct ViewPress<'tree, A> {
     pub action: &'tree Sent<A>,
     pub haptic: Option<Haptic>,
     pub held: Reactive<bool>,
-    pub sends: PressSends,
+    pub sends_on_release: bool,
     pub path: u64,
     /// Whether the view takes its press now.
     pub enabled: bool,
@@ -29,13 +29,13 @@ impl<A: Clone + 'static> Node<A> {
         if self.gives_a_finger_s_presses_to_the_nearest_view(kind)
             && let Some(nearest) = self.nearest_view_taking_presses(point)
         {
-            return nearest.own_press();
+            return nearest.own_press(kind);
         }
         self.children
             .iter()
             .rev()
             .find_map(|child| child.press_at(point, kind))
-            .or_else(|| self.own_press())
+            .or_else(|| self.own_press(kind))
     }
 
     /// Whether a pointer of `kind` at `point` is over the view at `path` as its press counts it, or `None` when that
@@ -78,7 +78,7 @@ impl<A: Clone + 'static> Node<A> {
             .is_none_or(|enabled| enabled())
     }
 
-    fn own_press(&self) -> Option<ViewPress<'_, A>> {
+    fn own_press(&self, kind: PointerKind) -> Option<ViewPress<'_, A>> {
         self.press
             .as_ref()
             .zip(self.held)
@@ -86,7 +86,7 @@ impl<A: Clone + 'static> Node<A> {
                 action: &press.action,
                 haptic: self.press_taking.haptic,
                 held,
-                sends: press.sends_when,
+                sends_on_release: press.sends_when.on_release_of(kind),
                 path: self.path,
                 enabled: self.is_enabled(),
             })

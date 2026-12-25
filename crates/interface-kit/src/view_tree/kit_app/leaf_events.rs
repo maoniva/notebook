@@ -18,7 +18,7 @@ use crate::view_tree::kit_app::{KitApp, LeafHold};
 use crate::view_tree::leaf::{Leaf, LeafIdentity, holds_text_input, is_same_leaf, leaf_identity};
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
-use crate::view_tree::view::{DragStart, PressSends};
+use crate::view_tree::view::DragStart;
 
 #[derive(Clone, Copy)]
 pub(super) struct TextInputTaker {
@@ -152,7 +152,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return false;
         };
         let (action, haptic, held) = (press.action.clone(), press.haptic, press.held);
-        let (sends, path, enabled) = (press.sends, press.path, press.enabled);
+        let (sends_on_release, path, enabled) = (press.sends_on_release, press.path, press.enabled);
         self.let_go_of_held_press();
         self.let_go_of_release_press();
         if !enabled {
@@ -160,7 +160,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return true;
         }
         held.set(true);
-        if sends == PressSends::OnRelease {
+        if sends_on_release {
             self.release_press = Some(ReleasePress {
                 pointer: pointer.pointer,
                 view: Some(HeldView {
