@@ -145,9 +145,10 @@ impl Asker {
 }
 
 use notebook_model::{
-    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteId, NotebookId, OrderKey,
-    SettingValue, SettingWrites, SettingsHolder, Span, StoredSettings, SyncedEntry,
-    SyncedSettingRow, SyncedSettings, TextOffset, Time,
+    Alt, AltState, Annotation, AnnotationData, Block, BlockId, BlockParts, DatePart, Formats,
+    GenerationId, GenerationTextOffset, GivenDatePart, Id, Indent, Kind, NoteId, NotebookId,
+    OrderKey, Reading, SettingValue, SettingWrites, SettingsHolder, Source, Span, StoredSettings,
+    SyncedEntry, SyncedSettingRow, SyncedSettings, TextOffset, Time, WrittenDateAnnotation,
 };
 use notebook_store::{
     ChangeNumber, ContentId, FingerprintedTextLayoutEnvironment, NoteBlock, NoteToPut,
@@ -200,6 +201,8 @@ pub fn note_blocks(note: u32, texts: &[&str], first_block: u32) -> Vec<NoteBlock
                     indent: Indent::new(0).expect("an indent"),
                     text: (*text).to_owned(),
                     spans: vec![],
+                    sources: Vec::new(),
+                    annotations: Vec::new(),
                 })
                 .expect("a block"),
             }
@@ -276,6 +279,8 @@ pub fn formatted_block(note: u32, number: u32, order_key: OrderKey) -> NoteBlock
                     formats: Formats::BOLD.with(Formats::ITALIC),
                 },
             ],
+            sources: Vec::new(),
+            annotations: Vec::new(),
         })
         .expect("a block"),
     }
@@ -365,4 +370,68 @@ pub fn library_with_a_notebook() -> (ScratchLibrary, Asker) {
         Ok(StorageAnswer::Saved)
     );
     (path, asker)
+}
+
+/// The generation the worked block of `docs/design/generated-text.md` names.
+pub fn worked_generation() -> GenerationId {
+    GenerationId::new(Id::from_bytes([
+        0x01, 0x90, 0xa4, 0xb2, 0x6c, 0x00, 0x70, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x10,
+    ]))
+}
+
+/// The worked block of `docs/design/generated-text.md`, block 0 of note 0: a sourced text with a written date
+/// annotation and an unresolved alt.
+pub fn worked_block() -> NoteBlock {
+    let text = "June 17th: the quick fox";
+    let text_offset = |byte| TextOffset::new(text, byte).expect("a text offset");
+    let reading = |text: &str, confidence| Reading {
+        text: text.to_owned(),
+        confidence,
+    };
+    let source = Source {
+        start: text_offset(0),
+        end: text_offset(24),
+        generation: worked_generation(),
+        generation_start: GenerationTextOffset::new(0),
+    };
+    let date = Annotation {
+        start: text_offset(0),
+        end: text_offset(9),
+        data: AnnotationData::WrittenDateAnnotation(WrittenDateAnnotation {
+            day: DatePart::as_given(GivenDatePart::Shown(17)),
+            month: DatePart::as_given(GivenDatePart::Shown(6)),
+            year: DatePart::as_given(GivenDatePart::Guessed(Some(2024))),
+        }),
+    };
+    let alt = Annotation {
+        start: text_offset(15),
+        end: text_offset(20),
+        data: AnnotationData::Alt(Alt {
+            made_by_correction: false,
+            state: AltState::Unresolved,
+            generation: worked_generation(),
+            generation_start: GenerationTextOffset::new(15),
+            generation_end: GenerationTextOffset::new(20),
+            readings: vec![
+                reading("quick", None),
+                reading("quiet", Some(87)),
+                reading("quirk", Some(10)),
+            ],
+        }),
+    };
+    changed_block(note_blocks(0, &[text], 0).remove(0), |parts| {
+        parts.sources = vec![source];
+        parts.annotations = vec![date, alt];
+    })
+}
+
+/// `note_block` with its block built again from its parts as `change` leaves them.
+pub fn changed_block(note_block: NoteBlock, change: impl FnOnce(&mut BlockParts)) -> NoteBlock {
+    let mut parts = note_block.block.into_parts();
+    change(&mut parts);
+    NoteBlock {
+        note: note_block.note,
+        block: Block::new(parts).expect("a block"),
+    }
 }

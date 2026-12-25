@@ -210,21 +210,24 @@ pub fn make_remote_blocks_table(database: &mut impl Database) -> Result<(), Stor
         "CREATE TEMP TABLE IF NOT EXISTS remote_blocks (\
              position INTEGER PRIMARY KEY, id BLOB NOT NULL, note_id BLOB NOT NULL, order_key BLOB NOT NULL, \
              kind INTEGER NOT NULL, checkbox_checked INTEGER NOT NULL, indent INTEGER NOT NULL, text TEXT NOT NULL, \
-             spans BLOB NOT NULL)",
+             spans BLOB NOT NULL, sources BLOB NOT NULL, annotations BLOB NOT NULL)",
     )?;
     Ok(())
 }
 
 const GATHER_REMOTE_BLOCK: &str = "INSERT INTO temp.remote_blocks \
-     (position, id, note_id, order_key, kind, checkbox_checked, indent, text, spans) \
-     VALUES (:position, :id, :note_id, :order_key, :kind, :checkbox_checked, :indent, :text, :spans)";
+     (position, id, note_id, order_key, kind, checkbox_checked, indent, text, spans, sources, annotations) \
+     VALUES (:position, :id, :note_id, :order_key, :kind, :checkbox_checked, :indent, :text, :spans, \
+     :sources, :annotations)";
 
-const PUT_REMOTE_BLOCKS: &str = "INSERT INTO blocks (id, note_row, order_key, kind, checkbox_checked, indent, text, spans) \
+const PUT_REMOTE_BLOCKS: &str = "INSERT INTO blocks (id, note_row, order_key, kind, checkbox_checked, indent, text, spans, \
+     sources, annotations) \
      SELECT r.id, (SELECT note_row FROM notes WHERE id = r.note_id), r.order_key, r.kind, r.checkbox_checked, \
-     r.indent, r.text, r.spans FROM temp.remote_blocks AS r ORDER BY r.position \
+     r.indent, r.text, r.spans, r.sources, r.annotations FROM temp.remote_blocks AS r ORDER BY r.position \
      ON CONFLICT (id) DO UPDATE SET \
      note_row = excluded.note_row, order_key = excluded.order_key, kind = excluded.kind, \
-     checkbox_checked = excluded.checkbox_checked, indent = excluded.indent, text = excluded.text, spans = excluded.spans";
+     checkbox_checked = excluded.checkbox_checked, indent = excluded.indent, text = excluded.text, spans = excluded.spans, \
+     sources = excluded.sources, annotations = excluded.annotations";
 
 fn write_block_run(
     database: &mut impl Database,

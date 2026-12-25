@@ -102,6 +102,10 @@ impl TextOffset {
     pub const fn get(self) -> usize {
         self.0
     }
+
+    pub(crate) const fn is_in(self, text: &str) -> bool {
+        text.is_char_boundary(self.0)
+    }
 }
 
 /// A set of formats: bold, italic, underline, strikethrough and highlight.

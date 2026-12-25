@@ -77,6 +77,8 @@ fn formatted(text: &str, spans: &[(usize, usize, Formats)]) -> Block {
                 formats,
             })
             .collect(),
+        sources: Vec::new(),
+        annotations: Vec::new(),
     })
     .expect("a block")
 }

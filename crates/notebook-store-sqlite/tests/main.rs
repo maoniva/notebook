@@ -8,6 +8,7 @@ mod choices;
 mod deleted_notes;
 mod failing_statements;
 mod file_parts;
+mod generated_text;
 mod library_file;
 mod list_numbering_above;
 mod messages;

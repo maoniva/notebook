@@ -317,6 +317,8 @@ fn read_block(reader: &mut Reader<'_>, id: BlockId) -> Result<Content, PayloadPr
             indent,
             text,
             spans,
+            sources: Vec::new(),
+            annotations: Vec::new(),
         }
         .with_older_line_breaks_as_spaces(),
     )

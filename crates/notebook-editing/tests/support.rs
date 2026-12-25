@@ -89,6 +89,8 @@ impl Written {
                 indent: indent(self.indent),
                 text: self.text.to_owned(),
                 spans: self.spans.clone(),
+                sources: Vec::new(),
+                annotations: Vec::new(),
             })
             .expect("a block in canonical form"),
         }

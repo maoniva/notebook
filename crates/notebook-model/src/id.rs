@@ -142,74 +142,47 @@ const fn digit_value(character: u8) -> Result<u8, IdTextError> {
     }
 }
 
-/// The id of a notebook.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct NotebookId(Id);
+macro_rules! ids_of {
+    ($($(#[$doc:meta])* $name:ident,)+) => {$(
+        $(#[$doc])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        pub struct $name(Id);
 
-impl fmt::Display for NotebookId {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
-    }
+        impl fmt::Display for $name {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                self.0.fmt(f)
+            }
+        }
+
+        impl $name {
+            /// Names one by its id.
+            #[must_use]
+            pub const fn new(id: Id) -> Self {
+                Self(id)
+            }
+
+            /// The id.
+            #[must_use]
+            pub const fn id(self) -> Id {
+                self.0
+            }
+        }
+    )+};
 }
 
-impl NotebookId {
-    /// Names a notebook by its id.
-    #[must_use]
-    pub const fn new(id: Id) -> Self {
-        Self(id)
-    }
-
-    /// The id.
-    #[must_use]
-    pub const fn id(self) -> Id {
-        self.0
-    }
-}
-
-/// The id of a note.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct NoteId(Id);
-
-impl fmt::Display for NoteId {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
-    }
-}
-
-impl NoteId {
-    /// Names a note by its id.
-    #[must_use]
-    pub const fn new(id: Id) -> Self {
-        Self(id)
-    }
-
-    /// The id.
-    #[must_use]
-    pub const fn id(self) -> Id {
-        self.0
-    }
-}
-
-/// The id of a block.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct BlockId(Id);
-
-impl fmt::Display for BlockId {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
-    }
-}
-
-impl BlockId {
-    /// Names a block by its id.
-    #[must_use]
-    pub const fn new(id: Id) -> Self {
-        Self(id)
-    }
-
-    /// The id.
-    #[must_use]
-    pub const fn id(self) -> Id {
-        self.0
-    }
+ids_of! {
+    /// The id of a notebook.
+    NotebookId,
+    /// The id of a note.
+    NoteId,
+    /// The id of a block.
+    BlockId,
+    /// The id of a transcription.
+    TranscriptionId,
+    /// The id of a generation run.
+    GenerationRunId,
+    /// The id of a generation.
+    GenerationId,
+    /// The id of a photo transcription page.
+    PageId,
 }

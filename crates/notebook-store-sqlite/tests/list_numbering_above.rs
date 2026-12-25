@@ -32,6 +32,8 @@ fn asker_with(notes: &[&[(Kind, u8)]]) -> Asker {
                     indent: Indent::new(indent).expect("an indent"),
                     text: String::new(),
                     spans: vec![],
+                    sources: Vec::new(),
+                    annotations: Vec::new(),
                 })
                 .expect("a block"),
             });

@@ -47,6 +47,8 @@ fn note_of_blocks(notebook: u8, note: u8, texts: &[String]) -> Save {
                     indent: Indent::new(0).expect("an indent"),
                     text: text.clone(),
                     spans: Vec::new(),
+                    sources: Vec::new(),
+                    annotations: Vec::new(),
                 })
                 .expect("a block"),
             }

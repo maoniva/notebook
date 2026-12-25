@@ -138,6 +138,8 @@ fn blocks_of_lines(numbers: &mut SeededNumbers, note: NoteToPut, text: &str) -> 
                 indent: Indent::new(0).expect("indent 0"),
                 text: (*line).to_owned(),
                 spans: Vec::new(),
+                sources: Vec::new(),
+                annotations: Vec::new(),
             })
             .expect("a line of text is a valid block");
             NoteBlock {
@@ -192,6 +194,8 @@ fn made_up_blocks(
                 indent: Indent::new(indent).expect("an indent from 0 to 8"),
                 text: made_up.text,
                 spans: made_up.spans,
+                sources: Vec::new(),
+                annotations: Vec::new(),
             })
             .expect("made-up text is a valid block");
             NoteBlock { note, block }

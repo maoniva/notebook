@@ -100,6 +100,8 @@ impl Fields {
             indent: self.indent,
             text: text.text(),
             spans: text.spans(),
+            sources: Vec::new(),
+            annotations: Vec::new(),
         };
         NoteBlock {
             note: self.place.0,

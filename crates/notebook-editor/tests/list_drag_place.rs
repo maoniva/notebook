@@ -36,6 +36,8 @@ pub fn list_items(kind: Kind, indents: &[u8]) -> Vec<NoteBlock> {
                     indent: indent(*depth),
                     text: String::new(),
                     spans: Vec::new(),
+                    sources: Vec::new(),
+                    annotations: Vec::new(),
                 })
                 .expect("a block"),
             }

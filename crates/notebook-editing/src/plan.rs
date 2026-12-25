@@ -186,6 +186,8 @@ fn plan_split(
         indent: old.indent(),
         text: text.to_owned(),
         spans,
+        sources: Vec::new(),
+        annotations: Vec::new(),
     };
     if split_at == 0 && !text.is_empty() {
         let order_key = OrderKey::between(note.key_before()?, Some(old.order_key()));

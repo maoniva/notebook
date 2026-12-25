@@ -199,6 +199,8 @@ fn hello_block() -> (ContentId, Content) {
                     end: TextOffset::new(text, 5).expect("an offset"),
                     formats: Formats::BOLD,
                 }],
+                sources: Vec::new(),
+                annotations: Vec::new(),
             })
             .expect("a block"),
         }),
@@ -527,6 +529,8 @@ fn some_content() -> impl Strategy<Value = Content> {
                     indent: Indent::new(indent).expect("an indent"),
                     text,
                     spans,
+                    sources: Vec::new(),
+                    annotations: Vec::new(),
                 })
                 .expect("a block"),
             })

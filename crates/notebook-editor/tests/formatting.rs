@@ -30,6 +30,8 @@ fn block(number: u8, text: &str, bold: Option<(usize, usize)>) -> NoteBlock {
                 })
                 .into_iter()
                 .collect(),
+            sources: Vec::new(),
+            annotations: Vec::new(),
         })
         .expect("a block"),
     }

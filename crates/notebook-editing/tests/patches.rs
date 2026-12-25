@@ -96,6 +96,8 @@ fn built_block(generated: &GeneratedBlock, number: usize) -> Block {
         indent: Indent::new(depth).expect("an indent"),
         text,
         spans,
+        sources: Vec::new(),
+        annotations: Vec::new(),
     })
     .expect("a generated block in canonical form")
 }
@@ -615,6 +617,8 @@ fn a_patch_that_replaces_every_block_of_a_note_puts_the_new_blocks_in_that_note(
             indent: Indent::new(0).expect("an indent"),
             text: text.to_owned(),
             spans: Vec::new(),
+            sources: Vec::new(),
+            annotations: Vec::new(),
         })
         .expect("a block"),
     };

@@ -299,7 +299,9 @@ CREATE TABLE blocks (
     checkbox_checked INTEGER NOT NULL DEFAULT 0 CHECK (checkbox_checked IN (0, 1) AND (checkbox_checked = 0 OR kind = 5)),
     indent INTEGER NOT NULL CHECK (indent BETWEEN 0 AND 8),
     text TEXT NOT NULL CHECK (instr(text, char(0)) = 0),
-    spans BLOB NOT NULL DEFAULT x'' CHECK (length(spans) % 9 = 0)
+    spans BLOB NOT NULL DEFAULT x'' CHECK (length(spans) % 9 = 0),
+    sources BLOB NOT NULL DEFAULT x'' CHECK (length(sources) % 28 = 0),
+    annotations BLOB NOT NULL DEFAULT x''
 ) STRICT;
 
 CREATE UNIQUE INDEX blocks_in_order ON blocks (note_row, order_key);
@@ -319,6 +321,8 @@ own (`GLOSSARY.md`), so a row holds the whole block and nothing about any other 
 | `indent` | From 0 to 8, as `GLOSSARY.md` defines. The list item rule, which limits how deep indenting a list item can put it, belongs to the edits (ADR 0002) and is not checked here: a stored list item can be any number deeper than the block before it. |
 | `text` | The block's text, UTF-8. |
 | `spans` | The block's formats. See "How a block is stored". |
+| `sources` | Where the block's generated text came from. Its records are in `docs/design/generated-text.md`, "Sources". Empty for a block with none. |
+| `annotations` | The alts and the written date annotation on the block's text. Their records are in `docs/design/generated-text.md`, "Annotations". Empty for a block with none. |
 
 `blocks_in_order` gives the order of a note's blocks, finds the blocks before and after any block with one seek,
 and makes two blocks with the same order key in one note impossible.
@@ -735,6 +739,10 @@ JSON would need a parser in `notebook-store` and costs several times the bytes. 
 format easy to check (`length(spans) % 9 = 0`) and to read in a test as a literal. 32 bits allow a block of 4 GB,
 far beyond a paragraph.
 
+**Sources and annotations** are two more packed values in the block's row, `x''` in a block with no generated text.
+`docs/design/generated-text.md` has their records, their canonical form and a worked block. `notebook-model` checks the
+form as it does the spans', and `notebook-store` turns the bytes into values and back and refuses a row that breaks it.
+
 ## Order keys
 
 An order key is a non-empty string of bytes whose last byte is not `0x00`. Keys are compared byte by byte, with a
@@ -846,7 +854,7 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
 
    ```sql
    -- the anchor's block and those after it in its note
-   SELECT id, order_key, kind, checkbox_checked, indent, text, spans FROM blocks
+   SELECT id, order_key, kind, checkbox_checked, indent, text, spans, sources, annotations FROM blocks
    WHERE note_row = :note_row AND order_key >= :order_key
    ORDER BY order_key LIMIT :remaining;
 
@@ -857,7 +865,7 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
    ORDER BY written_or_created_day, created, id LIMIT 1;
 
    -- and its blocks from the start
-   SELECT id, order_key, kind, checkbox_checked, indent, text, spans FROM blocks
+   SELECT id, order_key, kind, checkbox_checked, indent, text, spans, sources, annotations FROM blocks
    WHERE note_row = :note_row ORDER BY order_key LIMIT :remaining;
    ```
 
@@ -1085,7 +1093,7 @@ It is one read transaction of one statement, after finding the note's row (`SELE
 :note_id`; none refuses the request, naming the note as unknown):
 
 ```sql
-SELECT id, order_key, kind, checkbox_checked, indent, text, spans FROM blocks
+SELECT id, order_key, kind, checkbox_checked, indent, text, spans, sources, annotations FROM blocks
 WHERE note_row = :note_row ORDER BY order_key LIMIT :count;
 ```
 
@@ -1190,7 +1198,7 @@ saved, as values named by id:
 
 - notebooks to put (id, name, created) and notebooks to remove (id);
 - notes to put (id, notebook id, created, modified, written, deleted) and notes to remove (id);
-- blocks to put (id, note id, order key, kind, whether a checkbox list item is checked, indent, text, spans) and blocks to remove (id);
+- blocks to put (id, note id, order key, kind, whether a checkbox list item is checked, indent, text, spans, sources, annotations) and blocks to remove (id);
 - exact note heights for the current environment (note id, height), with that environment's three values and the
   time of the save;
 - the notebook's viewport anchor, if it moved (block id, distance below the viewport top, and the height above it
@@ -1218,11 +1226,13 @@ The steps run in this order, each for its reason:
 3. **Put blocks**, again as an upsert on `id`, turning the note id into `note_row` in the statement:
 
    ```sql
-   INSERT INTO blocks (id, note_row, order_key, kind, checkbox_checked, indent, text, spans)
-   VALUES (:id, (SELECT note_row FROM notes WHERE id = :note_id), :order_key, :kind, :checkbox_checked, :indent, :text, :spans)
+   INSERT INTO blocks (id, note_row, order_key, kind, checkbox_checked, indent, text, spans, sources, annotations)
+   VALUES (:id, (SELECT note_row FROM notes WHERE id = :note_id), :order_key, :kind, :checkbox_checked, :indent, :text, :spans,
+       :sources, :annotations)
    ON CONFLICT (id) DO UPDATE SET
        note_row = excluded.note_row, order_key = excluded.order_key, kind = excluded.kind,
-       checkbox_checked = excluded.checkbox_checked, indent = excluded.indent, text = excluded.text, spans = excluded.spans;
+       checkbox_checked = excluded.checkbox_checked, indent = excluded.indent, text = excluded.text, spans = excluded.spans,
+       sources = excluded.sources, annotations = excluded.annotations;
    ```
 
    An edit never gives a block an order key that another block of its note holds once the edit is made (see "Order
@@ -1460,7 +1470,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"); `15` let `blocks` hold a dash ("How a block is stored"). `16` added the settings' tables, moved the saved text size into `device_settings` and dropped `saved_text_size`, and let the change queue hold content kind 3 ("The settings' tables"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"); `15` let `blocks` hold a dash ("How a block is stored"). `16` added the settings' tables, moved the saved text size into `device_settings` and dropped `saved_text_size`, and let the change queue hold content kind 3 ("The settings' tables"). `17` gave `blocks` its sources and annotations (`docs/design/generated-text.md`). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 
@@ -1598,6 +1608,11 @@ nothing. The search index and the saved anchors name a block by its `block_row`,
 version 14 holds a block of every kind but body, with indents, a checked checkbox, a span, saved heights and an anchor,
 and its test compares every row.
 
+Sources and annotations are `from_version_16.sql` (#204), as library file version 17. The step makes `blocks` again with
+the two columns, both empty in every block, in the way the dash's step does, with all 18 triggers and the change queue's
+update trigger naming the two columns too, so an upgraded file queues nothing. Its saved file of version 16 holds a block
+of every kind but body, with indents, a checked checkbox, a span, saved heights and an anchor.
+
 **The test that guards the number.** A test in `notebook-store-sqlite`, the crate that can open a real file, creates a
 new library and reads back what SQLite holds:
 
@@ -1654,10 +1669,11 @@ changed with the next number, or gives a row already there the next number, and 
 
 ```sql
 CREATE TRIGGER block_change_queued_on_update AFTER UPDATE OF note_row, order_key, kind, checkbox_checked, indent,
-        text, spans ON blocks
+        text, spans, sources, annotations ON blocks
     WHEN OLD.note_row IS NOT NEW.note_row OR OLD.order_key IS NOT NEW.order_key OR OLD.kind IS NOT NEW.kind
         OR OLD.checkbox_checked IS NOT NEW.checkbox_checked OR OLD.indent IS NOT NEW.indent
-        OR OLD.text IS NOT NEW.text OR OLD.spans IS NOT NEW.spans BEGIN
+        OR OLD.text IS NOT NEW.text OR OLD.spans IS NOT NEW.spans
+        OR OLD.sources IS NOT NEW.sources OR OLD.annotations IS NOT NEW.annotations BEGIN
     INSERT INTO unsynced_changes (content_kind, id, change_number)
         VALUES (2, NEW.id, (SELECT next_change_number FROM unsynced_change_numbers))
         ON CONFLICT (content_kind, id) DO UPDATE SET change_number = excluded.change_number;
@@ -1860,7 +1876,7 @@ whether adding it later would mean making these tables again.
 | 2. The block is the unit, with its whole content and its times | Carried, but for the times: one row a block, written whole. A block has no created or modified | `docs/design/sync.md` sends none ("A block carries no times"): a note's `modified` says when it changed. Were they wanted, each is a column, added by a step that makes `blocks` again |
 | 3. Order is a key per block, unique in its note, with a repair for duplicates | Carried: `order_key` and `blocks_in_order`. A block that moves changes `note_row` or `order_key` | The repair is sync's merge ("Order keys"), an ordinary patch; no table changes |
 | 4. Notes and notebooks hold fields that merge; title, dates found in text, blank and search are worked out | Carried: `notes.created`, `modified`, `written`, `deleted`, `notebook_row`; `notebooks.name`, `created`. The preview, blankness (`preview IS NULL`) and `block_search` are rebuildable | `hidden`, for the notes of a capture's other versions, is transcription's: a column added with it |
-| 5. Marks on text are runs at offsets inside the block's content | Carried for the five formats: `spans`, at UTF-8 byte offsets (ADR 0004), in the block's row | Uncertain words, a capture's source and dates are transcription's; they need a wider `spans` record or a second column, which a step can add, since a block is read and written whole |
+| 5. Marks on text are runs at offsets inside the block's content | Carried for the five formats: `spans`, at UTF-8 byte offsets (ADR 0004), in the block's row | Alts, sources and written date annotations have columns of their own, `sources` and `annotations` (`docs/design/generated-text.md`) |
 | 6. One writer, which queues what it changed in the same transaction | The one writer is carried: the storage thread's one connection, every write a transaction. The queue is not | Phase 3 adds the change queue, `unsynced_changes`, and its triggers on `notebooks`, `notes` and `blocks`, as storage's own tables in a step of storage's (`docs/design/sync.md`, "The change queue, which is storage's"); triggers see every write whenever they are added. Telling a person's edit from a repair is not in sync's design |
 | 7. Room for the last agreed copy of each record, and a payload rebuilt from rows the same way every time | Not carried | `sync_records` is the sync engine's table, named by id, in the engine's file part beside these (ADR 0019). A payload is rebuilt from columns that are all here: a note's five fields, a block's row |
 | 8. Writes from outside the editor under an open library, with undo that survives them | Not storage's | `docs/design/sync.md`, "Applying a slice" and "Undo". An undo step names blocks by id, and undo is not stored (`docs/not-yet.md`) |

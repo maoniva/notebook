@@ -138,6 +138,8 @@ fn body(number: u8, order_key: OrderKey, text: &str) -> Block {
         indent: Indent::new(0).expect("an indent"),
         text: text.to_owned(),
         spans: Vec::new(),
+        sources: Vec::new(),
+        annotations: Vec::new(),
     })
     .expect("a block")
 }

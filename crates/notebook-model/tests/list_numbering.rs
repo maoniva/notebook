@@ -14,6 +14,8 @@ fn block(kind: Kind, indent: u8, text: &str) -> Block {
         indent: Indent::new(indent).expect("an indent from 0 to 8"),
         text: text.to_owned(),
         spans: Vec::new(),
+        sources: Vec::new(),
+        annotations: Vec::new(),
     })
     .expect("a valid block")
 }

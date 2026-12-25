@@ -35,6 +35,8 @@ fn adding_a_note_puts_a_note_at_the_end_with_one_empty_body_block_and_the_caret_
         indent: indent(0),
         text: String::new(),
         spans: Vec::new(),
+        sources: Vec::new(),
+        annotations: Vec::new(),
     })
     .expect("an empty body block");
     assert_eq!(

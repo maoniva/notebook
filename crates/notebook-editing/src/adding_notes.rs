@@ -34,6 +34,8 @@ fn plan_add_note(
         indent: Indent::new(0).expect("0 is an indent"),
         text: String::new(),
         spans: Vec::new(),
+        sources: Vec::new(),
+        annotations: Vec::new(),
     })
     .expect("an empty body block is in canonical form");
     Ok(PlannedEdit {

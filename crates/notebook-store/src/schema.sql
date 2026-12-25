@@ -38,7 +38,9 @@ CREATE TABLE blocks (
     checkbox_checked INTEGER NOT NULL DEFAULT 0 CHECK (checkbox_checked IN (0, 1) AND (checkbox_checked = 0 OR kind = 5)),
     indent INTEGER NOT NULL CHECK (indent BETWEEN 0 AND 8),
     text TEXT NOT NULL CHECK (instr(text, char(0)) = 0),
-    spans BLOB NOT NULL DEFAULT x'' CHECK (length(spans) % 9 = 0)
+    spans BLOB NOT NULL DEFAULT x'' CHECK (length(spans) % 9 = 0),
+    sources BLOB NOT NULL DEFAULT x'' CHECK (length(sources) % 28 = 0),
+    annotations BLOB NOT NULL DEFAULT x''
 ) STRICT;
 
 CREATE UNIQUE INDEX blocks_in_order ON blocks (note_row, order_key);
@@ -280,8 +282,8 @@ CREATE TRIGGER block_change_queued_on_insert AFTER INSERT ON blocks BEGIN
     UPDATE unsynced_change_numbers SET next_change_number = next_change_number + 1;
 END;
 
-CREATE TRIGGER block_change_queued_on_update AFTER UPDATE OF note_row, order_key, kind, checkbox_checked, indent, text, spans ON blocks
-    WHEN OLD.note_row IS NOT NEW.note_row OR OLD.order_key IS NOT NEW.order_key OR OLD.kind IS NOT NEW.kind OR OLD.checkbox_checked IS NOT NEW.checkbox_checked OR OLD.indent IS NOT NEW.indent OR OLD.text IS NOT NEW.text OR OLD.spans IS NOT NEW.spans BEGIN
+CREATE TRIGGER block_change_queued_on_update AFTER UPDATE OF note_row, order_key, kind, checkbox_checked, indent, text, spans, sources, annotations ON blocks
+    WHEN OLD.note_row IS NOT NEW.note_row OR OLD.order_key IS NOT NEW.order_key OR OLD.kind IS NOT NEW.kind OR OLD.checkbox_checked IS NOT NEW.checkbox_checked OR OLD.indent IS NOT NEW.indent OR OLD.text IS NOT NEW.text OR OLD.spans IS NOT NEW.spans OR OLD.sources IS NOT NEW.sources OR OLD.annotations IS NOT NEW.annotations BEGIN
     INSERT INTO unsynced_changes (content_kind, id, change_number)
         VALUES (2, NEW.id, (SELECT next_change_number FROM unsynced_change_numbers))
         ON CONFLICT (content_kind, id) DO UPDATE SET change_number = excluded.change_number;

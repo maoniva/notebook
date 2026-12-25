@@ -1,7 +1,12 @@
 use std::error::Error;
 use std::fmt;
 
-use crate::{BlockId, Indent, NoteId, OrderKey, Span, TextOffset};
+use crate::annotation::check_annotations;
+use crate::source::check_sources;
+use crate::{
+    Annotation, AnnotationsError, BlockId, Indent, NoteId, OrderKey, Source, SourcesError, Span,
+    TextOffset,
+};
 
 /// What sort of block a block is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -114,6 +119,10 @@ pub struct BlockParts {
     pub text: String,
     /// The stretches of its text that carry formats, in order. Unformatted text has no span.
     pub spans: Vec<Span>,
+    /// Where the stretches of its text that a generation wrote came from, in order. Typed text has no source.
+    pub sources: Vec<Source>,
+    /// The alts and the written date annotation on its text, in order.
+    pub annotations: Vec<Annotation>,
 }
 
 const LINE_BREAKS_OLDER_BUILDS_KEPT: [char; 5] =
@@ -122,10 +131,12 @@ const LINE_BREAKS_OLDER_BUILDS_KEPT: [char; 5] =
 impl BlockParts {
     /// The same values with a space in place of each line break that a build before the text rule refused every one
     /// of [`Block::LINE_BREAKS`] kept in a block's text: a vertical tab, a form feed, a next line, a line separator
-    /// and a paragraph separator. The spans move with the text. A `"\n"` or `"\r"`, which no build kept, stays.
+    /// and a paragraph separator. The spans move with the text. A `"\n"` or `"\r"`, which no build kept, stays, and
+    /// so does every line break of a block with sources or annotations, which those builds did not have.
     #[must_use]
     pub fn with_older_line_breaks_as_spaces(self) -> Self {
-        if !self.text.contains(LINE_BREAKS_OLDER_BUILDS_KEPT) {
+        let from_an_older_build = self.sources.is_empty() && self.annotations.is_empty();
+        if !from_an_older_build || !self.text.contains(LINE_BREAKS_OLDER_BUILDS_KEPT) {
             return self;
         }
         let mut text = String::with_capacity(self.text.len());
@@ -166,7 +177,9 @@ impl BlockParts {
 /// Its text holds no NUL character and no line break.
 ///
 /// A block's spans are in one canonical form: in order and apart, each holding text and at least one format, on
-/// character boundaries of the text, with no two touching spans carrying the same formats.
+/// character boundaries of the text, with no two touching spans carrying the same formats. Its sources and its
+/// annotations each have a canonical form too, whose rules are the cases of [`SourcesError`] and
+/// [`AnnotationsError`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Block(BlockParts);
 
@@ -187,6 +200,10 @@ pub enum BlockError {
     SpanOffTheText,
     /// Two spans touch and carry the same formats.
     SpansNotJoined,
+    /// The sources are not in canonical form.
+    Sources(SourcesError),
+    /// The annotations are not in canonical form.
+    Annotations(AnnotationsError),
 }
 
 impl fmt::Display for BlockError {
@@ -199,6 +216,8 @@ impl fmt::Display for BlockError {
             Self::SpanHasNoFormats => "a span must carry a format",
             Self::SpanOffTheText => "a span must lie on character boundaries of its block's text",
             Self::SpansNotJoined => "touching spans with the same formats must be one span",
+            Self::Sources(problem) => return problem.fmt(f),
+            Self::Annotations(problem) => return problem.fmt(f),
         })
     }
 }
@@ -217,13 +236,15 @@ impl Block {
     ///
     /// # Errors
     ///
-    /// Returns an error when the text holds a NUL character or a line break, or the spans are not in canonical
-    /// form.
+    /// Returns an error when the text holds a NUL character or a line break, or the spans, the sources or the
+    /// annotations are not in canonical form.
     pub fn new(parts: BlockParts) -> Result<Self, BlockError> {
         if let Some(problem) = Self::text_problem(&parts.text) {
             return Err(problem);
         }
         check_spans(&parts.text, &parts.spans)?;
+        check_sources(&parts.text, &parts.sources).map_err(BlockError::Sources)?;
+        check_annotations(&parts.text, &parts.annotations).map_err(BlockError::Annotations)?;
         Ok(Self(parts))
     }
 
@@ -282,20 +303,32 @@ impl Block {
         &self.0.spans
     }
 
+    /// Where the stretches of its text that a generation wrote came from, in order.
+    #[must_use]
+    pub fn sources(&self) -> &[Source] {
+        &self.0.sources
+    }
+
+    /// The alts and the written date annotation on its text, in order.
+    #[must_use]
+    pub fn annotations(&self) -> &[Annotation] {
+        &self.0.annotations
+    }
+
     /// Whether the block is a section break: a body block whose entire text is `***`, `...`, `•••` or `…`.
     #[must_use]
     pub fn is_section_break(&self) -> bool {
         self.0.kind == Kind::Body && SECTION_BREAK_TEXTS.contains(&self.0.text.as_str())
     }
 
-    /// The same block under the id `id`: its order key, kind, indent, text and spans as they are.
+    /// The same block under the id `id`, everything else as it is.
     #[must_use]
     pub const fn with_id(mut self, id: BlockId) -> Self {
         self.0.id = id;
         self
     }
 
-    /// The same block at the order key `order_key`: its id, kind, indent, text and spans as they are.
+    /// The same block at the order key `order_key`, everything else as it is.
     #[must_use]
     pub fn with_order_key(mut self, order_key: OrderKey) -> Self {
         self.0.order_key = order_key;
@@ -333,8 +366,7 @@ fn check_span(text: &str, span: &Span) -> Result<(), BlockError> {
     if span.end <= span.start {
         return Err(BlockError::SpanIsEmpty);
     }
-    let on_text = |byte: usize| text.is_char_boundary(byte);
-    if on_text(span.start.get()) && on_text(span.end.get()) {
+    if span.start.is_in(text) && span.end.is_in(text) {
         Ok(())
     } else {
         Err(BlockError::SpanOffTheText)

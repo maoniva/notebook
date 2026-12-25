@@ -104,6 +104,8 @@ fn empty_body_block(note: NoteId, id: BlockId) -> NoteBlock {
             indent: Indent::new(0).expect("0 is an indent"),
             text: String::new(),
             spans: Vec::new(),
+            sources: Vec::new(),
+            annotations: Vec::new(),
         })
         .expect("an empty body block is a block"),
     }

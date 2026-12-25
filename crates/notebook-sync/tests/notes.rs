@@ -44,6 +44,8 @@ fn block_at(note: u8, number: u8, order_key: OrderKey, text: &str) -> NoteBlock 
             indent: Indent::new(0).expect("an indent"),
             text: text.to_owned(),
             spans: Vec::new(),
+            sources: Vec::new(),
+            annotations: Vec::new(),
         })
         .expect("a block"),
     }

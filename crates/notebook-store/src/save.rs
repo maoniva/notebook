@@ -67,12 +67,14 @@ pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), Store
 const FREE_BLOCK_PLACE: &str = "DELETE FROM blocks WHERE id = :id \
      AND (order_key <> :order_key OR note_row IS NOT (SELECT note_row FROM notes WHERE id = :note_id))";
 
-pub const PUT_BLOCK: &str = "INSERT INTO blocks (id, note_row, order_key, kind, checkbox_checked, indent, text, spans) \
+pub const PUT_BLOCK: &str = "INSERT INTO blocks (id, note_row, order_key, kind, checkbox_checked, indent, text, spans, \
+     sources, annotations) \
      VALUES (:id, (SELECT note_row FROM notes WHERE id = :note_id), :order_key, :kind, :checkbox_checked, :indent, :text, \
-     :spans) \
+     :spans, :sources, :annotations) \
      ON CONFLICT (id) DO UPDATE SET \
      note_row = excluded.note_row, order_key = excluded.order_key, kind = excluded.kind, \
-     checkbox_checked = excluded.checkbox_checked, indent = excluded.indent, text = excluded.text, spans = excluded.spans";
+     checkbox_checked = excluded.checkbox_checked, indent = excluded.indent, text = excluded.text, spans = excluded.spans, \
+     sources = excluded.sources, annotations = excluded.annotations";
 
 const PUT_NOTEBOOK_KEEPING_CREATED: &str = "INSERT INTO notebooks (id, name, created) \
      VALUES (:id, :name, :created) ON CONFLICT (id) DO UPDATE SET name = excluded.name";

@@ -236,6 +236,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
+| Sources and annotations outside storage. A block keeps them when it is saved and read, and nothing in the app makes one yet. An edit does not move them with the text, and one that changes the text under them can break their canonical form, which stops the program; a split, a fragment and a copied note leave them behind; a payload and a merge leave them out, so a block synced would lose them on the other device (`docs/design/generated-text.md`, "Under editing", "The block payload", "Merging between devices"). | `notebook-editing`, `notebook-sync` (`payloads.rs`), `notebook-merge` |
 | Rich text to and from other apps. Copy, cut and paste carry the app's own format and plain text only. | `notebook-app` (`clipboard.rs`), `notebook-editor` (`interface_model/named.rs`), `notebook-editing`, with a fragment as HTML |
 | Web addresses left whole in Copy as Markdown. A `_` or `~` in one can have a `\` before it, which a reader that makes links of bare addresses may take into the link. | `notebook-editing` (`markdown_escapes.rs`) |
 | List markers drawn at a finger's size. A marker takes a touch from 12 pixels left of it but is drawn at a mouse's size. | `notebook-editor`, `notebook-drawing` |

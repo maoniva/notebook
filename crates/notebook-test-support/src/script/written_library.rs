@@ -105,6 +105,8 @@ pub fn written_library(written: &WrittenNotebooks) -> Result<Save, Failure> {
                 indent: written.indent,
                 text: written.text.clone(),
                 spans,
+                sources: Vec::new(),
+                annotations: Vec::new(),
             })
             .map_err(|refusal| refused(format!("the block is refused: {refusal:?}")))?;
             save.blocks.push(NoteBlock { note: id, block });

@@ -355,6 +355,8 @@ fn split_around(
             indent: piece.indent(),
             text,
             spans,
+            sources: Vec::new(),
+            annotations: Vec::new(),
         };
         made.push(NoteBlock {
             note: note_id,

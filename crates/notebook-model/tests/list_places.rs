@@ -18,6 +18,8 @@ fn note_block(note: u8, kind: Kind, indent: u8) -> NoteBlock {
             indent: Indent::new(indent).expect("an indent from 0 to 8"),
             text: String::new(),
             spans: Vec::new(),
+            sources: Vec::new(),
+            annotations: Vec::new(),
         })
         .expect("a valid block"),
     }

@@ -11,6 +11,8 @@ fn parts(text: &str, spans: Vec<Span>) -> BlockParts {
         indent: Indent::new(0).expect("0 is an indent"),
         text: text.to_owned(),
         spans,
+        sources: Vec::new(),
+        annotations: Vec::new(),
     }
 }
 

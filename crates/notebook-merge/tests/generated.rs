@@ -111,6 +111,8 @@ fn block_of(characters: &Characters, fields: &Fields) -> NoteBlock {
         indent: Indent::new(fields.indent).expect("an indent"),
         text,
         spans,
+        sources: Vec::new(),
+        annotations: Vec::new(),
     })
     .expect("a block");
     NoteBlock {

@@ -4,11 +4,15 @@ use notebook_model::{
 
 use crate::database::{Row, Value};
 use crate::error::StoreError;
+use crate::generated_text_bytes::{
+    annotations_from_bytes, annotations_to_bytes, sources_from_bytes, sources_to_bytes,
+};
 
 const SPAN_RECORD_BYTES: usize = 9;
 
 /// The columns of a block row, in the order every block query selects them.
-pub const BLOCK_COLUMNS: &str = "id, order_key, kind, checkbox_checked, indent, text, spans";
+pub const BLOCK_COLUMNS: &str =
+    "id, order_key, kind, checkbox_checked, indent, text, spans, sources, annotations";
 
 pub fn bad_row(reason: impl Into<String>) -> StoreError {
     StoreError::BadRow(reason.into())
@@ -96,6 +100,8 @@ pub fn number_value(number: impl Into<i64>) -> Value {
 pub fn block_from_row(row: &Row, first: usize) -> Result<Block, StoreError> {
     let text = text(row, first + 5)?.to_owned();
     let spans = spans_from_bytes(&text, bytes(row, first + 6)?)?;
+    let sources = sources_from_bytes(&text, bytes(row, first + 7)?)?;
+    let annotations = annotations_from_bytes(&text, bytes(row, first + 8)?)?;
     let order_key = OrderKey::from_bytes(bytes(row, first + 1)?.to_vec())
         .map_err(|error| bad_row(error.to_string()))?;
     let indent =
@@ -107,6 +113,8 @@ pub fn block_from_row(row: &Row, first: usize) -> Result<Block, StoreError> {
         indent,
         text,
         spans,
+        sources,
+        annotations,
     };
     Block::new(parts.with_older_line_breaks_as_spaces()).map_err(|error| bad_row(error.to_string()))
 }
@@ -126,6 +134,11 @@ pub fn block_values(note: NoteId, block: &Block) -> Vec<(&'static str, Value)> {
         (":indent", number_value(block.indent().get())),
         (":text", Value::Text(block.text().to_owned())),
         (":spans", Value::Bytes(spans_to_bytes(block.spans()))),
+        (":sources", Value::Bytes(sources_to_bytes(block.sources()))),
+        (
+            ":annotations",
+            Value::Bytes(annotations_to_bytes(block.annotations())),
+        ),
     ]
 }
 
@@ -151,7 +164,8 @@ fn spans_to_bytes(spans: &[Span]) -> Vec<u8> {
     bytes
 }
 
-fn offset_bytes(offset: TextOffset) -> [u8; 4] {
+/// A text offset as storage keeps it: four bytes, least significant first.
+pub fn offset_bytes(offset: TextOffset) -> [u8; 4] {
     u32::try_from(offset.get())
         .expect("a block's text is shorter than 4 GB")
         .to_le_bytes()

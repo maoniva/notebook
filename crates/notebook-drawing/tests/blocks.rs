@@ -29,6 +29,8 @@ pub fn block_with_spans(
                 formats,
             })
             .collect(),
+        sources: Vec::new(),
+        annotations: Vec::new(),
     })
     .expect("a valid block")
 }

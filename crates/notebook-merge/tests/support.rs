@@ -90,6 +90,8 @@ impl Sketch {
             indent: Indent::new(self.indent).expect("an indent"),
             text: self.text.to_owned(),
             spans,
+            sources: Vec::new(),
+            annotations: Vec::new(),
         })
         .expect("a block");
         NoteBlock {

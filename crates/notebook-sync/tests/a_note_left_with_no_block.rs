@@ -156,6 +156,8 @@ fn a_note_whose_given_block_this_device_removed_is_given_it_again() {
             indent: Indent::new(0).expect("an indent"),
             text: "Typed into a given block".to_owned(),
             spans: Vec::new(),
+            sources: Vec::new(),
+            annotations: Vec::new(),
         })
         .expect("a block"),
     });
@@ -224,6 +226,8 @@ fn given_block_in(note: u8, text: &str) -> NoteBlock {
             indent: Indent::new(0).expect("an indent"),
             text: text.to_owned(),
             spans: Vec::new(),
+            sources: Vec::new(),
+            annotations: Vec::new(),
         })
         .expect("a block"),
     }

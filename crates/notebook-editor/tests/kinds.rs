@@ -27,6 +27,8 @@ fn touched(kinds: &[Kind]) -> Vec<NoteBlock> {
                 indent: Indent::new(0).expect("an indent"),
                 text: String::new(),
                 spans: Vec::new(),
+                sources: Vec::new(),
+                annotations: Vec::new(),
             })
             .expect("a block"),
         })

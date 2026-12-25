@@ -1,4 +1,5 @@
-//! The values that make up what a person writes: ids, order keys, blocks, spans, text offsets, text positions,
+//! The values that make up what a person writes: ids, order keys, blocks, spans, the sources and annotations of
+//! generated text, text offsets, text positions,
 //! selections and fragments, the list numbering and where a block stands in its list, the note preview that stands for a
 //! note, the note order, and what a notebook may be named; the summaries the sidebars show of a note, a notebook, a
 //! note in Recently Deleted and a search hit; the time zone a person is in, with the words a date is written in there;
@@ -9,6 +10,7 @@
 //! are made from values passed in from outside, so a test with a fixed clock and fixed random bytes gets fixed
 //! values.
 
+mod annotation;
 mod block;
 mod civil_day;
 mod date_pattern;
@@ -23,11 +25,16 @@ mod notebook_name;
 mod order_key;
 mod selection;
 mod setting_rows;
+mod source;
 mod summaries;
 mod synced_settings;
 mod text;
 mod time_zone;
 
+pub use annotation::{
+    Alt, AltState, Annotation, AnnotationData, AnnotationsError, DatePart, GivenDatePart, Reading,
+    SettledDatePart, WrittenDateAnnotation,
+};
 pub use block::{Block, BlockError, BlockParts, Kind, NoteBlock};
 pub use date_pattern::{DatePattern, DatePatternProblem};
 pub use date_words::{
@@ -35,7 +42,10 @@ pub use date_words::{
     written_day_with_year_words, written_day_words,
 };
 pub use fragment::{Fragment, FragmentBlock, FragmentError};
-pub use id::{BlockId, Id, IdTextError, NoteId, NotebookId, Time};
+pub use id::{
+    BlockId, GenerationId, GenerationRunId, Id, IdTextError, NoteId, NotebookId, PageId, Time,
+    TranscriptionId,
+};
 pub use list_numbering::{ListNumbering, ListNumberingAbove};
 pub use list_places::{ListPlace, list_places};
 pub use note_order::{NoteDates, NoteOrder};
@@ -49,6 +59,7 @@ pub use setting_rows::{
     DeviceSettingRow, DeviceSettingWrite, KeptOnDeviceWrite, SettingWrites, SettingsHolder,
     StoredSettings, SyncedSettingRow,
 };
+pub use source::{GenerationTextOffset, Source, SourcesError};
 pub use summaries::{DeletedNote, NoteSummary, NotebookSummary, SearchHit};
 pub use synced_settings::{
     LONGEST_SETTINGS_PLATFORM, SettingValue, SyncedEntry, SyncedSettings,

@@ -1,4 +1,6 @@
-use notebook_model::{BlockId, Id, IdTextError, NoteId, Time};
+use notebook_model::{
+    BlockId, GenerationId, GenerationRunId, Id, IdTextError, NoteId, PageId, Time, TranscriptionId,
+};
 
 const TIME: Time = Time::from_unix_millis(0x0190_1234_5678);
 const RANDOM: [u8; 10] = [0xff; 10];
@@ -37,6 +39,20 @@ fn an_id_comes_back_from_its_bytes() {
         NoteId::new(Id::from_bytes(bytes)).id(),
         Id::from_bytes(bytes)
     );
+}
+
+#[test]
+fn a_transcription_and_its_runs_generations_and_pages_are_named_by_ids_written_as_uuids() {
+    let id = Id::new(TIME, RANDOM);
+    assert_eq!(TranscriptionId::new(id).id(), id);
+    assert_eq!(GenerationRunId::new(id).id(), id);
+    assert_eq!(GenerationId::new(id).id(), id);
+    assert_eq!(PageId::new(id).id(), id);
+    let written = "01901234-5678-7fff-bfff-ffffffffffff";
+    assert_eq!(TranscriptionId::new(id).to_string(), written);
+    assert_eq!(GenerationRunId::new(id).to_string(), written);
+    assert_eq!(GenerationId::new(id).to_string(), written);
+    assert_eq!(PageId::new(id).to_string(), written);
 }
 
 #[test]

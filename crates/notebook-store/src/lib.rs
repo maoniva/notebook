@@ -13,6 +13,7 @@ mod deleted_notes;
 mod environments;
 mod error;
 mod file_parts;
+mod generated_text_bytes;
 mod library_file;
 mod list_numbering_above;
 mod part_work;

@@ -49,6 +49,8 @@ fn library_of_long_notes(notes: u8) -> Save {
                     indent: Indent::new(0).expect("an indent"),
                     text: format!("Block {number} of note {note}"),
                     spans: Vec::new(),
+                    sources: Vec::new(),
+                    annotations: Vec::new(),
                 })
                 .expect("a block"),
             });
