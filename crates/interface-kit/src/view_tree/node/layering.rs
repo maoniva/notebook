@@ -1,4 +1,5 @@
 mod item_check;
+mod last_drawn;
 
 use drawing::{ClippedPlace, DisplayItem, DisplayList, Group, Layer, PlatformViewSlot};
 use geometry::{Point, Rect, Vector};
@@ -11,10 +12,12 @@ use crate::view_tree::layer::{
 use crate::view_tree::leaf::{DrawContext, Leaf, leaf_identity};
 use crate::view_tree::node::Node;
 use crate::view_tree::node::ShownFocusRing;
+use crate::view_tree::node::scrolling::NodeScroller;
 use crate::view_tree::view::Look;
 use std::rc::Rc;
 
 use item_check::CheckedItems;
+use last_drawn::LastDrawnLayer;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum LayerOfView {
@@ -38,13 +41,8 @@ pub struct NodeLayering {
     drew: bool,
     last_drawn: Option<Box<LastDrawnLayer>>,
     checked: Option<CheckedItems>,
-}
-
-struct LastDrawnLayer {
-    covered: Option<Rect>,
-    views_came_or_went_at: u64,
-    content_number: u64,
-    content_number_unchanged: bool,
+    covered_while_it_draws: Option<Rect>,
+    newest_stamp_first_drawn: Option<u64>,
 }
 
 #[derive(Clone, Copy)]
@@ -73,6 +71,8 @@ impl NodeLayering {
             drew: false,
             last_drawn: None,
             checked: None,
+            covered_while_it_draws: None,
+            newest_stamp_first_drawn: None,
         }
     }
 
@@ -112,7 +112,7 @@ impl NodeLayering {
         layers_off: LayersOff,
     ) -> Point {
         self.laid_out_in_layer = laid_out_in_layer;
-        let declared = self.kind.is_some_and(|kind| !layers_off.holds(kind))
+        let declared = self.may_declare_layer(layers_off)
             && self.layer_while.is_none_or(|layer_while| layer_while.get());
         if declared {
             self.set_layer(LayerOfView::Declared);
@@ -124,6 +124,18 @@ impl NodeLayering {
         } else {
             laid_out_in_layer
         }
+    }
+
+    /// Whether the view declares a layer, or does while a value is true, with the kinds in `layers_off` off.
+    pub fn may_declare_layer(&self, layers_off: LayersOff) -> bool {
+        self.kind.is_some_and(|kind| !layers_off.holds(kind))
+    }
+
+    /// While its views draw anything, the layer the view declares covers `area`, in the layer's coordinates, rather than
+    /// the views' rectangles. Every item that falls in `area` is drawn, so an empty place in it is as much the layer's
+    /// content as a view, and what comes or goes outside it changes none of it.
+    pub const fn cover_while_it_draws(&mut self, area: Option<Rect>) {
+        self.covered_while_it_draws = area;
     }
 
     /// Declares no layer from now on.
@@ -157,33 +169,6 @@ impl NodeLayering {
             self.checked = None;
         }
     }
-
-    fn note_layer_drawn(&mut self, own: &mut LayerContent) {
-        let Some(last) = &mut self.last_drawn else {
-            self.last_drawn = Some(Box::new(LastDrawnLayer {
-                covered: own.totals.covered,
-                views_came_or_went_at: 0,
-                content_number: own.totals.newest_stamp,
-                content_number_unchanged: false,
-            }));
-            return;
-        };
-        if own.differs_inside(last.covered) {
-            last.views_came_or_went_at = revision();
-        }
-        own.note_stamp(last.views_came_or_went_at);
-        last.covered = own.totals.covered;
-        last.content_number_unchanged = last.content_number == own.totals.newest_stamp;
-        last.content_number = own.totals.newest_stamp;
-    }
-
-    fn last_covered(&self) -> Option<Rect> {
-        self.last_drawn.as_ref().and_then(|last| last.covered)
-    }
-
-    fn content_number_unchanged(&self) -> bool {
-        (self.last_drawn.as_ref()).is_some_and(|last| last.content_number_unchanged)
-    }
 }
 
 impl<A: Clone + 'static> Node<A> {
@@ -191,6 +176,22 @@ impl<A: Clone + 'static> Node<A> {
     /// layer it is in, or of its own if it declares one. Its place in that layer is its laid-out place there rounded
     /// to whole device pixels, and the group's offset moves it there from its parent's, `parent_in_layer`.
     pub fn group(
+        &mut self,
+        frame: &FrameDrawing,
+        parent_in_layer: Point,
+        content: &mut LayerContent,
+    ) -> Group {
+        if self.row_key.is_none() {
+            return self.group_kept_or_drawn(frame, parent_in_layer, content);
+        }
+        let totals_around = std::mem::take(&mut content.totals);
+        let group = self.group_kept_or_drawn(frame, parent_in_layer, content);
+        content.totals = self.layering.totals_of_row(content.totals);
+        content.take_in_totals(totals_around);
+        group
+    }
+
+    fn group_kept_or_drawn(
         &mut self,
         frame: &FrameDrawing,
         parent_in_layer: Point,
@@ -273,6 +274,8 @@ impl<A: Clone + 'static> Node<A> {
         let inside =
             around_views_inside.with_layer_handed_on(self.hands_layer_on_to_views_inside(frame));
         let group = self.group_in_content(&inside, &mut own);
+        own.totals.covered =
+            (own.totals.covered).map(|views| self.layering.covered_while_it_draws.unwrap_or(views));
         let covered_before = self.layering.last_covered();
         self.layering.note_layer_drawn(&mut own);
         let drawn_in_layer_around =
@@ -401,6 +404,9 @@ impl<A: Clone + 'static> Node<A> {
             self.layering.drew = draws;
             content.came_or_went.push(own_rect);
         }
+        if let Some(rows) = &self.rows {
+            (content.came_or_went).extend(rows.take_gone_since_drawn());
+        }
         self.push_children_groups(frame, content, &mut items);
         Group::new(items)
             .scaled(self.layering.group_numbers_now.scaling)
@@ -425,7 +431,10 @@ impl<A: Clone + 'static> Node<A> {
             }
             return;
         }
-        let clipped = frame.inside_clip(self.rect);
+        let mut clipped = frame.inside_clip(self.rect);
+        if let Some(stretch) = (self.scroller.as_ref()).and_then(NodeScroller::drawn_stretch) {
+            clipped.drawn_area = stretch.drawn;
+        }
         let mut clipped_items = DisplayList::new();
         clipped_items.make_room_for(self.children.len());
         for child in &mut self.children {

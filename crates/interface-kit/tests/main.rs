@@ -18,6 +18,7 @@ mod cut_text;
 mod described_controls;
 mod describing;
 mod dialog_overlay;
+mod drawn_stretches;
 mod drawn_words;
 mod easing_numbers;
 mod fading;

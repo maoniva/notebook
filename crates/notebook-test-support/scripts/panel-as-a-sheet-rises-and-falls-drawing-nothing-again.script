@@ -1,5 +1,6 @@
 # The sheet rises from below the app area as it opens and falls back below it as it closes, on the kit's spring, moved
-# by its group's offset alone: each of its views is drawn once, as it first comes into sight, and nothing is drawn again
+# by its group's offset alone: each of its views is drawn once, as it first comes into sight, or a viewport
+# before that in its scrolled body, and nothing is drawn again
 # on the way up or down. It never rises past its place, and once it has come or gone the frames stop.
 controls panel
 host ios
@@ -14,10 +15,10 @@ expect dialog "Panel" at 0 600, 390 by 550
 wait 100 ms
 refresh
 expect dialog "Panel" at 0 247, 390 by 550
-expect drawn again animation, panel, column, shown when, panel header, column, themed words, panel done, scroll view, scrolled content, column, first button, text, panel field, column, panel line 1, text, panel line 2, text, panel line 3, text, panel line 4, text, panel line 5, text, panel line 6, text, panel line 7, text, panel line 8, text, panel line 9, text, panel line 10, text, panel line 11, text
+expect drawn again animation, panel, column, shown when, panel header, column, themed words, panel done, scroll view, scrolled content, column, first button, text, panel field, column, panel line 1, text, panel line 2, text, panel line 3, text, panel line 4, text, panel line 5, text, panel line 6, text, panel line 7, text, panel line 8, text, panel line 9, text, panel line 10, text, panel line 11, text, panel line 12, text, panel line 13, text, panel line 14, text, last button, text
 wait 50 ms
 refresh
-expect drawn again panel line 12, text, panel line 13, text, panel line 14, text, last button, text, shown when, column, panel foot, foot button
+expect drawn again shown when, column, panel foot, foot button
 wait 50 ms
 refresh
 expect drawn again text
@@ -25,6 +26,7 @@ expect dialog "Panel" at 0 68, 390 by 550
 wait 25 ms
 refresh
 expect nothing drawn again
+expect no kept image drawn again
 expect dialog "Panel" at 0 56, 390 by 550
 wait 75 ms
 refresh

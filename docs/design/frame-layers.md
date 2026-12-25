@@ -166,8 +166,11 @@ scroll draws only the bands that newly show. `frame_layers/bands.rs` holds which
 - **A layer that comes to be larger than the frame, or no longer is**, is drawn again, since its pieces are kept the other
   way.
 
-The kit's scrolled content covers little more than its viewport until it draws beyond what shows (`docs/not-yet.md`), so
-its covered rectangle is seldom larger than the frame.
+The kit's scroll view and its list give their content a covered rectangle that reaches one viewport's length past each
+end of the viewport along the axis they scroll, cut at the content's ends and as wide as the viewport, and move it only
+when the viewport comes within half its length of an end of it (`docs/design/components.md`, "What shows"). The content
+number stays as it moves (#875). The notebook view's content covers only its viewport until it draws past what shows too
+(`docs/not-yet.md`).
 
 ## Memory
 

@@ -139,6 +139,7 @@ struct LastWalk {
     drawing_runs: u64,
     measured_size: Option<Size>,
     shown_area: Rect,
+    drawn_past_viewport: bool,
 }
 
 struct NodeValues {
@@ -383,7 +384,9 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     fn is_hidden(&self) -> bool {
-        self.is_hidden_until_its_row_is_hovered() || self.reach.is_out_of_reach()
+        self.last_walk.drawn_past_viewport
+            || self.is_hidden_until_its_row_is_hovered()
+            || self.reach.is_out_of_reach()
     }
 
     fn is_hidden_until_its_row_is_hovered(&self) -> bool {
@@ -395,8 +398,13 @@ impl<A: Clone + 'static> Node<A> {
         moved_from_place(point, self.drawn_place)
     }
 
-    /// Whether every leaf is at rest and no animated value a view keeps is moving.
+    /// Whether every leaf is at rest and no animated value a view keeps is moving, but for those in a list's rows drawn
+    /// past its viewport.
     pub fn is_still(&self) -> bool {
+        self.last_walk.drawn_past_viewport || self.holds_nothing_that_moves()
+    }
+
+    fn holds_nothing_that_moves(&self) -> bool {
         self.leaf.as_ref().is_none_or(|leaf| leaf.is_still())
             && self
                 .motion

@@ -31,7 +31,7 @@ platform selects 0 to 5
 platform asks for edit menu
 refresh
 expect frame
-expect kept images drawn again "notebook" piece 0, "toolbar animation" piece 0, "scrolled content" piece 0, "root, stretch 2" piece 4
+expect kept images drawn again "notebook" piece 0, "toolbar animation" piece 0, "root, stretch 2" piece 4
 clipboard answers
 refresh
 expect surfaces 2
@@ -39,7 +39,8 @@ expect no kept image drawn again
 wait 60 ms
 refresh
 expect frame
-expect no kept image drawn again
+# The toolbar's row is wider than the app area, so it is kept as bands, drawn as the first of the toolbar shows.
+expect kept images drawn again "scrolled content" piece 0 band 0, "scrolled content" piece 0 band 1
 wait 300 ms
 refresh
 expect frame

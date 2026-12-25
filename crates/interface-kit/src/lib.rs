@@ -17,7 +17,7 @@
 //! them on a [`SpringValue`] and asks the host for a wider window when there is no room, and the view drags them wider
 //! and narrower by their inner edges. [`panes`] lays panes side by side, moved only by their
 //! group offset: a finger pans between them, they settle on one, and their [`PanesPlace`] shows the one asked for. A [`list`] shows rows of one
-//! height in a column that scrolls, sets up only the rows in view, marks one and reveals a row over an [`Eased`] scroll. A [`HeaderButtonDrawing`] is
+//! height in a column that scrolls, sets up only the rows in and near view, marks one and reveals a row over an [`Eased`] scroll. A [`HeaderButtonDrawing`] is
 //! a button with a picture and no bar, as a sidebar's header holds, as a view draws it. A [`calendar`] shows a month to choose a day from,
 //! with Cancel and Set beside the control it opened from. A
 //! [`panel`] floats at the top right of the app area, over the views it leaves in sight, or with a finger rises as a

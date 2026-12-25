@@ -1037,7 +1037,8 @@ to give it back.
   view is made again in the same place. The content number is the newest stamp among every view's size in the layer,
   the group numbers of each view inside it but the layer's own, and the values read by the drawing of each view that
   shows. Its covered rectangle is the union of the rectangles of the views in it that drew any item,
-  in the layer's own coordinates. A layer inside a layer is its own: the outer layer's number and check stop at it.
+  in the layer's own coordinates, but for a scroll view's content ("A scroll view and a list draw past what shows"
+  below). A layer inside a layer is its own: the outer layer's number and check stop at it.
   The place of a view in its layer counts in the content number too when it changes, but not that of a view that
   neither draws nor clips the views inside it, which shows nowhere, nor that of a layer in the one around it, which
   changes only its group (#860). So a pan of the strip or a sidebar that slides changes neither its own content
@@ -1047,7 +1048,18 @@ to give it back.
   children and where it takes the pointer, so a move changes the group and not its layer's content number.
 - **What shows.** A view draws only while its rectangle meets the drawn area, or, for a view of no width or height,
   while its corner lies in it; its children are still visited, since they may lie outside it. The drawn area is the
-  part of the app area that shows there, widened to the whole of each pane around the view that shows in it.
+  part of the app area that shows there, widened to the whole of each pane around the view that shows in it and to the
+  drawn stretch of each scroll view around it.
+- **A scroll view and a list draw past what shows** (#875). The drawn stretch of a scroll view, `DrawnStretch`, is what
+  its viewport shows and one viewport's length past each end of it along the axis it scrolls. It is kept, in the
+  content's own coordinates, until the viewport comes within half its length of an end of the stretch that is not past
+  the content's own end, and is then laid around the viewport again. So most scrolls only move the content's group: no
+  view's drawing runs and no row is set up. The content's layer covers the part of the content inside the stretch, as
+  wide as the scroll view, its empty places too. Its views draw, and a list's rows are set up, 54.5 px further out: the
+  deepest reach of the theme's row shadow, so that a view that comes or goes past the covered rectangle's edge changes no
+  pixel inside it, and half a pixel so that no view's edge lies on the area's. An item that reaches further out of its
+  view would leave a stale band, which the script runner's content number check finds. The rows past the viewport are not
+  described, pressed or asked whether they are still. With scrolled content off (`LayersOff`) only what shows draws.
 - **A pane that shows draws whole** (#860). While any of a layer of the kind `Pane` meets the drawn area around it, the
   drawn area inside it is the smallest rectangle that holds both, and a list in it places the rows that meet that, so a
   pane that slides into sight is drawn once, as its first pixels show, and no more as the rest of it does. Its views are
@@ -1065,7 +1077,11 @@ to give it back.
 - **Into and out of sight inside a layer** (#313). A view that starts or stops drawing inside what its layer covers both
   in this frame and in the last raises the layer's content number, since a kept image of the layer lacks it or still
   shows it. A layer declared only while a value is true starts each time with a number above those it had. A row that
-  scrolls into sight past the edge of what its layer covered raises none: there the covered rectangle grows. Any change
+  scrolls into sight past the edge of what its layer covered raises none: there the covered rectangle grows or moves. A
+  list's row adds no stamp to its layer until something in it changes after it was first drawn, since the values of a
+  row just set up are newer than the layer's though nothing drawn before changed; a row that comes or goes inside what
+  the layer covers in both frames raises the number as any view does, and the number never falls as a row leaves
+  (#875). Any change
   of the keys of views held by key raises the number too, whether or not the view that came or went draws, or lies
   inside what the layer covers.
 - **A view shown while a value is true** reads the value as a derived value, whose stamp its layer notes, so a view
@@ -1200,8 +1216,9 @@ by the ticket that builds it.
 - **The list** (#332): `list(name, rows, ListRows { key_of, props, set_up, on_press, on_menu }, ListLook { scroller,
   room_above, room_below })` is a scroll view, up and down with the platform's bar, whose wheel line is one row and
   its gap, holding rows of one height by key, from a property of a `Vec` of the rows' data.
-  - **Only the rows in view are set up.** Row `n` lies `n` row pitches (the theme's row height and gap) below the
-    room kept above; the rows any part of which lies in the list's rectangle are set up and laid out, each at the
+  - **Only the rows in and near view are set up.** Row `n` lies `n` row pitches (the theme's row height and gap) below the
+    room kept above; the rows any part of which lies in the drawn area, one viewport past each end of the
+    list's rectangle ("What shows" above), are set up and laid out, each at the
     list's width less its side insets and at the row height, and a row that leaves is dropped. New rows are mounted
     before the rows that left are dropped. The content's length is worked out from the count, so 24,000 rows set up,
     lay out and draw on a scroll step what 240 do; finding a row's place by its key still reads every row
@@ -1211,7 +1228,7 @@ by the ticket that builds it.
     the row's kept past it panics naming the list and the key. Its view is named the same, so `expect drawn again`
     names the rows it draws again. A row's key is the part of its control id, and of every view's in the row, even
     one shown later, and a step of its layer's key. It is never 0, the list's own part, and no two rows share one;
-    a list whose rows in view break either panics naming the list and the key.
+    a list whose rows set up break either panics naming the list and the key.
   - **The marked row** comes from the app, through `.marked_row(property)`: it is described as marked and is where
     the keys start. How it looks is the row's set-up, which reads the marked key through its props.
   - **Revealing a row**, through `.revealed_row(property)` of a `RowReveal { key, asked }`: each change of the value

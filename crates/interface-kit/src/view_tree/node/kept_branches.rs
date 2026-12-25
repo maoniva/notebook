@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use drawing::Group;
-use geometry::{Point, Size};
+use geometry::{Point, Rect, Size};
 use reactive_values::{GatheredReads, Readable, revision};
 use taffy::NodeId;
 
@@ -196,6 +196,12 @@ impl<A: Clone + 'static> Node<A> {
             });
         }
         group
+    }
+
+    pub(super) fn branch_last_covered(&self) -> Option<Rect> {
+        (self.kept_branch.as_ref())
+            .and_then(|branch| branch.drawing.as_ref())
+            .and_then(|drawing| drawing.totals.covered)
     }
 
     pub(super) fn branch_reads_unchanged_after(&self, stamp: u64) -> bool {

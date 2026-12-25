@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
@@ -21,11 +21,13 @@ use crate::view_tree::row_swipe::RowSwiping;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::view::{PressSends, ViewPressParts};
 
-/// What the view that places a list's rows keeps: where they come from and their sizes.
+/// What the view that places a list's rows keeps: where they come from, their sizes, and where those that left since
+/// the last frame lay.
 pub struct NodeRows<A> {
     source: Rc<dyn RowSource<A>>,
     sizes: Rc<ListSizing>,
     swiping: Rc<RowSwiping>,
+    gone_since_drawn: Rc<RefCell<Vec<Rect>>>,
 }
 
 impl<A> Clone for NodeRows<A> {
@@ -34,6 +36,7 @@ impl<A> Clone for NodeRows<A> {
             source: Rc::clone(&self.source),
             sizes: Rc::clone(&self.sizes),
             swiping: Rc::clone(&self.swiping),
+            gone_since_drawn: Rc::clone(&self.gone_since_drawn),
         }
     }
 }
@@ -44,11 +47,17 @@ impl<A> NodeRows<A> {
             source: parts.source,
             sizes: parts.sizes,
             swiping: parts.swiping,
+            gone_since_drawn: Rc::default(),
         }
     }
 
     pub fn gather_reads(&self, reads: &mut GatheredReads) {
         self.sizes.gather_reads(reads);
+    }
+
+    /// What each row that left the list since the last frame was drawn covered in the list's layer there.
+    pub fn take_gone_since_drawn(&self) -> Vec<Rect> {
+        self.gone_since_drawn.take()
     }
 
     pub fn glides_at(&self, time: HostTime) -> bool {
@@ -333,7 +342,9 @@ impl<A: Clone + 'static> Node<A> {
         let source = Rc::clone(&rows.source);
         let sizes = rows.sizes.sizes();
         let swiping = Rc::clone(&rows.swiping);
-        let wanted = rows_in_view(sizes, source.count(), self.rect, inside.drawn);
+        let rows_in = |area| rows_in_view(sizes, source.count(), self.rect, area);
+        let wanted = rows_in(inside.drawn);
+        let in_viewport = rows_in(inside.drawn_without_stretches);
         let mounting = Mounting {
             frame: self.frame,
             time: self.frame.time.get_untracked_for_kit(),
@@ -356,6 +367,7 @@ impl<A: Clone + 'static> Node<A> {
         }
         for (key, gone) in kept {
             source.forget_row(key);
+            (rows.gone_since_drawn.borrow_mut()).extend(gone.branch_last_covered());
             gone.forget_layout(layouts, &mut self.removed_scroller_requests);
         }
         let size = Size::new(
@@ -363,6 +375,7 @@ impl<A: Clone + 'static> Node<A> {
             sizes.row_height,
         );
         for (index, row) in &mut placed {
+            row.last_walk.drawn_past_viewport = !in_viewport.contains(index);
             let key = row.row_key.unwrap_or(0);
             let below = rows
                 .sizes

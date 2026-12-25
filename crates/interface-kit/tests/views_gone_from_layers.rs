@@ -255,8 +255,8 @@ fn a_list_s_row_that_leaves_with_none_in_its_place_takes_its_place_out_of_what_t
     press(&mut app, 10);
     let after = the_declared_layer(&mut app, 20).expect("a layer is declared");
 
-    assert_eq!(before.covered, rect(8.0, 0.0, 84.0, 168.0));
-    assert_eq!(after.covered, rect(8.0, 0.0, 84.0, 110.0));
+    assert_eq!(before.covered, rect(0.0, 0.0, 100.0, 168.0));
+    assert_eq!(after.covered, rect(0.0, 0.0, 100.0, 110.0));
     assert!(
         after.content_number > before.content_number,
         "{before:?} then {after:?}"

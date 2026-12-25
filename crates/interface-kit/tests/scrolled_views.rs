@@ -134,7 +134,7 @@ pub fn drawn(frame: &Frame) -> Vec<Drawn> {
 }
 
 #[test]
-fn a_wheel_s_line_over_a_scroll_view_moves_its_content_layer_and_draws_only_what_comes_into_its_region()
+fn a_wheel_s_line_over_a_scroll_view_moves_its_content_layer_and_draws_nothing_already_drawn_past_its_region()
  {
     let mut app = started(scrolled_boxes, Scrolling::AppMomentum);
     app.draw_frame(frame_at(0));
@@ -143,15 +143,17 @@ fn a_wheel_s_line_over_a_scroll_view_moves_its_content_layer_and_draws_only_what
     let frame = app.draw_frame(frame_at(20));
 
     assert_eq!(outcome, EventOutcome::Handled);
-    assert_eq!(app.drawn_again(), &["box 4".to_owned()]);
+    assert_eq!(app.drawn_again(), &[] as &[String]);
     assert_eq!(
         drawn(&frame),
         vec![
             Drawn::Clip(rect(0.0, 0.0, 200.0, 100.0)),
             Drawn::Layer(Vector::new(0.0, -40.0)),
+            Drawn::Fill(rect(0.0, -40.0, 200.0, 40.0)),
             Drawn::Fill(rect(0.0, 0.0, 200.0, 40.0)),
             Drawn::Fill(rect(0.0, 40.0, 200.0, 40.0)),
             Drawn::Fill(rect(0.0, 80.0, 200.0, 40.0)),
+            Drawn::Fill(rect(0.0, 120.0, 200.0, 40.0)),
         ]
     );
 }

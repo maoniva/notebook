@@ -1,0 +1,46 @@
+# The iPhone's toolbar row is wider than the app area, so its content is kept as bands side by side. A scroll of it draws
+# only the bands that newly show, one ahead at most in a frame, and scrolling back draws nothing.
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+covered insets 50 0 34 0
+refresh
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+clipboard answers
+refresh
+wait 400 ms
+refresh
+wait 400 ms
+refresh
+force frame
+expect no kept image drawn again
+expect no kept image drawn ahead
+move scroller "toolbar row" to 60 dragging
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+move scroller "toolbar row" to 120 dragging
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+move scroller "toolbar row" to 180 dragging
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "scrolled content" piece 0 band 2
+move scroller "toolbar row" to 375 dragging
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "scrolled content" piece 0 band 3
+move scroller "toolbar row" to 180 dragging
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+move scroller "toolbar row" to 0 dragging
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead

@@ -1,0 +1,67 @@
+# A scroll of the kit's list draws only the bands of its content that newly show, and one band ahead of it at most in a
+# frame. The list's rows are drawn one viewport, 300, past each end of what shows, and further only once the viewport
+# comes within 150 of the end of that. A band is 256 tall: band 0 starts with the content.
+controls list
+host linux desktop
+app area 400 by 300
+
+refresh
+expect kept images drawn again "list page" piece 0, "scrolled content" piece 0 band 0, "scrolled content" piece 0 band 1
+expect no kept image drawn ahead
+
+# Band 2, from 512 to 768, comes ahead of the scroll, with the rows up to 600 in it. At rest nothing is drawn ahead.
+scroll 100 pixels down at 100 100
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "scrolled content" piece 0 band 2
+expect nothing drawn again
+force frame
+expect no kept image drawn again
+expect no kept image drawn ahead
+scroll 50 pixels down at 100 100
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+expect nothing drawn again
+
+# The viewport comes nearer than 150 to 600, so the rows up to 774 are drawn, and band 2, which lacks those past 600, is
+# drawn ahead again. The bands that show stay as they are.
+scroll 24 pixels down at 100 100
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "scrolled content" piece 0 band 2
+expect drawn again first line, second line, row remove, rows row 13, row lines, first line, second line, row remove, rows row 14, row lines, first line, second line, row remove, rows row 15, row lines
+scroll 76 pixels down at 100 100
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "scrolled content" piece 0 band 3
+expect nothing drawn again
+scroll 100 pixels down at 100 100
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "scrolled content" piece 0 band 3
+scroll 100 pixels down at 100 100
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+
+# Back over what was drawn, nothing is drawn.
+scroll 100 pixels up at 100 100
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+scroll 100 pixels up at 100 100
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+scroll 100 pixels up at 100 100
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+scroll 100 pixels up at 100 100
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+force frame
+expect no kept image drawn again
+expect no kept image drawn ahead
