@@ -301,7 +301,7 @@ never becomes a dash.
 |---|---|---|
 | Text replacement, quotes, dashes | `checkString:` over the block, with the types whose switches are on | each one's switch is on |
 | A corrected word | `correctionForWordRange:` | `with_corrected_words` is true |
-| "i" to "I" | `checkString:` with `NSTextCheckingTypeCorrection`, of whose results the host takes only this one, and not for one letter in brackets | the switch for capitals is on |
+| "i" to "I", to be tried by #714 | `checkString:` with `NSTextCheckingTypeCorrection`, of whose results the host takes only this one, and not for one letter in brackets | the switch for capitals is on |
 | A capital at a sentence's start | the host, by the rule below | the switch for capitals is on |
 | A full stop for two spaces | the host: a letter, a digit, a closing quote or a closing bracket, then two spaces | its switch is on |
 
