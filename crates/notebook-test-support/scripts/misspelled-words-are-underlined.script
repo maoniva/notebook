@@ -1,0 +1,28 @@
+# The platform's checker is asked about each block near the screen once it is there, and every misspelled word it finds
+# gets a row of round dots under it, over the selection and under the caret. The word stays as it is written.
+
+note
+  body "Teh first line"
+  body "Did you recieve anothr letter, or dosen't it matter?"
+  large heading "Teh heading"
+  body "Every word is right"
+host linux desktop with a spell checker, linux desktop that finds misspelled words
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+expect frame
+expect misspelled words underlined none
+expect spelling asked about "Teh first line" "Did you recieve anothr letter, or dosen't it matter?" "Teh heading" "Every word is right"
+
+refresh
+expect frame
+expect misspelled words underlined "Teh" at 128,236.33 width 26.67, "recieve" at 193.83,270.33 width 54.67, "anothr" at 257.18,270.33 width 50.67, "dosen't" at 385.04,270.33 width 58.67, "Teh" at 128,330.33 width 46.67
+expect frame like misspelled-words-are-underlined
+
+refresh
+expect no frame
+expect spelling asked about none
+wait 400 ms
+refresh

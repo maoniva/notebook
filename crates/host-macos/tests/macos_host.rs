@@ -5,7 +5,7 @@ use host_apple::{ScrollerHost, StartingState, ViewSize};
 use host_contract::{
     AppArea, Appearance, Haptics, HostAbilities, HostEventKind, HostRequest, HostState, HostTime,
     KeyConventions, Lifecycle, PointerKind, Preferences, ScreenPosition, ScrollerMotion, Scrolling,
-    WindowPlace,
+    SpellChecker, WindowPlace,
 };
 use host_macos::{
     AppKitWindowFrame, MACOS_ABILITIES, ScreenRegion, ScrollEventPhase, ScrollerMotionTracker,
@@ -95,6 +95,7 @@ fn starts_the_app_with_the_macos_state_for_the_window() {
                 covered_top: host_contract::CoveredTop::Backed,
                 secrets: host_contract::Secrets::Unavailable,
                 window_growth: host_contract::WindowGrowth::EitherSide,
+                spell_checker: SpellChecker::None,
                 settings_platform: "macos",
             },
             preferences: preferences(),

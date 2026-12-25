@@ -1,5 +1,5 @@
 use geometry::Size;
-use host_contract::{Haptics, HostState, Scrolling, Secrets};
+use host_contract::{Haptics, HostState, Scrolling, Secrets, SpellChecker};
 use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
 
 use crate::script::words::Values;
@@ -9,7 +9,7 @@ use crate::script::words::Values;
 /// and no scrollers of its own would. macOS's keeps no secrets, so it syncs nothing, unless it is signed for the
 /// keychain.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HostKind {
+enum HostPlatform {
     LinuxDesktop,
     MacosDesktop,
     MacosDesktopSigned,
@@ -18,8 +18,8 @@ pub enum HostKind {
     IosLeavingScrollingToTheApp,
 }
 
-impl HostKind {
-    pub fn state(self, size: Size) -> HostState {
+impl HostPlatform {
+    fn state(self, size: Size) -> HostState {
         match self {
             Self::LinuxDesktop => linux_desktop_state(size),
             Self::MacosDesktop => macos_desktop_state(size),
@@ -30,7 +30,7 @@ impl HostKind {
         }
     }
 
-    pub fn words(self) -> &'static str {
+    fn words(self) -> &'static str {
         HOSTS
             .iter()
             .find(|(_, host)| *host == self)
@@ -38,18 +38,54 @@ impl HostKind {
     }
 }
 
-const HOSTS: &[(&str, HostKind)] = &[
-    ("linux desktop", HostKind::LinuxDesktop),
-    ("macos desktop", HostKind::MacosDesktop),
+/// A host a script runs under: a platform's, with the checker of spelling its line gives it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HostKind {
+    platform: HostPlatform,
+    spell_checker: SpellChecker,
+}
+
+impl HostKind {
+    pub const LINUX_DESKTOP: Self = Self {
+        platform: HostPlatform::LinuxDesktop,
+        spell_checker: SpellChecker::None,
+    };
+
+    pub fn state(self, size: Size) -> HostState {
+        let mut state = self.platform.state(size);
+        state.abilities.spell_checker = self.spell_checker;
+        state
+    }
+
+    pub fn words(self) -> String {
+        let platform = self.platform.words();
+        SPELL_CHECKERS
+            .iter()
+            .find(|(_, checker)| *checker == self.spell_checker)
+            .map_or_else(
+                || platform.to_owned(),
+                |(words, _)| format!("{platform} {words}"),
+            )
+    }
+}
+
+const SPELL_CHECKERS: &[(&str, SpellChecker)] = &[
+    ("with a spell checker", SpellChecker::FindsAndReplaces),
+    ("that finds misspelled words", SpellChecker::FindsWords),
+];
+
+const HOSTS: &[(&str, HostPlatform)] = &[
+    ("linux desktop", HostPlatform::LinuxDesktop),
+    ("macos desktop", HostPlatform::MacosDesktop),
     (
         "macos desktop signed for the keychain",
-        HostKind::MacosDesktopSigned,
+        HostPlatform::MacosDesktopSigned,
     ),
-    ("ios", HostKind::Ios),
-    ("ios without haptics", HostKind::IosWithoutHaptics),
+    ("ios", HostPlatform::Ios),
+    ("ios without haptics", HostPlatform::IosWithoutHaptics),
     (
         "ios leaving scrolling to the app",
-        HostKind::IosLeavingScrollingToTheApp,
+        HostPlatform::IosLeavingScrollingToTheApp,
     ),
 ];
 
@@ -74,7 +110,19 @@ const fn leaving_scrolling_to_the_app(state: HostState) -> HostState {
 }
 
 pub fn read_host(values: &mut Values<'_>) -> Result<HostKind, String> {
-    values.one_of(HOST_CHOICES, HOSTS)
+    let platform = values.one_of(HOST_CHOICES, HOSTS)?;
+    let spell_checker = if values.next_is("with") || values.next_is("that") {
+        values.one_of(
+            "\"with a spell checker\" or \"that finds misspelled words\"",
+            SPELL_CHECKERS,
+        )?
+    } else {
+        SpellChecker::None
+    };
+    Ok(HostKind {
+        platform,
+        spell_checker,
+    })
 }
 
 pub fn read_hosts(values: &mut Values<'_>) -> Result<Vec<HostKind>, String> {

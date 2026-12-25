@@ -67,6 +67,7 @@ mod sidebar_dialogs;
 mod sidebar_menus;
 mod sidebar_strip;
 mod sidebars;
+mod spelling;
 mod strip_list_fades;
 mod switching_notebooks;
 mod syncing;
@@ -159,6 +160,7 @@ pub struct NotebookShell {
     wakes: Wakes,
     close_deadline: Option<HostTime>,
     clipboard: ClipboardRequests,
+    spelling: spelling::Spelling,
     menu_bar: menu_bar::ShownMenuBar,
     service_ids: ServiceIds,
     requests: Vec<HostRequest>,
@@ -232,6 +234,7 @@ impl NotebookShell {
             wakes: Wakes::default(),
             close_deadline: None,
             clipboard: ClipboardRequests::default(),
+            spelling: spelling::Spelling::default(),
             menu_bar: menu_bar::ShownMenuBar::default(),
             service_ids: ServiceIds::default(),
             requests: Vec::new(),

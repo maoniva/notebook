@@ -285,6 +285,7 @@ fn a_block_drawn_again_with_another_selection_found_word_or_theme_shows_it() {
         let contents = ViewportContents {
             selection,
             found_word,
+            misspelled: &[],
             moved: &[],
         };
         let drawn = draw_viewport_with_moved_blocks(&view, &layouts, picture, contents);
@@ -329,6 +330,7 @@ fn a_block_drawn_as_it_was_kept_moves_with_the_scrolling() {
         let contents = ViewportContents {
             selection: None,
             found_word: None,
+            misspelled: &[],
             moved: &[],
         };
         let drawn = draw_viewport_with_moved_blocks(&view, &layouts, picture, contents);

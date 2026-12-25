@@ -3,6 +3,7 @@ use crate::script::described_steps::DescribedStep;
 use crate::script::menu_bar_steps::MenuBarStep;
 use crate::script::scroller_steps::ScrollerStep;
 use crate::script::sidebar_steps::SidebarStep;
+use crate::script::spelling_steps::SpellingStep;
 use crate::script::steps::Step;
 use crate::script::sync_steps::SyncStep;
 use crate::script::toolbar_steps::ToolbarStep;
@@ -20,6 +21,7 @@ impl Step {
             Self::Sidebar(step) => sidebar_step_is_expectation(step),
             Self::MenuBar(step) => menu_bar_step_is_expectation(step),
             Self::Described(step) => described_step_is_expectation(step),
+            Self::Spelling(step) => spelling_step_is_expectation(step),
             Self::Sync(step) => sync_step_is_expectation(step),
             Self::On { step, .. } => step.is_expectation(),
             Self::Input(_) | Self::RepeatUntilNoFrame(_) | Self::RepeatRounds(..) => false,
@@ -66,6 +68,13 @@ const fn clipboard_step_is_expectation(step: &ClipboardStep) -> bool {
         | ClipboardStep::Refuses
         | ClipboardStep::Holds { .. }
         | ClipboardStep::HoldsPlainText(_) => false,
+    }
+}
+
+const fn spelling_step_is_expectation(step: &SpellingStep) -> bool {
+    match step {
+        SpellingStep::ExpectAskedAbout(_) | SpellingStep::ExpectUnderlined(_) => true,
+        SpellingStep::CheckerAnswers | SpellingStep::CheckerHoldsAnswers => false,
     }
 }
 

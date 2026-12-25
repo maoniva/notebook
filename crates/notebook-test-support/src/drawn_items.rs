@@ -186,6 +186,22 @@ pub fn placed_glyph_runs(frame: &Frame) -> Vec<PlacedGlyphRun<'_>> {
     runs
 }
 
+/// The characters `frame` drew from `place` rightwards on the line of text just above or around it, in drawing order.
+#[must_use]
+pub fn glyphs_drawn_from(frame: &Frame, place: Point) -> String {
+    let mut characters = String::new();
+    for run in placed_glyph_runs(frame) {
+        for (glyph, character) in run.run.glyphs.iter().zip(run.characters().chars()) {
+            let baseline = run.origin.y + glyph.place.y;
+            let on_the_line = (0.0..run.run.font_size).contains(&(place.y - baseline));
+            if on_the_line && run.origin.x + glyph.place.x > place.x - 1.0 {
+                characters.push(character);
+            }
+        }
+    }
+    characters
+}
+
 fn place_runs<'f>(list: &'f DisplayList, placing: Placing, runs: &mut Vec<PlacedGlyphRun<'f>>) {
     for item in list.items() {
         match item {

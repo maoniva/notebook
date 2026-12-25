@@ -35,6 +35,7 @@ use crate::script::scroller_steps::{SCROLLER_STEPS, ScrollerStep};
 use crate::script::setting_steps::{SETTING_STEPS, appearance_asked, light_or_dark};
 use crate::script::sidebar_steps::{SIDEBAR_STEPS, SidebarStep};
 use crate::script::slot_steps::SLOT_STEPS;
+use crate::script::spelling_steps::{SPELLING_STEPS, SpellingStep};
 use crate::script::sync_steps::{SYNC_STEPS, SyncStep};
 use crate::script::toolbar_steps::{TOOLBAR_STEPS, ToolbarStep};
 use crate::script::touch_steps::{TOUCH_STEPS, TouchStep};
@@ -66,6 +67,8 @@ pub enum Step {
     MenuBar(MenuBarStep),
     /// A step that names a control by its role and label: input or an expectation.
     Described(DescribedStep),
+    /// A step about spelling: the checker answering or an expectation.
+    Spelling(SpellingStep),
     /// Steps taken again and again until a refresh among them draws no frame.
     RepeatUntilNoFrame(Vec<Self>),
     /// A step about sync, or of a script of several devices.
@@ -394,6 +397,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         SCROLLER_STEPS,
         SIDEBAR_STEPS,
         MENU_BAR_STEPS,
+        SPELLING_STEPS,
         DESCRIBED_STEPS,
     ];
     let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;

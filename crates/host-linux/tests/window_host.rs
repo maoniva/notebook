@@ -8,7 +8,7 @@ use host_contract::{
     HostRequest, HostState, HostTime, Key, KeyConventions, KeyEvent, KeyState, Lifecycle,
     ModifierKey, Modifiers, NamedKey, PointerButton, PointerEvent, PointerId, PointerKind,
     PointerPhase, PointerShape, Preferences, RequestId, ScrollDelta, ScrollEvent, ScrollPhase,
-    Scrolling, ServiceFailure, ServiceRequest, ServiceResult,
+    Scrolling, ServiceFailure, ServiceRequest, ServiceResult, SpellChecker,
 };
 use host_linux::{KeyPress, SurfaceSize, WheelDelta, WindowChange, WindowHost};
 
@@ -58,6 +58,7 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
                 covered_top: host_contract::CoveredTop::Backed,
                 secrets: host_contract::Secrets::DeviceOnly,
                 window_growth: host_contract::WindowGrowth::EitherSide,
+                spell_checker: SpellChecker::None,
                 settings_platform: "linux",
             },
             preferences: Preferences {

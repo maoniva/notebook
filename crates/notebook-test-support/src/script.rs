@@ -42,6 +42,7 @@ mod scroller_steps;
 mod setting_steps;
 mod sidebar_steps;
 mod slot_steps;
+mod spelling_steps;
 mod steps;
 mod steps_only_the_test_host_takes;
 mod sync_steps;

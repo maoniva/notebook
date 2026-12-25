@@ -3,7 +3,7 @@ use std::time::Duration;
 use geometry::{Insets, Scale, Size};
 use host_contract::{
     AppArea, Appearance, EditMenu, Haptics, HostAbilities, HostState, KeyConventions, PointerKind,
-    Preferences, Scrolling, TimeZoneOffsets,
+    Preferences, Scrolling, SpellChecker, TimeZoneOffsets,
 };
 
 /// What the iOS host reports for a view whose inside is `size`, at a scale of 1, with nothing covered and no
@@ -35,6 +35,7 @@ pub fn ios_state(size: Size) -> HostState {
             covered_top: host_contract::CoveredTop::TextOnly,
             secrets: host_contract::Secrets::Shared,
             window_growth: host_contract::WindowGrowth::Never,
+            spell_checker: SpellChecker::None,
             settings_platform: "ios",
         },
         preferences: Preferences {

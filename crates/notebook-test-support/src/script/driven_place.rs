@@ -50,7 +50,7 @@ fn driven_place(text: &str, abilities: HostAbilities) -> Result<DrivenPlace, Fai
                 why_a_driven_window_does_not_run(
                     &scene.host_state(*host),
                     abilities,
-                    host.words(),
+                    &host.words(),
                     scene.test_host_step.as_deref(),
                 )
                 .is_none()
