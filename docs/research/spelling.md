@@ -7,7 +7,8 @@ on the Linux machine in `/var/tmp/notebook-rust/spelling/results/`.
 
 **Verdict.**
 
-- **iOS draws no red underline in Notebook's text view**, whatever its traits say, so the app has to draw it.
+- **iOS draws no red underline in Notebook's text view**, with any of five pairs of its
+  spelling and correcting traits, so the app has to draw it.
 - **iOS does offer suggestions there already.** A tap on a misspelled word selects it and shows iOS's own menu of
   suggestions, and a choice arrives as `replaceRange:withText:`.
 - **No app can read iOS's Check Spelling switch** through UIKit, and Notebook's view behaves the same with it off.
@@ -27,7 +28,7 @@ down UIKit's calls. One run of each pair.
 | Traits: spelling, correcting | `UITextView` | Notebook's text view |
 |---|---|---|
 | yes, no | Red dots under "recieve" and "xqzvk" once a space ends each. The words that were there from the start get none until the caret has been in them. | No red underline |
-| yes, yes | "recieve" becomes "receive" and "xqzvk" "Zack", each with a thin blue line | The same corrections and blue lines. No red underline |
+| yes, yes | "recieve" becomes "receive" and "xqzvk" "Zack", each with a thin blue line | The same corrected words and blue lines. No red underline |
 | no, yes | As yes, yes | As yes, yes |
 | default, default | As yes, yes | As yes, yes |
 | no, no | Nothing | Nothing |
@@ -46,18 +47,18 @@ down UIKit's calls. One run of each pair.
 - On a word just typed or just corrected, the first tap placed the caret and the second showed the menu. `UITextView`
   showed it at the first.
 - On a word iOS corrected, the menu also offers the word as it was typed, with an arrow.
-- The menu comes with spelling yes or correcting yes, and not with both off. The host is not asked for it: neither
-  `editMenuForTextRange:suggestedActions:` nor the edit menu interaction's delegate is called, and
-  `canPerformAction:withSender:` is asked only about `copy:`, `paste:` and `select:`. So the host cannot refuse this
-  menu alone.
+- The menu comes with spelling yes or correcting yes, and not with both off. No way to refuse it alone was
+  found: `editMenuForTextRange:suggestedActions:` was not called for it, and `canPerformAction:withSender:` was asked
+  only about `copy:`, `paste:` and `select:` in the whole run. Refusing those three was not tried, and calls to the
+  edit menu interaction's delegate were not logged.
 - After the menu is put away the toolbar shows for the selected word. In three runs the next tap of the script fell on
   its Cut, which is why "receive" is missing from the later pictures of those runs.
 
-### How a correction arrives
+### How a corrected word arrives
 
 | What | Calls to the text view |
 |---|---|
-| A correction by the keyboard, "recieve" and a space | `replaceRange:withText:` over the word with "receive", then `insertText:` with the space |
+| A word the keyboard corrects, "recieve" and a space | `replaceRange:withText:` over the word with "receive", then `insertText:` with the space |
 | A choice in iOS's menu | `replaceRange:withText:` over the word, and nothing else |
 
 One Undo after a choice brought "recieve" back, selected.
@@ -115,7 +116,7 @@ off. A switch was changed by naming it on the program's command line, which reac
 - `requestCheckingOfString:` answers on a thread that is not the main one.
 - **Suggestions are slow**: over 8 words, `guessesForWordRange:` took 14.7 ms on average and 32.5 at most, and in the
   run before 19.8 and 44.9. `correctionForWordRange:` took 3.5 ms on average and 13.5 at most.
-- 1,000 corrections asked on a queue off the main thread, while the main thread checked blocks, all gave the answers
+- 1,000 corrected words asked on a queue off the main thread, while the main thread checked blocks, all gave the answers
   the main thread had given.
 
 ### Which typing substitutions it returns
@@ -145,17 +146,21 @@ off. A switch was changed by naming it on the program's command line, which reac
 
 ### What a run leaves behind
 
-- The program learned no word and changed no setting. The person's dictionary and the settings for every app were the
-  same before and after each run but the first, whose difference was not printed.
+- The program learned no word and sets nothing for the person. What was compared before and after each run is every
+  setting for every app and the sizes and times of the files in `~/Library/Spelling`. They were the same in every run
+  but the first, whose difference was not printed, so for that run it is inferred. The program's own settings, where
+  AppKit could keep that a text view checks while typing, were looked at once, after a run that set it: there were none.
 - macOS itself keeps, among the settings for every app, which languages the checker last asked for and when
   (`NSLinguisticDataAssetsRequested`). The first run fell at the time written there, which is its likely difference.
-- A process that asked for suggestions and corrections left an empty language model named by its process number in
+- A process that asked for suggestions and corrected words left an empty language model named by its process number in
   `~/Library/LanguageModeling`, some seconds after it ended. `checker.sh` removes the ones its own runs left.
 
 ## Not seen
 
-An iPhone; an iPad's hardware keyboard; dark mode's red; languages other than English in Notebook; a checker's answers
-while an input method composes; a switch changed while the program runs.
+The other four pairs of the spelling and correcting traits; the text view's trait for capitals, which stayed as Notebook
+has it, and those for smart quotes, smart dashes and inline predictions, which Notebook does not set; iOS's menu with
+actions refused; an iPhone; an iPad's hardware keyboard; dark mode's red; languages other than English in Notebook; a
+checker's answers while an input method composes; a switch changed while the program runs.
 
 ## Steps to repeat
 

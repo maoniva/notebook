@@ -195,7 +195,7 @@ _Not in code_: history entry, undo group
 
 **Misspelled word**:
 A word the platform's spell checker does not know, in the language it takes the text to be in, and that the person has
-neither had it learn nor ignore. It is found, underlined and never kept: it is no part of a note's content.
+not told it to learn or ignore. It is underlined and never stored: it is no part of a note's content.
 _Avoid_: Typo, spelling error, misspelling
 _Not in code_: typo, spelling error, misspelling
 
