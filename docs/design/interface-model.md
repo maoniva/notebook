@@ -369,7 +369,7 @@ note's first text position.
 | Action | Sent by | What applying it does |
 |---|---|---|
 | `PlaceCaretAtLaunch(TextPosition)` | The shell, once the notebook view opens with no selection | A caret there, or at the start of its note when the note is blank, with `Reveal` asked when the caret moved to that start. At a blank note that no sidebar covers on the strip it asks `FocusNotebookView`, when the notebook view lacks the keyboard's focus, and `RaiseKeyboard`. |
-| `Press { selection, button }` | A press, by the pointer selecting gesture, with the selection it makes: a caret, a word or a block, or extended from the anchor with Shift | Sets the selection, `EndUndoStep`, lets go of the typing format; asks `TellTextInput`. A primary press that leaves a caret or a note date alone hides the toolbar and one that selects characters leaves it as it was; a secondary press shows it (#99). From #713 on, one on an underlined misspelled word is `SelectMisspelledWord` instead (`docs/design/spelling.md`). |
+| `Press { selection, button }` | A press, by the pointer selecting gesture, with the selection it makes: a caret, a word or a block, or extended from the anchor with Shift | Sets the selection, `EndUndoStep`, lets go of the typing format; asks `TellTextInput`. A primary press that leaves a caret or a note date alone hides the toolbar and one that selects characters leaves it as it was; a secondary press shows it (#99). From #713 on, where the host's spell checker also replaces, one on an underlined misspelled word is `SelectMisspelledWord` instead (`docs/design/spelling.md`). |
 | `DragSelection(Selection)` | The pointer selecting gesture, as the pointer moves, and as the step before drawing scrolls at an edge | Sets the selection; asks `TellTextInput` when it changed. Hides the toolbar when a note date alone is selected. |
 | `MoveNoteDateEnds(Selection)` | The shell, after a remote change put another block first in the note of a selection end at a note date | Sets the selection, whose ends at note dates are named by their notes' new first blocks, and lets go of the typing format; asks `TellTextInput`. The toolbar stays as it was. |
 | `SelectFromPlatform(TextSelection)` | The text input document's `set_selection`, and the platform's own selection gestures | Sets the selection, keeping the typing format only at the caret it was set at. An end at the start of a note date stays there when the platform sets it at that note's first text position, but for a caret set over a selection, which is a caret in the text. Hides the toolbar when the selection changed (#98), unless the keyboard floats the caret. |
@@ -400,7 +400,7 @@ block's start, so text with no spaces never reaches the end a step has after ten
 piece with the space before its word goes whole into the new step. Text with a line break makes `EndUndoStep` first, as
 Return does. A range that is neither the selection nor, for a deletion, beside the caret is a replacement the platform
 makes in text already typed, such as a corrected word: an undo step of its own, with `EndUndoStep` before and after it.
-From #716 on, iOS's come by `replace_range_as_own_step` and turn into `MakeReplacements` instead
+From #716 on, iOS's replacements come by `replace_range_as_own_step` and turn into `MakeReplacements` instead
 (`docs/design/spelling.md`).
 An edit that is refused ends no step. Undoing the edit, or a composition over text already typed, puts back the
 selection from before the platform asked, not `over`. With a composition open: when `over` covers it, the composition is
