@@ -87,7 +87,7 @@ const fn apply(mut model: Model, change: Change) -> Model {
     model
 }
 
-fn x_of(change: Change) -> f32 {
+fn press_x_of(change: Change) -> f32 {
     let place = CHANGES.iter().position(|other| *other == change);
     pixels_from_whole_usize(place.expect("every change is in the list"))
 }
@@ -96,7 +96,7 @@ fn change_at_a_press(_: &Model, event: &HostEvent) -> Option<Change> {
     let HostEventKind::Pointer(pointer) = &event.kind else {
         return None;
     };
-    (CHANGES.into_iter()).find(|change| pointer.position.x < x_of(*change) + 0.5)
+    (CHANGES.into_iter()).find(|change| pointer.position.x <= press_x_of(*change))
 }
 
 struct DrivenApp {
@@ -129,11 +129,20 @@ impl DrivenApp {
         self.kit.draw_frame(frame_at(self.millis))
     }
 
+    fn frame_at_scale(&mut self, scale: f32) -> Frame {
+        self.millis += 10;
+        self.kit.handle_event(at(
+            self.millis,
+            HostEventKind::StateChanged(state(Size::new(100.0, 100.0), scale)),
+        ));
+        self.frame()
+    }
+
     fn frame_after(&mut self, change: Change) -> Frame {
         self.millis += 10;
         self.kit.handle_event(at(
             self.millis,
-            HostEventKind::Pointer(mouse(PointerPhase::Down, x_of(change), 99.0)),
+            HostEventKind::Pointer(mouse(PointerPhase::Down, press_x_of(change), 99.0)),
         ));
         self.frame()
     }
@@ -565,11 +574,7 @@ fn a_size_a_leaf_is_laid_out_at_raises_its_number() {
 fn a_change_of_scale_raises_the_number_of_a_leaf_that_says_what_it_drew() {
     let mut app = DrivenApp::showing(long_leaf_page, LayersOff::NONE);
     let before = leaf_s_layer(&app.frame());
-    app.kit.handle_event(at(
-        app.millis,
-        HostEventKind::StateChanged(state(Size::new(100.0, 100.0), 2.0)),
-    ));
-    let after = leaf_s_layer(&app.frame());
+    let after = leaf_s_layer(&app.frame_at_scale(2.0));
 
     assert!(after.content_number > before.content_number);
 }

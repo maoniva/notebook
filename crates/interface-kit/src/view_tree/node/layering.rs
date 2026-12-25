@@ -217,9 +217,11 @@ impl NodeLayering {
         }
         if self.drew_in_own_rect != draws {
             self.drew_in_own_rect = draws;
-            content
-                .cover_changes
-                .push(CoverChange::came_or_went(own_rect, draws));
+            content.cover_changes.push(if draws {
+                CoverChange::came(own_rect)
+            } else {
+                CoverChange::went(own_rect)
+            });
         }
     }
 
@@ -421,9 +423,12 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    /// The root's group, whose content is added to `content`, for the overlays drawn in the root's layer.
-    pub fn root_group(&mut self, frame: &FrameDrawing, content: &mut LayerContent) -> Group {
-        self.group(frame, Point::new(0.0, 0.0), content)
+    /// The root's group, and the content of its layer, which the overlays drawn in that layer add to.
+    pub fn root_group(&mut self, frame: &FrameDrawing) -> (Group, LayerContent) {
+        let origin = Point::new(0.0, 0.0);
+        let mut content = LayerContent::new(origin);
+        let group = self.group(frame, origin, &mut content);
+        (group, content)
     }
 
     fn group_in_content(&mut self, frame: &FrameDrawing, content: &mut LayerContent) -> Group {

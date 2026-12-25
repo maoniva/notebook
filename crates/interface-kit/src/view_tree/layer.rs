@@ -233,12 +233,19 @@ pub struct CoverChange {
 }
 
 impl CoverChange {
-    /// The change of a view at `rect` that draws now and drew nothing in the last frame, or, if it does not `draw`, the
-    /// other way round.
-    pub fn came_or_went(rect: Rect, draws: bool) -> Self {
+    /// The change of a view at `rect` that draws now and drew nothing in the last frame.
+    pub const fn came(rect: Rect) -> Self {
         Self {
-            before: (!draws).then_some(rect),
-            now: draws.then_some(rect),
+            before: None,
+            now: Some(rect),
+        }
+    }
+
+    /// The change of a view at `rect` that drew in the last frame and draws nothing now.
+    pub const fn went(rect: Rect) -> Self {
+        Self {
+            before: Some(rect),
+            now: None,
         }
     }
 
@@ -293,8 +300,9 @@ impl LayerContent {
         }
     }
 
-    /// Adds what a layer declared inside this one at `place`, which holds a platform view slot and so is drawn as part
-    /// of this one, added up to on its own.
+    /// Adds what is drawn as part of this layer, its corner at `place`, but was added up on its own as `inner`: a layer
+    /// declared inside this one that holds a platform view slot, what the root draws, or an overlay drawn in the root's
+    /// layer.
     pub fn take_in_layer(&mut self, inner: &Self, place: Point) {
         let from_place = Vector::new(place.x, place.y);
         self.take_in_totals(LayerTotals {

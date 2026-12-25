@@ -142,11 +142,7 @@ impl Rect {
     /// The part of the rectangle that `other` shares, or `None` when they share none or only touch.
     #[must_use]
     pub fn overlap(&self, other: Self) -> Option<Self> {
-        let shared = self.edges().overlap(other.edges())?;
-        Some(Self::new(
-            Point::new(shared.left, shared.top),
-            Size::new(shared.right - shared.left, shared.bottom - shared.top),
-        ))
+        self.edges().overlap(other.edges()).map(Edges::rect)
     }
 
     /// The part of the rectangle inside `region`, or an empty rectangle at the region's corner when none of it is.

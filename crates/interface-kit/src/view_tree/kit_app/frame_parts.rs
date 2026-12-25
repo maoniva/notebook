@@ -1,5 +1,4 @@
 use drawing::{DisplayItem, DisplayList, Group, PlatformViewSlot};
-use geometry::Point;
 use host_contract::{Frame, FrameRequest, HostTime, PasteControl};
 use part_timing::{time_part, time_part_and_its_steps, time_step};
 use reactive_values::{CheckSwitch, check_derived_values, check_switch};
@@ -11,7 +10,7 @@ use crate::view_tree::kit_app::timed_parts::{
     FOLLOW_TEXT_INPUT, GATHER_DRAWN_AGAIN, HAND_OUT_KEPT_FRAME, KEEP_FRAME_COPY, SHOW_FOCUS,
     TELL_VIEWS_FOLLOWERS_AND_END_STALE_FOCUS_WAIT, WANT_FRAME_UNLESS_STILL,
 };
-use crate::view_tree::layer::{FrameDrawing, LayerContent, check_layer_keys};
+use crate::view_tree::layer::{FrameDrawing, check_layer_keys};
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn draw_and_keep_frame(&mut self, request: FrameRequest) -> Frame {
@@ -100,10 +99,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         frame: &FrameDrawing,
         paste_control: PasteControl,
     ) -> Group {
-        let mut in_root_s_layer = LayerContent::new(Point::new(0.0, 0.0));
-        let mut root_group = self.tree.root_group(frame, &mut in_root_s_layer);
+        let (mut root_group, mut root_layer_s_content) = self.tree.root_group(frame);
         self.tree.visit_mounted_overlays_mut(&mut |overlay| {
-            overlay.push_overlay_group(frame, &mut root_group, &mut in_root_s_layer);
+            overlay.push_overlay_group(frame, &mut root_group, &mut root_layer_s_content);
         });
         if paste_control == PasteControl::Platform
             && let Some(control) = self.tree.paste_control()

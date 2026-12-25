@@ -1,4 +1,4 @@
-use crate::Rect;
+use crate::{Point, Rect, Size};
 
 /// A rectangle by its four edges.
 ///
@@ -27,6 +27,16 @@ impl Edges {
             bottom: self.bottom.min(other.bottom),
         };
         (shared.left < shared.right && shared.top < shared.bottom).then_some(shared)
+    }
+
+    /// The rectangle with these edges, its size rounded as an `f32` is.
+    #[must_use]
+    #[inline]
+    pub fn rect(self) -> Rect {
+        Rect::new(
+            Point::new(self.left, self.top),
+            Size::new(self.right - self.left, self.bottom - self.top),
+        )
     }
 }
 
