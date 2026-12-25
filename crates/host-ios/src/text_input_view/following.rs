@@ -126,7 +126,7 @@ impl TextInputView {
         }
     }
 
-    fn tell_changes(&self, changes: InputChanges) {
+    pub(super) fn tell_changes(&self, changes: InputChanges) {
         if let Some(scroll_view) = self.ivars().scroll_view.load() {
             scroll_view.note_happening("change told to the platform", &format!("{changes:?}"));
         }

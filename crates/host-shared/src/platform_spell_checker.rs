@@ -15,12 +15,15 @@ pub type SpellingsSuggested = Box<dyn FnOnce(Vec<String>) + Send>;
 /// Each range is UTF-8 byte offsets into the text, on character boundaries, and they are in order and not overlapping.
 pub type TypedTextReplaced = Box<dyn FnOnce(Vec<PlatformReplacement>) + Send>;
 
-/// The platform's checker of spelling, which works away from the main thread.
-pub trait PlatformSpellChecker: std::fmt::Debug {
+/// What finds misspelled words on the platform, away from the main thread.
+pub trait PlatformMisspelledWordFinder: std::fmt::Debug {
     /// Has the misspelled words of `text` found, and returns at once. `found` is called once, later or before this
     /// returns, from any thread.
     fn find_misspelled_words(&mut self, text: String, found: MisspelledWordsFound);
+}
 
+/// The platform's checker of spelling, which works away from the main thread and does more than find misspelled words.
+pub trait PlatformSpellChecker: PlatformMisspelledWordFinder {
     /// Has spellings suggested for `word`, given as UTF-8 byte offsets into `text`, and returns at once. `suggested` is
     /// called once, later or before this returns, from any thread.
     fn suggest_spellings(

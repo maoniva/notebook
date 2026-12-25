@@ -53,6 +53,7 @@ fn a_replacement_keeps_the_formats_of_its_first_character_and_undoes_to_the_sele
                     text: "relieve".to_owned(),
                 }],
                 caret: CaretAfterReplacements::AfterNewText,
+                known_to_text_input: false,
             },
             &mut notebook,
         )
@@ -107,6 +108,7 @@ fn replacements_of_typed_text_are_one_undo_step_and_keep_the_caret_in_the_text_a
                     },
                 ],
                 caret: CaretAfterReplacements::KeptInText,
+                known_to_text_input: false,
             },
             &mut notebook,
         )
@@ -125,4 +127,34 @@ fn replacements_of_typed_text_are_one_undo_step_and_keep_the_caret_in_the_text_a
         applied.asks,
         [Ask::TellTextInput(TextInputChange::TextAndSelection)]
     );
+}
+
+#[test]
+fn a_replacement_the_platform_made_itself_tells_the_text_input_nothing() {
+    let mut notebook = FixedNotebook::of(&[(1, TEXT)]);
+    let mut model = model_with(word());
+
+    let applied = model
+        .apply(
+            Action::MakeReplacements {
+                replacements: vec![Replacement {
+                    over: TextRange {
+                        start: word().anchor,
+                        end: word().head,
+                    },
+                    text: "relieve".to_owned(),
+                }],
+                caret: CaretAfterReplacements::AfterNewText,
+                known_to_text_input: true,
+            },
+            &mut notebook,
+        )
+        .expect("the block is loaded");
+
+    assert_eq!(
+        described(&applied.changes),
+        ["Alone edit putting \"I relieve it\""]
+    );
+    assert_eq!(model.text_selection(), Some(caret(1, "I relieve it", 9)));
+    assert_eq!(applied.asks, [Ask::Reveal(at(1, "I relieve it", 9))]);
 }

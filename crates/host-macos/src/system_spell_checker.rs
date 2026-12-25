@@ -8,8 +8,8 @@ use host_contract::{
     InputOffset, PlatformReplacement, input_offset_from_utf16, utf16_from_input_offset,
 };
 use host_shared::{
-    CheckerReplacements, MisspelledWordsFound, PlatformSpellChecker, SpellingsSuggested,
-    TypedTextReplaced, TypingSwitches, capital_for_i, typed_text_replacements,
+    CheckerReplacements, MisspelledWordsFound, PlatformMisspelledWordFinder, PlatformSpellChecker,
+    SpellingsSuggested, TypedTextReplaced, TypingSwitches, capital_for_i, typed_text_replacements,
 };
 use objc2::MainThreadMarker;
 use objc2::rc::{Retained, autoreleasepool};
@@ -88,11 +88,13 @@ impl SystemSpellChecker {
     }
 }
 
-impl PlatformSpellChecker for SystemSpellChecker {
+impl PlatformMisspelledWordFinder for SystemSpellChecker {
     fn find_misspelled_words(&mut self, text: String, found: MisspelledWordsFound) {
         self.ask(Asked::MisspelledWords { text, found });
     }
+}
 
+impl PlatformSpellChecker for SystemSpellChecker {
     fn suggest_spellings(
         &mut self,
         text: String,

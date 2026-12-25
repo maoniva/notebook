@@ -32,6 +32,8 @@ pub struct DocumentApp {
     queued: Vec<HostRequest>,
     /// The clauses of the composing text the host last set.
     pub clauses: Vec<ComposingClause>,
+    /// Each text the host put in as an undo step of its own, in order.
+    pub put_in_as_own_steps: Vec<String>,
 }
 
 impl std::fmt::Debug for DocumentApp {
@@ -61,6 +63,7 @@ impl DocumentApp {
             response: Box::new(|_| Vec::new()),
             queued: Vec::new(),
             clauses: Vec::new(),
+            put_in_as_own_steps: Vec::new(),
         }
     }
 
@@ -224,6 +227,11 @@ impl TextInputDocument for DocumentApp {
             head: caret,
         };
         self.composing = None;
+    }
+
+    fn replace_range_as_own_step(&mut self, range: InputRange, text: &str) {
+        self.replace_range(range, text);
+        self.put_in_as_own_steps.push(text.to_owned());
     }
 
     fn set_composing(&mut self, composition: Composition) {

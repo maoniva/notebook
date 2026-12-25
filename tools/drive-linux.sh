@@ -21,7 +21,7 @@
 #        tools/drive-linux.sh --count-not-run
 set -eu
 
-most_not_run=376
+most_not_run=379
 most_not_run_on_several_devices=105
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)

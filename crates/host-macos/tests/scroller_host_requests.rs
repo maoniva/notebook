@@ -15,8 +15,8 @@ use host_contract::{
 };
 use host_macos::MACOS_ABILITIES;
 use host_shared::{
-    MisspelledWordsFound, PlatformClipboard, PlatformHaptics, PlatformSpellChecker,
-    SpellingsSuggested, TypedTextReplaced,
+    MisspelledWordsFound, PlatformClipboard, PlatformHaptics, PlatformMisspelledWordFinder,
+    PlatformSpellChecker, SpellingsSuggested, TypedTextReplaced,
 };
 
 use host_test_apps::RecordingApp;
@@ -419,14 +419,16 @@ struct CheckerOnAThread {
     asked: Rc<RefCell<Vec<String>>>,
 }
 
-impl PlatformSpellChecker for CheckerOnAThread {
+impl PlatformMisspelledWordFinder for CheckerOnAThread {
     fn find_misspelled_words(&mut self, text: String, found: MisspelledWordsFound) {
         let start = text.find("teh").expect("the text holds the word");
         let answering =
             std::thread::spawn(move || found(std::iter::once(start..start + 3).collect()));
         self.answering.borrow_mut().push(answering);
     }
+}
 
+impl PlatformSpellChecker for CheckerOnAThread {
     fn suggest_spellings(
         &mut self,
         text: String,

@@ -29,7 +29,11 @@ impl Action {
             | Self::EndComposing
             | Self::FinishComposing
             | Self::PasteArrived(_)
-            | Self::CutWritten(_) => true,
+            | Self::CutWritten(_)
+            | Self::MakeReplacements {
+                known_to_text_input: true,
+                ..
+            } => true,
             Self::Named(_)
             | Self::NamedByKey(_)
             | Self::PlaceCaretAtLaunch(_)

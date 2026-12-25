@@ -34,6 +34,7 @@ impl InterfaceModel {
         &mut self,
         replacements: &[Replacement],
         caret: CaretAfterReplacements,
+        known_to_text_input: bool,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
         let Some(before) = self.text_selection() else {
@@ -65,14 +66,16 @@ impl InterfaceModel {
                     applying.leave_last_edit_at(kept);
                 }
                 self.keep_typing_format_at(before);
-                applying.ask(super::Ask::TellTextInput(TextInputChange::TextAndSelection));
             }
             CaretAfterReplacements::AfterNewText => {
                 self.toolbar = ToolbarShowing::Hidden;
                 self.typing_format = None;
                 self.set_text_selection(after_first);
-                applying.show_selection(after_first, TextInputChange::TextAndSelection);
+                applying.ask(super::Ask::Reveal(after_first.head));
             }
+        }
+        if !known_to_text_input {
+            applying.ask(super::Ask::TellTextInput(TextInputChange::TextAndSelection));
         }
         Ok(true)
     }

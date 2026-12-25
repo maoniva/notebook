@@ -93,6 +93,28 @@ impl<A: App> TestHost<A> {
         self.change_document(|document| document.replace_range(range, text));
     }
 
+    /// Puts `text` in place of the word in `range` from the input system, as an undo step of its own, as iOS does for a
+    /// suggestion a person chose and a word its keyboard corrects.
+    ///
+    /// # Panics
+    ///
+    /// Panics unless text input is started.
+    pub fn replace_text_as_own_step(&mut self, range: InputRange, text: &str) {
+        self.change_document(|document| document.replace_range_as_own_step(range, text));
+    }
+
+    /// Puts `text` in place of the selected word, as [`Self::replace_text_as_own_step`] does.
+    ///
+    /// # Panics
+    ///
+    /// Panics unless text input is started.
+    pub fn replace_selection_as_own_step(&mut self, text: &str) {
+        self.change_document(|document| {
+            let selection = CheckedDocument::new(document).selection().range();
+            document.replace_range_as_own_step(selection, text);
+        });
+    }
+
     /// Moves the selection from the input system, as a platform's selection gestures do.
     ///
     /// # Panics

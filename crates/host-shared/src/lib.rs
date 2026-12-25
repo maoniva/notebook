@@ -50,7 +50,8 @@ pub use platform_clipboard::{
 pub use platform_input::{InputMethodEvent, WheelDelta};
 pub use platform_key_store::{PlatformKeyStore, SecretWrite};
 pub use platform_spell_checker::{
-    MisspelledWordsFound, PlatformSpellChecker, SpellingsSuggested, TypedTextReplaced,
+    MisspelledWordsFound, PlatformMisspelledWordFinder, PlatformSpellChecker, SpellingsSuggested,
+    TypedTextReplaced,
 };
 pub use thread_wakes::ThreadWakes;
 pub use thread_working_time::{offer_thread_working_time_to_time_limit, thread_working_time};

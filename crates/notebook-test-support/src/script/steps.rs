@@ -20,7 +20,7 @@ use crate::script::haptic_steps::HAPTIC_STEPS;
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_caret_rect_answered,
     read_expect_composing_range, read_expect_fills_drawn, read_expect_selection_rects_answered,
-    read_replaces,
+    read_keyboard_corrects, read_platform_suggests, read_replaces,
 };
 use crate::script::list_drag_steps::LIST_DRAG_STEPS;
 use crate::script::menu_bar_steps::{MENU_BAR_STEPS, MenuBarStep};
@@ -258,6 +258,8 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("input method deletes", read_deletes),
     ("input method replaces", read_replaces),
+    ("keyboard corrects", read_keyboard_corrects),
+    ("platform suggests", read_platform_suggests),
     ("expect composing range", read_expect_composing_range),
     ("expect no composing range", |_| {
         Ok(Step::Expect(Expectation::ComposingRange(None)))

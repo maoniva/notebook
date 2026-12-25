@@ -4,6 +4,7 @@ mod edge_scrolling;
 mod edit_menu;
 mod floating;
 mod following;
+mod suggestion_choice;
 mod tap_watch;
 mod touches;
 mod undo_manager;
@@ -121,6 +122,11 @@ define_class!(
         #[unsafe(method(toggleUnderline:))]
         fn toggle_underline_action(&self, _sender: Option<&AnyObject>) {
             self.send_command(TextCommand::ToggleUnderline);
+        }
+
+        #[unsafe(method(replace:))]
+        fn replace_action(&self, sender: Option<&AnyObject>) {
+            self.put_chosen_suggestion(sender);
         }
 
         #[unsafe(method_id(editMenuForTextRange:suggestedActions:))]
@@ -272,7 +278,7 @@ define_class!(
         fn replace_range(&self, range: &UITextRange, text: &NSString) {
             if let Some(range) = TextRange::units_of(range) {
                 let text = text.to_string();
-                self.with_document(|document| document.replace(range, &text));
+                self.with_document(|document| document.replace_as_own_step(range, &text));
             }
         }
 

@@ -167,6 +167,8 @@ pub enum Action {
         replacements: Vec<Replacement>,
         /// Where the caret is left.
         caret: CaretAfterReplacements,
+        /// Whether the platform made the change itself through its text input, so that it is not told of it.
+        known_to_text_input: bool,
     },
     /// The platform's text input opens or changes the composition: `text` is composed over `over`.
     Compose {
@@ -458,7 +460,8 @@ impl InterfaceModel {
             Action::MakeReplacements {
                 replacements,
                 caret,
-            } => self.make_replacements(&replacements, caret, applying)?,
+                known_to_text_input,
+            } => self.make_replacements(&replacements, caret, known_to_text_input, applying)?,
             compose @ Action::Compose { .. } => self.compose_from_platform(compose, applying)?,
             Action::EndComposing => self.end_composition(applying)?,
             Action::FinishComposing => self.finish_composition(applying)?,

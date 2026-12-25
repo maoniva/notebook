@@ -27,6 +27,7 @@ mod keyboard_tops;
 mod layout_pass_work;
 #[cfg(target_os = "ios")]
 mod line_tokenizer;
+mod misspelled_in_every_language;
 mod one_present_per_commit;
 #[cfg(target_os = "ios")]
 mod paste_control;
@@ -37,6 +38,8 @@ mod scene_watcher;
 #[cfg(target_os = "ios")]
 mod scroll_view;
 mod scroll_view_activity;
+#[cfg(target_os = "ios")]
+mod system_text_checker;
 #[cfg(target_os = "ios")]
 mod text_input_view;
 
@@ -65,6 +68,7 @@ pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_store_check::check_key_store;
 pub use keyboard_tops::KeyboardTops;
 pub use layout_pass_work::LayoutPassWork;
+pub use misspelled_in_every_language::{languages_checked, misspelled_in_every_language};
 pub use one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};
 #[cfg(target_os = "ios")]
 pub use refresh_rate::moving_display_link;
@@ -96,7 +100,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     covered_top: host_contract::CoveredTop::TextOnly,
     secrets: host_contract::Secrets::Shared,
     window_growth: host_contract::WindowGrowth::Never,
-    spell_checker: SpellChecker::None,
+    spell_checker: SpellChecker::FindsWords,
     settings_platform: "ios",
 };
 

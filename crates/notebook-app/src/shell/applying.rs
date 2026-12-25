@@ -442,7 +442,15 @@ impl NotebookShell {
     }
 
     fn follow_text_input(&mut self, before: &Watched, reveals: bool, time: HostTime) {
-        if matches!(before.action, Action::Type { .. } | Action::Compose { .. }) {
+        if matches!(
+            before.action,
+            Action::Type { .. }
+                | Action::Compose { .. }
+                | Action::MakeReplacements {
+                    known_to_text_input: true,
+                    ..
+                }
+        ) {
             self.keep_input_stretch_after_typing();
         }
         let selection_moved = self.model.text_selection() != before.model.text_selection();

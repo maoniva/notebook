@@ -1,0 +1,60 @@
+# A tap on an underlined word on the iPhone selects it, and iOS shows its own menu of suggestions: the app shows no
+# toolbar and asks for no suggestions. Each suggestion chosen goes in place of the word, in the word's own formats, as an
+# undo step of its own, with no underline left and the platform told nothing it does not know. Undo gives the word back
+# selected, and what is typed after a choice is a step apart from it. A tap on any other word places the caret and shows
+# the toolbar at a second tap, as before.
+
+note
+  body "Did you recieve it?" bold 8 to 10
+host ios that finds misspelled words
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+refresh
+refresh
+expect spelling asked about "Did you recieve it?"
+wait 400 ms
+refresh
+expect misspelled words underlined "recieve" at 89.83,384.33 width 58.67
+
+expect text input requests start, changed geometry
+platform selects 8 to 15
+refresh
+expect misspelled words underlined "recieve" at 89.83,384.33 width 58.67
+expect no toolbar
+expect text input requests none
+
+platform suggests "receive" for the selection
+expect note 1 blocks body "Did you receive it?" bold 8 to 15
+expect caret at note 1 block 1 offset 15
+expect no toolbar
+refresh
+expect misspelled words underlined none
+expect text input requests none
+type "d"
+expect note 1 blocks body "Did you received it?" bold 8 to 16
+press keys for undo
+expect note 1 blocks body "Did you receive it?" bold 8 to 15
+press keys for undo
+expect note 1 blocks body "Did you recieve it?" bold 8 to 10
+expect selection from note 1 block 1 offset 8 to note 1 block 1 offset 15
+refresh
+expect misspelled words underlined none
+wait 300 ms
+refresh
+refresh
+expect misspelled words underlined "recieve" at 89.83,384.33 width 58.67
+
+platform suggests "relieve" for the selection
+expect note 1 blocks body "Did you relieve it?" bold 8 to 15
+press keys for undo
+expect note 1 blocks body "Did you recieve it?" bold 8 to 10
+
+platform selects 1 to 1
+expect no toolbar
+platform asks for edit menu after a tap in place
+refresh
+expect toolbar at 16 299 358 by 50
+wait 400 ms
+refresh
+refresh

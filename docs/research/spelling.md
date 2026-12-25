@@ -10,7 +10,7 @@ on the Linux machine in `/var/tmp/notebook-rust/spelling/results/`.
 - **iOS draws no red underline in Notebook's text view**, with any of five pairs of its
   spelling and correcting traits, so the app has to draw it.
 - **iOS does offer suggestions there already.** A tap on a misspelled word selects it and shows iOS's own menu of
-  suggestions, and a choice arrives as `replaceRange:withText:`.
+  suggestions. A choice in it needs the view to answer `replace:` ("The iPhone's checker in Notebook", below).
 - **No app can read iOS's Check Spelling switch** through UIKit, and Notebook's view behaves the same with it off.
 - **The Mac's checker** takes a plain string, answers on another thread in 2 ms for 100 words, and needs no text view.
 - **The Mac has no setting for checking while typing that covers every app.** Its typing switches are reported, but
@@ -59,9 +59,10 @@ down UIKit's calls. One run of each pair.
 | What | Calls to the text view |
 |---|---|
 | A word the keyboard corrects, "recieve" and a space | `replaceRange:withText:` over the word with "receive", then `insertText:` with the space |
-| A choice in iOS's menu | `replaceRange:withText:` over the word, and nothing else |
+| A choice in the bar over the keyboard | `replaceRange:withText:` over the word, and nothing else |
 
-One Undo after a choice brought "recieve" back, selected.
+One Undo after a choice brought "recieve" back, selected. #711 took that choice for one in the menu. #716 found that
+the menu sends something else, below.
 
 ### The Check Spelling switch
 
@@ -85,6 +86,30 @@ One Undo after a choice brought "recieve" back, selected.
 - A block of 10 words took 0.03 ms, of 100 words 0.21 ms and of 1,000 words 2.11 ms (medians of 20 blocks, the slowest
   2.59 ms), on the Mac's processor. An iPhone was not timed.
 - A word ignored in one `UITextChecker` is still misspelled in another.
+
+### The iPhone's checker in Notebook
+
+#716 tried its build on 25 December 2026, in the same simulator, on a stand-in library of
+`tools/ios-scenarios/misspelled-note.txt`. s29 is the scenario, and all its checks were as expected.
+
+- **A choice in the menu sends `replace:`** to the view, after asking it `canPerformAction:withSender:`. The sender is
+  a private `UITextReplacement`, which answers `range`, `originalText`, `replacementText` and `menuTitle`. The view did
+  not answer `replace:`, so the menu closed and nothing changed, while the same tap in a `UITextView` replaced the word.
+  Once the host answered it, the choice came in, one Undo took it back, and a space typed after it was a step of its
+  own.
+- **"No Replacements Found"** is the menu's one row for a word with no suggestion, such as "xqzvk". It is drawn grey and
+  a tap on it changed nothing.
+- **iOS drew no second underline** under any word the app underlined.
+- **Links.** `NSDataDetector` found `https://exampel.com/recieve`, `joe@exampel.com` and `exampel.com` alone, and also
+  "recieve.it", but not "recieve.So". The menu still offered "example" for "exampel" in the address.
+- **Languages.** `UITextChecker` took `en`, `en-US` and `en_US` alike. Asked in Hebrew, Arabic, Japanese or a language
+  that does not exist, it marked nothing, Latin letters among them. German, French and Russian marked "xqzvk". With
+  English and German preferred, no German word was underlined but "Buhc", which is wrong in both.
+- **"teh " at the very start of a note** was not corrected by the keyboard. At its end it became "The ".
+- s2, s3, s27 and s28 came out as before, and so did s4, with the 4 of 10 that `docs/research/ios-text-input.md` gives.
+  s28 was run twice: the first time the keyboard was not up when the script typed.
+
+The pictures are on the Linux machine in `/var/tmp/notebook-rust/iphone-spelling/pictures/`.
 
 ## The Mac
 
@@ -159,7 +184,7 @@ off. A switch was changed by naming it on the program's command line, which reac
 
 The other four pairs of the spelling and correcting traits; the text view's trait for capitals, which stayed as Notebook
 has it, and those for smart quotes, smart dashes and inline predictions, which Notebook does not set; iOS's menu with
-actions refused; an iPhone; an iPad's hardware keyboard; dark mode's red; languages other than English in Notebook; a
+actions refused; an iPhone; an iPad's hardware keyboard; dark mode's red; a
 checker's answers while an input method composes; a switch changed while the program runs.
 
 ## Steps to repeat
