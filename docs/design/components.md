@@ -1110,7 +1110,8 @@ by the ticket that builds it.
   the reactive value `text`, which its user changes through `edited`, such as an app's search text: a change of the
   value that the field did not send, such as the search emptied by New Note, replaces the field's text before the next
   event or frame, and the host's text input is told with a `Changed` of everything while the field has it.
-  `text_field_marked(name, label, look, events, problem)` (#756) makes one marked by its problem ("The marked text
+  `text_field_marked(name, label, look, events, problem)` (#756) makes one marked by its problem, and
+  `text_field_following_marked(name, label, look, events, followed)` (#830) one that does both ("The marked text
   field"). Over its text it says the text hit kind, and the control hit kind elsewhere.
 - **The scroll view** (#332): `scroll_view(options, content)`, written in `docs/design/scroll-view.md`, "The kit's
   scroll view". Its content declares a layer that a scroll moves by its group's offset alone.
@@ -1660,11 +1661,12 @@ heading below:
 | One of two to four | `choice` |
 | One of more than four | `menu_row`, a button that opens the kit's menu |
 | An amount | `slider`, across the whole row, which holds its own name |
-| Words a person types, which can be refused | `text_field_marked`, the kit's text field with a problem |
+| Words a person types, which can be refused | `text_field_following_marked`, the kit's text field that follows a value and has a problem, or `text_field_marked`, which keeps its own text |
 
 The choice, the menu row and the slider do not keep the value they show: the app does, handing it in as a property and
-changing it by the action they send. The marked text field keeps its own text, which starts empty, and sends its edits to the app;
-it is handed only its problem, so it cannot show a stored value yet (`docs/not-yet.md`).
+changing it by the action they send. A text field that follows a value shows the app's too, and the app keeps an edit
+with a problem in that value, apart from what it stores. `text_field_marked` keeps its own text, which starts empty,
+and is handed only its problem.
 
 The form itself, as built (#753), is four functions in `form.rs`:
 
@@ -1815,6 +1817,18 @@ The page `form` marks its field "Name" while it is empty, as "A name is needed."
 the page refuses, as "Nobody is not a name."; the page keeps the field's text through `NameEdited`. The script
 `form-field-marked-with-its-problem` checks its description and its hairline as each problem comes and is cleared by
 typing.
+
+As built (#830), `text_field_following_marked(name, label, look, events, followed)` is one that also follows a value, such
+as the pattern of a setting. `followed` is a `FollowedTextWithProblem`: the reactive `text` the field follows, and a plain
+function, `problem`, that gives the words of what is wrong with a text. The field holds the value from its first frame.
+Its user puts every edit in that value, one with a problem too, and keeps what it stores apart: an edit with a problem
+stays in the field, marked, while the stored value is as it was. The problem is worked out from the value followed, so a
+change the field did not send, as by another control, replaces the text and its mark together. A stored value that
+changes some other way, as from another device, is for the user to put in the followed value too.
+
+The page `form` shows one, its field "Pattern", which follows the pattern last typed or put by a button. The page stores
+no typed pattern that is empty or holds a "Q". The script `form-field-following-a-value-marked-with-its-problem` checks
+it.
 
 ## The calendar
 

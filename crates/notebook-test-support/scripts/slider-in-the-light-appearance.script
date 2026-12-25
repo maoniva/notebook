@@ -1,11 +1,11 @@
 # The slider "Amount" in the light appearance at 0%, 50% and 100%: its bar empty, filled to the middle and filled whole,
-# with its name and its value over both. The page is scrolled to its end, where the slider is.
+# with its name and its value over both. The page is scrolled to where the slider is.
 controls form
 host linux desktop
 app area 232 by 100
 
 refresh
-scroll 100 lines down
+scroll 448 pixels down
 refresh
 expect slider "Amount" at 16 32, 200 by 28
 press at 16 46

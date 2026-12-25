@@ -18,7 +18,10 @@ mod editing;
 mod field_view;
 mod pointer;
 
-pub use field_view::{TextFieldEvents, text_field, text_field_following, text_field_marked};
+pub use field_view::{
+    FollowedTextWithProblem, TextFieldEvents, text_field, text_field_following,
+    text_field_following_marked, text_field_marked,
+};
 
 const CLEAR_BUTTON_PART: u64 = 1;
 
