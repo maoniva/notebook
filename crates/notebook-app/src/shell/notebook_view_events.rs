@@ -69,7 +69,7 @@ impl NotebookShell {
     /// ended and that does nothing.
     pub fn follow_any_pointer(&mut self, pointer: &PointerEvent, time: HostTime) {
         self.last_event_time = time;
-        let button_held_before = self.mouse_button_held;
+        let button_held_before = self.mouse_buttons_held.any_button;
         self.record_mouse_button_held(pointer);
         self.end_selection_for_mouse_cancel_with_no_button_held(pointer, button_held_before);
         self.end_selection_for_mouse_primary_release(pointer, time);
