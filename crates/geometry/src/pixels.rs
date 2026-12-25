@@ -18,14 +18,14 @@ pub fn pixels_from_whole(whole: i32) -> f32 {
 /// The length of `whole` pixels counted from zero, which is exact up to [`LARGEST_EXACT_WHOLE_PIXELS`].
 #[must_use]
 pub fn pixels_from_whole_u32(whole: u32) -> f32 {
-    pixels_from_whole_kept_within_i32(whole)
+    pixels_from_whole_counted_from_zero(whole)
 }
 
 /// The length of `whole` pixels counted in memory, such as an image's columns, which is exact up to
 /// [`LARGEST_EXACT_WHOLE_PIXELS`].
 #[must_use]
 pub fn pixels_from_whole_usize(whole: usize) -> f32 {
-    pixels_from_whole_kept_within_i32(whole)
+    pixels_from_whole_counted_from_zero(whole)
 }
 
 /// The length of `whole` pixels, which may lie far either side of zero.
@@ -158,7 +158,7 @@ pub fn pixels_from_f64(length: f64) -> f32 {
     }
 }
 
-fn pixels_from_whole_kept_within_i32(whole: impl TryInto<i32>) -> f32 {
+fn pixels_from_whole_counted_from_zero(whole: impl TryInto<i32>) -> f32 {
     pixels_from_whole(whole.try_into().unwrap_or(i32::MAX))
 }
 

@@ -58,6 +58,12 @@ The same key, content number, covered rectangle and scale draw nothing.
 - **A plain group that fades and holds an inner layer** is a cut of its own: what it holds is composed into a scratch
   image and faded as one, so a piece ends before it and another starts after it. One faded to nothing is passed over:
   it cuts nothing, and nothing in it is drawn.
+- **A layer that comes or goes draws every piece around it again.** As an animation starts its view comes to be a layer,
+  and as it ends it stops being one, so the layer around it is drawn again whole in the first frame and in the last, and
+  in none between. The scripts `toolbar-fade-draws-no-kept-image-again`, `inner-layer-fades-with-its-parent-as-one-picture`
+  and `iphone-keeps-the-root-once-per-stretch` show it. Drawing only the pieces that changed was weighed and put off
+  (#313): it would save two frames of each animation, each at most the whole redraw that every frame is without kept
+  images. It comes up again when a measured scenario shows a refresh missed in one of them.
 - **What lies at the top level of the list, in no layer group, is drawn straight through**, with the layer groups inside
   it composed.
 

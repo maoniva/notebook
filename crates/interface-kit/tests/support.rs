@@ -110,13 +110,13 @@ pub fn kit_app_offered_its_thread_s_working_time<
 }
 
 /// The colour [`fill_box`] fills with.
-pub const BOX: Colour = Colour::opaque(10, 20, 30);
+pub const FILLED_BOX_COLOUR: Colour = Colour::opaque(10, 20, 30);
 
 /// Fills the whole of a view.
 pub fn fill_box(context: &DrawContext, display_list: &mut DisplayList) {
     display_list.push(DisplayItem::FillRect {
         rect: Rect::new(Point::new(0.0, 0.0), context.size()),
-        colour: BOX,
+        colour: FILLED_BOX_COLOUR,
     });
 }
 

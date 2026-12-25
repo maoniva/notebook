@@ -137,18 +137,18 @@ const CARD: Style = Style {
     ..sized(100.0, 300.0)
 };
 
-fn card_of_items(values: &Values) -> View<Press> {
-    views_by_key("items", values.items, item_rows())
+fn card_of_items(items: impl Property<Vec<Item>>) -> View<Press> {
+    views_by_key("items", items, item_rows())
         .style(CARD)
         .draw(fill_box)
 }
 
 fn items_on_a_card(values: &Values) -> View<Press> {
-    column((column((card_of_items(values),)).layer(LayerKind::Pane),))
+    column((column((card_of_items(values.items),)).layer(LayerKind::Pane),))
 }
 
 fn items_on_a_card_that_is_the_layer(values: &Values) -> View<Press> {
-    column((card_of_items(values).layer(LayerKind::Pane),))
+    column((card_of_items(values.items).layer(LayerKind::Pane),))
 }
 
 fn card_that_loses_an_item_that_draws_nothing(values: &Values) -> View<Press> {
@@ -165,10 +165,7 @@ fn card_that_loses_an_item_that_draws_nothing(values: &Values) -> View<Press> {
         }
         items
     });
-    column((column((views_by_key("items", items, item_rows())
-        .style(CARD)
-        .draw(fill_box),))
-    .layer(LayerKind::Pane),))
+    column((column((card_of_items(items),)).layer(LayerKind::Pane),))
 }
 
 fn box_on_a_card(_: ()) -> View<Press> {

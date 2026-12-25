@@ -406,8 +406,9 @@ kit's item check compares no view either, since each lies in no layer. The check
 as always. So the content number check and the item check are left to `livetree task test`. No GitHub job does this run
 (`docs/not-yet.md`). It passes over the scripts whose expectations are about layers, each named in its test's output:
 those with a step `expect layer groups covering`, `expect kept images drawn again` or `expect no kept image drawn
-again`, and those whose scene has `frames drawn from kept images`. A new step that expects something of the layers joins
-them in `Step::expects_layers` (`script/every_layer_off.rs`).
+again`, and those whose scene has `frames drawn from kept images`. The compiler
+asks of each new expectation whether it is about layers, in `Expectation::is_about_layers` (`script/expectations.rs`),
+and of each new kind of step in `Step::expects_layers` (`script/every_layer_off.rs`).
 
 **Keeping it so.** `cargo xtask check drawn-expectations` (rule 23 of `docs/architecture.md`) fails when a function of
 the runner other than the check after every frame calls one of the app's records of a drawing, a public method of

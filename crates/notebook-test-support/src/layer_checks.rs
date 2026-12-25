@@ -8,7 +8,7 @@ use reactive_values::{CheckSwitch, check_switch};
 use stored_images::{DrawnOn, compare_pixels, places_of_pixels_differing};
 use straight_through::StraightThrough;
 
-const ALIKE_AS_ON_THE_GRAPHICS_CARD: DrawnOn = DrawnOn::GraphicsCard;
+const COUNTED_PIXEL_RULE_OF_THE_GRAPHICS_CARD: DrawnOn = DrawnOn::GraphicsCard;
 
 const PIXELS_DIFFERING_WITH_A_SCALED_LAYER_GROUP: usize = 2_705;
 
@@ -175,7 +175,7 @@ impl LayerChecks {
                 compare_pixels(
                     straight_through.premultiplied_rgba(),
                     from_kept_images.premultiplied_rgba(),
-                    ALIKE_AS_ON_THE_GRAPHICS_CARD,
+                    COUNTED_PIXEL_RULE_OF_THE_GRAPHICS_CARD,
                 )
                 .differing
             })
@@ -183,7 +183,7 @@ impl LayerChecks {
         let allowed = if frame.stretches.iter().any(holds_scaled_layer_group) {
             PIXELS_DIFFERING_WITH_A_SCALED_LAYER_GROUP
         } else {
-            ALIKE_AS_ON_THE_GRAPHICS_CARD.pixels_differing()
+            COUNTED_PIXEL_RULE_OF_THE_GRAPHICS_CARD.pixels_differing()
         };
         if differing <= allowed {
             return Ok(());
@@ -316,7 +316,7 @@ fn points_differing(
     places_of_pixels_differing(
         straight_through.premultiplied_rgba(),
         from_kept_images.premultiplied_rgba(),
-        ALIKE_AS_ON_THE_GRAPHICS_CARD,
+        COUNTED_PIXEL_RULE_OF_THE_GRAPHICS_CARD,
     )
     .into_iter()
     .map(move |pixel| {

@@ -271,7 +271,7 @@ impl<A: Clone + 'static> Node<A> {
             *frame
         };
         let inside =
-            around_views_inside.handing_layer_on(self.hands_layer_on_to_views_inside(frame));
+            around_views_inside.with_layer_handed_on(self.hands_layer_on_to_views_inside(frame));
         let group = self.group_in_content(&inside, &mut own);
         let covered_before = self.layering.last_covered();
         self.layering.note_layer_drawn(&mut own);
