@@ -34,10 +34,10 @@ fn reach_above<P>(parts: &[P], place: impl Fn(&P) -> Range<u64>, viewport_offset
     })
 }
 
-fn reach_below<P>(parts: &[P], place: impl Fn(&P) -> Range<u64>, viewport_bottom: u64) -> Reach {
-    let first_below = parts.partition_point(|part| place(part).start < viewport_bottom);
+fn reach_below<P>(parts: &[P], place: impl Fn(&P) -> Range<u64>, shown_down_to: u64) -> Reach {
+    let first_below = parts.partition_point(|part| place(part).start < shown_down_to);
     if let Some(above) = first_below.checked_sub(1)
-        && place(&parts[above]).end > viewport_bottom
+        && place(&parts[above]).end > shown_down_to
     {
         return Reach::AcrossTheEdge(place(&parts[above]).end);
     }
@@ -51,8 +51,7 @@ impl NotebookView {
     /// and note date the viewport shows some of. Where an end of the viewport lies on none of them, the stretch goes on
     /// to the next one, or to the notebook view's end when there is none, at most a viewport height past the viewport.
     ///
-    /// A note separator on the viewport's bottom edge counts as shown, since a host's scroller shows it a fraction of a
-    /// pixel further.
+    /// A note separator on the viewport's bottom edge counts as shown, as in [`Self::note_separators_in_viewport`].
     ///
     /// So it stays while the viewport scrolls with no other of them coming into it or leaving it.
     #[must_use]
@@ -72,7 +71,7 @@ impl NotebookView {
             .nearer(reach_above(note_dates, note_date_place, top), u64::max);
         let below = reach_below(blocks, block_place, bottom)
             .nearer(
-                reach_below(separators, separator_place, bottom + 1),
+                reach_below(separators, separator_place, self.separators_show_down_to()),
                 u64::min,
             )
             .nearer(reach_below(note_dates, note_date_place, bottom), u64::min);
@@ -87,6 +86,20 @@ impl NotebookView {
             Reach::NoPartBeyond => self.notebook_height().clamp(bottom, farthest.end),
         };
         start..end
+    }
+
+    /// The top of each note separator the viewport shows, in notebook order, with one on its bottom edge, which a host's
+    /// scroller shows a fraction of a pixel further.
+    #[must_use]
+    pub fn note_separators_in_viewport(&self) -> &[u64] {
+        let separators = self.note_separators();
+        let first = separators.partition_point(|top| *top < self.viewport_offset());
+        let end = separators.partition_point(|top| *top < self.separators_show_down_to());
+        &separators[first..end]
+    }
+
+    fn separators_show_down_to(&self) -> u64 {
+        self.viewport_bottom() + 1
     }
 
     pub(crate) fn separator_height(&self) -> u64 {

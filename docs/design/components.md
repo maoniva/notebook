@@ -470,21 +470,22 @@ layer (#341), so everything drawn after the leaf, the strip's fade, the toolbar 
 it, lies over the platform's selection, and the pane that holds the leaf gets no layer group of its own but hands its
 layer on (#860, "The frame").
 
-**Its content stays in place while it scrolls** (#877). The origin of what the leaf draws lies where the viewport's top
+**Its content stays in place while it scrolls** (#877). The content origin of the leaf lies where the viewport's top
 was at one moment, and the leaf's `content_offset` is the whole distance scrolled since, with the bounce past an end and
 the host scroller's fraction of a pixel (`notebook_view_content_offset`). The distance is
 `NotebookView::scrolled_distance`, which counts scrolls alone. So a height that changes above the viewport, which moves
-the viewport offset and nothing on screen, moves the origin with the blocks on screen: they keep their places in the
+the viewport offset and nothing on screen, moves the content origin with the blocks on screen: they keep their places in the
 layer, and the content number stays. The changed block, once a scroll shows it, no longer lies where it was drawn, and
 the number changes then. The origin moves to the viewport's top once the notes have scrolled 8192 pixels from it, which
 starts a new content, so that an `f32` holds every place to a small part of a device pixel however far down the
 notebook it is.
 
-- **It draws whole parts.** A note separator on the viewport's bottom edge counts as shown, as the scroller's fraction of a
-  pixel shows it. A part is a block, a note separator, a note date with the space below it, or what is drawn
+- **It draws whole parts.** A part is a block, a note separator, a note date with the space below it, or what is drawn
   over a block's text, the caret and the underlines of composing text. The leaf draws every part the viewport shows some
   of, whole, and covers the stretch from the first to the last of them, on across the bare paper at either end to the
-  next part (`NotebookView::stretch_of_whole_parts`), at most a viewport's height. So the covered rectangle too stays
+  next part (`NotebookView::stretch_of_whole_parts`), at most a viewport's height. A note separator on the
+  viewport's bottom edge counts as shown, as the scroller's fraction of a pixel shows it, and a dragged list item is drawn
+  where the bounce and that fraction bring it into sight, with the stretch reaching over it. So the covered rectangle too stays
   until a part comes into sight or leaves it.
 - **The content number** changes when a part drawn under it would be drawn otherwise. The shell keeps every part it drew
   since the number last changed (`shell/notebook_view_content.rs`). A frame keeps the number when each of its parts that
@@ -501,7 +502,7 @@ host's text input itself, on a tap and as a dialog or the search field takes it,
 input (`holds_own_text_input`), and the kit lends its document while no focused leaf holds one (see "Text input").
 
 The shell still keeps the open library's blocks, applies the patches and draws the leaf's parts once a frame has moved
-it on, from the content's origin, and records where they show in the app area; a number it raises only when those parts
+it on, from the content origin, and records where they show in the app area; a number it raises only when those parts
 or what they cover change is a reactive value the leaf's drawing reads, so typing a letter draws the notebook view again
 and nothing else. While the
 strip holds the notebook view wholly out of the app area, where the kit draws none of it, the shell records no block,
@@ -1087,8 +1088,8 @@ to give it back.
   neither draws nor clips the views inside it, which shows nowhere, nor that of a layer in the one around it, which
   changes only its group (#860). So a pan of the strip or a sidebar that slides changes neither its own content
   number nor the root's.
-- **Group numbers.** `View::group_numbers_from(property, fn)` gives a view's offset, scaling, turn and opacity
-  (`GroupNumbers`) as a derived value of their own, read when the tree is laid out. The offset moves the view, its
+- **Group numbers.** `View::group_numbers_from(property, fn)` gives a view's offset, content offset, scaling, turn and
+  opacity (`GroupNumbers`) as a derived value of their own, read when the tree is laid out. The offset moves the view, its
   children and where it takes the pointer, so a move changes the group and not its layer's content number. The content
   offset moves only what the view's leaf draws ("Leaves").
 - **What shows.** A view draws only while its rectangle meets the drawn area, or, for a view of no width or height,

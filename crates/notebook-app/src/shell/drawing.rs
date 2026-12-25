@@ -5,8 +5,8 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector, pixels_from_whole};
 use host_contract::{CoveredTop, HostState, HostTime};
 use notebook_drawing::{
-    DrawnPart, DrawnPartKind, DrawnViewport, NoteDateLayout, ViewportContents, ViewportPicture,
-    caret_rect_where_laid_out, draw_caret, draw_composing_underlines,
+    DrawnPart, DrawnPartKind, DrawnStretch, DrawnViewport, NoteDateLayout, ViewportContents,
+    ViewportPicture, caret_rect_where_laid_out, draw_caret, draw_composing_underlines,
     draw_viewport_with_moved_blocks, drawn_stretch_of_block, drawn_stretch_of_whole_parts,
 };
 use notebook_editor::InterfaceModel;
@@ -206,11 +206,12 @@ impl NotebookShell {
 
     fn draw_notebook_view(&mut self, state: &HostState) -> PartsOfFrame {
         let picture = self.content_picture(state);
-        let view = (self.view.as_ref()).filter(|_| self.bounce_leaves_notes_in_sight(state));
+        let shift = NotesShift::of(self.bounced_picture(state));
+        let view = (self.view.as_ref()).filter(|_| bounce_leaves_notes_in_sight(shift, state));
         let mut parts = view.map_or_else(Vec::new, |view| self.note_date_parts(view, picture));
         let list_drag = &self.list_drag.frame;
         let moved = block_moves(list_drag);
-        let contents = self.viewport_contents(&moved);
+        let contents = self.viewport_contents(&moved, shift);
         let DrawnViewport {
             parts: viewport_parts,
             places,
@@ -219,7 +220,7 @@ impl NotebookShell {
             .map(|view| draw_viewport_with_moved_blocks(view, &self.layouts, picture, contents))
             .unwrap_or_default();
         parts.extend(viewport_parts);
-        let to_app_area = ContentToAppArea::of(self, state);
+        let to_app_area = ContentToAppArea::of(self, state, shift);
         let places: Vec<(BlockId, Point)> = places
             .into_iter()
             .map(|(block, at)| (block, to_app_area.point(at)))
@@ -234,10 +235,8 @@ impl NotebookShell {
         let selection_rects = filled_with(picture.theme.selection);
         let found_word_rects = filled_with(picture.theme.found_word);
         let lifted_item = list_drag.lifted_item.and_then(|item| {
-            places
-                .iter()
-                .find(|(block, _)| *block == item)
-                .map(|(_, at)| *at)
+            let (_, at) = places.iter().find(|(block, _)| *block == item)?;
+            Some(*at)
         });
         let caret_is_shown = self.caret_blink.is_shown(self.frame_time);
         if let Some(view) = view {
@@ -246,7 +245,7 @@ impl NotebookShell {
         }
         let caret = self.caret_to_draw().filter(|_| caret_is_shown);
         let covered = view
-            .and_then(|view| drawn_stretch_of_whole_parts(view, picture))
+            .and_then(|view| stretch_covered(view, picture, &parts))
             .unwrap_or_default();
         self.last_frame = LastFrame {
             blocks: (self.view.as_ref())
@@ -256,7 +255,7 @@ impl NotebookShell {
             paper_in_place_of_blocks: self.paper_in_place_of_blocks(),
             scrolled_distance: self.scrolled_distance_now(),
             viewport_offset: self.view.as_ref().map_or(0, NotebookView::viewport_offset),
-            shift: NotesShift::of(self.bounced_picture(state)),
+            shift,
             caret,
             selection_rects,
             found_word_rects,
@@ -265,11 +264,6 @@ impl NotebookShell {
         };
         self.kept_frame.drawn(state.area);
         PartsOfFrame { parts, covered }
-    }
-
-    fn bounce_leaves_notes_in_sight(&self, state: &HostState) -> bool {
-        let bounce = pixels_from_whole(self.bounced_picture(state).bounce);
-        bounce.abs() < state.area.size.height
     }
 
     fn composing_underlines_part(
@@ -303,11 +297,16 @@ impl NotebookShell {
         })
     }
 
-    fn viewport_contents<'a>(&'a self, moved: &'a [(BlockId, Vector)]) -> ViewportContents<'a> {
+    fn viewport_contents<'a>(
+        &'a self,
+        moved: &'a [(BlockId, Vector)],
+        shift: NotesShift,
+    ) -> ViewportContents<'a> {
         ViewportContents {
             selection: self.drawn_selection(),
             found_word: self.found_word_drawn(),
             moved,
+            shown_further_up: -shift.on_screen(0),
         }
     }
 
@@ -336,8 +335,7 @@ struct ContentToAppArea {
 }
 
 impl ContentToAppArea {
-    fn of(shell: &NotebookShell, state: &HostState) -> Self {
-        let shift = NotesShift::of(shell.bounced_picture(state));
+    fn of(shell: &NotebookShell, state: &HostState, shift: NotesShift) -> Self {
         let whole_shift = NotesShift {
             scroller_fraction: 0.0,
             ..shift
@@ -356,6 +354,22 @@ impl ContentToAppArea {
             .moved_by(self.by_whole_pixels)
             .moved_by(Vector::new(0.0, -self.scroller_fraction))
     }
+}
+
+fn bounce_leaves_notes_in_sight(shift: NotesShift, state: &HostState) -> bool {
+    pixels_from_whole(shift.bounce).abs() < state.area.size.height
+}
+
+fn stretch_covered(
+    view: &NotebookView,
+    picture: ViewportPicture,
+    parts: &[DrawnPart],
+) -> Option<DrawnStretch> {
+    let whole_parts = drawn_stretch_of_whole_parts(view, picture)?;
+    let moved_blocks = (parts.iter()).filter(|part| part.kind == DrawnPartKind::MovedBlock);
+    Some(moved_blocks.fold(whole_parts, |covered, part| {
+        covered.joined_with(part.stretch)
+    }))
 }
 
 fn filled_with(display_list: &DisplayList, colour: Colour) -> Vec<Rect> {

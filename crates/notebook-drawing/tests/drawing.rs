@@ -288,6 +288,7 @@ fn a_block_drawn_again_with_another_selection_found_word_or_theme_shows_it() {
             selection,
             found_word,
             moved: &[],
+            shown_further_up: 0.0,
         };
         let drawn = draw_viewport_with_moved_blocks(&view, &layouts, picture, contents);
         (drawn.display_list().items().len(), drawn.drawn_again.len())
@@ -332,6 +333,7 @@ fn a_block_drawn_as_it_was_kept_moves_with_the_scrolling() {
             selection: None,
             found_word: None,
             moved: &[],
+            shown_further_up: 0.0,
         };
         let drawn = draw_viewport_with_moved_blocks(&view, &layouts, picture, contents);
         match drawn.display_list().items() {
@@ -359,6 +361,7 @@ fn a_block_drawn_from_an_origin_that_stays_with_the_notes_keeps_its_place_as_the
             selection: None,
             found_word: None,
             moved: &[],
+            shown_further_up: 0.0,
         };
         let drawn = draw_viewport_with_moved_blocks(&view, &layouts, picture, contents);
         (drawn.parts, drawn_stretch_of_whole_parts(&view, picture))

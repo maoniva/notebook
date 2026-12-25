@@ -47,7 +47,7 @@ impl PartsOfFrame {
             .filter(|part| part.kind == DrawnPartKind::MovedBlock)
     }
 
-    fn parts_have_places_of_their_own(&self) -> bool {
+    fn no_two_parts_share_a_place(&self) -> bool {
         let mut places = BTreeSet::new();
         self.parts_at_their_places()
             .all(|part| places.insert(PartPlace::of(part)))
@@ -120,7 +120,7 @@ impl NotebookViewContent {
                 .map_or(frame.covered, |before| before.joined_with(frame.covered)),
         );
         debug_assert!(
-            frame.parts_have_places_of_their_own(),
+            frame.no_two_parts_share_a_place(),
             "two parts of one kind lie at one place, so one would be drawn in place of the other"
         );
         self.drawn = frame.parts.iter().map(PartPlace::of).collect();

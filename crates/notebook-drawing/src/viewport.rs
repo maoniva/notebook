@@ -97,6 +97,7 @@ pub fn draw_viewport<S: BuildHasher>(
         selection,
         found_word: None,
         moved: &[],
+        shown_further_up: 0.0,
     };
     let mut display_list = draw_paper(picture);
     let notes = draw_viewport_with_moved_blocks(view, layouts, picture, contents);
@@ -114,6 +115,9 @@ pub struct ViewportContents<'a> {
     /// The blocks drawn away from their block tops, each with how far right and down of its place it is drawn, in
     /// whole pixels, in the order they are drawn, over every other block.
     pub moved: &'a [(BlockId, Vector)],
+    /// How much further up than the picture places it the whole is shown, in pixels, as a host's scroller does that bounces
+    /// or lies between two whole pixels: a moved block shows by where that puts it.
+    pub shown_further_up: f32,
 }
 
 /// What a viewport shows, as [`draw_viewport_with_moved_blocks`] draws it.
@@ -192,7 +196,7 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
             draw(DrawnPartKind::Block, placed.block, Point::new(text_left, y));
         }
     }
-    for (block, left_top) in moved_block_places(view, layouts, picture, contents.moved) {
+    for (block, left_top) in moved_block_places(view, layouts, picture, contents) {
         draw(DrawnPartKind::MovedBlock, block, left_top);
     }
     if !contents.moved.is_empty() {
@@ -209,10 +213,11 @@ fn moved_block_places<S: BuildHasher>(
     view: &NotebookView,
     layouts: &HashMap<BlockId, BlockLayout, S>,
     picture: ViewportPicture,
-    moved: &[(BlockId, Vector)],
+    contents: ViewportContents<'_>,
 ) -> Vec<(BlockId, Point)> {
     let text_left = geometry::pixels_from_whole(picture.text_left);
-    moved
+    contents
+        .moved
         .iter()
         .filter_map(|(block, offset)| {
             let home = view.placed(*block)?;
@@ -221,14 +226,16 @@ fn moved_block_places<S: BuildHasher>(
             let height = layouts
                 .get(block)
                 .map_or(0.0, |layout| pixels_from_whole_u32(layout.height()));
-            shows_in_area(picture, left_top.y, height).then_some((*block, left_top))
+            shows_in_area(picture, left_top.y - contents.shown_further_up, height)
+                .then_some((*block, left_top))
         })
         .collect()
 }
 
-fn shows_in_area(picture: ViewportPicture, top: f32, height: f32) -> bool {
-    let below_viewport_top = top - pixels_from_whole(picture.viewport_below_content_origin);
-    below_viewport_top + height > 0.0 && below_viewport_top < picture.area.height
+fn shows_in_area(picture: ViewportPicture, top_from_content_origin: f32, height: f32) -> bool {
+    let top_in_area =
+        top_from_content_origin - pixels_from_whole(picture.viewport_below_content_origin);
+    top_in_area + height > 0.0 && top_in_area < picture.area.height
 }
 
 /// The label the viewport gives each glyph run of `block`: its id's bytes as one number.
@@ -270,11 +277,8 @@ fn separator_parts(view: &NotebookView, picture: ViewportPicture) -> Vec<DrawnPa
     let width = picture.note_separator.width_in(picture.text_width);
     let left = picture.text_left + i32::from((picture.text_width - width) / 2);
     let height = NOTE_VIEW_MARGINS.separator_height;
-    let separators = view.note_separators();
-    let first = separators.partition_point(|separator_top| *separator_top < view.viewport_offset());
-    separators[first..]
+    view.note_separators_in_viewport()
         .iter()
-        .take_while(|separator_top| **separator_top <= view.viewport_bottom())
         .filter_map(|separator_top| screen_y_anywhere(view, picture, *separator_top))
         .map(|y| {
             let mut items = DisplayList::new();
