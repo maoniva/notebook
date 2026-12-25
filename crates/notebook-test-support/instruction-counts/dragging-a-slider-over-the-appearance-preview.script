@@ -1,0 +1,23 @@
+# A finger drags the line height in the settings pane's sheet, and each frame lays out the notes and the appearance
+# preview at the line height the slider shows.
+library small
+host ios
+app area 390 by 844
+launched at 2026-12-24 09:00:00
+sidebars at first launch of the app
+
+covered insets 59 0 34 0
+refresh
+press keys for appearance
+wait 1000 ms
+refresh
+finger down at 195 371
+refresh
+count instructions from here
+finger moves to 225 371
+refresh
+finger moves to 255 371
+refresh
+finger moves to 195 371
+refresh
+expect group "Preview" at 0 560, 390 by 250

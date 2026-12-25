@@ -981,6 +981,9 @@ or frame, and one made in a key's event scrolls though the pointer moved since. 
 out (`view_tree/node/scrolling_to_focus.rs`), and lays them out again where one scrolled, all within the event that moved
 the focus, or within the frame when the focus moves in the frame's own layout.
 
+An on-screen keyboard that comes up or moves while a text field has the focus scrolls to the field in
+the same way, since the keyboard may cover it (#710).
+
 **Which keys move it.**
 
 | Key | Where | What it does |

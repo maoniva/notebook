@@ -626,12 +626,20 @@ The stepper, the switch and the swatch of the November note are not built; the p
   the opacities of the divider and the note date, and 1% for the note date's size.
 - **It shows and writes the library's values**, whatever the current notebook holds, since no interface sets a
   notebook's yet. A row follows the library's value as it changes, from a remote change too.
-- **The appearance preview** (#710): with a finger, the sheet's foot, about a third of its height, holds a notebook
-  view drawn by the notebook view's own layout and drawing from fixed sample text, which is not in the library: the
-  end of one note, the separator, then a note with its date, a heading, two paragraphs and a list of three items. It
-  follows every setting at once, moves to the part the setting being changed affects, scales the note spacing by its
-  height against the app area's, and is described as "Preview", taking no focus and no caret. Under a mouse there is
-  none: the notebook is the preview.
+- **The appearance preview** (#710, `appearance_preview.rs` in `notebook-app`): with a finger, the sheet's foot holds a
+  notebook view drawn by the notebook view's own layout and drawing from fixed sample text, which is not in the library:
+  the end of one note, the separator, then a note with its date, a heading, two paragraphs and a list of three items. It
+  is described as "Preview", taking no focus and no caret. Under a mouse there is none: the notebook is the preview.
+  - It is a third of the height nothing covers, so it shrinks while the on-screen keyboard is up, and its paper goes
+    down to the bottom edge under what the platform covers there.
+  - It follows every setting at once in the mode in effect. The sample note was written on 19 December 2026, whatever
+    the day, and shows no date while Show is None.
+  - It moves to the part the setting being changed affects and stays there: the heading for the font, the weight, the
+    font size and the line height; the gap between the paragraphs for their spacing and the first line indent; the list;
+    the separator; or the note date. Mode and Reset Appearance leave it where it is. The part is the interface model's,
+    and each opening of the pane starts it at the heading.
+  - The note spacing, with the room around the separator, is scaled by its height against the app area's, so a spacing
+    of a whole screen shows as a whole preview.
 
 **In the interface model**: whether the settings pane is open, and the text in the custom format's field, none until
 Custom is chosen or a text is typed there. The actions:
@@ -837,7 +845,8 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
 - **Four environments are still kept.** A person trying a slider makes many in a row and keeps saved heights only of
   the four looks used last (`docs/open-questions/0022-saved-note-heights-when-notebooks-have-their-own-look.md`).
 - **Speed.** A budget for a change of one layout setting on the large generated library, set from three runs, in
-  `xtask/src/speed_budgets.rs` with its runs in `docs/speed-measurements.md` (#201).
+  `xtask/src/speed_budgets.rs` with its runs in `docs/speed-measurements.md` (#201), and one for a finger's drag of a
+  slider over the appearance preview, half of a phone's frame of 16.7 ms (#710).
 
 ## What the host contract gains
 
