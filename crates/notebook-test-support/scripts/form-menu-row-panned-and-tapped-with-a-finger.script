@@ -1,0 +1,51 @@
+# With a finger, the form page's menu row "Colour" opens its menu on the release: a pan of the body that starts on the
+# row scrolls it and opens nothing, and a tap on the row opens the menu from where the row is drawn once the finger
+# lifts, and closes it when it is open. A touch let go off the row or taken away opens nothing, and another finger that
+# lifts over the menu chooses nothing, since no press went down on it.
+controls form
+host ios leaving scrolling to the app
+app area 600 by 400
+
+refresh
+finger down at 548 388
+refresh
+expect no menu "Colour"
+finger moves to 548 328
+refresh
+wait 200 ms
+finger up at 548 328
+refresh
+expect no menu "Colour"
+expect menu button "Colour" at 516 318, 64 by 36
+
+finger down at 548 336
+refresh
+expect no menu "Colour"
+finger up at 548 336
+refresh
+expect menu "Colour" in menu button "Colour" at 372 38, 220 by 276
+finger down at 548 336
+finger up at 548 336
+refresh
+expect no menu "Colour"
+
+finger down at 548 336
+finger moves to 300 336
+finger up at 300 336
+refresh
+expect no menu "Colour"
+
+finger down at 548 336
+finger cancelled at 548 336
+refresh
+expect no menu "Colour"
+
+finger down at 548 336
+second finger down at 420 240
+finger up at 548 336
+refresh
+expect menu "Colour" in menu button "Colour" at 372 38, 220 by 276
+second finger up at 420 240
+refresh
+expect menu "Colour" in menu button "Colour" at 372 38, 220 by 276
+expect menu button "Colour" reads "Green"

@@ -297,7 +297,7 @@ impl<B: 'static> View<B> {
             described_place: self.described_place,
             scope: self.scope,
             scope_owners: self.scope_owners,
-            placed_into: self.placed_into,
+            drawn_rect_kept_in: self.drawn_rect_kept_in,
         }
     }
 
@@ -316,6 +316,7 @@ fn press_across<B: 'static, A: 'static>(
     ViewPressParts {
         action: map.sent(press.action),
         sends_when: press.sends_when,
+        finger_release: press.finger_release.map(|sent| map.sent(sent)),
     }
 }
 

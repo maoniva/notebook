@@ -126,7 +126,7 @@ pub struct Node<A> {
     layout_children: Vec<NodeId>,
     rect: Rect,
     drawn_place: Point,
-    placed_into: Option<Reactive<Rect>>,
+    drawn_rect_kept_in: Option<Reactive<Rect>>,
     visit_timing: VisitTiming,
     kept_branch: Option<Box<KeptBranch>>,
     _scope_owners: Vec<ScopeOwner>,
@@ -316,7 +316,7 @@ impl<A: Clone + 'static> Node<A> {
             layout_children: Vec::new(),
             rect: Rect::default(),
             drawn_place: Point::default(),
-            placed_into: view.placed_into,
+            drawn_rect_kept_in: view.drawn_rect_kept_in,
             visit_timing: view.visit_timing,
             kept_branch: keeps_branch.then(KeptBranch::boxed),
             _scope_owners: view.scope_owners,
@@ -404,6 +404,10 @@ impl<A: Clone + 'static> Node<A> {
                 .iter()
                 .filter_map(NodeOverlay::mounted)
                 .all(Self::is_still)
+    }
+
+    const fn drawn_rect(&self) -> Rect {
+        Rect::new(self.drawn_place, self.rect.size)
     }
 
     /// Whether a value this view or one under it lays out, draws or shows from has changed after the stamp `stamp`.

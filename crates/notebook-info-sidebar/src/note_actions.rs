@@ -1,8 +1,8 @@
 use geometry::Rect;
 use interface_kit::{
     CalendarContent, CalendarDay, CalendarShown, CalendarWords, ControlId, DialogBody,
-    DialogButton, DialogButtonKind, DialogContent, MenuContent, MenuFrom, MenuItem, MenuShown,
-    Weekday,
+    DialogButton, DialogButtonKind, DialogContent, MenuContent, MenuFrom, MenuItem, MenuOpenedBy,
+    MenuShown, Weekday,
 };
 use notebook_model::{NoteId, Time, TimeZone, date_with_year_words, written_day_with_year_words};
 
@@ -148,7 +148,7 @@ impl NoteActionsOverlay {
             shows: NoteActionsShows::Menu(MenuShown {
                 content,
                 from: MenuFrom::Control(opening.from),
-                by_key: opening.by_key,
+                opened_by: MenuOpenedBy::key_or_press(opening.by_key),
             }),
         }
     }

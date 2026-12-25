@@ -97,7 +97,9 @@ pub use keyboard_focus::{FocusCause, opens_menu, presses_button};
 pub use kit_scroller::{
     FINGER_DRAG_DISTANCE, KitScroller, KitScrollerPlace, KitScrollerResponse, is_host_scroller_move,
 };
-pub use menu::{MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuShown, menu};
+pub use menu::{
+    MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuOpenedBy, MenuShown, menu,
+};
 pub use menu_row::{MenuRowValue, menu_row};
 pub use one_line::cut_to_width;
 pub use outline::rounded_path;

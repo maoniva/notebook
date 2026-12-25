@@ -78,8 +78,4 @@ impl<A: Clone + 'static> Node<A> {
             takes_presses: look.takes_presses && !around.out_of_reach,
         })
     }
-
-    const fn drawn_rect(&self) -> Rect {
-        Rect::new(self.drawn_place, self.rect.size)
-    }
 }

@@ -5,7 +5,7 @@ use host_contract::{
 };
 use interface_kit::{
     ControlDescription, ControlId, ControlState, DescribesControls, KitApp, KitParts, MenuContent,
-    MenuEvents, MenuFrom, MenuItem, MenuShown, Role, View, column, menu,
+    MenuEvents, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, Role, View, column, menu,
 };
 use reactive_values::{Reactive, Readable, derived, set_time_limit_clock};
 
@@ -106,7 +106,7 @@ fn open(from: MenuFrom, app_area: Size, by_key: bool) -> MenuApp {
                     items: fruit(),
                 },
                 from,
-                by_key,
+                opened_by: MenuOpenedBy::key_or_press(by_key),
             }),
             chosen: "nothing".to_owned(),
         },

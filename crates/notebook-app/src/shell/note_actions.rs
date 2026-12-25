@@ -1,5 +1,5 @@
 use host_contract::{HostRequest, HostTime, PointerKind};
-use interface_kit::{CalendarDay, DialogAnswer};
+use interface_kit::{CalendarDay, DialogAnswer, MenuOpenedBy};
 use notebook_editor::Action;
 use notebook_info_sidebar::{
     NoteActionsItem, NoteActionsOpening, NoteActionsOverlay, NoteActionsShows, NoteDates,
@@ -22,7 +22,7 @@ impl NotebookShell {
             return;
         };
         let note = open.note;
-        let by_key = matches!(&open.shows, NoteActionsShows::Menu(shown) if shown.by_key);
+        let by_key = matches!(&open.shows, NoteActionsShows::Menu(shown) if shown.opened_by == MenuOpenedBy::Key);
         let time = self.last_event_time;
         match item {
             NoteActionsItem::SetWrittenDate => {
