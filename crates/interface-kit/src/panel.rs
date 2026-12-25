@@ -148,7 +148,7 @@ pub fn panel<A: Clone + 'static>(content: PanelContent<A>) -> View<A> {
     let behind_sheet = column(())
         .named("behind the sheet")
         .style_from(host, behind_sheet_style)
-        .hit_kind(HitKind::Control);
+        .hit_kind(HitKind::KeepsPans);
     let moved_panel = animation(
         motion.lowered(),
         |lowered| moved_down(*lowered),

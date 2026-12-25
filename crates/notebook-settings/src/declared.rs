@@ -19,6 +19,7 @@ pub enum SettingRange {
     Between { lowest: i64, highest: i64 },
     Offered(&'static [i64]),
     DatePattern,
+    AnyText,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -40,6 +41,19 @@ pub struct Setting {
 }
 
 impl Setting {
+    /// A setting of text, such as a prompt, that goes to every device and only the library holds. Any text is in its
+    /// range.
+    #[must_use]
+    pub const fn library_text_for_every_device(name: &'static str, default: &'static str) -> Self {
+        Self {
+            name,
+            reach: Reach::EveryDevice,
+            default: SettingDefault::Text(default),
+            range: SettingRange::AnyText,
+            notebook_may_hold: false,
+        }
+    }
+
     /// The name storage and a record hold, fixed forever.
     #[must_use]
     pub const fn name(&self) -> &'static str {
@@ -59,12 +73,15 @@ impl Setting {
     }
 
     /// The lowest and the highest value of a setting whose values are the whole numbers between them, such as the
-    /// text size's 10 to 32; `None` for one that offers names, a few numbers or a date pattern.
+    /// text size's 10 to 32; `None` for one that offers names, a few numbers, a date pattern or any text.
     #[must_use]
     pub const fn number_range(&self) -> Option<RangeInclusive<i64>> {
         match self.range {
             SettingRange::Between { lowest, highest } => Some(RangeInclusive::new(lowest, highest)),
-            SettingRange::Named(_) | SettingRange::Offered(_) | SettingRange::DatePattern => None,
+            SettingRange::Named(_)
+            | SettingRange::Offered(_)
+            | SettingRange::DatePattern
+            | SettingRange::AnyText => None,
         }
     }
 }

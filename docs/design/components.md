@@ -1625,17 +1625,20 @@ the first's alone, "The sheet" is the second's, and the rest is both's.
   as it leaves every overlay of views, and goes to what lies there.
 - **The sheet's drag** (#811, #812). Its header is a handle that waits for the pointer to move ("Animation", "A gesture
   drives it"), so a press let go on Done presses it, and one that first goes 10 pixels up or down holds the sheet and
-  presses nothing. The sheet then lies as far below its place as the finger went down from where it touched, and never
-  above its place. Let go past a third of its height, or moving down faster than 600 pixels a second, it sends the
-  closing action and falls from there at the finger's speed; let go otherwise, it sends nothing and springs back up, as
-  it does, still, when the platform takes the finger away. A sheet closed another way while a finger holds it falls
-  from where it was held. Its body's scroll view hands a pull on to the same drag ("A scroll view that hands a pull
-  on"), so a finger's drag down that finds the body at its top moves the sheet and closes it by the same rule. A drag
-  up, or one that finds the body scrolled, scrolls the body and leaves the sheet in its place, and a slider in the body
-  dragged sideways keeps the finger: on a host that owns its scrollers the scroller's pan does not begin for a drag
-  across its axis (`docs/design/host-contract.md`, "What no scroller takes reaches the app"), so the scroller does not
-  move, and the kit keeps no guard of its own. A floating panel's body only scrolls, and stays at its start
-  when a drag catches its scroller still on its way back from a pull of the sheet it was.
+  presses nothing. The header and the foot, with every control in them, and the view behind the sheet, which shows above
+  it and where a drag has moved it down from, answer `HitKind::KeepsPans`, so no scroller of the page behind the sheet
+  takes the finger (`docs/design/host-contract.md`, "What lies under a point"). The sheet then lies as far below its
+  place as the finger went down from where it touched, and never above its place. Let go past a third of its height, or
+  moving down faster than 600 pixels a second, it sends the closing action and falls from there at the finger's speed;
+  let go otherwise, it sends nothing and springs back up, as it does, still, when the platform takes the finger away. A
+  sheet closed another way while a finger holds it falls from where it was held. Its body's scroll view hands a pull on
+  to the same drag ("A scroll view that hands a pull on"), so a finger's drag down that finds the body at its top moves
+  the sheet and closes it by the same rule. A drag up, or one that finds the body scrolled, scrolls the body and leaves
+  the sheet in its place, and a slider in the body dragged sideways keeps the finger: on a host that owns its scrollers
+  the scroller's pan does not begin for a drag across its axis (`docs/design/host-contract.md`, "What no scroller takes
+  reaches the app"), so the scroller does not move, and the kit keeps no guard of its own. A floating panel's body only
+  scrolls, and stays at its start when a drag catches its scroller still on its way back from a pull of the sheet it
+  was.
 - **Keys.** Its view is `focused_at_start`, so it has the focus as it opens and keeps every key ("Views and
   components"). It is no stop, so Tab goes to the first of its views and round them all, its body scrolling to each it
   cuts away ("The focus scrolls to its control", #813). No ring is drawn around the panel, as none is around any control

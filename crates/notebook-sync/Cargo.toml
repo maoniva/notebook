@@ -24,6 +24,7 @@ sync-protocol = { path = "../sync-protocol" }
 
 [dev-dependencies]
 host-test = { path = "../host-test" }
+notebook-settings = { path = "../notebook-settings" }
 notebook-store-sqlite = { path = "../notebook-store-sqlite" }
 notebook-test-support = { path = "../notebook-test-support" }
 sync-test-server = { path = "../sync-test-server" }

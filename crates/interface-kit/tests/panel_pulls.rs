@@ -1,11 +1,11 @@
-use geometry::{Rect, Size};
+use geometry::{Insets, Point, Rect, Size};
 use host_contract::{
-    App, HostEvent, HostEventKind, HostState, NamedKey, PointerKind, PointerPhase, ScrollerMotion,
-    ScrollerName, Scrolling,
+    App, HitKind, HostEvent, HostEventKind, HostState, NamedKey, PointerKind, PointerPhase,
+    ScrollerMotion, ScrollerName, Scrolling,
 };
 use interface_kit::{
     ControlId, DescribesControls, DialogBody, DialogButton, DialogButtonKind, DialogContent,
-    DialogEvents, KitApp, KitParts, Length, OverlayOfViews, PanelContent, SliderAmounts,
+    DialogEvents, KitApp, KitParts, Length, OverlayOfViews, PanelContent, PanelFoot, SliderAmounts,
     SliderChange, SliderEvents, Style, View, column, dialog, panel, slider,
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
@@ -86,17 +86,28 @@ fn question(_: NoProps) -> View<Action> {
     )
 }
 
-fn panel_with_a_slider(values: Values) -> View<Action> {
-    let slider = slider(
-        "amount",
-        "Amount",
+fn amount_slider(name: &'static str, label: &'static str, values: Values) -> View<Action> {
+    slider(
+        name,
+        label,
         values.amount,
         AMOUNTS,
         SliderEvents {
             words: |amount| format!("{amount}"),
             changed: |change: SliderChange| Action::Slid(change.value),
         },
-    );
+    )
+}
+
+fn foot_with_a_slider(values: Values) -> View<Action> {
+    column((amount_slider("foot amount", "Foot Amount", values),)).style(Style {
+        padding: Insets::new(20.0, 0.0, 0.0, 0.0),
+        ..Style::COLUMN
+    })
+}
+
+fn panel_with_a_slider(values: Values) -> View<Action> {
+    let slider = amount_slider("amount", "Amount", values);
     panel(PanelContent {
         name: "panel",
         title: "Panel",
@@ -109,7 +120,7 @@ fn panel_with_a_slider(values: Values) -> View<Action> {
                 ..Style::COLUMN
             })
             .overlay(values.asking, "question", NoProps, question),
-        foot: None,
+        foot: Some(PanelFoot::new("panel foot", values, foot_with_a_slider)),
     })
 }
 
@@ -430,4 +441,28 @@ fn a_scroller_caught_on_its_way_back_once_the_panel_floats_leaves_the_body_at_it
     run.scroller_moves(6_010, -110.0, ScrollerMotion::Dragging);
 
     assert_eq!(run.tops_after_a_frame(6_020), (46.0, 46.0));
+}
+
+#[test]
+fn a_sheet_s_header_and_foot_their_controls_and_what_shows_above_it_keep_pans_and_its_body_is_a_control()
+ {
+    let mut run = Run::with_the_panel_open(host_with(PointerKind::Finger, Scrolling::HostScroller));
+    let foot_slider = run.shown_rect("Foot Amount").origin;
+    let done = run.shown_rect("Done").origin;
+    let bare_header = Point::new(100.0, 20.0);
+    let done_button = Point::new(done.x + 10.0, done.y + 10.0);
+    let bare_foot = Point::new(foot_slider.x + 10.0, foot_slider.y - 10.0);
+    let slider_in_foot = Point::new(foot_slider.x + 10.0, foot_slider.y + 10.0);
+    let bare_body = Point::new(200.0, 300.0);
+    assert_eq!(
+        [bare_header, done_button, bare_foot, slider_in_foot].map(|point| run.app.hit_kind(point)),
+        [HitKind::KeepsPans; 4]
+    );
+    assert_eq!(run.app.hit_kind(bare_body), HitKind::Control);
+
+    run.finger(3_020, PointerPhase::Down, bare_header.x, bare_header.y);
+    run.finger(3_040, PointerPhase::Move, bare_header.x, 140.0);
+    assert_eq!(run.tops_after_a_frame(3_050).0, 120.0);
+    let above_the_moved_sheet = Point::new(200.0, 60.0);
+    assert_eq!(run.app.hit_kind(above_the_moved_sheet), HitKind::KeepsPans);
 }

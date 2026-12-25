@@ -1,9 +1,9 @@
 use notebook_model::{DatePattern, SettingValue};
 use notebook_settings::{
-    AppearanceMode, Font, NoteDateShown, OFFERED_NOTE_DATE_PATTERNS, SettingsHolder,
+    AppearanceMode, Font, NoteDateShown, OFFERED_NOTE_DATE_PATTERNS, Setting, SettingsHolder,
 };
 
-use crate::support::{device, notebook, number, settings_of, synced, text};
+use crate::support::{device, notebook, notebook_holder, number, settings_of, synced, text};
 
 #[test]
 fn a_number_outside_its_range_reads_as_the_nearest_end() {
@@ -163,6 +163,42 @@ fn every_note_date_pattern_offered_reads() {
         assert_eq!(
             DatePattern::read(pattern).map(|read| read.text().to_owned()),
             Ok(pattern.to_owned())
+        );
+    }
+}
+
+#[test]
+fn a_setting_of_any_text_reads_every_text_as_stored_and_only_the_librarys() {
+    const TRANSCRIPTION_PROMPT: Setting =
+        Setting::library_text_for_every_device("transcription_prompt", "Write what the page says.");
+    for (stored, read) in [
+        (text("Two\nlines, “quoted” "), "Two\nlines, “quoted” "),
+        (text(""), ""),
+        (number(5), "Write what the page says."),
+    ] {
+        let settings = settings_of(
+            vec![
+                synced(
+                    SettingsHolder::Library,
+                    "transcription_prompt",
+                    "",
+                    stored,
+                    1,
+                ),
+                synced(
+                    notebook_holder(1),
+                    "transcription_prompt",
+                    "",
+                    text("A notebook's"),
+                    2,
+                ),
+            ],
+            vec![],
+            &[],
+        );
+        assert_eq!(
+            settings.value_in_effect(Some(notebook(1)), &TRANSCRIPTION_PROMPT),
+            text(read)
         );
     }
 }

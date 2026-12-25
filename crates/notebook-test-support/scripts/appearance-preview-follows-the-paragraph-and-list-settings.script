@@ -1,4 +1,4 @@
-# The paragraph spacing and the first line indent take the appearance preview to the place between its two paragraphs,
+# The paragraph spacing and the first line indent take the appearance preview to the place between its two body blocks,
 # and the list item spacing to its list.
 note
   body "Milk"

@@ -1,6 +1,6 @@
 # The note spacing and the divider's opacity and width take the appearance preview to the place between its two notes. At
-# the widest note spacing each margin is the notebook view's, scaled by the preview's height against the app area's, so
-# that both margins and the divider fit, with a line of each note.
+# the widest note spacing each margin is the notebook view's, scaled by the appearance preview's height against the app
+# area's, so that both margins and the divider fit, with a line of each note.
 note
   body "Milk"
 host ios
