@@ -8,6 +8,7 @@ use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_view::NotebookView;
 
 use crate::block_layout::{BlockDrawing, BlockLayout, DrawnBlock, SelectedInBlock};
+use crate::note_separator_look::NoteSeparatorLook;
 use crate::theme::{NOTE_VIEW_MARGINS, Theme};
 
 /// Where and how a viewport is drawn.
@@ -18,7 +19,7 @@ pub struct ViewportPicture {
     /// How far the left edge of the text is from the area's left edge, in whole pixels: negative while the text
     /// column lies partly left of the area, as when the notebook view slides aside on a phone.
     pub text_left: i32,
-    /// How wide the text is, which is how wide a note separator is drawn.
+    /// How wide the text is, which is how wide a note separator is drawn at most.
     pub text_width: u16,
     /// The colours.
     pub theme: Theme,
@@ -29,6 +30,8 @@ pub struct ViewportPicture {
     /// under 1. The notes are drawn that much further up, so that they move by each device pixel the scroller moves
     /// while the viewport offset stays a whole pixel, and a glyph's edges stay on the device pixels at rest.
     pub scroller_fraction: f32,
+    /// How the note separators look.
+    pub note_separator: NoteSeparatorLook,
 }
 
 /// The selection as a viewport is drawn with it.
@@ -237,6 +240,11 @@ fn put_in_notebook_order(view: &NotebookView, places: &mut [(BlockId, Point)]) {
 }
 
 fn draw_separators(view: &NotebookView, picture: ViewportPicture, display_list: &mut DisplayList) {
+    let Some(colour) = picture.note_separator.colour(picture.theme.separator) else {
+        return;
+    };
+    let width = picture.note_separator.width_in(picture.text_width);
+    let left = picture.text_left + i32::from((picture.text_width - width) / 2);
     let separators_in_viewport = view
         .note_separators()
         .iter()
@@ -245,13 +253,13 @@ fn draw_separators(view: &NotebookView, picture: ViewportPicture, display_list: 
         if let Some(y) = screen_y(view, picture, *separator_top) {
             display_list.push(DisplayItem::FillRect {
                 rect: Rect::new(
-                    Point::new(geometry::pixels_from_whole(picture.text_left), y),
+                    Point::new(geometry::pixels_from_whole(left), y),
                     Size::new(
-                        f32::from(picture.text_width),
+                        f32::from(width),
                         pixels_from_whole_u32(NOTE_VIEW_MARGINS.separator_height),
                     ),
                 ),
-                colour: picture.theme.separator,
+                colour,
             });
         }
     }

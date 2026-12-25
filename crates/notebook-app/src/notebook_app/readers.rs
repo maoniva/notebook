@@ -161,7 +161,8 @@ impl NotebookApp {
     }
 
     /// The height of the notebook view, or `None` until it is open: every note view and note separator, and the
-    /// room kept below the last note for an on-screen keyboard. The new note control adds nothing to it.
+    /// room kept below the last note for an on-screen keyboard. Where that note's bottom margin is
+    /// shorter than the new note control's place, the room holds the control too.
     ///
     /// A host sees the frames but not the geometry of the notebook view, so this is how a script sees what room is
     /// kept.

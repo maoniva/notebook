@@ -11,6 +11,9 @@ pub const DRAWN_AGAIN_STEPS: &[(&str, ReadStep)] = &[
     ("expect nothing drawn again", |_| {
         Ok(Step::Expect(Expectation::DrawnAgain(Vec::new())))
     }),
+    ("expect no block drawn again", |_| {
+        Ok(Step::Expect(Expectation::NoBlockDrawnAgain))
+    }),
     ("expect layer groups covering", read_layer_groups_covering),
     ("expect actions applied", read_actions_applied),
     ("expect no actions applied", |_| {

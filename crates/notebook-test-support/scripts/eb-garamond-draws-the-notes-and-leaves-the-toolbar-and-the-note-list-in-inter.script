@@ -26,7 +26,7 @@ expect library setting font "eb_garamond"
 expect block tops 269 327 361
 expect segment "Inter" at 978 124, 97 by 28
 expect segment "EB Garamond" at 1075 124, 97 by 28
-expect drawn in 880 124 300 by 28 fill paper 0 0 1200 by 700, shadow scrim 868 46 320 by 474 radius 14 drop 0 blur 10, rounded rect paper 868 46 320 by 474 radius 14, stroke row edge 868 46 320 by 474 width 1, text ink 885.23 132.81 27.69 by 10.35 "Inter Regular" opsz 14 wght 500 size 14 baseline 143, rounded rect menu highlight fill 978 124 194 by 28 radius 14, rounded rect paper 980 126 93 by 24 radius 12, text ink 1013.14 133.54 26.76 by 9.61 "Inter Regular" opsz 14 wght 500 size 13 baseline 143, text ink 1082.14 133.42 82.33 by 9.75 "Inter Regular" opsz 14 wght 500 size 13 baseline 143 and no others
+expect drawn in 880 124 300 by 28 fill paper 0 0 1200 by 700, shadow scrim 868 46 320 by 620 radius 14 drop 0 blur 10, rounded rect paper 868 46 320 by 620 radius 14, stroke row edge 868 46 320 by 620 width 1, text ink 885.23 132.81 27.69 by 10.35 "Inter Regular" opsz 14 wght 500 size 14 baseline 143, rounded rect menu highlight fill 978 124 194 by 28 radius 14, rounded rect paper 980 126 93 by 24 radius 12, text ink 1013.14 133.54 26.76 by 9.61 "Inter Regular" opsz 14 wght 500 size 13 baseline 143, text ink 1082.14 133.42 82.33 by 9.75 "Inter Regular" opsz 14 wght 500 size 13 baseline 143 and no others
 
 press key escape
 wait 400 ms

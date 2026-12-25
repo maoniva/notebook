@@ -1,6 +1,6 @@
 use drawing::Colour;
-use geometry::whole_pixels_u16;
-use notebook_view::NoteViewMargins;
+use geometry::{WHOLE_SHARE, share_of_the_way, whole_pixels_u16};
+use notebook_view::{NoteSpacing, NoteViewMargins};
 use text_layout::{FontFamily, ParagraphStyle, TextColours};
 
 use crate::type_settings::{DEFAULT_LINE_HEIGHT, NoteDateTypeSettings, TypeSettings};
@@ -77,13 +77,16 @@ pub const COMPOSING_UNDERLINES: ComposingUnderlineSizes = ComposingUnderlineSize
     gap_after: 2.0,
 };
 
-/// The least top margin and bottom margin of every note view, the share of a short note's room over them that goes
-/// above it, and the height of the note separators between note views.
+/// The margins of every note view at the default note spacing.
+///
+/// They are the least top margin and bottom margin, the share of a short note's room over them that goes above it, and
+/// the height of the note separators between note views.
 pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
     top_margin: 200,
     bottom_margin: 200,
     separator_height: 1,
     room_above_short_note_percent: 40,
+    spacing: NoteSpacing::WIDEST,
 };
 
 /// How much wider than the found word's text, on each side, the fill behind it is drawn, in whole pixels.
@@ -126,13 +129,17 @@ pub const INFO_SIDEBAR_WIDTHS: SidebarWidths = SidebarWidths {
 /// The least width the text column asks the window to keep for it beside the open sidebars, in pixels.
 pub const LEAST_TEXT_COLUMN_WIDTH: u16 = 440;
 
+/// The width of a note separator at the least width setting, in pixels, or the width of narrower text.
+pub const LEAST_NOTE_SEPARATOR_WIDTH: u16 = 40;
+
 /// The least height of a desktop window's inside, in pixels.
 pub const LEAST_WINDOW_HEIGHT: u16 = 360;
 
 /// The height of the new note control's place, the end of the last note view's bottom margin, in whole pixels.
 ///
-/// It is no taller than any note view's bottom margin, so the control always fits there and adds nothing to the
-/// notebook height.
+/// At the default note spacing it is no taller than any note view's bottom margin, so the control fits there and adds
+/// nothing to the notebook height. Where a closer note spacing leaves a shorter margin, the notebook view goes on
+/// below the last note view until the place fits.
 pub const NEW_NOTE_CONTROL_HEIGHT: u32 = 64;
 
 /// How far a finger pulls the notebook view past its end to arm a new note, and how the new note control shows the
@@ -203,8 +210,6 @@ pub struct Typography {
 }
 
 const BASE_TEXT_SIZE: u16 = 17;
-/// A setting held in ten-thousandths at the whole of what it is a share of.
-pub const WHOLE_SHARE: u64 = 10_000;
 
 const BASE: Typography = Typography {
     body: KindTypography {
@@ -305,6 +310,20 @@ impl Typography {
     }
 }
 
+impl TypeSettings {
+    /// A line, which the shares of a line are of, in ten-thousandths of a pixel: body text's line height before it is
+    /// rounded to a whole pixel.
+    #[must_use]
+    pub fn line_in_ten_thousandths(self) -> u32 {
+        let numerator = u64::from(BASE.body.paragraph.line_height)
+            * u64::from(self.text_size)
+            * u64::from(self.line_height)
+            * u64::from(WHOLE_SHARE);
+        let denominator = u64::from(BASE_TEXT_SIZE) * u64::from(DEFAULT_LINE_HEIGHT);
+        u32::try_from((numerator + denominator / 2) / denominator).unwrap_or(u32::MAX)
+    }
+}
+
 impl Typography {
     /// How far a note's first block lies below the top of its note date, or 0 when no note date shows.
     #[must_use]
@@ -326,12 +345,9 @@ fn note_date_typography(
     body: ParagraphStyle,
     large_heading: ParagraphStyle,
 ) -> KindTypography {
-    let size_share = u64::from(note_date.size).min(WHOLE_SHARE);
     let between = |from: u16, to: u16| {
-        rounded(
-            u64::from(from) * (WHOLE_SHARE - size_share) + u64::from(to) * size_share,
-            WHOLE_SHARE,
-        )
+        let size = share_of_the_way(u64::from(from), u64::from(to), note_date.size);
+        u16::try_from(size).unwrap_or(to)
     };
     KindTypography {
         paragraph: ParagraphStyle {
@@ -372,7 +388,7 @@ fn share_of_a_line(share: u32, settings: TypeSettings, line_height: Factor) -> u
         * u64::from(line_height.numerator);
     rounded(
         line * u64::from(share),
-        u64::from(BASE_TEXT_SIZE) * u64::from(line_height.denominator) * WHOLE_SHARE,
+        u64::from(BASE_TEXT_SIZE) * u64::from(line_height.denominator) * u64::from(WHOLE_SHARE),
     )
 }
 

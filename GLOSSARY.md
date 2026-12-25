@@ -224,8 +224,9 @@ _Avoid_: Scroll (as a name for this), scroll view, canvas, document
 
 **Note view**:
 A note as laid out in a notebook view: its blocks, with a top margin above them and a bottom margin below. A note
-shorter than the viewport gets margins large enough for it to be seen alone. Neither margin is ever less than the
-minimum the theme sets.
+shorter than the viewport gets margins large enough for it to be seen alone. At the widest
+note spacing, the default, neither margin is less than the minimum the theme sets; a lower one takes both down towards
+one line.
 _Avoid_: Note page, slot
 _Not in code_: note page
 
@@ -269,7 +270,7 @@ _Avoid_: Guess
 
 **Notebook height**:
 The height of a whole notebook view: every note view and note separator, any blank paper kept above the first
-note, and any room kept below the last note for an on-screen keyboard.
+note, and any room kept below the last note for an on-screen keyboard or the new note control.
 _Avoid_: Spine, height map
 _Not in code_: spine, height map
 
@@ -343,8 +344,8 @@ _Avoid_: Traffic lights, title bar, window controls
 
 **New note control**:
 The control at the end of a notebook view that makes a new note. Under a mouse it shows inside the last note's
-bottom margin; with a finger it appears only when the person pulls past the end. It adds nothing to the notebook
-height.
+bottom margin; with a finger it appears only when the person pulls past the end. It adds to the notebook height only
+where a low note spacing leaves that margin shorter than the control's place.
 _Avoid_: Plus button, add button
 _Not in code_: plus button, add button
 

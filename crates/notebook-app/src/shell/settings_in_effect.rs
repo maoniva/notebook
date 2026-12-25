@@ -2,7 +2,8 @@ use std::sync::Arc;
 
 use host_contract::{Appearance, AppearanceAsked, HostRequest, HostState, HostTime, PointerKind};
 use notebook_drawing::{
-    DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH, NoteDateTypeSettings, TypeSettings, Typography,
+    DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH, NOTE_VIEW_MARGINS, NoteDateTypeSettings,
+    NoteSeparatorLook, TypeSettings, Typography,
 };
 use notebook_editor::Action;
 use notebook_model::{NotebookId, SettingValue};
@@ -11,7 +12,7 @@ use notebook_settings::{
     SettingsHolder, SettingsInEffect, SettingsPlatform,
 };
 use notebook_settings_pane::{SettingsPaneAction, ShownSettings};
-use notebook_view::ViewportAnchor;
+use notebook_view::{NoteSpacing, NoteViewMargins, ViewportAnchor};
 use text_layout::FontFamily;
 
 use super::NotebookShell;
@@ -50,6 +51,33 @@ impl NotebookShell {
             .body
             .paragraph
             .line_height
+    }
+
+    pub(super) fn note_view_margins(&self) -> NoteViewMargins {
+        NoteViewMargins {
+            spacing: self.note_spacing(),
+            ..NOTE_VIEW_MARGINS
+        }
+    }
+
+    fn note_spacing(&self) -> NoteSpacing {
+        self.settings
+            .in_effect
+            .as_ref()
+            .map_or(NoteSpacing::WIDEST, |in_effect| NoteSpacing {
+                line_height: self.type_settings().line_in_ten_thousandths(),
+                share: in_effect.note_spacing,
+            })
+    }
+
+    pub(super) fn note_separator_look(&self) -> NoteSeparatorLook {
+        self.settings
+            .in_effect
+            .as_ref()
+            .map_or(NoteSeparatorLook::DEFAULT, |in_effect| NoteSeparatorLook {
+                opacity_share: in_effect.note_separator_opacity,
+                width_share: in_effect.note_separator_width,
+            })
     }
 
     pub(super) fn widest_text(&self, state: &HostState) -> u16 {
@@ -194,11 +222,26 @@ impl NotebookShell {
         self.settings.followed_with_the_next_frame = false;
         self.hold_settings_in_settings_pane();
         let environment_before = self.text_layout_environment_now();
+        let spacing_before = self.note_spacing();
         self.hold_settings_in_effect(self.settings_in_effect_in(self.model.current_notebook()));
         if self.text_layout_environment_now() != environment_before {
             self.note_text_column_laid_out_now();
             self.lay_out_anew(kept);
             self.report_own_change(false);
+        } else if self.note_spacing() != spacing_before {
+            self.place_note_views_anew(kept);
+            self.report_own_change(false);
+        }
+    }
+
+    fn place_note_views_anew(&mut self, kept: Option<ViewportAnchor>) {
+        let spacing = self.note_spacing();
+        let Some(view) = self.view.as_mut() else {
+            return;
+        };
+        view.set_note_spacing(spacing);
+        if let Some(kept) = kept {
+            view.set_viewport_anchor(kept);
         }
     }
 

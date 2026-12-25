@@ -1,0 +1,51 @@
+# The note separator is drawn from clear to its full colour by its opacity setting, and centred from 40 pixels to the
+# width of the text by its width setting. A section break stays as it is, and nothing is laid out again.
+note
+  body "Milk"
+  body "***"
+  body "Bread"
+note
+  body "Tea"
+host linux desktop
+app area 1000 by 900
+launched at 2026-12-24 09:00:00
+setting note_spacing 0
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+expect slider "Divider opacity" reads "1.0"
+expect slider "Divider width" reads "100%"
+expect block tops 26 60 94 181
+expect drawn in 0 60 600 by 119 fill paper 0 0 1000 by 900, fill separator 228 154 544 by 1, fill separator 458 73 84 by 1
+
+press slider "Divider width"
+move pointer to 600 500
+refresh
+expect slider "Divider width" reads "0%"
+expect no block drawn again
+expect drawn in 0 60 600 by 119 fill paper 0 0 1000 by 900, fill separator 480 154 40 by 1, fill separator 458 73 84 by 1
+move pointer to 990 500
+release at 990 500
+refresh
+expect slider "Divider width" reads "100%"
+
+press slider "Divider opacity"
+release on slider "Divider opacity"
+refresh
+expect slider "Divider opacity" reads "0.5"
+expect no block drawn again
+expect drawn in 0 60 600 by 119 fill paper 0 0 1000 by 900, fill #e2dfd880 228 154 544 by 1, fill separator 458 73 84 by 1
+
+wait 1000 ms
+press slider "Divider opacity"
+move pointer to 600 500
+release at 600 500
+refresh
+expect slider "Divider opacity" reads "0.0"
+expect block tops 26 60 94 181
+expect drawn in 0 60 600 by 119 fill paper 0 0 1000 by 900, fill separator 458 73 84 by 1, text ink 229.49 100.63 44.47 by 12.58 "Inter Regular" size 17 baseline 113 and no others
+expect library setting note_separator_opacity 0
+wait 1000 ms
+refresh

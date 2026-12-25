@@ -360,3 +360,20 @@ fn a_note_date_goes_from_body_text_to_a_large_heading_with_whole_lines_of_body_t
     let without = Typography::of(TypeSettings::at_text_size(17));
     assert_eq!((without.note_date, without.note_date_height()), (None, 0));
 }
+
+#[test]
+fn a_line_is_body_texts_line_height_before_it_is_rounded() {
+    assert_eq!(
+        TypeSettings::at_text_size(17).line_in_ten_thousandths(),
+        260_000
+    );
+    assert_eq!(
+        TypeSettings::at_text_size(13).line_in_ten_thousandths(),
+        198_824
+    );
+    let twice_as_tall = TypeSettings {
+        line_height: 30588,
+        ..TypeSettings::at_text_size(17)
+    };
+    assert_eq!(twice_as_tall.line_in_ten_thousandths(), 520_000);
+}
