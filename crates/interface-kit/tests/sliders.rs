@@ -26,7 +26,7 @@ const LINE_HEIGHTS: SliderAmounts = SliderAmounts {
 };
 
 fn hundredths(amount: i64) -> String {
-    format!("{}", amount / 100)
+    format!("{}", (amount + 50) / 100)
 }
 
 fn apply(mut model: Model, change: SliderChange) -> Model {
@@ -149,12 +149,30 @@ fn one_step_by_key_that_would_pass_a_default_between_two_steps_stops_at_it() {
     let mut run = Run::started_at(15_200, 301.0);
     run.key(NamedKey::Tab);
     run.key(NamedKey::ArrowRight);
+    assert_eq!(run.changes(), ["15294 settled"]);
+}
+
+#[test]
+fn one_step_by_key_goes_on_past_an_amount_whose_words_are_the_same() {
+    let mut run = Run::started_at(15_294, 301.0);
+    run.key(NamedKey::Tab);
     run.key(NamedKey::ArrowRight);
+    run.key(NamedKey::ArrowLeft);
     run.key(NamedKey::ArrowLeft);
     assert_eq!(
         run.changes(),
-        ["15294 settled", "15300 settled", "15294 settled"]
+        ["15400 settled", "15300 settled", "15200 settled"]
     );
+}
+
+#[test]
+fn a_step_by_key_past_either_end_does_nothing() {
+    let mut run = Run::started_at(25_050, 301.0);
+    run.key(NamedKey::Tab);
+    run.key(NamedKey::ArrowRight);
+    run.key(NamedKey::Home);
+    run.key(NamedKey::ArrowLeft);
+    assert_eq!(run.changes(), ["10000 settled"]);
 }
 
 #[test]

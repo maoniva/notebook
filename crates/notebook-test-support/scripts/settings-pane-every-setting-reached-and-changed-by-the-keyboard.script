@@ -27,7 +27,7 @@ press key right
 expect setting text_size 18
 press key tab
 press key right
-expect setting line_height 15300
+expect setting line_height 15400
 press key tab
 press key right
 expect setting text_width 550
