@@ -184,21 +184,22 @@ impl NotebookShell {
     pub(crate) fn notebook_view_content_offset(&self) -> f32 {
         (self.host_state.as_ref()).map_or(0.0, |state| {
             let shift = NotesShift::of(self.bounced_picture(state));
-            shift.on_screen(-self.viewport_top_in_content())
+            shift.on_screen(-self.viewport_below_content_origin())
         })
     }
 
-    fn viewport_top_in_content(&self) -> i64 {
+    fn viewport_below_content_origin(&self) -> i64 {
         self.notebook_view_drawing
             .content
-            .viewport_top(self.scrolled_distance_now())
+            .viewport_below_content_origin(self.scrolled_distance_now())
     }
 
     fn content_picture(&self, state: &HostState) -> ViewportPicture {
         let picture = self.picture(state);
         ViewportPicture {
             text_left: picture.text_left - self.strip_shift(state),
-            viewport_top: i32::try_from(self.viewport_top_in_content()).unwrap_or(0),
+            viewport_below_content_origin: i32::try_from(self.viewport_below_content_origin())
+                .unwrap_or(0),
             ..picture
         }
     }
@@ -344,7 +345,7 @@ impl ContentToAppArea {
         Self {
             by_whole_pixels: Vector::new(
                 pixels_from_whole(shell.strip_shift(state)),
-                whole_shift.on_screen(-shell.viewport_top_in_content()),
+                whole_shift.on_screen(-shell.viewport_below_content_origin()),
             ),
             scroller_fraction: shift.scroller_fraction,
         }

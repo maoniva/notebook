@@ -1,12 +1,12 @@
 use std::cell::{Cell, RefCell, RefMut};
 
 use drawing::DisplayList;
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Size, Vector};
 use host_contract::{
     App, Composition, InputOffset, InputRange, InputSelection, RangeRect, TextDirection,
     TextInputDocument, TextUnit, WritingDirection,
 };
-use interface_kit::{DrawContext, Leaf, View, column, leaf};
+use interface_kit::{DrawContext, GroupNumbers, Leaf, View, column, leaf};
 
 use crate::view_tree::{Action, Values, sized, started_app};
 
@@ -102,17 +102,31 @@ thread_local! {
     static HOLDS: Cell<bool> = const { Cell::new(true) };
 }
 
+fn own_input_holder() -> View<Action> {
+    leaf(
+        "own input holder",
+        OwnInputHolder {
+            holds: Cell::new(HOLDS.with(Cell::get)),
+            document: RefCell::new(OneWord::default()),
+        },
+    )
+}
+
+fn below_a_box(holder: View<Action>) -> View<Action> {
+    column((column(()).style(sized(100.0, 40.0)), holder))
+}
+
 fn holder_below_a_box(_: &Values) -> View<Action> {
-    column((
-        column(()).style(sized(100.0, 40.0)),
-        leaf(
-            "own input holder",
-            OwnInputHolder {
-                holds: Cell::new(HOLDS.with(Cell::get)),
-                document: RefCell::new(OneWord::default()),
-            },
-        ),
-    ))
+    below_a_box(own_input_holder())
+}
+
+fn holder_with_moved_content_below_a_box(values: &Values) -> View<Action> {
+    below_a_box(
+        own_input_holder().group_numbers_from(values.inner_shown, |_| GroupNumbers {
+            content_offset: Vector::new(0.0, -500.0),
+            ..GroupNumbers::NONE
+        }),
+    )
 }
 
 #[test]
@@ -126,6 +140,25 @@ fn a_leaf_that_holds_its_own_text_input_lends_its_document_without_the_focus_in_
     document.replace_range(InputRange::default(), "Milk");
 
     assert_eq!(document.text_in_range(InputRange::default()), "Milk");
+    assert_eq!(
+        document.caret_rect(InputOffset(0)),
+        Rect::new(Point::new(5.0, 45.0), Size::new(2.0, 10.0))
+    );
+}
+
+#[test]
+fn the_document_of_a_leaf_whose_content_is_moved_answers_from_its_view_s_corner() {
+    HOLDS.with(|holds| holds.set(true));
+    let mut app = started_app(
+        holder_with_moved_content_below_a_box,
+        Size::new(200.0, 200.0),
+        1.0,
+    );
+    app.draw_frame(crate::view_tree::frame_at(0));
+
+    let document = app.text_input().expect("the holder lends its document");
+    document.replace_range(InputRange::default(), "Milk");
+
     assert_eq!(
         document.caret_rect(InputOffset(0)),
         Rect::new(Point::new(5.0, 45.0), Size::new(2.0, 10.0))

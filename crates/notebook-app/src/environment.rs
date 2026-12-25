@@ -55,7 +55,7 @@ pub fn picture(
         theme: theme(state),
         bounce: 0,
         scroller_fraction: 0.0,
-        viewport_top: 0,
+        viewport_below_content_origin: 0,
         note_separator,
     }
 }

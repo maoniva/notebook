@@ -1,0 +1,49 @@
+# The notebook view draws its notes from a content origin that stays with them, which moves to the viewport's top once
+# they have scrolled more than 8192 pixels from it. That starts a new content: every band that shows is drawn again,
+# once, though the scroll brings no block into sight. The blocks and the presses go on as before.
+library large
+host linux desktop
+app area 800 by 600
+launched at 2026-09-21 14:13:20
+
+refresh
+refresh
+scroll 2000 pixels up
+refresh
+refresh
+scroll 2000 pixels up
+refresh
+refresh
+scroll 2000 pixels up
+refresh
+refresh
+scroll 2000 pixels up
+refresh
+refresh
+scroll 190 pixels up
+refresh
+refresh
+scroll 2 pixels up
+refresh
+expect blocks drawn at -32 54 192 278 546 580
+expect nothing drawn again
+expect no kept image drawn again
+scroll 1 pixels up
+refresh
+expect blocks drawn at -31 55 193 279 547 581
+expect kept images drawn again "notebook view" piece 0 band 0, "notebook view" piece 0 band 1, "notebook view" piece 0 band 2
+# The origin lies on the viewport's top now, where one band ends, so the next pixel needs the band above it.
+scroll 1 pixels up
+refresh
+expect blocks drawn at -30 56 194 280 548 582
+expect nothing drawn again
+expect kept images drawn again "notebook view" piece 0 band -1
+scroll 1 pixels up
+refresh
+expect blocks drawn at -29 57 195 281 549 583
+expect nothing drawn again
+expect no kept image drawn again
+window gains focus
+click at 300 300
+refresh
+expect caret drawn at 299 281

@@ -31,7 +31,8 @@ pub struct ComposingText<'a> {
     pub underlines: Vec<ComposingUnderline>,
 }
 
-/// The underlines under each stretch of `composing`, one for each line it runs over, in the area `picture` fills.
+/// The underlines under each stretch of `composing`, one for each line it runs over, from the content origin
+/// of `picture`.
 ///
 /// Each is thin, or heavy for the active clause, with a gap at its end so that clauses next to each other read
 /// apart. There are none while the viewport of `view` shows none of the block; while it shows some of it, every line has its

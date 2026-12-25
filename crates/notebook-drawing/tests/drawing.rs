@@ -32,7 +32,7 @@ const PICTURE: ViewportPicture = ViewportPicture {
     theme: Theme::LIGHT,
     bounce: 0,
     scroller_fraction: 0.0,
-    viewport_top: 0,
+    viewport_below_content_origin: 0,
     note_separator: NoteSeparatorLook::DEFAULT,
 };
 
@@ -352,7 +352,7 @@ fn a_block_drawn_from_an_origin_that_stays_with_the_notes_keeps_its_place_as_the
     let mut drawn_after_scrolling_to = |viewport_offset: u16| {
         view.scroll_to(u64::from(viewport_offset));
         let picture = ViewportPicture {
-            viewport_top: 1000 + i32::from(viewport_offset),
+            viewport_below_content_origin: 1000 + i32::from(viewport_offset),
             ..PICTURE
         };
         let contents = ViewportContents {

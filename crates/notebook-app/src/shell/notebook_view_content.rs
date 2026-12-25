@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size, pixels_from_whole};
@@ -47,6 +47,12 @@ impl PartsOfFrame {
             .filter(|part| part.kind == DrawnPartKind::MovedBlock)
     }
 
+    fn parts_have_places_of_their_own(&self) -> bool {
+        let mut places = BTreeSet::new();
+        self.parts_at_their_places()
+            .all(|part| places.insert(PartPlace::of(part)))
+    }
+
     fn parts_at_their_places(&self) -> impl Iterator<Item = &DrawnPart> + Clone {
         self.parts
             .iter()
@@ -84,12 +90,14 @@ impl NotebookViewContent {
         }
     }
 
-    pub(super) const fn viewport_top(&self, scrolled_distance: i64) -> i64 {
+    pub(super) const fn viewport_below_content_origin(&self, scrolled_distance: i64) -> i64 {
         scrolled_distance - self.scrolled_distance_at_origin
     }
 
     pub(super) fn keep_origin_near(&mut self, scrolled_distance: i64) {
-        let scrolled_from_origin = self.viewport_top(scrolled_distance).unsigned_abs();
+        let scrolled_from_origin = self
+            .viewport_below_content_origin(scrolled_distance)
+            .unsigned_abs();
         let nothing_drawn = self.drawn_under_number.is_empty() && self.moved_blocks.is_empty();
         if scrolled_from_origin > FARTHEST_SCROLLED_FROM_ORIGIN
             || (nothing_drawn && scrolled_from_origin > 0)
@@ -109,7 +117,11 @@ impl NotebookViewContent {
         self.covered = frame.covered;
         self.covered_under_number = Some(
             self.covered_under_number
-                .map_or(frame.covered, |before| union(before, frame.covered)),
+                .map_or(frame.covered, |before| before.joined_with(frame.covered)),
+        );
+        debug_assert!(
+            frame.parts_have_places_of_their_own(),
+            "two parts of one kind lie at one place, so one would be drawn in place of the other"
         );
         self.drawn = frame.parts.iter().map(PartPlace::of).collect();
         self.moved_blocks.clear();
@@ -142,12 +154,10 @@ impl NotebookViewContent {
         let Some(covered_before) = self.covered_under_number else {
             return false;
         };
-        let goes_on = frame.covered.top <= covered_before.bottom
-            && frame.covered.bottom >= covered_before.top;
         let drawn_before = frame
             .parts_at_their_places()
             .filter(|part| part.stretch.overlaps(covered_before));
-        goes_on
+        frame.covered.touches(covered_before)
             && frame.moved_blocks().eq(&self.moved_blocks)
             && drawn_before
                 .clone()
@@ -163,12 +173,5 @@ impl NotebookViewContent {
             .values()
             .filter(|part| part.stretch.overlaps(stretch))
             .count()
-    }
-}
-
-fn union(one: DrawnStretch, other: DrawnStretch) -> DrawnStretch {
-    DrawnStretch {
-        top: one.top.min(other.top),
-        bottom: one.bottom.max(other.bottom),
     }
 }

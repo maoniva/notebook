@@ -17,7 +17,7 @@ pub enum DrawnPartKind {
     Caret,
 }
 
-/// Where a part drawn of a notebook view lies down the notes, in whole pixels from the origin of what is drawn: its own
+/// Where a part drawn of a notebook view lies down the notes, in whole pixels from the content origin: its own
 /// height, or, for what is drawn over a block's text, its block's.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DrawnStretch {
@@ -32,6 +32,21 @@ impl DrawnStretch {
     #[must_use]
     pub const fn overlaps(self, other: Self) -> bool {
         self.top < other.bottom && other.top < self.bottom
+    }
+
+    /// Whether some of `other` lies in it, or an end of one on an end of the other.
+    #[must_use]
+    pub const fn touches(self, other: Self) -> bool {
+        self.top <= other.bottom && other.top <= self.bottom
+    }
+
+    /// The stretch from the higher top to the lower bottom of the two.
+    #[must_use]
+    pub fn joined_with(self, other: Self) -> Self {
+        Self {
+            top: self.top.min(other.top),
+            bottom: self.bottom.max(other.bottom),
+        }
     }
 
     pub(crate) const fn from_top(top: i32, height: u32) -> Self {

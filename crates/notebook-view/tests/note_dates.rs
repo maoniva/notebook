@@ -73,6 +73,11 @@ fn the_stretch_of_whole_parts_stays_until_another_block_date_or_separator_shows(
     assert_eq!(stretch_at(100), 90..430, "on to the note separator");
     assert_eq!(stretch_at(110), 90..430);
     assert_eq!(
+        stretch_at(130),
+        90..471,
+        "the separator on the viewport's bottom, which a scroller's fraction of a pixel shows"
+    );
+    assert_eq!(
         stretch_at(131),
         90..471,
         "past the separator to the next note date"

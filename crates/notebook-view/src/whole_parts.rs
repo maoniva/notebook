@@ -22,10 +22,10 @@ impl Reach {
     }
 }
 
-fn reach_above<P>(parts: &[P], place: impl Fn(&P) -> Range<u64>, viewport_top: u64) -> Reach {
-    let first_below = parts.partition_point(|part| place(part).end <= viewport_top);
+fn reach_above<P>(parts: &[P], place: impl Fn(&P) -> Range<u64>, viewport_offset: u64) -> Reach {
+    let first_below = parts.partition_point(|part| place(part).end <= viewport_offset);
     if let Some(part) = parts.get(first_below)
-        && place(part).start < viewport_top
+        && place(part).start < viewport_offset
     {
         return Reach::AcrossTheEdge(place(part).start);
     }
@@ -51,6 +51,9 @@ impl NotebookView {
     /// and note date the viewport shows some of. Where an end of the viewport lies on none of them, the stretch goes on
     /// to the next one, or to the notebook view's end when there is none, at most a viewport height past the viewport.
     ///
+    /// A note separator on the viewport's bottom edge counts as shown, since a host's scroller shows it a fraction of a
+    /// pixel further.
+    ///
     /// So it stays while the viewport scrolls with no other of them coming into it or leaving it.
     #[must_use]
     pub fn stretch_of_whole_parts(&self) -> Range<u64> {
@@ -68,7 +71,10 @@ impl NotebookView {
             .nearer(reach_above(separators, separator_place, top), u64::max)
             .nearer(reach_above(note_dates, note_date_place, top), u64::max);
         let below = reach_below(blocks, block_place, bottom)
-            .nearer(reach_below(separators, separator_place, bottom), u64::min)
+            .nearer(
+                reach_below(separators, separator_place, bottom + 1),
+                u64::min,
+            )
             .nearer(reach_below(note_dates, note_date_place, bottom), u64::min);
         let start = match above {
             Reach::AcrossTheEdge(start) => start,

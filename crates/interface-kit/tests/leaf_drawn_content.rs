@@ -3,7 +3,8 @@ use std::cell::Cell;
 use drawing::{Colour, DisplayItem, DisplayList, Layer};
 use geometry::{Point, Rect, Size, Vector, pixels_from_whole_usize};
 use host_contract::{
-    App, EventOutcome, Frame, HostEvent, HostEventKind, HostTime, PointerEvent, PointerPhase,
+    App, EventOutcome, Frame, HitKind, HostEvent, HostEventKind, HostTime, PointerEvent,
+    PointerPhase,
 };
 use interface_kit::{
     DrawContext, DrawnContent, GroupNumbers, KitApp, KitParts, LayerKind, LayersOff, Leaf,
@@ -228,6 +229,10 @@ impl Leaf<Change> for LongLeaf {
     ) -> EventOutcome {
         POINTER_TAKEN_AT.set(Some(pointer.position));
         EventOutcome::Ignored
+    }
+
+    fn hit_kind(&self, point: Point) -> Option<HitKind> {
+        (point == Point::new(40.0, 60.0)).then_some(HitKind::Text)
     }
 
     fn drawn_content(&self, _: &DrawContext) -> Option<DrawnContent> {
@@ -670,6 +675,7 @@ fn a_leaf_s_content_moves_with_its_content_offset_while_its_view_and_its_layer_s
     );
     assert_eq!(raises(&layers), [false, false]);
     assert_eq!(POINTER_TAKEN_AT.get(), Some(Point::new(40.0, 60.0)));
+    assert_eq!(app.kit.hit_kind(Point::new(40.0, 60.0)), HitKind::Text);
 }
 
 #[test]

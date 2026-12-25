@@ -33,9 +33,10 @@ pub struct ViewportPicture {
     /// under 1. The notes are drawn that much further up, so that they move by each device pixel the scroller moves
     /// while the viewport offset stays a whole pixel, and a glyph's edges stay on the device pixels at rest.
     pub scroller_fraction: f32,
-    /// How far below the origin of what is drawn the top of the viewport lies, in whole pixels: 0 where the origin is
-    /// the area's top left corner, and as far as the viewport has scrolled from it where the origin stays with the notes.
-    pub viewport_top: i32,
+    /// How far below the content origin, the origin of what is drawn, the top of the viewport lies, in whole pixels: 0
+    /// where the origin is the area's top left corner, and as far as the viewport has scrolled from it where the origin
+    /// stays with the notes.
+    pub viewport_below_content_origin: i32,
     /// How the note separators look.
     pub note_separator: NoteSeparatorLook,
 }
@@ -78,6 +79,9 @@ pub fn draw_paper(picture: ViewportPicture) -> DisplayList {
 /// Draws what the viewport of `view` shows: the paper, the laid out blocks in it at their block tops, and the note
 /// separators in it, with `selection` filled behind the text it covers when it is filled.
 ///
+/// A note separator on the viewport's bottom edge is drawn too, as a host's scroller shows it a fraction of a pixel
+/// further.
+///
 /// A section break is drawn as a divider, except while `selection` touches it, when its text is drawn so that it can
 /// be edited. A block in the viewport with no layout in `layouts` is left out. A selection is drawn, and touches a
 /// section break, only while both its ends are in laid out blocks, which give their order, and a caret is not drawn
@@ -117,7 +121,7 @@ pub struct ViewportContents<'a> {
 pub struct DrawnViewport {
     /// The parts it draws, from back to front.
     pub parts: Vec<DrawnPart>,
-    /// The top left corner in the area of every block drawn, in notebook order.
+    /// The top left corner of every block drawn, from the content origin, in notebook order.
     pub places: Vec<(BlockId, Point)>,
     /// The blocks whose drawing ran, in the order they are drawn: those whose layout, selection, found word or theme
     /// is not what they were last drawn with. The others' drawing is the one their layout kept.
@@ -217,11 +221,14 @@ fn moved_block_places<S: BuildHasher>(
             let height = layouts
                 .get(block)
                 .map_or(0.0, |layout| pixels_from_whole_u32(layout.height()));
-            let below_viewport_top = left_top.y - pixels_from_whole(picture.viewport_top);
-            (below_viewport_top + height > 0.0 && below_viewport_top < picture.area.height)
-                .then_some((*block, left_top))
+            shows_in_area(picture, left_top.y, height).then_some((*block, left_top))
         })
         .collect()
+}
+
+fn shows_in_area(picture: ViewportPicture, top: f32, height: f32) -> bool {
+    let below_viewport_top = top - pixels_from_whole(picture.viewport_below_content_origin);
+    below_viewport_top + height > 0.0 && below_viewport_top < picture.area.height
 }
 
 /// The label the viewport gives each glyph run of `block`: its id's bytes as one number.
@@ -267,7 +274,8 @@ fn separator_parts(view: &NotebookView, picture: ViewportPicture) -> Vec<DrawnPa
     let first = separators.partition_point(|separator_top| *separator_top < view.viewport_offset());
     separators[first..]
         .iter()
-        .map_while(|separator_top| screen_y(view, picture, *separator_top))
+        .take_while(|separator_top| **separator_top <= view.viewport_bottom())
+        .filter_map(|separator_top| screen_y_anywhere(view, picture, *separator_top))
         .map(|y| {
             let mut items = DisplayList::new();
             items.push(DisplayItem::FillRect {
@@ -286,7 +294,7 @@ fn separator_parts(view: &NotebookView, picture: ViewportPicture) -> Vec<DrawnPa
         .collect()
 }
 
-/// The caret's rectangle at `caret`, in the area `picture` fills, or `None` when its block is not laid out or the
+/// The caret's rectangle at `caret`, from the content origin of `picture`, or `None` when its block is not laid out or the
 /// viewport of `view` does not show it.
 #[must_use]
 pub fn caret_rect_in_viewport<S: BuildHasher>(
@@ -301,17 +309,14 @@ pub fn caret_rect_in_viewport<S: BuildHasher>(
         .any(|placed| placed.block == caret.block);
     let placed = view.placed(caret.block).filter(|_| in_viewport)?;
     screen_y(view, picture, placed.block_top)?;
-    let in_area = caret_rect_where_laid_out(view, layouts, caret, picture)?;
-    let below_viewport_top = in_area.origin.y - pixels_from_whole(picture.viewport_top);
-    let shown =
-        below_viewport_top + in_area.size.height > 0.0 && below_viewport_top < picture.area.height;
-    shown.then_some(in_area)
+    let rect = caret_rect_where_laid_out(view, layouts, caret, picture)?;
+    shows_in_area(picture, rect.origin.y, rect.size.height).then_some(rect)
 }
 
 /// The caret's rectangle at `caret`, wherever its block lies, or `None` when its block is not laid out.
 ///
-/// It is in the coordinates of the area `picture` fills, above or below that area when the viewport of `view` does
-/// not show the block.
+/// It is in coordinates from the content origin of `picture`, above or below the viewport when that of `view` does not
+/// show the block.
 #[must_use]
 pub fn caret_rect_where_laid_out<S: BuildHasher>(
     view: &NotebookView,
@@ -331,7 +336,8 @@ pub fn caret_rect_where_laid_out<S: BuildHasher>(
     ))
 }
 
-/// Draws the caret as a fill of the ink over `rect`, a rectangle from [`caret_rect_in_viewport`].
+/// Draws the caret as a fill of the ink over `rect`, a rectangle from [`caret_rect_in_viewport`] or
+/// [`caret_rect_where_laid_out`].
 pub fn draw_caret(rect: Rect, picture: ViewportPicture, display_list: &mut DisplayList) {
     display_list.push(DisplayItem::FillRect {
         rect,
@@ -398,10 +404,10 @@ impl SelectedBlocks {
 fn screen_y(view: &NotebookView, picture: ViewportPicture, notebook_y: u64) -> Option<f32> {
     let y = screen_y_anywhere(view, picture, notebook_y)?;
     let viewport_height = i32::try_from(view.viewport_height()).ok()?;
-    (y < pixels_from_whole(picture.viewport_top + viewport_height)).then_some(y)
+    (y < pixels_from_whole(picture.viewport_below_content_origin + viewport_height)).then_some(y)
 }
 
-/// How far below the origin of what `picture` draws the notebook y `notebook_y` of `view` is drawn, as the blocks are.
+/// How far below the content origin of `picture` the notebook y `notebook_y` of `view` is drawn, as the blocks are.
 ///
 /// It may be above or below the area, and counts the bounce and the scroller's fraction of a pixel. `None`
 /// when it is too far away to say.
@@ -414,7 +420,7 @@ pub fn screen_y_anywhere(
     let below_top = i64::try_from(notebook_y).ok()?
         - i64::try_from(view.viewport_offset()).ok()?
         - i64::from(picture.bounce)
-        + i64::from(picture.viewport_top);
+        + i64::from(picture.viewport_below_content_origin);
     let whole = i32::try_from(below_top).ok()?;
     Some(pixels_from_whole(whole) - picture.scroller_fraction)
 }

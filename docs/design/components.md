@@ -391,7 +391,8 @@ the pointer, a scroll, a hit kind, its text input document, its descriptions and
 view's, so an event that comes between a scroll and the next frame needs no offset to be the one last drawn with. A move
 of the content is a move of the group, rounded to whole device pixels, and raises the content number of the layer
 around only where the leaf declares none. Such a view draws nothing around its leaf, neither a look nor a focus ring,
-which would have to move against the content in the same layer: a view around it does, and debug builds refuse it.
+which would have to move against the content in the same layer: a view around it does. Debug builds refuse a look around
+such a leaf where the leaf says what it draws. Views inside it would move with the content, so it holds none.
 
 The trait also takes the pointer, in its own coordinates: a press of the primary button when the leaf is the topmost
 view under it that takes the pointer, and, once it used that press, every pointer event of the primary button up to and
@@ -479,7 +480,8 @@ the number changes then. The origin moves to the viewport's top once the notes h
 starts a new content, so that an `f32` holds every place to a small part of a device pixel however far down the
 notebook it is.
 
-- **It draws whole parts.** A part is a block, a note separator, a note date with the space below it, or what is drawn
+- **It draws whole parts.** A note separator on the viewport's bottom edge counts as shown, as the scroller's fraction of a
+  pixel shows it. A part is a block, a note separator, a note date with the space below it, or what is drawn
   over a block's text, the caret and the underlines of composing text. The leaf draws every part the viewport shows some
   of, whole, and covers the stretch from the first to the last of them, on across the bare paper at either end to the
   next part (`NotebookView::stretch_of_whole_parts`), at most a viewport's height. So the covered rectangle too stays
@@ -618,7 +620,7 @@ the focus there.
 ## The node
 
 The kit keeps a node for each mounted view: its laid-out rectangle; whether it is held and focused, as reactive
-values; its measuring, its drawing and its group numbers (offset, scaling, turn, opacity) as derived values; its key;
+values; its measuring, its drawing and its group numbers (offset, content offset, scaling, turn, opacity) as derived values; its key;
 and its scope, if it has one. Measuring a leaf is a tracked read, like drawing, so the kit lays a leaf out again when a
 value it read changes. Nothing tells a view to draw again.
 
