@@ -248,7 +248,7 @@ fn edge_view<A: 'static>(
 ///
 /// Each part is laid out at its size from the view's corner and moved to where it lies by its group's offset, in a
 /// layer of the kind [`LayerKind::Pane`], so that a panel sliding open or shut, or the middle part moving clear of one,
-/// draws nothing again but what newly shows. The view knows nothing of what its parts hold.
+/// draws nothing again once any of it has shown. The view knows nothing of what its parts hold.
 ///
 /// Over the parts lies a view of each panel's inner edge, as wide as the theme's handle and the whole height: it
 /// follows the mouse, drags the panel's width by a primary press of a mouse or a pen, and sends `on_edge` of each

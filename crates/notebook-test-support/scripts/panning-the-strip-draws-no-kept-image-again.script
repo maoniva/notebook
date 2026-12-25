@@ -1,0 +1,185 @@
+# On the iPhone a pan of the strip moves its panes by their groups' offsets alone, and so does the strip settling once
+# the finger lifts. Every view of a pane is drawn as the first of the pane comes into sight, so a frame that only moves
+# the panes draws no kept image again: not a pane's, though more of it comes into sight, nor the root's, though the
+# notebook view's pane lies in the root's layer while it holds the text input.
+#
+# The frames that do draw one are those in which something else changes too: the text input stops as a pan starts and
+# starts again as the finger lifts, which takes its platform view from the root and puts it back, and a pane comes into
+# sight or leaves it.
+library small
+host ios
+app area 390 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+wait 100 ms
+refresh
+expect kept images drawn again "notebook" piece 0, "notebook view" piece 0, "strip bottom fade" piece 0
+expect strip offset 0
+
+# The info sidebar comes into sight on the way to the left.
+finger down at 200 700
+wait 16 ms
+finger moves to 185 700
+refresh
+expect kept images drawn again "notebook" piece 0, "strip notebook view" piece 1
+wait 16 ms
+finger moves to 170 700
+refresh
+expect kept images drawn again "strip info sidebar" piece 0
+wait 16 ms
+finger moves to 155 700
+refresh
+expect no kept image drawn again
+wait 16 ms
+finger moves to 140 700
+refresh
+expect no kept image drawn again
+wait 16 ms
+finger moves to 125 700
+refresh
+expect no kept image drawn again
+wait 16 ms
+finger moves to 110 700
+refresh
+expect no kept image drawn again
+wait 16 ms
+finger moves to 95 700
+refresh
+expect no kept image drawn again
+wait 16 ms
+finger moves to 80 700
+refresh
+expect no kept image drawn again
+finger up at 80 700
+wait 40 ms
+refresh
+expect kept images drawn again "notebook" piece 0
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 2000 ms
+refresh
+expect no kept image drawn again
+expect strip offset -234
+
+# Back on the notebook view, the pan on to the notes sidebar brings its note list into sight as the finger lifts.
+press keys for show or hide info sidebar
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 2000 ms
+refresh
+expect no kept image drawn again
+expect strip offset 0
+finger pans 300 pixels right at 50 400
+wait 40 ms
+refresh
+expect kept images drawn again "notebook" piece 0, "strip notes sidebar" piece 0, "scrolled content" piece 0, "strip notes sidebar" piece 1
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
+# At rest the notebook view's pane has left sight, which draws the root again.
+wait 2000 ms
+refresh
+expect kept images drawn again "notebook" piece 0
+expect strip offset 390
+
+# From the notes sidebar the notebook view comes back into sight.
+finger down at 300 700
+wait 16 ms
+finger moves to 285 700
+# The pan's start stops the text input, which draws the root again.
+refresh
+expect kept images drawn again "notebook" piece 0
+wait 16 ms
+finger moves to 270 700
+refresh
+expect kept images drawn again "notebook view" piece 0, "strip notebook view" piece 1
+wait 16 ms
+finger moves to 255 700
+refresh
+expect no kept image drawn again
+wait 16 ms
+finger moves to 240 700
+refresh
+expect no kept image drawn again
+wait 16 ms
+finger moves to 225 700
+refresh
+expect no kept image drawn again
+wait 16 ms
+finger moves to 210 700
+refresh
+expect no kept image drawn again
+wait 16 ms
+finger moves to 195 700
+refresh
+expect no kept image drawn again
+wait 16 ms
+finger moves to 180 700
+refresh
+expect no kept image drawn again
+wait 16 ms
+finger moves to 165 700
+refresh
+expect no kept image drawn again
+wait 16 ms
+finger moves to 150 700
+refresh
+expect no kept image drawn again
+finger up at 150 700
+wait 40 ms
+refresh
+expect kept images drawn again "notebook" piece 0, "strip bottom fade" piece 0
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again

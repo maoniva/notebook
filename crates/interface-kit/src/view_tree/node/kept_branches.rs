@@ -2,12 +2,11 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use drawing::Group;
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Size};
 use reactive_values::{GatheredReads, Readable, revision};
 use taffy::NodeId;
 
 use crate::view_tree::layer::{FrameDrawing, LayerContent, LayerTotals, ROOT_PATH};
-use crate::view_tree::leaf::LeafIdentity;
 use crate::view_tree::node::{Layouts, Node, ParentPlace};
 use crate::view_tree::view::View;
 
@@ -52,10 +51,7 @@ struct BranchPlace {
 
 #[derive(Clone, Copy, PartialEq)]
 struct BranchSurroundings {
-    scale: f32,
-    scale_stamp: u64,
-    shown_area: Rect,
-    selection_views_leaf: Option<LeafIdentity>,
+    frame: FrameDrawing,
     parent_in_layer: Point,
     layer_drawn: Point,
 }
@@ -173,10 +169,7 @@ impl<A: Clone + 'static> Node<A> {
             return draw(self, content);
         };
         let surroundings = BranchSurroundings {
-            scale: frame.scale,
-            scale_stamp: frame.scale_stamp,
-            shown_area: frame.shown_area,
-            selection_views_leaf: frame.selection_views_leaf,
+            frame: *frame,
             parent_in_layer,
             layer_drawn: content.place,
         };
@@ -239,7 +232,7 @@ impl<A: Clone + 'static> Node<A> {
     fn gather_branch_reads(&self, reads: &mut BranchReads) {
         self.gather_own_reads(&mut reads.own);
         reads.moves_by_itself |= self.moves_by_itself();
-        reads.may_miss_some |= self.scroller.is_some() || !self.layering.is_in_shown_area();
+        reads.may_miss_some |= self.scroller.is_some() || !self.layering.is_in_drawn_area();
         reads.holds_paste_control |= self.paste_control_look.is_some();
         for child in &self.children {
             match &child.kept_branch {

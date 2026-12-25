@@ -8,7 +8,7 @@ use taffy::NodeId;
 use crate::animation::Glide;
 use crate::describing::clipped_to;
 use crate::kit_scroller::axis::AlongAxis;
-use crate::view_tree::layer::MovingGroupNumbers;
+use crate::view_tree::layer::{MovingGroupNumbers, drawn_area_inside_pane};
 
 use crate::view_tree::layer::LayersOff;
 use crate::view_tree::layer::child_path;
@@ -16,16 +16,18 @@ use crate::view_tree::node::{Layouts, Mounting, Node};
 
 /// Where a view's parent lies, which its own place is read from: its corner in the app area, the place its children
 /// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
-/// the part of it that stays in sight wherever the scroll views around are scrolled to, as if each had no end along its
-/// axis, and wherever a motion or a drag has the views around, as if each lay where it comes to rest, the device
-/// pixels' scale, the host's state, once the host has started the app, whether a view around it is out of the person's
-/// reach, and the kinds of layer that are off.
+/// the area whose views draw and whose rows a list mounts, which is the part that shows widened to the whole of each
+/// pane around that shows in it, the part of the app area that stays in sight wherever the scroll views around are
+/// scrolled to, as if each had no end along its axis, and wherever a motion or a drag has the views around, as if each
+/// lay where it comes to rest, the device pixels' scale, the host's state, once the host has started the app, whether a
+/// view around it is out of the person's reach, and the kinds of layer that are off.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParentPlace {
     pub origin: Point,
     pub in_layer: Point,
     pub layer_drawn: Point,
     pub shown: Rect,
+    pub drawn: Rect,
     pub in_sight: Rect,
     pub scale: f32,
     pub host_state: HostStateSeen,
@@ -187,8 +189,8 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Takes each view's place and size from the laid-out tree, under its parent's place, and works out where it is
     /// drawn: its place in its layer, worked out from the layer's laid-out locations alone and rounded to whole device
-    /// pixels, from where its layer is drawn. A list mounts the rows that show in the part of the app area that shows,
-    /// which a scroll view narrows.
+    /// pixels, from where its layer is drawn. A list mounts the rows that meet the area whose views draw,
+    /// which a scroll view narrows and a pane that shows widens to the whole of itself.
     pub fn read_layout(&mut self, layouts: &mut Layouts, parent: &ParentPlace) {
         if self.left_out_of_placing(layouts, parent) {
             return;
@@ -240,7 +242,8 @@ impl<A: Clone + 'static> Node<A> {
             } else {
                 parent.layer_drawn
             },
-            shown: self.part_shown(parent),
+            shown: self.clipped_to_own_rect(parent.shown),
+            drawn: self.drawn_area_inside(parent.drawn),
             in_sight: (self.scroller.as_ref())
                 .map_or(in_sight, |scroller| scroller.axis().endless_along(in_sight)),
             scale: parent.scale,
@@ -266,14 +269,19 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    fn part_shown(&self, parent: &ParentPlace) -> Rect {
-        if self.clips_children() {
-            parent
-                .shown
-                .overlap(self.rect)
-                .unwrap_or_else(|| Rect::new(self.rect.origin, Size::new(0.0, 0.0)))
+    fn drawn_area_inside(&self, drawn_area: Rect) -> Rect {
+        self.clipped_to_own_rect(if self.layering.declares_pane() {
+            drawn_area_inside_pane(drawn_area, self.rect)
         } else {
-            parent.shown
+            drawn_area
+        })
+    }
+
+    fn clipped_to_own_rect(&self, area: Rect) -> Rect {
+        if self.clips_children() {
+            area.part_inside(self.rect)
+        } else {
+            area
         }
     }
 

@@ -1,17 +1,19 @@
 use std::cell::{Cell, RefCell};
 
 use drawing::{Colour, DisplayItem, DisplayList, Group};
-use geometry::{Point, Rect, Scaling, Size};
+use geometry::{Point, Rect, Scaling, Size, Vector};
 use host_contract::{
-    App, ClippedPlace, HostEventKind, PasteControl, PlatformPasteControl, PlatformViewSlot,
+    App, ClippedPlace, Frame, HostEventKind, PasteControl, PlatformPasteControl, PlatformViewSlot,
+    PointerPhase,
 };
 use interface_kit::{
-    KitApp, LayerKind, LayersOff, View, column, component, leaf, paste_control_slot,
+    GroupNumbers, KitApp, LayerKind, LayersOff, Placing, Style, View, column, component, leaf,
+    paste_control_slot,
 };
 use reactive_values::Reactive;
 
 use crate::own_text_input::{OneWord, OwnInputHolder};
-use crate::support::drawn_layers;
+use crate::support::{drawn_layers, fill_box, mouse};
 use crate::view_tree::{
     Action, Model, Values, app_showing, at, frame_at, rect, sized, started_app_on, state,
 };
@@ -150,6 +152,187 @@ fn no_selection_views_slot_follows_a_leaf_that_holds_no_text_input() {
         frame.display_list.slots(),
         vec![PlatformViewSlot::PasteControl(PASTE_CONTROL)]
     );
+}
+
+fn moved_pane_holding_the_selection_views(values: &Values) -> View<Action> {
+    column((
+        column(())
+            .style(sized(200.0, 40.0))
+            .draw(fill_box)
+            .on_press(Action::HideInner),
+        column((
+            holder(true),
+            column(()).style(sized(100.0, 20.0)).draw(fill_box),
+        ))
+        .layer(LayerKind::Pane)
+        .group_numbers_from(values.inner_shown, |at_rest| GroupNumbers {
+            offset: Vector::new(if *at_rest { 0.0 } else { 30.0 }, 0.0),
+            ..GroupNumbers::NONE
+        }),
+    ))
+}
+
+#[test]
+fn a_moved_pane_holding_the_selection_views_hands_its_layer_on_so_no_content_number_changes() {
+    let mut app = started_app_on(
+        moved_pane_holding_the_selection_views,
+        iphone_like(true, PasteControl::Platform),
+    );
+
+    let before = app.draw_frame(frame_at(0));
+    app.handle_event(at(
+        10,
+        HostEventKind::Pointer(mouse(PointerPhase::Down, 5.0, 5.0)),
+    ));
+    let after = app.draw_frame(frame_at(20));
+
+    let place_of_slot = |frame: &Frame| match frame.display_list.slots().as_slice() {
+        [PlatformViewSlot::SelectionViews(place)] => place.rect.origin.x,
+        slots => panic!("expected the selection views' slot, found {slots:?}"),
+    };
+    assert_eq!((place_of_slot(&before), place_of_slot(&after)), (0.0, 30.0));
+    let covered: Vec<Rect> = (drawn_layers(&after).iter())
+        .map(|(_, layer)| layer.covered)
+        .collect();
+    assert_eq!(
+        covered,
+        [
+            rect(0.0, 0.0, 200.0, 40.0),
+            rect(0.0, 0.0, 0.0, 0.0),
+            rect(0.0, 60.0, 100.0, 20.0),
+        ],
+        "the root, the leaf's content and the box the pane hands its layer on to"
+    );
+    assert_eq!(drawn_layers(&after), drawn_layers(&before));
+}
+
+fn filled_box(width: f32, height: f32) -> View<Action> {
+    column(()).style(sized(width, height)).draw(fill_box)
+}
+
+fn first_frame(root: fn(&Values) -> View<Action>) -> Frame {
+    started_app_on(root, iphone_like(true, PasteControl::Platform)).draw_frame(frame_at(0))
+}
+
+fn offsets_and_covered_rects(frame: &Frame) -> Vec<(Vector, Rect)> {
+    (drawn_layers(frame).into_iter())
+        .map(|(offset, layer)| (offset, layer.covered))
+        .collect()
+}
+
+const NOTHING: Rect = rect(0.0, 0.0, 0.0, 0.0);
+
+fn pane_holding_the_selection_views_below_its_corner(_: &Values) -> View<Action> {
+    column((column((
+        column(()).style(sized(100.0, 30.0)),
+        column((holder(true), filled_box(100.0, 20.0))),
+    ))
+    .layer(LayerKind::Pane),))
+}
+
+#[test]
+fn a_layer_handed_on_covers_what_its_view_draws_where_its_parent_lies_away_from_the_pane_s_corner()
+{
+    let frame = first_frame(pane_holding_the_selection_views_below_its_corner);
+
+    assert_eq!(
+        offsets_and_covered_rects(&frame),
+        [
+            (Vector::new(0.0, 0.0), NOTHING),
+            (Vector::new(0.0, 0.0), NOTHING),
+            (Vector::new(0.0, 0.0), NOTHING),
+            (Vector::new(0.0, -30.0), rect(0.0, 90.0, 100.0, 20.0)),
+        ],
+        "the root, the view above that draws nothing, the leaf's content, and the box, from the pane's corner"
+    );
+    let pane = group(&root(&frame.display_list).items.items()[0]);
+    let below_the_corner = group(&pane.items.items()[1]);
+    let layer_of_box = group(&below_the_corner.items.items()[2]);
+    let filled = group(&layer_of_box.items.items()[0]);
+    assert_eq!(filled.offset, Vector::new(0.0, 90.0));
+}
+
+fn layer_beside_the_selection_views(_: &Values) -> View<Action> {
+    column((column((
+        holder(true),
+        column((filled_box(100.0, 20.0), filled_box(100.0, 20.0))).layer(LayerKind::LeafContent),
+    ))
+    .layer(LayerKind::Pane),))
+}
+
+#[test]
+fn a_layer_beside_the_selection_views_stays_one_layer() {
+    assert_eq!(
+        offsets_and_covered_rects(&first_frame(layer_beside_the_selection_views)),
+        [
+            (Vector::new(0.0, 0.0), NOTHING),
+            (Vector::new(0.0, 0.0), NOTHING),
+            (Vector::new(0.0, 60.0), rect(0.0, 0.0, 100.0, 40.0)),
+        ],
+        "the root, the leaf's content and the layer of both boxes"
+    );
+}
+
+fn layer_holding_the_selection_views_inside_a_pane(_: &Values) -> View<Action> {
+    column((column((
+        column(()).style(sized(100.0, 30.0)),
+        column((holder(true), filled_box(100.0, 20.0))).layer(LayerKind::Animation),
+    ))
+    .layer(LayerKind::Pane),))
+}
+
+#[test]
+fn a_layer_that_holds_the_selection_views_inside_a_pane_hands_the_pane_s_layer_on() {
+    assert_eq!(
+        offsets_and_covered_rects(&first_frame(
+            layer_holding_the_selection_views_inside_a_pane
+        )),
+        [
+            (Vector::new(0.0, 0.0), NOTHING),
+            (Vector::new(0.0, 0.0), NOTHING),
+            (Vector::new(0.0, 0.0), NOTHING),
+            (Vector::new(0.0, 0.0), rect(0.0, 60.0, 100.0, 20.0)),
+        ],
+        "the root, the view above that draws nothing, the leaf's content, and the box, from the inner layer's corner"
+    );
+}
+
+fn filled_pane_that_leaves_sight(values: &Values) -> View<Action> {
+    column((
+        filled_box(200.0, 300.0).on_press(Action::HideInner),
+        column((holder(true),))
+            .style(Style {
+                placing: Placing::At(Point::new(150.0, 0.0)),
+                ..sized(50.0, 100.0)
+            })
+            .draw(fill_box)
+            .layer(LayerKind::Pane)
+            .group_numbers_from(values.inner_shown, |in_sight| GroupNumbers {
+                offset: Vector::new(if *in_sight { 0.0 } else { 50.0 }, 0.0),
+                ..GroupNumbers::NONE
+            }),
+    ))
+}
+
+#[test]
+fn a_pane_that_draws_and_holds_the_selection_views_raises_the_root_s_content_number_as_it_leaves_sight()
+ {
+    let mut app = started_app_on(
+        filled_pane_that_leaves_sight,
+        iphone_like(true, PasteControl::Platform),
+    );
+
+    let in_sight = drawn_layers(&app.draw_frame(frame_at(0)))[0].1;
+    app.handle_event(at(
+        10,
+        HostEventKind::Pointer(mouse(PointerPhase::Down, 5.0, 200.0)),
+    ));
+    let gone = drawn_layers(&app.draw_frame(frame_at(20)))[0].1;
+    let still_gone = drawn_layers(&app.draw_frame(frame_at(30)))[0].1;
+
+    assert_eq!(gone.covered, in_sight.covered);
+    assert!(gone.content_number > in_sight.content_number);
+    assert_eq!(still_gone, gone);
 }
 
 fn drawn_with_its_branch_left_out() -> KitApp<Model, Values, Action> {

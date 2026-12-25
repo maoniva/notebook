@@ -83,3 +83,17 @@ fn a_rectangle_moved_by_a_vector_keeps_its_size() {
         rect(0.0, 286.5, 358.0, 50.0)
     );
 }
+
+#[test]
+fn the_part_of_a_rectangle_inside_a_region_is_empty_at_the_region_s_corner_when_they_share_none() {
+    let region = rect(20.0, 30.0, 40.0, 50.0);
+
+    assert_eq!(
+        rect(0.0, 0.0, 30.0, 40.0).part_inside(region),
+        rect(20.0, 30.0, 10.0, 10.0)
+    );
+    assert_eq!(
+        rect(0.0, 0.0, 20.0, 40.0).part_inside(region),
+        rect(20.0, 30.0, 0.0, 0.0)
+    );
+}

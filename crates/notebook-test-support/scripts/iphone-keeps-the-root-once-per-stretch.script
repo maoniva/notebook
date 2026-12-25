@@ -3,15 +3,18 @@
 # over it. A frame with nothing new draws neither again, and a typed letter only the notebook view under them. The
 # toolbar comes over the selection, so its layers lie in the second stretch and its row of controls stays good as they
 # come and go; while the toolbar only grows in or shrinks away, neither stretch of the root is drawn again.
+# The fade under the covered top is what the root draws over the selection. The strip's bottom fade lies there too, but
+# in a layer of its own, which the notebook view's pane hands on, so none of these frames but the first draws it.
 note
   body "Lunch with Sam on March 14 at noon."
 host ios
 app area 390 by 844
 launched at 2026-11-19 09:00:00
 
+covered insets 50 0 34 0
 refresh
 expect surfaces 2
-expect kept images drawn again "notebook" piece 0, "notebook view" piece 0, "root, stretch 2" piece 0
+expect kept images drawn again "notebook" piece 0, "notebook view" piece 0, "strip bottom fade" piece 0, "root, stretch 2" piece 3
 force frame
 expect surfaces 2
 expect no kept image drawn again
@@ -24,7 +27,7 @@ platform selects 0 to 5
 platform asks for edit menu
 refresh
 expect frame
-expect kept images drawn again "notebook" piece 0, "root, stretch 2" piece 0, "toolbar animation" piece 0, "scrolled content" piece 0
+expect kept images drawn again "notebook" piece 0, "toolbar animation" piece 0, "scrolled content" piece 0, "root, stretch 2" piece 4
 clipboard answers
 refresh
 expect surfaces 2
@@ -36,7 +39,7 @@ expect no kept image drawn again
 wait 300 ms
 refresh
 expect frame
-expect kept images drawn again "notebook" piece 0, "root, stretch 2" piece 0, "root, stretch 2" piece 1
+expect kept images drawn again "notebook" piece 0, "root, stretch 2" piece 3, "root, stretch 2" piece 4
 force frame
 expect surfaces 2
 expect no kept image drawn again
@@ -44,7 +47,7 @@ expect no kept image drawn again
 platform selects 0 to 8
 refresh
 expect frame
-expect kept images drawn again "notebook" piece 0, "root, stretch 2" piece 0, "toolbar animation" piece 0
+expect kept images drawn again "notebook" piece 0, "toolbar animation" piece 0, "root, stretch 2" piece 4
 wait 60 ms
 refresh
 expect frame
@@ -52,4 +55,4 @@ expect no kept image drawn again
 wait 300 ms
 refresh
 expect frame
-expect kept images drawn again "notebook" piece 0, "root, stretch 2" piece 0
+expect kept images drawn again "notebook" piece 0, "root, stretch 2" piece 3

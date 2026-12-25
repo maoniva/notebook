@@ -46,6 +46,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             in_layer: origin,
             layer_drawn: origin,
             shown: Rect::new(origin, area),
+            drawn: Rect::new(origin, area),
             in_sight: Rect::new(origin, area),
             scale,
             host_state: self.host_state.clone(),

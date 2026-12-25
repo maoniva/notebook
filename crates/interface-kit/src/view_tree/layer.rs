@@ -4,6 +4,7 @@ use drawing::{
     DisplayItem, DisplayList, HASH_OF_NO_STEPS, Layer, hash_after_index, hash_after_row,
 };
 use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
+use host_contract::AppArea;
 
 use crate::view_tree::leaf::LeafIdentity;
 
@@ -143,14 +144,72 @@ pub fn row_path(parent_path: u64, key: u64) -> u64 {
 }
 
 /// What every view's group is drawn with in one frame: the device pixels' scale, the stamp of its last change, the
-/// part of the app area that shows, which a scroll view narrows to its own rectangle for its content, and the address
-/// of the leaf whose view the slot of the platform's selection views follows, on a host that draws the selection.
-#[derive(Clone, Copy)]
+/// part of the app area that shows, which a scroll view narrows to its own rectangle for its content, the area whose
+/// views draw, which is that part widened to the whole of each pane around them that shows in it, and the address of
+/// the leaf whose view the slot of the platform's selection views follows, on a host that draws the selection. A pane
+/// that holds that slot can be no layer group, so its layer is handed on to the views inside it that do not hold the
+/// slot.
+#[derive(Clone, Copy, PartialEq)]
 pub struct FrameDrawing {
     pub scale: f32,
     pub scale_stamp: u64,
     pub shown_area: Rect,
+    pub drawn_area: Rect,
     pub selection_views_leaf: Option<LeafIdentity>,
+    pub hands_layer_on: bool,
+}
+
+impl FrameDrawing {
+    /// What the root's group is drawn with in the app area `area`, whose scale last changed at `scale_stamp`, with no
+    /// slot for the platform's selection views. On a host that draws the selection the caller names the leaf they
+    /// follow.
+    pub const fn over_app_area(area: AppArea, scale_stamp: u64) -> Self {
+        let whole = Rect::new(Point::new(0.0, 0.0), area.size);
+        Self {
+            scale: area.scale.0,
+            scale_stamp,
+            shown_area: whole,
+            drawn_area: whole,
+            selection_views_leaf: None,
+            hands_layer_on: false,
+        }
+    }
+
+    /// What the views inside a pane at `pane` are drawn with, but for whether its layer is handed on to them.
+    pub fn inside_pane(&self, pane: Rect) -> Self {
+        Self {
+            drawn_area: drawn_area_inside_pane(self.drawn_area, pane),
+            ..*self
+        }
+    }
+
+    /// What the views inside a layer group are drawn with: no layer goes to them.
+    pub const fn inside_layer_group(&self) -> Self {
+        Self {
+            hands_layer_on: false,
+            ..*self
+        }
+    }
+
+    /// What the views inside a view at `clip` that clips them are drawn with.
+    pub fn inside_clip(&self, clip: Rect) -> Self {
+        Self {
+            shown_area: self.shown_area.part_inside(clip),
+            drawn_area: self.drawn_area.part_inside(clip),
+            ..*self
+        }
+    }
+}
+
+/// The area whose views draw inside a pane at `pane`, where `drawn_area` is the one around it: while any of the pane is
+/// in that area, the smallest rectangle that holds both, so that a pane that slides draws nothing again as more of it
+/// shows.
+pub fn drawn_area_inside_pane(drawn_area: Rect, pane: Rect) -> Rect {
+    if pane.overlap(drawn_area).is_some() {
+        drawn_area.union(pane)
+    } else {
+        drawn_area
+    }
 }
 
 /// What some views drawn as part of one layer add up to: the newest stamp they read, and what their items cover, in the

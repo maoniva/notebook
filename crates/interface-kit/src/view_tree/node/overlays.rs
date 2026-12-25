@@ -426,6 +426,7 @@ impl<A: Clone + 'static> Node<A> {
         place.in_layer = origin;
         place.layer_drawn = origin;
         place.shown = Rect::new(origin, area);
+        place.drawn = place.shown;
         place.in_sight = place.shown;
         self.read_layout(layouts, &place);
     }

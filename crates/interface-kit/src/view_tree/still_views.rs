@@ -82,12 +82,9 @@ impl<A: Clone + 'static> StillViews<A> {
     /// Draws the views over `display_list`.
     pub fn draw(&mut self, display_list: &mut DisplayList) {
         self.lay_out();
-        let group = self.tree.root_group(&FrameDrawing {
-            scale: self.area.scale.0,
-            scale_stamp: 0,
-            shown_area: Rect::new(Point::new(0.0, 0.0), self.area.size),
-            selection_views_leaf: None,
-        });
+        let group = self
+            .tree
+            .root_group(&FrameDrawing::over_app_area(self.area, 0));
         display_list.push(DisplayItem::Group(group));
     }
 
@@ -104,6 +101,7 @@ impl<A: Clone + 'static> StillViews<A> {
                 in_layer: origin,
                 layer_drawn: origin,
                 shown: Rect::new(origin, self.area.size),
+                drawn: Rect::new(origin, self.area.size),
                 in_sight: Rect::new(origin, self.area.size),
                 scale: self.area.scale.0,
                 host_state: HostStateSeen::default(),

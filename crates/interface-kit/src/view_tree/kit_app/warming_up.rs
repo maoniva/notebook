@@ -1,5 +1,4 @@
 use drawing::{DisplayItem, DisplayList};
-use geometry::{Point, Rect};
 use host_contract::{HostTime, PasteControl};
 use reactive_values::{Readable, check_derived_values};
 
@@ -30,13 +29,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let (time, kept) = set_up(self.model())?;
         let frame_time = self.frame.time.get();
         self.stamp_and_lay_out_at(time);
-        let origin = Point::new(0.0, 0.0);
-        let frame = FrameDrawing {
-            scale: area.scale.0,
-            scale_stamp: self.frame.device_scale.changed_at(),
-            shown_area: Rect::new(origin, area.size),
-            selection_views_leaf: None,
-        };
+        let frame = FrameDrawing::over_app_area(area, self.frame.device_scale.changed_at());
         let root_group = self.root_group_with_overlays(&frame, PasteControl::Drawn);
         let mut display_list = DisplayList::new();
         display_list.push(DisplayItem::Group(root_group));
