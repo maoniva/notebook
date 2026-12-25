@@ -1,6 +1,7 @@
 #!/bin/bash
 # Taps misspelled words of an opened note in the app, one tap from a caret elsewhere and then a second, with the text
-# view refusing the actions named after the library, and asks UITextChecker the questions of ios-checker.m. Used as underlines.sh is: taps.sh <bundle> <library> [refused action,...]
+# view refusing the actions named after the library, and asks UITextChecker the questions of ios-checker.m.
+# Used as underlines.sh is: taps.sh <bundle> <library> [refused action,...]
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 scenarios="$here/../../../tools/ios-scenarios"
