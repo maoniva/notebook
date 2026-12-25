@@ -899,8 +899,8 @@ its platform gives that moment:
   haptic that comes too late to match the gesture is no use, so the app never tries one again.
 - A simulator plays none. How a haptic feels is checked on a device.
 
-Spell checking, which `docs/not-yet.md` already lists, will be a service of the same shape. So will opening a link
-and the primary selection on Linux, each a row.
+Spell checking will be services of the same shape, which `docs/design/spelling.md` settles. So will opening a link
+and the primary selection on Linux, each a row in `docs/not-yet.md`.
 
 ### Requests that are not services
 
