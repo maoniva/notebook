@@ -652,7 +652,8 @@ what it depends on:
   which keeps the selection. `ReleasePress`, which `PointerSelecting` gives when a press is released, shows the
   toolbar when the selection holds characters. A mouse move with no button held is not an action yet, so the shell
   applies `ShowToolbar` for it while a selection holds characters and is not the one Escape last hid the toolbar
-  over, which the shell keeps; a toolbar hidden any other way shows again on the next mouse move. Escape puts a dragged list item back when there is one, and otherwise applies `Cancel`,
+  over, which the shell keeps, but for a move after a remote change ended a drag (`docs/design/toolbar.md`, "When it
+  shows with a mouse"); a toolbar hidden any other way shows again on the next mouse move. Escape puts a dragged list item back when there is one, and otherwise applies `Cancel`,
   which hides the toolbar.
 - **The shell's follow-ups.** The caret's blink restarts and a frame is asked for whenever an action asks
   `TellTextInput`, and only then, so that a move that leaves the caret where it was restarts the blink as before. The

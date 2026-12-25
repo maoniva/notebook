@@ -1,6 +1,6 @@
 # On an iPad with a mouse the app runs a drag from the note date itself, though the platform runs one over the text. Such
-# a drag on B ends when a remote change moves its note's first block down. The selection
-# stays as the drag left it, and the toolbar waits for the primary button to be released, whatever another button does.
+# a drag on B ends when a remote change moves its note's first block down. The selection stays as the drag left it,
+# and the toolbar waits for the primary button to be released, whatever another button does.
 devices A B
 note written 2026-12-01
   body "Milk"

@@ -511,7 +511,8 @@ pointer with every view inside them, such as a sidebar's edge, and a leave reach
 it, or the mouse leaves the window or is cancelled (#579); a move no hold takes counts, so the moves after a press
 nothing holds hover too, as with the middle button held or after a primary press the leaf did not use, since the kit
 knows a button only through what holds its press (#582). So the notebook view's leaf, or `scroll around the notebook
-view` in the band, shapes the pointer, shows the toolbar for the move and shows the list marker's grab, and where the
+view` in the band, shapes the pointer, shows the toolbar for the move, by the rule in `docs/design/toolbar.md`, "When it
+shows with a mouse", and shows the list marker's grab, and where the
 notebook view lies under a sidebar's edge at the root it shows the edge's resize shape and holds the toolbar back. While
 a leaf holds any pointer, or a view or a row holds the mouse's press, no such move reaches a leaf, nor a leave, and the
 hover stays as it was, so a mouse moved over the notebook view or a desktop sidebar during a finger's hold of the

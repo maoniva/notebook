@@ -25,5 +25,3 @@ move pointer to 700 300
 move pointer to 702 300
 refresh
 expect toolbar at 181 302 326 by 36
-wait 1000 ms
-refresh

@@ -185,8 +185,8 @@ The owner's rule (spec #87, ticket #99):
   the selection keeps a shown toolbar where it is.
 - A move that drags the selection shows none. When a remote change ends a drag from a note date
   (`docs/design/settings.md`, "The note date in a selection"), the moves after it show none either, on every host,
-  until the primary button is released or pressed again, the pointer is cancelled, or a key, the menu bar or the
-  platform's text input changes the selection. The last covers a release an open menu or dialog took, which the shell
+  until the primary button is released or pressed again, the pointer is cancelled, or anything but a remote
+  change changes the selection. The last covers a release an open menu or dialog took, which the shell
   never hears.
 - It hides on typing, on keys that move the caret, on scrolling and on Escape, which keeps the selection. Once Escape
   hid it over a selection, moving the mouse does not show it again until the selection changes; hidden any other

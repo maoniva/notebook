@@ -51,5 +51,3 @@ on B: expect no toolbar
 on B: move pointer to 700 300
 on B: refresh
 on B: expect toolbar at 383 240 326 by 36
-on B: wait 1000 ms
-on B: refresh
