@@ -1,0 +1,27 @@
+# An edit undone before the answer comes leaves the text that was asked about, so the answer holds and the text is not
+# asked about again.
+
+note
+  body "recieve"
+  body "Next"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+spell checker holds answers
+refresh
+expect spelling asked about "recieve" "Next"
+window gains focus
+press key up
+press key end
+type "d"
+expect note 1 blocks body "recieved", body "Next"
+press keys for undo
+expect note 1 blocks body "recieve", body "Next"
+press key down
+spell checker answers
+refresh
+expect misspelled words underlined "recieve" at 128,272.33 width 54.67
+wait 400 ms
+refresh
+expect spelling asked about none

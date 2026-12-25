@@ -32,19 +32,5 @@ spell checker answers
 refresh
 expect misspelled words underlined "recieve" at 137.35,272.33 width 54.67
 
-# An edit undone before the answer comes leaves the text it was asked about, so the answer holds.
-press key up
-press key end
-type " it"
-wait 300 ms
-refresh
-expect spelling asked about "I recieve it"
-type "s"
-press keys for undo
-press key down
-expect note 1 blocks body "I recieve", body "Next"
-spell checker answers
-refresh
-
 wait 400 ms
 refresh
