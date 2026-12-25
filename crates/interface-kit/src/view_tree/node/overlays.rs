@@ -432,16 +432,22 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     /// Adds this overlay's group over everything in the root's: a layer of its own, or part of the root's layer when it
-    /// holds a platform view slot.
-    pub fn push_overlay_group(&mut self, frame: &FrameDrawing, root_group: &mut Group) {
+    /// holds a platform view slot or its kind is off, whose content so far is `in_root_s_layer`.
+    pub fn push_overlay_group(
+        &mut self,
+        frame: &FrameDrawing,
+        root_group: &mut Group,
+        in_root_s_layer: &mut LayerContent,
+    ) {
         let origin = Point::new(0.0, 0.0);
         let mut content = LayerContent::new(origin);
         let group = self.group(frame, origin, &mut content);
         if group.layer.is_none()
             && let Some(root) = root_group.layer
         {
-            (self.layering).note_drawn_in_root_s_layer(&mut content, root.covered);
-            root_group.layer = Some(root_layer_with_overlay(root, self.path, &content));
+            in_root_s_layer.take_in_layer(&content, origin);
+            (self.layering).note_drawn_in_root_s_layer(in_root_s_layer);
+            root_group.layer = Some(root_layer_with_overlay(root, self.path, in_root_s_layer));
         }
         root_group.items.push(DisplayItem::Group(group));
     }

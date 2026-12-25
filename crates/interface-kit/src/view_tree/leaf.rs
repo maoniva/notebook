@@ -72,7 +72,7 @@ pub struct DrawnContent {
     pub covered: Rect,
     /// A number that is another once anything the leaf drew under it, inside any rectangle it covered, would be drawn
     /// otherwise. It stays while only the rectangle changes, and need not grow.
-    pub content_number: u64,
+    pub content_identity: u64,
 }
 
 /// A view with logic of its own, which measures, draws and describes itself and takes keys and scrolls.
@@ -89,7 +89,7 @@ pub trait Leaf<A>: 'static {
     /// Draws the leaf into `display_list`, in its own coordinates.
     fn draw(&self, context: &DrawContext, display_list: &mut DisplayList);
 
-    /// What the drawing [`Leaf::draw`] just made covers and when its content last changed, for a leaf that draws part of
+    /// What the drawing [`Leaf::draw`] just made covers and which content it is of, for a leaf that draws part of
     /// a content longer than its view, so that its layer keeps its content number while the leaf draws more of the same
     /// content. Its reads are tracked with the drawing's. `None`, for every other leaf, has the leaf cover its view's
     /// rectangle, and every change of a value its drawing read change its content.

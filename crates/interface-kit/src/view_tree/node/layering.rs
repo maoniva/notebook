@@ -3,7 +3,7 @@ mod last_drawn;
 mod leaf_content;
 
 use drawing::{ClippedPlace, DisplayItem, DisplayList, Group, Layer, PlatformViewSlot};
-use geometry::{Point, Rect, Size, Vector};
+use geometry::{Point, Rect, Vector};
 use reactive_values::{Derived, GatheredReads, Readable, revision};
 
 use crate::view_tree::layer::{
@@ -160,11 +160,9 @@ impl NodeLayering {
         LastDrawnLayer::note(&mut self.last_drawn, own);
     }
 
-    /// Notes that what an overlay drew, `drawn`, is part of the root's layer, which covers `root_covered` without it.
-    pub fn note_drawn_in_root_s_layer(&mut self, drawn: &mut LayerContent, root_covered: Rect) {
-        if root_covered.size != Size::default() {
-            drawn.cover(root_covered);
-        }
+    /// Notes that the root's layer holds `drawn` once this overlay is drawn in it: what the root draws, the overlays
+    /// below and this one.
+    pub fn note_drawn_in_root_s_layer(&mut self, drawn: &mut LayerContent) {
         LastDrawnLayer::note(&mut self.last_drawn_in_root_s_layer, drawn);
     }
 
@@ -221,7 +219,7 @@ impl NodeLayering {
             self.drew_in_own_rect = draws;
             content
                 .cover_changes
-                .push(CoverChange::came_or_went(own_rect));
+                .push(CoverChange::came_or_went(own_rect, draws));
         }
     }
 
@@ -334,6 +332,9 @@ impl<A: Clone + 'static> Node<A> {
             content.take_in_layer(&own, place_in_layer);
             return group;
         }
+        if self.layering.kind == Some(LayerKind::Root) {
+            content.take_in_layer(&own, place_in_layer);
+        }
         group.layered(self.layer_of(&own))
     }
 
@@ -420,10 +421,9 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    /// The root's group.
-    pub fn root_group(&mut self, frame: &FrameDrawing) -> Group {
-        let origin = Point::new(0.0, 0.0);
-        self.group(frame, origin, &mut LayerContent::new(origin))
+    /// The root's group, whose content is added to `content`, for the overlays drawn in the root's layer.
+    pub fn root_group(&mut self, frame: &FrameDrawing, content: &mut LayerContent) -> Group {
+        self.group(frame, Point::new(0.0, 0.0), content)
     }
 
     fn group_in_content(&mut self, frame: &FrameDrawing, content: &mut LayerContent) -> Group {

@@ -5,7 +5,7 @@ use reactive_values::{Reactive, ScopeOwner, scope};
 use taffy::TaffyTree;
 
 use crate::animation::with_frame_time;
-use crate::view_tree::layer::{FrameDrawing, LayersOff, ROOT_PATH};
+use crate::view_tree::layer::{FrameDrawing, LayerContent, LayersOff, ROOT_PATH};
 use crate::view_tree::leaf::FrameValues;
 use crate::view_tree::node::{HostStateSeen, Layouts, Mounting, Node, ParentPlace, compute_layout};
 use crate::view_tree::style::{Length, Style};
@@ -82,9 +82,10 @@ impl<A: Clone + 'static> StillViews<A> {
     /// Draws the views over `display_list`.
     pub fn draw(&mut self, display_list: &mut DisplayList) {
         self.lay_out();
-        let group = self
-            .tree
-            .root_group(&FrameDrawing::over_app_area(self.area, 0));
+        let group = self.tree.root_group(
+            &FrameDrawing::over_app_area(self.area, 0),
+            &mut LayerContent::new(Point::new(0.0, 0.0)),
+        );
         display_list.push(DisplayItem::Group(group));
     }
 

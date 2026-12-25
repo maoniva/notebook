@@ -12,6 +12,7 @@ use crate::page_parts::{PAGE_BUTTON_STYLE, placed_at};
 
 const ROW_HEIGHT: f32 = 100.0;
 const ROWS: u16 = 20;
+const MOST_ROWS_SCROLLED: u16 = 2;
 const ROWS_DRAWN_PAST_THE_VIEW: u16 = 3;
 
 const FILLS_THE_PAGE: Style = Style {
@@ -23,7 +24,7 @@ const FILLS_THE_PAGE: Style = Style {
 /// A button of the leaf page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LeafPageButton {
-    /// Scrolls the leaf down by one of its rows.
+    /// Scrolls the leaf down by one of its rows, up to two from its top.
     Down,
     /// Scrolls the leaf back up by one of its rows.
     Up,
@@ -41,7 +42,7 @@ impl LeafPageModel {
     pub fn apply(mut self, pressed: LeafPageButton) -> Self {
         match pressed {
             LeafPageButton::Down => {
-                self.rows_scrolled = (self.rows_scrolled + 1).min(ROWS - 1);
+                self.rows_scrolled = (self.rows_scrolled + 1).min(MOST_ROWS_SCROLLED);
             }
             LeafPageButton::Up => {
                 self.rows_scrolled = self.rows_scrolled.saturating_sub(1);
@@ -121,7 +122,7 @@ impl Leaf<ControlsAction> for LongLeaf {
     fn drawn_content(&self, context: &DrawContext) -> Option<DrawnContent> {
         Some(DrawnContent {
             covered: rect_of_rows(&self.rows_drawn(context), context.size().width),
-            content_number: u64::from(self.values.second_row_shaded.get()),
+            content_identity: u64::from(self.values.second_row_shaded.get()),
         })
     }
 }

@@ -233,7 +233,9 @@ counts instructions. `docs/design/scripts.md`, "The layer checks", says how; `no
 - **The content number.** When a layer group has the key and the content number it had in the frame before, its items
   from each frame are drawn straight through and must not differ at all inside both covered rectangles. The inner
   layers are left out of the items, since each is checked by its own number. The kit's own check compares the items of
-  each view instead, so it names the view and not only the layer, but cannot see a view that comes into sight.
+  each view instead, so it names the view and not only the layer, but cannot see a view that comes into sight. Of a leaf
+  that says what it drew, once its drawing ran again, it compares what the leaf says and not its own items, which this
+  check alone then holds to the number (`docs/design/components.md`, "The checks on the test host").
 
 That composing itself is checked was shown by hand (#313): with the place of each composed image off by one device
 pixel in `frame_layers/compositor.rs`, 884 of 891 scripts failed, naming the frame and the layer group.

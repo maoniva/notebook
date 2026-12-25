@@ -36,8 +36,8 @@ impl LastLeafContent {
         self.covered.is_some()
     }
 
-    /// Adds the leaf's content to that of the layer it lies in `from_layer_s_corner`, covering what it said if it
-    /// `draws` in this frame.
+    /// Adds what the leaf said to `content`, its layer's, where the leaf's corner lies `from_layer_s_corner`. It covers
+    /// nothing unless it `draws` in this frame.
     pub fn count_in(
         &mut self,
         content: &mut LayerContent,

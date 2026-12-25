@@ -43,8 +43,8 @@ impl<A: Clone + 'static> Node<A> {
     /// each view of a branch the frame left out, whatever its layer's content number. A view that
     /// came into sight or left it is not compared, nor is the place of one that neither draws nor clips. A leaf that
     /// says what it drew ([`crate::Leaf::drawn_content`]) may draw another part of its content under the same number, so
-    /// once its drawing ran again only what it says and what its view draws around it are compared, and the script
-    /// runner's check of the content number compares the pixels.
+    /// once its drawing ran again only its place, the content it says it drew and what its view draws around it are
+    /// compared, and the script runner's check of the content number compares the pixels.
     ///
     /// # Errors
     ///

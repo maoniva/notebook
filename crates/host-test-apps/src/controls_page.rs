@@ -43,8 +43,8 @@ pub enum ControlsPage {
     /// show and up to three past each end of them, and says what those cover. Over it are three buttons, 100 by 28,
     /// "Down" at 20 20, "Up" at 128 20 and "Shade" at 236 20, named `down button`, `up button` and `shade button`. The
     /// first two scroll the leaf by one row through its group's offset, and "Shade" fills the second row with the ink,
-    /// or with the paper again. The leaf's view moves with its group, so once a whole app area's height is scrolled the
-    /// leaf is out of sight and draws nothing.
+    /// or with the paper again. "Down" goes no further than two rows, since the leaf's view moves with its group and
+    /// draws nothing once it is out of sight.
     Leaf,
     /// The kit's views, with a spinner over a page that stands still: a button labelled "Spin", 100 by 28 at 20 20, named
     /// `spin button`, and a spinner 40 by 40 at 20 60, named `spinner`, which declares a layer and draws one dot. Each

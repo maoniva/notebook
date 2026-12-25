@@ -26,7 +26,7 @@ pub struct SaidLeafContent {
 impl SaidLeafContent {
     /// Whether what the view drew is, inside what it covered both times, what it drew when it said `other`.
     pub fn is_the_content_of(&self, other: &Self) -> bool {
-        self.drawn.content_number == other.drawn.content_number
+        self.drawn.content_identity == other.drawn.content_identity
             && self.around_the_leaf == other.around_the_leaf
     }
 }

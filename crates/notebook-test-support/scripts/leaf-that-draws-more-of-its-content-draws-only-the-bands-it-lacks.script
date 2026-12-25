@@ -1,7 +1,7 @@
 # On the leaf page, a leaf draws the rows of 100 that show and up to three past them, says what those cover, and scrolls
 # by its layer's offset. Each scroll by a row moves what it covers, and both bands that show lie inside what it covered
 # before and covers now, so neither is drawn again. The band ahead is, once more of it is covered. "Shade" changes the
-# second row, and the bands that show are drawn again, though what the leaf covers stays.
+# second row, which shows, and the bands that show are drawn again, though what the leaf covers stays.
 controls leaf
 host linux desktop
 app area 400 by 300
@@ -19,20 +19,22 @@ expect layer groups covering 20 20 316 by 28, 0 -100 400 by 700
 expect drawn again long leaf
 expect no kept image drawn again
 expect kept images drawn ahead "long leaf" piece 0 band 2
+move pointer to 286 34
+refresh
+click at 286 34
+refresh
+expect layer groups covering 20 20 316 by 28, 0 -100 400 by 700
+expect drawn again long leaf
+expect kept images drawn again "long leaf" piece 0 band 0, "long leaf" piece 0 band 1
+expect no kept image drawn ahead
+move pointer to 70 34
+refresh
 click at 70 34
 refresh
 expect layer groups covering 20 20 316 by 28, 0 -200 400 by 800
 expect drawn again long leaf
 expect no kept image drawn again
 expect kept images drawn ahead "long leaf" piece 0 band 2
-move pointer to 286 34
-refresh
-click at 286 34
-refresh
-expect layer groups covering 20 20 316 by 28, 0 -200 400 by 800
-expect drawn again long leaf
-expect kept images drawn again "long leaf" piece 0 band 0, "long leaf" piece 0 band 1
-expect no kept image drawn ahead
 move pointer to 178 34
 refresh
 click at 178 34

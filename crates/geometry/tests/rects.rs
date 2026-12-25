@@ -97,3 +97,18 @@ fn the_part_of_a_rectangle_inside_a_region_is_empty_at_the_region_s_corner_when_
         rect(20.0, 30.0, 0.0, 0.0)
     );
 }
+
+#[test]
+fn parts_cut_by_one_edge_between_pixels_are_equal_by_their_edges() {
+    let area = rect(0.0, 0.1, 10.0, 0.7);
+    let taller = rect(0.0, 0.1, 10.0, 90.0);
+
+    let shared = area.edges().overlap(taller.edges());
+
+    assert_eq!(shared, Some(area.edges()));
+    assert_eq!(taller.edges().overlap(area.edges()), shared);
+    assert_eq!(
+        area.edges().overlap(rect(10.0, 0.1, 5.0, 0.7).edges()),
+        None
+    );
+}

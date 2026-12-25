@@ -1,7 +1,7 @@
 use std::cell::Cell;
 
 use drawing::{Colour, DisplayItem, DisplayList, Layer};
-use geometry::{Point, Rect, Size, Vector};
+use geometry::{Point, Rect, Size, Vector, pixels_from_whole_usize};
 use host_contract::{App, Frame, HostEvent, HostEventKind, PointerPhase};
 use interface_kit::{
     DrawContext, DrawnContent, GroupNumbers, KitApp, KitParts, LayerKind, LayersOff, Leaf, Placing,
@@ -17,7 +17,7 @@ struct Model {
     drawn_from: f32,
     shade: u8,
     look_shade: u8,
-    offset: f32,
+    leaf_offset: f32,
     shown: bool,
 }
 
@@ -25,7 +25,7 @@ const START: Model = Model {
     drawn_from: 0.0,
     shade: 100,
     look_shade: 0,
-    offset: 0.0,
+    leaf_offset: 0.0,
     shown: true,
 };
 
@@ -34,7 +34,7 @@ struct Values {
     drawn_from: Reactive<f32>,
     shade: Reactive<u8>,
     look_shade: Reactive<u8>,
-    offset: Reactive<f32>,
+    leaf_offset: Reactive<f32>,
     shown: Reactive<bool>,
 }
 
@@ -43,7 +43,7 @@ fn make_values(model: &Model) -> Values {
         drawn_from: Reactive::new("drawn from", model.drawn_from),
         shade: Reactive::new("shade", model.shade),
         look_shade: Reactive::new("look shade", model.look_shade),
-        offset: Reactive::new("offset", model.offset),
+        leaf_offset: Reactive::new("leaf offset", model.leaf_offset),
         shown: Reactive::new("shown", model.shown),
     }
 }
@@ -52,11 +52,11 @@ fn stamp_values(model: &Model, values: &Values) {
     values.drawn_from.set(model.drawn_from);
     values.shade.set(model.shade);
     values.look_shade.set(model.look_shade);
-    values.offset.set(model.offset);
+    values.leaf_offset.set(model.leaf_offset);
     values.shown.set(model.shown);
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Change {
     DrawFurtherDown,
     Shade,
@@ -80,21 +80,23 @@ const fn apply(mut model: Model, change: Change) -> Model {
         Change::DrawFurtherDown => model.drawn_from += 100.0,
         Change::Shade => model.shade += 1,
         Change::ShadeTheLook => model.look_shade += 1,
-        Change::MoveOutOfSight => model.offset = 500.0,
-        Change::MoveBack => model.offset = 0.0,
+        Change::MoveOutOfSight => model.leaf_offset = 500.0,
+        Change::MoveBack => model.leaf_offset = 0.0,
         Change::Toggle => model.shown = !model.shown,
     }
     model
+}
+
+fn x_of(change: Change) -> f32 {
+    let place = CHANGES.iter().position(|other| *other == change);
+    pixels_from_whole_usize(place.expect("every change is in the list"))
 }
 
 fn change_at_a_press(_: &Model, event: &HostEvent) -> Option<Change> {
     let HostEventKind::Pointer(pointer) = &event.kind else {
         return None;
     };
-    CHANGES
-        .into_iter()
-        .zip([0.5, 1.5, 2.5, 3.5, 4.5, 5.5])
-        .find_map(|(change, end)| (pointer.position.x < end).then_some(change))
+    (CHANGES.into_iter()).find(|change| pointer.position.x < x_of(*change) + 0.5)
 }
 
 struct DrivenApp {
@@ -129,17 +131,9 @@ impl DrivenApp {
 
     fn frame_after(&mut self, change: Change) -> Frame {
         self.millis += 10;
-        let x = match change {
-            Change::DrawFurtherDown => 0.0,
-            Change::Shade => 1.0,
-            Change::ShadeTheLook => 2.0,
-            Change::MoveOutOfSight => 3.0,
-            Change::MoveBack => 4.0,
-            Change::Toggle => 5.0,
-        };
         self.kit.handle_event(at(
             self.millis,
-            HostEventKind::Pointer(mouse(PointerPhase::Down, x, 99.0)),
+            HostEventKind::Pointer(mouse(PointerPhase::Down, x_of(change), 99.0)),
         ));
         self.frame()
     }
@@ -193,7 +187,7 @@ impl Leaf<Change> for LongLeaf {
     fn drawn_content(&self, _: &DrawContext) -> Option<DrawnContent> {
         (self.says == Says::ItsDrawnContent).then(|| DrawnContent {
             covered: self.covered(),
-            content_number: u64::from(u8::MAX - self.shade.get()),
+            content_identity: u64::from(u8::MAX - self.shade.get()),
         })
     }
 }
@@ -211,7 +205,7 @@ fn long_leaf_in_its_layer(values: &Values, says: Says) -> View<Change> {
             (*shade > 0).then_some(Colour::opaque(0, *shade, 0))
         })
         .layer(LayerKind::LeafContent)
-        .group_numbers_from(values.offset, |offset| GroupNumbers {
+        .group_numbers_from(values.leaf_offset, |offset| GroupNumbers {
             offset: Vector::new(*offset, 0.0),
             ..GroupNumbers::NONE
         })
@@ -458,27 +452,79 @@ fn long_leaf_in_an_overlay_over_a_tall_card(values: &Values) -> View<Change> {
     )
 }
 
-#[test]
-fn a_leaf_in_an_overlay_that_is_off_too_raises_the_root_s_number_as_it_covers_another_part() {
-    let mut app = DrivenApp::showing(
-        long_leaf_in_an_overlay_over_a_tall_card,
-        LayersOff::of(&[LayerKind::LeafContent, LayerKind::Overlay]),
-    );
-    let numbers = [
+fn numbers_of_the_one_layer(app: &mut DrivenApp, change: Change) -> [u64; 4] {
+    [
         app.frame(),
         app.frame(),
-        app.frame_after(Change::DrawFurtherDown),
+        app.frame_after(change),
         app.frame(),
     ]
     .map(|frame| {
         let layers = drawn_layers(&frame);
         assert_eq!(layers.len(), 1);
         layers[0].1.content_number
-    });
+    })
+}
 
+fn assert_only_the_change_gives_another_number(numbers: [u64; 4]) {
     assert_eq!(numbers[0], numbers[1]);
     assert_ne!(numbers[1], numbers[2]);
     assert_eq!(numbers[2], numbers[3]);
+}
+
+fn tall_box_over(page: View<Change>, values: &Values) -> View<Change> {
+    page.overlay(values.shown, "tall box over everything", (), |()| {
+        column((column(())
+            .style(placed_at_the_corner(sized(50.0, 450.0)))
+            .draw(fill_box),))
+    })
+}
+
+#[test]
+fn a_leaf_in_the_root_raises_its_number_where_an_overlay_drawn_in_its_layer_covers_more() {
+    let mut app = DrivenApp::showing(
+        |values| tall_box_over(long_leaf_page(values), values),
+        LayersOff::of(&[LayerKind::LeafContent, LayerKind::Overlay]),
+    );
+
+    assert_only_the_change_gives_another_number(numbers_of_the_one_layer(
+        &mut app,
+        Change::DrawFurtherDown,
+    ));
+}
+
+#[test]
+fn a_leaf_in_an_overlay_raises_the_root_s_number_where_an_overlay_above_it_covers_more() {
+    let mut app = DrivenApp::showing(
+        |values| {
+            let below = column(()).overlay(
+                values.shown,
+                "long leaf over everything",
+                *values,
+                |values| long_leaf_page(&values),
+            );
+            tall_box_over(below, values)
+        },
+        LayersOff::of(&[LayerKind::LeafContent, LayerKind::Overlay]),
+    );
+
+    assert_only_the_change_gives_another_number(numbers_of_the_one_layer(
+        &mut app,
+        Change::DrawFurtherDown,
+    ));
+}
+
+#[test]
+fn a_leaf_in_an_overlay_that_is_off_too_raises_the_root_s_number_as_it_covers_another_part() {
+    let mut app = DrivenApp::showing(
+        long_leaf_in_an_overlay_over_a_tall_card,
+        LayersOff::of(&[LayerKind::LeafContent, LayerKind::Overlay]),
+    );
+
+    assert_only_the_change_gives_another_number(numbers_of_the_one_layer(
+        &mut app,
+        Change::DrawFurtherDown,
+    ));
 }
 
 #[test]
@@ -513,4 +559,43 @@ fn a_size_a_leaf_is_laid_out_at_raises_its_number() {
     let taller = leaf_s_layer(&app.frame_after(Change::DrawFurtherDown));
 
     assert!(taller.content_number > before.content_number);
+}
+
+#[test]
+fn a_change_of_scale_raises_the_number_of_a_leaf_that_says_what_it_drew() {
+    let mut app = DrivenApp::showing(long_leaf_page, LayersOff::NONE);
+    let before = leaf_s_layer(&app.frame());
+    app.kit.handle_event(at(
+        app.millis,
+        HostEventKind::StateChanged(state(Size::new(100.0, 100.0), 2.0)),
+    ));
+    let after = leaf_s_layer(&app.frame());
+
+    assert!(after.content_number > before.content_number);
+}
+
+#[test]
+fn a_view_that_comes_or_goes_beside_a_leaf_that_says_what_it_drew_raises_their_layer_s_number() {
+    let mut app = DrivenApp::showing(
+        |values| {
+            column((
+                long_leaf_in_its_layer(values, Says::ItsDrawnContent),
+                shown_when(values.shown, "box shown", (), |()| {
+                    column(())
+                        .style(placed_at_the_corner(sized(20.0, 20.0)))
+                        .draw(fill_box)
+                }),
+            ))
+        },
+        LayersOff::of(&[LayerKind::LeafContent]),
+    );
+    let layers = [
+        app.frame(),
+        app.frame_after(Change::Toggle),
+        app.frame(),
+        app.frame_after(Change::Toggle),
+    ]
+    .map(|frame| drawn_layers(&frame)[0].1);
+
+    assert_eq!(raises(&layers), [true, false, true]);
 }

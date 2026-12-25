@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use drawing::{
     DisplayItem, DisplayList, HASH_OF_NO_STEPS, Layer, hash_after_index, hash_after_row,
 };
-use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
+use geometry::{Edges, Point, Rect, Scaling, Size, Turn, Vector};
 use host_contract::AppArea;
 
 use crate::view_tree::leaf::LeafIdentity;
@@ -233,11 +233,12 @@ pub struct CoverChange {
 }
 
 impl CoverChange {
-    /// A view at `rect` that drew nothing in the last frame and draws now, or the other way round.
-    pub const fn came_or_went(rect: Rect) -> Self {
+    /// The change of a view at `rect` that draws now and drew nothing in the last frame, or, if it does not `draw`, the
+    /// other way round.
+    pub fn came_or_went(rect: Rect, draws: bool) -> Self {
         Self {
-            before: None,
-            now: Some(rect),
+            before: (!draws).then_some(rect),
+            now: draws.then_some(rect),
         }
     }
 
@@ -250,39 +251,8 @@ impl CoverChange {
     }
 
     fn differs_inside(self, area: Edges) -> bool {
-        let inside = |rect: Option<Rect>| rect.and_then(|rect| Edges::of(rect).shared_with(area));
+        let inside = |rect: Option<Rect>| rect.and_then(|rect| rect.edges().overlap(area));
         inside(self.before) != inside(self.now)
-    }
-}
-
-/// A rectangle by its four edges, so that parts cut from it by the same edges are equal, which the sizes of a [`Rect`],
-/// each rounded, do not promise.
-#[derive(Clone, Copy, PartialEq)]
-pub struct Edges {
-    left: f32,
-    top: f32,
-    right: f32,
-    bottom: f32,
-}
-
-impl Edges {
-    fn of(rect: Rect) -> Self {
-        Self {
-            left: rect.origin.x,
-            top: rect.origin.y,
-            right: rect.origin.x + rect.size.width,
-            bottom: rect.origin.y + rect.size.height,
-        }
-    }
-
-    fn shared_with(self, other: Self) -> Option<Self> {
-        let shared = Self {
-            left: self.left.max(other.left),
-            top: self.top.max(other.top),
-            right: self.right.min(other.right),
-            bottom: self.bottom.min(other.bottom),
-        };
-        (shared.left < shared.right && shared.top < shared.bottom).then_some(shared)
     }
 }
 
@@ -343,7 +313,7 @@ impl LayerContent {
         }
         let covered_in_both = (self.totals.covered)
             .zip(covered_before)
-            .and_then(|(now, before)| Edges::of(now).shared_with(Edges::of(before)));
+            .and_then(|(now, before)| now.edges().overlap(before.edges()));
         covered_in_both.is_some_and(|covered| {
             (self.cover_changes.iter()).any(|change| change.differs_inside(covered))
         })
@@ -356,9 +326,10 @@ impl LayerContent {
     }
 }
 
-/// The root's layer with what an overlay at `overlay_path` draws in it, `drawn`, counted with what the root covers, where the overlay holds a platform view
-/// slot and so is no layer of its own. The content number is another for each overlay and for each stamp of its content,
-/// so that one that comes, goes or draws other items changes it.
+/// The root's layer with the overlay at `overlay_path` drawn in it, which holds a platform view slot, or whose kind is
+/// off, and so is no layer of its own. `drawn` is all that is drawn in the layer so far: what the root draws, the
+/// overlays below and this one. The content number is another for each overlay and for each stamp of that content, so
+/// that an overlay that comes, goes or draws other items changes it.
 pub fn root_layer_with_overlay(root: Layer, overlay_path: u64, drawn: &LayerContent) -> Layer {
     Layer {
         content_number: hash_after_row(
