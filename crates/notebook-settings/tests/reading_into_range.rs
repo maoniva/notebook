@@ -169,7 +169,7 @@ fn every_note_date_pattern_offered_reads() {
 
 #[test]
 fn a_setting_of_any_text_reads_every_text_as_stored_and_only_the_librarys() {
-    const PROMPT: Setting =
+    const TRANSCRIPTION_PROMPT: Setting =
         Setting::library_text_for_every_device("transcription_prompt", "Write what the page says.");
     for (stored, read) in [
         (text("Two\nlines, “quoted” "), "Two\nlines, “quoted” "),
@@ -197,7 +197,7 @@ fn a_setting_of_any_text_reads_every_text_as_stored_and_only_the_librarys() {
             &[],
         );
         assert_eq!(
-            settings.value_in_effect(Some(notebook(1)), &PROMPT),
+            settings.value_in_effect(Some(notebook(1)), &TRANSCRIPTION_PROMPT),
             text(read)
         );
     }

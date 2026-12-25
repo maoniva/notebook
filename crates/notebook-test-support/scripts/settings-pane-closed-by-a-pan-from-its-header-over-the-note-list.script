@@ -1,6 +1,8 @@
-# On the iPhone the note list's scroller lies behind the settings pane's sheet. A finger's pan that starts on the sheet's
-# header is the app's, as no scroller's pan begins there: it closes the pane and leaves the note list where it was. One
-# that starts on the foot, over the appearance preview, scrolls nothing and leaves the pane open.
+# On the iPhone the note list's scroller lies behind the settings pane's sheet. A finger's pan that starts on the
+# sheet's header is the app's, as no scroller's pan begins there: it closes the pane and leaves the note list where it
+# was. One that starts on the foot, over the appearance preview, scrolls nothing and leaves the pane open. A sideways
+# pan from either slides no sidebar under the pane, and once the pane has closed the same pan slides the notes
+# sidebar away.
 library small
 host ios
 app area 400 by 300
@@ -23,8 +25,25 @@ refresh
 expect dialog "Appearance" is focused
 expect scroller "note list" at 156 of 456
 
+finger pans 300 pixels left at 200 280
+wait 1000 ms
+refresh
+expect dialog "Appearance" is focused
+expect scroller region "note list" 0 0 400 300
+
+finger pans 300 pixels left at 200 26
+wait 1000 ms
+refresh
+expect dialog "Appearance" is focused
+expect scroller region "note list" 0 0 400 300
+
 finger pans 250 pixels down at 100 26
 wait 1000 ms
 refresh
 expect no dialog "Appearance"
 expect scroller "note list" at 156 of 456
+
+finger pans 300 pixels left at 200 280
+wait 1000 ms
+refresh
+expect no scroller "note list"

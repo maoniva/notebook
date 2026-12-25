@@ -1,4 +1,4 @@
-use geometry::{Point, Rect, Size};
+use geometry::{Insets, Point, Rect, Size};
 use host_contract::{
     App, HitKind, HostEvent, HostEventKind, HostState, NamedKey, PointerKind, PointerPhase,
     ScrollerMotion, ScrollerName, Scrolling,
@@ -86,10 +86,10 @@ fn question(_: NoProps) -> View<Action> {
     )
 }
 
-fn foot_with_a_slider(values: Values) -> View<Action> {
+fn amount_slider(name: &'static str, label: &'static str, values: Values) -> View<Action> {
     slider(
-        "foot amount",
-        "Foot Amount",
+        name,
+        label,
         values.amount,
         AMOUNTS,
         SliderEvents {
@@ -99,17 +99,15 @@ fn foot_with_a_slider(values: Values) -> View<Action> {
     )
 }
 
+fn foot_with_a_slider(values: Values) -> View<Action> {
+    column((amount_slider("foot amount", "Foot Amount", values),)).style(Style {
+        padding: Insets::new(20.0, 0.0, 0.0, 0.0),
+        ..Style::COLUMN
+    })
+}
+
 fn panel_with_a_slider(values: Values) -> View<Action> {
-    let slider = slider(
-        "amount",
-        "Amount",
-        values.amount,
-        AMOUNTS,
-        SliderEvents {
-            words: |amount| format!("{amount}"),
-            changed: |change: SliderChange| Action::Slid(change.value),
-        },
-    );
+    let slider = amount_slider("amount", "Amount", values);
     panel(PanelContent {
         name: "panel",
         title: "Panel",
@@ -446,31 +444,25 @@ fn a_scroller_caught_on_its_way_back_once_the_panel_floats_leaves_the_body_at_it
 }
 
 #[test]
-fn a_pan_from_a_sheet_s_header_or_foot_a_control_of_either_or_above_the_sheet_is_kept_from_scrollers()
+fn a_sheet_s_header_and_foot_their_controls_and_what_shows_above_it_keep_pans_and_its_body_is_a_control()
  {
     let mut run = Run::with_the_panel_open(host_with(PointerKind::Finger, Scrolling::HostScroller));
-    let foot_slider = run.shown_rect("Foot Amount");
-    let on_foot_slider = Point::new(
-        foot_slider.origin.x + 10.0,
-        foot_slider.origin.y + foot_slider.size.height / 2.0,
-    );
-    assert_eq!(run.app.hit_kind(on_foot_slider), HitKind::KeepsPans);
-    assert_eq!(
-        run.app.hit_kind(Point::new(100.0, 20.0)),
-        HitKind::KeepsPans
-    );
+    let foot_slider = run.shown_rect("Foot Amount").origin;
     let done = run.shown_rect("Done").origin;
+    let bare_header = Point::new(100.0, 20.0);
+    let done_button = Point::new(done.x + 10.0, done.y + 10.0);
+    let bare_foot = Point::new(foot_slider.x + 10.0, foot_slider.y - 10.0);
+    let slider_in_foot = Point::new(foot_slider.x + 10.0, foot_slider.y + 10.0);
+    let bare_body = Point::new(200.0, 300.0);
     assert_eq!(
-        run.app.hit_kind(Point::new(done.x + 10.0, done.y + 10.0)),
-        HitKind::KeepsPans
+        [bare_header, done_button, bare_foot, slider_in_foot].map(|point| run.app.hit_kind(point)),
+        [HitKind::KeepsPans; 4]
     );
-    assert_eq!(run.app.hit_kind(Point::new(100.0, 62.0)), HitKind::Control);
+    assert_eq!(run.app.hit_kind(bare_body), HitKind::Control);
 
-    run.finger(3_020, PointerPhase::Down, 100.0, 20.0);
-    run.finger(3_040, PointerPhase::Move, 100.0, 140.0);
+    run.finger(3_020, PointerPhase::Down, bare_header.x, bare_header.y);
+    run.finger(3_040, PointerPhase::Move, bare_header.x, 140.0);
     assert_eq!(run.tops_after_a_frame(3_050).0, 120.0);
-    assert_eq!(
-        run.app.hit_kind(Point::new(200.0, 60.0)),
-        HitKind::KeepsPans
-    );
+    let above_the_moved_sheet = Point::new(200.0, 60.0);
+    assert_eq!(run.app.hit_kind(above_the_moved_sheet), HitKind::KeepsPans);
 }

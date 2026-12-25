@@ -115,7 +115,8 @@ fn closing_when_let_go<A: Clone>(
     }
 }
 
-/// A sheet's foot: its user's `foot`, under a hairline.
+/// A sheet's foot: its user's `foot`, under a hairline. It keeps every pan that starts on it from scrollers, so `foot`
+/// holds no scroll view and no text field.
 pub fn sheet_foot<A>(foot: View<A>, theme: Derived<Theme>) -> View<A> {
     column((foot,))
         .style(Style {

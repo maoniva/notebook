@@ -9,12 +9,12 @@ use crate::notes::library_of_notes;
 use crate::opened_library::stored_settings;
 use crate::two_devices::{IPHONE, MAC, TwoDevices, save_to};
 
-const PROMPT_PHASE_4_3_WILL_DECLARE: Setting =
+const TRANSCRIPTION_PROMPT: Setting =
     Setting::library_text_for_every_device("transcription_prompt", "Write what the page says.");
 
 fn prompt_in_effect(library_file: &Path, device_facts: SettingsDeviceFacts) -> SettingValue {
     Settings::from_stored(stored_settings(library_file), device_facts)
-        .value_in_effect(None, &PROMPT_PHASE_4_3_WILL_DECLARE)
+        .value_in_effect(None, &TRANSCRIPTION_PROMPT)
 }
 
 #[test]
@@ -32,7 +32,7 @@ fn a_new_setting_of_text_is_stored_synced_and_read_back_on_a_device_of_another_p
     let writes = settings_of_a.change(
         SettingChange::Set {
             holder: SettingsHolder::Library,
-            setting: &PROMPT_PHASE_4_3_WILL_DECLARE,
+            setting: &TRANSCRIPTION_PROMPT,
             value: SettingValue::Text(typed.clone()),
             settled: true,
         },
