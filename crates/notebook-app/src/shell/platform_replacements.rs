@@ -1,4 +1,4 @@
-use host_contract::{HostState, RequestId, ServiceRequest, ServiceResult};
+use host_contract::{RequestId, ServiceRequest, ServiceResult};
 use notebook_editor::{
     Action, CaretAfterReplacements, NamedAction, ReplaceablePlace, Replacement, StretchOfBlock,
     TextRange, TypedChange, TypedPiece, typed_pieces,
@@ -17,7 +17,7 @@ pub(super) struct ChangedText {
 
 impl NotebookShell {
     pub(super) fn note_texts_about_to_change(&mut self, change: &ChangeToLayOut<'_>) {
-        if !self.suggests_spellings() {
+        if !self.checker_finds_and_replaces() {
             return;
         }
         let put = change
@@ -43,7 +43,7 @@ impl NotebookShell {
     }
 
     pub(super) fn blocks_losing_a_line_break(&self, removed: &[BlockId]) -> Vec<BlockId> {
-        if removed.is_empty() || !self.suggests_spellings() {
+        if removed.is_empty() || !self.checker_finds_and_replaces() {
             return Vec::new();
         }
         let pairs = self.library.loaded_run().blocks.windows(2);
@@ -86,7 +86,7 @@ impl NotebookShell {
     }
 
     pub(super) fn follow_typed_text(&mut self, before: &Watched) {
-        if !self.suggests_spellings() {
+        if !self.checker_finds_and_replaces() {
             return;
         }
         let changed = std::mem::take(&mut self.spelling.changed_texts);
@@ -279,9 +279,9 @@ impl NotebookShell {
             return;
         };
         let with_corrected_words = self
-            .host_state
-            .as_ref()
-            .is_some_and(|state| state.preferences.replaces_misspelled_words);
+            .settings
+            .spelling_in_effect()
+            .is_some_and(|spelling| spelling.correct_spelling);
         let id = self.ask_for_service(ServiceRequest::ReplaceTyped {
             text,
             replaceable: range,
@@ -290,14 +290,9 @@ impl NotebookShell {
         self.spelling.typed_text.keep_request(id, place);
     }
 
-    pub(super) fn follow_corrected_words_switch(&mut self, before: Option<&HostState>) {
-        let is_on = |state: &HostState| state.preferences.replaces_misspelled_words;
-        let turned_off =
-            before.is_some_and(is_on) && !self.host_state.as_deref().is_some_and(is_on);
-        if turned_off {
-            for place in self.spelling.typed_text.take_requests() {
-                self.ask_to_replace_typed(place);
-            }
+    pub(super) fn ask_again_without_corrected_words(&mut self) {
+        for place in self.spelling.typed_text.take_requests() {
+            self.ask_to_replace_typed(place);
         }
     }
 

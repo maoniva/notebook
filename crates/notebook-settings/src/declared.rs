@@ -27,6 +27,7 @@ pub enum SettingDefault {
     Number(i64),
     Text(&'static str),
     BodyTextSize,
+    ReplacesMisspelledWords,
 }
 
 /// One setting the app knows: a constant of this crate, with its name, reach, default and range, and whether a
@@ -204,6 +205,25 @@ pub const NOTE_DATE_SPACE_BELOW: Setting = every_device(
     },
 );
 
+const fn spelling_switch(name: &'static str, default: SettingDefault) -> Setting {
+    Setting {
+        name,
+        reach: Reach::ThisDevice,
+        default,
+        range: SettingRange::Between {
+            lowest: 0,
+            highest: 1,
+        },
+        notebook_may_hold: false,
+    }
+}
+
+/// Whether misspelled words are found and underlined, 1 or 0.
+pub const CHECK_SPELLING: Setting = spelling_switch("check_spelling", SettingDefault::Number(1));
+/// Whether a misspelled word just typed is corrected, 1 or 0: the platform's own switch until a person chooses.
+pub const CORRECT_SPELLING: Setting =
+    spelling_switch("correct_spelling", SettingDefault::ReplacesMisspelledWords);
+
 /// Every setting of the Appearance panel, in the pane's order.
 pub const APPEARANCE_SETTINGS: [&Setting; 17] = [
     &APPEARANCE_MODE,
@@ -224,6 +244,18 @@ pub const APPEARANCE_SETTINGS: [&Setting; 17] = [
     &NOTE_DATE_SIZE,
     &NOTE_DATE_SPACE_BELOW,
 ];
+
+const SPELLING_SETTINGS: [&Setting; 2] = [&CHECK_SPELLING, &CORRECT_SPELLING];
+
+/// The setting that a stored name names, of the Appearance panel or of spelling, if this build knows it.
+#[must_use]
+pub fn setting_named(name: &str) -> Option<&'static Setting> {
+    appearance_setting_named(name).or_else(|| {
+        SPELLING_SETTINGS
+            .into_iter()
+            .find(|setting| setting.name == name)
+    })
+}
 
 /// The setting of the Appearance panel that a stored name names, if this build knows it.
 #[must_use]

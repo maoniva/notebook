@@ -327,6 +327,7 @@ fn item_named(action: &str, enabled: MenuBarItemEnabled) -> MenuBarItem {
         key: None,
         action: action.to_owned(),
         enabled,
+        checked: false,
     }
 }
 
@@ -347,6 +348,13 @@ fn menu_bar_with_an_edit_menu() -> MenuBar {
                 ]),
             ),
             item_for("find", MenuBarItemEnabled::Always),
+            MenuBarEntry::Submenu(MenuBarMenu {
+                title: "Spelling".to_owned(),
+                entries: vec![
+                    item_for("check spelling", MenuBarItemEnabled::Always),
+                    item_for("learn spelling", MenuBarItemEnabled::Never),
+                ],
+            }),
         ],
     }];
     MenuBar {
@@ -401,9 +409,20 @@ fn the_menu_bar_is_handed_over_once_for_each_time_the_app_sets_it() {
     });
     assert_eq!(
         titles_and_labels,
-        Some(vec![("Edit".to_owned(), "undo, paste, find".to_owned())])
+        Some(vec![(
+            "Edit".to_owned(),
+            "undo, paste, find, check spelling, learn spelling".to_owned()
+        )])
     );
     assert_eq!(host.take_menu_bar(), None);
+}
+
+#[test]
+fn an_item_of_a_submenu_is_enabled_as_the_app_says() {
+    let mut host = host_with_an_edit_menu_in_the_menu_bar();
+
+    assert!(host.menu_bar_item_is_enabled("check spelling"));
+    assert!(!host.menu_bar_item_is_enabled("learn spelling"));
 }
 
 #[test]

@@ -414,4 +414,11 @@ pub const ACTIONS: &[ActionRow] = &[
         &[control(COMMA)],
         &[command(COMMA)],
     ),
+    row(NamedAction::ToggleCheckSpelling, "check spelling", &[], &[]),
+    row(
+        NamedAction::ToggleCorrectSpelling,
+        "correct spelling",
+        &[],
+        &[],
+    ),
 ];

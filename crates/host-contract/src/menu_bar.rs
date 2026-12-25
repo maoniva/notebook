@@ -20,19 +20,16 @@ impl MenuBar {
 /// A menu of the menu bar: its title and what it holds, in order.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct MenuBarMenu {
-    /// The title shown in the menu bar, such as "File".
+    /// The title shown in the menu bar, such as "File", or in the menu a submenu opens from.
     pub title: String,
-    /// Its items and the separators between them, from the top.
+    /// Its items, submenus and the separators between them, from the top.
     pub entries: Vec<MenuBarEntry>,
 }
 
 impl MenuBarMenu {
-    /// Its items, from the top, without the separators.
-    pub fn items(&self) -> impl Iterator<Item = &MenuBarItem> {
-        self.entries.iter().filter_map(|entry| match entry {
-            MenuBarEntry::Item(item) => Some(item),
-            MenuBarEntry::Separator => None,
-        })
+    /// Its items, from the top, each submenu's in its place, without the separators.
+    pub fn items(&self) -> Box<dyn Iterator<Item = &MenuBarItem> + '_> {
+        Box::new(self.entries.iter().flat_map(MenuBarEntry::items))
     }
 }
 
@@ -41,8 +38,20 @@ impl MenuBarMenu {
 pub enum MenuBarEntry {
     /// An item the person can choose.
     Item(MenuBarItem),
+    /// A line that opens a menu of its own beside this one, titled as that menu is.
+    Submenu(MenuBarMenu),
     /// A line between two groups of items.
     Separator,
+}
+
+impl MenuBarEntry {
+    fn items(&self) -> Box<dyn Iterator<Item = &MenuBarItem> + '_> {
+        match self {
+            Self::Item(item) => Box::new(std::iter::once(item)),
+            Self::Submenu(menu) => menu.items(),
+            Self::Separator => Box::new(std::iter::empty()),
+        }
+    }
 }
 
 /// An item of a menu of the menu bar, which names an action of the app's.
@@ -56,6 +65,8 @@ pub struct MenuBarItem {
     pub action: String,
     /// When it can be chosen.
     pub enabled: MenuBarItemEnabled,
+    /// Whether a check mark stands beside it, as for a switch that is on.
+    pub checked: bool,
 }
 
 /// The key that chooses an item of the menu bar, with the platform's command modifier held, and with the others it

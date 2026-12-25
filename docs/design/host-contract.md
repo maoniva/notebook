@@ -956,8 +956,8 @@ Ticket #139 adds the platform's menu bar, which the Mac has and the other platfo
 HostRequest::SetMenuBar(MenuBar)
 MenuBar { application_menu: Vec<MenuBarItem>, menus: Vec<MenuBarMenu> }
 MenuBarMenu { title: String, entries: Vec<MenuBarEntry> }
-MenuBarEntry::Item(MenuBarItem) | Separator
-MenuBarItem { label: String, key: Option<MenuBarKey>, action: String, enabled: MenuBarItemEnabled }
+MenuBarEntry::Item(MenuBarItem) | Submenu(MenuBarMenu) | Separator
+MenuBarItem { label: String, key: Option<MenuBarKey>, action: String, enabled: MenuBarItemEnabled, checked: bool }
 MenuBarKey { character: char, shift: bool, alt: bool }
 MenuBarItemEnabled::Always | Never | WhileClipboardHolds(Vec<String>)
 HostEventKind::MenuBarItemChosen { action: String }
@@ -969,7 +969,7 @@ HostEventKind::MenuBarItemChosen { action: String }
   Show once its sidebar opens. Each request replaces the one before.
 - **An item names an action** of the action table (`notebook-editor`), by its name, such as `"show or hide notes
   sidebar"`. Choosing it, by the pointer or by its key, sends `MenuBarItemChosen` with that name, and the app runs the
-  action as a key naming it would: New Note, the sidebars' items and Find act wherever the keyboard's focus is, and the
+  action as a key naming it would: New Note, the sidebars' items, the Spelling submenu's and Find act wherever the keyboard's focus is, and the
   other items of the menu bar's Edit menu act on what has the focus. The contract holds no Notebook type: the name is a
   string the app gave.
 - **`key`** is the key that chooses the item with the platform's command modifier held, `n` for ⌘N, and with Shift or
@@ -983,8 +983,16 @@ HostEventKind::MenuBarItemChosen { action: String }
   the host looks at which types the clipboard holds, not at its contents, as the menu opens and as the item's key
   arrives. A clipboard that cannot tell leaves the item enabled, so no paste is refused on an older answer or a guess,
   and so does a host with no clipboard to ask, or one asked while it is still busy with another event.
+- **`Submenu`** (#715) is a line that opens a menu of its own, titled as that menu is. Choosing an item in it, and asking
+  whether one is enabled, go as for any other item.
+- **`checked`** (#715) puts a check mark beside an item, as for a switch that is on. The app sends the menus again when
+  it changes. Tried on the Mac on 25 December 2026, with no window: an item of the submenu sent its action, and the menus
+  sent again moved the check marks in the menus already shown.
+- **The Spelling submenu** (#715) ends the menu bar's Edit menu on a host whose `spell_checker` is `FindsAndReplaces`. It
+  holds Check Spelling While Typing and Correct Spelling Automatically, each checked while it is on. They are enabled
+  and act wherever the keyboard's focus is (`docs/design/spelling.md`, "The two switches").
 - **The menu bar's Edit menu** (#700) holds Undo, Redo, Cut, Copy, Copy as Markdown, Paste, Paste and Match Style,
-  Select All and Find. They act on what has the keyboard's focus: the notebook view, or an open dialog or a text field,
+  Select All and Find, and the Spelling submenu. All but the submenu act on what has the keyboard's focus: the notebook view, or an open dialog or a text field,
   where the app takes a choice as a press of the item's key. Undo and Redo follow `has_step_to_undo` and
   `has_step_to_redo` of the text input document, so the menu and the iPhone's undo gestures agree. A field has no use
   for Undo, Redo, Copy as Markdown and Paste and Match Style, as it keeps no steps and holds plain text; a dialog with
@@ -995,7 +1003,7 @@ HostEventKind::MenuBarItemChosen { action: String }
 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
-| `SetMenuBar` | ignored: the window has no menu bar (`docs/not-yet.md`) | each menu an `NSMenu` after the application menu, each item an `NSMenuItem` with the key as its key equivalent and the action's name as its represented object, sending `menuBarItemChosen:` to the content view, which answers `validateMenuItem:` with whether it is enabled. Menus that hold the same entries as those shown are changed in place, so an open menu and the items `AppKit` adds to a menu titled Edit stay. The application menu's items go at the top of the `NSMenu` that holds Quit, and are changed in place too | ignored | kept for a script to read and choose from |
+| `SetMenuBar` | ignored: the window has no menu bar (`docs/not-yet.md`) | each menu an `NSMenu` after the application menu, each item an `NSMenuItem` with the key as its key equivalent and the action's name as its represented object, sending `menuBarItemChosen:` to the content view, which answers `validateMenuItem:` with whether it is enabled, and `state` as its check mark. A submenu is the `submenu` of its line. Menus that hold the same entries as those shown are changed in place, so an open menu and the items `AppKit` adds to a menu titled Edit stay. The application menu's items go at the top of the `NSMenu` that holds Quit, and are changed in place too | ignored | kept for a script to read and choose from |
 
 ## What lies under a point
 

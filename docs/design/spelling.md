@@ -360,22 +360,24 @@ never becomes a dash.
 | `check_spelling` | Check Spelling While Typing | 0, 1 | 1 | this device |
 | `correct_spelling` | Correct Spelling Automatically | 0, 1 | the host's `replaces_misspelled_words` | this device |
 
+#715 built this section.
+
 - They are settings of `docs/design/settings.md`, held by the library's device values and with no row in the settings
   pane. A default that comes from the host is what `text_size` has, so a switch a person never chose goes on following
   System Settings, and one they chose follows it no more.
 - **`check_spelling`** at 0 forgets every kept word and every unanswered request to find words at once, and asks
   nothing. At 1 the blocks near the viewport are due.
 - **A notebook holds no value of either**, as of `appearance_mode`: they say how this device behaves, not how a notebook
-  looks. #715 adds both to the table in `docs/design/settings.md` and to its sentence on what a notebook may hold.
+  looks.
 - **`correct_spelling`** is what the app sends as `with_corrected_words` in `ReplaceTyped`, and governs corrected words
   alone. When it turns off, the unanswered `ReplaceTyped` requests are forgotten and sent again in the same order with
   `with_corrected_words` false, so a text replacement, a quote, a dash, a capital or a full stop they asked for still
   comes.
-- The menu bar's Edit menu gains a submenu Spelling with both, each checked while it is on. The contract gains
+- The menu bar's Edit menu ends with a submenu Spelling that holds both, each checked while it is on. The contract has
   `MenuBarEntry::Submenu(MenuBarMenu)` and `MenuBarItem::checked: bool`. The app sends the submenu only to a host with
-  `FindsAndReplaces`. Each item names an action of the action table, with no key.
-- **Notes that change with #715**: `docs/design/settings.md`, as above, and the menu bar's types in
-  `docs/design/host-contract.md`.
+  `FindsAndReplaces`. Each item names an action of the action table, `"check spelling"` or `"correct spelling"`, with no
+  key, and acts wherever the keyboard's focus is. The action stores the other of on and off as the library's value, so
+  a person who chooses twice has chosen what they see, and follows System Settings no more.
 
 ## The iPhone
 
@@ -511,6 +513,8 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
 - s29 in `tools/ios-scenarios/` taps an underlined word, chooses in iOS's menu, types a space and has the keyboard
   correct a word, and undoes each by itself. It counts the underlines in its pictures, with one and with two preferred
   languages.
+- #715's scripts choose each switch both ways, turn both off while answers are held, change the platform's switch before
+  and after a choice, launch again, and sync with a second device.
 - `host-shared`'s capital and full stop are tested in its own test program against literal texts.
 - **On the Mac and in the simulator** the checks run on stand-in libraries. No test learns a word or changes a setting
   there. Learn Spelling is sent only on the test host.

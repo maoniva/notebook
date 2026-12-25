@@ -1,0 +1,49 @@
+# The Mac's Edit menu has a switch for checking and one for correcting. Checking off takes every underline away at once
+# and asks for no more checks, and checking on asks about what is on screen. Correcting on corrects a word just typed.
+
+note
+  body "Teh first line"
+  body "Did you recieve it?"
+host macos desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+refresh
+expect menu bar menu "Edit" holds "Undo" key z for "undo" disabled, "Redo" key shift z for "redo" disabled, separator, "Cut" key x for "cut" disabled, "Copy" key c for "copy" disabled, "Copy as Markdown" key alt c for "copy as markdown" disabled, "Paste" key v for "paste" while clipboard holds "com.maoniva.notebook.fragment" or "text/plain;charset=utf-8", "Paste and Match Style" key alt shift v for "paste and match style" while clipboard holds "text/plain;charset=utf-8", "Select All" key a for "select all", separator, "Find" key f for "search", submenu "Spelling" holds "Check Spelling While Typing" key none for "check spelling" checked, "Correct Spelling Automatically" key none for "correct spelling" end
+expect spelling asked about "Teh first line" "Did you recieve it?"
+expect misspelled words underlined "Teh" at 128,272.33 width 26.67, "recieve" at 193.83,306.33 width 54.67
+
+choose menu bar item "Check Spelling While Typing"
+expect menu bar items unchecked "Check Spelling While Typing", "Correct Spelling Automatically"
+refresh
+expect misspelled words underlined none
+press key end
+type " recieve "
+expect note 1 blocks body "Teh first line", body "Did you recieve it? recieve "
+wait 400 ms
+refresh
+expect spelling asked about none
+expect misspelled words underlined none
+
+choose menu bar item "Correct Spelling Automatically"
+expect menu bar items checked "Correct Spelling Automatically"
+type "recieve "
+expect note 1 blocks body "Teh first line", body "Did you recieve it? recieve receive "
+choose menu bar item "Correct Spelling Automatically"
+expect menu bar items unchecked "Correct Spelling Automatically"
+type "recieve "
+expect note 1 blocks body "Teh first line", body "Did you recieve it? recieve receive recieve "
+
+wait 400 ms
+refresh
+choose menu bar item "Check Spelling While Typing"
+expect menu bar items checked "Check Spelling While Typing"
+refresh
+refresh
+expect spelling asked about "Teh first line" "Did you recieve it? recieve receive recieve "
+expect misspelled words underlined "Teh" at 128,272.33 width 26.67, "recieve" at 193.83,306.33 width 54.67, "recieve" at 280.33,306.33 width 54.67, "recieve" at 407.36,306.33 width 54.67
+
+wait 1000 ms
+refresh

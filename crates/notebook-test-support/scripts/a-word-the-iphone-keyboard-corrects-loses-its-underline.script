@@ -1,6 +1,5 @@
-# The iPhone's keyboard corrects a word by itself as a space ends it: the word's underline goes with it, one Undo gives
-# the word back as it was typed, and the app asks for no replacement of its own: it asks
-# about the text once, for the words misspelled in it.
+# The iPhone's keyboard corrects a word by itself as a space ends it: the word's underline goes with it, the app looks
+# for misspelled words in the new text, and one Undo gives the word back as it was typed.
 
 note
   body "Did you recieve"
