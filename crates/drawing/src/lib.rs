@@ -7,8 +7,8 @@ mod display_list;
 mod font_data;
 mod font_variation;
 mod frame_renderer;
-mod layer_key;
 mod platform_view_slot;
+mod step_hash;
 
 pub use colour::Colour;
 pub use display_list::{
@@ -17,5 +17,5 @@ pub use display_list::{
 pub use font_data::FontData;
 pub use font_variation::VariationAxisValue;
 pub use frame_renderer::{FrameRenderer, FrameSize};
-pub use layer_key::{ROOT_LAYER_KEY, layer_key_after};
 pub use platform_view_slot::{ClippedPlace, PlatformPasteControl, PlatformViewSlot, SplitAtSlots};
+pub use step_hash::{HASH_OF_NO_STEPS, hash_after_index, hash_after_row};

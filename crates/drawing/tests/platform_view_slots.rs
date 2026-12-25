@@ -143,7 +143,7 @@ fn slots_split_the_list_into_the_stretches_between_them_each_slot_in_the_app_are
             list(vec![DisplayItem::Group(
                 Group::new(list(vec![fill(0.0, 0.0), DisplayItem::Group(first_pane)])).layered(
                     Layer {
-                        content_number: 4_844_898_662_679_715_163,
+                        content_number: 2_381_761_099_373_589_948,
                         ..layer(1)
                     }
                 )
@@ -151,7 +151,7 @@ fn slots_split_the_list_into_the_stretches_between_them_each_slot_in_the_app_are
             list(vec![DisplayItem::Group(
                 Group::new(list(vec![DisplayItem::Group(second_pane), fill(3.0, 3.0)])).layered(
                     Layer {
-                        content_number: 3_773_910_282_268_080_887,
+                        content_number: 1_892_280_412_738_325_062,
                         ..layer(ROOT_KEY_IN_SECOND_STRETCH)
                     }
                 )
@@ -301,4 +301,45 @@ fn a_part_of_a_split_layer_group_has_another_content_number_when_the_slots_aroun
     assert_eq!(between, slot_moved_on_the_screen);
     assert_ne!(between[0], whole[0]);
     assert_ne!(between[1], first[0]);
+}
+
+#[test]
+fn a_part_of_a_split_layer_group_with_nothing_cut_off_it_keeps_the_groups_content_number() {
+    let item = fill(1.0, 1.0);
+    let slot = selection_views(0.0, 0.0);
+
+    let slot_after = content_numbers_of_stretches(vec![item.clone(), slot.clone()]);
+    let slot_before = content_numbers_of_stretches(vec![slot, item]);
+
+    assert_eq!(slot_after, [1]);
+    assert_eq!(slot_before, [1]);
+}
+
+#[test]
+fn a_group_or_a_clip_that_holds_only_a_slot_is_no_item_a_later_slot_lies_after() {
+    let slot = || selection_views(0.0, 0.0);
+    let in_a_group = DisplayItem::Group(Group::new(list(vec![slot()])));
+    let in_a_clip = DisplayItem::Clip {
+        rect: Rect::new(Point::new(0.0, 0.0), Size::new(100.0, 40.0)),
+        corner_radius: 0.0,
+        items: list(vec![slot()]),
+    };
+    let drawn = [fill(1.0, 1.0), fill(2.0, 2.0)];
+    let last_part = |items: Vec<DisplayItem>| content_numbers_of_stretches(items).pop();
+
+    for holding_a_slot in [in_a_group, in_a_clip] {
+        let [first, second] = drawn.clone();
+        let after_the_first = last_part(vec![slot(), first.clone(), slot(), second.clone()]);
+        let before_the_first = last_part(vec![
+            holding_a_slot.clone(),
+            slot(),
+            first.clone(),
+            second.clone(),
+        ]);
+        let after_the_first_with_it_wrapped =
+            last_part(vec![holding_a_slot, first, slot(), second]);
+
+        assert_ne!(before_the_first, after_the_first);
+        assert_eq!(after_the_first_with_it_wrapped, after_the_first);
+    }
 }

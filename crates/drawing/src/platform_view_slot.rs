@@ -1,6 +1,7 @@
 use geometry::{Rect, Scaling, Vector};
 
-use crate::{Colour, DisplayItem, DisplayList, Group, Layer, ROOT_LAYER_KEY, layer_key_after};
+use crate::step_hash::{HASH_OF_NO_STEPS, hash_after_bytes, hash_after_index, hash_after_stretch};
+use crate::{Colour, DisplayItem, DisplayList, Group, Layer};
 
 /// Where a view of the platform's goes in a display list, which a host lays between the list's stretches.
 ///
@@ -98,7 +99,8 @@ impl ClippedPlace {
 /// it. The first stretch's part keeps the group's key and each later one has a key worked out from that key and the
 /// stretch's number, so that a key stays unique within a frame. Each part's content number is worked out from the
 /// group's and from where among the list's items the slots before and after the stretch lie, so that it changes when a
-/// slot comes, goes or moves to between other items, though the group's own content does not.
+/// slot comes, goes or moves to between other items, though the group's own content does not. A part with nothing cut off
+/// it keeps the group's content number.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SplitAtSlots {
     /// What is drawn before the first slot, between each two, and after the last, from back to front.
@@ -134,12 +136,12 @@ fn joined(stretches: &[DisplayList]) -> DisplayList {
     joined
 }
 
+#[derive(Clone, Copy)]
+struct SlotPlace(u64);
+
 enum Piece {
     Items(DisplayList),
-    Slot {
-        slot: PlatformViewSlot,
-        place_among_items: u64,
-    },
+    Slot(PlatformViewSlot, SlotPlace),
 }
 
 impl DisplayList {
@@ -163,42 +165,49 @@ impl DisplayList {
     /// The list split at its platform view slots.
     #[must_use]
     pub fn split_at_slots(&self) -> SplitAtSlots {
-        let mut split = SplitAtSlots::default();
         if !self.holds_slot() {
-            split.stretches.push(self.clone());
-            return split;
+            return SplitAtSlots {
+                stretches: vec![self.clone()],
+                slots: Vec::new(),
+            };
         }
-        let split_layer_keys = self.keys_of_layer_groups_with_slots();
-        let mut stretch = Vec::new();
-        let mut slot_before = NO_SLOT;
-        for piece in pieces_at_slots(self, Vector::new(0.0, 0.0), ROOT_LAYER_KEY) {
+        let pieces = pieces_at_slots(self, Vector::new(0.0, 0.0), HASH_OF_NO_STEPS);
+        let holds_items = |piece: &Piece| matches!(piece, Piece::Items(_));
+        let first_items = pieces.iter().position(holds_items);
+        let last_items = pieces.iter().rposition(holds_items);
+        let mut slots = Vec::new();
+        let mut cuts = Vec::new();
+        let mut items_of_stretches = vec![Vec::new()];
+        for (index, piece) in pieces.into_iter().enumerate() {
             match piece {
-                Piece::Items(items) => stretch.extend(items.into_items()),
-                Piece::Slot {
-                    slot,
-                    place_among_items,
-                } => {
-                    let part = StretchPart {
-                        number: split.slots.len(),
-                        slot_before,
-                        slot_after: place_among_items,
-                    };
-                    let items = std::mem::take(&mut stretch);
-                    split.stretches.push(part.list_of(items, &split_layer_keys));
-                    split.slots.push(slot);
-                    slot_before = place_among_items;
+                Piece::Items(items) => {
+                    if let Some(stretch) = items_of_stretches.last_mut() {
+                        stretch.extend(items.into_items());
+                    }
+                }
+                Piece::Slot(slot, place) => {
+                    let lies_between_items = first_items.is_some_and(|first| first < index)
+                        && last_items.is_some_and(|last| index < last);
+                    slots.push(slot);
+                    cuts.push(lies_between_items.then_some(place));
+                    items_of_stretches.push(Vec::new());
                 }
             }
         }
-        let last = StretchPart {
-            number: split.slots.len(),
-            slot_before,
-            slot_after: NO_SLOT,
-        };
-        split
-            .stretches
-            .push(last.list_of(stretch, &split_layer_keys));
-        split
+        let split_layer_keys = self.keys_of_layer_groups_with_slots();
+        let stretches = items_of_stretches
+            .into_iter()
+            .enumerate()
+            .map(|(number, items)| {
+                let part = StretchPart {
+                    number,
+                    cut_before: number.checked_sub(1).and_then(|before| cuts[before]),
+                    cut_after: cuts.get(number).copied().flatten(),
+                };
+                part.list_of(items, &split_layer_keys)
+            })
+            .collect();
+        SplitAtSlots { stretches, slots }
     }
 
     fn keys_of_layer_groups_with_slots(&self) -> Vec<u64> {
@@ -214,13 +223,10 @@ impl DisplayList {
     }
 }
 
-const NO_SLOT: u64 = 0;
-const STRETCH_STEP: u8 = 0xfe;
-
 struct StretchPart {
     number: usize,
-    slot_before: u64,
-    slot_after: u64,
+    cut_before: Option<SlotPlace>,
+    cut_after: Option<SlotPlace>,
 }
 
 impl StretchPart {
@@ -240,26 +246,30 @@ impl StretchPart {
     }
 
     fn layer_of_part(&self, whole: Layer) -> Layer {
-        let key = if self.number == 0 {
-            whole.key
-        } else {
-            let step = std::iter::once(STRETCH_STEP).chain(bytes_of(self.number));
-            layer_key_after(whole.key, step)
-        };
-        let slots_around = [self.slot_before, self.slot_after];
         Layer {
-            key,
-            content_number: layer_key_after(
-                whole.content_number,
-                slots_around.into_iter().flat_map(u64::to_le_bytes),
-            ),
+            key: if self.number == 0 {
+                whole.key
+            } else {
+                hash_after_stretch(whole.key, self.number)
+            },
+            content_number: if self.cut_before.is_none() && self.cut_after.is_none() {
+                whole.content_number
+            } else {
+                let before = hash_after_cut(whole.content_number, self.cut_before);
+                hash_after_cut(before, self.cut_after)
+            },
             ..whole
         }
     }
 }
 
-fn bytes_of(count: usize) -> [u8; 8] {
-    u64::try_from(count).unwrap_or(u64::MAX).to_le_bytes()
+fn hash_after_cut(hash: u64, cut: Option<SlotPlace>) -> u64 {
+    let place = cut.map(|SlotPlace(place)| place.to_le_bytes());
+    let marker = u8::from(place.is_some());
+    hash_after_bytes(
+        hash,
+        std::iter::once(marker).chain(place.into_iter().flatten()),
+    )
 }
 
 fn gather_slots(list: &DisplayList, offset: Vector, slots: &mut Vec<PlatformViewSlot>) {
@@ -280,25 +290,22 @@ fn gather_slots(list: &DisplayList, offset: Vector, slots: &mut Vec<PlatformView
 fn pieces_at_slots(list: &DisplayList, offset: Vector, list_place: u64) -> Vec<Piece> {
     let mut pieces = Vec::new();
     let mut current = DisplayList::new();
-    let mut items_before = 0;
+    let mut drawing_items_before = 0;
     for item in list.items() {
-        let place = layer_key_after(list_place, bytes_of(items_before));
-        if let DisplayItem::PlatformViewSlot(slot) = item {
-            take_slot(slot.moved_by(offset), place, &mut current, &mut pieces);
-            continue;
-        }
-        items_before += 1;
+        let place = hash_after_index(list_place, drawing_items_before);
+        drawing_items_before += usize::from(draws_something(item));
         match item {
+            DisplayItem::PlatformViewSlot(slot) => {
+                let slot = Piece::Slot(slot.moved_by(offset), SlotPlace(place));
+                push_slot(slot, &mut current, &mut pieces);
+            }
             DisplayItem::Group(group) if group.items.holds_slot() => {
                 for piece in pieces_at_slots(&group.items, offset.plus(group.offset), place) {
                     match piece {
                         Piece::Items(items) => {
                             current.push(DisplayItem::Group(group_holding(group, items)));
                         }
-                        Piece::Slot {
-                            slot,
-                            place_among_items,
-                        } => take_slot(slot, place_among_items, &mut current, &mut pieces),
+                        slot @ Piece::Slot(..) => push_slot(slot, &mut current, &mut pieces),
                     }
                 }
             }
@@ -314,10 +321,7 @@ fn pieces_at_slots(list: &DisplayList, offset: Vector, list_place: u64) -> Vec<P
                             corner_radius: *corner_radius,
                             items,
                         }),
-                        Piece::Slot {
-                            slot,
-                            place_among_items,
-                        } => take_slot(slot, place_among_items, &mut current, &mut pieces),
+                        slot @ Piece::Slot(..) => push_slot(slot, &mut current, &mut pieces),
                     }
                 }
             }
@@ -330,19 +334,20 @@ fn pieces_at_slots(list: &DisplayList, offset: Vector, list_place: u64) -> Vec<P
     pieces
 }
 
-fn take_slot(
-    slot: PlatformViewSlot,
-    place_among_items: u64,
-    current: &mut DisplayList,
-    pieces: &mut Vec<Piece>,
-) {
+fn draws_something(item: &DisplayItem) -> bool {
+    match item {
+        DisplayItem::PlatformViewSlot(_) => false,
+        DisplayItem::Group(group) => group.items.items().iter().any(draws_something),
+        DisplayItem::Clip { items, .. } => items.items().iter().any(draws_something),
+        _ => true,
+    }
+}
+
+fn push_slot(slot: Piece, current: &mut DisplayList, pieces: &mut Vec<Piece>) {
     if !current.items().is_empty() {
         pieces.push(Piece::Items(std::mem::take(current)));
     }
-    pieces.push(Piece::Slot {
-        slot,
-        place_among_items,
-    });
+    pieces.push(slot);
 }
 
 const fn group_holding(group: &Group, items: DisplayList) -> Group {

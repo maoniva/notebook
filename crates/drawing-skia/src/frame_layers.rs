@@ -21,6 +21,18 @@ pub enum LayerGroupDrawing {
     FromKeptImages,
 }
 
+impl LayerGroupDrawing {
+    pub(crate) const fn composed_from(
+        self,
+        frame_layers: &mut FrameLayers,
+    ) -> Option<&mut FrameLayers> {
+        match self {
+            Self::StraightThrough => None,
+            Self::FromKeptImages => Some(frame_layers),
+        }
+    }
+}
+
 /// Which kept image: a layer piece of a layer group.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KeptImageName {

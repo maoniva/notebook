@@ -84,10 +84,11 @@ places and sizes for each kind of item):
 - **Off by at most 2 in a channel**: text, rectangles between device pixels, and overlapping see-through items, in a
   layer with no paper of its own. Blending an item into a clear image and the image onto what lies beneath rounds once
   more than blending the item there.
-- **Further off along the edges of paths and rounded rectangles**, by up to 103 for a filled path, 67 for a line and 65
-  for a rounded rectangle, on opaque paper too, and on up to about 220 pixels of an item. Skia's processor target covers
-  the smooth edge of the same path otherwise when the path moves by whole pixels, or is cut by the edge of what it is
-  drawn onto or by a clip. Two frames drawn straight through differ by the same 67 when one line moves.
+- **Further off along the edges of paths and rounded rectangles**, on opaque paper too. The largest found, at 6000 more
+  places for each, is 166 for a filled path, 70 for a line and 65 for a rounded rectangle, and up to 360 pixels of one
+  item differ. Skia's processor target covers the smooth edge of the same path otherwise when the path moves by whole
+  pixels, or is cut by the edge of what it is drawn onto or by a clip. The filled path that gives 166 differs by 188
+  between two frames drawn straight through, one moved by whole pixels.
 - **Further off along a clip's rounded corner**, by 38 in the worst case measured, where a layer's items hide one
   another. Straight through, the corner's smooth edge cuts each item by itself, so a little of a hidden item shows
   there. Composed, it cuts the finished image once, and nothing hidden shows. The composed corner is the truer one.
@@ -106,7 +107,10 @@ here; whether it is enough is for #313 to see on the scripts.
 - **Where a split falls is part of the content number.** The kit does not raise the root's content number when a slot
   comes, goes or moves to between other items, since the root's own content is the same; but each stretch's part is not.
   So the split works each part's content number out from the group's and from where among the items the slots before and
-  after the stretch lie. A slot that only moves on the screen changes neither.
+  after the stretch lie, counting the items that draw something. A slot that only moves on the screen changes neither,
+  and a slot with nothing before it or nothing after it cuts nothing off, so it draws nothing again. An item that comes
+  to lie before a slot without raising the root's content number, as an inner layer group may, draws the part after the
+  slot again though that part is the same; that is accepted, since it is rare and only costs the drawing.
 - **One Skia context holds every stretch's surface** on the iPhone (#321). Kept images belong to the context and never
   to a swapchain or a drawable: a resized window keeps them, and losing the device or the context lets go of them all.
 

@@ -271,9 +271,13 @@ const fn selection_views_slot() -> DisplayItem {
     }))
 }
 
-fn stretches_of_a_root_of(items: impl IntoIterator<Item = DisplayItem>) -> Vec<DisplayList> {
+fn root_of(items: impl IntoIterator<Item = DisplayItem>) -> DisplayList {
     let root = Group::new(list(items)).layered(layer(ROOT, 1, rect(0.0, 0.0, 60.0, 40.0)));
-    list([DisplayItem::Group(root)]).split_at_slots().stretches
+    list([DisplayItem::Group(root)])
+}
+
+fn stretches_of_a_root_of(items: impl IntoIterator<Item = DisplayItem>) -> Vec<DisplayList> {
+    root_of(items).split_at_slots().stretches
 }
 
 fn assert_drawn_as_straight_through(renderer: &mut ProcessorRenderer, stretches: &[DisplayList]) {
@@ -323,25 +327,33 @@ fn a_slot_that_comes_goes_or_moves_among_the_roots_items_leaves_no_stale_part_of
 }
 
 #[test]
+fn a_slot_that_comes_after_everything_draws_no_part_of_the_root_again() {
+    let mut renderer = keeping_layers();
+    let below = fill(rect(0.0, 0.0, 60.0, 30.0), PAPER);
+    let above = fill(rect(4.0, 25.0, 10.0, 10.0), INK);
+    let slot = selection_views_slot();
+    frame_by(&mut renderer, &root_of([below.clone(), above.clone()]), 1.0);
+
+    let with_a_slot = stretches_of_a_root_of([below, above, slot]);
+    frame_by(&mut renderer, &with_a_slot[0], 1.0);
+
+    assert_eq!(renderer.frame_layers().drawn_again(), []);
+}
+
+#[test]
 fn an_inner_layer_that_comes_or_goes_draws_the_layer_around_it_again() {
     let mut renderer = keeping_layers();
-    let covered = rect(0.0, 0.0, 60.0, 40.0);
-    let root_of = |items: Vec<DisplayItem>| {
-        list([DisplayItem::Group(
-            Group::new(list(items)).layered(layer(ROOT, 1, covered)),
-        )])
-    };
-    let paper = fill(covered, PAPER);
+    let paper = fill(rect(0.0, 0.0, 60.0, 40.0), PAPER);
     let inner = DisplayItem::Group(spinner(1));
-    frame_by(&mut renderer, &root_of(vec![paper.clone()]), 1.0);
+    frame_by(&mut renderer, &root_of([paper.clone()]), 1.0);
 
-    frame_by(&mut renderer, &root_of(vec![paper.clone(), inner]), 1.0);
+    frame_by(&mut renderer, &root_of([paper.clone(), inner]), 1.0);
     assert_eq!(
         renderer.frame_layers().drawn_again(),
         [piece(ROOT, 0), piece(SPINNER, 0)]
     );
 
-    frame_by(&mut renderer, &root_of(vec![paper]), 1.0);
+    frame_by(&mut renderer, &root_of([paper]), 1.0);
     assert_eq!(renderer.frame_layers().drawn_again(), [piece(ROOT, 0)]);
 }
 

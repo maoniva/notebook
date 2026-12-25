@@ -2,11 +2,11 @@ use drawing::{
     Colour, DisplayItem, DisplayList, Glyph, GlyphRun, Group, Path, PathStep, RoundedRectShadow,
 };
 use drawing_skia::{Image, ProcessorRenderer};
-use geometry::{Point, Vector};
+use geometry::{Point, Rect, Vector};
 use stored_images::{DrawnOn, compare_pixels};
 
 use super::{
-    INK, PAPER, RED, fill, frame_by, keeping_layers, largest_difference, layer, list, piece, rect,
+    INK, PAPER, RED, fill, frame_by, keeping_layers, largest_difference, layer, list, rect,
 };
 use crate::every_kind_of_item::fonts;
 
@@ -92,7 +92,7 @@ impl BothWays {
         let mut keeping = keeping_layers();
         let from_kept_images = frame_by(&mut keeping, frame, scale);
         assert!(
-            keeping.frame_layers().drawn_again().contains(&piece(2, 0)),
+            !keeping.frame_layers().drawn_again().is_empty(),
             "the layer was drawn from no kept image"
         );
         Self {
@@ -254,43 +254,160 @@ fn a_rounded_corner_cuts_a_layer_once_and_lets_none_of_what_its_items_hide_show(
     assert_eq!(brightest_blue, Some(40));
 }
 
-#[test]
-fn a_path_or_a_rounded_rectangle_differs_in_no_more_pixels_than_lie_along_its_edges() {
-    let rounded = DisplayItem::FillRoundedRect {
-        rect: rect(-7.0, -10.0, 31.0, 6.0),
+const fn at(x: f32, y: f32) -> Point {
+    Point::new(x, y)
+}
+
+fn filled_curve(from: Point, line_to: Point, bend: [Point; 2], to: Point) -> DisplayItem {
+    DisplayItem::FillPath {
+        path: Path::new(vec![
+            PathStep::MoveTo(from),
+            PathStep::LineTo(line_to),
+            PathStep::CubicTo(bend[0], bend[1], to),
+        ]),
+        colour: INK,
+    }
+}
+
+const fn rounded(rect: Rect) -> DisplayItem {
+    DisplayItem::FillRoundedRect {
+        rect,
         corner_radius: 4.0,
         colour: INK,
-    };
-    let frames = [
-        (
-            "a slanted line",
-            1.0,
-            in_a_layer_moved_by(
+    }
+}
+
+struct EdgesCase {
+    drawn: &'static str,
+    scale: f32,
+    frame: DisplayList,
+    largest_difference: u8,
+    pixels_further_off_than_rounding: usize,
+}
+
+fn lines_moved() -> [EdgesCase; 4] {
+    [
+        EdgesCase {
+            drawn: "a short line",
+            scale: 1.0,
+            frame: in_a_layer_moved_by(
                 Vector::new(2.0, 28.0),
-                slanted_line(Point::new(56.0, 43.0), Point::new(49.0, 39.0), 3.0),
+                slanted_line(at(56.0, 43.0), at(49.0, 39.0), 3.0),
             ),
-        ),
-        (
-            "a long slanted line",
-            2.0,
-            in_a_layer_moved_by(
+            largest_difference: 59,
+            pixels_further_off_than_rounding: 5,
+        },
+        EdgesCase {
+            drawn: "a long line",
+            scale: 2.0,
+            frame: in_a_layer_moved_by(
                 Vector::new(6.0, -7.0),
-                slanted_line(Point::new(55.0, 26.0), Point::new(7.0, 8.0), 2.0),
+                slanted_line(at(55.0, 26.0), at(7.0, 8.0), 2.0),
             ),
-        ),
-        (
-            "a rounded rectangle cut by the frame's edge",
-            2.0,
-            in_a_layer_moved_by(Vector::new(-8.0, 6.0), rounded.clone()),
-        ),
-        (
-            "a rounded rectangle cut by a clip",
-            2.0,
-            clipped(0.0, in_a_layer_moved_by(Vector::new(20.0, 14.0), rounded)),
-        ),
-    ];
-    for (drawn, scale, frame) in frames {
-        let differing = BothWays::of(&frame, scale).pixels_further_off_than_rounding();
-        assert!(differing <= 250, "{drawn}: {differing} pixels differ");
+            largest_difference: 53,
+            pixels_further_off_than_rounding: 208,
+        },
+        EdgesCase {
+            drawn: "the line furthest off",
+            scale: 3.0,
+            frame: in_a_layer_moved_by(
+                Vector::new(10.0, -9.0),
+                slanted_line(at(53.0, 31.0), at(19.0, 38.0), 2.0),
+            ),
+            largest_difference: 70,
+            pixels_further_off_than_rounding: 63,
+        },
+        EdgesCase {
+            drawn: "the line off in the most pixels",
+            scale: 3.0,
+            frame: in_a_layer_moved_by(
+                Vector::new(5.0, -9.0),
+                slanted_line(at(42.0, -3.0), at(-1.0, 40.0), 2.0),
+            ),
+            largest_difference: 24,
+            pixels_further_off_than_rounding: 360,
+        },
+    ]
+}
+
+fn filled_paths_moved() -> [EdgesCase; 2] {
+    [
+        EdgesCase {
+            drawn: "the filled path furthest off",
+            scale: 1.0,
+            frame: in_a_layer_moved_by(
+                Vector::new(6.0, 0.0),
+                filled_curve(
+                    at(53.0, 15.0),
+                    at(13.0, 18.0),
+                    [at(2.0, 39.0), at(51.0, 38.0)],
+                    at(-9.0, 28.0),
+                ),
+            ),
+            largest_difference: 166,
+            pixels_further_off_than_rounding: 88,
+        },
+        EdgesCase {
+            drawn: "the filled path off in the most pixels",
+            scale: 3.0,
+            frame: in_a_layer_moved_by(
+                Vector::new(-20.0, 8.0),
+                filled_curve(
+                    at(11.0, 5.0),
+                    at(61.0, -3.0),
+                    [at(-3.0, 24.0), at(25.0, 46.0)],
+                    at(52.0, 20.0),
+                ),
+            ),
+            largest_difference: 55,
+            pixels_further_off_than_rounding: 335,
+        },
+    ]
+}
+
+fn rounded_rectangles_cut() -> [EdgesCase; 2] {
+    [
+        EdgesCase {
+            drawn: "a rounded rectangle cut by the frame's edge",
+            scale: 3.0,
+            frame: in_a_layer_moved_by(
+                Vector::new(-5.0, -14.0),
+                rounded(rect(21.0, -10.0, 21.0, 25.0)),
+            ),
+            largest_difference: 56,
+            pixels_further_off_than_rounding: 20,
+        },
+        EdgesCase {
+            drawn: "a rounded rectangle cut by a clip",
+            scale: 3.0,
+            frame: clipped(
+                0.0,
+                in_a_layer_moved_by(
+                    Vector::new(14.0, -10.0),
+                    rounded(rect(13.0, -3.0, 22.0, 33.0)),
+                ),
+            ),
+            largest_difference: 63,
+            pixels_further_off_than_rounding: 10,
+        },
+    ]
+}
+
+#[test]
+fn the_edges_of_paths_and_rounded_rectangles_are_no_further_off_than_measured() {
+    let cases = lines_moved()
+        .into_iter()
+        .chain(filled_paths_moved())
+        .chain(rounded_rectangles_cut());
+    for case in cases {
+        let both_ways = BothWays::of(&case.frame, case.scale);
+        let largest = both_ways.largest_difference();
+        let differing = both_ways.pixels_further_off_than_rounding();
+        assert!(
+            largest <= case.largest_difference
+                && differing <= case.pixels_further_off_than_rounding,
+            "{}: {largest} in a channel, {differing} pixels",
+            case.drawn
+        );
     }
 }

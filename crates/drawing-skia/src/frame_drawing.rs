@@ -33,16 +33,11 @@ impl FrameDrawing {
 
     /// Draws `display_list` onto `canvas` at `scale`, as the renderer's switch says.
     pub fn draw(&mut self, canvas: &Canvas, display_list: &DisplayList, scale: Scale) {
-        draw_with(
-            canvas,
-            &mut self.kept_for_drawing,
-            &mut self.frame_layers,
-            &ListToDraw {
-                display_list,
-                layer_group_drawing: self.layer_group_drawing,
-            },
-            scale,
-        );
+        let composed_from = self
+            .layer_group_drawing
+            .composed_from(&mut self.frame_layers);
+        let kept_for_drawing = &mut self.kept_for_drawing;
+        draw_with(canvas, kept_for_drawing, composed_from, display_list, scale);
     }
 
     /// Draws `list` onto `canvas` at `scale` for a warm-up, as it says and whatever the renderer's switch says,
@@ -54,38 +49,28 @@ impl FrameDrawing {
         list: &crate::warm_up::ListToWarmUpWith,
         scale: Scale,
     ) {
+        let mut thrown_away = FrameLayers::default();
+        let composed_from = list.layer_group_drawing.composed_from(&mut thrown_away);
+        let kept_for_drawing = &mut self.kept_for_drawing;
         draw_with(
             canvas,
-            &mut self.kept_for_drawing,
-            &mut FrameLayers::default(),
-            &ListToDraw {
-                display_list: &list.display_list,
-                layer_group_drawing: list.layer_group_drawing,
-            },
+            kept_for_drawing,
+            composed_from,
+            &list.display_list,
             scale,
         );
     }
 }
 
-struct ListToDraw<'a> {
-    display_list: &'a DisplayList,
-    layer_group_drawing: LayerGroupDrawing,
-}
-
 fn draw_with(
     canvas: &Canvas,
     kept_for_drawing: &mut KeptForDrawing,
-    frame_layers: &mut FrameLayers,
-    list: &ListToDraw<'_>,
+    composed_from: Option<&mut FrameLayers>,
+    display_list: &DisplayList,
     scale: Scale,
 ) {
-    let display_list = list.display_list;
-    match list.layer_group_drawing {
-        LayerGroupDrawing::StraightThrough => {
-            draw_straight_through(canvas, kept_for_drawing, display_list, scale);
-        }
-        LayerGroupDrawing::FromKeptImages => {
-            compose_frame(canvas, kept_for_drawing, frame_layers, display_list, scale);
-        }
+    match composed_from {
+        None => draw_straight_through(canvas, kept_for_drawing, display_list, scale),
+        Some(layers) => compose_frame(canvas, kept_for_drawing, layers, display_list, scale),
     }
 }
