@@ -4,7 +4,7 @@ use host_contract::{
     InputSelection, RangeRect, ReturnKey, TextDirection, TextInputDocument, TextInputRequest,
     TextUnit, WritingDirection,
 };
-use notebook_drawing::{Typography, caret_rect_where_laid_out};
+use notebook_drawing::caret_rect_where_laid_out;
 use notebook_editor::{Action, InputText, TextRange, UnitBoundaries};
 use notebook_model::{BlockId, TextPosition, TextSelection};
 
@@ -228,7 +228,7 @@ impl NotebookShell {
         let text = input.text();
         let start = range.start.0.min(text.len());
         let end = range.end.0.min(text.len());
-        let line_break_width = Typography::of(self.type_settings()).line_break_width;
+        let line_break_width = self.typography().line_break_width;
         text[start..end]
             .char_indices()
             .filter_map(|(byte, character)| {

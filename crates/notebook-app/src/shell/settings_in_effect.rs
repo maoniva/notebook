@@ -20,6 +20,7 @@ use super::NotebookShell;
 #[derive(Clone, Debug, Default)]
 pub(super) struct ShellSettings {
     in_effect: Option<SettingsInEffect>,
+    typography_in_effect: Option<Typography>,
     in_settings_pane: Option<Arc<ShownSettings>>,
     followed_with_the_next_frame: bool,
     chosen_body_text_size: Option<u16>,
@@ -52,11 +53,14 @@ impl NotebookShell {
         )
     }
 
+    pub(super) fn typography(&self) -> Typography {
+        self.settings
+            .typography_in_effect
+            .unwrap_or_else(|| Typography::of(self.type_settings()))
+    }
+
     pub(super) fn body_line_height(&self) -> u16 {
-        Typography::of(self.type_settings())
-            .body
-            .paragraph
-            .line_height
+        self.typography().body.paragraph.line_height
     }
 
     pub(super) fn note_view_margins(&self) -> NoteViewMargins {
@@ -235,6 +239,9 @@ impl NotebookShell {
     }
 
     pub(super) fn hold_settings_in_effect(&mut self, in_effect: Option<SettingsInEffect>) {
+        self.settings.typography_in_effect = in_effect
+            .as_ref()
+            .map(|in_effect| Typography::of(type_settings_in(in_effect)));
         self.settings.in_effect = in_effect;
         self.let_side_panels_follow_the_text_width();
         self.ask_host_for_the_appearance_chosen();

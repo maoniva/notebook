@@ -3,7 +3,6 @@ use host_contract::{
     EventOutcome, Haptic, HostRequest, HostTime, Modifiers, PointerButton, PointerEvent, PointerId,
     PointerKind, PointerPhase, PointerShape, ScrollerMove,
 };
-use notebook_drawing::Typography;
 use notebook_editor::{
     Action, LIST_MARKER_REACH, ListDragFrame, ListDragLift, ListDragMove, ListDragPress,
     ListDragRelease, ListDragScene, ListDragging, list_marker_hit_area,
@@ -82,7 +81,7 @@ impl NotebookShell {
     }
 
     pub(super) fn lift_held_list_item(&mut self, time: HostTime) -> bool {
-        let indent_step = Typography::of(self.type_settings()).indent_step;
+        let indent_step = self.typography().indent_step;
         let run = self.library.loaded_run();
         let Some(view) = self.view.as_mut() else {
             return false;
@@ -202,7 +201,7 @@ impl NotebookShell {
                 .as_ref()
                 .is_some_and(|state| state.preferences.reduce_motion),
         );
-        let indent_step = Typography::of(self.type_settings()).indent_step;
+        let indent_step = self.typography().indent_step;
         let run = self.library.loaded_run();
         let Some(view) = self.view.as_mut() else {
             return false;
