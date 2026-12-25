@@ -257,6 +257,7 @@ happens to the block since the request was sent decides:
   where the replaced text ends, or after it, are forgotten and sent again in the same order, each with the text as it is
   now and its place moved, or grown, with that text. The answers to the first sending are dropped. All of them are sent
   again, also where the replaced text lies before the place, because a capital depends on the text before it.
+  One whose place ends inside the replaced text is forgotten and not sent again, since the word it asked about is gone.
 - **Any other change to the block's text forgets all its unanswered requests**:
   - every deletion, by Backspace too, though Backspace leaves the typed stretch standing, and also one that takes out
     the line break at either end of the block and so joins it with another;
@@ -273,17 +274,23 @@ Typed faster than the checker answers, with every switch on:
 | After an old "a ": "foo", two spaces, "bar " | The full stop is put in and the request about "bar " is sent again, so "foo. Bar " comes out. "word", two spaces and "teh " give "word. The " in the same way. |
 | "teh " at the start of a block that holds an old "teh x", then Backspace four times | The first Backspace forgets the request. The old "teh " now lies where the typed one was, and stays. |
 | "teh" at the start of the block "def", Return, Backspace | Taking out the line break forgets the request about the block it ended, so "tehdef" stays, and so does "tehmdef" with an "m" typed next. |
-| "teh " after an old "teh " in a block, then a click at the block's start and "teh " | The typing after the click forgets the first request, so its answer cannot fall on the old word. The second word is asked about by itself, and "The teh teh " comes out. |
+| "teh " after an old "teh " in a block, then the caret moved to the block's start and "teh " | The typing after the move forgets the first request, so its answer cannot fall on the old word. The second word is asked about by itself, and "The teh teh " comes out. |
 
 **Accepted:** a word whose answer had not come yet at a deletion, or at typing elsewhere in its block, stays as typed.
 The Mac answers in a few milliseconds, so a person seldom gets there first.
 
-The app asks nothing while a composition is open, and drops an answer that comes during one, so none interrupts it.
+The app asks nothing about typed text while a composition is open, and drops an answer that comes during one, so none
+interrupts it. Only the switch for corrected words turning off sends the unanswered requests again during one ("The two
+switches"). A request the checker fails to answer is forgotten, and its word stays as typed.
+
+**The selection stays where it is in the text**, wherever it was put before the answer came: an end at a note date
+stays there, and the caret goal that moving up and down keeps is kept.
 
 **How one becomes an edit.** #713 built it for a suggestion alone, as `MakeReplacement { over, text }`, one replacement
 with the caret after it. #714 widened it to `MakeReplacements { replacements, caret }`, as follows, and #716 adds
 `known_to_text_input`. One action, `MakeReplacements { replacements, caret, known_to_text_input }`, serves a suggestion
-and a platform replacement. It takes a list, each with its own range and text, and makes one edit of them all that:
+and a platform replacement. It takes a list, each with its own range and text, and makes them as
+edits joined in one undo step, that:
 
 - gives each new text the formats of the first character it replaces, so no range is empty and no text holds a line
   break. Text typed over a word takes the typing's formats instead, which is a row in `docs/not-yet.md`, so this is not
@@ -312,7 +319,7 @@ never becomes a dash.
 | A corrected word | `correctionForWordRange:` | `with_corrected_words` is true |
 | "i" to "I", in "i'm" too | `checkString:` with `NSTextCheckingTypeCorrection`, of whose results the host takes only this one, and not for one letter in brackets | the switch for capitals is on |
 | A capital at a sentence's start | the host, by the rule below | the switch for capitals is on |
-| A full stop for two spaces | the host: a letter, a digit, a closing quote or a closing bracket, then two spaces | its switch is on |
+| A full stop for two spaces | the host: a letter, a digit, a closing quote or a closing bracket, then two spaces. A quote of any shape closes unless a space, an opening bracket, a dash or nothing comes before it, since „so“ and »so« close with marks that open elsewhere. | its switch is on |
 
 - The checker does not follow these switches itself, but for the capital in what it corrects, and gives no capital for a
   word spelled right and no full stop. So the host picks the types and makes the capital at a sentence's start and the
@@ -469,7 +476,7 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
   - every row of the table under "Taking an answer", with answers held until the last key, the two Backspace cases
     among them: "teh " and four Backspaces before an old "teh x", and "teh", Return and Backspace before "def";
   - "some ", Backspace, "thign " at a block's start, which ends as "Something ";
-  - "omw " with its answer held while the switch for corrected words turns off, which still ends as "on my way ";
+  - "omw ", after a "teh " that stays, with their answers held while the switch for corrected words turns off, which still ends as "on my way ";
   - "(a) " and "(i) " at a block's start with capitals on, which stay.
 - #713's scripts release the right button and move the mouse after the right-click: no toolbar shows before the menu
   opens or while it is open, and one shows after it has closed and after a scroll dropped the answer.

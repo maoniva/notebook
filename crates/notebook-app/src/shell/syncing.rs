@@ -142,8 +142,9 @@ impl NotebookShell {
             remove_notes: &taken.remove_notes,
             changed_notes: &taken.changed_notes,
         };
+        let losing_a_line_break = self.blocks_losing_a_line_break(&taken.remove);
         self.lay_out_change(&laid_out, |library, _| library.apply_remote(&taken, kept));
-        self.forget_typed_text_in_changed_blocks();
+        self.forget_typed_text_a_remote_change_reached(&losing_a_line_break);
         if taken.writes_settings() {
             self.follow_changed_settings(self.place_to_keep());
         }

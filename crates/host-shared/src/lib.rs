@@ -1,7 +1,7 @@
 //! What every host shares: the frame log, what a host does for a first use, the rules for where an app's data folder
 //! and the platform's emoji font are, the files of the platform's own font, the preferences a host reports while it
 //! reads none from its platform, the offsets from UTC from 1970 to 2100 of a compiled zone file (`TZif`) and of a zone
-//! the platform answers one time at a time, the traits a host's clipboard, haptics and key store stand behind, the
+//! the platform answers one time at a time, the traits a host's clipboard, haptics, key store and checker of spelling stand behind, the
 //! input method's events and the wheel's deltas, the rules for wakes from another thread, what a host puts in
 //! place of text just typed, and the time a thread itself has worked, with the one offer of it to the time limit on a
 //! derived value that every host makes.
@@ -55,6 +55,6 @@ pub use platform_spell_checker::{
 pub use thread_wakes::ThreadWakes;
 pub use thread_working_time::{offer_thread_working_time_to_time_limit, thread_working_time};
 pub use typed_text_replacements::{
-    CheckerReplacements, TypingSwitches, capital_for_i, typed_text_replacements,
+    CheckerReplacements, TypingSwitches, capital_for_i, runs_of, typed_text_replacements,
 };
 pub use warm_up::{AppActivity, WarmUp};

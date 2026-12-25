@@ -8,6 +8,7 @@ const LINE_BREAKS: &[char] = &['\n', '\r', '\u{2028}', '\u{2029}'];
 const QUOTES: &[char] = &['"', '\'', '“', '”', '‘', '’', '«', '»'];
 const CLOSING_MARKS_BESIDE_QUOTES: &[char] =
     &['.', ',', ':', ';', '!', '?', ')', ']', '}', '\u{2026}'];
+const DASHES: &[char] = &['-', '–', '—'];
 const SENTENCE_ENDS: &[char] = &['.', '!', '?'];
 const APOSTROPHES: &[char] = &['\'', '’'];
 const MARKS_WITHIN_A_WORD: &[char] = &['\'', '’', '-'];
@@ -76,15 +77,16 @@ pub fn typed_text_replacements(
     let capitals_for_i = capitals_for_i
         .into_iter()
         .filter(|capital| !is_one_letter_in_brackets(text, &capital.range));
-    keep_free(&mut kept, text_replacements, replaceable);
+    keep_where_no_other_is(&mut kept, text_replacements, replaceable);
     let places_of_text_replacements: Vec<Range<usize>> =
         kept.iter().map(|made| made.range.clone()).collect();
-    keep_free(&mut kept, corrected_words, replaceable);
-    keep_free(&mut kept, punctuation, replaceable);
-    keep_free(&mut kept, capitals_for_i, replaceable);
+    keep_where_no_other_is(&mut kept, corrected_words, replaceable);
+    keep_where_no_other_is(&mut kept, punctuation, replaceable);
+    keep_where_no_other_is(&mut kept, capitals_for_i, replaceable);
     if switches.capitals {
         kept.sort_by_key(|made| made.range.start);
-        for run in runs_in(text, replaceable) {
+        let runs = runs_of(text, |character| !character.is_whitespace());
+        for run in runs.into_iter().filter(|run| overlap(run, replaceable)) {
             if !overlaps_any(&run, &places_of_text_replacements) && starts_a_sentence(text, &run) {
                 put_capital(text, &run, replaceable, &mut kept);
             }
@@ -97,7 +99,7 @@ pub fn typed_text_replacements(
     kept
 }
 
-fn keep_free(
+fn keep_where_no_other_is(
     kept: &mut Vec<PlatformReplacement>,
     offered: impl IntoIterator<Item = PlatformReplacement>,
     replaceable: &Range<usize>,
@@ -128,17 +130,18 @@ fn is_one_letter_in_brackets(text: &str, letter: &Range<usize>) -> bool {
         && text[letter.end..].starts_with(CLOSING_BRACKETS)
 }
 
-fn runs_in(text: &str, stretch: &Range<usize>) -> Vec<Range<usize>> {
+/// The stretches of `text` whose characters all belong to one by `belongs`, each as long as it goes, in order.
+pub fn runs_of(text: &str, belongs: impl Fn(char) -> bool) -> Vec<Range<usize>> {
     let mut runs = Vec::new();
     let mut start = None;
-    for (at, character) in text.char_indices().chain([(text.len(), ' ')]) {
-        if !character.is_whitespace() {
+    for (at, character) in text.char_indices() {
+        if belongs(character) {
             start.get_or_insert(at);
         } else if let Some(start) = start.take() {
             runs.push(start..at);
         }
     }
-    runs.retain(|run| overlap(run, stretch));
+    runs.extend(start.map(|start| start..text.len()));
     runs
 }
 
@@ -219,12 +222,20 @@ fn with_capital(word: &str) -> String {
     })
 }
 
+fn opens_a_quotation(text_to_quote: &str) -> bool {
+    let before_quotes = text_to_quote.trim_end_matches(QUOTES);
+    before_quotes.is_empty()
+        || before_quotes.ends_with(char::is_whitespace)
+        || before_quotes.ends_with(OPENING_BRACKETS)
+        || before_quotes.ends_with(DASHES)
+}
+
 fn full_stop_for_two_spaces(text: &str, replaceable: &Range<usize>) -> Option<PlatformReplacement> {
     let before = text[..replaceable.end].strip_suffix("  ")?;
     let ends_a_word = before.ends_with(|character: char| {
         character.is_alphanumeric()
-            || QUOTES.contains(&character)
             || CLOSING_BRACKETS.contains(&character)
+            || (QUOTES.contains(&character) && !opens_a_quotation(before))
     });
     (ends_a_word && replaceable.start <= before.len()).then(|| PlatformReplacement {
         range: before.len()..replaceable.end,

@@ -144,6 +144,9 @@ fn the_systems_checker_gives_the_english_i_its_capital_and_the_italian_i_none() 
         ("so i’m ", "so I’m "),
         ("so i’ll ", "so I’ll "),
         ("(i) ", "(i) "),
+        ("We saw (i) ", "We saw (i) "),
+        ("We saw (a) ", "We saw (a) "),
+        ("We saw [i] ", "We saw [i] "),
         (
             "Oggi sono andati a scuola con i ",
             "Oggi sono andati a scuola con i ",
@@ -152,5 +155,6 @@ fn the_systems_checker_gives_the_english_i_its_capital_and_the_italian_i_none() 
 
     for (text, expected) in written {
         assert_eq!(last_word_typed(text, false), expected);
+        assert_eq!(last_word_typed(text, true), expected);
     }
 }

@@ -42,9 +42,28 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn forget_typed_text_in_changed_blocks(&mut self) {
+    pub(super) fn blocks_losing_a_line_break(&self, removed: &[BlockId]) -> Vec<BlockId> {
+        if removed.is_empty() || !self.suggests_spellings() {
+            return Vec::new();
+        }
+        let pairs = self.library.loaded_run().blocks.windows(2);
+        pairs
+            .filter(|pair| pair[0].note == pair[1].note)
+            .filter(|pair| pair.iter().any(|held| removed.contains(&held.block.id())))
+            .flatten()
+            .map(|held| held.block.id())
+            .collect()
+    }
+
+    pub(super) fn forget_typed_text_a_remote_change_reached(
+        &mut self,
+        losing_a_line_break: &[BlockId],
+    ) {
         let changed = std::mem::take(&mut self.spelling.changed_texts);
-        self.forget_typed_text_in(&changed);
+        self.spelling.typed_text.forget_in(|block| {
+            losing_a_line_break.contains(&block)
+                || changed.iter().any(|changed| changed.block == block)
+        });
     }
 
     fn forget_typed_text_in(&mut self, changed: &[ChangedText]) {
@@ -99,13 +118,13 @@ impl NotebookShell {
         replacements: &[Replacement],
         changed: &[ChangedText],
     ) -> Vec<ReplaceablePlace> {
-        match (replacements.first(), changed) {
-            (Some(first), [_]) => self
-                .spelling
-                .typed_text
-                .follow_platform_replacements(first.over.start.block, replacements),
-            _ => Vec::new(),
-        }
+        let (Some(first), [_]) = (replacements.first(), changed) else {
+            self.forget_typed_text_in(changed);
+            return Vec::new();
+        };
+        self.spelling
+            .typed_text
+            .follow_platform_replacements(first.over.start.block, replacements)
     }
 
     fn follow_text_input_change(

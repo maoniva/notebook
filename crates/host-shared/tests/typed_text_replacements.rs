@@ -80,6 +80,19 @@ fn two_spaces_after_a_word_become_a_full_stop_only_when_both_may_be_replaced() {
     assert_eq!(typed("In 1999  "), "In 1999. ");
     assert_eq!(typed("(So)  "), "(So). ");
     assert_eq!(typed("“So”  "), "“So”. ");
+    assert_eq!(typed("«So»  "), "«So». ");
+    assert_eq!(typed("say \"so\"  "), "say \"so\". ");
+    for opened in [
+        "say “  ",
+        "say ‘  ",
+        "say «  ",
+        "say \"  ",
+        "say (“  ",
+        "say “‘  ",
+        "“  ",
+    ] {
+        assert_eq!(typed(opened), opened);
+    }
     assert_eq!(typed("So.  "), "So.  ");
     assert_eq!(typed("So   "), "So   ");
     assert_eq!(typed("  "), "  ");

@@ -6,7 +6,9 @@ use notebook_model::{Block, BlockId};
 use crate::interface_model::{Replacement, offset_kept_in_text};
 
 const APOSTROPHES: &[char] = &['\'', '\u{2019}'];
-const QUOTES_AND_CLOSING_BRACKETS: &[char] = &['"', '\'', '“', '”', '‘', '\u{2019}', ')', ']', '}'];
+const QUOTES_AND_CLOSING_BRACKETS: &[char] = &[
+    '"', '\'', '“', '”', '‘', '\u{2019}', '«', '»', ')', ']', '}',
+];
 
 /// A stretch of one block's text, as UTF-8 byte offsets.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,7 +49,7 @@ impl ReplaceablePlace {
 }
 
 #[derive(Clone, Debug)]
-struct UnansweredReplacement {
+struct UnansweredRequest {
     id: RequestId,
     asked: ReplaceablePlace,
 }
@@ -71,7 +73,7 @@ pub struct TypedChange<'a> {
 pub struct TypedText {
     stretch: Option<StretchOfBlock>,
     final_words: Vec<StretchOfBlock>,
-    unanswered: Vec<UnansweredReplacement>,
+    unanswered: Vec<UnansweredRequest>,
 }
 
 impl TypedText {
@@ -195,7 +197,7 @@ impl TypedText {
 
     /// Keeps the request `id` made for `asked`, until it is answered or forgotten.
     pub fn keep_request(&mut self, id: RequestId, asked: ReplaceablePlace) {
-        self.unanswered.push(UnansweredReplacement { id, asked });
+        self.unanswered.push(UnansweredRequest { id, asked });
     }
 
     /// Takes out every request, to be made again in the same order.

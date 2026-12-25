@@ -1,5 +1,5 @@
 use notebook_editing::StepJoining;
-use notebook_model::{BlockId, NoteBlock, TextOffset, TextPosition, TextSelection};
+use notebook_model::{BlockId, NoteBlock, TextOffset, TextPosition};
 
 use super::applying::Applying;
 use super::typing::replacement;
@@ -39,7 +39,7 @@ impl InterfaceModel {
         let Some(before) = self.text_selection() else {
             return Ok(false);
         };
-        let mut edited = false;
+        let mut after_first = None;
         for made in replacements.iter().rev() {
             let Some(replaced) = applying.run().block(made.over.start.block) else {
                 continue;
@@ -50,55 +50,48 @@ impl InterfaceModel {
             else {
                 continue;
             };
-            if std::mem::replace(&mut edited, true) {
+            if after_first.replace(after).is_some() {
                 applying.change(ContentChange::JoinLatestUndoSteps);
             }
-            self.set_text_selection(after);
         }
-        if !edited {
+        let Some(after_first) = after_first else {
             return Ok(false);
-        }
+        };
         match caret {
             CaretAfterReplacements::KeptInText => {
                 applying.copy_blocks_once_edited();
-                let kept = selection_kept_in_text(before, replacements, applying);
-                self.set_text_selection(kept);
-                applying.leave_last_edit_at(kept);
+                self.keep_selection_at(|position| kept_in_text(position, replacements, applying));
+                if let Some(kept) = self.text_selection() {
+                    applying.leave_last_edit_at(kept);
+                }
                 self.keep_typing_format_at(before);
                 applying.ask(super::Ask::TellTextInput(TextInputChange::TextAndSelection));
             }
             CaretAfterReplacements::AfterNewText => {
                 self.toolbar = ToolbarShowing::Hidden;
                 self.typing_format = None;
-                if let Some(after) = self.text_selection() {
-                    applying.show_selection(after, TextInputChange::TextAndSelection);
-                }
+                self.set_text_selection(after_first);
+                applying.show_selection(after_first, TextInputChange::TextAndSelection);
             }
         }
         Ok(true)
     }
 }
 
-fn selection_kept_in_text(
-    before: TextSelection,
+fn kept_in_text(
+    position: TextPosition,
     replacements: &[Replacement],
     applying: &Applying<'_, impl LoadedNotebook>,
-) -> TextSelection {
-    let kept = |position: TextPosition| {
-        let byte = offset_kept_in_text(position.block, position.text_offset.get(), replacements);
-        applying
-            .run()
-            .block(position.block)
-            .and_then(|held: &NoteBlock| TextOffset::new(held.block.text(), byte).ok())
-            .map_or(position, |text_offset| TextPosition {
-                text_offset,
-                ..position
-            })
-    };
-    TextSelection {
-        anchor: kept(before.anchor),
-        head: kept(before.head),
-    }
+) -> TextPosition {
+    let byte = offset_kept_in_text(position.block, position.text_offset.get(), replacements);
+    applying
+        .run()
+        .block(position.block)
+        .and_then(|held: &NoteBlock| TextOffset::new(held.block.text(), byte).ok())
+        .map_or(position, |text_offset| TextPosition {
+            text_offset,
+            ..position
+        })
 }
 
 /// Where `byte` of `block`'s text lies once `replacements`, in order and not overlapping, are made: with the text

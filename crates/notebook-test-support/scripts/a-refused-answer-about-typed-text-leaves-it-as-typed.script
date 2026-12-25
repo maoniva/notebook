@@ -1,0 +1,26 @@
+# A checker that fails to say what it puts in place of typed text leaves the word as typed, and the words typed after it
+# are still replaced.
+
+note
+  body "a"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+platform replacement corrected words on
+window gains focus
+refresh
+press key end
+type " "
+spell checker holds answers
+type "teh "
+spell checker refuses
+expect note 1 blocks body "a teh "
+type "recieve "
+spell checker answers
+expect note 1 blocks body "a teh receive "
+
+wait 400 ms
+refresh
+spell checker answers
+refresh
