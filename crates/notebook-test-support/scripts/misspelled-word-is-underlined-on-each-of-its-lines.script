@@ -1,0 +1,23 @@
+# A misspelled word that breaks over two lines has a row of dots on each of them, and one that a narrower window moves
+# to the next line takes its dots there.
+
+note
+  body "Please recieve it"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+refresh
+refresh
+expect misspelled words underlined "recieve" at 186.26,286.33 width 54.67
+
+app area 160 by 600
+refresh
+expect misspelled words underlined "recieve" at 24,302.33 width 54.67
+
+app area 100 by 600
+refresh
+expect misspelled words underlined "reciev" at 24,307.33 width 46.67, "e" at 24,333.33 width 6.67
+expect spelling asked about "Please recieve it"
+wait 400 ms
+refresh

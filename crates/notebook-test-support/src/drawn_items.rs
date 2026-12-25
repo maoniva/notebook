@@ -186,6 +186,37 @@ pub fn placed_glyph_runs(frame: &Frame) -> Vec<PlacedGlyphRun<'_>> {
     runs
 }
 
+/// The characters `frame` drew from `place` rightwards on the line of text just above or around it, in drawing order:
+/// those of one label, such as one block's, and where blocks lie over each other, those of the one drawn last there.
+#[must_use]
+pub fn glyphs_drawn_from(frame: &Frame, place: Point) -> String {
+    let runs: Vec<(Option<u128>, String)> = placed_glyph_runs(frame)
+        .iter()
+        .map(|run| (run.label, characters_of_run_from(run, place)))
+        .filter(|(_, characters)| !characters.is_empty())
+        .collect();
+    let drawn_last = runs.last().and_then(|(label, _)| *label);
+    runs.into_iter()
+        .filter(|(label, _)| *label == drawn_last)
+        .map(|(_, characters)| characters)
+        .collect()
+}
+
+fn characters_of_run_from(run: &PlacedGlyphRun<'_>, place: Point) -> String {
+    let characters = run.characters();
+    run.run
+        .glyphs
+        .iter()
+        .zip(characters.chars())
+        .filter(|(glyph, _)| {
+            let baseline = run.origin.y + glyph.place.y;
+            (0.0..run.run.font_size).contains(&(place.y - baseline))
+                && run.origin.x + glyph.place.x > place.x - 1.0
+        })
+        .map(|(_, character)| character)
+        .collect()
+}
+
 fn place_runs<'f>(list: &'f DisplayList, placing: Placing, runs: &mut Vec<PlacedGlyphRun<'f>>) {
     for item in list.items() {
         match item {

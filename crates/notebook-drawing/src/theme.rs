@@ -23,6 +23,8 @@ pub struct Theme {
     /// The fill behind the found word of the search hit opened last, under the selection: the system's yellow at 0.35 over
     /// the paper, as the Swift app filled it on the iPhone.
     pub found_word: Colour,
+    /// The dots under a misspelled word: in the light appearance the red `UITextView` draws them in.
+    pub misspelled_word: Colour,
 }
 
 impl Theme {
@@ -35,6 +37,7 @@ impl Theme {
         separator: Colour::opaque(226, 223, 216),
         selection: Colour::opaque(199, 220, 250),
         found_word: Colour::opaque(255, 237, 164),
+        misspelled_word: Colour::opaque(255, 56, 60),
     };
 
     /// Light ink on dark paper.
@@ -46,6 +49,7 @@ impl Theme {
         separator: Colour::opaque(60, 58, 54),
         selection: Colour::opaque(42, 70, 110),
         found_word: Colour::opaque(101, 87, 15),
+        misspelled_word: Colour::opaque(255, 66, 69),
     };
 
     pub(crate) const fn text_colours(self, checked: bool) -> TextColours {
@@ -75,6 +79,24 @@ pub const COMPOSING_UNDERLINES: ComposingUnderlineSizes = ComposingUnderlineSize
     heavy: 2.0,
     raise: 3.0,
     gap_after: 2.0,
+};
+
+/// The sizes of the row of dots under a misspelled word, in pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MisspelledUnderlineSizes {
+    /// How wide and tall each round dot is.
+    pub dot: f32,
+    /// The gap between two dots.
+    pub gap: f32,
+    /// How far above the bottom of its line the dots' bottom is, as a composing underline's.
+    pub raise: f32,
+}
+
+/// The sizes of the row of dots under a misspelled word, as `UITextView` draws them.
+pub const MISSPELLED_UNDERLINES: MisspelledUnderlineSizes = MisspelledUnderlineSizes {
+    dot: 8.0 / 3.0,
+    gap: 4.0 / 3.0,
+    raise: COMPOSING_UNDERLINES.raise,
 };
 
 /// The margins of every note view at the default note spacing.

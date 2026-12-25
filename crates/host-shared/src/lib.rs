@@ -25,6 +25,7 @@ mod offset_changes;
 mod platform_clipboard;
 mod platform_input;
 mod platform_key_store;
+mod platform_spell_checker;
 /// The files of the platform's own font, on macOS and iOS.
 pub mod system_font;
 mod thread_wakes;
@@ -46,6 +47,7 @@ pub use platform_clipboard::{
 };
 pub use platform_input::{InputMethodEvent, WheelDelta};
 pub use platform_key_store::{PlatformKeyStore, SecretWrite};
+pub use platform_spell_checker::{MisspelledWordsFound, PlatformSpellChecker};
 pub use thread_wakes::ThreadWakes;
 pub use thread_working_time::{offer_thread_working_time_to_time_limit, thread_working_time};
 pub use warm_up::{AppActivity, WarmUp};

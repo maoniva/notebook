@@ -135,7 +135,8 @@ impl FrameWatch for LastFrameKept {
 /// Why a script does not run in a driven window with `abilities`, or `None` when it does.
 ///
 /// The script's scene opens a host in `state`, written `host_words` in the script, and `test_host_step` is the first
-/// step it takes that only the test host can, if any.
+/// step it takes that only the test host can, if any. The scene's checker of spelling is no reason, since the script
+/// plays the checker and the window tells the app of the one the scene names.
 #[must_use]
 pub fn why_a_driven_window_does_not_run(
     state: &HostState,
@@ -143,7 +144,11 @@ pub fn why_a_driven_window_does_not_run(
     host_words: &str,
     test_host_step: Option<&str>,
 ) -> Option<String> {
-    if state.abilities != abilities {
+    let with_the_scene_s_checker = HostAbilities {
+        spell_checker: state.abilities.spell_checker,
+        ..abilities
+    };
+    if state.abilities != with_the_scene_s_checker {
         return Some(format!(
             "the script runs under the host abilities of {host_words}, which this host does not have"
         ));

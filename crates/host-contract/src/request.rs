@@ -1,3 +1,4 @@
+use std::ops::Range;
 use std::time::Duration;
 
 use geometry::Size;
@@ -329,6 +330,13 @@ pub enum ServiceRequest {
         /// The secret's name within the store.
         account: String,
     },
+    /// Find the misspelled words of a text, in the language the platform's checker takes the text to be in. Asked only
+    /// of a host whose [`HostAbilities::spell_checker`](crate::HostAbilities) is not
+    /// [`SpellChecker::None`](crate::SpellChecker::None). Answered with [`ServiceResult::MisspelledWordsFound`].
+    FindMisspelledWords {
+        /// The whole text of one block, which a checker needs to tell the language.
+        text: String,
+    },
 }
 
 /// The items of the host's key store a request names.
@@ -395,6 +403,9 @@ pub enum ServiceResult {
     SecretAlreadyThere(SecretBytes),
     /// The store holds no secret of that account.
     SecretDeleted,
+    /// The misspelled words of the text asked about, as UTF-8 byte offsets into it: each on character boundaries, in
+    /// order and not overlapping.
+    MisspelledWordsFound(Vec<Range<usize>>),
     /// The service did nothing.
     Failed(ServiceFailure),
 }

@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::ops::Range;
 use std::rc::Rc;
 
 use drawing::{Colour, DisplayItem, DisplayList};
@@ -117,6 +118,7 @@ impl NotebookShell {
     fn untimed_advance_frame(&mut self, time: HostTime) {
         self.remember_selection_head_note();
         self.frame_time = time;
+        self.spelling.note_frame_advanced();
         self.advance_to(time);
         self.notebook_view_drawing.due = true;
     }
@@ -152,6 +154,7 @@ impl NotebookShell {
             drawn.moved_by(place.reversed())
         };
         self.notebook_view_drawing.take(own);
+        self.ask_about_spelling_near_viewport();
     }
 
     fn notebook_view_out_of_sight(&self, state: &HostState) -> bool {
@@ -200,7 +203,8 @@ impl NotebookShell {
         self.draw_note_dates(picture, display_list);
         let list_drag = &self.list_drag.frame;
         let moved = block_moves(list_drag);
-        let contents = self.viewport_contents(&moved);
+        let misspelled = self.misspelled_words_to_draw();
+        let contents = self.viewport_contents(&moved, &misspelled);
         let (drawn_viewport, blocks) = self
             .view
             .as_ref()
@@ -255,10 +259,15 @@ impl NotebookShell {
         }
     }
 
-    fn viewport_contents<'a>(&'a self, moved: &'a [(BlockId, Vector)]) -> ViewportContents<'a> {
+    fn viewport_contents<'a>(
+        &'a self,
+        moved: &'a [(BlockId, Vector)],
+        misspelled: &'a [(BlockId, Vec<Range<usize>>)],
+    ) -> ViewportContents<'a> {
         ViewportContents {
             selection: self.drawn_selection(),
             found_word: self.found_word_drawn(),
+            misspelled,
             moved,
         }
     }

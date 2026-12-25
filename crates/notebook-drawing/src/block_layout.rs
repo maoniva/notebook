@@ -10,6 +10,7 @@ use geometry::{Point, Rect, Size, pixels_from_whole_u32};
 use notebook_model::{Affinity, ListPlace, TextPosition};
 use text_layout::{CaretOffset, LineAffinity, ParagraphLayout};
 
+use crate::misspelled_underline::draw_misspelled_underline;
 use crate::theme::Theme;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -49,6 +50,8 @@ pub struct DrawnBlock {
     pub selected: Option<SelectedInBlock>,
     /// The found word of the search hit opened last, as UTF-8 byte offsets into the block's text, if it is in this block.
     pub found_word: Option<Range<usize>>,
+    /// The misspelled words to underline, as UTF-8 byte offsets into the block's text.
+    pub misspelled: Vec<Range<usize>>,
     /// The colours.
     pub theme: Theme,
 }
@@ -282,6 +285,7 @@ impl BlockLayout {
         );
         self.paragraph
             .draw_over_highlights(text_origin, colours, &mut display_list);
+        self.underline_misspelled(drawn, text_origin, &mut display_list);
         display_list
     }
 
@@ -318,6 +322,28 @@ impl BlockLayout {
                     f32::from(self.text_width),
                 )
             })
+    }
+
+    fn underline_misspelled(
+        &self,
+        drawn: &DrawnBlock,
+        text_origin: Point,
+        display_list: &mut DisplayList,
+    ) {
+        for word in &drawn.misspelled {
+            for line in self.paragraph.text_rects(word) {
+                let left_bottom = Point::new(
+                    text_origin.x + line.origin.x,
+                    text_origin.y + line.origin.y + line.size.height,
+                );
+                draw_misspelled_underline(
+                    left_bottom,
+                    line.size.width,
+                    drawn.theme.misspelled_word,
+                    display_list,
+                );
+            }
+        }
     }
 
     fn found_word_rects(&self, found_word: Option<&Range<usize>>) -> Vec<Rect> {

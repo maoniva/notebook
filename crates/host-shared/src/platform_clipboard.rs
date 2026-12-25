@@ -53,7 +53,9 @@ pub struct PlatformServices<'services> {
 /// read, wrote or removed, or why not. A haptic, and a service whose part of `services` is `None`, is unavailable.
 pub fn service_result(services: PlatformServices<'_>, service: ServiceRequest) -> ServiceResult {
     let answer = match service {
-        ServiceRequest::PlayHaptic(_) => Err(ServiceFailure::Unavailable),
+        ServiceRequest::PlayHaptic(_) | ServiceRequest::FindMisspelledWords { .. } => {
+            Err(ServiceFailure::Unavailable)
+        }
         ServiceRequest::WriteClipboard(_)
         | ServiceRequest::ReadClipboard { .. }
         | ServiceRequest::CheckClipboard { .. } => services

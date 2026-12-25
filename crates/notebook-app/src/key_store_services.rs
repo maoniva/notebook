@@ -113,7 +113,8 @@ pub fn key_store_answer(result: ServiceResult) -> KeyStoreAnswer {
         ServiceResult::ClipboardWritten
         | ServiceResult::ClipboardRead(_)
         | ServiceResult::HapticPlayed
-        | ServiceResult::ClipboardChecked(_) => {
+        | ServiceResult::ClipboardChecked(_)
+        | ServiceResult::MisspelledWordsFound(_) => {
             KeyStoreAnswer::Failed("the host answered with another service's reply".to_owned())
         }
     }

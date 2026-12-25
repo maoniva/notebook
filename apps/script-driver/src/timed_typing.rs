@@ -54,6 +54,7 @@ fn typing(library_file: &Path, log_file: &Path) -> Result<(), String> {
             surface_size: WINDOW_SIZE,
             appearance: Appearance::Light,
             scale: None,
+            spell_checker: host_driving::driven::HOST_ABILITIES.spell_checker,
             frame_log: Box::new(log),
             checks_the_warm_up: false,
         },

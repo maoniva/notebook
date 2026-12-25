@@ -33,7 +33,7 @@ No record is contradicted.
 | ADR 0005, own text layout and drawing | The app draws the underlines from its own layout. |
 | ADR 0006, one host contract | What a host's checker can do is an ability. Shared code asks for it and never which platform it is on. |
 | ADR 0007, the platform queries our text | A checker is given a string and never the text input document, since it is asked about blocks the document may not hold. |
-| ADR 0008, no async runtime | A host answers by event, from a queue of its own. |
+| ADR 0008, no async runtime | A host answers by event, from a thread of its own. |
 | ADR 0014, actions change the interface model | A right-click on an underlined word is an action. The misspelled words themselves stay outside the model ("The menu on the Mac"). |
 
 ## The host contract
@@ -138,11 +138,13 @@ keeps the block's id keeps the words of its common start, and the other is a new
   one on each of its lines.
 - **Look.** A row of round dots, 2.67 across and 1.33 apart, as `UITextView` draws, their bottom where a composing
   underline's is. The row starts at the word's left edge and holds as many whole dots as fit. Their colour joins
-  `Theme` as `misspelled_word`: 255, 56, 60 in the light appearance. The dark one was not measured, and #712 picks it
-  against the dark paper. Its lengths join `theme.rs` beside `COMPOSING_UNDERLINES`.
+  `Theme` as `misspelled_word`: 255, 56, 60 in the light appearance and 255, 66, 69 in the dark one, a little
+  lighter, which #712 picked against the dark paper. Its lengths join `theme.rs` beside `COMPOSING_UNDERLINES`.
 - **Order.** Over the text and the selection's highlight, under the caret. On a host that draws the selection they are
   in the stretch under the platform's selection views.
-- They change no layout and no height, so an answer asks for a frame and lays nothing out.
+- They change no layout and no height, so an answer lays nothing out. It asks for a frame when it changes the underlines
+  of a block in the viewport or of one a list drag moves, whose home may lie elsewhere, and when 16 requests were
+  unanswered, since the frame then asks about the blocks that waited.
 
 ## The menu on the Mac
 
@@ -396,9 +398,10 @@ never becomes a dash.
 | `replaces_misspelled_words` | `automaticSpellingCorrectionEnabled`, sent again on its notification | `false`, and nothing reads it | `false` | what the script says |
 
 - **No checker's work is on the main thread.** A corrected word took up to 13.5 ms there and suggestions up to 45, and a
-  frame has 16. Each Apple host runs its checker on one serial queue, and hands each answer to the main thread, where it
-  becomes a `ServiceReply`. The Mac's checker gave the same answers off the main thread in 1,000 tries, though Apple's
-  documentation does not promise it (`docs/open-questions/0024-the-macs-spell-checker-off-the-main-thread.md`).
+  frame has 16. Each Apple host asks its checker from one thread of its own, one text at a time, and
+  hands each answer to the main thread, where it becomes a `ServiceReply`. The Mac's checker gave the same answers off
+  the main thread in 1,000 tries, though Apple's documentation does not promise it
+  (`docs/open-questions/0024-the-macs-spell-checker-off-the-main-thread.md`).
   `requestCheckingOfString:` is called in the order asked, after any word learned or ignored before it, and answers on a
   thread of its own, in no promised order. None is needed: the app matches the answers to requests to find words by
   `RequestId` and text, and those to `ReplaceTyped` by `RequestId` alone.

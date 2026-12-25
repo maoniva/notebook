@@ -185,6 +185,7 @@ impl super::ScriptRun {
         self.last_outcome = None;
         self.pointer_shape = None;
         self.clipboard.forget_requests();
+        self.spell_checker.forget_requests();
         self.host.launch_again(app)
     }
 }

@@ -6,7 +6,7 @@ use drawing_skia::Image;
 use geometry::{Rect, Scale, Size, device_pixels_covering, pixels_from_f64};
 use host_contract::{
     App, Appearance, EventOutcome, HostRequest, HostState, HostTime, InputOffset, Lifecycle,
-    Modifiers, PointerButton, ScrollPhase, WindowPlace,
+    Modifiers, PointerButton, ScrollPhase, SpellChecker, WindowPlace,
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -47,6 +47,9 @@ pub struct DrivenWindowOptions {
     /// The scale the caller would have the frames drawn at, or `None` for the screen's. The Linux host draws at its
     /// screen's scale, which it reports, so a frame at another scale cannot be compared with a stored image.
     pub scale: Option<Scale>,
+    /// The checker of spelling the app is told the platform has, which the caller plays as it does every other host
+    /// service.
+    pub spell_checker: SpellChecker,
     /// Where the frame log goes: a line when the window opens and for each frame presented, with the lines the
     /// caller writes with [`DrivenWindow::write_to_frame_log`] between them.
     pub frame_log: Box<dyn Write>,
@@ -136,7 +139,8 @@ impl<A: App> DrivenWindow<A> {
         let frame_log = FrameLog::writing_to(program_started, options.frame_log);
         frame_log.window_opened();
         let time = HostTime(Duration::ZERO);
-        let mut host = WindowHost::keeping_requests(app, surface_size(&*window), time);
+        let mut host =
+            WindowHost::keeping_requests(app, surface_size(&*window), options.spell_checker, time);
         let mut drawing =
             WindowDrawing::new(preparation, &window, host.frame_size(), Some(&frame_log))?;
         drawing.keep_frames_readable();
@@ -302,8 +306,13 @@ impl<A: App> DrivenWindow<A> {
     /// window does, whose calls it shares.
     pub fn launch_again(&mut self, mut app: A) -> Result<(), RunError> {
         self.parts.window_place_at_open = app.window_place_at_open();
-        let mut host =
-            WindowHost::keeping_requests(app, surface_size(&*self.parts.window), self.parts.time);
+        let spell_checker = self.parts.host.state().abilities.spell_checker;
+        let mut host = WindowHost::keeping_requests(
+            app,
+            surface_size(&*self.parts.window),
+            spell_checker,
+            self.parts.time,
+        );
         host.set_appearance(self.parts.appearance, self.parts.time);
         Self::note_opened_place(&mut host, self.parts.window_place_at_open);
         self.parts.host = host;

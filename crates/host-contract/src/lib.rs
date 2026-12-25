@@ -35,7 +35,7 @@ pub use request::{
 pub use scroller::{ScrollAxis, ScrollBar, Scroller, ScrollerMove, ScrollerName};
 pub use state::{
     AppArea, Appearance, CoveredTop, EditMenu, Haptics, HostAbilities, HostState, KeyConventions,
-    PasteControl, PointerKind, Preferences, Scrolling, Secrets, WindowGrowth,
+    PasteControl, PointerKind, Preferences, Scrolling, Secrets, SpellChecker, WindowGrowth,
 };
 pub use system_font::SystemFontFiles;
 pub use text_input::{

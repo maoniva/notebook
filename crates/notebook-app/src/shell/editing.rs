@@ -64,6 +64,7 @@ impl NotebookShell {
         change: &ChangeToLayOut<'_>,
         apply: impl FnOnce(&mut OpenLibrary, Time),
     ) {
+        self.carry_misspelled_words_over(change.put);
         self.lay_out_loaded_blocks_missing_from_the_laid_out_run();
         let mut height_changes: HashMap<NoteId, i64> =
             change.changed_notes.iter().map(|note| (*note, 0)).collect();
