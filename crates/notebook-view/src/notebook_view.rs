@@ -348,15 +348,8 @@ impl NotebookView {
     /// The laid out blocks that the viewport shows some of, in notebook order.
     #[must_use]
     pub fn blocks_in_viewport(&self) -> Vec<PlacedBlock> {
-        let viewport_bottom = self.viewport_bottom();
-        self.placed
-            .blocks
-            .iter()
-            .filter(|placed| {
-                placed.bottom() > self.viewport_offset && placed.block_top < viewport_bottom
-            })
-            .copied()
-            .collect()
+        self.blocks_in(&(self.viewport_offset..self.viewport_bottom()))
+            .to_vec()
     }
 
     /// How far the bottom of the viewport is from the top of the notebook view.

@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use notebook_model::NoteId;
 
 use crate::notebook_view::NotebookView;
@@ -24,12 +26,19 @@ impl NotebookView {
     /// far the note date's top is from the top of the notebook view. None when no note date shows.
     #[must_use]
     pub fn note_dates_in_viewport(&self) -> Vec<(NoteId, u64)> {
+        self.note_dates_in(&(self.viewport_offset()..self.viewport_bottom()))
+    }
+
+    /// The notes some of whose note date, or of the space below it, lies in `stretch`, as
+    /// [`Self::note_dates_in_viewport`] gives those the viewport shows.
+    #[must_use]
+    pub fn note_dates_in(&self, stretch: &Range<u64>) -> Vec<(NoteId, u64)> {
         let contents = self.contents_below_note_dates();
-        let first = contents.partition_point(|content| content.top <= self.viewport_offset());
+        let first = contents.partition_point(|content| content.top <= stretch.start);
         contents[first..]
             .iter()
             .map(|content| (content.note, content.note_date_top()))
-            .take_while(|(_, top)| *top < self.viewport_bottom())
+            .take_while(|(_, top)| *top < stretch.end)
             .collect()
     }
 

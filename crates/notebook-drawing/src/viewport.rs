@@ -7,7 +7,7 @@ use geometry::{
     Point, Rect, Size, Vector, pixels_from_whole, pixels_from_whole_u32, whole_pixels_at_least,
 };
 use notebook_model::{BlockId, TextPosition, TextSelection};
-use notebook_view::NotebookView;
+use notebook_view::{NotebookView, PlacedBlock};
 
 use crate::block_layout::{BlockDrawing, BlockLayout, DrawnBlock, SelectedInBlock};
 use crate::drawn_part::{DrawnPart, DrawnPartKind, DrawnStretch};
@@ -100,7 +100,8 @@ pub fn draw_viewport<S: BuildHasher>(
         shown_further_up: 0.0,
     };
     let mut display_list = draw_paper(picture);
-    let notes = draw_viewport_with_moved_blocks(view, layouts, picture, contents);
+    let shown = view.stretch_of_whole_parts();
+    let notes = draw_notes_in(view, layouts, picture, contents, &shown);
     display_list.push_all_of(&notes.display_list());
     display_list
 }
@@ -120,19 +121,21 @@ pub struct ViewportContents<'a> {
     pub shown_further_up: f32,
 }
 
-/// What a viewport shows, as [`draw_viewport_with_moved_blocks`] draws it.
+/// A stretch of the notes, as [`draw_notes_in`] draws it.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct DrawnViewport {
+pub struct DrawnNotes {
     /// The parts it draws, from back to front.
     pub parts: Vec<DrawnPart>,
-    /// The top left corner of every block drawn, from the content origin, in notebook order.
+    /// The top left corner of every block drawn that the viewport shows some of, from the content origin, in notebook
+    /// order.
     pub places: Vec<(BlockId, Point)>,
-    /// The blocks whose drawing ran, in the order they are drawn: those whose layout, selection, found word or theme
-    /// is not what they were last drawn with. The others' drawing is the one their layout kept.
+    /// The blocks the viewport shows some of whose drawing ran, in the order they are drawn: those whose layout,
+    /// selection, found word or theme is not what they were last drawn with. The others' drawing is the one their
+    /// layout kept.
     pub drawn_again: Vec<BlockId>,
 }
 
-impl DrawnViewport {
+impl DrawnNotes {
     /// What all its parts draw.
     #[must_use]
     pub fn display_list(&self) -> DisplayList {
@@ -144,68 +147,71 @@ impl DrawnViewport {
     }
 }
 
-/// Draws what the viewport of `view` shows as [`draw_viewport`] does, but for the paper, which the notebook view
-/// draws as an item of its own, with the blocks `contents` moves drawn away from their places.
+/// Draws the note separators and the laid out blocks that lie in `stretch` with some of themselves, each whole.
 ///
-/// A moved block is drawn wherever its offset puts it in the viewport, over the others.
+/// They are drawn as [`draw_viewport`] draws those the viewport of `view` shows, but for the paper, which the notebook
+/// view draws as an item of its own, with the blocks `contents` moves drawn away from their places. `stretch` is
+/// measured from the top of the notebook view and may reach past the viewport. A moved block is drawn wherever its
+/// offset puts it in the viewport, over the others.
 #[must_use]
-pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
+pub fn draw_notes_in<S: BuildHasher>(
     view: &NotebookView,
     layouts: &HashMap<BlockId, BlockLayout, S>,
     picture: ViewportPicture,
     contents: ViewportContents<'_>,
-) -> DrawnViewport {
+    stretch: &Range<u64>,
+) -> DrawnNotes {
     let selected_blocks = contents
         .selection
         .and_then(|selection| SelectedBlocks::of(view, selection));
-    let text_left = geometry::pixels_from_whole(picture.text_left);
-    let mut parts = separator_parts(view, picture);
+    let text_left = pixels_from_whole(picture.text_left);
+    let mut parts = separator_parts(view, picture, stretch);
     let mut places = Vec::new();
     let mut drawn_again = Vec::new();
-    let mut draw = |kind: DrawnPartKind, block: BlockId, left_top: Point, top: i32| {
+    let mut draw = |kind: DrawnPartKind, block: BlockId, left_top: Point, top: i32, shows: bool| {
         if let Some(layout) = layouts.get(&block) {
-            let selected = selected_blocks
-                .as_ref()
-                .and_then(|selected| selected.in_block(view, block));
-            let found_word = contents
-                .found_word
-                .and_then(|marked| marked.in_block(block));
             let drawn = DrawnBlock {
-                selected,
-                found_word,
+                selected: (selected_blocks.as_ref()).and_then(|selected| selected.in_block(block)),
+                found_word: (contents.found_word).and_then(|marked| marked.in_block(block)),
                 theme: picture.theme,
             };
-            let (block_list, drawing) = layout.drawn_at_origin(drawn);
+            let (items, drawing) = layout.drawn_at(drawn, left_top, |block_list| {
+                placed_and_labelled(block_list, left_top, block)
+            });
             parts.push(DrawnPart {
                 kind,
                 stretch: DrawnStretch::from_top(top, layout.height()),
-                items: placed_and_labelled(&block_list, left_top, block),
+                items,
             });
-            if drawing == BlockDrawing::Again {
+            if shows && drawing == BlockDrawing::Again {
                 drawn_again.push(block);
             }
-            places.push((block, left_top));
+            if shows {
+                places.push((block, left_top));
+            }
         }
     };
     let is_moved = |block: BlockId| contents.moved.iter().any(|(moved, _)| *moved == block);
-    for placed in view.blocks_in_viewport() {
+    let viewport = view.viewport_offset()..view.viewport_bottom();
+    for placed in view.blocks_in(stretch) {
         if let (false, Some(y), Some(top)) = (
             is_moved(placed.block),
-            screen_y(view, picture, placed.block_top),
+            screen_y_anywhere(view, picture, placed.block_top),
             whole_pixels_below_content_origin(view, picture, placed.block_top),
         ) {
             let left_top = Point::new(text_left, y);
-            draw(DrawnPartKind::Block, placed.block, left_top, top);
+            let shows = placed.bottom() > viewport.start && placed.block_top < viewport.end;
+            draw(DrawnPartKind::Block, placed.block, left_top, top, shows);
         }
     }
     for (block, left_top) in moved_block_places(view, layouts, picture, contents) {
         let top = whole_pixels_at_least(left_top.y);
-        draw(DrawnPartKind::MovedBlock, block, left_top, top);
+        draw(DrawnPartKind::MovedBlock, block, left_top, top, true);
     }
     if !contents.moved.is_empty() {
         put_in_notebook_order(view, &mut places);
     }
-    DrawnViewport {
+    DrawnNotes {
         parts,
         places,
         drawn_again,
@@ -274,14 +280,18 @@ fn put_in_notebook_order(view: &NotebookView, places: &mut [(BlockId, Point)]) {
     places.sort_by_key(|(block, _)| order.get(block).copied());
 }
 
-fn separator_parts(view: &NotebookView, picture: ViewportPicture) -> Vec<DrawnPart> {
+fn separator_parts(
+    view: &NotebookView,
+    picture: ViewportPicture,
+    stretch: &Range<u64>,
+) -> Vec<DrawnPart> {
     let Some(colour) = picture.note_separator.colour(picture.theme.separator) else {
         return Vec::new();
     };
     let width = picture.note_separator.width_in(picture.text_width);
     let left = picture.text_left + i32::from((picture.text_width - width) / 2);
     let height = NOTE_VIEW_MARGINS.separator_height;
-    view.note_separators_in_viewport()
+    view.note_separators_in(stretch)
         .iter()
         .filter_map(|separator_top| screen_y_anywhere(view, picture, *separator_top))
         .map(|y| {
@@ -353,14 +363,15 @@ pub fn draw_caret(rect: Rect, picture: ViewportPicture, display_list: &mut Displ
     });
 }
 
-struct SelectedBlocks {
-    start: (usize, TextPosition),
-    end: (usize, TextPosition),
+struct SelectedBlocks<'view> {
+    blocks: &'view [PlacedBlock],
+    start: TextPosition,
+    end: TextPosition,
     filled: bool,
 }
 
-impl SelectedBlocks {
-    fn of(view: &NotebookView, drawn: ViewportSelection) -> Option<Self> {
+impl<'view> SelectedBlocks<'view> {
+    fn of(view: &'view NotebookView, drawn: ViewportSelection) -> Option<Self> {
         let selection = drawn.selection;
         let place = |position: TextPosition| {
             let index = view
@@ -371,39 +382,36 @@ impl SelectedBlocks {
         };
         let (anchor, head) = (place(selection.anchor)?, place(selection.head)?);
         let key = |(index, position): (usize, TextPosition)| (index, position.text_offset.get());
-        let (start, end) = if key(head) < key(anchor) {
+        let ((first, start), (last, end)) = if key(head) < key(anchor) {
             (head, anchor)
         } else {
             (anchor, head)
         };
         Some(Self {
+            blocks: &view.laid_out_blocks()[first..=last],
             start,
             end,
             filled: drawn.filled,
         })
     }
 
-    fn in_block(&self, view: &NotebookView, block: BlockId) -> Option<SelectedInBlock> {
-        let index = view
-            .laid_out_blocks()
-            .iter()
-            .position(|placed| placed.block == block)?;
-        if index < self.start.0 || index > self.end.0 {
+    fn in_block(&self, block: BlockId) -> Option<SelectedInBlock> {
+        if !self.blocks.iter().any(|placed| placed.block == block) {
             return None;
         }
-        let from = if index == self.start.0 {
-            self.start.1.text_offset.get()
+        let from = if block == self.start.block {
+            self.start.text_offset.get()
         } else {
             0
         };
-        let to = if index == self.end.0 {
-            self.end.1.text_offset.get()
+        let to = if block == self.end.block {
+            self.end.text_offset.get()
         } else {
             usize::MAX
         };
         Some(SelectedInBlock {
             text: from..to,
-            runs_on: index < self.end.0,
+            runs_on: block != self.end.block,
             filled: self.filled,
         })
     }
@@ -441,32 +449,28 @@ fn whole_pixels_below_content_origin(
     i32::try_from(below_origin).ok()
 }
 
-/// The stretch of whole parts around the viewport of `view` ([`NotebookView::stretch_of_whole_parts`]), as `picture`
-/// draws it, or `None` when it is too far away to say.
+/// Where the stretch `stretch` of `view`, measured from its top, lies as `picture` draws it, or `None` when it is too far
+/// away to say.
 #[must_use]
-pub fn drawn_stretch_of_whole_parts(
+pub fn drawn_stretch_of(
     view: &NotebookView,
+    stretch: &Range<u64>,
     picture: ViewportPicture,
 ) -> Option<DrawnStretch> {
-    let whole_parts = view.stretch_of_whole_parts();
     let drawn_at = |notebook_y| whole_pixels_below_content_origin(view, picture, notebook_y);
     Some(DrawnStretch {
-        top: drawn_at(whole_parts.start)?,
-        bottom: drawn_at(whole_parts.end)?,
+        top: drawn_at(stretch.start)?,
+        bottom: drawn_at(stretch.end)?,
     })
 }
 
-/// Where the block `block` of `view` lies as `picture` draws it, or `None` when it is not laid out or the viewport shows
-/// none of it.
+/// Where the block `block` of `view` lies as `picture` draws it, or `None` when it is not laid out.
 #[must_use]
 pub fn drawn_stretch_of_block(
     view: &NotebookView,
     block: BlockId,
     picture: ViewportPicture,
 ) -> Option<DrawnStretch> {
-    let placed = *view.placed(block)?;
-    let shows =
-        placed.bottom() > view.viewport_offset() && placed.block_top < view.viewport_bottom();
-    let top = whole_pixels_below_content_origin(view, picture, placed.block_top)?;
-    shows.then(|| DrawnStretch::from_top(top, placed.height))
+    let placed = view.placed(block)?;
+    drawn_stretch_of(view, &(placed.block_top..placed.bottom()), picture)
 }

@@ -1,0 +1,68 @@
+# A caret that a scroll took out of sight goes on blinking, though its block is among those the notebook view draws past
+# what shows, and no blink draws a kept image again, with the caret's block in sight in part or not at all. The caret
+# shows again as the scroll brings it back.
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+  body "Line 30"
+host linux desktop
+app area 800 by 400
+launched at 2026-01-01 12:00:00
+
+refresh
+window gains focus
+refresh
+scroll 300 pixels up
+refresh
+click at 300 200
+refresh
+expect caret drawn at 186 194
+wait 500 ms
+refresh
+expect kept images drawn again "notebook view" piece 0 band -2, "notebook view" piece 0 band -1, "notebook view" piece 0 band 0
+wait 500 ms
+refresh
+
+scroll 250 pixels down
+refresh
+expect no caret drawn
+expect no kept image drawn again
+wait 500 ms
+refresh
+expect no caret drawn
+expect no kept image drawn again
+wait 500 ms
+refresh
+expect no kept image drawn again
+
+scroll 250 pixels up
+refresh
+expect caret drawn at 186 194
+expect no kept image drawn again

@@ -1,0 +1,35 @@
+# A scroll of most of a viewport in each frame moves past what was drawn beyond the viewport again and again. Each frame
+# still draws every block that shows, and no band older than the blocks in it shows: the layer checks compare each frame
+# drawn from kept bands with the frame drawn straight through.
+library large
+host linux desktop
+app area 800 by 600
+launched at 2026-09-21 14:13:20
+
+refresh
+refresh
+scroll 550 pixels up
+refresh
+expect paper in place of blocks 0 pixels
+expect kept images drawn again "notebook view" piece 0 band -3, "notebook view" piece 0 band -2, "notebook view" piece 0 band -1
+expect kept images drawn ahead "notebook view" piece 0 band -4
+scroll 550 pixels up
+refresh
+expect paper in place of blocks 0 pixels
+expect kept images drawn again "notebook view" piece 0 band -5
+expect kept images drawn ahead "notebook view" piece 0 band -6
+scroll 550 pixels up
+refresh
+expect paper in place of blocks 0 pixels
+expect kept images drawn again "notebook view" piece 0 band -7
+expect kept images drawn ahead "notebook view" piece 0 band -8
+scroll 550 pixels up
+refresh
+expect paper in place of blocks 0 pixels
+expect kept images drawn again "notebook view" piece 0 band -9
+expect kept images drawn ahead "notebook view" piece 0 band -10
+scroll 550 pixels down
+refresh
+expect paper in place of blocks 0 pixels
+expect no kept image drawn again
+expect no kept image drawn ahead

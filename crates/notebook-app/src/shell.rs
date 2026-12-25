@@ -68,6 +68,7 @@ mod sidebar_dialogs;
 mod sidebar_menus;
 mod sidebar_strip;
 mod sidebars;
+mod stretch_to_draw;
 mod strip_list_fades;
 mod switching_notebooks;
 mod syncing;

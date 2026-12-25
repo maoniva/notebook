@@ -1,6 +1,6 @@
 use geometry::{Point, Rect};
 use host_contract::InputSelection;
-use interface_kit::LayersOff;
+use interface_kit::{LayerKind, LayersOff};
 use notebook_editor::{ChromeRegion, InterfaceModel, OpenSidebars};
 use notebook_model::{BlockId, Selection, SettingValue};
 use notebook_settings::Setting;
@@ -19,9 +19,14 @@ impl NotebookApp {
     /// layer is moved by part of a device pixel, so this is for a script and a measurement to compare the two.
     #[must_use]
     pub fn with_layers_off(self, layers_off: LayersOff) -> Self {
-        Self {
+        let app = Self {
             kit: self.kit.with_layers_off(layers_off),
             ..self
+        };
+        if layers_off.holds(LayerKind::LeafContent) {
+            app.changed(NotebookShell::draw_only_what_shows_of_the_notebook_view)
+        } else {
+            app
         }
     }
 

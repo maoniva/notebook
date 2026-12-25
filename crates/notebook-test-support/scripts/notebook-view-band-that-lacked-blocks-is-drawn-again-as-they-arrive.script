@@ -1,0 +1,67 @@
+# The notebook view covers only what is laid out, so a band drawn while the blocks further up are not in yet is drawn
+# again once they arrive, and the bands drawn whole stay as they are. Paper that shows in place of blocks is drawn over
+# as soon as they come. Here storage holds its replies back while the notes scroll up.
+library large
+host linux desktop
+app area 480 by 720
+launched at 2026-09-21 14:13:20
+
+refresh
+refresh
+storage holds replies back
+scroll 780 pixels up
+refresh
+expect paper in place of blocks 0 pixels
+expect kept images drawn again "notebook view" piece 0 band -4, "notebook view" piece 0 band -3, "notebook view" piece 0 band -2, "notebook view" piece 0 band -1
+expect kept images drawn ahead "notebook view" piece 0 band -5
+scroll 780 pixels up
+refresh
+expect paper in place of blocks 0 pixels
+expect kept images drawn again "notebook view" piece 0 band -7, "notebook view" piece 0 band -6
+expect kept images drawn ahead "notebook view" piece 0 band -8
+scroll 700 pixels up
+refresh
+expect paper in place of blocks 0 pixels
+expect kept images drawn again "notebook view" piece 0 band -9
+expect kept images drawn ahead "notebook view" piece 0 band -10
+scroll 1 pixels up
+refresh
+expect paper in place of blocks 0 pixels
+expect no kept image drawn again
+expect kept images drawn ahead "notebook view" piece 0 band -11
+# Band -12, from -3072 to -2816, holds the 38 pixels of blocks that are laid out there.
+scroll 1 pixels up
+refresh
+expect paper in place of blocks 0 pixels
+expect no kept image drawn again
+expect kept images drawn ahead "notebook view" piece 0 band -12
+
+storage lets replies through
+refresh
+expect no drift
+expect no kept image drawn again
+expect no kept image drawn ahead
+scroll 1 pixels up
+refresh
+expect no drift
+expect no kept image drawn again
+expect kept images drawn ahead "notebook view" piece 0 band -12
+scroll 300 pixels up
+refresh
+expect no drift
+expect no kept image drawn again
+expect no kept image drawn ahead
+
+# A scroll past what is laid out shows paper, and the blocks that come are drawn in its place.
+scroll 2000 pixels up
+refresh
+scroll 700 pixels up
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+storage answers at once
+refresh
+expect paper in place of blocks 0 pixels
+expect no drift
+expect kept images drawn again "notebook view" piece 0 band -21, "notebook view" piece 0 band -20, "notebook view" piece 0 band -19, "notebook view" piece 0 band -18
+expect no kept image drawn ahead

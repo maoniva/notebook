@@ -1,5 +1,5 @@
-# While the notebook view is scrolled, each change of what it drew draws its kept image again, and a change above the
-# viewport, which moves nothing on screen, draws none until a scroll shows it. The layer checks draw each frame both
+# While the notebook view is scrolled, each change of what it drew draws its kept image again, a change above the
+# viewport too, which moves nothing on screen, as long as the block lies within a viewport of what shows. The layer checks draw each frame both
 # ways and compare the pixels of a layer whose content number stayed, so a change the content number missed fails here.
 
 note
@@ -60,7 +60,7 @@ expect blocks drawn at 210 244 278 312 346 380 414 448 482
 expect nothing drawn again
 expect no kept image drawn again
 
-# A block above the viewport comes to be taller, after it was drawn, and then shows as it is now.
+# A block above the viewport comes to be taller, after it was drawn, and shows as it is now once a scroll reaches it.
 scroll 5 lines up
 refresh
 scroll 5 lines down
@@ -70,7 +70,7 @@ expect kept images drawn again "scrolled content" piece 0
 remote change puts note 1 block 9 text "Shop 8, and then on to the harbour for the tickets, the long way round past the mill, the church, the two bridges and the old school"
 refresh
 expect blocks drawn at 210 244 278 312 346 380 414 448 482
-expect no kept image drawn again
+expect kept images drawn again "notebook view" piece 0 band -3, "notebook view" piece 0 band -2
 scroll 5 lines up
 refresh
 expect kept images drawn again "notebook view" piece 0 band -5, "notebook view" piece 0 band -4, "scrolled content" piece 0

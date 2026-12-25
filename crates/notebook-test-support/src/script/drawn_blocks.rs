@@ -24,6 +24,8 @@ pub struct DrawnBlockText {
     pub label: u128,
     /// The top left corner of the block's text on screen.
     pub text_corner: Point,
+    /// Whether any of its lines show between the top and the bottom of the app area.
+    pub shows: bool,
 }
 
 /// Where a block's top left corner lies on screen in a frame, or why the frame shows none.
@@ -56,19 +58,23 @@ impl DrawnBlockTexts {
                 continue;
             };
             match texts.iter_mut().find(|drawn| drawn.label == label) {
-                Some(drawn) => drawn.text_corner.x = drawn.text_corner.x.max(origin.x),
+                Some(drawn) => {
+                    drawn.text_corner.x = drawn.text_corner.x.max(origin.x);
+                    drawn.shows |= placed.shows;
+                }
                 None => texts.push(DrawnBlockText {
                     label,
                     text_corner: origin,
+                    shows: placed.shows,
                 }),
             }
         }
         Self { texts }
     }
 
-    /// The texts of the blocks drawn, in the order drawn.
-    pub fn texts(&self) -> &[DrawnBlockText] {
-        &self.texts
+    /// The texts of the blocks some of whose lines show in the app area, in the order drawn.
+    pub fn texts_that_show(&self) -> impl Iterator<Item = &DrawnBlockText> {
+        self.texts.iter().filter(|drawn| drawn.shows)
     }
 
     /// The top left corner of the text of `block`, or `None` when the frame drew no glyph of it.

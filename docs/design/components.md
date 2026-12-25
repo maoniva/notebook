@@ -460,8 +460,8 @@ The notebook view is a leaf in `notebook-app` (#340), with its content declared 
 the kind for a leaf that draws a long surface of its own, which the ticket calls the notebook view's. In the strip it
 is the middle pane, so a pan moves only the panes' group offsets and draws it again no more; on the desktop, where the
 side panels' middle part is still empty, it is set up under the sidebars and the toolbar at the root. It draws in its
-own coordinates, from an origin that stays with the notes (below, "Its content stays in place"), so a scroll that brings
-no block into sight draws it again no more. The paper is an item of its own, a view at the root under the strip that
+own coordinates, from an origin that stays with the notes (below, "Its content stays in place"), and one viewport past what
+shows, so most scrolls draw it again no more. The paper is an item of its own, a view at the root under the strip that
 fills the app area, so a pan shows paper wherever no pane is. The strip's fade at the bottom is a view after the leaf in
 the middle pane, named `strip bottom fade`, so a pan moves it with the pane and draws it again no more; the fade under a
 covered top is a view at the end of the root, named `covered top fade` (#342), which fills the app area, so the fade
@@ -475,18 +475,30 @@ was at one moment, and the leaf's `content_offset` is the whole distance scrolle
 the host scroller's fraction of a pixel (`notebook_view_content_offset`). The distance is
 `NotebookView::scrolled_distance`, which counts scrolls alone. So a height that changes above the viewport, which moves
 the viewport offset and nothing on screen, moves the content origin with the blocks on screen: they keep their places in the
-layer, and the content number stays. The changed block, once a scroll shows it, no longer lies where it was drawn, and
-the number changes then. The origin moves to the viewport's top once the notes have scrolled 8192 pixels from it, which
+layer. The content number changes only when the changed block lies in the stretch drawn, or once a scroll brings it
+there. The origin moves to the viewport's top once the notes have scrolled 8192 pixels from it, which
 starts a new content, so that an `f32` holds every place to a small part of a device pixel however far down the
 notebook it is.
 
 - **It draws whole parts.** A part is a block, a note separator, a note date with the space below it, or what is drawn
-  over a block's text, the caret and the underlines of composing text. The leaf draws every part the viewport shows some
-  of, whole, and covers the stretch from the first to the last of them, on across the bare paper at either end to the
-  next part (`NotebookView::stretch_of_whole_parts`), at most a viewport's height. A note separator on the
-  viewport's bottom edge counts as shown, as the scroller's fraction of a pixel shows it, and a dragged list item is drawn
-  where the bounce and that fraction bring it into sight, with the stretch reaching over it. So the covered rectangle too stays
-  until a part comes into sight or leaves it.
+  over a block's text, the caret and the underlines of composing text. The leaf draws every part some of which
+  lies in the stretch it covers, whole.
+- **It draws one viewport past what shows** (#878). The stretch reaches one viewport's length past each end of the
+  viewport, by the rule the kit's scroll view has (`DrawnExtent`, "What shows"): it is kept until the viewport comes
+  within half its length of an end that is not past the notebook view's own, and is then laid around the viewport again,
+  with the content number kept. So most scrolls draw nothing (`shell/stretch_to_draw.rs`).
+- **It covers only what is laid out.** The stretch is cut where the laid out blocks end
+  (`NotebookView::laid_out_stretch`), so paper in place of a block that is not in yet is not taken for content, and the
+  covered rectangle grows as the blocks come. The shell reads one viewport or more past what shows and lays out all it
+  read, over as many frames as that takes, so once it has caught up nothing is cut. Where the viewport itself reaches
+  past the laid out blocks, the stretch goes on over what shows, to the next part or at most a viewport's height further
+  (`NotebookView::stretch_of_whole_parts`), and a block that comes there starts a new content.
+- **What the shell records as drawn is what shows**: the blocks, their places, the caret, the selection, the found word
+  and the blocks drawn again. A dragged list item is drawn only where the bounce and the scroller's fraction of a pixel
+  bring it into sight, with the stretch reaching over it.
+- **A caret out of sight does not blink.** While the viewport does not show the caret it is drawn as it was last, on or
+  off, so its blinks change no content number. One that differs as a scroll brings it back starts a new content.
+- **With the kind `LeafContent` off** the leaf draws the parts that show alone, as nothing keeps the others.
 - **The content number** changes when a part drawn under it would be drawn otherwise. The shell keeps every part it drew
   since the number last changed (`shell/notebook_view_content.rs`). A frame keeps the number when each of its parts that
   lies in what was covered before is the one kept there, and it lacks none of those kept inside what it covers now. So

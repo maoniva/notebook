@@ -148,7 +148,7 @@ impl NodeScroller {
         let extent = DrawnExtent::after(
             self.scrolled_extent.get().map(|last| last.extent),
             &ends_in_content(start_along, self.axis, viewport),
-            content_length,
+            &(0.0..content_length),
         );
         let Range { start, end } = extent.ends();
         let shown_across = ends_in_content(start_across, across, viewport);

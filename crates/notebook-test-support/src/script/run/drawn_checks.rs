@@ -135,7 +135,11 @@ impl ScriptRun {
         let Some(frame) = self.host.last_frame() else {
             return Err("expected blocks drawn, but no frame has been drawn".to_owned());
         };
-        if DrawnBlockTexts::of(frame).texts().is_empty() {
+        if DrawnBlockTexts::of(frame)
+            .texts_that_show()
+            .next()
+            .is_none()
+        {
             return Err("expected blocks drawn, but the last frame drew none".to_owned());
         }
         Ok(())
@@ -204,7 +208,9 @@ impl ScriptRun {
             .iter()
             .filter_map(|note| {
                 let label = Some(note_date_label(note.id));
-                let own: Vec<_> = runs.iter().filter(|run| run.label == label).collect();
+                let own: Vec<_> = (runs.iter())
+                    .filter(|run| run.shows && run.label == label)
+                    .collect();
                 Some(ExpectedNoteDate {
                     words: own.iter().map(|run| run.characters()).collect(),
                     at: own.first()?.origin,
@@ -269,8 +275,7 @@ const SCREEN_PIXEL_SLACK: f32 = 0.001;
 fn list_numbers_drawn(frame: &Frame) -> Vec<u32> {
     let runs = placed_glyph_runs(frame);
     DrawnBlockTexts::of(frame)
-        .texts()
-        .iter()
+        .texts_that_show()
         .filter_map(|drawn| {
             runs.iter()
                 .filter(|run| run.label == Some(drawn.label) && run.origin.x < drawn.text_corner.x)

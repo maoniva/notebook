@@ -4,11 +4,10 @@
 //! [`lay_out_block`] lays a block out in a text layout environment, and [`draw_viewport`] draws what a
 //! [`NotebookView`](notebook_view::NotebookView)'s viewport shows: the blocks at their block tops and the note
 //! separators, over the paper, with the selection behind the text it covers, and
-//! [`draw_viewport_with_moved_blocks`] with some blocks drawn away from their places, as a list drag draws them. [`caret_rect_in_viewport`] and [`draw_caret`] place the caret over it,
+//! [`draw_notes_in`] draws any stretch of them, with some blocks drawn away from their places, as a list drag draws them. [`caret_rect_in_viewport`] and [`draw_caret`] place the caret over it,
 //! [`caret_rect_where_laid_out`] places it beyond the viewport too, and
 //! [`draw_composing_underlines`] underlines composing text. [`lay_out_note_date`] and [`draw_note_dates`] do the same
-//! for the note date above a note's first block, when one shows. Both draw a viewport as [`DrawnPart`]s, each whole, and
-//! [`drawn_stretch_of_whole_parts`] is the stretch of the notes they are all of.
+//! for the note date above a note's first block, when one shows. Both draw a stretch of the notes as [`DrawnPart`]s, each whole.
 
 mod block_layout;
 mod composing;
@@ -41,8 +40,7 @@ pub use theme::{
 };
 pub use type_settings::{NoteDateTypeSettings, TextLayoutEnvironment, TypeSettings};
 pub use viewport::{
-    DrawnViewport, FoundWordDrawn, ViewportContents, ViewportPicture, ViewportSelection,
-    caret_rect_in_viewport, caret_rect_where_laid_out, draw_caret, draw_paper, draw_viewport,
-    draw_viewport_with_moved_blocks, drawn_stretch_of_block, drawn_stretch_of_whole_parts,
-    glyph_run_label, screen_y_anywhere,
+    DrawnNotes, FoundWordDrawn, ViewportContents, ViewportPicture, ViewportSelection,
+    caret_rect_in_viewport, caret_rect_where_laid_out, draw_caret, draw_notes_in, draw_paper,
+    draw_viewport, drawn_stretch_of, drawn_stretch_of_block, glyph_run_label, screen_y_anywhere,
 };

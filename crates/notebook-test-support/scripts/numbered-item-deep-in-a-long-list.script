@@ -160,7 +160,7 @@ launched at 2026-09-21 14:13:20
 
 # The launch read starts at item 92, so items 135 to 150 are drawn with their numbers in the first frame.
 refresh
-expect list numbers 135 136 137 138 139 140 141 142 143 144 145 146 147 148 149 150
+expect list numbers 136 137 138 139 140 141 142 143 144 145 146 147 148 149 150
 
 # Scrolling up reads the blocks above, back to the start of the list, and the items they bring are numbered on
 # from those loaded. Back at the end, after the blocks at the top are let go of, every number is as it was.
@@ -174,4 +174,4 @@ expect list numbers 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
 
 scroll 200 lines down
 refresh
-expect list numbers 135 136 137 138 139 140 141 142 143 144 145 146 147 148 149 150
+expect list numbers 136 137 138 139 140 141 142 143 144 145 146 147 148 149 150

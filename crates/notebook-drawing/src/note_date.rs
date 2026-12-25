@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::hash::BuildHasher;
+use std::ops::Range;
 
 use drawing::{DisplayItem, DisplayList, GlyphRun};
 use geometry::{
@@ -74,7 +75,8 @@ pub fn drawn_note_date_at<S: BuildHasher>(
     picture: ViewportPicture,
     point: Point,
 ) -> Option<NoteId> {
-    placed_note_dates(view, note_dates, picture)
+    let shown = view.note_dates_in_viewport();
+    placed_note_dates(view, note_dates, picture, shown)
         .iter()
         .find(|placed| placed.words_rect().contains(point))
         .map(|placed| placed.note)
@@ -89,7 +91,8 @@ pub fn drawn_note_date_rect<S: BuildHasher>(
     picture: ViewportPicture,
     note: NoteId,
 ) -> Option<Rect> {
-    placed_note_dates(view, note_dates, picture)
+    let shown = view.note_dates_in_viewport();
+    placed_note_dates(view, note_dates, picture, shown)
         .iter()
         .find(|placed| placed.note == note)
         .map(PlacedNoteDate::words_rect)
@@ -99,10 +102,10 @@ fn placed_note_dates<'dates, S: BuildHasher>(
     view: &NotebookView,
     note_dates: &'dates HashMap<NoteId, NoteDateLayout, S>,
     picture: ViewportPicture,
+    tops: Vec<(NoteId, u64)>,
 ) -> Vec<PlacedNoteDate<'dates>> {
     let left = pixels_from_whole(picture.text_left);
-    view.note_dates_in_viewport()
-        .into_iter()
+    tops.into_iter()
         .filter_map(|(note, top)| {
             let y = screen_y_anywhere(view, picture, top)?;
             Some(PlacedNoteDate {
@@ -124,7 +127,7 @@ pub struct NoteDatePaint<'frame> {
     pub selected: &'frame HashSet<NoteId>,
 }
 
-/// The note dates the viewport of `view` shows, drawn as `paint` says, each a part that reaches down over the space below
+/// The note dates that lie in `stretch` of `view`, measured from its top, with some of themselves, drawn as `paint` says, each a part that reaches down over the space below
 /// it to its note's first block.
 ///
 /// A note whose note date is not in `note_dates` draws none.
@@ -133,6 +136,7 @@ pub fn draw_note_dates<S: BuildHasher>(
     note_dates: &HashMap<NoteId, NoteDateLayout, S>,
     picture: ViewportPicture,
     paint: NoteDatePaint<'_>,
+    stretch: &Range<u64>,
 ) -> Vec<DrawnPart> {
     let colours = TextColours {
         ink: with_share_of_alpha(picture.theme.ink, paint.opacity),
@@ -163,7 +167,7 @@ pub fn draw_note_dates<S: BuildHasher>(
             items,
         }
     };
-    placed_note_dates(view, note_dates, picture)
+    placed_note_dates(view, note_dates, picture, view.note_dates_in(stretch))
         .into_iter()
         .map(drawn)
         .collect()

@@ -18,7 +18,10 @@ pub struct DisplayList {
 
 impl PartialEq for DisplayList {
     fn eq(&self, other: &Self) -> bool {
-        self.items() == other.items()
+        let shares_items = (self.items.as_ref())
+            .zip(other.items.as_ref())
+            .is_some_and(|(own, others)| Arc::ptr_eq(own, others));
+        shares_items || self.items() == other.items()
     }
 }
 

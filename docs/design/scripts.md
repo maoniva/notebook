@@ -215,7 +215,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect frame` | The last `refresh` drew a frame |
 | `expect drawn again <view>, <view> ...` | The views whose drawing ran for the last frame, in tree order, each named as its screen named it with `.named(...)`, or after its builder, such as `column`, when it has no name, and a list's row as its list's name, `row` and its key, such as `note list row 1310953775213783673`. |
 | `expect nothing drawn again` | No view's drawing ran for the last frame, as after `force frame` with nothing changed |
-| `expect no block drawn again` | Every block the last frame shows was drawn from the layout that drew it before, with the same selection and colours, so none was laid out again: a new layout has no kept drawing. A block that came into the viewport for the first time counts as drawn again, so the step goes where none does (#704) |
+| `expect no block drawn again` | Every block the last frame shows was drawn from the layout that drew it before, with the same selection and colours, so none was laid out again: a new layout has no kept drawing. A block laid out in the viewport for the first time counts as drawn again, so the step goes where none does (#704). One the notebook view first drew past the viewport does not count, then or when it comes into sight (#878) |
 | `expect kept images drawn again "<layer>" piece <n>, "<layer>" piece <n> ...` | The kept images the last frame drew again when the layer checks (below) drew it from kept images, from back to front and through every stretch, and no others: each by its layer's name in quotes, as those checks' failures give it, such as `"notebook view"` or `"root, stretch 2"`, or `"no view (key 7)"` for one no view declares, and its layer piece's number, from 0 (`docs/design/frame-layers.md`, "A layer inside a layer"), with `band` and the band's number after it for a layer kept as bands, such as `"scrolled content" piece 0 band 2`. It is about the renderer's images, where `expect drawn again` is about the views whose drawing ran: a change of scale draws every kept image again. It fails before the first frame since the launch, and in a script that counts instructions, which has no layer checks. Only the test host can take it |
 | `expect no kept image drawn again` | The last frame drew no kept image again to show it, as when a layer moves by its group's offset; it may have drawn a band ahead, which `expect no kept image drawn ahead` is for. It fails and is taken where the step above is |
 | `expect kept images drawn ahead "<layer>" piece <n> band <n>, ...`, `expect no kept image drawn ahead` | The bands the last frame drew before they show, ahead of a layer that moved, at most one in each stretch, and no others (`docs/design/frame-layers.md`, "Bands"), or none. A band drawn ahead is not among those the step `expect kept images drawn again` names; the steps fail and are taken where that one is |
@@ -232,8 +232,8 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect library setting <name> <value>` | The library's own value of the setting, whatever the current notebook holds; `cleared` when it holds none |
 | `expect synced settings library: <name> <value> at <time>, ...`, `expect synced settings notebook "<name>": ...` | Every synced value the library file holds now of the library or that notebook, read through storage, by the settings' names and then platforms: each its name, `on <platform>` when it is a platform's, its value or `cleared`, and when it changed, always with milliseconds. What is not saved yet is not in the file |
 | `expect no synced settings library`, `expect no synced settings notebook "<name>"` | The library file holds no synced value of it; the notebook may be one the scene made and a step deleted since |
-| `expect drawn note dates "<words>" at <x> <y>, ...` | The note dates the last frame drew, top to bottom: the characters of each and the top left corner of its line in the app area, cut words ending in `…` as drawn; `expect no drawn note dates` when it drew none |
-| `expect list numbers <n> <n> ...` | The numbers the last frame drew before its numbered items, top to bottom; `expect list numbers none` when it drew none |
+| `expect drawn note dates "<words>" at <x> <y>, ...` | The note dates of the last frame that show in the app area, top to bottom: the characters of each and the top left corner of its line in the app area, cut words ending in `…` as drawn; `expect no drawn note dates` when it drew none |
+| `expect list numbers <n> <n> ...` | The numbers the last frame drew before its numbered items that show in the app area, top to bottom; `expect list numbers none` when it drew none |
 | `expect frame like <name>` | The last frame, drawn into pixels at scale 1, one image pixel per pixel, is the stored image `<name>` by the rule under "Stored images"; it fails at a scene's other scale, where the device pixel expectations are the check |
 | `expect drawing again gives the same frame` | The app draws a frame again, as `force frame` does, and it is the same as the frame drawn before it, pixel for pixel: with nothing changed between them, drawing only reads (#97). It compares the two frames' images, on the test host and on the script driver, so a change in the display list that draws the same pixels passes it. |
 | `expect over the selection like <name>` | What the last frame draws after its slot for the platform's selection views, the stretches a host draws over those views, drawn alone into pixels that are clear everywhere else, is the stored image `<name>`; clear for a frame with no such slot, and it fails on a host that draws its frames on one layer |
@@ -329,7 +329,7 @@ break), whose place is the app's record.
   drag draws away from its place shows no block top, so its block top is the app's record.
 - `expect blocks drawn at`, `expect note … drawn at` and `expect lifted item drawn at` are each block's place on
   screen as read.
-- `expect no drift` compares where the runs of each block drawn in both of the last two frames lie with how far
+- `expect no drift` compares where the runs of each block that shows in both of the last two frames lie with how far
   scrolling and the bounce moved the notes between them, as the app counts the scroll
   (`NotebookApp::drawn_scrolled_distance`); a move of a pixel or more beside them is drift. The viewport offset alone
   would not do, since keeping the viewport anchor changes it without moving what is on screen.
@@ -337,6 +337,10 @@ break), whose place is the app's record.
   table, and the point they are placed from.
 - `expect list numbers` reads, for each block, the characters of its run left of its text, through the font's `cmap`
   table, and takes the number before a full stop.
+
+The notebook view draws notes past what shows (`docs/design/components.md`, "The notebook view's leaf"). `expect blocks
+drawn`, `expect no drift`, `expect drawn note dates` and `expect list numbers` read only a block or a note date some of
+whose lines, each taken from its baseline up to a font size above, lies between the top and the bottom of the app area.
 
 **The caret** is a fill in the theme's ink, as wide as the caret at the text size and taller than wide. `expect caret
 drawn at` passes when one lies at that point, and `expect no caret drawn` when none is drawn.
