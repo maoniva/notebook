@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use drawing::{
     DisplayItem, DisplayList, HASH_OF_NO_STEPS, Layer, hash_after_index, hash_after_row,
 };
-use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
+use geometry::{Edges, Point, Rect, Scaling, Size, Turn, Vector};
 use host_contract::AppArea;
 
 use crate::view_tree::leaf::LeafIdentity;
@@ -225,13 +225,50 @@ pub struct LayerTotals {
     pub covered: Option<Rect>,
 }
 
+/// What a view covers otherwise than in the last frame, in its layer's own coordinates.
+#[derive(Clone, Copy)]
+pub struct CoverChange {
+    pub before: Option<Rect>,
+    pub now: Option<Rect>,
+}
+
+impl CoverChange {
+    /// The change of a view at `rect` that draws now and drew nothing in the last frame.
+    pub const fn came(rect: Rect) -> Self {
+        Self {
+            before: None,
+            now: Some(rect),
+        }
+    }
+
+    /// The change of a view at `rect` that drew in the last frame and draws nothing now.
+    pub const fn went(rect: Rect) -> Self {
+        Self {
+            before: Some(rect),
+            now: None,
+        }
+    }
+
+    fn moved_by(self, by: Vector) -> Self {
+        let moved = |rect: Option<Rect>| rect.map(|rect| rect.moved_by(by));
+        Self {
+            before: moved(self.before),
+            now: moved(self.now),
+        }
+    }
+
+    fn differs_inside(self, area: Edges) -> bool {
+        let inside = |rect: Option<Rect>| rect.and_then(|rect| rect.edges().overlap(area));
+        inside(self.before) != inside(self.now)
+    }
+}
+
 /// What one layer's views add up to while the frame is drawn: their totals, whose newest stamp is the layer's content
-/// number, and the rectangles of the views that drew nothing in the last frame and draw now, or the other way round,
-/// each in the layer's own coordinates.
+/// number, and what its views cover otherwise than in the last frame.
 pub struct LayerContent {
     pub place: Point,
     pub totals: LayerTotals,
-    pub came_or_went: Vec<Rect>,
+    pub cover_changes: Vec<CoverChange>,
 }
 
 impl LayerContent {
@@ -239,7 +276,7 @@ impl LayerContent {
         Self {
             place,
             totals: LayerTotals::default(),
-            came_or_went: Vec::new(),
+            cover_changes: Vec::new(),
         }
     }
 
@@ -263,29 +300,30 @@ impl LayerContent {
         }
     }
 
-    /// Adds what a layer declared inside this one at `place`, which holds a platform view slot and so is drawn as part
-    /// of this one, added up to on its own.
+    /// Adds what is drawn as part of this layer, its corner at `place`, but was added up on its own as `inner`: a layer
+    /// declared inside this one that holds a platform view slot, what the root draws, or an overlay drawn in the root's
+    /// layer.
     pub fn take_in_layer(&mut self, inner: &Self, place: Point) {
         let from_place = Vector::new(place.x, place.y);
         self.take_in_totals(LayerTotals {
             covered: (inner.totals.covered).map(|covered| covered.moved_by(from_place)),
             ..inner.totals
         });
-        (self.came_or_went)
-            .extend((inner.came_or_went.iter()).map(|rect| rect.moved_by(from_place)));
+        (self.cover_changes)
+            .extend((inner.cover_changes.iter()).map(|change| change.moved_by(from_place)));
     }
 
-    /// Whether a view came or went inside what the layer covers and covered in the last frame, `covered_before`, where
-    /// an image kept of the layer would show the difference.
+    /// Whether a view came or went, or a leaf drew another part of its content, inside what the layer covers and
+    /// covered in the last frame, `covered_before`, where an image kept of the layer would show the difference.
     pub fn differs_inside(&self, covered_before: Option<Rect>) -> bool {
-        if self.came_or_went.is_empty() {
+        if self.cover_changes.is_empty() {
             return false;
         }
         let covered_in_both = (self.totals.covered)
             .zip(covered_before)
-            .and_then(|(now, before)| now.overlap(before));
+            .and_then(|(now, before)| now.edges().overlap(before.edges()));
         covered_in_both.is_some_and(|covered| {
-            (self.came_or_went.iter()).any(|rect| rect.overlap(covered).is_some())
+            (self.cover_changes.iter()).any(|change| change.differs_inside(covered))
         })
     }
 
@@ -296,20 +334,17 @@ impl LayerContent {
     }
 }
 
-/// The root's layer with what an overlay at `overlay_path` draws in it, `drawn`, where the overlay holds a platform view
-/// slot and so is no layer of its own. The content number is another for each overlay and for each stamp of its content,
-/// so that one that comes, goes or draws other items changes it.
+/// The root's layer with the overlay at `overlay_path` drawn in it, which holds a platform view slot, or whose kind is
+/// off, and so is no layer of its own. `drawn` is all that is drawn in the layer so far: what the root draws, the
+/// overlays below and this one. The content number is another for each overlay and for each stamp of that content, so
+/// that an overlay that comes, goes or draws other items changes it.
 pub fn root_layer_with_overlay(root: Layer, overlay_path: u64, drawn: &LayerContent) -> Layer {
     Layer {
         content_number: hash_after_row(
             hash_after_row(root.content_number, overlay_path),
             drawn.totals.newest_stamp,
         ),
-        covered: match drawn.totals.covered {
-            Some(covered) if root.covered.size == Size::default() => covered,
-            Some(covered) => root.covered.union(covered),
-            None => root.covered,
-        },
+        covered: drawn.covered_rect(),
         ..root
     }
 }

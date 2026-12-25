@@ -1,7 +1,6 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{HostRequest, HostState, HostTime};
 use part_timing::{time_part_and_its_steps, time_step};
@@ -51,13 +50,14 @@ pub use scrolling_to_focus::ScrollOutcome;
 mod scrolling;
 pub use scrolling::{NodeScroller, reaches_every_scroll_view};
 mod still_looks;
+mod view_drawing;
 mod views_followers;
 mod views_held;
 
 use focus_and_keys::ShownFocus;
 pub use focus_and_keys::{KeyTaken, KeyboardAndWindowFocus, ShownFocusRing};
 use kept_branches::{KeptBranch, keeps_branch};
-use layering::{NodeLayering, draw_view};
+use layering::NodeLayering;
 use laying_out::with_glide;
 pub use laying_out::{HostStateSeen, ParentPlace, compute_layout};
 use overlays::NodeOverlay;
@@ -66,6 +66,7 @@ use reach::NodeReach;
 pub use rows::NodeList;
 use rows::NodeRows;
 use rows_that_left::RowInLayer;
+use view_drawing::{ViewDrawing, draw_view};
 use views_held::ViewsHeld;
 
 pub type Layouts = TaffyTree<Size>;
@@ -87,7 +88,7 @@ pub struct Node<A> {
     measured: Option<Derived<Size>>,
     leaf: Option<Rc<dyn Leaf<A>>>,
     looks: Rc<Vec<Look>>,
-    drawing: Derived<DisplayList>,
+    drawing: Derived<ViewDrawing>,
     size: Reactive<Size>,
     held: Option<Reactive<bool>>,
     focused: Reactive<bool>,
@@ -152,7 +153,7 @@ struct NodeValues {
     focused: Reactive<bool>,
     shown_focus_ring: Reactive<Option<ShownFocusRing>>,
     measured: Option<Derived<Size>>,
-    drawing: Derived<DisplayList>,
+    drawing: Derived<ViewDrawing>,
     group_numbers: Option<Derived<MovingGroupNumbers>>,
     styled: Option<Derived<Style>>,
 }
@@ -226,7 +227,7 @@ impl NodeValues {
         let drawn_leaf = leaf.cloned();
         let drawing = derived_for_kit(name, move || {
             if hover_shown.is_some_and(|shown| !shown.get()) {
-                return DisplayList::new();
+                return ViewDrawing::default();
             }
             let context = DrawContext {
                 size: size.get(),

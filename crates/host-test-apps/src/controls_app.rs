@@ -18,6 +18,7 @@ use crate::dialog_page::{Asking, DialogPageValues, dialog_page};
 use crate::fade_page::{fade_page, fading_card_goal};
 use crate::field_page::{field_page, finish_words_for};
 use crate::form_page::{FormPageModel, FormPageValues, form_page};
+use crate::leaf_page::{LeafPageButton, LeafPageModel, LeafPageValues, leaf_page};
 use crate::list_page::{ListPageRow, ListPageRowAction, list_page, list_page_rows};
 use crate::menu_page::{MenuPageValues, OpenMenu, chosen_words, menu_page};
 mod applying_overlay_pages;
@@ -31,22 +32,9 @@ use crate::store_page::store_page;
 use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
 use applying_overlay_pages::apply_to_overlay_pages;
 
-/// Every how many rows of the list page a row has an action that always shows, beside the one that shows under the
-/// mouse.
-pub const LIST_PAGE_ROWS_PINNED_EVERY: usize = 5;
-
-/// How many rows the list page's list has.
-pub const LIST_PAGE_ROWS: usize = 40;
-
-/// How wide the list page's list is, from the app area's left edge.
-pub const LIST_PAGE_WIDTH: f32 = 260.0;
-
-/// The room the list page's list keeps clear above its first row and below its last.
-pub const LIST_PAGE_ROOM: f32 = 8.0;
-
 /// What the pages of controls do.
 ///
-/// Each page is made of views: the page of views, the layer page, the spinner page, the fade page, the field
+/// Each page is made of views: the page of views, the layer page, the leaf page, the spinner page, the fade page, the field
 /// page, the list page, the animation page, the store page, the menu page, the dialog page, the calendar page, the bar
 /// page, the form page, the overlay page and the panel page.
 #[derive(Clone, Debug, PartialEq)]
@@ -61,6 +49,8 @@ pub enum ControlsAction {
     FieldFinished(FieldEnd),
     /// The pane of the layer page moves right by [`PANE_MOVE`].
     MovePane,
+    /// A button of the leaf page was pressed.
+    LeafPagePressed(LeafPageButton),
     /// The spinner page's spinner goes once round.
     Spin,
     /// The fade page's card fades out, or in again.
@@ -130,6 +120,7 @@ struct ControlsModel {
     field_text: String,
     finish_words: String,
     pane_moves: u16,
+    leaf: LeafPageModel,
     spinner_rounds: u16,
     fading_card_out: bool,
     marked_row: Option<u64>,
@@ -157,6 +148,7 @@ struct ControlsValues {
     pressed: Reactive<Option<ViewsButton>>,
     finish_words: Reactive<String>,
     pane_offset: Reactive<f32>,
+    leaf: LeafPageValues,
     spinner_goal: Reactive<Goal>,
     fading_card_goal: Reactive<Goal>,
     row_second_lines: Reactive<BTreeMap<u64, String>>,
@@ -186,6 +178,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         pressed: Reactive::new("pressed button", model.pressed),
         finish_words: Reactive::new("field finish words", model.finish_words.clone()),
         pane_offset: Reactive::new("pane offset", pane_offset(model)),
+        leaf: LeafPageValues::new(model.leaf),
         spinner_goal: Reactive::new("spinner goal", spinner_goal(model.spinner_rounds)),
         fading_card_goal: Reactive::new(
             "fading card goal",
@@ -236,6 +229,7 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
         ControlsPage::Views => values.pressed.set(model.pressed),
         ControlsPage::Field => values.finish_words.set(model.finish_words.clone()),
         ControlsPage::Layer => values.pane_offset.set(pane_offset(model)),
+        ControlsPage::Leaf => values.leaf.stamp(model.leaf),
         ControlsPage::Spinner => (values.spinner_goal).set(spinner_goal(model.spinner_rounds)),
         ControlsPage::Fade => values
             .fading_card_goal
@@ -280,6 +274,7 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
             model.finish_words = finish_words_for(end, &model.field_text);
         }
         ControlsAction::MovePane => model.pane_moves += 1,
+        ControlsAction::LeafPagePressed(button) => model.leaf = model.leaf.apply(button),
         ControlsAction::Spin => model.spinner_rounds += 1,
         ControlsAction::FadeCard => model.fading_card_out = !model.fading_card_out,
         ControlsAction::RowPressed(key) => {
@@ -339,6 +334,7 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
         ControlsPage::Views => views_page(values.pressed),
         ControlsPage::Field => field_page(values.finish_words),
         ControlsPage::Layer => layer_page(values.pane_offset),
+        ControlsPage::Leaf => leaf_page(values.leaf),
         ControlsPage::Spinner => spinner_page(values.spinner_goal),
         ControlsPage::Fade => fade_page(values.fading_card_goal),
         ControlsPage::List => list_page(values.rows, values.marked_row, values.revealed_row),
@@ -385,6 +381,7 @@ impl ControlsApp {
                     field_text: String::new(),
                     finish_words: "Nothing Submitted".to_owned(),
                     pane_moves: 0,
+                    leaf: LeafPageModel::default(),
                     spinner_rounds: 0,
                     fading_card_out: false,
                     marked_row: None,

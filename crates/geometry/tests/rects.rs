@@ -1,4 +1,4 @@
-use geometry::{Point, Rect, Size};
+use geometry::{Edges, Point, Rect, Size};
 
 const BAR: Rect = Rect::new(Point::new(16.0, 286.0), Size::new(358.0, 50.0));
 
@@ -96,4 +96,20 @@ fn the_part_of_a_rectangle_inside_a_region_is_empty_at_the_region_s_corner_when_
         rect(0.0, 0.0, 20.0, 40.0).part_inside(region),
         rect(20.0, 30.0, 0.0, 0.0)
     );
+}
+
+#[test]
+fn parts_cut_by_one_edge_between_pixels_are_equal_by_their_edges() {
+    let area = rect(2.0, 0.1, 10.0, 0.7).edges();
+    let taller = rect(0.0, 0.1, 40.0, 90.0).edges();
+    let shared = Edges {
+        left: 2.0,
+        top: 0.1,
+        right: 12.0,
+        bottom: 0.8,
+    };
+
+    assert_eq!(area.overlap(taller), Some(shared));
+    assert_eq!(taller.overlap(area), Some(shared));
+    assert_eq!(area.overlap(rect(12.0, 0.1, 5.0, 0.7).edges()), None);
 }
