@@ -12,8 +12,11 @@ const DECISION_RECORDS_FOLDER: &str = "docs/adr";
 const OPEN_QUESTIONS_FOLDER: &str = "docs/open-questions";
 const CHECKS_FOLDER: &str = "xtask/src/checks";
 const SYNC_TABLES_SOURCE: &str = "crates/notebook-sync/src/sync_tables.rs";
-const BRANCHES_BUILT_TOGETHER: [&str; 2] =
-    ["refs/remotes/origin/main", "refs/remotes/origin/phase-*"];
+const BRANCHES_BUILT_TOGETHER: [&str; 3] = [
+    "refs/remotes/origin/main",
+    "refs/remotes/origin/phase-*",
+    "refs/remotes/origin/spec-*",
+];
 const REMOTE_REFS: &str = "refs/remotes/";
 const CHECK_NAME_FIELD: &str = "    name: \"";
 const CHECK_RULE_FIELD: &str = "    rule: ";
@@ -153,8 +156,8 @@ impl Tree<'_> {
     }
 }
 
-/// The refs of the branches built at the same time as this one, `origin/main` and `origin/phase-*`, leaving out
-/// each that `HEAD` already holds. None when the root is not the top of a git repository.
+/// The refs of the branches built at the same time as this one, `origin/main`, `origin/phase-*` and
+/// `origin/spec-*`, leaving out each that `HEAD` already holds. None when the root is not the top of a git repository.
 pub fn branches_built_beside(root: &Path) -> Vec<String> {
     if !is_repository_top(root) {
         return Vec::new();
