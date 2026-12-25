@@ -167,7 +167,9 @@ scroll draws only the bands that newly show. `frame_layers/bands.rs` holds which
   way.
 
 The kit's scrolled content covers little more than its viewport until it draws beyond what shows (`docs/not-yet.md`), so
-its covered rectangle is seldom larger than the frame.
+its covered rectangle is seldom larger than the frame. The notebook view covers every block, note date and separator it
+shows some of, whole, so its rectangle is mostly larger than the frame, and is kept as bands (`docs/design/components.md`,
+"The notebook view's leaf").
 
 ## Memory
 

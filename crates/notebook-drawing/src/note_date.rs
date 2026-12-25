@@ -2,11 +2,14 @@ use std::collections::{HashMap, HashSet};
 use std::hash::BuildHasher;
 
 use drawing::{DisplayItem, DisplayList, GlyphRun};
-use geometry::{Point, Rect, Size, pixels_from_whole, pixels_from_whole_u32};
+use geometry::{
+    Point, Rect, Size, pixels_from_whole, pixels_from_whole_u32, whole_pixels_at_least,
+};
 use notebook_model::NoteId;
 use notebook_view::NotebookView;
 use text_layout::{Fonts, ParagraphLayout, TextColours, TextStyle};
 
+use crate::drawn_part::{DrawnPart, DrawnPartKind, DrawnStretch};
 use crate::share_of_alpha::with_share_of_alpha;
 use crate::theme::Typography;
 use crate::type_settings::TextLayoutEnvironment;
@@ -54,6 +57,7 @@ struct PlacedNoteDate<'dates> {
     note: NoteId,
     layout: &'dates NoteDateLayout,
     corner: Point,
+    stretch: DrawnStretch,
 }
 
 impl PlacedNoteDate<'_> {
@@ -100,10 +104,12 @@ fn placed_note_dates<'dates, S: BuildHasher>(
     view.note_dates_in_viewport()
         .into_iter()
         .filter_map(|(note, top)| {
+            let y = screen_y_anywhere(view, picture, top)?;
             Some(PlacedNoteDate {
                 note,
                 layout: note_dates.get(&note)?,
-                corner: Point::new(left, screen_y_anywhere(view, picture, top)?),
+                corner: Point::new(left, y),
+                stretch: DrawnStretch::from_top(whole_pixels_at_least(y), view.note_date_height()),
             })
         })
         .collect()
@@ -118,7 +124,8 @@ pub struct NoteDatePaint<'frame> {
     pub selected: &'frame HashSet<NoteId>,
 }
 
-/// Draws the note dates the viewport of `view` shows as `paint` says.
+/// The note dates the viewport of `view` shows, drawn as `paint` says, each a part that reaches down over the space below
+/// it to its note's first block.
 ///
 /// A note whose note date is not in `note_dates` draws none.
 pub fn draw_note_dates<S: BuildHasher>(
@@ -126,15 +133,15 @@ pub fn draw_note_dates<S: BuildHasher>(
     note_dates: &HashMap<NoteId, NoteDateLayout, S>,
     picture: ViewportPicture,
     paint: NoteDatePaint<'_>,
-    display_list: &mut DisplayList,
-) {
+) -> Vec<DrawnPart> {
     let colours = TextColours {
         ink: with_share_of_alpha(picture.theme.ink, paint.opacity),
         highlight: picture.theme.highlight,
     };
-    for placed in placed_note_dates(view, note_dates, picture) {
+    let drawn = |placed: PlacedNoteDate<'_>| {
+        let mut items = DisplayList::new();
         if paint.selected.contains(&placed.note) {
-            display_list.push(DisplayItem::FillRect {
+            items.push(DisplayItem::FillRect {
                 rect: placed.words_rect(),
                 colour: picture.theme.selection,
             });
@@ -142,7 +149,7 @@ pub fn draw_note_dates<S: BuildHasher>(
         let mut drawn = DisplayList::new();
         placed.layout.line.draw(placed.corner, colours, &mut drawn);
         for item in drawn.into_items() {
-            display_list.push(match item {
+            items.push(match item {
                 DisplayItem::GlyphRun(run) => DisplayItem::GlyphRun(GlyphRun {
                     label: Some(note_date_label(placed.note)),
                     ..run
@@ -150,7 +157,16 @@ pub fn draw_note_dates<S: BuildHasher>(
                 other => other,
             });
         }
-    }
+        DrawnPart {
+            kind: DrawnPartKind::NoteDate,
+            stretch: placed.stretch,
+            items,
+        }
+    };
+    placed_note_dates(view, note_dates, picture)
+        .into_iter()
+        .map(drawn)
+        .collect()
 }
 
 /// The label the viewport gives each glyph run of the note date of `note`: the note's id's bytes as one number.

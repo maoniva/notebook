@@ -202,7 +202,7 @@ impl NodeLayering {
         if self.in_drawn_area {
             leaf.take(said);
         }
-        let from_layer_s_corner = Vector::new(own_rect.origin.x, own_rect.origin.y);
+        let from_layer_s_corner = Vector::new(self.place_in_content.x, self.place_in_content.y);
         leaf.count_in(content, self.in_drawn_area, from_layer_s_corner);
         if !leaf.is_said() {
             content.note_stamp(newest_read_stamp);
@@ -237,7 +237,8 @@ impl NodeLayering {
 impl<A: Clone + 'static> Node<A> {
     /// The view's group, with its own drawing if it shows and its children's groups, adding to the content of the
     /// layer it is in, or of its own if it declares one. Its place in that layer is its laid-out place there rounded
-    /// to whole device pixels, and the group's offset moves it there from its parent's, `parent_in_layer`.
+    /// to whole device pixels, and the group's offset moves it there from its parent's, `parent_in_layer`. The group of a
+    /// leaf whose content is moved is that content's, and its place the content's.
     pub fn group(
         &mut self,
         frame: &FrameDrawing,
@@ -255,14 +256,18 @@ impl<A: Clone + 'static> Node<A> {
         parent_in_layer: Point,
         content: &mut LayerContent,
     ) -> Group {
-        let place_in_layer = self
-            .layering
-            .laid_out_in_layer
-            .rounded_to_device_pixels(frame.scale);
+        let laid_out = self.layering.laid_out_in_layer;
+        let view_s_place = laid_out.rounded_to_device_pixels(frame.scale);
         self.drawn_place = Point::new(
-            content.place.x + place_in_layer.x,
-            content.place.y + place_in_layer.y,
+            content.place.x + view_s_place.x,
+            content.place.y + view_s_place.y,
         );
+        let group_numbers = self.layering.group_numbers_now;
+        let place_in_layer = if group_numbers.moves_content() {
+            (laid_out.moved_by(group_numbers.content_offset)).rounded_to_device_pixels(frame.scale)
+        } else {
+            view_s_place
+        };
         let offset = Vector::new(
             place_in_layer.x - parent_in_layer.x,
             place_in_layer.y - parent_in_layer.y,
@@ -444,7 +449,10 @@ impl<A: Clone + 'static> Node<A> {
         if let Some(keyed) = &self.keyed {
             content.note_stamp(keyed.keys.changed_at());
         }
-        let own_rect = Rect::new(place_in_content, self.rect.size);
+        self.check_nothing_lies_around_a_moved_content(&drawing);
+        let content_offset = self.layering.group_numbers_now.content_offset;
+        let own_corner = place_in_content.moved_by(content_offset.reversed());
+        let own_rect = Rect::new(own_corner, self.rect.size);
         let newest_read_stamp = self.drawing.newest_read_stamp();
         (self.layering).count_drawing(&mut drawing, newest_read_stamp, own_rect, content);
         let mut items = drawing.items;

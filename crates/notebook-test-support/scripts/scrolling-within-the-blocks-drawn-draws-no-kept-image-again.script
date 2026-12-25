@@ -1,0 +1,62 @@
+# The notebook view's content keeps its place in its layer while the notebook view scrolls, so a scroll that brings no
+# block into sight moves the kept image and draws nothing of it again: by whole pixels, by half of one, and past the
+# end while the scroll view bounces. A scroll that brings a block into sight draws again the band that lacked it, and
+# typing draws every band that shows. Half a pixel lies on a device pixel at the Mac's scale of 2.
+library small
+host macos desktop
+app area 480 by 360 at scale 2
+launched at 2026-09-21 14:13:20
+
+refresh
+window gains focus
+refresh
+# The first frame at a far place brings its blocks in, and the next has them at their exact heights.
+move scroller notebook to 4820 dragging
+refresh
+move scroller notebook to 4821 dragging
+refresh
+move scroller notebook to 4824 dragging
+refresh
+expect frame
+expect blocks drawn at -257 11 71 105 165 225 259 319
+expect nothing drawn again
+expect no kept image drawn again
+
+move scroller notebook by 0.5 dragging
+refresh
+expect frame
+expect blocks drawn at -257.5 10.5 70.5 104.5 164.5 224.5 258.5 318.5
+expect nothing drawn again
+expect no kept image drawn again
+
+move scroller notebook by -1 dragging
+refresh
+expect frame
+expect blocks drawn at -256.5 11.5 71.5 105.5 165.5 225.5 259.5 319.5
+expect no kept image drawn again
+
+move scroller notebook by -100 dragging
+refresh
+expect blocks drawn at -156.5 111.5 171.5 205.5 265.5 325.5
+expect kept images drawn again "notebook view" piece 0 band -3
+
+# Past the end, which the heights of the blocks brought in have moved up.
+move scroller notebook to 5789 dragging
+refresh
+move scroller notebook by 20 dragging
+refresh
+expect bounce 20
+expect no kept image drawn again
+move scroller notebook by 20.5 dragging
+refresh
+expect bounce 40
+expect no kept image drawn again
+move scroller notebook to 5789 settled
+refresh
+expect bounce 0
+expect no kept image drawn again
+
+type "a"
+refresh
+expect drawn again notebook view
+expect kept images drawn again "notebook view" piece 0 band 0

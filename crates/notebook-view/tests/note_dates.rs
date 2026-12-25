@@ -57,6 +57,40 @@ fn a_note_date_is_in_the_viewport_until_its_first_block_reaches_the_top() {
 }
 
 #[test]
+fn the_stretch_of_whole_parts_stays_until_another_block_date_or_separator_shows() {
+    let mut view = two_notes_with_dates();
+    let mut stretch_at = |viewport_offset| {
+        view.scroll_to(viewport_offset);
+        view.stretch_of_whole_parts()
+    };
+
+    assert_eq!(
+        stretch_at(0),
+        0..390,
+        "from the start to the second block's end"
+    );
+    assert_eq!(stretch_at(50), 40..390, "from the note date's top");
+    assert_eq!(stretch_at(100), 90..430, "on to the note separator");
+    assert_eq!(stretch_at(110), 90..430);
+    assert_eq!(
+        stretch_at(131),
+        90..471,
+        "past the separator to the next note date"
+    );
+    assert_eq!(stretch_at(172), 90..521, "to the end of the note date");
+}
+
+#[test]
+fn a_stretch_with_no_part_beyond_ends_at_most_a_viewport_height_past_the_viewport() {
+    let mut view = two_notes_with_dates();
+    view.scroll_to(400);
+    assert_eq!(view.stretch_of_whole_parts(), 390..1000);
+
+    view.scroll_to(811);
+    assert_eq!(view.stretch_of_whole_parts(), 547..1111);
+}
+
+#[test]
 fn an_edit_and_a_note_put_in_keep_the_note_dates_height() {
     let mut view = two_notes_with_dates();
 

@@ -1,0 +1,54 @@
+# On the iPhone the notebook view lies in the strip's middle pane, whose layer is handed on around the platform's
+# selection views. A scroll that brings no block into sight draws no kept image again there either, nor does one by a
+# third of a pixel, a device pixel at its scale of 3, nor a bounce past the start. The slot of the selection views stays
+# where the notebook view shows. Typing draws the bands that show again.
+library small
+host ios
+app area 390 by 800 at scale 3
+launched at 2026-11-22 09:00:00
+
+refresh
+wait 100 ms
+refresh
+move scroller notebook to 4000 dragging
+refresh
+move scroller notebook to 4001 dragging
+refresh
+move scroller notebook to 4004 dragging
+refresh
+expect frame
+expect blocks drawn at 94 180 292 612 750
+expect no kept image drawn again
+
+move scroller notebook by 0.34 dragging
+refresh
+expect frame
+expect blocks drawn at 93.67 179.67 291.67 611.67 749.67
+expect nothing drawn again
+expect no kept image drawn again
+
+move scroller notebook to 0 dragging
+refresh
+move scroller notebook to 1 dragging
+refresh
+move scroller notebook to 0 dragging
+refresh
+move scroller notebook to -30 dragging
+refresh
+expect bounce -30
+expect no kept image drawn again
+move scroller notebook to 0 settled
+refresh
+expect no kept image drawn again
+
+platform selects 0 to 0
+refresh
+expect slots selection views at 0 0 390 by 800
+move scroller notebook to 3 dragging
+refresh
+expect slots selection views at 0 0 390 by 800
+expect no kept image drawn again
+type "a"
+refresh
+expect drawn again notebook view
+expect kept images drawn again "notebook view" piece 0 band -26, "notebook view" piece 0 band -25, "notebook view" piece 0 band -24

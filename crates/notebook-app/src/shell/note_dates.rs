@@ -1,14 +1,14 @@
 use std::collections::HashMap;
 
-use drawing::DisplayList;
 use geometry::{Point, Rect};
 use host_contract::HostTime;
 use notebook_drawing::{
-    NoteDatePaint, ViewportPicture, draw_note_dates, drawn_note_date_at, drawn_note_date_rect,
-    lay_out_note_date,
+    DrawnPart, NoteDatePaint, ViewportPicture, draw_note_dates, drawn_note_date_at,
+    drawn_note_date_rect, lay_out_note_date,
 };
 use notebook_model::{BlockId, NoteId, NoteSummary, TimeZone};
 use notebook_settings::{NoteDateShown, SettingsInEffect};
+use notebook_view::NotebookView;
 
 use super::NotebookShell;
 use super::settings_in_effect::ShellSettings;
@@ -56,9 +56,13 @@ impl NotebookShell {
         self.sidebars.time_zone.day_of(self.wall_time(time))
     }
 
-    pub(super) fn draw_note_dates(&self, picture: ViewportPicture, display_list: &mut DisplayList) {
-        let (Some(view), Some(settings)) = (self.view.as_ref(), self.settings_in_effect()) else {
-            return;
+    pub(super) fn note_date_parts(
+        &self,
+        view: &NotebookView,
+        picture: ViewportPicture,
+    ) -> Vec<DrawnPart> {
+        let Some(settings) = self.settings_in_effect() else {
+            return Vec::new();
         };
         let selection = self.selection();
         let run = self.library.loaded_run();
@@ -86,8 +90,7 @@ impl NotebookShell {
                 opacity: settings.note_date_opacity,
                 selected: &selected,
             },
-            display_list,
-        );
+        )
     }
 
     pub(super) fn a_note_date_lies_at(&self, point: Point) -> bool {

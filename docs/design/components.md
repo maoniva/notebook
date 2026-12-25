@@ -384,6 +384,15 @@ the view's rectangle either way. That rectangle moves with the view's group, so 
 until its view is out of sight draws nothing, wherever its content reaches. The leaf page of the test app (`controls
 leaf`) shows such a leaf.
 
+A leaf that scrolls far keeps its view where it shows (#877). Its group numbers have a `content_offset`, which moves the
+content of the leaf from the view's corner and leaves the view's rectangle in place. What the leaf draws and what it
+says it covers are in the content's coordinates, whose origin that offset places. Everything the leaf takes and answers,
+the pointer, a scroll, a hit kind, its text input document, its descriptions and the selection views' slot, stays in the
+view's, so an event that comes between a scroll and the next frame needs no offset to be the one last drawn with. A move
+of the content is a move of the group, rounded to whole device pixels, and raises the content number of the layer
+around only where the leaf declares none. Such a view draws nothing around its leaf, neither a look nor a focus ring,
+which would have to move against the content in the same layer: a view around it does, and debug builds refuse it.
+
 The trait also takes the pointer, in its own coordinates: a press of the primary button when the leaf is the topmost
 view under it that takes the pointer, and, once it used that press, every pointer event of the primary button up to and
 including the release or a cancel, so a drag stays with it; a press it uses sends no view's press. It takes an editing
@@ -450,8 +459,8 @@ The notebook view is a leaf in `notebook-app` (#340), with its content declared 
 the kind for a leaf that draws a long surface of its own, which the ticket calls the notebook view's. In the strip it
 is the middle pane, so a pan moves only the panes' group offsets and draws it again no more; on the desktop, where the
 side panels' middle part is still empty, it is set up under the sidebars and the toolbar at the root. It draws in its
-own coordinates: the host scroller's fraction of a pixel is its group's offset, a value of its own, so a scroll that moves
-by less than a pixel draws it again no more. The paper is an item of its own, a view at the root under the strip that
+own coordinates, from an origin that stays with the notes (below, "Its content stays in place"), so a scroll that brings
+no block into sight draws it again no more. The paper is an item of its own, a view at the root under the strip that
 fills the app area, so a pan shows paper wherever no pane is. The strip's fade at the bottom is a view after the leaf in
 the middle pane, named `strip bottom fade`, so a pan moves it with the pane and draws it again no more; the fade under a
 covered top is a view at the end of the root, named `covered top fade` (#342), which fills the app area, so the fade
@@ -460,15 +469,39 @@ layer (#341), so everything drawn after the leaf, the strip's fade, the toolbar 
 it, lies over the platform's selection, and the pane that holds the leaf gets no layer group of its own but hands its
 layer on (#860, "The frame").
 
-It holds the notebook's text input document, answered in its own coordinates. One vector of the shell's,
-`notebook_view_place`, the strip's shift and the scroller's fraction, takes the app area to the leaf's coordinates, and
-its drawing, its document and its hit kinds all move by it, so what it draws and what it answers agree. The notebook view starts and stops the
+**Its content stays in place while it scrolls** (#877). The origin of what the leaf draws lies where the viewport's top
+was at one moment, and the leaf's `content_offset` is the whole distance scrolled since, with the bounce past an end and
+the host scroller's fraction of a pixel (`notebook_view_content_offset`). The distance is
+`NotebookView::scrolled_distance`, which counts scrolls alone. So a height that changes above the viewport, which moves
+the viewport offset and nothing on screen, moves the origin with the blocks on screen: they keep their places in the
+layer, and the content number stays. The changed block, once a scroll shows it, no longer lies where it was drawn, and
+the number changes then. The origin moves to the viewport's top once the notes have scrolled 8192 pixels from it, which
+starts a new content, so that an `f32` holds every place to a small part of a device pixel however far down the
+notebook it is.
+
+- **It draws whole parts.** A part is a block, a note separator, a note date with the space below it, or what is drawn
+  over a block's text, the caret and the underlines of composing text. The leaf draws every part the viewport shows some
+  of, whole, and covers the stretch from the first to the last of them, on across the bare paper at either end to the
+  next part (`NotebookView::stretch_of_whole_parts`), at most a viewport's height. So the covered rectangle too stays
+  until a part comes into sight or leaves it.
+- **The content number** changes when a part drawn under it would be drawn otherwise. The shell keeps every part it drew
+  since the number last changed (`shell/notebook_view_content.rs`). A frame keeps the number when each of its parts that
+  lies in what was covered before is the one kept there, and it lacks none of those kept inside what it covers now. So
+  the text, the selection, the found word, the caret, the theme and the rest need no list: each changes what a part
+  draws. A dragged list item's blocks are compared as they are drawn, wherever they lie. A jump to a place that does not
+  touch what was covered starts a new content.
+- **A bounce of a whole viewport or more** draws nothing, as no note shows.
+
+It holds the notebook's text input document, answered in its view's coordinates. One vector of the shell's,
+`notebook_view_place`, the strip's shift, takes the app area to them, for its document, its hit kinds, the pointer and a
+scroll. None of them needs the scroll's offset, since the view stays where it shows. The notebook view starts and stops the
 host's text input itself, on a tap and as a dialog or the search field takes it, so its leaf says it holds its own text
 input (`holds_own_text_input`), and the kit lends its document while no focused leaf holds one (see "Text input").
 
-The shell still keeps the open library's blocks, applies the patches and draws the leaf's items once a frame has moved
-it on, in the app area, and moves them into the leaf's coordinates; a number it raises only when those items change is a
-reactive value the leaf's drawing reads, so typing a letter draws the notebook view again and nothing else. While the
+The shell still keeps the open library's blocks, applies the patches and draws the leaf's parts once a frame has moved
+it on, from the content's origin, and records where they show in the app area; a number it raises only when those parts
+or what they cover change is a reactive value the leaf's drawing reads, so typing a letter draws the notebook view again
+and nothing else. While the
 strip holds the notebook view wholly out of the app area, where the kit draws none of it, the shell records no block,
 caret or selection as drawn, since the frame shows none of them, and the test host's check after every frame holds the
 blocks recorded to the glyphs the frame drew. Asked what lies under a point, the leaf moves the point back into the app
@@ -489,10 +522,9 @@ wherever the focus is, such as New Note's, that no view took goes with the focus
 It takes the notebook view's scroll through `scroll`, a scroll whose point lies in its rectangle that no view over it
 took (#571), moving the point back into the app area as it does for a hit kind. For it the shell hides the
 toolbar, rests the chrome and follows storage, and offers it to the notebook view's kit scroller; what that leaves goes to the side panels' `SidePanelsPlace` as the sideways swipe. The leaf
-does not cover the whole app area: on the strip it lies in the middle pane, and at the root its group offset moves it up
-by the part of a point the host's scroller lies past a whole one, leaving that thin a band along the bottom. So a leaf
+does not cover the whole app area on the strip, where it lies in the middle pane. So a leaf
 of the whole app area under it, `scroll around the notebook view`, takes for the notebook view's scroll a scroll that no
-view over it took: one over a sidebar pane of the strip or in that band. At the root the notebook view's leaf is offered
+view over it took: one over a sidebar pane of the strip. At the root the notebook view's leaf is offered
 a scroll in its rectangle before `scroll around the notebook view` and always takes that, so the notebook view's leaf,
 not the leaf around it, takes a scroll over a desktop sidebar that the sidebar's views leave. The kit's scroll views are
 offered a scroll before these leaves; a wheel and a gesture's start test a scroll view's region, so none of them takes a
@@ -518,13 +550,13 @@ back; one on the leaf is given to it with no cancel, and the shell drops the lis
 itself, and it takes the hold if the leaf uses it. The strip's panes are offered a finger's press before the leaf, so a
 finger that pans the strip from the notebook view still pans it, and the pan's start cancels the leaf's hold, of that
 finger or another, so the tap in the margin places no caret. `scroll around the notebook view` takes the pointer too,
-for a press in the band along the bottom, which no view takes; the strip's sidebar panes take the pointer themselves. A
+for a press beside the strip's panes, which no view takes; the strip's sidebar panes take the pointer themselves. A
 mouse's move without a press reaches the leaf that takes the pointer under it, passing over the views that follow the
 pointer with every view inside them, such as a sidebar's edge, and a leave reaches that leaf when a later move goes off
 it, or the mouse leaves the window or is cancelled (#579); a move no hold takes counts, so the moves after a press
 nothing holds hover too, as with the middle button held or after a primary press the leaf did not use, since the kit
 knows a button only through what holds its press (#582). So the notebook view's leaf, or `scroll around the notebook
-view` in the band, shapes the pointer, shows the toolbar for the move, by the rule in `docs/design/toolbar.md`, "When it
+view` beside the panes, shapes the pointer, shows the toolbar for the move, by the rule in `docs/design/toolbar.md`, "When it
 shows with a mouse", and shows the list marker's grab, and where the
 notebook view lies under a sidebar's edge at the root it shows the edge's resize shape and holds the toolbar back. While
 a leaf holds any pointer, or a view or a row holds the mouse's press, no such move reaches a leaf, nor a leave, and the
@@ -560,8 +592,7 @@ scroller, go to the app's other events, which offer them to the notebook view's 
 applied as the app's own action, `expect actions applied`. The notebook view describes itself since #568: a column named
 `notebook view` around its component, whose name is the shell's `NOTEBOOK_VIEW`, is described as a text area labelled
 "Notebook" at its own place. The column is a view of its own because a component adds none, so a description on the
-component would sit on the leaf's node and move with the group offset the leaf takes from the scroller's fraction, half
-a point at a scale of 2 on the Mac. At the root that is the app area. On the strip it is the middle pane's place, in
+component would sit on the leaf's node, whose content is moved, where a focus ring may not be drawn. At the root that is the app area. On the strip it is the middle pane's place, in
 tree order after the notes sidebar's pane, because a described view is described where it is laid out and in the tree's
 order, as the strip's sidebar panes are (#564). Unlike those panes it is not described only where it shows: with the
 notes sidebar open across a phone's strip it is described wholly off the screen's right edge, so that it stays a control
@@ -1056,7 +1087,8 @@ to give it back.
   number nor the root's.
 - **Group numbers.** `View::group_numbers_from(property, fn)` gives a view's offset, scaling, turn and opacity
   (`GroupNumbers`) as a derived value of their own, read when the tree is laid out. The offset moves the view, its
-  children and where it takes the pointer, so a move changes the group and not its layer's content number.
+  children and where it takes the pointer, so a move changes the group and not its layer's content number. The content
+  offset moves only what the view's leaf draws ("Leaves").
 - **What shows.** A view draws only while its rectangle meets the drawn area, or, for a view of no width or height,
   while its corner lies in it; its children are still visited, since they may lie outside it. The drawn area is the
   part of the app area that shows there, widened to the whole of each pane around the view that shows in it.
@@ -2182,7 +2214,7 @@ view (`docs/not-yet.md`).
   changing.
 - A leaf that says what it drew (#876) may draw other items under the same number, since it draws another part of its
   content. When its drawing did not run since the last frame, its items must still equal the last frame's. When it did,
-  the kit compares its place, the number it says and the items its view draws around it, and leaves the leaf's own items
+  the kit compares its place, if it drew something both times, the number it says and the items its view draws around it, and leaves the leaf's own items
   to the script runner's check of the content number (`docs/design/frame-layers.md`, "The two checks"), which compares
   the pixels inside both covered rectangles. The kit could not: an item, such as a glyph run or a tall fill, may lie
   across a rectangle's edge and be cut otherwise in each frame while its pixels inside both stay.

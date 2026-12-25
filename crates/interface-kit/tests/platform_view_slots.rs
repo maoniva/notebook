@@ -402,3 +402,25 @@ fn a_root_whose_layer_is_off_holds_the_slots_in_a_frame_with_no_layer_group() {
     assert_eq!(off.display_list.slots(), on.display_list.slots());
     assert_eq!(drawn_layers(&off), []);
 }
+
+#[test]
+fn the_selection_views_slot_stays_at_the_view_of_a_leaf_whose_content_is_moved() {
+    let frame = first_frame(|values| {
+        column((
+            filled_box(100.0, 40.0),
+            holder(true).group_numbers_from(values.inner_shown, |_| GroupNumbers {
+                content_offset: Vector::new(0.0, -500.0),
+                ..GroupNumbers::NONE
+            }),
+        ))
+    });
+
+    assert_eq!(
+        frame.display_list.slots(),
+        vec![PlatformViewSlot::SelectionViews(ClippedPlace {
+            rect: rect(0.0, 40.0, 200.0, 60.0),
+            clip: rect(0.0, 40.0, 200.0, 60.0),
+            clip_corner_radius: 0.0,
+        })]
+    );
+}

@@ -2,11 +2,12 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size, Vector};
+use geometry::{Point, Rect, Size, Vector, pixels_from_whole};
 use host_contract::{CoveredTop, HostState, HostTime};
 use notebook_drawing::{
-    DrawnViewport, NoteDateLayout, ViewportContents, draw_caret, draw_composing_underlines,
-    draw_viewport_with_moved_blocks,
+    DrawnPart, DrawnPartKind, DrawnViewport, NoteDateLayout, ViewportContents, ViewportPicture,
+    caret_rect_where_laid_out, draw_caret, draw_composing_underlines,
+    draw_viewport_with_moved_blocks, drawn_stretch_of_block, drawn_stretch_of_whole_parts,
 };
 use notebook_editor::InterfaceModel;
 use notebook_model::{BlockId, NoteId};
@@ -14,6 +15,7 @@ use notebook_view::{NotebookView, PlacedBlock};
 
 use super::NotebookShell;
 use super::list_dragging::block_moves;
+use super::notebook_view_content::{NotebookViewContent, PartsOfFrame};
 use crate::caret_placing::NotesShift;
 use crate::environment::paper;
 
@@ -22,8 +24,7 @@ const DRAW_NOTEBOOK_VIEW_WHEN_DUE: &str = "draw_notebook_view_when_due";
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct NotebookViewDrawing {
-    items: DisplayList,
-    number: u64,
+    pub(super) content: NotebookViewContent,
     due: bool,
     pub(super) note_dates: HashMap<NoteId, NoteDateLayout>,
 }
@@ -35,14 +36,7 @@ impl NotebookViewDrawing {
 
     pub(super) fn put_back_after_warm_up(&mut self, kept: Self) {
         self.due = kept.due;
-        self.take(kept.items);
-    }
-
-    fn take(&mut self, items: DisplayList) {
-        if items != self.items {
-            self.items = items;
-            self.number += 1;
-        }
+        self.content.put_back_after_warm_up(kept.content);
     }
 }
 
@@ -135,8 +129,8 @@ impl NotebookShell {
             return;
         };
         self.lay_out_note_dates();
-        let mut drawn = DisplayList::new();
-        self.draw_notebook_view(&state, &mut drawn);
+        self.keep_content_origin_near();
+        let drawn = self.draw_notebook_view(&state);
         if self.notebook_view_out_of_sight(&state) {
             self.last_frame = LastFrame {
                 scrolled_distance: self.last_frame.scrolled_distance,
@@ -145,13 +139,20 @@ impl NotebookShell {
                 ..LastFrame::default()
             };
         }
-        let place = self.notebook_view_place();
-        let own = if place == Vector::new(0.0, 0.0) {
-            drawn
-        } else {
-            drawn.moved_by(place.reversed())
-        };
-        self.notebook_view_drawing.take(own);
+        self.notebook_view_drawing.content.take(drawn);
+    }
+
+    fn keep_content_origin_near(&mut self) {
+        let scrolled_distance = self.scrolled_distance_now();
+        self.notebook_view_drawing
+            .content
+            .keep_origin_near(scrolled_distance);
+    }
+
+    fn scrolled_distance_now(&self) -> i64 {
+        self.view
+            .as_ref()
+            .map_or(0, NotebookView::scrolled_distance)
     }
 
     fn notebook_view_out_of_sight(&self, state: &HostState) -> bool {
@@ -161,88 +162,100 @@ impl NotebookShell {
         })
     }
 
-    pub(crate) const fn notebook_view_items(&self) -> &DisplayList {
-        &self.notebook_view_drawing.items
-    }
-
-    pub(crate) const fn notebook_view_drawing_number(&self) -> u64 {
-        self.notebook_view_drawing.number
+    pub(crate) const fn notebook_view_content(&self) -> &NotebookViewContent {
+        &self.notebook_view_drawing.content
     }
 
     pub(crate) fn notebook_view_place(&self) -> Vector {
-        let strip_shift = self.notebook_view_strip_shift();
-        Vector::new(strip_shift, -self.notebook_scroller_fraction())
+        let strip_shift = (self.host_state.as_ref()).map_or(0, |state| self.strip_shift(state));
+        Vector::new(pixels_from_whole(strip_shift), 0.0)
     }
 
-    fn notebook_view_strip_shift(&self) -> f32 {
-        let Some(state) = &self.host_state else {
-            return 0.0;
-        };
-        let strip_shift = self.strip_places().map_or(0, |_| {
+    fn strip_shift(&self, state: &HostState) -> i32 {
+        self.strip_places().map_or(0, |_| {
             let own_column = crate::environment::TextColumn {
                 left: 0.0,
                 ..self.text_column(state)
             };
-            self.bounced_picture(state).text_left - own_column.text_left()
-        });
-        geometry::pixels_from_whole(strip_shift)
+            self.picture(state).text_left - own_column.text_left()
+        })
     }
 
-    pub(crate) fn notebook_scroller_fraction(&self) -> f32 {
-        self.host_state
-            .as_ref()
-            .map_or(0.0, |state| self.scroller_fraction(state))
+    pub(crate) fn notebook_view_content_offset(&self) -> f32 {
+        (self.host_state.as_ref()).map_or(0.0, |state| {
+            let shift = NotesShift::of(self.bounced_picture(state));
+            shift.on_screen(-self.viewport_top_in_content())
+        })
     }
 
-    fn draw_notebook_view(&mut self, state: &HostState, display_list: &mut DisplayList) {
-        let time = self.frame_time;
-        let picture = self.bounced_picture(state);
-        self.draw_note_dates(picture, display_list);
+    fn viewport_top_in_content(&self) -> i64 {
+        self.notebook_view_drawing
+            .content
+            .viewport_top(self.scrolled_distance_now())
+    }
+
+    fn content_picture(&self, state: &HostState) -> ViewportPicture {
+        let picture = self.picture(state);
+        ViewportPicture {
+            text_left: picture.text_left - self.strip_shift(state),
+            viewport_top: i32::try_from(self.viewport_top_in_content()).unwrap_or(0),
+            ..picture
+        }
+    }
+
+    fn draw_notebook_view(&mut self, state: &HostState) -> PartsOfFrame {
+        let picture = self.content_picture(state);
+        let view = (self.view.as_ref()).filter(|_| self.bounce_leaves_notes_in_sight(state));
+        let mut parts = view.map_or_else(Vec::new, |view| self.note_date_parts(view, picture));
         let list_drag = &self.list_drag.frame;
         let moved = block_moves(list_drag);
         let contents = self.viewport_contents(&moved);
-        let (drawn_viewport, blocks) = self
-            .view
-            .as_ref()
-            .map(|view| {
-                let drawn = draw_viewport_with_moved_blocks(view, &self.layouts, picture, contents);
-                (drawn, view.blocks_in_viewport())
-            })
-            .unwrap_or_default();
         let DrawnViewport {
-            display_list: mut drawn,
+            parts: viewport_parts,
             places,
             drawn_again,
-        } = drawn_viewport;
-        let selection_rects = [&*display_list, &drawn]
+        } = view
+            .map(|view| draw_viewport_with_moved_blocks(view, &self.layouts, picture, contents))
+            .unwrap_or_default();
+        parts.extend(viewport_parts);
+        let to_app_area = ContentToAppArea::of(self, state);
+        let places: Vec<(BlockId, Point)> = places
             .into_iter()
-            .flat_map(|drawn| filled_with(drawn, picture.theme.selection))
+            .map(|(block, at)| (block, to_app_area.point(at)))
+            .filter(|(_, at)| at.y < state.area.size.height)
             .collect();
-        let found_word_rects = filled_with(&drawn, picture.theme.found_word);
+        let filled_with = |colour| {
+            (parts.iter())
+                .flat_map(|part| filled_with(&part.items, colour))
+                .map(|rect| Rect::new(to_app_area.point(rect.origin), rect.size))
+                .collect()
+        };
+        let selection_rects = filled_with(picture.theme.selection);
+        let found_word_rects = filled_with(picture.theme.found_word);
         let lifted_item = list_drag.lifted_item.and_then(|item| {
             places
                 .iter()
                 .find(|(block, _)| *block == item)
                 .map(|(_, at)| *at)
         });
-        let underlines = self.composing_underlines(picture);
-        draw_composing_underlines(&underlines, picture, &mut drawn);
-        let caret = self
-            .caret_to_draw()
-            .filter(|_| self.caret_blink.is_shown(time));
-        if let Some(rect) = caret {
-            draw_caret(rect, picture, &mut drawn);
+        let caret_is_shown = self.caret_blink.is_shown(self.frame_time);
+        if let Some(view) = view {
+            parts.extend(self.composing_underlines_part(view, picture));
+            parts.extend(self.caret_part(view, picture).filter(|_| caret_is_shown));
         }
+        let caret = self.caret_to_draw().filter(|_| caret_is_shown);
+        let covered = view
+            .and_then(|view| drawn_stretch_of_whole_parts(view, picture))
+            .unwrap_or_default();
         self.last_frame = LastFrame {
-            blocks,
+            blocks: (self.view.as_ref())
+                .map(NotebookView::blocks_in_viewport)
+                .unwrap_or_default(),
             blocks_drawn_again: drawn_again,
             paper_in_place_of_blocks: self.paper_in_place_of_blocks(),
-            scrolled_distance: self
-                .view
-                .as_ref()
-                .map_or(0, NotebookView::scrolled_distance),
+            scrolled_distance: self.scrolled_distance_now(),
             viewport_offset: self.view.as_ref().map_or(0, NotebookView::viewport_offset),
-            shift: NotesShift::of(picture),
+            shift: NotesShift::of(self.bounced_picture(state)),
             caret,
             selection_rects,
             found_word_rects,
@@ -250,9 +263,43 @@ impl NotebookShell {
             lifted_item,
         };
         self.kept_frame.drawn(state.area);
-        for item in drawn.into_items() {
-            display_list.push(item);
-        }
+        PartsOfFrame { parts, covered }
+    }
+
+    fn bounce_leaves_notes_in_sight(&self, state: &HostState) -> bool {
+        let bounce = pixels_from_whole(self.bounced_picture(state).bounce);
+        bounce.abs() < state.area.size.height
+    }
+
+    fn composing_underlines_part(
+        &self,
+        view: &NotebookView,
+        picture: ViewportPicture,
+    ) -> Option<DrawnPart> {
+        let block = self.model.composition()?.block();
+        let stretch = drawn_stretch_of_block(view, block, picture)?;
+        let mut items = DisplayList::new();
+        draw_composing_underlines(&self.composing_underlines(picture), picture, &mut items);
+        Some(DrawnPart {
+            kind: DrawnPartKind::ComposingUnderlines,
+            stretch,
+            items,
+        })
+    }
+
+    fn caret_part(&self, view: &NotebookView, picture: ViewportPicture) -> Option<DrawnPart> {
+        let caret = self
+            .app_drawn_caret_position()
+            .filter(|_| self.caret_shows())?;
+        let stretch = drawn_stretch_of_block(view, caret.block, picture)?;
+        let rect = caret_rect_where_laid_out(view, &self.layouts, caret, picture)?;
+        let mut items = DisplayList::new();
+        draw_caret(rect, picture, &mut items);
+        Some(DrawnPart {
+            kind: DrawnPartKind::Caret,
+            stretch,
+            items,
+        })
     }
 
     fn viewport_contents<'a>(&'a self, moved: &'a [(BlockId, Vector)]) -> ViewportContents<'a> {
@@ -264,18 +311,49 @@ impl NotebookShell {
     }
 
     pub(super) fn caret_to_draw(&self) -> Option<Rect> {
-        self.caret_in_viewport().filter(|_| {
-            self.model.window_focused()
-                && self.model.notebook_view_focused()
-                && !self.list_drag.dragging.moves_blocks()
-                && !self.dialog_or_settings_pane_shows()
-        })
+        self.caret_in_viewport().filter(|_| self.caret_shows())
+    }
+
+    fn caret_shows(&self) -> bool {
+        self.model.window_focused()
+            && self.model.notebook_view_focused()
+            && !self.list_drag.dragging.moves_blocks()
+            && !self.dialog_or_settings_pane_shows()
     }
 
     pub(super) fn started_state(&self) -> Rc<HostState> {
         self.host_state
             .clone()
             .expect("a host draws a frame only after it has started the app")
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ContentToAppArea {
+    by_whole_pixels: Vector,
+    scroller_fraction: f32,
+}
+
+impl ContentToAppArea {
+    fn of(shell: &NotebookShell, state: &HostState) -> Self {
+        let shift = NotesShift::of(shell.bounced_picture(state));
+        let whole_shift = NotesShift {
+            scroller_fraction: 0.0,
+            ..shift
+        };
+        Self {
+            by_whole_pixels: Vector::new(
+                pixels_from_whole(shell.strip_shift(state)),
+                whole_shift.on_screen(-shell.viewport_top_in_content()),
+            ),
+            scroller_fraction: shift.scroller_fraction,
+        }
+    }
+
+    fn point(self, in_content: Point) -> Point {
+        in_content
+            .moved_by(self.by_whole_pixels)
+            .moved_by(Vector::new(0.0, -self.scroller_fraction))
     }
 }
 

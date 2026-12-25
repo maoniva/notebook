@@ -52,6 +52,7 @@ mod note_dates;
 mod note_deleting;
 mod note_list;
 mod note_order;
+mod notebook_view_content;
 mod notebook_view_events;
 mod notebook_view_scrolling;
 mod openers_gone;

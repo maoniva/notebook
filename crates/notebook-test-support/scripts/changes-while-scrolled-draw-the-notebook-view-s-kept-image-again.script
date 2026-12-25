@@ -1,0 +1,134 @@
+# While the notebook view is scrolled, each change of what it drew draws its kept image again, and a change above the
+# viewport, which moves nothing on screen, draws none until a scroll shows it. The layer checks draw each frame both
+# ways and compare the pixels of a layer whose content number stayed, so a change the content number missed fails here.
+
+note
+  body "Groceries"
+  body "Shop 1"
+  body "Shop 2"
+  body "Shop 3"
+  body "Shop 4"
+  body "Shop 5"
+  body "Shop 6"
+  body "Shop 7"
+  body "Shop 8"
+  body "Shop 9"
+  body "Shop 10"
+note
+  body "Trip"
+  body "Book the ferry"
+  bullet "Tent"
+  bullet "Stove"
+  bullet "Map"
+  body "Day 1"
+  body "Day 2"
+  body "Day 3"
+  body "Day 4"
+  body "Day 5"
+  body "Day 6"
+  body "Day 7"
+  body "Day 8"
+  body "Day 9"
+  body "Day 10"
+  body "Day 11"
+  body "Day 12"
+  body "Day 13"
+  body "Day 14"
+  body "Day 15"
+  body "Day 16"
+  body "Day 17"
+  body "Day 18"
+  body "Day 19"
+  body "Day 20"
+setting note_date_shown "written"
+host linux desktop
+app area 1200 by 500
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+click list row "Trip"
+wait 2000 ms
+refresh
+scroll 0.5 lines down
+refresh
+expect blocks drawn at 213 247 281 315 349 383 417 451 485
+scroll 0.05 lines down
+refresh
+expect blocks drawn at 210 244 278 312 346 380 414 448 482
+expect nothing drawn again
+expect no kept image drawn again
+
+# A block above the viewport comes to be taller, after it was drawn, and then shows as it is now.
+scroll 5 lines up
+refresh
+scroll 5 lines down
+refresh
+expect blocks drawn at 210 244 278 312 346 380 414 448 482
+expect kept images drawn again "scrolled content" piece 0
+remote change puts note 1 block 9 text "Shop 8, and then on to the harbour for the tickets, the long way round past the mill, the church, the two bridges and the old school"
+refresh
+expect blocks drawn at 210 244 278 312 346 380 414 448 482
+expect no kept image drawn again
+scroll 5 lines up
+refresh
+expect kept images drawn again "notebook view" piece 0 band -5, "notebook view" piece 0 band -4, "scrolled content" piece 0
+scroll 5 lines down
+refresh
+
+# The caret moves to another block.
+click at 500 320
+refresh
+expect kept images drawn again "notebook view" piece 0 band -3, "notebook view" piece 0 band -2, "scrolled content" piece 0
+
+# The selection.
+press keys for extend selection down
+refresh
+expect kept images drawn again "notebook view" piece 0 band -3, "notebook view" piece 0 band -2
+
+# The note date is selected with the text.
+press keys for select all
+press keys for select all
+refresh
+expect kept images drawn again "notebook view" piece 0 band -3, "notebook view" piece 0 band -2
+
+# Composing text and its underline.
+click at 500 320
+input method composes "J"
+refresh
+expect kept images drawn again "notebook view" piece 0 band -3, "notebook view" piece 0 band -2
+input method composes "Ja"
+refresh
+expect kept images drawn again "notebook view" piece 0 band -3, "notebook view" piece 0 band -2
+input method ends composing
+refresh
+expect kept images drawn again "notebook view" piece 0 band -3, "notebook view" piece 0 band -2
+
+# The theme.
+appearance changes to dark
+refresh
+expect kept images drawn again "notebook" piece 0, "notebook view" piece 0 band -3, "notebook view" piece 0 band -2, "left panel" piece 0, "scrolled content" piece 0, "left panel" piece 1, "notebook" piece 4
+appearance changes to light
+refresh
+expect kept images drawn again "notebook" piece 0, "notebook view" piece 0 band -3, "notebook view" piece 0 band -2, "left panel" piece 0, "scrolled content" piece 0, "left panel" piece 1, "notebook" piece 4
+
+# A dragged list item.
+press at 344 312
+move pointer to 344 350
+refresh
+expect kept images drawn again "notebook view" piece 0 band -3, "notebook view" piece 0 band -2
+wait 16 ms
+refresh
+expect kept images drawn again "notebook view" piece 0 band -3, "notebook view" piece 0 band -2
+release at 344 350
+wait 1000 ms
+refresh
+
+# The found word.
+click text field "Search"
+type "ferry"
+refresh
+click list row "Trip"
+refresh
+expect kept images drawn again "notebook view" piece 0 band -3, "notebook view" piece 0 band -2, "scrolled content" piece 0

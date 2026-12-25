@@ -62,7 +62,7 @@ pub struct LaidOutRun {
 #[derive(Clone, Debug)]
 pub struct NotebookView {
     pub(crate) notes: Vec<NoteEntry>,
-    margins: NoteViewMargins,
+    pub(crate) margins: NoteViewMargins,
     pub(crate) note_date_height: u32,
     viewport_height: u32,
     room_below_last_note: u32,
@@ -288,7 +288,7 @@ impl NotebookView {
     #[must_use]
     pub fn note_view_top(&self, note: NoteId) -> Option<u64> {
         let index = self.notes.iter().position(|entry| entry.id == note)?;
-        let separator_height = u64::from(self.margins.separator_height);
+        let separator_height = self.separator_height();
         Some(
             index
                 .checked_sub(1)
