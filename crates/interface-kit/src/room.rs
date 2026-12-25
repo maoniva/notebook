@@ -13,6 +13,7 @@ pub fn covered_insets_with_keyboard(area: &AppArea) -> Insets {
 }
 
 /// The part of the app area that neither the platform nor an on-screen keyboard covers.
+#[must_use]
 pub fn uncovered_room(area: &AppArea) -> Rect {
     let covered = covered_insets_with_keyboard(area);
     Rect::new(

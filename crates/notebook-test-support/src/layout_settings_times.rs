@@ -2,19 +2,21 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use geometry::{Point, Rect};
+use geometry::{Point, Rect, Size};
 use host_contract::PointerPhase;
-use host_test::TestHost;
+use host_test::{TestHost, ios_state};
 use interface_kit::Role;
 use notebook_app::NotebookApp;
 
 use crate::generated_library::refuse_protected_data_folder;
 use crate::timing_host::{
-    FRAME_INTERVAL, click_at, control_rect, open_app, press_with_control, send_mouse, settle,
+    FRAME_INTERVAL, click_at, control_rect, open_app, open_app_on, press_with_command,
+    press_with_control, send_finger, send_mouse, settle,
 };
 
 const CHANGES_OF_EACH_SETTING: u32 = 20;
 const SETTINGS_PANE_KEY: &str = ",";
+const PHONE: Size = Size::new(390.0, 844.0);
 const RANDOM_SEED: u64 = 201;
 const CHOICES: [(&str, [&str; 2]); 2] = [
     ("font", ["EB Garamond", "Inter"]),
@@ -35,13 +37,16 @@ const SLIDERS: [(&str, &str); 5] = [
 /// a quarter and three quarters of its way, 20 changes of each setting, writing `change layout setting <setting>:
 /// ms=..` for each: the app's part of the pointer's event and the frame after it, in milliseconds.
 ///
+/// It then opens the file on an iPhone's 390 by 844 app area and drags the line height with a finger, 20 changes,
+/// writing `drag over appearance preview: ms=..` for each: the frame lays out the notes and the appearance preview.
+///
 /// # Errors
 ///
 /// Returns why when the library file lies in a protected data folder, when storage fails, when a control of the
 /// settings pane never shows, or when a change draws no frame.
 pub fn time_layout_settings(library_file: PathBuf, out: &mut dyn Write) -> Result<(), String> {
     refuse_protected_data_folder(&library_file)?;
-    let mut host = open_app(library_file, RANDOM_SEED)?;
+    let mut host = open_app(library_file.clone(), RANDOM_SEED)?;
     settle(&mut host);
     press_with_control(&mut host, SETTINGS_PANE_KEY);
     settle(&mut host);
@@ -69,6 +74,36 @@ pub fn time_layout_settings(library_file: PathBuf, out: &mut dyn Write) -> Resul
         send_mouse(&mut host, PointerPhase::Up, ends[1]);
         settle(&mut host);
     }
+    drop(host);
+    time_drag_over_appearance_preview(library_file, out)
+}
+
+fn time_drag_over_appearance_preview(
+    library_file: PathBuf,
+    out: &mut dyn Write,
+) -> Result<(), String> {
+    let mut host = open_app_on(ios_state(PHONE), library_file, RANDOM_SEED)?;
+    settle(&mut host);
+    press_with_command(&mut host, SETTINGS_PANE_KEY);
+    settle(&mut host);
+    control_centre(&host, Role::Group, "Preview")?;
+    let slider = control_rect(&host, "Line height", |description| {
+        description.role == Role::Slider && description.label == "Line height"
+    })?;
+    let ends = [along(slider, 0.75), along(slider, 0.25)];
+    send_finger(&mut host, PointerPhase::Down, ends[1]);
+    settle(&mut host);
+    for place in ends.iter().cycle().take(CHANGES_OF_EACH_SETTING as usize) {
+        time_frame_after(&mut host, "line height", |host| {
+            send_finger(host, PointerPhase::Move, *place);
+        })
+        .and_then(|milliseconds| {
+            writeln!(out, "drag over appearance preview: ms={milliseconds:.3}")
+                .map_err(|error| error.to_string())
+        })?;
+    }
+    send_finger(&mut host, PointerPhase::Up, ends[1]);
+    settle(&mut host);
     Ok(())
 }
 
@@ -78,6 +113,16 @@ fn time_change(
     out: &mut dyn Write,
     change: impl FnOnce(&mut TestHost<NotebookApp>),
 ) -> Result<(), String> {
+    let milliseconds = time_frame_after(host, setting, change)?;
+    writeln!(out, "change layout setting {setting}: ms={milliseconds:.3}")
+        .map_err(|error| error.to_string())
+}
+
+fn time_frame_after(
+    host: &mut TestHost<NotebookApp>,
+    setting: &str,
+    change: impl FnOnce(&mut TestHost<NotebookApp>),
+) -> Result<f64, String> {
     let started = Instant::now();
     change(host);
     host.advance_time(FRAME_INTERVAL);
@@ -87,8 +132,7 @@ fn time_change(
         return Err(format!("a change of the {setting} drew no frame"));
     }
     settle(host);
-    writeln!(out, "change layout setting {setting}: ms={milliseconds:.3}")
-        .map_err(|error| error.to_string())
+    Ok(milliseconds)
 }
 
 fn control_centre(host: &TestHost<NotebookApp>, role: Role, label: &str) -> Result<Point, String> {

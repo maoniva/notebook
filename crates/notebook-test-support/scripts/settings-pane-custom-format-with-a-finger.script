@@ -12,23 +12,23 @@ refresh
 press keys for appearance
 wait 600 ms
 refresh
-finger down at 20 650
-finger moves to 20 600
+finger down at 20 450
+finger moves to 20 400
 refresh
-finger moves to 20 100
-refresh
-wait 200 ms
-finger up at 20 100
-refresh
-finger down at 20 650
-finger moves to 20 600
-refresh
-finger moves to 20 100
+finger moves to 20 60
 refresh
 wait 200 ms
-finger up at 20 100
+finger up at 20 60
 refresh
-expect text field "Custom format" at 20 366, 350 by 36
+finger down at 20 450
+finger moves to 20 400
+refresh
+finger moves to 20 60
+refresh
+wait 200 ms
+finger up at 20 60
+refresh
+expect text field "Custom format" at 20 174, 350 by 36
 tap text field "Custom format"
 refresh
 expect focus on text field "Custom format"

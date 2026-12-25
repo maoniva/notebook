@@ -64,7 +64,8 @@ pub const fn paper(state: &HostState) -> Colour {
     theme(state).paper
 }
 
-const fn theme(state: &HostState) -> Theme {
+/// The colours of `state`'s appearance.
+pub const fn theme(state: &HostState) -> Theme {
     match state.preferences.appearance {
         Appearance::Light => Theme::LIGHT,
         Appearance::Dark => Theme::DARK,

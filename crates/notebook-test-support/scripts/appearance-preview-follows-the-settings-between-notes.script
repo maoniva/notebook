@@ -1,0 +1,46 @@
+# The note spacing and the divider's opacity and width take the appearance preview to the place between its two notes. At
+# the widest note spacing each margin is the notebook view's, scaled by the preview's height against the app area's, so
+# that both margins and the divider fit, with a line of each note.
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-12-24 09:00:00
+
+covered insets 59 0 34 0
+refresh
+press keys for appearance
+wait 1000 ms
+refresh
+
+finger pans 450 pixels up at 100 400
+wait 1000 ms
+refresh
+
+finger down at 195 347
+finger moves to 95 347
+refresh
+finger up at 95 347
+refresh
+expect drawn in 0 560 390 by 250 fill #e2dfd8b3 24 685 342 by 1, text ink 24.43 560 305.98 by 2.67 "Inter Regular" size 17 baseline 559, text ink 25.31 572.05 320.63 by 15.93 "Inter Regular" size 17 baseline 585, text ink 24.17 598.23 85.55 by 16.44 "Inter Regular" size 17 baseline 611, text ink 24.66 770.08 205.19 by 24.32 "Inter Regular" opsz 14 wght 650 size 26 baseline 789, text ink 24.43 809.23 322.68 by 0.77 "Inter Regular" size 17 baseline 822
+
+finger down at 195 395
+finger moves to 95 395
+refresh
+finger up at 95 395
+refresh
+expect drawn in 0 560 390 by 250 fill #e2dfd8b3 69 685 251 by 1, text ink 24.43 560 305.98 by 2.67 "Inter Regular" size 17 baseline 559, text ink 25.31 572.05 320.63 by 15.93 "Inter Regular" size 17 baseline 585, text ink 24.17 598.23 85.55 by 16.44 "Inter Regular" size 17 baseline 611, text ink 24.66 770.08 205.19 by 24.32 "Inter Regular" opsz 14 wght 650 size 26 baseline 789, text ink 24.43 809.23 322.68 by 0.77 "Inter Regular" size 17 baseline 822
+
+finger down at 195 299
+finger moves to 107 299
+refresh
+finger up at 107 299
+refresh
+expect drawn in 0 560 390 by 250 fill #e2dfd8b3 69 685 251 by 1, text ink 24.43 560 305.98 by 15.67 "Inter Regular" size 17 baseline 572, text ink 25.31 585.05 320.63 by 15.93 "Inter Regular" size 17 baseline 598, text ink 24.17 611.23 85.55 by 16.44 "Inter Regular" size 17 baseline 624, text ink 24.66 757.08 205.19 by 24.32 "Inter Regular" opsz 14 wght 650 size 26 baseline 776, text ink 24.43 796.23 322.68 by 13.77 "Inter Regular" size 17 baseline 809
+
+finger down at 195 299
+finger moves to 20 299
+refresh
+finger up at 20 299
+refresh
+expect drawn in 0 560 390 by 250 fill #e2dfd8b3 69 685 251 by 1, text ink 24.43 584.63 305.98 by 16.04 "Inter Regular" size 17 baseline 597, text ink 25.31 610.05 320.63 by 15.93 "Inter Regular" size 17 baseline 623, text ink 24.17 636.23 85.55 by 16.44 "Inter Regular" size 17 baseline 649, text ink 24.66 732.08 205.19 by 24.32 "Inter Regular" opsz 14 wght 650 size 26 baseline 751, text ink 24.43 771.23 322.68 by 16.31 "Inter Regular" size 17 baseline 784, text ink 24.86 797.63 332.07 by 12.37 "Inter Regular" size 17 baseline 810
