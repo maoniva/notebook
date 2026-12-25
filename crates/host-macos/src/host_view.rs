@@ -17,14 +17,10 @@ use super::application::stop_application;
 use super::host_input::KeysToApp;
 use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of, window_growth_of};
 use super::macos_abilities;
-use super::pasteboard::Pasteboard;
 use super::scroll_view::HostScrollView;
-use super::system_spell_checker::SystemSpellChecker;
 use super::text_input_client::marked_text_attributes;
-use super::trackpad_haptics::TrackpadHaptics;
 use host_apple::{
-    MainThreadWake, ScrollerHost, StartingState, SyncedKeychain, signed_for_keychain,
-    system_time_zone_offsets,
+    MainThreadWake, ScrollerHost, StartingState, signed_for_keychain, system_time_zone_offsets,
 };
 use host_shared::{FirstUse, FrameLog, WarmUp};
 
@@ -33,9 +29,11 @@ mod input;
 mod menu_bar_items;
 mod mouse;
 mod placing;
+mod platform_services;
 mod warming_up;
 
 use following::Following;
+use platform_services::use_platform_services;
 
 /// What the content view starts with: the app, waiting for the first layout pass, when the program started, and
 /// the renderer its frames are drawn with.
@@ -405,12 +403,7 @@ impl HostContentView {
     ) -> ScrollerHost<Box<dyn App>> {
         let keeps_secrets = starting.abilities.secrets == host_contract::Secrets::Shared;
         let mut host = ScrollerHost::new(app, starting, now);
-        host.use_clipboard(Box::new(Pasteboard::general()));
-        if keeps_secrets {
-            host.use_key_store(Box::new(SyncedKeychain));
-        }
-        host.use_haptics(Box::new(TrackpadHaptics::of_default_performer()));
-        host.use_spell_checker(Box::new(SystemSpellChecker::default()));
+        use_platform_services(&mut host, keeps_secrets);
         let content_view = Weak::new(self);
         let wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(content_view) = content_view.load() {

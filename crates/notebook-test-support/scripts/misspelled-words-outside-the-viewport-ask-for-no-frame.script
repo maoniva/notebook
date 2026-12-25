@@ -1,0 +1,41 @@
+# A misspelled word found in a block near the viewport and outside it draws nothing yet, so the app asks for no frame.
+# The word is underlined in the frame that scrolls it into the viewport.
+
+note
+  body "Did you recieve it?"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+host linux desktop with a spell checker
+app area 480 by 300
+launched at 2026-12-25 09:00:00
+
+spell checker holds answers
+refresh
+expect spelling asked about "Line 8" "Line 9" "Line 10" "Line 7" "Line 6" "Line 5" "Line 4" "Line 3" "Line 2" "Did you recieve it?"
+refresh
+expect no frame
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+refresh
+expect no frame
+scroll 10 lines up
+refresh
+expect misspelled words underlined "recieve" at 89.83,220.33 width 54.67
+
+wait 400 ms
+refresh

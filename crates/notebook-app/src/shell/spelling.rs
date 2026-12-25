@@ -11,7 +11,6 @@ use super::NotebookShell;
 use crate::carried_over_words::carried_over;
 use crate::settings::{MOST_SPELLING_REQUESTS_UNANSWERED, SPELLING_PAUSE};
 
-/// What the platform's checker found in the blocks near the viewport, and what it was asked and has not answered.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Spelling {
     kept: HashMap<BlockId, KeptWords>,
@@ -196,6 +195,11 @@ impl NotebookShell {
         let still_reads_so = self
             .loaded_block(block)
             .is_some_and(|loaded| loaded.text() == text);
+        let in_viewport = self.view.as_ref().is_some_and(|view| {
+            view.blocks_in_viewport()
+                .iter()
+                .any(|placed| placed.block == block)
+        });
         let mut underlines_change = false;
         if still_reads_so {
             let misspelled = match result {
@@ -216,7 +220,7 @@ impl NotebookShell {
                 });
             self.spelling.kept.insert(block, kept);
         }
-        if underlines_change || asked_in_full {
+        if (underlines_change && in_viewport) || asked_in_full {
             self.requests.push(HostRequest::Frame);
         }
         true

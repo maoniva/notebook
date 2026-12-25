@@ -4,10 +4,6 @@ use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
 
 use crate::script::words::Values;
 
-/// The hosts a script can run under, each reporting the abilities and preferences of that platform's host, and iOS's
-/// without haptics, as the iOS host reports so far, and leaving scrolling to the app, as a platform with a touch screen
-/// and no scrollers of its own would. macOS's keeps no secrets, so it syncs nothing, unless it is signed for the
-/// keychain.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum HostPlatform {
     LinuxDesktop,
@@ -39,6 +35,10 @@ impl HostPlatform {
 }
 
 /// A host a script runs under: a platform's, with the checker of spelling its line gives it.
+///
+/// Each platform reports the abilities and preferences of its host, and iOS's without haptics, as the iOS host reports
+/// so far, and leaving scrolling to the app, as a platform with a touch screen and no scrollers of its own would.
+/// macOS's keeps no secrets, so it syncs nothing, unless it is signed for the keychain.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HostKind {
     platform: HostPlatform,
