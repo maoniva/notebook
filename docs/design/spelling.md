@@ -148,14 +148,18 @@ keeps the block's id keeps the words of its common start, and the other is a new
 
 With `FindsAndReplaces`, a right-click with the pointer on an underlined word:
 
-1. selects the word and hides the toolbar until the menu has closed, by an action of its own, `SelectMisspelledWord`,
-   and asks `SuggestSpellings` with the block's text;
+1. selects the word and hides the toolbar, by an action of its own, `SelectMisspelledWord`, and asks
+   `SuggestSpellings` with the block's text;
 2. opens the kit's menu at the word when the answer comes, with up to five suggestions, best first, or a disabled "No
    Suggestions", then a separator, Learn Spelling and Ignore Spelling.
 
 The menu waits for its answer because its size depends on it. The Mac's suggestions took 45 ms at worst, which is
 under three frames of 60 a second. Any event that presses a key or a button, scrolls or changes the text before then
 drops the answer. `Failed` opens the menu with "No Suggestions".
+
+**The shell holds the toolbar back**, by sending no `ShowToolbar` on a move of the mouse, from that right-click until
+the menu has closed or, where none has opened, until such an event drops the answer. The model holds nothing for it: the
+action only hides the toolbar. `docs/design/toolbar.md` points here for this.
 
 - **A suggestion** replaces the word by the action below, and is an undo step of its own.
 - **Learn Spelling and Ignore Spelling** send the word as it is written. The app takes the underline from every kept
@@ -192,11 +196,12 @@ to give a quote its direction.
 
 The shell keeps the **typed stretch**: the text that text input has put in one block, in one piece, ending at the caret.
 Backspace at its end shortens it. Text that a composition leaves there joins it, and so does what text input puts in
-place of its last characters, as press and hold does with "é". It starts again, empty, when the caret moves by anything
+place of its last characters, as press and hold does with "é": that is typing here, though it is an undo step of its own
+(`docs/design/interface-model.md`, the paragraph on `Type`). It starts again, empty, when the caret moves by anything
 but typing, and at a paste, an Undo, a Redo, any other action that changes the text, a line break, or a remote change to
 the block. A platform replacement does not empty it: the stretch then holds the new text in place of the old.
 `replaceable` starts at the later of two places: the start of the typed stretch, and the start of the last run of
-characters other than spaces.
+characters other than spaces. After an apostrophe it is the apostrophe alone, as below.
 
 - In a block just typed, `replaceable` holds the word that just ended, a quote, or the hyphens of a dash, and both
   spaces after it when a second one was typed.
@@ -213,26 +218,54 @@ corrected word or a capital, no later answer replaces that text again. The shell
 as the typed stretch or an unanswered request holds it, and drops a replacement that overlaps it. The host therefore
 gives each word, mark or pair of spaces as a replacement of its own, never two as one.
 
+The text is typed text again, and no longer final, once the person goes on writing the word: when Backspace takes a
+character of it, or when a letter or a digit follows it with no space between.
+
 - With "hl" as a text replacement for "hello", a first space at a block's start gives "hello ", and a second gives
   "hello. ": the full stop is taken, and the capital and any corrected word for "hello" are dropped.
+- "some " at a block's start becomes "Some ". Backspace takes the space alone, and "Some" is still final: a space or a
+  comma typed there changes nothing in it. With "thign " typed there instead, letters follow it, so "Somethign" is typed
+  text and becomes "Something".
 - Quotes and dashes hold no letter, so "dosen’t" is still corrected after its apostrophe was made smart.
-- Backspace into such a word makes it typed text again.
+- **Accepted:** a text replacement made of marks alone is not final either, since an answer does not say of what kind a
+  replacement is. With "sh" as a text replacement for "--", a second space after it makes the hyphens a dash. One Undo
+  gives them back.
 
 **An apostrophe does not end a word.** `'` or `’` after a letter asks with the apostrophe alone as `replaceable`, so
 only the smart quote can come back, and "doesn'" is not taken for a finished word. The rest waits for the character that
 ends it.
 
-**Taking an answer.** The shell keeps where each unanswered request's `replaceable` lies in its block, and the text
-there. It takes the answer if the block still holds that text at that place. Typing straight on, a line break typed
-there and a move of the caret by itself leave the place as it is. Two things do not:
+**Taking an answer.** For each unanswered `ReplaceTyped` the shell keeps the `RequestId` and the place where its
+`replaceable` lies in the block. It takes an answer only while it keeps the request, and drops any other. It does not
+go by whether the block holds the same text at that place, since that can be other text that reads the same. What
+happens to the block since the request was sent decides:
 
-- **The app's own replacement** moves the place of each later request in the block. Where it changed text in that place,
-  the app sends the later request again with the text as it is now. So "recieve teh ", `dosen't ` and two spaces, typed
-  faster than the checker answers, all come out as they do when typed slowly.
-- **Any other change to the block's text** forgets the block's unanswered requests: an Undo, a Redo, a paste, a remote
-  change, and any typing or deleting in the block once the caret has moved by anything but typing. With an old "teh "
-  in a block, type "teh " after it, click at the block's start and type "teh " before the answer comes: that typing
-  forgets the request, so its answer cannot fall on the old word, which now lies where the typed one was.
+- **Typing straight on keeps it**: text that text input or a composition adds at the end of the typed stretch, or puts
+  in place of characters that lie after the request's place, and a line break typed at the stretch's end. So does a move
+  of the caret by itself.
+- **A platform replacement sends the later ones again.** The unanswered requests of the block whose places end where the
+  replaced text ends, or after it, are forgotten and sent again in the same order, each with the text as it is now and
+  its place moved, or grown, with that text. The answers to the first sending are dropped. All of them are sent again,
+  also where the replaced text lies before the place, because a capital depends on the text before it.
+- **Any other change to the block's text forgets all its unanswered requests**:
+  - every deletion, by Backspace too, though Backspace leaves the typed stretch standing, and also one that takes out
+    the line break at either end of the block and so joins it with another;
+  - typing, a line break too, once the caret has moved by anything but typing since the request was sent;
+  - an Undo, a Redo, a paste, a remote change, a suggestion chosen in the menu, and any other action that changes the
+    text.
+
+Typed faster than the checker answers:
+
+| Typed, before any answer comes | What happens |
+|---|---|
+| "recieve teh ", or `dosen't ` and one more space | Each comes out as it does when typed slowly: the later requests are sent again after each platform replacement. |
+| "foo", two spaces, "bar " | The full stop is put in and the request about "bar " is sent again, so "foo. Bar " comes out. "word", two spaces and "teh " give "word. The " in the same way. |
+| "teh " at the start of a block that holds an old "teh x", then Backspace four times | The first Backspace forgets the request. The old "teh " now lies where the typed one was, and stays. |
+| "teh" at the start of the block "def", Return, Backspace | Taking out the line break forgets the request about the block it ended, so "tehdef" stays, and so does "tehmdef" with an "m" typed next. |
+| "teh " after an old "teh " in a block, then a click at the block's start and "teh " | The typing after the click forgets the first request, so its answer cannot fall on the old word. The second word is asked about by itself. |
+
+**Accepted:** a word whose answer had not come yet at a deletion, or at typing elsewhere in its block, stays as typed.
+The Mac answers in a few milliseconds, so a person seldom gets there first.
 
 The app asks nothing while a composition is open, and drops an answer that comes during one, so none interrupts it.
 
@@ -265,7 +298,7 @@ never becomes a dash.
 |---|---|---|
 | Text replacement, quotes, dashes | `checkString:` over the block, with the types whose switches are on | each one's switch is on |
 | A corrected word | `correctionForWordRange:` | `with_corrected_words` is true |
-| "i" to "I" | `checkString:` with `NSTextCheckingTypeCorrection`, of whose results the host takes only this one | the switch for capitals is on |
+| "i" to "I", to be tried by #714 | `checkString:` with `NSTextCheckingTypeCorrection`, of whose results the host takes only this one, and not for one letter in brackets | the switch for capitals is on |
 | A capital at a sentence's start | the host, by the rule below | the switch for capitals is on |
 | A full stop for two spaces | the host: a letter, a digit, a closing quote or a closing bracket, then two spaces | its switch is on |
 
@@ -275,15 +308,17 @@ never becomes a dash.
 - **The capital.** The host looks at each whole run between spaces, as the other replacements leave it, and leaves it
   alone unless it is lowercase letters, with apostrophes and hyphens between them, and with opening marks before them
   and closing marks after them. So `https://a.com`, `joe@a.com`, `a.com`, `foo_bar`, "iPhone" and "i.e." stay as typed.
-  So does one letter in brackets, since `[x] ` at a block's start makes a checked checkbox.
+  So does a run of one letter between an opening and a closing bracket of any of the three kinds, as `[x]`, `(a)` and
+  `{a}`, since `[x] ` at a block's start makes a checked checkbox and "(a)" counts items. The host drops the checker's
+  "I" for such a run too, so "(i)" stays.
   - Opening marks are `(`, `[`, `{` and quotes. Closing marks are `.`, `,`, `:`, `;`, `!`, `?`, `)`, `]`, `}`, `…` and
     quotes.
   - Such a run gets a capital when it starts the block, or follows a run that ends a sentence: one that ends in `.`, `!`
     or `?`, once closing quotes and brackets after it are taken off, as in `.”` or `.)`. A run with another full stop
     inside, as "e.g.", or of one letter and a full stop ends none.
   - "i" is left to the checker, which finds the language itself, since "i" is a word of other languages. #714 tries
-    "i'm" and "i'll", and "i" in Italian text. What the checker gets wrong there is left out, as a row in
-    `docs/not-yet.md`.
+    "i'm" and "i'll", and "i" in Italian text. Where the checker gives no capital, or a wrong one, the host does nothing
+    about it, and #714 writes that as a row in `docs/not-yet.md`.
   - After "etc." or "vs." the capital is wrong, and one Undo takes it back.
 - Where two fall on the same word, a text replacement wins over a corrected word. The capital goes over a corrected word
   and never over a text replacement, which the person wrote as they want it: "eml" for `joe@a.com` stays so at a block's
@@ -305,7 +340,9 @@ never becomes a dash.
 - **A notebook holds no value of either**, as of `appearance_mode`: they say how this device behaves, not how a notebook
   looks. #715 adds both to the table in `docs/design/settings.md` and to its sentence on what a notebook may hold.
 - **`correct_spelling`** is what the app sends as `with_corrected_words` in `ReplaceTyped`, and governs corrected words
-  alone. Turning it off forgets the unanswered requests that asked for them.
+  alone. When it turns off, the unanswered `ReplaceTyped` requests are forgotten and sent again in the same order with
+  `with_corrected_words` false, so a text replacement, a quote, a dash, a capital or a full stop they asked for still
+  comes.
 - The menu bar's Edit menu gains a submenu Spelling with both, each checked while it is on. The contract gains
   `MenuBarEntry::Submenu(MenuBarMenu)` and `MenuBarItem::checked: bool`. The app sends the submenu only to a host with
   `FindsAndReplaces`. Each item names an action of the action table, with no key.
@@ -376,7 +413,8 @@ never becomes a dash.
 
 ## Speed
 
-- A key adds no request before the pause but `ReplaceTyped` at a word's end, which copies one block's text. The kept
+- A key adds no request before the pause but `ReplaceTyped` at a word's end, which copies one block's text. A platform
+  replacement sends again only what was typed on before its answer came, which is seldom more than one request. The kept
   words of the edited block alone are carried over.
 - A frame that scrolls asks about the blocks that came near, at most 16 at once. Nothing is laid out again.
 - The budgets are the ones there are. #712 and #714 run the typing and scrolling instruction counts and speed tasks
@@ -403,6 +441,15 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
   misspelled words, `dosen't ` and two spaces while answers are held, type before the stretch while an answer is held,
   type two spaces after a text replacement at a block's start, turn the switch off while an answer is held, make a
   checked checkbox with `[x] ` while capitals are on, and start blocks with an address and with "iPhone".
+- #714's scripts also go through these, each with the text it ends as:
+  - every row of the table under "Taking an answer", with answers held until the last key. The two Backspace cases are
+    "teh " and four Backspaces before an old "teh x", which stays "teh x", and "teh", Return and Backspace before "def",
+    which stays "tehdef";
+  - "some ", Backspace, "thign " at a block's start, which ends as "Something ";
+  - "omw " with its answer held while the switch for corrected words turns off, which still ends as "on my way ";
+  - "(a) " and "(i) " at a block's start with capitals on, which stay.
+- #713's scripts move the mouse after the right-click: no toolbar shows before the menu opens or while it is open, and
+  one shows after it has closed and after a scroll dropped the answer.
 - #716 has a scenario in `tools/ios-scenarios/` that taps an underlined word, chooses in iOS's menu, types a space, and
   undoes each by itself.
 - `host-shared`'s capital and full stop are tested in its own test program against literal texts.
@@ -417,7 +464,9 @@ Each row comes with the ticket that leaves the thing out:
 |---|---|
 | Following iOS's Check Spelling switch, which an app cannot read | #716 |
 | Suggestions at the first tap on a word just typed, where iOS shows them at the second | #716 |
-| A capital for "i", "i'm" and the like, where the checker gives none | #714 |
+| The right capital for "i", "i'm" and the like where the checker gives none, or gives one that is wrong, as "I" for the Italian "i" | #714 |
+| A platform replacement for a word whose answer had not come when something in its block was deleted, or typed elsewhere in it | #714 |
+| Keeping a text replacement made of marks alone, such as "--", from being made a dash after a second space | #714 |
 | A checker on Linux | #717 |
 | Checking the search field, dialogs and the settings pane's field | #717 |
 
