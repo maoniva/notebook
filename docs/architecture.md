@@ -519,8 +519,9 @@ Time and randomness are passed in from outside, so a test can run the whole path
   screen shares, stays in the interface model (`docs/design/components.md`, "Stores"). So does what a change from
   outside the screen must end, such as the text in the settings pane's field for a custom format, which a remote change
   ends.
-- **Every view draws into a group with its offset**, and only a view that declares a layer gives its group a key and
-  a content number.
+- **Every view draws into a group with its offset**, and only a view that declares a layer, or is handed the
+  layer of a pane that can be no layer group, gives its group a key and a content number
+  (`docs/design/components.md`, "Slots").
 - **Design values are data.** Colours, spacing, corner sizes, type sizes and timings live in one theme. A view
   reads the theme and never a literal value.
 - **One place per view.** A part of the app never draws its own button.

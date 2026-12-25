@@ -16,10 +16,11 @@ use crate::view_tree::node::{Layouts, Mounting, Node};
 
 /// Where a view's parent lies, which its own place is read from: its corner in the app area, the place its children
 /// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
-/// the area whose views draw, as [`FrameDrawing`](crate::view_tree::layer::FrameDrawing) has it, the part of it that stays in sight wherever the scroll views around are scrolled to, as if each had no end along its
-/// axis, and wherever a motion or a drag has the views around, as if each lay where it comes to rest, the device
-/// pixels' scale, the host's state, once the host has started the app, whether a view around it is out of the person's
-/// reach, and the kinds of layer that are off.
+/// the area whose views draw and whose rows a list mounts, which is the part that shows widened to the whole of each
+/// pane around that shows in it, the part of the app area that stays in sight wherever the scroll views around are
+/// scrolled to, as if each had no end along its axis, and wherever a motion or a drag has the views around, as if each
+/// lay where it comes to rest, the device pixels' scale, the host's state, once the host has started the app, whether a
+/// view around it is out of the person's reach, and the kinds of layer that are off.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParentPlace {
     pub origin: Point,
@@ -188,8 +189,8 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Takes each view's place and size from the laid-out tree, under its parent's place, and works out where it is
     /// drawn: its place in its layer, worked out from the layer's laid-out locations alone and rounded to whole device
-    /// pixels, from where its layer is drawn. A list mounts the rows that show in the part of the app area that shows,
-    /// which a scroll view narrows.
+    /// pixels, from where its layer is drawn. A list mounts the rows that meet the area whose views draw,
+    /// which a scroll view narrows and a pane that shows widens to the whole of itself.
     pub fn read_layout(&mut self, layouts: &mut Layouts, parent: &ParentPlace) {
         if self.left_out_of_placing(layouts, parent) {
             return;
@@ -278,8 +279,7 @@ impl<A: Clone + 'static> Node<A> {
 
     fn clipped_to_own_rect(&self, area: Rect) -> Rect {
         if self.clips_children() {
-            area.overlap(self.rect)
-                .unwrap_or_else(|| Rect::new(self.rect.origin, Size::new(0.0, 0.0)))
+            area.part_inside(self.rect)
         } else {
             area
         }

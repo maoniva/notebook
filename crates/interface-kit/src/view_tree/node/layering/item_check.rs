@@ -36,7 +36,7 @@ impl<A: Clone + 'static> Node<A> {
         if left_out_of_frame {
             self.bring_layout_values_up_to_date();
         }
-        let layer = if self.layering.is_layer() {
+        let layer = if self.layering.has_layer() {
             Some(CheckedLayer {
                 name: self.name,
                 unchanged: left_out_of_frame || self.layering.content_number_unchanged(),

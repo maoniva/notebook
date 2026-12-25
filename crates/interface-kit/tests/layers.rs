@@ -2,10 +2,14 @@ use std::cell::Cell;
 
 use drawing::{Colour, DisplayItem, DisplayList, Group, Layer};
 use geometry::{Point, Rect, Size, Vector};
-use host_contract::{App, Frame, Haptics, HostEvent, HostEventKind, PointerPhase};
+use host_contract::{
+    App, Frame, Haptics, HostEvent, HostEventKind, PointerPhase, ScrollAxis, ScrollBar,
+    ScrollerName,
+};
 use interface_kit::{
     CoastTimes, ControlId, DrawContext, Goal, GroupNumbers, KitApp, KitParts, LayerKind, Leaf,
-    Motion, Placing, Style, View, animated, animation, column, leaf, shown_when,
+    Motion, Placing, ScrollViewOptions, Style, View, animated, animation, column, leaf,
+    scroll_view, shown_when,
 };
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch};
 
@@ -279,6 +283,32 @@ fn a_view_placed_elsewhere_raises_its_layer_s_content_number_only_if_it_draws() 
     let (before, after) = root_s_content_numbers_as_a_view_is_placed_elsewhere(|values| {
         views_placed_by_a_value(values, true)
     });
+    assert!(after > before, "{after} after {before}");
+}
+
+fn clip_placed_by_a_value(values: &Values) -> View<Action> {
+    column((
+        presses(),
+        scroll_view(
+            ScrollViewOptions {
+                scroller: ScrollerName("clip"),
+                axis: ScrollAxis::Vertical,
+                scroll_bar: ScrollBar::Hidden,
+                line_length: 10.0,
+            },
+            column(()).style(sized(20.0, 20.0)).draw(fill_box),
+        )
+        .style_from(values.offset, |offset| {
+            placed_at(20.0 + *offset, 20.0, sized(20.0, 20.0))
+        }),
+    ))
+}
+
+#[test]
+fn a_view_that_draws_nothing_but_clips_raises_its_layer_s_content_number_as_it_is_placed_elsewhere()
+{
+    let (before, after) =
+        root_s_content_numbers_as_a_view_is_placed_elsewhere(clip_placed_by_a_value);
     assert!(after > before, "{after} after {before}");
 }
 

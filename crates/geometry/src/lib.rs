@@ -147,6 +147,13 @@ impl Rect {
         (left < right && top < bottom)
             .then(|| Self::new(Point::new(left, top), Size::new(right - left, bottom - top)))
     }
+
+    /// The part of the rectangle inside `region`, or an empty rectangle at the region's corner when none of it is.
+    #[must_use]
+    pub fn part_inside(&self, region: Self) -> Self {
+        self.overlap(region)
+            .unwrap_or_else(|| Self::new(region.origin, Size::new(0.0, 0.0)))
+    }
 }
 
 /// A distance with a direction, such as how far to scroll: `x` to the right and `y` down.

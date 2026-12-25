@@ -1,5 +1,4 @@
 use drawing::{DisplayItem, DisplayList, Group, PlatformViewSlot};
-use geometry::{Point, Rect};
 use host_contract::{Frame, FrameRequest, HostTime, PasteControl};
 use part_timing::{time_part, time_part_and_its_steps, time_step};
 use reactive_values::{CheckSwitch, check_derived_values, check_switch};
@@ -37,17 +36,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         });
         self.scroll_to_focus_moved_by_followers(area);
         self.frame.device_scale.set(area.scale.0);
-        let origin = Point::new(0.0, 0.0);
         let frame = FrameDrawing {
-            scale: area.scale.0,
-            scale_stamp: self.frame.device_scale.changed_at(),
-            shown_area: Rect::new(origin, area.size),
-            drawn_area: Rect::new(origin, area.size),
             selection_views_leaf: abilities
                 .draws_selection
                 .then(|| self.text_input_holder())
                 .flatten(),
-            layer_handed_on: false,
+            ..FrameDrawing::over_app_area(area, self.frame.device_scale.changed_at())
         };
         time_part(SHOW_FOCUS, || self.show_focus());
         let root_group = self.root_group_with_overlays(&frame, abilities.paste_control);

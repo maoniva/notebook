@@ -1045,12 +1045,13 @@ to give it back.
 - **Group numbers.** `View::group_numbers_from(property, fn)` gives a view's offset, scaling, turn and opacity
   (`GroupNumbers`) as a derived value of their own, read when the tree is laid out. The offset moves the view, its
   children and where it takes the pointer, so a move changes the group and not its layer's content number.
-- **What shows.** A view draws only while its rectangle meets the app area, or, for a view of no width or height,
-  while its corner lies in it; its children are still visited, since they may lie outside it.
-- **A pane that shows draws whole** (#860). While any of a layer of the kind `Pane` meets the app area, every view that
-  meets the pane's own rectangle draws, and a list in it places the rows that meet it there, so a pane that slides into
-  sight is drawn once, as its first pixels show, and no more as the rest of it does. Its views are described, pressed
-  and scrolled by what shows, as before. With panes off (`LayersOff`) only what shows draws.
+- **What shows.** A view draws only while its rectangle meets the drawn area, or, for a view of no width or height,
+  while its corner lies in it; its children are still visited, since they may lie outside it. The drawn area is the
+  part of the app area that shows there, widened to the whole of each pane around the view that shows in it.
+- **A pane that shows draws whole** (#860). While any of a layer of the kind `Pane` meets the drawn area around it, the
+  drawn area inside it is the smallest rectangle that holds both, and a list in it places the rows that meet that, so a
+  pane that slides into sight is drawn once, as its first pixels show, and no more as the rest of it does. Its views are
+  described, pressed and scrolled by what shows, as before. With panes off (`LayersOff`) only what shows draws.
 - **Rounding in a layer.** Each view's place in the layer it is in is worked out from the laid-out locations down
   from that layer, never through the layer's own offset, and rounded to whole device pixels by
   `Point::rounded_to_device_pixels`; its group's offset is that place less its parent's. So moving a layer by any
@@ -1106,11 +1107,12 @@ to give it back.
   root is the one layer group that may hold slots. The display list refuses a slot in a layer group below
   the top level, and in a group that is scaled, turned or faded, in debug builds; the kit's views keep it out of both,
   as no fade or scaling lies around a text holder or the root's end.
-- **A pane that holds the selection views' slot hands its layer on** (#860). Each view inside it that does not hold the
-  slot, nor has a layer, is drawn in a layer group of its own, around the view's group and in the pane's coordinates,
-  with the view's key; the views from the pane down to the slot count in the layer around the pane. So the strip that
-  settles while the notebook view holds the text input moves its fade and its leaf's content as kept images, and since
-  the views around them draw nothing the root's content number stays.
+- **A pane that holds the selection views' slot hands its layer on** (#860). Each view on the way down to the slot gives
+  every view in it that neither holds the slot nor declares a layer a layer group of its own, around the view's group
+  and in the pane's coordinates, with the view's key; the views inside one, or inside a layer declared there, are drawn
+  as part of it. The views from the pane down to the slot count in the layer around the pane, and so does a move of the
+  pane while they draw something. So the strip that settles while the notebook view holds the text input moves its fade
+  and its leaf's content as kept images, and since the views around them draw nothing the root's content number stays.
 - The frame is one group, the root's, holding each view's group in tree order: its own drawing, then its children's.
 - An offset at rest is rounded to whole device pixels. While a far place is read, the kit hands the host the last
   frame again (ADR 0013).
@@ -2149,11 +2151,12 @@ view (`docs/not-yet.md`).
   notebook run with it on too, now that `NotebookApp` runs on the kit's app. A script's time limit on a derived value
   reads a stopped clock, which stays over the test host's offer of the time a thread itself has worked, so a slow
   machine fails no script; the limit is tested in `reactive-values`.
-- As built (#329): with the check switch on, before the derived values are worked out again, the kit fails a frame
-  whose display list holds two layer groups of one key, and runs the item check: for each view that shows in a layer
-  whose content number is the last frame's, its items, drawn again, and its place in the layer must equal the last
-  frame's, or the frame fails naming the view and its layer. Drawing the items again, not reading the kept ones, is
-  what lets the check catch a drawing that changed with nothing it read changing.
+- As built (#329): with the check switch on, before the derived values are worked out again, the kit fails a frame whose
+  display list holds two layer groups of one key, and runs the item check: for each view that shows in a layer whose
+  content number is the last frame's, its items, drawn again, and its place in the layer must equal the last frame's,
+  but for the place of a view that neither draws nor clips, or the frame fails naming the view and its layer. Drawing
+  the items again, not reading the kept ones, is what lets the check catch a drawing that changed with nothing it read
+  changing.
 - Each view of a branch the frame left out (#668) has its items compared the same way, whatever its layer's content
   number; its place is the one kept from its last visit, which the check cannot tell from a new one. What such a
   view's layout reads is worked out again too, so that the check for missed reads takes it as it does the rest (#675).

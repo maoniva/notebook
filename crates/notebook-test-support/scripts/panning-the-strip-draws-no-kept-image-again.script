@@ -14,6 +14,7 @@ launched at 2026-11-22 09:00:00
 refresh
 wait 100 ms
 refresh
+expect kept images drawn again "notebook" piece 0, "notebook view" piece 0, "strip bottom fade" piece 0
 expect strip offset 0
 
 # The info sidebar comes into sight on the way to the left.
@@ -21,6 +22,7 @@ finger down at 200 700
 wait 16 ms
 finger moves to 185 700
 refresh
+expect kept images drawn again "notebook" piece 0, "strip notebook view" piece 1
 wait 16 ms
 finger moves to 170 700
 refresh
@@ -52,6 +54,7 @@ expect no kept image drawn again
 finger up at 80 700
 wait 40 ms
 refresh
+expect kept images drawn again "notebook" piece 0
 wait 40 ms
 refresh
 expect no kept image drawn again
@@ -71,12 +74,26 @@ expect strip offset -234
 
 # Back on the notebook view, the pan on to the notes sidebar brings its note list into sight as the finger lifts.
 press keys for show or hide info sidebar
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
+wait 40 ms
+refresh
+expect no kept image drawn again
 wait 2000 ms
 refresh
+expect no kept image drawn again
 expect strip offset 0
 finger pans 300 pixels right at 50 400
 wait 40 ms
 refresh
+expect kept images drawn again "notebook" piece 0, "strip notes sidebar" piece 0, "scrolled content" piece 0, "strip notes sidebar" piece 1
 wait 40 ms
 refresh
 expect no kept image drawn again
@@ -91,6 +108,7 @@ refresh
 expect no kept image drawn again
 wait 2000 ms
 refresh
+expect kept images drawn again "notebook" piece 0
 expect strip offset 390
 
 # From the notes sidebar the notebook view comes back into sight.
@@ -98,9 +116,11 @@ finger down at 300 700
 wait 16 ms
 finger moves to 285 700
 refresh
+expect kept images drawn again "notebook" piece 0
 wait 16 ms
 finger moves to 270 700
 refresh
+expect kept images drawn again "notebook view" piece 0, "strip notebook view" piece 1
 wait 16 ms
 finger moves to 255 700
 refresh
@@ -136,6 +156,7 @@ expect no kept image drawn again
 finger up at 150 700
 wait 40 ms
 refresh
+expect kept images drawn again "notebook" piece 0, "strip bottom fade" piece 0
 wait 40 ms
 refresh
 expect no kept image drawn again

@@ -2,12 +2,11 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use drawing::Group;
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Size};
 use reactive_values::{GatheredReads, Readable, revision};
 use taffy::NodeId;
 
 use crate::view_tree::layer::{FrameDrawing, LayerContent, LayerTotals, ROOT_PATH};
-use crate::view_tree::leaf::LeafIdentity;
 use crate::view_tree::node::{Layouts, Node, ParentPlace};
 use crate::view_tree::view::View;
 
@@ -52,12 +51,7 @@ struct BranchPlace {
 
 #[derive(Clone, Copy, PartialEq)]
 struct BranchSurroundings {
-    scale: f32,
-    scale_stamp: u64,
-    shown_area: Rect,
-    drawn_area: Rect,
-    selection_views_leaf: Option<LeafIdentity>,
-    layer_handed_on: bool,
+    frame: FrameDrawing,
     parent_in_layer: Point,
     layer_drawn: Point,
 }
@@ -175,12 +169,7 @@ impl<A: Clone + 'static> Node<A> {
             return draw(self, content);
         };
         let surroundings = BranchSurroundings {
-            scale: frame.scale,
-            scale_stamp: frame.scale_stamp,
-            shown_area: frame.shown_area,
-            drawn_area: frame.drawn_area,
-            selection_views_leaf: frame.selection_views_leaf,
-            layer_handed_on: frame.layer_handed_on,
+            frame: *frame,
             parent_in_layer,
             layer_drawn: content.place,
         };

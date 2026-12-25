@@ -7,7 +7,8 @@ use host_contract::{
     PointerPhase,
 };
 use interface_kit::{
-    GroupNumbers, KitApp, LayerKind, LayersOff, View, column, component, leaf, paste_control_slot,
+    GroupNumbers, KitApp, LayerKind, LayersOff, Placing, Style, View, column, component, leaf,
+    paste_control_slot,
 };
 use reactive_values::Reactive;
 
@@ -203,6 +204,99 @@ fn a_moved_pane_holding_the_selection_views_hands_its_layer_on_so_no_content_num
         "the root, the leaf's content and the box the pane hands its layer on to"
     );
     assert_eq!(drawn_layers(&after), drawn_layers(&before));
+}
+
+fn filled_box(width: f32, height: f32) -> View<Action> {
+    column(()).style(sized(width, height)).draw(fill_box)
+}
+
+fn covered_rects(root: fn(&Values) -> View<Action>) -> Vec<Rect> {
+    let mut app = started_app_on(root, iphone_like(true, PasteControl::Platform));
+    (drawn_layers(&app.draw_frame(frame_at(0))).iter())
+        .map(|(offset, layer)| layer.covered.moved_by(*offset))
+        .collect()
+}
+
+fn pane_holding_the_selection_views_below_its_corner(_: &Values) -> View<Action> {
+    column((column((
+        column(()).style(sized(100.0, 30.0)),
+        column((holder(true), filled_box(100.0, 20.0))),
+    ))
+    .layer(LayerKind::Pane),))
+}
+
+#[test]
+fn a_layer_handed_on_covers_what_its_view_draws_where_its_parent_lies_away_from_the_pane_s_corner()
+{
+    assert_eq!(
+        covered_rects(pane_holding_the_selection_views_below_its_corner),
+        [
+            rect(0.0, 0.0, 0.0, 0.0),
+            rect(0.0, 0.0, 0.0, 0.0),
+            rect(0.0, 0.0, 0.0, 0.0),
+            rect(0.0, 60.0, 100.0, 20.0),
+        ],
+        "the root, the view above that draws nothing, the leaf's content, and the box 60 below the view around it"
+    );
+}
+
+fn layer_beside_the_selection_views(_: &Values) -> View<Action> {
+    column((column((
+        holder(true),
+        column((filled_box(100.0, 20.0), filled_box(100.0, 20.0))).layer(LayerKind::LeafContent),
+    ))
+    .layer(LayerKind::Pane),))
+}
+
+#[test]
+fn a_layer_beside_the_selection_views_stays_one_layer() {
+    assert_eq!(
+        covered_rects(layer_beside_the_selection_views),
+        [
+            rect(0.0, 0.0, 0.0, 0.0),
+            rect(0.0, 0.0, 0.0, 0.0),
+            rect(0.0, 60.0, 100.0, 40.0),
+        ],
+        "the root, the leaf's content and the layer of both boxes"
+    );
+}
+
+fn filled_pane_that_leaves_sight(values: &Values) -> View<Action> {
+    column((
+        filled_box(200.0, 300.0).on_press(Action::HideInner),
+        column((holder(true),))
+            .style(Style {
+                placing: Placing::At(Point::new(150.0, 0.0)),
+                ..sized(50.0, 100.0)
+            })
+            .draw(fill_box)
+            .layer(LayerKind::Pane)
+            .group_numbers_from(values.inner_shown, |in_sight| GroupNumbers {
+                offset: Vector::new(if *in_sight { 0.0 } else { 50.0 }, 0.0),
+                ..GroupNumbers::NONE
+            }),
+    ))
+}
+
+#[test]
+fn a_pane_that_draws_and_holds_the_selection_views_raises_the_root_s_content_number_as_it_leaves_sight()
+ {
+    let mut app = started_app_on(
+        filled_pane_that_leaves_sight,
+        iphone_like(true, PasteControl::Platform),
+    );
+
+    let in_sight = drawn_layers(&app.draw_frame(frame_at(0)))[0].1;
+    app.handle_event(at(
+        10,
+        HostEventKind::Pointer(mouse(PointerPhase::Down, 5.0, 200.0)),
+    ));
+    let gone = drawn_layers(&app.draw_frame(frame_at(20)))[0].1;
+    let still_gone = drawn_layers(&app.draw_frame(frame_at(30)))[0].1;
+
+    assert_eq!(gone.covered, in_sight.covered);
+    assert!(gone.content_number > in_sight.content_number);
+    assert_eq!(still_gone, gone);
 }
 
 fn drawn_with_its_branch_left_out() -> KitApp<Model, Values, Action> {

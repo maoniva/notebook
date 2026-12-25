@@ -1,7 +1,7 @@
 mod item_check;
 
 use drawing::{ClippedPlace, DisplayItem, DisplayList, Group, Layer, PlatformViewSlot};
-use geometry::{Point, Rect, Size, Vector};
+use geometry::{Point, Rect, Vector};
 use reactive_values::{Derived, GatheredReads, Reactive, Readable, revision};
 
 use crate::keyboard_focus::draw_focus_ring;
@@ -18,7 +18,7 @@ use item_check::CheckedItems;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum LayerOfView {
-    None,
+    NoLayer,
     Declared,
     HandedOnByPane,
 }
@@ -62,7 +62,7 @@ impl NodeLayering {
         Self {
             kind,
             layer_while,
-            layer: LayerOfView::None,
+            layer: LayerOfView::NoLayer,
             group_numbers,
             group_numbers_now: GroupNumbers::NONE,
             laid_out_in_layer: Point::new(0.0, 0.0),
@@ -117,7 +117,7 @@ impl NodeLayering {
         if declared {
             self.set_layer(LayerOfView::Declared);
         } else if self.declares_layer() {
-            self.set_layer(LayerOfView::None);
+            self.set_layer(LayerOfView::NoLayer);
         }
         if declared {
             Point::new(0.0, 0.0)
@@ -146,8 +146,8 @@ impl NodeLayering {
         self.declares_layer() && self.kind == Some(LayerKind::Pane)
     }
 
-    fn is_layer(&self) -> bool {
-        self.layer != LayerOfView::None
+    fn has_layer(&self) -> bool {
+        self.layer != LayerOfView::NoLayer
     }
 
     fn set_layer(&mut self, layer: LayerOfView) {
@@ -175,6 +175,10 @@ impl NodeLayering {
         last.covered = own.totals.covered;
         last.content_number_unchanged = last.content_number == own.totals.newest_stamp;
         last.content_number = own.totals.newest_stamp;
+    }
+
+    fn last_covered(&self) -> Option<Rect> {
+        self.last_drawn.as_ref().and_then(|last| last.covered)
     }
 
     fn content_number_unchanged(&self) -> bool {
@@ -223,26 +227,27 @@ impl<A: Clone + 'static> Node<A> {
                 .moved(offset);
         }
         self.layering.place_in_content = place_in_layer;
-        let takes_layer = frame.layer_handed_on && !self.holds_selection_views_inside(frame);
+        let takes_layer = frame.hands_layer_on && !self.holds_selection_views_inside(frame);
         self.layering.set_layer(if takes_layer {
             LayerOfView::HandedOnByPane
         } else {
-            LayerOfView::None
+            LayerOfView::NoLayer
         });
         if !takes_layer {
-            return self.counted_group(frame, moved, content).moved(offset);
+            return self.group_counted_in(content, frame, moved).moved(offset);
         }
         let mut own = LayerContent::new(content.place);
         own.note_stamp(frame.scale_stamp);
-        let inside = FrameDrawing {
-            layer_handed_on: false,
-            ..*frame
-        };
-        let group = self.counted_group(&inside, moved, &mut own).moved(offset);
+        let group = self
+            .group_counted_in(&mut own, &frame.inside_layer_group(), moved)
+            .moved(Vector::new(place_in_layer.x, place_in_layer.y));
         self.layering.note_layer_drawn(&mut own);
         let mut items = DisplayList::new();
         items.push(DisplayItem::Group(group));
-        Group::new(items).layered(self.layer_of(&own))
+        let back_to_the_pane_s_corner = Vector::new(-parent_in_layer.x, -parent_in_layer.y);
+        Group::new(items)
+            .layered(self.layer_of(&own))
+            .moved(back_to_the_pane_s_corner)
     }
 
     fn declared_layer_s_group(
@@ -252,9 +257,6 @@ impl<A: Clone + 'static> Node<A> {
         moved: bool,
         content: &mut LayerContent,
     ) -> Group {
-        if moved {
-            self.layering.moved_at = revision();
-        }
         let sized_at = self.size.changed_at();
         content.note_stamp(sized_at);
         self.note_when_shown_and_declared(content);
@@ -263,28 +265,36 @@ impl<A: Clone + 'static> Node<A> {
         own.note_stamp(frame.scale_stamp);
         own.note_stamp(sized_at);
         self.note_when_shown_and_declared(&mut own);
-        let group = if self.layering.declares_pane() {
-            let inside = frame.inside_pane(self.rect, self.holds_selection_views_inside(frame));
-            self.group_in_content(&inside, &mut own)
+        let mut inside = if self.layering.declares_pane() {
+            frame.inside_pane(self.rect)
         } else {
-            self.group_in_content(frame, &mut own)
+            *frame
         };
+        if inside.hands_layer_on && !self.holds_selection_views_inside(frame) {
+            inside = inside.inside_layer_group();
+        }
+        let group = self.group_in_content(&inside, &mut own);
+        let covered_before = self.layering.last_covered();
         self.layering.note_layer_drawn(&mut own);
-        if group.items.holds_slot() && self.layering.kind != Some(LayerKind::Root) {
-            if own.totals.covered.is_some() {
-                content.note_stamp(self.layering.moved_at);
-            }
+        let drawn_in_layer_around =
+            group.items.holds_slot() && self.layering.kind != Some(LayerKind::Root);
+        let shows_its_place = own.totals.covered.or(covered_before).is_some();
+        if moved && (shows_its_place || !drawn_in_layer_around) {
+            self.layering.moved_at = revision();
+        }
+        if drawn_in_layer_around {
+            content.note_stamp(self.layering.moved_at);
             content.take_in_layer(&own, place_in_layer);
             return group;
         }
         group.layered(self.layer_of(&own))
     }
 
-    fn counted_group(
+    fn group_counted_in(
         &mut self,
+        content: &mut LayerContent,
         frame: &FrameDrawing,
         moved: bool,
-        content: &mut LayerContent,
     ) -> Group {
         content.note_stamp(self.size.changed_at());
         self.note_when_shown_and_declared(content);
@@ -338,9 +348,7 @@ impl<A: Clone + 'static> Node<A> {
         }
         let offset = self.layering.group_numbers_now.offset;
         let laid_out = self.rect.moved_by(Vector::new(-offset.x, -offset.y));
-        let shown = laid_out
-            .overlap(frame.shown_area)
-            .unwrap_or_else(|| Rect::new(laid_out.origin, Size::new(0.0, 0.0)));
+        let shown = frame.shown_area.part_inside(laid_out);
         let from_parent = Vector::new(-parent.drawn.x, -parent.drawn.y);
         items.push(DisplayItem::PlatformViewSlot(
             PlatformViewSlot::SelectionViews(ClippedPlace {
