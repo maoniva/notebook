@@ -97,13 +97,16 @@ the menu sends something else, below.
   not answer `replace:`, so the menu closed and nothing changed, while the same tap in a `UITextView` replaced the word.
   Once the host answered it, the choice came in, one Undo took it back, and a space typed after it was a step of its
   own.
+- **The host now takes a choice only from that class**, and only where the text in `range` is still `originalText`. The
+  scenario ran the same with both checks. A menu open while the text changes under it was not tried.
 - **"No Replacements Found"** is the menu's one row for a word with no suggestion, such as "xqzvk". It is drawn grey and
   a tap on it changed nothing.
 - **iOS drew no second underline** under any word the app underlined.
 - **Links.** `NSDataDetector` found `https://exampel.com/recieve`, `joe@exampel.com` and `exampel.com` alone, and also
   "recieve.it", but not "recieve.So". The menu still offered "example" for "exampel" in the address.
 - **Languages.** `UITextChecker` took `en`, `en-US` and `en_US` alike. Asked in Hebrew, Arabic, Japanese or a language
-  that does not exist, it marked nothing, Latin letters among them. German, French and Russian marked "xqzvk". With
+  that does not exist, it marked nothing, Latin letters among them. The other way round, English marked no word of a
+  Hebrew sentence, so a person who prefers English and Hebrew sees none underlined in it. German, French and Russian marked "xqzvk". With
   English and German preferred, no German word was underlined but "Buhc", which is wrong in both.
 - **"teh " at the very start of a note** was not corrected by the keyboard. At its end it became "The ".
 - s2, s3, s27 and s28 came out as before, and so did s4, with the 4 of 10 that `docs/research/ios-text-input.md` gives.
