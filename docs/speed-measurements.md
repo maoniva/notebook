@@ -1221,6 +1221,15 @@ What moves a count between runs, as each trap was looked for:
   counts still held the runner's checks: the two scripts of the most frames and sidebars spread most. One at a time on
   a quiet machine `typing-a-key` spread 0.004% over eight runs and `scrolling-the-notebook-view` 0.004% over five;
   twelve at once, 0.03% and 0.24%. Valgrind's `--fair-sched=yes` left the spread as it was.
+- **Lists that grow.** The notebook view's list of drawn items takes no room ahead, so it grows several times in each
+  frame, and each time the allocator either makes it longer where it is or copies it, by what lies behind it, which
+  the threads' frees move as above. On 25 December 2026, 24 runs of `closing-the-info-sidebar` at once on the Linux
+  machine fell on counts about 48,000 instructions apart, 0.8% from the least to the most, nearly all of it `memcpy`
+  inside `realloc`. Seven runs of every script there spread `opening-the-info-sidebar` by 1.4% and the interactions
+  but these two by at most 0.17%. The job counted `closing-the-info-sidebar` from 12,017,456 to 12,459,491 in three
+  runs of the same code, 3.7%, most likely for the same reason. The baselines of both are therefore the highest counts
+  seen and not the middle ones, and a growth of up to about 5% can pass unseen until the list takes its room at once
+  (#884).
 - **The wall clock.** The test host's time is the script's and the app reads no clock of its own. The storage thread
   checkpoints its write-ahead log after 50 ms idle by the wall clock, which can fall in a counted step under
   Valgrind's slowdown; in sixteen runs of `scrolling-the-notebook-view` at once, `checkpoint_past` ran in no counted
@@ -1231,12 +1240,14 @@ What moves a count between runs, as each trap was looked for:
   processor and the fonts each has: so the baselines come from the runner alone.
 
 The gate allows 1% of growth (`xtask/src/instruction_counts/rule.rs`). With each baseline the middle of its runs, no
-run measured fell more than 0.19% from its baseline (`scrolling-the-notebook-view`), so unchanged code passes. A count
-may shrink by any amount: on 10 December 2026 a shrink past 1% failed too, and the small savings of several merges,
-together past it, failed pushes of the phase branch that had grown nothing. A pull request that shrinks a count by
-much lowers its baseline, or a later growth can take the room back unseen. To set a baseline again, put the job's line
-of each count that moved from its log into a file, from the interaction's name on, and run `cargo xtask
-instruction-counts --measured <file> --write "<why>"`; a change that adds a script adds its baseline the same way.
+run measured fell more than 0.19% from its baseline (`scrolling-the-notebook-view`), so unchanged code passes;
+`closing-the-info-sidebar` and `opening-the-info-sidebar` are held to their highest counts since ("Lists that grow"
+above). A count may shrink by any amount: on 10 December 2026 a shrink past 1% failed too, and the small savings of
+several merges, together past it, failed pushes of the phase branch that had grown nothing. A pull request that
+shrinks a count by much lowers its baseline, or a later growth can take the room back unseen. To set a baseline again,
+put the job's line of each count that moved from its log into a file, from the interaction's name on, and run `cargo
+xtask instruction-counts --measured <file> --write "<why>"`; a change that adds a script adds its baseline the same
+way.
 
 ## A first use on Linux
 
