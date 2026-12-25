@@ -27,20 +27,20 @@ refresh
 wait 200 ms
 finger up at 20 60
 refresh
-expect menu button "Format" at 207 284, 163 by 36
+expect menu button "Format" at 207 188, 163 by 36
 
 finger down on menu button "Format"
 refresh
 expect no menu "Format"
-finger moves to 288 322
+finger moves to 288 226
 refresh
-finger moves to 288 382
+finger moves to 288 286
 refresh
 wait 200 ms
-finger up at 288 382
+finger up at 288 286
 refresh
 expect no menu "Format"
-expect menu button "Format" at 207 364, 163 by 36
+expect menu button "Format" at 207 268, 163 by 36
 tap menu button "Format"
 refresh
-expect menu "Format" in menu button "Format" at 74 8, 308 by 352
+expect menu "Format" in menu button "Format" at 74 308, 308 by 364

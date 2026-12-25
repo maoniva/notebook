@@ -24,10 +24,10 @@ finger up at 95 159
 refresh
 expect drawn in 0 560 390 by 250 fill separator 69 685 251 by 1, text ink 24.43 560 305.98 by 2.67 "Inter Regular" size 17 baseline 559, text ink 25.31 572.05 320.63 by 15.93 "Inter Regular" size 17 baseline 585, text ink 24.17 598.23 85.55 by 16.44 "Inter Regular" size 17 baseline 611, text #37342c99 25.49 751.44 154.39 by 15.54 "Inter Regular" size 17 baseline 764
 
-finger down at 195 299
-finger moves to 95 299
+finger down at 195 347
+finger moves to 95 347
 refresh
-finger up at 95 299
+finger up at 95 347
 refresh
 expect drawn in 0 560 390 by 250 text ink 24.66 661.08 205.19 by 24.32 "Inter Regular" opsz 14 wght 650 size 26 baseline 680, text ink 24.43 700.23 322.68 by 16.31 "Inter Regular" size 17 baseline 713, text ink 24.86 726.63 332.07 by 15.9 "Inter Regular" size 17 baseline 739, text ink 25.49 760.23 334.63 by 16.31 "Inter Regular" size 17 baseline 773, text ink 24.17 786.05 189.4 by 13.15 "Inter Regular" size 17 baseline 799, text #37342c4d 25.49 590.44 154.39 by 15.54 "Inter Regular" size 17 baseline 603
 
@@ -37,10 +37,10 @@ refresh
 finger up at 145 159
 refresh
 
-finger down at 195 347
-finger moves to 295 347
+finger down at 195 395
+finger moves to 295 395
 refresh
-finger up at 295 347
+finger up at 295 395
 refresh
 expect drawn in 0 560 390 by 250 text ink 24.66 663.08 205.19 by 24.32 "Inter Regular" opsz 14 wght 650 size 26 baseline 682, text ink 24.43 702.23 322.68 by 16.31 "Inter Regular" size 17 baseline 715, text ink 24.86 728.63 332.07 by 15.9 "Inter Regular" size 17 baseline 741, text ink 25.49 762.23 334.63 by 16.31 "Inter Regular" size 17 baseline 775, text ink 24.17 788.05 189.4 by 13.15 "Inter Regular" size 17 baseline 801, text #37342c4d 25.76 590.22 181.64 by 18.28 "Inter Regular" size 20 baseline 605
 

@@ -77,9 +77,9 @@ fn note_date_rows<A: Clone + From<SettingsPaneAction> + 'static>(
     props: SettingsPaneProps,
 ) -> View<A> {
     column((
+        note_date_format_rows(props),
         form_row_across(note_date_opacity_slider(props)),
         form_row_across(note_date_size_slider(props)),
-        note_date_format_rows(props),
         form_row("Space below", space_below_choice(props)),
     ))
 }

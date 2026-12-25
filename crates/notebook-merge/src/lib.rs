@@ -7,7 +7,8 @@
 //! ([`merge_block`]). A note's modified time is the later one and an edit wins against a move to Recently Deleted
 //! ([`merge_note`]). Two notebooks of one name have the later numbered ([`unique_notebook_names`]), and two blocks at
 //! one order key have the smaller id keep it ([`order_key_clash`]). The synced settings of the library or of a notebook
-//! merge entry by entry, the later change winning, with no base ([`merge_synced_settings`]). Only `notebook-sync` uses this crate.
+//! merge entry by entry, the later change winning, with no base ([`merge_synced_settings`]). Only `notebook-sync` uses
+//! this crate.
 #![warn(unnameable_types)]
 
 mod block_text;

@@ -27,7 +27,7 @@ press key right
 expect setting text_size 18
 press key tab
 press key right
-expect setting line_height 15300
+expect setting line_height 15400
 press key tab
 press key right
 expect setting text_width 550
@@ -55,12 +55,6 @@ press key tab
 press key right
 expect setting note_date_shown "modified"
 press key tab
-press key right
-expect setting note_date_opacity 7000
-press key tab
-press key right
-expect setting note_date_size 100
-press key tab
 press key return
 refresh
 press key down
@@ -68,6 +62,12 @@ press key return
 expect setting note_date_format "EEEE, MMMM d, yyyy"
 wait 400 ms
 refresh
+press key tab
+press key right
+expect setting note_date_opacity 7000
+press key tab
+press key right
+expect setting note_date_size 100
 press key tab
 press key right
 expect setting note_date_space_below 2

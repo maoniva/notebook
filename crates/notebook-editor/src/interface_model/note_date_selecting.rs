@@ -133,9 +133,7 @@ impl Action {
             | Self::CloseSettingsPane
             | Self::EditCustomNoteDateFormat(_)
             | Self::SetSetting { .. }
-            | Self::ResetAppearance
-            | Self::ClearSetting { .. }
-            | Self::KeepSettingOnThisDevice { .. } => false,
+            | Self::ResetAppearance => false,
         }
     }
 }

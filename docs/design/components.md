@@ -1811,7 +1811,8 @@ side and its value's words at the trailing side, `slider_side_room`, 10 / 12, in
   of the second press does nothing, moved or let go.
 - **Keys.** It is one Tab stop. Left and Right move it a step, with Shift ten, and Home and End go to its ends. The steps
   are the ones a drag offers, counted from the least, so a key from an amount between two goes to the next one, and only
-  Shift's ten pass the default. While it is dragged these keys are taken and do nothing. A press
+  Shift's ten pass the default. A key goes on past an amount whose words are the ones shown, so each press that moves it
+  changes what a person reads: Right from a line height of 15294, "1.53", goes to 15400, not to 15300. While it is dragged these keys are taken and do nothing. A press
   leaves the focus where it was, as on the choice. Escape during a drag puts back the value from before it, settled,
   wherever the focus is, since the kit offers Escape first to a leaf that holds the pointer and asks
   for it (`Leaf::takes_escape_while_held`); the rest of that drag does

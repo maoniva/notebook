@@ -135,41 +135,24 @@ fn the_key_for_the_default_text_size_clears_the_librarys_value() {
 }
 
 #[test]
-fn setting_clearing_and_keeping_a_setting_on_this_device_are_changes_as_given() {
+fn setting_a_setting_changes_the_librarys_value_as_given() {
     let set = SettingChange::Set {
         holder: SettingsHolder::Library,
         setting: &FONT,
         value: SettingValue::Text("eb_garamond".to_owned()),
         settled: false,
     };
-    let clear = SettingChange::Clear {
-        holder: SettingsHolder::Notebook(notebook(1)),
-        setting: &FONT,
-    };
-    let keep = SettingChange::KeepOnThisDevice {
-        setting: &FONT,
-        kept: true,
-    };
 
-    let changes = [
+    let changes = setting_changes_of(
         Action::SetSetting {
-            holder: SettingsHolder::Library,
             setting: &FONT,
             value: SettingValue::Text("eb_garamond".to_owned()),
             settled: false,
         },
-        Action::ClearSetting {
-            holder: SettingsHolder::Notebook(notebook(1)),
-            setting: &FONT,
-        },
-        Action::KeepSettingOnThisDevice {
-            setting: &FONT,
-            kept: true,
-        },
-    ]
-    .map(|action| setting_changes_of(action, settings_holding(&[])));
+        settings_holding(&[]),
+    );
 
-    assert_eq!(changes, [vec![set], vec![clear], vec![keep]]);
+    assert_eq!(changes, [set]);
 }
 
 #[test]

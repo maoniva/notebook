@@ -1,6 +1,7 @@
 use drawing::Colour;
 use geometry::{WHOLE_SHARE, share_of_the_way};
 
+use crate::share_of_alpha::with_share_of_alpha;
 use crate::theme::LEAST_NOTE_SEPARATOR_WIDTH;
 
 /// How a notebook view's note separators look, apart from their colour and height.
@@ -20,9 +21,8 @@ impl NoteSeparatorLook {
     };
 
     pub(crate) fn colour(self, colour: Colour) -> Option<Colour> {
-        let alpha = share_of_the_way(0, u64::from(colour.alpha), self.opacity_share);
-        let alpha = u8::try_from(alpha).unwrap_or(colour.alpha);
-        (alpha > 0).then_some(Colour { alpha, ..colour })
+        let shown = with_share_of_alpha(colour, self.opacity_share);
+        (shown.alpha > 0).then_some(shown)
     }
 
     pub(crate) fn width_in(self, text_width: u16) -> u16 {

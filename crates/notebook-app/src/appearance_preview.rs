@@ -3,9 +3,9 @@ use std::collections::{HashMap, HashSet};
 use drawing::DisplayList;
 use geometry::{Size, WHOLE_SHARE, share_of_the_way};
 use notebook_drawing::{
-    BlockLayout, DEFAULT_TEXT_WIDTH, NOTE_VIEW_MARGINS, NoteDatePaint, SIDE_MARGIN,
-    TextLayoutEnvironment, Theme, Typography, ViewportPicture, draw_note_dates, draw_viewport,
-    lay_out_block, lay_out_note_date,
+    APPEARANCE_PREVIEW_ROOM_ABOVE, BlockLayout, DEFAULT_TEXT_WIDTH, NOTE_VIEW_MARGINS,
+    NoteDatePaint, TextLayoutEnvironment, Theme, Typography, ViewportPicture, draw_note_dates,
+    draw_viewport, lay_out_block, lay_out_note_date,
 };
 use notebook_model::{BlockId, NoteBlock};
 use notebook_settings::{
@@ -26,7 +26,6 @@ use sample_notes::{SAMPLE_WRITTEN_DAY, SampleNotes};
 mod sample_notes;
 
 const MORE_THAN_ANY_APPEARANCE_PREVIEW_IS_TALL: u32 = 100_000;
-const ROOM_ABOVE_THE_PART_SHOWN: u16 = SIDE_MARGIN;
 
 /// The part of the sample notes the appearance preview shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -248,7 +247,8 @@ impl AppearancePreview {
     ) -> u64 {
         let top = |block: BlockId| view.placed(block).map_or(0, |placed| placed.block_top);
         let bottom = |block: BlockId| top(block) + u64::from(self.layouts[&block].height());
-        let near_the_top = |place: u64| place.saturating_sub(u64::from(ROOM_ABOVE_THE_PART_SHOWN));
+        let near_the_top =
+            |place: u64| place.saturating_sub(u64::from(APPEARANCE_PREVIEW_ROOM_ABOVE));
         let in_the_middle =
             |place: u64| place.saturating_sub(u64::from(view.viewport_height()) / 2);
         match part {

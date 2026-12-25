@@ -14,6 +14,8 @@ refresh
 press key shift tab
 press key shift tab
 press key shift tab
+press key shift tab
+press key shift tab
 refresh
 expect focus on menu button "Format"
 expect menu button "Format" reads "December 24, 2026"

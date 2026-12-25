@@ -14,6 +14,7 @@ use crate::theme::Theme;
 use crate::view_tree::layer::row_path;
 use crate::view_tree::leaf_context::KitRequests;
 use crate::view_tree::list::{ListParts, ListSizes, ListSizing, RowReveal, RowSource, RowsParts};
+use crate::view_tree::node::overlays::NodeOverlay;
 use crate::view_tree::node::scrolling::NodeScroller;
 use crate::view_tree::node::{Layouts, Mounting, Node, ParentPlace, compute_layout};
 use crate::view_tree::row_swipe::RowSwiping;
@@ -470,6 +471,9 @@ impl<A: Clone + 'static> Node<A> {
         };
         for child in &self.children {
             started |= child.take_reveals(time);
+        }
+        for overlay in self.overlays.iter().filter_map(NodeOverlay::mounted) {
+            started |= overlay.take_reveals(time);
         }
         started
     }

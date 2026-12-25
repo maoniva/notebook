@@ -8,7 +8,8 @@ use notebook_store::{
     SyncedNotebook,
 };
 
-/// Every notebook, note and block a library file holds and every synced value of a setting, as stored: what devices that agree hold alike.
+/// Every notebook, note and block a library file holds and every synced value of a setting, as stored: what devices
+/// that agree hold alike.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LibraryRows {
     /// The synced values the library holds.

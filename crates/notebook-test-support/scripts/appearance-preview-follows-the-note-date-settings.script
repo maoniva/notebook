@@ -1,4 +1,4 @@
-# Showing the note date takes the appearance preview to it, over the heading, and its opacity, size, space below and format
+# Showing the note date takes the appearance preview to it, over the heading, and its format, opacity, size and space below
 # show there; with None the sample has no note date, and the preview shows the heading.
 note
   body "Milk"
@@ -26,17 +26,17 @@ finger pans 400 pixels up at 100 400
 wait 1000 ms
 refresh
 
-finger down at 195 299
-finger moves to 295 299
-refresh
-finger up at 295 299
-refresh
-expect drawn in 0 560 390 by 250 text ink 24.66 661.08 205.19 by 24.32 "Inter Regular" opsz 14 wght 650 size 26 baseline 680, text ink 24.43 700.23 322.68 by 16.31 "Inter Regular" size 17 baseline 713, text ink 24.86 726.63 332.07 by 15.9 "Inter Regular" size 17 baseline 739, text ink 25.49 760.23 334.63 by 16.31 "Inter Regular" size 17 baseline 773, text ink 24.17 786.05 189.4 by 13.15 "Inter Regular" size 17 baseline 799, text #37342ce6 25.49 590.44 154.39 by 15.54 "Inter Regular" size 17 baseline 603
-
 finger down at 195 347
 finger moves to 295 347
 refresh
 finger up at 295 347
+refresh
+expect drawn in 0 560 390 by 250 text ink 24.66 661.08 205.19 by 24.32 "Inter Regular" opsz 14 wght 650 size 26 baseline 680, text ink 24.43 700.23 322.68 by 16.31 "Inter Regular" size 17 baseline 713, text ink 24.86 726.63 332.07 by 15.9 "Inter Regular" size 17 baseline 739, text ink 25.49 760.23 334.63 by 16.31 "Inter Regular" size 17 baseline 773, text ink 24.17 786.05 189.4 by 13.15 "Inter Regular" size 17 baseline 799, text #37342ce6 25.49 590.44 154.39 by 15.54 "Inter Regular" size 17 baseline 603
+
+finger down at 195 395
+finger moves to 295 395
+refresh
+finger up at 295 395
 refresh
 expect drawn in 0 560 390 by 250 text ink 24.66 663.08 205.19 by 24.32 "Inter Regular" opsz 14 wght 650 size 26 baseline 682, text ink 24.43 702.23 322.68 by 16.31 "Inter Regular" size 17 baseline 715, text ink 24.86 728.63 332.07 by 15.9 "Inter Regular" size 17 baseline 741, text ink 25.49 762.23 334.63 by 16.31 "Inter Regular" size 17 baseline 775, text ink 24.17 788.05 189.4 by 13.15 "Inter Regular" size 17 baseline 801, text #37342ce6 25.76 590.22 181.64 by 18.28 "Inter Regular" size 20 baseline 605
 
