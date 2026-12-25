@@ -1,0 +1,31 @@
+# When the note date selected stops showing, its selection reads as a caret at its note's first text position, where
+# typing goes.
+note written 2026-12-01
+  body "Milk"
+  body "Bread"
+host linux desktop, macos desktop
+app area 1000 by 860
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+click at 300 349
+wait 100 ms
+click at 300 349
+refresh
+expect selection drawn 228 336 146.79102 by 26
+press keys for appearance
+wait 400 ms
+refresh
+click segment "None" in group "Show"
+refresh
+expect no drawn note dates
+expect no selection drawn
+press key escape
+wait 400 ms
+refresh
+expect caret at note 1 block 1 offset 0
+type "x"
+expect note 1 blocks body "xMilk", body "Bread"
+wait 1000 ms
+refresh

@@ -3,7 +3,7 @@ use std::time::Duration;
 use geometry::{Insets, Point, Rect, Scale, Size};
 use host_contract::{
     AppArea, Appearance, EditMenu, Haptics, HostAbilities, HostState, KeyConventions, PointerKind,
-    Preferences, Scrolling,
+    Preferences, Scrolling, TimeZoneOffsets,
 };
 
 const MACOS_TITLE_BAR_HEIGHT: f32 = 66.0;
@@ -18,7 +18,7 @@ const MACOS_WINDOW_BUTTONS: Rect = Rect::new(Point::new(19.0, 19.0), Size::new(6
 ///
 /// The host owns its scroller, so the app is sent where the scroller is instead of scrolling input.
 #[must_use]
-pub const fn macos_desktop_state(size: Size) -> HostState {
+pub fn macos_desktop_state(size: Size) -> HostState {
     HostState {
         area: AppArea {
             size,
@@ -43,6 +43,7 @@ pub const fn macos_desktop_state(size: Size) -> HostState {
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::Unavailable,
             window_growth: host_contract::WindowGrowth::EitherSide,
+            settings_platform: "macos",
         },
         preferences: Preferences {
             appearance: Appearance::Light,
@@ -50,6 +51,7 @@ pub const fn macos_desktop_state(size: Size) -> HostState {
             caret_blink_interval: Some(Duration::from_millis(500)),
             reduce_motion: false,
             body_text_size: 13,
+            time_zone: TimeZoneOffsets::utc(),
         },
     }
 }

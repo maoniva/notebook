@@ -1,12 +1,12 @@
 use crate::theme::{
     HEADER_GAP_BETWEEN_BUTTONS, HEADER_NEW_NOTE_GAP_TO_EDGE, HEADER_NEW_NOTE_PICTURE_ON_STRIP,
-    HEADER_NOTE_ORDER_PICTURE_ON_STRIP,
+    STRIP_HEADER_BUTTON_PICTURE,
 };
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use interface_kit::{
-    ControlId, MenuContent, MenuFrom, MenuItem, MenuShown, Picture, PictureStep, ShownHeaderButton,
-    Theme,
+    ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, Picture, PictureStep,
+    ShownHeaderButton, Theme,
 };
 use notebook_editor::NoteListShows;
 use notebook_model::NoteOrder;
@@ -20,9 +20,12 @@ pub const NOTE_ORDER_BUTTON: ControlId = ControlId::new("notes sidebar note orde
 
 /// The New Note button's id, which its view is named after.
 pub const NEW_NOTE_BUTTON: ControlId = ControlId::new("notes sidebar new note", 0);
+/// The Appearance button's id, which its view is named after.
+pub const APPEARANCE_BUTTON: ControlId = ControlId::new("notes sidebar appearance", 0);
 const NOTE_ORDER_MENU: ControlId = ControlId::new("note order menu", 0);
 pub const NOTE_ORDER_LABEL: &str = "Note Order";
 pub const NEW_NOTE_LABEL: &str = "New Note";
+pub const APPEARANCE_LABEL: &str = "Appearance";
 const NOTE_ORDERS: [(NoteOrder, &str); 3] = [
     (NoteOrder::Written, "Written"),
     (NoteOrder::Created, "Created"),
@@ -56,6 +59,19 @@ const LINES_GETTING_SHORTER: Picture = Picture {
     ],
 };
 
+const TWO_SLIDERS: Picture = Picture {
+    steps: &[
+        PictureStep::MoveTo(4.0, 8.0),
+        PictureStep::LineTo(20.0, 8.0),
+        PictureStep::MoveTo(15.0, 5.0),
+        PictureStep::LineTo(15.0, 11.0),
+        PictureStep::MoveTo(4.0, 16.0),
+        PictureStep::LineTo(20.0, 16.0),
+        PictureStep::MoveTo(9.0, 13.0),
+        PictureStep::LineTo(9.0, 19.0),
+    ],
+};
+
 /// Where the notes sidebar's header lies: the sidebar's content at its whole width, the part of it that shows, and
 /// the top of the button that opens the sidebar, which the header's buttons line up with.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -80,15 +96,16 @@ pub struct NoteOrderMenuOffers {
     pub any_deleted: bool,
 }
 
-/// The band at the top of the notes sidebar, holding the New Note button and the note order button before it, as
-/// the places its views draw them at, and the note order menu.
+/// The band at the top of the notes sidebar: the places its views draw its buttons at, and the note order menu.
 ///
-/// The buttons are level with the button that opens the sidebar, and slide with the sidebar. The note order button
-/// opens a menu of the three note orders, with a check mark on the current one.
+/// It holds the New Note button, the note order button before it and, on a phone's strip, the Appearance button before
+/// that. The buttons are level with the button that opens the sidebar, and slide with the sidebar. The note order
+/// button opens a menu of the three note orders, with a check mark on the current one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NotesSidebarHeader {
     new_note: Option<ShownHeaderButton>,
     note_order: Option<ShownHeaderButton>,
+    appearance_button: Option<ShownHeaderButton>,
     theme: Theme,
     new_note_circle: Option<Rect>,
 }
@@ -100,6 +117,7 @@ impl NotesSidebarHeader {
         Self {
             new_note: None,
             note_order: None,
+            appearance_button: None,
             theme,
             new_note_circle: None,
         }
@@ -124,32 +142,40 @@ impl NotesSidebarHeader {
             SQUARE_AND_PENCIL,
             &self.theme,
         ));
+        let note_order_left = new_note_left - HEADER_GAP_BETWEEN_BUTTONS - width;
         self.note_order = Some(shown_button(
-            Point::new(
-                new_note_left - HEADER_GAP_BETWEEN_BUTTONS - width,
-                place.buttons_top,
-            ),
+            Point::new(note_order_left, place.buttons_top),
             place.shown,
             LINES_GETTING_SHORTER,
             &self.theme,
         ));
+        self.appearance_button = None;
     }
 
     /// Puts its buttons where a phone's strip shows them, as the Swift app's iPhone sidebar did: the note order button,
-    /// 44 square, at the trailing end of the notebook's title, and New Note as a circle 46 across at the trailing end
-    /// of the foot, beside the search field, where `room` places them while the note list has scrolled `scrolled`.
+    /// 44 square, at the trailing end of the notebook's title, the Appearance button as large before it, and New
+    /// Note as a circle 46 across at the trailing end of the foot, beside the search field, where `room` places them
+    /// while the note list has scrolled `scrolled`.
     pub fn place_on_strip(&mut self, room: NotesSidebarOnStrip, shown: Rect, scrolled: f64) {
-        let note_order = room.note_order(crate::title_scale(scrolled));
+        let title_scale = crate::title_scale(scrolled);
+        let note_order = room.note_order(title_scale);
+        let appearance_button = room.appearance_button(title_scale);
+        self.appearance_button = Some(shown_button(
+            appearance_button.origin,
+            shown,
+            TWO_SLIDERS,
+            &sized(
+                &self.theme,
+                appearance_button.size,
+                STRIP_HEADER_BUTTON_PICTURE,
+            ),
+        ));
         let new_note = room.new_note();
         self.note_order = Some(shown_button(
             note_order.origin,
             shown,
             LINES_GETTING_SHORTER,
-            &sized(
-                &self.theme,
-                note_order.size,
-                HEADER_NOTE_ORDER_PICTURE_ON_STRIP,
-            ),
+            &sized(&self.theme, note_order.size, STRIP_HEADER_BUTTON_PICTURE),
         ));
         self.new_note = Some(shown_button(
             new_note.origin,
@@ -165,6 +191,7 @@ impl NotesSidebarHeader {
         self.new_note_circle = None;
         self.new_note = None;
         self.note_order = None;
+        self.appearance_button = None;
     }
 
     /// The note order menu below the note order button, with what `offers` says, as a press on the button or a key
@@ -216,7 +243,7 @@ impl NotesSidebarHeader {
                     items,
                 },
                 from: MenuFrom::Control(button),
-                by_key,
+                opened_by: MenuOpenedBy::key_or_press(by_key),
             },
         })
     }
@@ -237,6 +264,7 @@ impl NotesSidebarHeader {
         note_order_menu_open: bool,
     ) -> NotesSidebarLook {
         NotesSidebarLook {
+            appearance_button: self.appearance_button,
             note_order: self.note_order,
             new_note: self.new_note,
             new_note_circle: self

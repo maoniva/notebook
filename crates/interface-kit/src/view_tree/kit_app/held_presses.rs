@@ -4,6 +4,7 @@ use host_contract::{
 use reactive_values::Reactive;
 
 use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::kit_app::routing::ends_press;
 use crate::view_tree::sent::Sent;
 
 /// A press held on a view that sent its action when it went down: the pointer holding it and the view's held value.
@@ -74,8 +75,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return false;
         };
         let over = press.view.as_ref().is_some_and(|view| {
-            self.tree
-                .press_of_path_is_over(view.path, pointer.position, pointer.kind)
+            self.press_of_path_is_over(view.path, pointer.position, pointer.kind)
                 .unwrap_or(false)
         });
         match pointer.phase {
@@ -112,20 +112,18 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn let_go_of_release_press_on_a_view_that_lets_go(&mut self) {
-        if let Some(press) = &mut self.release_press
-            && let Some(view) = &press.view
-            && self.tree.view_of_path_lets_go(view.path)
-        {
+        let lets_go = (self.release_press.as_ref())
+            .and_then(|press| press.view.as_ref())
+            .is_some_and(|view| self.view_of_path_lets_go(view.path));
+        if lets_go && let Some(press) = &mut self.release_press {
             press.show_held(false);
             press.view = None;
         }
     }
 
-    pub(super) fn let_go_of_release_press_when_its_pointer_lifts(&mut self, event: &HostEvent) {
+    pub(super) fn let_go_of_release_press_when_its_press_ends(&mut self, event: &HostEvent) {
         if let HostEventKind::Pointer(pointer) = &event.kind
-            && (pointer.phase == PointerPhase::Cancel
-                || pointer.phase == PointerPhase::Up
-                    && pointer.button == Some(PointerButton::Primary))
+            && ends_press(pointer)
         {
             self.let_go_of_release_press_held_by(pointer.pointer);
         }

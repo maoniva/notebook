@@ -24,7 +24,7 @@ pub struct StripBottomFade {
 
 impl StripBottomFade {
     /// The fade over the bottom of the strip's notebook view in `state`, below the part the host covers.
-    pub fn over_notebook_view(state: HostState) -> Self {
+    pub fn over_notebook_view(state: &HostState) -> Self {
         Self {
             depth: whole_pixels_covering(state.area.covered.bottom + BOTTOM_FADE_BEYOND_COVERED),
             paper: paper(state),
@@ -75,7 +75,7 @@ impl NotebookShell {
         self.sidebars.laid_out_strip().is_some()
     }
 
-    pub(super) fn open_strip(&mut self, state: HostState, time: HostTime) {
+    pub(super) fn open_strip(&mut self, state: &HostState, time: HostTime) {
         self.model = self
             .model
             .clone()
@@ -90,7 +90,7 @@ impl NotebookShell {
         self.make_note_list(time);
     }
 
-    pub(super) fn follow_room_with_strip(&self, state: HostState) {
+    pub(super) fn follow_room_with_strip(&self, state: &HostState) {
         if let Some(strip) = self.sidebars.laid_out_strip() {
             strip.lay_out(strip_room(state));
         }
@@ -125,7 +125,7 @@ impl NotebookShell {
     #[must_use]
     pub fn strip_pan_may_start(&self) -> bool {
         !self.notebook_is_scrolling()
-            && !self.dialog_shows()
+            && !self.dialog_or_settings_pane_shows()
             && !self.model.selection_owns_the_drag()
     }
 
@@ -147,7 +147,7 @@ impl NotebookShell {
     }
 
     pub(super) fn notebook_scroller_region(&self) -> Rect {
-        let Some(state) = self.host_state else {
+        let Some(state) = &self.host_state else {
             return Rect::default();
         };
         let area = state.area.size;
@@ -189,7 +189,7 @@ pub(super) fn strip_sidebar_places(strip: PanesPlace) -> SidebarPlaces {
     }
 }
 
-const fn strip_room(state: HostState) -> PanesRoom {
+const fn strip_room(state: &HostState) -> PanesRoom {
     PanesRoom {
         area: state.area.size,
         reduce_motion: state.preferences.reduce_motion,

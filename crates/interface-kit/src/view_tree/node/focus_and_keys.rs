@@ -1,4 +1,4 @@
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect};
 use host_contract::{EventOutcome, KeyEvent, ScrollEvent};
 
 use crate::describing::{ControlDescription, ControlDescriptions, ControlId, ControlState, Role};
@@ -6,6 +6,7 @@ use crate::keyboard_focus::presses_button;
 use crate::theme::Theme;
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::node::Node;
+use crate::view_tree::node::scrolling::NodeScroller;
 use crate::view_tree::view::DescribedFocus;
 
 /// Where a key offered along the path to the focused view ended.
@@ -78,6 +79,10 @@ impl<A: Clone + 'static> Node<A> {
         {
             return topmost.focus_taker_at(point);
         }
+        self.control_of_leaf_that_takes_focus()
+    }
+
+    pub(super) fn control_of_leaf_that_takes_focus(&self) -> Option<ControlId> {
         self.leaf.as_ref().filter(|leaf| leaf.takes_focus())?;
         self.leaf_descriptions()
             .as_slice()
@@ -110,10 +115,18 @@ impl<A: Clone + 'static> Node<A> {
             .map(|_| ControlId::new(self.name, self.part))
     }
 
-    fn described_rect_of(&self, control: ControlId) -> Option<Rect> {
+    pub(super) fn control_around_views_inside(
+        &self,
+        around: Option<ControlId>,
+    ) -> Option<ControlId> {
+        self.control_id().or(self.described_place.group).or(around)
+    }
+
+    pub(super) fn described_rect_of(&self, control: ControlId) -> Option<Rect> {
         if self.control_id() == Some(control) {
             return None;
         }
+        self.leaf.as_ref()?;
         self.leaf_descriptions()
             .as_slice()
             .iter()
@@ -128,6 +141,7 @@ impl<A: Clone + 'static> Node<A> {
                 .as_ref()
                 .map(|description| (description.role)());
         }
+        self.leaf.as_ref()?;
         self.leaf_descriptions()
             .as_slice()
             .iter()
@@ -141,7 +155,7 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Marks focused the view that describes `focused`, every other view not, and shows the ring around it in
     /// `ring_theme` when `ring_shown`, unless it is out of reach, or a list, which draws its own ring around the row
-    /// its keys are on, or a text area, whose caret shows its focus.
+    /// its keys are on, a text area, whose caret shows its focus, or a dialog, which has the focus as it opens.
     pub fn show_focus(&self, focused: ControlId, ring_shown: bool, ring_theme: &Theme) {
         self.show_focus_with_keys_row(focused, ring_shown, ring_theme, None);
     }
@@ -164,7 +178,7 @@ impl<A: Clone + 'static> Node<A> {
             .map_or(keys_row, |list| list.keys_row(role.is_some()));
         let on_keys_row = self.row_key.is_some() && self.row_key == keys_row;
         let shown_here = ring_shown
-            && role.is_some_and(|role| !matches!(role, Role::List | Role::TextArea))
+            && role.is_some_and(|role| !matches!(role, Role::List | Role::TextArea | Role::Dialog))
             || on_keys_row;
         let shown = ShownFocus {
             focused: role.is_some() || on_keys_row,
@@ -311,6 +325,7 @@ impl<A: Clone + 'static> Node<A> {
             rect,
             states: states.with_if(ControlState::Focused, Some(id) == own_focused),
             place_in_set: (description.place_in_set_from.as_ref()).and_then(|place| place()),
+            steps: description.steps_from.as_ref().map(|steps| steps()),
             problem: None,
         });
     }
@@ -331,7 +346,7 @@ impl<A: Clone + 'static> Node<A> {
         let parent = self.described_place.group.or(parent);
         let own_focused = focused.control_focused_in(self.described_focus);
         self.describe_own(parent, own_focused, descriptions);
-        let parent_inside = own_id.or(parent);
+        let parent_inside = self.control_around_views_inside(parent);
         for overlay in &self.overlays {
             overlay.set_described_parent(parent_inside);
         }
@@ -347,7 +362,10 @@ impl<A: Clone + 'static> Node<A> {
             child.describe(parent_inside, focused, &mut inside);
         }
         let region = Rect::new(place, self.rect.size);
-        inside.edit(|description| description.rect = clipped_to(description.rect, region));
+        inside.clip_to(
+            region,
+            (self.scroller.as_ref()).map(NodeScroller::scrolled_range),
+        );
         if let Some(list) = &self.list {
             list.describe_rows(own_id == Some(focused.control), &mut inside);
             if let Some(scroller) = &self.scroller {
@@ -360,20 +378,4 @@ impl<A: Clone + 'static> Node<A> {
         }
         descriptions.append(inside);
     }
-}
-
-pub(super) fn clipped_to(rect: Rect, region: Rect) -> Rect {
-    let left = region.origin.x;
-    let right = left + region.size.width;
-    let top = region.origin.y;
-    let bottom = top + region.size.height;
-    let start = Point::new(
-        rect.origin.x.clamp(left, right),
-        rect.origin.y.clamp(top, bottom),
-    );
-    let end = Point::new(
-        (rect.origin.x + rect.size.width).clamp(left, right),
-        (rect.origin.y + rect.size.height).clamp(top, bottom),
-    );
-    Rect::new(start, Size::new(end.x - start.x, end.y - start.y))
 }

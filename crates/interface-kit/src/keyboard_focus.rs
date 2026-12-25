@@ -1,6 +1,6 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
-use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey};
+use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, can_be_typed};
 
 use crate::outline::rounded_path;
 use crate::{
@@ -17,6 +17,13 @@ pub enum FocusCause {
     Key,
     /// The app, which leaves whether it is drawn as it was.
     App,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ScrollToFocus {
+    NotWanted,
+    Wanted,
+    Waits,
 }
 
 enum FocusKey {
@@ -46,7 +53,7 @@ impl FocusKey {
             Key::Named(NamedKey::ArrowRight) if key.modifiers == Modifiers::NONE => {
                 Some(Self::WithinGroup { backward: false })
             }
-            Key::Named(NamedKey::Escape) => Some(Self::BackToStart),
+            Key::Named(NamedKey::Escape) if !key.repeat => Some(Self::BackToStart),
             _ => None,
         }
     }
@@ -55,17 +62,20 @@ impl FocusKey {
 /// Which one control has the keyboard's focus: where typed text and the keys that are not shortcuts go.
 ///
 /// The focus starts on the main control, the one that takes typing when nothing else does, or on the control the app
-/// starts it on, which may come later while the focus is still on the main control. Tab and Shift+Tab move it from stop to stop among the controls described, in their order and going
-/// round, except out of a text area, where Tab is the text's own and Ctrl+Tab and Ctrl+Shift+Tab move it instead; a
-/// control inside a text field, such as its clear button, is no stop. Escape, and a focused control that is gone or
-/// disabled, give it back to the control it started on while that may have it, and to the main control otherwise. It is
-/// drawn only after a key moved it, until the pointer next presses.
+/// starts it on, which may come later while the focus is still on the main control. Tab and Shift+Tab move it from stop
+/// to stop among the controls described, in their order and going round, except out of a text area, where Tab is the
+/// text's own and Ctrl+Tab and Ctrl+Shift+Tab move it instead; a control inside a text field, such as its clear button,
+/// is no stop. Escape, but for its repeats while held, and a focused control that is gone or disabled, give it back to
+/// the control it started on while that may have it, and to the main control otherwise. It is drawn only after a key
+/// moved it, until the pointer next presses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyboardFocus {
     main: ControlId,
     focused_at_start: Option<ControlId>,
     focused: ControlId,
     shows: bool,
+    scroll_to_focus: ScrollToFocus,
+    event_scrolls_to_focus: bool,
 }
 
 impl KeyboardFocus {
@@ -77,6 +87,8 @@ impl KeyboardFocus {
             focused_at_start: None,
             focused: main,
             shows: false,
+            scroll_to_focus: ScrollToFocus::NotWanted,
+            event_scrolls_to_focus: true,
         }
     }
 
@@ -85,7 +97,7 @@ impl KeyboardFocus {
     pub fn start_on(&mut self, control: ControlId) {
         self.focused_at_start = Some(control);
         if self.focused == self.main {
-            self.focused = control;
+            self.move_to(control, FocusCause::App);
         }
     }
 
@@ -119,7 +131,7 @@ impl KeyboardFocus {
     }
 
     /// Moves the focus if `key` is one that moves it between `controls`, and says whether it took the key; Tab with no
-    /// stop to move to is not taken.
+    /// stop to move to is not taken, nor Left and Right in a group of segments alone, which are its own.
     pub fn handle_key(&mut self, key: &KeyEvent, controls: &ControlDescriptions) -> bool {
         match FocusKey::of(key) {
             Some(FocusKey::AmongStops {
@@ -154,13 +166,71 @@ impl KeyboardFocus {
         FocusKey::of(key).is_some()
     }
 
+    pub(crate) fn moves_among_stops(key: &KeyEvent) -> bool {
+        matches!(FocusKey::of(key), Some(FocusKey::AmongStops { .. }))
+    }
+
+    pub(crate) fn takes_keys_among(control: ControlId, controls: &ControlDescriptions) -> bool {
+        let all = controls.as_slice();
+        all.iter()
+            .find(|description| description.id == control)
+            .is_some_and(|description| {
+                is_stop(description) || is_group_of_buttons(description, all)
+            })
+    }
+
+    pub(crate) fn may_be_in_an_overlay(&self, control: ControlId) -> bool {
+        control != self.main && Some(control) != self.focused_at_start
+    }
+
     /// A press of the pointer gave `control` the focus, or the app or a key did.
-    pub const fn move_to(&mut self, control: ControlId, by: FocusCause) {
+    pub fn move_to(&mut self, control: ControlId, by: FocusCause) {
+        if control != self.focused || by == FocusCause::Pointer {
+            self.scroll_to_focus = if self.event_scrolls_to_focus && by != FocusCause::Pointer {
+                ScrollToFocus::Wanted
+            } else {
+                ScrollToFocus::NotWanted
+            };
+        }
         self.focused = control;
         match by {
             FocusCause::Pointer => self.shows = false,
             FocusCause::Key => self.shows = true,
             FocusCause::App => {}
+        }
+    }
+
+    pub(crate) const fn event_scrolls_to_focus(&self) -> bool {
+        self.event_scrolls_to_focus
+    }
+
+    pub(crate) const fn set_event_scrolls_to_focus(&mut self, scrolls: bool) {
+        self.event_scrolls_to_focus = scrolls;
+    }
+
+    pub(crate) const fn scroll_to_focus_wanted(&self) -> bool {
+        matches!(self.scroll_to_focus, ScrollToFocus::Wanted)
+    }
+
+    pub(crate) const fn take_scroll_to_focus_wanted(&mut self) -> bool {
+        let wanted = self.scroll_to_focus_wanted();
+        if wanted {
+            self.scroll_to_focus = ScrollToFocus::NotWanted;
+        }
+        wanted
+    }
+
+    pub(crate) const fn want_scroll_to_focus(&mut self) {
+        self.scroll_to_focus = ScrollToFocus::Wanted;
+    }
+
+    pub(crate) const fn let_scroll_to_focus_wait(&mut self) {
+        self.scroll_to_focus = ScrollToFocus::Waits;
+    }
+
+    pub(crate) const fn want_the_scroll_that_waits(&mut self) {
+        if matches!(self.scroll_to_focus, ScrollToFocus::Waits) {
+            self.scroll_to_focus = ScrollToFocus::Wanted;
         }
     }
 
@@ -216,8 +286,7 @@ impl KeyboardFocus {
             None if backward => count - 1,
             None => 0,
         };
-        self.focused = stops[to];
-        self.shows = true;
+        self.move_by_key_to(stops[to]);
         true
     }
 
@@ -244,13 +313,11 @@ impl KeyboardFocus {
         else {
             return false;
         };
-        let parts: Vec<ControlId> = all
-            .iter()
-            .filter(|description| {
-                description.parent == Some(group)
-                    && is_stop(description)
-                    && shows_some_area(description)
-            })
+        if holds_segments_alone(group, all) {
+            return false;
+        }
+        let parts: Vec<ControlId> = (controls.shown_at_some_offset())
+            .filter(|description| description.parent == Some(group) && is_stop(description))
             .map(|description| description.id)
             .collect();
         let to = match (
@@ -263,13 +330,22 @@ impl KeyboardFocus {
             (None, false) => (!parts.is_empty()).then_some(0),
         };
         if let Some(to) = to {
-            self.focused = parts[to];
-            self.shows = true;
+            self.move_by_key_to(parts[to]);
         }
         true
     }
 
-    fn stops(controls: &ControlDescriptions) -> Vec<ControlId> {
+    const fn move_by_key_to(&mut self, control: ControlId) {
+        self.focused = control;
+        self.shows = true;
+        self.scroll_to_focus = ScrollToFocus::Wanted;
+    }
+
+    pub(crate) fn first_stop(controls: &ControlDescriptions) -> Option<ControlId> {
+        Self::stops(controls).first().copied()
+    }
+
+    pub(crate) fn stops(controls: &ControlDescriptions) -> Vec<ControlId> {
         let all = controls.as_slice();
         let group_stops: Vec<ControlId> = all
             .iter()
@@ -281,20 +357,15 @@ impl KeyboardFocus {
             .filter(|description| description.role == Role::TextField)
             .map(|description| description.id)
             .collect();
-        all.iter()
+        (controls.shown_at_some_offset())
             .filter(|description| {
                 description.parent.is_none_or(|parent| {
                     !group_stops.contains(&parent) && !text_fields.contains(&parent)
                 }) && (group_stops.contains(&description.id) || is_stop(description))
-                    && shows_some_area(description)
             })
             .map(|description| description.id)
             .collect()
     }
-}
-
-fn shows_some_area(description: &ControlDescription) -> bool {
-    description.rect.size.width > 0.0 && description.rect.size.height > 0.0
 }
 
 /// Adds the focus ring around `rect`, outside it by half the ring's width.
@@ -324,6 +395,14 @@ pub fn presses_button(key: &KeyEvent) -> bool {
         }
 }
 
+/// Whether `key` types text into what holds the text input, rather than being a shortcut or a key with no text that can
+/// be typed.
+pub fn types_text(key: &KeyEvent) -> bool {
+    key.text.as_deref().is_some_and(can_be_typed)
+        && !key.modifiers.contains(ModifierKey::Control)
+        && !key.modifiers.contains(ModifierKey::Command)
+}
+
 /// Whether `key` opens a menu button's menu while it has the keyboard's focus: Return, Space, Down or Up.
 #[must_use]
 pub fn opens_menu(key: &KeyEvent) -> bool {
@@ -338,20 +417,30 @@ pub fn opens_menu(key: &KeyEvent) -> bool {
 const fn is_stop(description: &ControlDescription) -> bool {
     let enabled = !description.states.contains(ControlState::Disabled);
     match description.role {
-        Role::Button | Role::MenuButton | Role::TextField => enabled,
+        Role::Button | Role::MenuButton | Role::TextField | Role::Slider => enabled,
         Role::List | Role::Calendar | Role::TextArea => true,
         _ => false,
     }
+}
+
+fn parts_of(
+    group: ControlId,
+    all: &[ControlDescription],
+) -> impl Iterator<Item = &ControlDescription> {
+    all.iter()
+        .filter(move |description| description.parent == Some(group))
+}
+
+fn holds_segments_alone(group: ControlId, all: &[ControlDescription]) -> bool {
+    let mut parts = parts_of(group, all).peekable();
+    parts.peek().is_some() && parts.all(|part| part.role == Role::Segment)
 }
 
 fn is_group_of_buttons(group: &ControlDescription, all: &[ControlDescription]) -> bool {
     if group.role != Role::Group {
         return false;
     }
-    let mut parts = all
-        .iter()
-        .filter(|description| description.parent == Some(group.id))
-        .peekable();
+    let mut parts = parts_of(group.id, all).peekable();
     parts.peek().is_some()
         && parts.all(|part| matches!(part.role, Role::Button | Role::Segment | Role::MenuButton))
 }

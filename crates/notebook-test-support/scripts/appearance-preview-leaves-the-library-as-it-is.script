@@ -1,0 +1,34 @@
+# The sample notes of the appearance preview are in no library: opening the pane and changing what the preview shows
+# saves the setting alone, and leaves the notes, their count and the note list as they were.
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-12-24 09:00:00
+
+covered insets 59 0 34 0
+refresh
+press keys for appearance
+wait 1000 ms
+refresh
+expect saves none
+expect drawn in 0 560 390 by 250 text ink 24.66 609.08 205.19 by 24.32 "Inter Regular" opsz 14 wght 650 size 26 baseline 628
+
+finger down at 195 323
+finger moves to 275 323
+refresh
+finger up at 275 323
+wait 1000 ms
+refresh
+expect saves saved
+expect library setting text_size 22
+expect note count 1
+expect note 1 blocks body "Milk"
+
+tap button "Done"
+wait 1000 ms
+refresh
+finger pans 300 pixels right at 100 400
+wait 1000 ms
+refresh
+expect drawn in 0 250 390 by 450 fill paper 0 0 390 by 844, fill paper 0 0 390 by 844 and no others

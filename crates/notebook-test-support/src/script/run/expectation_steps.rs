@@ -42,6 +42,7 @@ const fn toolbar_step_is_expectation(step: &ToolbarStep) -> bool {
         ToolbarStep::Covered(_)
         | ToolbarStep::Keyboard(_)
         | ToolbarStep::PlatformSelects(_)
+        | ToolbarStep::PlatformSendsSelectAll
         | ToolbarStep::PlatformAsksForEditMenu { .. }
         | ToolbarStep::PlatformDragsSelection { .. }
         | ToolbarStep::KeyboardFloatsCaret { .. }
@@ -98,6 +99,7 @@ const fn sidebar_step_is_expectation(step: &SidebarStep) -> bool {
 const fn menu_bar_step_is_expectation(step: &MenuBarStep) -> bool {
     match step {
         MenuBarStep::ExpectMenu(_)
+        | MenuBarStep::ExpectApplicationMenu(_)
         | MenuBarStep::ExpectItems { .. }
         | MenuBarStep::ExpectAskedFor(_) => true,
         MenuBarStep::Choose(_) => false,

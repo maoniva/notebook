@@ -1,0 +1,106 @@
+# A note height is saved for the look it was laid out at. Launched again at a line height chosen since, the app uses none
+# of the heights saved at the old one and estimates the notes off screen, and once they were laid out at the new one the
+# next launch uses their saved heights: the notebook is exactly as high as it was, from the first frame.
+#
+# The first note is narrow letters, which an estimate counts as taller than they are laid out.
+note
+  body "The first note"
+  body "il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il"
+note
+  body "Milk"
+  body "Bread"
+  body "Butter"
+  body "Eggs"
+  body "Flour"
+  body "Salt"
+  body "Tea"
+  body "Coffee"
+  body "Sugar"
+  body "Rice"
+  body "Pasta"
+  body "Apples"
+note
+  body "Milk"
+  body "Bread"
+  body "Butter"
+  body "Eggs"
+  body "Flour"
+  body "Salt"
+  body "Tea"
+  body "Coffee"
+  body "Sugar"
+  body "Rice"
+  body "Pasta"
+  body "Apples"
+note
+  body "Milk"
+  body "Bread"
+  body "Butter"
+  body "Eggs"
+  body "Flour"
+  body "Salt"
+  body "Tea"
+  body "Coffee"
+  body "Sugar"
+  body "Rice"
+  body "Pasta"
+  body "Apples"
+note
+  body "Milk"
+  body "Bread"
+  body "Butter"
+  body "Eggs"
+  body "Flour"
+  body "Salt"
+  body "Tea"
+  body "Coffee"
+  body "Sugar"
+  body "Rice"
+  body "Pasta"
+  body "Apples"
+host linux desktop
+app area 700 by 400
+launched at 2026-12-24 09:00:00
+
+refresh
+expect notebook height 3938
+repeat 20 times, scroll 300 pixels up, refresh
+expect notebook height 3808
+scroll 9000 pixels down
+wait 1000 ms
+refresh
+close window
+expect window closes
+
+launch again
+refresh
+expect notebook height 3808
+
+press keys for appearance
+wait 400 ms
+refresh
+press slider "Line height"
+release on slider "Line height"
+refresh
+expect slider "Line height" reads "1.75"
+press key escape
+wait 1000 ms
+refresh
+close window
+expect window closes
+
+launch again
+refresh
+expect notebook height 4224
+expect setting line_height 17500
+repeat 20 times, scroll 300 pixels up, refresh
+expect notebook height 4074
+scroll 9000 pixels down
+wait 1000 ms
+refresh
+close window
+expect window closes
+
+launch again
+refresh
+expect notebook height 4074

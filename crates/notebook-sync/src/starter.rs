@@ -1,31 +1,31 @@
 use notebook_model::{FIRST_NOTEBOOK_NAME, NoteId, NotebookId};
-use notebook_store::{ChangeNumber, ContentId, PartTransaction, StoreError};
+use notebook_store::{ChangeNumber, ContentId, PartTransaction, StoreError, SyncedNotebook};
 
 use crate::sync_tables::read_agreed;
 
 /// The device's untouched starter notebook, if the file holds one: its only notebook, named
-/// [`FIRST_NOTEBOOK_NAME`], with every note in it blank.
+/// [`FIRST_NOTEBOOK_NAME`], with every note in it blank and no synced setting of its own.
 pub fn untouched_starter_notebook(
     transaction: &mut PartTransaction<'_>,
 ) -> Result<Option<NotebookId>, StoreError> {
     let notebooks = transaction.read_notebooks()?;
-    let [notebook] = notebooks.as_slice() else {
+    let [starter] = notebooks.as_slice() else {
         return Ok(None);
     };
-    if notebook.name != FIRST_NOTEBOOK_NAME {
+    if !is_named_and_set_as_made(starter) {
         return Ok(None);
     }
-    for note in transaction.read_notebook_notes(notebook.id)? {
+    for note in transaction.read_notebook_notes(starter.notebook.id)? {
         if !note_is_blank(transaction, note)? {
             return Ok(None);
         }
     }
-    Ok(Some(notebook.id))
+    Ok(Some(starter.notebook.id))
 }
 
 /// What dropping the starter notebook `starter` removes, now that the library joined is known to hold a notebook:
 /// each block, note and the notebook, blocks first, each with its change number. Nothing when the starter notebook
-/// was written in or renamed since the device joined, or is a record the server holds.
+/// was written in, renamed or given a synced setting since the device joined, or is a record the server holds.
 pub fn starter_notebook_to_drop(
     transaction: &mut PartTransaction<'_>,
     starter: NotebookId,
@@ -33,7 +33,7 @@ pub fn starter_notebook_to_drop(
     let notebooks = transaction.read_notebooks()?;
     let still_untouched = notebooks
         .iter()
-        .any(|notebook| notebook.id == starter && notebook.name == FIRST_NOTEBOOK_NAME);
+        .any(|held| held.notebook.id == starter && is_named_and_set_as_made(held));
     if !still_untouched || on_the_server(transaction, ContentId::Notebook(starter))? {
         return Ok(Vec::new());
     }
@@ -59,6 +59,10 @@ pub fn starter_notebook_to_drop(
         removed.push((id, change_number));
     }
     Ok(removed)
+}
+
+fn is_named_and_set_as_made(synced: &SyncedNotebook) -> bool {
+    synced.notebook.name == FIRST_NOTEBOOK_NAME && synced.settings.entries().is_empty()
 }
 
 fn note_is_blank(transaction: &mut PartTransaction<'_>, note: NoteId) -> Result<bool, StoreError> {

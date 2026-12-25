@@ -1,21 +1,27 @@
+mod platform_steps_on_a_page;
+
 use std::time::Duration;
 
 use geometry::{Point, Rect};
 use host_contract::{
-    ClipboardContent, EventOutcome, HostRequest, InputRange, Key, KeyEvent, KeyState, Modifiers,
-    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent,
-    ScrollPhase, Scrolling, ServiceRequest, ServiceResult,
+    AppArea, ClipboardContent, EventOutcome, HostRequest, Key, KeyEvent, KeyState, Modifiers,
+    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ServiceRequest,
+    ServiceResult,
 };
-use host_test::TestHost;
+use host_test::{TestHost, draw_image};
 use host_test_apps::{ControlsApp, ControlsPage};
 use interface_kit::DescribesControls;
 use reactive_values::{CheckSwitch, set_check_switch, set_time_limit_clock};
+use stored_images::{DrawnOn, StoredImages};
 
-use crate::drawn_items::layer_groups_covering;
 use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
-use crate::script::drawn_in_steps::{check_drawn_in, written_rect};
+use crate::script::drawn_in_steps::check_drawn_in;
 use crate::script::focus_ring_checks::{check_focus_drawn, check_focus_not_drawn};
+use crate::script::frame_checks::{
+    check_actions_applied, check_layer_groups_covering, compare_with_stored_image,
+    no_frame_to_compare, said_drawn_again,
+};
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
@@ -23,45 +29,92 @@ use crate::script::run::described_checks::{
     check_described, check_field_selection, middle_of, one_control,
 };
 use crate::script::run::repeating::{RepeatedSteps, repeat_rounds, repeat_until_no_frame};
+use crate::script::run::{CountingStart, counted_step};
 use crate::script::scene::{HostKind, Scene};
 use crate::script::steps::{Expectation, InputStep, Step};
+use crate::script::text_input_checks::{
+    ScriptTextInputRequests, check_caret_rect_answered, check_composing_range,
+};
 use crate::script::touch_steps::{Finger, TouchStep};
 
 /// A script whose scene names a page of controls, run against the kit's test app on the test host.
 ///
-/// It takes the steps a page of controls has: the screen, time, the app area, the mouse at a point or on a control,
-/// the wheel, keys, fingers, the haptics asked for, and what the app describes. The steps about notes fail. The reactive values' time limit reads a
-/// stopped clock, so a slow machine does not fail a script.
+/// It takes the steps a page of controls has: the screen, time, the app area and what covers it, the mouse at a point
+/// or on a control, the wheel, keys, fingers, moves of the host's scrollers, the haptics and the text input asked for,
+/// what the app describes, and a frame's stored image. The steps about notes fail. The reactive values' time limit
+/// reads a stopped clock, so a slow machine does not fail a script.
 pub struct ControlsRun {
     host: TestHost<ControlsApp>,
+    stored_images: StoredImages,
     last_refresh_drew: Option<bool>,
     last_outcome: Option<EventOutcome>,
     clipboard: Option<ClipboardContent>,
     haptics: ScriptHaptics,
+    text_input_requests: ScriptTextInputRequests,
+    counting_instructions: bool,
 }
 
 impl ControlsRun {
     /// Starts the test app on the scene's page under `host`.
-    pub fn start(scene: &Scene, page: ControlsPage, host: HostKind) -> Self {
-        set_value_checks(CheckSwitch::On);
-        let app = ControlsApp::new(page);
+    pub fn start(
+        scene: &Scene,
+        page: ControlsPage,
+        host: HostKind,
+        stored_images: &StoredImages,
+    ) -> Self {
+        set_value_checks(scene.counting_start.check_switch());
         let state = scene.host_state(host);
+        let host = scene
+            .counting_start
+            .launch(|| TestHost::new(ControlsApp::new(page), state));
         let mut run = Self {
-            host: TestHost::new(app, state),
+            host,
+            stored_images: stored_images.clone(),
             last_refresh_drew: None,
             last_outcome: None,
             clipboard: None,
             haptics: ScriptHaptics::default(),
+            text_input_requests: ScriptTextInputRequests::default(),
+            counting_instructions: scene.counting_start == CountingStart::Launch,
         };
         run.host.take_requests();
         run
     }
 
-    /// Takes one step, saying what differed if it is not met.
+    /// Takes one step, saying what differed if it is not met. Once the script counts instructions, a step that is not
+    /// an expectation is counted, after the place of a control it names is found.
     pub fn take(&mut self, step: &Step) -> Result<(), String> {
         let taken = match step {
             Step::RepeatUntilNoFrame(steps) => return repeat_until_no_frame(self, steps),
             Step::RepeatRounds(rounds, steps) => return repeat_rounds(self, *rounds, steps),
+            Step::Input(InputStep::CountInstructionsFromHere) => {
+                self.counting_instructions = true;
+                Ok(())
+            }
+            _ if self.counting_instructions && !step.is_expectation() => {
+                let step = self.with_place_found(step)?;
+                counted_step(|| self.take_one(&step))
+            }
+            _ => self.take_one(step),
+        };
+        self.answer_clipboard();
+        taken.and_then(|()| self.check_every_control_labelled())
+    }
+
+    fn with_place_found(&self, step: &Step) -> Result<Step, String> {
+        let Step::Described(DescribedStep::Mouse(pointer_step, name)) = step else {
+            return Ok(step.clone());
+        };
+        let descriptions = self.host.app().control_descriptions();
+        let at = middle_of(one_control(descriptions.as_slice(), name)?, name)?;
+        Ok(Step::Input(InputStep::Pointer(
+            *pointer_step,
+            PointerPlace::At(at),
+        )))
+    }
+
+    fn take_one(&mut self, step: &Step) -> Result<(), String> {
+        match step {
             Step::Input(input) => self.take_input(input),
             Step::Expect(expectation) => self.check(expectation),
             Step::Described(described) => self.take_described(described),
@@ -69,13 +122,16 @@ impl ControlsRun {
                 self.use_finger(*finger, *phase, *at);
                 Ok(())
             }
+            Step::Touch(TouchStep::ExpectTextInputRequests(expected)) => {
+                self.text_input_requests.check(expected)
+            }
+            Step::Scroller(scroller_step) => self.take_scroller_step(scroller_step),
+            Step::Toolbar(platform_step) => self.take_platform_step(platform_step),
             Step::Clipboard(ClipboardStep::ExpectPlainText(expected)) => {
                 self.check_clipboard(expected)
             }
             _ => Err(not_on_a_page()),
-        };
-        self.answer_clipboard();
-        taken.and_then(|()| self.check_every_control_labelled())
+        }
     }
 
     /// Ends the run once every step has passed, failing when the app asks for a frame unlike the last.
@@ -105,8 +161,15 @@ impl ControlsRun {
                 return Ok(());
             }
             InputStep::AppArea(size) => {
-                let mut state = self.host.state();
-                state.area.size = *size;
+                let area = self.host.state().area;
+                self.set_app_area(AppArea {
+                    size: *size,
+                    ..area
+                })
+            }
+            InputStep::Appearance(appearance) => {
+                let mut state = self.host.state().clone();
+                state.preferences.appearance = *appearance;
                 self.host.set_state(state)
             }
             InputStep::Scroll { delta, at } => self.scroll(*delta, *at),
@@ -169,6 +232,7 @@ impl ControlsRun {
                     None => Err("expected a refresh, but the script has not refreshed".to_owned()),
                 }
             }
+            Expectation::FrameLike(name) => self.check_frame_like(name),
             Expectation::DrawnIn(expected) => check_drawn_in(
                 self.host.last_frame(),
                 self.host.state().preferences.appearance,
@@ -186,20 +250,12 @@ impl ControlsRun {
                     .host
                     .text_input()
                     .and_then(|document| document.composing_range());
-                if composing == *expected {
-                    return Ok(());
-                }
-                let said = |range: Option<InputRange>| {
-                    range.map_or_else(
-                        || "no composing range".to_owned(),
-                        |range| format!("the composing range {} to {}", range.start.0, range.end.0),
-                    )
-                };
-                Err(format!(
-                    "expected {}, but there is {}",
-                    said(*expected),
-                    said(composing)
-                ))
+                check_composing_range(composing, *expected)
+            }
+            Expectation::CaretRectAnswered { offset, rect } => {
+                let document = self.host.text_input();
+                let answered = document.map(|document| document.caret_rect(*offset));
+                check_caret_rect_answered(answered, *offset, *rect)
             }
             Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
@@ -207,6 +263,19 @@ impl ControlsRun {
             Expectation::ActionsApplied(expected) => self.check_actions_applied(expected),
             _ => Err(not_on_a_page()),
         }
+    }
+
+    fn check_frame_like(&self, name: &str) -> Result<(), String> {
+        let frame = self
+            .host
+            .last_frame()
+            .ok_or_else(|| no_frame_to_compare(name))?;
+        compare_with_stored_image(
+            &self.stored_images,
+            name,
+            draw_image(frame),
+            DrawnOn::Processor,
+        )
     }
 
     fn check_actions_applied(&self, expected: &[String]) -> Result<(), String> {
@@ -280,6 +349,7 @@ impl ControlsRun {
         loop {
             let requests = self.host.take_requests();
             self.haptics.take_requests(&requests);
+            self.text_input_requests.take_requests(&requests);
             let services: Vec<_> = requests
                 .into_iter()
                 .filter_map(|request| match request {
@@ -329,22 +399,6 @@ impl ControlsRun {
                 first.control, first.part
             ))
         })
-    }
-
-    fn scroll(&mut self, delta: ScrollDelta, at: Option<Point>) -> EventOutcome {
-        let state = self.host.state();
-        let middle = Point::new(state.area.size.width / 2.0, state.area.size.height / 2.0);
-        let scroll = ScrollEvent {
-            delta,
-            phase: ScrollPhase::Wheel,
-            position: at.unwrap_or(middle),
-            modifiers: Modifiers::NONE,
-        };
-        if state.abilities.scrolling == Scrolling::HostScroller {
-            self.host.turn_platform_wheel(scroll)
-        } else {
-            self.host.send_scroll(scroll)
-        }
     }
 
     fn use_mouse(&mut self, step: PointerStep, at: Point) -> EventOutcome {
@@ -407,14 +461,6 @@ impl ControlsRun {
     }
 }
 
-pub(in crate::script) fn said_drawn_again(names: &[impl AsRef<str>]) -> String {
-    if names.is_empty() {
-        return "nothing drawn again".to_owned();
-    }
-    let names: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
-    format!("{} drawn again", names.join(", "))
-}
-
 fn not_on_a_page() -> String {
     "a page of controls takes no such step: it is one for the notebook".to_owned()
 }
@@ -436,40 +482,4 @@ impl RepeatedSteps for ControlsRun {
     fn last_refresh_drew(&self) -> Option<bool> {
         self.last_refresh_drew
     }
-}
-
-pub(in crate::script) fn check_layer_groups_covering(
-    frame: Option<&host_contract::Frame>,
-    expected: &[Rect],
-) -> Result<(), String> {
-    let covering = frame.map(layer_groups_covering).unwrap_or_default();
-    if covering == expected {
-        return Ok(());
-    }
-    let written: Vec<String> = covering.iter().map(|rect| written_rect(*rect)).collect();
-    Err(format!(
-        "expected other layer groups, but the last frame's say: expect layer groups covering {}",
-        written.join(", ")
-    ))
-}
-
-pub(in crate::script) fn check_actions_applied(
-    applied: &[String],
-    expected: &[String],
-) -> Result<(), String> {
-    if applied == expected {
-        return Ok(());
-    }
-    let said = |actions: &[String]| {
-        if actions.is_empty() {
-            "no actions applied".to_owned()
-        } else {
-            format!("the actions {} applied", actions.join(", "))
-        }
-    };
-    Err(format!(
-        "expected {}, but the last frame had {}",
-        said(expected),
-        said(applied)
-    ))
 }

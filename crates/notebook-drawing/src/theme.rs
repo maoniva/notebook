@@ -1,7 +1,9 @@
 use drawing::Colour;
-use geometry::whole_pixels_u16;
-use notebook_view::NoteViewMargins;
-use text_layout::{ParagraphStyle, TextColours};
+use geometry::{WHOLE_SHARE, share_of_the_way, whole_pixels_u16};
+use notebook_view::{NoteSpacing, NoteViewMargins};
+use text_layout::{FontFamily, ParagraphStyle, TextColours};
+
+use crate::type_settings::{DEFAULT_LINE_HEIGHT, NoteDateTypeSettings, TypeSettings};
 
 /// The colours a notebook view is drawn in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -75,29 +77,35 @@ pub const COMPOSING_UNDERLINES: ComposingUnderlineSizes = ComposingUnderlineSize
     gap_after: 2.0,
 };
 
-/// The least top margin and bottom margin of every note view, the share of a short note's room over them that goes
-/// above it, and the height of the note separators between note views.
+/// The margins of every note view at the default note spacing.
+///
+/// They are the least top margin and bottom margin, the share of a short note's room over them that goes above it, and
+/// the height of the note separators between note views.
 pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
     top_margin: 200,
     bottom_margin: 200,
     separator_height: 1,
     room_above_short_note_percent: 40,
+    spacing: NoteSpacing::WIDEST,
 };
 
 /// How much wider than the found word's text, on each side, the fill behind it is drawn, in whole pixels.
 pub const FOUND_WORD_OVERHANG: u16 = 1;
 
-/// The text sizes a person can choose among, in whole pixels, smallest first.
-pub const TEXT_SIZES: [u16; 11] = [11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24];
-
-/// The text size the app opens at when the person never chose one, in whole pixels.
+/// The text size the app lays out at before it holds the settings, in whole pixels.
 pub const DEFAULT_TEXT_SIZE: u16 = 13;
 
-/// The widest a block's text is laid out, in pixels, however wide the window.
-pub const LONGEST_TEXT_WIDTH: u16 = 544;
+/// The text width where the person's own is not read, in pixels: with a finger, and before the settings are held.
+pub const DEFAULT_TEXT_WIDTH: u16 = 544;
 
 /// The least room between the text and each side of the app area, in pixels.
 pub const SIDE_MARGIN: u16 = 24;
+
+/// The share of the height nothing covers that the appearance preview takes.
+pub const APPEARANCE_PREVIEW_SHARE_OF_HEIGHT: f32 = 1.0 / 3.0;
+
+/// The room the appearance preview keeps above a heading or a note date it shows, in whole pixels.
+pub const APPEARANCE_PREVIEW_ROOM_ABOVE: u16 = SIDE_MARGIN;
 
 /// The widths a sidebar beside the notebook view opens at first and may be dragged between, in pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -127,13 +135,17 @@ pub const INFO_SIDEBAR_WIDTHS: SidebarWidths = SidebarWidths {
 /// The least width the text column asks the window to keep for it beside the open sidebars, in pixels.
 pub const LEAST_TEXT_COLUMN_WIDTH: u16 = 440;
 
+/// The width of a note separator at the least width setting, in pixels, or the width of narrower text.
+pub const LEAST_NOTE_SEPARATOR_WIDTH: u16 = 40;
+
 /// The least height of a desktop window's inside, in pixels.
 pub const LEAST_WINDOW_HEIGHT: u16 = 360;
 
 /// The height of the new note control's place, the end of the last note view's bottom margin, in whole pixels.
 ///
-/// It is no taller than any note view's bottom margin, so the control always fits there and adds nothing to the
-/// notebook height.
+/// At the default note spacing it is no taller than any note view's bottom margin, so the control fits there and adds
+/// nothing to the notebook height. Where a closer note spacing leaves a shorter margin, the notebook view goes on
+/// below the last note view until the place fits.
 pub const NEW_NOTE_CONTROL_HEIGHT: u32 = 64;
 
 /// How far a finger pulls the notebook view past its end to arm a new note, and how the new note control shows the
@@ -159,7 +171,8 @@ pub const NEW_NOTE_PULL: NewNotePull = NewNotePull {
     on_when_armed: true,
 };
 
-/// How one kind of block is set: its type, and the space above and below its text, which are part of its height.
+/// How one kind of block, or the note date, is set: its type, and the space above and below its text, which are part of
+/// its height.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct KindTypography {
     /// The type of its text.
@@ -170,16 +183,20 @@ pub struct KindTypography {
     pub space_below: u16,
 }
 
-/// The sizes a notebook view's blocks are laid out and drawn at, for one text size: the design values that decide
-/// where lines break and how tall blocks are.
+/// The sizes a notebook view's blocks are laid out and drawn at, for one set of type settings: the design values that
+/// decide where lines break and how tall blocks are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Typography {
     /// Body blocks, list items and section breaks.
     pub body: KindTypography,
+    /// The space between two list items that follow one another, in place of the space below body text, in pixels.
+    pub space_between_list_items: u16,
     /// Large headings.
     pub large_heading: KindTypography,
     /// Small headings.
     pub small_heading: KindTypography,
+    /// The note date above a note's first block, or `None` when none shows.
+    pub note_date: Option<KindTypography>,
     /// How far each step of indent moves a block right, in pixels. A list item's text sits one more step right,
     /// with its list marker in that step, so a child block's text lines up with its parent block's.
     pub indent_step: u16,
@@ -204,6 +221,7 @@ const BASE_TEXT_SIZE: u16 = 17;
 const BASE: Typography = Typography {
     body: KindTypography {
         paragraph: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 17,
             line_height: 26,
             weight: 400,
@@ -212,8 +230,10 @@ const BASE: Typography = Typography {
         space_above: 0,
         space_below: 8,
     },
+    space_between_list_items: 8,
     large_heading: KindTypography {
         paragraph: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 26,
             line_height: 34,
             weight: 650,
@@ -224,6 +244,7 @@ const BASE: Typography = Typography {
     },
     small_heading: KindTypography {
         paragraph: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 20,
             line_height: 28,
             weight: 600,
@@ -232,6 +253,7 @@ const BASE: Typography = Typography {
         space_above: 12,
         space_below: 4,
     },
+    note_date: None,
     indent_step: 28,
     marker_gap: 8,
     checkbox_size: 15,
@@ -242,24 +264,48 @@ const BASE: Typography = Typography {
 };
 
 impl Typography {
-    /// The typography for body text of `text_size` pixels: every size of the 17 px table scaled to it and rounded
-    /// to a whole pixel.
+    /// The typography of `settings`: every size of the 17 px table scaled by the text size, each line height by the
+    /// line height too, and the spaces below body text taken as shares of its line, each rounded once to a whole
+    /// pixel. The space above and below a heading follows the text size alone. A weight past what the family has is its
+    /// nearest.
     #[must_use]
-    pub fn at_text_size(text_size: u16) -> Self {
-        let scale = |pixels: u16| scaled(pixels, text_size);
+    pub fn of(settings: TypeSettings) -> Self {
+        let scale = |pixels: u16| scaled(pixels, settings, Factor::ONE);
+        let line_height = Factor {
+            numerator: settings.line_height,
+            denominator: DEFAULT_LINE_HEIGHT,
+        };
+        let weights = settings.family.weights();
+        let weight = |base: u16| {
+            (base + settings.weight)
+                .saturating_sub(BASE.body.paragraph.weight)
+                .clamp(*weights.start(), *weights.end())
+        };
         let kind = |base: KindTypography| KindTypography {
             paragraph: ParagraphStyle {
+                family: settings.family,
                 font_size: scale(base.paragraph.font_size),
-                line_height: scale(base.paragraph.line_height),
-                ..base.paragraph
+                line_height: scaled(base.paragraph.line_height, settings, line_height),
+                weight: weight(base.paragraph.weight),
+                bold_weight: weight(base.paragraph.bold_weight),
             },
             space_above: scale(base.space_above),
             space_below: scale(base.space_below),
         };
+        let share_of_a_line = |share: u32| share_of_a_line(share, settings, line_height);
+        let body = KindTypography {
+            space_below: share_of_a_line(settings.block_spacing),
+            ..kind(BASE.body)
+        };
+        let large_heading = kind(BASE.large_heading);
         Self {
-            body: kind(BASE.body),
-            large_heading: kind(BASE.large_heading),
+            body,
+            space_between_list_items: share_of_a_line(settings.list_item_spacing),
+            large_heading,
             small_heading: kind(BASE.small_heading),
+            note_date: settings.note_date.map(|note_date| {
+                note_date_typography(note_date, body.paragraph, large_heading.paragraph)
+            }),
             indent_step: scale(BASE.indent_step),
             marker_gap: scale(BASE.marker_gap),
             checkbox_size: scale(BASE.checkbox_size),
@@ -271,7 +317,29 @@ impl Typography {
     }
 }
 
+impl TypeSettings {
+    /// A line, which the shares of a line are of, in ten-thousandths of a pixel: body text's line height before it is
+    /// rounded to a whole pixel.
+    #[must_use]
+    pub fn line_in_ten_thousandths(self) -> u32 {
+        let numerator = u64::from(BASE.body.paragraph.line_height)
+            * u64::from(self.text_size)
+            * u64::from(self.line_height)
+            * u64::from(WHOLE_SHARE);
+        let denominator = u64::from(BASE_TEXT_SIZE) * u64::from(DEFAULT_LINE_HEIGHT);
+        u32::try_from((numerator + denominator / 2) / denominator).unwrap_or(u32::MAX)
+    }
+}
+
 impl Typography {
+    /// How far a note's first block lies below the top of its note date, or 0 when no note date shows.
+    #[must_use]
+    pub fn note_date_height(&self) -> u32 {
+        self.note_date.map_or(0, |note_date| {
+            u32::from(note_date.paragraph.line_height) + u32::from(note_date.space_below)
+        })
+    }
+
     /// How thick an unchecked checkbox's border is: a tenth of the checkbox, and at least a pixel.
     #[must_use]
     pub fn checkbox_border(&self) -> f32 {
@@ -279,8 +347,59 @@ impl Typography {
     }
 }
 
-fn scaled(pixels: u16, text_size: u16) -> u16 {
-    let twice = u32::from(pixels) * u32::from(text_size) * 2;
-    let rounded = (twice + u32::from(BASE_TEXT_SIZE)) / (u32::from(BASE_TEXT_SIZE) * 2);
-    whole_pixels_u16(rounded)
+fn note_date_typography(
+    note_date: NoteDateTypeSettings,
+    body: ParagraphStyle,
+    large_heading: ParagraphStyle,
+) -> KindTypography {
+    let between = |from: u16, to: u16| {
+        let size = share_of_the_way(u64::from(from), u64::from(to), note_date.size);
+        u16::try_from(size).unwrap_or(to)
+    };
+    KindTypography {
+        paragraph: ParagraphStyle {
+            font_size: between(body.font_size, large_heading.font_size),
+            line_height: between(body.line_height, large_heading.line_height),
+            ..body
+        },
+        space_above: 0,
+        space_below: body
+            .line_height
+            .saturating_mul(u16::from(note_date.space_below)),
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Factor {
+    numerator: u32,
+    denominator: u32,
+}
+
+impl Factor {
+    const ONE: Self = Self {
+        numerator: 1,
+        denominator: 1,
+    };
+}
+
+fn scaled(pixels: u16, settings: TypeSettings, by: Factor) -> u16 {
+    rounded(
+        u64::from(pixels) * u64::from(settings.text_size) * u64::from(by.numerator),
+        u64::from(BASE_TEXT_SIZE) * u64::from(by.denominator),
+    )
+}
+
+fn share_of_a_line(share: u32, settings: TypeSettings, line_height: Factor) -> u16 {
+    let line = u64::from(BASE.body.paragraph.line_height)
+        * u64::from(settings.text_size)
+        * u64::from(line_height.numerator);
+    rounded(
+        line * u64::from(share),
+        u64::from(BASE_TEXT_SIZE) * u64::from(line_height.denominator) * u64::from(WHOLE_SHARE),
+    )
+}
+
+fn rounded(numerator: u64, denominator: u64) -> u16 {
+    let nearest = (numerator * 2 + denominator) / (denominator * 2);
+    whole_pixels_u16(u32::try_from(nearest).unwrap_or(u32::MAX))
 }

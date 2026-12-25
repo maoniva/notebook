@@ -4,24 +4,10 @@ use geometry::whole_pixels_difference;
 use notebook_model::{BlockId, NoteId};
 
 use crate::far_places::PlaceLeftBehind;
+use crate::note_view_margins::{NoteSpacing, NoteViewMargins};
 use crate::placing::{HeldMargins, NoteContent, Placed, Placing, RunPlace};
 use crate::view_places::Anchoring;
 pub use crate::view_places::{PlacedBlock, ViewportAnchor};
-
-/// The margins of a note view and the note separator between two note views, in whole pixels.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct NoteViewMargins {
-    /// The least top margin of any note view, which a note whose blocks leave no room over the two least margins has.
-    pub top_margin: u32,
-    /// The least bottom margin of any note view, which a note whose blocks leave no room over the two least margins
-    /// has.
-    pub bottom_margin: u32,
-    /// The height of the note separator between two note views.
-    pub separator_height: u32,
-    /// The share of the room a note's blocks and the two least margins leave in the viewport, in percent, that goes
-    /// into its top margin. The rest goes into its bottom margin.
-    pub room_above_short_note_percent: u32,
-}
 
 /// One note, as the notebook view needs it before any of its blocks is laid out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -77,6 +63,7 @@ pub struct LaidOutRun {
 pub struct NotebookView {
     pub(crate) notes: Vec<NoteEntry>,
     margins: NoteViewMargins,
+    pub(crate) note_date_height: u32,
     viewport_height: u32,
     room_below_last_note: u32,
     pub(crate) run: LaidOutRun,
@@ -101,6 +88,7 @@ impl NotebookView {
         let mut view = Self {
             notes,
             margins,
+            note_date_height: 0,
             viewport_height,
             room_below_last_note: 0,
             run: LaidOutRun::default(),
@@ -172,7 +160,7 @@ impl NotebookView {
             id: note,
             block_count: 0,
             exact_height: None,
-            estimated_height: 0,
+            estimated_height: self.note_date_height,
         };
         self.notes.insert(index.min(self.notes.len()), entry);
         self.place_again(Anchoring::KeepWhatIsOnScreen);
@@ -184,6 +172,14 @@ impl NotebookView {
         self.viewport_height = viewport_height;
         self.held_margins.clear();
         self.place_again(Anchoring::KeepWhatIsOnScreen);
+    }
+
+    /// Changes how much of its margins every note view keeps, keeping the viewport anchor as far as the notebook
+    /// view's ends allow, and gives up every held margin. No note height changes.
+    pub fn set_note_spacing(&mut self, spacing: NoteSpacing) {
+        self.margins.spacing = spacing;
+        self.held_margins.clear();
+        self.place_again(Anchoring::MoveToAnchor);
     }
 
     /// Keeps `room` pixels at the end of the notebook view, below the last note, for a control there. The room is
@@ -268,11 +264,17 @@ impl NotebookView {
         self.placed.notebook_height
     }
 
-    /// How far the bottom of the last note view is from the top of the notebook view: the notebook height less any
-    /// room the notebook view goes on by below it.
+    /// The top of a place `height` pixels tall at the end of the last note view, or right below that note's blocks
+    /// when its bottom margin is shorter than the place, or `None` when there is no note. A place that tall fits in
+    /// the notebook view once [`Self::set_room_below_last_note`] keeps as much room.
     #[must_use]
-    pub const fn last_note_view_bottom(&self) -> u64 {
-        self.placed.last_note_view_bottom
+    pub fn top_of_place_below_last_note(&self, height: u32) -> Option<u64> {
+        let last = self.placed.note_contents.last()?;
+        let at_the_end = self
+            .placed
+            .last_note_view_bottom
+            .saturating_sub(u64::from(height));
+        Some(at_the_end.max(last.bottom()))
     }
 
     /// The notes, in notebook order, with every exact note height known so far.
@@ -294,6 +296,18 @@ impl NotebookView {
                     self.placed.separator_tops[before] + separator_height
                 }),
         )
+    }
+
+    /// The viewport offset that goes to `note`: its note view's top, or less where its top margin is shorter than the
+    /// `covered_top` pixels at the top of the viewport, so that its note date, or its first block when no note date
+    /// shows, lies just below them. `None` when the view holds no such note.
+    #[must_use]
+    pub fn viewport_offset_at_note(&self, note: NoteId, covered_top: u32) -> Option<u64> {
+        let content = self.placed.note_content(note)?;
+        let clear = content
+            .note_date_top()
+            .saturating_sub(u64::from(covered_top));
+        Some(self.note_view_top(note)?.min(clear))
     }
 
     /// The top of each note separator, in notebook order.
@@ -368,6 +382,7 @@ impl NotebookView {
             run_place: self.run_place,
             held: &self.held_margins,
             margins: self.margins,
+            note_date_height: self.note_date_height,
             viewport_height: self.viewport_height,
             room_below_last_note: self.room_below_last_note,
         }

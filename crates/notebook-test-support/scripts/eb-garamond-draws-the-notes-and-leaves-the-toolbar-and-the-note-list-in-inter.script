@@ -1,0 +1,52 @@
+# EB Garamond, chosen in the settings pane, sets the notes in it with the next frame, headings, bold, italic and list
+# markers among them, each line as tall as in Inter, and italic in the fonts of its own. Its segment is as wide as its
+# words need, and the others keep the width of a segment, so that the three fit beside the label. The raised fill slides
+# from Inter to it and widens on the way. The settings pane, the note list and the toolbar stay in Inter.
+note
+  large heading "Groceries"
+  body "Milk, fresh bread and first figs" bold 6 to 11 italic 22 to 27
+  bullet "Butter"
+host linux desktop
+app area 1200 by 700
+launched at 2026-12-24 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+expect block tops 269 327 361
+press keys for appearance
+wait 400 ms
+refresh
+expect segment "Inter" in group "Font" is on
+click segment "EB Garamond" in group "Font"
+expect handled
+refresh
+expect segment "EB Garamond" in group "Font" is on
+expect library setting font "eb_garamond"
+expect block tops 269 327 361
+expect segment "Inter" at 931 124, 72 by 28
+expect segment "System" in group "Font" at 1003 124, 72 by 28
+expect segment "EB Garamond" at 1075 124, 97 by 28
+expect drawn in 880 124 300 by 28 fill paper 0 0 1200 by 700, shadow scrim 868 46 320 by 620 radius 14 drop 0 blur 10, rounded rect paper 868 46 320 by 620 radius 14, stroke row edge 868 46 320 by 620 width 1, text ink 885.23 132.81 27.69 by 10.35 "Inter Regular" opsz 14 wght 500 size 14 baseline 143, rounded rect menu highlight fill 931 124 241 by 28 radius 14, rounded rect paper 933 126 68 by 24 radius 12, text ink 954.14 133.54 26.76 by 9.61 "Inter Regular" opsz 14 wght 500 size 13 baseline 143, text ink 1016.74 133.42 44.46 by 12.29 "Inter Regular" opsz 14 wght 500 size 13 baseline 143, text ink 1082.14 133.42 82.33 by 9.75 "Inter Regular" opsz 14 wght 500 size 13 baseline 143 and no others
+wait 110 ms
+refresh
+expect drawn in 1077 126 93 by 1 fill paper 0 0 1200 by 700, shadow scrim 868 46 320 by 620 radius 14 drop 0 blur 10, rounded rect paper 868 46 320 by 620 radius 14, stroke row edge 868 46 320 by 620 width 1, rounded rect menu highlight fill 931 124 241 by 28 radius 14, rounded rect paper 1059 126 86.75 by 24 radius 12 and no others
+wait 110 ms
+refresh
+expect drawn in 1077 126 93 by 1 fill paper 0 0 1200 by 700, shadow scrim 868 46 320 by 620 radius 14 drop 0 blur 10, rounded rect paper 868 46 320 by 620 radius 14, stroke row edge 868 46 320 by 620 width 1, rounded rect menu highlight fill 931 124 241 by 28 radius 14, rounded rect paper 1077 126 93 by 24 radius 12 and no others
+
+press key escape
+wait 400 ms
+refresh
+click at 520 311
+click at 520 311
+refresh
+wait 400 ms
+refresh
+expect drawn in 8 82 234 by 52 fill paper 0 0 1200 by 700, fill paper 0 0 250 by 700, filled path marked row fill 8 82 234 by 52, text ink 18.77 95.23 58.97 by 9.92 "Inter Regular" opsz 14 wght 500 size 13 baseline 105, text secondary ink 18.54 114 25.02 by 8.14 "Inter Regular" size 11 baseline 122 and no others
+expect drawn in 328 287 300 by 100 fill paper 0 0 1200 by 700, fill selection 328 287 100.78 by 34, text ink 329.17 295.76 97.97 by 17.63 "EB Garamond Regular" wght 650 size 26 baseline 313, text ink 328.32 334.01 34.31 by 14.48 "EB Garamond Regular" size 17 baseline 346, text ink 367.25 334 34.12 by 12.26 "EB Garamond Regular" wght 700 size 17 baseline 346, text ink 406.18 334.01 63.9 by 12.31 "EB Garamond Regular" size 17 baseline 346, text ink 470.22 334.01 29.24 by 16.92 "EB Garamond Italic" size 17 baseline 346, text ink 502.64 334 20.74 by 16.93 "EB Garamond Regular" size 17 baseline 346, text ink 342.85 371.69 4.39 by 4.39 "EB Garamond Regular" size 17 baseline 380, text ink 356.32 368.83 41.51 by 11.49 "EB Garamond Regular" size 17 baseline 380 and no others
+expect drawn in 320 249 120 by 24 fill paper 0 0 1200 by 700, shadow row shadow 215 243 326 by 36 radius 18 drop 6 blur 16, rounded rect row fill 215 243 326 by 36 radius 18, stroke row edge 215 243 326 by 36 width 1, text ink 331.23 255.81 7.14 by 10.19 "Inter Regular" opsz 14 wght 750 size 14 baseline 266, text ink 361.59 255.81 2.99 by 10.19 "Inter Italic" opsz 14 wght 500 size 14 baseline 266, text ink 387.23 255.81 7.96 by 10.35 "Inter Regular" opsz 14 wght 500 size 14 baseline 266, fill ink 386 268 10.36 by 1, text ink 414.79 255.68 7.4 by 10.5 "Inter Regular" opsz 14 wght 500 size 14 baseline 266, fill ink 414 261 9.04 by 1, fill divider 437 253 1 by 16 and no others
+expect frame like eb-garamond-in-the-notes-alone
+wait 1000 ms
+refresh

@@ -1,0 +1,90 @@
+# In Tokyo, nine hours east of UTC, a note made at 2 PM UTC was made at 11 PM, and one made at 4 PM UTC at 1 AM the
+# next day, which is today there while UTC is a day behind. The note list, the info sidebar, Note Actions' Created and
+# Edited, and the calendar, which opens at the day a note with no written day was made, with today on, all read the day
+# and hour in Tokyo.
+note
+  body "Hour 1"
+note
+  body "Hour 2"
+note
+  body "Hour 3"
+note
+  body "Hour 4"
+note
+  body "Hour 5"
+note
+  body "Hour 6"
+note
+  body "Hour 7"
+note
+  body "Hour 8"
+note
+  body "Hour 9"
+note
+  body "Hour 10"
+note
+  body "Hour 11"
+note
+  body "Hour 12"
+note
+  body "Hour 13"
+note
+  body "Hour 14"
+note
+  body "Evening"
+note
+  body "Hour 16"
+note
+  body "Morning"
+host linux desktop
+app area 1200 by 1300
+launched at 2026-01-01 18:00:00
+time zone Asia/Tokyo
+sidebars at first launch of the app
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect list row "Evening" reads "Jan 1"
+expect list row "Morning" reads "1:00 AM"
+
+click list row "Evening"
+refresh
+expect button "Created" in group "Note Dates" reads "Jan 1, 11:00 PM"
+expect button "Edited" in group "Note Dates" reads "Jan 1, 11:00 PM"
+move pointer to menu button "Note Actions" in group "Note Dates"
+click menu button "Note Actions" in group "Note Dates"
+refresh
+expect menu item "Created" reads "Jan 1, 2026 at 11:00 PM"
+expect menu item "Edited" reads "Jan 1, 2026 at 11:00 PM"
+click menu item "Set Written Date"
+refresh
+expect calendar "Written Date" reads "January 2026"
+expect day "1 January 2026" is marked, focused
+expect day "2 January 2026" is on
+press key escape
+refresh
+wait 300 ms
+refresh
+
+click list row "Morning"
+refresh
+expect button "Created" in group "Note Dates" reads "Jan 2, 1:00 AM"
+expect button "Edited" in group "Note Dates" reads "Jan 2, 1:00 AM"
+move pointer to menu button "Note Actions" in group "Note Dates"
+click menu button "Note Actions" in group "Note Dates"
+refresh
+expect menu item "Created" reads "Jan 2, 2026 at 1:00 AM"
+expect menu item "Edited" reads "Jan 2, 2026 at 1:00 AM"
+click menu item "Set Written Date"
+refresh
+expect calendar "Written Date" reads "January 2026"
+expect day "2 January 2026" is on, marked, focused
+press key escape
+refresh
+wait 300 ms
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

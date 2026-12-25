@@ -1,7 +1,7 @@
 use notebook_editor::{
     Action, Ask, CaretMovement, InterfaceModel, NamedAction, OpenSidebars, ToolbarShowing,
 };
-use notebook_model::{Formats, Selection};
+use notebook_model::{Formats, TextSelection};
 
 use super::{FixedNotebook, apply, at, caret, model_with};
 
@@ -16,8 +16,8 @@ fn toolbar_after(model: &mut InterfaceModel, action: &Action) -> ToolbarShowing 
     model.toolbar()
 }
 
-fn word() -> Selection {
-    Selection {
+fn word() -> TextSelection {
+    TextSelection {
         anchor: at(1, "ab cd", 3),
         head: at(1, "ab cd", 5),
     }
@@ -38,7 +38,7 @@ fn a_key_that_moves_the_caret_hides_the_toolbar() {
 
 #[test]
 fn a_key_that_moves_the_caret_hides_the_toolbar_even_where_it_cannot_move() {
-    let mut model = model_with(Selection::caret(at(1, "ab cd", 0)));
+    let mut model = model_with(TextSelection::caret(at(1, "ab cd", 0)));
 
     let showing = toolbar_after(
         &mut model,
@@ -99,7 +99,7 @@ fn showing_the_edit_menu_hides_the_toolbar_and_asks_for_the_menu() {
 #[test]
 fn cancel_hides_the_toolbar_and_keeps_the_selection() {
     let mut notebook = FixedNotebook::of(&[(1, "abc")]);
-    let selection = Selection {
+    let selection = TextSelection {
         anchor: at(1, "abc", 0),
         head: at(1, "abc", 2),
     };
@@ -112,7 +112,7 @@ fn cancel_hides_the_toolbar_and_keeps_the_selection() {
 
     assert_eq!(cancelled.map(|applied| applied.taken), Ok(true));
     assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
-    assert_eq!(model.selection(), Some(selection));
+    assert_eq!(model.text_selection(), Some(selection));
 }
 
 #[test]

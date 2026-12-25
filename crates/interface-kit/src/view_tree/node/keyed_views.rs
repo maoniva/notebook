@@ -7,7 +7,7 @@ use crate::view_tree::node::rows::check_row_key;
 use crate::view_tree::node::{Layouts, Mounting, Node};
 
 impl<A: Clone + 'static> Node<A> {
-    pub(super) fn update_keyed_views(&mut self, layouts: &mut Layouts, mounting: Mounting) {
+    pub(super) fn update_keyed_views(&mut self, layouts: &mut Layouts, mounting: &Mounting) {
         let Some(keyed) = &self.keyed else {
             return;
         };

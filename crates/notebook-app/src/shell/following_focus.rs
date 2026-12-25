@@ -25,7 +25,7 @@ impl NotebookShell {
     }
 
     pub(super) fn applies_off_the_notebook_view(&self, action: NamedAction) -> bool {
-        if self.search_field_has_focus() || self.dialog_shows() {
+        if self.search_field_has_focus() || self.dialog_or_settings_pane_shows() {
             action.applies_wherever_the_focus_is()
         } else {
             action.applies_while_another_control_has_the_focus()

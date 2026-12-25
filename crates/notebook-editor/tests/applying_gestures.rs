@@ -3,14 +3,14 @@ use notebook_editor::{
     Action, Applied, Ask, ContentChange, InterfaceModel, NamedAction, TextInputChange,
     ToolbarShowing,
 };
-use notebook_model::{Formats, Indent, Kind, Selection, TextPosition};
+use notebook_model::{Formats, Indent, Kind, TextPosition, TextSelection};
 
 use crate::interface_model::{
     FixedNotebook, apply, at, block_id, caret, described, model_with, typed_formats,
 };
 
-const fn from_to(anchor: TextPosition, head: TextPosition) -> Selection {
-    Selection { anchor, head }
+const fn from_to(anchor: TextPosition, head: TextPosition) -> TextSelection {
+    TextSelection { anchor, head }
 }
 
 fn put_kinds(changes: &[ContentChange]) -> Vec<Vec<Kind>> {
@@ -42,7 +42,7 @@ fn a_press_over_characters_sets_the_selection_ends_the_undo_step_and_shows_no_to
 
     let applied = model.apply(
         Action::Press {
-            selection: from_to(at(1, "ab cd", 3), at(1, "ab cd", 5)),
+            selection: from_to(at(1, "ab cd", 3), at(1, "ab cd", 5)).into(),
             button: PointerButton::Primary,
         },
         &mut notebook,
@@ -53,11 +53,12 @@ fn a_press_over_characters_sets_the_selection_ends_the_undo_step_and_shows_no_to
         Ok(Applied {
             taken: true,
             changes: vec![ContentChange::EndUndoStep],
+            setting_changes: Vec::new(),
             asks: vec![Ask::TellTextInput(TextInputChange::Selection)],
         })
     );
     assert_eq!(
-        model.selection(),
+        model.text_selection(),
         Some(from_to(at(1, "ab cd", 3), at(1, "ab cd", 5)))
     );
     assert_eq!(
@@ -67,7 +68,10 @@ fn a_press_over_characters_sets_the_selection_ends_the_undo_step_and_shows_no_to
     assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
 }
 
-fn model_with_toolbar_shown(selection: Selection, notebook: &mut FixedNotebook) -> InterfaceModel {
+fn model_with_toolbar_shown(
+    selection: TextSelection,
+    notebook: &mut FixedNotebook,
+) -> InterfaceModel {
     let mut model = model_with(selection);
     model
         .apply(Action::ShowToolbar, notebook)
@@ -83,13 +87,13 @@ fn a_press_that_leaves_a_caret_hides_the_toolbar() {
 
     let _ = model.apply(
         Action::Press {
-            selection: caret(1, "ab cd", 4),
+            selection: caret(1, "ab cd", 4).into(),
             button: PointerButton::Primary,
         },
         &mut notebook,
     );
 
-    assert_eq!(model.selection(), Some(caret(1, "ab cd", 4)));
+    assert_eq!(model.text_selection(), Some(caret(1, "ab cd", 4)));
     assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
 }
 
@@ -101,7 +105,7 @@ fn a_press_with_shift_that_grows_the_selection_keeps_a_shown_toolbar() {
 
     let _ = model.apply(
         Action::Press {
-            selection: from_to(at(1, "ab cd", 0), at(1, "ab cd", 4)),
+            selection: from_to(at(1, "ab cd", 0), at(1, "ab cd", 4)).into(),
             button: PointerButton::Primary,
         },
         &mut notebook,
@@ -117,7 +121,7 @@ fn a_right_click_press_puts_the_caret_there_and_shows_the_toolbar() {
 
     let applied = model.apply(
         Action::Press {
-            selection: caret(1, "ab cd", 4),
+            selection: caret(1, "ab cd", 4).into(),
             button: PointerButton::Secondary,
         },
         &mut notebook,
@@ -128,10 +132,11 @@ fn a_right_click_press_puts_the_caret_there_and_shows_the_toolbar() {
         Ok(Applied {
             taken: true,
             changes: vec![ContentChange::EndUndoStep],
+            setting_changes: Vec::new(),
             asks: vec![Ask::TellTextInput(TextInputChange::Selection)],
         })
     );
-    assert_eq!(model.selection(), Some(caret(1, "ab cd", 4)));
+    assert_eq!(model.text_selection(), Some(caret(1, "ab cd", 4)));
     assert_eq!(model.toolbar(), ToolbarShowing::Shown);
 }
 
@@ -169,7 +174,7 @@ fn a_drag_moves_the_selection_ends_the_undo_step_and_asks_nothing() {
     let mut model = model_with(caret(1, "ab cd", 0));
 
     let applied = model.apply(
-        Action::DragSelection(from_to(at(1, "ab cd", 0), at(1, "ab cd", 4))),
+        Action::DragSelection(from_to(at(1, "ab cd", 0), at(1, "ab cd", 4)).into()),
         &mut notebook,
     );
 
@@ -178,11 +183,12 @@ fn a_drag_moves_the_selection_ends_the_undo_step_and_asks_nothing() {
         Ok(Applied {
             taken: true,
             changes: vec![ContentChange::EndUndoStep],
+            setting_changes: Vec::new(),
             ..Applied::default()
         })
     );
     assert_eq!(
-        model.selection(),
+        model.text_selection(),
         Some(from_to(at(1, "ab cd", 0), at(1, "ab cd", 4)))
     );
 }
@@ -214,7 +220,7 @@ fn a_checkbox_click_checks_its_item_as_the_key_does_and_keeps_the_selection() {
         click.asks,
         [Ask::TellTextInput(TextInputChange::TextAndSelection)]
     );
-    assert_eq!(clicked.selection(), Some(caret(2, "cd", 1)));
+    assert_eq!(clicked.text_selection(), Some(caret(2, "cd", 1)));
 }
 
 #[test]
@@ -282,6 +288,7 @@ fn a_list_item_dropped_where_it_started_only_ends_the_undo_step_and_is_not_taken
         Ok(Applied {
             taken: false,
             changes: vec![ContentChange::EndUndoStep],
+            setting_changes: Vec::new(),
             asks: Vec::new(),
         })
     );

@@ -13,7 +13,7 @@ use taffy::{NodeId, TaffyTree};
 use crate::animation::AnimatedState;
 use crate::describing::moved_from_place;
 use crate::view_tree::keyed::KeyedParts;
-use crate::view_tree::layer::{GroupNumbers, child_path};
+use crate::view_tree::layer::{MovingGroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, FrameValues, Leaf};
 use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::style::Style;
@@ -43,7 +43,12 @@ mod pressing;
 mod reach;
 mod row_gestures;
 mod rows;
+mod scroller_pull;
+mod scrolling_to_focus;
+pub use scroller_pull::ScrollerPull;
+pub use scrolling_to_focus::ScrollOutcome;
 mod scrolling;
+pub use scrolling::{NodeScroller, reaches_every_scroll_view};
 mod still_looks;
 mod views_followers;
 mod views_held;
@@ -55,20 +60,20 @@ use layering::{NodeLayering, draw_view};
 use laying_out::with_glide;
 pub use laying_out::{HostStateSeen, ParentPlace, compute_layout};
 use overlays::NodeOverlay;
+pub use overlays::OverlayWithFocus;
 use reach::NodeReach;
 pub use rows::NodeList;
 use rows::NodeRows;
-use scrolling::NodeScroller;
 use views_held::ViewsHeld;
 
 pub type Layouts = TaffyTree<Size>;
 
 /// What a view set up after the app started is given when the kit mounts it: the frame's values, the time, and the host's state.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Mounting {
     pub frame: FrameValues,
     pub time: HostTime,
-    pub host_state: Option<HostState>,
+    pub host_state: Option<Rc<HostState>>,
 }
 
 /// The kit's side of one mounted view, kept between frames.
@@ -121,6 +126,7 @@ pub struct Node<A> {
     layout_children: Vec<NodeId>,
     rect: Rect,
     drawn_place: Point,
+    drawn_rect_kept_in: Option<Reactive<Rect>>,
     visit_timing: VisitTiming,
     kept_branch: Option<Box<KeptBranch>>,
     _scope_owners: Vec<ScopeOwner>,
@@ -143,7 +149,7 @@ struct NodeValues {
     shown_focus_ring: Reactive<Option<ShownFocusRing>>,
     measured: Option<Derived<Size>>,
     drawing: Derived<DisplayList>,
-    group_numbers: Option<Derived<GroupNumbers>>,
+    group_numbers: Option<Derived<MovingGroupNumbers>>,
     styled: Option<Derived<Style>>,
 }
 
@@ -157,7 +163,7 @@ struct ValuesOf<'view, A> {
     shown_while_row_hovered: bool,
     takes_press: bool,
     style_from: Option<Box<dyn Fn() -> Style>>,
-    group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
+    group_numbers: Option<Box<dyn Fn() -> MovingGroupNumbers>>,
 }
 
 impl<'view, A> ValuesOf<'view, A> {
@@ -310,6 +316,7 @@ impl<A: Clone + 'static> Node<A> {
             layout_children: Vec::new(),
             rect: Rect::default(),
             drawn_place: Point::default(),
+            drawn_rect_kept_in: view.drawn_rect_kept_in,
             visit_timing: view.visit_timing,
             kept_branch: keeps_branch.then(KeptBranch::boxed),
             _scope_owners: view.scope_owners,
@@ -397,6 +404,10 @@ impl<A: Clone + 'static> Node<A> {
                 .iter()
                 .filter_map(NodeOverlay::mounted)
                 .all(Self::is_still)
+    }
+
+    const fn drawn_rect(&self) -> Rect {
+        Rect::new(self.drawn_place, self.rect.size)
     }
 
     /// Whether a value this view or one under it lays out, draws or shows from has changed after the stamp `stamp`.

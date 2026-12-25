@@ -1,36 +1,34 @@
 use geometry::{Scale, Size};
-use host_contract::HostState;
-use host_test_apps::ControlsPage;
+use host_contract::{HostState, TimeZoneOffsets};
 use notebook_model::Time;
 
-use std::path::PathBuf;
-
-use crate::generated_library::library_made_once_for_the_run;
-use crate::recipe::Recipe;
 use crate::script::Failure;
 use crate::script::block_lines::{BlockLine, read_block_line};
 use crate::script::launch_time::utc_time;
 use crate::script::run::CountingStart;
-use crate::script::window_steps::app_area_size;
 use crate::script::words::{Values, Word, match_phrase};
 use crate::script::written_library::{
     DEFAULT_NOTEBOOK_NAME, WrittenBlock, WrittenNote, WrittenNoteDates, WrittenNotebooks,
 };
 
+mod device_places;
+mod devices;
 mod hosts;
+mod launch_conditions;
+mod library;
+mod settings;
 mod steps_ahead;
+pub(in crate::script) mod system_font_stand_in;
 
+use device_places::{DevicePlace, check_device_places};
+use devices::read_devices;
 pub use hosts::HostKind;
 use hosts::read_hosts;
-
-/// Where a script's library comes from.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum SceneLibrary {
-    Generated(Recipe),
-    Written(WrittenNotebooks),
-    Empty,
-    Controls(ControlsPage),
-}
+use launch_conditions::LaunchCondition;
+pub use library::SceneLibrary;
+use library::{named_or_written_library, read_library, read_page};
+pub use settings::{SettingLine, StoredBySettingLine, read_device_before_colon};
+use settings::{check_setting_lines, is_setting_line_on_a_device};
 
 /// Everything a script sets before its first step.
 #[derive(Clone, Debug, PartialEq)]
@@ -43,12 +41,15 @@ pub struct Scene {
     pub default_text_size: DefaultTextSize,
     pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
     pub sidebars_at_first_launch: SidebarsAtFirstLaunch,
+    pub system_font: SystemFont,
     pub first_step_line: usize,
     /// The devices of a script of several devices, by name, each its own app on one server; none for a script of one.
     pub devices: Vec<String>,
     /// Whether the devices start apart: each with the scene's library and a key store of its own, syncing nothing
     /// before its app launches, until `library keys reach every device`.
     pub devices_apart: bool,
+    /// The host and the app area of each device that has its own.
+    pub device_places: Vec<DevicePlace>,
     /// The script's first step that only the test host can take, in the script's words.
     pub test_host_step: Option<String>,
     /// Whether the app of a script of one device syncs through an engine the script plays, which sends what its
@@ -56,11 +57,15 @@ pub struct Scene {
     pub sync_engine_scripted: bool,
     /// Whether the host's preferences ask for less motion.
     pub reduced_motion: bool,
+    /// The time zone the host's preferences give, UTC unless the scene names another.
+    pub time_zone: TimeZoneOffsets,
     /// Whether every host runs the script, or only the test host, as the scene line `test host only` says.
     pub where_it_runs: WhereItRuns,
     /// Where a script of `instruction-counts` starts counting: at the launch, as the scene line
     /// `instructions counted from launch` says, or at its step `count instructions from here`, if it has either.
     pub counting_start: CountingStart,
+    /// What the scene stores of the settings before launch, in the order of its lines.
+    pub settings: Vec<SettingLine>,
 }
 
 /// Which hosts run a script.
@@ -74,29 +79,32 @@ pub enum WhereItRuns {
 
 impl Scene {
     /// The state `host` reports at the start of the script: its app area at the scene's size and scale, and its
-    /// preferences with less motion when the scene asks for it.
-    pub const fn host_state(&self, host: HostKind) -> HostState {
+    /// preferences with less motion when the scene asks for it and in the scene's time zone.
+    pub fn host_state(&self, host: HostKind) -> HostState {
         let mut state = host.state(self.app_area);
         state.area.scale = self.scale;
         state.preferences.reduce_motion = self.reduced_motion;
+        state.preferences.time_zone = self.time_zone.clone();
         state
-    }
-
-    /// The file of the scene's generated library that the run made once for every script, when the scene names a
-    /// recipe and the run made each once.
-    pub fn library_made_once_for_the_run(&self) -> Option<PathBuf> {
-        match &self.library {
-            SceneLibrary::Generated(recipe) => library_made_once_for_the_run(recipe),
-            _ => None,
-        }
     }
 }
 
 /// Which sidebars open at a first launch, when the library file holds none the device kept.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SidebarsAtFirstLaunch {
+    #[default]
     Closed,
     TheApps,
+}
+
+/// The platform's own font, as the host names it to the app.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SystemFont {
+    /// The host names none, as on Linux.
+    #[default]
+    None,
+    /// Copies of EB Garamond's files in the script's own folder stand in for it.
+    StandIn,
 }
 
 /// How many blocks read from storage the app lays out in one frame.
@@ -124,16 +132,13 @@ enum SceneWord {
     Notebook,
     Note,
     Host,
-    AppArea,
-    LaunchedAt,
-    DefaultTextSize,
-    BlocksLaidOutInAFrame,
-    SidebarsAtFirstLaunch,
+    Launch(LaunchCondition),
     Devices,
     ScriptedSyncEngine,
     ReducedMotion,
     TestHostOnly,
     InstructionsCountedFromLaunch,
+    Setting,
 }
 
 const SCENE_LINES: &[(&str, SceneWord)] = &[
@@ -142,27 +147,44 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
     ("notebook", SceneWord::Notebook),
     ("note", SceneWord::Note),
     ("host", SceneWord::Host),
-    ("app area", SceneWord::AppArea),
-    ("launched at", SceneWord::LaunchedAt),
-    ("default text size", SceneWord::DefaultTextSize),
+    ("app area", SceneWord::Launch(LaunchCondition::AppArea)),
+    (
+        "launched at",
+        SceneWord::Launch(LaunchCondition::LaunchedAt),
+    ),
+    (
+        "default text size",
+        SceneWord::Launch(LaunchCondition::DefaultTextSize),
+    ),
     (
         "blocks laid out in a frame",
-        SceneWord::BlocksLaidOutInAFrame,
+        SceneWord::Launch(LaunchCondition::BlocksLaidOutInAFrame),
     ),
-    ("sidebars at first launch", SceneWord::SidebarsAtFirstLaunch),
+    (
+        "sidebars at first launch",
+        SceneWord::Launch(LaunchCondition::SidebarsAtFirstLaunch),
+    ),
+    (
+        "system font",
+        SceneWord::Launch(LaunchCondition::SystemFont),
+    ),
     ("devices", SceneWord::Devices),
     ("sync engine scripted", SceneWord::ScriptedSyncEngine),
     ("reduced motion", SceneWord::ReducedMotion),
+    ("time zone", SceneWord::Launch(LaunchCondition::TimeZone)),
     ("test host only", SceneWord::TestHostOnly),
     (
         "instructions counted from launch",
         SceneWord::InstructionsCountedFromLaunch,
     ),
+    ("setting", SceneWord::Setting),
 ];
 
 /// Whether `words` set the scene rather than take a step.
 pub fn is_scene_line(words: &[Word]) -> bool {
-    match_phrase(SCENE_LINES, words).is_some() || read_block_line(words).is_some()
+    match_phrase(SCENE_LINES, words).is_some()
+        || read_block_line(words).is_some()
+        || is_setting_line_on_a_device(words)
 }
 
 /// The scene as its lines are read, until the first step completes it.
@@ -177,17 +199,24 @@ pub struct SceneLines {
     default_text_size: Option<DefaultTextSize>,
     blocks_laid_out_in_a_frame: Option<BlocksLaidOutInAFrame>,
     sidebars_at_first_launch: Option<SidebarsAtFirstLaunch>,
+    system_font: Option<SystemFont>,
     devices: Option<(Vec<String>, bool)>,
+    device_places: Vec<DevicePlace>,
     scripted_sync_engine: Option<()>,
     reduced_motion: Option<()>,
+    time_zone: Option<TimeZoneOffsets>,
     test_host_only: Option<()>,
     instructions_counted_from_launch: Option<()>,
+    settings: Vec<SettingLine>,
 }
 
 impl SceneLines {
     pub fn read(&mut self, line: usize, words: &[Word]) -> Result<(), String> {
         if let Some(block_line) = read_block_line(words) {
             return self.read_block(line, block_line?);
+        }
+        if is_setting_line_on_a_device(words) {
+            return self.read_setting_on_a_device(line, words);
         }
         let (scene_word, rest) =
             match_phrase(SCENE_LINES, words).expect("a scene line spells a scene word");
@@ -209,27 +238,17 @@ impl SceneLines {
                 .notebooks
                 .push(values.word("the notebook's name")?.text.clone()),
             SceneWord::Note => self.start_note(line, read_note_dates(&mut values)?),
+            SceneWord::Host if values.next_is("of") => {
+                self.read_host_of_a_device(line, &mut values)?;
+            }
+            SceneWord::Launch(LaunchCondition::AppArea) if values.next_is("of") => {
+                self.read_app_area_of_a_device(line, &mut values)?;
+            }
             SceneWord::Host => set_once(&mut self.hosts, read_hosts(&mut values)?, "its hosts")?,
-            SceneWord::AppArea => set_once(
-                &mut self.app_area,
-                read_app_area(&mut values)?,
-                "an app area",
-            )?,
-            SceneWord::LaunchedAt => set_once(
-                &mut self.launched_at,
-                read_launch_time(&mut values)?,
-                "a launch time",
-            )?,
-            SceneWord::DefaultTextSize => set_once(
-                &mut self.default_text_size,
-                read_default_text_size(&mut values)?,
-                "a default text size",
-            )?,
-            SceneWord::BlocksLaidOutInAFrame => set_once(
-                &mut self.blocks_laid_out_in_a_frame,
-                read_blocks_laid_out_in_a_frame(&mut values)?,
-                "how many blocks are laid out in a frame",
-            )?,
+            SceneWord::Launch(condition) => {
+                self.read_launch_condition(condition, &mut values)?;
+            }
+            SceneWord::Setting => self.read_setting(line, None, &mut values)?,
             SceneWord::Devices => {
                 set_once(&mut self.devices, read_devices(&mut values)?, "its devices")?;
             }
@@ -237,11 +256,6 @@ impl SceneLines {
             | SceneWord::ReducedMotion
             | SceneWord::TestHostOnly
             | SceneWord::InstructionsCountedFromLaunch => self.set_switch(scene_word)?,
-            SceneWord::SidebarsAtFirstLaunch => set_once(
-                &mut self.sidebars_at_first_launch,
-                read_sidebars_at_first_launch(&mut values)?,
-                "the sidebars at first launch",
-            )?,
         }
         values.end()
     }
@@ -305,21 +319,19 @@ impl SceneLines {
                 message: "a note holds at least one block".to_owned(),
             });
         }
-        let library = match (self.named_library, self.notebooks.is_empty()) {
-            (Some(library), true) => library,
-            (None, false) => SceneLibrary::Written(WrittenNotebooks {
-                names: self.notebooks,
-                notes: self.notes,
-            }),
-            (None, true) => return Err(missing("library")),
-            (Some(_), false) => {
-                return Err(Failure {
-                    line,
-                    message: "the scene names a recipe and writes notes, and a script does one"
-                        .to_owned(),
-                });
-            }
+        let written = WrittenNotebooks {
+            names: self.notebooks,
+            notes: self.notes,
         };
+        let library = named_or_written_library(self.named_library, written)
+            .map_err(|message| Failure { line, message })?;
+        if self.devices.is_some() && matches!(library, SceneLibrary::SavedFile(_)) {
+            return Err(Failure {
+                line,
+                message: "a script of several devices does not open a saved library file"
+                    .to_owned(),
+            });
+        }
         let (app_area, scale) = self.app_area.ok_or_else(|| missing("app area"))?;
         let controls = matches!(library, SceneLibrary::Controls(_));
         let launched_at = match self.launched_at {
@@ -327,6 +339,9 @@ impl SceneLines {
             None if controls => Time::from_unix_millis(0),
             None => return Err(missing("launch time")),
         };
+        let (devices, devices_apart) = self.devices.unwrap_or_default();
+        check_device_places(&self.device_places, &devices)?;
+        check_setting_lines(&self.settings, &devices, &library)?;
         Ok(Scene {
             library,
             hosts: self.hosts.ok_or_else(|| missing("host"))?,
@@ -339,60 +354,21 @@ impl SceneLines {
             blocks_laid_out_in_a_frame: self
                 .blocks_laid_out_in_a_frame
                 .unwrap_or(BlocksLaidOutInAFrame::Every),
-            sidebars_at_first_launch: self
-                .sidebars_at_first_launch
-                .unwrap_or(SidebarsAtFirstLaunch::Closed),
+            sidebars_at_first_launch: self.sidebars_at_first_launch.unwrap_or_default(),
+            system_font: self.system_font.unwrap_or_default(),
             first_step_line: line,
-            devices_apart: self.devices.as_ref().is_some_and(|(_, apart)| *apart),
-            devices: self.devices.map(|(devices, _)| devices).unwrap_or_default(),
+            devices_apart,
+            device_places: self.device_places,
+            devices,
+            settings: self.settings,
             test_host_step: None,
             sync_engine_scripted: self.scripted_sync_engine.is_some(),
             reduced_motion: self.reduced_motion.is_some(),
-            where_it_runs: if self.test_host_only.is_some() {
-                WhereItRuns::TestHostOnly
-            } else {
-                WhereItRuns::EveryHost
-            },
+            time_zone: self.time_zone.unwrap_or_else(TimeZoneOffsets::utc),
+            where_it_runs: where_it_runs(self.test_host_only),
             counting_start: counting_start(self.instructions_counted_from_launch),
         })
     }
-}
-
-fn read_devices(values: &mut Values<'_>) -> Result<(Vec<String>, bool), String> {
-    let mut devices: Vec<String> = Vec::new();
-    let mut apart = false;
-    while !values.rest_is_empty() {
-        let name = values.word("a device's name")?.text.clone();
-        if name == "apart" && values.rest_is_empty() {
-            apart = true;
-            break;
-        }
-        if devices.contains(&name) {
-            return Err(format!("the device {name} is named twice"));
-        }
-        devices.push(name);
-    }
-    if (2..=4).contains(&devices.len()) {
-        Ok((devices, apart))
-    } else {
-        Err("a scene names two to four devices".to_owned())
-    }
-}
-
-fn read_library(values: &mut Values<'_>) -> Result<SceneLibrary, String> {
-    let name = values.word("the name of a recipe, or empty")?;
-    if name.text == "empty" {
-        return Ok(SceneLibrary::Empty);
-    }
-    Recipe::named(&name.text)
-        .map(SceneLibrary::Generated)
-        .ok_or_else(|| format!("there is no recipe named \"{}\"", name.text))
-}
-
-fn read_page(values: &mut Values<'_>) -> Result<ControlsPage, String> {
-    let name = values.word("the name of a page of controls, such as list")?;
-    ControlsPage::named(&name.text)
-        .ok_or_else(|| format!("there is no page of controls named \"{}\"", name.text))
 }
 
 fn read_note_dates(values: &mut Values<'_>) -> Result<WrittenNoteDates, String> {
@@ -421,55 +397,12 @@ fn read_launch_time(values: &mut Values<'_>) -> Result<Time, String> {
     utc_time(&date.text, &time.text)
 }
 
-fn read_app_area(values: &mut Values<'_>) -> Result<(Size, Scale), String> {
-    let size = app_area_size(values)?;
-    if !values.next_is("at") {
-        return Ok((size, Scale(1.0)));
+const fn where_it_runs(test_host_only: Option<()>) -> WhereItRuns {
+    if test_host_only.is_some() {
+        WhereItRuns::TestHostOnly
+    } else {
+        WhereItRuns::EveryHost
     }
-    values.exactly("at")?;
-    values.exactly("scale")?;
-    let scale: f32 = values.number("a scale, in device pixels to a pixel")?;
-    if scale.is_nan() || scale <= 0.0 {
-        return Err(format!("a scale is above 0, and {scale} is not"));
-    }
-    Ok((size, Scale(scale)))
-}
-
-fn read_default_text_size(values: &mut Values<'_>) -> Result<DefaultTextSize, String> {
-    if values.next_is("of") {
-        values.exactly("of")?;
-        values.exactly("the")?;
-        values.exactly("app")?;
-        return Ok(DefaultTextSize::TheApps);
-    }
-    Ok(DefaultTextSize::Pixels(
-        values.number("a whole number of pixels, or \"of the app\"")?,
-    ))
-}
-
-fn read_blocks_laid_out_in_a_frame(
-    values: &mut Values<'_>,
-) -> Result<BlocksLaidOutInAFrame, String> {
-    if values.next_is("of") {
-        values.exactly("of")?;
-        values.exactly("the")?;
-        values.exactly("app")?;
-        return Ok(BlocksLaidOutInAFrame::TheApps);
-    }
-    Ok(BlocksLaidOutInAFrame::Blocks(
-        values.number("a whole number of blocks, or \"of the app\"")?,
-    ))
-}
-
-fn read_sidebars_at_first_launch(values: &mut Values<'_>) -> Result<SidebarsAtFirstLaunch, String> {
-    if values.next_is("closed") {
-        values.exactly("closed")?;
-        return Ok(SidebarsAtFirstLaunch::Closed);
-    }
-    values.exactly("of")?;
-    values.exactly("the")?;
-    values.exactly("app")?;
-    Ok(SidebarsAtFirstLaunch::TheApps)
 }
 
 const fn counting_start(counted_from_launch: Option<()>) -> CountingStart {

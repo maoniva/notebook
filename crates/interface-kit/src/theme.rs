@@ -2,9 +2,12 @@ use drawing::Colour;
 use host_contract::{Appearance, HostState, PointerKind};
 use text_layout::{ParagraphStyle, TextColours};
 
+mod bar_motions;
 mod control_sizes;
 
-use crate::{BarMotion, CoastTimes, Easing, FadeTimes, GrowTimes, Spring, SpringTimes};
+use bar_motions::{FINGER_BAR_MOTION, MOUSE_BAR_MOTION};
+
+use crate::{BarMotion, CoastTimes, Easing, FadeTimes, SpringTimes};
 
 /// The design values controls are laid out and drawn with: their sizes, corners and colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -43,6 +46,9 @@ pub struct Theme {
     pub segment_track: Colour,
     /// The raised fill of the segment that is on.
     pub segment_on_fill: Colour,
+    /// The fill of a slider's bar from its leading side to its value: the ink mixed into the paper further than the
+    /// segment track the rest of the bar is filled with, so that words read over both.
+    pub slider_fill: Colour,
     /// The ring around a focused control.
     pub focus_ring: Colour,
     /// A label's glyphs and lines, and a picture's.
@@ -81,7 +87,7 @@ pub struct Theme {
     pub text_selection: Colour,
     /// What dims the app area behind a dialog.
     pub scrim: Colour,
-    /// A dialog's shadow where it is deepest.
+    /// A dialog's shadow, and a floating panel's, where it is deepest.
     pub panel_shadow: Colour,
 }
 
@@ -143,7 +149,7 @@ pub struct ControlSizes {
     /// draws no window buttons over the area.
     pub sidebar_button_inset: u16,
     /// The room between the window's own buttons and the button that opens the left sidebar, where the platform
-    /// draws its buttons over the area.
+    /// draws its buttons over the area, and between the right sidebar's button and a floating panel below it.
     pub sidebar_button_gap: u16,
     /// The width and height of the picture on the button that opens a sidebar.
     pub sidebar_button_picture_size: u16,
@@ -249,11 +255,11 @@ pub struct ControlSizes {
     pub dialog_width: u16,
     /// The least room between a dialog's panel and the sides of the room it is centred in.
     pub dialog_side_room: u16,
-    /// The radius of the corners of a dialog's panel.
+    /// The radius of the corners of a dialog's panel and of a floating panel.
     pub dialog_corner_radius: u16,
     /// The room between a dialog's edge and what it holds.
     pub dialog_padding: u16,
-    /// How far a dialog's shadow is blurred, as the deviation of a Gaussian blur.
+    /// How far a dialog's shadow, and a floating panel's, is blurred, as the deviation of a Gaussian blur.
     pub dialog_shadow_blur_deviation: u16,
     /// The room between a dialog's title and its message.
     pub dialog_title_gap: u16,
@@ -297,31 +303,43 @@ pub struct ControlSizes {
     pub calendar_weekday: ParagraphStyle,
     /// The type of a calendar's days.
     pub calendar_day: ParagraphStyle,
+    /// The height of a row of a form, or of the line that holds its label when its view goes below it.
+    pub form_row_height: u16,
+    /// The room at each side of a form's rows and of its groups' titles, and above a group's title.
+    pub form_side_room: u16,
+    /// The least room between a form row's label and its view, and between the label and the view below it.
+    pub form_label_gap: u16,
+    /// The room between a form group's title and its first row.
+    pub form_title_gap: u16,
+    /// The height of a choice, and of its track.
+    pub choice_height: u16,
+    /// The width of each segment of a choice, but where its words need more.
+    pub choice_segment_width: u16,
+    /// The least room on each side of a choice's words in their segment: longer words make that segment wider.
+    pub choice_segment_least_side_room: u16,
+    /// The height of a slider's bar.
+    pub slider_height: u16,
+    /// The radius of the continuous corners of a slider's bar.
+    pub slider_corner_radius: u16,
+    /// The room between a slider's ends and its words.
+    pub slider_side_room: u16,
+    /// The least room between a slider's label, cut where it is longer, and its value.
+    pub slider_words_gap: u16,
+    /// How near its default a slider dragged under this pointer is caught at it.
+    pub slider_catch_distance: u16,
+    /// How wide a panel is, where the room is no narrower.
+    pub panel_width: u16,
+    /// The least room between a floating panel and the sides, the bottom and an on-screen keyboard.
+    pub panel_edge_room: u16,
+    /// The height of the header of a panel that is a sheet, which holds its title and Done.
+    pub panel_header_height: u16,
+    /// The room between the end of a sheet's header and Done, whose word has the room of a worded control beside it.
+    pub panel_header_side_room: u16,
 }
 
 const fn with_alpha(colour: Colour, alpha: u8) -> Colour {
     Colour { alpha, ..colour }
 }
-
-const MOUSE_BAR_MOTION: BarMotion = BarMotion::Fade(FadeTimes {
-    in_millis: 0,
-    out_millis: 240,
-    out_easing: Easing::CubicOut,
-});
-
-const FINGER_BAR_MOTION: BarMotion = BarMotion::Grow(GrowTimes {
-    grow: Spring {
-        response_millis: 192,
-        damping_percent: 85,
-        settle_millis: 266,
-    },
-    shrink: Spring {
-        response_millis: 228,
-        damping_percent: 85,
-        settle_millis: 315,
-    },
-    smallest_percent: 20,
-});
 
 const LIGHT_INK: Colour = Colour::opaque(55, 52, 44);
 const DARK_INK: Colour = Colour::opaque(224, 224, 224);
@@ -356,6 +374,7 @@ impl Theme {
         divider: with_alpha(LIGHT_INK, 38),
         segment_track: Colour::opaque(241, 240, 237),
         segment_on_fill: Colour::opaque(255, 254, 252),
+        slider_fill: Colour::opaque(211, 209, 205),
         focus_ring: Colour::opaque(135, 133, 127),
         ink: LIGHT_INK,
         disabled_ink: Colour::opaque(185, 183, 179),
@@ -416,6 +435,7 @@ impl Theme {
         divider: with_alpha(DARK_INK, 38),
         segment_track: Colour::opaque(43, 41, 38),
         segment_on_fill: Colour::opaque(74, 72, 68),
+        slider_fill: Colour::opaque(79, 77, 73),
         focus_ring: Colour::opaque(153, 151, 143),
         ink: DARK_INK,
         disabled_ink: Colour::opaque(101, 99, 94),

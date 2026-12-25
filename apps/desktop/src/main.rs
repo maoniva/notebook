@@ -23,7 +23,7 @@ use std::time::Instant;
 use geometry::Size;
 use host::window::{
     FirstUse, FirstUseArrangement, WindowOptions, cache_folder, check_key_store, data_folder,
-    emoji_font, run,
+    emoji_font, run, system_font_files,
 };
 use notebook_app::{APP_IDENTIFIER, KeyStoreServices, ProgramApp, ProgramPlaces};
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
@@ -71,6 +71,7 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
             data_folder: data_folder.as_deref(),
             starter_library: None,
             emoji_font: emoji_font().as_ref(),
+            system_font_files: system_font_files().as_ref(),
         },
         program_started,
     )?

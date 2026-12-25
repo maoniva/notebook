@@ -30,6 +30,7 @@ impl Dialog {
             rect: placed.panel,
             states: ControlStates::NONE.with(ControlState::Modal),
             place_in_set: None,
+            steps: None,
             problem: None,
         });
         if let Some((message_layout, at)) = placed.message.as_ref() {
@@ -71,6 +72,7 @@ impl Dialog {
                 rect: placed_button.rect,
                 states,
                 place_in_set: None,
+                steps: None,
                 problem: None,
             });
         }
@@ -96,6 +98,7 @@ impl Dialog {
             ),
             states: ControlStates::NONE,
             place_in_set: None,
+            steps: None,
             problem: None,
         }
     }

@@ -1,0 +1,207 @@
+# A remote change is taken in after every reply storage still owes, so more of a list can load with it. The last item loaded
+# before is then followed by another, which changes the space below it, but only as the note's height counted it already:
+# the note grows by the item the change added and by nothing else, also when the app is launched again.
+# B is first launched with an app area 6000 high, so that all of the note is laid out and its exact height is saved: the
+# note is only partly loaded after that, and its height is the saved one and not an estimate.
+devices A B
+note
+  numbered "Item 1"
+  numbered "Item 2"
+  numbered "Item 3"
+  numbered "Item 4"
+  numbered "Item 5"
+  numbered "Item 6"
+  numbered "Item 7"
+  numbered "Item 8"
+  numbered "Item 9"
+  numbered "Item 10"
+  numbered "Item 11"
+  numbered "Item 12"
+  numbered "Item 13"
+  numbered "Item 14"
+  numbered "Item 15"
+  numbered "Item 16"
+  numbered "Item 17"
+  numbered "Item 18"
+  numbered "Item 19"
+  numbered "Item 20"
+  numbered "Item 21"
+  numbered "Item 22"
+  numbered "Item 23"
+  numbered "Item 24"
+  numbered "Item 25"
+  numbered "Item 26"
+  numbered "Item 27"
+  numbered "Item 28"
+  numbered "Item 29"
+  numbered "Item 30"
+  numbered "Item 31"
+  numbered "Item 32"
+  numbered "Item 33"
+  numbered "Item 34"
+  numbered "Item 35"
+  numbered "Item 36"
+  numbered "Item 37"
+  numbered "Item 38"
+  numbered "Item 39"
+  numbered "Item 40"
+  numbered "Item 41"
+  numbered "Item 42"
+  numbered "Item 43"
+  numbered "Item 44"
+  numbered "Item 45"
+  numbered "Item 46"
+  numbered "Item 47"
+  numbered "Item 48"
+  numbered "Item 49"
+  numbered "Item 50"
+  numbered "Item 51"
+  numbered "Item 52"
+  numbered "Item 53"
+  numbered "Item 54"
+  numbered "Item 55"
+  numbered "Item 56"
+  numbered "Item 57"
+  numbered "Item 58"
+  numbered "Item 59"
+  numbered "Item 60"
+  numbered "Item 61"
+  numbered "Item 62"
+  numbered "Item 63"
+  numbered "Item 64"
+  numbered "Item 65"
+  numbered "Item 66"
+  numbered "Item 67"
+  numbered "Item 68"
+  numbered "Item 69"
+  numbered "Item 70"
+  numbered "Item 71"
+  numbered "Item 72"
+  numbered "Item 73"
+  numbered "Item 74"
+  numbered "Item 75"
+  numbered "Item 76"
+  numbered "Item 77"
+  numbered "Item 78"
+  numbered "Item 79"
+  numbered "Item 80"
+  numbered "Item 81"
+  numbered "Item 82"
+  numbered "Item 83"
+  numbered "Item 84"
+  numbered "Item 85"
+  numbered "Item 86"
+  numbered "Item 87"
+  numbered "Item 88"
+  numbered "Item 89"
+  numbered "Item 90"
+  numbered "Item 91"
+  numbered "Item 92"
+  numbered "Item 93"
+  numbered "Item 94"
+  numbered "Item 95"
+  numbered "Item 96"
+  numbered "Item 97"
+  numbered "Item 98"
+  numbered "Item 99"
+  numbered "Item 100"
+  numbered "Item 101"
+  numbered "Item 102"
+  numbered "Item 103"
+  numbered "Item 104"
+  numbered "Item 105"
+  numbered "Item 106"
+  numbered "Item 107"
+  numbered "Item 108"
+  numbered "Item 109"
+  numbered "Item 110"
+  numbered "Item 111"
+  numbered "Item 112"
+  numbered "Item 113"
+  numbered "Item 114"
+  numbered "Item 115"
+  numbered "Item 116"
+  numbered "Item 117"
+  numbered "Item 118"
+  numbered "Item 119"
+  numbered "Item 120"
+  numbered "Item 121"
+  numbered "Item 122"
+  numbered "Item 123"
+  numbered "Item 124"
+  numbered "Item 125"
+  numbered "Item 126"
+  numbered "Item 127"
+  numbered "Item 128"
+  numbered "Item 129"
+  numbered "Item 130"
+  numbered "Item 131"
+  numbered "Item 132"
+  numbered "Item 133"
+  numbered "Item 134"
+  numbered "Item 135"
+  numbered "Item 136"
+  numbered "Item 137"
+  numbered "Item 138"
+  numbered "Item 139"
+  numbered "Item 140"
+  numbered "Item 141"
+  numbered "Item 142"
+  numbered "Item 143"
+  numbered "Item 144"
+  numbered "Item 145"
+  numbered "Item 146"
+  numbered "Item 147"
+  numbered "Item 148"
+  numbered "Item 149"
+  numbered "Item 150"
+host linux desktop
+app area 700 by 6000
+launched at 2026-12-24 09:00:00
+on A: setting list_item_spacing 0
+on A: setting block_spacing 10000
+on B: setting list_item_spacing 0
+on B: setting block_spacing 10000
+
+on A: refresh
+on B: refresh
+on A: wait 1000 ms
+on B: wait 1000 ms
+sync all
+on A: refresh
+on B: refresh
+on B: wait 1000 ms
+on B: refresh
+on B: close window
+on B: expect window closes
+on B: launch again
+on B: refresh
+on B: app area 700 by 400
+on B: refresh
+on B: scroll 9000 pixels up
+on B: refresh
+on B: wait 1000 ms
+on B: refresh
+on B: storage holds replies back
+on B: scroll 1300 pixels down
+on B: refresh
+on B: expect notebook height 4326
+
+on A: click at 200 1200
+on A: press keys for move to line end
+on A: press keys for split block
+on A: refresh
+on A: wait 1000 ms
+sync A
+sync B
+on B: expect notebook height 4352
+on B: storage answers at once
+on B: refresh
+on B: wait 1000 ms
+on B: refresh
+on B: expect notebook height 4352
+on B: close window
+on B: expect window closes
+on B: launch again
+on B: refresh
+on B: expect notebook height 4352

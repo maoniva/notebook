@@ -1,0 +1,25 @@
+# A tap leaves a slider as it is. A second tap soon after it puts the slider at its default and sends that one change,
+# settled; one later than a double tap allows does nothing.
+controls form
+host ios
+app area 240 by 700
+
+refresh
+finger down at 60 612
+finger up at 60 612
+force frame
+expect slider "Amount" reads "60%"
+expect no actions applied
+wait 600 ms
+finger down at 60 612
+finger up at 60 612
+force frame
+expect slider "Amount" reads "60%"
+expect no actions applied
+
+wait 200 ms
+finger down at 66 614
+finger up at 66 614
+force frame
+expect slider "Amount" reads "40%"
+expect actions applied "app: AmountSet(SliderChange { value: 40, settled: true })"

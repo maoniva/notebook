@@ -19,9 +19,12 @@
 //! group offset: a finger pans between them, they settle on one, and their [`PanesPlace`] shows the one asked for. A [`list`] shows rows of one
 //! height in a column that scrolls, sets up only the rows in view, marks one and reveals a row over an [`Eased`] scroll. A [`HeaderButtonDrawing`] is
 //! a button with a picture and no bar, as a sidebar's header holds, as a view draws it. A [`calendar`] shows a month to choose a day from,
-//! with Cancel and Set beside the control it opened from. Every size, colour and timing comes from its [`Theme`], whose
-//! [`ControlSizes`] depend on the pointer. Each control says what it is and what it is called, as a
-//! [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a screen reader could read.
+//! with Cancel and Set beside the control it opened from. A
+//! [`panel`] floats at the top right of the app area, over the views it leaves in sight, or with a finger rises as a
+//! sheet over all of it below what the platform covers at the top, and scrolls what its user lays on it. Every size,
+//! colour and timing comes from its [`Theme`], whose [`ControlSizes`] depend on the pointer. Each control says what it
+//! is and what it is called, as a [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a
+//! screen reader could read.
 
 mod animation;
 mod bar_button_content;
@@ -34,26 +37,34 @@ mod bar_views;
 mod calendar;
 mod calendar_panel;
 mod centring;
+mod choice;
 mod continuous_corner;
 mod describing;
 mod dialog;
 mod eased;
 mod easing;
 mod fade;
+mod form;
 mod header_button;
 mod keyboard_focus;
 mod kit_scroller;
 mod menu;
+mod menu_row;
 mod nearest_control;
 mod one_line;
 mod outline;
+mod panel;
 mod panes;
 mod picture;
 mod plus;
+mod room;
+mod second_press;
 mod side_panels;
+mod slider;
 mod spring_value;
 mod text_field;
 mod theme;
+mod themed_words;
 mod view_tree;
 
 pub use animation::{
@@ -68,10 +79,11 @@ pub use bar_segments::{BarSegment, bar_segmented_control};
 pub use bar_views::{BarScroll, bar, bar_button, bar_divider, scrolled_bar};
 pub use calendar::{CalendarContent, CalendarDay, CalendarWords, Weekday};
 pub use calendar_panel::{CalendarEvents, CalendarShown, calendar};
+pub use choice::{ChoiceSegment, choice};
 pub use continuous_corner::continuous_corner_path;
 pub use describing::{
     CONTROL_STATES, ControlDescription, ControlDescriptions, ControlId, ControlState,
-    ControlStates, DescribedControls, DescribesControls, PlaceInSet, Role,
+    ControlStates, DescribedControls, DescribesControls, PlaceInSet, Role, ValueSteps,
 };
 pub use dialog::{
     DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent, DialogEvents, dialog,
@@ -80,32 +92,43 @@ pub use dialog::{
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
+pub use form::{
+    FormWordsKind, form, form_button, form_group, form_lines, form_row, form_row_across, form_words,
+};
 pub use header_button::{HeaderButtonDrawing, HeaderButtonLook, ShownHeaderButton};
 pub use keyboard_focus::{FocusCause, opens_menu, presses_button};
 pub use kit_scroller::{
     FINGER_DRAG_DISTANCE, KitScroller, KitScrollerPlace, KitScrollerResponse, is_host_scroller_move,
 };
-pub use menu::{MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuShown, menu};
+pub use menu::{
+    MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuOpenedBy, MenuShown, menu,
+};
+pub use menu_row::{MenuRowValue, menu_row};
 pub use one_line::cut_to_width;
 pub use outline::rounded_path;
+pub use panel::{PanelContent, PanelFoot, panel};
 pub use panes::{Pane, PanePlace, PanesPlace, PanesRoom, panes, panes_place};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
+pub use room::uncovered_room;
 pub use side_panels::{
     OpenSidebars, SidePanelsEdgePointer, SidePanelsMoment, SidePanelsPlace, SidePanelsRoom,
     SidePanelsSizes, SidePanelsStart, SidePanelsSwipe, SidebarButtonDrawing, SidebarPlace,
     SidebarPlaces, SidebarSide, SidebarWidthRange, SidebarWidths, side_panels, side_panels_place,
 };
+pub use slider::{SliderAmounts, SliderChange, SliderEvents, slider};
 pub use spring_value::{SpringTimes, SpringValue};
 pub use text_field::{
-    FieldEnd, TextFieldEvents, TextFieldLook, TextFieldShape, text_field, text_field_following,
+    FieldEnd, FollowedTextWithProblem, TextFieldEvents, TextFieldLook, TextFieldShape, text_field,
+    text_field_following, text_field_following_marked, text_field_marked,
 };
 pub use theme::{ControlSizes, Theme};
 pub use view_tree::{
     Alignment, Children, Direction, DrawContext, FocusRequest, FocusRequestWithRaise, FocusSeen,
     GroupNumbers, KitApp, KitParts, LayerKind, Leaf, LeafContext, LeafSharedState, Length,
-    ListLook, ListRooms, ListRow, ListRowLines, ListRowLook, ListRows, PasteControlLook, Placing,
-    Property, RowAction, RowActionShows, RowGlide, RowReveal, RowSwipe, ScrollViewOptions,
-    StillViews, Store, StoreParts, Style, TextLook, View, ViewsSeen, animation, animation_with,
-    button, column, component, cut_text, draw_list_row_action, leaf, list, list_row_action_places,
-    paste_control_slot, row, scroll_view, shown_when, store, text, views_by_key, with_kit_fonts,
+    ListLook, ListRooms, ListRow, ListRowLines, ListRowLook, ListRows, OverlayOfViews,
+    PasteControlLook, Placing, Property, RowAction, RowActionShows, RowGlide, RowReveal, RowSwipe,
+    ScrollViewOptions, StillViews, Store, StoreParts, Style, TextLook, View, ViewsSeen, animation,
+    animation_with, button, column, component, cut_text, draw_list_row_action, leaf, list,
+    list_row_action_places, paste_control_slot, row, scroll_view, shown_when, store, text,
+    views_by_key, with_kit_fonts,
 };

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use crate::LibraryRows;
 use crate::script::run::{DeviceStart, DeviceSync, RunPlace, ScriptRun};
 use crate::script::scene::Scene;
-use crate::script::steps::Step;
+use crate::script::steps::{InputStep, Step};
 use crate::script::sync_steps::{ServerStep, SyncStep};
 use crate::script::{Failure, OpenScriptHost};
 use crate::sync_harness::{HARNESS_START, HarnessServer, RoundEnd};
@@ -20,10 +20,10 @@ pub(in crate::script) struct DevicesRun {
     libraries_seen: Vec<LibraryId>,
 }
 
-/// Runs `steps` on the scene's devices under the host of `place`: the first device holds the scene's library, starts
-/// a library and pushes it, and each other, whose key store holds the first one's library key, joins it and pulls
-/// it into a library file of its own, before its app launches. Devices that start apart each hold the scene's
-/// library and a key store of their own, and sync nothing before their apps launch.
+/// Runs `steps` on the scene's devices, each under its own host or else the one of `place`: the first device holds the
+/// scene's library, starts a library and pushes it, and each other, whose key store holds the first one's library key,
+/// joins it and pulls it into a library file of its own, before its app launches. Devices that start apart each hold
+/// the scene's library and a key store of their own, and sync nothing before their apps launch.
 pub fn take_steps_on_devices(
     scene: &Scene,
     place: RunPlace<'_>,
@@ -75,6 +75,7 @@ impl DevicesRun {
                 shared_keys.another_device()
             };
             let device = DeviceStart {
+                name,
                 sync: DeviceSync {
                     seed: u8::try_from(index + 1).unwrap_or(u8::MAX),
                     key_store: Some(key_store),
@@ -85,12 +86,20 @@ impl DevicesRun {
                 holds_the_library_first: index == 0,
                 apart: scene.devices_apart,
             };
-            let run = ScriptRun::start_device(scene, place, open_host, Some(device))?.ok_or_else(
-                || Failure {
-                    line,
-                    message: "a script of several devices runs only on the test host".to_owned(),
-                },
-            )?;
+            let own_place = RunPlace {
+                host: scene.host_of_device(name, place.host),
+                ..place
+            };
+            let run = ScriptRun::start_device(
+                &scene.of_device(name),
+                own_place,
+                open_host,
+                Some(device),
+            )?
+            .ok_or_else(|| Failure {
+                line,
+                message: "a script of several devices runs only on the test host".to_owned(),
+            })?;
             devices.push((name.clone(), run));
         }
         let mut run = Self {
@@ -179,6 +188,7 @@ impl DevicesRun {
                     .map_err(|message| format!("on {device}: {message}"))
             }
             Step::Sync(SyncStep::Sync { device: None, .. }) => self.sync_all(),
+            Step::Input(InputStep::TimeZone(_)) => self.take_on_every_device(line, text, step),
             Step::Sync(SyncStep::Server(server_step)) => self.take_server_step(*server_step),
             Step::Sync(SyncStep::KeysReachEveryDevice) => self.share_library_keys(),
             Step::Sync(SyncStep::ExpectEveryDeviceOnTheOldestLibrary) => {
@@ -207,6 +217,14 @@ impl DevicesRun {
                     .to_owned(),
             ),
         }
+    }
+
+    fn take_on_every_device(&mut self, line: usize, text: &str, step: &Step) -> Result<(), String> {
+        for (name, run) in &mut self.devices {
+            run.take(line, text, step)
+                .map_err(|message| format!("on {name}: {message}"))?;
+        }
+        Ok(())
     }
 
     fn take_memory_server_step(&mut self, step: &SyncStep) -> Result<(), String> {

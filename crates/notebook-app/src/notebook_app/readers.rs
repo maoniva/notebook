@@ -1,7 +1,8 @@
 use geometry::{Point, Rect};
 use host_contract::InputSelection;
 use notebook_editor::{ChromeRegion, InterfaceModel, OpenSidebars};
-use notebook_model::{BlockId, Selection};
+use notebook_model::{BlockId, Selection, SettingValue};
+use notebook_settings::Setting;
 use notebook_store::NoteSummary;
 use notebook_sync_contract::{SyncEngine, SyncStatus};
 use notebook_view::{PlacedBlock, ViewportAnchor};
@@ -89,7 +90,7 @@ impl NotebookApp {
     }
 
     /// The interface model: the selection, the typing format, composing text, whether the toolbar shows, the
-    /// dragged list item, the text size and window focus.
+    /// dragged list item, window focus and the rest of what `GLOSSARY.md` lists for it.
     ///
     /// The model is drawn but not shown whole, so this is how a test sees that drawing leaves it as it was.
     #[must_use]
@@ -160,7 +161,8 @@ impl NotebookApp {
     }
 
     /// The height of the notebook view, or `None` until it is open: every note view and note separator, and the
-    /// room kept below the last note for an on-screen keyboard. The new note control adds nothing to it.
+    /// room kept below the last note for an on-screen keyboard. Where that note's bottom margin is
+    /// shorter than the new note control's place, the room holds the control too.
     ///
     /// A host sees the frames but not the geometry of the notebook view, so this is how a script sees what room is
     /// kept.
@@ -302,7 +304,8 @@ impl NotebookApp {
     }
 
     /// Every font the app draws text with, for a host to draw a glyph run of each in a frame it draws before the
-    /// first, so that the graphics card's pipelines for text are ready by then.
+    /// first, so that the graphics card's pipelines for text are ready by then. EB Garamond and the
+    /// system's own font are among them only once a paragraph was laid out in them.
     #[must_use]
     pub fn font_data(&self) -> Vec<::drawing::FontData> {
         self.shell().font_data()
@@ -316,6 +319,14 @@ impl NotebookApp {
     #[must_use]
     pub fn with_emoji_font(self, emoji_font: &host_contract::EmojiFont) -> Self {
         self.changed(|shell| shell.with_emoji_font(emoji_font))
+    }
+
+    /// The same app, setting text in the system's own font from `files`, which a program finds through its host. They
+    /// are opened when a paragraph is first set in it. Without them, and when they cannot be read, such text is set in
+    /// Inter.
+    #[must_use]
+    pub fn with_system_font_files(self, files: &host_contract::SystemFontFiles) -> Self {
+        self.changed(|shell| shell.with_system_font_files(files))
     }
 
     /// The app, keeping a record of the actions applied for each frame from its first, for [`Self::actions_applied`].
@@ -333,7 +344,7 @@ impl NotebookApp {
         self.kit.actions_applied()
     }
 
-    /// The text size blocks are laid out in, in whole pixels.
+    /// The text size blocks are laid out in, in whole pixels: the one in effect in the current notebook.
     ///
     /// A frame shows text as glyphs, so this is how a script sees which size the person chose.
     #[must_use]
@@ -341,15 +352,31 @@ impl NotebookApp {
         self.shell().text_size()
     }
 
-    /// The same app, opening at the text size of the steps nearest `default_text_size` when the library holds none
-    /// and going back to it with the key for the default text size, in place of the size the platform sets body
-    /// text at (`Preferences::body_text_size`).
+    /// The value of a setting in effect in the current notebook, or `None` until the settings are read at launch.
+    ///
+    /// Most settings show only in how a frame is laid out and drawn, so this is how a script names the value itself.
+    #[must_use]
+    pub fn setting_in_effect(&self, setting: &Setting) -> Option<SettingValue> {
+        self.shell().settings_in_effect()?.value(setting)
+    }
+
+    /// The library's own value of a setting, or `None` where it holds none.
+    ///
+    /// A notebook's own value hides the library's from what is drawn, so this is how a script sees both.
+    #[must_use]
+    pub fn library_setting(&self, setting: &Setting) -> Option<SettingValue> {
+        self.shell().library_setting(setting)
+    }
+
+    /// The same app, reading `body_text_size` as the platform's size of body text, which a library and a notebook
+    /// with no text size of their own lay out at and the key for the default text size goes back to, in place of the
+    /// one the host reports (`Preferences::body_text_size`).
     ///
     /// A script is written at the text size its literals were worked out at, so this is how it keeps them whatever
     /// the platform's size.
     #[must_use]
-    pub fn with_default_text_size(self, default_text_size: u16) -> Self {
-        self.changed(|shell| shell.with_default_text_size(default_text_size))
+    pub fn with_default_text_size(self, body_text_size: u16) -> Self {
+        self.changed(|shell| shell.with_default_text_size(body_text_size))
     }
 
     /// How much of the viewport's height the last frame drew as paper where blocks belong that were not laid out

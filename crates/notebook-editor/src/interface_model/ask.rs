@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use host_contract::ClipboardContent;
-use notebook_model::{BlockId, Fragment, NoteId, Selection, TextOffset, TextPosition};
+use notebook_model::{BlockId, Fragment, NoteId, TextOffset, TextPosition, TextSelection};
 
 use crate::actions::NotebookEnd;
 
@@ -12,14 +12,15 @@ pub enum Ask {
     Reveal(TextPosition),
     /// Jump the viewport to the start or the end of the notebook.
     JumpToNotebookEnd(NotebookEnd),
-    /// Jump the viewport so that the note's view starts at its top.
+    /// Jump the viewport so that the note's view starts at its top, or so that the note's first line lies just below
+    /// what the platform covers there, where that is more than the note's top margin.
     JumpToNoteView(NoteId),
     /// Write the content to the clipboard, and for a cut, delete `cut` once it is written.
     WriteClipboard {
         /// What to write.
         content: ClipboardContent,
         /// The selection a cut deletes.
-        cut: Option<Selection>,
+        cut: Option<TextSelection>,
     },
     /// Read the clipboard, to paste what it holds in this style.
     ReadClipboard(PasteStyle),

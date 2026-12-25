@@ -856,6 +856,7 @@ dependencies = [
 name = "host-apple"
 version = "0.0.0"
 dependencies = [
+ "block2",
  "drawing",
  "drawing-skia",
  "geometry",
@@ -1447,6 +1448,8 @@ dependencies = [
  "notebook-library",
  "notebook-model",
  "notebook-notes-sidebar",
+ "notebook-settings",
+ "notebook-settings-pane",
  "notebook-store",
  "notebook-sync-contract",
  "notebook-test-support",
@@ -1498,6 +1501,7 @@ dependencies = [
  "host-contract",
  "notebook-editing",
  "notebook-model",
+ "notebook-settings",
  "notebook-view",
  "text-layout",
 ]
@@ -1573,6 +1577,7 @@ version = "0.0.0"
 dependencies = [
  "notebook-editing",
  "notebook-model",
+ "notebook-settings",
  "notebook-store",
 ]
 
@@ -1635,6 +1640,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "notebook-settings"
+version = "0.0.0"
+dependencies = [
+ "notebook-model",
+]
+
+[[package]]
+name = "notebook-settings-pane"
+version = "0.0.0"
+dependencies = [
+ "host-contract",
+ "interface-kit",
+ "notebook-model",
+ "notebook-settings",
+ "reactive-values",
+]
+
+[[package]]
 name = "notebook-store"
 version = "0.0.0"
 dependencies = [
@@ -1658,6 +1681,7 @@ dependencies = [
  "host-test",
  "notebook-merge",
  "notebook-model",
+ "notebook-settings",
  "notebook-store",
  "notebook-store-sqlite",
  "notebook-sync-contract",
@@ -1702,6 +1726,7 @@ dependencies = [
  "drawing-skia",
  "geometry",
  "host-contract",
+ "host-shared",
  "host-test",
  "host-test-apps",
  "interface-kit",
@@ -1711,6 +1736,7 @@ dependencies = [
  "notebook-editor",
  "notebook-library",
  "notebook-model",
+ "notebook-settings",
  "notebook-store",
  "notebook-store-sqlite",
  "notebook-sync",

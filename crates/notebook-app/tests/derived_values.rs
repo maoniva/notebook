@@ -14,6 +14,7 @@ use crate::support::{
     open_small_library_with,
 };
 
+const LAYOUT_SETTINGS: &str = "layout settings";
 const NOTE_ROWS: &str = "note rows";
 const NOTE_LIST_LOOK: &str = "note list look";
 const NOTES_SIDEBAR_LOOK: &str = "notes sidebar look";
@@ -192,7 +193,7 @@ fn what_is_drawn_beside_the_notebook_view_runs_only_when_a_source_changes_counte
             "info sidebar button drawn",
         ],
         |host| {
-            let mut wider_and_dark = host.state();
+            let mut wider_and_dark = host.state().clone();
             wider_and_dark.area.size.width += 40.0;
             wider_and_dark.preferences.appearance = Appearance::Dark;
             host.set_state(wider_and_dark);
@@ -226,7 +227,7 @@ fn what_is_drawn_on_the_strip_runs_only_when_a_source_changes_counted_by_the_app
             "strip list fades",
         ],
         |host| {
-            let mut covered = host.state();
+            let mut covered = host.state().clone();
             covered.area.covered.top = 47.0;
             covered.area.covered.bottom = 34.0;
             host.set_state(covered);
@@ -272,7 +273,7 @@ fn the_toolbar_s_width_and_paste_control_run_only_while_it_shows_and_a_source_ch
     }
     let with_no_source_changed = runs(&host);
 
-    let mut wider_and_dark = host.state();
+    let mut wider_and_dark = host.state().clone();
     wider_and_dark.area.size.width += 40.0;
     wider_and_dark.preferences.appearance = Appearance::Dark;
     host.set_state(wider_and_dark);
@@ -305,4 +306,27 @@ fn answer_the_clipboard(host: &mut TestHost<NotebookApp>) {
     for id in host.unanswered_services().to_vec() {
         host.answer_service(id, ServiceResult::ClipboardChecked(true));
     }
+}
+
+#[test]
+fn the_layout_settings_run_again_only_when_a_setting_in_effect_changes_counted_by_the_app_as_no_frame_shows_it()
+ {
+    let (mut host, _library_folder) = open_with_the_notes_sidebar();
+    let control = Modifiers::NONE.with(ModifierKey::Control);
+    let runs_at_the_start = host.app().derived_value_runs(LAYOUT_SETTINGS);
+
+    type_key(&mut host, "n", Modifiers::NONE);
+    type_key(&mut host, "0", control);
+    let runs_after_keys_that_change_no_setting = host.app().derived_value_runs(LAYOUT_SETTINGS);
+    type_key(&mut host, "=", control);
+
+    assert_eq!(
+        (
+            runs_at_the_start,
+            runs_after_keys_that_change_no_setting,
+            host.app().derived_value_runs(LAYOUT_SETTINGS),
+            host.app().text_size()
+        ),
+        (Some(1), Some(1), Some(2), 18)
+    );
 }

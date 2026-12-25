@@ -9,17 +9,20 @@ use notebook_editor::{
     NoteBlockCount, NotebookEnd, ReadFirst, StepPatch, TextInputChange, ToolbarShowing,
 };
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, ListNumbering, NoteId, Selection, Time};
+use notebook_model::{BlockId, ListNumbering, NoteId, TextSelection, Time};
+use notebook_settings::Settings;
 use notebook_store::NotePart;
 use notebook_view::ViewportAnchor;
 
 use super::NotebookShell;
+use super::note_dates::NoteDateWording;
 use crate::new_ids::NewIds;
 
 struct AppNotebook<'a> {
     library: &'a OpenLibrary,
     layouts: &'a HashMap<BlockId, BlockLayout>,
     text_left: Option<f32>,
+    note_date_wording: Option<NoteDateWording<'a>>,
     notes: OnceCell<Vec<NoteBlockCount>>,
     reads_made: &'a [ReadFirst],
     new_ids: &'a mut NewIds,
@@ -69,6 +72,16 @@ impl LoadedNotebook for AppNotebook<'_> {
 
     fn reads_made(&self) -> &[ReadFirst] {
         self.reads_made
+    }
+
+    fn settings(&self) -> Option<&Settings> {
+        self.library.settings()
+    }
+
+    fn note_date_words(&self, note: NoteId) -> Option<String> {
+        let notes = &self.library.notebook()?.notes;
+        let summary = notes.iter().find(|summary| summary.id == note)?;
+        self.note_date_wording?.words(summary)
     }
 
     fn new_block_id(&mut self) -> BlockId {
@@ -134,7 +147,8 @@ impl NotebookShell {
         time: HostTime,
     ) -> EventOutcome {
         let before = Watched {
-            place_to_keep: matches!(action.named(), Some(NamedAction::ChangeTextSize(_)))
+            place_to_keep: action
+                .may_change_settings()
                 .then(|| self.place_to_keep())
                 .flatten(),
             action,
@@ -158,12 +172,14 @@ impl NotebookShell {
     ) -> Result<Applied, ReadFirst> {
         let text_left = self
             .host_state
+            .as_ref()
             .map(|state| geometry::pixels_from_whole(self.picture(state).text_left));
         let made_at = self.wall_time(self.last_event_time);
         let mut notebook = AppNotebook {
             library: &self.library,
             layouts: &self.layouts,
             text_left,
+            note_date_wording: NoteDateWording::of(&self.sidebars, &self.settings),
             notes: OnceCell::new(),
             reads_made,
             new_ids: &mut self.new_ids,
@@ -209,7 +225,7 @@ impl NotebookShell {
         }
     }
 
-    fn read_rest_of_notes(&mut self, selection: Selection) {
+    fn read_rest_of_notes(&mut self, selection: TextSelection) {
         self.wait_for_storage();
         let notes: Vec<NoteId> = [selection.anchor.block, selection.head.block]
             .iter()
@@ -280,6 +296,10 @@ impl NotebookShell {
         for change in applied.changes {
             self.make_change(change, before, time);
         }
+        if self.model.settings_pane_open() && !before.model.settings_pane_open() {
+            self.show_first_part_in_appearance_preview();
+        }
+        self.change_settings(applied.setting_changes, before.place_to_keep, time);
         self.follow_composition(before.model.composition(), &put);
         self.follow_model(before, time);
         if before.action.comes_from_text_input() {
@@ -319,10 +339,10 @@ impl NotebookShell {
             ContentChange::EndUndoStep => self.library.end_undo_step(),
             ContentChange::JoinLatestUndoSteps => self.library.join_latest_undo_steps(),
             ContentChange::Undo => {
-                self.undo_or_redo(UndoOrRedo::Undo, before.model.selection(), time);
+                self.undo_or_redo(UndoOrRedo::Undo, before.model.text_selection(), time);
             }
             ContentChange::Redo => {
-                self.undo_or_redo(UndoOrRedo::Redo, before.model.selection(), time);
+                self.undo_or_redo(UndoOrRedo::Redo, before.model.text_selection(), time);
             }
             ContentChange::SetWrittenDay { note, day } => {
                 let time = self.last_event_time;
@@ -339,8 +359,8 @@ impl NotebookShell {
 
     fn follow_model(&mut self, before: &Watched, time: HostTime) {
         let action = &before.action;
-        if self.model.text_size() != before.model.text_size() {
-            self.follow_text_size(before.place_to_keep, time);
+        if self.model.selection() != before.model.selection() {
+            self.mouse_buttons_held.follow_changed_selection();
         }
         let toolbar = self.model.toolbar();
         let toolbar_before = before.model.toolbar();
@@ -383,10 +403,11 @@ impl NotebookShell {
                 self.jumped();
             }
             Ask::JumpToNoteView(note) => {
+                let covered_top = self.covered_top();
                 if let Some(view) = self.view.as_mut()
-                    && let Some(top) = view.note_view_top(note)
+                    && let Some(offset) = view.viewport_offset_at_note(note, covered_top)
                 {
-                    view.scroll_to(top);
+                    view.scroll_to(offset);
                     self.scroller_move = Some(ScrollerMove::Jump);
                 }
             }
@@ -422,7 +443,7 @@ impl NotebookShell {
         if matches!(before.action, Action::Type { .. } | Action::Compose { .. }) {
             self.keep_input_stretch_after_typing();
         }
-        let selection_moved = self.model.selection() != before.model.selection();
+        let selection_moved = self.model.text_selection() != before.model.text_selection();
         if reveals || selection_moved || matches!(before.action, Action::SelectFromPlatform(_)) {
             self.caret_blink.restart(time);
         }

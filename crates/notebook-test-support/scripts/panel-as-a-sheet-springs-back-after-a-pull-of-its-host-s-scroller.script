@@ -1,0 +1,59 @@
+# On a host that owns its scrollers, a sheet pulled down by its body and let go short of a third of its height, or as the
+# platform's scroller has gone still, stays open and springs back to its place while the scroller bounces back, which
+# moves nothing. One caught on its way back moves on from there. A drag that finds the body scrolled, or one that starts
+# upward, scrolls the body, also past its start, and leaves the sheet in its place.
+controls panel
+host ios
+app area 390 by 500
+
+covered insets 50 0 34 0
+refresh
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+wait 200 ms
+move scroller panel to -40 dragging
+wait 200 ms
+move scroller panel to -100 dragging
+refresh
+expect dialog "Panel" at 0 150, 390 by 450
+wait 200 ms
+move scroller panel to -90 decelerating
+refresh
+expect no actions applied
+expect dialog "Panel" at 0 150, 390 by 450
+wait 100 ms
+move scroller panel to -30 decelerating
+refresh
+expect nothing drawn again
+expect dialog "Panel" at 0 86, 390 by 450
+expect text "Line 3" at 16 274, 44 by 20
+move scroller panel to -40 dragging
+refresh
+expect dialog "Panel" at 0 96, 390 by 450
+wait 200 ms
+move scroller panel to 0 settled
+refresh
+expect no actions applied
+wait 2000 ms
+refresh
+expect dialog "Panel" at 0 50, 390 by 450
+
+move scroller panel to 20 dragging
+refresh
+expect text "Line 3" at 16 218, 44 by 20
+move scroller panel to -40 dragging
+refresh
+expect dialog "Panel" at 0 50, 390 by 450
+expect text "Line 3" at 16 278, 44 by 20
+move scroller panel to 0 settled
+move scroller panel to 30 dragging
+move scroller panel to 30 settled
+move scroller panel to -200 dragging
+refresh
+expect dialog "Panel" at 0 50, 390 by 450
+move scroller panel to 0 settled
+refresh
+expect no actions applied
+expect dialog "Panel" at 0 50, 390 by 450

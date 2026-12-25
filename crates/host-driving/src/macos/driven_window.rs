@@ -10,9 +10,8 @@ use host_contract::{
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
-    NSApplication, NSApplicationActivationPolicy, NSEventMask, NSEventType, NSView, NSWindow,
-    NSWindowOcclusionState,
+    NSAppearanceCustomization, NSApplication, NSApplicationActivationPolicy, NSEventMask,
+    NSEventType, NSView, NSWindow, NSWindowOcclusionState,
 };
 use objc2_foundation::{NSDate, NSDefaultRunLoopMode, NSPoint, NSRect, NSSize};
 use objc2_quartz_core::CATransaction;
@@ -22,7 +21,7 @@ use host_apple::{ScrollerHost, StartingState, ViewSize};
 use host_macos::MACOS_ABILITIES;
 use host_macos::parts::{
     HostViews, KeysToApp, WINDOW_CHROME_OPACITY_UNTIL_ASKED, draw_frame, lay_out_pass, make_window,
-    set_window_chrome_opacity, view_size_of,
+    named_appearance, set_window_chrome_opacity, view_size_of,
 };
 use host_shared::FrameLog;
 use host_shared::fallback_preferences;
@@ -190,7 +189,7 @@ impl<A: App> DrivenWindow<A> {
     }
 
     /// The state last sent to the app.
-    pub const fn state(&self) -> HostState {
+    pub const fn state(&self) -> &HostState {
         self.host.state()
     }
 
@@ -451,17 +450,6 @@ fn driven_view_size(content_view: &NSView, taking: &Taking) -> Result<ViewSize, 
         scale: f64::from(scale.0),
         ..view
     }))
-}
-
-fn named_appearance(appearance: Appearance) -> Retained<NSAppearance> {
-    // SAFETY: the two names are constant strings that AppKit defines and never frees.
-    let name = unsafe {
-        match appearance {
-            Appearance::Light => NSAppearanceNameAqua,
-            Appearance::Dark => NSAppearanceNameDarkAqua,
-        }
-    };
-    NSAppearance::appearanceNamed(name).unwrap_or_else(NSAppearance::currentDrawingAppearance)
 }
 
 fn failure(message: &str) -> DrivenWindowError {

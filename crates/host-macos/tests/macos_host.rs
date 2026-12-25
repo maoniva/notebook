@@ -30,13 +30,16 @@ const WINDOW: ViewSize = ViewSize {
     },
 };
 
-const PREFERENCES: Preferences = Preferences {
-    appearance: Appearance::Light,
-    double_click_interval: Duration::from_millis(500),
-    caret_blink_interval: Some(Duration::from_millis(500)),
-    reduce_motion: false,
-    body_text_size: 13,
-};
+fn preferences() -> Preferences {
+    Preferences {
+        appearance: Appearance::Light,
+        double_click_interval: Duration::from_millis(500),
+        caret_blink_interval: Some(Duration::from_millis(500)),
+        reduce_motion: false,
+        body_text_size: 13,
+        time_zone: host_contract::TimeZoneOffsets::utc(),
+    }
+}
 
 fn asking(
     requests: impl Fn(&HostEventKind) -> Vec<HostRequest> + 'static,
@@ -46,7 +49,7 @@ fn asking(
         StartingState {
             view: WINDOW,
             abilities: MACOS_ABILITIES,
-            preferences: PREFERENCES,
+            preferences: preferences(),
             window_focused: false,
         },
         AT_START,
@@ -92,8 +95,9 @@ fn starts_the_app_with_the_macos_state_for_the_window() {
                 covered_top: host_contract::CoveredTop::Backed,
                 secrets: host_contract::Secrets::Unavailable,
                 window_growth: host_contract::WindowGrowth::EitherSide,
+                settings_platform: "macos",
             },
-            preferences: PREFERENCES,
+            preferences: preferences(),
         })]
     );
 }
@@ -176,7 +180,7 @@ fn a_window_that_has_the_keyboard_s_focus_before_the_app_starts_tells_the_app_as
         StartingState {
             view: WINDOW,
             abilities: MACOS_ABILITIES,
-            preferences: PREFERENCES,
+            preferences: preferences(),
             window_focused: true,
         },
         AT_START,
@@ -194,17 +198,17 @@ fn new_preferences_are_sent_once_as_a_new_state() {
     let slower = Preferences {
         double_click_interval: Duration::from_millis(800),
         reduce_motion: true,
-        ..PREFERENCES
+        ..preferences()
     };
 
-    host.set_preferences(PREFERENCES, LATER);
-    host.set_preferences(slower, LATER);
-    host.set_preferences(slower, LATER);
+    host.set_preferences(preferences(), LATER);
+    host.set_preferences(slower.clone(), LATER);
+    host.set_preferences(slower.clone(), LATER);
 
     let kinds = host.app().event_kinds();
     assert_eq!(kinds.len(), 2);
     assert_eq!(host.state().preferences, slower);
-    assert_eq!(kinds[1], HostEventKind::StateChanged(host.state()));
+    assert_eq!(kinds[1], HostEventKind::StateChanged(host.state().clone()));
 }
 
 fn motion_after(steps: &[(ScrollEventPhase, ScrollEventPhase)]) -> ScrollerMotion {

@@ -1,0 +1,36 @@
+# The font weight chosen in an iPhone's settings pane, whose reach is each platform, is drawn in another iPhone's notebook
+# view after a sync, and leaves the Mac's as it was.
+devices Phone Mac Tablet
+note
+  body "Milk"
+host ios
+host of Mac macos desktop signed for the keychain
+app area 390 by 844
+app area of Mac 1200 by 800
+app area of Tablet 820 by 1180
+launched at 2026-12-24 09:00:00
+
+on Phone: refresh
+on Mac: refresh
+on Tablet: refresh
+sync all
+on Phone: refresh
+on Phone: press keys for appearance
+on Phone: wait 1000 ms
+on Phone: refresh
+on Phone: tap segment "Light" in group "Weight"
+on Phone: refresh
+on Phone: expect setting font_weight 300
+on Phone: wait 1000 ms
+on Phone: refresh
+sync Phone
+sync Mac
+sync Tablet
+on Mac: refresh
+on Tablet: refresh
+on Tablet: expect setting font_weight 300
+on Tablet: expect drawn in 100 480 600 by 60 fill paper 0 0 820 by 1180, text ink 139.49 504.23 30.85 by 12.77 "Inter Regular" opsz 14 wght 300 size 17 baseline 517
+on Mac: expect setting font_weight 400
+on Mac: expect drawn in 304 300 592 by 200 fill paper 0 0 1200 by 800, text ink 329.49 352.23 31.19 by 12.77 "Inter Regular" size 17 baseline 365
+sync all
+expect every library holds the same rows

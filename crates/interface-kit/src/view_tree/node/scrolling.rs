@@ -1,6 +1,6 @@
 use std::cell::{Cell, RefCell};
 
-use geometry::{Rect, Size};
+use geometry::{Point, Rect, Size};
 use host_contract::{
     HostEvent, HostEventKind, HostRequest, HostState, HostTime, ScrollAxis, ScrollerMotion,
     ScrollerName,
@@ -8,12 +8,15 @@ use host_contract::{
 use reactive_values::{Derived, GatheredReads, Reactive, Readable};
 
 use crate::kit_scroller::axis::AlongAxis;
-use crate::kit_scroller::{KitScroller, KitScrollerPlace};
+use crate::kit_scroller::{KitScroller, KitScrollerPlace, ScrolledRange};
 use crate::view_tree::node::Node;
+use crate::view_tree::node::NodeOverlay;
+use crate::view_tree::node::scroller_pull::{ScrollerPlaceAndMotion, ScrollerPull};
 use crate::view_tree::scrolled::ScrollerParts;
 
 /// What a scroll view's node keeps: the kit scroller that follows the host's scroller or makes its own momentum, and
-/// the offset its content layer is moved by, which it writes whenever the kit scroller moves.
+/// the offset its content layer is moved by, which it writes whenever the kit scroller moves, and what the host's moves
+/// of its scroller make of a pull it hands on.
 pub struct NodeScroller {
     kit_scroller: RefCell<KitScroller>,
     offset: Reactive<f64>,
@@ -23,6 +26,9 @@ pub struct NodeScroller {
     line_length_from: Option<Derived<f32>>,
     start_jump_count: Option<Derived<u32>>,
     start_jumps_made: Cell<Option<u32>>,
+    pull: Cell<ScrollerPull>,
+    in_sight: Cell<Rect>,
+    content_length: Cell<f64>,
 }
 
 impl NodeScroller {
@@ -41,11 +47,40 @@ impl NodeScroller {
             line_length_from: parts.line_length_from,
             start_jump_count: parts.start_jump_count,
             start_jumps_made: Cell::new(None),
+            pull: Cell::new(ScrollerPull::Scrolls),
+            in_sight: Cell::new(Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0))),
+            content_length: Cell::new(0.0),
         }
     }
 
+    /// How far its content is moved from its start: not back past it by a pull handed on.
     pub fn offset(&self) -> f64 {
-        self.kit_scroller.borrow().offset()
+        (self.pull.get()).content_offset(self.kit_scroller.borrow().offset())
+    }
+
+    /// What the last move of the host's scroller made of a pull.
+    pub const fn pull(&self) -> ScrollerPull {
+        self.pull.get()
+    }
+
+    pub fn is_at_start_of_app_scrolling(&self) -> bool {
+        self.kit_scroller.borrow().is_at_start_of_app_scrolling()
+    }
+
+    /// Goes on with the pull that just began and that no drag can take, as [`ScrollerPull::after_no_drag_took_it`]
+    /// says: the content scrolls with the scroller, or stays at its start where the scroller was caught on its way
+    /// back.
+    pub fn go_on_with_no_drag(&self) {
+        self.pull.set(self.pull.get().after_no_drag_took_it());
+        self.write_offset();
+    }
+
+    fn place_and_motion(&self) -> ScrollerPlaceAndMotion {
+        let kit_scroller = self.kit_scroller.borrow();
+        ScrollerPlaceAndMotion {
+            scroller_offset: kit_scroller.offset(),
+            motion: kit_scroller.motion(),
+        }
     }
 
     pub fn is_named(&self, name: ScrollerName) -> bool {
@@ -54,6 +89,25 @@ impl NodeScroller {
 
     pub fn region_length(&self, size: Size) -> f32 {
         self.axis.of_size(size)
+    }
+
+    pub const fn axis(&self) -> ScrollAxis {
+        self.axis
+    }
+
+    pub fn is_placed(&self) -> bool {
+        self.kit_scroller.borrow().is_placed()
+    }
+
+    /// The part of the scroll view that no clipping view around it cuts off, wherever the scroll views around it are
+    /// scrolled to.
+    pub const fn in_sight(&self) -> Rect {
+        self.in_sight.get()
+    }
+
+    pub fn scrolled_range(&self) -> ScrolledRange {
+        (self.kit_scroller.borrow())
+            .scrolled_range(self.in_sight.get().size, self.content_length.get())
     }
 
     pub fn jump_to(&self, offset: f64) {
@@ -96,15 +150,24 @@ impl NodeScroller {
     }
 
     fn write_offset(&self) {
-        let offset = self.kit_scroller.borrow().offset();
+        let offset = self.offset();
         self.offset.set(offset);
         if let Some(kept_in) = self.kept_in {
             kept_in.set(offset);
         }
     }
 
-    fn take_event(&self, event: &HostEvent) -> bool {
+    fn take_event(&self, event: &HostEvent, hands_on_a_pull: impl FnOnce() -> bool) -> bool {
+        let before_scroller_moved = matches!(event.kind, HostEventKind::ScrollerMoved { .. })
+            .then(|| self.place_and_motion());
         let response = self.kit_scroller.borrow_mut().handle_event(event);
+        if response.taken
+            && let Some(before) = before_scroller_moved
+        {
+            let pull = self.pull.get();
+            self.pull
+                .set(pull.after_move(before, self.place_and_motion(), hands_on_a_pull()));
+        }
         if response.moved {
             self.write_offset();
         }
@@ -117,10 +180,10 @@ impl NodeScroller {
         kit_scroller.drain_requests(requests);
     }
 
-    fn place(&self, region: Rect, content_size: Size) {
+    fn place(&self, region: Rect) {
         self.kit_scroller.borrow_mut().place(KitScrollerPlace {
             region,
-            content_length: f64::from(self.axis.of_size(content_size)),
+            content_length: self.content_length.get(),
             line_length: self
                 .line_length_from
                 .map_or(self.line_length, |length| length.get()),
@@ -130,13 +193,16 @@ impl NodeScroller {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    /// Offers `event` to the scroll views, the topmost first: an event about the app to every one, and input until one
-    /// takes it. Says whether one took it.
+    /// Offers `event` to the scroll views, the topmost first: an event about the app to every one, a pointer, a scroll
+    /// or a move of the host's scroller until one takes it, and any other to none. Says whether one took it.
     pub fn offer_to_scrollers(&self, event: &HostEvent) -> bool {
         if self.holds.only_plain_views {
             return false;
         }
         let reach = event_reach(event);
+        if reach == EventReach::NoScrollView {
+            return false;
+        }
         let mut taken = false;
         for child in self.children.iter().rev() {
             if child.offer_to_scrollers(event) {
@@ -147,7 +213,7 @@ impl<A: Clone + 'static> Node<A> {
             }
         }
         if let Some(scroller) = &self.scroller
-            && scroller.take_event(event)
+            && scroller.take_event(event, || self.hands_on_a_pull())
         {
             taken = true;
             let by_the_person = matches!(
@@ -177,21 +243,27 @@ impl<A: Clone + 'static> Node<A> {
         for child in &self.children {
             child.advance_scrollers(time);
         }
+        for overlay in self.overlays.iter().filter_map(NodeOverlay::mounted) {
+            overlay.advance_scrollers(time);
+        }
     }
 
     pub(super) fn place_scroller(
         &self,
         content_size: Size,
-        host_state: Option<HostState>,
+        host_state: Option<&HostState>,
         shown: Rect,
+        in_sight: Rect,
     ) {
         if let Some(scroller) = &self.scroller {
+            scroller.in_sight.set(in_sight);
+            (scroller.content_length).set(f64::from(scroller.axis.of_size(content_size)));
             if let Some(state) = host_state {
                 (scroller.kit_scroller.borrow_mut()).set_scrolling(state.abilities.scrolling);
             }
             scroller.jump_to_start_if_asked();
             match self.rect.overlap(shown) {
-                Some(region) => scroller.place(region, content_size),
+                Some(region) => scroller.place(region),
                 None => scroller.kit_scroller.borrow_mut().hide(),
             }
         }
@@ -218,13 +290,26 @@ impl<A: Clone + 'static> Node<A> {
         for child in &mut self.children {
             child.drain_scrollers(requests, wake);
         }
+        for overlay in self
+            .overlays
+            .iter_mut()
+            .filter_map(NodeOverlay::mounted_mut)
+        {
+            overlay.drain_scrollers(requests, wake);
+        }
     }
+}
+
+/// Whether `event` is offered to every scroll view, as an event about the app is, rather than until one takes it.
+pub const fn reaches_every_scroll_view(event: &HostEvent) -> bool {
+    matches!(event_reach(event), EventReach::EveryScrollView)
 }
 
 #[derive(PartialEq, Eq)]
 enum EventReach {
     EveryScrollView,
     FirstTaker,
+    NoScrollView,
 }
 
 const fn event_reach(event: &HostEvent) -> EventReach {
@@ -237,9 +322,9 @@ const fn event_reach(event: &HostEvent) -> EventReach {
         | HostEventKind::WokenByThread
         | HostEventKind::WindowPlaced(_) => EventReach::EveryScrollView,
         HostEventKind::Pointer(_)
-        | HostEventKind::Key(_)
         | HostEventKind::Scroll(_)
-        | HostEventKind::ScrollerMoved { .. }
+        | HostEventKind::ScrollerMoved { .. } => EventReach::FirstTaker,
+        HostEventKind::Key(_)
         | HostEventKind::TextCommand(_)
         | HostEventKind::EditMenuWanted { .. }
         | HostEventKind::PlatformSelectionDragStarted
@@ -248,6 +333,6 @@ const fn event_reach(event: &HostEvent) -> EventReach {
         | HostEventKind::KeyboardCaretFloatEnded
         | HostEventKind::PlatformPasteControlPressed
         | HostEventKind::ServiceReply { .. }
-        | HostEventKind::MenuBarItemChosen { .. } => EventReach::FirstTaker,
+        | HostEventKind::MenuBarItemChosen { .. } => EventReach::NoScrollView,
     }
 }

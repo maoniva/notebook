@@ -78,7 +78,7 @@ fn the_storage_thread_wakes_the_caller_once_when_asked_and_after_every_reply() {
             RequestNumber(1),
             StorageRequest::Open(library.to_path_buf()),
         ),
-        (RequestNumber(2), StorageRequest::ReadTextSize),
+        (RequestNumber(2), StorageRequest::ReadSettings),
         (RequestNumber(3), StorageRequest::Close),
     ] {
         storage

@@ -1,56 +1,26 @@
 use host_test::TestKeyStore;
 use notebook_store::{Content, ContentId, Save};
-use notebook_sync::{SyncAccess, payload, record_kind, record_name};
+use notebook_sync::payload;
 use notebook_sync_contract::SyncStatus;
 use notebook_test_support::sync_harness::{AppSide, HarnessServer, RoundEnd, library_key};
 use notebook_test_support::{ScratchFolder, make_library_file};
-use sync_protocol::{
-    Cursor, Generation, LibraryKey, PullRequest, PushRequest, PushResult, RecordKind, RecordName,
-    RecordPayload, RecordSave, Sequence, SignedIn, SyncServer, Writer,
-};
+use sync_protocol::{LibraryKey, SignedIn, SyncServer};
 
+use crate::another_device::{save_as_another_device, signed_in_with_key};
 use crate::notes::{block_id, library_of_a_note, note_block};
 use crate::opened_library::{opened, queued_records, rows_of, save};
 use crate::two_devices::{TwoDevices, engine_in_foreground, save_to};
 
 fn save_a_copy_of_a_newer_format(server: &mut dyn SyncServer, signed: SignedIn, key: &LibraryKey) {
-    let writer = Writer::parse("a-newer-device").expect("a writer");
-    let access = SyncAccess::new(signed, key, writer.clone());
-    let name = RecordName::parse(&record_name(ContentId::Block(block_id(0, 0)))).expect("a name");
-    let start = Cursor {
-        generation: Generation::SMALLEST,
-        seq: Sequence::SMALLEST,
-        floor: Sequence::SMALLEST,
-    };
-    let page = server
-        .pull(signed, &PullRequest { cursor: start })
-        .expect("the server answers a pull");
-    let version = page
-        .records
-        .iter()
-        .find(|record| record.name == name)
-        .map(|record| record.version)
-        .expect("the server holds the block");
     let mut newer = payload(&Content::Block(note_block(0, 0, "Written by a newer app")));
-    newer[0] = 3;
-    let sealed = access
-        .payload_key
-        .seal([7; 12], &newer, name.as_str().as_bytes());
-    let save = RecordSave {
-        name,
-        kind: RecordKind::parse(record_kind(ContentId::Block(block_id(0, 0)))).expect("a kind"),
-        parent: None,
-        writer,
-        expected_version: Some(version),
-        payload: RecordPayload::new(sealed).expect("a payload"),
-    };
-    let reply = server
-        .push(
-            signed,
-            &PushRequest::new(page.cursor.generation, vec![save], Vec::new()).expect("a push"),
-        )
-        .expect("the server answers a push");
-    assert!(matches!(reply.results[..], [PushResult::Saved { .. }]));
+    newer[0] = u8::MAX;
+    save_as_another_device(
+        server,
+        signed,
+        key,
+        ContentId::Block(block_id(0, 0)),
+        &newer,
+    );
 }
 
 #[test]
@@ -106,20 +76,7 @@ fn a_block_in_a_format_a_build_does_not_know_is_passed_over_and_the_rest_still_s
         "tests/pulling-a-newer-format",
         library_of_a_note(&["As first written", "Milk"]),
     );
-    let signed = {
-        let (storage, part_work) = opened(&devices.a_library);
-        let (mut engine, _app_end) = engine_in_foreground(part_work, 1);
-        engine
-            .run_round(
-                server.contract(),
-                &mut AppSide::Storage(&storage, &mut devices.a_keys),
-                RoundEnd::AtRest,
-            )
-            .expect("A syncs");
-        engine.signed_in().expect("A is signed in")
-    };
-    let key = library_key(&mut devices.a_keys, signed.library)
-        .expect("the key store holds the library's key");
+    let (signed, key) = signed_in_with_key(&devices.a_library, &mut devices.a_keys, &mut server, 1);
     save_a_copy_of_a_newer_format(server.contract(), signed, &key);
     save_to(
         &devices.a_library,

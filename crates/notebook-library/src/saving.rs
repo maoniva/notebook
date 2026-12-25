@@ -13,8 +13,10 @@ use crate::open_library::OpenNotebook;
 
 mod changes;
 mod removals;
+mod setting_rows;
 
 use changes::Changes;
+use setting_rows::SettingRows;
 
 /// How long after the last edit unsaved blocks are saved.
 pub const SAVE_DELAY: Duration = Duration::from_millis(800);
@@ -48,7 +50,7 @@ struct SentSave {
     note_heights: Vec<NoteHeight>,
     viewport_anchor: Option<ViewportAnchorToSave>,
     window_place: Option<SavedWindowPlace>,
-    text_size: Option<u32>,
+    settings: SettingRows,
     sidebars: Option<SavedSidebars>,
     choices: Option<SavedChoices>,
     sent_at: Time,
@@ -66,8 +68,9 @@ pub struct Saving {
     saved_anchor: Option<ViewportAnchorToSave>,
     window_place: Option<SavedWindowPlace>,
     saved_window_place: Option<SavedWindowPlace>,
-    saved_text_size: Option<u32>,
-    unsaved_text_size: Option<(u32, Time)>,
+    saved_settings: SettingRows,
+    unsaved_settings: SettingRows,
+    last_setting_change: Option<Time>,
     sidebars: Option<SavedSidebars>,
     saved_sidebars: Option<SavedSidebars>,
     choices: Option<SavedChoices>,
@@ -210,32 +213,19 @@ impl Saving {
         self.last_edit = Some(time);
     }
 
-    pub const fn take_in_saved_text_size(&mut self, text_size: Option<u32>) {
-        self.saved_text_size = text_size;
-    }
-
-    pub const fn note_text_size(&mut self, text_size: u32, time: Time) {
-        self.unsaved_text_size = Some((text_size, time));
-    }
-
-    pub fn text_size(&self) -> Option<u32> {
-        self.unsaved_text_size
-            .map(|(text_size, _)| text_size)
-            .or_else(|| self.sent.iter().rev().find_map(|(_, sent)| sent.text_size))
-            .or(self.saved_text_size)
-    }
-
     pub const fn last_edit(&self) -> Option<Time> {
         self.last_edit
     }
 
-    /// When the next save is due: a short delay after the last change of content or of the text size, and no
-    /// sooner than the retry of a save storage refused, whatever that save held. `None` when nothing waits.
+    /// When the next save is due: a short delay after the last change of content or of a setting, and no sooner
+    /// than the retry of a save storage refused, whatever that save held. `None` when nothing waits.
     pub fn due(&self) -> Option<Time> {
         let edit = self.last_edit.filter(|_| !self.unsaved.is_empty());
-        let text_size_change = self.unsaved_text_size.map(|(_, time)| time);
+        let setting_change = self
+            .last_setting_change
+            .filter(|_| !self.unsaved_settings.is_empty());
         let after_last_change = edit
-            .max(text_size_change)
+            .max(setting_change)
             .map(|last_change| last_change.after(SAVE_DELAY));
         after_last_change.max(self.retry_at)
     }
@@ -312,7 +302,8 @@ impl Saving {
         let viewport_anchor = view
             .and_then(|view| view.viewport_anchor)
             .filter(|anchor| !changes.blocks.is_empty() || self.saved_anchor != Some(*anchor));
-        let text_size = self.text_size_to_send();
+        let settings = std::mem::take(&mut self.unsaved_settings)
+            .without_writes_that_change_nothing_in(&self.saved_settings_once_sent_saves_land());
         let window_place = self.window_place_to_send();
         let sidebars = self
             .sidebars
@@ -323,7 +314,7 @@ impl Saving {
         if changes.is_empty()
             && note_heights.is_empty()
             && viewport_anchor.is_none()
-            && text_size.is_none()
+            && settings.is_empty()
             && window_place.is_none()
             && sidebars.is_none()
             && choices.is_none()
@@ -339,7 +330,7 @@ impl Saving {
             note_heights: note_heights.clone(),
             viewport_anchor,
             window_place,
-            text_size,
+            settings: settings.clone().into_writes(),
             sidebars,
             choices,
             ..content_to_put(&changes, notebook)
@@ -352,7 +343,7 @@ impl Saving {
                 note_heights,
                 viewport_anchor,
                 window_place,
-                text_size,
+                settings,
                 sidebars,
                 choices,
                 sent_at: now,
@@ -375,11 +366,12 @@ impl Saving {
             .collect()
     }
 
-    fn text_size_to_send(&mut self) -> Option<u32> {
-        self.unsaved_text_size
-            .take()
-            .map(|(text_size, _)| text_size)
-            .filter(|text_size| self.saved_text_size != Some(*text_size))
+    fn saved_settings_once_sent_saves_land(&self) -> SettingRows {
+        let mut rows = self.saved_settings.clone();
+        for (_, sent) in &self.sent {
+            rows.put_under(sent.settings.clone());
+        }
+        rows
     }
 
     fn window_place_to_send(&self) -> Option<SavedWindowPlace> {
@@ -417,9 +409,7 @@ impl Saving {
         if sent.window_place.is_some() {
             self.saved_window_place = sent.window_place;
         }
-        if sent.text_size.is_some() {
-            self.saved_text_size = sent.text_size;
-        }
+        self.saved_settings.put_under(sent.settings);
         if sent.sidebars.is_some() {
             self.saved_sidebars = sent.sidebars;
         }
@@ -429,9 +419,9 @@ impl Saving {
     }
 
     /// Puts the next save off until a refused save made at `now` would be tried again, for a save that cannot be
-    /// sent, while an edit or a text size is unsaved; with nothing unsaved, no save waits.
+    /// sent, while an edit or a setting's row is unsaved; with nothing unsaved, no save waits.
     pub fn put_off(&mut self, now: Time) {
-        let holds_unsaved = !self.unsaved.is_empty() || self.unsaved_text_size.is_some();
+        let holds_unsaved = !self.unsaved.is_empty() || !self.unsaved_settings.is_empty();
         self.retry_at = holds_unsaved.then(|| now.after(SAVE_RETRY_DELAY));
     }
 
@@ -445,17 +435,18 @@ impl Saving {
 
     fn keep_unsaved_again(&mut self, number: RequestNumber, sent: SentSave) {
         let mut unsaved = sent.changes;
-        let mut text_size_sent_later = false;
+        let mut unsaved_settings = sent.settings;
         for (_, newer) in self.sent.iter().filter(|(other, _)| other.0 > number.0) {
             unsaved.forget_what_is_in(&newer.changes);
-            text_size_sent_later |= newer.text_size.is_some();
+            unsaved_settings.forget_what_is_in(&newer.settings);
         }
         unsaved.put_under(std::mem::take(&mut self.unsaved));
         self.unsaved = unsaved;
-        if let Some(text_size) = sent.text_size.filter(|_| !text_size_sent_later) {
-            self.unsaved_text_size
-                .get_or_insert((text_size, sent.sent_at));
+        if self.unsaved_settings.is_empty() && !unsaved_settings.is_empty() {
+            self.last_setting_change = Some(sent.sent_at);
         }
+        unsaved_settings.put_under(std::mem::take(&mut self.unsaved_settings));
+        self.unsaved_settings = unsaved_settings;
         self.retry_at = Some(sent.sent_at.after(SAVE_RETRY_DELAY));
     }
 }

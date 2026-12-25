@@ -2,14 +2,15 @@ use std::cell::Cell;
 
 use drawing::{Colour, DisplayItem, DisplayList, Group, Layer};
 use geometry::{Point, Rect, Size, Vector};
-use host_contract::{App, Frame, HostEvent, HostEventKind, PointerPhase};
+use host_contract::{App, Frame, Haptics, HostEvent, HostEventKind, PointerPhase};
 use interface_kit::{
-    DrawContext, GroupNumbers, KitApp, KitParts, LayerKind, Leaf, Placing, Style, View, column,
-    leaf, shown_when,
+    CoastTimes, ControlId, DrawContext, Goal, GroupNumbers, KitApp, KitParts, LayerKind, Leaf,
+    Motion, Placing, Style, View, animated, animation, column, leaf, shown_when,
 };
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch};
 
 use crate::support::mouse;
+use crate::view_tree::logged_app::{self, Logged, described_button, place_of, press_key, tab};
 use crate::view_tree::{at, frame_at, never_kept, rect, sized, state};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -553,4 +554,33 @@ fn a_layer_inside_a_layer_that_grows_raises_the_outer_layer_s_content_number() {
     let after = content_numbers(&app.draw_frame(frame_at(20)));
 
     assert_eq!((before, after), (vec![8, 11, 10], vec![8, 16, 15]));
+}
+
+fn button_in_an_animation_at_rest(_: &logged_app::Values) -> View<Logged> {
+    let still = Goal {
+        place: 0.0,
+        motion: Motion::Coast(CoastTimes {
+            time_constant_millis: 300,
+        }),
+    };
+    let place = animated("place", Reactive::new("goal", still), 0.1);
+    column((
+        column(()).style(sized(10.0, 30.0)),
+        animation(
+            place,
+            |_| GroupNumbers::NONE,
+            described_button("button", "button", sized(60.0, 20.0)),
+        ),
+    ))
+}
+
+#[test]
+fn a_view_in_an_animation_at_rest_is_described_in_its_place_before_the_next_frame_is_drawn() {
+    let mut app = logged_app::started(button_in_an_animation_at_rest, Haptics::NotPlayed);
+    press_key(&mut app, 10, tab());
+
+    assert_eq!(
+        place_of(&app, ControlId::new("button", 0)),
+        rect(0.0, 30.0, 60.0, 20.0)
+    );
 }

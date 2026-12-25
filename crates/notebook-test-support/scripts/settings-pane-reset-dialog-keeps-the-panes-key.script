@@ -1,0 +1,30 @@
+# While Reset Appearance asks, the key that closes the settings pane does nothing, so the question stays until it is
+# answered. Once it is, the key closes the pane again.
+setting text_size 23
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 700 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+click button "Reset Appearance"
+wait 400 ms
+refresh
+expect dialog "Reset Appearance?" is modal
+
+press keys for appearance
+wait 400 ms
+refresh
+expect dialog "Reset Appearance?" is modal
+
+click button "Cancel"
+wait 400 ms
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+expect no dialog "Appearance"

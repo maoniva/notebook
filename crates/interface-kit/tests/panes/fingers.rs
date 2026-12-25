@@ -8,7 +8,8 @@ use host_contract::{
 };
 use interface_kit::{
     ControlSizes, DescribesControls, DrawContext, Leaf, LeafContext, Length, ListLook, ListRows,
-    Picture, Placing, Role, RowSwipe, Style, View, column, leaf, list,
+    Picture, Placing, Role, RowSwipe, SliderAmounts, SliderEvents, Style, View, column, leaf, list,
+    slider,
 };
 use reactive_values::Reactive;
 
@@ -623,4 +624,42 @@ fn a_pan_cancels_a_leaf_s_hold_of_another_finger() {
             (PointerPhase::Cancel, PointerId(2))
         ]
     );
+}
+
+fn slider_content(_: ()) -> View<Action> {
+    slider(
+        "slider",
+        "Amount",
+        Reactive::new("amount", 50_i64),
+        SliderAmounts {
+            least: 0,
+            most: 100,
+            step: 1,
+            default: 0,
+        },
+        SliderEvents {
+            words: |amount| amount.to_string(),
+            changed: |_| Action::Pressed,
+        },
+    )
+    .style(Style {
+        width: Length::Fill,
+        height: Length::Fill,
+        ..Style::COLUMN
+    })
+}
+
+fn panes_with_a_slider(values: &Values) -> View<Action> {
+    panes_with(values, slider_content)
+}
+
+#[test]
+fn a_finger_that_drags_a_slider_sideways_pans_no_panes() {
+    let mut run = started_with(panes_with_a_slider);
+    run.finger(PointerPhase::Down, 200.0, 0);
+    let first = run.finger(PointerPhase::Move, 240.0, 10);
+    let second = run.finger(PointerPhase::Move, 280.0, 20);
+    assert!(!first.pan_started() && !second.pan_started());
+    assert_eq!(run.middle_at(20), 0.0);
+    assert_eq!(run.model.borrow().presses, 2);
 }

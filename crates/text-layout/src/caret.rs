@@ -86,7 +86,7 @@ pub fn caret_stops_of_line(line: &parley::Line<'_, Highlighted>) -> Vec<CaretSto
     if stops.is_empty() {
         stops.push(CaretStop {
             text_offset: line.text_range().start,
-            x: 0.0,
+            x: line.metrics().offset,
         });
     }
     stops

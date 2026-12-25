@@ -2,8 +2,8 @@ use std::fmt;
 
 use notebook_model::{Block, NoteId, NotebookId, OrderKey};
 use notebook_store::{
-    ChangeNumber, Content, ContentId, NotebookToPut, PartTransaction, PartWork, QueuedChange,
-    RemoteChangeReceipt, StoreError, StoredContent,
+    ChangeNumber, Content, ContentId, PartTransaction, PartWork, QueuedChange, RemoteChangeReceipt,
+    StoreError, StoredContent, SyncedNotebook,
 };
 use sync_protocol::{Cursor, Generation, Version};
 
@@ -36,7 +36,7 @@ pub enum SyncPartWork {
     ReadCursor,
     /// Store the pull cursor, for a page that brought no remote change to carry it.
     WriteCursor(Cursor),
-    /// Read each record's notebook, note or block as stored, its change number and what was agreed for it; for a
+    /// Read what each record holds as stored, its change number and what was agreed for it; for a
     /// block, who holds its place in the server's copy and in this device's; and every notebook when a record is one.
     ReadForMerge(Vec<RecordToRead>),
     /// Read up to `count` rows of the change queue after `after`, oldest first, each with what was agreed for it.
@@ -53,7 +53,8 @@ pub enum SyncPartWork {
     /// Count the records this device and the server agreed on.
     CountAgreed,
     /// Point the file at a library the device joins: forget every version, keep every base, and queue every
-    /// notebook, note and block; first finding the device's untouched starter notebook, if it has one.
+    /// notebook, note and block and the library's settings; first finding the device's untouched starter notebook, if
+    /// it has one.
     JoinLibrary(JoinedLibrary),
     /// Keep the session the device signed in with.
     WriteSession(StoredSession),
@@ -84,7 +85,8 @@ pub enum SyncPartWork {
         /// The block to queue after, or `None` for the first piece.
         after: Option<ContentId>,
     },
-    /// Read up to `count` records still unconfirmed after `after`, notes first, then blocks, then notebooks.
+    /// Read up to `count` records still unconfirmed after `after`, notes first, then blocks, then
+    /// the library's settings, then notebooks.
     ReadUnconfirmed {
         /// The record to read after, or `None` for the first.
         after: Option<ContentId>,
@@ -153,7 +155,7 @@ pub struct MergeReading {
     /// Each place of a block in the server's copy or in this device's: who holds it, and the next order key.
     pub places: Vec<PlaceRead>,
     /// Every notebook, each with its change number, when a record read is a notebook; otherwise none.
-    pub notebooks: Vec<(NotebookToPut, Option<ChangeNumber>)>,
+    pub notebooks: Vec<(SyncedNotebook, Option<ChangeNumber>)>,
     /// The records a deletion meets or brings back beside the slice's own: the note of a block the server deleted
     /// or changed, the blocks of a note it deleted, and for a note deleted on this device that the server's copy
     /// brings back, its notebook and the blocks agreed for it.
@@ -183,7 +185,7 @@ pub struct PlaceRead {
 pub struct ReadRecord {
     /// The record.
     pub id: ContentId,
-    /// Its notebook, note or block as stored.
+    /// What it holds as stored.
     pub stored: StoredContent,
     /// What was agreed for it.
     pub agreed: Option<Agreed>,
@@ -342,11 +344,11 @@ fn read_for_merge(
         .iter()
         .any(|record| matches!(record.id, ContentId::Notebook(_)))
     {
-        for notebook in transaction.read_notebooks()? {
+        for synced in transaction.read_notebooks()? {
             let change_number = transaction
-                .read_content(ContentId::Notebook(notebook.id))?
+                .read_content(ContentId::Notebook(synced.notebook.id))?
                 .change_number;
-            reading.notebooks.push((notebook, change_number));
+            reading.notebooks.push((synced, change_number));
         }
     }
     reading.notes_losing_blocks = read_notes_losing_blocks(transaction, to_read, &reading.records)?;

@@ -1,0 +1,162 @@
+use std::iter::once;
+use std::ptr;
+use std::rc::Rc;
+
+use geometry::Point;
+use host_contract::{HostEvent, HostEventKind, Key, KeyEvent, NamedKey, PointerKind, PointerPhase};
+
+use crate::animation::Animated;
+use crate::describing::ControlId;
+use crate::keyboard_focus::types_text;
+use crate::theme::Theme;
+use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::leaf::Leaf;
+use crate::view_tree::node::{Node, reaches_every_scroll_view};
+use crate::view_tree::view::Drag;
+
+impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
+    pub(super) fn overlay_of_views_holds(&self, point: Point) -> bool {
+        self.open_overlays_of_views()
+            .into_iter()
+            .any(|overlay| overlay.has_view_at(point))
+    }
+
+    pub(super) fn topmost_overlay_of_views_holds(&self, point: Point) -> bool {
+        self.open_overlays_of_views()
+            .last()
+            .is_some_and(|topmost| topmost.has_view_at(point))
+    }
+
+    pub(super) fn an_overlay_of_views_keeps_key(&self, key: &KeyEvent) -> bool {
+        let none_keeps_keys = self
+            .overlays_mounted
+            .open_overlays_focused_at_start(&self.tree)
+            .is_empty();
+        if none_keeps_keys || key.key == Key::Named(NamedKey::Escape) {
+            return false;
+        }
+        let focused = self.focus.focused();
+        let typed_into_a_field = types_text(key)
+            && self
+                .open_overlays_of_views()
+                .into_iter()
+                .any(|overlay| overlay.has_text_input_while_focus_on(focused));
+        !typed_into_a_field
+    }
+
+    pub(super) fn views_at(&self, point: Point) -> &Node<A> {
+        self.overlays_mounted.views_at(&self.tree, point)
+    }
+
+    pub(super) fn open_overlays_of_views(&self) -> Vec<&Node<A>> {
+        self.overlays_mounted.open_overlays_of_views(&self.tree)
+    }
+
+    pub(super) fn focused_leaf_of_overlay_of_views(
+        &self,
+        focused: ControlId,
+    ) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        self.overlays_mounted
+            .open_overlays_of_views_that_may_hold(&self.tree, &self.focus, focused)
+            .into_iter()
+            .rev()
+            .find_map(|overlay| overlay.focused_leaf(focused))
+    }
+
+    pub(super) fn focused_leaf_of_uncovered_overlay_of_views(
+        &self,
+        focused: ControlId,
+    ) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        self.focused_leaf_of_overlay_of_views(focused)
+            .filter(|_| !self.overlays_mounted.one_leaf_is_topmost(&self.tree))
+    }
+
+    pub(super) fn press_of_path_is_over(
+        &self,
+        path: u64,
+        point: Point,
+        kind: PointerKind,
+    ) -> Option<bool> {
+        self.open_overlays_of_views()
+            .into_iter()
+            .rev()
+            .find_map(|overlay| overlay.press_of_path_is_over(path, point, kind))
+            .or_else(|| self.tree.press_of_path_is_over(path, point, kind))
+    }
+
+    pub(super) fn view_of_path_lets_go(&self, path: u64) -> bool {
+        self.tree.view_of_path_lets_go(path)
+            || self
+                .open_overlays_of_views()
+                .into_iter()
+                .any(|overlay| overlay.view_of_path_lets_go(path))
+    }
+
+    pub(super) fn offer_to_scrollers(&self, event: &HostEvent) -> bool {
+        match &event.kind {
+            HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Down => {
+                self.views_at(pointer.position).offer_to_scrollers(event)
+            }
+            HostEventKind::Pointer(pointer) => {
+                self.offer_to_the_scrollers_at_first(pointer.position, event)
+            }
+            HostEventKind::Scroll(scroll) => {
+                self.views_at(scroll.position).offer_to_scrollers(event)
+            }
+            HostEventKind::ScrollerMoved { .. } => {
+                self.tree.offer_to_scrollers(event)
+                    || self
+                        .open_overlays_of_views()
+                        .into_iter()
+                        .any(|overlay| overlay.offer_to_scrollers(event))
+            }
+            _ if reaches_every_scroll_view(event) => self
+                .open_overlays_of_views()
+                .into_iter()
+                .fold(self.tree.offer_to_scrollers(event), |taken, overlay| {
+                    overlay.offer_to_scrollers(event) || taken
+                }),
+            _ => self.tree.offer_to_scrollers(event),
+        }
+    }
+
+    fn offer_to_the_scrollers_at_first(&self, point: Point, event: &HostEvent) -> bool {
+        let at_point = self.views_at(point);
+        at_point.offer_to_scrollers(event)
+            || once(&self.tree)
+                .chain(self.open_overlays_of_views())
+                .filter(|views| !ptr::eq(*views, at_point))
+                .any(|views| views.offer_to_scrollers(event))
+    }
+
+    pub(super) fn show_focus_in_overlay_of_views(&self, ring_theme: &Theme) {
+        let focused = self.focus.focused();
+        let may_be_in_overlay = self.focus.may_be_in_an_overlay(focused);
+        if !may_be_in_overlay && !self.overlay_may_show_focus.get() {
+            return;
+        }
+        if self.overlays_mounted.has_overlay_of_views() {
+            self.tree.visit_overlays_of_views(&mut |overlay| {
+                overlay.show_focus(focused, self.focus.ring_shows(), ring_theme);
+            });
+            self.overlay_may_show_focus.set(may_be_in_overlay);
+        }
+    }
+
+    pub(super) fn drag_at(&self, point: Point) -> Option<&Drag<A>> {
+        self.views_at(point).drag_at(point)
+    }
+
+    pub(super) fn views_hold_drag_of(&self, value: Animated) -> bool {
+        self.tree.holds_drag_of(value)
+            || self
+                .open_overlays_of_views()
+                .into_iter()
+                .any(|overlay| overlay.holds_drag_of(value))
+    }
+
+    pub(super) fn show_views_of_hovered_row(&self, point: Option<Point>) {
+        self.tree
+            .show_views_of_hovered_row(point.filter(|point| !self.overlay_of_views_holds(*point)));
+    }
+}

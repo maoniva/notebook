@@ -1,6 +1,6 @@
 use drawing::Colour;
 use geometry::{Insets, Point, Rect, Scaling, Size};
-use host_contract::{ClippedPlace, InputOffset, InputSelection};
+use host_contract::{AppArea, ClippedPlace, InputOffset, InputSelection};
 
 use crate::script::steps::{ReadStep, Step};
 use crate::script::window_steps::app_area_size;
@@ -12,6 +12,7 @@ pub enum ToolbarStep {
     Covered(Insets),
     Keyboard(Option<f32>),
     PlatformSelects(InputSelection),
+    PlatformSendsSelectAll,
     PlatformAsksForEditMenu { after_tap_in_place: bool },
     PlatformDragsSelection { started: bool },
     KeyboardFloatsCaret { started: bool },
@@ -26,6 +27,28 @@ pub enum ToolbarStep {
     ExpectPasteControlOpacity { opacity: u8, takes_presses: bool },
     ExpectPasteControlScaling(Scaling),
     PressPlatformPasteControl,
+}
+
+impl ToolbarStep {
+    /// The app area after the step when it is `area` now, for a step that changes what covers it. A keyboard lies along
+    /// the bottom of the area, as wide as it.
+    pub fn app_area_after(&self, area: AppArea) -> Option<AppArea> {
+        match *self {
+            Self::Covered(covered) => Some(AppArea { covered, ..area }),
+            Self::Keyboard(height) => Some(AppArea {
+                keyboard: height.map(|height| keyboard_place(area.size, height)),
+                ..area
+            }),
+            _ => None,
+        }
+    }
+}
+
+fn keyboard_place(app_area_size: Size, height: f32) -> Rect {
+    Rect::new(
+        Point::new(0.0, app_area_size.height - height),
+        Size::new(app_area_size.width, height),
+    )
 }
 
 /// A toolbar control as a script expects it: the name of its action, and whether it is on and enabled.
@@ -60,6 +83,9 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Toolbar(ToolbarStep::PlatformSelects(
             InputSelection { anchor, head },
         )))
+    }),
+    ("platform sends select all", |_| {
+        Ok(Step::Toolbar(ToolbarStep::PlatformSendsSelectAll))
     }),
     ("platform asks for edit menu", |values| {
         let after_tap_in_place = values.next_is("after");

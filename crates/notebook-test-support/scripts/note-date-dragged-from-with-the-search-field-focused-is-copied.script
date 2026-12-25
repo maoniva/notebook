@@ -1,0 +1,53 @@
+# A drag from a note date whose first move lands on the text gives the notebook view the focus, so Copy copies what it
+# selects. So does a click with Shift on it, from the text below it or from the note above.
+note written 2026-12-01
+  body "Eggs"
+note written 2026-12-02
+  body "Milk"
+  body "Bread"
+host linux desktop, macos desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+press keys for "search"
+refresh
+press at 300 244
+move pointer to 500 294
+release at 500 294
+refresh
+press keys for copy
+clipboard answers
+expect clipboard plain text "December 2, 2026\nMilk"
+
+wait 1000 ms
+click at 500 330
+refresh
+press keys for "search"
+refresh
+shift click at 300 244
+refresh
+press keys for copy
+clipboard answers
+expect clipboard plain text "December 2, 2026\nMilk\nBread"
+
+wait 1000 ms
+# The keys scroll the second note's date into the middle of the app area, with the first note above it.
+press keys for move to notebook start
+press keys for extend selection to note end
+press keys for extend selection to note end
+refresh
+expect drawn note dates "December 2, 2026" at 274 488
+click at 500 200
+expect caret at note 1 block 1 offset 4
+refresh
+press keys for "search"
+refresh
+shift click at 300 500
+refresh
+press keys for copy
+clipboard answers
+expect clipboard plain text "\nDecember 2, 2026\n"
+wait 1000 ms
+refresh

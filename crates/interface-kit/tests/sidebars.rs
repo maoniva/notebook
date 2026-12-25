@@ -42,6 +42,22 @@ fn the_middle_part_is_centred_at_its_widest_with_both_sidebars_closed() {
 }
 
 #[test]
+fn a_middle_part_given_another_widest_is_placed_afresh_at_it() {
+    let sidebars = closed_in(1200.0, WindowGrowth::EitherSide);
+    sidebars.place.set_middle_widest(1000.0);
+    assert_eq!(sidebars.places().middle, rect(100.0, 1000.0));
+    sidebars.place.set_middle_widest(448.0);
+    assert_eq!(sidebars.places().middle, rect(376.0, 448.0));
+}
+
+#[test]
+fn a_middle_part_given_a_widest_past_its_room_fills_the_room_beside_an_open_sidebar() {
+    let sidebars = panels_in(LEFT_OPEN, room(1200.0, WindowGrowth::EitherSide));
+    sidebars.place.set_middle_widest(1248.0);
+    assert_eq!(sidebars.places().middle, rect(250.0, 950.0));
+}
+
+#[test]
 fn a_sidebar_with_room_beside_the_middle_part_slides_in_over_the_paper_and_moves_nothing() {
     let mut sidebars = closed_in(1200.0, WindowGrowth::EitherSide);
     sidebars.window_requests();

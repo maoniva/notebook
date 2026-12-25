@@ -9,7 +9,7 @@ impl ScriptRun {
         let Some(selection) = self.host.app().selection() else {
             return Err(format!("expected {expected}, but there is no selection"));
         };
-        if self.is_at(selection.head, position)? && selection.is_caret() {
+        if self.is_at(selection.text().head, position)? && selection.is_caret() {
             return Ok(());
         }
         Err(format!("expected {expected}, but {}", self.said(selection)))
@@ -24,7 +24,9 @@ impl ScriptRun {
         let Some(selection) = self.host.app().selection() else {
             return Err(format!("expected {expected}, but there is no selection"));
         };
-        if self.is_at(selection.anchor, anchor)? && self.is_at(selection.head, head)? {
+        if self.is_at(selection.text().anchor, anchor)?
+            && self.is_at(selection.text().head, head)?
+        {
             return Ok(());
         }
         Err(format!("expected {expected}, but {}", self.said(selection)))
@@ -65,13 +67,14 @@ impl ScriptRun {
             );
             format!("{block} offset {}", position.text_offset.get())
         };
+        let text = selection.text();
         if selection.is_caret() {
-            format!("it is a caret at {}", named(selection.head))
+            format!("it is a caret at {}", named(text.head))
         } else {
             format!(
                 "it is a selection from {} to {}",
-                named(selection.anchor),
-                named(selection.head)
+                named(text.anchor),
+                named(text.head)
             )
         }
     }

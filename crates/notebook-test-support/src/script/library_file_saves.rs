@@ -25,9 +25,7 @@ pub fn save_viewport_anchor(
     let names = LibraryNames::of(&recipe.content());
     let save = Save {
         viewport_anchor: Some(ViewportAnchorToSave {
-            notebook: names
-                .notebook()
-                .ok_or("the library has no notebook to save a viewport anchor for")?,
+            notebook: names.notebook_to_save_an_anchor_for()?,
             block: names.block(BlockName { note, block })?,
             distance_below_viewport_top: 0,
             height_above_in_note: None,

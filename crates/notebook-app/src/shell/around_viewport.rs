@@ -6,7 +6,6 @@ use notebook_view::NotebookView;
 
 use super::NotebookShell;
 use crate::block_layouts::LayingOut;
-use crate::environment::body_line_height;
 use crate::settings::{MOST_SCREENS_READ_AHEAD, SCREENS_KEPT_AROUND_VIEWPORT};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,12 +23,16 @@ impl LaidOutStretch {
     const fn blocks_left_below(self) -> bool {
         self.last + 1 < self.loaded
     }
+
+    const fn blocks_left(self) -> bool {
+        self.blocks_left_above() || self.blocks_left_below()
+    }
 }
 
 impl NotebookShell {
     pub(super) fn blocks_per_screen(&self) -> u32 {
         self.viewport_height()
-            .div_ceil(u32::from(body_line_height(self.model.text_size()).max(1)))
+            .div_ceil(u32::from(self.body_line_height().max(1)))
             + 1
     }
 
@@ -53,7 +56,7 @@ impl NotebookShell {
         self.layout_amount_left_in_frame = None;
         if self
             .laid_out_stretch()
-            .is_some_and(|stretch| stretch.blocks_left_above() || stretch.blocks_left_below())
+            .is_some_and(LaidOutStretch::blocks_left)
         {
             self.requests.push(HostRequest::Frame);
         }
@@ -72,15 +75,18 @@ impl NotebookShell {
     }
 
     fn lay_out_nearest_viewport(&mut self, amount: usize) -> usize {
-        let (Some(state), Some(view), Some(mut stretch)) =
-            (self.host_state, self.view.as_ref(), self.laid_out_stretch())
-        else {
+        let (Some(state), Some(view), Some(mut stretch)) = (
+            self.host_state.as_ref(),
+            self.view.as_ref(),
+            self.laid_out_stretch()
+                .filter(|stretch| amount > 0 && stretch.blocks_left()),
+        ) else {
             return 0;
         };
         let (mut above, mut below) = laid_out_reach(view);
-        let environment = self.text_layout_environment(state, self.model.text_size());
+        let environment = self.text_layout_environment(state);
         let loaded = self.library.loaded_blocks();
-        let numbers = self.library.loaded_list_numbers();
+        let list_places = self.library.loaded_list_places();
         let mut laid_out = 0;
         while laid_out < amount {
             let upward = match (stretch.blocks_left_above(), stretch.blocks_left_below()) {
@@ -100,7 +106,7 @@ impl NotebookShell {
             let layout = lay_out_block(
                 &mut self.fonts,
                 &note_block.block,
-                numbers[index],
+                list_places[index],
                 environment,
             );
             let height = i64::from(layout.height());

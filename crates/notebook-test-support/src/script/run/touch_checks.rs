@@ -1,7 +1,7 @@
-use host_contract::{App, HitKind, HostRequest, PointerPhase};
+use host_contract::{App, HitKind, PointerPhase};
 
 use super::ScriptRun;
-use crate::script::touch_steps::{Finger, TouchStep, WrittenTextInputRequest};
+use crate::script::touch_steps::{Finger, TouchStep};
 
 impl ScriptRun {
     pub(super) fn take_touch_step(&mut self, step: &TouchStep) -> Result<(), String> {
@@ -42,39 +42,11 @@ impl ScriptRun {
                 ));
             }
             TouchStep::ExpectTextInputRequests(ref expected) => {
-                return self.check_text_input_requests(expected);
+                return self.text_input_requests.check(expected);
             }
         };
         self.last_outcome = Some(outcome);
         Ok(())
-    }
-
-    pub(super) fn note_text_input_requests(&mut self, requests: &[HostRequest]) {
-        for request in requests {
-            if let HostRequest::TextInput(text_input) = request {
-                self.text_input_requests
-                    .push(WrittenTextInputRequest(text_input).to_string());
-            }
-        }
-    }
-
-    fn check_text_input_requests(&mut self, expected: &[String]) -> Result<(), String> {
-        let made = std::mem::take(&mut self.text_input_requests);
-        if made == expected {
-            return Ok(());
-        }
-        let said = |requests: &[String]| {
-            if requests.is_empty() {
-                "none".to_owned()
-            } else {
-                requests.join(", ")
-            }
-        };
-        Err(format!(
-            "expected the text input requests {}, but the app made {}",
-            said(expected),
-            said(&made)
-        ))
     }
 }
 
@@ -83,6 +55,7 @@ const fn hit_kind_words(kind: HitKind) -> &'static str {
         HitKind::Text => "text",
         HitKind::Control => "a control",
         HitKind::Toolbar => "the toolbar",
+        HitKind::KeepsPans => "a surface that keeps pans",
         HitKind::Background => "background",
     }
 }

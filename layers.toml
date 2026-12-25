@@ -16,6 +16,8 @@
 # - A crate under `screen-crates` is screen code, which keeps a handle only in its own scope (rule 27).
 # - A crate under `no-blocking-work` runs on the interface thread: it reaches no crate under `blocking-work`, in its
 #   tests too, and calls no file system, network or `thread::sleep` (rule 28).
+# - A crate under `no-settings` is given values `notebook-app` makes from the settings in effect, and never depends on
+#   `notebook-settings`, in its tests too (rule 30).
 
 unsafe-folders = [
     "crates/drawing-skia/src/metal",
@@ -40,8 +42,9 @@ platform-crates = [
 ]
 # `notebook-sync-contract`, which the app depends on, never joins the list.
 sync-engine = ["sync-protocol", "notebook-merge", "notebook-sync", "notebook-sync-net", "sync-test-server"]
-screen-crates = ["notebook-notes-sidebar", "notebook-info-sidebar", "notebook-toolbar", "notebook-app", "host-test-apps"]
-no-blocking-work = ["reactive-values", "part-timing", "interface-kit", "notebook-notes-sidebar", "notebook-info-sidebar", "notebook-toolbar"]
+screen-crates = ["notebook-notes-sidebar", "notebook-info-sidebar", "notebook-toolbar", "notebook-settings-pane", "notebook-app", "host-test-apps"]
+no-blocking-work = ["reactive-values", "part-timing", "interface-kit", "notebook-notes-sidebar", "notebook-info-sidebar", "notebook-toolbar", "notebook-settings-pane"]
+no-settings = ["notebook-drawing", "notebook-view", "interface-kit"]
 blocking-work = ["notebook-store", "notebook-store-sqlite", "notebook-library", "notebook-sync-net"]
 adapters = ["host", "host-apple", "host-ios", "host-linux", "host-macos", "host-shared", "host-test", "drawing-skia", "notebook-store-sqlite", "notebook-sync-net"]
 test-only = ["notebook-test-support", "notebook-graphite-comparison", "host-driving", "host-ios-scenarios", "notebook-measuring-build", "host-test-apps", "stored-images", "sync-test-server"]
@@ -72,10 +75,10 @@ kit = [
 
 [layers]
 0 = ["notebook-model", "geometry", "sync-protocol", "reactive-values", "part-timing"]
-1 = ["notebook-editing", "notebook-store", "notebook-merge", "drawing"]
+1 = ["notebook-editing", "notebook-settings", "notebook-store", "notebook-merge", "drawing"]
 2 = ["notebook-library", "notebook-view", "text-layout", "host-contract", "notebook-sync-contract"]
 3 = ["notebook-editor", "notebook-drawing", "interface-kit", "notebook-sync"]
-4 = ["notebook-toolbar", "notebook-notes-sidebar", "notebook-info-sidebar"]
+4 = ["notebook-toolbar", "notebook-notes-sidebar", "notebook-info-sidebar", "notebook-settings-pane"]
 5 = ["notebook-app"]
 6 = ["notebook-desktop", "notebook-ios", "notebook-ios-scenarios", "notebook-ios-measuring", "notebook-script-driver", "xtask"]
 

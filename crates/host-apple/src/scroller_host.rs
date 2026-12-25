@@ -66,7 +66,7 @@ pub struct ScrollViewPlace {
 
 /// What a host that owns its scroller reports when it starts the app: the view the app draws into, what the host
 /// does itself, and the preferences the platform is set to.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct StartingState {
     /// The view the app draws into.
     pub view: ViewSize,
@@ -141,7 +141,7 @@ impl<A: App> ScrollerHost<A> {
         };
         let mut host = Self {
             app,
-            state,
+            state: state.clone(),
             view,
             frame_wanted: false,
             scrollers: Vec::new(),
@@ -187,8 +187,8 @@ impl<A: App> ScrollerHost<A> {
     }
 
     /// The state last sent to the app.
-    pub const fn state(&self) -> HostState {
-        self.state
+    pub const fn state(&self) -> &HostState {
+        &self.state
     }
 
     /// Whether the app asked for a frame since the last one was drawn.
@@ -230,7 +230,7 @@ impl<A: App> ScrollerHost<A> {
             keyboard: self.state.area.keyboard,
             ..app_area(view)
         };
-        self.deliver(now, HostEventKind::StateChanged(self.state))
+        self.deliver(now, HostEventKind::StateChanged(self.state.clone()))
     }
 
     /// Tells the app the part of its area an on-screen keyboard covers, or that none does, if that changed.
@@ -239,7 +239,7 @@ impl<A: App> ScrollerHost<A> {
             return EventOutcome::Ignored;
         }
         self.state.area.keyboard = keyboard;
-        self.deliver(now, HostEventKind::StateChanged(self.state))
+        self.deliver(now, HostEventKind::StateChanged(self.state.clone()))
     }
 
     /// Tells the app the platform's preferences changed, if they did.
@@ -248,7 +248,7 @@ impl<A: App> ScrollerHost<A> {
             return;
         }
         self.state.preferences = preferences;
-        self.deliver(now, HostEventKind::StateChanged(self.state));
+        self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
     }
 
     /// Tells the app it is leaving the screen or is back.
@@ -410,7 +410,8 @@ impl<A: App> ScrollerHost<A> {
                     });
                 }
                 HostRequest::SetWindowChromeOpacity(opacity) => self.platform.fade_chrome(opacity),
-                HostRequest::SetMenuBar(menus) => self.platform.set_menu_bar(menus),
+                HostRequest::SetAppearance(appearance) => self.platform.set_appearance(appearance),
+                HostRequest::SetMenuBar(menu_bar) => self.platform.set_menu_bar(menu_bar),
             }
         }
     }

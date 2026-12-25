@@ -1,0 +1,20 @@
+# Within four pixels of its default, 40 here at 80 pixels along, a slider stays at the default, and leaves it past them.
+controls form
+host linux desktop
+app area 232 by 600
+
+refresh
+press at 36 494
+move pointer to 91 494
+refresh
+expect slider "Amount" reads "38%"
+move pointer to 92 494
+refresh
+expect slider "Amount" reads "40%"
+move pointer to 100 494
+refresh
+expect slider "Amount" reads "40%"
+move pointer to 102 494
+refresh
+expect slider "Amount" reads "43%"
+release at 102 494

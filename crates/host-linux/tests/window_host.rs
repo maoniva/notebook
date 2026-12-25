@@ -4,13 +4,13 @@ use drawing::{FrameRenderer, FrameSize};
 use drawing_skia::{Image, ProcessorRenderer};
 use geometry::{Insets, Point, Scale, Size, Vector};
 use host_contract::{
-    AppArea, Appearance, EventOutcome, Haptics, HostAbilities, HostEventKind, HostRequest,
-    HostState, HostTime, Key, KeyConventions, KeyEvent, KeyState, Lifecycle, ModifierKey,
-    Modifiers, NamedKey, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
-    PointerShape, Preferences, RequestId, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling,
-    ServiceFailure, ServiceRequest, ServiceResult,
+    AppArea, Appearance, AppearanceAsked, EventOutcome, Haptics, HostAbilities, HostEventKind,
+    HostRequest, HostState, HostTime, Key, KeyConventions, KeyEvent, KeyState, Lifecycle,
+    ModifierKey, Modifiers, NamedKey, PointerButton, PointerEvent, PointerId, PointerKind,
+    PointerPhase, PointerShape, Preferences, RequestId, ScrollDelta, ScrollEvent, ScrollPhase,
+    Scrolling, ServiceFailure, ServiceRequest, ServiceResult,
 };
-use host_linux::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
+use host_linux::{KeyPress, SurfaceSize, WheelDelta, WindowChange, WindowHost};
 
 use host_test_apps::RecordingApp;
 
@@ -58,6 +58,7 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
                 covered_top: host_contract::CoveredTop::Backed,
                 secrets: host_contract::Secrets::DeviceOnly,
                 window_growth: host_contract::WindowGrowth::EitherSide,
+                settings_platform: "linux",
             },
             preferences: Preferences {
                 appearance: Appearance::Light,
@@ -65,6 +66,7 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
                 caret_blink_interval: Some(Duration::from_millis(500)),
                 reduce_motion: false,
                 body_text_size: 13,
+                time_zone: host_contract::TimeZoneOffsets::utc(),
             },
         })]
     );
@@ -479,6 +481,29 @@ fn a_button_pressed_and_released_reaches_the_app_at_the_pointer() {
 }
 
 #[test]
+fn the_appearance_the_app_asks_for_is_a_change_the_window_makes_once() {
+    for (asked, drawn_in) in [
+        (AppearanceAsked::Always(Appearance::Dark), Appearance::Dark),
+        (AppearanceAsked::PlatformsOwn, Appearance::Light),
+    ] {
+        let mut host = WindowHost::new(
+            RecordingApp::responding(move |kind| match kind {
+                HostEventKind::Started(_) => vec![HostRequest::SetAppearance(asked)],
+                _ => Vec::new(),
+            }),
+            AT_SCALE_TWO,
+            AT_START,
+        );
+
+        assert_eq!(
+            host.take_window_changes(),
+            [WindowChange::Appearance(drawn_in)]
+        );
+        assert_eq!(host.take_window_changes(), []);
+    }
+}
+
+#[test]
 fn the_pointer_shape_the_app_asks_for_is_kept_for_the_window_once() {
     let mut host = WindowHost::new(
         RecordingApp::responding(|kind| match kind {
@@ -518,6 +543,31 @@ fn a_key_reaches_the_app_with_the_modifier_keys_held_and_its_text() {
             repeat: false,
             modifiers: Modifiers::NONE.with(ModifierKey::Shift),
             text: Some("A".to_owned()),
+        })
+    );
+}
+
+#[test]
+fn a_key_whose_text_is_a_control_character_reaches_the_app_with_no_text() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
+
+    host.press_key(
+        KeyPress {
+            key: Key::Named(NamedKey::Backspace),
+            text: Some("\u{8}".to_owned()),
+            repeat: false,
+        },
+        AT_START,
+    );
+
+    assert_eq!(
+        last_event(&host),
+        HostEventKind::Key(KeyEvent {
+            key: Key::Named(NamedKey::Backspace),
+            state: KeyState::Pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+            text: None,
         })
     );
 }

@@ -1,18 +1,46 @@
-use std::ops::Range;
+use std::ops::{Range, RangeInclusive};
 
 use drawing::Colour;
 
-/// How a paragraph's type is set: its size, its line height and its weights, in whole pixels and the weight
-/// axis's units.
+/// A family of fonts, upright and italic.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum FontFamily {
+    /// Inter, whose weights go from 100 to 900.
+    Inter,
+    /// EB Garamond, whose weights go from 400 to 800. A character it lacks is drawn in Inter.
+    EbGaramond,
+    /// The platform's own font, from the files its host names
+    /// ([`Fonts::name_system_font_files`](crate::Fonts::name_system_font_files)), at the optical size of its text size.
+    /// It is laid out as Inter where the host names no files or they cannot be read. A character it lacks is drawn in
+    /// Inter.
+    System,
+}
+
+impl FontFamily {
+    /// The weights the family has, from its lightest to its heaviest. The system's font is set at Inter's, which it is
+    /// laid out as where there is none.
+    #[must_use]
+    pub const fn weights(self) -> RangeInclusive<u16> {
+        match self {
+            Self::Inter | Self::System => 100..=900,
+            Self::EbGaramond => 400..=800,
+        }
+    }
+}
+
+/// How a paragraph's type is set: its family, its size, its line height and its weights, in whole pixels and the
+/// weight axis's units.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ParagraphStyle {
+    /// The family of its fonts.
+    pub family: FontFamily,
     /// The font size, in pixels per em.
     pub font_size: u16,
     /// The height of every line, in pixels.
     pub line_height: u16,
-    /// The weight of text that is not bold, from 100 to 900.
+    /// The weight of text that is not bold, within [`FontFamily::weights`].
     pub weight: u16,
-    /// The weight of bold text, from 100 to 900.
+    /// The weight of bold text, within [`FontFamily::weights`].
     pub bold_weight: u16,
 }
 
@@ -57,7 +85,7 @@ pub struct StyledRange {
     pub style: TextStyle,
 }
 
-/// A paragraph to lay out: its text, the styles of stretches of it, and its style.
+/// A paragraph to lay out: its text, the styles of stretches of it, its style, and its first line's indent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Paragraph<'a> {
     /// The text.
@@ -66,6 +94,8 @@ pub struct Paragraph<'a> {
     pub styled_ranges: &'a [StyledRange],
     /// The style of the whole paragraph.
     pub style: ParagraphStyle,
+    /// How far right of the lines after it the first line starts, in pixels.
+    pub first_line_indent: u16,
 }
 
 impl<'a> Paragraph<'a> {
@@ -76,6 +106,7 @@ impl<'a> Paragraph<'a> {
             text,
             styled_ranges: &[],
             style,
+            first_line_indent: 0,
         }
     }
 }

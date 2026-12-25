@@ -3,7 +3,7 @@ use std::path::Path;
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use text_layout::{
-    EmojiSizing, Fonts, Paragraph, ParagraphStyle, StyledRange, TextColours, TextStyle,
+    EmojiSizing, FontFamily, Fonts, Paragraph, ParagraphStyle, StyledRange, TextColours, TextStyle,
 };
 
 use crate::drawn::{drawn, pixel};
@@ -18,6 +18,7 @@ const SPREAD: &str = "Faces 😀 👍🏽 family 👨\u{200d}👩\u{200d}👧\u{
                       heart \u{2764} \u{2764}\u{fe0f}";
 
 pub const BODY: ParagraphStyle = ParagraphStyle {
+    family: FontFamily::Inter,
     font_size: 17,
     line_height: 26,
     weight: 400,
@@ -62,6 +63,7 @@ pub fn emoji_lines(top: f32, ink: Colour, paper: Colour) -> DisplayList {
                 text: SPREAD,
                 styled_ranges,
                 style: BODY,
+                first_line_indent: 0,
             },
             WIDTH,
         );

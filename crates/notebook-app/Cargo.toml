@@ -30,6 +30,8 @@ notebook-info-sidebar = { path = "../notebook-info-sidebar" }
 notebook-library = { path = "../notebook-library" }
 notebook-model = { path = "../notebook-model" }
 notebook-notes-sidebar = { path = "../notebook-notes-sidebar" }
+notebook-settings = { path = "../notebook-settings" }
+notebook-settings-pane = { path = "../notebook-settings-pane" }
 notebook-store = { path = "../notebook-store" }
 notebook-sync-contract = { path = "../notebook-sync-contract" }
 notebook-toolbar = { path = "../notebook-toolbar" }

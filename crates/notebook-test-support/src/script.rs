@@ -15,6 +15,7 @@ mod drawn_in_steps;
 mod driven_place;
 mod expectations;
 mod focus_ring_checks;
+mod frame_checks;
 mod generated_run;
 mod generated_undo_run;
 mod haptic_steps;
@@ -38,11 +39,14 @@ mod scene;
 mod script_host;
 mod scripted_sync;
 mod scroller_steps;
+mod setting_steps;
 mod sidebar_steps;
 mod slot_steps;
 mod steps;
 mod steps_only_the_test_host_takes;
 mod sync_steps;
+mod text_input_checks;
+mod time_zone_steps;
 mod toolbar_steps;
 mod touch_steps;
 mod window_steps;
@@ -326,7 +330,7 @@ fn read_lines(text: &str) -> Result<Vec<(usize, StepOrStart)>, FailedRun> {
             None => return Err(failure(format!("\"{line_text}\" is not a step")).into()),
         };
         if let Some(scene_lines) = scene.take() {
-            steps.push((line, StepOrStart::Start(scene_lines)));
+            steps.push((line, StepOrStart::Start(Box::new(scene_lines))));
         }
         steps.push((line, StepOrStart::Step(step, line_text.to_owned())));
     }
@@ -343,7 +347,7 @@ fn read_lines(text: &str) -> Result<Vec<(usize, StepOrStart)>, FailedRun> {
 
 #[derive(Debug)]
 enum StepOrStart {
-    Start(SceneLines),
+    Start(Box<SceneLines>),
     Step(Step, String),
 }
 
@@ -366,7 +370,7 @@ fn take_steps(
         return Ok(Some(passed_over));
     }
     if let SceneLibrary::Controls(page) = scene.library {
-        return take_steps_on_a_page(&scene, page, line, &steps)
+        return take_steps_on_a_page(&scene, page, stored_images, line, &steps)
             .map(|()| None)
             .map_err(FailedRun::from);
     }
@@ -426,12 +430,13 @@ fn take_steps_on_devices(
 fn take_steps_on_a_page(
     scene: &Scene,
     page: ControlsPage,
+    stored_images: &StoredImages,
     first_line: usize,
     steps: &[(usize, StepOrStart)],
 ) -> Result<(), Failure> {
     let several_hosts = scene.hosts.len() > 1;
     for host in &scene.hosts {
-        let mut run = ControlsRun::start(scene, page, *host);
+        let mut run = ControlsRun::start(scene, page, *host, stored_images);
         let mut last_line = first_line;
         let on_host = |message: String| {
             if several_hosts {

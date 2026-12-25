@@ -4,27 +4,30 @@ use std::rc::Rc;
 
 use geometry::Point;
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
-    PointerEvent, TextInputDocument, ThreadWaker, WindowPlace,
+    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
+    HostTime, PointerEvent, TextInputDocument, ThreadWaker, WindowPlace,
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
-    Length, Placing, RowGlide, RowReveal, SidePanelsEdgePointer, SidePanelsPlace, Style, View,
-    column, component, current_event_time, panes_place, shown_when, side_panels_place,
+    Length, OverlayOfViews, Placing, RowGlide, RowReveal, SidePanelsEdgePointer, SidePanelsPlace,
+    Style, View, column, component, current_event_time, panes_place, shown_when, side_panels_place,
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, NoteActionsItem};
 use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{NoteRowPress, NotesFound, NotesSidebarMenuItem};
+use notebook_settings_pane::SettingsPaneAction;
 use notebook_store::Storage;
 use notebook_toolbar::toolbar_views;
 use reactive_values::{Reactive, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values};
 use crate::shell::{NotebookShell, SearchRequestWaiting, is_taken_by_the_app};
+use appearance_preview_leaf::settings_pane_with_appearance_preview;
 use sidebar_chrome::{SidePanelsSources, SidebarChromeValues};
 use toolbar_values::ToolbarValues;
 pub use value_stamps::KeptValuesChangedAt;
 
+mod appearance_preview_leaf;
 mod covered_top_value;
 mod host_values;
 mod new_note_control_view;
@@ -32,6 +35,8 @@ mod note_list_values;
 mod notebook_view_leaf;
 mod notes_sidebar_values;
 mod readers;
+mod settings_events;
+mod settings_values;
 mod sidebar_chrome;
 mod sidebar_views;
 mod stamping;
@@ -46,6 +51,7 @@ type SharedShell = Rc<RefCell<NotebookShell>>;
 #[derive(Clone, Copy, Debug)]
 struct RootValues {
     interface: InterfaceValues,
+    settings: settings_values::SettingsValues,
     notes_sidebar: notes_sidebar_values::NotesSidebarValues,
     note_list: note_list_values::NoteListValues,
     marked_note_row: Reactive<Option<u64>>,
@@ -75,6 +81,7 @@ enum AppNews {
     ActionOffTheNotebookView(notebook_editor::NamedAction),
     NewNoteInHeader,
     NoteOrderInHeader,
+    AppearanceInHeader,
     NotebookSwitcherPressed,
     SidebarButtonPressed(notebook_editor::Sidebar),
     SidebarEdgePointer(SidePanelsEdgePointer),
@@ -99,11 +106,19 @@ enum AppNews {
     AnyPointer(PointerEvent, HostTime),
     StripPanStarted(HostTime),
     StripSettled(usize, HostTime),
+    SettingsPane(SettingsPaneAction),
+}
+
+impl From<SettingsPaneAction> for AppNews {
+    fn from(action: SettingsPaneAction) -> Self {
+        Self::SettingsPane(action)
+    }
 }
 
 fn make_values(shell: &SharedShell) -> RootValues {
     let note_list_offset = shell.borrow_mut().keep_note_list_offset();
     let interface = make_interface_values(shell.borrow().interface_model());
+    let settings = settings_values::SettingsValues::of(&shell.borrow());
     let search_asked_again =
         Reactive::new("search asked again", shell.borrow().search_asked_again());
     let waiting = SearchRequestWaiting::default();
@@ -120,6 +135,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
     let note_list = note_list_values::NoteListValues::of(shell, interface.search_text, host, strip);
     RootValues {
         interface,
+        settings,
         notes_sidebar: notes_sidebar_values::NotesSidebarValues::of(shell, note_list, host, strip),
         note_list,
         marked_note_row: Reactive::new("marked note row", shell.borrow().marked_note_row()),
@@ -151,7 +167,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
             },
         ),
         toolbar,
-        notebook_view: notebook_view_leaf::NotebookViewValues::of(shell, host),
+        notebook_view: notebook_view_leaf::NotebookViewValues::of(shell, host, settings),
         covered_top: covered_top_value::CoveredTopValue::of(host),
         new_note_control: new_note_control_view::NewNoteControlValues::of(&shell.borrow()),
     }
@@ -167,6 +183,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
             .borrow_mut()
             .run_action_off_the_notebook_view(action, current_event_time()),
         AppNews::NewNoteInHeader => shell.borrow_mut().press_new_note_in_header(),
+        AppNews::AppearanceInHeader => shell.borrow_mut().press_appearance_in_header(),
         AppNews::NoteOrderInHeader => shell.borrow_mut().press_note_order_in_header(),
         AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
         AppNews::SidebarButtonPressed(sidebar) => shell.borrow_mut().press_sidebar_button(sidebar),
@@ -200,6 +217,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::AnyPointer(pointer, time) => shell.borrow_mut().follow_any_pointer(&pointer, time),
         AppNews::StripPanStarted(time) => shell.borrow_mut().start_strip_pan(time),
         AppNews::StripSettled(pane, time) => shell.borrow_mut().settle_strip(pane, time),
+        AppNews::SettingsPane(action) => shell.borrow_mut().take_settings_pane_action(action),
     }
     shell
 }
@@ -256,7 +274,20 @@ fn root(values: &RootValues) -> View<AppNews> {
         width: Length::Fill,
         height: Length::Fill,
         ..Style::COLUMN
-    });
+    })
+    .overlay_of_views(
+        values.interface.settings_pane_open,
+        "settings pane overlay",
+        values.settings.settings_pane_with_appearance_preview_props(
+            values.interface.custom_note_date_format,
+            values.notebook_view.shell(),
+            values.host,
+        ),
+        OverlayOfViews {
+            set_up: settings_pane_with_appearance_preview,
+            close: AppNews::SettingsPane(SettingsPaneAction::Close),
+        },
+    );
     values.warm_up_dialog.dialog_over(views)
 }
 
@@ -266,7 +297,7 @@ fn root(values: &RootValues) -> View<AppNews> {
 /// and makes no random numbers. It reads blocks ahead of the scroll and never waits for a read while it scrolls or
 /// draws, but at launch, for a save, at close and when a key needs blocks that are not loaded.
 ///
-/// The selection, the typing format, whether the toolbar shows, the text size and window focus are its interface
+/// The selection, the typing format, whether the toolbar shows and window focus are in its interface
 /// model, which changes only by applying an action: keys, text commands, the toolbar's controls, the new note control,
 /// the pull and focus send actions, and the app reads what applying one asks it to read, makes the edits it planned and
 /// carries out what it asks of the host.
@@ -322,10 +353,12 @@ fn root(values: &RootValues) -> View<AppNews> {
 /// its block, underlined, and goes into it as one edit and one undo step when the composition ends, which a press, a
 /// key the app acts on, leaving the screen or closing makes happen first.
 ///
-/// It lays out at the text size the library file holds for this device, read while the host opens its window, or
-/// at 13 px when none is saved. The keys for a larger, a smaller and the default text size step through the sizes
-/// from 11 to 24 px, lay out every block again, and keep the caret's block where it is on screen when the caret is in
-/// view, and the viewport anchor otherwise. The size is saved like an edit.
+/// It lays out at the text size in effect in the current notebook: the notebook's own, else the library's for this
+/// device, else the platform's size of body text the host reports. The keys for a larger and a smaller text size step
+/// it one pixel within 10 to 32 px, and the key for the default clears it; each changes the notebook's value when it
+/// holds one and the library's otherwise. A different size lays out every block again and keeps the caret's block
+/// where it is on screen when the caret is in view, and the viewport anchor otherwise. The size is saved like an
+/// edit.
 ///
 /// The host's question of where to open the window is answered with the place saved in the library file, and the place
 /// the host reports is saved with the next save.
@@ -386,13 +419,29 @@ impl NotebookApp {
 
 impl App for NotebookApp {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+        if self.a_dialog_keeps_the_settings_pane_as_it_is(&event) {
+            return EventOutcome::Ignored;
+        }
         let event = self
             .shell()
             .key_in_place_of_menu_bar_choice(&event, || {
                 self.kit.focused_field_selection().is_some()
             })
+            .or_else(|| {
+                self.shell()
+                    .choice_in_place_of_key_over_settings_pane(&event)
+            })
             .unwrap_or(event);
-        self.kit.handle_event(event)
+        let time = event.time;
+        let outcome = self.kit.handle_event(self.in_the_mode_in_effect(event));
+        let changed_mode = self.shell().state_in_changed_mode();
+        if let Some(state) = changed_mode {
+            self.kit.handle_event(HostEvent {
+                time,
+                kind: HostEventKind::StateChanged(state),
+            });
+        }
+        outcome
     }
 
     fn warm_up_display_list(&mut self, number: usize) -> Option<::drawing::DisplayList> {

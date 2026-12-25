@@ -1,0 +1,34 @@
+# However many moves of the font size's drag come between two frames, the frame draws the notebook view once with the
+# last value, and only the end of the drag is saved.
+note
+  body "Milk"
+host linux desktop
+app area 700 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+press slider "Font size"
+move pointer to 560 200
+move pointer to 600 200
+expect slider "Font size" reads "27"
+expect text size 17
+refresh
+expect drawn again notebook view, settings pane text size, settings pane reset appearance
+expect text size 27
+expect slider "Font size" reads "27"
+move pointer to 560 200
+move pointer to 600 200
+move pointer to 620 200
+refresh
+expect text size 28
+expect drawn again notebook view, settings pane text size
+wait 1000 ms
+expect saves none
+release at 620 200
+wait 1000 ms
+expect saves saved
+expect library setting text_size 28
+refresh

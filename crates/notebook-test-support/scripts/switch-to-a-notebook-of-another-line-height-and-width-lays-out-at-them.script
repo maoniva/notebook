@@ -1,0 +1,38 @@
+# A switch to a notebook with a line height and a note width of its own lays its notes out at them in the first frame
+# that shows it, and a switch back does the same at the library's.
+notebook "Journal"
+note
+  body "Milk"
+  body "Bread"
+notebook "Work"
+note
+  body "Plan the launch"
+  body "Write to the printer"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+setting line_height of notebook "Work" 25000
+setting text_width of notebook "Work" 400
+
+refresh
+wait 1000 ms
+refresh
+expect text column 304 0 592 by 800
+expect block tops 332 366
+
+click menu button "Journal"
+click menu item "Work"
+refresh
+expect menu button "Work" reads "1 note"
+expect text column 376 0 448 by 800
+expect block tops 315 371
+
+click menu button "Work"
+click menu item "Journal"
+refresh
+expect menu button "Journal" reads "1 note"
+expect text column 304 0 592 by 800
+expect block tops 332 366
+wait 1000 ms
+refresh

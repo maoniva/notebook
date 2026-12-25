@@ -4,7 +4,7 @@ use std::hash::BuildHasher;
 use std::path::Path;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use host_contract::{App, EmojiFont};
+use host_contract::{App, EmojiFont, SystemFontFiles};
 use notebook_model::Time;
 use notebook_store::Storage;
 use notebook_sync_contract::{SyncEngine, ToEngine};
@@ -56,7 +56,7 @@ pub struct ProgramApp {
     pub frame_log: Option<Instant>,
 }
 
-/// Where a program finds what it opens: the library, when its arguments name none, and the platform's emoji font.
+/// Where a program finds what it opens: the library, when its arguments name none, and the platform's fonts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ProgramPlaces<'a> {
     /// The app's data folder, which holds the library.
@@ -67,6 +67,9 @@ pub struct ProgramPlaces<'a> {
     /// The platform's colour emoji font, which its host names ([`NotebookApp::with_emoji_font`]), or `None` when
     /// the platform has none.
     pub emoji_font: Option<&'a EmojiFont>,
+    /// The files of the platform's own font, which its host names ([`NotebookApp::with_system_font_files`]), or
+    /// `None` when it names none.
+    pub system_font_files: Option<&'a SystemFontFiles>,
 }
 
 impl ProgramApp {
@@ -74,7 +77,7 @@ impl ProgramApp {
     /// or else the one in the data folder of `places`, first copying the starter library there when the data folder
     /// holds none. It opens through `storage`, launched at the wall clock's time now with a random seed of its own,
     /// or with its clock standing still at the time [`LAUNCH_TIME_VARIABLE`] gives,
-    /// and draws emoji in the emoji font of `places`.
+    /// and draws emoji in the emoji font of `places`, and text in the system's font from the files of `places`.
     /// The frame log is asked for when [`FRAME_LOG_VARIABLE`] is set.
     ///
     /// # Errors
@@ -100,9 +103,13 @@ impl ProgramApp {
         } else {
             app
         };
+        let app = match places.emoji_font {
+            Some(emoji_font) => app.with_emoji_font(emoji_font),
+            None => app,
+        };
         Ok(Self {
-            app: match places.emoji_font {
-                Some(emoji_font) => app.with_emoji_font(emoji_font),
+            app: match places.system_font_files {
+                Some(files) => app.with_system_font_files(files),
                 None => app,
             },
             frame_log: std::env::var_os(FRAME_LOG_VARIABLE).map(|_| program_started),

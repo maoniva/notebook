@@ -1,0 +1,56 @@
+# The app reads its dates in UTC until the platform's time zone changes while it runs: then the note list's rows and
+# the info sidebar's dates follow the new zone, New York's and then Tokyo's, and so do Note Actions and its calendar
+# when they open next. The app launches at 3 AM on January 2 in Tokyo, when it is still January 1 in UTC.
+note
+  body "Lunch"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 18:00:00
+sidebars at first launch of the app
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect list row "Lunch" reads "12:00 AM"
+expect button "Created" in group "Note Dates" reads "Jan 1, 12:00 AM"
+
+time zone America/New_York
+expect handled
+refresh
+expect list row "Lunch" reads "Dec 31, 2025"
+expect button "Created" in group "Note Dates" reads "Dec 31, 2025 at 7:00 PM"
+move pointer to menu button "Note Actions" in group "Note Dates"
+click menu button "Note Actions" in group "Note Dates"
+refresh
+expect menu item "Created" reads "Dec 31, 2025 at 7:00 PM"
+expect menu item "Edited" reads "Dec 31, 2025 at 7:00 PM"
+click menu item "Set Written Date"
+refresh
+expect calendar "Written Date" reads "December 2025"
+expect day "31 December 2025" is marked, focused
+press key escape
+refresh
+wait 300 ms
+refresh
+
+time zone Asia/Tokyo
+refresh
+expect list row "Lunch" reads "Jan 1"
+expect button "Created" in group "Note Dates" reads "Jan 1, 9:00 AM"
+move pointer to menu button "Note Actions" in group "Note Dates"
+click menu button "Note Actions" in group "Note Dates"
+refresh
+expect menu item "Created" reads "Jan 1, 2026 at 9:00 AM"
+expect menu item "Edited" reads "Jan 1, 2026 at 9:00 AM"
+click menu item "Set Written Date"
+refresh
+expect day "1 January 2026" is marked, focused
+expect day "2 January 2026" is on
+press key escape
+refresh
+wait 300 ms
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

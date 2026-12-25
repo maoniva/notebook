@@ -1,6 +1,6 @@
 use geometry::{Insets, Point, Rect, Size};
 use host_contract::PointerKind;
-use notebook_model::{BlockId, Id, Selection, TextOffset, TextPosition, Time};
+use notebook_model::{BlockId, Id, TextOffset, TextPosition, TextSelection, Time};
 use notebook_toolbar::{
     SelectionOnScreen, ToolbarPlacement, ToolbarRoom, placement_input,
     selection_keeps_toolbar_place, toolbar_reach_below_caret,
@@ -28,15 +28,15 @@ fn at(block: BlockId, offset: usize) -> TextPosition {
     )
 }
 
-fn span(block: BlockId, from: usize, to: usize) -> Selection {
-    Selection {
+fn span(block: BlockId, from: usize, to: usize) -> TextSelection {
+    TextSelection {
         anchor: at(block, from),
         head: at(block, to),
     }
 }
 
-fn between(anchor: (BlockId, usize), head: (BlockId, usize)) -> Selection {
-    Selection {
+fn between(anchor: (BlockId, usize), head: (BlockId, usize)) -> TextSelection {
+    TextSelection {
         anchor: at(anchor.0, anchor.1),
         head: at(head.0, head.1),
     }
@@ -47,7 +47,7 @@ fn comes_before(one: TextPosition, other: TextPosition) -> bool {
     (place(one.block), one.text_offset.get()) < (place(other.block), other.text_offset.get())
 }
 
-fn word() -> Selection {
+fn word() -> TextSelection {
     span(first(), 4, 15)
 }
 
@@ -57,7 +57,7 @@ const fn rect(left: f32, top: f32, width: f32, height: f32) -> Rect {
 
 struct Case {
     pointer: PointerKind,
-    selection: Selection,
+    selection: TextSelection,
     rect: Rect,
     block_tops: Vec<(BlockId, f32)>,
     room: ToolbarRoom,

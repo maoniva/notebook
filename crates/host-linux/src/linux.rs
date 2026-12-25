@@ -19,6 +19,7 @@ pub const ABILITIES: HostAbilities = HostAbilities {
     covered_top: host_contract::CoveredTop::Backed,
     secrets: host_contract::Secrets::DeviceOnly,
     window_growth: host_contract::WindowGrowth::EitherSide,
+    settings_platform: "linux",
 };
 
 /// The data folder of the app named `identifier`, such as `com.example.app`, as [`linux_data_folder`] finds it in
@@ -36,6 +37,13 @@ pub fn emoji_font() -> Option<EmojiFont> {
         file,
         sizing: EmojiFontSizing::TextSize,
     })
+}
+
+/// The files of the platform's own font: none, since a Linux system has no one font of its own, so text set in it is
+/// set in Inter.
+#[must_use]
+pub const fn system_font_files() -> Option<host_contract::SystemFontFiles> {
+    None
 }
 
 /// The cache folder of the app named `identifier`, as [`linux_cache_folder`] finds it in this process's environment.

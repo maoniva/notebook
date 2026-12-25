@@ -1,0 +1,33 @@
+# A change in the settings pane is no undo step: Undo after it undoes the edit before it, and leaves the setting.
+note
+  body "Milk"
+host linux desktop
+app area 700 by 600
+launched at 2026-12-24 09:00:00
+
+refresh
+window gains focus
+refresh
+type " and eggs"
+expect note 1 blocks body "Milk and eggs"
+press keys for appearance
+wait 400 ms
+refresh
+press slider "Font size"
+expect slider "Font size" at 384 196, 288 by 28
+release on slider "Font size"
+refresh
+expect text size 21
+
+press key escape
+wait 400 ms
+refresh
+press keys for undo
+refresh
+expect note 1 blocks body "Milk"
+expect text size 21
+press keys for undo
+expect note 1 blocks body "Milk"
+expect text size 21
+wait 1000 ms
+refresh

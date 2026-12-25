@@ -4,24 +4,21 @@ use notebook_editing::{LoadedRun, Patch};
 use notebook_editor::{
     Action, Applied, Ask, CaretBlock, CaretMovement, ContentChange, InterfaceModel, LoadedNotebook,
     NamedAction, NoteBlockCount, NoteEnd, NotebookEnd, ReadFirst, StepPatch, TextInputChange,
-    TextSizeChange, TextSizeSteps, ToolbarShowing, WindowFocus,
+    ToolbarShowing, WindowFocus,
 };
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, ListNumbering, NoteBlock, NoteId,
-    OrderKey, Selection, TextOffset, TextPosition, Time,
+    OrderKey, TextOffset, TextPosition, TextSelection, Time,
 };
-use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle};
+use notebook_settings::Settings;
+use text_layout::{FontFamily, Fonts, Paragraph, ParagraphLayout, ParagraphStyle};
 
 mod notebooks;
 mod text_input;
 mod toolbar;
 
-pub const STEPS: TextSizeSteps = TextSizeSteps {
-    sizes: &[11, 13, 15],
-    default: 13,
-};
-
 const STYLE: ParagraphStyle = ParagraphStyle {
+    family: FontFamily::Inter,
     font_size: 13,
     line_height: 18,
     weight: 400,
@@ -47,8 +44,8 @@ pub fn at(block: u8, text: &str, byte: usize) -> TextPosition {
     )
 }
 
-pub fn caret(block: u8, text: &str, byte: usize) -> Selection {
-    Selection::caret(at(block, text, byte))
+pub fn caret(block: u8, text: &str, byte: usize) -> TextSelection {
+    TextSelection::caret(at(block, text, byte))
 }
 
 enum UndoStep {
@@ -66,6 +63,7 @@ pub struct FixedNotebook {
     undo: UndoStep,
     reads_made: Vec<ReadFirst>,
     new_ids: u8,
+    settings: Option<Settings>,
 }
 
 impl FixedNotebook {
@@ -110,11 +108,17 @@ impl FixedNotebook {
             undo: UndoStep::NoStep,
             reads_made: Vec::new(),
             new_ids: 50,
+            settings: None,
         }
     }
 }
 
 impl FixedNotebook {
+    pub fn with_settings(mut self, settings: Settings) -> Self {
+        self.settings = Some(settings);
+        self
+    }
+
     pub fn with_kind(mut self, block: u8, kind: Kind) -> Self {
         for note_block in &mut self.blocks {
             if note_block.block.id() == block_id(block) {
@@ -183,6 +187,14 @@ impl LoadedNotebook for FixedNotebook {
         &self.reads_made
     }
 
+    fn settings(&self) -> Option<&Settings> {
+        self.settings.as_ref()
+    }
+
+    fn note_date_words(&self, _: NoteId) -> Option<String> {
+        None
+    }
+
     fn new_block_id(&mut self) -> BlockId {
         self.new_ids += 1;
         block_id(self.new_ids)
@@ -198,17 +210,17 @@ impl LoadedNotebook for FixedNotebook {
 /// the typing format when it was set at `selection`, and otherwise the plain text's.
 pub fn typed_formats(
     model: &InterfaceModel,
-    selection: Selection,
+    selection: TextSelection,
     notebook: &FixedNotebook,
 ) -> Formats {
     model.typing_formats_at(selection, &notebook.blocks[0].block, TextOffset::START)
 }
 
-pub fn model_with(selection: Selection) -> InterfaceModel {
-    let mut model = InterfaceModel::new(13, STEPS);
+pub fn model_with(selection: TextSelection) -> InterfaceModel {
+    let mut model = InterfaceModel::new();
     let mut notebook = FixedNotebook::of(&[]);
     model
-        .apply(Action::DragSelection(selection), &mut notebook)
+        .apply(Action::DragSelection(selection.into()), &mut notebook)
         .expect("setting the selection reads nothing");
     model
 }
@@ -257,13 +269,14 @@ fn moving_right_moves_the_caret_and_asks_to_reveal_it_and_tell_text_input() {
         Ok(Applied {
             taken: true,
             changes: vec![ContentChange::EndUndoStep],
+            setting_changes: Vec::new(),
             asks: vec![
                 Ask::Reveal(at(2, "cd", 0)),
                 Ask::TellTextInput(TextInputChange::Selection)
             ],
         })
     );
-    assert_eq!(model.selection(), Some(caret(2, "cd", 0)));
+    assert_eq!(model.text_selection(), Some(caret(2, "cd", 0)));
 }
 
 #[test]
@@ -294,8 +307,8 @@ fn a_move_from_the_last_loaded_block_reads_the_blocks_beside_it_first_and_change
 
     assert!(applied.taken);
     assert_eq!(
-        model.selection(),
-        Some(Selection {
+        model.text_selection(),
+        Some(TextSelection {
             anchor: at(1, "ab", 1),
             head: at(1, "ab", 2),
         })
@@ -337,14 +350,14 @@ fn deleting_backward_is_a_deleting_edit_that_tells_text_input_of_the_text() {
             Ask::TellTextInput(TextInputChange::TextAndSelection)
         ]
     );
-    assert_eq!(model.selection(), Some(caret(1, "ab", 2)));
+    assert_eq!(model.text_selection(), Some(caret(1, "ab", 2)));
 }
 
 #[test]
 fn splitting_over_a_selection_starts_an_undo_step_that_deletes_it_and_splits_what_the_deletion_leaves()
  {
     let mut notebook = FixedNotebook::of(&[(1, "abcd")]);
-    let mut model = model_with(Selection {
+    let mut model = model_with(TextSelection {
         anchor: at(1, "abcd", 1),
         head: at(1, "abcd", 3),
     });
@@ -360,7 +373,7 @@ fn splitting_over_a_selection_starts_an_undo_step_that_deletes_it_and_splits_wha
             "Typing edit putting \"a\" \"d\""
         ]
     );
-    assert_eq!(model.selection(), Some(caret(51, "d", 0)));
+    assert_eq!(model.text_selection(), Some(caret(51, "d", 0)));
 }
 
 #[test]
@@ -383,7 +396,7 @@ fn undo_reads_its_step_when_it_is_not_loaded_and_puts_back_its_selection_when_it
     let applied = apply(&mut model, NamedAction::Undo, &mut notebook).expect("the step is loaded");
 
     assert_eq!(applied.changes, [ContentChange::Undo]);
-    assert_eq!(model.selection(), Some(caret(1, "ab", 0)));
+    assert_eq!(model.text_selection(), Some(caret(1, "ab", 0)));
 }
 
 #[test]
@@ -429,8 +442,8 @@ fn select_all_reads_the_whole_note_and_selects_it() {
     apply(&mut model, NamedAction::SelectAll, &mut notebook).expect("the note was read");
 
     assert_eq!(
-        model.selection(),
-        Some(Selection {
+        model.text_selection(),
+        Some(TextSelection {
             anchor: at(1, "ab", 0),
             head: at(2, "cd", 2),
         })
@@ -456,7 +469,7 @@ fn moving_to_the_notebook_end_reads_it_and_asks_to_jump_there() {
             Ask::TellTextInput(TextInputChange::Selection)
         ])
     );
-    assert_eq!(model.selection(), Some(caret(2, "cd", 2)));
+    assert_eq!(model.text_selection(), Some(caret(2, "cd", 2)));
 }
 
 fn three_notes() -> FixedNotebook {
@@ -476,39 +489,40 @@ fn moving_to_the_note_start_goes_to_its_first_block_and_on_to_the_note_before_on
         Ok(Applied {
             taken: true,
             changes: vec![ContentChange::EndUndoStep],
+            setting_changes: Vec::new(),
             asks: vec![
                 Ask::Reveal(at(2, "cd", 0)),
                 Ask::TellTextInput(TextInputChange::Selection)
             ],
         })
     );
-    assert_eq!(model.selection(), Some(caret(2, "cd", 0)));
+    assert_eq!(model.text_selection(), Some(caret(2, "cd", 0)));
 
     apply(&mut model, to_start, &mut notebook).expect("the notes are loaded");
-    assert_eq!(model.selection(), Some(caret(1, "ab", 0)));
+    assert_eq!(model.text_selection(), Some(caret(1, "ab", 0)));
 
     let at_first_note = apply(&mut model, to_start, &mut notebook);
     assert_eq!(at_first_note.map(|applied| applied.taken), Ok(true));
-    assert_eq!(model.selection(), Some(caret(1, "ab", 0)));
+    assert_eq!(model.text_selection(), Some(caret(1, "ab", 0)));
 }
 
 #[test]
 fn moving_to_the_note_end_makes_a_selection_a_caret_at_the_end_and_stays_at_the_last_note_end() {
     let mut notebook = three_notes();
-    let mut model = model_with(Selection {
+    let mut model = model_with(TextSelection {
         anchor: at(1, "ab", 1),
         head: at(2, "cd", 1),
     });
     let to_end = NamedAction::MoveToNoteEnd(NoteEnd::End);
 
     apply(&mut model, to_end, &mut notebook).expect("the notes are loaded");
-    assert_eq!(model.selection(), Some(caret(3, "ef", 2)));
+    assert_eq!(model.text_selection(), Some(caret(3, "ef", 2)));
 
     apply(&mut model, to_end, &mut notebook).expect("the notes are loaded");
-    assert_eq!(model.selection(), Some(caret(4, "gh", 2)));
+    assert_eq!(model.text_selection(), Some(caret(4, "gh", 2)));
 
     apply(&mut model, to_end, &mut notebook).expect("the notes are loaded");
-    assert_eq!(model.selection(), Some(caret(4, "gh", 2)));
+    assert_eq!(model.text_selection(), Some(caret(4, "gh", 2)));
 }
 
 #[test]
@@ -519,8 +533,8 @@ fn extending_to_the_note_end_keeps_the_anchor_and_goes_on_to_the_note_after_once
 
     apply(&mut model, to_end, &mut notebook).expect("the notes are loaded");
     assert_eq!(
-        model.selection(),
-        Some(Selection {
+        model.text_selection(),
+        Some(TextSelection {
             anchor: at(2, "cd", 1),
             head: at(3, "ef", 2),
         })
@@ -528,8 +542,8 @@ fn extending_to_the_note_end_keeps_the_anchor_and_goes_on_to_the_note_after_once
 
     apply(&mut model, to_end, &mut notebook).expect("the notes are loaded");
     assert_eq!(
-        model.selection(),
-        Some(Selection {
+        model.text_selection(),
+        Some(TextSelection {
             anchor: at(2, "cd", 1),
             head: at(4, "gh", 2),
         })
@@ -538,8 +552,8 @@ fn extending_to_the_note_end_keeps_the_anchor_and_goes_on_to_the_note_after_once
     let to_start = NamedAction::ExtendToNoteEnd(NoteEnd::Start);
     apply(&mut model, to_start, &mut notebook).expect("the notes are loaded");
     assert_eq!(
-        model.selection(),
-        Some(Selection {
+        model.text_selection(),
+        Some(TextSelection {
             anchor: at(2, "cd", 1),
             head: at(4, "gh", 0),
         })
@@ -582,7 +596,7 @@ fn going_on_to_a_note_before_that_is_not_loaded_in_full_reads_the_rest_of_it_fir
         &mut notebook,
     )
     .expect("the read was made");
-    assert_eq!(model.selection(), Some(caret(1, "ab", 0)));
+    assert_eq!(model.text_selection(), Some(caret(1, "ab", 0)));
 }
 
 #[test]
@@ -603,7 +617,7 @@ fn new_note_adds_a_note_as_an_undo_step_of_its_own_and_goes_to_it() {
             Ask::RaiseKeyboard
         ]
     );
-    assert_eq!(model.selection(), Some(caret(52, "", 0)));
+    assert_eq!(model.text_selection(), Some(caret(52, "", 0)));
 }
 
 #[test]
@@ -615,7 +629,7 @@ fn new_note_goes_to_the_newest_note_when_it_is_blank() {
         apply(&mut model, NamedAction::NewNote, &mut notebook).expect("the end is loaded");
 
     assert_eq!(applied.changes, [ContentChange::EndUndoStep]);
-    assert_eq!(model.selection(), Some(caret(2, " ", 0)));
+    assert_eq!(model.text_selection(), Some(caret(2, " ", 0)));
 }
 
 #[test]
@@ -637,7 +651,7 @@ fn indenting_is_taken_even_when_it_changes_nothing() {
 #[test]
 fn a_cut_asks_to_write_the_clipboard_and_names_the_selection_it_deletes() {
     let mut notebook = FixedNotebook::of(&[(1, "abc")]);
-    let selection = Selection {
+    let selection = TextSelection {
         anchor: at(1, "abc", 0),
         head: at(1, "abc", 2),
     };
@@ -658,11 +672,11 @@ fn a_cut_asks_to_write_the_clipboard_and_names_the_selection_it_deletes() {
 
 #[test]
 fn copying_as_markdown_what_markdown_does_not_read_leaves_the_clipboard_as_it_is() {
-    let spaces = Selection {
+    let spaces = TextSelection {
         anchor: at(1, "a  b", 1),
         head: at(1, "a  b", 3),
     };
-    let blank_blocks = Selection {
+    let blank_blocks = TextSelection {
         anchor: at(2, "", 0),
         head: at(3, " ", 1),
     };
@@ -679,45 +693,22 @@ fn copying_as_markdown_what_markdown_does_not_read_leaves_the_clipboard_as_it_is
 }
 
 #[test]
-fn the_text_size_steps_through_the_sizes_and_stays_at_the_largest() {
-    let mut notebook = FixedNotebook::of(&[]);
-    let mut model = InterfaceModel::new(13, STEPS);
-    let mut sizes = Vec::new();
-    for change in [
-        TextSizeChange::Larger,
-        TextSizeChange::Larger,
-        TextSizeChange::Smaller,
-        TextSizeChange::Default,
-    ] {
-        apply(
-            &mut model,
-            NamedAction::ChangeTextSize(change),
-            &mut notebook,
-        )
-        .expect("the text size reads nothing");
-        sizes.push(model.text_size());
-    }
-
-    assert_eq!(sizes, [15, 15, 13, 13]);
-}
-
-#[test]
 fn the_caret_is_placed_at_launch_only_while_there_is_no_selection() {
     let mut notebook = FixedNotebook::of(&[(1, "ab")]);
-    let mut model = InterfaceModel::new(13, STEPS);
+    let mut model = InterfaceModel::new();
 
     let placed = model.apply(Action::PlaceCaretAtLaunch(at(1, "ab", 2)), &mut notebook);
     let again = model.apply(Action::PlaceCaretAtLaunch(at(1, "ab", 0)), &mut notebook);
 
     assert_eq!(placed.map(|applied| applied.taken), Ok(true));
     assert_eq!(again.map(|applied| applied.taken), Ok(false));
-    assert_eq!(model.selection(), Some(caret(1, "ab", 2)));
+    assert_eq!(model.text_selection(), Some(caret(1, "ab", 2)));
 }
 
 #[test]
 fn window_focus_is_held_as_the_host_last_said() {
     let mut notebook = FixedNotebook::of(&[]);
-    let mut model = InterfaceModel::new(13, STEPS);
+    let mut model = InterfaceModel::new();
     let unfocused_at_first = model.window_focused();
 
     model
@@ -764,7 +755,7 @@ fn a_tap_on_the_caret_in_place_shows_the_toolbar_and_the_next_hides_it() {
 
 #[test]
 fn a_tap_in_place_over_a_selected_word_keeps_the_toolbar_shown() {
-    let word = Selection {
+    let word = TextSelection {
         anchor: at(1, "ab cd", 3),
         head: at(1, "ab cd", 5),
     };

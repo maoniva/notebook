@@ -24,6 +24,7 @@ mod patches;
 mod remote_changes;
 mod saving;
 mod search;
+mod settings_holding;
 mod sidebars;
 mod summaries;
 mod switching;

@@ -202,7 +202,8 @@ fn fill_with_row_fill(context: &DrawContext, display_list: &mut DisplayList) {
     });
 }
 
-fn offset_across(place: f64) -> GroupNumbers {
+/// The group numbers that move a view `place` pixels across, as a drag along its row does.
+pub fn offset_across(place: f64) -> GroupNumbers {
     GroupNumbers {
         offset: Vector::new(pixels_from_f64(place), 0.0),
         ..GroupNumbers::NONE

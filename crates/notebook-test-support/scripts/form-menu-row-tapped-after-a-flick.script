@@ -1,0 +1,27 @@
+# A flick of the form page's body goes on by its momentum after the finger lifts, each frame moving the menu row
+# "Colour", and asks for no frame once it rests. A tap on the row then opens its menu from where the row came to rest.
+controls form
+host ios leaving scrolling to the app
+app area 600 by 310
+
+refresh
+finger down at 300 300
+finger moves to 300 200
+refresh
+wait 200 ms
+finger up at 300 200
+refresh
+expect menu button "Colour" at 516 278, 64 by 32
+finger down at 300 200
+finger moves to 300 190
+wait 80 ms
+finger moves to 300 180
+finger up at 300 180
+refresh
+expect menu button "Colour" at 516 258, 64 by 36
+repeat until no frame, refresh, wait 16 ms
+expect menu button "Colour" at 516 218, 64 by 36
+finger down at 548 236
+finger up at 548 236
+refresh
+expect menu "Colour" in menu button "Colour" at 372 8, 220 by 206

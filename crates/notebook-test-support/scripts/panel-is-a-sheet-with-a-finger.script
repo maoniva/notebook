@@ -1,0 +1,33 @@
+# With a finger the panel is a sheet over the whole app area below what the platform covers at the top. Its header, with
+# its title and Done, its body and its foot keep clear of what the platform covers at the other edges and of the
+# on-screen keyboard, and the foot stays in place while the body scrolls.
+controls panel
+host ios
+app area 390 by 500
+
+covered insets 50 10 34 20
+refresh
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+expect dialog "Panel" at 0 50, 390 by 450
+expect button "Done" at 312 57, 58 by 38
+expect button "First" at 36 118, 80 by 28
+expect drawn in 200 101 1 by 1 fill row edge 20 101 360 by 1
+expect drawn in 200 414 1 by 1 fill row edge 20 414 360 by 1
+expect button "Foot" at 36 426, 80 by 28
+scroll 2 lines down at 200 200
+refresh
+expect text "Line 3" at 36 218, 44 by 20
+expect button "Done" at 312 57, 58 by 38
+expect button "Foot" at 36 426, 80 by 28
+finger down at 70 440
+finger up at 70 440
+refresh
+expect text "Pressed Foot" is plain
+keyboard shows 200 pixels tall
+refresh
+expect dialog "Panel" at 0 50, 390 by 450
+expect button "Done" at 312 57, 58 by 38
+expect button "Foot" at 36 260, 80 by 28

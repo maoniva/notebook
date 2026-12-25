@@ -1,0 +1,27 @@
+# A row menu that opened on the secondary button's press takes its release. Once Escape closes the menu, the toolbar
+# shows as ever on the first move of the mouse after selecting with keys.
+note
+  body "Milk"
+note
+  body "Bread"
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-24 09:00:00
+sidebars at first launch of the app
+
+refresh
+right press at 150 170
+refresh
+expect menu "Bread" holds menu item "Duplicate", menu item "Delete" destructive
+right release at 150 170
+press key escape
+wait 1000 ms
+refresh
+press keys for move to notebook start
+press keys for extend selection to note end
+refresh
+expect no toolbar
+move pointer to 700 300
+move pointer to 702 300
+refresh
+expect toolbar at 181 302 326 by 36

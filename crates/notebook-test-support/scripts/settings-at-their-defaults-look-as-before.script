@@ -1,0 +1,27 @@
+# With every setting of the text and of paragraphs and lists stored at its default, the block tops, line heights and the
+# text column are those of a library that stores none.
+note
+  large heading "Groceries"
+  body "Milk"
+  bullet "Bread"
+  bullet "Eggs"
+  bullet indent 1 "Brown"
+  body "Butter"
+  body "Tea"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting text_size 17
+setting line_height 15294
+setting font_weight 400
+setting text_width 544
+setting block_spacing 3077
+setting first_line_indent 0
+setting list_item_spacing 3077
+
+refresh
+press keys for select all
+refresh
+expect text column 204 0 592 by 600
+expect block tops 200 258 292 326 360 394 428
+expect selection drawn 228 156 128.28418 by 34, 228 196 37.9209 by 26, 256 230 52.27295 by 26, 256 264 45.04297 by 26, 284 298 56.083008 by 26, 228 332 53.44336 by 26, 228 366 29.268555 by 26

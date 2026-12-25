@@ -1,0 +1,16 @@
+# A tap on a note date with a finger leaves the caret and the keyboard, and a tap beside it goes to the note's first
+# line.
+note written 2026-12-01
+  body "Milk"
+  body "Bread"
+host ios
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+expect caret at note 1 block 2 offset 5
+tap at 300 244
+expect caret at note 1 block 2 offset 5
+tap at 500 244
+expect caret at note 1 block 1 offset 0

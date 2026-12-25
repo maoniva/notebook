@@ -1,0 +1,44 @@
+# Showing a note date, its size and the space below it lay the notes out anew with the next frame, and its opacity draws
+# it again. Each, changed in the middle of a notebook, leaves the block at the viewport anchor where it was on screen.
+library small
+host linux desktop
+app area 1000 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+click at 350 300
+refresh
+scroll 1500 pixels up
+wait 1000 ms
+refresh
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 3096 3286 3372 3458 3622 3682
+press keys for appearance
+wait 400 ms
+refresh
+
+click segment "Written" in group "Show"
+refresh
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 3216 3406 3492 3578 3742 3802
+press slider "Size"
+release on slider "Size"
+refresh
+expect slider "Size" reads "50%"
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 3228 3418 3504 3590 3754 3814
+scroll 100 lines down at 860 400
+refresh
+click segment "3" in group "Space below"
+refresh
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 3384 3574 3660 3746 3910 3970
+press slider "Opacity"
+move pointer to 990 300
+release at 990 300
+refresh
+expect slider "Opacity" reads "1.0"
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 3384 3574 3660 3746 3910 3970
+wait 1000 ms
+refresh

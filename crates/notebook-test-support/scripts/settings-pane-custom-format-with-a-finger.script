@@ -1,0 +1,38 @@
+# With a finger the settings pane's sheet shows the custom format's field at a finger's size, and a pattern typed there
+# is stored.
+note written 2025-12-20
+  body "Milk"
+host ios leaving scrolling to the app
+app area 390 by 700
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+setting note_date_format "d.M.yy"
+
+refresh
+press keys for appearance
+wait 600 ms
+refresh
+finger down at 20 450
+finger moves to 20 400
+refresh
+finger moves to 20 60
+refresh
+wait 200 ms
+finger up at 20 60
+refresh
+finger down at 20 450
+finger moves to 20 400
+refresh
+finger moves to 20 60
+refresh
+wait 200 ms
+finger up at 20 60
+refresh
+expect text field "Custom format" at 20 78, 350 by 36
+tap text field "Custom format"
+refresh
+expect focus on text field "Custom format"
+type " EEEE"
+refresh
+expect text "24.12.26 Thursday" is plain
+expect library setting note_date_format "d.M.yy EEEE"

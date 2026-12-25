@@ -6,7 +6,7 @@ use notebook_editing::{
 };
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Fragment, FragmentBlock, Id, Indent, Kind, NoteBlock,
-    NoteId, OrderKey, Selection, Span, TextOffset, TextPosition, Time,
+    NoteId, OrderKey, Span, TextOffset, TextPosition, TextSelection, Time,
 };
 use proptest::prelude::*;
 
@@ -179,7 +179,7 @@ pub fn edit_on(
     blocks: &[NoteBlock],
     generated: &GeneratedEdit,
     new_block: usize,
-) -> (Edit, Selection) {
+) -> (Edit, TextSelection) {
     if blocks.is_empty() || generated.which == 10 {
         return note_added(blocks, new_block);
     }
@@ -208,7 +208,7 @@ pub fn edit_on(
     let text = block.text();
     let start = boundary_at_or_before(text, generated.start % (text.len() + 1));
     let end = boundary_at_or_before(text, start.get() + generated.length % 4);
-    let selection = Selection::caret(TextPosition::new(block.id(), start));
+    let selection = TextSelection::caret(TextPosition::new(block.id(), start));
     let edit = match generated.which {
         0 => Edit::ReplaceText {
             block: block.id(),
@@ -240,7 +240,7 @@ pub fn edit_on(
     (edit, selection)
 }
 
-fn note_added(blocks: &[NoteBlock], new_block: usize) -> (Edit, Selection) {
+fn note_added(blocks: &[NoteBlock], new_block: usize) -> (Edit, TextSelection) {
     let edit = Edit::AddNote {
         note: NoteId::new(id(1_650_000_000_000, new_block)),
         block: BlockId::new(id(1_800_000_000_000, new_block)),
@@ -249,17 +249,20 @@ fn note_added(blocks: &[NoteBlock], new_block: usize) -> (Edit, Selection) {
         || BlockId::new(id(1_700_000_000_000, 0)),
         |note_block| note_block.block.id(),
     );
-    (edit, Selection::caret(split_position(selected)))
+    (edit, TextSelection::caret(split_position(selected)))
 }
 
-fn note_removed(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {
+fn note_removed(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, TextSelection) {
     let note = blocks[generated.block % blocks.len()].note;
     let selected = blocks
         .iter()
         .find(|note_block| note_block.note != note)
         .unwrap_or(&blocks[0]);
     let edit = Edit::RemoveNote { note };
-    (edit, Selection::caret(split_position(selected.block.id())))
+    (
+        edit,
+        TextSelection::caret(split_position(selected.block.id())),
+    )
 }
 
 const fn last_block(blocks: &[NoteBlock], generated: &GeneratedEdit) -> BlockId {
@@ -269,7 +272,7 @@ const fn last_block(blocks: &[NoteBlock], generated: &GeneratedEdit) -> BlockId 
         .id()
 }
 
-fn indented(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {
+fn indented(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, TextSelection) {
     let (_, selection) = replaced_across(blocks, generated);
     let edit = Edit::ChangeIndent {
         first: selection.head.block,
@@ -284,7 +287,7 @@ fn indented(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection
 }
 
 /// A move of the blocks from one block to another, up or down, with the selection over them.
-pub fn moved(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {
+pub fn moved(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, TextSelection) {
     let (_, selection) = replaced_across(blocks, generated);
     let edit = Edit::MoveBlocks {
         first: selection.head.block,
@@ -300,7 +303,7 @@ pub fn moved(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selectio
 
 /// A move of a block with its child blocks to land before, after or at another block, at an indent, with the caret
 /// in it.
-pub fn dropped(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {
+pub fn dropped(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, TextSelection) {
     let item_block = &blocks[generated.block % blocks.len()].block;
     let item = item_block.id();
     let other = blocks[generated.end_block % blocks.len()].block.id();
@@ -315,7 +318,7 @@ pub fn dropped(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Select
         landing,
         indent: Indent::new(indent.min(Indent::DEEPEST)).expect("an indent"),
     };
-    let selection = Selection::caret(TextPosition::new(
+    let selection = TextSelection::caret(TextPosition::new(
         item,
         TextOffset::new(item_block.text(), 0).expect("the start of a text"),
     ));
@@ -330,7 +333,7 @@ fn typed_text(generated: &GeneratedEdit) -> String {
         .collect()
 }
 
-fn replaced_across(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {
+fn replaced_across(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, TextSelection) {
     let first = generated.block % blocks.len();
     let last = first + generated.end_block % (blocks.len() - first);
     let position = |place: usize, byte: usize| {
@@ -352,7 +355,7 @@ fn replaced_across(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Se
     };
     (
         edit,
-        Selection {
+        TextSelection {
             anchor: end,
             head: start,
         },
@@ -363,11 +366,11 @@ fn fragment_put(
     blocks: &[NoteBlock],
     generated: &GeneratedEdit,
     new_block: usize,
-) -> (Edit, Selection) {
+) -> (Edit, TextSelection) {
     let (_, selection) = replaced_across(blocks, generated);
     let first = generated.kind % blocks.len();
     let last = first + generated.length % (blocks.len() - first);
-    let lifted_selection = Selection {
+    let lifted_selection = TextSelection {
         anchor: TextPosition::new(
             blocks[first].block.id(),
             boundary_at_or_before(blocks[first].block.text(), generated.end),
@@ -411,7 +414,7 @@ fn time_step(new_block: usize) -> i64 {
     i64::try_from(new_block).expect("fewer generated edits than an i64 holds")
 }
 
-fn formatted_across(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {
+fn formatted_across(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, TextSelection) {
     let (_, selection) = replaced_across(blocks, generated);
     let format = [
         Formats::BOLD,
@@ -582,7 +585,8 @@ fn a_block_put_by_a_split_goes_after_the_split_block_in_its_note() {
         reaches_start: true,
         reaches_end: true,
     };
-    let planned = plan_edit(&split, run, Selection::caret(split_position(first))).expect("a split");
+    let planned =
+        plan_edit(&split, run, TextSelection::caret(split_position(first))).expect("a split");
 
     let mut edited = blocks.clone();
     apply_patch(&mut edited, &planned.patch);
@@ -616,7 +620,7 @@ fn a_patch_that_replaces_every_block_of_a_note_puts_the_new_blocks_in_that_note(
     };
     let (old, first, second) = (block(1, "", 0x08), block(2, "a", 0x10), block(3, "", 0x20));
     let mut blocks = vec![old.clone()];
-    let caret = Selection::caret(TextPosition::new(first.block.id(), TextOffset::START));
+    let caret = TextSelection::caret(TextPosition::new(first.block.id(), TextOffset::START));
 
     apply_patch(
         &mut blocks,

@@ -1,4 +1,6 @@
-use geometry::{Point, Rect};
+use geometry::{Point, Rect, Size};
+
+use crate::kit_scroller::ScrolledRange;
 
 /// One control, or one part of one, as a person would name it.
 #[derive(Clone, Debug, PartialEq)]
@@ -21,6 +23,8 @@ pub struct ControlDescription {
     pub states: ControlStates,
     /// For a list row: its number from 1 and how many rows the list has.
     pub place_in_set: Option<PlaceInSet>,
+    /// For a slider: which way its value can go a step.
+    pub steps: Option<ValueSteps>,
     /// For a text field: what is wrong with what is typed.
     pub problem: Option<String>,
 }
@@ -52,6 +56,15 @@ pub struct PlaceInSet {
     pub count: usize,
 }
 
+/// Which way a control's value can go a step, as the arrow keys take it while the control has the keyboard's focus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ValueSteps {
+    /// Whether it can go up.
+    pub up: bool,
+    /// Whether it can go down.
+    pub down: bool,
+}
+
 /// What a control is, as a person or a screen reader would take it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Role {
@@ -73,6 +86,8 @@ pub enum Role {
     MenuItem,
     /// A text field.
     TextField,
+    /// An amount a person drags or steps between two ends.
+    Slider,
     /// A dialog.
     Dialog,
     /// A calendar's month.
@@ -171,6 +186,7 @@ const fn state_bit(state: ControlState) -> u8 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ControlDescriptions {
     descriptions: Vec<ControlDescription>,
+    first_rects_at_any_offset: Vec<Rect>,
     unlabelled: Vec<ControlId>,
 }
 
@@ -199,30 +215,70 @@ impl ControlDescriptions {
         parent: Option<ControlId>,
         focused: Option<ControlId>,
     ) {
-        self.descriptions
-            .extend(own.descriptions.into_iter().map(|description| {
-                let states = description
-                    .states
-                    .with_if(ControlState::Focused, Some(description.id) == focused);
-                ControlDescription {
-                    rect: moved_to_place(description.rect, place),
-                    parent: description.parent.or(parent),
-                    states,
-                    ..description
-                }
-            }));
+        for description in own.descriptions {
+            let states = description
+                .states
+                .with_if(ControlState::Focused, Some(description.id) == focused);
+            self.push(ControlDescription {
+                rect: moved_to_place(description.rect, place),
+                parent: description.parent.or(parent),
+                states,
+                ..description
+            });
+        }
         self.unlabelled.extend(own.unlabelled);
     }
 
     /// Changes each description kept, in place, such as to mark the one with the keyboard's focus.
     pub fn edit(&mut self, mut change: impl FnMut(&mut ControlDescription)) {
-        for description in &mut self.descriptions {
+        for (place, description) in self.descriptions.iter_mut().enumerate() {
+            let before = description.rect;
             change(description);
+            if description.rect != before
+                && let Some(at_any_offset) = self.first_rects_at_any_offset.get_mut(place)
+            {
+                *at_any_offset = description.rect;
+            }
         }
+    }
+
+    fn note_every_rect_at_any_offset(&mut self) {
+        let noted = self.first_rects_at_any_offset.len();
+        let as_described = self.descriptions[noted..].iter().map(|own| own.rect);
+        self.first_rects_at_any_offset.extend(as_described);
+    }
+
+    pub(crate) fn clip_to(&mut self, region: Rect, scrolled: Option<ScrolledRange>) {
+        if scrolled.is_some() {
+            self.note_every_rect_at_any_offset();
+        }
+        for description in &mut self.descriptions {
+            description.rect = clipped_to(description.rect, region);
+        }
+        for at_any_offset in &mut self.first_rects_at_any_offset {
+            if let Some(range) = scrolled.filter(|_| has_area(*at_any_offset)) {
+                *at_any_offset = range.sweep(*at_any_offset);
+            }
+            *at_any_offset = clipped_to(*at_any_offset, region);
+        }
+    }
+
+    pub(crate) fn shown_at_some_offset(&self) -> impl Iterator<Item = &ControlDescription> {
+        (self.descriptions.iter().enumerate())
+            .filter(|(place, description)| {
+                has_area(description.rect)
+                    || (self.first_rects_at_any_offset.get(*place))
+                        .is_some_and(|rect| has_area(*rect))
+            })
+            .map(|(_, description)| description)
     }
 
     /// Adds `other`'s descriptions after these, with the ids of the controls it refused.
     pub fn append(&mut self, other: Self) {
+        if !other.first_rects_at_any_offset.is_empty() {
+            self.note_every_rect_at_any_offset();
+            (self.first_rects_at_any_offset).extend(other.first_rects_at_any_offset);
+        }
         self.descriptions.extend(other.descriptions);
         self.unlabelled.extend(other.unlabelled);
     }
@@ -302,4 +358,25 @@ pub fn moved_to_place(rect: Rect, place: Point) -> Rect {
         Point::new(rect.origin.x + place.x, rect.origin.y + place.y),
         rect.size,
     )
+}
+
+/// `rect` cut to `region`: no wider or taller than nothing where none of it lies there.
+pub fn clipped_to(rect: Rect, region: Rect) -> Rect {
+    let left = region.origin.x;
+    let right = left + region.size.width;
+    let top = region.origin.y;
+    let bottom = top + region.size.height;
+    let start = Point::new(
+        rect.origin.x.clamp(left, right),
+        rect.origin.y.clamp(top, bottom),
+    );
+    let end = Point::new(
+        (rect.origin.x + rect.size.width).clamp(left, right),
+        (rect.origin.y + rect.size.height).clamp(top, bottom),
+    );
+    Rect::new(start, Size::new(end.x - start.x, end.y - start.y))
+}
+
+pub fn has_area(rect: Rect) -> bool {
+    rect.size.width > 0.0 && rect.size.height > 0.0
 }

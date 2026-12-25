@@ -2,7 +2,8 @@ use notebook_app::sync_status_name;
 use notebook_sync_contract::SyncStatus;
 
 use crate::script::recorded_storage::LibraryWrite;
-use crate::script::steps::{BlockName, ReadStep, Step, block_name, read_step};
+use crate::script::scene::read_device_before_colon;
+use crate::script::steps::{BlockName, InputStep, ReadStep, Step, block_name, read_step};
 use crate::script::words::Values;
 use crate::sync_harness::RoundEnd;
 
@@ -45,7 +46,7 @@ pub enum SyncStep {
     ServerLosesTheNextPullReply,
     /// A round on every device in turn, twice over, changes nothing.
     ExpectSyncsTwiceWithNothingNew,
-    /// Every device's library file holds the same notebooks, notes and blocks.
+    /// Every device's library file holds the same notebooks, notes, blocks and synced values of settings.
     ExpectSameRows,
     /// Every note outside Recently Deleted holds a block, in every device's library file.
     ExpectLiveNotesHoldBlocks,
@@ -235,25 +236,31 @@ fn read_sync(values: &mut Values) -> Result<Step, String> {
 }
 
 fn read_on(values: &mut Values) -> Result<Step, String> {
-    let named = values.word("a device's name and a colon, such as A:")?;
-    let device = named
-        .text
-        .strip_suffix(':')
-        .filter(|name| !name.is_empty() && !named.quoted)
-        .ok_or_else(|| {
-            format!(
-                "expected a device's name and a colon, but found \"{}\"",
-                named.text
-            )
-        })?
-        .to_owned();
+    let device = read_device_before_colon(values)?;
     let rest = values.rest();
     let step = read_step(rest)
         .unwrap_or_else(|| Err("the words after the device are not a step".to_owned()))?;
+    if holds_a_time_zone_step(&step) {
+        return Err(
+            "the time zone is every device's, so its step names no device, as in \"time zone Asia/Tokyo\""
+                .to_owned(),
+        );
+    }
     Ok(Step::On {
         device,
         step: Box::new(step),
     })
+}
+
+fn holds_a_time_zone_step(step: &Step) -> bool {
+    match step {
+        Step::Input(InputStep::TimeZone(_)) => true,
+        Step::RepeatUntilNoFrame(steps) | Step::RepeatRounds(_, steps) => {
+            steps.iter().any(holds_a_time_zone_step)
+        }
+        Step::On { step, .. } => holds_a_time_zone_step(step),
+        _ => false,
+    }
 }
 
 fn read_expect_library_writes(values: &mut Values) -> Result<Step, String> {

@@ -2,11 +2,12 @@ use std::time::Duration;
 
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    Capitalize, HostEvent, HostEventKind, HostState, HostTime, InputChanges, InputContentType,
-    InputOffset, InputRange, InputSelection, KeyConventions, KeyEvent, ReturnKey, TextCommand,
+    Capitalize, HostEvent, HostEventKind, HostState, InputChanges, InputContentType, InputOffset,
+    InputRange, InputSelection, KeyConventions, KeyEvent, ReturnKey, TextCommand,
 };
 use text_layout::{Fonts, Paragraph, ParagraphLayout, StyledRange, TextStyle};
 
+use crate::second_press::PressAt;
 use crate::{ControlId, Picture, Theme};
 
 mod applying;
@@ -17,9 +18,10 @@ mod editing;
 mod field_view;
 mod pointer;
 
-pub use field_view::{TextFieldEvents, text_field, text_field_following};
-
-const CLICK_DISTANCE: f32 = 4.0;
+pub use field_view::{
+    FollowedTextWithProblem, TextFieldEvents, text_field, text_field_following,
+    text_field_following_marked, text_field_marked,
+};
 
 const CLEAR_BUTTON_PART: u64 = 1;
 
@@ -114,8 +116,7 @@ enum SelectingBy {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Press {
-    time: HostTime,
-    point: Point,
+    at: PressAt,
     selecting_by: SelectingBy,
 }
 
@@ -272,6 +273,7 @@ impl TextField {
                     text: &self.text,
                     styled_ranges: &underlined,
                     style: sizes.text_field,
+                    first_line_indent: 0,
                 },
                 u16::MAX,
             );

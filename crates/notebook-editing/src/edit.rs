@@ -2,8 +2,8 @@ use std::error::Error;
 use std::fmt;
 
 use notebook_model::{
-    BlockId, Formats, Fragment, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection, TextOffset,
-    TextPosition,
+    BlockId, Formats, Fragment, Indent, Kind, NoteBlock, NoteId, OrderKey, TextOffset,
+    TextPosition, TextSelection,
 };
 
 /// One change to a notebook's content, stated as data.
@@ -254,6 +254,20 @@ impl<'a> LoadedRun<'a> {
             .iter()
             .filter(move |note_block| note_block.note == note)
     }
+
+    /// The first loaded block of the note.
+    #[must_use]
+    pub fn first_block_of(self, note: NoteId) -> Option<BlockId> {
+        self.blocks_of(note)
+            .next()
+            .map(|note_block| note_block.block.id())
+    }
+
+    /// The first loaded block of the note of the loaded block with the id.
+    #[must_use]
+    pub fn first_block_beside(self, block: BlockId) -> Option<BlockId> {
+        self.first_block_of(self.note_of(block)?)
+    }
 }
 
 /// The change an edit produces: blocks to put, blocks to remove and the selection afterwards.
@@ -269,7 +283,7 @@ pub struct Patch {
     /// Notes to remove, once `remove` has removed every block of them.
     pub remove_notes: Vec<NoteId>,
     /// The selection once the patch is applied.
-    pub selection: Selection,
+    pub selection: TextSelection,
 }
 
 impl Patch {
@@ -287,7 +301,7 @@ impl Patch {
 
     /// A patch that changes no block and leaves the selection at `selection`.
     #[must_use]
-    pub const fn unchanged(selection: Selection) -> Self {
+    pub const fn unchanged(selection: TextSelection) -> Self {
         Self {
             put_notes: Vec::new(),
             put: Vec::new(),

@@ -1,6 +1,6 @@
 use notebook_editor::{
     ChromeShowing, Composition, DatesRead, InterfaceFields, InterfaceModel, NoteListShows,
-    OpenSidebars, PlatformSelectionDrag, SelectionWithCaretGoal, SidebarArrangement, TextSizeSteps,
+    OpenSidebars, PlatformSelectionDrag, SelectionWithCaretGoal, SidebarArrangement,
     ToolbarShowing, TypingFormat,
 };
 use notebook_model::{BlockId, NoteOrder, NotebookId};
@@ -28,10 +28,6 @@ pub struct InterfaceValues {
     pub platform_selection_drag: Reactive<Option<PlatformSelectionDrag>>,
     /// The model's `keyboard_caret_float`.
     pub keyboard_caret_float: Reactive<bool>,
-    /// The model's `text_size`.
-    pub text_size: Reactive<u16>,
-    /// The model's `text_size_steps`.
-    pub text_size_steps: Reactive<TextSizeSteps>,
     /// The model's `window_focused`.
     pub window_focused: Reactive<bool>,
     /// The model's `open_sidebars`.
@@ -52,6 +48,10 @@ pub struct InterfaceValues {
     pub chrome: Reactive<ChromeShowing>,
     /// The model's `search_text`.
     pub search_text: Reactive<String>,
+    /// Whether the model's `settings_pane` is open.
+    pub settings_pane_open: Reactive<bool>,
+    /// The model's `custom_note_date_format`.
+    pub custom_note_date_format: Reactive<Option<String>>,
 }
 
 /// The reactive values of `model`, made in the current scope.
@@ -65,8 +65,6 @@ pub fn make_interface_values(model: &InterfaceModel) -> InterfaceValues {
         dragged_list_item,
         platform_selection_drag,
         keyboard_caret_float,
-        text_size,
-        text_size_steps,
         window_focused,
         open_sidebars,
         current_notebook,
@@ -77,6 +75,8 @@ pub fn make_interface_values(model: &InterfaceModel) -> InterfaceValues {
         note_list_shows,
         chrome,
         search_text,
+        settings_pane,
+        custom_note_date_format,
     } = model.fields();
     InterfaceValues {
         selection: Reactive::new("selection", *selection),
@@ -86,8 +86,6 @@ pub fn make_interface_values(model: &InterfaceModel) -> InterfaceValues {
         dragged_list_item: Reactive::new("dragged list item", *dragged_list_item),
         platform_selection_drag: Reactive::new("platform selection drag", *platform_selection_drag),
         keyboard_caret_float: Reactive::new("keyboard caret float", *keyboard_caret_float),
-        text_size: Reactive::new("text size", *text_size),
-        text_size_steps: Reactive::new("text size steps", *text_size_steps),
         window_focused: Reactive::new("window focused", *window_focused),
         open_sidebars: Reactive::new("open sidebars", *open_sidebars),
         current_notebook: Reactive::new("current notebook", *current_notebook),
@@ -98,10 +96,15 @@ pub fn make_interface_values(model: &InterfaceModel) -> InterfaceValues {
         note_list_shows: Reactive::new("note list shows", *note_list_shows),
         chrome: Reactive::new("chrome", *chrome),
         search_text: Reactive::new("search text", search_text.clone()),
+        settings_pane_open: Reactive::new("settings pane open", settings_pane.is_open()),
+        custom_note_date_format: Reactive::new(
+            "custom note date format",
+            custom_note_date_format.clone(),
+        ),
     }
 }
 
-/// Writes `model` into `values`, each value stamped only if its field changed, the two that are not `Copy` compared
+/// Writes `model` into `values`, each value stamped only if its field changed, the three that are not `Copy` compared
 /// in place and cloned only when they differ.
 pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) {
     let InterfaceFields {
@@ -112,8 +115,6 @@ pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) 
         dragged_list_item,
         platform_selection_drag,
         keyboard_caret_float,
-        text_size,
-        text_size_steps,
         window_focused,
         open_sidebars,
         current_notebook,
@@ -124,6 +125,8 @@ pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) 
         note_list_shows,
         chrome,
         search_text,
+        settings_pane,
+        custom_note_date_format,
     } = model.fields();
     values.selection.set(*selection);
     values.typing_format.set(*typing_format);
@@ -134,8 +137,6 @@ pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) 
     values.dragged_list_item.set(*dragged_list_item);
     values.platform_selection_drag.set(*platform_selection_drag);
     values.keyboard_caret_float.set(*keyboard_caret_float);
-    values.text_size.set(*text_size);
-    values.text_size_steps.set(*text_size_steps);
     values.window_focused.set(*window_focused);
     values.open_sidebars.set(*open_sidebars);
     values.current_notebook.set(*current_notebook);
@@ -145,6 +146,11 @@ pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) 
     values.note_order.set(*note_order);
     values.note_list_shows.set(*note_list_shows);
     values.chrome.set(*chrome);
+    values.settings_pane_open.set(settings_pane.is_open());
+    values.custom_note_date_format.set_when_changed(
+        |held| held == custom_note_date_format,
+        || custom_note_date_format.clone(),
+    );
     values
         .search_text
         .set_when_changed(|held| held == search_text, || search_text.clone());

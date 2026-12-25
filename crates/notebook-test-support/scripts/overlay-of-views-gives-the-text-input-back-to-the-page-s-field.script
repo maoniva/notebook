@@ -1,0 +1,59 @@
+# The page's own text field holds the host's text input before an overlay of several views opens, and keeps it as a
+# press on a button opens the overlay. The overlay's field takes it by a press, and by Tab, and however the overlay
+# closes, by its Close button, by a press outside or by Escape from one of its buttons, the page's field has it back:
+# the caret is answered there and typing goes there.
+controls overlay
+host linux desktop
+app area 400 by 300
+
+refresh
+click text field "Page Word"
+refresh
+type "a"
+refresh
+expect text field "Page Word" reads "a"
+expect caret rect at 0 answered at 29 235 2 by 18
+click button "Open With Field"
+refresh
+expect focus on text field "Page Word"
+click text field "Word"
+expect focus on text field "Word"
+expect caret rect at 0 answered at 287 179 2 by 18
+type "b"
+refresh
+expect text field "Word" reads "b"
+expect text field "Page Word" reads "a"
+click button "Close"
+refresh
+expect no text field "Word"
+expect focus on text field "Page Word"
+expect caret rect at 0 answered at 29 235 2 by 18
+type "c"
+refresh
+expect text field "Page Word" reads "ac"
+
+click button "Open With Field"
+refresh
+press key shift tab
+expect focus on text field "Word"
+press at 300 270
+release at 300 270
+refresh
+expect focus on text field "Page Word"
+expect caret rect at 0 answered at 29 235 2 by 18
+type "d"
+refresh
+expect text field "Page Word" reads "acd"
+
+click button "Open With Field"
+refresh
+press key tab
+expect focus on button "First"
+press key escape
+refresh
+expect no button "First"
+expect focus on text field "Page Word"
+expect caret rect at 0 answered at 29 235 2 by 18
+type "e"
+refresh
+expect text field "Page Word" reads "acde"

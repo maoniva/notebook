@@ -1,8 +1,7 @@
 use drawing::Colour;
 use geometry::whole_pixels_at_most;
 use host_contract::{Appearance, HostState};
-use notebook_drawing::{LONGEST_TEXT_WIDTH, SIDE_MARGIN, Theme, Typography, ViewportPicture};
-use text_layout::TextLayoutEnvironment;
+use notebook_drawing::{NoteSeparatorLook, SIDE_MARGIN, Theme, ViewportPicture};
 
 /// The part of the app area the notebook view lays its text in, with the side margin on each side: the whole area
 /// with no sidebars beside it, and the middle part between them with.
@@ -12,48 +11,43 @@ pub struct TextColumn {
     pub left: f32,
     /// Its width, in whole pixels.
     pub width: u16,
+    /// The widest text is laid out in it, in whole pixels.
+    pub widest_text: u16,
 }
 
 impl TextColumn {
     /// The whole app area's width.
-    pub fn whole_area(state: HostState) -> Self {
+    pub fn whole_area(state: &HostState, widest_text: u16) -> Self {
         Self {
             left: 0.0,
             width: area_width(state),
+            widest_text,
         }
     }
 
-    fn text_width(self) -> u16 {
+    /// The width text is laid out in.
+    pub fn text_width(self) -> u16 {
         self.width
             .saturating_sub(SIDE_MARGIN * 2)
-            .clamp(1, LONGEST_TEXT_WIDTH)
+            .clamp(1, self.widest_text)
     }
 
-    fn text_left(self) -> i32 {
+    /// The left edge of the text in the app area, in whole pixels.
+    pub fn text_left(self) -> i32 {
         let centred = f32::from(self.width.saturating_sub(self.text_width())) / 2.0;
         whole_pixels_at_most(self.left + centred)
     }
 }
 
-pub fn area_width(state: HostState) -> u16 {
+pub fn area_width(state: &HostState) -> u16 {
     u16::try_from(whole_pixels_at_most(state.area.size.width)).unwrap_or(0)
 }
 
-pub fn text_layout_environment(column: TextColumn, text_size: u16) -> TextLayoutEnvironment {
-    TextLayoutEnvironment {
-        text_width: column.text_width(),
-        text_size,
-    }
-}
-
-pub fn body_line_height(text_size: u16) -> u16 {
-    Typography::at_text_size(text_size)
-        .body
-        .paragraph
-        .line_height
-}
-
-pub fn picture(state: HostState, column: TextColumn) -> ViewportPicture {
+pub fn picture(
+    state: &HostState,
+    column: TextColumn,
+    note_separator: NoteSeparatorLook,
+) -> ViewportPicture {
     ViewportPicture {
         area: state.area.size,
         text_left: column.text_left(),
@@ -61,15 +55,17 @@ pub fn picture(state: HostState, column: TextColumn) -> ViewportPicture {
         theme: theme(state),
         bounce: 0,
         scroller_fraction: 0.0,
+        note_separator,
     }
 }
 
 /// The paper the app is drawn on in `state`'s appearance.
-pub const fn paper(state: HostState) -> Colour {
+pub const fn paper(state: &HostState) -> Colour {
     theme(state).paper
 }
 
-const fn theme(state: HostState) -> Theme {
+/// The colours of `state`'s appearance.
+pub const fn theme(state: &HostState) -> Theme {
     match state.preferences.appearance {
         Appearance::Light => Theme::LIGHT,
         Appearance::Dark => Theme::DARK,

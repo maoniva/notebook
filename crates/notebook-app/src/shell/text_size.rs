@@ -1,16 +1,36 @@
-use host_contract::{HostRequest, HostState, HostTime};
-use notebook_drawing::{DEFAULT_TEXT_SIZE, TEXT_SIZES, caret_rect_in_viewport};
-use notebook_editor::InterfaceModel;
+use notebook_drawing::caret_rect_in_viewport;
 use notebook_view::ViewportAnchor;
+
+use text_layout::{FontFamily, Fonts};
 
 use super::NotebookShell;
 
+#[derive(Clone, Copy, Debug)]
+pub(super) struct FamilyFingerprint {
+    family: FontFamily,
+    pub(super) bytes: [u8; 8],
+}
+
+impl FamilyFingerprint {
+    pub(super) fn of_inter(fonts: &Fonts) -> Self {
+        Self {
+            family: FontFamily::Inter,
+            bytes: fonts.layout_fingerprint(),
+        }
+    }
+}
+
 impl NotebookShell {
     /// Every font the app draws text with, for a host to draw a glyph run of each in a frame it draws before the
-    /// first, so that the graphics card's pipelines for text are ready by then.
+    /// first, so that the graphics card's pipelines for text are ready by then. EB Garamond and the
+    /// system's own font are among them only once a paragraph was laid out in them.
     #[must_use]
     pub fn font_data(&self) -> Vec<::drawing::FontData> {
         self.fonts.font_data()
+    }
+
+    pub(crate) fn lend_fonts(&mut self, use_fonts: impl FnOnce(&mut Fonts)) {
+        use_fonts(&mut self.fonts);
     }
 
     /// Draws emoji, and text the bundled fonts cannot draw, in `emoji_font`: the platform's colour
@@ -24,49 +44,22 @@ impl NotebookShell {
             host_contract::EmojiFontSizing::CoreText => text_layout::EmojiSizing::CoreText,
         };
         self.fonts.add_emoji_font(&emoji_font.file, sizing);
-        self.layout_fingerprint = self.fonts.layout_fingerprint();
+        self.layout_fingerprint = FamilyFingerprint::of_inter(&self.fonts);
     }
 
-    /// The text size blocks are laid out in, in whole pixels.
-    ///
-    /// A frame shows text as glyphs, so this is how a script sees which size the person chose.
-    #[must_use]
-    pub const fn text_size(&self) -> u16 {
-        self.model.text_size()
+    /// Sets text in the system's own font from `files`, which a program finds through its host.
+    pub fn with_system_font_files(&mut self, files: &host_contract::SystemFontFiles) {
+        self.fonts
+            .name_system_font_files(&files.upright, &files.italic);
     }
 
-    /// Opens at the text size of the steps nearest `default_text_size` when the library holds none
-    /// and going back to it with the key for the default text size, in place of the size the platform sets body
-    /// text at (`Preferences::body_text_size`).
-    ///
-    /// A script is written at the text size its literals were worked out at, so this is how it keeps them whatever
-    /// the platform's size.
-    pub fn with_default_text_size(&mut self, default_text_size: u16) {
-        let nearest = nearest_text_size(u32::from(default_text_size));
-        self.chosen_default_text_size = Some(nearest);
-        self.model = InterfaceModel::new(nearest, text_size_steps(nearest));
-    }
-
-    pub(super) fn default_text_size_on(&self, state: HostState) -> u16 {
-        self.chosen_default_text_size
-            .unwrap_or_else(|| nearest_text_size(u32::from(state.preferences.body_text_size)))
-    }
-
-    pub(super) fn text_size_at_start(&mut self, default_text_size: u16) -> u16 {
-        self.library.wait_for_replies();
-        self.library
-            .text_size()
-            .map_or(default_text_size, nearest_text_size)
-    }
-
-    pub(super) fn follow_text_size(&mut self, kept: Option<ViewportAnchor>, time: HostTime) {
-        let text_size = self.model.text_size();
-        self.library
-            .change_text_size(u32::from(text_size), self.wall_time(time));
-        self.ask_for_the_save_wake();
-        self.lay_out_anew(kept);
-        self.requests.push(HostRequest::Frame);
-        self.report_own_change(false);
+    pub(super) fn take_layout_fingerprint_of(&mut self, family: FontFamily) {
+        if self.layout_fingerprint.family != family {
+            self.layout_fingerprint = FamilyFingerprint {
+                family,
+                bytes: self.fonts.layout_fingerprint_in(family),
+            };
+        }
     }
 
     pub(super) fn lay_out_anew(&mut self, kept: Option<ViewportAnchor>) {
@@ -80,30 +73,16 @@ impl NotebookShell {
 
     pub(super) fn place_to_keep(&self) -> Option<ViewportAnchor> {
         let view = self.view.as_ref()?;
-        let caret_block = self.model.selection().and_then(|selection| {
+        let caret_block = self.model.text_selection().and_then(|selection| {
             caret_rect_in_viewport(
                 view,
                 &self.layouts,
                 selection.head,
-                self.picture(self.host_state?),
+                self.picture(self.host_state.as_ref()?),
             )?;
             Some(selection.head.block)
         });
         let caret_block_place = caret_block.and_then(|block| view.viewport_anchor_on(block));
         caret_block_place.or_else(|| view.viewport_anchor())
-    }
-}
-
-fn nearest_text_size(saved: u32) -> u16 {
-    TEXT_SIZES
-        .into_iter()
-        .min_by_key(|text_size| u32::from(*text_size).abs_diff(saved))
-        .unwrap_or(DEFAULT_TEXT_SIZE)
-}
-
-pub(super) const fn text_size_steps(default: u16) -> notebook_editor::TextSizeSteps {
-    notebook_editor::TextSizeSteps {
-        sizes: &TEXT_SIZES,
-        default,
     }
 }

@@ -3,26 +3,30 @@ use std::rc::Rc;
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect};
 use host_contract::{HitKind, HostTime, KeyEvent, PointerEvent};
-use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope};
+use reactive_values::{Derived, Reactive, ScopeId, ScopeOwner, current_scope_id};
 
 use crate::describing::{ControlId, ControlStates, Role};
 use crate::theme::Theme;
 use crate::view_tree::keyed::KeyedParts;
-use crate::view_tree::layer::{GroupNumbers, LayerKind};
+use crate::view_tree::layer::{GroupNumbers, LayerKind, MovingGroupNumbers};
 use crate::view_tree::leaf::{CutTextLeaf, DrawContext, Leaf, TextLeaf, TextLook};
 use crate::view_tree::list::{ListParts, RowsParts};
 use crate::view_tree::scrolled::ScrollerParts;
 use crate::view_tree::style::{Alignment, Style};
 use crate::view_tree::{property::Property, sent::Sent};
 
+mod component_views;
 mod describing_views;
+pub use component_views::{
+    component, component_set_up_by, component_set_up_later, shown_when, shown_when_set_up_by,
+};
 pub use describing_views::DescribedFocus;
 mod following_views;
 mod key_views;
 mod motion_views;
 mod overlay_views;
 
-pub use overlay_views::{OnSecondaryPress, ShownWhen};
+pub use overlay_views::{OnSecondaryPress, OverlayOfViews, OverlayOpening, ShownWhen};
 mod paste_control_views;
 mod press_views;
 mod reach_views;
@@ -34,7 +38,7 @@ mod timed_views;
 
 pub use timed_views::VisitTiming;
 
-pub use motion_views::{Drag, ViewMotion, animation, animation_with};
+pub use motion_views::{Drag, DragStart, ViewMotion, animation, animation_with};
 pub use paste_control_views::{PasteControlLook, paste_control_slot};
 
 pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
@@ -68,6 +72,7 @@ pub struct ViewDescription {
     pub states: ControlStates,
     pub states_from: Option<Box<dyn Fn() -> ControlStates>>,
     pub place_in_set_from: Option<Box<dyn Fn() -> Option<crate::PlaceInSet>>>,
+    pub steps_from: Option<Box<dyn Fn() -> crate::ValueSteps>>,
     pub where_shown: bool,
 }
 
@@ -117,11 +122,11 @@ pub struct View<A> {
     pub(crate) out_of_reach: Option<Derived<bool>>,
     pub(crate) paste_control_look: Option<Derived<Option<PasteControlLook>>>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
-    pub(crate) overlays: Vec<ShownWhen<A>>,
+    pub(crate) overlays: Vec<OverlayOpening<A>>,
     pub(crate) layer: Option<LayerKind>,
     pub(crate) layer_while: Option<Derived<bool>>,
     pub(crate) motion: ViewMotion<A>,
-    pub(crate) group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
+    pub(crate) group_numbers: Option<Box<dyn Fn() -> MovingGroupNumbers>>,
     pub(crate) scroller: Option<ScrollerParts>,
     pub(crate) panes: Option<super::panned_panes::PanesParts<A>>,
     pub(crate) list: Option<ListParts<A>>,
@@ -135,6 +140,7 @@ pub struct View<A> {
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
     pub(crate) visit_timing: VisitTiming,
+    pub(crate) drawn_rect_kept_in: Option<Reactive<Rect>>,
 }
 
 impl<A> std::fmt::Debug for View<A> {
@@ -187,7 +193,14 @@ impl<A> View<A> {
             described_place: DescribedPlace::IN_TREE,
             scope: current_scope_id(),
             scope_owners: Vec::new(),
+            drawn_rect_kept_in: None,
         }
+    }
+
+    #[must_use]
+    pub(crate) const fn drawn_rect_kept_in(mut self, drawn_rect: Reactive<Rect>) -> Self {
+        self.drawn_rect_kept_in = Some(drawn_rect);
+        self
     }
 
     /// The view named `name`, which a script and a failing check name it by, in place of its builder's name.
@@ -279,7 +292,11 @@ impl<A> View<A> {
         numbers: fn(&T) -> GroupNumbers,
     ) -> Self {
         self.keep_animated(&source);
-        self.group_numbers = Some(Box::new(move || source.read_with(numbers)));
+        self.group_numbers = Some(Box::new(move || {
+            let now = source.read_with(numbers);
+            let rest = source.read_at_rest_with(numbers).unwrap_or(now);
+            MovingGroupNumbers::on_the_way_to(rest, now)
+        }));
         self
     }
 
@@ -300,6 +317,9 @@ impl<A> View<A> {
     /// view is gone or disabled: the view itself if it is described, or the first control its leaf describes. A view
     /// that describes nothing at the start, such as one shown only once the app's data loads, gets the focus after the
     /// event or frame in which it is first described, if the focus is on the main control then.
+    ///
+    /// In an overlay of several views, the view has the focus as the overlay opens, and while it is open no key goes
+    /// to the page under it but Escape and one that types text into a focused field of an overlay.
     #[must_use]
     pub const fn focused_at_start(mut self) -> Self {
         self.focused_at_start = true;
@@ -405,7 +425,7 @@ pub fn text<A>(look: TextLook, shown: impl Property<String>) -> View<A> {
 /// One line of words that shows a property's text cut to the width its parent gives it, ending in an ellipsis where it
 /// is cut. It takes the room left along a row and the whole width of a column.
 #[must_use]
-pub fn cut_text<A>(look: TextLook, shown: impl Property<String>) -> View<A> {
+pub fn cut_text<A>(look: impl Property<TextLook>, shown: impl Property<String>) -> View<A> {
     let mut view = leaf("cut text", CutTextLeaf::new(look, shown)).style(Style {
         grow: 1.0,
         shrink: 1.0,
@@ -445,40 +465,4 @@ pub fn button<A>(label: impl Property<String>) -> View<A> {
     )
     .draw(draw_button)
     .hit_kind(HitKind::Control)
-}
-
-/// A component: the plain function `set_up`, given `props`, set up once in a scope of its own named `name`, which is
-/// dropped with the view it returns. The view is named `name` unless the set-up named it.
-#[must_use]
-pub fn component<A, P: Copy + 'static>(
-    name: &'static str,
-    props: P,
-    set_up: fn(P) -> View<A>,
-) -> View<A> {
-    let (mut view, owner) = scope(name, || set_up(props));
-    if view.named_by_builder {
-        view.name = name;
-        view.named_by_builder = false;
-    }
-    view.scope_owners.push(owner);
-    view
-}
-
-/// A view that holds the component `set_up`, as [`component`] sets it up, while a property's value is true.
-///
-/// The component is set up when the value becomes true, in a scope inside the one this view was built in, and dropped
-/// with its scope when the value becomes false.
-#[must_use]
-pub fn shown_when<A: 'static, P: Copy + 'static>(
-    shown: impl Property<bool>,
-    name: &'static str,
-    props: P,
-    set_up: fn(P) -> View<A>,
-) -> View<A> {
-    let mut view = View::new("shown when", Style::COLUMN, Vec::new());
-    view.shown_when = Some(ShownWhen {
-        shown: derived_for_kit("shown when", move || shown.read_with(|shown| *shown)),
-        set_up: Box::new(move || component(name, props, set_up)),
-    });
-    view
 }

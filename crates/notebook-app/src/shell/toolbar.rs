@@ -5,7 +5,7 @@ use host_contract::{
 };
 use interface_kit::{BarMotion, Theme};
 use notebook_editor::{Action, PasteStyle, TextUnitsAt, ToolbarShowing, formats_throughout};
-use notebook_model::{BlockId, Selection, TextPosition};
+use notebook_model::{BlockId, Selection, SelectionEnd, TextPosition, TextSelection};
 use notebook_toolbar::{
     SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState,
     placement_input, toolbar_grows_from, toolbar_reach_below_caret, width_for_toolbar,
@@ -17,11 +17,11 @@ mod control_presses;
 mod more_menu;
 
 use super::NotebookShell;
-use super::clipboard::formats_pasted;
+use super::clipboard::formats_that_allow_paste;
 use crate::caret_placing::NotesShift;
 use coming_and_going::ComingAndGoing;
 
-pub(super) fn toolbar_width(state: HostState) -> f32 {
+pub(super) fn toolbar_width(state: &HostState) -> f32 {
     width_for_toolbar(&input_room(state), state.abilities.primary_pointer)
 }
 
@@ -49,7 +49,7 @@ pub struct DrawnToolbarControl {
 }
 
 impl NotebookShell {
-    pub(super) fn open_toolbar(&mut self, state: HostState) {
+    pub(super) fn open_toolbar(&mut self, state: &HostState) {
         self.toolbar.toolbar = Some(Toolbar::new(
             &mut self.fonts,
             theme_for(state),
@@ -76,6 +76,7 @@ impl NotebookShell {
     fn check_clipboard_for_toolbar(&mut self) {
         let finger = self
             .host_state
+            .as_ref()
             .is_some_and(|state| state.abilities.primary_pointer == PointerKind::Finger);
         if !finger || self.toolbar.clipboard_check.is_some() {
             return;
@@ -85,7 +86,7 @@ impl NotebookShell {
         self.requests.push(HostRequest::Service {
             id,
             service: ServiceRequest::CheckClipboard {
-                formats: formats_pasted(PasteStyle::Copied),
+                formats: formats_that_allow_paste(PasteStyle::Copied),
             },
         });
     }
@@ -140,7 +141,7 @@ impl NotebookShell {
             Action::EndKeyboardCaretFloat
         };
         let outcome = self.apply_action(action, time);
-        if let Some(selection) = self.model.selection() {
+        if let Some(selection) = self.model.text_selection() {
             self.toolbar.placement.carry_to(selection);
         }
         outcome
@@ -153,7 +154,7 @@ impl NotebookShell {
     }
 
     pub(super) fn follow_toolbar_hidden(&mut self, by_cancel: bool) {
-        self.toolbar.hidden_over = self.model.selection().filter(|_| by_cancel);
+        self.toolbar.hidden_over = self.selection().filter(|_| by_cancel);
         self.toolbar.placement.forget();
         self.toolbar.coming_and_going.hidden_since_last_frame = true;
         if self.toolbar.coming_and_going.look.opacity > 0 {
@@ -162,15 +163,15 @@ impl NotebookShell {
     }
 
     pub(super) fn selection_holds_characters(&self) -> bool {
-        self.model
-            .selection()
-            .is_some_and(|selection| !selection.is_caret())
+        self.selection()
+            .is_some_and(|selection| !selection.text().is_caret())
     }
 
     pub(super) fn show_toolbar_for_mouse_move(&mut self, time: HostTime) {
         if self.model.toolbar() == ToolbarShowing::Hidden
+            && !self.model.settings_pane_open()
             && self.selection_holds_characters()
-            && self.model.selection() != self.toolbar.hidden_over
+            && self.selection() != self.toolbar.hidden_over
         {
             self.apply_action(Action::ShowToolbar, time);
         }
@@ -194,7 +195,7 @@ impl NotebookShell {
                 .is_some_and(|toolbar| toolbar.contains(point))
     }
 
-    pub(super) fn place_toolbar_for_frame(&mut self, state: HostState, shift: NotesShift) {
+    pub(super) fn place_toolbar_for_frame(&mut self, state: &HostState, shift: NotesShift) {
         let mut shown = std::mem::take(&mut self.toolbar);
         let wanted = self.model.toolbar() == ToolbarShowing::Shown;
         if let Some(toolbar) = shown.toolbar.as_mut() {
@@ -225,7 +226,7 @@ impl NotebookShell {
         self.toolbar.placed = false;
     }
 
-    pub(super) fn toolbar_reach_below_caret(&mut self, state: HostState) -> u32 {
+    pub(super) fn toolbar_reach_below_caret(&mut self, state: &HostState) -> u32 {
         let Some(toolbar) = self.toolbar.toolbar.as_mut() else {
             return 0;
         };
@@ -237,16 +238,21 @@ impl NotebookShell {
     }
 
     pub(super) fn toolbar_shown(&self) -> bool {
-        self.model.toolbar() == ToolbarShowing::Shown && self.model.selection().is_some()
+        self.model.toolbar() == ToolbarShowing::Shown && self.model.text_selection().is_some()
     }
 
     fn place_toolbar(
         &mut self,
-        state: HostState,
+        state: &HostState,
         shown: &mut ShownToolbar,
         shift: NotesShift,
     ) -> Option<()> {
-        let selection = self.model.selection()?;
+        let selection = self.selection()?;
+        let text = selection.text();
+        let pointer = state.abilities.primary_pointer;
+        if selection.holds_a_note_date_alone() && pointer != PointerKind::Finger {
+            return None;
+        }
         let toolbar_state = ToolbarState {
             clipboard_holds_paste: shown.clipboard_holds_paste,
             ..self.toolbar_state(selection)
@@ -254,7 +260,7 @@ impl NotebookShell {
         let toolbar = shown.toolbar.as_mut()?;
         let placement = &mut shown.placement;
         if self.model.keyboard_floats_caret() {
-            placement.carry_to(selection);
+            placement.carry_to(text);
         }
         toolbar.set_theme(theme_for(state));
         toolbar.show_state(&mut self.fonts, toolbar_state);
@@ -262,12 +268,13 @@ impl NotebookShell {
         let placing = self.placing_caret_shifted(shift)?;
         let rect = self.selection_rect(selection)?;
         let block_top = |block: BlockId| self.block_top_on_screen(block);
-        let comes_before =
-            |one: TextPosition, other: TextPosition| placing.comes_before(one, other);
+        let comes_before = |one: TextPosition, other: TextPosition| {
+            placing.comes_before(SelectionEnd::Text(one), SelectionEnd::Text(other))
+        };
         let input = placement_input(
-            state.abilities.primary_pointer,
+            pointer,
             SelectionOnScreen {
-                selection,
+                selection: text,
                 rect,
                 block_top: &block_top,
                 comes_before: &comes_before,
@@ -284,7 +291,8 @@ impl NotebookShell {
     }
 
     fn toolbar_state(&self, selection: Selection) -> ToolbarState {
-        let touched = self.blocks_touched_by(selection);
+        let text = selection.text();
+        let touched = self.blocks_touched_by(text);
         let first_kind = touched
             .first()
             .map(|note_block| note_block.block.kind().unchecked());
@@ -294,13 +302,15 @@ impl NotebookShell {
                 .all(|note_block| note_block.block.kind().unchecked() == *kind)
         });
         ToolbarState {
-            formats: formats_throughout(self.library.loaded_blocks(), selection),
+            formats: formats_throughout(self.library.loaded_blocks(), text),
             kind,
             can_undo: self.library.has_step_to_undo(),
             can_redo: self.library.has_step_to_redo(),
-            selection: if selection.is_caret() {
+            selection: if selection.holds_a_note_date_alone() {
+                SelectionHolds::NoteDate
+            } else if text.is_caret() {
                 SelectionHolds::Caret
-            } else if self.whole_note_selected(selection) {
+            } else if self.whole_note_selected(text) {
                 SelectionHolds::WholeNote
             } else {
                 SelectionHolds::Characters
@@ -309,15 +319,11 @@ impl NotebookShell {
         }
     }
 
-    fn whole_note_selected(&self, selection: Selection) -> bool {
+    fn whole_note_selected(&self, selection: TextSelection) -> bool {
         let Some(placing) = self.placing_caret() else {
             return false;
         };
-        let (start, end) = if placing.comes_before(selection.head, selection.anchor) {
-            (selection.head, selection.anchor)
-        } else {
-            (selection.anchor, selection.head)
-        };
+        let (start, end) = self.text_ends_in_order(Selection::of_text(selection));
         let run = self.library.loaded_run();
         let Some(note) = run.note_of(start.block) else {
             return false;
@@ -334,30 +340,42 @@ impl NotebookShell {
     fn block_top_on_screen(&self, block: BlockId) -> Option<f32> {
         let view = self.view.as_ref()?;
         let placed = view.placed(block)?;
-        let shift = self.host_state.map_or_else(NotesShift::default, |state| {
-            NotesShift::of(self.bounced_picture(state))
-        });
+        let shift = self
+            .host_state
+            .as_ref()
+            .map_or_else(NotesShift::default, |state| {
+                NotesShift::of(self.bounced_picture(state))
+            });
         Some(shift.on_screen(view.distance_below_viewport_top(placed.block_top)))
     }
 
     fn caret_rect_on_screen(&self, position: TextPosition) -> Option<Rect> {
         let block_top = self.block_top_on_screen(position.block)?;
         let rect = self.layouts.get(&position.block)?.caret_rect(position);
-        let text_left = geometry::pixels_from_whole(self.picture(self.host_state?).text_left);
+        let text_left =
+            geometry::pixels_from_whole(self.picture(self.host_state.as_ref()?).text_left);
         Some(Rect::new(
             Point::new(rect.origin.x + text_left, rect.origin.y + block_top),
             rect.size,
         ))
     }
 
+    fn text_ends_in_order(&self, selection: Selection) -> (TextPosition, TextPosition) {
+        let (start, end) = selection.in_order(|block| self.library.place_of(block));
+        (start.text_position(), end.text_position())
+    }
+
     fn selection_rect(&self, selection: Selection) -> Option<Rect> {
-        let placing = self.placing_caret()?;
-        let (start, end) = if placing.comes_before(selection.head, selection.anchor) {
-            (selection.head, selection.anchor)
-        } else {
-            (selection.anchor, selection.head)
+        let (start_end, _) = selection.in_order(|block| self.library.place_of(block));
+        let note_date = match start_end {
+            SelectionEnd::NoteDateStart(first_block) => self.note_date_rect_above(first_block),
+            SelectionEnd::Text(_) => None,
         };
-        let start = self.caret_rect_on_screen(start)?;
+        if note_date.is_some() && selection.holds_a_note_date_alone() {
+            return note_date;
+        }
+        let (start, end) = self.text_ends_in_order(selection);
+        let start = note_date.or_else(|| self.caret_rect_on_screen(start))?;
         let end = self.caret_rect_on_screen(end)?;
         let bottom = end.origin.y + end.size.height;
         if (start.origin.y - end.origin.y).abs() < 0.5 {
@@ -367,7 +385,7 @@ impl NotebookShell {
                 Size::new(right - start.origin.x, bottom - start.origin.y),
             ));
         }
-        let picture = self.picture(self.host_state?);
+        let picture = self.picture(self.host_state.as_ref()?);
         Some(Rect::new(
             Point::new(
                 geometry::pixels_from_whole(picture.text_left),
@@ -378,20 +396,20 @@ impl NotebookShell {
     }
 }
 
-const fn bar_motion_for(state: HostState) -> BarMotion {
+const fn bar_motion_for(state: &HostState) -> BarMotion {
     theme_for(state)
         .for_pointer(state.abilities.primary_pointer)
         .bar_motion
 }
 
-pub(super) const fn theme_for(state: HostState) -> Theme {
+pub(super) const fn theme_for(state: &HostState) -> Theme {
     match state.preferences.appearance {
         Appearance::Light => Theme::LIGHT,
         Appearance::Dark => Theme::DARK,
     }
 }
 
-const fn input_room(state: HostState) -> ToolbarRoom {
+const fn input_room(state: &HostState) -> ToolbarRoom {
     ToolbarRoom {
         area: state.area.size,
         covered: state.area.covered,

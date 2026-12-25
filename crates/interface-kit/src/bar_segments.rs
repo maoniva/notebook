@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use std::cell::RefCell;
 
 use geometry::{Insets, Point, Rect, Size, pixels_from_f64};
 use reactive_values::{Derived, Readable, derived_for_kit};
@@ -45,7 +45,31 @@ pub fn bar_segmented_control<A: 'static>(
     segments: Vec<BarSegment<A>>,
 ) -> View<A> {
     let segment_count = segments.len();
+    let widths = derived_for_kit("segment widths", move || {
+        theme.read_with(|theme| vec![theme.sizes.segment_width; segment_count])
+    });
+    segmented_control(theme, chosen, showing, widths, move |chosen| {
+        segments
+            .into_iter()
+            .enumerate()
+            .map(|(index, segment)| {
+                let on = derived_for_kit("segment is chosen", move || chosen.get() == Some(index));
+                bar_button(segment.name, theme, segment.content, on, true)
+                    .on_release(segment.action)
+            })
+            .collect()
+    })
+}
+
+pub fn segmented_control<A: 'static>(
+    theme: impl Property<Theme> + Copy,
+    chosen: impl Property<Option<usize>> + Copy,
+    showing: impl Property<u32> + Copy,
+    widths: Derived<Vec<u16>>,
+    segments: impl FnOnce(Derived<Option<usize>>) -> Vec<View<A>>,
+) -> View<A> {
     let chosen = derived_for_kit("chosen segment", move || {
+        let segment_count = widths.with(Vec::len);
         chosen.read_with(|chosen| chosen.filter(|index| *index < segment_count))
     });
     let showing = derived_for_kit("segmented control showing", move || {
@@ -53,13 +77,13 @@ pub fn bar_segmented_control<A: 'static>(
     });
     let mut children = vec![raised_fill(
         theme,
-        RaisedFillValues { chosen, showing },
-        segment_count,
+        RaisedFillValues {
+            chosen,
+            showing,
+            widths,
+        },
     )];
-    children.extend(segments.into_iter().enumerate().map(|(index, segment)| {
-        let on = derived_for_kit("segment is chosen", move || chosen.get() == Some(index));
-        bar_button(segment.name, theme, segment.content, on, true).on_release(segment.action)
-    }));
+    children.extend(segments(chosen));
     row(children)
         .named("segmented control")
         .style_from(theme, |theme| Style {
@@ -83,22 +107,20 @@ pub fn bar_segmented_control<A: 'static>(
 struct RaisedFillValues {
     chosen: Derived<Option<usize>>,
     showing: Derived<u32>,
+    widths: Derived<Vec<u16>>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct LastGoal {
     showing: u32,
+    widths: Vec<u16>,
     sizes: ControlSizes,
     index: usize,
     goal: Goal,
 }
 
-fn raised_fill<A>(
-    theme: impl Property<Theme> + Copy,
-    values: RaisedFillValues,
-    segment_count: usize,
-) -> View<A> {
-    let chosen = values.chosen;
+fn raised_fill<A>(theme: impl Property<Theme> + Copy, values: RaisedFillValues) -> View<A> {
+    let RaisedFillValues { chosen, widths, .. } = values;
     let across = animated(
         "raised fill across",
         raised_fill_goal(theme, values),
@@ -111,11 +133,10 @@ fn raised_fill<A>(
     let mut fill = column(()).named("raised fill");
     fill.style_from = Some(Box::new(move || {
         theme.read_with(|theme| {
-            let place = first_raised_fill_rect(theme);
-            let last_segment_across =
-                pixels_from_f64(segment_across(theme, segment_count.saturating_sub(1)));
+            let whole_track = widths.with(|widths| widths.iter().copied().map(f64::from).sum());
+            let place = raised_fill_from_the_first_segment(theme, whole_track);
             Style {
-                width: Length::Fixed(place.size.width + last_segment_across),
+                width: Length::Fixed(place.size.width),
                 height: Length::Fixed(place.size.height),
                 placing: Placing::At(place.origin),
                 ..Style::COLUMN
@@ -126,7 +147,8 @@ fn raised_fill<A>(
     fill.looks.push(Box::new(move |_, display_list| {
         if let Some(across) = drawn_across.get() {
             theme.read_with(|theme| {
-                let size = first_raised_fill_rect(theme).size;
+                let width = widths.with(|widths| width_across(widths, across));
+                let size = raised_fill_from_the_first_segment(theme, width).size;
                 let rect = Rect::new(Point::new(pixels_from_f64(across), 0.0), size);
                 draw_raised_fill(theme, rect, display_list);
             });
@@ -135,40 +157,38 @@ fn raised_fill<A>(
     fill
 }
 
-fn first_raised_fill_rect(theme: &Theme) -> Rect {
+fn raised_fill_from_the_first_segment(theme: &Theme, width: f64) -> Rect {
     let sizes = theme.sizes;
     let first_segment = Rect::new(
         Point::new(f32::from(sizes.segment_lead), 0.0),
-        Size::new(
-            f32::from(sizes.segment_width),
-            f32::from(sizes.control_size),
-        ),
+        Size::new(pixels_from_f64(width), f32::from(sizes.control_size)),
     );
     raised_fill_rect(theme, first_segment)
 }
 
 fn raised_fill_goal(theme: impl Property<Theme> + Copy, values: RaisedFillValues) -> Derived<Goal> {
-    let last: Cell<Option<LastGoal>> = Cell::new(None);
+    let last: RefCell<Option<LastGoal>> = RefCell::new(None);
     derived_for_kit("raised fill goal", move || {
         let showing = values.showing.get();
         let chosen = values.chosen.get();
+        let widths = values.widths.get();
         theme.read_with(|theme| {
-            let before = last
-                .get()
-                .filter(|last| last.showing == showing && last.sizes == theme.sizes);
+            let before = last.take().filter(|last| {
+                last.showing == showing && last.sizes == theme.sizes && last.widths == widths
+            });
             let Some(index) = chosen else {
-                last.set(None);
                 return goal_at(0.0, 0);
             };
             let goal = match before {
                 Some(last) if last.index == index => last.goal,
-                _ => {
+                before => {
                     let millis = before.map_or(0, |_| theme.segment_slide_millis);
-                    goal_at(segment_across(theme, index), millis)
+                    goal_at(segment_across(&widths, index), millis)
                 }
             };
-            last.set(Some(LastGoal {
+            last.replace(Some(LastGoal {
                 showing,
+                widths,
                 sizes: theme.sizes,
                 index,
                 goal,
@@ -178,9 +198,21 @@ fn raised_fill_goal(theme: impl Property<Theme> + Copy, values: RaisedFillValues
     })
 }
 
-fn segment_across(theme: &Theme, index: usize) -> f64 {
-    let segments_before = f64::from(u32::try_from(index).unwrap_or(u32::MAX));
-    segments_before * f64::from(theme.sizes.segment_width)
+fn segment_across(widths: &[u16], index: usize) -> f64 {
+    widths.iter().take(index).copied().map(f64::from).sum()
+}
+
+fn width_across(widths: &[u16], across: f64) -> f64 {
+    let mut segment_start = 0.0;
+    for pair in widths.windows(2) {
+        let [width, next_width] = [f64::from(pair[0]), f64::from(pair[1])];
+        if across < segment_start + width {
+            let share_of_the_way = ((across - segment_start) / width).max(0.0);
+            return (next_width - width).mul_add(share_of_the_way, width);
+        }
+        segment_start += width;
+    }
+    widths.last().copied().map_or(0.0, f64::from)
 }
 
 const fn goal_at(place: f64, millis: u16) -> Goal {

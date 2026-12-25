@@ -3,13 +3,13 @@ use std::time::Duration;
 use geometry::{Insets, Scale, Size};
 use host_contract::{
     AppArea, Appearance, EditMenu, Haptics, HostAbilities, HostState, KeyConventions, PointerKind,
-    Preferences, Scrolling,
+    Preferences, Scrolling, TimeZoneOffsets,
 };
 
 /// What the Linux desktop host reports for a window whose inside is `size`, at a scale of 1, with nothing covered,
 /// in its light appearance and with the fallback preferences it reports.
 #[must_use]
-pub const fn linux_desktop_state(size: Size) -> HostState {
+pub fn linux_desktop_state(size: Size) -> HostState {
     HostState {
         area: AppArea {
             size,
@@ -31,6 +31,7 @@ pub const fn linux_desktop_state(size: Size) -> HostState {
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::DeviceOnly,
             window_growth: host_contract::WindowGrowth::EitherSide,
+            settings_platform: "linux",
         },
         preferences: Preferences {
             appearance: Appearance::Light,
@@ -38,6 +39,7 @@ pub const fn linux_desktop_state(size: Size) -> HostState {
             caret_blink_interval: Some(Duration::from_millis(500)),
             reduce_motion: false,
             body_text_size: 13,
+            time_zone: TimeZoneOffsets::utc(),
         },
     }
 }

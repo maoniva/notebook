@@ -7,18 +7,19 @@ use skia_safe::{
     AlphaType, Canvas, Color, ColorType, Data, Font, FontArguments, FontHinting, FontMgr,
     FourByteTag, ImageInfo, Paint,
 };
-use text_layout::{Fonts, Paragraph, ParagraphStyle, TextColours};
+use text_layout::{FontFamily, Fonts, Paragraph, ParagraphStyle, TextColours};
 
 use crate::drawn::drawn;
 
 const WIDTH: u16 = 120;
 const HEIGHT: u16 = 50;
 
-fn hamburg_at(weight: u16) -> drawing::DisplayList {
+fn hamburg_at(family: FontFamily, weight: u16) -> drawing::DisplayList {
     let paragraph = Fonts::bundled().lay_out_paragraph(
         Paragraph::plain(
             "Hamburg",
             ParagraphStyle {
+                family,
                 font_size: 17,
                 line_height: 26,
                 weight,
@@ -106,8 +107,13 @@ fn drawn_by_skia_at_design_weight(glyph_run: &GlyphRun, weight: f32) -> Vec<u8> 
 
 #[test]
 fn a_variable_font_draws_as_skia_does_with_its_axes_set_to_the_weights_they_say() {
-    for (weight, design_weight) in [(550, 550.0), (700, 700.0)] {
-        let display_list = hamburg_at(weight);
+    for (family, weight, design_weight) in [
+        (FontFamily::Inter, 550, 550.0),
+        (FontFamily::Inter, 700, 700.0),
+        (FontFamily::EbGaramond, 550, 550.0),
+        (FontFamily::EbGaramond, 700, 700.0),
+    ] {
+        let display_list = hamburg_at(family, weight);
         let glyph_run = only_glyph_run(&display_list);
         let drawn_pixels = drawn(&display_list, WIDTH, HEIGHT)
             .premultiplied_rgba()
@@ -121,10 +127,10 @@ fn a_variable_font_draws_as_skia_does_with_its_axes_set_to_the_weights_they_say(
 
 #[test]
 fn a_variable_font_draws_weight_550_unlike_weight_700() {
-    let at_550 = drawn(&hamburg_at(550), WIDTH, HEIGHT)
+    let at_550 = drawn(&hamburg_at(FontFamily::Inter, 550), WIDTH, HEIGHT)
         .premultiplied_rgba()
         .to_vec();
-    let at_700 = drawn(&hamburg_at(700), WIDTH, HEIGHT)
+    let at_700 = drawn(&hamburg_at(FontFamily::Inter, 700), WIDTH, HEIGHT)
         .premultiplied_rgba()
         .to_vec();
 
@@ -133,7 +139,7 @@ fn a_variable_font_draws_weight_550_unlike_weight_700() {
 
 #[test]
 fn a_variable_font_draws_unlike_the_weight_its_coordinate_gives_without_its_avar_table() {
-    let display_list = hamburg_at(550);
+    let display_list = hamburg_at(FontFamily::Inter, 550);
     let glyph_run = only_glyph_run(&display_list);
     assert_eq!(glyph_run.normalized_coords, [0, 4423]);
     let weight_without_avar = 534.979_25;

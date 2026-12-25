@@ -1,0 +1,102 @@
+# Moving a numbered item changes the numbers of the items around it, and which of them is the list's last, with the
+# paragraph spacing below it. In a note only partly loaded, whose height was saved when all of it was laid out, the note is
+# as high after the move as before. A wrong height shows only in the one saved, once the app is launched again.
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+  body "Line 30"
+  body "Line 31"
+  body "Line 32"
+  body "Line 33"
+  body "Line 34"
+  body "Line 35"
+  body "Line 36"
+  body "Line 37"
+  body "Line 38"
+  body "Line 39"
+  body "Line 40"
+  body "Line 41"
+  body "Line 42"
+  body "Line 43"
+  body "Line 44"
+  body "Line 45"
+  body "Line 46"
+  body "Line 47"
+  body "Line 48"
+  body "Line 49"
+  body "Line 50"
+  body "Line 51"
+  body "Line 52"
+  body "Line 53"
+  body "Line 54"
+  body "Line 55"
+  body "Line 56"
+  body "Line 57"
+  body "Line 58"
+  body "Line 59"
+  body "Line 60"
+  numbered "One"
+  numbered "Two"
+  numbered "Three"
+host linux desktop
+app area 700 by 1000
+launched at 2026-12-24 09:00:00
+setting list_item_spacing 0
+setting block_spacing 10000
+
+refresh
+scroll 1000 pixels up
+wait 1000 ms
+refresh
+close window
+expect window closes
+
+launch again
+refresh
+app area 700 by 400
+refresh
+scroll 9000 pixels down
+wait 1000 ms
+refresh
+expect notebook height 3624
+click at 90 200
+refresh
+expect caret at note 1 block 63 offset 5
+press keys for move blocks up
+refresh
+expect notebook height 3624
+wait 1000 ms
+refresh
+close window
+expect window closes
+
+launch again
+refresh
+expect notebook height 3624

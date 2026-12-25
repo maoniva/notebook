@@ -1,13 +1,15 @@
+use std::cell::Cell;
+
 use drawing::DisplayList;
-use geometry::Size;
+use geometry::{Rect, Size};
 use host_contract::ModifierKey;
 use host_contract::{
-    App, EventOutcome, Haptics, HostEvent, HostEventKind, Key, KeyEvent, KeyState, Modifiers,
-    NamedKey,
+    App, EventOutcome, Haptics, HostEvent, HostEventKind, HostTime, Key, KeyEvent, KeyState,
+    Modifiers, NamedKey,
 };
 use interface_kit::{
     ControlDescriptions, ControlId, ControlState, DescribesControls, DrawContext, KitApp, KitParts,
-    Leaf, Role, Style, View, column,
+    Leaf, Role, Style, View, button, column, leaf,
 };
 use reactive_values::{Reactive, Readable, set_time_limit_clock};
 
@@ -34,6 +36,29 @@ impl Log {
 
     pub const fn len(&self) -> usize {
         self.0.len()
+    }
+
+    pub fn holds(&self, logged: &Logged) -> bool {
+        self.0.contains(logged)
+    }
+
+    /// Whether the app's own key was pressed an even number of times, as when it never was.
+    pub fn app_key_was_pressed_an_even_number_of_times(&self) -> bool {
+        self.0
+            .iter()
+            .filter(|logged| **logged == Logged::App)
+            .count()
+            .is_multiple_of(2)
+    }
+
+    /// Whether the button logged as `opened` was pressed since the action logged as `closed`, if either was.
+    pub fn pressed_since(&self, opened: &'static str, closed: &'static str) -> bool {
+        let last = |pressed| {
+            self.0
+                .iter()
+                .rposition(|logged| *logged == Logged::Pressed(pressed))
+        };
+        last(opened) > last(closed)
     }
 }
 
@@ -65,6 +90,45 @@ impl Leaf<Logged> for DescribingLeaf {
     }
 }
 
+struct NeverStillOnceClosed {
+    closed: Cell<bool>,
+}
+
+impl Leaf<Logged> for NeverStillOnceClosed {
+    fn measure(&self) -> Size {
+        Size::new(0.0, 0.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+
+    fn close(&self, _: HostTime) {
+        self.closed.set(true);
+    }
+
+    fn is_still(&self) -> bool {
+        !self.closed.get()
+    }
+}
+
+/// A view whose leaf keeps the overlay around it mounted for good once it is told to close.
+pub fn slow_to_go() -> View<Logged> {
+    leaf(
+        "slow",
+        NeverStillOnceClosed {
+            closed: Cell::new(false),
+        },
+    )
+}
+
+/// A button named, labelled and described as `name`, whose press is logged as `pressed`.
+pub fn described_button(name: &'static str, pressed: &'static str, style: Style) -> View<Logged> {
+    button(name)
+        .named(name)
+        .style(style)
+        .describe(Role::Button, name)
+        .on_press(Logged::Pressed(pressed))
+}
+
 fn make_values(model: &Model) -> Values {
     Values {
         log: Reactive::new("log", model.log.clone()),
@@ -93,6 +157,14 @@ pub fn started(
     haptics: Haptics,
 ) -> KitApp<Model, Values, Logged> {
     started_keeping_the_last_frame_when(root, haptics, never_kept)
+}
+
+pub fn started_with_window_focus(
+    root: fn(&Values) -> View<Logged>,
+) -> KitApp<Model, Values, Logged> {
+    let mut app = started(root, Haptics::NotPlayed);
+    app.handle_event(at(1, HostEventKind::WindowFocus(true)));
+    app
 }
 
 pub fn started_keeping_the_last_frame_when(
@@ -141,6 +213,13 @@ pub fn press_control_tab(app: &mut KitApp<Model, Values, Logged>, millis: u64) -
     ))
 }
 
+pub fn press_shift_tab(app: &mut KitApp<Model, Values, Logged>, millis: u64) -> EventOutcome {
+    app.handle_event(at(
+        millis,
+        HostEventKind::Key(key_event(tab(), Modifiers::NONE.with(ModifierKey::Shift))),
+    ))
+}
+
 pub fn focused(app: &KitApp<Model, Values, Logged>) -> Vec<ControlId> {
     app.control_descriptions()
         .as_slice()
@@ -148,6 +227,16 @@ pub fn focused(app: &KitApp<Model, Values, Logged>) -> Vec<ControlId> {
         .filter(|description| description.states.contains(ControlState::Focused))
         .map(|description| description.id)
         .collect()
+}
+
+/// Where the frame describes `control`, in the app area.
+pub fn place_of(app: &KitApp<Model, Values, Logged>, control: ControlId) -> Rect {
+    app.control_descriptions()
+        .as_slice()
+        .iter()
+        .find(|description| description.id == control)
+        .expect("the control is described")
+        .rect
 }
 
 pub fn letter(letter: &str) -> Key {

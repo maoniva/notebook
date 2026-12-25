@@ -1,0 +1,12 @@
+# With a finger there is no new note control below the last note, so at a note spacing of 0% the notebook view ends one
+# line, 26, below the last note's blocks.
+note
+  body "Milk"
+host ios
+app area 400 by 800
+launched at 2026-12-24 09:00:00
+setting note_spacing 0
+
+refresh
+expect block tops 26
+expect notebook height 86

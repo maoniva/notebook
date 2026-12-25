@@ -4,9 +4,9 @@ use reactive_values::Reactive;
 
 use crate::describing::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Role,
+    clipped_to,
 };
 use crate::view_tree::node::Node;
-use crate::view_tree::node::focus_and_keys::clipped_to;
 use crate::view_tree::node::rows::NodeList;
 use crate::view_tree::row_swipe::{RowMoved, RowSwiping};
 use crate::view_tree::sent::Sent;
@@ -79,6 +79,7 @@ impl<A> NodeList<A> {
             rect: clipped_to(rect, region),
             states: ControlStates::NONE.with_if(ControlState::Destructive, shown.armed),
             place_in_set: None,
+            steps: None,
             problem: None,
         });
     }

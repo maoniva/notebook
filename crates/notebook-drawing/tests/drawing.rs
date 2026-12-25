@@ -1,22 +1,27 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use drawing::{Colour, DisplayItem};
+use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use notebook_drawing::{
-    BlockLayout, FoundWordDrawn, Theme, ViewportContents, ViewportPicture, ViewportSelection,
-    draw_viewport, draw_viewport_with_moved_blocks, lay_out_block,
+    BlockLayout, FoundWordDrawn, NoteDatePaint, NoteDateTypeSettings, NoteSeparatorLook,
+    TextLayoutEnvironment, Theme, TypeSettings, ViewportContents, ViewportPicture,
+    ViewportSelection, draw_note_dates, draw_viewport, draw_viewport_with_moved_blocks,
+    lay_out_block, lay_out_note_date,
 };
 use notebook_model::{
-    Block, BlockId, Formats, Id, Kind, NoteId, Selection, TextOffset, TextPosition, Time,
+    Block, BlockId, Formats, Id, Kind, ListPlace, NoteId, TextOffset, TextPosition, TextSelection,
+    Time,
 };
-use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, NotebookView};
-use text_layout::{Fonts, TextLayoutEnvironment};
+use notebook_view::{
+    LaidOutBlock, LaidOutRun, NoteEntry, NoteSpacing, NoteViewMargins, NotebookView,
+};
+use text_layout::Fonts;
 
 use crate::blocks::{block, block_with_spans};
 
 const ENVIRONMENT: TextLayoutEnvironment = TextLayoutEnvironment {
     text_width: 360,
-    text_size: 17,
+    type_settings: TypeSettings::at_text_size(17),
 };
 
 const PICTURE: ViewportPicture = ViewportPicture {
@@ -26,6 +31,7 @@ const PICTURE: ViewportPicture = ViewportPicture {
     theme: Theme::LIGHT,
     bounce: 0,
     scroller_fraction: 0.0,
+    note_separator: NoteSeparatorLook::DEFAULT,
 };
 
 enum Drawn {
@@ -63,7 +69,15 @@ fn laid_out_alone(
     list_number: Option<u32>,
 ) -> (NotebookView, HashMap<BlockId, BlockLayout>) {
     let note = NoteId::new(Id::new(Time::from_unix_millis(1_700_000_000_000), [1; 10]));
-    let layout = lay_out_block(&mut Fonts::bundled(), block, list_number, ENVIRONMENT);
+    let layout = lay_out_block(
+        &mut Fonts::bundled(),
+        block,
+        ListPlace {
+            number: list_number,
+            item_follows: false,
+        },
+        ENVIRONMENT,
+    );
     let mut view = NotebookView::new(
         vec![NoteEntry {
             id: note,
@@ -76,6 +90,7 @@ fn laid_out_alone(
             bottom_margin: 0,
             separator_height: 1,
             room_above_short_note_percent: 40,
+            spacing: NoteSpacing::WIDEST,
         },
         300,
     );
@@ -219,7 +234,7 @@ fn selected(block: &Block, from: usize, to: usize, filled: bool) -> ViewportSele
         )
     };
     ViewportSelection {
-        selection: Selection {
+        selection: TextSelection {
             anchor: position(from),
             head: position(to),
         },
@@ -340,4 +355,135 @@ fn a_highlight_fills_behind_its_text_in_the_themes_highlight() {
             format!("3 glyphs at 20 0 {INK}")
         ]
     );
+}
+
+fn separator_drawn_at(separator: NoteSeparatorLook, text_width: u16) -> Vec<DisplayItem> {
+    let note = |number: u8| NoteEntry {
+        id: NoteId::new(Id::new(Time::from_unix_millis(0), [number; 10])),
+        block_count: 1,
+        exact_height: Some(100),
+        estimated_height: 100,
+    };
+    let view = NotebookView::new(
+        vec![note(1), note(2)],
+        NoteViewMargins {
+            top_margin: 0,
+            bottom_margin: 0,
+            separator_height: 1,
+            room_above_short_note_percent: 40,
+            spacing: NoteSpacing {
+                line_height: 0,
+                share: 0,
+            },
+        },
+        300,
+    );
+    let picture = ViewportPicture {
+        note_separator: separator,
+        text_width,
+        ..PICTURE
+    };
+    draw_viewport(&view, &HashMap::new(), picture, None).items()[1..].to_vec()
+}
+
+const fn separator_line(left: f32, width: f32, alpha: u8) -> DisplayItem {
+    DisplayItem::FillRect {
+        rect: Rect::new(Point::new(left, 100.0), Size::new(width, 1.0)),
+        colour: Colour {
+            red: 226,
+            green: 223,
+            blue: 216,
+            alpha,
+        },
+    }
+}
+
+#[test]
+fn a_note_separator_is_drawn_centred_from_forty_pixels_to_the_width_of_the_text() {
+    let width = |width_share: u32| NoteSeparatorLook {
+        width_share,
+        ..NoteSeparatorLook::DEFAULT
+    };
+
+    assert_eq!(
+        separator_drawn_at(NoteSeparatorLook::DEFAULT, 360),
+        [separator_line(20.0, 360.0, 255)]
+    );
+    assert_eq!(
+        separator_drawn_at(width(5000), 360),
+        [separator_line(100.0, 200.0, 255)]
+    );
+    assert_eq!(
+        separator_drawn_at(width(0), 360),
+        [separator_line(180.0, 40.0, 255)]
+    );
+    assert_eq!(
+        separator_drawn_at(width(0), 30),
+        [separator_line(20.0, 30.0, 255)]
+    );
+}
+
+#[test]
+fn a_note_separator_is_drawn_at_its_opacity_and_not_at_all_at_none() {
+    let opacity = |opacity_share: u32| NoteSeparatorLook {
+        opacity_share,
+        ..NoteSeparatorLook::DEFAULT
+    };
+
+    assert_eq!(
+        separator_drawn_at(opacity(6000), 360),
+        [separator_line(20.0, 360.0, 153)]
+    );
+    assert_eq!(separator_drawn_at(opacity(0), 360), []);
+}
+
+#[test]
+fn a_note_date_is_drawn_at_its_opacitys_share_of_a_see_through_ink() {
+    let (mut view, _) = laid_out_alone(&block(Kind::Body, 0, "Milk"), None);
+    view.set_note_date_height(52);
+    let environment = TextLayoutEnvironment {
+        type_settings: TypeSettings {
+            note_date: Some(NoteDateTypeSettings {
+                size: 0,
+                space_below: 1,
+            }),
+            ..ENVIRONMENT.type_settings
+        },
+        ..ENVIRONMENT
+    };
+    let words = "December 19, 2026".to_owned();
+    let note_date =
+        lay_out_note_date(&mut Fonts::bundled(), words, environment).expect("a note date shows");
+    let note_dates = HashMap::from([(view.notes()[0].id, note_date)]);
+    let picture = ViewportPicture {
+        theme: Theme {
+            ink: Colour {
+                alpha: 128,
+                ..Theme::LIGHT.ink
+            },
+            ..Theme::LIGHT
+        },
+        ..PICTURE
+    };
+
+    let mut display_list = DisplayList::new();
+    draw_note_dates(
+        &view,
+        &note_dates,
+        picture,
+        NoteDatePaint {
+            opacity: 6_000,
+            selected: &HashSet::new(),
+        },
+        &mut display_list,
+    );
+    let alphas: Vec<u8> = display_list
+        .items()
+        .iter()
+        .map(|item| match item {
+            DisplayItem::GlyphRun(run) => run.colour.alpha,
+            other => panic!("a note date draws glyphs, not {other:?}"),
+        })
+        .collect();
+    assert_eq!(alphas, [77]);
 }

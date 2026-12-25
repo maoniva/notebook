@@ -1,0 +1,40 @@
+# A press of the primary button outside the panel of an open overlay of several views shuts the overlay, and neither the
+# press nor its release reaches what lies there: a row of the list below the panel is not marked, and a button of the
+# page is not pressed. The keyboard's focus Tab moved into the overlay goes back to the button that opened it, with no
+# ring, as after any press. A finger shuts it as the mouse does.
+controls overlay
+host linux desktop
+app area 400 by 300
+
+refresh
+click button "Open Overlay"
+refresh
+press key tab
+expect focus on button "First"
+press at 300 270
+expect handled
+refresh
+expect no button "First"
+release at 300 270
+refresh
+expect list row "Row 5" is plain
+expect focus on button "Open Overlay"
+expect focus on button "Open Overlay" not drawn
+
+click button "Open Overlay"
+refresh
+expect button "First" is plain
+click button "Open With Field"
+refresh
+expect no button "First"
+expect no text field "Word"
+
+click button "Open Overlay"
+refresh
+expect button "First" is plain
+finger down at 300 270
+wait 16 ms
+finger up at 300 270
+refresh
+expect no button "First"
+expect list row "Row 5" is plain

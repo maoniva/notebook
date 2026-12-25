@@ -7,7 +7,7 @@ use super::NotebookShell;
 /// A control that a key used while it had the keyboard's focus, which the view that describes it sent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ControlUsedByKey {
-    /// A button in the notes sidebar: New Note, the note order button or the notebook switcher.
+    /// A button in the notes sidebar: New Note, Appearance, the note order button or the notebook switcher.
     ButtonOfNotesSidebar(NotesSidebarButton),
     /// The button that shows or hides the notes sidebar, which its own view sends.
     ShowNotesSidebarButton,
@@ -16,8 +16,9 @@ pub enum ControlUsedByKey {
 }
 
 impl NotebookShell {
-    /// Does what a key does to `control`: opens a menu, makes a new note or shows or hides the notes sidebar. A Note
-    /// Actions button whose note is gone does nothing, and the key, which the kit already took, goes no further.
+    /// Does what a key does to `control`: opens a menu or the settings pane, makes a new note or shows or hides the
+    /// notes sidebar. A Note Actions button whose note is gone does nothing, and the key, which the kit already took,
+    /// goes no further.
     pub fn use_control_by_key(&mut self, control: ControlUsedByKey) {
         let time = self.last_event_time;
         match control {
@@ -29,6 +30,9 @@ impl NotebookShell {
             }
             ControlUsedByKey::ButtonOfNotesSidebar(NotesSidebarButton::NewNote) => {
                 self.press_new_note_in_header();
+            }
+            ControlUsedByKey::ButtonOfNotesSidebar(NotesSidebarButton::Appearance) => {
+                self.press_appearance_in_header();
             }
             ControlUsedByKey::ShowNotesSidebarButton => {
                 let _ = self.run_action(NamedAction::ToggleSidebar(Sidebar::Notes), time);

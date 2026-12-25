@@ -1,0 +1,26 @@
+# An overlay of several views that the page closes by its own value, as its Close button asks, gives the focus of its
+# text field back to the button that opened it, so the field has neither the focus nor the typing when the overlay
+# opens again.
+controls overlay
+host linux desktop
+app area 400 by 300
+
+refresh
+click button "Open With Field"
+refresh
+click text field "Word"
+type "figs"
+refresh
+expect text "Typed figs" is plain
+click button "Close"
+refresh
+expect no text field "Word"
+expect focus on button "Open With Field"
+
+click button "Open With Field"
+refresh
+expect text field "Word" is plain
+expect focus on button "Open With Field"
+type "x"
+refresh
+expect text "Typed " is plain

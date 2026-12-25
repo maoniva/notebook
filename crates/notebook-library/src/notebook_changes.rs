@@ -1,4 +1,4 @@
-use notebook_model::{NotebookId, Time, notebook_name_key};
+use notebook_model::{NotebookId, SettingsHolder, Time, notebook_name_key};
 use notebook_store::{NotebookSummary, NotebookToPut};
 
 use crate::OpenLibrary;
@@ -48,9 +48,11 @@ impl OpenLibrary {
 
     /// Removes `notebook` with every note it holds, deleted ones too, at `time`, and leaves it out of
     /// [`OpenLibrary::notebooks`]. It is unsaved until a save is answered; its caller opens another notebook, whose
-    /// read saves first. A notebook's unsaved notes are saved before it is removed, in the same save.
+    /// read saves first. A notebook's unsaved notes are saved before it is removed, in the same save. The
+    /// values it held of the settings go with it.
     pub fn remove_notebook(&mut self, notebook: NotebookId, time: Time) {
         self.saving.keep_notebook_removed(notebook, time);
+        self.drop_settings_of(SettingsHolder::Notebook(notebook));
         self.notebooks.retain(|listed| listed.id != notebook);
     }
 

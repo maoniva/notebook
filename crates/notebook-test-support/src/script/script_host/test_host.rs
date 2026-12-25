@@ -6,7 +6,7 @@ use host_contract::{
     Appearance, EventOutcome, Frame, HostRequest, HostState, InputOffset, InputRange,
     InputSelection, KeyEvent, Lifecycle, Modifiers, PointerButton, PointerEvent, PointerId,
     PointerKind, PointerPhase, RequestId, ScrollEvent, Scroller, ScrollerMotion, ScrollerName,
-    ServiceResult, WindowPlace,
+    ServiceResult, TextCommand, WindowPlace,
 };
 use host_test::{TestHost, TestKeyStore, draw_device_image, draw_image, draw_over_selection_image};
 use notebook_app::NotebookApp;
@@ -14,7 +14,9 @@ use notebook_app::NotebookApp;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::mouse_leave_and_cancel_steps::MouseLeaveOrCancel;
 use crate::script::mouse_phase::MousePhase;
-use crate::script::platform_steps::{change_appearance, press_platform_paste_control};
+use crate::script::platform_steps::{
+    change_appearance, change_time_zone, press_platform_paste_control,
+};
 
 use super::ScriptHost;
 
@@ -42,7 +44,7 @@ impl ScriptHost for TestHost<NotebookApp> {
         })
     }
 
-    fn state(&self) -> HostState {
+    fn state(&self) -> &HostState {
         Self::state(self)
     }
 
@@ -124,7 +126,7 @@ impl ScriptHost for TestHost<NotebookApp> {
     }
 
     fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String> {
-        let mut state = Self::state(self);
+        let mut state = Self::state(self).clone();
         state.area.size = size;
         Ok(self.set_state(state))
     }
@@ -219,7 +221,7 @@ impl ScriptHost for TestHost<NotebookApp> {
         covered: Insets,
         keyboard: Option<Rect>,
     ) -> Result<EventOutcome, String> {
-        let mut state = Self::state(self);
+        let mut state = Self::state(self).clone();
         state.area.covered = covered;
         state.area.keyboard = keyboard;
         Ok(self.set_state(state))
@@ -229,11 +231,18 @@ impl ScriptHost for TestHost<NotebookApp> {
         Ok(change_appearance(self, appearance))
     }
 
+    fn change_time_zone(
+        &mut self,
+        time_zone: &host_contract::TimeZoneOffsets,
+    ) -> Result<EventOutcome, String> {
+        Ok(change_time_zone(self, time_zone))
+    }
+
     fn set_window_growth(
         &mut self,
         growth: host_contract::WindowGrowth,
     ) -> Result<EventOutcome, String> {
-        let mut state = Self::state(self);
+        let mut state = Self::state(self).clone();
         state.abilities.window_growth = growth;
         Ok(self.set_state(state))
     }
@@ -262,6 +271,10 @@ impl ScriptHost for TestHost<NotebookApp> {
     fn select_by_platform(&mut self, selection: InputSelection) -> Result<EventOutcome, String> {
         self.set_selection(selection);
         Ok(EventOutcome::Handled)
+    }
+
+    fn select_all_by_platform(&mut self) -> Result<EventOutcome, String> {
+        Ok(self.send_text_command(TextCommand::SelectAll))
     }
 
     fn edit_menus_shown(&self) -> Option<usize> {
@@ -299,7 +312,7 @@ impl ScriptHost for TestHost<NotebookApp> {
     }
 
     fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {
-        let state = Self::state(self);
+        let state = Self::state(self).clone();
         let key_store = self.take_key_store();
         *self = Self::new(app, state);
         if let Some(key_store) = key_store {

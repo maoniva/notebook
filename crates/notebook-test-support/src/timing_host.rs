@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    Key, KeyEvent, KeyState, ModifierKey, Modifiers, PointerButton, PointerEvent, PointerId,
-    PointerKind, PointerPhase,
+    HostState, Key, KeyEvent, KeyState, ModifierKey, Modifiers, PointerButton, PointerEvent,
+    PointerId, PointerKind, PointerPhase,
 };
 use host_test::{TestHost, linux_desktop_state};
 use interface_kit::{ControlDescription, DescribesControls};
@@ -20,9 +20,17 @@ pub fn open_app(
     library_file: std::path::PathBuf,
     random_seed: u64,
 ) -> Result<TestHost<NotebookApp>, String> {
+    open_app_on(linux_desktop_state(WINDOW), library_file, random_seed)
+}
+
+pub fn open_app_on(
+    state: HostState,
+    library_file: std::path::PathBuf,
+    random_seed: u64,
+) -> Result<TestHost<NotebookApp>, String> {
     let storage = start_storage_thread().map_err(|error| error.to_string())?;
     let app = NotebookApp::new(storage, library_file, wall_clock(), random_seed);
-    Ok(TestHost::new(app, linux_desktop_state(WINDOW)))
+    Ok(TestHost::new(app, state))
 }
 
 pub fn control_rect(
@@ -40,27 +48,52 @@ pub fn control_rect(
 }
 
 pub fn press_with_control(host: &mut TestHost<NotebookApp>, key: &str) {
+    press_with(host, ModifierKey::Control, key);
+}
+
+pub fn press_with_command(host: &mut TestHost<NotebookApp>, key: &str) {
+    press_with(host, ModifierKey::Command, key);
+}
+
+fn press_with(host: &mut TestHost<NotebookApp>, modifier: ModifierKey, key: &str) {
     for state in [KeyState::Pressed, KeyState::Released] {
         host.send_key(KeyEvent {
             key: Key::Character(key.to_owned()),
             text: Some(key.to_owned()),
             state,
             repeat: false,
-            modifiers: Modifiers::NONE.with(ModifierKey::Control),
+            modifiers: Modifiers::NONE.with(modifier),
         });
     }
 }
 
+pub fn send_mouse(host: &mut TestHost<NotebookApp>, phase: PointerPhase, position: Point) {
+    send_primary(host, PointerKind::Mouse, phase, position);
+}
+
+pub fn send_finger(host: &mut TestHost<NotebookApp>, phase: PointerPhase, position: Point) {
+    send_primary(host, PointerKind::Finger, phase, position);
+}
+
+fn send_primary(
+    host: &mut TestHost<NotebookApp>,
+    kind: PointerKind,
+    phase: PointerPhase,
+    position: Point,
+) {
+    host.send_pointer(PointerEvent {
+        pointer: PointerId(0),
+        kind,
+        phase,
+        position,
+        button: (phase != PointerPhase::Move).then_some(PointerButton::Primary),
+        modifiers: Modifiers::NONE,
+    });
+}
+
 pub fn click_at(host: &mut TestHost<NotebookApp>, position: Point) {
     for phase in [PointerPhase::Down, PointerPhase::Up] {
-        host.send_pointer(PointerEvent {
-            pointer: PointerId(0),
-            kind: PointerKind::Mouse,
-            phase,
-            position,
-            button: Some(PointerButton::Primary),
-            modifiers: Modifiers::NONE,
-        });
+        send_mouse(host, phase, position);
     }
 }
 

@@ -1,7 +1,7 @@
 use notebook_editing::LoadedRun;
 use notebook_model::{
-    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
-    Span, TextOffset, TextPosition, Time,
+    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Span,
+    TextOffset, TextPosition, TextSelection, Time,
 };
 
 pub const BODY: Kind = Kind::Body;
@@ -111,8 +111,8 @@ pub fn at(block: u8, text: &str, byte: usize) -> TextPosition {
     TextPosition::new(id(block), text_offset(text, byte))
 }
 
-pub fn caret(block: u8, text: &str, byte: usize) -> Selection {
-    Selection::caret(at(block, text, byte))
+pub fn caret(block: u8, text: &str, byte: usize) -> TextSelection {
+    TextSelection::caret(at(block, text, byte))
 }
 
 pub fn texts(put: &[NoteBlock]) -> Vec<(BlockId, &str)> {

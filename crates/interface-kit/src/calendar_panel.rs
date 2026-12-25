@@ -301,6 +301,7 @@ impl CalendarPanel {
                     self.stop == PanelStop::Button(index),
                 ),
                 place_in_set: None,
+                steps: None,
                 problem: None,
             });
         }

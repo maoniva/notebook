@@ -38,6 +38,7 @@ fn state(scrolling: Scrolling) -> HostState {
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::Unavailable,
             window_growth: host_contract::WindowGrowth::EitherSide,
+            settings_platform: "linux",
         },
         preferences: Preferences {
             appearance: Appearance::Light,
@@ -45,6 +46,7 @@ fn state(scrolling: Scrolling) -> HostState {
             caret_blink_interval: None,
             reduce_motion: false,
             body_text_size: 13,
+            time_zone: host_contract::TimeZoneOffsets::utc(),
         },
     }
 }

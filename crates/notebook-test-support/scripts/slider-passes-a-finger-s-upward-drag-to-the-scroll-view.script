@@ -1,0 +1,24 @@
+# A finger's drag up or down from a slider scrolls the page behind it and leaves the slider as it was, also once the
+# finger goes sideways later.
+controls form
+host linux desktop
+app area 232 by 518
+
+refresh
+finger down at 100 494
+finger moves to 102 474
+refresh
+expect slider "Amount" at 16 460, 200 by 28
+expect slider "Amount" reads "60%"
+finger moves to 180 464
+refresh
+expect slider "Amount" at 16 450, 200 by 28
+expect slider "Amount" reads "60%"
+finger moves to 180 484
+refresh
+expect slider "Amount" at 16 470, 200 by 28
+wait 100 ms
+finger up at 180 484
+force frame
+expect slider "Amount" reads "60%"
+expect no actions applied

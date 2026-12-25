@@ -45,6 +45,7 @@ impl Calendar {
             rect: place.rect,
             states: ControlStates::NONE.with_if(ControlState::Focused, focused),
             place_in_set: None,
+            steps: None,
             problem: None,
         });
         for (part, number, label) in [
@@ -64,6 +65,7 @@ impl Calendar {
                 rect: self.button_rect(part),
                 states: ControlStates::NONE,
                 place_in_set: None,
+                steps: None,
                 problem: None,
             });
         }
@@ -85,6 +87,7 @@ impl Calendar {
                     .with_if(ControlState::Marked, chosen)
                     .with_if(ControlState::Focused, chosen && focused),
                 place_in_set: None,
+                steps: None,
                 problem: None,
             });
         }

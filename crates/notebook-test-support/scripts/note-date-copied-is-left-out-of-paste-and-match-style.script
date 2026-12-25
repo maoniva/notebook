@@ -1,0 +1,37 @@
+# Paste and Match Style takes a copy's text without the note dates it held, as Paste does, and nothing of a note date
+# copied alone. The numbers of numbered items stay those copied.
+note written 2026-12-01
+  numbered "Milk"
+note written 2026-12-02
+  body "Bread"
+host linux desktop, macos desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+expect drawn note dates "December 2, 2026" at 228 245
+click at 300 258
+wait 100 ms
+click at 300 258
+press keys for copy
+clipboard answers
+expect clipboard plain text "December 2, 2026"
+press keys for move to notebook end
+press keys for paste and match style
+clipboard answers
+expect note 2 blocks body "Bread"
+
+press keys for move to notebook start
+press keys for extend selection to note end
+press keys for extend selection to note end
+press keys for copy
+clipboard answers
+expect clipboard plain text "1. Milk\nDecember 2, 2026\nBread"
+press keys for move to notebook end
+press keys for paste and match style
+clipboard answers
+wait 1000 ms
+refresh
+expect note 2 blocks body "Bread1. Milk", body "Bread"
+refresh

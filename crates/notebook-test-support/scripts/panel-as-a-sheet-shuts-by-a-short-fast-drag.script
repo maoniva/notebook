@@ -1,0 +1,28 @@
+# A finger that takes the sheet 50 pixels down, far short of a third of its height, at 1,042 pixels a second closes it
+# as it lifts, and the sheet falls on at the finger's speed: 210 pixels below its place 50 ms later, where a fall from
+# rest would have it 188 below.
+controls panel
+host ios
+app area 390 by 600
+
+covered insets 50 0 34 0
+refresh
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+finger down at 100 76
+wait 16 ms
+finger moves to 100 96
+wait 16 ms
+finger moves to 100 116
+wait 16 ms
+finger up at 100 126
+refresh
+expect no dialog "Panel"
+expect actions applied "app: Panel(Close)"
+expect drawn in 200 110 1 by 1 rounded rect panel fill 0 100 390 by 500 radius 24
+wait 50 ms
+refresh
+expect no actions applied
+expect drawn in 200 270 1 by 1 rounded rect panel fill 0 260 390 by 340 radius 24

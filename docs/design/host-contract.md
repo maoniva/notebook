@@ -105,17 +105,24 @@ HostState
 
 | Field | What it is | Where the host gets it |
 |---|---|---|
-| `appearance: Appearance` | `Light` or `Dark` | The platform's setting. Linux through winit's theme, `Light` when winit does not know. macOS from the content view's effective appearance. |
+| `appearance: Appearance` | `Light` or `Dark` | The platform's setting. Linux through winit's theme, `Light` when winit does not know. macOS from the program's effective appearance and iOS from the window scene's, which `SetAppearance` does not change (#199). |
 | `double_click_interval: Duration` | The longest gap between two clicks or taps that count as one double click | The platform's setting where it has one, 500 ms otherwise. macOS from `NSEvent.doubleClickInterval`. |
 | `caret_blink_interval: Option<Duration>` | How long the caret stays on, and then off. `None` means it does not blink. | The platform's setting where it has one, 500 ms otherwise |
 | `reduce_motion: bool` | The person asked for less animation | The platform's accessibility setting, `false` where there is none. macOS from `NSWorkspace.accessibilityDisplayShouldReduceMotion`. |
-| `body_text_size: u16` | The size, in points, the platform sets body text at: the text size the app opens at when the library holds none, and goes back to with the key for the default text size | 17 on iOS, the size of UIKit's body text at the default Dynamic Type setting, and the old app's default on the iPhone; 13 on macOS, `NSFont.systemFontSize`, and on Linux, the old app's default on the Mac (`docs/research/old-app-library.md`) |
+| `body_text_size: u16` | The size, in points, the platform sets body text at: the default of the `text_size` setting, which a library and a notebook with no text size of their own lay out at, and which the key for the default text size goes back to by clearing the value | 17 on iOS, the size of UIKit's body text at the default Dynamic Type setting, and the old app's default on the iPhone; 13 on macOS, `NSFont.systemFontSize`, and on Linux, the old app's default on the Mac (`docs/research/old-app-library.md`) |
+| `time_zone: TimeZoneOffsets` | Where the person is: the offset from UTC at the start of 1970 and each time it changes up to 2100, which turns a time into the person's local day and hour (`docs/design/settings.md`, "Dates") | The platform's zone. The Linux host reads it as the C library does (`TimeZoneFiles`): the zone file `TZ` names, by its whole path or in the folder `TZDIR` names (`/usr/share/zoneinfo` when it is not set), when `TZ` is set, or else `/etc/localtime`, turned into offsets by `host-shared`'s `zone_file`; an empty `TZ` and a zone whose file does not read are UTC. It reads the zone again each time its window gains the keyboard's focus, and sends the state again before the focus when the zone changed. The macOS and iOS hosts walk Foundation's local zone (`NSTimeZone`) from 1970 to 2100 with `host-apple`'s `system_time_zone_offsets`, which asks for each next change (`nextDaylightSavingTimeTransitionAfterDate`) and the offset there (`secondsFromGMTForDate`) and builds the list with `host-shared`'s `zone_walk`; they read it at start and again on `NSSystemTimeZoneDidChangeNotification`, after resetting the system's zone, and send the state again. A driven window, on Linux or macOS, gives UTC. The test host gives UTC unless a script's `time zone` line or step sets another. |
 
 The Linux host cannot yet read the desktop's own settings through winit, so it reports the fallbacks. That is a
 row in `docs/not-yet.md`. macOS keeps its caret blink in user defaults that AppKit does not publish as an API, so
 the macOS host reports the fallback for it, which is a row too. `body_text_size` is the platform's size, not yet the person's: the iOS host
 reports 17 whatever the Dynamic Type setting, which is a row too.
 
+- **`Clone`, not `Copy`.** The time zone holds a list, so `Preferences`, and `HostState` with it, are `Clone` and
+  not `Copy`. The list is shared, so a clone does not copy it; a host keeps its state and lends it, cloning it
+  only into the event that sends it, the app's shell and the kit each keep the state they last saw in an `Rc` that
+  they lend, and the app's reactive host value holds a copy it takes on each change of state. The macOS and iOS
+  hosts build their preferences anew on each layout pass, so each keeps the zone it last read and clones it there,
+  and walks the zone only at start and on the system's notice of a new one.
 - **Why a preference and not a `cfg`.** The phone and the desktop open at different text sizes, as the old app did
   (17 on the iPhone, 13 on the Mac), and ADR 0006 sends such a difference through the host. The size is a setting of
   the platform's, which Dynamic Type lets the person change on iOS, so it is a preference rather than an ability,
@@ -490,6 +497,10 @@ KeyEvent {
 - **Keys the input system used never reach the app.** While an input method composes, its keys are its own. winit
   already holds back such presses, but on Wayland and X11 it delivered their releases with no press before them; the
   host drops every release whose press it did not deliver, so the app may rely on a release following a press.
+- **`text` holds only what can be typed.** `can_be_typed(text)`, beside `KeyEvent`, says so: some text, with no control
+  character in it, such as the ones a platform gives for Backspace, Return, Tab or Escape. A host leaves out any other
+  text a platform reports, so such a key's event has none. A shortcut may still have text: the Linux host passes on
+  the "a" winit reports for Control+A, where the Mac's gives none, so the app reads the modifiers too.
 - **Typed text goes through the text input document**, never through the key event. `handle_event` returns
   `EventOutcome::Handled` or `EventOutcome::Ignored`. When the app ignores a pressed key that has `text`, and text
   input is started, the host replaces the selection with that text through `TextInputDocument::replace_range`, the
@@ -852,7 +863,9 @@ the clipboard has, in that order, and no others. A clipboard holding none of the
   it into its platform's plain text: `UTF8_STRING` and `text/plain;charset=utf-8` on X11, `public.utf8-plain-text`
   on Apple platforms.
 - **The app's own format** for Notebook is a fragment, named `com.maoniva.notebook.fragment`. The contract does
-  not look inside it, and a host carries it under its own name where the platform allows any name.
+  not look inside it, and a host carries it under its own name where the platform allows any name. A copy that holds a
+  note date adds its text without the dates, `com.maoniva.notebook.text-without-note-dates` (`docs/design/settings.md`,
+  "The note date in a selection").
 - **Rich text** with other apps, which is wanted and not built, is one more representation, such as `text/html`: the
   app writes and asks for it, and a host maps the name to its platform's rich text type. Neither the request nor the
   reply changes shape for it, and a host passes on a name it does not know as it passes the app's own.
@@ -868,6 +881,7 @@ its platform gives that moment:
 | `Disarmed` | The gesture came back inside that distance, so letting go will do nothing | `UIImpactFeedbackGenerator`, light | none | `GESTURE_THRESHOLD_DEACTIVATE` |
 | `Lifted` | A drag picked something up, such as a list item lifted by its list marker | `UIImpactFeedbackGenerator`, light, and the selection generator below is prepared | none | `DRAG_START` |
 | `PlaceChanged` | Where the dragged thing would land changed by one step: another place among the others, or another depth, such as a list item's gap or indent | `UISelectionFeedbackGenerator`, prepared again after each | `NSHapticFeedbackManager`'s `alignment`, now | `SEGMENT_TICK` |
+| `Caught` | A dragged value landed on a place that holds it lightly, such as a slider's default | `UIImpactFeedbackGenerator`, light | `NSHapticFeedbackManager`'s `alignment`, now | `SEGMENT_TICK` |
 
 - **Why these feels.** Apple's guidance names selection feedback for "movement through a series of discrete values"
   (`UISelectionFeedbackGenerator`) and impact feedback for "a view snaps into place"; a drag through a list's places
@@ -901,16 +915,37 @@ and the primary selection on Linux, each a row.
 | `SetScroller(Scroller)`, `RemoveScroller(ScrollerName)` | As under "Scrolling" |
 | `Close` | Close the window, after `CloseRequested` |
 | `ShowEditMenu` | Show the platform's edit menu at the selection, without cut, copy, paste and select all. Sent only to a host whose `edit_menu` is `OnRequest` (below, and `docs/design/toolbar.md`). |
-| `SetMenuBar(Vec<MenuBarMenu>)` | As under "The menu bar" |
+| `SetMenuBar(MenuBar)` | As under "The menu bar" |
+| `SetAppearance(AppearanceAsked)` | As under "The appearance the platform draws in" |
 
 None of these has a reply. Their effect shows in later events.
+
+### The appearance the platform draws in
+
+The person can choose to have the app light or dark whatever the platform is (#199, `docs/design/settings.md`). The app
+draws its frames itself, and the platform draws the title bar, the scroll bars, the edit menu and the on-screen keyboard:
+
+- **`SetAppearance`** is sent as the app starts and whenever the person's mode changes, with `AppearanceAsked`:
+  `PlatformsOwn` under System, and `Always(Light)` or `Always(Dark)` under the other two.
+- **`Preferences::appearance` stays the platform's own** whatever was asked, so that the app can go back to it.
+- **An Apple host gives its window an appearance for `Always` and none for `PlatformsOwn`.** The request says which, as
+  the host cannot tell Dark chosen on a dark platform from System on one: the first has to stay dark as the platform
+  turns light, and the second has to follow. A window with an appearance of its own hears nothing of the platform's
+  changes, which change nothing it shows; the layout pass that follows a request reads the platform's again.
+- **The Linux host gives its window the appearance to draw in for either**, since winit sends no change of theme on
+  Linux, and on X11 takes no theme for a dark one.
+
+| | Linux desktop | macOS | iOS | Test host |
+|---|---|---|---|---|
+| `SetAppearance` | winit's theme for the window, which its frame follows where winit draws it | the window's `appearance` | the window's `overrideUserInterfaceStyle` | kept for a script to read |
 
 ### The menu bar
 
 Ticket #139 adds the platform's menu bar, which the Mac has and the other platforms do not:
 
 ```
-HostRequest::SetMenuBar(Vec<MenuBarMenu>)
+HostRequest::SetMenuBar(MenuBar)
+MenuBar { application_menu: Vec<MenuBarItem>, menus: Vec<MenuBarMenu> }
 MenuBarMenu { title: String, entries: Vec<MenuBarEntry> }
 MenuBarEntry::Item(MenuBarItem) | Separator
 MenuBarItem { label: String, key: Option<MenuBarKey>, action: String, enabled: MenuBarItemEnabled }
@@ -919,7 +954,8 @@ MenuBarItemEnabled::Always | Never | WhileClipboardHolds(Vec<String>)
 HostEventKind::MenuBarItemChosen { action: String }
 ```
 
-- **The app says what its menus hold**, after the platform's own application menu, which keeps Quit. It sends the
+- **The app says what its menus hold**, after the platform's own application menu. That menu keeps Quit, and the app's
+  `application_menu` items lie at its top over a separator: "Appearance…" since #199. The app sends the
   whole menu bar after `Started` and again whenever any of it changes, such as an item that reads Hide in place of
   Show once its sidebar opens. Each request replaces the one before.
 - **An item names an action** of the action table (`notebook-editor`), by its name, such as `"show or hide notes
@@ -943,19 +979,19 @@ HostEventKind::MenuBarItemChosen { action: String }
   where the app takes a choice as a press of the item's key. Undo and Redo follow `has_step_to_undo` and
   `has_step_to_redo` of the text input document, so the menu and the iPhone's undo gestures agree. A field has no use
   for Undo, Redo, Copy as Markdown and Paste and Match Style, as it keeps no steps and holds plain text; a dialog with
-  no field focused has none for any of the items, and Find is disabled under any dialog. With the focus on another
+  no field focused has none for any of the items, and Find is disabled under any dialog. The open settings pane counts as a dialog here. With the focus on another
   control, such as the note list, Find is enabled, and so are Undo and Redo while there is a step, so that a note
   deleted from the note list comes back from there (#693). The keys of the other items are ignored there.
 - **No reply.** A host with no menu bar ignores the request, and the app's keys reach the same actions there.
 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
-| `SetMenuBar` | ignored: the window has no menu bar (`docs/not-yet.md`) | each menu an `NSMenu` after the application menu, each item an `NSMenuItem` with the key as its key equivalent and the action's name as its represented object, sending `menuBarItemChosen:` to the content view, which answers `validateMenuItem:` with whether it is enabled. Menus that hold the same entries as those shown are changed in place, so an open menu and the items `AppKit` adds to a menu titled Edit stay | ignored | kept for a script to read and choose from |
+| `SetMenuBar` | ignored: the window has no menu bar (`docs/not-yet.md`) | each menu an `NSMenu` after the application menu, each item an `NSMenuItem` with the key as its key equivalent and the action's name as its represented object, sending `menuBarItemChosen:` to the content view, which answers `validateMenuItem:` with whether it is enabled. Menus that hold the same entries as those shown are changed in place, so an open menu and the items `AppKit` adds to a menu titled Edit stay. The application menu's items go at the top of the `NSMenu` that holds Quit, and are changed in place too | ignored | kept for a script to read and choose from |
 
 ## What lies under a point
 
 ```
-App::hit_kind(&self, point: Point) -> HitKind       // Text, Control, Toolbar or Background
+App::hit_kind(&self, point: Point) -> HitKind       // Text, Control, Toolbar, KeepsPans or Background
 App::is_bare_paper(&self, point: Point) -> bool     // by default, whether hit_kind answers Background
 ```
 
@@ -968,9 +1004,19 @@ and a finger's pan that starts there scrolls the notebook nothing, whatever its 
 November 2026). Over the toolbar's row, a scroller of its own, the row takes a pan along its axis and none goes on to
 its parent; over the parts of the toolbar no scroller covers, such as its menu, the scroller under it lets no pan
 begin. On iOS the notebook's scroll view refuses its own pan wherever one starts over `Toolbar`. A wheel's or a
-trackpad's scroll over the toolbar keeps the nesting rule under "Scrolling". It answers `Control`
-over the new note control and over a list marker, which a finger holds for 400 ms to drag its list
-item, and `Text` over any other part of a block, both where the last frame drew them, a bounce included. A finger
+trackpad's scroll over the toolbar keeps the nesting rule under "Scrolling".
+
+The app answers `KeepsPans` over a surface of its own that lies over scrollers and scrolls none of them, as the header
+and the foot of the kit's sheet do, and the view behind the sheet, which shows above it and where a drag has moved it
+down from; the sheet's body answers `Control` where no view in it says otherwise. A finger's pan that starts there
+begins on no scroller, whichever lie under it and whatever its direction, so no scroller takes the finger from the app
+and its moves keep coming: on iOS the notebook's scroll view and each child refuse their pan there, and a touch whose
+`Down` the app does not take is watched, so the app is offered its moves as it is those of a touch on a control. In the
+simulator, before there was this answer, the note list's scroll view behind the sheet took a drag down the sheet's
+header, and the sheet did not close (#203). A wheel's or a trackpad's scroll keeps the nesting rule there too.
+
+The app answers `Control` over the new note control and over a list marker, which a finger holds for 400 ms to drag its
+list item, and `Text` over any other part of a block, both where the last frame drew them, a bounce included. A finger
 the app takes reaches it as `PointerEvent`s with a pointer of its own; a second finger that touches down while the
 first holds a list item puts the item back, as a `Cancel` of the first does.
 
@@ -1000,13 +1046,14 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `secrets: Secrets` | `Shared`, `DeviceOnly`, `Unavailable` | `DeviceOnly`: files in the data folder | `Unavailable` until it is signed with a profile | `Shared`: iCloud Keychain | When `Unavailable`, the app starts no sync and holds no sync status (`docs/design/sync.md`, "The host's key store") |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
 | `window_growth: WindowGrowth` | `EitherSide`, `RightSide`, `Never` | `EitherSide` on X11, `RightSide` on Wayland, `Never` while maximised or full screen | `EitherSide`, `Never` in full screen | `Never` | Whether to ask for room with `GrowWindow` when a sidebar opens with none beside the text, and on which side; where none can come, the text column narrows instead (under "The window's least size and growing it") |
+| `settings_platform: &'static str` | At most 16 characters of `a-z0-9`, never empty | `linux` | `macos` | `ios` | The name a setting's value is stored and sent under when it goes only to the devices of one platform, such as the font weight. It is data: shared code compares it with stored names and never with a literal, and never branches on it (`docs/design/settings.md`, "What the host contract gains") |
 
 - The test host reports whatever mix a test asks for, so iOS's behaviour can be tested on Linux.
 - An ability that changes while the app runs comes in a `StateChanged`, like any other part of `HostState`.
 - The values in the iOS column are what the prototype did, and what the iOS host reports; ticket #54 settled them
   (below).
 - `haptics` is `Played` in the iOS column, and the iOS host plays them since ticket #55. The macOS host reports
-  `Played` since the list drag's haptics (#87), and plays only `PlaceChanged`.
+  `Played` since the list drag's haptics (#87), and plays only `PlaceChanged` and `Caught`.
 
 ## The platform's emoji font
 
@@ -1033,6 +1080,28 @@ EmojiFont
   text, spaced by the font's `trak` table, each emoji a whole number of points wide.
 - The test host's scripts draw emoji from a subset of Noto Color Emoji in `assets/fonts/test/`, at `TextSize`, so a
   script's frames do not depend on the machine.
+
+## The platform's own font
+
+The font "System" names in the settings pane, San Francisco on Apple's devices, is read from the platform's own files,
+which the program hands the app as it hands the emoji font, and for the same reason (`ProgramPlaces::system_font_files`,
+`NotebookApp::with_system_font_files`).
+
+```
+SystemFontFiles
+  upright: PathBuf
+  italic:  PathBuf
+```
+
+| | Linux desktop | macOS | iOS |
+|---|---|---|---|
+| `upright` | none | `/System/Library/Fonts/SFNS.ttf` | `/System/Library/Fonts/Core/SFUI.ttf`, under `SIMULATOR_ROOT` in the simulator |
+| `italic` | none | `/System/Library/Fonts/SFNSItalic.ttf` | `SFUIItalic.ttf` beside it |
+
+- The host looks whether both files are there and opens neither. The app opens them when text is first set in the
+  font, so a person who never chooses it has them read by no one, and draws Inter when there are none or one cannot be
+  read (`docs/design/settings.md`, "The platform's font").
+- A script's `system font stand-in` line has copies of EB Garamond's files stand in for them.
 
 ## What the iOS experiment could change
 
@@ -1480,6 +1549,8 @@ pub struct Preferences {
     pub double_click_interval: Duration,
     pub caret_blink_interval: Option<Duration>,
     pub reduce_motion: bool,
+    pub body_text_size: u16,
+    pub time_zone: TimeZoneOffsets,             // first_offset_seconds, changes: Arc<[TimeZoneOffsetChange]>
 }
 
 pub struct WindowPlace { pub size: Size, pub position: Option<ScreenPosition>, pub maximised: bool }

@@ -2,6 +2,8 @@ use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Span,
     TextOffset,
 };
+use proptest::prelude::*;
+use proptest::test_runner::{Config, FileFailurePersistence, RngAlgorithm, TestRng, TestRunner};
 
 pub const fn id(last: u8) -> Id {
     let mut bytes = [0; 16];
@@ -94,5 +96,31 @@ impl Sketch {
             note: note_id(self.note),
             block,
         }
+    }
+}
+
+const SEED: u64 = 154;
+
+/// Runs `test` on 256 values of `strategy`, the same ones each time unless `NOTEBOOK_MERGE_SEED` gives a seed.
+pub fn check<S: Strategy>(strategy: &S, test: impl Fn(S::Value) -> Result<(), TestCaseError>)
+where
+    S::Value: std::fmt::Debug,
+{
+    let seed = std::env::var("NOTEBOOK_MERGE_SEED")
+        .ok()
+        .and_then(|seed| seed.parse().ok())
+        .unwrap_or(SEED);
+    let config = Config {
+        cases: 256,
+        failure_persistence: Some(Box::new(FileFailurePersistence::Direct(
+            "tests/generated-failures.txt",
+        ))),
+        ..Config::default()
+    };
+    let mut seed_bytes = [0; 32];
+    seed_bytes[..8].copy_from_slice(&seed.to_le_bytes());
+    let rng = TestRng::from_seed(RngAlgorithm::ChaCha, &seed_bytes);
+    if let Err(failure) = TestRunner::new_with_rng(config, rng).run(strategy, test) {
+        panic!("failed with NOTEBOOK_MERGE_SEED={seed}: {failure}");
     }
 }

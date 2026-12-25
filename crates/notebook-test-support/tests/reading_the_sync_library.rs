@@ -93,7 +93,7 @@ fn a_library_file_without_the_engines_file_part_is_refused_and_not_given_it() {
     assert_eq!(
         report(&library_file),
         Err(format!(
-            "{} cannot be read: the library file holds the part sync at version 0, older than version 2, and a \
+            "{} cannot be read: the library file holds the part sync at version 0, older than version 3, and a \
              file opened only to read is not brought up to it",
             library_file.display()
         ))

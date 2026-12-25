@@ -11,6 +11,9 @@ pub struct PlatformSelectionDrag {
 impl InterfaceModel {
     pub(super) fn apply_platform_gesture(&mut self, action: &super::Action) -> bool {
         match action {
+            super::Action::EditMenuWanted { after_tap_in_place } => {
+                self.edit_menu_wanted(*after_tap_in_place)
+            }
             super::Action::StartPlatformSelectionDrag => self.start_platform_selection_drag(),
             super::Action::EndPlatformSelectionDrag => self.end_platform_selection_drag(),
             super::Action::StartKeyboardCaretFloat => self.float_caret_by_keyboard(true),
@@ -49,7 +52,7 @@ impl InterfaceModel {
         true
     }
 
-    pub(super) fn edit_menu_wanted(&mut self, after_tap_in_place: bool) -> bool {
+    fn edit_menu_wanted(&mut self, after_tap_in_place: bool) -> bool {
         if self.note_edit_menu_wanted_during_drag() {
             return true;
         }

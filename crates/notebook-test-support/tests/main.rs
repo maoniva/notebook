@@ -7,6 +7,7 @@ mod focus_ring_drawn;
 mod generate_library;
 mod generated_runs;
 mod generated_undo_runs;
+mod layout_settings;
 mod measuring_refusals;
 mod notebook_switching;
 mod other_hosts;
@@ -18,11 +19,13 @@ mod records_against_frame;
 mod runner;
 mod saving_while_a_pull_is_applied;
 mod scratch_folders;
+mod setting_lines;
 mod small_library;
 mod stored_images;
 mod support;
 mod unchanged_frames;
 mod unknown_options;
+mod unsaved_settings_meeting_a_remote_change;
 
 mod scripts {
     include!(concat!(env!("OUT_DIR"), "/scripts.rs"));

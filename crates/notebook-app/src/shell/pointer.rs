@@ -16,6 +16,45 @@ pub struct FingerInMargin {
     toolbar_shown_at_down: bool,
 }
 
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct MouseButtonsHeld {
+    any_button: bool,
+    button_of_drag_a_remote_change_ended: bool,
+}
+
+impl MouseButtonsHeld {
+    pub(super) const fn any_button(self) -> bool {
+        self.any_button
+    }
+
+    const fn button_of_drag_a_remote_change_ended(self) -> bool {
+        self.button_of_drag_a_remote_change_ended
+    }
+
+    pub(super) fn follow_pointer(&mut self, pointer: &PointerEvent) {
+        if pointer.kind != PointerKind::Mouse {
+            return;
+        }
+        let primary = pointer.button == Some(PointerButton::Primary);
+        match pointer.phase {
+            PointerPhase::Down => self.any_button = true,
+            PointerPhase::Up | PointerPhase::Cancel => self.any_button = false,
+            PointerPhase::Enter | PointerPhase::Move | PointerPhase::Leave => return,
+        }
+        if primary || pointer.phase == PointerPhase::Cancel {
+            self.button_of_drag_a_remote_change_ended = false;
+        }
+    }
+
+    pub(super) const fn follow_drag_ended_by_remote_change(&mut self) {
+        self.button_of_drag_a_remote_change_ended = true;
+    }
+
+    pub(super) const fn follow_changed_selection(&mut self) {
+        self.button_of_drag_a_remote_change_ended = false;
+    }
+}
+
 impl NotebookShell {
     pub(super) fn handle_notebook_view_pointer(
         &mut self,
@@ -29,6 +68,9 @@ impl NotebookShell {
             self.close_more_menu();
         }
         if let Some(outcome) = self.list_drag_takes_pointer(&pointer, time) {
+            return outcome;
+        }
+        if let Some(outcome) = self.note_date_takes_pointer(&pointer, time) {
             return outcome;
         }
         if let Some(outcome) =
@@ -78,7 +120,11 @@ impl NotebookShell {
 
     fn follow_mouse_hover(&mut self, point: Point, time: HostTime) {
         self.show_pointer_shape(point);
-        if !self.sidebar_edge_holds(point) {
+        if !self
+            .mouse_buttons_held
+            .button_of_drag_a_remote_change_ended()
+            && !self.sidebar_edge_holds(point)
+        {
             self.show_toolbar_for_mouse_move(time);
         }
     }
@@ -126,19 +172,9 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn record_mouse_button_held(&mut self, pointer: &PointerEvent) {
-        if pointer.kind == PointerKind::Mouse {
-            match pointer.phase {
-                PointerPhase::Down => self.mouse_button_held = true,
-                PointerPhase::Up | PointerPhase::Cancel => self.mouse_button_held = false,
-                PointerPhase::Enter | PointerPhase::Move | PointerPhase::Leave => {}
-            }
-        }
-    }
-
     fn follow_mouse_hover_where_no_leaf_lies(&mut self, pointer: &PointerEvent, time: HostTime) {
         if is_mouse_enter_or_move(pointer)
-            && !self.mouse_button_held
+            && !self.mouse_buttons_held.any_button()
             && (self.strip_side_panes_hold(pointer.position)
                 || self.toolbar_contains(pointer.position)
                 || self.new_note_control_contains(pointer.position))
@@ -201,12 +237,13 @@ impl NotebookShell {
         let near = self
             .placing_caret()
             .and_then(|placing| placing.text_position_at(point));
-        let Some(caret) = near.or_else(|| self.model.selection().map(|selection| selection.head))
+        let Some(caret) =
+            near.or_else(|| self.model.text_selection().map(|selection| selection.head))
         else {
             return;
         };
         let caret_tapped_in_place =
-            self.keyboard_is_up() && self.model.selection() == Some(Selection::caret(caret));
+            self.keyboard_is_up() && self.selection() == Some(Selection::caret(caret));
         self.end_composition_for_own_change();
         self.apply_action(
             Action::Press {
@@ -226,6 +263,7 @@ impl NotebookShell {
 
     fn keyboard_is_up(&self) -> bool {
         self.host_state
+            .as_ref()
             .is_some_and(|state| state.area.keyboard.is_some())
     }
 
@@ -269,14 +307,14 @@ impl NotebookShell {
 
     pub(crate) fn notebook_view_is_bare_at(&self, point: Point) -> bool {
         match self.kind_of_hit_on_notebook_view(point) {
-            HitKind::Background => true,
+            HitKind::Background => !self.a_note_date_lies_at(point),
             HitKind::Text => !self.text_column_spans(point.x),
-            HitKind::Control | HitKind::Toolbar => false,
+            HitKind::Control | HitKind::Toolbar | HitKind::KeepsPans => false,
         }
     }
 
     fn text_column_spans(&self, x: f32) -> bool {
-        self.host_state.is_some_and(|state| {
+        self.host_state.as_ref().is_some_and(|state| {
             let picture = self.picture(state);
             let left = geometry::pixels_from_whole(picture.text_left);
             (left..left + f32::from(picture.text_width)).contains(&x)
@@ -285,11 +323,13 @@ impl NotebookShell {
 
     pub(super) fn primary_pointer(&self) -> PointerKind {
         self.host_state
+            .as_ref()
             .map_or(PointerKind::Mouse, |state| state.abilities.primary_pointer)
     }
 
     pub(super) fn platform_runs_selection_gestures(&self) -> bool {
         self.host_state
+            .as_ref()
             .is_some_and(|state| state.abilities.handles_selection_gestures)
     }
 
@@ -304,7 +344,9 @@ impl NotebookShell {
         }
         let shape = match self.kind_of_hit(point) {
             HitKind::Text => PointerShape::Text,
-            HitKind::Control | HitKind::Toolbar | HitKind::Background => PointerShape::Arrow,
+            HitKind::Control | HitKind::Toolbar | HitKind::KeepsPans | HitKind::Background => {
+                PointerShape::Arrow
+            }
         };
         self.ask_for_pointer_shape(shape);
     }

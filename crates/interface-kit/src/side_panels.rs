@@ -12,7 +12,7 @@ mod places;
 mod state;
 mod swipe;
 
-pub use buttons::SidebarButtonDrawing;
+pub use buttons::{SidebarButtonDrawing, sidebar_button_place};
 pub use places::{
     OpenSidebars, SidePanelsEdgePointer, SidePanelsRoom, SidePanelsSizes, SidePanelsStart,
     SidePanelsSwipe, SidebarPlace, SidebarPlaces, SidebarSide, SidebarWidthRange, SidebarWidths,
@@ -74,6 +74,12 @@ impl SidePanelsPlace {
     /// that room; any other change of width places the middle part afresh.
     pub fn lay_out(self, room: SidePanelsRoom, time: HostTime) {
         self.change(|state| state.lay_out(room, time));
+    }
+
+    /// Gives the middle part `middle_widest` as its widest from now on. When that differs from what it was, the middle
+    /// part is placed afresh, as a change of the area's width places it.
+    pub fn set_middle_widest(self, middle_widest: f32) {
+        self.change(|state| state.set_middle_widest(middle_widest));
     }
 
     /// Draws the panels' buttons in `theme` from now on, as when the platform's appearance changes.

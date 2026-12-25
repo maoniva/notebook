@@ -2,16 +2,17 @@ use std::collections::HashMap;
 
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Fragment, FragmentBlock, FragmentError, ListNumbering,
-    NoteBlock, OrderKey, Selection, Span, TextPosition,
+    NoteBlock, OrderKey, Span, TextPosition, TextSelection,
 };
 
 use crate::across::{Across, plan_replace_across};
 use crate::applying::apply_patch;
+use crate::copied_note_dates::{CopiedNoteDate, lines_under_note_dates};
 use crate::edit::{FragmentPut, LoadedRun, Patch, PlannedEdit, Refusal};
 use crate::markdown::{MarkdownBlock, markdown_of};
 use crate::markdown_text::markdown_text;
 use crate::note_blocks::{NoteBlocks, rebuilt};
-use crate::plain_text::plain_text_of;
+use crate::plain_text::plain_text_lines;
 use crate::plan::caret_in;
 use crate::spans::{spans_after, spans_before, spans_joined};
 
@@ -24,7 +25,7 @@ use crate::spans::{spans_after, spans_before, spans_joined};
 ///
 /// Returns [`Refusal::NothingSelected`] for a caret, [`Refusal::BlockNotLoaded`] when an end of the selection is not
 /// in a loaded block, and [`Refusal::OffTheText`] when an end is not on its block's text.
-pub fn lift_fragment(run: LoadedRun<'_>, selection: Selection) -> Result<Fragment, Refusal> {
+pub fn lift_fragment(run: LoadedRun<'_>, selection: TextSelection) -> Result<Fragment, Refusal> {
     lift_from_place(run, selection).map(|(_, fragment)| fragment)
 }
 
@@ -37,6 +38,8 @@ pub fn lift_fragment(run: LoadedRun<'_>, selection: Selection) -> Result<Fragmen
 /// `[x] ` for a checkbox list item, unchecked or checked, then its text. Headings and body text have no head, and
 /// formats are not written.
 ///
+/// Each of `note_dates` is a line of its own above the first line of its note.
+///
 /// A numbered item's number is the one drawn beside it, counted on from `numbering_before_run`, the list numbering in
 /// force before the first block of `run`.
 ///
@@ -45,14 +48,17 @@ pub fn lift_fragment(run: LoadedRun<'_>, selection: Selection) -> Result<Fragmen
 /// Returns what [`lift_fragment`] does for the same selection.
 pub fn lift_fragment_with_plain_text(
     run: LoadedRun<'_>,
-    selection: Selection,
+    selection: TextSelection,
+    note_dates: &[CopiedNoteDate],
     numbering_before_run: ListNumbering,
 ) -> Result<(Fragment, String), Refusal> {
     let (first_place, fragment) = lift_from_place(run, selection)?;
     let list_numbers = numbering_before_run
         .numbers_of(run.blocks)
         .skip(first_place);
-    let plain_text = plain_text_of(&fragment, list_numbers);
+    let lines = plain_text_lines(&fragment, list_numbers);
+    let plain_text =
+        lines_under_note_dates(lines, &run.blocks[first_place..], note_dates).join("\n");
     Ok((fragment, plain_text))
 }
 
@@ -73,6 +79,8 @@ pub fn lift_fragment_with_plain_text(
 /// `<b>`, `<i>`, `<s>` or `<mark>` instead. Characters of the text that Markdown would read as marks have a `\` before
 /// them.
 ///
+/// Each of `note_dates` is a paragraph of its own above its note's first block.
+///
 /// Part of one block is its text and formats alone, without what its kind starts with. A numbered item's number is the
 /// one drawn beside it, as in [`lift_fragment_with_plain_text`].
 ///
@@ -81,29 +89,40 @@ pub fn lift_fragment_with_plain_text(
 /// Returns what [`lift_fragment`] does for the same selection.
 pub fn lift_markdown(
     run: LoadedRun<'_>,
-    selection: Selection,
+    selection: TextSelection,
+    note_dates: &[CopiedNoteDate],
     numbering_before_run: ListNumbering,
 ) -> Result<String, Refusal> {
     let (first_place, fragment) = lift_from_place(run, selection)?;
     if let [only] = fragment.blocks()
         && only.text() != run.blocks[first_place].block.text()
     {
-        return Ok(markdown_text(only));
+        let above = note_dates.iter().map(CopiedNoteDate::markdown);
+        return Ok(above
+            .chain([markdown_text(only)])
+            .collect::<Vec<_>>()
+            .join("\n\n"));
     }
     let list_numbers = numbering_before_run.numbers_of(run.blocks);
     let lifted = run.blocks.iter().zip(list_numbers).skip(first_place);
-    Ok(markdown_of(fragment.blocks().iter().zip(lifted).map(
-        |(block, (note_block, list_number))| MarkdownBlock {
+    let blocks = fragment
+        .blocks()
+        .iter()
+        .zip(lifted)
+        .map(|(block, (note_block, list_number))| MarkdownBlock {
             note: note_block.note,
             list_number,
             block,
             is_section_break: note_block.block.is_section_break()
                 && block.text() == note_block.block.text(),
-        },
-    )))
+        });
+    Ok(markdown_of(blocks, note_dates))
 }
 
-fn lift_from_place(run: LoadedRun<'_>, selection: Selection) -> Result<(usize, Fragment), Refusal> {
+fn lift_from_place(
+    run: LoadedRun<'_>,
+    selection: TextSelection,
+) -> Result<(usize, Fragment), Refusal> {
     if selection.is_caret() {
         return Err(Refusal::NothingSelected);
     }
@@ -141,7 +160,7 @@ fn lift_from_place(run: LoadedRun<'_>, selection: Selection) -> Result<(usize, F
 /// Returns [`Refusal::BlockNotLoaded`] when an end of the selection is not in a loaded block.
 pub fn selection_in_order(
     run: LoadedRun<'_>,
-    selection: Selection,
+    selection: TextSelection,
 ) -> Result<(TextPosition, TextPosition), Refusal> {
     let (start, end) = in_notebook_order(run.blocks, selection)?;
     Ok((start.1, end.1))
@@ -151,7 +170,7 @@ type Place = (usize, TextPosition);
 
 fn in_notebook_order(
     blocks: &[NoteBlock],
-    selection: Selection,
+    selection: TextSelection,
 ) -> Result<(Place, Place), Refusal> {
     let place = |position: TextPosition| {
         NoteBlock::place_in(blocks, position.block)
@@ -184,7 +203,7 @@ fn part_of(block: &Block, from: usize, to: usize) -> Result<FragmentBlock, Refus
 pub fn plan_put_fragment(
     run: LoadedRun<'_>,
     putting: &FragmentPut,
-    selection: Selection,
+    selection: TextSelection,
 ) -> Result<PlannedEdit, Refusal> {
     if putting.new_blocks.len() + 1 != putting.fragment.blocks().len() {
         return Err(Refusal::NewIdsMissing);
@@ -228,7 +247,7 @@ fn put_at_caret(
     run: LoadedRun<'_>,
     caret: TextPosition,
     putting: &FragmentPut,
-) -> Result<(Vec<NoteBlock>, Selection), Refusal> {
+) -> Result<(Vec<NoteBlock>, TextSelection), Refusal> {
     let note = NoteBlocks::around(run, caret.block)?;
     let block = note.block();
     let at = caret.text_offset.get();
@@ -284,7 +303,7 @@ fn around(
 
 struct Made {
     blocks: Vec<NoteBlock>,
-    caret: Selection,
+    caret: TextSelection,
 }
 
 fn split_around(
@@ -367,8 +386,8 @@ fn keys_between(low: Option<&OrderKey>, high: Option<&OrderKey>, count: usize) -
 fn differences(
     before: &[NoteBlock],
     after: &[NoteBlock],
-    selection: Selection,
-    selection_after: Selection,
+    selection: TextSelection,
+    selection_after: TextSelection,
 ) -> PlannedEdit {
     let by_id = |blocks: &[NoteBlock]| -> HashMap<BlockId, NoteBlock> {
         blocks

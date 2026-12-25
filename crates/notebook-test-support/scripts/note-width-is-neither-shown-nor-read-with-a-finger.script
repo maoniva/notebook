@@ -1,0 +1,19 @@
+# Where the primary pointer is a finger the settings pane shows no Note width, and a note width set on another device
+# leaves text as wide as it is by default, while the other settings that device set are in effect: the first block, which
+# takes three lines at 400 pixels (note-width-at-its-ends-and-between), takes two.
+note
+  body "Milk from the farm at the end of the lane, and bread from the baker on the corner by the station, before the rain"
+  body "Bread"
+host ios
+app area 1000 by 800
+launched at 2026-12-24 09:00:00
+setting text_width 400
+setting line_height 20000
+
+refresh
+expect block tops 311 389
+press keys for appearance
+wait 1000 ms
+refresh
+expect slider "Line height" reads "2.00"
+expect no slider "Note width"

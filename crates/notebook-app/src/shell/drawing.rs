@@ -1,12 +1,15 @@
+use std::collections::HashMap;
+use std::rc::Rc;
+
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{CoveredTop, HostState, HostTime};
 use notebook_drawing::{
-    DrawnViewport, ViewportContents, draw_caret, draw_composing_underlines,
+    DrawnViewport, NoteDateLayout, ViewportContents, draw_caret, draw_composing_underlines,
     draw_viewport_with_moved_blocks,
 };
 use notebook_editor::InterfaceModel;
-use notebook_model::BlockId;
+use notebook_model::{BlockId, NoteId};
 use notebook_view::{NotebookView, PlacedBlock};
 
 use super::NotebookShell;
@@ -22,6 +25,7 @@ pub(super) struct NotebookViewDrawing {
     items: DisplayList,
     number: u64,
     due: bool,
+    pub(super) note_dates: HashMap<NoteId, NoteDateLayout>,
 }
 
 impl NotebookViewDrawing {
@@ -98,7 +102,7 @@ impl NotebookShell {
     }
 
     /// The interface model: the selection, the typing format, composing text, whether the toolbar shows, the
-    /// dragged list item, the text size and window focus.
+    /// dragged list item, window focus and the rest of what `GLOSSARY.md` lists for it.
     ///
     /// The model is drawn but not shown whole, so this is how a test sees that drawing leaves it as it was.
     #[must_use]
@@ -127,12 +131,13 @@ impl NotebookShell {
         if !std::mem::take(&mut self.notebook_view_drawing.due) || self.drawn_frame_kept() {
             return;
         }
-        let Some(state) = self.host_state else {
+        let Some(state) = self.host_state.clone() else {
             return;
         };
+        self.lay_out_note_dates();
         let mut drawn = DisplayList::new();
-        self.draw_notebook_view(state, &mut drawn);
-        if self.notebook_view_out_of_sight(state) {
+        self.draw_notebook_view(&state, &mut drawn);
+        if self.notebook_view_out_of_sight(&state) {
             self.last_frame = LastFrame {
                 scrolled_distance: self.last_frame.scrolled_distance,
                 viewport_offset: self.last_frame.viewport_offset,
@@ -149,7 +154,7 @@ impl NotebookShell {
         self.notebook_view_drawing.take(own);
     }
 
-    fn notebook_view_out_of_sight(&self, state: HostState) -> bool {
+    fn notebook_view_out_of_sight(&self, state: &HostState) -> bool {
         let area = Rect::new(Point::new(0.0, 0.0), state.area.size);
         self.strip_places().is_some_and(|places| {
             places.middle.overlap(area).is_none() && !area.contains(places.middle.origin)
@@ -170,7 +175,7 @@ impl NotebookShell {
     }
 
     fn notebook_view_strip_shift(&self) -> f32 {
-        let Some(state) = self.host_state else {
+        let Some(state) = &self.host_state else {
             return 0.0;
         };
         let strip_shift = self.strip_places().map_or(0, |_| {
@@ -178,20 +183,21 @@ impl NotebookShell {
                 left: 0.0,
                 ..self.text_column(state)
             };
-            self.bounced_picture(state).text_left
-                - crate::environment::picture(state, own_column).text_left
+            self.bounced_picture(state).text_left - own_column.text_left()
         });
         geometry::pixels_from_whole(strip_shift)
     }
 
     pub(crate) fn notebook_scroller_fraction(&self) -> f32 {
         self.host_state
+            .as_ref()
             .map_or(0.0, |state| self.scroller_fraction(state))
     }
 
-    fn draw_notebook_view(&mut self, state: HostState, display_list: &mut DisplayList) {
+    fn draw_notebook_view(&mut self, state: &HostState, display_list: &mut DisplayList) {
         let time = self.frame_time;
         let picture = self.bounced_picture(state);
+        self.draw_note_dates(picture, display_list);
         let list_drag = &self.list_drag.frame;
         let moved = block_moves(list_drag);
         let contents = self.viewport_contents(&moved);
@@ -208,7 +214,10 @@ impl NotebookShell {
             places,
             drawn_again,
         } = drawn_viewport;
-        let selection_rects = filled_with(&drawn, picture.theme.selection);
+        let selection_rects = [&*display_list, &drawn]
+            .into_iter()
+            .flat_map(|drawn| filled_with(drawn, picture.theme.selection))
+            .collect();
         let found_word_rects = filled_with(&drawn, picture.theme.found_word);
         let lifted_item = list_drag.lifted_item.and_then(|item| {
             places
@@ -259,12 +268,13 @@ impl NotebookShell {
             self.model.window_focused()
                 && self.model.notebook_view_focused()
                 && !self.list_drag.dragging.moves_blocks()
-                && !self.dialog_shows()
+                && !self.dialog_or_settings_pane_shows()
         })
     }
 
-    pub(super) const fn started_state(&self) -> HostState {
+    pub(super) fn started_state(&self) -> Rc<HostState> {
         self.host_state
+            .clone()
             .expect("a host draws a frame only after it has started the app")
     }
 }
@@ -297,7 +307,7 @@ pub struct CoveredTopFade {
 
 impl CoveredTopFade {
     /// The fade under the covered top in `state`, or `None` where the host covers no top but for text.
-    pub fn where_covered(state: HostState) -> Option<Self> {
+    pub fn where_covered(state: &HostState) -> Option<Self> {
         let covered_top = state.area.covered.top;
         if state.abilities.covered_top != CoveredTop::TextOnly || covered_top <= 0.0 {
             return None;

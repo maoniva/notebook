@@ -28,6 +28,7 @@ pub use kit_app::{KitApp, KitParts};
 pub use layer::{GroupNumbers, LayerKind};
 pub use leaf::with_kit_fonts;
 pub use leaf::{DrawContext, Leaf, TextLook};
+pub use leaf::{draw_line, lay_out_line, line_size};
 pub use leaf_context::LeafContext;
 pub use leaf_shared_state::LeafSharedState;
 pub use list::{ListLook, ListRooms, ListRows, RowGlide, RowReveal, list};
@@ -39,11 +40,13 @@ pub use panned_panes::PanesParts;
 pub use property::Property;
 pub use row_swipe::RowSwipe;
 pub use scrolled::{ScrollViewOptions, scroll_view};
+pub use sent::{Sent, SentMap};
 pub use still_views::StillViews;
 pub use store::{Store, StoreParts, store};
 pub use style::{Alignment, Direction, Length, Placing, Style};
 pub use view::{
-    Children, PasteControlLook, View, animation, animation_with, button, column, component,
-    cut_text, leaf, paste_control_slot, row, shown_when, text,
+    Children, OverlayOfViews, PasteControlLook, View, animation, animation_with, button, column,
+    component, component_set_up_by, component_set_up_later, cut_text, leaf, paste_control_slot,
+    row, shown_when, shown_when_set_up_by, text,
 };
 pub use views_seen::{FocusRequest, FocusSeen, ViewsSeen};

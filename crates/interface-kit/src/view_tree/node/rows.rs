@@ -14,6 +14,7 @@ use crate::theme::Theme;
 use crate::view_tree::layer::row_path;
 use crate::view_tree::leaf_context::KitRequests;
 use crate::view_tree::list::{ListParts, ListSizes, ListSizing, RowReveal, RowSource, RowsParts};
+use crate::view_tree::node::overlays::NodeOverlay;
 use crate::view_tree::node::scrolling::NodeScroller;
 use crate::view_tree::node::{Layouts, Mounting, Node, ParentPlace, compute_layout};
 use crate::view_tree::row_swipe::RowSwiping;
@@ -183,6 +184,15 @@ impl<A> NodeList<A> {
         true
     }
 
+    pub fn rect_between_rooms(&self, rect: Rect) -> Rect {
+        let sizes = self.parts.sizes.sizes();
+        let height = rect.size.height - sizes.room_above - sizes.room_below;
+        Rect::new(
+            Point::new(rect.origin.x, rect.origin.y + sizes.room_above),
+            Size::new(rect.size.width, height.max(0.0)),
+        )
+    }
+
     fn offset_revealing(&self, index: usize, scroller: &NodeScroller, region: Size) -> Option<f64> {
         let sizes = self.parts.sizes.sizes();
         let top = sizes.row_top(index);
@@ -316,7 +326,7 @@ pub(super) fn check_row_key<A>(list_name: &str, key: u64, placed: &[(usize, Node
 }
 
 impl<A: Clone + 'static> Node<A> {
-    pub(super) fn place_rows(&mut self, layouts: &mut Layouts, inside: ParentPlace) {
+    pub(super) fn place_rows(&mut self, layouts: &mut Layouts, inside: &ParentPlace) {
         let Some(rows) = &self.rows else {
             return;
         };
@@ -327,7 +337,7 @@ impl<A: Clone + 'static> Node<A> {
         let mounting = Mounting {
             frame: self.frame,
             time: self.frame.time.get_untracked_for_kit(),
-            host_state: inside.host_state.state(),
+            host_state: inside.host_state.kept_state(),
         };
         let mut kept: HashMap<u64, Self> = self
             .children
@@ -340,7 +350,7 @@ impl<A: Clone + 'static> Node<A> {
             check_row_key(source.list_name(), key, &placed);
             let row = kept
                 .remove(&key)
-                .unwrap_or_else(|| self.mount_row(&source, index, key, mounting));
+                .unwrap_or_else(|| self.mount_row(&source, index, key, &mounting));
             source.write_row_data(index, key);
             placed.push((index, row));
         }
@@ -359,10 +369,10 @@ impl<A: Clone + 'static> Node<A> {
                 .glide_below(key, self.frame.time.get_untracked_for_kit());
             let top = pixels_from_f64(sizes.row_top(*index) + below);
             let travel = row.row_key.map_or(0.0, |key| swiping.travel_of(key));
-            row.lay_out_as_root(layouts, size, mounting);
+            row.lay_out_as_root(layouts, size, &mounting);
             row.read_layout(
                 layouts,
-                inside.moved_by(Point::new(sizes.side_inset + travel, top)),
+                &inside.moved_by(Point::new(sizes.side_inset + travel, top)),
             );
         }
         self.children = placed.into_iter().map(|(_, row)| row).collect();
@@ -373,14 +383,13 @@ impl<A: Clone + 'static> Node<A> {
         source: &Rc<dyn RowSource<A>>,
         index: usize,
         key: u64,
-        mounting: Mounting,
+        mounting: &Mounting,
     ) -> Self {
         let mut view = set_up_in_scope_for_kit(self.scope, || source.set_up_row(index));
         if view.press.is_none() {
-            view.press = source.press(key).map(|action| ViewPressParts {
-                action,
-                sends_when: PressSends::OnDown,
-            });
+            view.press = source
+                .press(key)
+                .map(|action| ViewPressParts::new(PressSends::OnDown, action));
         }
         view.name = source.list_name();
         view.named_by_builder = false;
@@ -400,7 +409,7 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    fn lay_out_as_root(&mut self, layouts: &mut Layouts, size: Size, mounting: Mounting) {
+    fn lay_out_as_root(&mut self, layouts: &mut Layouts, size: Size, mounting: &Mounting) {
         let id = self.update_layout_tree(layouts, mounting);
         if self.root_size != Some(size) {
             let mut style = self.style.taffy_style();
@@ -462,6 +471,9 @@ impl<A: Clone + 'static> Node<A> {
         };
         for child in &self.children {
             started |= child.take_reveals(time);
+        }
+        for overlay in self.overlays.iter().filter_map(NodeOverlay::mounted) {
+            started |= overlay.take_reveals(time);
         }
         started
     }

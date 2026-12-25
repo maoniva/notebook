@@ -10,10 +10,16 @@ use crate::caret_placing::{NotesShift, PlacingCaret};
 impl NotebookShell {
     /// The selection, or `None` until the notebook view opens with a block to put the caret in.
     ///
+    /// An end at the start of a note date reads as its note's first text position while no note date shows.
+    ///
     /// A frame shows a caret as a fill, so this is how a script sees which text position it is at.
     #[must_use]
     pub fn selection(&self) -> Option<Selection> {
-        self.model.selection()
+        let selection = self.model.selection()?;
+        if self.note_dates_show() {
+            return Some(selection);
+        }
+        Some(Selection::of_text(selection.text()))
     }
 
     /// The caret's rectangle in the last frame, in the app area, or `None` when it drew no caret.
@@ -24,7 +30,8 @@ impl NotebookShell {
         self.last_frame.caret
     }
 
-    /// The rectangles the last frame filled behind the text the selection covers, in the order it drew them.
+    /// The rectangles the last frame filled behind the note dates and the text the selection covers, in the order it
+    /// drew them.
     ///
     /// A host sees the frame's pixels but not which of them are the selection, so this is how a script sees where
     /// it was drawn.
@@ -42,31 +49,33 @@ impl NotebookShell {
             view: self.view.as_ref()?,
             layouts: &self.layouts,
             library: &self.library,
-            text_left: self.picture(self.host_state?).text_left,
+            note_dates: &self.notebook_view_drawing.note_dates,
+            picture: self.bounced_picture(self.host_state.as_ref()?),
             shift,
         })
     }
 
     pub(super) fn app_draws_caret(&self) -> bool {
         self.host_state
+            .as_ref()
             .is_some_and(|state| !state.abilities.draws_caret)
     }
 
     pub(super) fn drawn_selection(&self) -> Option<ViewportSelection> {
         Some(ViewportSelection {
-            selection: self.model.selection()?,
-            filled: !self.host_state?.abilities.draws_selection,
+            selection: self.model.text_selection()?,
+            filled: !self.host_state.as_ref()?.abilities.draws_selection,
         })
     }
 
     pub(super) fn caret_in_viewport(&self) -> Option<Rect> {
-        let caret = self.model.selection()?.caret_position()?;
+        let caret = self.selection()?.caret_position()?;
         let view = self.view.as_ref().filter(|_| self.app_draws_caret())?;
         caret_rect_in_viewport(
             view,
             &self.layouts,
             caret,
-            self.bounced_picture(self.host_state?),
+            self.bounced_picture(self.host_state.as_ref()?),
         )
     }
 
@@ -87,7 +96,8 @@ impl NotebookShell {
         let blink = self.wakes.caret_blink_is_due(time);
         let scrolled = self.wake_notebook_scroller(time);
         let dates = self.relative_dates_are_due(time);
-        if lifted || blink || scrolled || dates {
+        let note_date = self.wakes.note_date_hold_is_due(time) && self.select_held_note_date(time);
+        if lifted || note_date || blink || scrolled || dates {
             self.requests.push(HostRequest::Frame);
             EventOutcome::Handled
         } else {

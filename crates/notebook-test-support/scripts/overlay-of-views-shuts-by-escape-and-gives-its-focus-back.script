@@ -1,0 +1,37 @@
+# Escape that no view of an open overlay of several views takes shuts it, and the keyboard's focus Tab moved into it
+# goes back to the button that opened it, with the ring drawn there and on no view of the shut overlay. Escape in its
+# text field is the field's own, so the overlay stays open. With the focus never moved into it, Escape shuts it too and
+# leaves the focus where it was.
+controls overlay
+host linux desktop
+app area 400 by 300
+
+refresh
+click button "Open Overlay"
+refresh
+press key tab
+press key tab
+refresh
+expect focus on button "Second" drawn
+press key escape
+expect handled
+refresh
+expect no button "Second"
+expect focus on button "Open Overlay" drawn
+press key space
+refresh
+expect button "First" is plain
+press key escape
+expect handled
+refresh
+expect no button "First"
+expect focus on button "Open Overlay" drawn
+
+click button "Open With Field"
+refresh
+click text field "Word"
+press key escape
+expect handled
+refresh
+expect text "Cancelled" is plain
+expect focus on text field "Word"

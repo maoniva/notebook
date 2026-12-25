@@ -7,12 +7,12 @@ use host_contract::{
     HostTime, InputChanges, InputContentType, KeyEvent, PLAIN_TEXT_FORMAT, PointerEvent, RequestId,
     ServiceRequest, ServiceResult, TextCommand, TextInputDocument, TextInputRequest,
 };
-use reactive_values::{Reactive, Readable};
+use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
 use super::{FieldClipboard, FieldEnd, FieldHost, TextField, TextFieldLook, TextFieldResponse};
 use crate::describing::{ControlDescriptions, ControlId};
 use crate::theme::Theme;
-use crate::view_tree::{DrawContext, Leaf, LeafContext, View, leaf, with_kit_fonts};
+use crate::view_tree::{DrawContext, Leaf, LeafContext, Property, View, leaf, with_kit_fonts};
 
 /// The plain functions that make a text field's actions: one of its text after each edit, and one of how its user
 /// was asked to finish.
@@ -40,7 +40,7 @@ const EVERY_INPUT_CHANGE: InputChanges = InputChanges {
 
 struct TextFieldLeaf<A> {
     field: RefCell<TextField>,
-    followed: Option<Reactive<String>>,
+    outside_values: TextFieldOutsideValues,
     changed_outside_an_event: Cell<bool>,
     theme: Reactive<Theme>,
     drawn_changes: Reactive<u64>,
@@ -61,7 +61,34 @@ pub fn text_field<A: 'static>(
     look: TextFieldLook,
     events: TextFieldEvents<A>,
 ) -> View<A> {
-    field_view(name, label, look, events, None)
+    field_view(name, label, look, events, TextFieldOutsideValues::default())
+}
+
+/// A text field, as [`text_field`] makes one, marked while `problem` holds the words of what is wrong with its text.
+///
+/// While marked it is drawn with its hairline in the destructive colour and described with those words. With no
+/// problem, it is drawn and described as a field with nothing wrong.
+#[must_use]
+pub fn text_field_marked<A: 'static>(
+    name: &'static str,
+    label: &str,
+    look: TextFieldLook,
+    events: TextFieldEvents<A>,
+    problem: impl Property<Option<String>>,
+) -> View<A> {
+    let problem = derived_for_kit("text field problem", move || {
+        problem.read_with(Clone::clone)
+    });
+    field_view(
+        name,
+        label,
+        look,
+        events,
+        TextFieldOutsideValues {
+            followed_text: None,
+            problem: Some(problem),
+        },
+    )
 }
 
 /// A text field, as [`text_field`] makes one, whose text follows the value `text`, such as an app's search text.
@@ -76,7 +103,75 @@ pub fn text_field_following<A: 'static>(
     events: TextFieldEvents<A>,
     text: Reactive<String>,
 ) -> View<A> {
-    field_view(name, label, look, events, Some(text))
+    field_view(
+        name,
+        label,
+        look,
+        events,
+        TextFieldOutsideValues {
+            followed_text: Some(FollowedText::Kept(text)),
+            problem: None,
+        },
+    )
+}
+
+/// The value a text field made by [`text_field_following_marked`] follows, and what tells its problem.
+#[derive(Clone, Copy, Debug)]
+pub struct FollowedTextWithProblem {
+    /// The value the field's text follows, derived from where its user keeps every edit, one with a problem too, apart
+    /// from what it stores.
+    pub text: Derived<String>,
+    /// The words of what is wrong with a text, or none.
+    pub problem: fn(&str) -> Option<String>,
+}
+
+/// A text field whose text follows a value, as [`text_field_following`] makes one, and which is marked while that text
+/// has a problem, as [`text_field_marked`] makes one.
+///
+/// The problem is worked out from the value the field follows, so a change of the value that the field did not send
+/// changes the text and its mark together.
+#[must_use]
+pub fn text_field_following_marked<A: 'static>(
+    name: &'static str,
+    label: &str,
+    look: TextFieldLook,
+    events: TextFieldEvents<A>,
+    followed: FollowedTextWithProblem,
+) -> View<A> {
+    let FollowedTextWithProblem { text, problem } = followed;
+    field_view(
+        name,
+        label,
+        look,
+        events,
+        TextFieldOutsideValues {
+            followed_text: Some(FollowedText::Derived(text)),
+            problem: Some(derived_for_kit("followed text problem", move || {
+                text.with(|text| problem(text))
+            })),
+        },
+    )
+}
+
+#[derive(Clone, Copy, Default)]
+struct TextFieldOutsideValues {
+    followed_text: Option<FollowedText>,
+    problem: Option<Derived<Option<String>>>,
+}
+
+#[derive(Clone, Copy)]
+enum FollowedText {
+    Kept(Reactive<String>),
+    Derived(Derived<String>),
+}
+
+impl FollowedText {
+    fn with<R>(self, read: impl FnOnce(&String) -> R) -> R {
+        match self {
+            Self::Kept(text) => text.with(read),
+            Self::Derived(text) => text.with(read),
+        }
+    }
 }
 
 fn field_view<A: 'static>(
@@ -84,16 +179,18 @@ fn field_view<A: 'static>(
     label: &str,
     look: TextFieldLook,
     events: TextFieldEvents<A>,
-    followed: Option<Reactive<String>>,
+    outside_values: TextFieldOutsideValues,
 ) -> View<A> {
     let mut field = TextField::new(ControlId::new(name, 0), label, look, &Theme::LIGHT);
-    let sent_text = followed.map_or_else(String::new, |text| text.get_untracked_for_kit());
+    let sent_text = outside_values
+        .followed_text
+        .map_or_else(String::new, |text| text.with(Clone::clone));
     field.set_text(&sent_text, false);
     let mut view = leaf(
         name,
         TextFieldLeaf {
             field: RefCell::new(field),
-            followed,
+            outside_values,
             changed_outside_an_event: Cell::new(false),
             theme: Reactive::new_for_kit("text field theme", Theme::LIGHT),
             drawn_changes: Reactive::new_for_kit("text field drawn changes", 0),
@@ -107,6 +204,13 @@ fn field_view<A: 'static>(
 }
 
 impl<A> TextFieldLeaf<A> {
+    fn with_problem_words<R>(&self, read: impl FnOnce(Option<&str>) -> R) -> R {
+        match self.outside_values.problem {
+            Some(problem) => problem.with(|words| read(words.as_deref())),
+            None => read(None),
+        }
+    }
+
     fn follow_text(&self, followed: &str) -> bool {
         let mut sent = self.sent_text.borrow_mut();
         if *sent == followed {
@@ -118,10 +222,10 @@ impl<A> TextFieldLeaf<A> {
     }
 
     fn follow_text_before_an_event(&self, context: &mut LeafContext<'_, A>) {
-        let Some(followed) = self.followed else {
+        let Some(followed) = self.outside_values.followed_text else {
             return;
         };
-        if self.follow_text(&followed.get_untracked_for_kit()) {
+        if followed.with(|text| self.follow_text(text)) {
             context.request(HostRequest::TextInput(TextInputRequest::Changed(
                 EVERY_INPUT_CHANGE,
             )));
@@ -208,16 +312,20 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
     fn draw(&self, context: &DrawContext, display_list: &mut DisplayList) {
         self.drawn_changes.get();
         self.theme.get();
-        if let Some(followed) = self.followed
+        if let Some(followed) = self.outside_values.followed_text
             && followed.with(|text| self.follow_text(text))
         {
             self.changed_outside_an_event.set(true);
         }
         let mut field = self.field.borrow_mut();
+        field.set_has_problem(self.with_problem_words(|words| words.is_some()));
         field.set_focused(context.focused());
-        field.place(Rect::new(Point::new(0.0, 0.0), context.size()));
         with_kit_fonts(|fonts| field.lay_out(fonts));
         field.draw(display_list);
+    }
+
+    fn sized(&self, size: Size) {
+        (self.field.borrow_mut()).place(Rect::new(Point::new(0.0, 0.0), size));
     }
 
     fn key(&self, key: &KeyEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
@@ -300,8 +408,10 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
     }
 
     fn describe(&self, descriptions: &mut ControlDescriptions) {
-        self.field
-            .borrow()
-            .describe_focused(None, None, false, descriptions);
+        self.with_problem_words(|words| {
+            self.field
+                .borrow()
+                .describe_focused(None, words, false, descriptions);
+        });
     }
 }

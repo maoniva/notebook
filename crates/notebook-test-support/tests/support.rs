@@ -1,4 +1,6 @@
-use notebook_test_support::{ScratchFolder, ScriptFailure};
+use std::path::{Path, PathBuf};
+
+use notebook_test_support::{ScratchFolder, ScriptFailure, run_script};
 
 /// A new, empty folder under the worktree's scratch folder for one test's files, removed when the test passes.
 pub fn new_test_folder() -> ScratchFolder {
@@ -14,4 +16,22 @@ pub fn remove_kept_library(failure: &ScriptFailure) {
     {
         std::fs::remove_dir_all(folder).expect("the kept library is removed");
     }
+}
+
+/// The path a script of this name has beside the crate's scripts, though no file need lie there.
+pub fn script_path(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("scripts/{name}.script"))
+}
+
+/// The failure of the script `text`, from its line on, once the library it kept is removed.
+pub fn failure_of(name: &str, text: &str) -> String {
+    let path = script_path(name);
+    let failure = run_script(&path, text).expect_err("the script fails");
+    remove_kept_library(&failure);
+    let message = failure.to_string();
+    let prefix = format!("{}:", path.display());
+    message
+        .strip_prefix(&prefix)
+        .unwrap_or_else(|| panic!("the failure {message:?} names the file"))
+        .to_owned()
 }

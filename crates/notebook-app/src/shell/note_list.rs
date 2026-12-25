@@ -59,7 +59,7 @@ impl NotebookShell {
     }
 
     pub(super) fn make_note_list(&mut self, time: HostTime) {
-        let Some(state) = self.host_state else {
+        let Some(state) = &self.host_state else {
             return;
         };
         let theme = theme_for(state).for_pointer(state.abilities.primary_pointer);
@@ -131,7 +131,7 @@ impl NotebookShell {
             NoteListRows::Notes,
         );
         let notebook_scroller_first = self.view.is_none()
-            && self.host_state.is_some_and(|state| {
+            && self.host_state.as_ref().is_some_and(|state| {
                 state.abilities.scrolling == host_contract::Scrolling::HostScroller
             });
         let Some(note_list) = self.sidebars.note_list.as_mut() else {
@@ -152,7 +152,12 @@ impl NotebookShell {
             },
             rows.len(),
         );
-        note_list.give_rows((rows, self.model.note_order()), now, &mut self.fonts);
+        note_list.give_rows(
+            (rows, self.model.note_order()),
+            now,
+            &self.sidebars.time_zone,
+            &mut self.fonts,
+        );
         note_list.follow_note_read(note_read, rows)
     }
 
@@ -282,6 +287,16 @@ impl NotebookShell {
         self.keep_note_list_in_place(time);
     }
 
+    /// Opens the settings pane, or closes it, as a press of the Appearance button in the notes sidebar's header, which
+    /// its views sent, does.
+    pub fn press_appearance_in_header(&mut self) {
+        self.end_composition_for_own_change();
+        let _ = self.run_action(
+            notebook_editor::NamedAction::ToggleSettingsPane,
+            self.last_event_time,
+        );
+    }
+
     /// Opens the note order menu, as a press of its button in the notes sidebar's header, which its views sent, does.
     pub fn press_note_order_in_header(&mut self) {
         self.open_note_order_menu(false);
@@ -325,6 +340,7 @@ impl NotebookShell {
         let opening = self.model.open_sidebars().notes;
         let theme = self
             .host_state
+            .as_ref()
             .map(|state| interface_kit::Theme::LIGHT.for_pointer(state.abilities.primary_pointer));
         self.sidebars.search_field = match (on_strip, theme) {
             _ if !shows && !opening || self.sidebars.notes_header.is_none() => None,
@@ -349,6 +365,7 @@ impl NotebookShell {
     ) -> Option<NotesSidebarOnStrip> {
         let state = self
             .host_state
+            .as_ref()
             .filter(|_| self.sidebars.laid_out_strip().is_some())?;
         let area = state.area;
         let keyboard = area.keyboard.map_or(0.0, |keyboard| {

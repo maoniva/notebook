@@ -9,22 +9,14 @@ use crate::script::toolbar_steps::{ExpectedControl, ToolbarStep};
 impl ScriptRun {
     pub(super) fn take_toolbar_step(&mut self, step: &ToolbarStep) -> Result<(), String> {
         let outcome = match *step {
-            ToolbarStep::Covered(covered) => {
-                let keyboard = self.host.state().area.keyboard;
-                self.host.cover_app_area(covered, keyboard)?
-            }
-            ToolbarStep::Keyboard(height) => {
-                let state = self.host.state();
-                let size = state.area.size;
-                let keyboard = height.map(|height| {
-                    Rect::new(
-                        geometry::Point::new(0.0, size.height - height),
-                        geometry::Size::new(size.width, height),
-                    )
-                });
-                self.host.cover_app_area(state.area.covered, keyboard)?
+            ToolbarStep::Covered(_) | ToolbarStep::Keyboard(_) => {
+                let area = step
+                    .app_area_after(self.host.state().area)
+                    .ok_or("expected a step that changes what covers the app area")?;
+                self.host.cover_app_area(area.covered, area.keyboard)?
             }
             ToolbarStep::PlatformSelects(selection) => self.host.select_by_platform(selection)?,
+            ToolbarStep::PlatformSendsSelectAll => self.host.select_all_by_platform()?,
             ToolbarStep::PlatformAsksForEditMenu { after_tap_in_place } => {
                 self.host.ask_for_edit_menu(after_tap_in_place)?
             }
@@ -69,7 +61,7 @@ impl ScriptRun {
 
     fn drawn_toolbar_row(&self) -> Option<DrawnRow> {
         let frame = self.host.last_frame()?;
-        let (_, kit) = themes(self.host.state().preferences.appearance);
+        let (_, kit) = themes(self.appearance_drawn_in());
         first_row_drawn(frame, kit.row_fill, kit.row_shadow)
     }
 
@@ -225,7 +217,7 @@ impl ScriptRun {
         let Some(expected_rect) = expected else {
             return self.check_no_toolbar_placed();
         };
-        let appearance = self.host.state().preferences.appearance;
+        let appearance = self.appearance_drawn_in();
         let (_, kit) = themes(appearance);
         let toolbars = toolbars_of(&laid_out_items(frame), kit.row_fill, kit.row_shadow);
         if toolbars.contains(&expected_rect) {

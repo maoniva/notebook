@@ -1,4 +1,4 @@
-use notebook_model::{NotebookId, Time};
+use notebook_model::{NotebookId, SettingsHolder, Time};
 use notebook_store::{
     ChangeNumber, Content, ContentId, NoteToPut, NotebookToPut, Save, StorageAnswer,
     StorageRequest, Value,
@@ -12,7 +12,7 @@ use sync_protocol::{
 };
 
 use crate::notes::{CREATED, block_id, library_of_notes, note_block, note_id, notebook_id};
-use crate::support::{Asker, ScratchLibrary};
+use crate::support::{Asker, ScratchLibrary, font_of};
 
 #[derive(Debug, PartialEq, Eq)]
 struct RecordRow {
@@ -46,11 +46,7 @@ fn run(asker: &Asker, work: SyncPartWork) -> PartWorkAnswer {
 }
 
 fn bytes_of_id(id: ContentId) -> Vec<u8> {
-    match id {
-        ContentId::Notebook(notebook) => notebook.id().to_bytes().to_vec(),
-        ContentId::Note(note) => note.id().to_bytes().to_vec(),
-        ContentId::Block(block) => block.id().to_bytes().to_vec(),
-    }
+    id.id().to_bytes().to_vec()
 }
 
 fn record_rows(asker: &Asker) -> Vec<RecordRow> {
@@ -143,6 +139,7 @@ fn row(id: ContentId, version: Option<i64>, base: &[u8], parent: Option<ContentI
             ContentId::Notebook(_) => 0,
             ContentId::Note(_) => 1,
             ContentId::Block(_) => 2,
+            ContentId::LibrarySettings => 3,
         },
         id: bytes_of_id(id),
         version,
@@ -449,28 +446,35 @@ fn a_session_written_is_kept_and_a_library_left_is_forgotten() {
     );
 }
 
-#[test]
-fn an_untouched_starter_notebook_is_found_at_joining_and_dropped_blocks_first() {
-    let starter = NotebookId::new(crate::notes::id([1, 9, 0, 0, 0, 0, 0, 0, 0, 0]));
+fn starter() -> NotebookId {
+    NotebookId::new(crate::notes::id([1, 9, 0, 0, 0, 0, 0, 0, 0, 0]))
+}
+
+fn starter_library() -> Save {
     let mut save = crate::notes::note_of_blocks(0, [String::new()]);
     save.notebooks = vec![NotebookToPut {
-        id: starter,
+        id: starter(),
         name: "Notebook".to_owned(),
         created: Time::from_unix_millis(CREATED),
     }];
     save.notes = vec![NoteToPut {
-        notebook: starter,
+        notebook: starter(),
         ..save.notes[0]
     }];
-    let (asker, _library) = opened_holding(save);
+    save
+}
+
+#[test]
+fn an_untouched_starter_notebook_is_found_at_joining_and_dropped_blocks_first() {
+    let (asker, _library) = opened_holding(starter_library());
 
     let joined = run(&asker, SyncPartWork::JoinLibrary(joined_by_device_9(None)));
-    let to_drop = run(&asker, SyncPartWork::ReadStarterToDrop(starter));
+    let to_drop = run(&asker, SyncPartWork::ReadStarterToDrop(starter()));
 
     assert_eq!(
         joined,
         PartWorkAnswer::Joined {
-            starter: Some(starter)
+            starter: Some(starter())
         }
     );
     assert_eq!(
@@ -478,9 +482,22 @@ fn an_untouched_starter_notebook_is_found_at_joining_and_dropped_blocks_first() 
         PartWorkAnswer::StarterToDrop(vec![
             (ContentId::Block(block_id(0, 0)), Some(ChangeNumber(6))),
             (ContentId::Note(note_id(0)), Some(ChangeNumber(5))),
-            (ContentId::Notebook(starter), Some(ChangeNumber(4))),
+            (ContentId::Notebook(starter()), Some(ChangeNumber(4))),
         ])
     );
+}
+
+#[test]
+fn a_starter_notebook_given_a_synced_setting_is_not_untouched_and_is_kept() {
+    let mut save = starter_library();
+    save.settings.synced = vec![font_of(SettingsHolder::Notebook(starter()), "system", 1)];
+    let (asker, _library) = opened_holding(save);
+
+    let joined = run(&asker, SyncPartWork::JoinLibrary(joined_by_device_9(None)));
+    let to_drop = run(&asker, SyncPartWork::ReadStarterToDrop(starter()));
+
+    assert_eq!(joined, PartWorkAnswer::Joined { starter: None });
+    assert_eq!(to_drop, PartWorkAnswer::StarterToDrop(Vec::new()));
 }
 
 fn agree_every_record(asker: &Asker) {
@@ -565,10 +582,19 @@ fn a_pull_from_the_start_after_an_expired_cursor_keeps_every_version_and_confirm
 }
 
 #[test]
-fn the_records_still_unconfirmed_are_read_notes_first_then_blocks_then_notebooks_a_page_at_a_time()
+fn the_records_still_unconfirmed_are_read_notes_then_blocks_then_settings_then_notebooks_in_pages()
 {
     let (asker, _library) = opened_with_a_note_of_two_blocks();
     agree_every_record(&asker);
+    run(
+        &asker,
+        SyncPartWork::RecordsPushed(vec![saved(
+            ContentId::LibrarySettings,
+            5,
+            8,
+            b"settings".to_vec(),
+        )]),
+    );
     run(
         &asker,
         SyncPartWork::StartPullFromStart {
@@ -591,6 +617,13 @@ fn the_records_still_unconfirmed_are_read_notes_first_then_blocks_then_notebooks
             count: 2,
         },
     );
+    let last = run(
+        &asker,
+        SyncPartWork::ReadUnconfirmed {
+            after: Some(ContentId::LibrarySettings),
+            count: 2,
+        },
+    );
 
     assert_eq!(
         first,
@@ -598,8 +631,9 @@ fn the_records_still_unconfirmed_are_read_notes_first_then_blocks_then_notebooks
     );
     assert_eq!(
         rest,
-        PartWorkAnswer::Unconfirmed(vec![block_1(), the_notebook()])
+        PartWorkAnswer::Unconfirmed(vec![block_1(), ContentId::LibrarySettings])
     );
+    assert_eq!(last, PartWorkAnswer::Unconfirmed(vec![the_notebook()]));
 }
 
 #[test]

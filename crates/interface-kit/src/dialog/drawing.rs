@@ -1,10 +1,11 @@
 use drawing::{Colour, DisplayItem, DisplayList, Group, RoundedRectShadow};
-use geometry::Point;
+use geometry::{Point, Rect};
 use host_contract::HostTime;
 use text_layout::TextColours;
 
 use super::{Dialog, DialogButtonKind, DialogPart, PlacedButton};
 use crate::outline::{inset, rounded_path};
+use crate::theme::Theme;
 
 const DISABLED_OPACITY: u8 = 102;
 
@@ -21,31 +22,11 @@ impl Dialog {
         }
         let mut items = DisplayList::new();
         let theme = &self.theme;
-        let sizes = &theme.sizes;
         items.push(DisplayItem::FillRect {
             rect: placed.area,
             colour: theme.scrim,
         });
-        let panel = placed.panel;
-        let radius = f32::from(sizes.dialog_corner_radius);
-        items.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
-            rect: panel,
-            corner_radius: radius,
-            drop: 0.0,
-            blur_deviation: f32::from(sizes.dialog_shadow_blur_deviation),
-            colour: theme.panel_shadow,
-        }));
-        items.push(DisplayItem::FillRoundedRect {
-            rect: panel,
-            corner_radius: radius,
-            colour: theme.panel_fill,
-        });
-        let edge = f32::from(sizes.row_edge_width);
-        items.push(DisplayItem::StrokePath {
-            path: rounded_path(inset(panel, edge / 2.0), radius - edge / 2.0),
-            width: edge,
-            colour: theme.row_edge,
-        });
+        draw_panel_surface(placed.panel, theme, &mut items);
         let (title, title_at) = &placed.title;
         title.draw(*title_at, colours(theme.ink, theme), &mut items);
         if let Some((message, message_at)) = placed.message.as_ref() {
@@ -132,7 +113,31 @@ impl Dialog {
     }
 }
 
-const fn colours(ink: Colour, theme: &crate::Theme) -> TextColours {
+/// Draws the surface a dialog and a panel lie on, at `rect`: its shadow, its fill and its hairline.
+pub fn draw_panel_surface(rect: Rect, theme: &Theme, items: &mut DisplayList) {
+    let sizes = &theme.sizes;
+    let radius = f32::from(sizes.dialog_corner_radius);
+    items.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
+        rect,
+        corner_radius: radius,
+        drop: 0.0,
+        blur_deviation: f32::from(sizes.dialog_shadow_blur_deviation),
+        colour: theme.panel_shadow,
+    }));
+    items.push(DisplayItem::FillRoundedRect {
+        rect,
+        corner_radius: radius,
+        colour: theme.panel_fill,
+    });
+    let edge = f32::from(sizes.row_edge_width);
+    items.push(DisplayItem::StrokePath {
+        path: rounded_path(inset(rect, edge / 2.0), radius - edge / 2.0),
+        width: edge,
+        colour: theme.row_edge,
+    });
+}
+
+const fn colours(ink: Colour, theme: &Theme) -> TextColours {
     TextColours {
         ink,
         highlight: theme.label_highlight,

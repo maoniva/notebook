@@ -1,0 +1,37 @@
+# Reset Appearance affects no one part of the sample notes: the appearance preview stays at its list, where the list item
+# spacing took it, and shows the list there at the default spacing again.
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-12-24 09:00:00
+
+covered insets 59 0 34 0
+refresh
+press keys for appearance
+wait 1000 ms
+refresh
+
+finger pans 300 pixels up at 100 400
+wait 1000 ms
+refresh
+
+finger down at 195 259
+finger moves to 345 259
+refresh
+finger up at 345 259
+refresh
+expect drawn in 0 560 390 by 250 text ink 25.49 575.23 334.63 by 16.31 "Inter Regular" size 17 baseline 588, text ink 24.17 601.05 189.4 by 13.15 "Inter Regular" size 17 baseline 614, text ink 36.56 640.41 5.31 by 5.31 "Inter Regular" size 17 baseline 648, text ink 53.49 635.63 142.98 by 12.58 "Inter Regular" size 17 baseline 648, text ink 36.56 684.41 5.31 by 5.31 "Inter Regular" size 17 baseline 692, text ink 52.81 679.63 90.2 by 15.84 "Inter Regular" size 17 baseline 692, text ink 36.56 728.41 5.31 by 5.31 "Inter Regular" size 17 baseline 736, text ink 52.43 723.05 104.09 by 13.17 "Inter Regular" size 17 baseline 736
+
+finger pans 300 pixels up at 100 400
+wait 1000 ms
+refresh
+expect library setting list_item_spacing 7000
+tap button "Reset Appearance"
+wait 1000 ms
+refresh
+tap button "Reset"
+wait 1000 ms
+refresh
+expect library setting list_item_spacing cleared
+expect drawn in 0 560 390 by 250 text ink 24.86 561.63 332.07 by 15.9 "Inter Regular" size 17 baseline 574, text ink 25.49 595.23 334.63 by 16.31 "Inter Regular" size 17 baseline 608, text ink 24.17 621.05 189.4 by 13.15 "Inter Regular" size 17 baseline 634, text ink 36.56 660.41 5.31 by 5.31 "Inter Regular" size 17 baseline 668, text ink 53.49 655.63 142.98 by 12.58 "Inter Regular" size 17 baseline 668, text ink 36.56 694.41 5.31 by 5.31 "Inter Regular" size 17 baseline 702, text ink 52.81 689.63 90.2 by 15.84 "Inter Regular" size 17 baseline 702, text ink 36.56 728.41 5.31 by 5.31 "Inter Regular" size 17 baseline 736, text ink 52.43 723.05 104.09 by 13.17 "Inter Regular" size 17 baseline 736

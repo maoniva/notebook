@@ -27,6 +27,7 @@
 mod across;
 mod adding_notes;
 mod applying;
+mod copied_note_dates;
 mod edit;
 mod formatting;
 mod fragment_bytes;
@@ -50,12 +51,14 @@ mod undo_steps;
 mod written_text;
 
 pub use applying::apply_patch;
+pub use copied_note_dates::CopiedNoteDate;
 pub use edit::{
     Edit, FragmentPut, IndentStep, Landing, LoadedRun, MoveDirection, NotePlace, Patch,
     PlannedEdit, PutNote, Refusal,
 };
 pub use fragment_bytes::{
-    FRAGMENT_FORMAT, FragmentBytesError, fragment_bytes, fragment_from_bytes,
+    FRAGMENT_FORMAT, FragmentBytesError, TEXT_WITHOUT_NOTE_DATES_FORMAT, fragment_bytes,
+    fragment_from_bytes,
 };
 pub use fragments::{
     lift_fragment, lift_fragment_with_plain_text, lift_markdown, selection_in_order,

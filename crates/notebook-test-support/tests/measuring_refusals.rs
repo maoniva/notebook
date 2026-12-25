@@ -2,16 +2,16 @@ use std::path::{Path, PathBuf};
 
 use notebook_model::NoteOrder;
 use notebook_test_support::{
-    Recipe, report_sync_library, save_note_order, save_viewport_anchor, time_note_list,
-    time_notebook_switching, time_reads, time_saves, time_saving_while_pulling, time_search,
-    time_sidebars, time_slice_writes, time_unchanged_frames,
+    Recipe, report_sync_library, save_note_order, save_viewport_anchor, time_layout_settings,
+    time_note_list, time_notebook_switching, time_reads, time_saves, time_saving_while_pulling,
+    time_search, time_sidebars, time_slice_writes, time_unchanged_frames,
 };
 
 use crate::support::new_test_folder;
 
 type Measuring = fn(&Path) -> Result<(), String>;
 
-const MEASURING_PROGRAMS: [(&str, Measuring); 12] = [
+const MEASURING_PROGRAMS: [(&str, Measuring); 13] = [
     ("measure-reading", |file| {
         time_reads(file.to_path_buf(), &mut Vec::new())
     }),
@@ -32,6 +32,9 @@ const MEASURING_PROGRAMS: [(&str, Measuring); 12] = [
     }),
     ("measure-unchanged-frames", |file| {
         time_unchanged_frames(file.to_path_buf(), &mut Vec::new())
+    }),
+    ("measure-layout-settings", |file| {
+        time_layout_settings(file.to_path_buf(), &mut Vec::new())
     }),
     ("measure-notebook-switching", |file| {
         time_notebook_switching(file.to_path_buf(), &mut Vec::new())

@@ -1,0 +1,113 @@
+# One opening of an overlay of several views takes the mouse over its buttons, a press, a scroll, typing in its field and
+# Tab to each of its views. Its menu and its dialog are each opened by a press and shut by Escape alone, and after each
+# the overlay takes the mouse, presses, scrolls and typing as it did before. Closed, it gives the text input back to the
+# page's field, which had it before the overlay opened.
+controls overlay
+host linux desktop
+app area 400 by 480
+
+refresh
+click text field "Page Word"
+type "a"
+refresh
+click button "Open With Menu"
+refresh
+expect focus on text field "Page Word"
+
+move pointer to button "First"
+refresh
+expect text "Over First" is plain
+move pointer to text field "Word"
+refresh
+expect text "Over Nothing" is plain
+click button "Second"
+expect handled
+refresh
+expect text "Pressed Second" is plain
+scroll 1 lines down at 280 100
+expect handled
+refresh
+expect text "Scrolled 20" is plain
+click text field "Word"
+type "figs"
+refresh
+expect text "Typed figs" is plain
+press key tab
+expect focus on menu button "Fruit"
+press key tab
+expect focus on button "Rename…"
+press key tab
+expect focus on button "First"
+press key tab
+expect focus on button "Second"
+press key tab
+expect focus on button "Close"
+press key tab
+expect focus on text field "Word"
+
+click menu button "Fruit"
+refresh
+expect menu "Fruit" in menu button "Fruit" at 190 242, 180 by 176
+press key escape
+expect handled
+refresh
+expect no menu "Fruit"
+expect focus on text field "Word"
+wait 300 ms
+refresh
+move pointer to button "First"
+refresh
+expect text "Over First" is plain
+move pointer to text field "Word"
+refresh
+expect text "Over Nothing" is plain
+click button "First"
+expect handled
+refresh
+expect text "Pressed First" is plain
+scroll 1 lines down at 280 100
+expect handled
+refresh
+expect text "Scrolled 40" is plain
+type "x"
+refresh
+expect text "Typed figsx" is plain
+
+click button "Rename…"
+refresh
+expect dialog "Rename Fruit" is modal
+press key escape
+expect handled
+refresh
+expect no dialog "Rename Fruit"
+expect focus on text field "Word"
+wait 300 ms
+refresh
+move pointer to button "Second"
+refresh
+expect text "Over Second" is plain
+move pointer to text field "Word"
+refresh
+expect text "Over Nothing" is plain
+click button "Second"
+expect handled
+refresh
+expect text "Pressed Second" is plain
+scroll 1 lines down at 280 100
+expect handled
+refresh
+expect text "Scrolled 60" is plain
+type "y"
+refresh
+expect text "Typed figsxy" is plain
+
+press key tab
+expect focus on menu button "Fruit"
+press key escape
+expect handled
+refresh
+expect no button "First"
+expect focus on text field "Page Word"
+type "b"
+refresh
+expect text field "Page Word" reads "ab"

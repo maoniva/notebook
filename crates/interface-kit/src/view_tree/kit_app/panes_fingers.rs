@@ -3,6 +3,7 @@ use host_contract::{
     PointerPhase,
 };
 
+use crate::describing::moved_from_place;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::routing::cancelled;
 use crate::view_tree::panned_panes::PanesParts;
@@ -50,7 +51,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some(pointer) = finger_going_down(event) else {
             return;
         };
-        if self.panes_holding_a_touch().is_some() {
+        if self.panes_holding_a_touch().is_some() || self.overlay_of_views_holds(pointer.position) {
             return;
         }
         self.touched_panes = self.tree.panned_panes_at(pointer.position);
@@ -75,6 +76,36 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         {
             self.let_panes_go_of_unpanned_touch(pointer.pointer);
         }
+    }
+
+    fn leaf_keeps_finger(&self, event: &HostEvent) -> bool {
+        let Some(finger) = finger_of(event).filter(|finger| finger.phase != PointerPhase::Down)
+        else {
+            return false;
+        };
+        (self.leaf_hold.as_ref())
+            .filter(|hold| hold.holds(finger.pointer))
+            .is_some_and(|hold| {
+                hold.leaf.keeps_finger_from_scrolling(&PointerEvent {
+                    position: moved_from_place(finger.position, hold.leaf_place),
+                    ..*finger
+                })
+            })
+    }
+
+    pub(super) fn leave_finger_to_the_leaf_that_keeps_it(&mut self, event: &HostEvent) -> bool {
+        if !self.leaf_keeps_finger(event) {
+            return false;
+        }
+        let Some(finger) = finger_of(event) else {
+            return false;
+        };
+        self.let_panes_go_of_unpanned_touch(finger.pointer);
+        let _ = self.offer_to_scrollers(&HostEvent {
+            time: event.time,
+            kind: HostEventKind::Pointer(cancelled(finger)),
+        });
+        true
     }
 
     pub(super) fn let_panes_go_of_unpanned_touch(&mut self, pointer: PointerId) {
@@ -105,7 +136,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         let response = parts.place.take_finger(pointer, may_pan, time);
         if response.pan_started {
-            self.cancel_finger_under_panes(pointer, time);
+            self.cancel_what_the_pointer_began(pointer, time);
             self.requests
                 .send((finger_pan.on_pan_started)(*pointer, time));
         }
@@ -116,17 +147,5 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.want_frame();
         }
         response.taken
-    }
-
-    fn cancel_finger_under_panes(&mut self, pointer: &PointerEvent, time: HostTime) {
-        let cancel = cancelled(pointer);
-        let _ = self.route_pointer(&cancel, time);
-        self.cancel_leaf_hold(time);
-        self.pointer_with_taken_press = None;
-        let cancel_event = HostEvent {
-            time,
-            kind: HostEventKind::Pointer(cancel),
-        };
-        let _ = self.tree.offer_to_scrollers(&cancel_event);
     }
 }

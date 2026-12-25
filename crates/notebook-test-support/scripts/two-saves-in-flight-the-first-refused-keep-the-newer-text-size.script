@@ -3,6 +3,7 @@
 # app goes to the background before the first is answered, holds a larger text size again. The refusal makes note 4's
 # edit unsaved again, but not the older text size, which the second save holds a newer one of. The edit is tried
 # again 5 s later and reaches the library file.
+# The keys step one pixel, so the newer text size is 19, a size the list of sizes before the settings skipped.
 
 note
   body "Note 1."
@@ -103,18 +104,18 @@ repeat 20 times, scroll 10 lines up, refresh
 expect saves refused
 storage accepts saves
 press keys for larger text size
-expect text size 20
+expect text size 19
 app goes to background
 expect saves saved
 storage answers at once
-expect text size 20
+expect text size 19
 app comes to foreground
 wait 5000 ms
 expect saves saved
 
 launch again
 refresh
-expect text size 20
+expect text size 19
 press keys for move to notebook start
 refresh
 scroll 10 lines down

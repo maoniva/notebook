@@ -1,5 +1,5 @@
 use notebook_editing::{Refusal, lift_markdown};
-use notebook_model::{Formats, Kind, ListNumbering, NoteBlock, Selection, TextPosition};
+use notebook_model::{Formats, Kind, ListNumbering, NoteBlock, TextPosition, TextSelection};
 
 use crate::support::{
     BODY, BOLD, CHECKED, ITALIC, UNCHECKED, at, blocks, caret, span, whole_run, written,
@@ -7,11 +7,11 @@ use crate::support::{
 
 fn markdown_of_all(loaded: &[NoteBlock]) -> String {
     let (first, last) = (&loaded[0].block, &loaded[loaded.len() - 1].block);
-    let selection = Selection {
+    let selection = TextSelection {
         anchor: TextPosition::start_of(first.id()),
         head: TextPosition::end_of(last),
     };
-    lift_markdown(whole_run(loaded), selection, ListNumbering::default()).expect("a selection")
+    lift_markdown(whole_run(loaded), selection, &[], ListNumbering::default()).expect("a selection")
 }
 
 #[test]
@@ -89,13 +89,13 @@ fn numbered_items_go_on_from_the_numbering_before_the_run_and_nest_by_the_width_
     for _ in 0..9 {
         numbering_before_run.number(above[0].note, &above[0].block);
     }
-    let selection = Selection {
+    let selection = TextSelection {
         anchor: at(4, "Dress", 5),
         head: at(2, "Wash", 2),
     };
 
     assert_eq!(
-        lift_markdown(whole_run(loaded), selection, numbering_before_run),
+        lift_markdown(whole_run(loaded), selection, &[], numbering_before_run),
         Ok("10. sh\n    - Face\n11. Dress".to_owned())
     );
 }
@@ -103,14 +103,14 @@ fn numbered_items_go_on_from_the_numbering_before_the_run_and_nest_by_the_width_
 #[test]
 fn one_block_has_its_marks_when_all_of_it_is_selected_and_is_its_text_alone_otherwise() {
     let loaded = blocks(&[written((1, 1, 0x10), Kind::LargeHeading, "Plans")]);
-    let part = Selection {
+    let part = TextSelection {
         anchor: at(1, "Plans", 0),
         head: at(1, "Plans", 4),
     };
 
     assert_eq!(markdown_of_all(&loaded), "# Plans");
     assert_eq!(
-        lift_markdown(whole_run(&loaded), part, ListNumbering::default()),
+        lift_markdown(whole_run(&loaded), part, &[], ListNumbering::default()),
         Ok("Plan".to_owned())
     );
 }
@@ -123,6 +123,7 @@ fn a_caret_has_no_markdown() {
         lift_markdown(
             whole_run(&loaded),
             caret(1, "Plans", 2),
+            &[],
             ListNumbering::default()
         ),
         Err(Refusal::NothingSelected)
@@ -322,13 +323,13 @@ fn text_that_markdown_would_read_as_the_start_of_another_block_is_escaped() {
 #[test]
 fn a_section_break_cut_out_of_a_longer_text_is_text() {
     let loaded = blocks(&[written((1, 1, 0x10), BODY, "a ***")]);
-    let part = Selection {
+    let part = TextSelection {
         anchor: at(1, "a ***", 2),
         head: at(1, "a ***", 5),
     };
 
     assert_eq!(
-        lift_markdown(whole_run(&loaded), part, ListNumbering::default()),
+        lift_markdown(whole_run(&loaded), part, &[], ListNumbering::default()),
         Ok(r"\*\*\*".to_owned())
     );
 
@@ -337,12 +338,12 @@ fn a_section_break_cut_out_of_a_longer_text_is_text() {
         written((1, 2, 0x20), BODY, "Next"),
         written((1, 3, 0x30), BODY, "*** a"),
     ]);
-    let part = Selection {
+    let part = TextSelection {
         anchor: at(1, "wait...", 4),
         head: at(3, "*** a", 3),
     };
     assert_eq!(
-        lift_markdown(whole_run(&loaded), part, ListNumbering::default()),
+        lift_markdown(whole_run(&loaded), part, &[], ListNumbering::default()),
         Ok("...\n\nNext\n\n\\*\\*\\*".to_owned())
     );
 }

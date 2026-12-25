@@ -1,0 +1,72 @@
+# A sheet is let go at the finger's speed however few moves came last. One dragged slowly and let rest stays open though
+# the finger shifts by a pixel or a few as it lifts, in the milliseconds before. One whose finger went 100 pixels in
+# 120 ms with no move between closes, 833 pixels a second, and so does one whose finger went 150 pixels in 150 ms and
+# lifts there a moment later.
+controls panel
+host ios
+app area 390 by 600
+
+covered insets 50 0 34 0
+refresh
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+finger down at 100 76
+wait 200 ms
+finger moves to 100 116
+wait 300 ms
+finger moves to 100 117
+wait 1 ms
+finger up at 100 118
+refresh
+expect no actions applied
+expect dialog "Panel" at 0 92, 390 by 550
+wait 2000 ms
+refresh
+finger down at 100 76
+wait 200 ms
+finger moves to 100 116
+wait 300 ms
+finger moves to 100 117
+wait 8 ms
+finger up at 100 122
+refresh
+expect no actions applied
+expect dialog "Panel" at 0 96, 390 by 550
+wait 2000 ms
+refresh
+
+finger down at 100 76
+wait 120 ms
+finger up at 100 176
+refresh
+expect actions applied "app: Panel(Close)"
+wait 2000 ms
+refresh
+
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+finger down at 100 76
+wait 150 ms
+finger moves to 100 226
+wait 10 ms
+finger up at 100 226
+refresh
+expect actions applied "app: Panel(Close)"
+wait 2000 ms
+refresh
+
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+finger down at 100 76
+wait 150 ms
+finger moves to 100 226
+wait 16 ms
+finger up at 100 226
+refresh
+expect actions applied "app: Panel(Close)"

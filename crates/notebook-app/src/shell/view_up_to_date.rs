@@ -1,8 +1,8 @@
 use super::NotebookShell;
 use std::collections::hash_map::Entry;
 
-use notebook_drawing::lay_out_block;
-use text_layout::TextLayoutEnvironment;
+use notebook_drawing::{TextLayoutEnvironment, lay_out_block};
+use notebook_model::NoteId;
 
 use crate::block_layouts::LayingOut;
 use host_contract::HostRequest;
@@ -27,7 +27,10 @@ impl NotebookShell {
         let brought_blocks = self.library.take_in_ready_replies();
         self.follow_written_save();
         self.give_empty_library_its_first_note();
-        let Some(state) = self.host_state else {
+        if self.host_state.is_some() && self.view.is_none() {
+            self.lay_out_with_settings_of_notebook_shown();
+        }
+        let Some(state) = &self.host_state else {
             return brought_blocks;
         };
         let laying_out = if self.view.is_none() {
@@ -35,23 +38,22 @@ impl NotebookShell {
         } else {
             laying_out
         };
-        let environment = self.text_layout_environment(state, self.model.text_size());
-        if self.far_read_has_come() {
-            match (laying_out, self.layout_amount_left_in_frame) {
-                (LayingOut::EveryLoadedBlock, _) => {
-                    self.place_far_read(None);
-                }
-                (LayingOut::OnlyBlocksLaidOut, Some(amount)) => {
-                    let laid_out = self.place_far_read(Some(amount));
-                    self.layout_amount_left_in_frame = Some(amount.saturating_sub(laid_out));
-                }
-                (LayingOut::OnlyBlocksLaidOut, None) => return brought_blocks,
+        let environment = self.text_layout_environment(state);
+        if laying_out == LayingOut::EveryLoadedBlock {
+            self.lay_out_run_of_every_loaded_block(environment);
+        } else {
+            if self.far_read_has_come() {
+                let Some(amount) = self.layout_amount_left_in_frame else {
+                    return brought_blocks;
+                };
+                let laid_out = self.place_far_read(Some(amount));
+                self.layout_amount_left_in_frame = Some(amount.saturating_sub(laid_out));
+            }
+            if !self.view_holds_the_loaded_blocks() {
+                self.lay_out_run(environment, LayingOut::OnlyBlocksLaidOut);
             }
         }
-        if laying_out == LayingOut::EveryLoadedBlock || !self.view_holds_the_loaded_blocks() {
-            part_timing::time_step(LAY_OUT_RUN, || self.lay_out_run(environment, laying_out));
-        }
-        if self.model.selection().is_none() {
+        if self.model.text_selection().is_none() {
             let caret = self
                 .placing_caret()
                 .and_then(|placing| placing.caret_at_launch());
@@ -68,52 +70,97 @@ impl NotebookShell {
 }
 
 impl NotebookShell {
+    fn lay_out_with_settings_of_notebook_shown(&mut self) {
+        let environment_before = self.text_layout_environment_now();
+        self.take_settings_of_notebook_shown();
+        if self.text_layout_environment_now() != environment_before {
+            self.layouts.clear();
+            self.note_text_column_laid_out_now();
+        }
+    }
+
     fn view_holds_the_loaded_blocks(&self) -> bool {
         self.loaded_blocks_revision_of_laid_out_run == Some(self.library.loaded_blocks_revision())
     }
 
-    fn lay_out_run(&mut self, environment: TextLayoutEnvironment, laying_out: LayingOut) {
-        self.lay_out_loaded_blocks(environment, laying_out);
-        let run = self.laid_out_run();
-        if let Some(view) = self.view.as_mut() {
-            view.set_laid_out_run(run);
-        } else {
-            self.view = self.open_view(environment, run);
-            self.note_current_notebook();
+    pub(super) fn lay_out_loaded_blocks_missing_from_the_laid_out_run(&mut self) {
+        let Some(state) = &self.host_state else {
+            return;
+        };
+        let Some(view) = &self.view else {
+            return;
+        };
+        let laid_out_run_holds_every_loaded_block = self.view_holds_the_loaded_blocks()
+            && view.laid_out_blocks().len() == self.library.loaded_blocks().len();
+        if laid_out_run_holds_every_loaded_block {
+            return;
         }
-        self.loaded_blocks_revision_of_laid_out_run = Some(self.library.loaded_blocks_revision());
+        self.lay_out_run_of_every_loaded_block(self.text_layout_environment(state));
+    }
+
+    fn lay_out_run_of_every_loaded_block(&mut self, environment: TextLayoutEnvironment) {
+        if self.far_read_has_come() {
+            self.place_far_read(None);
+        }
+        self.lay_out_run(environment, LayingOut::EveryLoadedBlock);
+    }
+
+    fn lay_out_run(&mut self, environment: TextLayoutEnvironment, laying_out: LayingOut) {
+        part_timing::time_step(LAY_OUT_RUN, || {
+            self.lay_out_loaded_blocks(environment, laying_out);
+            let run = self.laid_out_run();
+            if let Some(view) = self.view.as_mut() {
+                view.set_laid_out_run(run);
+            } else {
+                self.view = self.open_view(environment, run);
+                self.note_current_notebook();
+            }
+            self.loaded_blocks_revision_of_laid_out_run =
+                Some(self.library.loaded_blocks_revision());
+        });
     }
 
     pub(super) fn lay_out_loaded_blocks(
         &mut self,
         environment: TextLayoutEnvironment,
         laying_out: LayingOut,
-    ) {
-        let loaded = self.library.loaded_blocks();
-        let numbering = self.library.list_numbering_before_loaded().clone();
-        for (note_block, list_number) in loaded.iter().zip(numbering.numbers_of(loaded)) {
+    ) -> Vec<(NoteId, i64)> {
+        let mut height_changes = Vec::new();
+        let list_places = self.library.loaded_list_places();
+        for (note_block, list_place) in self.library.loaded_blocks().iter().zip(list_places) {
             let block = &note_block.block;
-            match self.layouts.entry(block.id()) {
-                Entry::Occupied(laid_out) if laid_out.get().list_number() == list_number => {}
-                Entry::Occupied(mut laid_out) => {
-                    laid_out.insert(lay_out_block(
+            let entry = self.layouts.entry(block.id());
+            let height_before = match &entry {
+                Entry::Occupied(laid_out) if laid_out.get().list_place() == list_place => continue,
+                Entry::Occupied(laid_out) => Some(laid_out.get().height()),
+                Entry::Vacant(_) => None,
+            };
+            let layout = match entry {
+                Entry::Occupied(laid_out)
+                    if laid_out.get().list_place().number == list_place.number =>
+                {
+                    let layout = laid_out.into_mut();
+                    layout.set_item_follows(list_place.item_follows);
+                    layout
+                }
+                Entry::Vacant(_) if laying_out == LayingOut::OnlyBlocksLaidOut => continue,
+                entry => entry
+                    .insert_entry(lay_out_block(
                         &mut self.fonts,
                         block,
-                        list_number,
+                        list_place,
                         environment,
-                    ));
-                }
-                Entry::Vacant(vacant) if laying_out == LayingOut::EveryLoadedBlock => {
-                    vacant.insert(lay_out_block(
-                        &mut self.fonts,
-                        block,
-                        list_number,
-                        environment,
-                    ));
-                }
-                Entry::Vacant(_) => {}
+                    ))
+                    .into_mut(),
+            };
+            if let Some(height_before) = height_before
+                && layout.height() != height_before
+            {
+                let height_change = i64::from(layout.height()) - i64::from(height_before);
+                height_changes.push((note_block.note, height_change));
             }
         }
+        height_changes
     }
 
     /// How much of the viewport's height the last frame drew as paper where blocks belong that were not laid out

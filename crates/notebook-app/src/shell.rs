@@ -1,18 +1,19 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use geometry::whole_pixels_covering;
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, PointerShape,
     ScrollerMove, ThreadWaker, WindowPlace,
 };
-use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE};
-use notebook_editor::{CaretBlink, InterfaceModel, PointerSelecting};
+use notebook_drawing::{BlockLayout, TextLayoutEnvironment};
+use notebook_editor::{CaretBlink, InterfaceModel, NoteDateHold, PointerSelecting};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, Storage};
 use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
-use text_layout::{Fonts, TextLayoutEnvironment};
+use text_layout::Fonts;
 
 use crate::new_ids::NewIds;
 use crate::scroll_speed::ScrollSpeed;
@@ -28,6 +29,7 @@ mod caret;
 mod chrome_fading;
 mod clipboard;
 mod controls_by_key;
+mod custom_note_date_format;
 mod drawing;
 mod drawn_toolbar;
 mod editing;
@@ -45,6 +47,8 @@ mod new_note_control;
 mod new_note_pull;
 mod note_actions;
 mod note_copying;
+mod note_date_selecting;
+mod note_dates;
 mod note_deleting;
 mod note_list;
 mod note_order;
@@ -58,6 +62,7 @@ mod saving;
 mod search;
 mod selecting;
 mod selection_reading;
+mod settings_in_effect;
 mod sidebar_dialogs;
 mod sidebar_menus;
 mod sidebar_strip;
@@ -88,12 +93,12 @@ pub use notebook_view_events::is_taken_by_the_app;
 use notebook_view_scrolling::NotebookViewScrolling;
 pub use search::{SearchAsked, SearchRequestWaiting, ask_for_search};
 use selection_reading::SelectionHeadNote;
+pub use settings_in_effect::{note_separator_look_in, note_spacing_in, type_settings_in};
 pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};
 use sidebars::ShownSidebars;
 pub use sidebars::{side_of, side_panels_sizes};
 pub use strip_list_fades::StripListFades;
 use text_input::InputStretch;
-use text_size::text_size_steps;
 pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;
 
@@ -105,13 +110,13 @@ use toolbar::ShownToolbar;
 pub struct NotebookShell {
     library: OpenLibrary,
     fonts: Fonts,
-    layout_fingerprint: [u8; 8],
+    layout_fingerprint: text_size::FamilyFingerprint,
     wall_clock: saving::WallClock,
     new_ids: NewIds,
     last_event_time: HostTime,
-    host_state: Option<HostState>,
+    host_state: Option<Rc<HostState>>,
     model: InterfaceModel,
-    chosen_default_text_size: Option<u16>,
+    settings: settings_in_effect::ShellSettings,
     launch_environment: Option<TextLayoutEnvironment>,
     view: Option<NotebookView>,
     layouts: HashMap<BlockId, BlockLayout>,
@@ -128,8 +133,9 @@ pub struct NotebookShell {
     frame_time: HostTime,
     selection_head_note: Option<SelectionHeadNote>,
     pointer_selecting: PointerSelecting,
-    mouse_button_held: bool,
+    mouse_buttons_held: pointer::MouseButtonsHeld,
     finger_in_margin: Option<FingerInMargin>,
+    note_date_hold: NoteDateHold,
     scroller_move: Option<ScrollerMove>,
     caret_blink: CaretBlink,
     pointer_shape: Option<PointerShape>,
@@ -172,17 +178,16 @@ impl NotebookShell {
         random_seed: u64,
     ) -> Self {
         let fonts = Fonts::bundled();
-        let layout_fingerprint = fonts.layout_fingerprint();
         Self {
             library: OpenLibrary::open(storage, library_path),
+            layout_fingerprint: text_size::FamilyFingerprint::of_inter(&fonts),
             fonts,
-            layout_fingerprint,
             wall_clock: saving::WallClock::running_from(launch_time),
             new_ids: NewIds::new(random_seed),
             last_event_time: HostTime::default(),
             host_state: None,
-            model: InterfaceModel::new(DEFAULT_TEXT_SIZE, text_size_steps(DEFAULT_TEXT_SIZE)),
-            chosen_default_text_size: None,
+            model: InterfaceModel::new(),
+            settings: settings_in_effect::ShellSettings::default(),
             launch_environment: None,
             view: None,
             layouts: HashMap::new(),
@@ -199,8 +204,9 @@ impl NotebookShell {
             frame_time: HostTime::default(),
             selection_head_note: None,
             pointer_selecting: PointerSelecting::default(),
-            mouse_button_held: false,
+            mouse_buttons_held: pointer::MouseButtonsHeld::default(),
             finger_in_margin: None,
+            note_date_hold: NoteDateHold::default(),
             scroller_move: None,
             caret_blink: CaretBlink::new(None),
             pointer_shape: None,
@@ -285,16 +291,14 @@ impl NotebookShell {
             .collect()
     }
 
-    fn start(&mut self, state: HostState) {
-        self.host_state = Some(state);
+    fn start(&mut self, state: &HostState) {
+        self.host_state = Some(Rc::new(state.clone()));
         self.caret_blink = CaretBlink::new(state.preferences.caret_blink_interval);
-        let default_text_size = self.default_text_size_on(state);
-        let text_size = self.text_size_at_start(default_text_size);
-        self.model = InterfaceModel::new(text_size, text_size_steps(default_text_size));
+        self.follow_time_zone(None, state);
         self.open_sidebars(state, HostTime::default());
         self.take_dates_read_at_open();
         self.take_note_order_at_open();
-        let environment = self.text_layout_environment(state, text_size);
+        let environment = self.text_layout_environment(state);
         self.launch_environment = Some(environment);
         self.open_toolbar(state);
         self.open_new_note_control(state);
@@ -313,31 +317,33 @@ impl NotebookShell {
         self.tell_engine(notebook_sync_contract::ToEngine::Foreground);
     }
 
-    fn change_state(&mut self, state: HostState, time: HostTime) {
-        let before = self.host_state.replace(state);
+    fn change_state(&mut self, state: &HostState, time: HostTime) {
+        let before = self.host_state.replace(Rc::new(state.clone()));
         self.caret_blink
             .set_interval(state.preferences.caret_blink_interval);
+        self.follow_time_zone(before.as_deref(), state);
         self.follow_room_with_sidebars(state, time);
-        if before.map(|before| before.area.size) == Some(state.area.size) {
+        if before.as_ref().map(|before| before.area.size) == Some(state.area.size) {
             self.follow_text_column();
         } else {
             let viewport_anchor = self.view.as_ref().and_then(NotebookView::viewport_anchor);
             self.lay_out_anew(viewport_anchor);
             self.note_text_column_laid_out(state);
         }
-        self.follow_appearance(before, state);
-        self.follow_keyboard(before, state);
+        self.follow_appearance(before.as_deref(), state);
+        self.follow_keyboard(before.as_deref(), state);
         self.requests.push(HostRequest::Frame);
     }
 
     /// The host's state, or `None` before its first.
     #[must_use]
-    pub const fn host_state(&self) -> Option<HostState> {
-        self.host_state
+    pub fn host_state(&self) -> Option<&HostState> {
+        self.host_state.as_deref()
     }
 
     fn viewport_height(&self) -> u32 {
         self.host_state
+            .as_ref()
             .map_or(0, |state| whole_pixels_covering(state.area.size.height))
     }
 }
@@ -348,8 +354,8 @@ impl NotebookShell {
         let outcome = self.take_with_own_outcome(event).unwrap_or_else(|| {
             match event.kind {
                 HostEventKind::Lifecycle(lifecycle) => self.follow_lifecycle(lifecycle, event.time),
-                HostEventKind::Started(state) => self.start(state),
-                HostEventKind::StateChanged(state) => self.change_state(state, event.time),
+                HostEventKind::Started(ref state) => self.start(state),
+                HostEventKind::StateChanged(ref state) => self.change_state(state, event.time),
                 HostEventKind::Wake => return self.wake(event.time),
                 HostEventKind::WokenByThread => self.take_in_what_storage_sent(),
                 HostEventKind::WindowFocus(focused) => self.set_window_focus(focused, event.time),
@@ -369,7 +375,9 @@ impl NotebookShell {
     }
 
     pub(crate) fn notebook_view_holds_text_input(&self) -> bool {
-        !self.dialog_shows() && !self.search_field_has_focus() && self.text_input_started
+        !self.dialog_or_settings_pane_shows()
+            && !self.search_field_has_focus()
+            && self.text_input_started
     }
 
     pub(crate) fn note_event_time(&mut self, now: HostTime) {

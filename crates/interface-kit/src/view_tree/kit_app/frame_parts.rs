@@ -16,9 +16,10 @@ use crate::view_tree::layer::{FrameDrawing, check_layer_keys};
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn draw_and_keep_frame(&mut self, request: FrameRequest) -> Frame {
         self.move_on_to_frame(request.time);
-        let state = self
+        let (area, abilities) = self
             .host_state
             .state()
+            .map(|state| (state.area, state.abilities))
             .expect("the host starts the app before asking for a frame");
         if (self.keeps_last_frame)(self.model())
             && let Some(last) = &self.last_frame
@@ -26,25 +27,28 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.drawn_again.clear();
             return time_part(HAND_OUT_KEPT_FRAME, || last.clone());
         }
-        self.lay_out_and_start_focus(state.area);
+        self.focus.set_event_scrolls_to_focus(true);
+        self.lay_out_and_start_focus(area);
+        self.focus.want_the_scroll_that_waits();
+        self.scroll_to_moved_focus(area);
         time_part(FOLLOW_TEXT_INPUT, || self.follow_text_input());
         time_part(TELL_VIEWS_FOLLOWERS_AND_END_STALE_FOCUS_WAIT, || {
             self.tell_views_followers_and_end_stale_focus_wait();
         });
-        self.frame.device_scale.set(state.area.scale.0);
+        self.scroll_to_focus_moved_by_followers(area);
+        self.frame.device_scale.set(area.scale.0);
         let origin = Point::new(0.0, 0.0);
         let frame = FrameDrawing {
-            scale: state.area.scale.0,
+            scale: area.scale.0,
             scale_stamp: self.frame.device_scale.changed_at(),
-            shown_area: Rect::new(origin, state.area.size),
-            selection_views_leaf: state
-                .abilities
+            shown_area: Rect::new(origin, area.size),
+            selection_views_leaf: abilities
                 .draws_selection
                 .then(|| self.text_input_holder())
                 .flatten(),
         };
         time_part(SHOW_FOCUS, || self.show_focus());
-        let root_group = self.root_group_with_overlays(&frame, state.abilities.paste_control);
+        let root_group = self.root_group_with_overlays(&frame, abilities.paste_control);
         let mut display_list = DisplayList::new();
         display_list.push(DisplayItem::Group(root_group));
         self.drawn_again.clear();
@@ -58,8 +62,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             }
         });
         let frame = Frame {
-            size: state.area.size,
-            scale: state.area.scale,
+            size: area.size,
+            scale: area.scale,
             display_list,
         };
         time_part(KEEP_FRAME_COPY, || self.last_frame = Some(frame.clone()));
@@ -74,7 +78,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.actions_applied = std::mem::take(pending);
         }
         time_part_and_its_steps(ADVANCE_LEAVES_AND_SCROLLERS, || {
-            time_step(ADVANCE_LEAVES, || self.tree.advance_leaves(time));
+            time_step(ADVANCE_LEAVES, || {
+                self.overlays_mounted
+                    .visit_tree_and_mounted(&self.tree, &mut |views| views.advance_leaves(time));
+            });
             time_step(ADVANCE_SCROLLERS, || self.tree.advance_scrollers(time));
         });
         self.stamp();
@@ -97,11 +104,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         paste_control: PasteControl,
     ) -> Group {
         let mut root_group = self.tree.root_group(frame);
-        for overlay in self.tree.overlays_mut() {
+        self.tree.visit_mounted_overlays_mut(&mut |overlay| {
             root_group
                 .items
                 .push(DisplayItem::Group(overlay.overlay_group(frame)));
-        }
+        });
         if paste_control == PasteControl::Platform
             && let Some(control) = self.tree.paste_control()
         {
@@ -117,10 +124,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             && let Err(failure) = check_layer_keys(display_list)
                 .and_then(|()| self.tree.check_layer_items(None))
                 .and_then(|()| {
-                    self.tree
-                        .overlays_mut()
-                        .into_iter()
-                        .try_for_each(|overlay| overlay.check_layer_items(None))
+                    let mut checked = Ok(());
+                    self.tree.visit_mounted_overlays_mut(&mut |overlay| {
+                        if checked.is_ok() {
+                            checked = overlay.check_layer_items(None);
+                        }
+                    });
+                    checked
                 })
         {
             panic!("{failure}");

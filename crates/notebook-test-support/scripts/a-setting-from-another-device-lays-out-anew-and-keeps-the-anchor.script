@@ -1,0 +1,60 @@
+# A line height changed in A's settings pane reaches B, whose notes are laid out anew at it with no relaunch, and the
+# block at B's viewport anchor, with the caret out of view, stays where it was on screen.
+devices A B
+note
+  large heading "Groceries"
+  body "Milk"
+  body "Bread"
+  body "Butter"
+  body "Eggs"
+  body "Flour"
+  body "Salt"
+  body "Tea"
+  body "Coffee"
+  body "Sugar"
+  body "Rice"
+  body "Pasta"
+  body "Apples"
+  body "Pears"
+  body "Plums"
+  body "Onions"
+  body "Garlic"
+  body "Leeks"
+  body "Beans"
+  body "Peas"
+  body "Oats"
+host linux desktop
+app area 700 by 300
+app area of A 700 by 800
+launched at 2026-12-24 09:00:00
+
+on A: refresh
+on B: refresh
+sync all
+on A: refresh
+on B: refresh
+on B: scroll 400 pixels up
+on B: wait 1000 ms
+on B: refresh
+on B: expect setting line_height 15294
+on B: expect viewport anchor at note 1 block 7, -10 pixels below the viewport top
+on B: expect block tops 428 462 496 530 564 598 632 666 700 734
+
+on A: press keys for appearance
+on A: wait 400 ms
+on A: refresh
+on A: press slider "Line height"
+on A: release on slider "Line height"
+on A: refresh
+on A: expect setting line_height 17500
+on A: wait 1000 ms
+on A: refresh
+sync A
+on B: expect setting line_height 15294
+sync B
+on B: expect setting line_height 17500
+on B: refresh
+on B: expect viewport anchor at note 1 block 7, -10 pixels below the viewport top
+on B: expect block tops 458 497 536 575 614 653 692 731
+sync all
+expect every library holds the same rows

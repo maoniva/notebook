@@ -1,5 +1,5 @@
 use host_contract::{HostRequest, HostTime, PointerKind};
-use interface_kit::{CalendarDay, DialogAnswer};
+use interface_kit::{CalendarDay, DialogAnswer, MenuOpenedBy};
 use notebook_editor::Action;
 use notebook_info_sidebar::{
     NoteActionsItem, NoteActionsOpening, NoteActionsOverlay, NoteActionsShows, NoteDates,
@@ -22,7 +22,7 @@ impl NotebookShell {
             return;
         };
         let note = open.note;
-        let by_key = matches!(&open.shows, NoteActionsShows::Menu(shown) if shown.by_key);
+        let by_key = matches!(&open.shows, NoteActionsShows::Menu(shown) if shown.opened_by == MenuOpenedBy::Key);
         let time = self.last_event_time;
         match item {
             NoteActionsItem::SetWrittenDate => {
@@ -136,7 +136,7 @@ impl NotebookShell {
     }
 
     fn open_note_actions(&mut self, note: NoteId, by_key: bool, opened: OpenedActions) {
-        let Some(state) = self.host_state else {
+        let Some(state) = &self.host_state else {
             return;
         };
         let Some(from) =
@@ -157,14 +157,15 @@ impl NotebookShell {
             from,
             by_key,
             now: self.wall_time(self.last_event_time),
+            time_zone: self.sidebars.time_zone.clone(),
         };
         let overlay = match opened {
-            OpenedActions::Menu => NoteActionsOverlay::menu(opening, dates),
+            OpenedActions::Menu => NoteActionsOverlay::menu(&opening, dates),
             OpenedActions::Calendar if state.abilities.primary_pointer == PointerKind::Finger => {
                 self.end_composition_and_stop_text_input();
-                NoteActionsOverlay::written_date_dialog(opening, dates)
+                NoteActionsOverlay::written_date_dialog(&opening, dates)
             }
-            OpenedActions::Calendar => NoteActionsOverlay::calendar(opening, dates),
+            OpenedActions::Calendar => NoteActionsOverlay::calendar(&opening, dates),
         };
         self.sidebars.note_actions = Some(overlay);
         self.sidebars.note_actions_asks = None;

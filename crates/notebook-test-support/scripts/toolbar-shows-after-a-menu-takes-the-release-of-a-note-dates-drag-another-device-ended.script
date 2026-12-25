@@ -1,0 +1,53 @@
+# A drag from the note date on B ends when a remote change moves its note's first block down, and a menu the keyboard
+# opens takes the button's release. Once Escape closes the menu, the toolbar shows on the first move of the mouse after
+# selecting with keys.
+devices A B
+note written 2026-12-01
+  body "Milk"
+  body "Bread"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+sidebars at first launch of the app
+on A: setting note_date_shown "written" changed at 2026-12-23 08:00:00
+on B: setting note_date_shown "written" changed at 2026-12-23 08:00:00
+
+on A: refresh
+on B: refresh
+sync all
+on A: refresh
+on B: refresh
+on B: press at 300 244
+on B: move pointer to 320 244
+on B: move pointer to 330 300
+on B: refresh
+on B: expect no toolbar
+on A: press keys for move to note start
+on A: press keys for move blocks down
+on A: wait 1000 ms
+on A: refresh
+sync A
+sync B
+on B: refresh
+on B: expect note 1 blocks body "Bread", body "Milk"
+on B: move pointer to 335 300
+on B: refresh
+on B: expect no toolbar
+on B: press key control tab
+on B: press key tab
+on B: press key tab
+on B: press key space
+on B: refresh
+on B: expect menu "Note Order" holds menu item "Written" on focused, menu item "Created", menu item "Edited", menu item "Recently Deleted"
+on B: release at 335 300
+on B: press key escape
+on B: press key escape
+on B: wait 1000 ms
+on B: refresh
+on B: press keys for move to note start
+on B: press keys for extend selection to note end
+on B: refresh
+on B: expect no toolbar
+on B: move pointer to 700 300
+on B: refresh
+on B: expect toolbar at 383 240 326 by 36

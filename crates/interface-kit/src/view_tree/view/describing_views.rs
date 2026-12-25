@@ -1,4 +1,4 @@
-use crate::describing::{ControlId, ControlState, ControlStates, PlaceInSet, Role};
+use crate::describing::{ControlId, ControlState, ControlStates, PlaceInSet, Role, ValueSteps};
 use crate::view_tree::property::Property;
 use crate::view_tree::view::{View, ViewDescription};
 
@@ -33,6 +33,7 @@ impl<A> View<A> {
             states: ControlStates::NONE,
             states_from: None,
             place_in_set_from: None,
+            steps_from: None,
             where_shown: false,
         });
         self
@@ -149,6 +150,21 @@ impl<A> View<A> {
             .as_mut()
             .expect("a view is described before its value is")
             .value = Some(Box::new(move || value.read_with(Clone::clone)));
+        self
+    }
+
+    /// Which way the described view's value can go a step, a property read when the kit describes it, such as a
+    /// slider's.
+    ///
+    /// # Panics
+    ///
+    /// On a view not yet described with [`Self::describe`].
+    #[must_use]
+    pub fn describe_steps(mut self, steps: impl Property<ValueSteps>) -> Self {
+        self.description
+            .as_mut()
+            .expect("a view is described before its steps are")
+            .steps_from = Some(Box::new(move || steps.read_with(|steps| *steps)));
         self
     }
 }

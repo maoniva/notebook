@@ -2,7 +2,7 @@ use std::process::Command;
 
 use crate::support::new_test_folder;
 
-const PROGRAMS_AND_USAGES: [(&str, &str); 13] = [
+const PROGRAMS_AND_USAGES: [(&str, &str); 14] = [
     (
         env!("CARGO_BIN_EXE_run-generated-runs"),
         "usage: run-generated-runs [<first-seed> <seeds> <length>] | --once <seed> <length> | --shrunk <seed> \
@@ -28,6 +28,10 @@ const PROGRAMS_AND_USAGES: [(&str, &str); 13] = [
     (
         env!("CARGO_BIN_EXE_measure-note-list"),
         "usage: measure-note-list <library-file>",
+    ),
+    (
+        env!("CARGO_BIN_EXE_measure-layout-settings"),
+        "usage: measure-layout-settings <library-file>",
     ),
     (
         env!("CARGO_BIN_EXE_measure-notebook-switching"),

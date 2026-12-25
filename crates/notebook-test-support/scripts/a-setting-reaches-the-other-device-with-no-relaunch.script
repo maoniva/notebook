@@ -1,0 +1,33 @@
+# A value of a setting whose reach is every device, set on A, is in effect on B once both synced, with no relaunch:
+# the library's, one of a notebook's own, which wins over it, and one cleared, which goes back to the default. B
+# then holds the values with the times they were set at.
+devices A B
+notebook "Journal"
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-01-01 12:00:00
+on A: setting font "system" changed at 2025-12-30 09:00:00
+on A: setting line_height of notebook "Journal" 20000 changed at 2025-12-30 09:01:00
+on A: setting line_height 14000 changed at 2025-12-30 09:02:00
+on B: setting note_spacing 5000 changed at 2025-12-30 08:00:00
+on A: setting note_spacing 6000 changed at 2025-12-30 08:30:00
+on A: setting note_spacing cleared changed at 2025-12-30 09:03:00
+
+on A: refresh
+on B: refresh
+on B: expect setting font "inter"
+on B: expect setting line_height 15294
+on B: expect setting note_spacing 5000
+sync A
+sync B
+on B: expect setting font "system"
+on B: expect setting line_height 20000
+on B: expect library setting line_height 14000
+on B: expect setting note_spacing 10000
+on B: expect synced settings library: font "system" at 2025-12-30 09:00:00.000, line_height 14000 at 2025-12-30 09:02:00.000, note_spacing cleared at 2025-12-30 09:03:00.000
+on B: expect synced settings notebook "Journal": line_height 20000 at 2025-12-30 09:01:00.000
+on B: refresh
+sync all
+expect every library holds the same rows

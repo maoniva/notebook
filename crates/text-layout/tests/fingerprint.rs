@@ -4,7 +4,7 @@ use text_layout::Fonts;
 fn the_bundled_fonts_have_a_fixed_layout_fingerprint() {
     assert_eq!(
         Fonts::bundled().layout_fingerprint(),
-        [63, 51, 248, 124, 35, 4, 53, 204]
+        [152, 186, 214, 65, 65, 228, 69, 245]
     );
 }
 
@@ -26,4 +26,16 @@ fn the_layout_fingerprint_names_the_layout_library_in_the_lock_file() {
         "parley changed version: change `LAYOUT_LIBRARY` in crates/text-layout/src/fingerprint.rs to match, \
          which changes the layout fingerprint, then update this test and the fingerprint test"
     );
+}
+
+#[test]
+fn a_value_mixed_into_a_fingerprint_changes_it_by_the_value_and_its_place() {
+    let fingerprint = *b"measured";
+    let mixed =
+        [[1, 2], [2, 1], [1, 3]].map(|values| text_layout::fingerprint_with(fingerprint, &values));
+
+    assert_ne!(mixed[0], fingerprint);
+    assert_ne!(mixed[0], mixed[1]);
+    assert_ne!(mixed[0], mixed[2]);
+    assert_eq!(text_layout::fingerprint_with(fingerprint, &[]), fingerprint);
 }

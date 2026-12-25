@@ -1,0 +1,35 @@
+# On the Mac, whose scrollers are the platform's, the form page's menu row "Colour" opens its menu from where the row is
+# drawn once the scroller has moved the body, by a press as it goes down and by a key, also where the
+# scroller left the body between two whole pixels, which draws the row at a whole one.
+controls form
+host macos desktop
+app area 600 by 300
+
+refresh
+move scroller "form page" to 110 dragging
+refresh
+move scroller "form page" to 110.4 settled
+refresh
+expect nothing drawn again
+refresh
+expect no frame
+expect menu button "Colour" at 526 188, 58 by 28
+press menu button "Colour"
+refresh
+expect menu "Colour" in menu button "Colour" at 412 18, 180 by 166
+release on menu item "Blue"
+refresh
+expect no menu "Colour"
+
+press key shift tab
+press key shift tab
+press key shift tab
+press key shift tab
+press key shift tab
+refresh
+expect focus on menu button "Colour"
+move scroller "form page" to 100 settled
+refresh
+press key down
+refresh
+expect menu "Colour" in menu button "Colour" at 412 28, 180 by 166

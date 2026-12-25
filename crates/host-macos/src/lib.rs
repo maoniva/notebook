@@ -49,7 +49,9 @@ pub mod parts {
     pub use crate::host_input::{
         KeyRoute, KeysToApp, Typing, do_command, mouse_event, press_key, release_key,
     };
-    pub use crate::host_views::{HostViews, draw_frame, lay_out_pass, view_size_of};
+    pub use crate::host_views::{
+        HostViews, draw_frame, lay_out_pass, named_appearance, view_size_of,
+    };
     pub use crate::host_window::set_window_chrome_opacity;
     pub use crate::scroll_view::{host_scroll_view, phase_of};
     pub use crate::text_input_client::first_rect;
@@ -101,6 +103,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     covered_top: host_contract::CoveredTop::Backed,
     secrets: host_contract::Secrets::Unavailable,
     window_growth: host_contract::WindowGrowth::EitherSide,
+    settings_platform: "macos",
 };
 
 /// What the macOS host does itself: [`MACOS_ABILITIES`], and when `signed_for_keychain`, keeping secrets in the
@@ -232,6 +235,15 @@ pub fn emoji_font() -> Option<host_contract::EmojiFont> {
         file,
         sizing: host_contract::EmojiFontSizing::CoreText,
     })
+}
+
+/// The files of San Francisco, the platform's own font, or `None` when they are not there or on any platform other
+/// than macOS.
+#[must_use]
+pub fn system_font_files() -> Option<host_contract::SystemFontFiles> {
+    cfg!(target_os = "macos")
+        .then(|| host_shared::system_font::macos_system_font_files(std::path::Path::is_file))
+        .flatten()
 }
 
 /// The cache folder of the app named `identifier` on macOS, as [`host_shared::data_folder::apple_cache_folder`] finds it

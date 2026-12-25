@@ -1,4 +1,4 @@
-use notebook_model::{NoteBlock, Selection, TextPosition};
+use notebook_model::{NoteBlock, Selection, SelectionEnd, TextPosition, TextSelection};
 
 use super::applying::Applying;
 use super::{HeadMove, InterfaceModel, LoadedNotebook, ReadFirst, TextInputChange};
@@ -14,11 +14,11 @@ impl InterfaceModel {
         let Some(selection) = self.selection() else {
             return Ok(false);
         };
-        let Some(note_end) = read_note_end(selection.head, end, applying)? else {
+        let Some(note_end) = read_note_end(selection.head.text_position(), end, applying)? else {
             return Ok(false);
         };
         let mut head = note_end.text_position;
-        if head == selection.head
+        if head == selection.head.text_position()
             && let Some(neighbour) = note_end.neighbour
             && let Some(neighbour_end) = read_note_end(neighbour, end, applying)?
         {
@@ -27,13 +27,13 @@ impl InterfaceModel {
         let moved = if head_move == HeadMove::KeepsAnchor {
             Selection {
                 anchor: selection.anchor,
-                head,
+                head: SelectionEnd::Text(head),
             }
         } else {
             Selection::caret(head)
         };
         self.set_selection(moved);
-        applying.show_selection(moved, TextInputChange::Selection);
+        applying.show_selection(moved.text(), TextInputChange::Selection);
         Ok(true)
     }
 }
@@ -68,7 +68,7 @@ fn read_note_end(
         ),
     };
     if neighbour_place.is_none() && !reaches_that_end {
-        applying.read(ReadFirst::RestOfNotes(Selection::caret(in_note)))?;
+        applying.read(ReadFirst::RestOfNotes(TextSelection::caret(in_note)))?;
     }
     let block = &run.blocks[place].block;
     let text_position = match end {

@@ -1,0 +1,93 @@
+# A custom format typed on A reaches B with a sync, where the open settings pane turns to it: the row Format reads
+# "Custom" and the field holds the pattern, in place of a text typed there that does not read. A character typed next on
+# B adds to that pattern. A format of the menu chosen on A hides B's field. A text typed on B that does not read ends with
+# the pattern it was typed over: neither it nor Custom comes back when A returns to that pattern.
+devices A B
+note written 2026-12-05
+  body "Milk"
+host linux desktop
+app area 1000 by 1000
+launched at 2026-12-24 09:00:00
+on A: setting note_date_shown "written"
+on B: setting note_date_shown "written"
+
+on A: refresh
+on B: refresh
+on A: press keys for appearance
+on B: press keys for appearance
+on A: wait 400 ms
+on A: refresh
+on B: refresh
+on A: click menu button "Format"
+on A: refresh
+on A: click menu item "Custom"
+on A: wait 400 ms
+on A: refresh
+on A: click text field "Custom format"
+on A: press key control "a"
+on A: type "d.M.yy"
+on A: refresh
+on A: wait 1000 ms
+on B: click menu button "Format"
+on B: refresh
+on B: click menu item "Custom"
+on B: refresh
+on B: click text field "Custom format"
+on B: type "Q"
+on B: refresh
+on B: expect text field "Custom format" has problem "Q is not a code."
+
+sync A
+sync B
+on B: refresh
+on B: expect menu button "Format" reads "Custom"
+on B: expect text field "Custom format" reads "d.M.yy"
+on B: expect text field "Custom format" has no problem
+on B: expect text "24.12.26" is plain
+on B: expect drawn note dates "5.12.26" at 228 405
+on B: type "Q"
+on B: refresh
+on B: expect text field "Custom format" reads "d.M.yyQ"
+on B: expect text field "Custom format" has problem "Q is not a code."
+on B: expect library setting note_date_format "d.M.yy"
+
+on A: click menu button "Format"
+on A: refresh
+on A: click menu item "Dec 24, 2026"
+on A: wait 1000 ms
+sync A
+sync B
+on B: refresh
+on B: expect menu button "Format" reads "Dec 24, 2026"
+on B: expect no text field "Custom format"
+on B: expect drawn note dates "Dec 5, 2026" at 228 405
+
+on B: click menu button "Format"
+on B: refresh
+on B: click menu item "Custom"
+on B: refresh
+on B: click text field "Custom format"
+on B: type "Q"
+on B: refresh
+on B: expect text field "Custom format" reads "MMM d, yyyyQ"
+on A: click menu button "Format"
+on A: refresh
+on A: click menu item "December 24, 2026"
+on A: wait 1000 ms
+sync A
+sync B
+on B: refresh
+on B: expect menu button "Format" reads "December 24, 2026"
+on A: click menu button "Format"
+on A: refresh
+on A: click menu item "Dec 24, 2026"
+on A: wait 1000 ms
+sync A
+sync B
+on B: refresh
+on B: expect menu button "Format" reads "Dec 24, 2026"
+on B: expect no text field "Custom format"
+sync all
+on A: refresh
+on B: refresh
+expect every library holds the same rows

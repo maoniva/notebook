@@ -2,17 +2,20 @@ use std::collections::HashSet;
 use std::fmt;
 use std::sync::mpsc;
 
-use notebook_model::{Block, NoteId, notebook_name_key};
+use notebook_model::{Block, NoteId, SyncedSettings, notebook_name_key};
 use notebook_store::{
-    Content, ContentId, NoteToPut, NotebookToPut, PartTransaction, PartWork, PartWorkSender,
-    StoreError,
+    Content, ContentId, NoteToPut, PartTransaction, PartWork, PartWorkSender, StoreError,
+    SyncedNotebook,
 };
 
-/// Every notebook, note and block a library file holds, as stored: what devices that agree hold alike.
+/// Every notebook, note and block a library file holds and every synced value of a setting, as stored: what devices
+/// that agree hold alike.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LibraryRows {
-    /// Every notebook, by id.
-    pub notebooks: Vec<NotebookToPut>,
+    /// The synced values the library holds.
+    pub settings: SyncedSettings,
+    /// Every notebook, by id, each with the synced values it holds.
+    pub notebooks: Vec<SyncedNotebook>,
     /// Every note, in Recently Deleted or not, by notebook and then by id, each with its blocks in order.
     pub notes: Vec<(NoteToPut, Vec<Block>)>,
 }
@@ -48,7 +51,7 @@ impl LibraryRows {
     #[must_use]
     pub fn repeated_order_key_or_name(&self) -> Option<String> {
         let mut names = HashSet::new();
-        for notebook in &self.notebooks {
+        for SyncedNotebook { notebook, .. } in &self.notebooks {
             if !names.insert(notebook_name_key(&notebook.name)) {
                 return Some(format!("two notebooks are named \"{}\"", notebook.name));
             }
@@ -102,6 +105,13 @@ impl LibraryRows {
         if self == other {
             return None;
         }
+        if self.settings != other.settings {
+            return Some(format!(
+                "the library's settings {} against {}",
+                settings_words(&self.settings),
+                settings_words(&other.settings)
+            ));
+        }
         if self.notebooks != other.notebooks {
             return Some(format!(
                 "the notebooks {} against {}",
@@ -149,10 +159,30 @@ fn note_words(note: &NoteToPut) -> String {
     )
 }
 
-fn notebook_words(notebooks: &[NotebookToPut]) -> String {
+fn settings_words(settings: &SyncedSettings) -> String {
+    let words: Vec<String> = settings
+        .entries()
+        .iter()
+        .map(|entry| {
+            format!(
+                "{} on {:?} {:?} at {}",
+                entry.setting,
+                entry.platform,
+                entry.value,
+                entry.changed.unix_millis()
+            )
+        })
+        .collect();
+    format!("[{}]", words.join(", "))
+}
+
+fn notebook_words(notebooks: &[SyncedNotebook]) -> String {
     notebooks
         .iter()
-        .map(|notebook| format!("\"{}\"", notebook.name))
+        .map(|synced| {
+            let settings = settings_words(&synced.settings);
+            format!("\"{}\" with settings {settings}", synced.notebook.name)
+        })
         .collect::<Vec<_>>()
         .join(", ")
 }
@@ -179,7 +209,14 @@ impl PartWork for ReadEveryRow {
     fn run(&mut self, transaction: &mut PartTransaction<'_>) -> Result<(), StoreError> {
         let notebooks = transaction.read_notebooks()?;
         let mut notes = Vec::new();
-        for notebook in &notebooks {
+        let settings = match transaction
+            .read_content(ContentId::LibrarySettings)?
+            .content
+        {
+            Some(Content::LibrarySettings(settings)) => settings,
+            _ => SyncedSettings::default(),
+        };
+        for SyncedNotebook { notebook, .. } in &notebooks {
             for note in transaction.read_notebook_notes(notebook.id)? {
                 let stored = transaction.read_content(ContentId::Note(note))?;
                 let Some(Content::Note(note)) = stored.content else {
@@ -190,7 +227,11 @@ impl PartWork for ReadEveryRow {
                 notes.push((note, transaction.read_note_blocks(note.id)?));
             }
         }
-        self.rows = Some(LibraryRows { notebooks, notes });
+        self.rows = Some(LibraryRows {
+            settings,
+            notebooks,
+            notes,
+        });
         Ok(())
     }
 

@@ -23,16 +23,18 @@ mod requests;
 mod rows;
 mod save;
 mod search;
+mod settings;
 mod sidebars;
 mod storage;
-mod text_size;
 mod walk;
 mod window_place;
 
 pub use app_data_folder::{
     PROTECTED_DATA_FOLDERS_LIST, app_data_folder_prefixes, app_data_folders_holding,
 };
-pub use change_queue::{ChangeNumber, Content, ContentId, QueuedChange, StoredContent};
+pub use change_queue::{
+    ChangeNumber, Content, ContentId, QueuedChange, StoredContent, SyncedNotebook,
+};
 pub use database::{Database, DatabaseError, FileAccess, Row, Value};
 pub use error::StoreError;
 pub use file_parts::FilePart;

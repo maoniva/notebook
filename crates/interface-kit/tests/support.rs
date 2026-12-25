@@ -1,11 +1,22 @@
 use drawing::{DisplayItem, DisplayList, Group, PathStep};
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, EventOutcome, Frame, HostEventKind, Key, KeyEvent, KeyState, Modifiers, NamedKey,
-    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
+    App, EventOutcome, Frame, HostEventKind, HostRequest, Key, KeyEvent, KeyState, Modifiers,
+    NamedKey, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, TextInputRequest,
 };
 use host_shared::offer_thread_working_time_to_time_limit;
-use interface_kit::{KitApp, KitParts, Theme};
+use interface_kit::{KitApp, KitParts, Length, Placing, Style, Theme};
+
+/// The props of a component that needs none.
+#[derive(Clone, Copy)]
+pub struct NoProps;
+
+pub const WHOLE_AREA: Style = Style {
+    width: Length::Fill,
+    height: Length::Fill,
+    placing: Placing::At(Point::new(0.0, 0.0)),
+    ..Style::COLUMN
+};
 
 pub fn pointer(kind: PointerKind, phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
     PointerEvent {
@@ -28,6 +39,18 @@ pub fn finger_event_of(pointer_id: u64, phase: PointerPhase, x: f32, y: f32) -> 
 
 pub fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
     pointer(PointerKind::Mouse, phase, x, y)
+}
+
+/// A press and a release of the mouse at a point, a millisecond apart, and the frame after them.
+pub fn click<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static>(
+    app: &mut KitApp<M, V, A>,
+    millis: u64,
+    x: f32,
+    y: f32,
+) {
+    mouse_at(app, millis, PointerPhase::Down, x, y);
+    mouse_at(app, millis + 1, PointerPhase::Up, x, y);
+    app.draw_frame(crate::view_tree::frame_at(millis + 2));
 }
 
 pub fn mouse_at<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static>(
@@ -54,6 +77,25 @@ pub fn key(app: &mut impl App, millis: u64, named: NamedKey) {
             text: None,
         }),
     ));
+}
+
+pub fn press_key_with_text(
+    app: &mut impl App,
+    millis: u64,
+    key: Key,
+    text: &str,
+    modifiers: Modifiers,
+) -> EventOutcome {
+    app.handle_event(crate::view_tree::at(
+        millis,
+        HostEventKind::Key(KeyEvent {
+            key,
+            state: KeyState::Pressed,
+            repeat: false,
+            modifiers,
+            text: Some(text.to_owned()),
+        }),
+    ))
 }
 
 pub fn kit_app_offered_its_thread_s_working_time<
@@ -139,4 +181,16 @@ fn focus_ring_outlines_in(items: &DisplayList) -> Vec<Rect> {
         }
     }
     outlines
+}
+
+/// Each start and stop of the host's text input among `requests`, in order.
+pub fn text_input_requests(requests: &[HostRequest]) -> Vec<&'static str> {
+    requests
+        .iter()
+        .filter_map(|request| match request {
+            HostRequest::TextInput(TextInputRequest::Start { .. }) => Some("start"),
+            HostRequest::TextInput(TextInputRequest::Stop) => Some("stop"),
+            _ => None,
+        })
+        .collect()
 }

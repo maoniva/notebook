@@ -4,7 +4,7 @@ use geometry::Point;
 use host_contract::{EventOutcome, HostState, TextCommand};
 
 use crate::describing::ControlId;
-use crate::view_tree::leaf::Leaf;
+use crate::view_tree::leaf::{Leaf, holds_text_input};
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::node::Node;
 
@@ -30,9 +30,24 @@ impl<A: Clone + 'static> Node<A> {
             .find_map(|child| child.focused_leaf(focused))
     }
 
-    /// Offers a text command to the leaves inside the view that describes `focused`, as
-    /// [`Self::offer_to_leaves_inside`] does, and says whether one took it.
-    pub fn text_command_taken_inside(
+    /// Offers a text command to the leaf that describes `focused`, or, when a view describes it, to the leaves inside
+    /// that view, as [`Self::offer_to_leaves_inside`] does, and says whether one took it.
+    pub fn text_command_taken(
+        &self,
+        focused: ControlId,
+        command: TextCommand,
+        requests: &mut KitRequests<A>,
+    ) -> bool {
+        match self.focused_leaf(focused) {
+            Some((leaf, place)) => {
+                leaf.text_command(command, &mut LeafContext::new(requests, &leaf, place))
+                    == EventOutcome::Handled
+            }
+            None => self.text_command_taken_inside(focused, command, requests),
+        }
+    }
+
+    fn text_command_taken_inside(
         &self,
         focused: ControlId,
         command: TextCommand,
@@ -87,6 +102,21 @@ impl<A: Clone + 'static> Node<A> {
             .find_map(Self::leaf_holding_own_text_input)
     }
 
+    /// The leaf that describes `focused` when it holds a text input document, and its place in the app area.
+    pub fn focused_text_input_leaf(&self, focused: ControlId) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        self.focused_leaf(focused)
+            .filter(|(leaf, _)| holds_text_input(leaf.as_ref()))
+    }
+
+    /// Whether the host's text input is on a leaf of these views while the focus is on `focused`: the leaf that
+    /// describes it, or one that holds its own text input inside the view that describes it.
+    pub fn has_text_input_while_focus_on(&self, focused: ControlId) -> bool {
+        self.focused_text_input_leaf(focused).is_some()
+            || self
+                .view_describing(focused)
+                .is_some_and(|view| view.leaf_holding_own_text_input().is_some())
+    }
+
     /// The leaf of the topmost view under `point` that takes the pointer there, and its place in the app area.
     pub fn leaf_at(&self, point: Point) -> Option<(Rc<dyn Leaf<A>>, Point)> {
         self.leaf_of_topmost_taker_at(point, Self::takes_pointer_at)
@@ -138,8 +168,13 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    /// The control that has the keyboard's focus when the app starts: the first that a view marked to have it
-    /// describes, in tree order.
+    /// Whether a view of this overlay is marked to have the focus as it opens, or may yet be mounted so marked.
+    pub const fn may_be_focused_at_start(&self) -> bool {
+        self.holds.views_perhaps_focused_at_start
+    }
+
+    /// The control that has the keyboard's focus when the app starts, or when this overlay opens: the first that a
+    /// view marked to have it describes, in tree order.
     pub fn focused_at_start(&self) -> Option<ControlId> {
         if self.holds.only_plain_views {
             return None;

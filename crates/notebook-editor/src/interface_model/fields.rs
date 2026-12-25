@@ -2,10 +2,9 @@ use notebook_model::{BlockId, NoteOrder, NotebookId};
 
 use super::{
     ChromeShowing, Composition, DatesRead, InterfaceModel, NoteListShows, OpenSidebars,
-    PlatformSelectionDrag, SidebarArrangement, ToolbarShowing, TypingFormat,
+    PlatformSelectionDrag, SettingsPaneShowing, SidebarArrangement, ToolbarShowing, TypingFormat,
 };
 use crate::caret_movement::SelectionWithCaretGoal;
-use crate::text_size::TextSizeSteps;
 
 impl InterfaceModel {
     /// Every field of the model, read at once.
@@ -19,8 +18,6 @@ impl InterfaceModel {
             dragged_list_item,
             platform_selection_drag,
             keyboard_caret_float,
-            text_size,
-            text_size_steps,
             window_focused,
             open_sidebars,
             current_notebook,
@@ -31,6 +28,8 @@ impl InterfaceModel {
             note_list_shows,
             chrome,
             search_text,
+            settings_pane,
+            custom_note_date_format,
         } = self;
         InterfaceFields {
             selection,
@@ -40,8 +39,6 @@ impl InterfaceModel {
             dragged_list_item,
             platform_selection_drag,
             keyboard_caret_float,
-            text_size,
-            text_size_steps,
             window_focused,
             open_sidebars,
             current_notebook,
@@ -52,6 +49,8 @@ impl InterfaceModel {
             note_list_shows,
             chrome,
             search_text,
+            settings_pane,
+            custom_note_date_format,
         }
     }
 }
@@ -68,7 +67,7 @@ pub struct InterfaceFields<'a> {
     pub typing_format: &'a Option<TypingFormat>,
     /// An input method's composing text.
     pub composition: &'a Option<Composition>,
-    /// Whether the toolbar shows.
+    /// Whether the toolbar shows while the settings pane is closed.
     pub toolbar: &'a ToolbarShowing,
     /// The list item a list drag lifted.
     pub dragged_list_item: &'a Option<BlockId>,
@@ -76,10 +75,6 @@ pub struct InterfaceFields<'a> {
     pub platform_selection_drag: &'a Option<PlatformSelectionDrag>,
     /// Whether the keyboard floats the caret.
     pub keyboard_caret_float: &'a bool,
-    /// The text size, in whole pixels.
-    pub text_size: &'a u16,
-    /// The text sizes the keys step through.
-    pub text_size_steps: &'a TextSizeSteps,
     /// Whether the window has the keyboard's focus.
     pub window_focused: &'a bool,
     /// Which sidebars are open.
@@ -100,4 +95,9 @@ pub struct InterfaceFields<'a> {
     pub chrome: &'a ChromeShowing,
     /// What the note list is searched for.
     pub search_text: &'a String,
+    /// Whether the settings pane is open.
+    pub settings_pane: &'a SettingsPaneShowing,
+    /// The text in the settings pane's field for a custom format of the note date, as
+    /// [`InterfaceModel::custom_note_date_format`] gives it.
+    pub custom_note_date_format: &'a Option<String>,
 }

@@ -1,8 +1,10 @@
-use geometry::{Point, Rect};
+use geometry::{Point, Rect, Size, pixels_from_f64};
 use host_contract::{
     HostEvent, HostEventKind, HostRequest, HostTime, ScrollAxis, ScrollBar, Scroller,
     ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
 };
+
+use crate::animation::DragAxis;
 
 mod app_scrolling;
 pub mod axis;
@@ -13,6 +15,30 @@ use momentum::{MOMENTUM_REFRESH_INTERVAL, Momentum, SpeedTrack};
 
 /// How far a finger moves along a scroller's region before its touch becomes a drag of it.
 pub const FINGER_DRAG_DISTANCE: f32 = 10.0;
+
+/// What the way a pointer went from where it was pressed makes of its press.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PressedMove {
+    /// It has not gone [`FINGER_DRAG_DISTANCE`] either way yet.
+    TooShort,
+    /// It went more along the axis than across it.
+    Along,
+    /// It went across the axis at least as far as along it.
+    Across,
+}
+
+/// What a pointer pressed at `from` and now at `to` has made of its press, for a drag along `axis`.
+pub fn pressed_move(axis: DragAxis, from: Point, to: Point) -> PressedMove {
+    let (along, across) = axis.along_and_across(from, to);
+    let (along, across) = (along.abs(), across.abs());
+    if along.max(across) < FINGER_DRAG_DISTANCE {
+        PressedMove::TooShort
+    } else if along > across {
+        PressedMove::Along
+    } else {
+        PressedMove::Across
+    }
+}
 
 /// Whether `event` is the host's move of one of its scrollers.
 ///
@@ -66,6 +92,26 @@ pub struct KitScrollerPlace {
     pub content_length: f64,
     /// How far one line of a wheel that clicks moves it, in pixels.
     pub line_length: f32,
+}
+
+/// How far a scroll view's content is scrolled, and the farthest it can be.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ScrolledRange {
+    axis: ScrollAxis,
+    offset: f64,
+    farthest_offset: f64,
+}
+
+impl ScrolledRange {
+    /// What `rect`, which lies in the content as it is scrolled now, covers over every offset the content can have.
+    pub fn sweep(self, rect: Rect) -> Rect {
+        let to_farthest = pixels_from_f64(self.offset - self.farthest_offset);
+        let swept = self.axis.move_along(pixels_from_f64(self.farthest_offset));
+        Rect::new(
+            rect.origin.moved_by(self.axis.move_along(to_farthest)),
+            Size::new(rect.size.width + swept.x, rect.size.height + swept.y),
+        )
+    }
 }
 
 /// What a kit scroller did with an event.
@@ -144,6 +190,18 @@ impl KitScroller {
     pub const fn hide(&mut self) {
         self.place = None;
         self.stop();
+    }
+
+    pub(crate) const fn is_placed(&self) -> bool {
+        self.place.is_some()
+    }
+
+    pub(crate) fn scrolled_range(&self, region: Size, content_length: f64) -> ScrolledRange {
+        ScrolledRange {
+            axis: self.axis,
+            offset: self.offset,
+            farthest_offset: self.farthest_offset_in(region, content_length),
+        }
     }
 
     /// Moves it to `offset`, applied as `moved` says. A [`ScrollerMove::KeepMotion`] carries a drag or a momentum
@@ -315,20 +373,28 @@ impl KitScroller {
         requests.push(HostRequest::SetScroller(scroller));
     }
 
+    pub(crate) fn is_at_start_of_app_scrolling(&self) -> bool {
+        self.makes_momentum() && self.offset <= 0.0
+    }
+
     fn makes_momentum(&self) -> bool {
         self.scrolling == Some(Scrolling::AppMomentum) && self.place.is_some()
     }
 
     fn farthest_offset(&self) -> f64 {
         self.place.map_or(0.0, |place| {
-            let length = self.axis.of_size(place.region.size);
-            let farthest = (place.content_length - f64::from(length)).max(0.0);
-            if self.makes_momentum() {
-                farthest.floor()
-            } else {
-                farthest
-            }
+            self.farthest_offset_in(place.region.size, place.content_length)
         })
+    }
+
+    fn farthest_offset_in(&self, region: Size, content_length: f64) -> f64 {
+        let length = self.axis.of_size(region);
+        let farthest = (content_length - f64::from(length)).max(0.0);
+        if self.makes_momentum() {
+            farthest.floor()
+        } else {
+            farthest
+        }
     }
 
     const fn stop(&mut self) {

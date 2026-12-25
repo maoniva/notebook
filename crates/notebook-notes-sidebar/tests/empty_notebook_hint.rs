@@ -1,7 +1,7 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{KeyConventions, PointerKind};
 use interface_kit::Theme;
-use notebook_model::{NoteOrder, Time};
+use notebook_model::{NoteOrder, Time, TimeZone};
 use notebook_notes_sidebar::{NoteList, NoteListBands, NoteListPlace, NoteListRows};
 use text_layout::Fonts;
 
@@ -23,6 +23,7 @@ fn words_of_an_empty_notebook(
     note_list.give_rows(
         (NoteListRows::Notes(&[]), NoteOrder::Written),
         Time::from_unix_millis(0),
+        &TimeZone::UTC,
         &mut fonts,
     );
     note_list.words_shown()

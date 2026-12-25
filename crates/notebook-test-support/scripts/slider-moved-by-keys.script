@@ -1,0 +1,51 @@
+# With the focus on a slider, Right and Left move it a step up and down, with Shift ten, and End and Home take it to
+# its ends, where the keys stop. Each change is settled at once. It is described with the steps it can still take.
+controls form
+host linux desktop
+app area 232 by 600
+
+refresh
+press key shift tab
+press key shift tab
+press key shift tab
+press key shift tab
+refresh
+expect focus on slider "Amount" drawn
+expect slider "Amount" steps up and down
+
+press key right
+force frame
+expect slider "Amount" reads "61%"
+expect actions applied "app: AmountSet(SliderChange { value: 61, settled: true })"
+press key left
+press key left
+refresh
+expect slider "Amount" reads "59%"
+press key shift right
+refresh
+expect slider "Amount" reads "69%"
+press key shift left
+press key shift left
+refresh
+expect slider "Amount" reads "49%"
+
+press key end
+refresh
+expect slider "Amount" reads "100%"
+expect slider "Amount" steps down
+press key right
+press key shift right
+force frame
+expect slider "Amount" reads "100%"
+expect no actions applied
+press key shift left
+refresh
+expect slider "Amount" reads "90%"
+press key home
+refresh
+expect slider "Amount" reads "0%"
+expect slider "Amount" steps up
+press key shift left
+refresh
+expect slider "Amount" reads "0%"
+expect focus on slider "Amount"

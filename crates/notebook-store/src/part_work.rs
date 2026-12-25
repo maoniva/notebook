@@ -4,12 +4,11 @@ use std::sync::mpsc::Sender;
 use notebook_model::{Block, BlockId, NoteId, NotebookId, OrderKey};
 
 use crate::change_queue::{
-    self, ChangeNumber, ContentId, QueuedChange, StoredContent, read_content,
+    self, ChangeNumber, ContentId, QueuedChange, StoredContent, SyncedNotebook, read_content,
 };
 use crate::database::{Database, FileAccess};
 use crate::error::StoreError;
 use crate::library_file::{in_read_transaction, in_write_transaction};
-use crate::requests::NotebookToPut;
 use crate::requests::StorageRequest;
 use crate::storage::{RequestNumber, StorageEnded};
 
@@ -30,12 +29,12 @@ pub trait PartWork: Send {
     fn finish(self: Box<Self>, outcome: Result<(), StoreError>);
 }
 
-/// What part work is given inside its transaction: the [`Database`] interface for the part's own statements on its
-/// own tables, and storage's own reads of notebooks, notes, blocks and the change queue.
+/// What part work is given inside its transaction, for the part's own tables and for storage's.
 ///
-/// It gives no write of a notebook, note or block of storage's own. The [`Database`] it hands out could run any
-/// statement, and the check `database-queries` keeps a part's statements to its own module, whose tables start with
-/// its name.
+/// It gives the [`Database`] interface for the part's own statements on its own tables, and storage's own reads of
+/// notebooks, notes, blocks, synced settings and the change queue. It gives no write of a notebook, note or block of
+/// storage's own. The [`Database`] it hands out could run any statement, and the check `database-queries` keeps a
+/// part's statements to its own module, whose tables start with its name.
 pub struct PartTransaction<'a> {
     database: &'a mut dyn Database,
 }
@@ -56,7 +55,7 @@ impl<'a> PartTransaction<'a> {
         self.database
     }
 
-    /// The notebook, note or block `content` as stored, with its change number when the change queue holds it.
+    /// What `content` names as stored, with its change number when the change queue holds it.
     ///
     /// # Errors
     ///
@@ -122,12 +121,12 @@ impl<'a> PartTransaction<'a> {
         change_queue::block_ids_of_note(&mut self.database, note, count)
     }
 
-    /// Every notebook, by id.
+    /// Every notebook, by id, each with its synced settings.
     ///
     /// # Errors
     ///
     /// Returns the database's failure, or a row that cannot be read.
-    pub fn read_notebooks(&mut self) -> Result<Vec<NotebookToPut>, StoreError> {
+    pub fn read_notebooks(&mut self) -> Result<Vec<SyncedNotebook>, StoreError> {
         change_queue::read_notebooks(&mut self.database)
     }
 
@@ -178,7 +177,8 @@ impl<'a> PartTransaction<'a> {
         change_queue::queue_change(&mut self.database, content)
     }
 
-    /// Queues every notebook, then every note, then every block, each with a new change number.
+    /// Queues every notebook, then every note, then every block, then the library's settings when it holds a synced
+    /// value, each with a new change number.
     ///
     /// # Errors
     ///

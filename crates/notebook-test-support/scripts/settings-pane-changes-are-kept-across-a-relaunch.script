@@ -1,0 +1,25 @@
+# The mode and the font size chosen in the settings pane are in effect from the first frame after the app is launched
+# again.
+note
+  body "Milk"
+host linux desktop
+app area 700 by 600
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+click segment "Dark"
+press slider "Font size"
+release on slider "Font size"
+refresh
+close window
+expect window closes
+
+launch again
+refresh
+expect appearance asked dark
+expect device pixels at 2 590 0 0 0, 0 0 0
+expect text size 21
+expect setting appearance_mode "dark"

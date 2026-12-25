@@ -28,10 +28,10 @@ impl NotebookShell {
         if !self.library.put_notes_in_order(kept) {
             return;
         }
-        let Some(state) = self.host_state else {
+        let Some(state) = &self.host_state else {
             return;
         };
-        let environment = self.text_layout_environment(state, self.model.text_size());
+        let environment = self.text_layout_environment(state);
         self.lay_out_loaded_blocks(environment, LayingOut::OnlyBlocksLaidOut);
         let run = self.laid_out_run();
         let kept_anchor = kept_anchor.filter(|anchor| {
@@ -54,7 +54,10 @@ impl NotebookShell {
 
     pub(super) fn block_kept_on_screen(&self) -> Option<BlockId> {
         let view = self.view.as_ref()?;
-        let caret_block = self.model.selection().map(|selection| selection.head.block);
+        let caret_block = self
+            .model
+            .text_selection()
+            .map(|selection| selection.head.block);
         let in_viewport = view.blocks_in_viewport();
         caret_block
             .filter(|block| in_viewport.iter().any(|placed| placed.block == *block))

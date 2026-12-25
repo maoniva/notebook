@@ -6,29 +6,13 @@ use notebook_test_support::{
 };
 use reactive_values::{CheckSwitch, check_switch};
 
-use crate::support::{new_test_folder, remove_kept_library};
+use crate::support::{failure_of, new_test_folder, remove_kept_library, script_path};
 
 const SCENE: &str = "library small
 host linux desktop
 app area 480 by 360
 launched at 2026-09-21 14:13:20
 ";
-
-fn script_path(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("scripts/{name}.script"))
-}
-
-fn failure_of(name: &str, text: &str) -> String {
-    let path = script_path(name);
-    let failure = run_script(&path, text).expect_err("the script fails");
-    remove_kept_library(&failure);
-    let message = failure.to_string();
-    let prefix = format!("{}:", path.display());
-    message
-        .strip_prefix(&prefix)
-        .unwrap_or_else(|| panic!("the failure {message:?} names the file"))
-        .to_owned()
-}
 
 #[test]
 fn a_script_whose_expectations_hold_passes() {
@@ -120,6 +104,36 @@ fn a_frame_unlike_its_stored_image_names_both_images() {
             "6: the last frame differs from the stored image {}; it is drawn at \
              {}/drawn-images/small-library-six-clicks-up.png. Run with \
              UPDATE_STORED_IMAGES=unlike-image to store it",
+            stored.display(),
+            notebook_test_support::worktree_scratch_folder().display()
+        )
+    );
+}
+
+#[test]
+fn expect_frame_like_on_a_page_of_controls_fails_before_any_frame_is_drawn() {
+    let text =
+        "controls form\nhost linux desktop\napp area 340 by 420\nexpect frame like form-page\n";
+
+    assert_eq!(
+        failure_of("page-with-no-frame", text),
+        "4: expected a frame like form-page, but no frame has been drawn"
+    );
+}
+
+#[test]
+fn a_page_of_controls_unlike_its_stored_image_names_both_images() {
+    let text = "controls form\nhost linux desktop\napp area 600 by 400\nrefresh\n\
+                expect frame like form-with-one-of-each-under-a-mouse\n";
+    let stored = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("scripts/stored-images/form-with-one-of-each-under-a-mouse.png");
+
+    assert_eq!(
+        failure_of("unlike-page", text),
+        format!(
+            "5: the last frame differs from the stored image {}; it is drawn at \
+             {}/drawn-images/form-with-one-of-each-under-a-mouse.png. Run with \
+             UPDATE_STORED_IMAGES=unlike-page to store it",
             stored.display(),
             notebook_test_support::worktree_scratch_folder().display()
         )
@@ -226,6 +240,69 @@ fn a_script_without_a_host_is_refused_at_its_first_step() {
     let text = "library small\napp area 480 by 360\nlaunched at 2026-09-21 14:13:20\n\nrefresh\n";
 
     assert_eq!(failure_of("no-host", text), "5: the scene names no host");
+}
+
+#[test]
+fn a_library_file_line_naming_no_saved_file_is_refused_at_its_line() {
+    let text = "library file version-3\nhost linux desktop\nrefresh\n";
+
+    assert_eq!(
+        failure_of("no-such-library-file", text),
+        "1: there is no saved library file named \"version-3\""
+    );
+}
+
+#[test]
+fn a_library_file_line_naming_a_file_of_another_folder_is_refused_at_its_line() {
+    let text = "library file ../library-files/version-15\nhost linux desktop\nrefresh\n";
+
+    assert_eq!(
+        failure_of("library-file-elsewhere", text),
+        "1: there is no saved library file named \"../library-files/version-15\""
+    );
+}
+
+#[test]
+fn a_library_line_with_no_words_after_it_says_what_it_takes() {
+    let text = "library\nhost linux desktop\nrefresh\n";
+
+    assert_eq!(
+        failure_of("bare-library", text),
+        "1: expected the name of a recipe, empty, or file and a saved file's name, but the line ends"
+    );
+}
+
+#[test]
+fn a_scene_that_opens_a_library_file_and_writes_notes_is_refused() {
+    let text = "library file version-15\nnote\n  body \"Milk\"\nrefresh\n";
+
+    assert_eq!(
+        failure_of("library-file-and-notes", text),
+        "4: the scene names a library and writes notes, and a script does one"
+    );
+}
+
+#[test]
+fn a_scene_that_opens_a_library_file_on_several_devices_is_refused() {
+    let text = "devices A B\nlibrary file version-15\nhost linux desktop\napp area 480 by 360\n\
+                launched at 2026-09-21 14:13:20\non A: refresh\n";
+
+    assert_eq!(
+        failure_of("library-file-on-devices", text),
+        "6: a script of several devices does not open a saved library file"
+    );
+}
+
+#[test]
+fn a_viewport_anchor_for_a_library_file_is_refused() {
+    let text = "library file version-15\nhost linux desktop\napp area 480 by 360\n\
+                launched at 2026-09-21 14:13:20\nrefresh\n\
+                launch again with the viewport anchor saved at note 1 block 1, 0 pixels below the viewport top\n";
+
+    assert_eq!(
+        failure_of("library-file-anchor", text),
+        "6: the script gives the library no notebook to save a viewport anchor for"
+    );
 }
 
 #[test]
@@ -471,6 +548,41 @@ fn a_scene_asks_for_reduced_motion_once() {
     assert_eq!(
         failure_of("reduced-motion-twice", &text),
         "6: the scene names reduced motion already"
+    );
+}
+
+#[test]
+fn a_time_zone_with_no_zone_file_fails_the_script_and_names_the_zone() {
+    let in_the_scene = format!("{SCENE}time zone Mars/Olympus_Mons\nrefresh\n");
+    let in_a_step = format!("{SCENE}refresh\ntime zone Mars/Olympus_Mons\n");
+    let failure =
+        "there is no time zone Mars/Olympus_Mons: /usr/share/zoneinfo/Mars/Olympus_Mons: ";
+
+    let scene_failure = failure_of("unknown-time-zone-in-the-scene", &in_the_scene);
+    let step_failure = failure_of("unknown-time-zone-in-a-step", &in_a_step);
+
+    assert!(
+        scene_failure.starts_with(&format!("5: {failure}")),
+        "{scene_failure}"
+    );
+    assert!(
+        step_failure.starts_with(&format!("6: {failure}")),
+        "{step_failure}"
+    );
+}
+
+#[test]
+fn a_time_zone_step_takes_no_device() {
+    let refused = "12: the time zone is every device's, so its step names no device, as in \"time zone Asia/Tokyo\"";
+    let alone = format!("{TWO_DEVICES}on A: time zone Asia/Tokyo\n");
+    let repeated = format!("{TWO_DEVICES}on A: repeat 2 times, time zone Asia/Tokyo, refresh\n");
+
+    assert_eq!(
+        (
+            failure_of("time-zone-on-a-device", &alone),
+            failure_of("time-zone-repeated-on-a-device", &repeated),
+        ),
+        (refused.to_owned(), refused.to_owned())
     );
 }
 

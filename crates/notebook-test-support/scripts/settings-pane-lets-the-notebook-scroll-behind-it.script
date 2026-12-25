@@ -1,0 +1,32 @@
+# With a mouse the notebook stays in view beside the settings pane, under no scrim, and the wheel over it scrolls it while
+# the pane stays open.
+note
+  body "Milk"
+  body "Bread"
+  body "Butter"
+  body "Eggs"
+  body "Flour"
+  body "Salt"
+  body "Tea"
+  body "Coffee"
+  body "Sugar"
+  body "Rice"
+  body "Pasta"
+  body "Apples"
+host linux desktop
+app area 1000 by 300
+launched at 2026-12-24 09:00:00
+
+refresh
+wait 1000 ms
+refresh
+expect viewport offset 508
+press keys for appearance
+wait 400 ms
+refresh
+expect dialog "Appearance" is focused
+expect device pixels at 300 290 255 254 252, 255 254 252
+scroll 50 pixels up at 300 150
+refresh
+expect viewport offset 458
+expect dialog "Appearance" is focused

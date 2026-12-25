@@ -1,7 +1,9 @@
-//! What every host shares: the frame log, what a host does for a first use, the rules for where an app's data folder and the platform's emoji font are, the preferences a host
-//! reports while it reads none from its platform, the traits a host's clipboard, haptics and key store stand behind, the input
-//! method's events and the wheel's deltas, the rules for wakes from another thread, and the time a thread itself has
-//! worked, with the one offer of it to the time limit on a derived value that every host makes.
+//! What every host shares: the frame log, what a host does for a first use, the rules for where an app's data folder
+//! and the platform's emoji font are, the files of the platform's own font, the preferences a host reports while it
+//! reads none from its platform, the offsets from UTC from 1970 to 2100 of a compiled zone file (`TZif`) and of a zone
+//! the platform answers one time at a time, the traits a host's clipboard, haptics and key store stand behind, the
+//! input method's events and the wheel's deltas, the rules for wakes from another thread, and the time a thread itself
+//! has worked, with the one offer of it to the time limit on a derived value that every host makes.
 //!
 //! None of it calls a platform's libraries but the thread's processor clock, read through `rustix` on every platform
 //! a host runs on, so all of it is built and tested on every platform.
@@ -19,12 +21,19 @@ mod fallback_preferences;
 mod first_use;
 mod frame_log;
 mod key_store_check;
+mod offset_changes;
 mod platform_clipboard;
 mod platform_input;
 mod platform_key_store;
+/// The files of the platform's own font, on macOS and iOS.
+pub mod system_font;
 mod thread_wakes;
 mod thread_working_time;
 mod warm_up;
+/// The offsets from UTC a compiled zone file of the platform's gives, from 1970 to 2100.
+pub mod zone_file;
+/// The offsets from UTC from 1970 to 2100 of a zone the platform answers one time at a time, as Apple's does.
+pub mod zone_walk;
 
 pub use fallback_preferences::fallback_preferences;
 pub use first_use::{FirstUse, FirstUseArrangement};

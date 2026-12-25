@@ -1,7 +1,7 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, Composition, HostEvent, HostEventKind, HostRequest, InputOffset, InputRange, Key,
-    KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, PointerPhase, TextInputRequest,
+    KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, PointerPhase,
 };
 use interface_kit::{
     ControlId, ControlState, DescribesControls, FieldEnd, KitApp, KitParts, Role, Style,
@@ -9,7 +9,7 @@ use interface_kit::{
 };
 use reactive_values::{Reactive, set_time_limit_clock};
 
-use crate::support::mouse;
+use crate::support::{mouse, text_input_requests};
 use crate::view_tree::{at, frame_at, never_kept, sized, state, stopped_clock};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -160,17 +160,6 @@ fn drained(app: &mut FieldsApp) -> Vec<HostRequest> {
     let mut requests = Vec::new();
     app.drain_requests(&mut requests);
     requests
-}
-
-fn text_input_requests(requests: &[HostRequest]) -> Vec<&'static str> {
-    requests
-        .iter()
-        .filter_map(|request| match request {
-            HostRequest::TextInput(TextInputRequest::Start { .. }) => Some("start"),
-            HostRequest::TextInput(TextInputRequest::Stop) => Some("stop"),
-            _ => None,
-        })
-        .collect()
 }
 
 pub fn type_into_focused(app: &mut FieldsApp, text: &str) {

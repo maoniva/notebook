@@ -38,7 +38,7 @@ pub trait ScriptHost {
     }
 
     /// The state last sent to the app.
-    fn state(&self) -> HostState;
+    fn state(&self) -> &HostState;
 
     /// The screen refreshes: draws and presents a frame if the app asked for one since the last, and says whether
     /// it did.
@@ -270,6 +270,19 @@ pub trait ScriptHost {
         ))
     }
 
+    /// Changes the platform's time zone to the one `time_zone` gives, as when the person travels or sets another.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a real window whose time zone is the platform's.
+    fn change_time_zone(
+        &mut self,
+        time_zone: &host_contract::TimeZoneOffsets,
+    ) -> Result<EventOutcome, String> {
+        let _ = time_zone;
+        Err("this host cannot change the platform's time zone".to_owned())
+    }
+
     /// Reports that the host can grow its window on these sides from now on, as when the window is maximised.
     ///
     /// # Errors
@@ -330,6 +343,15 @@ pub trait ScriptHost {
     fn select_by_platform(&mut self, selection: InputSelection) -> Result<EventOutcome, String> {
         let _ = selection;
         Err("this host's platform moves no selection through the text input document".to_owned())
+    }
+
+    /// The platform sends its command to select everything.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a driven window, whose platform sends its commands itself.
+    fn select_all_by_platform(&mut self) -> Result<EventOutcome, String> {
+        Err("only the test host sends the platform's command to select everything".to_owned())
     }
 
     /// The platform asks for its own edit menu, as it does when the person selects text or taps the caret where it

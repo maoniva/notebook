@@ -17,8 +17,8 @@ reports in `Preferences::body_text_size` (`docs/design/host-contract.md`), and t
 leaves room above what was measured, so that a change that slows the program down fails and the noise between runs
 does not. `livetree task speed` measures them all and fails when one is over its budget; `livetree task
 speed-cold-open`, `speed-scrolling`, `speed-reading`, `speed-typing`, `speed-toolbar`, `speed-saving`, `speed-slice-writing`, `speed-saving-while-pulling`,
-`speed-note-list`, `speed-notebooks`, `speed-search`, `speed-sidebars`, `speed-animation` and `speed-unchanged-frame` measure one each, `speed-toolbar` holding a key's frame with the toolbar shown to the budget of a key
-press to its frame, and `speed-note-list`, `speed-notebooks`, `speed-search`, `speed-sidebars`, `speed-animation` and `speed-unchanged-frame` timing the app's part on the test host, as `speed-saving` does. They run
+`speed-note-list`, `speed-notebooks`, `speed-layout-settings`, `speed-search`, `speed-sidebars`, `speed-animation` and `speed-unchanged-frame` measure one each, `speed-toolbar` holding a key's frame with the toolbar shown to the budget of a key
+press to its frame, and `speed-note-list`, `speed-notebooks`, `speed-layout-settings`, `speed-search`, `speed-sidebars`, `speed-animation` and `speed-unchanged-frame` timing the app's part on the test host, as `speed-saving` does. They run
 only when asked, when a change could affect speed, because they take about four minutes and hold a quiet lease that
 stops every other job on the machine. A budget known not to hold names the issue that holds it in its entry: the
 command reports a miss of it with the issue and passes, fails only on a miss of a budget held, and says, without
@@ -69,6 +69,8 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
 | Scrolling the note list: the wheel turned over the note list of the large generated library one row at a time from its end to its start, 226 rows, in a 1200 by 900 window with the notes sidebar open, each turn and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | `NOTE_LIST_SCROLLING` | 99 in 100 within 0.68 to 0.96 ms over three runs, the median 0.53 to 0.55 ms; it presents nothing | not measured | not measured | not measured | 99 in 100 within 0.60 to 0.85 ms over three runs; it presents nothing | 99 in 100 within 0.92, 0.91 and 0.91 ms over three runs |
 | Going to a note from the note list: a press and release on a row of the large generated library's note list every four rows down it, 60 presses, each with the read of the note's first screen it waits for and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | `GOING_TO_A_NOTE` | 95 in 100 within 7.85 to 9.03 ms over three runs, the median 4.24 to 4.33 ms, the slowest 16.9 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 8.12 to 9.97 ms over three runs; it presents nothing | 95 in 100 within 9.39, 8.79 and 10.76 ms over three runs |
 | Switching notebooks: a press on the other notebook in the notebook switcher's menu, between the large generated library's notebook and the small one written beside it, 40 times, each with the save and the read of the other notebook's first screen it waits for and the frame after it, the app's part on the test host (`measure-notebook-switching`, ticket #129) | `SWITCHING_NOTEBOOKS` | 95 in 100 within 20.20 to 36.35 ms over three runs, the median 13.58 to 16.72 ms, the slowest 39.6 ms: about 7 ms into the small notebook and 16 to 34 ms into the large one; it presents nothing | not measured | not measured | not measured | 95 in 100 within 22.36 to 44.41 ms over seven runs, the median 19.4 to 21.4 ms: about 7 ms into the small notebook and 20 ms into the large one, with some switches 14 to 27 ms slower at random, the same in `main` before Skia at one sitting (20.24 to 42.40 ms); it presents nothing. #301's 1.17 to 1.34 ms timed no switch: since the note order menu came (#131) the first menu button was its button, so the program changed the note order 40 times; it now presses the notebook switcher and fails when a switch does not land. The budget is 55 ms, about a quarter above the slowest, 44.41 ms | 95 in 100 within 21.73, 20.74 and 43.76 ms over three runs |
+| Changing a setting the notes are laid out at: in the settings pane, over the large generated library in a 1200 by 900 window, the font and the weight each chosen 20 times and the sliders of the line height, the text width, the paragraph spacing, the first line indent and the list item spacing each dragged 20 times between a quarter and three quarters of their way, each change with the frame that lays the notes out at it, the app's part on the test host (`measure-layout-settings`, tickets #201 and #202) | `CHANGING_A_LAYOUT_SETTING` | not measured | not measured | not measured | not measured | not measured | On 24 December 2026, over three runs, 95 in 100 within: the weight 7.50, 12.70 and 20.54 ms; the line height 6.50, 11.34 and 12.90 ms; the text width 7.64, 8.77 and 8.27 ms; the paragraph spacing 7.29, 6.95 and 9.91 ms; the first line indent 7.29, 7.29 and 7.19 ms; the list item spacing 7.06, 11.63 and 7.30 ms. The medians are 5.78 to 7.59 ms and the slowest change took 21.12 ms. The budget holds each setting on its own, and is about a fifth above the slowest, 20.54 ms. The font, added by #202 the same day, 8.27 ms in one run, its median 7.07 ms |
+| Dragging a slider over the appearance preview: a finger drags the line height 20 times between a quarter and three quarters of its way in the settings pane of an iPhone, 390 by 844, over the large generated library, each move with the frame that lays out the notes and the appearance preview at it, the app's part on the test host (`measure-layout-settings`, #710) | `DRAGGING_OVER_THE_APPEARANCE_PREVIEW` | not measured | not measured | not measured | not measured | not measured | On 25 December 2026, over three runs with other work on the machine, 95 in 100 within 5.97, 4.91 and 4.07 ms; the medians 3.15, 3.15 and 3.18 ms, and the slowest move 7.97 ms. The budget is about a third above the slowest, 5.97 ms, and half of a phone's frame of 16.7 ms |
 | Searching: each letter typed into the notes sidebar's search field, to the frame that shows the answer to its search, typing `rendezvous`, `a`, `the`, `garden kept` and `resume` a letter at a time four times over in the large generated library, 124 letters, with the search on the storage thread, which the app does not wait for, and the frames drawn while it is out, on the test host (`measure-search`, ticket #136) | `SEARCHING` | 95 in 100 within 25.40 to 34.64 ms over three runs, the median 14.25 to 14.69 ms, the slowest 53.1 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 21.83 to 23.58 ms over three runs; it presents nothing | 95 in 100 within 22.89, 23.19 and 27.49 ms over three runs |
 | Opening and closing a sidebar: Ctrl+2 and Ctrl+1 opening and closing the info sidebar and the notes sidebar over the large generated library in a 1200 by 900 window, 20 times each, each frame while a sidebar slides, 2,800 frames, the app's part on the test host (`measure-sidebars`, the Phase 2 review) | `SIDEBARS` | 99 in 100 within 0.37 to 0.39 ms over three runs, the median 0.14 ms, the slowest 5.5 to 8.4 ms; it presents nothing | not measured | not measured | not measured | 99 in 100 within 0.34 to 0.36 ms over three runs; it presents nothing | 99 in 100 within 0.92, 1.04 and 1.03 ms over three runs, the median 0.14 ms |
 | A frame with one animation running: the kit's animation page of the test app in a 400 by 360 app area, "Spring" pressed 40 times, each moving its box 200 pixels on the theme's spring until it rests, each frame of it, 1,760 frames at #345, the app's part on the test host (`measure-animation`, ticket #345) | `ANIMATION_FRAME` | not measured | not measured | not measured | not measured | 99 in 100 within 0.018, 0.032 and 0.033 ms over three runs on 5 December 2026 under the quiet lease, the median 0.010 ms, the slowest 0.049 to 0.133 ms; it presents nothing, and the budget, 0.05 ms, is half above the slowest run | Before ticket #675, **over the budget**: 99 in 100 within 0.094, 0.100 and 0.114 ms over three runs, of 1,720 frames, the median 0.021 to 0.024 ms. After it, 99 in 100 within 0.013 to 0.052 ms over thirteen runs, two of them over the budget, 0.051 and 0.052 ms, the median 0.005 to 0.006 ms, or 0.010 to 0.019 ms in a run that starts slow; 99 in 100 within 0.049 ms in #343's closing run ("A frame with one animation running within its budget again", below) |
@@ -1097,6 +1099,53 @@ docs and the form of the code alone, on the Linux machine, one run of each comma
 
 A second run of typing gave 2.58 and 16.17 ms. The Mac's own budgets were not measured, as its screen was locked.
 
+### A cold open in EB Garamond
+
+Ticket #202 bundled EB Garamond, whose 486,692 bytes every launch hashes into the layout fingerprint. On 24 December
+2026, under the quiet lease with the notes in the written order, the cold open on the large generated library held its
+budgets with each font chosen, the font stored in each copy of the library before its launches, by a line added for the
+runs to `copy_large_library` (`xtask/src/speed/measuring.rs`) that inserts the row `(NULL, 'font', '', 'eb_garamond',
+1)`, or `inter`, into `synced_settings`. Medians in milliseconds, two runs of each:
+
+| Font | After an install, within 240 | First launch, within 150 | Later launch, within 150 | After a reboot, within 240 |
+|---|---|---|---|---|
+| Inter | 103.1 and 108.7 | 97.3 and 87.7 | 89.0 and 87.3 | 176.3 and 171.5 |
+| EB Garamond | 108.5 and 107.7 | 95.2 and 91.5 | 90.0 and 88.3 | 218.9 and 173.8 |
+
+Opening the library file and making the app, which hashes the fonts, took 1.0 ms in every kind of launch but the one
+after a reboot. The 218.9 ms is of one run, 123.0 ms of it the wait for the first frame, before the app lays anything
+out, which took 79.0 to 79.9 ms in the other three.
+
+### A cold open in the system's font
+
+Measured on Linux on 24 December 2026 (#709), as "A cold open in EB Garamond" above was, with the notes in the edited
+order. Linux names no font of its own, so System is Inter there; for the third row a build changed for the runs named
+EB Garamond's two files as the system's, which a launch then opened, as a trace of its system calls showed. Every run
+held its budgets. Medians in milliseconds, two runs of each:
+
+| Font | After an install, within 240 | First launch, within 150 | Later launch, within 150 | After a reboot, within 240 |
+|---|---|---|---|---|
+| Inter | 105.8 and 106.8 | 95.3 and 91.8 | 90.0 and 90.3 | 175.4 and 175.0 |
+| System, as Inter | 107.8 and 136.3 | 91.0 and 97.1 | 89.9 and 89.9 | 176.4 and 178.3 |
+| System, from two stand-in files | 107.5 and 106.4 | 96.6 and 96.2 | 90.3 and 90.5 | 177.0 and 177.7 |
+
+The 136.3 ms is of launches spread from 110.1 to 205.8 ms.
+
+On the Mac, San Francisco's own files, 7.9 and 1.1 MB, were measured on 25 December 2026 (#709) on the owner's M1 Mac,
+macOS 26.6.2, on the display marked for agents, leased alone, by `docs/research/macos-scrolling/cold-open.py` as
+`tools/speed-mac.sh` runs it, on the large generated library and on a copy of it with the row `(NULL, 'font', '',
+'system', 1)` added to `synced_settings`, with a release build of `notebook-desktop`. The two fonts took turns, two
+rounds of each. Every run held its budgets. Medians in milliseconds:
+
+| Font | After an install, 5 launches, within 1000 | Later launch, 10 launches, within 300 |
+|---|---|---|
+| Inter | 547.1 and 559.9 | 260.5 and 255.4 |
+| System | 543.3 and 550.3 | 262.1 and 264.6 |
+
+One launch after an install with Inter, in the first round, took 1805.3 ms; every other launch after an install took
+499.7 to 593.3 ms with System and from 526.9 ms with Inter. With System, the program had mapped `SFNSItalic.ttf` once its first frame was presented, and with Inter
+it had not (`vmmap`); `SFNS.ttf` is mapped by AppKit in both.
+
 ## Instruction counts on the test host
 
 `cargo xtask instruction-counts` counts the instructions of each user interaction on the test host under Valgrind
@@ -1130,6 +1179,9 @@ in the checks' image, four scripts at once. The spread is the most minus the lea
 | `typing-a-key` | 4,369,933 | 0.05% |
 
 `typing-a-key-in-a-long-note` came later the same day (#560; "A typed key within its budget" above).
+`typing-in-an-overlay-of-views` (#759) is the budget of a letter typed into a text field of an overlay: its count held
+to its baseline, since `TYPING_WORK` and `KEY_TO_FRAME` time the notebook's own text alone.
+`dragging-a-slider-over-the-appearance-preview` (#710) is three moves of a finger on the line height.
 
 Until #642 the counts also held the runner's check of derived values, which works each one out again on every frame
 and the app that ships never runs. That check made #595, which made the note list's look and rows derived values, look

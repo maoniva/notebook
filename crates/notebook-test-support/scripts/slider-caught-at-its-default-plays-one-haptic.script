@@ -1,0 +1,33 @@
+# With a finger a slider asks for the light haptic once as a drag lands on its default, not again while it stays there,
+# and again when the drag comes back to it.
+controls form
+host ios, ios without haptics
+app area 240 by 700
+
+refresh
+expect slider "Amount" at 20 594, 200 by 36
+finger down at 200 612
+finger moves to 170 612
+refresh
+expect slider "Amount" reads "45%"
+expect haptics none
+wait 100 ms
+finger moves to 162 612
+refresh
+expect slider "Amount" reads "40%"
+expect haptics caught at 100 ms
+finger moves to 158 612
+refresh
+expect slider "Amount" reads "40%"
+expect haptics none
+finger moves to 140 612
+refresh
+expect slider "Amount" reads "30%"
+wait 100 ms
+finger moves to 160 612
+refresh
+expect haptics caught at 200 ms
+finger up at 160 612
+refresh
+expect slider "Amount" reads "40%"
+expect haptics none

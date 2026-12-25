@@ -5,7 +5,10 @@ use host_contract::{
 };
 
 use super::ScriptRun;
-use crate::script::scroller_steps::{AskedMove, ScrollerStep, ScrollerTarget};
+use crate::script::scroller_steps::{
+    AskedMove, ScrollerStep, ScrollerTarget, check_host_owns_scrollers, check_scroller_at,
+    live_scroller,
+};
 
 impl ScriptRun {
     pub(super) fn scroll(
@@ -46,7 +49,7 @@ impl ScriptRun {
                 name,
                 offset,
                 extent,
-            } => self.check_scroller_at(name, *offset, *extent),
+            } => check_scroller_at(&self.live_scroller(name)?, *offset, *extent),
             ScrollerStep::ExpectMoves { name, moves } => self.check_scroller_moves(name, moves),
             ScrollerStep::ExpectRegion { name, region } => {
                 let scroller = self.live_scroller(name)?;
@@ -88,11 +91,7 @@ impl ScriptRun {
     }
 
     fn live_scroller(&self, name: &str) -> Result<Scroller, String> {
-        self.host
-            .scrollers()
-            .into_iter()
-            .find(|scroller| scroller.name.0 == name)
-            .ok_or_else(|| format!("no scroller named {name:?} lives on the host"))
+        live_scroller(self.host.scrollers(), name)
     }
 
     fn move_scroller(
@@ -101,31 +100,10 @@ impl ScriptRun {
         to: ScrollerTarget,
         motion: host_contract::ScrollerMotion,
     ) -> Result<EventOutcome, String> {
-        if self.host.state().abilities.scrolling != Scrolling::HostScroller {
-            return Err("only a host that owns its scrollers has one to move".to_owned());
-        }
+        check_host_owns_scrollers(self.host.state().abilities.scrolling)?;
         let scroller = self.live_scroller(name)?;
-        let offset = match to {
-            ScrollerTarget::To(offset) => offset,
-            ScrollerTarget::By(distance) => scroller.scroller_offset + distance,
-        };
+        let offset = to.offset_moved_from(scroller.scroller_offset);
         Ok(self.host.move_scroller(scroller.name, offset, motion))
-    }
-
-    fn check_scroller_at(
-        &self,
-        name: &str,
-        scroller_offset: f64,
-        extent: f64,
-    ) -> Result<(), String> {
-        let scroller = self.live_scroller(name)?;
-        if (scroller.scroller_offset, scroller.extent) == (scroller_offset, extent) {
-            return Ok(());
-        }
-        Err(format!(
-            "expected the scroller {name:?} at {scroller_offset} of {extent}, but it is at {} of {}",
-            scroller.scroller_offset, scroller.extent
-        ))
     }
 
     pub(super) fn check_bounce(&self, expected: i32) -> Result<(), String> {

@@ -3,23 +3,22 @@ use std::rc::Rc;
 use geometry::{Point, Rect};
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, InputChanges, InputOffset,
-    PointerButton, PointerEvent, PointerKind, PointerPhase, TextCommand, TextInputDocument,
-    TextInputRequest,
+    KeyEvent, PointerButton, PointerEvent, PointerKind, PointerPhase, TextCommand,
+    TextInputDocument, TextInputRequest,
 };
 use part_timing::time_part;
 use reactive_values::revision;
 
 use crate::describing::{ControlId, moved_from_place, moved_to_place};
 use crate::keyboard_focus::FocusCause;
-use crate::view_tree::dragging::Dragging;
 use crate::view_tree::kit_app::held_presses::{HeldPress, HeldView, ReleasePress};
 use crate::view_tree::kit_app::routing::cancelled;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
 use crate::view_tree::kit_app::{KitApp, LeafHold};
-use crate::view_tree::leaf::{Leaf, LeafIdentity, is_same_leaf, leaf_identity};
+use crate::view_tree::leaf::{Leaf, LeafIdentity, holds_text_input, is_same_leaf, leaf_identity};
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
-use crate::view_tree::view::PressSends;
+use crate::view_tree::view::{DragStart, PressSends};
 
 #[derive(Clone, Copy)]
 pub(super) struct TextInputTaker {
@@ -48,7 +47,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         if down
             && pointer.button == Some(PointerButton::Secondary)
-            && let Some(action) = self.tree.menu_at(pointer.position)
+            && let Some(action) = self.views_at(pointer.position).menu_at(pointer.position)
         {
             self.requests.send(action);
             return true;
@@ -67,23 +66,24 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         self.end_leaf_hold_for_press(pointer, point, time);
         self.focus.pointer_pressed();
-        if let Some(control) = self.tree.focus_taker_at(point) {
+        if let Some(control) = self.views_at(point).focus_taker_at(point) {
             self.focus.move_to(control, FocusCause::Pointer);
             self.follow_text_input();
         }
-        if self.dragging.is_none()
-            && let Some(drag) = self.tree.drag_at(point)
-        {
-            self.dragging = Some(Dragging::start(drag, pointer.pointer, point, time));
+        let drag = self.begin_drag(pointer, time);
+        if drag == Some(DragStart::OnPress) {
             return true;
         }
         if self.press_leaf_at(pointer, point, time) {
             return true;
         }
-        if pointer.button == Some(PointerButton::Primary) && self.hold_row(pointer, point, time) {
+        if pointer.button == Some(PointerButton::Primary)
+            && !self.overlay_of_views_holds(point)
+            && self.hold_row(pointer, point, time)
+        {
             return true;
         }
-        self.press_view_at(pointer, point) || self.mouse_press_taken_at(pointer)
+        self.press_view_at(pointer, point) || self.mouse_press_taken_at(pointer) || drag.is_some()
     }
 
     fn show_views_of_hovered_row_unless_a_release_press_is_held(
@@ -93,13 +93,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     ) {
         let pressing =
             self.release_press_held_by(pointer.pointer) && pointer.phase != PointerPhase::Up;
-        self.tree.show_views_of_hovered_row(
+        self.show_views_of_hovered_row(
             point.filter(|_| pointer.kind != PointerKind::Finger && !pressing),
         );
     }
 
     fn press_leaf_at(&mut self, pointer: &PointerEvent, point: Point, time: HostTime) -> bool {
-        let Some((leaf, place)) = self.tree.leaf_at(point) else {
+        let Some((leaf, place)) = self.views_at(point).leaf_at(point) else {
             return false;
         };
         self.leaf_hold = Some(LeafHold {
@@ -119,7 +119,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return false;
         }
         let Some((leaf, place)) = self
-            .tree
+            .views_at(pointer.position)
             .leaf_pressed_secondarily_at(pointer.position)
             .filter(|(leaf, _)| leaf.takes_pointer())
         else {
@@ -143,16 +143,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     fn mouse_press_taken_at(&self, pointer: &PointerEvent) -> bool {
         pointer.kind == PointerKind::Mouse
             && self
-                .tree
+                .views_at(pointer.position)
                 .takes_pointer_at_but_for_pointer_leaves(pointer.position)
     }
 
     fn press_view_at(&mut self, pointer: &PointerEvent, point: Point) -> bool {
-        let Some(press) = self.tree.press_at(point, pointer.kind) else {
+        let Some(press) = self.views_at(point).press_at(point, pointer.kind) else {
             return false;
         };
         let (action, haptic, held) = (press.action.clone(), press.haptic, press.held);
-        let (sends, path, enabled) = (press.sends, press.path, press.enabled);
+        let (sends_when, path, enabled) = (press.sends_when, press.path, press.enabled);
         self.let_go_of_held_press();
         self.let_go_of_release_press();
         if !enabled {
@@ -160,7 +160,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return true;
         }
         held.set(true);
-        if sends == PressSends::OnRelease {
+        if sends_when == PressSends::OnRelease {
             self.release_press = Some(ReleasePress {
                 pointer: pointer.pointer,
                 view: Some(HeldView {
@@ -216,6 +216,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.pointer_to_leaf(&hold.leaf, hold.leaf_place, pointer, time)
     }
 
+    pub(super) fn offer_key_to_held_leaf(&mut self, key: &KeyEvent) -> bool {
+        let Some(hold) =
+            (self.leaf_hold.clone()).filter(|hold| hold.leaf.takes_escape_while_held())
+        else {
+            return false;
+        };
+        let mut context = LeafContext::new(&mut self.requests, &hold.leaf, hold.leaf_place);
+        hold.leaf.key(key, &mut context) == EventOutcome::Handled
+    }
+
     fn end_leaf_hold_for_press(&mut self, pointer: &PointerEvent, point: Point, time: HostTime) {
         let Some(hold) = self.leaf_hold.take() else {
             return;
@@ -227,11 +237,31 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn press_reaches_leaf(&self, leaf: &Rc<dyn Leaf<A>>, point: Point) -> bool {
-        (self.dragging.is_some() || self.tree.drag_at(point).is_none())
+        let begins_drag = self.dragging.is_none()
             && self
-                .tree
+                .drag_at(point)
+                .is_some_and(|drag| drag.start == DragStart::OnPress);
+        !begins_drag
+            && self
+                .views_at(point)
                 .leaf_at(point)
                 .is_some_and(|(pressed, _)| is_same_leaf(&pressed, leaf))
+    }
+
+    pub(super) fn let_go_of_presses_on_views_that_go(&mut self, time: HostTime) {
+        self.cancel_hold_of_a_leaf_whose_overlay_closes(time);
+        self.let_go_of_release_press_on_a_view_that_lets_go();
+    }
+
+    fn cancel_hold_of_a_leaf_whose_overlay_closes(&mut self, time: HostTime) {
+        let overlay_closes = self.overlays_mounted.has_overlay_of_views()
+            && (self.leaf_hold.as_ref())
+                .is_some_and(|hold| self.tree.closes_an_overlay_holding(&hold.leaf));
+        if overlay_closes {
+            self.cancel_leaf_hold(time);
+            self.apply_sent_actions();
+            self.stamp();
+        }
     }
 
     pub(super) fn cancel_leaf_hold(&mut self, time: HostTime) {
@@ -265,28 +295,34 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn route_text_command(&mut self, command: TextCommand) -> bool {
         let focused = self.focus.focused();
-        let Some((leaf, place)) = self.tree.focused_leaf(focused) else {
-            return self
+        self.overlays_mounted
+            .open_overlays_of_views_that_may_hold(&self.tree, &self.focus, focused)
+            .into_iter()
+            .rev()
+            .any(|overlay| overlay.text_command_taken(focused, command, &mut self.requests))
+            || self
                 .tree
-                .text_command_taken_inside(focused, command, &mut self.requests);
-        };
-        leaf.text_command(
-            command,
-            &mut LeafContext::new(&mut self.requests, &leaf, place),
-        ) == EventOutcome::Handled
+                .text_command_taken(focused, command, &mut self.requests)
     }
 
     pub(super) fn route_platform_event(&mut self, event: &HostEvent) -> bool {
-        let Some((leaf, place)) = self.tree_leaf_for_text_input() else {
-            return false;
-        };
-        leaf.platform_event(
-            event,
-            &mut LeafContext::new(&mut self.requests, &leaf, place),
-        ) == EventOutcome::Handled
+        [
+            self.focused_leaf_of_overlay_of_views(self.focus.focused())
+                .filter(|(leaf, _)| holds_text_input(leaf.as_ref())),
+            self.tree_leaf_for_text_input(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|(leaf, place)| {
+            leaf.platform_event(
+                event,
+                &mut LeafContext::new(&mut self.requests, &leaf, place),
+            ) == EventOutcome::Handled
+        })
     }
 
     pub(super) fn follow_text_input(&mut self) {
+        self.note_focus_way_into_overlays();
         let input_leaf = self.text_input_leaf();
         let content_type = input_leaf
             .as_ref()
@@ -358,8 +394,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.apply_sent_actions();
         if revision() != revision_before {
             self.want_frame();
-            if let Some(state) = self.host_state.state() {
-                self.lay_out(state.area.size, state.area.scale.0);
+            if let Some(area) = self.host_state.area() {
+                self.lay_out(area.size, area.scale.0);
                 self.tell_followers_of_views();
             }
         }
@@ -406,13 +442,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.tree
             .overlay_text_input_leaf()
             .map(|(_, leaf, place)| (leaf, place))
+            .or_else(|| {
+                self.focused_leaf_of_uncovered_overlay_of_views(self.focus.focused())
+                    .filter(|(leaf, _)| holds_text_input(leaf.as_ref()))
+            })
             .or_else(|| self.tree_leaf_for_text_input())
     }
 
     fn tree_leaf_for_text_input(&self) -> Option<(Rc<dyn Leaf<A>>, Point)> {
         self.tree
-            .focused_leaf(self.focus.focused())
-            .filter(|(leaf, _)| leaf.text_input_content_type().is_some())
+            .focused_text_input_leaf(self.focus.focused())
             .or_else(|| self.tree.leaf_holding_own_text_input())
     }
 

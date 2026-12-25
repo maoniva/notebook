@@ -134,14 +134,14 @@ fn actions_menu<A: 'static>(props: OverlayProps<A>) -> View<A> {
 fn written_date_calendar_view<A: 'static>(props: OverlayProps<A>) -> View<A> {
     let open = open_here(props);
     let fallback = derived("note actions calendar fallback", move || {
-        props.look.with(|look| look.now)
+        props.look.with(|look| (look.now, look.time_zone.clone()))
     });
     let shown = derived("note actions calendar shown", move || {
         open.with(|open| match open {
             Some(NoteActionsShows::Calendar(shown)) => Some(shown.as_ref().clone()),
             _ => None,
         })
-        .unwrap_or_else(|| empty_calendar(fallback.get()))
+        .unwrap_or_else(|| fallback.with(|(now, zone)| empty_calendar(*now, zone)))
     });
     calendar(
         shown,
@@ -168,14 +168,14 @@ fn actions_dialog<A: 'static>(props: OverlayProps<A>) -> View<A> {
     )
 }
 
-fn empty_calendar(now: notebook_model::Time) -> CalendarShown {
+fn empty_calendar(now: notebook_model::Time, zone: &notebook_model::TimeZone) -> CalendarShown {
     let dates = crate::note_actions::NoteDates {
         created: now,
         modified: now,
         written: None,
     };
     CalendarShown {
-        content: crate::note_actions::written_date_calendar(dates, now),
+        content: crate::note_actions::written_date_calendar(dates, now, zone),
         from: geometry::Rect::new(
             geometry::Point::new(0.0, 0.0),
             geometry::Size::new(0.0, 0.0),

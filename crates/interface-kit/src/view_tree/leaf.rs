@@ -79,16 +79,29 @@ pub trait Leaf<A>: 'static {
     /// Draws the leaf into `display_list`, in its own coordinates.
     fn draw(&self, context: &DrawContext, display_list: &mut DisplayList);
 
+    /// Takes the size it is laid out at, whenever that changes and before it is next drawn or described, also while
+    /// none of it shows and it is not drawn.
+    fn sized(&self, size: Size) {
+        let _ = size;
+    }
+
     /// Whether the leaf is at rest; the kit asks the host for frames while any leaf is not.
     fn is_still(&self) -> bool {
         true
     }
 
     /// Takes a key that reached it, as the focused view, a parent of it or a leaf that describes nothing inside the
-    /// focused view, and says whether it used it.
+    /// focused view, and says whether it used it. A press of Escape also reaches a leaf that holds the pointer
+    /// and [asks for it](Self::takes_escape_while_held), before the focused view.
     fn key(&self, key: &KeyEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         let _ = (key, context);
         EventOutcome::Ignored
+    }
+
+    /// Whether the leaf, holding the pointer, is offered a press of Escape before the focused view, wherever the focus
+    /// is, as a drag that Escape takes back is.
+    fn takes_escape_while_held(&self) -> bool {
+        false
     }
 
     /// Takes a scroll whose point lies in its rectangle, in its own coordinates, and says whether it used it.
@@ -127,16 +140,17 @@ pub trait Leaf<A>: 'static {
 
     /// Takes an event of the platform's editing or its menu bar: the edit menu wanted, the paste control pressed, the
     /// selection drag's start and end, the keyboard caret float's start and end, and a menu bar item chosen. An open
-    /// overlay's first leaf is offered the edit menu and the paste control; every kind that no overlay settled is
-    /// offered to the leaf outside the overlays that the kit lends the host's text input, or would while no overlay
-    /// holds it.
+    /// overlay's leaf, when the overlay is one leaf, is offered the edit menu and the paste control; every kind that no
+    /// overlay settled is offered to the focused leaf of an open overlay of views that holds a text input document,
+    /// then to the leaf outside the overlays that the kit lends the host's text input, or would while no overlay holds
+    /// it.
     fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         let _ = (event, context);
         EventOutcome::Ignored
     }
 
-    /// Whether, as an open overlay's, it settles every input event, so that what it does not take goes back to the
-    /// host and reaches nothing under it, as a dialog does.
+    /// Whether, as the one leaf of an open overlay, it settles every input event, so that what it does not take goes
+    /// back to the host and reaches nothing under it, as a dialog does.
     fn is_modal(&self) -> bool {
         false
     }
@@ -145,6 +159,14 @@ pub trait Leaf<A>: 'static {
     /// it takes no focus and its view gives no hit kind, as a view that runs its own selection does. Its node then
     /// takes the pointer.
     fn takes_pointer(&self) -> bool {
+        false
+    }
+
+    /// Whether the finger it holds, moved as `finger` says in its own coordinates, is its own from then on, as one that
+    /// drags a slider sideways is: the kit then keeps it from the scroll views and the panes that would scroll or pan
+    /// by it. It is asked before each move and the lift are offered to them.
+    fn keeps_finger_from_scrolling(&self, finger: &PointerEvent) -> bool {
+        let _ = finger;
         false
     }
 
@@ -227,10 +249,10 @@ pub trait Leaf<A>: 'static {
         let _ = (id, result, context);
     }
 
-    /// Takes the host's reply to a service it put, with an id of its own, on the requests it drained as a leaf of the
-    /// tree, and says whether it used it; a reply it ignores goes on to the app's `other_events`. The kit keeps
-    /// which leaf drained each service, at its place when it drained it, until the reply comes or that leaf is gone; a
-    /// later leaf that drains the same id takes its reply.
+    /// Takes the host's reply to a service it put, with an id of its own, on the requests it drained, as a leaf of
+    /// the tree or of an overlay, and says whether it used it; a reply it ignores goes on to the app's
+    /// `other_events`. The kit keeps which leaf drained each service, at its place when it drained it, until the reply
+    /// comes or that leaf is gone; a later leaf that drains the same id takes its reply.
     fn reply_to_drained(
         &self,
         id: RequestId,
@@ -248,8 +270,8 @@ pub trait Leaf<A>: 'static {
 
     /// Whether it follows the views: the kit tells it what they describe and where the keyboard's focus is, and takes
     /// its focus requests, after each event, but for those that leave it untold ([`ViewsSeen`]), and before each frame.
-    /// The kit tells the followers only while the tree holds a leaf that follows the views, since telling them
-    /// describes the tree, and never tells an overlay's leaf.
+    /// The kit tells the followers only while the tree or an open overlay holds a leaf that follows the views,
+    /// since telling them describes the tree.
     fn follows_views(&self) -> bool {
         false
     }
@@ -264,12 +286,12 @@ pub trait Leaf<A>: 'static {
     /// event and before each frame: once before telling the leaves that follow the views of them and once after, or
     /// only once when the event leaves them untold ([`ViewsSeen`]) and no request moves the focus, and once more after
     /// an event's actions are applied. The kit moves the focus, follows the text input to it and tells those leaves the
-    /// new focus. `None` asks nothing. Requests from several leaves are applied in tree order, so the last usable one
-    /// wins. A `MoveTo` whose control no view describes yet is kept and applied once a view describes it, within the
-    /// same event when an action of that event shows it; when it starts to wait the kit asks for a frame, and it ends
-    /// when a newer request replaces it or when the first frame drawn after the one it was taken in still shows no such
-    /// view, or, for a request made while actions are applied in an event that does not lay the tree out again, the
-    /// frame after the one that first tries it.
+    /// new focus. `None` asks nothing. Requests from several leaves are applied in tree order, an open overlay's
+    /// after the tree's, so the last usable one wins. A `MoveTo` whose control no view describes yet is kept and
+    /// applied once a view describes it, within the same event when an action of that event shows it; when it starts to
+    /// wait the kit asks for a frame, and it ends when a newer request replaces it or when the first frame drawn after
+    /// the one it was taken in still shows no such view, or, for a request made while actions are applied in an event
+    /// that does not lay the tree out again, the frame after the one that first tries it.
     fn take_focus_request(&self) -> Option<FocusRequest> {
         None
     }
@@ -290,8 +312,26 @@ pub fn with_kit_fonts<R>(work: impl FnOnce(&mut Fonts) -> R) -> R {
     KIT_FONTS.with(|fonts| work(fonts.borrow_mut().get_or_insert_with(Fonts::bundled)))
 }
 
-fn lay_out_line(text: &str, style: ParagraphStyle) -> ParagraphLayout {
+/// One line of `text` in `style`, laid out with no limit on its width, so it never wraps.
+pub fn lay_out_line(text: &str, style: ParagraphStyle) -> ParagraphLayout {
     with_kit_fonts(|fonts| fonts.lay_out_paragraph(Paragraph::plain(text, style), u16::MAX))
+}
+
+/// The room a line takes: its width rounded up to a whole pixel, and its height.
+pub fn line_size(layout: &ParagraphLayout) -> Size {
+    Size::new(
+        layout.width().ceil(),
+        pixels_from_whole_u32(layout.height()),
+    )
+}
+
+/// Draws a line at the leaf's top left corner, its glyphs and its highlight in `ink`.
+pub fn draw_line(layout: &ParagraphLayout, ink: Colour, display_list: &mut DisplayList) {
+    let colours = TextColours {
+        ink,
+        highlight: ink,
+    };
+    layout.draw(Point::new(0.0, 0.0), colours, display_list);
 }
 
 /// How a text view's words look.
@@ -335,61 +375,61 @@ impl TextLeaf {
 
 impl<A> Leaf<A> for TextLeaf {
     fn measure(&self) -> Size {
-        self.laid_out.with(|layout| {
-            Size::new(
-                layout.width().ceil(),
-                pixels_from_whole_u32(layout.height()),
-            )
-        })
+        self.laid_out.with(line_size)
     }
 
     fn draw(&self, _: &DrawContext, display_list: &mut DisplayList) {
-        let colours = TextColours {
-            ink: self.ink,
-            highlight: self.ink,
-        };
         self.laid_out
-            .with(|layout| layout.draw(Point::new(0.0, 0.0), colours, display_list));
+            .with(|layout| draw_line(layout, self.ink, display_list));
     }
 }
 
 /// A line of words cut to the width its view is given, ending in an ellipsis where it is cut.
 pub struct CutTextLeaf {
     shown: Derived<String>,
-    look: TextLook,
+    look: Derived<TextLook>,
 }
 
 impl CutTextLeaf {
-    pub fn new(look: TextLook, shown: impl Property<String>) -> Self {
+    pub fn new(look: impl Property<TextLook>, shown: impl Property<String>) -> Self {
         Self {
             shown: derived_for_kit("cut text", move || shown.read_with(Clone::clone)),
-            look,
+            look: derived_for_kit("cut text look", move || look.read_with(|look| *look)),
         }
     }
 }
 
 impl<A> Leaf<A> for CutTextLeaf {
     fn measure(&self) -> Size {
-        Size::new(0.0, f32::from(self.look.paragraph.line_height))
+        Size::new(
+            0.0,
+            self.look.with(|look| f32::from(look.paragraph.line_height)),
+        )
     }
 
     fn draw(&self, context: &DrawContext, display_list: &mut DisplayList) {
         let width = u16::try_from(geometry::whole_pixels_at_most(context.size().width).max(0))
             .unwrap_or(u16::MAX);
+        let look = self.look.get();
         let laid_out = self.shown.with(|text| {
             with_kit_fonts(|fonts| {
-                crate::one_line::cut_to_width(fonts, text, self.look.paragraph, width)
+                crate::one_line::cut_to_width(fonts, text, look.paragraph, width)
             })
         });
         laid_out.draw(
             Point::new(0.0, 0.0),
             TextColours {
-                ink: self.look.ink,
-                highlight: self.look.ink,
+                ink: look.ink,
+                highlight: look.ink,
             },
             display_list,
         );
     }
+}
+
+/// Whether `leaf` holds a text input document for the kit to lend the host while the leaf has the focus.
+pub fn holds_text_input<A: 'static>(leaf: &dyn Leaf<A>) -> bool {
+    leaf.text_input_content_type().is_some()
 }
 
 pub fn is_same_leaf<A>(leaf: &Rc<dyn Leaf<A>>, other: &Rc<dyn Leaf<A>>) -> bool {

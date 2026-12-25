@@ -8,7 +8,9 @@ use notebook_editor::{
     ListDragScene, ListDragging, MovedBlock,
 };
 use notebook_model::{BlockId, Indent, Kind, NoteBlock};
-use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, NotebookView};
+use notebook_view::{
+    LaidOutBlock, LaidOutRun, NoteEntry, NoteSpacing, NoteViewMargins, NotebookView,
+};
 
 use crate::list_drag_place::{bullets, id, list_items};
 
@@ -28,6 +30,7 @@ fn view_of(blocks: &[NoteBlock]) -> NotebookView {
             bottom_margin: 0,
             separator_height: 1,
             room_above_short_note_percent: 0,
+            spacing: NoteSpacing::WIDEST,
         },
         600,
     );

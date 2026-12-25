@@ -10,6 +10,12 @@ pub trait Property<T>: 'static {
     /// Reads the property's value with `read`.
     fn read_with<R>(&self, read: impl FnOnce(&T) -> R) -> R;
 
+    /// Reads with `read` the value the property comes to rest at, if it is an animated value.
+    fn read_at_rest_with<R>(&self, read: impl FnOnce(&T) -> R) -> Option<R> {
+        let _ = read;
+        None
+    }
+
     /// The animated value it reads, if it is one, which the view that reads it keeps, so that the kit asks for frames
     /// while it moves.
     fn animated_value(&self) -> Option<Animated> {
@@ -47,6 +53,12 @@ impl Property<Self> for String {
     }
 }
 
+impl<T: 'static> Property<Self> for Vec<T> {
+    fn read_with<R>(&self, read: impl FnOnce(&Self) -> R) -> R {
+        read(self)
+    }
+}
+
 impl Property<Self> for bool {
     fn read_with<R>(&self, read: impl FnOnce(&Self) -> R) -> R {
         read(self)
@@ -60,6 +72,18 @@ impl Property<Self> for geometry::Point {
 }
 
 impl Property<Self> for crate::Theme {
+    fn read_with<R>(&self, read: impl FnOnce(&Self) -> R) -> R {
+        read(self)
+    }
+}
+
+impl Property<Self> for crate::view_tree::TextLook {
+    fn read_with<R>(&self, read: impl FnOnce(&Self) -> R) -> R {
+        read(self)
+    }
+}
+
+impl Property<Self> for crate::FormWordsKind {
     fn read_with<R>(&self, read: impl FnOnce(&Self) -> R) -> R {
         read(self)
     }

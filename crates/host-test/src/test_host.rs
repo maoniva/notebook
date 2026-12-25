@@ -8,7 +8,7 @@ use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PointerEvent,
     RequestId, ScrollEvent, Scroller, Scrolling, ServiceRequest, ServiceResult, TextCommand,
-    TextInputRequest, ThreadWaker, WindowPlace,
+    TextInputRequest, ThreadWaker, WindowPlace, can_be_typed,
 };
 
 use host_shared::offer_thread_working_time_to_time_limit;
@@ -67,7 +67,7 @@ pub struct TestHost<A: App> {
     key_store_requests: Vec<(RequestId, ServiceRequest)>,
     window_size: WindowSizing,
     state_before_full_screen: Option<HostState>,
-    menu_bar: Vec<host_contract::MenuBarMenu>,
+    menu_bar: host_contract::MenuBar,
     fingers_passed_on: Option<bool>,
     fingers_at: Point,
 }
@@ -86,7 +86,7 @@ impl<A: App> TestHost<A> {
         let mut host = Self {
             app,
             time: HostTime(Duration::ZERO),
-            state,
+            state: state.clone(),
             requests: Vec::new(),
             frame_wanted: false,
             wake_at: None,
@@ -107,7 +107,7 @@ impl<A: App> TestHost<A> {
             key_store_requests: Vec::new(),
             window_size: WindowSizing::default(),
             state_before_full_screen: None,
-            menu_bar: Vec::new(),
+            menu_bar: host_contract::MenuBar::default(),
             fingers_passed_on: None,
             fingers_at: Point::new(0.0, 0.0),
         };
@@ -131,8 +131,8 @@ impl<A: App> TestHost<A> {
     }
 
     /// The state last sent to the app.
-    pub const fn state(&self) -> HostState {
-        self.state
+    pub const fn state(&self) -> &HostState {
+        &self.state
     }
 
     /// Moves the clock on by `duration`, delivering a [`HostEventKind::Wake`] at each time the app asked for on the
@@ -164,7 +164,11 @@ impl<A: App> TestHost<A> {
     /// Sends a new state, as when the window is resized or an ability changes.
     pub fn set_state(&mut self, state: HostState) -> EventOutcome {
         self.state = state;
-        self.deliver(HostEventKind::StateChanged(state))
+        self.deliver_state()
+    }
+
+    fn deliver_state(&mut self) -> EventOutcome {
+        self.deliver(HostEventKind::StateChanged(self.state.clone()))
     }
 
     /// The least size of the window's inside the app last asked for, or `None` before it asked for one.
@@ -214,14 +218,16 @@ impl<A: App> TestHost<A> {
     /// Sends a key going down or up, or drops a release whose press was never sent and gives `None`.
     ///
     /// A pressed key the app ignores, with text, is typed through the text input document over the selection when
-    /// text input is started, as on a real host, and dropped otherwise.
-    pub fn send_key(&mut self, key: KeyEvent) -> Option<EventOutcome> {
+    /// text input is started, as on a real host, and dropped otherwise. As on a real host too, text that cannot be
+    /// typed, such as a control character, is left out of the event.
+    pub fn send_key(&mut self, mut key: KeyEvent) -> Option<EventOutcome> {
         let pressed = key.state == KeyState::Pressed;
         if pressed {
             self.pressed_keys.insert(key.key.clone());
         } else if !self.pressed_keys.remove(&key.key) {
             return None;
         }
+        key.text = key.text.filter(|text| can_be_typed(text));
         let typed_text = key.text.clone().filter(|_| pressed);
         let outcome = self.deliver(HostEventKind::Key(key));
         if let Some(text) = typed_text
@@ -361,7 +367,7 @@ impl<A: App> TestHost<A> {
             self.state.area.size,
             self.state.area.scale
         );
-        self.slots_laid = SlotsLaid::of(&frame, self.state);
+        self.slots_laid = SlotsLaid::of(&frame, &self.state);
         self.last_frame.insert(frame)
     }
 
@@ -406,7 +412,7 @@ impl<A: App> TestHost<A> {
                 self.state.area.size = size;
                 self.app.handle_event(HostEvent {
                     time: self.time,
-                    kind: HostEventKind::StateChanged(self.state),
+                    kind: HostEventKind::StateChanged(self.state.clone()),
                 });
                 continue;
             }
@@ -465,11 +471,11 @@ impl<A: App> TestHost<A> {
                 !self.changing_document,
                 "the app reported a change made through the text input document back with Changed({changes:?})"
             ),
-            HostRequest::PointerShape(_) => {}
+            HostRequest::PointerShape(_) | HostRequest::SetAppearance(_) => {}
             HostRequest::SetWindowChromeOpacity(opacity) => check_window_chrome_opacity(*opacity),
             HostRequest::SetMinimumWindowSize(size) => self.keep_least_window_size(*size),
             HostRequest::GrowWindow { left, right, .. } => self.grow_window(*left, *right),
-            HostRequest::SetMenuBar(menus) => self.menu_bar.clone_from(menus),
+            HostRequest::SetMenuBar(menu_bar) => self.menu_bar.clone_from(menu_bar),
             HostRequest::ShowEditMenu => self.show_edit_menu(),
         }
     }

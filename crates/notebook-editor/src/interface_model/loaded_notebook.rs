@@ -1,5 +1,6 @@
 use notebook_editing::{LoadedRun, Patch};
-use notebook_model::{BlockId, ListNumbering, NoteId, Selection};
+use notebook_model::{BlockId, ListNumbering, NoteId, TextSelection};
+use notebook_settings::Settings;
 
 use super::ReadFirst;
 use crate::caret_movement::CaretBlock;
@@ -20,6 +21,10 @@ pub trait LoadedNotebook {
     fn step_to_redo(&self) -> StepPatch<'_>;
     /// The reads already made for the action being applied.
     fn reads_made(&self) -> &[ReadFirst];
+    /// The settings the open library holds, once it holds them.
+    fn settings(&self) -> Option<&Settings>;
+    /// The words of the note date shown above `note`, or `None` when none shows.
+    fn note_date_words(&self, note: NoteId) -> Option<String>;
     /// An id for a block the action makes.
     fn new_block_id(&mut self) -> BlockId;
     /// An id for a note the action makes.
@@ -46,5 +51,5 @@ pub enum StepPatch<'a> {
     Ready(&'a Patch),
     /// The step is the deletion of a note, which changes no block: Undo brings the note back and Redo deletes it
     /// again, with this selection afterwards.
-    NoteDeletion(Selection),
+    NoteDeletion(TextSelection),
 }

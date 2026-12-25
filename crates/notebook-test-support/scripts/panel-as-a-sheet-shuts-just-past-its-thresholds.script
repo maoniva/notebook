@@ -1,0 +1,47 @@
+# A sheet 550 tall let go still 183 pixels down stays open, and 184 down closes, a third of its height being 183 and a
+# third. Let go at 580 pixels a second, 29 pixels in 50 ms, it stays open, and at 620, 31 pixels in 50 ms, it closes.
+controls panel
+host ios
+app area 390 by 600
+
+covered insets 50 0 34 0
+refresh
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+finger down at 100 76
+finger moves to 100 259
+wait 200 ms
+finger up at 100 259
+refresh
+expect no actions applied
+expect dialog "Panel" at 0 233, 390 by 550
+wait 2000 ms
+refresh
+finger down at 100 76
+wait 50 ms
+finger up at 100 105
+refresh
+expect no actions applied
+expect dialog "Panel" at 0 79, 390 by 550
+wait 2000 ms
+refresh
+finger down at 100 76
+wait 50 ms
+finger up at 100 107
+refresh
+expect actions applied "app: Panel(Close)"
+wait 2000 ms
+refresh
+
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+finger down at 100 76
+finger moves to 100 260
+wait 200 ms
+finger up at 100 260
+refresh
+expect actions applied "app: Panel(Close)"

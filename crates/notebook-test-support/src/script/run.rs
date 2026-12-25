@@ -7,7 +7,7 @@ use host_contract::{
 };
 use notebook_editor::ActionRow;
 use notebook_store::Save;
-use stored_images::{DrawnImage, StoredImages};
+use stored_images::StoredImages;
 
 use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
@@ -15,6 +15,7 @@ use crate::script::controls_run::set_value_checks;
 use crate::script::drawn_fills::check_no_fill_drawn;
 use crate::script::drawn_frames::DrawnFrames;
 use crate::script::drawn_in_steps::check_drawn_in;
+use crate::script::frame_checks::{compare_with_stored_image, no_frame_to_compare};
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::key_steps::press_key;
 use crate::script::library_names::LibraryNames;
@@ -23,15 +24,17 @@ use crate::script::scene::{HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
 use crate::script::scripted_sync::ScriptedSync;
 use crate::script::steps::{Expectation, InputStep, POINTER_SHAPES, Step};
+use crate::script::text_input_checks::ScriptTextInputRequests;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
 pub use instruction_counting::CountingStart;
-use instruction_counting::counted_step;
+pub(in crate::script) use instruction_counting::counted_step;
 use launching::{AppSettings, LaunchedSync, launched_app};
 pub use launching::{DeviceSync, RunPlace};
 pub use sync_checks::DeviceStart;
-use sync_checks::prepared_library;
+use sync_checks::made_library;
 
+mod appearance_checks;
 mod block_checks;
 mod clipboard_checks;
 mod control_checks;
@@ -42,6 +45,7 @@ mod frame_record_checks;
 mod input_method_checks;
 mod instruction_counting;
 mod launching;
+mod library_file;
 mod list_drag_checks;
 mod loading_checks;
 mod menu_bar_checks;
@@ -50,6 +54,7 @@ pub(in crate::script) mod repeating;
 mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
+mod setting_checks;
 mod sidebar_checks;
 mod sync_checks;
 mod taking;
@@ -77,14 +82,15 @@ pub struct ScriptRun {
     storage: RecordedStorage,
     haptics: ScriptHaptics,
     clipboard: ScriptClipboard,
-    text_input_requests: Vec<String>,
+    text_input_requests: ScriptTextInputRequests,
     window_growths: Vec<(f32, f32)>,
     window_chrome_opacities: Vec<f32>,
     fingers_at: Option<Point>,
     sync: Option<DeviceSync>,
     scripted_sync: Option<ScriptedSync>,
-    menu_bar: Vec<host_contract::MenuBarMenu>,
+    menu_bar: host_contract::MenuBar,
     menu_bar_asked_for: bool,
+    appearance_asked: Option<host_contract::AppearanceAsked>,
     counting_instructions: bool,
     frame_drawn_unnoted: bool,
 }
@@ -126,11 +132,9 @@ impl ScriptRun {
             .map_err(|error| failure(format!("the library's folder cannot be made: {error}")))?;
         let path = library_folder.path().join("library.sqlite");
         let names = LibraryNames::of(&save);
-        let made_once = scene.library_made_once_for_the_run();
-        let mut sync =
-            prepared_library(save, made_once.as_deref(), &path, device).map_err(failure)?;
+        let mut sync = made_library(scene, save, &path, host, device)?;
         let storage = RecordedStorage::default();
-        let app_settings = AppSettings::of(scene);
+        let app_settings = AppSettings::beside(&path, scene).map_err(failure)?;
         let mut scripted_sync = None;
         let launched_sync = LaunchedSync::chosen(
             sync.as_mut(),
@@ -160,13 +164,14 @@ impl ScriptRun {
             storage,
             haptics: ScriptHaptics::default(),
             clipboard: ScriptClipboard::default(),
-            text_input_requests: Vec::new(),
+            text_input_requests: ScriptTextInputRequests::default(),
             window_growths: Vec::new(),
             window_chrome_opacities: Vec::new(),
             fingers_at: None,
             sync,
             scripted_sync,
-            menu_bar: Vec::new(),
+            menu_bar: host_contract::MenuBar::default(),
+            appearance_asked: None,
             menu_bar_asked_for: false,
             counting_instructions: scene.counting_start == CountingStart::Launch,
             frame_drawn_unnoted: false,
@@ -199,16 +204,20 @@ impl ScriptRun {
     fn take_requests(&mut self) {
         let requests = self.host.take_requests();
         for request in &requests {
-            if let HostRequest::PointerShape(shape) = request {
-                self.pointer_shape = Some(*shape);
+            match request {
+                HostRequest::PointerShape(shape) => self.pointer_shape = Some(*shape),
+                HostRequest::SetAppearance(appearance) => {
+                    self.appearance_asked = Some(*appearance);
+                }
+                _ => {}
             }
         }
         self.haptics.take_requests(&requests);
         self.clipboard.take_requests(&requests);
-        self.note_text_input_requests(&requests);
+        self.text_input_requests.take_requests(&requests);
         for request in &requests {
-            if let HostRequest::SetMenuBar(menus) = request {
-                self.menu_bar.clone_from(menus);
+            if let HostRequest::SetMenuBar(menu_bar) = request {
+                self.menu_bar.clone_from(menu_bar);
                 self.menu_bar_asked_for = true;
             }
         }
@@ -258,7 +267,9 @@ impl ScriptRun {
             InputStep::MouseLeaveOrCancel(step, at) => self.leave_or_cancel_mouse(step, at),
             InputStep::WindowFocus(focused) => Ok(self.host.set_window_focus(focused)),
             InputStep::Appearance(appearance) => self.host.change_appearance(appearance),
+            InputStep::TimeZone(ref time_zone) => self.host.change_time_zone(time_zone),
             InputStep::LaunchAgain(anchor) => return self.launch_again(anchor),
+            InputStep::SystemFont(step) => return step.take(&self.library_path),
             InputStep::PressKeysFor(row) => self.press_keys_for(row),
             InputStep::PressKey(ref key) => Ok(press_key(self.host.as_mut(), key)),
             InputStep::Type(ref text) => Ok(self.type_text(text)),
@@ -322,6 +333,7 @@ impl ScriptRun {
             Expectation::PaperInPlaceOfBlocks(pixels) => self.check_paper_drawn(*pixels),
             Expectation::ListDrag(expectation) => self.check_list_drag(expectation),
             Expectation::TextSize(expected) => self.check_text_size(*expected),
+            Expectation::NoteDates(expected) => self.check_note_dates(expected),
             Expectation::ListNumbers(expected) => self.check_list_numbers(expected),
             Expectation::FrameLike(name) => self.check_frame_like(name),
             Expectation::SameFrameDrawnAgain => self.check_same_frame_drawn_again(),
@@ -334,6 +346,7 @@ impl ScriptRun {
             Expectation::Selection { anchor, head } => self.check_selection(*anchor, *head),
             Expectation::CaretDrawn(expected) => self.check_caret_drawn(*expected),
             Expectation::OnlyBlocksLoaded(from, to) => self.check_only_blocks_loaded(*from, *to),
+            Expectation::AppearanceAsked(expected) => self.check_appearance_asked(*expected),
             Expectation::NoBlockLoadedTwice => self.check_no_block_loaded_twice(),
             Expectation::PointerShape(expected) => self.check_pointer_shape(*expected),
             Expectation::NoteBlocks { note, blocks } => self.check_note_blocks(*note, blocks),
@@ -343,20 +356,14 @@ impl ScriptRun {
             Expectation::CaretRectAnswered { offset, rect } => {
                 self.check_caret_rect_answered(*offset, *rect)
             }
-            Expectation::SelectionRectsAnswered(expected) => {
-                self.check_selection_rects_answered(expected)
-            }
+            Expectation::SelectionRectsAnswered(rects) => self.check_selection_rects(rects),
             Expectation::FillsDrawn(fill, expected) => self.check_fills_drawn(*fill, expected),
-            Expectation::NoFillDrawn(fill) => check_no_fill_drawn(
-                self.host.last_frame(),
-                self.host.state().preferences.appearance,
-                *fill,
-            ),
-            Expectation::DrawnIn(expected) => check_drawn_in(
-                self.host.last_frame(),
-                self.host.state().preferences.appearance,
-                expected,
-            ),
+            Expectation::NoFillDrawn(fill) => {
+                check_no_fill_drawn(self.host.last_frame(), self.appearance_drawn_in(), *fill)
+            }
+            Expectation::DrawnIn(expected) => {
+                check_drawn_in(self.host.last_frame(), self.appearance_drawn_in(), expected)
+            }
             Expectation::NoteCount(count) => self.check_note_count(*count),
             Expectation::Control(name, rect) => self.check_control(name, *rect),
             Expectation::ControlInk(name, ink) => self.check_control_ink(name, *ink),
@@ -366,8 +373,10 @@ impl ScriptRun {
             Expectation::NotebookHeight(expected) => self.check_notebook_height(*expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
             Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
+            Expectation::NoBlockDrawnAgain => self.check_no_block_drawn_again(),
             Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
             Expectation::ActionsApplied(expected) => self.check_actions_applied(expected),
+            Expectation::Setting(setting) => self.check_setting(setting),
             Expectation::Saving(saving) => self.check_saving(saving),
             Expectation::NoteBlockCount(note, count) => self.check_note_block_count(*note, *count),
             Expectation::Window(window) => self.check_window(window),
@@ -423,9 +432,7 @@ impl ScriptRun {
 
     fn check_frame_like(&mut self, name: &str) -> Result<(), String> {
         if !self.host.has_drawn_frame() {
-            return Err(format!(
-                "expected a frame like {name}, but no frame has been drawn"
-            ));
+            return Err(no_frame_to_compare(name));
         }
         if self.host.skip_stored_image(name) {
             return Ok(());
@@ -434,21 +441,18 @@ impl ScriptRun {
             .host
             .last_frame_image()
             .map_err(|why| format!("expected a frame like {name}, but {why}"))?
-            .ok_or_else(|| format!("expected a frame like {name}, but no frame has been drawn"))?;
+            .ok_or_else(|| no_frame_to_compare(name))?;
         self.compare_with_stored_image(name, image)
     }
 }
 
 impl ScriptRun {
     fn compare_with_stored_image(&self, name: &str, image: Image) -> Result<(), String> {
-        let png = image.into_png();
-        self.stored_images.compare(
-            DrawnImage {
-                name,
-                png: &png,
-                drawn_on: self.host.frames_drawn_on(),
-            },
-            &mut std::io::stderr(),
+        compare_with_stored_image(
+            &self.stored_images,
+            name,
+            image,
+            self.host.frames_drawn_on(),
         )
     }
 
@@ -485,7 +489,7 @@ fn scene_library_content(scene: &Scene) -> Result<Save, Failure> {
     Ok(match &scene.library {
         SceneLibrary::Generated(recipe) => recipe.content(),
         SceneLibrary::Written(notes) => written_library(notes)?,
-        SceneLibrary::Empty => Save::default(),
+        SceneLibrary::Empty | SceneLibrary::SavedFile(_) => Save::default(),
         SceneLibrary::Controls(_) => {
             return Err(Failure {
                 line: scene.first_step_line,

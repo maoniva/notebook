@@ -3,7 +3,7 @@ use std::time::Duration;
 use geometry::{Insets, Scale, Size};
 use host_contract::{
     AppArea, Appearance, EditMenu, Haptics, HostAbilities, HostState, KeyConventions, PointerKind,
-    Preferences, Scrolling,
+    Preferences, Scrolling, TimeZoneOffsets,
 };
 
 /// What the iOS host reports for a view whose inside is `size`, at a scale of 1, with nothing covered and no
@@ -13,7 +13,7 @@ use host_contract::{
 /// it plays haptics, as the iOS column of the host contract says, though the iOS host itself reports that it plays
 /// none so far (`docs/not-yet.md`).
 #[must_use]
-pub const fn ios_state(size: Size) -> HostState {
+pub fn ios_state(size: Size) -> HostState {
     HostState {
         area: AppArea {
             size,
@@ -35,6 +35,7 @@ pub const fn ios_state(size: Size) -> HostState {
             covered_top: host_contract::CoveredTop::TextOnly,
             secrets: host_contract::Secrets::Shared,
             window_growth: host_contract::WindowGrowth::Never,
+            settings_platform: "ios",
         },
         preferences: Preferences {
             appearance: Appearance::Light,
@@ -42,6 +43,7 @@ pub const fn ios_state(size: Size) -> HostState {
             caret_blink_interval: Some(Duration::from_millis(500)),
             reduce_motion: false,
             body_text_size: 17,
+            time_zone: TimeZoneOffsets::utc(),
         },
     }
 }

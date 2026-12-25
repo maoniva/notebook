@@ -1,5 +1,6 @@
 use sync_protocol::{
-    ErrorReply, FetchRequest, FetchResult, Generation, PullRequest, PushResult, ServerFailure,
+    ErrorReply, FetchRequest, FetchResult, Generation, PullRequest, PushResult, RecordKind,
+    RecordName, RecordSave, ServerFailure,
 };
 
 use crate::contract::run::{
@@ -404,5 +405,26 @@ scenario!(
                 cursor(3, 0)
             )
         );
+    }
+);
+
+scenario!(
+    "46: a record of the kind `settings`, under the name of a library's settings, is saved, updated and pulled back.",
+    fn scenario_46_a_record_of_the_kind_settings_is_saved_updated_and_pulled_back(run, 46) {
+        let name = RecordName::parse("settings.00000000-0000-0000-0000-000000000000")
+            .unwrap_or_else(|| panic!("no name for the settings"));
+        let kind = RecordKind::parse("settings").unwrap_or_else(|| panic!("no kind"));
+        let settings = |payload: &str, expected| RecordSave {
+            kind: kind.clone(),
+            ..record(&name, payload, expected)
+        };
+        let saved = run.save(settings("font", None));
+        run.save(settings("font and weight", Some(saved)));
+        let page = run.page(FIRST_CURSOR);
+        assert_eq!(
+            shown(&page.records),
+            pairs(&[("settings.00000000-0000-0000-0000-000000000000", "font and weight")])
+        );
+        assert_eq!(page.records[0].kind, kind);
     }
 );

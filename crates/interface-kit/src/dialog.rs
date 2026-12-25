@@ -15,6 +15,7 @@ mod keys;
 mod placing;
 
 pub use dialog_view::{DialogAnswer, DialogEvents, dialog, dialog_checking};
+pub use drawing::draw_panel_surface;
 
 /// What a dialog holds between its message and its buttons.
 #[derive(Clone, Debug, PartialEq, Eq)]

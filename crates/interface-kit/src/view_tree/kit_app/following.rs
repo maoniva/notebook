@@ -3,6 +3,7 @@ use host_contract::{
 };
 
 use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::kit_app::routing::ends_press;
 use crate::view_tree::kit_app::routing::leave_of;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::view::OnPointer;
@@ -39,9 +40,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let Some((pressed, on_pointer)) = self.following.pressed.clone()
             && pressed == pointer.pointer
         {
-            let lifted =
-                pointer.phase == PointerPhase::Up && pointer.button == Some(PointerButton::Primary);
-            if lifted || pointer.phase == PointerPhase::Cancel {
+            if ends_press(pointer) {
                 self.following.pressed = None;
             }
             self.requests.send(on_pointer(*pointer, time));
@@ -51,7 +50,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if pointer.phase != PointerPhase::Down || pointer.button != Some(PointerButton::Primary) {
             return false;
         }
-        let Some(on_pointer) = self.tree.follower_at(pointer.position) else {
+        let Some(on_pointer) = self
+            .views_at(pointer.position)
+            .follower_at(pointer.position)
+        else {
             return false;
         };
         self.focus.pointer_pressed();
@@ -67,7 +69,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         let mut over = Vec::new();
         if moving {
-            self.tree.followers_under(pointer.position, &mut over);
+            self.views_at(pointer.position)
+                .followers_under(pointer.position, &mut over);
         }
         let leave = leave_of(pointer);
         for (path, on_pointer) in &self.following.over {

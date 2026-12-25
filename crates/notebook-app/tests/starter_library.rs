@@ -48,6 +48,7 @@ fn with_no_library_in_place_the_starter_library_is_copied_into_the_data_folder_a
         data_folder: Some(&data_folder),
         starter_library: Some(&starter),
         emoji_font: None,
+        system_font_files: None,
     });
 
     assert_eq!(texts, ["Starter note", "Its second line"]);
@@ -68,6 +69,7 @@ fn a_library_already_in_place_is_opened_and_the_starter_library_is_not_copied() 
         data_folder: Some(&data_folder),
         starter_library: Some(&starter),
         emoji_font: None,
+        system_font_files: None,
     };
 
     let opened = open_program(vec![OsString::from("/opt/notebook-ios")], places);
@@ -89,6 +91,7 @@ fn with_no_starter_library_a_new_library_opens_with_a_first_note() {
         data_folder: Some(&data_folder),
         starter_library: Some(&no_starter),
         emoji_font: None,
+        system_font_files: None,
     });
 
     assert_eq!(texts, [""]);
@@ -108,6 +111,7 @@ fn a_named_library_file_is_opened_and_the_starter_library_is_not_copied() {
             data_folder: Some(&data_folder),
             starter_library: Some(&starter),
             emoji_font: None,
+            system_font_files: None,
         },
     );
 

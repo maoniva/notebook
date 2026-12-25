@@ -2,8 +2,9 @@ use host_contract::Frame;
 use notebook_app::NotebookApp;
 
 use crate::script::drawn_blocks::DrawnBlockTexts;
+use crate::script::expectations::ExpectedNoteDate;
 use crate::script::steps::{Expectation, ReadStep, Step};
-use crate::script::words::Values;
+use crate::script::words::{Values, point};
 
 /// The last two frames a script saw drawn, as much of them as `expect no drift` compares.
 #[derive(Default)]
@@ -103,6 +104,24 @@ fn read_list_numbers(values: &mut Values) -> Result<Step, String> {
     Ok(Step::Expect(Expectation::ListNumbers(list_numbers)))
 }
 
+fn read_note_dates(values: &mut Values) -> Result<Step, String> {
+    let mut note_dates = vec![read_note_date(values)?];
+    while !values.rest_is_empty() {
+        values.exactly(",")?;
+        note_dates.push(read_note_date(values)?);
+    }
+    Ok(Step::Expect(Expectation::NoteDates(note_dates)))
+}
+
+fn read_note_date(values: &mut Values) -> Result<ExpectedNoteDate, String> {
+    let words = values.word("a note date's words, in quotes")?.text.clone();
+    values.exactly("at")?;
+    Ok(ExpectedNoteDate {
+        words,
+        at: point(values)?,
+    })
+}
+
 fn read_device_pixels(values: &mut Values) -> Result<Step, String> {
     values.exactly("at")?;
     let x = values.number("an x in device pixels")?;
@@ -136,6 +155,10 @@ pub const DRAWN_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Expect(Expectation::BlocksDrawn))
     }),
     ("expect list numbers", read_list_numbers),
+    ("expect drawn note dates", read_note_dates),
+    ("expect no drawn note dates", |_| {
+        Ok(Step::Expect(Expectation::NoteDates(Vec::new())))
+    }),
     ("expect drawing again gives the same frame", |_| {
         Ok(Step::Expect(Expectation::SameFrameDrawnAgain))
     }),

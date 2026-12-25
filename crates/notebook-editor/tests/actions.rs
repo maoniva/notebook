@@ -100,6 +100,7 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("order notes by edited", &[]),
     ("show recently deleted", &[]),
     ("show notes", &[]),
+    ("appearance", &["Control+,"]),
 ];
 
 #[test]
@@ -188,6 +189,7 @@ const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
     ("order notes by edited", &[]),
     ("show recently deleted", &[]),
     ("show notes", &[]),
+    ("appearance", &["Command+,"]),
 ];
 
 #[test]

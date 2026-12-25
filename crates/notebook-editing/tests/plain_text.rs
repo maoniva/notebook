@@ -1,7 +1,7 @@
 use notebook_editing::{
     LoadedRun, Refusal, fragment_from_plain_text, lift_fragment_with_plain_text,
 };
-use notebook_model::{Indent, Kind, ListNumbering, Selection};
+use notebook_model::{Indent, Kind, ListNumbering, TextSelection};
 
 use crate::support::{BODY, at, blocks, whole_run, written};
 
@@ -66,10 +66,10 @@ fn nul_characters_are_dropped_and_text_of_nothing_else_pastes_nothing() {
 
 fn plain_text(
     run: LoadedRun<'_>,
-    selection: Selection,
+    selection: TextSelection,
     numbering_before_run: ListNumbering,
 ) -> Result<String, Refusal> {
-    lift_fragment_with_plain_text(run, selection, numbering_before_run)
+    lift_fragment_with_plain_text(run, selection, &[], numbering_before_run)
         .map(|(_, plain_text)| plain_text)
 }
 
@@ -79,7 +79,7 @@ fn a_selection_s_plain_text_is_a_line_for_each_block_with_its_indent_and_head() 
         written((1, 1, 0x40), Kind::LargeHeading, "Plan"),
         written((1, 2, 0x80), Kind::Checkbox { checked: true }, "é").indented(1),
     ]);
-    let selection = Selection {
+    let selection = TextSelection {
         anchor: at(1, "Plan", 0),
         head: at(2, "é", 2),
     };
@@ -102,7 +102,7 @@ fn numbered_items_go_on_from_the_numbering_before_the_run_whichever_end_the_sele
     let (above, loaded) = list.split_at(1);
     let mut numbering_before_run = ListNumbering::default();
     numbering_before_run.number(above[0].note, &above[0].block);
-    let selection = Selection {
+    let selection = TextSelection {
         anchor: at(5, "Leave", 5),
         head: at(3, "Dress", 0),
     };

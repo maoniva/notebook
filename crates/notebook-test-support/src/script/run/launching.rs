@@ -16,7 +16,10 @@ use notebook_store::{Save, ViewportAnchorToSave};
 
 use crate::generated_library::write_library_file;
 use crate::script::recorded_storage::RecordedStorage;
-use crate::script::scene::{BlocksLaidOutInAFrame, DefaultTextSize, SidebarsAtFirstLaunch};
+use crate::script::scene::system_font_stand_in::{place_stand_in, stand_in_files};
+use crate::script::scene::{
+    BlocksLaidOutInAFrame, DefaultTextSize, SidebarsAtFirstLaunch, SystemFont,
+};
 use crate::script::scene::{HostKind, Scene};
 use crate::script::scripted_sync::ScriptedSync;
 use crate::script::steps::SavedAnchor;
@@ -36,18 +39,23 @@ pub(super) struct AppSettings {
     pub default_text_size: DefaultTextSize,
     pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
     pub sidebars_at_first_launch: SidebarsAtFirstLaunch,
+    pub system_font: SystemFont,
     pub launches_before: u64,
 }
 
 impl AppSettings {
-    pub(super) const fn of(scene: &Scene) -> Self {
-        Self {
+    pub(super) fn beside(library_path: &Path, scene: &Scene) -> Result<Self, String> {
+        if scene.system_font == SystemFont::StandIn {
+            place_stand_in(library_path)?;
+        }
+        Ok(Self {
             launched_at: scene.launched_at,
             default_text_size: scene.default_text_size,
             blocks_laid_out_in_a_frame: scene.blocks_laid_out_in_a_frame,
             sidebars_at_first_launch: scene.sidebars_at_first_launch,
+            system_font: scene.system_font,
             launches_before: 0,
-        }
+        })
     }
 }
 
@@ -111,6 +119,10 @@ pub(super) fn launched_app(
         sizing: EmojiFontSizing::TextSize,
     })
     .with_actions_applied_kept();
+    let app = match settings.system_font {
+        SystemFont::StandIn => app.with_system_font_files(&stand_in_files(library_path)),
+        SystemFont::None => app,
+    };
     let app = match engine_end {
         Some(end) => app
             .with_sync_engine(end)
@@ -150,10 +162,7 @@ impl super::ScriptRun {
         anchor: Option<SavedAnchor>,
     ) -> Result<(), String> {
         if let Some(anchor) = anchor {
-            let notebook = self
-                .names
-                .notebook()
-                .ok_or("the library has no notebook to save a viewport anchor for")?;
+            let notebook = self.names.notebook_to_save_an_anchor_for()?;
             let save = Save {
                 viewport_anchor: Some(ViewportAnchorToSave {
                     notebook,

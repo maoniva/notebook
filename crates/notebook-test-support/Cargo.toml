@@ -55,6 +55,12 @@ test = false
 doctest = false
 
 [[bin]]
+name = "measure-layout-settings"
+path = "src/bin/measure_layout_settings.rs"
+test = false
+doctest = false
+
+[[bin]]
 name = "measure-notebook-switching"
 path = "src/bin/measure_notebook_switching.rs"
 test = false
@@ -117,6 +123,7 @@ drawing = { path = "../drawing" }
 drawing-skia = { path = "../drawing-skia" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
+host-shared = { path = "../host-shared" }
 host-test = { path = "../host-test" }
 host-test-apps = { path = "../host-test-apps" }
 interface-kit = { path = "../interface-kit" }
@@ -126,6 +133,7 @@ notebook-editor = { path = "../notebook-editor" }
 notebook-library = { path = "../notebook-library" }
 notebook-drawing = { path = "../notebook-drawing" }
 notebook-model = { path = "../notebook-model" }
+notebook-settings = { path = "../notebook-settings" }
 notebook-store = { path = "../notebook-store" }
 notebook-store-sqlite = { path = "../notebook-store-sqlite" }
 notebook-sync = { path = "../notebook-sync" }

@@ -9,8 +9,11 @@ use crate::actions::NamedAction;
 use crate::kinds::kind_edit;
 
 impl InterfaceModel {
-    pub(super) const fn drag_selection(&mut self, selection: Selection) -> bool {
+    pub(super) fn drag_selection(&mut self, selection: Selection) -> bool {
         self.set_selection(selection);
+        if selection.holds_a_note_date_alone() {
+            self.toolbar = ToolbarShowing::Hidden;
+        }
         true
     }
 
@@ -29,7 +32,7 @@ impl InterfaceModel {
         self.typing_format = None;
         if button == PointerButton::Secondary {
             self.toolbar = ToolbarShowing::Shown;
-        } else if selection.is_caret() {
+        } else if selection.text().is_caret() {
             self.toolbar = ToolbarShowing::Hidden;
         }
         applying.change(ContentChange::EndUndoStep);
@@ -39,7 +42,7 @@ impl InterfaceModel {
 
     pub(super) fn release_press(&mut self) -> bool {
         let holds_characters = self
-            .selection()
+            .text_selection()
             .is_some_and(|selection| !selection.is_caret());
         if holds_characters {
             self.toolbar = ToolbarShowing::Shown;
@@ -87,13 +90,13 @@ impl InterfaceModel {
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
         applying.change(ContentChange::EndUndoStep);
-        let (Some(edit), Some(selection)) = (edit, self.selection()) else {
+        let (Some(edit), Some(selection)) = (edit, self.text_selection()) else {
             return Ok(false);
         };
         let Some(after) = applying.edit_reading_notes(&edit, selection, StepJoining::Alone)? else {
             return Ok(false);
         };
-        self.set_selection(after);
+        self.set_selection_after_edit(after, applying);
         applying.ask(Ask::TellTextInput(TextInputChange::TextAndSelection));
         Ok(true)
     }

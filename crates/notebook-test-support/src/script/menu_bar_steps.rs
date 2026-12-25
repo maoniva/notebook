@@ -11,6 +11,8 @@ pub enum MenuBarStep {
     Choose(String),
     /// A menu of the menu bar the app last asked for, with its items and separators in order.
     ExpectMenu(MenuBarMenu),
+    /// The items the app last asked for in the application menu, in order.
+    ExpectApplicationMenu(Vec<MenuBarItem>),
     /// Whether each item that reads a label can be chosen now, with what the clipboard holds.
     ExpectItems {
         /// What the items read.
@@ -28,6 +30,11 @@ pub const MENU_BAR_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::MenuBar(MenuBarStep::Choose(quoted(values)?)))
     }),
     ("expect menu bar menu", read_expect_menu),
+    ("expect menu bar application menu", |values| {
+        values.exactly("holds")?;
+        let items = separated_by_commas(values, read_item)?;
+        Ok(Step::MenuBar(MenuBarStep::ExpectApplicationMenu(items)))
+    }),
     ("expect menu bar items enabled", |values| {
         read_expect_items(values, true)
     }),
@@ -74,18 +81,22 @@ fn read_entry(values: &mut Values) -> Result<MenuBarEntry, String> {
         values.exactly("separator")?;
         return Ok(MenuBarEntry::Separator);
     }
+    Ok(MenuBarEntry::Item(read_item(values)?))
+}
+
+fn read_item(values: &mut Values) -> Result<MenuBarItem, String> {
     let label = quoted(values)?;
     values.exactly("key")?;
     let key = read_key(values)?;
     values.exactly("for")?;
     let action = quoted(values)?;
     let enabled = read_enabled(values)?;
-    Ok(MenuBarEntry::Item(MenuBarItem {
+    Ok(MenuBarItem {
         label,
         key,
         action,
         enabled,
-    }))
+    })
 }
 
 fn read_key(values: &mut Values) -> Result<Option<MenuBarKey>, String> {
@@ -141,10 +152,20 @@ pub fn menu_words(menu: &MenuBarMenu) -> String {
     format!("\"{}\" holds {}", menu.title, entries.join(", "))
 }
 
+/// The items of the application menu as a script writes them, after `expect menu bar application menu holds`.
+pub fn items_words(items: &[MenuBarItem]) -> String {
+    let items: Vec<String> = items.iter().map(item_words).collect();
+    items.join(", ")
+}
+
 fn entry_words(entry: &MenuBarEntry) -> String {
-    let MenuBarEntry::Item(item) = entry else {
-        return "separator".to_owned();
-    };
+    match entry {
+        MenuBarEntry::Item(item) => item_words(item),
+        MenuBarEntry::Separator => "separator".to_owned(),
+    }
+}
+
+fn item_words(item: &MenuBarItem) -> String {
     let key = item.key.map_or_else(
         || "none".to_owned(),
         |key| {

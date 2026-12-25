@@ -3,9 +3,10 @@ use std::time::Duration;
 use geometry::Point;
 use host_contract::{HostTime, InputOffset, InputSelection, PointerEvent, PointerPhase};
 
+use crate::second_press::{CLICK_DISTANCE, PressAt};
+
 use super::{
-    CLICK_DISTANCE, Press, SelectingBy, TextField, TextFieldResponse, changed_by_the_field,
-    editing, taken,
+    Press, SelectingBy, TextField, TextFieldResponse, changed_by_the_field, editing, taken,
 };
 
 impl TextField {
@@ -59,21 +60,16 @@ impl TextField {
         (time, double_click_interval): (HostTime, Duration),
         shift: bool,
     ) -> TextFieldResponse {
-        let follows = self.last_press.filter(|last| {
-            time.0.saturating_sub(last.time.0) <= double_click_interval
-                && (point.x - last.point.x).abs() <= CLICK_DISTANCE
-                && (point.y - last.point.y).abs() <= CLICK_DISTANCE
-        });
+        let at = PressAt { time, point };
+        let follows = self
+            .last_press
+            .filter(|last| at.follows(last.at, double_click_interval, CLICK_DISTANCE));
         let selecting_by = match follows.map(|last| last.selecting_by) {
             None => SelectingBy::Character,
             Some(SelectingBy::Character) => SelectingBy::Word,
             Some(SelectingBy::Word | SelectingBy::Everything) => SelectingBy::Everything,
         };
-        self.last_press = Some(Press {
-            time,
-            point,
-            selecting_by,
-        });
+        self.last_press = Some(Press { at, selecting_by });
         self.composing = None;
         let offset = self.offset_at_x(point.x);
         self.selection = match selecting_by {

@@ -1,0 +1,28 @@
+# Linux names no font of its own, so a library whose font another device set to System is laid out and drawn in Inter,
+# at the weight chosen. The settings pane shows System chosen and says nothing more of it, and Left and Right go from it
+# to the fonts on either side.
+note
+  body "Milk"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting font "system"
+setting font_weight 300
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+expect group "Font" holds segment "Inter", segment "System" on, segment "EB Garamond"
+expect segment "Light" in group "Weight" is on
+expect drawn in 220 200 200 by 100 fill paper 0 0 1000 by 600, text ink 229.49 272.23 30.85 by 12.77 "Inter Regular" opsz 14 wght 300 size 17 baseline 285 and no others
+
+press key tab
+press key tab
+expect focus on group "Font"
+press key right
+refresh
+expect library setting font "eb_garamond"
+press key left
+refresh
+expect library setting font "system"

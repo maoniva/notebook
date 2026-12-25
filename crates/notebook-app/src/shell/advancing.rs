@@ -8,6 +8,7 @@ const PLACE_NOTE_LIST: &str = "place_note_list";
 
 impl NotebookShell {
     pub(super) fn advance_to(&mut self, time: HostTime) {
+        self.follow_settings_changed_since_the_last_frame();
         self.advance_sidebars(time);
         self.advance_chrome(time);
         self.ask_for_window_chrome_opacity();
@@ -18,7 +19,7 @@ impl NotebookShell {
         self.keep_scrolling_while_selecting();
         self.place_notebook_view_scrolling();
         part_timing::time_step(PLACE_NOTE_LIST, || self.advance_note_list(time));
-        let state = self.started_state();
+        let state = &self.started_state();
         if self.keep_frame_while_far_place_is_brought_in(state) {
             return;
         }

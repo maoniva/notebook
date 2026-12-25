@@ -1,0 +1,50 @@
+# Typing goes into the focused text field inside an overlay of several views, wherever it lies in the panel, through its
+# text input document, as an input method's composition does: the page shows its text. Its own keys reach it too, such as
+# Select All, Return and Escape, which its user finishes with.
+controls overlay
+host linux desktop
+app area 400 by 300
+
+refresh
+click button "Open With Field"
+refresh
+click text field "Word"
+expect field selection 0 to 0
+type "figs"
+refresh
+expect text field "Word" reads "figs"
+expect text "Typed figs" is plain
+input method composes "にほ"
+expect composing range 4 to 10
+input method commits "日本"
+expect no composing range
+expect text "Typed figs日本" is plain
+
+press key control "a"
+expect field selection 0 to 10
+type "dates"
+refresh
+expect text field "Word" reads "dates"
+expect text "Typed dates" is plain
+
+press key right
+expect field selection 5 to 5
+platform sends select all
+expect handled
+expect field selection 0 to 5
+
+press key return
+expect handled
+expect text "Submitted dates" is plain
+press key escape
+expect handled
+expect text "Cancelled" is plain
+expect focus on text field "Word"
+
+click button "Close"
+refresh
+wait 300 ms
+refresh
+expect no text field "Word"
+type "x"
+expect text "Cancelled" is plain

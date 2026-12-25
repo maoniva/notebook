@@ -138,15 +138,22 @@ line. Every other text position keeps to the character after.
 _Avoid_: Side, gravity, bias
 
 **Selection**:
-A stretch of a notebook's text between two text positions, the selection anchor and the selection head. It can
-cross blocks and notes but never notebooks, and a notebook has exactly one at a time.
+A stretch of a notebook between two selection ends, the selection anchor and the selection head. It can cross blocks
+and notes but never notebooks, and a notebook has exactly one at a time. It holds the text between its ends, and each
+note date that lies between them. An edit and the platform see its text alone, so a selection of a note date alone
+holds no text and is not a caret.
+
+**Selection end**:
+One of a selection's two ends: a text position, or the start of a note's note date, which lies after every text
+position of the note before and before every text position of its own note. A caret is always a text position.
+_Avoid_: Endpoint, selection position
 
 **Selection anchor**:
-The text position where a selection began.
+The selection end where a selection began.
 _Avoid_: Anchor on its own
 
 **Selection head**:
-The text position at the end of a selection that moves. It can come before the selection anchor.
+The selection end that moves. It can come before the selection anchor.
 _Avoid_: Focus; head on its own
 
 **Caret**:
@@ -200,12 +207,13 @@ _Avoid_: Command, shortcut
 
 **Interface model**:
 What the app holds about what the person is doing that is not content: the selection, the typing format, composing
-text, whether the toolbar shows, a list item being dragged, the text size, whether the window has the keyboard's
-focus, whether the notebook view has it, which sidebars are open and whether they lie beside the notebook view or
-on a phone's strip with it, whether the info sidebar's dates read as relative or in full, whether typing or Escape
-hid the chrome, a scroll rested it and which sidebars show in full, the current notebook, the note order, whether
-the note list shows the notebook's notes or Recently Deleted, and the search text. It changes only when an action is
-applied.
+text, whether the toolbar shows, a list item being dragged, a drag of the selection by the platform, whether the
+keyboard is floating the caret, whether the window has the keyboard's focus, whether the notebook view has it, which
+sidebars are open and whether they lie beside the notebook view or on a phone's strip with it, whether the info
+sidebar's dates read as relative or in full, whether typing or Escape hid the chrome, a scroll rested it and which
+sidebars show in full, the current notebook, the note order, whether the note list shows the notebook's notes or
+Recently Deleted, the search text, whether the settings pane is open, and the text in its field for a custom format of
+the note date. It changes only when an action is applied.
 _Avoid_: UI model, view model, session
 _Not in code_: ui model, view model
 
@@ -218,8 +226,8 @@ _Avoid_: Scroll (as a name for this), scroll view, canvas, document
 
 **Note view**:
 A note as laid out in a notebook view: its blocks, with a top margin above them and a bottom margin below. A note
-shorter than the viewport gets margins large enough for it to be seen alone. Neither margin is ever less than the
-minimum the theme sets.
+shorter than the viewport gets margins large enough for it to be seen alone. At the widest note spacing, the default,
+neither margin is less than the minimum the theme sets; a lower one takes both down towards one line.
 _Avoid_: Note page, slot
 _Not in code_: note page
 
@@ -243,7 +251,7 @@ _Avoid_: Note gap, margin scale
 
 **Note date**:
 The written or the modified date of a note, drawn above its first block when a person asks for it. It is not part of
-the note's text: it can be selected and copied, and no edit changes it.
+the note's text: it can be selected, alone or in a selection that runs over it, and copied, and no edit changes it.
 _Avoid_: Note date header, date header, date line
 _Not in code_: date header
 
@@ -253,15 +261,17 @@ _Avoid_: Window, screen, visible area
 _Not in code_: visible area
 
 **Note height**:
-The height of a note's blocks as laid out, without its margins.
+The height of a note's blocks as laid out, and of its note date and the space below it when one shows, without its
+margins.
 
 **Estimated note height**:
-A note height worked out from the note's block count and text bytes, used until the note is laid out.
+A note height worked out from the note's block count and text bytes, and from its note date when one shows, used
+until the note is laid out.
 _Avoid_: Guess
 
 **Notebook height**:
 The height of a whole notebook view: every note view and note separator, any blank paper kept above the first
-note, and any room kept below the last note for an on-screen keyboard.
+note, and any room kept below the last note for an on-screen keyboard or the new note control.
 _Avoid_: Spine, height map
 _Not in code_: spine, height map
 
@@ -294,8 +304,9 @@ _Avoid_: Zoom
 
 **Text layout environment**:
 Everything outside a notebook's content that changes where lines break and how tall blocks are: the width given to
-text, the text size and the fonts. The same content in the same text layout environment always lays out the same
-way.
+text, the text size, the fonts, the weight, the line height, the space below body blocks and between list items,
+the first line indent, and whether a note date shows, its size and the space below it. The same content in the same
+text layout environment always lays out the same way.
 _Avoid_: Layout key, layout context, metrics
 _Not in code_: layout key
 
@@ -334,8 +345,8 @@ _Avoid_: Traffic lights, title bar, window controls
 
 **New note control**:
 The control at the end of a notebook view that makes a new note. Under a mouse it shows inside the last note's
-bottom margin; with a finger it appears only when the person pulls past the end. It adds nothing to the notebook
-height.
+bottom margin; with a finger it appears only when the person pulls past the end. It adds to the notebook height only
+where a low note spacing leaves that margin shorter than the control's place.
 _Avoid_: Plus button, add button
 _Not in code_: plus button, add button
 
@@ -438,6 +449,16 @@ labelled "Mode" on screen.
 _Avoid_: Theme (for this), colour scheme, dark mode
 _Not in code_: colour scheme
 
+**Slider**:
+A control for an amount: a rounded bar that holds its setting's name and value and fills from the leading side to
+the value. A drag or a press sets it, and a double-click or double tap puts it back at its default.
+_Avoid_: Adjuster, range input, stepper (for this)
+
+**Appearance preview**:
+A sample notebook view pinned at the foot of the settings pane with a finger, drawn from fixed text, never from the
+library, so that a person sees each change while the pane covers their notebook.
+_Avoid_: Preview on its own, sample, live preview
+
 **Text width**:
 The widest a block's text is laid out, however wide the app area. It is part of the text layout environment, and on
 screen its setting is labelled "Note width".
@@ -453,8 +474,8 @@ _Avoid_: Password, seed, master key
 _Not in code_: master key
 
 **Record**:
-The encrypted copy of one notebook, note or block that the server stores. The server can read a record's name,
-kind, size, when it changed and which device wrote it, and nothing else.
+The encrypted copy of one notebook, note or block, or of the library's settings, that the server stores. The server can
+read a record's name, kind, size, when it changed and which device wrote it, and nothing else.
 _Avoid_: Document, row, object
 
 **Device**:
@@ -467,8 +488,8 @@ _Avoid_: Sync cycle, tick, pass
 _Not in code_: sync cycle
 
 **Remote change**:
-What another device changed, as it reaches this device's library: whole notebooks, notes and blocks, written between
-saves and never an undo step.
+What another device changed, as it reaches this device's library: whole notebooks, notes and blocks, and the
+library's settings, written between saves and never an undo step.
 _Avoid_: Remote patch, incoming patch, server update
 _Not in code_: remote patch, incoming patch, server update
 

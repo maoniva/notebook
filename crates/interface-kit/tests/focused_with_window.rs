@@ -28,6 +28,7 @@ impl Leaf<Logged> for TextAreaLeaf {
             rect: rect(0.0, 0.0, 200.0, 100.0),
             states: ControlStates::NONE,
             place_in_set: None,
+            steps: None,
             problem: None,
         });
     }

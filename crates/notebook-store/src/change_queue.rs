@@ -1,4 +1,7 @@
-use notebook_model::{Block, BlockId, NoteBlock, NoteId, NotebookId, OrderKey, Time};
+use notebook_model::{
+    Block, BlockId, Id, NoteBlock, NoteId, NotebookId, OrderKey, SettingsHolder, SyncedSettings,
+    Time,
+};
 
 use crate::database::{Database, Row, Value};
 use crate::error::StoreError;
@@ -7,13 +10,14 @@ use crate::rows::{
     BLOCK_COLUMNS, bad_row, block_from_row, bytes, id, id_value, integer, number_value,
     optional_integer, text, time,
 };
+use crate::settings::read_synced_settings;
 
-/// The number the change queue gives each change, raised by every change to a notebook, note or block and never
-/// given twice.
+/// The number the change queue gives each change, raised by every change to a notebook, note or block or to a synced
+/// setting, and never given twice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ChangeNumber(pub i64);
 
-/// A notebook, note or block, named by its id.
+/// What syncs as one: a notebook, note or block, named by its id, or the library's settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ContentId {
     /// A notebook.
@@ -22,29 +26,57 @@ pub enum ContentId {
     Note(NoteId),
     /// A block.
     Block(BlockId),
+    /// The library's settings, of which there is one.
+    LibrarySettings,
 }
 
-/// A notebook, note or block as stored.
+impl ContentId {
+    /// The id, 16 zero bytes for the library's settings, of which every library has one.
+    #[must_use]
+    pub const fn id(self) -> Id {
+        match self {
+            Self::Notebook(notebook) => notebook.id(),
+            Self::Note(note) => note.id(),
+            Self::Block(block) => block.id(),
+            Self::LibrarySettings => Id::from_bytes([0; 16]),
+        }
+    }
+}
+
+/// A notebook as it syncs: its own row, and its synced settings.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SyncedNotebook {
+    /// The notebook.
+    pub notebook: NotebookToPut,
+    /// Its synced values, none for a notebook that holds no value of its own.
+    pub settings: SyncedSettings,
+}
+
+/// A notebook, note or block, or the library's settings, as stored.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Content {
-    /// A notebook.
-    Notebook(NotebookToPut),
+    /// A notebook, with its synced settings.
+    Notebook(SyncedNotebook),
     /// A note, without its blocks.
     Note(NoteToPut),
     /// A block, with the note it is in.
     Block(NoteBlock),
+    /// The library's synced settings.
+    LibrarySettings(SyncedSettings),
 }
 
-/// What the library file holds of one notebook, note or block.
+/// What the library file holds of one notebook, note or block, or of the library's settings.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StoredContent {
-    /// The notebook, note or block, or `None` when the file holds none of that id.
+    /// The notebook, note or block, or `None` when the file holds none of that id; the library's settings, or `None`
+    /// when it holds no synced value.
     pub content: Option<Content>,
     /// Its change number when the change queue holds it, or `None` when every change to it is settled.
     pub change_number: Option<ChangeNumber>,
 }
 
-/// One row of the change queue: a notebook, note or block changed on this device and not yet settled.
+/// One row of the change queue: a notebook, note or block, or the library's settings, changed on this device and not
+/// yet settled.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QueuedChange {
     /// What changed.
@@ -58,13 +90,16 @@ pub struct QueuedChange {
 const NOTEBOOK_KIND: i64 = 0;
 const NOTE_KIND: i64 = 1;
 const BLOCK_KIND: i64 = 2;
+const LIBRARY_SETTINGS_KIND: i64 = 3;
 
 pub fn kind_and_id(content: ContentId) -> (i64, Value) {
-    match content {
-        ContentId::Notebook(notebook) => (NOTEBOOK_KIND, id_value(notebook.id())),
-        ContentId::Note(note) => (NOTE_KIND, id_value(note.id())),
-        ContentId::Block(block) => (BLOCK_KIND, id_value(block.id())),
-    }
+    let kind = match content {
+        ContentId::Notebook(_) => NOTEBOOK_KIND,
+        ContentId::Note(_) => NOTE_KIND,
+        ContentId::Block(_) => BLOCK_KIND,
+        ContentId::LibrarySettings => LIBRARY_SETTINGS_KIND,
+    };
+    (kind, id_value(content.id()))
 }
 
 fn content_id(row: &Row, kind_column: usize) -> Result<ContentId, StoreError> {
@@ -73,6 +108,7 @@ fn content_id(row: &Row, kind_column: usize) -> Result<ContentId, StoreError> {
         NOTEBOOK_KIND => Ok(ContentId::Notebook(NotebookId::new(named))),
         NOTE_KIND => Ok(ContentId::Note(NoteId::new(named))),
         BLOCK_KIND => Ok(ContentId::Block(BlockId::new(named))),
+        LIBRARY_SETTINGS_KIND => Ok(ContentId::LibrarySettings),
         other => Err(bad_row(format!(
             "the change queue holds content kind {other}"
         ))),
@@ -122,7 +158,7 @@ pub fn queue_change(database: &mut impl Database, content: ContentId) -> Result<
     Ok(())
 }
 
-/// The notebook, note or block `content` as stored, with its change number.
+/// What `content` names as stored, with its change number.
 pub fn read_content(
     database: &mut impl Database,
     content: ContentId,
@@ -142,6 +178,10 @@ fn read_stored(
         ContentId::Notebook(notebook) => read_notebook(database, notebook),
         ContentId::Note(note) => read_note(database, note),
         ContentId::Block(block) => read_block(database, block),
+        ContentId::LibrarySettings => {
+            let settings = read_synced_settings(database, SettingsHolder::Library)?;
+            Ok((!settings.entries().is_empty()).then_some(Content::LibrarySettings(settings)))
+        }
     }
 }
 
@@ -153,15 +193,23 @@ fn read_notebook(
         "SELECT name, created FROM notebooks WHERE id = :id",
         &[(":id", id_value(notebook.id()))],
     )?;
-    rows.first()
-        .map(|row| {
-            Ok(Content::Notebook(NotebookToPut {
-                id: notebook,
-                name: text(row, 0)?.to_owned(),
-                created: time(row, 1)?,
-            }))
-        })
-        .transpose()
+    let Some(row) = rows.first() else {
+        return Ok(None);
+    };
+    let notebook = NotebookToPut {
+        id: notebook,
+        name: text(row, 0)?.to_owned(),
+        created: time(row, 1)?,
+    };
+    with_settings(database, notebook).map(|notebook| Some(Content::Notebook(notebook)))
+}
+
+fn with_settings(
+    database: &mut impl Database,
+    notebook: NotebookToPut,
+) -> Result<SyncedNotebook, StoreError> {
+    let settings = read_synced_settings(database, SettingsHolder::Notebook(notebook.id))?;
+    Ok(SyncedNotebook { notebook, settings })
 }
 
 fn read_note(database: &mut impl Database, note: NoteId) -> Result<Option<Content>, StoreError> {
@@ -306,16 +354,17 @@ pub fn block_ids_of_note(
         .collect()
 }
 
-/// Every notebook, by id.
-pub fn read_notebooks(database: &mut impl Database) -> Result<Vec<NotebookToPut>, StoreError> {
+/// Every notebook, by id, each with its synced settings.
+pub fn read_notebooks(database: &mut impl Database) -> Result<Vec<SyncedNotebook>, StoreError> {
     let rows = database.run("SELECT id, name, created FROM notebooks ORDER BY id", &[])?;
     rows.iter()
         .map(|row| {
-            Ok(NotebookToPut {
+            let notebook = NotebookToPut {
                 id: NotebookId::new(id(row, 0)?),
                 name: text(row, 1)?.to_owned(),
                 created: time(row, 2)?,
-            })
+            };
+            with_settings(database, notebook)
         })
         .collect()
 }
@@ -343,8 +392,8 @@ pub fn read_change_queue(
     count: u32,
 ) -> Result<Vec<QueuedChange>, StoreError> {
     let rows = database.run(
-        "SELECT content_kind, id, change_number FROM unsynced_changes WHERE change_number > :after \
-         ORDER BY change_number LIMIT :count",
+        "SELECT content_kind, id, change_number FROM unsynced_changes \
+         WHERE change_number > :after ORDER BY change_number LIMIT :count",
         &[
             (":after", Value::Integer(after.0)),
             (":count", number_value(count)),
@@ -382,7 +431,8 @@ pub fn settle_change(
     Ok(!removed.is_empty())
 }
 
-/// Queues every notebook, then every note, then every block, each with a new change number.
+/// Queues every notebook, then every note, then every block, then the library's settings when it holds a synced value,
+/// each with a new change number.
 pub fn queue_everything(database: &mut impl Database) -> Result<(), StoreError> {
     database.run(
         "INSERT INTO unsynced_changes (content_kind, id, change_number) \
@@ -391,14 +441,17 @@ pub fn queue_everything(database: &mut impl Database) -> Result<(), StoreError> 
              + row_number() OVER (ORDER BY content_kind, content_row) - 1 \
          FROM (SELECT 0 AS content_kind, notebook_row AS content_row, id FROM notebooks \
              UNION ALL SELECT 1, note_row, id FROM notes \
-             UNION ALL SELECT 2, block_row, id FROM blocks) \
+             UNION ALL SELECT 2, block_row, id FROM blocks \
+             UNION ALL SELECT 3, 0, zeroblob(16) \
+                 WHERE EXISTS (SELECT 1 FROM synced_settings WHERE notebook_row IS NULL)) \
          WHERE true \
          ON CONFLICT (content_kind, id) DO UPDATE SET change_number = excluded.change_number",
         &[],
     )?;
     database.run(
         "UPDATE unsynced_change_numbers SET next_change_number = next_change_number \
-         + (SELECT count(*) FROM notebooks) + (SELECT count(*) FROM notes) + (SELECT count(*) FROM blocks)",
+         + (SELECT count(*) FROM notebooks) + (SELECT count(*) FROM notes) + (SELECT count(*) FROM blocks) \
+         + EXISTS (SELECT 1 FROM synced_settings WHERE notebook_row IS NULL)",
         &[],
     )?;
     Ok(())

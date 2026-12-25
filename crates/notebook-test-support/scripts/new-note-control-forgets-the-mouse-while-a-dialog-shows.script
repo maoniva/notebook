@@ -1,0 +1,33 @@
+# A dialog takes the mouse's moves, so the new note control forgets where the mouse was while one, or the settings pane,
+# shows. Reset Appearance lies over the control's place at the window's bottom, and Cancel far above it, so the control
+# stays hidden as the pane closes, and shows once the mouse moves over its place.
+setting text_size 23
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 700 by 736
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+click button "Reset Appearance"
+wait 400 ms
+refresh
+click button "Cancel"
+wait 400 ms
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+wait 400 ms
+refresh
+expect no button "New Note"
+
+move pointer to 350 704
+wait 400 ms
+refresh
+wait 400 ms
+refresh
+expect button "New Note" at 337 691, 26 by 26

@@ -1,0 +1,54 @@
+# The panel has the keyboard's focus as it opens, with no ring around it, so Space and Return press nothing behind it,
+# neither the button that opened it nor the list, and no other key goes past it. Tab goes round its own views alone,
+# text is typed into its field, past which no shortcut goes either, and the focus is back on the button that opened it
+# afterwards.
+controls panel
+host linux desktop
+app area 700 by 600
+
+refresh
+press key shift tab
+refresh
+expect focus on button "Open Panel" drawn
+press key space
+wait 200 ms
+refresh
+expect focus on dialog "Panel" not drawn
+press key space
+expect handled
+press key return
+expect handled
+press key down
+expect handled
+press key "f"
+expect handled
+force frame
+expect no actions applied
+expect focus on dialog "Panel"
+expect text "Pressed Nothing" is plain
+expect list row "Row 1" is plain
+press key tab
+expect focus on button "First"
+press key tab
+expect focus on text field "Word"
+press key control "n"
+expect handled
+type "fig"
+refresh
+expect text field "Word" reads "fig"
+press key tab
+expect focus on button "Last"
+press key space
+refresh
+expect text "Pressed Last" is plain
+press key tab
+expect focus on button "First"
+press key shift tab
+expect focus on button "Last"
+press key escape
+refresh
+expect no dialog "Panel"
+expect focus on button "Open Panel" drawn
+press key space
+refresh
+expect focus on dialog "Panel"

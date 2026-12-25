@@ -1,0 +1,24 @@
+# The panel fades in over 150 ms and out over 200 ms, as a dialog does, with nothing drawn again on the way. It takes
+# keys from the frame it is shown in, and none while it goes.
+controls panel
+host linux desktop
+app area 700 by 600
+
+refresh
+click button "Open Panel"
+refresh
+wait 75 ms
+refresh
+expect nothing drawn again
+expect drawn in 600 300 1 by 1 rounded rect #fffefc80 368 46 320 by 420 radius 14
+wait 100 ms
+refresh
+press key escape
+refresh
+expect no dialog "Panel"
+wait 100 ms
+refresh
+expect nothing drawn again
+expect drawn in 600 300 1 by 1 rounded rect #fffefc80 368 46 320 by 420 radius 14
+press key tab
+expect focus on list "Rows"

@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use notebook_model::{BlockId, NoteId, Selection, TextOffset, TextPosition};
+use notebook_model::{BlockId, NoteId, TextOffset, TextPosition, TextSelection};
 
 use super::applying::Applying;
 use super::read_first::BlockInNote;
@@ -71,7 +71,7 @@ impl InterfaceModel {
             let start = TextPosition::start_of(found.block_id).text_offset;
             start..start
         };
-        self.set_selection(Selection {
+        self.set_text_selection(TextSelection {
             anchor: TextPosition::new(found.block_id, selected.start),
             head: TextPosition::new(found.block_id, selected.end),
         });

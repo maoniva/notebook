@@ -22,6 +22,7 @@
 //! the part `draw_notebook_view_when_due`, and the shell's steps of typing text over a range,
 //! `read_selection_and_find_positions`, `wait_for_storage` and `apply_typed_text` (`docs/architecture.md`, rule 29).
 
+mod appearance_preview;
 mod block_layouts;
 mod caret_placing;
 mod drawn_places;
@@ -41,6 +42,7 @@ mod settings;
 mod shell;
 mod text_units;
 mod theme;
+mod time_zone;
 mod wakes;
 
 pub use drawn_places::{DrawnPlaces, Drift};

@@ -1,6 +1,6 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use host_contract::{
@@ -10,6 +10,8 @@ use host_contract::{
 use host_linux::{FileKeyStore, SurfaceSize, WindowHost};
 
 use host_test_apps::RecordingApp;
+
+use crate::scratch_folder::empty_folder;
 
 const AT_START: HostTime = HostTime(Duration::ZERO);
 const AT_ONE: HostTime = HostTime(Duration::from_millis(1));
@@ -21,16 +23,6 @@ const SURFACE: SurfaceSize = SurfaceSize {
 };
 
 const LIBRARY_ID: &str = "AZOTZ2mV2fxH5ykN8ihf6Q";
-
-fn empty_data_folder(test: &str) -> PathBuf {
-    let folder = Path::new("/var/tmp/notebook-rust/host-linux-key-store")
-        .join(format!("{test}-{}", std::process::id()));
-    if folder.exists() {
-        fs::remove_dir_all(&folder).unwrap();
-    }
-    fs::create_dir_all(&folder).unwrap();
-    folder
-}
 
 fn library_keys() -> SecretStore {
     SecretStore {
@@ -99,7 +91,7 @@ fn mode(path: &Path) -> u32 {
 
 #[test]
 fn a_secret_is_written_once_to_a_file_only_the_user_can_read_read_back_and_deleted() {
-    let data_folder = empty_data_folder("written-read-deleted");
+    let data_folder = empty_folder("key-store", "written-read-deleted");
 
     let results = answered_at_start(
         &data_folder,
@@ -164,7 +156,7 @@ fn a_secret_is_written_once_to_a_file_only_the_user_can_read_read_back_and_delet
 
 #[test]
 fn each_store_is_a_folder_of_its_own_named_by_the_service_s_last_part() {
-    let data_folder = empty_data_folder("folder-per-store");
+    let data_folder = empty_folder("key-store", "folder-per-store");
 
     let results = answered_at_start(
         &data_folder,
@@ -197,7 +189,7 @@ fn each_store_is_a_folder_of_its_own_named_by_the_service_s_last_part() {
 
 #[test]
 fn a_folder_made_readable_by_others_is_made_the_user_s_alone_again_at_a_write() {
-    let data_folder = empty_data_folder("folder-mode-repaired");
+    let data_folder = empty_folder("key-store", "folder-mode-repaired");
     let folder = data_folder.join("test-library-keys");
     fs::create_dir(&folder).unwrap();
     fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
@@ -212,7 +204,7 @@ fn a_folder_made_readable_by_others_is_made_the_user_s_alone_again_at_a_write() 
 
 #[test]
 fn an_account_that_is_not_a_plain_file_name_is_refused_and_nothing_is_written() {
-    let data_folder = empty_data_folder("account-refused");
+    let data_folder = empty_folder("key-store", "account-refused");
 
     let results = answered_at_start(
         &data_folder,
@@ -242,7 +234,7 @@ fn an_account_that_is_not_a_plain_file_name_is_refused_and_nothing_is_written() 
 
 #[test]
 fn the_key_store_check_writes_reads_back_and_deletes_a_throwaway_key_and_shows_each_answer() {
-    let data_folder = empty_data_folder("key-store-check");
+    let data_folder = empty_folder("key-store", "key-store-check");
     let mut key_store = FileKeyStore::in_data_folder(data_folder.clone());
 
     let check = host_shared::check_key_store(&mut key_store, &library_keys());
@@ -270,7 +262,7 @@ fn the_key_store_check_writes_reads_back_and_deletes_a_throwaway_key_and_shows_e
 #[test]
 fn the_desktop_key_store_check_keeps_its_throwaway_key_in_the_test_library_keys_of_the_data_folder()
 {
-    let data_folder = empty_data_folder("desktop-key-store-check");
+    let data_folder = empty_folder("key-store", "desktop-key-store-check");
 
     let check = host_linux::check_key_store(Some(&data_folder), &library_keys());
 

@@ -5,7 +5,7 @@ use host_contract::{
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
-    RowReveal, View,
+    RowReveal, SliderChange, View,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 use std::collections::BTreeMap;
@@ -13,12 +13,21 @@ use std::collections::BTreeMap;
 use crate::animation_page::{AnimationAction, AnimationGoals, AnimationValues, animation_page};
 use crate::bar_page::{BarPageButton, BarPageModel, BarPageValues, bar_page};
 use crate::calendar_page::{CalendarPageValues, FIRST_CHOSEN, calendar_page};
-use crate::dialog_page::{Asking, DialogPageValues, answered, dialog_page};
+use crate::controls_page::ControlsPage;
+use crate::dialog_page::{Asking, DialogPageValues, dialog_page};
 use crate::field_page::{field_page, finish_words_for};
+use crate::form_page::{FormPageModel, FormPageValues, form_page};
 use crate::list_page::{ListPageRow, ListPageRowAction, list_page, list_page_rows};
 use crate::menu_page::{MenuPageValues, OpenMenu, chosen_words, menu_page};
+mod applying_overlay_pages;
+
+use crate::overlay_page::{
+    MenuAndDialogValues, OverlayAction, OverlayPageModel, OverlayPageValues, overlay_page,
+};
+use crate::panel_page::{PanelAction, PanelPageModel, PanelPageValues, panel_page};
 use crate::store_page::store_page;
 use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
+use applying_overlay_pages::apply_to_overlay_pages;
 
 /// Every how many rows of the list page a row has an action that always shows, beside the one that shows under the
 /// mouse.
@@ -33,107 +42,11 @@ pub const LIST_PAGE_WIDTH: f32 = 260.0;
 /// The room the list page's list keeps clear above its first row and below its last.
 pub const LIST_PAGE_ROOM: f32 = 8.0;
 
-/// Which page of controls the test app shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ControlsPage {
-    /// A list labelled "Rows" of [`LIST_PAGE_ROWS`] rows down the app area's left side, [`LIST_PAGE_WIDTH`] wide,
-    /// with the keyboard's focus. Row `n`, from 1, reads "Row n" over "Second line n". A press or Return on a row
-    /// marks it and reveals it, and a finger's swipe to the right past its threshold writes "Swipe pressed" into its
-    /// second line.
-    List,
-    /// A menu button labelled "Fruit" at the app area's top left, [`crate::MENU_BUTTON`], whose menu, labelled
-    /// "Fruit" too, has items with a check mark, a second line, sections, a disabled item, a submenu "Berries" and a
-    /// destructive item. A press on the button, or Down, Return or Space, opens it; a second menu button, "Low Fruit",
-    /// as large and as far left, [`crate::LOW_MENU_BUTTON_ABOVE_BOTTOM`] above the bottom of the app area, opens the
-    /// same items in a menu labelled "Low Fruit"; a secondary press anywhere else opens them at the pointer. A line of
-    /// text says "Nothing Chosen", or "Chose" and the item chosen last.
-    Menu,
-    /// A rounded text field labelled "Name" at [`crate::FIELD_ORIGIN`], [`crate::FIELD_WIDTH`] wide, with the
-    /// placeholder "Untitled" and the keyboard's focus, whose text input document is the app's. A line of text says
-    /// "Nothing Submitted", "Submitted" and the text when Return was last pressed, or "Cancelled" after Escape. It
-    /// cuts, copies and pastes plain text through the host's clipboard.
-    Field,
-    /// A line of text "Fruit: Apples" and two buttons, "Rename…" at [`crate::RENAME_BUTTON`], which asks for a new
-    /// name in a dialog "Rename Fruit" with a text field labelled "Name", and "Throw Away…" at
-    /// [`crate::THROW_AWAY_BUTTON`], which asks "Throw Away Apples?" with a destructive button. An empty name, or
-    /// "Pears" in any case, is refused with a problem, shown once the name was changed or Return pressed.
-    Dialog,
-    /// A button labelled "Choose Day" at the app area's top left, [`crate::CALENDAR_BUTTON`], whose press, Return or
-    /// Space opens a calendar's panel labelled "Day" below it, with 10 November 2026 chosen and 22 November 2026 as
-    /// today, its words in English and its weeks from Sunday. A line beside the button says "Day" and the day set
-    /// last.
-    Calendar,
-    /// The kit's views: two buttons, "First" and "Second", 100 by 28 at 20 20 and 128 20,
-    /// named `first button` and `second button` and described as buttons, which Tab moves the keyboard's focus
-    /// between, and below them the words "Nothing Pressed", or "Pressed" and the
-    /// button pressed last, named `pressed words`.
-    Views,
-    /// The kit's views, with a layer that moves: a button labelled "Move", 100 by 28 at 20 20, named `move button`,
-    /// and a pane 160 by 80 at 20 60, named `pane`, which declares a layer and holds the words "Pane", named
-    /// `pane words`. Each press of the button moves the pane right by [`crate::PANE_MOVE`] through its group's
-    /// offset alone.
-    Layer,
-    /// The kit's animation: buttons 64 by 28 at 20 20, 92 20, 164 20, 236 20 and 308 20, labelled "Ease", "Spring",
-    /// "Coast", "Level" and "Grow" and named `ease button`, `spring button`, `coast button`, `level button` and `grow
-    /// button`. The first three move a box 60 by 40 at 20 70, named `box`, inside a view named `box animation`, to its
-    /// other end, [`crate::BOX_TRAVEL`] right or back, by an eased move of [`crate::EASED_MOVE_MILLIS`] slow at both
-    /// ends, the theme's spring or the theme's coast. A drag moves the box across, and its release springs it to
-    /// whichever end is nearer where a coast from there would rest. A coasting box 60 by 40 at 20 130, named `coasting
-    /// box` inside `coasting box animation`, moves across with a drag and coasts on when let go. A meter 200 by 12 at
-    /// 20 190, named `meter`, fills from its left by its level, from a quarter to three quarters and back over 200 ms
-    /// at each press of "Level". A panel 200 wide at 20 220, named `panel`, holds the words "Panel" and, after a press of
-    /// "Grow", "Grown" below them; a box 60 by 20 below it, named `glider`, glides on the theme's spring to where the
-    /// panel's growing puts it.
-    Animation,
-    /// A store in a scope: a button 100 by 28 at 20 20, named `form button`, labelled "Close Form" while the form
-    /// shows and "Open Form" while it does not, and below it the form, named `form`, which shows at the start. The form
-    /// holds a rounded text field labelled "Name", named `name field`, 240 wide, whose text is the form's draft; the
-    /// words `draft words`, "No Draft" or "Draft" and the draft; a stepper of its own action type, with buttons "Back"
-    /// and "Next", 60 by 28, named `back button` and `next button`, around the words `step words`, "Step 1 of 3" to
-    /// "Step 3 of 3"; and a button "Done", 100 by 28, named `done button`. The draft and the step are the form's store,
-    /// made in its scope, so closing the form drops them. Done, or Return in the field, sends one action up to the
-    /// page, which the words `done words` below the form show, "Nothing Done" or "Done", the name and the step; Escape
-    /// in the field empties the draft.
-    Store,
-    /// The kit's bar of controls: a bar at [`crate::BAR_PAGE_BAR`], named `bar`, holding the buttons "Bold" and
-    /// "Italic", showing "B" and "I", a divider, the worded button "Clear", a segmented control of "Large Heading",
-    /// "Small Heading" and "Body", showing "T1", "T2" and "Aa", "Undo", showing "U", and "Add", showing a plus, or the
-    /// word "Added" while "Undo" is enabled, named
-    /// `bold button`, `italic button`, `large heading segment` and so on, each sending its press when let go over it;
-    /// "Bold" is shown on after an odd number of its presses, "Undo" is disabled until an odd number of presses of
-    /// "Add", and a segment, "Large Heading" at the start, is chosen by its press. Below the bar the words "Nothing
-    /// Pressed", or "Pressed" and the button pressed last, named `pressed words`, and at 20 104 a button "Fade", 100 by
-    /// 28, named `fade button`, which fades the bar after an odd number of its presses. Beside it at
-    /// 128 104 "Show Paste" puts a divider and the worded button "Paste" before the second bar's "Select All", or takes
-    /// them away, and at 236 104 "Dark" shows both bars in the dark theme, or the light. At
-    /// [`crate::BAR_PAGE_NARROW_BAR`] a second bar, [`crate::BAR_PAGE_NARROW_BAR_WIDTH`] wide, scrolls its buttons
-    /// "Underline", "Strikethrough", "Select All" and "Cut", named
-    /// `underline button` and so on, sideways, in the scroller `narrow bar` on a host with
-    /// scrollers.
-    Bar,
-}
-
-impl ControlsPage {
-    /// The page a script names, such as `list`.
-    #[must_use]
-    pub fn named(name: &str) -> Option<Self> {
-        match name {
-            "list" => Some(Self::List),
-            "menu" => Some(Self::Menu),
-            "field" => Some(Self::Field),
-            "dialog" => Some(Self::Dialog),
-            "calendar" => Some(Self::Calendar),
-            "views" => Some(Self::Views),
-            "layer" => Some(Self::Layer),
-            "animation" => Some(Self::Animation),
-            "store" => Some(Self::Store),
-            "bar" => Some(Self::Bar),
-            _ => None,
-        }
-    }
-}
-
-/// What the pages made of views do: the page of views, the layer page, the field page, the list page and the animation page.
+/// What the pages of controls do.
+///
+/// Each page is made of views: the page of views, the layer page, the field page, the list page, the animation page,
+/// the store page, the menu page, the dialog page, the calendar page, the bar page, the form page,
+/// the overlay page and the panel page.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ControlsAction {
     /// A button of the page of views was pressed.
@@ -156,6 +69,20 @@ pub enum ControlsAction {
     Animation(AnimationAction),
     /// The store page's form opens, or closes, dropping its store.
     ToggleForm,
+    /// The form page's text field "Name" holds this text after an edit.
+    NameEdited(String),
+    /// The form page's text field "Pattern" holds this text after an edit.
+    PatternEdited(String),
+    /// A button of the form page stores this pattern.
+    PatternPut(&'static str),
+    /// The form page's row "Nickname" shows, or hides.
+    ToggleNickname,
+    /// The form page's choice "Size" chose its segment of this index.
+    SizeChosen(usize),
+    /// The form page's slider "Amount" asks for this change.
+    AmountSet(SliderChange),
+    /// The form page's menu row "Colour" chose its value of this index.
+    ColourChosen(usize),
     /// A menu of the menu page opens.
     MenuOpened(OpenMenu),
     /// An item of the menu page's menu was chosen.
@@ -175,6 +102,10 @@ pub enum ControlsAction {
     DaySet(CalendarDay),
     /// The calendar page's calendar was cancelled.
     CalendarClosed,
+    /// Something on the overlay page.
+    Overlay(OverlayAction),
+    /// Something on the panel page.
+    Panel(PanelAction),
     /// The app area is this tall.
     AreaSized(f32),
     /// The store page's form was done with this name and step, as its store sent up.
@@ -207,6 +138,9 @@ struct ControlsModel {
     day: CalendarDay,
     calendar_open: Option<bool>,
     bar: BarPageModel,
+    overlay: OverlayPageModel,
+    panel: PanelPageModel,
+    form: FormPageModel,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -226,6 +160,9 @@ struct ControlsValues {
     dialog: DialogPageValues,
     calendar: CalendarPageValues,
     bar: BarPageValues,
+    overlay: OverlayPageValues,
+    panel: PanelPageValues,
+    form: FormPageValues,
 }
 
 fn pane_offset(model: &ControlsModel) -> f32 {
@@ -262,7 +199,21 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
             open: Reactive::new("calendar open", model.calendar_open),
         },
         bar: BarPageValues::new(model.bar),
+        overlay: OverlayPageValues::new(&model.overlay),
+        panel: PanelPageValues::new(model.panel),
+        form: FormPageValues::new(&model.form),
     }
+}
+
+fn stamp_menu(model: &ControlsModel, values: MenuPageValues) {
+    values.open.set(model.open_menu);
+    values.chosen.set(chosen_words(model.chosen));
+    values.area_height.set(model.area_height);
+}
+
+fn stamp_dialog(model: &ControlsModel, values: DialogPageValues) {
+    values.name.set(model.fruit_name.clone());
+    values.asking.set(model.asking);
 }
 
 fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
@@ -280,20 +231,24 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
             values.form_open.set(model.form_open);
             values.form_done_words.set(model.form_done_words.clone());
         }
-        ControlsPage::Menu => {
-            values.menu.open.set(model.open_menu);
-            values.menu.chosen.set(chosen_words(model.chosen));
-            values.menu.area_height.set(model.area_height);
-        }
-        ControlsPage::Dialog => {
-            values.dialog.name.set(model.fruit_name.clone());
-            values.dialog.asking.set(model.asking);
-        }
+        ControlsPage::Menu => stamp_menu(model, values.menu),
+        ControlsPage::Dialog => stamp_dialog(model, values.dialog),
         ControlsPage::Calendar => {
             values.calendar.day.set(model.day);
             values.calendar.open.set(model.calendar_open);
         }
         ControlsPage::Bar => values.bar.stamp(model.bar),
+        ControlsPage::Overlay => {
+            values.overlay.stamp(&model.overlay);
+            stamp_menu(model, values.menu);
+            stamp_dialog(model, values.dialog);
+            values.marked_row.set(model.marked_row);
+        }
+        ControlsPage::Panel => {
+            values.panel.stamp(model.panel);
+            values.marked_row.set(model.marked_row);
+        }
+        ControlsPage::Form => values.form.stamp(&model.form),
     }
 }
 
@@ -328,37 +283,17 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
         }
         ControlsAction::Animation(action) => model.animation = model.animation.apply(action),
         ControlsAction::ToggleForm => model.form_open = !model.form_open,
+        ControlsAction::NameEdited(name) => model.form.name = name,
+        ControlsAction::PatternEdited(typed) => model.form.edit_pattern(typed),
+        ControlsAction::PatternPut(pattern) => model.form.put_pattern(pattern),
+        ControlsAction::ToggleNickname => model.form.nickname_shown = !model.form.nickname_shown,
+        ControlsAction::SizeChosen(index) => model.form.size_chosen = index,
+        ControlsAction::AmountSet(change) => model.form.amount = change.value,
+        ControlsAction::ColourChosen(index) => model.form.colour_chosen = index,
         ControlsAction::FormDone { name, step } => {
             model.form_done_words = format!("Done {name} at step {step}");
         }
         action => return apply_to_overlay_pages(model, action),
-    }
-    model
-}
-
-fn apply_to_overlay_pages(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
-    match action {
-        ControlsAction::MenuOpened(open) => model.open_menu = Some(open),
-        ControlsAction::MenuChose(chosen) => model.chosen = Some(chosen),
-        ControlsAction::MenuClosed => model.open_menu = None,
-        ControlsAction::DialogAsked(asking) if model.fruit_name.is_some() => {
-            model.asking = Some(asking);
-        }
-        ControlsAction::DialogAnswered(asking, answer) => {
-            let (name, closes) = answered(model.fruit_name.take(), asking, &answer);
-            model.fruit_name = name;
-            if closes {
-                model.asking = None;
-            }
-        }
-        ControlsAction::CalendarOpened { by_key } => model.calendar_open = Some(by_key),
-        ControlsAction::DaySet(day) => {
-            model.day = day;
-            model.calendar_open = None;
-        }
-        ControlsAction::CalendarClosed => model.calendar_open = None,
-        ControlsAction::AreaSized(height) => model.area_height = height,
-        _ => {}
     }
     model
 }
@@ -390,6 +325,17 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
         ControlsPage::Dialog => dialog_page(values.dialog),
         ControlsPage::Calendar => calendar_page(values.calendar),
         ControlsPage::Bar => bar_page(values.bar),
+        ControlsPage::Overlay => overlay_page(
+            values.overlay,
+            MenuAndDialogValues {
+                menu: values.menu,
+                dialog: values.dialog,
+            },
+            values.rows,
+            values.marked_row,
+        ),
+        ControlsPage::Panel => panel_page(values.panel, values.rows, values.marked_row),
+        ControlsPage::Form => form_page(values.form),
     }
 }
 
@@ -430,6 +376,9 @@ impl ControlsApp {
                     day: FIRST_CHOSEN,
                     calendar_open: None,
                     bar: BarPageModel::default(),
+                    overlay: OverlayPageModel::default(),
+                    panel: PanelPageModel::default(),
+                    form: FormPageModel::default(),
                 },
                 make_values,
                 stamp_values,

@@ -10,10 +10,11 @@ use host_contract::{
     HostRequest, HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle,
     Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, PointerShape,
     RequestId, ScrollDelta, ScrollEvent, ScrollPhase, ServiceRequest, ServiceResult,
-    TextInputDocument,
+    TextInputDocument, can_be_typed,
 };
 
 use super::linux;
+use super::time_zone_files::TimeZoneFiles;
 use crate::timed_parts::TYPE_OVER_SELECTION;
 use part_timing::time_part;
 
@@ -50,7 +51,7 @@ pub struct SurfaceSize {
 pub struct KeyPress {
     /// Which key, as the keyboard layout names it.
     pub key: Key,
-    /// What the key types, if it types.
+    /// The text the platform reports for the key, which may be a control character.
     pub text: Option<String>,
     /// Whether this press is the platform's own key repeat.
     pub repeat: bool,
@@ -83,6 +84,7 @@ pub struct WindowHost<A: App> {
     window_changes: Vec<WindowChange>,
     pub(crate) placing: WindowPlacing,
     thread_wakes: Arc<ThreadWakes>,
+    time_zone_files: Option<TimeZoneFiles>,
 }
 
 impl<A: App> WindowHost<A> {
@@ -110,7 +112,7 @@ impl<A: App> WindowHost<A> {
         };
         let mut host = Self {
             app,
-            state,
+            state: state.clone(),
             surface,
             frame_wanted: false,
             wake_at: None,
@@ -129,6 +131,7 @@ impl<A: App> WindowHost<A> {
             window_changes: Vec::new(),
             placing: WindowPlacing::default(),
             thread_wakes: Arc::new(ThreadWakes::default()),
+            time_zone_files: None,
         };
         offer_thread_working_time_to_time_limit();
         host.app.wake_from_threads_with(host.thread_wakes.waker());
@@ -154,8 +157,8 @@ impl<A: App> WindowHost<A> {
     }
 
     /// The state last sent to the app.
-    pub const fn state(&self) -> HostState {
-        self.state
+    pub const fn state(&self) -> &HostState {
+        &self.state
     }
 
     /// Whether the app asked for a frame since the last one was drawn.
@@ -232,7 +235,7 @@ impl<A: App> WindowHost<A> {
         }
         self.surface = surface;
         self.state.area = app_area(surface);
-        self.deliver(now, HostEventKind::StateChanged(self.state))
+        self.deliver(now, HostEventKind::StateChanged(self.state.clone()))
     }
 
     /// Tells the app the platform's appearance changed, if it did.
@@ -240,8 +243,28 @@ impl<A: App> WindowHost<A> {
         if appearance == self.state.preferences.appearance {
             return;
         }
-        self.state.preferences = fallback_preferences(appearance);
-        self.deliver(now, HostEventKind::StateChanged(self.state));
+        self.state.preferences.appearance = appearance;
+        self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
+    }
+
+    /// Reads the person's time zone from `time_zone_files` and sends the state when the zone differs from the one the
+    /// app has. The host reads it again each time the window gains the keyboard's focus, and sends a changed zone
+    /// before the focus. A host never told where to read gives UTC.
+    pub fn read_time_zone_from(&mut self, time_zone_files: TimeZoneFiles, now: HostTime) {
+        self.time_zone_files = Some(time_zone_files);
+        self.read_time_zone(now);
+    }
+
+    fn read_time_zone(&mut self, now: HostTime) {
+        let Some(time_zone_files) = &self.time_zone_files else {
+            return;
+        };
+        let time_zone = time_zone_files.read_time_zone();
+        if time_zone == self.state.preferences.time_zone {
+            return;
+        }
+        self.state.preferences.time_zone = time_zone;
+        self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
     }
 
     /// Passes the app the mouse moving to `x` and `y` device pixels from the surface's top left corner, and notes
@@ -292,19 +315,16 @@ impl<A: App> WindowHost<A> {
     ///
     /// When the app ignores it and has started text input, the key's text is typed over the selection through the
     /// app's text input document, unless it is a control character such as a tab, Return or Escape, which types
-    /// nothing.
+    /// nothing and which the app is not given.
     pub fn press_key(&mut self, press: KeyPress, now: HostTime) -> EventOutcome {
         self.pressed_keys.insert(press.key.clone());
-        let typed = press
-            .text
-            .clone()
-            .filter(|text| !text.chars().any(char::is_control));
+        let typed = press.text.filter(|text| can_be_typed(text));
         let key = KeyEvent {
             key: press.key,
             state: KeyState::Pressed,
             repeat: press.repeat,
             modifiers: self.modifiers,
-            text: press.text,
+            text: typed.clone(),
         };
         let outcome = self.deliver(now, HostEventKind::Key(key));
         if let Some(text) = typed
@@ -418,8 +438,12 @@ impl<A: App> WindowHost<A> {
         self.deliver(now, HostEventKind::ServiceReply { id, result })
     }
 
-    /// Tells the app the window gained or lost the keyboard's focus.
+    /// Tells the app the window gained or lost the keyboard's focus. On gaining it, the host first reads the time
+    /// zone again, and sends the state when the zone changed ([`Self::read_time_zone_from`]).
     pub fn set_focus(&mut self, focused: bool, now: HostTime) -> EventOutcome {
+        if focused {
+            self.read_time_zone(now);
+        }
         self.deliver(now, HostEventKind::WindowFocus(focused))
     }
 

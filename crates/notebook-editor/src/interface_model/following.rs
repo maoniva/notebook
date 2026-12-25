@@ -1,8 +1,22 @@
 use host_contract::PointerButton;
 
 use super::Action;
+use crate::actions::NamedAction;
 
 impl Action {
+    /// Whether the action may give a change to the settings, before which the app notes the place in the notebook
+    /// view to keep should the text size change.
+    #[must_use]
+    pub const fn may_change_settings(&self) -> bool {
+        matches!(
+            self,
+            Self::Named(NamedAction::ChangeTextSize(_))
+                | Self::NamedByKey(NamedAction::ChangeTextSize(_))
+                | Self::SetSetting { .. }
+                | Self::ResetAppearance
+        )
+    }
+
     /// Whether the action comes from the platform's text input or from the clipboard's reply, after which the caret's
     /// blink restarts when the selection moved, the platform set it or the action reveals a text position, and a
     /// frame is asked for when the model changed or the action made or asked anything.
@@ -25,6 +39,7 @@ impl Action {
             | Self::Press { .. }
             | Self::ReleasePress
             | Self::DragSelection(_)
+            | Self::MoveNoteDateEnds(_)
             | Self::ToggleCheckedAt(_)
             | Self::LiftListItem(_)
             | Self::DropListItem { .. }
@@ -43,7 +58,11 @@ impl Action {
             | Self::SettleSidebars(_)
             | Self::Search(_)
             | Self::OpenSearchHit(_)
-            | Self::SetWrittenDay { .. } => false,
+            | Self::SetWrittenDay { .. }
+            | Self::CloseSettingsPane
+            | Self::EditCustomNoteDateFormat(_)
+            | Self::SetSetting { .. }
+            | Self::ResetAppearance => false,
         }
     }
 
@@ -74,6 +93,7 @@ impl Action {
             | Self::RestChrome
             | Self::KeepSidebarInFull(_)
             | Self::DragSelection(_)
+            | Self::MoveNoteDateEnds(_)
             | Self::ToggleCheckedAt(_)
             | Self::LiftListItem(_)
             | Self::DropListItem { .. }
@@ -91,7 +111,11 @@ impl Action {
             | Self::SettleSidebars(_)
             | Self::Search(_)
             | Self::OpenSearchHit(_)
-            | Self::SetWrittenDay { .. } => false,
+            | Self::SetWrittenDay { .. }
+            | Self::CloseSettingsPane
+            | Self::EditCustomNoteDateFormat(_)
+            | Self::SetSetting { .. }
+            | Self::ResetAppearance => false,
         }
     }
 }

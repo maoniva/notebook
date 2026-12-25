@@ -119,6 +119,7 @@ macro_rules! for_every_scenario {
             paging::scenario_43_a_fetch_is_cut_by_its_bytes,
             paging::scenario_44_a_save_against_a_pruned_tombstone_is_not_found_and_a_create_is_saved,
             records::scenario_45_a_deletion_with_no_expected_version_deletes_the_live_record,
+            records::scenario_46_a_record_of_the_kind_settings_is_saved_updated_and_pulled_back,
         }
     };
 }

@@ -1,5 +1,5 @@
 use geometry::Size;
-use host_contract::{App, HostEventKind, HostTime};
+use host_contract::{App, Appearance, HostEventKind, HostTime};
 
 use super::WindowHost;
 
@@ -16,6 +16,8 @@ pub enum WindowChange {
         /// How far the right edge moves out.
         right: f32,
     },
+    /// Draw the window's frame in this appearance.
+    Appearance(Appearance),
 }
 
 impl<A: App> WindowHost<A> {
@@ -33,6 +35,6 @@ impl<A: App> WindowHost<A> {
             return;
         }
         self.state.abilities.window_growth = growth;
-        self.deliver(now, HostEventKind::StateChanged(self.state));
+        self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
     }
 }

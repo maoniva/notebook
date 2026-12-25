@@ -1,0 +1,55 @@
+# On a host that owns its scrollers, the platform takes the finger from the sheet's body, and the sheet follows how far
+# the body's scroller is pulled past its start, by its group's offset alone, while the body stays in its place in the
+# sheet. The first move that is no drag lets it go: past a third of its height, or by its speed, it closes by one action.
+controls panel
+host ios
+app area 390 by 600
+
+covered insets 50 0 34 0
+refresh
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+finger down at 56 132
+finger moves to 56 144
+refresh
+expect dialog "Panel" at 0 50, 390 by 550
+finger cancelled at 56 144
+move scroller panel to 0 dragging
+refresh
+expect dialog "Panel" at 0 50, 390 by 550
+wait 16 ms
+move scroller panel to -20 dragging
+expect handled
+refresh
+expect dialog "Panel" at 0 70, 390 by 550
+wait 100 ms
+move scroller panel to -190 dragging
+refresh
+expect nothing drawn again
+expect dialog "Panel" at 0 240, 390 by 550
+expect button "First" at 16 308, 80 by 28
+wait 200 ms
+move scroller panel to -190 decelerating
+refresh
+expect no dialog "Panel"
+expect actions applied "app: Panel(Close)"
+expect nothing drawn again
+wait 2000 ms
+refresh
+
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+move scroller panel to -1 dragging
+wait 16 ms
+move scroller panel to -16 dragging
+wait 16 ms
+move scroller panel to -31 dragging
+wait 16 ms
+move scroller panel to -40 decelerating
+refresh
+expect no dialog "Panel"
+expect actions applied "app: Panel(Close)"

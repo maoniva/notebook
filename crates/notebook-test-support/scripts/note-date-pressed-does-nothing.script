@@ -1,0 +1,41 @@
+# A click on a note date does nothing, with either button. The pointer is an arrow over it, as over paper, but it is no
+# bare paper. A click beside it on its line, or on the space below it, goes to the start of the note's first line.
+note written 2026-12-01
+  body "Milk"
+  body "Bread"
+host linux desktop, macos desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+expect drawn note dates "December 1, 2026" at 228 232
+expect block tops 284 318
+expect caret at note 1 block 2 offset 5
+
+move pointer to 300 244
+expect pointer shape arrow
+expect no bare paper at 300 244
+click at 300 244
+expect caret at note 1 block 2 offset 5
+right click at 300 244
+refresh
+expect caret at note 1 block 2 offset 5
+wait 1000 ms
+
+click at 500 244
+expect caret at note 1 block 1 offset 0
+click at 400 330
+expect caret at note 1 block 2 offset 5
+wait 1000 ms
+click at 300 270
+expect caret at note 1 block 1 offset 0
+expect bare paper at 500 244
+
+# A drag from the text up onto the date's words holds the date and the text down to where the drag began.
+press at 400 330
+move pointer to 300 244
+release at 300 244
+expect selection from note 1 block 2 offset 5 to note 1 block 1 offset 0
+wait 1000 ms
+refresh
