@@ -1,5 +1,6 @@
 # A remote change to the word's block before the suggestions come drops them. While the menu is open the suggestion
-# still goes over its word, which a remote change before it has moved, and one in the word closes the menu.
+# still goes over its word, which a remote change before it has moved with
+# its selection, and one in the word closes the menu.
 
 devices A B
 note
@@ -35,9 +36,29 @@ on B: wait 800 ms
 sync all
 on A: refresh
 on A: expect note 1 blocks body "Now that I recieve teh post", body "Next"
+on A: expect selection from note 1 block 1 offset 11 to note 1 block 1 offset 18
+on B: press key backspace
+on B: press key backspace
+on B: press key backspace
+on B: press key backspace
+on B: press key backspace
+on B: wait 800 ms
+sync all
+on A: refresh
+on A: expect note 1 blocks body "Now I recieve teh post", body "Next"
+on A: expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling"
+on A: expect selection from note 1 block 1 offset 6 to note 1 block 1 offset 13
+on B: type "that "
+on B: wait 800 ms
+sync all
+on A: refresh
 on A: click menu item "receive"
 on A: refresh
 on A: expect note 1 blocks body "Now that I receive teh post", body "Next"
+on A: press keys for undo
+on A: expect note 1 blocks body "Now that I recieve teh post", body "Next"
+on A: expect selection from note 1 block 1 offset 11 to note 1 block 1 offset 18
+on A: press keys for redo
 
 on A: wait 800 ms
 on A: refresh

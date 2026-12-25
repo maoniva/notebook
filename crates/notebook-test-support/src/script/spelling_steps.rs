@@ -1,7 +1,9 @@
 use std::collections::VecDeque;
 
 use geometry::{Point, Rect};
-use host_contract::{Appearance, Frame, HostRequest, RequestId, ServiceRequest, ServiceResult};
+use host_contract::{
+    Appearance, Frame, HostRequest, RequestId, ServiceFailure, ServiceRequest, ServiceResult,
+};
 use host_test::TestSpellChecker;
 
 use crate::drawn_items::{DrawnItem, DrawnShape, SAME_PLACE_SLACK, drawn_items, glyphs_drawn_from};
@@ -14,6 +16,7 @@ use crate::script::words::Values;
 #[derive(Clone, Debug, PartialEq)]
 pub enum SpellingStep {
     CheckerAnswers,
+    CheckerRefuses,
     CheckerHoldsAnswers,
     ExpectAskedAbout(Vec<String>),
     ExpectUnderlined(Vec<UnderlinedWord>),
@@ -34,6 +37,9 @@ pub struct UnderlinedWord {
 pub const SPELLING_STEPS: &[(&str, ReadStep)] = &[
     ("spell checker answers", |_| {
         Ok(Step::Spelling(SpellingStep::CheckerAnswers))
+    }),
+    ("spell checker refuses", |_| {
+        Ok(Step::Spelling(SpellingStep::CheckerRefuses))
     }),
     ("spell checker holds answers", |_| {
         Ok(Step::Spelling(SpellingStep::CheckerHoldsAnswers))
@@ -107,7 +113,13 @@ impl ScriptSpellChecker {
                 ServiceRequest::SuggestSpellings { .. }
                 | ServiceRequest::LearnSpelling { .. }
                 | ServiceRequest::IgnoreSpelling { .. } => {}
-                _ => continue,
+                ServiceRequest::WriteClipboard(_)
+                | ServiceRequest::ReadClipboard { .. }
+                | ServiceRequest::PlayHaptic(_)
+                | ServiceRequest::CheckClipboard { .. }
+                | ServiceRequest::ReadSecrets { .. }
+                | ServiceRequest::WriteSecret { .. }
+                | ServiceRequest::DeleteSecret { .. } => continue,
             }
             self.unanswered.push_back((*id, service.clone()));
         }
@@ -132,9 +144,7 @@ impl ScriptSpellChecker {
     ///
     /// Returns an error when no request is unanswered.
     pub fn answer(&mut self) -> Result<(RequestId, ServiceResult), String> {
-        let (id, service) = self.unanswered.pop_front().ok_or(
-            "expected a request about spelling to answer, but the app has made none that is unanswered",
-        )?;
+        let (id, service) = self.oldest_unanswered()?;
         let result = match service {
             ServiceRequest::FindMisspelledWords { text } => {
                 ServiceResult::MisspelledWordsFound(self.checker.misspelled_words(&text))
@@ -150,9 +160,33 @@ impl ScriptSpellChecker {
                 self.checker.ignore(word);
                 ServiceResult::SpellingIgnored
             }
-            _ => unreachable!("the checker keeps no request but those about spelling"),
+            ServiceRequest::WriteClipboard(_)
+            | ServiceRequest::ReadClipboard { .. }
+            | ServiceRequest::PlayHaptic(_)
+            | ServiceRequest::CheckClipboard { .. }
+            | ServiceRequest::ReadSecrets { .. }
+            | ServiceRequest::WriteSecret { .. }
+            | ServiceRequest::DeleteSecret { .. } => {
+                unreachable!("the checker keeps no request but those about spelling")
+            }
         };
         Ok((id, result))
+    }
+
+    /// The answer to the oldest unanswered request of a checker that is not available.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when no request is unanswered.
+    pub fn refuse(&mut self) -> Result<(RequestId, ServiceResult), String> {
+        let (id, _) = self.oldest_unanswered()?;
+        Ok((id, ServiceResult::Failed(ServiceFailure::Unavailable)))
+    }
+
+    fn oldest_unanswered(&mut self) -> Result<(RequestId, ServiceRequest), String> {
+        self.unanswered.pop_front().ok_or_else(|| {
+            "expected a request about spelling to answer, but the app has made none that is unanswered".to_owned()
+        })
     }
 
     /// Checks the words the checker was taught, in order.

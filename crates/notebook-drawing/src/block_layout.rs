@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::ops::Range;
 
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size, pixels_from_whole_u32};
+use geometry::{Point, Rect, Size, Vector, pixels_from_whole_u32};
 use notebook_model::{Affinity, ListPlace, TextPosition};
 use text_layout::{CaretOffset, LineAffinity, ParagraphLayout};
 
@@ -237,18 +237,15 @@ impl BlockLayout {
         ))
     }
 
-    /// The rectangles of the characters of `text`, a range of UTF-8 byte offsets into the block's text, from the block's
-    /// top left corner: one for each line that holds any of them, as tall as the line and as wide as they are.
+    /// The rectangles of the characters of `range`, UTF-8 byte offsets into the block's text, from the block's top left
+    /// corner: one for each line that holds any of them, as tall as the line and as wide as they are.
     #[must_use]
-    pub fn text_rects(&self, text: &Range<usize>) -> Vec<Rect> {
-        let (left, top) = (f32::from(self.text_left), f32::from(self.text_top));
+    pub fn text_rects(&self, range: &Range<usize>) -> Vec<Rect> {
+        let text_origin = Vector::new(f32::from(self.text_left), f32::from(self.text_top));
         self.paragraph
-            .text_rects(text)
+            .text_rects(range)
             .into_iter()
-            .map(|line| {
-                let origin = Point::new(left + line.origin.x, top + line.origin.y);
-                Rect::new(origin, line.size)
-            })
+            .map(|line| line.moved_by(text_origin))
             .collect()
     }
 

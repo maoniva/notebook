@@ -9,6 +9,11 @@ impl ScriptRun {
                 self.last_outcome = Some(self.host.answer_service(id, result)?);
                 Ok(())
             }
+            SpellingStep::CheckerRefuses => {
+                let (id, result) = self.spell_checker.refuse()?;
+                self.last_outcome = Some(self.host.answer_service(id, result)?);
+                Ok(())
+            }
             SpellingStep::CheckerHoldsAnswers => {
                 self.spell_checker.hold_answers();
                 Ok(())

@@ -28,16 +28,24 @@ impl InterfaceModel {
         button: PointerButton,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> bool {
-        self.set_selection(selection);
-        self.typing_format = None;
         if button == PointerButton::Secondary {
             self.toolbar = ToolbarShowing::Shown;
         } else if selection.text().is_caret() {
             self.toolbar = ToolbarShowing::Hidden;
         }
+        self.select_by_press(selection, applying);
+        true
+    }
+
+    fn select_by_press(
+        &mut self,
+        selection: Selection,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) {
+        self.set_selection(selection);
+        self.typing_format = None;
         applying.change(ContentChange::EndUndoStep);
         applying.ask(Ask::TellTextInput(TextInputChange::Selection));
-        true
     }
 
     pub(super) fn select_misspelled_word(
@@ -45,11 +53,8 @@ impl InterfaceModel {
         word: TextSelection,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> bool {
-        self.set_text_selection(word);
-        self.typing_format = None;
         self.toolbar = ToolbarShowing::Hidden;
-        applying.change(ContentChange::EndUndoStep);
-        applying.ask(Ask::TellTextInput(TextInputChange::Selection));
+        self.select_by_press(Selection::of_text(word), applying);
         true
     }
 

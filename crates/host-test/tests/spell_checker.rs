@@ -27,7 +27,7 @@ fn the_test_checker_suggests_spellings_with_the_capital_and_the_apostrophe_of_th
     let suggested = |word| TestSpellChecker::default().suggested_spellings(word);
 
     assert_eq!(suggested("recieve"), ["receive", "relieve"]);
-    assert_eq!(suggested("Somethign"), ["Something"]);
+    assert_eq!(suggested("Anothr"), ["Another"]);
     assert_eq!(suggested("dosen't"), ["doesn't"]);
     assert_eq!(suggested("dosen\u{2019}t"), ["doesn\u{2019}t"]);
     assert_eq!(suggested("xqzvk"), [""; 0]);

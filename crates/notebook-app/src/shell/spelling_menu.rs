@@ -1,9 +1,9 @@
 use std::ops::Range;
 
-use geometry::Point;
+use geometry::{Point, Vector};
 use host_contract::{
     HostEvent, HostEventKind, HostRequest, HostTime, KeyState, PointerPhase, RequestId,
-    ServiceRequest, ServiceResult,
+    ScrollDelta, ServiceRequest, ServiceResult,
 };
 use interface_kit::{ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown};
 use notebook_editor::{Action, TextRange};
@@ -29,7 +29,7 @@ pub enum SpellingMenuItem {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct WordUnderPointer {
+pub(super) struct RightClickedWord {
     block: BlockId,
     word: Range<usize>,
     line: usize,
@@ -37,13 +37,13 @@ pub(super) struct WordUnderPointer {
 
 #[derive(Clone, Debug)]
 pub(super) struct SpellingMenu {
-    under_pointer: WordUnderPointer,
+    right_clicked: RightClickedWord,
     block_text: String,
-    stage: Stage,
+    stage: SpellingMenuStage,
 }
 
 #[derive(Clone, Debug)]
-enum Stage {
+enum SpellingMenuStage {
     AwaitsSuggestions(RequestId),
     Open {
         suggestions: Vec<String>,
@@ -52,7 +52,7 @@ enum Stage {
 }
 
 impl NotebookShell {
-    pub(super) fn underlined_word_at(&self, point: Point) -> Option<WordUnderPointer> {
+    pub(super) fn underlined_word_at(&self, point: Point) -> Option<RightClickedWord> {
         if !self.suggests_spellings() {
             return None;
         }
@@ -63,44 +63,40 @@ impl NotebookShell {
                 .text_rects(block, &word)
                 .iter()
                 .position(|rect| rect.contains(point))?;
-            Some(WordUnderPointer { block, word, line })
+            Some(RightClickedWord { block, word, line })
         })
     }
 
     pub(super) fn select_misspelled_word(
         &mut self,
-        under_pointer: WordUnderPointer,
+        right_clicked: RightClickedWord,
         time: HostTime,
-    ) {
+    ) -> bool {
         self.end_composition_for_own_change();
-        let WordUnderPointer { block, word, .. } = &under_pointer;
-        let Some((over, block_text)) = self.loaded_block(*block).and_then(|loaded| {
+        let RightClickedWord { block, word, .. } = &right_clicked;
+        let Some((selection, block_text)) = self.loaded_block(*block).and_then(|loaded| {
             let text = loaded.text();
-            Some((text_range(*block, text, word)?, text.to_owned()))
+            Some((selection_of(*block, text, word)?, text.to_owned()))
         }) else {
-            return;
+            return false;
         };
         self.pointer_selecting.forget_clicks();
-        self.apply_action(
-            Action::SelectMisspelledWord(TextSelection {
-                anchor: over.start,
-                head: over.end,
-            }),
-            time,
-        );
+        self.apply_action(Action::SelectMisspelledWord(selection), time);
         let id = self.ask_for_service(ServiceRequest::SuggestSpellings {
             text: block_text.clone(),
             word: word.clone(),
         });
         self.spelling.menu = Some(SpellingMenu {
-            under_pointer,
+            right_clicked,
             block_text,
-            stage: Stage::AwaitsSuggestions(id),
+            stage: SpellingMenuStage::AwaitsSuggestions(id),
         });
+        true
     }
 
-    /// Drops the suggestions waited for when `event` presses a key or a button or scrolls, before it is handled, so
-    /// that their menu does not open over what the person has gone on to.
+    /// Drops the suggestions waited for when `event` presses a key or a button, scrolls, runs a command or takes the
+    /// keyboard's focus from the window, before it is handled, so that their menu does not open over what the person has
+    /// gone on to.
     pub fn drop_suggestions_awaited_at(&mut self, event: &HostEvent) {
         if goes_on_to_something_else(&event.kind) {
             self.drop_suggestions_awaited();
@@ -110,7 +106,7 @@ impl NotebookShell {
     pub(super) fn drop_suggestions_awaited(&mut self) {
         self.spelling
             .menu
-            .take_if(|menu| matches!(menu.stage, Stage::AwaitsSuggestions(_)));
+            .take_if(|menu| matches!(menu.stage, SpellingMenuStage::AwaitsSuggestions(_)));
     }
 
     pub(super) const fn spelling_menu_holds_toolbar_back(&self) -> bool {
@@ -122,11 +118,9 @@ impl NotebookShell {
         id: RequestId,
         result: &ServiceResult,
     ) -> bool {
-        let Some(mut menu) = self
-            .spelling
-            .menu
-            .take_if(|menu| matches!(menu.stage, Stage::AwaitsSuggestions(asked) if asked == id))
-        else {
+        let Some(mut menu) = self.spelling.menu.take_if(
+            |menu| matches!(menu.stage, SpellingMenuStage::AwaitsSuggestions(asked) if asked == id),
+        ) else {
             return false;
         };
         let suggestions: Vec<String> = match result {
@@ -137,7 +131,7 @@ impl NotebookShell {
                 .collect(),
             _ => Vec::new(),
         };
-        let WordUnderPointer { block, word, line } = &menu.under_pointer;
+        let RightClickedWord { block, word, line } = &menu.right_clicked;
         let Some(rect) = self
             .placing_caret()
             .and_then(|placing| placing.text_rects(*block, word).get(*line).copied())
@@ -153,7 +147,7 @@ impl NotebookShell {
             from: MenuFrom::Control(rect),
             opened_by: MenuOpenedBy::Release,
         };
-        menu.stage = Stage::Open { suggestions, shown };
+        menu.stage = SpellingMenuStage::Open { suggestions, shown };
         self.spelling.menu = Some(menu);
         self.requests.push(HostRequest::Frame);
         true
@@ -163,15 +157,15 @@ impl NotebookShell {
     #[must_use]
     pub fn opened_spelling_menu(&self) -> Option<&MenuShown<SpellingMenuItem>> {
         match &self.spelling.menu.as_ref()?.stage {
-            Stage::Open { shown, .. } => Some(shown),
-            Stage::AwaitsSuggestions(_) => None,
+            SpellingMenuStage::Open { shown, .. } => Some(shown),
+            SpellingMenuStage::AwaitsSuggestions(_) => None,
         }
     }
 
     /// Closes the menu on a misspelled word, or drops the suggestions it waits for.
     pub fn forget_spelling_menu(&mut self) {
         if let Some(menu) = self.spelling.menu.take()
-            && matches!(menu.stage, Stage::Open { .. })
+            && matches!(menu.stage, SpellingMenuStage::Open { .. })
         {
             self.requests.push(HostRequest::Frame);
         }
@@ -182,14 +176,14 @@ impl NotebookShell {
             return;
         };
         let text = self
-            .loaded_block(menu.under_pointer.block)
+            .loaded_block(menu.right_clicked.block)
             .map(notebook_model::Block::text);
         if text == Some(menu.block_text.as_str()) {
             return;
         }
-        let word = &menu.under_pointer.word;
+        let word = &menu.right_clicked.word;
         let carried = text
-            .filter(|_| matches!(menu.stage, Stage::Open { .. }))
+            .filter(|_| matches!(menu.stage, SpellingMenuStage::Open { .. }))
             .and_then(|text| {
                 let word =
                     carried_over(std::slice::from_ref(word), &menu.block_text, text).pop()?;
@@ -197,11 +191,25 @@ impl NotebookShell {
             });
         match (carried, self.spelling.menu.as_mut()) {
             (Some((word, text)), Some(menu)) => {
-                menu.under_pointer.word = word;
+                menu.right_clicked.word = word;
                 menu.block_text = text;
             }
             _ => self.forget_spelling_menu(),
         }
+    }
+
+    pub(super) fn select_word_carried_under_spelling_menu(&mut self, time: HostTime) {
+        let Some(menu) = self.spelling.menu.take() else {
+            return;
+        };
+        let RightClickedWord { block, word, .. } = &menu.right_clicked;
+        let carried = selection_of(*block, &menu.block_text, word);
+        if let Some(carried) = carried
+            && self.model.text_selection() != Some(carried)
+        {
+            self.apply_action(Action::SelectMisspelledWord(carried), time);
+        }
+        self.spelling.menu = Some(menu);
     }
 
     /// Carries out the item chosen in the menu on a misspelled word, which closes it.
@@ -210,27 +218,41 @@ impl NotebookShell {
             return;
         };
         self.requests.push(HostRequest::Frame);
-        let WordUnderPointer { block, word, .. } = menu.under_pointer;
+        let RightClickedWord { block, word, .. } = menu.right_clicked;
         let written = menu.block_text[word.clone()].to_owned();
         match item {
             SpellingMenuItem::Suggestion(place) => {
-                let Stage::Open { suggestions, .. } = menu.stage else {
+                let SpellingMenuStage::Open { suggestions, .. } = menu.stage else {
                     return;
                 };
-                let over = text_range(block, &menu.block_text, &word);
-                if let (Some(over), Some(text)) = (over, suggestions.into_iter().nth(place)) {
+                let selection = selection_of(block, &menu.block_text, &word);
+                if let (Some(selection), Some(text)) =
+                    (selection, suggestions.into_iter().nth(place))
+                {
+                    let over = TextRange {
+                        start: selection.anchor,
+                        end: selection.head,
+                    };
                     let time = self.last_event_time;
                     self.apply_action(Action::MakeReplacement { over, text }, time);
                 }
             }
             SpellingMenuItem::NoSuggestions => {}
             SpellingMenuItem::LearnSpelling => {
-                self.let_go_of_misspelled(&written);
-                self.ask_for_service(ServiceRequest::LearnSpelling { word: written });
+                self.let_go_of_misspelled(
+                    ServiceRequest::LearnSpelling {
+                        word: written.clone(),
+                    },
+                    &written,
+                );
             }
             SpellingMenuItem::IgnoreSpelling => {
-                self.let_go_of_misspelled(&written);
-                self.ask_for_service(ServiceRequest::IgnoreSpelling { word: written });
+                self.let_go_of_misspelled(
+                    ServiceRequest::IgnoreSpelling {
+                        word: written.clone(),
+                    },
+                    &written,
+                );
             }
         }
     }
@@ -254,16 +276,16 @@ fn menu_items(suggestions: &[String]) -> Vec<MenuItem<SpellingMenuItem>> {
     items
 }
 
-fn text_range(block: BlockId, text: &str, word: &Range<usize>) -> Option<TextRange> {
+fn selection_of(block: BlockId, text: &str, word: &Range<usize>) -> Option<TextSelection> {
     let position = |offset| {
         Some(TextPosition::new(
             block,
             TextOffset::new(text, offset).ok()?,
         ))
     };
-    Some(TextRange {
-        start: position(word.start)?,
-        end: position(word.end)?,
+    Some(TextSelection {
+        anchor: position(word.start)?,
+        head: position(word.end)?,
     })
 }
 
@@ -271,9 +293,12 @@ fn goes_on_to_something_else(kind: &HostEventKind) -> bool {
     match kind {
         HostEventKind::Key(key) => key.state == KeyState::Pressed,
         HostEventKind::Pointer(pointer) => pointer.phase == PointerPhase::Down,
-        HostEventKind::Scroll(_)
-        | HostEventKind::TextCommand(_)
-        | HostEventKind::MenuBarItemChosen { .. } => true,
+        HostEventKind::Scroll(scroll) => {
+            let (ScrollDelta::Lines(by) | ScrollDelta::Pixels(by)) = scroll.delta;
+            by != Vector::new(0.0, 0.0)
+        }
+        HostEventKind::WindowFocus(focused) => !focused,
+        HostEventKind::TextCommand(_) | HostEventKind::MenuBarItemChosen { .. } => true,
         _ => false,
     }
 }

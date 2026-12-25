@@ -206,6 +206,10 @@ impl NotebookShell {
         }
         let motion = self.notebook_view_scrolling.kit_scroller.motion();
         self.hide_toolbar_for_scroller(motion);
+        let offset = self.notebook_view_scrolling.kit_scroller.offset();
+        if offset.total_cmp(&offset_before).is_ne() {
+            self.drop_suggestions_awaited();
+        }
         if matches!(
             motion,
             ScrollerMotion::Dragging | ScrollerMotion::Decelerating

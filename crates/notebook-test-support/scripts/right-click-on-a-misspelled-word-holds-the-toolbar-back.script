@@ -62,6 +62,25 @@ spell checker answers
 refresh
 expect no menu "recieve"
 
+# Fingers that go down on the trackpad and scroll nothing drop no answer.
+right click at 160 262
+fingers down
+spell checker answers
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling"
+press key escape
+refresh
+expect no menu "recieve"
+
+# The window losing the keyboard's focus drops the answer.
+right click at 160 262
+window loses focus
+spell checker answers
+refresh
+expect no menu "recieve"
+window gains focus
+refresh
+
 # Typing over the word drops the answer too.
 right click at 160 262
 type "get"

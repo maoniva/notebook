@@ -4,7 +4,17 @@ const MISSPELLED_WORDS: &[(&str, &[&str])] = &[
     ("recieve", &["receive", "relieve"]),
     ("teh", &["the", "ten"]),
     ("anothr", &["another"]),
-    ("somethign", &["something"]),
+    (
+        "somethign",
+        &[
+            "something",
+            "some thing",
+            "somethings",
+            "seething",
+            "soothing",
+            "smoothing",
+        ],
+    ),
     ("dosen't", &["doesn't"]),
     ("xqzvk", &[]),
 ];

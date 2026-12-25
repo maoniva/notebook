@@ -429,8 +429,8 @@ pub enum ServiceResult {
     MisspelledWordsFound(Vec<Range<usize>>),
     /// The spellings suggested for the word asked about, the best first, or none.
     SpellingsSuggested(Vec<String>),
-    /// The person's dictionary holds the word. Every request to find misspelled words made after the one to learn it
-    /// knows of it.
+    /// The word goes into the person's dictionary. Every request to find misspelled words made after the one to learn it
+    /// knows of it, though the dictionary may not hold it yet as this reply comes.
     SpellingLearned,
     /// The word is ignored until the app closes, by every request to find misspelled words made after this one.
     SpellingIgnored,

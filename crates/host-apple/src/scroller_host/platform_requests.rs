@@ -242,7 +242,7 @@ impl<A: App> ScrollerHost<A> {
         }
     }
 
-    fn spell_checker_takes(&mut self, id: RequestId, service: &ServiceRequest) -> bool {
+    fn hand_to_spell_checker(&mut self, id: RequestId, service: &ServiceRequest) -> bool {
         let Some(spell_checker) = self.platform.spell_checker.as_deref_mut() else {
             return false;
         };
@@ -270,14 +270,20 @@ impl<A: App> ScrollerHost<A> {
                 spell_checker.ignore_spelling(word.clone());
                 answer(ServiceResult::SpellingIgnored);
             }
-            _ => return false,
+            ServiceRequest::WriteClipboard(_)
+            | ServiceRequest::ReadClipboard { .. }
+            | ServiceRequest::PlayHaptic(_)
+            | ServiceRequest::CheckClipboard { .. }
+            | ServiceRequest::ReadSecrets { .. }
+            | ServiceRequest::WriteSecret { .. }
+            | ServiceRequest::DeleteSecret { .. } => return false,
         }
         true
     }
 
     fn answer_services(&mut self, now: HostTime) {
         for (id, service) in std::mem::take(&mut self.platform.services_to_answer) {
-            if self.spell_checker_takes(id, &service) {
+            if self.hand_to_spell_checker(id, &service) {
                 continue;
             }
             let result = match (service, self.platform.haptics.as_deref_mut()) {

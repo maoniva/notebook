@@ -154,6 +154,7 @@ impl NotebookShell {
         self.let_go_of_note_dates_pressed_above_moved_blocks();
         let mouse_buttons_held = self.mouse_buttons_held;
         self.move_note_date_ends_to_their_notes_first_blocks(notes_of_note_date_ends, time);
+        self.select_word_carried_under_spelling_menu(time);
         self.keep_selection_within_its_blocks(time);
         self.mouse_buttons_held = mouse_buttons_held;
         self.requests.push(HostRequest::Frame);

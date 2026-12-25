@@ -156,10 +156,16 @@ With `FindsAndReplaces`, a right-click with the pointer on an underlined word:
    Suggestions", then a separator, Learn Spelling and Ignore Spelling.
 
 The menu waits for its answer because its size depends on it. The Mac's suggestions took 45 ms at worst, which is
-under three frames of 60 a second. Any event that presses a key or a button, scrolls or changes the text of the
-word's block before then drops the answer. While the menu is open, a change of that text from another device carries the
-word over as "Where misspelled words are kept" says, so a suggestion still goes over it, and closes the menu when the
-word goes. So does any action that moves the selection. `Failed` opens the menu with "No Suggestions".
+under three frames of 60 a second. Before then the answer is dropped by a press of a key or a button, a text
+command, a choice in the menu bar, the window losing the keyboard's focus, and a change to the text of the word's block.
+A scroll drops it too: input that scrolls by some distance, or a host's scroller that has moved, whatever motion it
+reports. Fingers resting on a trackpad scroll nothing and drop nothing. An answer that comes when the word is no longer
+laid out opens no menu.
+
+While the menu is open, a change of that text from another device carries the word over as "Where misspelled words are
+kept" says, and the selection with it, so the word stays selected and a suggestion goes over it. The menu closes when
+the word goes, and at any action that moves the selection elsewhere.
+`Failed` opens the menu with "No Suggestions".
 
 **The shell holds the toolbar back** from that right-click until the menu has closed or, where none has opened, until
 such an event drops the answer. Until then it sends no `ShowToolbar` on a move of the mouse. Releasing the right button
@@ -436,7 +442,7 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
 | Step or line | What it does |
 |---|---|
 | `host ... with a spell checker`, `host ... that finds misspelled words` | The ability, over any host line |
-| `spell checker answers`, `spell checker holds answers` | Answers the oldest request, or keeps all until told |
+| `spell checker answers`, `spell checker refuses`, `spell checker holds answers` | Answers the oldest request, or answers it as failed, or keeps all until told |
 | `expect spelling asked about "<text>" ...` | The texts of the requests since the last look, in order |
 | `expect misspelled words underlined "<word>" at <x>,<y> width <w>, ...` | The rows of dots the frame drew, as literals |
 | `expect spelling learned "<word>"` | What the test host's checker was taught |
