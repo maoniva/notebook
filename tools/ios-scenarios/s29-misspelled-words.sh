@@ -16,10 +16,13 @@ rm -rf "$out"
 mkdir -p "$out"
 export SCENARIO_NOTE="$here/misspelled-note.txt"
 within() {
-  python3 -I -c 'import sys; print(open(sys.argv[1]).read().index(sys.argv[2]) + 3)' "$SCENARIO_NOTE" "$1"
+  python3 -I -c '
+import sys
+note, word = open(sys.argv[1], encoding="utf-8").read(), sys.argv[2]
+print(note.index(word) + len(word) // 2)' "$SCENARIO_NOTE" "$1"
 }
 note_end() {
-  python3 -I -c 'import sys; print(len(open(sys.argv[1]).read().rstrip("\n")))' "$SCENARIO_NOTE"
+  python3 -I -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read().rstrip("\n")))' "$SCENARIO_NOTE"
 }
 SCENARIO_LANGUAGES="en-US" bash "$here/drive.sh" "$out" app sleep:1 shot:opened \
   "at:$(within recieve):tap" sleep:2 shot:tapped dump:tapped \
@@ -61,10 +64,10 @@ checks = [
     ("one Undo takes back the space", line("space-undone", 1), "We receive a letter today."),
     ("one Undo takes back the choice", line("choice-undone", 1), "We recieve a letter today."),
     ("the word is underlined again", underlined["choice-undone"], "7 underlined, 0 uneven"),
-    ("the keyboard corrects a word", line("corrected", 6), "All of these words are right. The "),
-    ("one Undo takes back its space", line("corrected-space-undone", 6), "All of these words are right. The"),
-    ("one Undo takes back the correction", line("correction-undone", 6), "All of these words are right. Teh"),
-    ("one Undo takes back the word", line("all-undone", 6), "All of these words are right."),
+    ("the keyboard corrects a word", line("corrected", 7), "All of these words are right. The "),
+    ("one Undo takes back its space", line("corrected-space-undone", 7), "All of these words are right. The"),
+    ("one Undo takes back the correction", line("correction-undone", 7), "All of these words are right. Teh"),
+    ("one Undo takes back the word", line("all-undone", 7), "All of these words are right."),
     ("the underlines are as at the start", underlined["all-undone"], "7 underlined, 0 uneven"),
     ("iOS's row that offers nothing changes nothing", text("nothing-chosen"), text("tapped")),
     ("a tap on a right word selects nothing", selected("right-word-tapped"), ""),

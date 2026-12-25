@@ -385,8 +385,9 @@ never becomes a dash.
 - **How a choice arrives.** One in the menu comes as the action `replace:`, with a private `UITextReplacement` that
   holds the range and the text. `UITextView` answers it and `UITextInput` does not name it, so a view of our own that
   lacks it closes the menu and changes nothing. The host answers it, looks up `range` and `replacementText` each time
-  before it reads them, and does nothing where they are missing. It then tells UIKit that the text changed, since the
-  view made the change and not the keyboard. One in the bar over the keyboard comes as `replaceRange:withText:`.
+  before it reads them, and does nothing where they are missing, or where the text in the range is no longer the word
+  the menu opened for. It tells UIKit before and after that the text changes, since the view makes the change and not
+  the keyboard. One in the bar over the keyboard comes as `replaceRange:withText:`.
 - **A choice as an undo step.** `replace_range` does not make it one: it takes a replacement of exactly the selection
   for typing over it, and what is typed next joins it. So #716 added a call to `TextInputDocument`,
   `replace_range_as_own_step(range, text)`. The iOS host makes it for `replace:` and `replaceRange:withText:`, and goes
@@ -395,6 +396,8 @@ never becomes a dash.
   - The shell answers it with `MakeReplacements`, `AfterNewText` and `known_to_text_input`. It does what `replace_range`
     does instead for an empty range, a range across blocks, empty text, text with a line break, and while a composition
     is open.
+  - A format turned on or off for what is typed next stays when the caret was after the word replaced, as it is when
+    the keyboard corrects one, though the new word keeps the old one's formats.
   - Its default calls `replace_range`, which is right for a document with no undo steps, such as a text field's. The
     documents that pass calls on, `LeafDocument` and the two of `notebook-app`, pass this one on too.
 - **The underline and the menu can disagree.** The underline follows `UITextChecker` and the two rules for languages and
@@ -431,7 +434,7 @@ never becomes a dash.
   frame has 16. Each Apple host asks its checker from one thread of its own, one text at a time, and
   hands each answer to the main thread, where it becomes a `ServiceReply`. The Mac's checker gave the same answers off
   the main thread in 1,000 tries, though Apple's documentation does not promise it
-  (`docs/open-questions/0024-the-macs-spell-checker-off-the-main-thread.md`).
+  (`docs/open-questions/0024-apples-spell-checkers-off-the-main-thread.md`).
   `requestCheckingOfString:` is called in the order asked, after any word learned or ignored before it, and answers on a
   thread of its own, in no promised order. None is needed: the app matches the answers to requests to find words by
   `RequestId` and text, and those to `ReplaceTyped` by `RequestId` alone.

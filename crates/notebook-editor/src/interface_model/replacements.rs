@@ -24,8 +24,9 @@ pub enum CaretAfterReplacements {
     /// Where it was in the text around the replacements, so that typing goes on, or at the end of the new text when it
     /// lay inside what was replaced.
     KeptInText,
-    /// At the end of the new text, for one replacement over a word that was selected. It also hides the toolbar and
-    /// reveals the caret.
+    /// At the end of the new text, for one replacement over a word that was selected, or that the platform's keyboard
+    /// corrects with the caret after it, where a format turned on or off for what is typed next stays. It also hides
+    /// the toolbar and reveals the caret.
     AfterNewText,
 }
 
@@ -69,8 +70,14 @@ impl InterfaceModel {
             }
             CaretAfterReplacements::AfterNewText => {
                 self.toolbar = ToolbarShowing::Hidden;
-                self.typing_format = None;
+                let caret_was_after_word = replacements
+                    .iter()
+                    .any(|made| before.is_caret() && before.head.is_at(made.over.end));
+                if !caret_was_after_word {
+                    self.typing_format = None;
+                }
                 self.set_text_selection(after_first);
+                self.keep_typing_format_at(before);
                 applying.ask(super::Ask::Reveal(after_first.head));
             }
         }

@@ -43,6 +43,16 @@ enum PlatformSpelling {
     FindsAndReplaces(Box<dyn PlatformSpellChecker>),
 }
 
+impl PlatformSpelling {
+    fn finder(&mut self) -> Option<&mut dyn PlatformMisspelledWordFinder> {
+        match self {
+            Self::None => None,
+            Self::FindsWords(finder) => Some(finder.as_mut()),
+            Self::FindsAndReplaces(checker) => Some(checker.as_mut()),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 struct LateAnswers(Arc<Mutex<Vec<(RequestId, ServiceResult)>>>);
 
@@ -265,16 +275,13 @@ impl<A: App> ScrollerHost<A> {
             wakes.signal_host();
         };
         if let ServiceRequest::FindMisspelledWords { text } = service {
-            let found = Box::new(move |words| answer(ServiceResult::MisspelledWordsFound(words)));
-            match &mut self.platform.spelling {
-                PlatformSpelling::None => return false,
-                PlatformSpelling::FindsWords(finder) => {
-                    finder.find_misspelled_words(text.clone(), found);
-                }
-                PlatformSpelling::FindsAndReplaces(checker) => {
-                    checker.find_misspelled_words(text.clone(), found);
-                }
-            }
+            let Some(finder) = self.platform.spelling.finder() else {
+                return false;
+            };
+            finder.find_misspelled_words(
+                text.clone(),
+                Box::new(move |words| answer(ServiceResult::MisspelledWordsFound(words))),
+            );
             return true;
         }
         let PlatformSpelling::FindsAndReplaces(spell_checker) = &mut self.platform.spelling else {

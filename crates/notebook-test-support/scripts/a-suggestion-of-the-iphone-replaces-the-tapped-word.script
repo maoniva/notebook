@@ -49,6 +49,11 @@ platform suggests "relieve" for the selection
 expect note 1 blocks body "Did you relieve it?" bold 8 to 15
 press keys for undo
 expect note 1 blocks body "Did you recieve it?" bold 8 to 10
+expect selection from note 1 block 1 offset 8 to note 1 block 1 offset 15
+wait 300 ms
+refresh
+refresh
+expect misspelled words underlined "recieve" at 89.83,384.33 width 58.67
 
 platform selects 1 to 1
 expect no toolbar

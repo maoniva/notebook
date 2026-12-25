@@ -41,8 +41,8 @@ fn a_word_right_in_any_of_the_languages_is_not_misspelled() {
         vec![13..17]
     );
     assert_eq!(
-        misspelled_in_every_language(std::slice::from_ref(&in_english), &[]),
-        in_english
+        misspelled_in_every_language(&[in_english], &[]),
+        [0..3, 4..8, 13..17]
     );
     assert_eq!(misspelled_in_every_language(&[], &[]), []);
 }

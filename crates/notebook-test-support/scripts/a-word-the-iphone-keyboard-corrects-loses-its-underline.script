@@ -1,5 +1,6 @@
 # The iPhone's keyboard corrects a word by itself as a space ends it: the word's underline goes with it, one Undo gives
-# the word back as it was typed, and the app asks for no replacement of its own.
+# the word back as it was typed, and the app asks for no replacement of its own: it asks
+# about the text once, for the words misspelled in it.
 
 note
   body "Did you recieve"
@@ -8,6 +9,7 @@ app area 390 by 844
 launched at 2026-12-25 09:00:00
 
 refresh
+expect spelling asked about "Did you recieve"
 platform selects 0 to 0
 refresh
 expect misspelled words underlined "recieve" at 89.83,384.33 width 54.67
@@ -23,6 +25,7 @@ wait 300 ms
 refresh
 refresh
 expect misspelled words underlined none
+expect spelling asked about "Did you receive "
 press keys for undo
 expect note 1 blocks body "Did you receive"
 press keys for undo

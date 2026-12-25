@@ -1,7 +1,7 @@
 use std::ops::Range;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use host_contract::input_offset_from_utf16;
+use host_apple::bytes_of_platform_range;
 use host_shared::{MisspelledWordsFound, PlatformMisspelledWordFinder};
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::{ClassType, msg_send};
@@ -60,8 +60,8 @@ struct LanguagesChecker {
 impl LanguagesChecker {
     fn new() -> Self {
         // SAFETY: `new` takes nothing and gives a checker of its own, which only this thread uses. The binding asks for
-        // the main thread because UIKit's headers mark every class for it; a checker used off it gave the answers in
-        // docs/research/spelling.md.
+        // the main thread, which UIKit's header marks the class for. That this thread may use it rests on tries and not
+        // on Apple's word (docs/open-questions/0024-apples-spell-checkers-off-the-main-thread.md).
         let checker: Retained<UITextChecker> = unsafe { msg_send![UITextChecker::class(), new] };
         // SAFETY: the class method takes nothing and gives an array of strings, and touches no view.
         let available: Retained<NSArray<NSString>> =
@@ -91,20 +91,21 @@ impl LanguagesChecker {
         if found.iter().any(Vec::is_empty) {
             return Vec::new();
         }
-        misspelled_in_every_language(&found, &self.links(text))
+        self.links(text).map_or_else(Vec::new, |links| {
+            misspelled_in_every_language(&found, &links)
+        })
     }
 
-    fn links(&self, text: &str) -> Vec<Range<usize>> {
-        let Some(link_detector) = &self.link_detector else {
-            return Vec::new();
-        };
+    fn links(&self, text: &str) -> Option<Vec<Range<usize>>> {
+        let link_detector = self.link_detector.as_ref()?;
         let platform_text = NSString::from_str(text);
         let whole = NSRange::new(0, platform_text.length());
-        link_detector
+        let links = link_detector
             .matchesInString_options_range(&platform_text, NSMatchingOptions::empty(), whole)
             .iter()
-            .map(|link| range_in(text, link.range()))
-            .collect()
+            .map(|link| bytes_of_platform_range(text, link.range()))
+            .collect();
+        Some(links)
     }
 }
 
@@ -125,15 +126,10 @@ fn misspelled_in(checker: &UITextChecker, language: &NSString, text: &str) -> Ve
         if word.location >= length || word.length == 0 {
             break;
         }
-        words.push(range_in(text, word));
+        words.push(bytes_of_platform_range(text, word));
         from = word.location + word.length;
     }
     words
-}
-
-fn range_in(text: &str, range: NSRange) -> Range<usize> {
-    let offset = |units| input_offset_from_utf16(text, units).0;
-    offset(range.location)..offset(range.location + range.length)
 }
 
 fn strings_of(strings: &NSArray<NSString>) -> Vec<String> {
