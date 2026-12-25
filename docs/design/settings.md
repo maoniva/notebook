@@ -636,10 +636,12 @@ The stepper, the switch and the swatch of the November note are not built; the p
     the day, and shows no date while Show is None.
   - It moves to the part the setting being changed affects and stays there: the heading for the font, the weight, the
     font size and the line height; the gap between the paragraphs for their spacing and the first line indent; the list;
-    the separator; or the note date. Mode and Reset Appearance leave it where it is. The part is the interface model's,
-    and each opening of the pane starts it at the heading.
-  - The note spacing, with the room around the separator, is scaled by its height against the app area's, so a spacing
-    of a whole screen shows as a whole preview.
+    the separator; or the note date. Mode and Reset Appearance leave it where it is, and so does a remote change. The
+    shell holds the part beside the settings in effect, not the interface model, since a change of a setting alone moves
+    it, and each opening of the pane starts it at the heading.
+  - The note spacing is scaled by its height against the app area's, and with it the one line a note keeps at the
+    closest spacing, so each step of the slider moves the sample notes and they lie as close, for the preview's height,
+    as the notes do for the app area's.
 
 **In the interface model**: whether the settings pane is open, and the text in the custom format's field, none until
 Custom is chosen or a text is typed there. The actions:

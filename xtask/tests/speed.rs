@@ -566,7 +566,7 @@ fn the_notebooks_report_holds_switching_notebooks_to_its_budget() {
     assert!(outcome.succeeded);
 }
 
-fn layout_settings_log(slow_line_height_ms: f64, drag_over_preview_ms: f64) -> String {
+fn layout_settings_log(slow_line_height_ms: f64, drag_over_appearance_preview_ms: f64) -> String {
     [
         "font",
         "weight",
@@ -583,7 +583,8 @@ fn layout_settings_log(slow_line_height_ms: f64, drag_over_preview_ms: f64) -> S
              ms={slow_line_height_ms:.3}\n"
         )
         .repeat(10)
-        + &format!("drag over appearance preview: ms={drag_over_preview_ms:.3}\n").repeat(20)
+        + &format!("drag over appearance preview: ms={drag_over_appearance_preview_ms:.3}\n")
+            .repeat(20)
 }
 
 #[test]

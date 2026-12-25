@@ -1,0 +1,39 @@
+# An on-screen keyboard that comes up or grows while the text field in a sheet has the focus scrolls the sheet's body until
+# the whole field shows above the foot, and one that goes scrolls nothing. While no text field has the focus a keyboard
+# scrolls nothing either.
+controls panel
+host ios
+app area 390 by 400
+
+refresh
+finger down at 80 30
+finger up at 80 30
+wait 1000 ms
+refresh
+expect text field "Word" at 16 104, 160 by 36
+
+keyboard shows 220 pixels tall
+wait 500 ms
+refresh
+expect text field "Word" at 16 104, 160 by 24
+keyboard hides
+wait 500 ms
+refresh
+
+finger down at 96 122
+finger up at 96 122
+refresh
+expect text field "Word" at 16 104, 160 by 36
+keyboard shows 220 pixels tall
+wait 500 ms
+refresh
+expect text field "Word" at 16 92, 160 by 36
+keyboard shows 240 pixels tall
+wait 500 ms
+refresh
+expect text field "Word" at 16 72, 160 by 36
+
+keyboard hides
+wait 500 ms
+refresh
+expect text field "Word" at 16 72, 160 by 36

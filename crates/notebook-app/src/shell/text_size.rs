@@ -29,8 +29,8 @@ impl NotebookShell {
         self.fonts.font_data()
     }
 
-    pub(crate) fn draw_with_fonts(&mut self, draw: impl FnOnce(&mut Fonts)) {
-        draw(&mut self.fonts);
+    pub(crate) fn lend_fonts(&mut self, borrow: impl FnOnce(&mut Fonts)) {
+        borrow(&mut self.fonts);
     }
 
     /// Draws emoji, and text the bundled fonts cannot draw, in `emoji_font`: the platform's colour

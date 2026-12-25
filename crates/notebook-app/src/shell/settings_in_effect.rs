@@ -16,7 +16,7 @@ use notebook_view::{NoteSpacing, NoteViewMargins, ViewportAnchor};
 use text_layout::FontFamily;
 
 use super::NotebookShell;
-use crate::appearance_preview::PreviewPart;
+use crate::appearance_preview::AppearancePreviewPart;
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct ShellSettings {
@@ -27,7 +27,7 @@ pub(super) struct ShellSettings {
     chosen_body_text_size: Option<u16>,
     platform_appearance: Option<Appearance>,
     appearance_asked: Option<AppearanceAsked>,
-    part_in_preview: PreviewPart,
+    part_in_appearance_preview: AppearancePreviewPart,
 }
 
 impl ShellSettings {
@@ -103,12 +103,12 @@ impl NotebookShell {
         self.settings.in_settings_pane.as_ref()
     }
 
-    pub(crate) const fn part_in_appearance_preview(&self) -> PreviewPart {
-        self.settings.part_in_preview
+    pub(crate) const fn part_in_appearance_preview(&self) -> AppearancePreviewPart {
+        self.settings.part_in_appearance_preview
     }
 
     pub(super) fn show_first_part_in_appearance_preview(&mut self) {
-        self.settings.part_in_preview = PreviewPart::default();
+        self.settings.part_in_appearance_preview = AppearancePreviewPart::default();
     }
 
     fn show_part_affected_in_appearance_preview(&mut self, changes: &[SettingChange]) {
@@ -116,8 +116,8 @@ impl NotebookShell {
         else {
             return;
         };
-        if let Some(part) = PreviewPart::affected_by(setting) {
-            self.settings.part_in_preview = part;
+        if let Some(part) = AppearancePreviewPart::affected_by(setting) {
+            self.settings.part_in_appearance_preview = part;
         }
     }
 

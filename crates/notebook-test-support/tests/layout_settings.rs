@@ -26,10 +26,10 @@ fn each_layout_setting_is_changed_20_times_and_one_over_the_appearance_preview()
     assert_eq!(changes_of("paragraph spacing"), 20);
     assert_eq!(changes_of("first line indent"), 20);
     assert_eq!(changes_of("list item spacing"), 20);
-    let drags_over_the_preview = written
+    let drags_over_the_appearance_preview = written
         .lines()
         .filter(|line| line.starts_with("drag over appearance preview: ms="))
         .count();
-    assert_eq!(drags_over_the_preview, 20);
+    assert_eq!(drags_over_the_appearance_preview, 20);
     assert_eq!(written.lines().count(), 160);
 }

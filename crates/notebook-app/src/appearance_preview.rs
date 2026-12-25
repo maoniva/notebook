@@ -25,16 +25,17 @@ use sample_notes::{SAMPLE_WRITTEN_DAY, SampleNotes};
 
 mod sample_notes;
 
-const HEIGHT_OF_THE_NOTE_ABOVE: u32 = 100_000;
+const MORE_THAN_ANY_APPEARANCE_PREVIEW_IS_TALL: u32 = 100_000;
+const ROOM_ABOVE_THE_HEADING: u16 = SIDE_MARGIN;
 
 /// The part of the sample notes the appearance preview shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum PreviewPart {
+pub enum AppearancePreviewPart {
     /// The heading, and the text below it.
     #[default]
     Heading,
-    /// The end of one paragraph and the start of the next.
-    BetweenParagraphs,
+    /// The end of one body block and the start of the next.
+    BetweenBlocks,
     /// The list.
     List,
     /// The end of the first note, the note separator and the start of the second.
@@ -43,25 +44,25 @@ pub enum PreviewPart {
     NoteDate,
 }
 
-impl PreviewPart {
+impl AppearancePreviewPart {
     /// The part that `setting` affects, or `None` for a setting that affects every part or none.
     pub fn affected_by(setting: &Setting) -> Option<Self> {
-        const PARTS: [(Setting, PreviewPart); 15] = [
-            (FONT, PreviewPart::Heading),
-            (FONT_WEIGHT, PreviewPart::Heading),
-            (TEXT_SIZE, PreviewPart::Heading),
-            (LINE_HEIGHT, PreviewPart::Heading),
-            (BLOCK_SPACING, PreviewPart::BetweenParagraphs),
-            (FIRST_LINE_INDENT, PreviewPart::BetweenParagraphs),
-            (LIST_ITEM_SPACING, PreviewPart::List),
-            (NOTE_SPACING, PreviewPart::BetweenNotes),
-            (NOTE_SEPARATOR_OPACITY, PreviewPart::BetweenNotes),
-            (NOTE_SEPARATOR_WIDTH, PreviewPart::BetweenNotes),
-            (NOTE_DATE_SHOWN, PreviewPart::NoteDate),
-            (NOTE_DATE_FORMAT, PreviewPart::NoteDate),
-            (NOTE_DATE_OPACITY, PreviewPart::NoteDate),
-            (NOTE_DATE_SIZE, PreviewPart::NoteDate),
-            (NOTE_DATE_SPACE_BELOW, PreviewPart::NoteDate),
+        const PARTS: [(Setting, AppearancePreviewPart); 15] = [
+            (FONT, AppearancePreviewPart::Heading),
+            (FONT_WEIGHT, AppearancePreviewPart::Heading),
+            (TEXT_SIZE, AppearancePreviewPart::Heading),
+            (LINE_HEIGHT, AppearancePreviewPart::Heading),
+            (BLOCK_SPACING, AppearancePreviewPart::BetweenBlocks),
+            (FIRST_LINE_INDENT, AppearancePreviewPart::BetweenBlocks),
+            (LIST_ITEM_SPACING, AppearancePreviewPart::List),
+            (NOTE_SPACING, AppearancePreviewPart::BetweenNotes),
+            (NOTE_SEPARATOR_OPACITY, AppearancePreviewPart::BetweenNotes),
+            (NOTE_SEPARATOR_WIDTH, AppearancePreviewPart::BetweenNotes),
+            (NOTE_DATE_SHOWN, AppearancePreviewPart::NoteDate),
+            (NOTE_DATE_FORMAT, AppearancePreviewPart::NoteDate),
+            (NOTE_DATE_OPACITY, AppearancePreviewPart::NoteDate),
+            (NOTE_DATE_SIZE, AppearancePreviewPart::NoteDate),
+            (NOTE_DATE_SPACE_BELOW, AppearancePreviewPart::NoteDate),
         ];
         PARTS
             .iter()
@@ -72,11 +73,11 @@ impl PreviewPart {
 
 /// What the appearance preview is drawn with.
 #[derive(Clone, Copy, Debug)]
-pub struct PreviewLook<'a> {
+pub struct AppearancePreviewLook<'a> {
     /// The settings it shows.
     pub settings: &'a SettingsInEffect,
     /// The part it shows.
-    pub part: PreviewPart,
+    pub part: AppearancePreviewPart,
     /// The colours of the mode in effect.
     pub theme: Theme,
     /// Its size.
@@ -85,11 +86,11 @@ pub struct PreviewLook<'a> {
     pub app_area_height: f32,
 }
 
-impl PreviewLook<'_> {
+impl AppearancePreviewLook<'_> {
     fn text_column(&self) -> TextColumn {
         TextColumn {
             left: 0.0,
-            width: u16::try_from(geometry::whole_pixels_at_most(self.size.width)).unwrap_or(0),
+            width: geometry::whole_pixels_u16(whole_pixels_of(self.size.width)),
             widest_text: DEFAULT_TEXT_WIDTH,
         }
     }
@@ -102,14 +103,15 @@ impl PreviewLook<'_> {
     }
 
     fn height(&self) -> u32 {
-        u32::try_from(geometry::whole_pixels_at_most(self.size.height)).unwrap_or(0)
+        whole_pixels_of(self.size.height)
     }
 
     fn picture(&self) -> ViewportPicture {
+        let text_column = self.text_column();
         ViewportPicture {
             area: self.size,
-            text_left: self.text_column().text_left(),
-            text_width: self.text_column().text_width(),
+            text_left: text_column.text_left(),
+            text_width: text_column.text_width(),
             theme: self.theme,
             bounce: 0,
             scroller_fraction: 0.0,
@@ -118,10 +120,8 @@ impl PreviewLook<'_> {
     }
 
     fn margins(&self) -> NoteViewMargins {
-        let app_area_height =
-            u32::try_from(geometry::whole_pixels_at_most(self.app_area_height)).unwrap_or(0);
         let share = (self.height() * WHOLE_SHARE)
-            .checked_div(app_area_height)
+            .checked_div(whole_pixels_of(self.app_area_height))
             .unwrap_or(WHOLE_SHARE);
         let scaled = |pixels: u32| {
             u32::try_from(share_of_the_way(0, u64::from(pixels), share)).unwrap_or(pixels)
@@ -140,6 +140,10 @@ impl PreviewLook<'_> {
     }
 }
 
+fn whole_pixels_of(length: f32) -> u32 {
+    u32::try_from(geometry::whole_pixels_at_most_from_zero(length)).unwrap_or(u32::MAX)
+}
+
 /// The appearance preview: sample notes, never the library's, laid out and drawn as the notebook view's are.
 #[derive(Debug)]
 pub struct AppearancePreview {
@@ -149,7 +153,7 @@ pub struct AppearancePreview {
 }
 
 impl AppearancePreview {
-    /// The preview, with nothing laid out.
+    /// The appearance preview, with nothing laid out.
     pub fn new() -> Self {
         Self {
             notes: SampleNotes::new(),
@@ -160,7 +164,12 @@ impl AppearancePreview {
 
     /// Draws the part of the sample notes `look` names, laying the blocks out again when the text layout
     /// environment changed.
-    pub fn draw(&mut self, fonts: &mut Fonts, look: PreviewLook<'_>, items: &mut DisplayList) {
+    pub fn draw(
+        &mut self,
+        fonts: &mut Fonts,
+        look: AppearancePreviewLook<'_>,
+        items: &mut DisplayList,
+    ) {
         let environment = look.environment();
         self.lay_out(fonts, environment);
         let view = self.view_showing(look, environment);
@@ -196,7 +205,7 @@ impl AppearancePreview {
 
     fn view_showing(
         &self,
-        look: PreviewLook<'_>,
+        look: AppearancePreviewLook<'_>,
         environment: TextLayoutEnvironment,
     ) -> NotebookView {
         let blocks: Vec<LaidOutBlock> = self
@@ -213,7 +222,7 @@ impl AppearancePreview {
             id,
             block_count: u64::MAX,
             exact_height: None,
-            estimated_height: HEIGHT_OF_THE_NOTE_ABOVE,
+            estimated_height: MORE_THAN_ANY_APPEARANCE_PREVIEW_IS_TALL,
         };
         let entries = vec![
             entry(self.notes.note_above()),
@@ -233,26 +242,28 @@ impl AppearancePreview {
 
     fn viewport_offset_showing(
         &self,
-        part: PreviewPart,
+        part: AppearancePreviewPart,
         view: &NotebookView,
         note_date_height: u32,
     ) -> u64 {
         let top = |block: BlockId| view.placed(block).map_or(0, |placed| placed.block_top);
         let bottom = |block: BlockId| top(block) + u64::from(self.layouts[&block].height());
-        let near_the_top = |place: u64| place.saturating_sub(u64::from(SIDE_MARGIN));
+        let near_the_top = |place: u64| place.saturating_sub(u64::from(ROOM_ABOVE_THE_HEADING));
         let in_the_middle =
             |place: u64| place.saturating_sub(u64::from(view.viewport_height()) / 2);
         match part {
-            PreviewPart::Heading => near_the_top(top(self.notes.heading())),
-            PreviewPart::NoteDate => {
+            AppearancePreviewPart::Heading => near_the_top(top(self.notes.heading())),
+            AppearancePreviewPart::NoteDate => {
                 near_the_top(top(self.notes.heading()).saturating_sub(u64::from(note_date_height)))
             }
-            PreviewPart::BetweenParagraphs => in_the_middle(top(self.notes.second_paragraph())),
-            PreviewPart::List => in_the_middle(u64::midpoint(
+            AppearancePreviewPart::BetweenBlocks => {
+                in_the_middle(top(self.notes.second_paragraph()))
+            }
+            AppearancePreviewPart::List => in_the_middle(u64::midpoint(
                 top(self.notes.first_item()),
                 bottom(self.notes.last_item()),
             )),
-            PreviewPart::BetweenNotes => {
+            AppearancePreviewPart::BetweenNotes => {
                 in_the_middle(view.note_separators().first().copied().unwrap_or(0))
             }
         }
