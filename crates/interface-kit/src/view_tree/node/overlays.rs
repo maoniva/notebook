@@ -1,13 +1,16 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use drawing::{DisplayItem, Group};
 use geometry::{Point, Rect, Size};
 use host_contract::{HostRequest, HostTime};
 use reactive_values::{GatheredReads, Readable, set_up_in_scope_for_kit};
 use taffy::prelude::length;
 
 use crate::describing::{ControlDescriptions, ControlId};
-use crate::view_tree::layer::{FrameDrawing, LayerContent, LayerKind, child_path};
+use crate::view_tree::layer::{
+    FrameDrawing, LayerContent, LayerKind, child_path, root_layer_with_overlay,
+};
 use crate::view_tree::leaf::{Leaf, is_same_leaf};
 use crate::view_tree::node::{
     KeyboardAndWindowFocus, Layouts, Mounting, Node, ParentPlace, compute_layout,
@@ -427,9 +430,16 @@ impl<A: Clone + 'static> Node<A> {
         self.read_layout(layouts, &place);
     }
 
-    /// This overlay's group, a layer of its own drawn over everything.
-    pub fn overlay_group(&mut self, frame: &FrameDrawing) -> drawing::Group {
+    /// Adds this overlay's group over everything in the root's: a layer of its own, or part of the root's layer when it
+    /// holds a platform view slot.
+    pub fn push_overlay_group(&mut self, frame: &FrameDrawing, root_group: &mut Group) {
         let origin = Point::new(0.0, 0.0);
-        self.group(frame, origin, &mut LayerContent::new(origin))
+        let mut content = LayerContent::new(origin);
+        let group = self.group(frame, origin, &mut content);
+        if group.layer.is_none() {
+            root_group.layer =
+                (root_group.layer).map(|root| root_layer_with_overlay(root, self.path, &content));
+        }
+        root_group.items.push(DisplayItem::Group(group));
     }
 }

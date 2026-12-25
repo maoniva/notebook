@@ -7,7 +7,7 @@ use host_contract::Frame;
 use host_test::TestHost;
 use notebook_test_support::{ScriptHost, run_script_on};
 
-use crate::other_hosts::{ChangedFrames, FrameChange, WatchedHost};
+use crate::other_hosts::{ChangedFrames, FrameChange, LayerCheckSwitch, WatchedHost};
 use crate::support::remove_kept_library;
 
 const SMALL_LIBRARY: &str = "library small
@@ -24,6 +24,15 @@ fn script_path(name: &str) -> PathBuf {
 }
 
 fn run_with_frames_changed(name: &str, text: &str, change: FrameChange) -> Result<(), String> {
+    run_giving_changed_frames(name, text, change, LayerCheckSwitch::Off)
+}
+
+pub fn run_giving_changed_frames(
+    name: &str,
+    text: &str,
+    change: FrameChange,
+    layer_checks: LayerCheckSwitch,
+) -> Result<(), String> {
     run_script_on(&script_path(name), text, &mut |app, state, _, _| {
         let host: Box<dyn ScriptHost> = Box::new(WatchedHost {
             host: TestHost::new(app, state),
@@ -34,6 +43,7 @@ fn run_with_frames_changed(name: &str, text: &str, change: FrameChange) -> Resul
             planted_frame: None,
             frame_change: Some(change),
             changed_frames: ChangedFrames::default(),
+            layer_checks,
         });
         Ok(Some(host))
     })
@@ -75,7 +85,7 @@ fn items_changed(
     changed
 }
 
-fn frame_changed(frame: &Frame, change: fn(&DisplayItem) -> Option<DisplayItem>) -> Frame {
+pub fn frame_changed(frame: &Frame, change: fn(&DisplayItem) -> Option<DisplayItem>) -> Frame {
     Frame {
         display_list: items_changed(&frame.display_list, change),
         ..frame.clone()

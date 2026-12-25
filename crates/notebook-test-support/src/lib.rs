@@ -10,7 +10,9 @@
 //! A script is a text file of input and expectations run against `notebook-app` on the test host, in the format
 //! `docs/design/scripts.md` gives. [`run_script_file`] runs one, and its failure names the file, the line and what
 //! differed. The crate's test program runs every script in its `scripts` folder. [`run_script_file_on`] runs one on
-//! another [`ScriptHost`], such as a real host's window that the `notebook-script-driver` program drives.
+//! another [`ScriptHost`], such as a real host's window that the `notebook-script-driver` program drives. On the test
+//! host the runner draws each frame twice, straight through and from kept layers, and fails when the two differ, but in
+//! a script that counts instructions and in the generated runs (`docs/design/scripts.md`, "The layer checks").
 //! [`sync_harness`] runs several devices' sync engines, as a script's `devices` line does.
 //!
 //! The `read-sync-library` program, through [`report_sync_library`], prints whether a library file joined a library
@@ -30,6 +32,7 @@
 //! - A remote change with no sync engine behind it: [`NoReceipt`] as its receipt.
 //! - A folder for a test's files: [`ScratchFolder`], under [`worktree_scratch_folder`].
 //! - A script run from Rust: [`run_script`] and [`assert_script_file_passes`]; what a frame drew: [`drawn_items`].
+//! - An app's frames checked for their layer groups as a script's are, whatever the app: [`LayerChecks`].
 
 mod animation_times;
 mod content;
@@ -37,6 +40,7 @@ mod drawn_items;
 mod generate_command;
 mod generated_library;
 mod generated_runs_command;
+mod layer_checks;
 mod layout_settings_times;
 mod library_rows;
 mod no_receipt;
@@ -73,6 +77,7 @@ pub use generated_library::{
     GeneratedLibraryError, make_generated_library, make_library_file, refuse_protected_data_folder,
 };
 pub use generated_runs_command::run_generated_runs;
+pub use layer_checks::LayerChecks;
 pub use layout_settings_times::time_layout_settings;
 pub use library_rows::LibraryRows;
 pub use no_receipt::NoReceipt;

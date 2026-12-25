@@ -1,5 +1,5 @@
 use geometry::{
-    Scale, pixels_from_f64, pixels_from_whole, pixels_from_whole_u32,
+    Scale, pixels_from_f64, pixels_from_whole, pixels_from_whole_count, pixels_from_whole_u32,
     pixels_on_whole_device_pixels, whole_pixels_at_least, whole_pixels_at_most,
     whole_pixels_covering, whole_pixels_nearest, whole_pixels_toward_zero, whole_pixels_u16,
 };
@@ -53,6 +53,8 @@ fn a_length_measured_in_f64_becomes_the_nearest_f32() {
 fn whole_pixels_count_from_zero_and_round_to_the_nearest() {
     assert_eq!(pixels_from_whole_u32(70_000), 70_000.0);
     assert_eq!(pixels_from_whole_u32(u32::MAX), 2_147_483_600.0);
+    assert_eq!(pixels_from_whole_count(70_000), 70_000.0);
+    assert_eq!(pixels_from_whole_count(usize::MAX), 2_147_483_600.0);
     assert_eq!(whole_pixels_u16(65_535), 65_535);
     assert_eq!(whole_pixels_u16(70_000), 65_535);
     assert_eq!(whole_pixels_nearest(2.5), 3);

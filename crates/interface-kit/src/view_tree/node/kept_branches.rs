@@ -6,7 +6,7 @@ use geometry::{Point, Rect, Size};
 use reactive_values::{GatheredReads, Readable, revision};
 use taffy::NodeId;
 
-use crate::view_tree::layer::{FrameDrawing, LayerContent, ROOT_PATH};
+use crate::view_tree::layer::{FrameDrawing, LayerContent, LayerTotals, ROOT_PATH};
 use crate::view_tree::leaf::LeafIdentity;
 use crate::view_tree::node::{Layouts, Node, ParentPlace};
 use crate::view_tree::view::View;
@@ -63,7 +63,7 @@ struct BranchSurroundings {
 struct BranchDrawing {
     surroundings: BranchSurroundings,
     group: Group,
-    content: LayerContent,
+    totals: LayerTotals,
 }
 
 /// What the view at the head of a branch of the tree keeps of it, so that the frame's walks leave the branch out
@@ -181,15 +181,16 @@ impl<A: Clone + 'static> Node<A> {
             layer_drawn: content.place,
         };
         if let Some(kept) = branch.kept_drawing(surroundings) {
-            content.take_in(&kept.content, Point::new(0.0, 0.0));
+            content.take_in_totals(kept.totals);
             let group = kept.group.clone();
             branch.drawing_reused = true;
             return group;
         }
         let drawn_at = revision();
-        let mut branch_content = LayerContent::new(content.place);
-        let group = draw(self, &mut branch_content);
-        content.take_in(&branch_content, Point::new(0.0, 0.0));
+        let totals_before = std::mem::take(&mut content.totals);
+        let group = draw(self, content);
+        let totals = content.totals;
+        content.take_in_totals(totals_before);
         self.gather_branch_reads_that_may_differ();
         if let Some(branch) = &mut self.kept_branch {
             branch.visited_since_drawn = false;
@@ -198,7 +199,7 @@ impl<A: Clone + 'static> Node<A> {
             branch.drawing = Some(BranchDrawing {
                 surroundings,
                 group: group.clone(),
-                content: branch_content,
+                totals,
             });
         }
         group

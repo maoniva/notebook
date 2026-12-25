@@ -56,3 +56,7 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 2
+
+# Every script compares each frame drawn both ways pixel by pixel, which unoptimized takes longer than drawing it.
+[profile.dev.package.stored-images]
+opt-level = 3

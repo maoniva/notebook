@@ -1,9 +1,9 @@
 use drawing::{DisplayList, FrameRenderer};
-use geometry::Scale;
+use geometry::{Scale, Size, whole_pixels_covering, whole_pixels_u16};
 use skia_safe::{Canvas, Color};
 
 use crate::frame_drawing::FrameDrawing;
-use crate::{FrameLayers, Image, LayerGroupDrawing};
+use crate::{FrameLayers, Image, ImageSize, LayerGroupDrawing};
 
 /// Draws display lists onto images on the processor, on the calling thread, with Skia's processor target.
 ///
@@ -37,6 +37,33 @@ impl ProcessorRenderer {
     pub const fn set_layer_group_drawing(&mut self, layer_group_drawing: LayerGroupDrawing) {
         self.frame_drawing
             .set_layer_group_drawing(layer_group_drawing);
+    }
+
+    /// Draws `display_list` at `scale` into a new image, as many image pixels wide and tall as cover `size` at that
+    /// scale.
+    ///
+    /// # Panics
+    ///
+    /// When Skia cannot draw onto an image of that size, unless the image holds no pixels.
+    pub fn draw_new_image(
+        &mut self,
+        display_list: &DisplayList,
+        size: Size,
+        scale: Scale,
+    ) -> Image {
+        let mut image = Image::blank(ImageSize {
+            width: whole_pixels_u16(whole_pixels_covering(size.width * scale.0)),
+            height: whole_pixels_u16(whole_pixels_covering(size.height * scale.0)),
+        });
+        if let Err(not_drawable) = self.draw_frame(display_list, scale, &mut image) {
+            assert!(
+                image.premultiplied_rgba().is_empty(),
+                "an image of {} by {} pixels must be drawable: {not_drawable}",
+                image.width(),
+                image.height()
+            );
+        }
+        image
     }
 
     /// The frame layers kept, for a reader of what a frame drew again.

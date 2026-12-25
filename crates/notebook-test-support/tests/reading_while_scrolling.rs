@@ -7,7 +7,7 @@ use host_test::TestHost;
 use notebook_model::BlockId;
 use notebook_test_support::{ScriptHost, run_script_on};
 
-use crate::other_hosts::{ChangedFrames, WatchedHost};
+use crate::other_hosts::{ChangedFrames, LayerCheckSwitch, WatchedHost};
 
 const SCROLL_UP_TO_THE_START: &str = "library small
 host linux desktop
@@ -34,6 +34,7 @@ fn loaded_at_each_frame(text: &str) -> Vec<Vec<BlockId>> {
                 planted_frame: None,
                 frame_change: None,
                 changed_frames: ChangedFrames::default(),
+                layer_checks: LayerCheckSwitch::Off,
             });
             Ok(Some(host))
         },

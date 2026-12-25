@@ -372,6 +372,26 @@ them out, before clips, fades and scalings, and checks:
 The check reads the frame `ScriptHost::last_frame` gives, so it runs on the script driver too, and not on a host that
 keeps no frame.
 
+**The layer checks.** On the test host the runner then draws the same frame twice, straight through and from kept
+images, as a renderer that keeps layers does (`docs/design/frame-layers.md`), and fails the step that drew when:
+
+- **the two drawings differ** by more than the counted pixel rule allows, or more than that document allows a scaled
+  layer group. The failure names the frame by its number since the app launched, and the layer group nearest to most
+  of the pixels that differ;
+- **a layer group kept its key and its content number while its pixels changed** inside what it covered in both frames,
+  such as one whose drawing changed. One that keeps its number while it scrolls to more of the same content passes. The
+  failure names the layer group.
+
+A layer group is named after the view that declared it, a later stretch's part of the root as `root, stretch 2`, and one
+no view declares by its key.
+Each device of a script keeps the images of its own layers, and starts again with none when its app is launched again.
+The stored images still come from the straight-through drawing `draw_image` makes.
+The checks run wherever the check for missed reads does, so not in a script that counts instructions, but are left out of
+the generated runs, whose steps are many (`docs/not-yet.md` has both), and of a host with a real window, whose own
+renderer draws its frames. A frame the runner draws once a script has ended is not checked either: the script fails
+unless it is the same as the last. The two drawings are made at the same time, the straight-through one
+on a thread of its own.
+
 **Keeping it so.** `cargo xtask check drawn-expectations` (rule 23 of `docs/architecture.md`) fails when a function of
 the runner other than the check after every frame calls one of the app's records of a drawing, a public method of
 `notebook-app` with `drawn` in its name, such as `NotebookApp::drawn_blocks` or `selection_rects_drawn`, or

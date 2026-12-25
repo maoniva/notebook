@@ -237,6 +237,13 @@ pub trait ScriptHost {
         DrawnOn::Processor
     }
 
+    /// Whether the runner checks the layer groups of each frame the host's app draws, drawing the frame both straight
+    /// through and from kept images (`docs/design/scripts.md`, "The layer checks"), as it does on the test host alone:
+    /// a real window's frames are drawn by its own renderer.
+    fn checks_layers(&self) -> bool {
+        false
+    }
+
     /// Whether the host skips comparing its last frame with the stored image `name`, as a host whose platform draws
     /// glyphs with its own font machinery does, since a stored image holds `FreeType`'s glyphs
     /// (`docs/design/scripts.md`, "Stored images"). A host that skips one counts it in its report.

@@ -413,10 +413,7 @@ fn take_steps_on_devices(
         })
         .collect();
     for host in &scene.hosts {
-        let place = RunPlace {
-            host: *host,
-            stored_images,
-        };
+        let place = RunPlace::of_a_script(*host, stored_images);
         devices_run::take_steps_on_devices(scene, place, open_host, &steps).map_err(
             |(failure, kept_library)| FailedRun {
                 failure,

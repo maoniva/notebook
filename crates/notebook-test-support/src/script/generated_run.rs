@@ -215,6 +215,7 @@ pub(in crate::script) fn start_devices(
     let place = RunPlace {
         host: HostKind::LinuxDesktop,
         stored_images: &stored_images,
+        checks_layers: false,
     };
     DevicesRun::start_on(
         &scene,

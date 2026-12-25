@@ -1,11 +1,11 @@
-use drawing::{DisplayItem, DisplayList, Group, PathStep};
-use geometry::{Point, Rect, Size};
+use drawing::{Colour, DisplayItem, DisplayList, Group, Layer, PathStep};
+use geometry::{Point, Rect, Size, Vector};
 use host_contract::{
     App, EventOutcome, Frame, HostEventKind, HostRequest, Key, KeyEvent, KeyState, Modifiers,
     NamedKey, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, TextInputRequest,
 };
 use host_shared::offer_thread_working_time_to_time_limit;
-use interface_kit::{KitApp, KitParts, Length, Placing, Style, Theme};
+use interface_kit::{DrawContext, KitApp, KitParts, Length, Placing, Style, Theme};
 
 /// The props of a component that needs none.
 #[derive(Clone, Copy)]
@@ -109,6 +109,14 @@ pub fn kit_app_offered_its_thread_s_working_time<
     KitApp::new(parts)
 }
 
+/// Fills the whole of a view.
+pub fn fill_box(context: &DrawContext, display_list: &mut DisplayList) {
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
+        colour: Colour::opaque(10, 20, 30),
+    });
+}
+
 fn flattened(items: &DisplayList, into: &mut DisplayList) {
     for item in items.items() {
         match item {
@@ -146,6 +154,26 @@ pub fn drawn(frame: &Frame) -> DisplayList {
     let mut items = DisplayList::new();
     flattened(&frame.display_list, &mut items);
     items
+}
+
+/// Each layer group a frame holds, in drawing order, with its group's offset from the group around it.
+pub fn drawn_layers(frame: &Frame) -> Vec<(Vector, Layer)> {
+    let mut layers = Vec::new();
+    gather_layers(&frame.display_list, &mut layers);
+    layers
+}
+
+fn gather_layers(items: &DisplayList, layers: &mut Vec<(Vector, Layer)>) {
+    for item in items.items() {
+        match item {
+            DisplayItem::Group(group) => {
+                layers.extend(group.layer.map(|layer| (group.offset, layer)));
+                gather_layers(&group.items, layers);
+            }
+            DisplayItem::Clip { items, .. } => gather_layers(items, layers),
+            _ => {}
+        }
+    }
 }
 
 /// The outline the pen follows of each focus ring a frame draws in the light theme.

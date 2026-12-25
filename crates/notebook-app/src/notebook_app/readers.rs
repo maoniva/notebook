@@ -12,6 +12,14 @@ use crate::key_store_services::KeyStoreServices;
 use crate::shell::{DrawnToolbarControl, NotebookShell};
 
 impl NotebookApp {
+    /// The name of the view that declares the layer of `key`, or `None` when no view does.
+    ///
+    /// A layer group carries only its key, so the script runner's layer checks name the one at fault through this.
+    #[must_use]
+    pub fn name_of_layer(&self, key: u64) -> Option<String> {
+        self.kit.name_of_layer(key)
+    }
+
     /// How many times the derived value named `name` has run, or `None` when there is none.
     ///
     /// A derived value that runs again to the same result changes no frame, so this is how a test sees that it did not

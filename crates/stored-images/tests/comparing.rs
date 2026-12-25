@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use stored_images::{
     DrawnImage, DrawnOn, PixelsCompared, StoredImageUpdate, StoredImages, alike, compare_pixels,
+    places_of_pixels_differing,
 };
 
 fn grey_png(level: u8) -> Vec<u8> {
@@ -281,5 +282,23 @@ fn a_frame_drawn_on_the_graphics_card_that_matches_says_how_many_pixels_differ()
     assert_eq!(
         compared(&images, 100, DrawnOn::Processor),
         (Ok(()), String::new())
+    );
+}
+
+#[test]
+fn the_places_of_pixels_differing_are_numbered_row_by_row_and_leave_out_what_the_rule_allows() {
+    let stored = [100; 4 * 200];
+    let mut drawn = stored;
+    drawn[4 * 3] = 105;
+    drawn[4 * 70 + 1] = 104;
+    drawn[4 * 199 + 3] = 90;
+
+    assert_eq!(
+        places_of_pixels_differing(&stored, &drawn, DrawnOn::GraphicsCard),
+        [3, 199]
+    );
+    assert_eq!(
+        places_of_pixels_differing(&stored, &drawn, DrawnOn::Processor),
+        [3, 70, 199]
     );
 }

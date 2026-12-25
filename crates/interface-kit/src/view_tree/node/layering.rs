@@ -33,9 +33,16 @@ pub struct NodeLayering {
     last_place_in_layer: Option<Point>,
     moved_at: u64,
     in_shown_area: bool,
-    content_number_before: Option<u64>,
-    last_content_number: Option<u64>,
+    drew: bool,
+    last_drawn: Option<Box<LastDrawnLayer>>,
     checked: Option<CheckedItems>,
+}
+
+struct LastDrawnLayer {
+    covered: Option<Rect>,
+    views_came_or_went_at: u64,
+    content_number: u64,
+    content_number_unchanged: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -67,8 +74,8 @@ impl NodeLayering {
             last_place_in_layer: None,
             moved_at: 0,
             in_shown_area: false,
-            content_number_before: None,
-            last_content_number: None,
+            drew: false,
+            last_drawn: None,
             checked: None,
         }
     }
@@ -102,14 +109,14 @@ impl NodeLayering {
 
     /// Keeps the view's laid-out place in the layer it is in, and gives where its children are laid out from in
     /// theirs: the view's own place, or the origin of the layer it declares. A layer declared only while a value is
-    /// true starts or stops here, and one that starts or stops starts its content numbers again.
+    /// true starts or stops here, and then forgets what it last drew.
     pub fn read_laid_out_in_layer(&mut self, laid_out_in_layer: Point) -> Point {
         self.laid_out_in_layer = laid_out_in_layer;
         let declared =
             self.kind.is_some() && self.layer_while.is_none_or(|layer_while| layer_while.get());
         if declared != self.declared {
             self.declared = declared;
-            self.last_content_number = None;
+            self.last_drawn = None;
             self.checked = None;
         }
         if self.declared {
@@ -134,9 +141,27 @@ impl NodeLayering {
         self.declared
     }
 
+    fn note_layer_drawn(&mut self, own: &mut LayerContent) {
+        let Some(last) = &mut self.last_drawn else {
+            self.last_drawn = Some(Box::new(LastDrawnLayer {
+                covered: own.totals.covered,
+                views_came_or_went_at: 0,
+                content_number: own.totals.newest_stamp,
+                content_number_unchanged: false,
+            }));
+            return;
+        };
+        if own.differs_inside(last.covered) {
+            last.views_came_or_went_at = revision();
+        }
+        own.note_stamp(last.views_came_or_went_at);
+        last.covered = own.totals.covered;
+        last.content_number_unchanged = last.content_number == own.totals.newest_stamp;
+        last.content_number = own.totals.newest_stamp;
+    }
+
     fn content_number_unchanged(&self) -> bool {
-        self.content_number_before.is_some()
-            && self.content_number_before == self.last_content_number
+        (self.last_drawn.as_ref()).is_some_and(|last| last.content_number_unchanged)
     }
 }
 
@@ -184,12 +209,7 @@ impl<A: Clone + 'static> Node<A> {
         content.note_stamp(self.layering.moved_at);
         let sized_at = self.size.changed_at();
         content.note_stamp(sized_at);
-        if let Some(shown_when) = &self.shown_when {
-            content.note_stamp(shown_when.shown.changed_at());
-        }
-        if let Some(layer_while) = self.layering.layer_while {
-            content.note_stamp(layer_while.changed_at());
-        }
+        self.note_when_shown_and_declared(content);
         if !self.layering.declared {
             if let Some(numbers) = self.layering.group_numbers {
                 content.note_stamp(numbers.changed_at());
@@ -201,18 +221,17 @@ impl<A: Clone + 'static> Node<A> {
         let mut own = LayerContent::new(self.drawn_place);
         own.note_stamp(frame.scale_stamp);
         own.note_stamp(sized_at);
+        self.note_when_shown_and_declared(&mut own);
         let group = self.group_in_content(frame, &mut own).moved(offset);
-        let content_number = own.newest_stamp;
-        self.layering.content_number_before =
-            self.layering.last_content_number.replace(content_number);
+        self.layering.note_layer_drawn(&mut own);
         let covered = own.covered_rect();
         if group.items.holds_slot() && self.layering.kind != Some(LayerKind::Root) {
-            content.take_in(&own, place_in_layer);
+            content.take_in_layer(&own, place_in_layer);
             return group;
         }
         group.layered(Layer {
             key: self.path,
-            content_number,
+            content_number: own.totals.newest_stamp,
             covered,
         })
     }
@@ -252,6 +271,15 @@ impl<A: Clone + 'static> Node<A> {
         ));
     }
 
+    fn note_when_shown_and_declared(&self, content: &mut LayerContent) {
+        if let Some(shown_when) = &self.shown_when {
+            content.note_stamp(shown_when.shown.changed_at());
+        }
+        if let Some(layer_while) = self.layering.layer_while {
+            content.note_stamp(layer_while.changed_at());
+        }
+    }
+
     /// The root's group.
     pub fn root_group(&mut self, frame: &FrameDrawing) -> Group {
         let origin = Point::new(0.0, 0.0);
@@ -269,8 +297,17 @@ impl<A: Clone + 'static> Node<A> {
             DisplayList::new()
         };
         content.note_stamp(self.drawing.newest_read_stamp());
-        if !items.items().is_empty() {
-            content.cover(Rect::new(place_in_content, self.rect.size));
+        if let Some(keyed) = &self.keyed {
+            content.note_stamp(keyed.keys.changed_at());
+        }
+        let own_rect = Rect::new(place_in_content, self.rect.size);
+        let draws = !items.items().is_empty();
+        if draws {
+            content.cover(own_rect);
+        }
+        if self.layering.drew != draws {
+            self.layering.drew = draws;
+            content.came_or_went.push(own_rect);
         }
         self.push_children_groups(frame, content, &mut items);
         Group::new(items)

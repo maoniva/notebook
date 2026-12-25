@@ -353,6 +353,16 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
+    /// The name of the view whose path is `key`, which is the key of the layer it declares, among this view, those
+    /// inside it and those of its overlays.
+    pub fn name_of_layer(&self, key: u64) -> Option<String> {
+        if self.path == key {
+            return Some(self.shown_name());
+        }
+        let mounted = self.overlays.iter().filter_map(NodeOverlay::mounted);
+        (self.children.iter().chain(mounted)).find_map(|view| view.name_of_layer(key))
+    }
+
     /// The name a script and a failing check give the view.
     pub fn shown_name(&self) -> String {
         self.row_key.map_or_else(

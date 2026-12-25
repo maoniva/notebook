@@ -9,7 +9,7 @@ use interface_kit::{
 };
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch};
 
-use crate::support::mouse;
+use crate::support::{drawn_layers, fill_box, mouse};
 use crate::view_tree::logged_app::{self, Logged, described_button, place_of, press_key, tab};
 use crate::view_tree::{at, frame_at, never_kept, rect, sized, state};
 
@@ -130,44 +130,11 @@ fn presses() -> View<Action> {
     .style(placed_at(0.0, 0.0, sized(40.0, 10.0)))
 }
 
-fn fill_box(context: &DrawContext, display_list: &mut DisplayList) {
-    display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
-        colour: Colour::opaque(10, 20, 30),
-    });
-}
-
-fn gather_layers(items: &DisplayList, layers: &mut Vec<(Vector, Layer)>) {
-    for item in items.items() {
-        match item {
-            DisplayItem::Group(Group {
-                offset,
-                layer,
-                items,
-                ..
-            }) => {
-                if let Some(layer) = layer {
-                    layers.push((*offset, *layer));
-                }
-                gather_layers(items, layers);
-            }
-            DisplayItem::Clip { items, .. } => gather_layers(items, layers),
-            _ => {}
-        }
-    }
-}
-
 fn content_numbers(frame: &Frame) -> Vec<u64> {
     drawn_layers(frame)
         .into_iter()
         .map(|(_, layer)| layer.content_number)
         .collect()
-}
-
-fn drawn_layers(frame: &Frame) -> Vec<(Vector, Layer)> {
-    let mut layers = Vec::new();
-    gather_layers(&frame.display_list, &mut layers);
-    layers
 }
 
 fn keys(frame: &Frame) -> Vec<u64> {
@@ -370,6 +337,41 @@ fn a_layer_that_shows_more_of_the_same_content_keeps_its_content_number_while_it
     assert_eq!(before.covered, rect(0.0, 0.0, 100.0, 200.0));
     assert_eq!(after.covered, rect(0.0, 0.0, 100.0, 300.0));
     assert_eq!((before.content_number, after.content_number), (11, 11));
+}
+
+fn boxes_on_a_tall_card(_: &Values) -> View<Action> {
+    column((column((
+        column(()).style(sized(100.0, 100.0)).draw(fill_box),
+        column(()).style(sized(100.0, 100.0)).draw(fill_box),
+        column(()).style(sized(100.0, 100.0)).draw(fill_box),
+    ))
+    .style(placed_at(0.0, 0.0, sized(100.0, 300.0)))
+    .draw(fill_box)
+    .layer(LayerKind::ScrolledContent),))
+}
+
+#[test]
+fn a_view_that_comes_into_sight_or_goes_out_of_it_inside_what_its_layer_covers_raises_the_content_number()
+ {
+    let mut app = started_app(boxes_on_a_tall_card, Size::new(100.0, 150.0));
+    let mut drawn = vec![the_declared_layer(&app.draw_frame(frame_at(0))).1];
+    for (millis, height) in [(10, 160.0), (20, 400.0), (30, 410.0), (40, 150.0)] {
+        app.handle_event(at(
+            millis,
+            HostEventKind::StateChanged(state(Size::new(100.0, height), 1.0)),
+        ));
+        drawn.push(the_declared_layer(&app.draw_frame(frame_at(millis + 5))).1);
+    }
+
+    assert!(
+        (drawn.iter()).all(|layer| layer.covered == rect(0.0, 0.0, 100.0, 300.0)),
+        "{drawn:?}"
+    );
+    let raised: Vec<bool> = drawn
+        .windows(2)
+        .map(|pair| pair[1].content_number > pair[0].content_number)
+        .collect();
+    assert_eq!(raised, [false, true, false, true]);
 }
 
 fn one_box(_: &Values) -> View<Action> {

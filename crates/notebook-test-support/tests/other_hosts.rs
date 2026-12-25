@@ -39,6 +39,14 @@ pub struct WatchedHost {
     pub planted_frame: Option<Frame>,
     pub frame_change: Option<FrameChange>,
     pub changed_frames: ChangedFrames,
+    pub layer_checks: LayerCheckSwitch,
+}
+
+/// Whether the runner checks the layer groups of the frames a watched host gives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LayerCheckSwitch {
+    On,
+    Off,
 }
 
 /// A change a watched host makes to each frame the test host draws, given the frame's number from 1, as a host whose
@@ -95,6 +103,10 @@ impl ScriptHost for WatchedHost {
 
     fn selection_rects_answered(&mut self) -> Option<Vec<geometry::Rect>> {
         ScriptHost::selection_rects_answered(&mut self.host)
+    }
+
+    fn checks_layers(&self) -> bool {
+        self.layer_checks == LayerCheckSwitch::On
     }
 
     fn state(&self) -> &HostState {
@@ -312,6 +324,7 @@ fn run_on_watched_host_drawing(
             planted_frame: None,
             frame_change: None,
             changed_frames: ChangedFrames::default(),
+            layer_checks: LayerCheckSwitch::Off,
         });
         Ok(Some(host))
     });

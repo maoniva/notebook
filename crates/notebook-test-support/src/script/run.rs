@@ -6,12 +6,11 @@ use host_contract::{
     EventOutcome, HostRequest, KeyEvent, KeyState, PointerShape, ScrollDelta, ScrollPhase,
 };
 use notebook_editor::ActionRow;
-use notebook_store::Save;
 use stored_images::StoredImages;
 
+use crate::layer_checks::LayerChecks;
 use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
-use crate::script::controls_run::set_value_checks;
 use crate::script::drawn_fills::check_no_fill_drawn;
 use crate::script::drawn_frames::DrawnFrames;
 use crate::script::drawn_in_steps::check_drawn_in;
@@ -20,19 +19,15 @@ use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::key_steps::press_key;
 use crate::script::library_names::LibraryNames;
 use crate::script::recorded_storage::RecordedStorage;
-use crate::script::scene::{HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
 use crate::script::scripted_sync::ScriptedSync;
 use crate::script::steps::{Expectation, InputStep, POINTER_SHAPES, Step};
 use crate::script::text_input_checks::ScriptTextInputRequests;
-use crate::script::written_library::written_library;
-use crate::script::{Failure, OpenScriptHost};
 pub use instruction_counting::CountingStart;
 pub(in crate::script) use instruction_counting::counted_step;
-use launching::{AppSettings, LaunchedSync, launched_app};
+use launching::AppSettings;
 pub use launching::{DeviceSync, RunPlace};
 pub use sync_checks::DeviceStart;
-use sync_checks::made_library;
 
 mod appearance_checks;
 mod block_checks;
@@ -56,15 +51,12 @@ mod scroller_checks;
 mod selection_checks;
 mod setting_checks;
 mod sidebar_checks;
+mod starting;
 mod sync_checks;
 mod taking;
 mod toolbar_checks;
 mod touch_checks;
 mod window_checks;
-
-const LIBRARIES_AREA: &str = "scripts";
-
-const PAGE_OF_CONTROLS: &str = "a page of controls runs against the kit's test app";
 
 /// A script being run: the app on a script host, and what the steps so far saw of it.
 pub struct ScriptRun {
@@ -93,94 +85,10 @@ pub struct ScriptRun {
     appearance_asked: Option<host_contract::AppearanceAsked>,
     counting_instructions: bool,
     frame_drawn_unnoted: bool,
+    layer_checks: Option<LayerChecks>,
 }
 
 impl ScriptRun {
-    /// Makes the scene's library in a new folder and starts the app on it in the host `open_host` opens for `host`,
-    /// failing on the scene's first step if the library or the host cannot be made; `None` when not run there.
-    pub fn start(
-        scene: &Scene,
-        host: HostKind,
-        stored_images: &StoredImages,
-        open_host: &mut OpenScriptHost<'_>,
-    ) -> Result<Option<Self>, Failure> {
-        let place = RunPlace {
-            host,
-            stored_images,
-        };
-        Self::start_device(scene, place, open_host, None)
-    }
-
-    /// Starts a run as [`Self::start`] does, as one of several devices when `device` says which: the device that
-    /// holds the library first pushes the scene's library before its app launches, and the others pull it into a
-    /// new file.
-    pub fn start_device(
-        scene: &Scene,
-        place: RunPlace<'_>,
-        open_host: &mut OpenScriptHost<'_>,
-        device: Option<DeviceStart<'_>>,
-    ) -> Result<Option<Self>, Failure> {
-        let RunPlace {
-            host,
-            stored_images,
-        } = place;
-        set_value_checks(scene.counting_start.check_switch());
-        let line = scene.first_step_line;
-        let failure = |message: String| Failure { line, message };
-        let save = scene_library_content(scene)?;
-        let library_folder = ScratchFolder::new(LIBRARIES_AREA)
-            .map_err(|error| failure(format!("the library's folder cannot be made: {error}")))?;
-        let path = library_folder.path().join("library.sqlite");
-        let names = LibraryNames::of(&save);
-        let mut sync = made_library(scene, save, &path, host, device)?;
-        let storage = RecordedStorage::default();
-        let app_settings = AppSettings::beside(&path, scene).map_err(failure)?;
-        let mut scripted_sync = None;
-        let launched_sync = LaunchedSync::chosen(
-            sync.as_mut(),
-            scene.sync_engine_scripted,
-            &mut scripted_sync,
-        );
-        let opened = scene.counting_start.launch(|| {
-            let app = launched_app(&path, app_settings, &storage, launched_sync)?;
-            let state = scene.host_state(host);
-            open_host(app, state, host.words(), scene.test_host_step.as_deref())
-        });
-        let Some(host) = opened.map_err(failure)? else {
-            return Ok(None);
-        };
-        let mut run = Self {
-            host,
-            stored_images: stored_images.clone(),
-            last_refresh_drew: None,
-            last_outcome: None,
-            requests: Vec::new(),
-            drawn_frames: DrawnFrames::default(),
-            names,
-            library_folder,
-            library_path: path,
-            app_settings,
-            pointer_shape: None,
-            storage,
-            haptics: ScriptHaptics::default(),
-            clipboard: ScriptClipboard::default(),
-            text_input_requests: ScriptTextInputRequests::default(),
-            window_growths: Vec::new(),
-            window_chrome_opacities: Vec::new(),
-            fingers_at: None,
-            sync,
-            scripted_sync,
-            menu_bar: host_contract::MenuBar::default(),
-            appearance_asked: None,
-            menu_bar_asked_for: false,
-            counting_instructions: scene.counting_start == CountingStart::Launch,
-            frame_drawn_unnoted: false,
-        };
-        run.hand_over_key_store().map_err(failure)?;
-        run.take_requests();
-        Ok(Some(run))
-    }
-
     /// Takes one step, the words `text` on `line`, saying what differed if it is not met.
     pub fn take(&mut self, line: usize, text: &str, step: &Step) -> Result<(), String> {
         self.host.step_starting(line, text);
@@ -198,7 +106,8 @@ impl ScriptRun {
     fn note_frame_drawn(&mut self) -> Result<(), String> {
         self.drawn_frames
             .note(self.host.last_frame(), self.host.app());
-        self.check_records_against_frame()
+        self.check_records_against_frame()?;
+        self.check_layers()
     }
 
     fn take_requests(&mut self) {
@@ -483,18 +392,4 @@ pub(super) fn joined(values: impl Iterator<Item = impl ToString>) -> String {
         .map(|value| value.to_string())
         .collect::<Vec<_>>()
         .join(" ")
-}
-
-fn scene_library_content(scene: &Scene) -> Result<Save, Failure> {
-    Ok(match &scene.library {
-        SceneLibrary::Generated(recipe) => recipe.content(),
-        SceneLibrary::Written(notes) => written_library(notes)?,
-        SceneLibrary::Empty | SceneLibrary::SavedFile(_) => Save::default(),
-        SceneLibrary::Controls(_) => {
-            return Err(Failure {
-                line: scene.first_step_line,
-                message: PAGE_OF_CONTROLS.to_owned(),
-            });
-        }
-    })
 }

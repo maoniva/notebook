@@ -7,7 +7,7 @@ use interface_kit::{
 };
 use reactive_values::{CheckSwitch, Reactive, Readable, derived, set_check_switch};
 
-use crate::support::finger_event_of;
+use crate::support::{fill_box, finger_event_of};
 use crate::view_tree::{at, drawn_fills, frame_at, never_kept, sized, state};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,13 +58,6 @@ const STILL: Goal = Goal {
         time_constant_millis: 300,
     }),
 };
-
-fn fill_box(context: &DrawContext, display_list: &mut DisplayList) {
-    display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
-        colour: Colour::opaque(10, 20, 30),
-    });
-}
 
 fn offset_across(place: f64) -> GroupNumbers {
     GroupNumbers {

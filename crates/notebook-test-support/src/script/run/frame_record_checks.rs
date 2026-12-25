@@ -23,6 +23,14 @@ impl ScriptRun {
         check_laid_slots(&self.host.slots_laid()?, step)
     }
 
+    pub(super) fn check_layers(&mut self) -> Result<(), String> {
+        let Some(layer_checks) = &mut self.layer_checks else {
+            return Ok(());
+        };
+        let app = self.host.app();
+        layer_checks.check_while_switched_on(self.host.last_frame(), &|key| app.name_of_layer(key))
+    }
+
     pub(super) fn check_records_against_frame(&self) -> Result<(), String> {
         let Some(frame) = self.host.last_frame() else {
             return Ok(());
