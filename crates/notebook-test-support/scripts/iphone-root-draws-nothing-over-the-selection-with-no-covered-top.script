@@ -1,0 +1,15 @@
+# On an iPhone with no covered edge the root itself draws nothing over the platform's selection views: the fade that
+# `iphone-keeps-the-root-once-per-stretch` shows there is the one under a covered top. The notebook view's pane holds
+# the selection views, so it hands its layer on, and the strip's bottom fade, over the selection, is a layer of its own.
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect surfaces 2
+expect kept images drawn again "notebook" piece 0, "notebook view" piece 0, "strip bottom fade" piece 0
+force frame
+expect surfaces 2
+expect no kept image drawn again

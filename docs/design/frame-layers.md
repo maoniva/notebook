@@ -166,8 +166,8 @@ For #315.
   - **An overlay's own layer** is a kind too. With overlays off, an overlay is drawn in the root's layer as one that holds
     a platform view slot is, and which overlay it is counts in the root's content number. With the root off and overlays
     on, an overlay keeps its layer. A view that comes into or goes out of sight in an off overlay raises the root's
-    content number only through a stamp, one of which changes with it, such as that of a view's place, size, group
-    numbers, shown-when value or keys.
+    content number only through the stamps, at least one of which changes with it, such as those of a view's place, size,
+    group numbers, shown-when value or keys.
   - **With the root off** the root's group has no key, so what lies in no other layer is drawn straight through in every
     frame, and the layers inside it are kept as before. With every kind off a frame holds no layer group at all, so the
     renderer keeps nothing.

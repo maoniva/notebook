@@ -151,6 +151,26 @@ fn items_on_a_card_that_is_the_layer(values: &Values) -> View<Press> {
     column((card_of_items(values).layer(LayerKind::Pane),))
 }
 
+fn card_that_loses_an_item_that_draws_nothing(values: &Values) -> View<Press> {
+    let items = values.presses.map(|presses| {
+        let mut items = vec![
+            drawn_item(1),
+            Item {
+                key: 2,
+                drawn: false,
+            },
+        ];
+        if *presses > 0 {
+            items.pop();
+        }
+        items
+    });
+    column((column((views_by_key("items", items, item_rows())
+        .style(CARD)
+        .draw(fill_box),))
+    .layer(LayerKind::Pane),))
+}
+
 fn box_on_a_card(_: ()) -> View<Press> {
     column(()).style(sized(100.0, 20.0)).draw(fill_box)
 }
@@ -209,6 +229,13 @@ fn a_view_that_leaves_by_its_key_inside_what_its_layer_covers_raises_the_content
 }
 
 #[test]
+fn a_view_that_leaves_by_its_key_and_drew_nothing_raises_the_content_number() {
+    let [before, after] =
+        content_numbers_around_a_press(card_that_loses_an_item_that_draws_nothing);
+    assert!(after > before, "{before} then {after}");
+}
+
+#[test]
 fn a_view_that_leaves_a_layer_declared_by_the_view_that_showed_it_raises_the_content_number() {
     let [before, after] = content_numbers_around_a_press(card_that_shows_a_box);
     assert!(after > before, "{before} then {after}");
@@ -233,6 +260,10 @@ fn a_list_s_row_that_leaves_with_none_in_its_place_takes_its_place_out_of_what_t
 
     assert_eq!(before.covered, rect(8.0, 0.0, 84.0, 168.0));
     assert_eq!(after.covered, rect(8.0, 0.0, 84.0, 110.0));
+    assert!(
+        after.content_number > before.content_number,
+        "{before:?} then {after:?}"
+    );
 }
 
 fn tall_card_in_an_animation(values: &Values) -> View<Press> {

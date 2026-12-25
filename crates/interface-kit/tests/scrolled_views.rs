@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{
     App, EventOutcome, Frame, HostEvent, HostEventKind, HostRequest, Modifiers, ScrollAxis,
@@ -6,11 +6,12 @@ use host_contract::{
     ScrollerName, Scrolling,
 };
 use interface_kit::{
-    DescribesControls, DrawContext, KitApp, KitParts, Length, Role, ScrollViewOptions, Style, View,
-    column, row, scroll_view, shown_when,
+    DescribesControls, KitApp, KitParts, Length, Role, ScrollViewOptions, Style, View, column, row,
+    scroll_view, shown_when,
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch, set_time_limit_clock};
 
+use crate::support::fill_box;
 use crate::view_tree::{at, frame_at, never_kept, rect, state, stopped_clock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,15 +47,6 @@ fn started(root: fn(&()) -> View<Action>, scrolling: Scrolling) -> KitApp<NoMode
     host_state.abilities.scrolling = scrolling;
     app.handle_event(at(0, HostEventKind::Started(host_state)));
     app
-}
-
-const BOX: Colour = Colour::opaque(10, 20, 30);
-
-fn fill_box(context: &DrawContext, display_list: &mut DisplayList) {
-    display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
-        colour: BOX,
-    });
 }
 
 const fn tall_box() -> Style {

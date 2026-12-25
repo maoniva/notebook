@@ -5,6 +5,10 @@
 # come and go; while the toolbar only grows in or shrinks away, neither stretch of the root is drawn again.
 # The fade under the covered top is what the root draws over the selection. The strip's bottom fade lies there too, but
 # in a layer of its own, which the notebook view's pane hands on, so none of these frames but the first draws it.
+# The numbers of the root's pieces there follow the layers around them. With no toolbar, piece 3 is the fade under the
+# covered top. A toolbar at rest is the root's own drawing, so piece 3 is its glass and the fade, which comes after its
+# row of controls, is piece 4. While the toolbar grows or shrinks its glass is in the toolbar's own layer, so piece 3
+# is empty and the fade is piece 4.
 note
   body "Lunch with Sam on March 14 at noon."
 host ios

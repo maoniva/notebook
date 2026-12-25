@@ -90,14 +90,68 @@ fn expects_layers(steps: &[(usize, StepOrStart)]) -> bool {
 impl Step {
     fn expects_layers(&self) -> bool {
         match self {
-            Self::Expect(
-                Expectation::LayerGroupsCovering(_) | Expectation::KeptImagesDrawnAgain(_),
-            ) => true,
+            Self::Expect(expectation) => expectation.is_about_layers(),
             Self::On { step, .. } => step.expects_layers(),
             Self::RepeatUntilNoFrame(steps) | Self::RepeatRounds(_, steps) => {
                 steps.iter().any(Self::expects_layers)
             }
             _ => false,
+        }
+    }
+}
+
+impl Expectation {
+    const fn is_about_layers(&self) -> bool {
+        match self {
+            Self::LayerGroupsCovering(_) | Self::KeptImagesDrawnAgain(_) => true,
+            Self::Frame
+            | Self::NoFrame
+            | Self::Outcome(_)
+            | Self::ViewportOffset(_)
+            | Self::TextSize(_)
+            | Self::BlockTops(_)
+            | Self::ListNumbers(_)
+            | Self::NoteDates(_)
+            | Self::FrameLike(_)
+            | Self::SameFrameDrawnAgain
+            | Self::OverSelectionLike(_)
+            | Self::Slots(_)
+            | Self::Surfaces(_)
+            | Self::Bounce(_)
+            | Self::NoDrift
+            | Self::Caret(_)
+            | Self::BlocksLoaded(..)
+            | Self::OnlyBlocksLoaded(..)
+            | Self::NoBlockLoadedTwice
+            | Self::AppearanceAsked(_)
+            | Self::Selection { .. }
+            | Self::CaretDrawn(_)
+            | Self::PointerShape(_)
+            | Self::NoteBlocks { .. }
+            | Self::NoteBlockIds { .. }
+            | Self::ComposingRange(_)
+            | Self::InputText(_)
+            | Self::CaretRectAnswered { .. }
+            | Self::SelectionRectsAnswered(_)
+            | Self::FillsDrawn(..)
+            | Self::NoFillDrawn(_)
+            | Self::DrawnIn(_)
+            | Self::NoteCount(_)
+            | Self::PaperInPlaceOfBlocks(_)
+            | Self::ListDrag(_)
+            | Self::NoteBlockCount(..)
+            | Self::Control(..)
+            | Self::ControlInk(..)
+            | Self::DevicePixels { .. }
+            | Self::NotebookHeight(_)
+            | Self::BlocksDrawn
+            | Self::Haptics(_)
+            | Self::DrawnAgain(_)
+            | Self::NoBlockDrawnAgain
+            | Self::ActionsApplied(_)
+            | Self::Saving(_)
+            | Self::Setting(_)
+            | Self::Window(_) => false,
         }
     }
 }

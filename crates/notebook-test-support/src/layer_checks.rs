@@ -2,13 +2,13 @@ mod straight_through;
 
 use drawing::{DisplayItem, DisplayList, Group, Layer};
 use drawing_skia::{Image, KeptImageName, LayerGroupDrawing, ProcessorRenderer};
-use geometry::{Point, Rect, Scale, Scaling, Size, Turn, Vector, pixels_from_whole_count};
+use geometry::{Point, Rect, Scale, Scaling, Size, Turn, Vector, pixels_from_whole_usize};
 use host_contract::Frame;
 use reactive_values::{CheckSwitch, check_switch};
 use stored_images::{DrawnOn, compare_pixels, places_of_pixels_differing};
 use straight_through::StraightThrough;
 
-const COUNTED_PIXEL_RULE: DrawnOn = DrawnOn::GraphicsCard;
+const ALIKE_AS_ON_THE_GRAPHICS_CARD: DrawnOn = DrawnOn::GraphicsCard;
 
 const PIXELS_DIFFERING_WITH_A_SCALED_LAYER_GROUP: usize = 2_705;
 
@@ -175,7 +175,7 @@ impl LayerChecks {
                 compare_pixels(
                     straight_through.premultiplied_rgba(),
                     from_kept_images.premultiplied_rgba(),
-                    COUNTED_PIXEL_RULE,
+                    ALIKE_AS_ON_THE_GRAPHICS_CARD,
                 )
                 .differing
             })
@@ -183,7 +183,7 @@ impl LayerChecks {
         let allowed = if frame.stretches.iter().any(holds_scaled_layer_group) {
             PIXELS_DIFFERING_WITH_A_SCALED_LAYER_GROUP
         } else {
-            COUNTED_PIXEL_RULE.pixels_differing()
+            ALIKE_AS_ON_THE_GRAPHICS_CARD.pixels_differing()
         };
         if differing <= allowed {
             return Ok(());
@@ -229,7 +229,7 @@ impl FrameToCheck<'_> {
 
     fn said_layer(&self, key: u64, stretch: usize) -> String {
         self.layer_name_in_stretch(key, stretch).map_or_else(
-            || format!("the layer of no view, with the key {key},"),
+            || format!("the layer of {}", no_view_with_key(key)),
             |name| format!("the layer `{name}`"),
         )
     }
@@ -238,7 +238,7 @@ impl FrameToCheck<'_> {
         let key = image.layer_key;
         KeptImageDrawnAgain {
             layer: (self.layer_name_in_stretch(key, stretch))
-                .unwrap_or_else(|| format!("no view, with the key {key}")),
+                .unwrap_or_else(|| no_view_with_key(key)),
             piece: image.piece,
         }
     }
@@ -296,6 +296,10 @@ impl FrameToCheck<'_> {
     }
 }
 
+fn no_view_with_key(key: u64) -> String {
+    format!("no view (key {key})")
+}
+
 fn distance_outside(place: Rect, at: Point) -> f32 {
     let right = place.origin.x + place.size.width;
     let bottom = place.origin.y + place.size.height;
@@ -312,11 +316,11 @@ fn points_differing(
     places_of_pixels_differing(
         straight_through.premultiplied_rgba(),
         from_kept_images.premultiplied_rgba(),
-        COUNTED_PIXEL_RULE,
+        ALIKE_AS_ON_THE_GRAPHICS_CARD,
     )
     .into_iter()
     .map(move |pixel| {
-        let middle = |whole: usize| (pixels_from_whole_count(whole) + 0.5) / scale.0;
+        let middle = |whole: usize| (pixels_from_whole_usize(whole) + 0.5) / scale.0;
         Point::new(middle(pixel % width), middle(pixel / width))
     })
 }
