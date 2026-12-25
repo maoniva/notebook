@@ -9,14 +9,19 @@ const fn mix(hash: u64, word: u64) -> u64 {
     (hash ^ word).wrapping_mul(FNV_PRIME)
 }
 
-fn mix_bytes(hash: u64, bytes: &[u8]) -> u64 {
+const fn mix_bytes(hash: u64, bytes: &[u8]) -> u64 {
     let (words, rest) = bytes.as_chunks::<8>();
-    let hash = words
-        .iter()
-        .fold(hash, |hash, word| mix(hash, u64::from_le_bytes(*word)));
-    let hash = rest
-        .iter()
-        .fold(hash, |hash, &byte| mix(hash, u64::from(byte)));
+    let mut hash = hash;
+    let mut index = 0;
+    while index < words.len() {
+        hash = mix(hash, u64::from_le_bytes(words[index]));
+        index += 1;
+    }
+    index = 0;
+    while index < rest.len() {
+        hash = mix(hash, rest[index] as u64);
+        index += 1;
+    }
     mix(hash, bytes.len() as u64)
 }
 
@@ -29,15 +34,31 @@ pub fn font_file_identity(font_file: &[u8]) -> Vec<u8> {
     identity
 }
 
-pub fn layout_fingerprint<'a>(
-    bundled_font_files: impl Iterator<Item = &'a &'static [u8]>,
-    emoji_font_identity: Option<&[u8]>,
-) -> [u8; 8] {
-    let hash = mix_bytes(FNV_OFFSET_BASIS, LAYOUT_LIBRARY.as_bytes());
-    let hash = mix(hash, LAYOUT_RULES_VERSION);
-    let hash = bundled_font_files.fold(hash, |hash, font_file| mix_bytes(hash, font_file));
+/// The layout library, the version of the layout rules and the font files of each of `bundled_families`, in their
+/// order, mixed into one hash, which a build works out once, as it compiles.
+pub const fn bundled_layout_hash(bundled_families: &[&[&[u8]]]) -> u64 {
+    let mut hash = mix(
+        mix_bytes(FNV_OFFSET_BASIS, LAYOUT_LIBRARY.as_bytes()),
+        LAYOUT_RULES_VERSION,
+    );
+    let mut family = 0;
+    while family < bundled_families.len() {
+        let font_files = bundled_families[family];
+        let mut file = 0;
+        while file < font_files.len() {
+            hash = mix_bytes(hash, font_files[file]);
+            file += 1;
+        }
+        family += 1;
+    }
+    hash
+}
+
+pub fn layout_fingerprint(bundled_layout_hash: u64, emoji_font_identity: Option<&[u8]>) -> [u8; 8] {
     emoji_font_identity
-        .map_or(hash, |identity| mix_bytes(hash, identity))
+        .map_or(bundled_layout_hash, |identity| {
+            mix_bytes(bundled_layout_hash, identity)
+        })
         .to_le_bytes()
 }
 
