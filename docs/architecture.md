@@ -509,7 +509,9 @@ Time and randomness are passed in from outside, so a test can run the whole path
   from keeping a handle anywhere else, and rule 28 keeps blocking work off the interface thread.
 - **State lives beside the screen that owns it** when it belongs to that screen alone: a store in the screen's scope,
   changed only by its own actions, sending actions only up. What is saved, synced or undone, and what more than one
-  screen shares, stays in the interface model (`docs/design/components.md`, "Stores").
+  screen shares, stays in the interface model (`docs/design/components.md`, "Stores"). So does what a change from
+  outside the screen must end, such as the text in the settings pane's field for a custom format, which a remote change
+  ends.
 - **Every view draws into a group with its offset**, and only a view that declares a layer gives its group a key and
   a content number.
 - **Design values are data.** Colours, spacing, corner sizes, type sizes and timings live in one theme. A view

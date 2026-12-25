@@ -16,4 +16,4 @@ refresh
 expect menu button "Format" at 828 348, 144 by 28
 press menu button "Format"
 refresh
-expect menu "Format" in menu button "Format" at 758 152, 234 by 192
+expect menu "Format" in menu button "Format" at 758 126, 234 by 218

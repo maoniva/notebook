@@ -46,10 +46,12 @@ impl SettingsValues {
 
     pub(super) const fn settings_pane_props(
         self,
+        custom_note_date_format: Reactive<Option<String>>,
         primary_pointer: Derived<PointerKind>,
     ) -> SettingsPaneProps {
         SettingsPaneProps {
             settings: self.in_settings_pane,
+            custom_note_date_format,
             today: self.today,
             primary_pointer,
         }

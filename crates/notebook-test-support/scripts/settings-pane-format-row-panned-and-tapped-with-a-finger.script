@@ -43,4 +43,4 @@ expect no menu "Format"
 expect menu button "Format" at 207 598, 163 by 36
 tap menu button "Format"
 refresh
-expect menu "Format" in menu button "Format" at 74 274, 308 by 320
+expect menu "Format" in menu button "Format" at 74 230, 308 by 364

@@ -11,7 +11,7 @@ use crate::theme::Theme;
 use crate::themed_words::themed_words;
 use crate::view_tree::{
     Alignment, Children, DrawContext, Leaf, Length, Placing, Property, Style, TextLook, View,
-    column, leaf, row, with_kit_fonts,
+    column, cut_text, leaf, row, with_kit_fonts,
 };
 
 const fn group_title_look(theme: &Theme) -> TextLook {
@@ -119,6 +119,15 @@ fn label_line_style(theme: &Theme) -> Style {
     }
 }
 
+fn lines_style(theme: &Theme) -> Style {
+    let gap = f32::from(theme.sizes.form_title_gap);
+    Style {
+        padding: Insets::new(0.0, side_room(theme), gap, side_room(theme)),
+        gap,
+        ..Style::COLUMN
+    }
+}
+
 fn row_across_style(theme: &Theme) -> Style {
     Style {
         height: Length::Fixed(row_height(theme)),
@@ -202,4 +211,48 @@ pub fn form_button<A: Clone + 'static>(
 pub fn form_row_across<A>(view: View<A>) -> View<A> {
     let (theme, follower) = host_theme("form row across theme");
     column((follower, view)).style_from(theme, row_across_style)
+}
+
+/// Lines of small words under a row of a form, such as [`form_words`] that say more about its value.
+///
+/// They lie one below another between the side rooms, [`crate::ControlSizes::form_title_gap`] apart and above the next
+/// row.
+#[must_use]
+pub fn form_lines<A>(lines: impl Children<A>) -> View<A> {
+    let (theme, follower) = host_theme("form lines theme");
+    column((follower, column(lines).style_from(theme, lines_style)))
+}
+
+/// What a [`form_words`] says, which its colour shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FormWordsKind {
+    /// More about a value, in the secondary ink.
+    Remark,
+    /// What is wrong with a value, in the destructive colour.
+    Problem,
+}
+
+/// One line of small words in a form, in the host's theme, described as a text of those words.
+///
+/// It takes the whole width of a column and is cut to it, ending in an ellipsis. Its view is named `name`.
+#[must_use]
+pub fn form_words<A>(
+    name: &'static str,
+    words: impl Property<String> + Copy,
+    kind: impl Property<FormWordsKind>,
+) -> View<A> {
+    let (theme, follower) = host_theme("form words theme");
+    let look = derived_for_kit("form words look", move || {
+        let kind = kind.read_with(|kind| *kind);
+        theme.with(|theme| TextLook {
+            paragraph: theme.sizes.words,
+            ink: match kind {
+                FormWordsKind::Remark => theme.secondary_ink,
+                FormWordsKind::Problem => theme.destructive,
+            },
+        })
+    });
+    column((follower, cut_text(look, words)))
+        .named(name)
+        .describe(Role::Text, words)
 }

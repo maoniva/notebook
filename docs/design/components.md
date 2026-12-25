@@ -1669,7 +1669,7 @@ changing it by the action they send. A text field that follows a value shows the
 with a problem in that value, apart from what it stores. `text_field_marked` keeps its own text, which starts empty,
 and is handed only its problem.
 
-The form itself, as built (#753), is four functions in `form.rs`:
+The form itself, as built (#753), is these functions in `form.rs`:
 
 - `form(groups)`, the groups one below another, as wide as it is given.
 - `form_group(title, rows)`, its title in the secondary ink and the words' type, `form_side_room` below the group's top
@@ -1680,6 +1680,10 @@ The form itself, as built (#753), is four functions in `form.rs`:
   centred on the line. A view that does not fit beside its label goes below it at the leading side, `form_label_gap`
   below the label's line, by the style's wrapping.
 - `form_row_across(view)`, one view as wide as the row between the side rooms, centred on a line as tall as a row.
+- `form_lines(lines)` (#707), small lines under a row that say more about its value, between the side rooms and
+  `form_title_gap` apart. Each is a `form_words(name, words, kind)`: a property's words in the words' type, cut to the
+  width and described as `Text`, in the secondary ink for a `Remark` and in the destructive colour for a `Problem`. The
+  settings pane's custom format shows both.
 
 The sizes are the theme's `form_row_height`, 36 / 48, `form_side_room`, 16 / 20, `form_label_gap`, 8, and
 `form_title_gap`, 4, mouse / finger. Views that are not leaves cannot read the host, so each group and row holds a leaf
@@ -1736,8 +1740,7 @@ and `form-choice-is-one-tab-stop` check it, and `form-rows-at-a-finger-s-sizes` 
 As built (#755), `menu_row(name, label, chosen, values, choose)` in `menu_row.rs` is the view of a form's row for a
 choice of more than four values, such as the note date's Format: a button showing the words of the value chosen that
 opens the kit's menu of the values. Each `MenuRowValue` gives the key that answers it and its words; `choose` turns the
-key of the item chosen into the row's action, or into none for an item that changes nothing, as the settings pane's
-"Custom" (#832). `values` is a property, so the words may change while the row shows; an open menu keeps the items it
+key of the item chosen into the row's action. `values` is a property, so the words may change while the row shows; an open menu keeps the items it
 opened with.
 
 - **Its button** is a `bar_button` showing the chosen value's words, as a worded button is drawn, at the theme of a
@@ -1830,7 +1833,7 @@ the page refuses, as "Nobody is not a name."; the page keeps the field's text th
 typing.
 
 As built (#830), `text_field_following_marked(name, label, look, events, followed)` is one that also follows a value, such
-as the pattern of a setting. `followed` is a `FollowedTextWithProblem`: the reactive `text` the field follows, and a plain
+as the pattern of a setting. `followed` is a `FollowedTextWithProblem`: the derived `text` the field follows, and a plain
 function, `problem`, that gives the words of what is wrong with a text. The field holds the value from its first frame.
 Its user puts every edit in that value, one with a problem too, and keeps what it stores apart: an edit with a problem
 stays in the field, marked, while the stored value is as it was. The problem is worked out from the value followed, so a

@@ -425,7 +425,7 @@ pub fn text<A>(look: TextLook, shown: impl Property<String>) -> View<A> {
 /// One line of words that shows a property's text cut to the width its parent gives it, ending in an ellipsis where it
 /// is cut. It takes the room left along a row and the whole width of a column.
 #[must_use]
-pub fn cut_text<A>(look: TextLook, shown: impl Property<String>) -> View<A> {
+pub fn cut_text<A>(look: impl Property<TextLook>, shown: impl Property<String>) -> View<A> {
     let mut view = leaf("cut text", CutTextLeaf::new(look, shown)).style(Style {
         grow: 1.0,
         shrink: 1.0,

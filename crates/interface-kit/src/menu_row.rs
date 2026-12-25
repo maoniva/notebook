@@ -30,7 +30,7 @@ pub struct MenuRowValue<K> {
 /// in the host's theme. A mouse's press opens the menu as it goes down, and a finger's when it is let go over the button, so
 /// that a pan of a scroll view around it opens nothing. The keys of [`opens_menu`] open it too while the button has the
 /// focus, the menu then starting with its first item highlighted. The menu's check mark is on the value chosen, and choosing an item
-/// sends the action `choose` gives for its key, if any. It is described as a menu button labelled `label`, the row's label, with the chosen
+/// sends the action `choose` gives for its key. It is described as a menu button labelled `label`, the row's label, with the chosen
 /// value's words as its value, and expanded while its menu is open; its view is named `name`, and its menu is
 /// labelled `label` too. A `chosen` that names none of `values` shows no words. Its
 /// words follow `values` as they change, and a menu that is open keeps the items it opened with.
@@ -40,7 +40,7 @@ pub fn menu_row<K: MenuItemKey + 'static, A: Clone + 'static>(
     label: &'static str,
     chosen: impl Property<K> + Copy,
     values: impl Property<Vec<MenuRowValue<K>>>,
-    choose: fn(K) -> Option<A>,
+    choose: fn(K) -> A,
 ) -> View<A> {
     let (theme, follower) = host_theme_at_form_row_sizes("menu row theme");
     let chosen = derived_for_kit("menu row chosen", move || {
@@ -117,7 +117,7 @@ struct MenuRowMenu<K: 'static, A> {
     values: Derived<Vec<MenuRowValue<K>>>,
     menu_opened_by: Reactive<Option<MenuOpenedBy>>,
     button_drawn_rect: Reactive<Rect>,
-    choose: fn(K) -> Option<A>,
+    choose: fn(K) -> A,
 }
 
 impl<K, A> Clone for MenuRowMenu<K, A> {
@@ -178,7 +178,7 @@ fn menu_row_menu_view<K: MenuItemKey + 'static, A: 'static>(
     )
     .across(&SentMap::new(move |event| match event {
         MenuRowMenuEvent::Chosen(key) => {
-            Sent::ToStore(Rc::new(move |_| choose(key).map(Sent::Action)))
+            Sent::ToStore(Rc::new(move |_| Some(Sent::Action(choose(key)))))
         }
         MenuRowMenuEvent::Closed => set_menu_opened_by(menu_opened_by, None),
     }))

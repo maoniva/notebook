@@ -1,0 +1,34 @@
+# Reset Appearance ends a custom format chosen over the default pattern, with the text typed in its field: once a note
+# date shows again, the row Format reads as the default.
+note written 2025-12-20
+  body "Milk"
+host linux desktop
+app area 1000 by 1200
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+click menu button "Format"
+refresh
+click menu item "Custom"
+wait 400 ms
+refresh
+click text field "Custom format"
+type "Q"
+refresh
+expect text field "Custom format" has problem "Q is not a code."
+click button "Reset Appearance"
+refresh
+wait 400 ms
+refresh
+click button "Reset"
+wait 400 ms
+refresh
+click segment "Written" in group "Show"
+wait 400 ms
+refresh
+expect menu button "Format" reads "December 24, 2026"
+expect no text field "Custom format"

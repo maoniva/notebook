@@ -29,6 +29,7 @@ mod caret;
 mod chrome_fading;
 mod clipboard;
 mod controls_by_key;
+mod custom_note_date_format;
 mod drawing;
 mod drawn_toolbar;
 mod editing;

@@ -8,6 +8,7 @@ use notebook_settings::{
 };
 use reactive_values::{Derived, Readable, derived};
 
+use crate::custom_note_date_format::{CustomNoteDateFormatProps, custom_note_date_format_rows};
 use crate::library_value::library_value;
 use crate::setting_segment::setting_segment;
 use crate::setting_sliders::{note_date_opacity_slider, note_date_size_slider};
@@ -19,12 +20,6 @@ const SPACES_BELOW: [(u8, &str, &str); 4] = [
     (2, "settings pane note date space below 2", "2"),
     (3, "settings pane note date space below 3", "3"),
 ];
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum NoteDateFormatChoice {
-    Offered(&'static str),
-    Custom,
-}
 
 pub fn note_date_shown_choice<A: Clone + From<SettingsPaneAction> + 'static>(
     props: SettingsPaneProps,
@@ -84,26 +79,64 @@ fn note_date_rows<A: Clone + From<SettingsPaneAction> + 'static>(
     column((
         form_row_across(note_date_opacity_slider(props)),
         form_row_across(note_date_size_slider(props)),
-        form_row("Format", note_date_format_menu_row(props)),
+        note_date_format_rows(props),
         form_row("Space below", space_below_choice(props)),
+    ))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NoteDateFormatChoice {
+    Offered(&'static str),
+    Custom,
+}
+
+fn note_date_format_rows<A: Clone + From<SettingsPaneAction> + 'static>(
+    props: SettingsPaneProps,
+) -> View<A> {
+    let pattern_in_use = library_value(
+        props,
+        "settings pane note date pattern in use",
+        OFFERED_NOTE_DATE_PATTERNS[0].to_owned(),
+        |library| library.note_date_format.text().to_owned(),
+    );
+    let chosen = derived("settings pane note date format", move || {
+        if props.custom_note_date_format.with(Option::is_some) {
+            return NoteDateFormatChoice::Custom;
+        }
+        pattern_in_use.with(|pattern| {
+            OFFERED_NOTE_DATE_PATTERNS
+                .into_iter()
+                .find(|offered| offered == pattern)
+                .map_or(NoteDateFormatChoice::Custom, NoteDateFormatChoice::Offered)
+        })
+    });
+    let custom_chosen = derived("settings pane custom format chosen", move || {
+        chosen.get() == NoteDateFormatChoice::Custom
+    });
+    column((
+        form_row("Format", note_date_format_menu_row(props, chosen)),
+        shown_when(
+            custom_chosen,
+            "settings pane custom format rows",
+            CustomNoteDateFormatProps {
+                pane: props,
+                pattern_in_use,
+            },
+            custom_note_date_format_rows,
+        ),
     ))
 }
 
 fn note_date_format_menu_row<A: Clone + From<SettingsPaneAction> + 'static>(
     props: SettingsPaneProps,
+    chosen: Derived<NoteDateFormatChoice>,
 ) -> View<A> {
-    let chosen = library_value(
-        props,
-        "settings pane note date format",
-        NoteDateFormatChoice::Offered(OFFERED_NOTE_DATE_PATTERNS[0]),
-        |library| offered_or_custom(&library.note_date_format),
-    );
     let values = derived("settings pane note date formats", move || {
         let today = props.today.get();
-        let custom = (chosen.get() == NoteDateFormatChoice::Custom).then(|| MenuRowValue {
+        let custom = MenuRowValue {
             key: NoteDateFormatChoice::Custom,
             words: "Custom".to_owned(),
-        });
+        };
         OFFERED_NOTE_DATE_PATTERNS
             .into_iter()
             .map(|pattern| MenuRowValue {
@@ -112,7 +145,7 @@ fn note_date_format_menu_row<A: Clone + From<SettingsPaneAction> + 'static>(
                     .expect("every pattern offered reads")
                     .words(today),
             })
-            .chain(custom)
+            .chain([custom])
             .collect::<Vec<_>>()
     });
     menu_row(
@@ -120,25 +153,18 @@ fn note_date_format_menu_row<A: Clone + From<SettingsPaneAction> + 'static>(
         "Format",
         chosen,
         values,
-        |format| match format {
-            NoteDateFormatChoice::Offered(pattern) => Some(
-                SettingsPaneAction::Set {
+        |format| {
+            let action = match format {
+                NoteDateFormatChoice::Offered(pattern) => SettingsPaneAction::Set {
                     setting: &NOTE_DATE_FORMAT,
                     value: SettingValue::Text(pattern.to_owned()),
                     settled: true,
-                }
-                .into(),
-            ),
-            NoteDateFormatChoice::Custom => None,
+                },
+                NoteDateFormatChoice::Custom => SettingsPaneAction::ChooseCustomNoteDateFormat,
+            };
+            action.into()
         },
     )
-}
-
-fn offered_or_custom(pattern: &DatePattern) -> NoteDateFormatChoice {
-    OFFERED_NOTE_DATE_PATTERNS
-        .into_iter()
-        .find(|offered| *offered == pattern.text())
-        .map_or(NoteDateFormatChoice::Custom, NoteDateFormatChoice::Offered)
 }
 
 fn space_below_choice<A: Clone + From<SettingsPaneAction> + 'static>(

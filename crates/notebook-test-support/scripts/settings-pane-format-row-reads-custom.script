@@ -1,5 +1,5 @@
-# With a stored pattern that is none of the seven the settings pane offers, the row Format reads "Custom", which is then
-# also an item of its menu, checked. Choosing it changes nothing, and choosing one of the seven takes it off the menu.
+# With a stored pattern that is none of the seven the settings pane offers, the row Format reads "Custom", the last item
+# of its menu, checked. Choosing it changes nothing, and choosing one of the seven checks that one.
 note written 2025-12-20
   body "Milk"
 host linux desktop
@@ -35,4 +35,4 @@ expect library setting note_date_format "MMM d, yyyy"
 expect drawn note dates "Dec 20, 2025" at 228 405
 click menu button "Format"
 refresh
-expect menu "Format" holds menu item "December 24, 2026", menu item "Thursday, December 24, 2026", menu item "Thu, Dec 24, 2026", menu item "Dec 24, 2026" on, menu item "24 December 2026", menu item "12/24/26", menu item "2026-12-24"
+expect menu "Format" holds menu item "December 24, 2026", menu item "Thursday, December 24, 2026", menu item "Thu, Dec 24, 2026", menu item "Dec 24, 2026" on, menu item "24 December 2026", menu item "12/24/26", menu item "2026-12-24", menu item "Custom"
