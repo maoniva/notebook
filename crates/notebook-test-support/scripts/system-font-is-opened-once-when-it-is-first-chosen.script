@@ -1,0 +1,35 @@
+# System sets the notes in the font whose files the host names, for which EB Garamond's stand in, with the next frame.
+# The files are opened then and not again: once they are gone the notes are still set in it, at another weight, in Inter
+# and back. The settings pane, the note list and the toolbar stay in Inter.
+note
+  large heading "Groceries"
+  body "Milk, fresh bread and first figs" bold 6 to 11 italic 22 to 27
+  bullet "Butter"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+system font stand-in
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+expect segment "Inter" in group "Font" is on
+click segment "System" in group "Font"
+refresh
+expect segment "System" in group "Font" is on
+expect library setting font "system"
+expect drawn in 220 200 300 by 200 fill paper 0 0 1000 by 600, text ink 229.17 255.76 97.97 by 17.63 "EB Garamond Regular" wght 650 size 26 baseline 273, text ink 228.32 294.01 34.31 by 14.48 "EB Garamond Regular" size 17 baseline 306, text ink 267.25 294 34.12 by 12.26 "EB Garamond Regular" wght 700 size 17 baseline 306, text ink 306.18 294.01 63.9 by 12.31 "EB Garamond Regular" size 17 baseline 306, text ink 370.22 294.01 29.24 by 16.92 "EB Garamond Italic" size 17 baseline 306, text ink 402.64 294 20.74 by 16.93 "EB Garamond Regular" size 17 baseline 306, text ink 242.85 331.69 4.39 by 4.39 "EB Garamond Regular" size 17 baseline 340, text ink 256.32 328.83 41.51 by 11.49 "EB Garamond Regular" size 17 baseline 340 and no others
+
+system font files are taken away
+click segment "Light" in group "Weight"
+refresh
+expect library setting font_weight 300
+click segment "Inter" in group "Font"
+refresh
+expect drawn in 220 200 300 by 200 fill paper 0 0 1000 by 600, text ink 229.55 253.46 118.56 by 19.84 "Inter Regular" opsz 14 wght 550 size 26 baseline 273, text ink 229.49 293.23 34.23 by 15.75 "Inter Regular" opsz 14 wght 300 size 17 baseline 306, text ink 269.97 293.05 40.95 by 13.15 "Inter Regular" opsz 14 wght 600 size 17 baseline 306, text ink 318.68 293.63 77.56 by 12.58 "Inter Regular" opsz 14 wght 300 size 17 baseline 306, text ink 400.72 293.05 31.91 by 16.67 "Inter Italic" opsz 14 wght 300 size 17 baseline 306, text ink 436.93 293.05 28.03 by 16.62 "Inter Regular" opsz 14 wght 300 size 17 baseline 306, text ink 240.56 332.41 5.31 by 5.31 "Inter Regular" opsz 14 wght 300 size 17 baseline 340, text ink 257.49 327.63 45.43 by 12.57 "Inter Regular" opsz 14 wght 300 size 17 baseline 340 and no others
+click segment "System" in group "Font"
+refresh
+expect drawn in 220 200 300 by 200 fill paper 0 0 1000 by 600, text ink 229.17 255.76 95.76 by 17.63 "EB Garamond Regular" wght 550 size 26 baseline 273, text ink 228.32 294.01 34.31 by 14.48 "EB Garamond Regular" size 17 baseline 306, text ink 267.25 294 33.15 by 12.26 "EB Garamond Regular" wght 600 size 17 baseline 306, text ink 304.98 294.01 63.9 by 12.31 "EB Garamond Regular" size 17 baseline 306, text ink 369.02 294.01 29.24 by 16.92 "EB Garamond Italic" size 17 baseline 306, text ink 401.43 294 20.74 by 16.93 "EB Garamond Regular" size 17 baseline 306, text ink 242.85 331.69 4.39 by 4.39 "EB Garamond Regular" size 17 baseline 340, text ink 256.32 328.83 41.51 by 11.49 "EB Garamond Regular" size 17 baseline 340 and no others
+wait 1000 ms
+refresh

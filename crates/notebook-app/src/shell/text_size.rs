@@ -1,12 +1,29 @@
 use notebook_drawing::caret_rect_in_viewport;
 use notebook_view::ViewportAnchor;
 
+use text_layout::{FontFamily, Fonts};
+
 use super::NotebookShell;
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct FamilyFingerprint {
+    family: FontFamily,
+    pub(super) bytes: [u8; 8],
+}
+
+impl FamilyFingerprint {
+    pub(super) fn of_inter(fonts: &Fonts) -> Self {
+        Self {
+            family: FontFamily::Inter,
+            bytes: fonts.layout_fingerprint(),
+        }
+    }
+}
 
 impl NotebookShell {
     /// Every font the app draws text with, for a host to draw a glyph run of each in a frame it draws before the
-    /// first, so that the graphics card's pipelines for text are ready by then. EB Garamond is among them
-    /// only once a paragraph was laid out in it.
+    /// first, so that the graphics card's pipelines for text are ready by then. EB Garamond and the
+    /// system's own font are among them only once a paragraph was laid out in them.
     #[must_use]
     pub fn font_data(&self) -> Vec<::drawing::FontData> {
         self.fonts.font_data()
@@ -23,7 +40,22 @@ impl NotebookShell {
             host_contract::EmojiFontSizing::CoreText => text_layout::EmojiSizing::CoreText,
         };
         self.fonts.add_emoji_font(&emoji_font.file, sizing);
-        self.layout_fingerprint = self.fonts.layout_fingerprint();
+        self.layout_fingerprint = FamilyFingerprint::of_inter(&self.fonts);
+    }
+
+    /// Sets text in the system's own font from `files`, which a program finds through its host.
+    pub fn with_system_font_files(&mut self, files: &host_contract::SystemFontFiles) {
+        self.fonts
+            .name_system_font_files(&files.upright, &files.italic);
+    }
+
+    pub(super) fn take_layout_fingerprint_of(&mut self, family: FontFamily) {
+        if self.layout_fingerprint.family != family {
+            self.layout_fingerprint = FamilyFingerprint {
+                family,
+                bytes: self.fonts.layout_fingerprint_in(family),
+            };
+        }
     }
 
     pub(super) fn lay_out_anew(&mut self, kept: Option<ViewportAnchor>) {

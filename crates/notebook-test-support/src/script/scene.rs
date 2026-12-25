@@ -18,6 +18,7 @@ mod launch_conditions;
 mod library;
 mod settings;
 mod steps_ahead;
+pub(in crate::script) mod system_font_stand_in;
 
 use device_places::{DevicePlace, check_device_places};
 use devices::read_devices;
@@ -40,6 +41,7 @@ pub struct Scene {
     pub default_text_size: DefaultTextSize,
     pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
     pub sidebars_at_first_launch: SidebarsAtFirstLaunch,
+    pub system_font: SystemFont,
     pub first_step_line: usize,
     /// The devices of a script of several devices, by name, each its own app on one server; none for a script of one.
     pub devices: Vec<String>,
@@ -88,10 +90,21 @@ impl Scene {
 }
 
 /// Which sidebars open at a first launch, when the library file holds none the device kept.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SidebarsAtFirstLaunch {
+    #[default]
     Closed,
     TheApps,
+}
+
+/// The platform's own font, as the host names it to the app.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SystemFont {
+    /// The host names none, as on Linux.
+    #[default]
+    None,
+    /// Copies of EB Garamond's files in the script's own folder stand in for it.
+    StandIn,
 }
 
 /// How many blocks read from storage the app lays out in one frame.
@@ -151,6 +164,10 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
         "sidebars at first launch",
         SceneWord::Launch(LaunchCondition::SidebarsAtFirstLaunch),
     ),
+    (
+        "system font",
+        SceneWord::Launch(LaunchCondition::SystemFont),
+    ),
     ("devices", SceneWord::Devices),
     ("sync engine scripted", SceneWord::ScriptedSyncEngine),
     ("reduced motion", SceneWord::ReducedMotion),
@@ -182,6 +199,7 @@ pub struct SceneLines {
     default_text_size: Option<DefaultTextSize>,
     blocks_laid_out_in_a_frame: Option<BlocksLaidOutInAFrame>,
     sidebars_at_first_launch: Option<SidebarsAtFirstLaunch>,
+    system_font: Option<SystemFont>,
     devices: Option<(Vec<String>, bool)>,
     device_places: Vec<DevicePlace>,
     scripted_sync_engine: Option<()>,
@@ -336,9 +354,8 @@ impl SceneLines {
             blocks_laid_out_in_a_frame: self
                 .blocks_laid_out_in_a_frame
                 .unwrap_or(BlocksLaidOutInAFrame::Every),
-            sidebars_at_first_launch: self
-                .sidebars_at_first_launch
-                .unwrap_or(SidebarsAtFirstLaunch::Closed),
+            sidebars_at_first_launch: self.sidebars_at_first_launch.unwrap_or_default(),
+            system_font: self.system_font.unwrap_or_default(),
             first_step_line: line,
             devices_apart,
             device_places: self.device_places,

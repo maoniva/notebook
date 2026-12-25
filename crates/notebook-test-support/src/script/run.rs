@@ -134,7 +134,7 @@ impl ScriptRun {
         let names = LibraryNames::of(&save);
         let mut sync = made_library(scene, save, &path, host, device)?;
         let storage = RecordedStorage::default();
-        let app_settings = AppSettings::of(scene);
+        let app_settings = AppSettings::beside(&path, scene).map_err(failure)?;
         let mut scripted_sync = None;
         let launched_sync = LaunchedSync::chosen(
             sync.as_mut(),
@@ -269,6 +269,7 @@ impl ScriptRun {
             InputStep::Appearance(appearance) => self.host.change_appearance(appearance),
             InputStep::TimeZone(ref time_zone) => self.host.change_time_zone(time_zone),
             InputStep::LaunchAgain(anchor) => return self.launch_again(anchor),
+            InputStep::SystemFont(step) => return step.take(&self.library_path),
             InputStep::PressKeysFor(row) => self.press_keys_for(row),
             InputStep::PressKey(ref key) => Ok(press_key(self.host.as_mut(), key)),
             InputStep::Type(ref text) => Ok(self.type_text(text)),

@@ -39,6 +39,13 @@ pub fn emoji_font() -> Option<EmojiFont> {
     })
 }
 
+/// The files of the platform's own font: none, since a Linux system has no one font of its own, so text set in it is
+/// set in Inter.
+#[must_use]
+pub const fn system_font_files() -> Option<host_contract::SystemFontFiles> {
+    None
+}
+
 /// The cache folder of the app named `identifier`, as [`linux_cache_folder`] finds it in this process's environment.
 #[must_use]
 pub fn cache_folder(identifier: &str) -> Option<PathBuf> {

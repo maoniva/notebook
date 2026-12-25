@@ -11,7 +11,7 @@ expect appearance asked platform's
 press keys for appearance
 wait 400 ms
 refresh
-expect segment "System" is on
+expect segment "System" in group "Mode" is on
 click segment "Dark"
 expect handled
 refresh
@@ -26,7 +26,7 @@ refresh
 expect appearance asked light
 expect device pixels at 2 590 255 254 252, 255 254 252
 
-click segment "System"
+click segment "System" in group "Mode"
 refresh
 expect appearance asked platform's
 expect device pixels at 2 590 0 0 0, 0 0 0

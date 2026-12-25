@@ -66,7 +66,7 @@ impl NotebookShell {
             text_size: u32::from(environment.type_settings.text_size),
             layout_fingerprint: environment
                 .type_settings
-                .fingerprint(self.layout_fingerprint),
+                .fingerprint(self.layout_fingerprint.bytes),
         }
     }
 

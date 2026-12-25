@@ -1071,6 +1071,28 @@ EmojiFont
 - The test host's scripts draw emoji from a subset of Noto Color Emoji in `assets/fonts/test/`, at `TextSize`, so a
   script's frames do not depend on the machine.
 
+## The platform's own font
+
+The font "System" names in the settings pane, San Francisco on Apple's devices, is read from the platform's own files,
+which the program hands the app as it hands the emoji font, and for the same reason (`ProgramPlaces::system_font_files`,
+`NotebookApp::with_system_font_files`).
+
+```
+SystemFontFiles
+  upright: PathBuf
+  italic:  PathBuf
+```
+
+| | Linux desktop | macOS | iOS |
+|---|---|---|---|
+| `upright` | none | `/System/Library/Fonts/SFNS.ttf` | `/System/Library/Fonts/Core/SFUI.ttf`, under `SIMULATOR_ROOT` in the simulator |
+| `italic` | none | `/System/Library/Fonts/SFNSItalic.ttf` | `SFUIItalic.ttf` beside it |
+
+- The host looks whether both files are there and opens neither. The app opens them when text is first set in the
+  font, so a person who never chooses it has them read by no one, and draws Inter when there are none or one cannot be
+  read (`docs/design/settings.md`, "The platform's font").
+- A script's `system font stand-in` line has copies of EB Garamond's files stand in for them.
+
 ## What the iOS experiment could change
 
 Ticket #10's verdict is in (`docs/research/ios-host-in-rust.md`): the iOS host can be written in Rust, with no

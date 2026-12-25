@@ -596,9 +596,9 @@ The stepper, the switch and the swatch of the November note are not built; the p
   no way to change page.
 - **Which row is which control.** Mode and Show are choices. Font is a choice of Inter, System and EB Garamond on every
   host, as the spec reads: where the host names no font of its own, System is offered and drawn as Inter ("The
-  platform's font"). Until #709 the row offers Inter and EB Garamond, and a library whose font is System shows neither
-  chosen. #709 must fit a third segment: "EB Garamond" makes every segment 97 pixels wide under a mouse, so three do
-  not fit beside the label in the panel's 320, and the row would wrap them below it. Weight is a choice, shown while
+  platform's font"). The three fit beside the label in the panel's 320, and on an iPhone 375 wide, since a choice's
+  segment is only as wide as its own words need: EB Garamond's is 97 under a mouse and 110 with a finger, and the
+  others keep 72 and 84 (#709, `docs/design/components.md`, "The choice"). Weight is a choice, shown while
   the chosen font has all three weights. Format is a menu row (#832) of the seven formats, each written as today's date
   in the person's time zone, which the app hands the pane and which follows a change of the zone and, with the next
   event or frame, of the day. An open menu keeps the items and the check mark it opened with until it closes. The menu's last
@@ -775,12 +775,16 @@ Every date the app shows is the day and hour it was where the person is (#705). 
 "System" in the Font row is Apple's San Francisco, read from the device's own files (#709;
 `docs/research/macos-window-edge-and-system-font.md`).
 
-- **The host names the files**, the upright and the italic, in `HostAbilities::system_font_files`, read from the
-  platform's own font at start; `None` where it has none, as on Linux. Nothing scans the system's fonts (ADR 0005).
-- **Read when first asked for.** `text-layout` reads the two files and registers them with its collection the first
+- **The host names the files**, the upright and the italic, by their known paths, and the program hands them to the app
+  beside the emoji font (`ProgramPlaces::system_font_files`), not in `HostState`: like the emoji font they are part of
+  what saved note heights are keyed by, which the app needs before the host starts it (`docs/design/host-contract.md`,
+  "The platform's own font"). There are none where the platform has no such font, as on Linux. Nothing scans the
+  system's fonts (ADR 0005).
+- **Read when first asked for.** `text-layout` maps the two files into memory and registers them with its collection the first
   time a paragraph asks for the system font, as EB Garamond's compiled-in bytes are given when first asked for, so a
   person who never chooses System reads no file. The stack is the font, then Inter, then the emoji font, so a
-  character it lacks is drawn and not a box.
+  character it lacks is drawn and not a box. They are registered under a name of our own, whatever the files call
+  themselves, and opened once. When either cannot be opened or holds no font, the text is Inter.
 - **To the renderer.** A glyph run already carries its font's bytes and its variation coordinates
   (`drawing::GlyphRun`). `drawing-skia` makes a typeface from the bytes as it does for Inter and EB Garamond: through
   Core Text on the Mac and the iPhone, through FreeType on Linux and in the tests.
@@ -791,8 +795,11 @@ Every date the app shows is the day and hour it was where the person is (#705). 
 - **Where the host names no file**, as on Linux, System is still offered in the Font row and is laid out and drawn
   as Inter, as the spec says; a library synced from the Mac with System shows System chosen. The test host stands
   another bundled font in for it, so a script shows System differ from Inter.
-- **If it cannot be made right** on the Mac and in the simulator, System is left out of the row, its row goes in
-  `docs/not-yet.md`, and the owner is told why. Nothing else in this note depends on it.
+- **Seen beside a text view of Apple's** on the Mac and in the simulator (#709;
+  `docs/research/macos-window-edge-and-system-font.md`, "San Francisco beside a text view of Apple's"). A note of
+  every format and heading breaks its lines where `NSTextView` and `UITextView` break the same text, and its glyphs
+  stand within 0.05 pixels of theirs, at 13 and 17 pixels. Core Text adds no spacing from the fonts' `trak` tables to
+  San Francisco, so `text-layout` adds none either.
 - **EB Garamond** is bundled as a subset to what the bundled Inter covers, Latin and Latin Extended, upright and
   italic, in `assets/fonts/` with `EBGaramond-OFL.txt` beside it, by the owner's ruling of 23 November 2026 (#202).
   The two files are 272,492 and 214,200 bytes, 486,692 together, where the whole files are 1,605,644. They are
@@ -822,7 +829,7 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
 - **The fonts' part** covers both bundled families whichever is chosen, so a choice of font changes the fingerprint by
   the choice alone; hashing EB Garamond's bytes does not move the cold open (`docs/speed-measurements.md`), so that part is
   worked out at launch. For System, the identity of the files the host names, their length and their first 4096 bytes as for the
-  emoji font, is mixed in, read only when System is in effect, since an update of the system can change the font.
+  emoji font, is mixed in, read only once System is in effect, since an update of the system can change the font.
 - **The glossary's text layout environment** names each of them (`GLOSSARY.md`, "Text layout environment").
 - **A change of any of them lays out anew**, by the path a change of text size takes today: every paragraph layout is
   dropped and built again, and the place kept is the caret's block when the caret is in the viewport and the viewport
@@ -837,7 +844,7 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
 | Added | What it is | Each host |
 |---|---|---|
 | `HostAbilities::settings_platform: &'static str` | The name this host's each-platform settings travel under (#196), which `notebook-app` makes a `SettingsPlatform` of, since `host-contract` depends on no crate of the settings | `macos`, `ios`, `linux`; the test host whichever a script's `host` line names |
-| `HostAbilities::system_font_files: Option<SystemFontFiles>` | The upright and italic files of the platform's own font (#709) | macOS: `SFNS.ttf` and `SFNSItalic.ttf`, from `NSFont`'s URL attribute. iOS: the files UIKit's system font names. Linux: none |
+| `SystemFontFiles`, handed to the app by the program as `EmojiFont` is | The upright and italic files of the platform's own font (#709) | macOS: `SFNS.ttf` and `SFNSItalic.ttf`. iOS: `SFUI.ttf` and `SFUIItalic.ttf`. Linux: none |
 | `Preferences::time_zone: TimeZoneOffsets` | What the app needs to turn a time into the person's local day and hour: a type of `host-contract`'s own holding the offsets from UTC and the times they change from 1970 to 2100, sent again when it changes, from which `notebook-app` builds `notebook-model`'s `TimeZone` (#705) | The platform's zone; the test host's is set by a script |
 | `HostRequest::SetAppearance(AppearanceAsked)` | Draw what the platform draws itself in this mode: the keyboard, the edit menu, the title bar, a scroller (#199) | macOS: the window's appearance. iOS: the window's interface style. Linux: winit's theme. The Apple hosts set none where the platform's own is asked for (`docs/design/host-contract.md`, "The appearance the platform draws in") |
 
@@ -1000,7 +1007,7 @@ Each is added by the ticket that leaves it out.
 | #201 | Line height, weight, spacings, indent and note width | "How an amount becomes pixels", "What a saved note height is keyed by", the budget |
 | #704 | Note spacing and the divider | "How an amount becomes pixels", note spacing and the note separator |
 | #202 | EB Garamond and the Font row | "The platform's font", EB Garamond and a paragraph's family |
-| #709 | The system's font | "The platform's font", `system_font_files` |
+| #709 | The system's font | "The platform's font", `SystemFontFiles` |
 | #705 | Dates in the person's time zone | "Dates", `time_zone` |
 | #706 | The note date | "The note date" |
 | #832 | The row Format | "The settings pane", the seven formats, and the pane's key while a menu is open |

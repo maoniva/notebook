@@ -1,0 +1,88 @@
+# Note heights saved with the notes set in the system's font are used at the next launch while its files are the same.
+# Once an update of the system changes them, though they draw the same letters here, the notes off screen take estimated
+# heights until they are laid out again.
+#
+# The first note is narrow letters, which an estimate counts as taller than they are laid out.
+note
+  body "The first note"
+  body "il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il il"
+note
+  body "Milk"
+  body "Bread"
+  body "Butter"
+  body "Eggs"
+  body "Flour"
+  body "Salt"
+  body "Tea"
+  body "Coffee"
+  body "Sugar"
+  body "Rice"
+  body "Pasta"
+  body "Apples"
+note
+  body "Milk"
+  body "Bread"
+  body "Butter"
+  body "Eggs"
+  body "Flour"
+  body "Salt"
+  body "Tea"
+  body "Coffee"
+  body "Sugar"
+  body "Rice"
+  body "Pasta"
+  body "Apples"
+note
+  body "Milk"
+  body "Bread"
+  body "Butter"
+  body "Eggs"
+  body "Flour"
+  body "Salt"
+  body "Tea"
+  body "Coffee"
+  body "Sugar"
+  body "Rice"
+  body "Pasta"
+  body "Apples"
+note
+  body "Milk"
+  body "Bread"
+  body "Butter"
+  body "Eggs"
+  body "Flour"
+  body "Salt"
+  body "Tea"
+  body "Coffee"
+  body "Sugar"
+  body "Rice"
+  body "Pasta"
+  body "Apples"
+host linux desktop
+app area 700 by 400
+launched at 2026-12-24 09:00:00
+setting font "system"
+system font stand-in
+
+refresh
+expect notebook height 3938
+repeat 20 times, scroll 300 pixels up, refresh
+expect notebook height 3808
+scroll 9000 pixels down
+wait 1000 ms
+refresh
+close window
+expect window closes
+
+launch again
+refresh
+expect notebook height 3808
+wait 1000 ms
+refresh
+close window
+expect window closes
+
+system font is updated
+launch again
+refresh
+expect notebook height 3938

@@ -1115,6 +1115,36 @@ Opening the library file and making the app, which hashes the fonts, took 1.0 ms
 after a reboot. The 218.9 ms is of one run, 123.0 ms of it the wait for the first frame, before the app lays anything
 out, which took 79.0 to 79.9 ms in the other three.
 
+### A cold open in the system's font
+
+Measured on Linux on 24 December 2026 (#709), as "A cold open in EB Garamond" above was, with the notes in the edited
+order. Linux names no font of its own, so System is Inter there; for the third row a build changed for the runs named
+EB Garamond's two files as the system's, which a launch then opened, as a trace of its system calls showed. Every run
+held its budgets. Medians in milliseconds, two runs of each:
+
+| Font | After an install, within 240 | First launch, within 150 | Later launch, within 150 | After a reboot, within 240 |
+|---|---|---|---|---|
+| Inter | 105.8 and 106.8 | 95.3 and 91.8 | 90.0 and 90.3 | 175.4 and 175.0 |
+| System, as Inter | 107.8 and 136.3 | 91.0 and 97.1 | 89.9 and 89.9 | 176.4 and 178.3 |
+| System, from two stand-in files | 107.5 and 106.4 | 96.6 and 96.2 | 90.3 and 90.5 | 177.0 and 177.7 |
+
+The 136.3 ms is of launches spread from 110.1 to 205.8 ms.
+
+On the Mac, San Francisco's own files, 7.9 and 1.1 MB, were measured on 25 December 2026 (#709) on the owner's M1 Mac,
+macOS 26.6.2, on the display marked for agents, leased alone, by `docs/research/macos-scrolling/cold-open.py` as
+`tools/speed-mac.sh` runs it, on the large generated library and on a copy of it with the row `(NULL, 'font', '',
+'system', 1)` added to `synced_settings`, with a release build of `notebook-desktop`. The two fonts took turns, two
+rounds of each. Every run held its budgets. Medians in milliseconds:
+
+| Font | After an install, 5 launches, within 1000 | Later launch, 10 launches, within 300 |
+|---|---|---|
+| Inter | 547.1 and 559.9 | 260.5 and 255.4 |
+| System | 543.3 and 550.3 | 262.1 and 264.6 |
+
+One launch after an install with Inter, in the first round, took 1805.3 ms; every other launch after an install took
+499.7 to 593.3 ms with System and from 526.9 ms with Inter. With System, the program had mapped `SFNSItalic.ttf` once its first frame was presented, and with Inter
+it had not (`vmmap`); `SFNS.ttf` is mapped by AppKit in both.
+
 ## Instruction counts on the test host
 
 `cargo xtask instruction-counts` counts the instructions of each user interaction on the test host under Valgrind

@@ -25,8 +25,9 @@ pub struct ChoiceSegment<A> {
 /// none of them.
 ///
 /// It is [`crate::bar_segmented_control`] at the form's sizes: [`crate::ControlSizes::choice_height`] tall, each
-/// segment [`crate::ControlSizes::choice_segment_width`] wide, or all as wide as the widest words need, and showing
-/// its words in the theme's type for words, in the host's theme. A press let go over a segment sends its action. It is
+/// segment [`crate::ControlSizes::choice_segment_width`] wide, or as wide as its own words need, and showing its words
+/// in the theme's type for words, in the host's theme. The raised fill takes the width of the segment it slides to on
+/// the way. A press let go over a segment sends its action. It is
 /// one Tab stop holding all its segments, and while it has the focus Left and Right send the action of the segment
 /// before or after the chosen one, and nothing at an end or while none is chosen. It is described as a group labelled
 /// `label`, the row's label, holding its segments, the chosen one on; its view is named `name`. A press on a segment
@@ -38,16 +39,21 @@ pub fn choice<A: Clone + 'static>(
     chosen: impl Property<Option<usize>> + Copy,
     segments: Vec<ChoiceSegment<A>>,
 ) -> View<A> {
-    let (form_row_theme, follower) = host_theme_at_form_row_sizes("choice theme");
+    let (theme, follower) = host_theme_at_form_row_sizes("choice theme");
     let words: Vec<&'static str> = segments.iter().map(|segment| segment.words).collect();
-    let theme = derived_for_kit("choice theme at its words' width", move || {
-        form_row_theme.with(|theme| theme_at_width_of_words(theme, &words))
+    let widths = derived_for_kit("choice segment widths", move || {
+        theme.with(|theme| {
+            words
+                .iter()
+                .map(|words| segment_width(theme, words))
+                .collect::<Vec<u16>>()
+        })
     });
     let actions: Vec<A> = segments
         .iter()
         .map(|segment| segment.action.clone())
         .collect();
-    let control = segmented_control(theme, chosen, 0_u32, segments.len(), move |chosen| {
+    let control = segmented_control(theme, chosen, 0_u32, widths, move |chosen| {
         segments
             .into_iter()
             .enumerate()
@@ -63,29 +69,28 @@ pub fn choice<A: Clone + 'static>(
         })
 }
 
-fn theme_at_width_of_words(theme: &Theme, words: &[&str]) -> Theme {
+fn segment_width(theme: &Theme, words: &str) -> u16 {
     let sizes = theme.sizes;
-    let widest_words = words
-        .iter()
-        .map(|segment_words| {
-            whole_pixels_covering(lay_out_line(segment_words, sizes.segment_label).width())
-        })
-        .max()
-        .unwrap_or(0);
-    let mut at_width_of_words = *theme;
-    at_width_of_words.sizes.segment_width = whole_pixels_u16(widest_words)
+    let words_width = whole_pixels_covering(lay_out_line(words, sizes.segment_label).width());
+    whole_pixels_u16(words_width)
         .saturating_add(2 * sizes.choice_segment_least_side_room)
-        .max(sizes.choice_segment_width);
-    at_width_of_words
+        .max(sizes.choice_segment_width)
 }
 
 fn choice_segment<A: 'static>(
-    theme: Derived<Theme>,
+    form_row_theme: Derived<Theme>,
     chosen: Derived<Option<usize>>,
     index: usize,
     segment: ChoiceSegment<A>,
 ) -> View<A> {
     let words = segment.words;
+    let theme = derived_for_kit("choice segment theme at its words' width", move || {
+        form_row_theme.with(|theme| {
+            let mut at_width_of_words = *theme;
+            at_width_of_words.sizes.segment_width = segment_width(theme, words);
+            at_width_of_words
+        })
+    });
     let content = derived_for_kit("choice segment content", move || {
         theme.with(|theme| {
             with_kit_fonts(|fonts| BarButtonContent::segment(fonts, words, words, theme))

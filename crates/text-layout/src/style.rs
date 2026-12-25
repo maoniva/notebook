@@ -2,21 +2,27 @@ use std::ops::{Range, RangeInclusive};
 
 use drawing::Colour;
 
-/// A family of fonts the program carries, upright and italic.
+/// A family of fonts, upright and italic.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FontFamily {
     /// Inter, whose weights go from 100 to 900.
     Inter,
     /// EB Garamond, whose weights go from 400 to 800. A character it lacks is drawn in Inter.
     EbGaramond,
+    /// The platform's own font, from the files its host names
+    /// ([`Fonts::name_system_font_files`](crate::Fonts::name_system_font_files)), at the optical size of its text size.
+    /// It is laid out as Inter where the host names no files or they cannot be read. A character it lacks is drawn in
+    /// Inter.
+    System,
 }
 
 impl FontFamily {
-    /// The weights the family has, from its lightest to its heaviest.
+    /// The weights the family has, from its lightest to its heaviest. The system's font is set at Inter's, which it is
+    /// laid out as where there is none.
     #[must_use]
     pub const fn weights(self) -> RangeInclusive<u16> {
         match self {
-            Self::Inter => 100..=900,
+            Self::Inter | Self::System => 100..=900,
             Self::EbGaramond => 400..=800,
         }
     }

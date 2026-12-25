@@ -20,6 +20,7 @@ use std::time::Instant;
 
 use host_ios::{
     FirstUse, FirstUseArrangement, IosOptions, NotIos, bundle_folder, data_folder, emoji_font, run,
+    system_font_files,
 };
 use host_ios_scenarios::{Scenario, scene_watcher};
 use notebook_app::{
@@ -59,6 +60,7 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     let program_started = Instant::now();
     let data_folder = data_folder(APP_IDENTIFIER);
     let emoji_font = emoji_font();
+    let system_font_files = system_font_files();
     let starter_library = bundle_folder().map(|bundle| bundle.join(STARTER_LIBRARY_FILE_NAME));
     let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])?;
     let sync_engine = start_sync_with_the_address_in_the_environment(part_work)?;
@@ -69,6 +71,7 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
             data_folder: data_folder.as_deref(),
             starter_library: starter_library.as_deref(),
             emoji_font: emoji_font.as_ref(),
+            system_font_files: system_font_files.as_ref(),
         },
         program_started,
     )?

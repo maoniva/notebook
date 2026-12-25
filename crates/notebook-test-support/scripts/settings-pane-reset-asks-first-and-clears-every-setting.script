@@ -43,6 +43,6 @@ refresh
 expect library setting appearance_mode cleared
 expect library setting text_size cleared
 expect appearance asked platform's
-expect segment "System" is on
+expect segment "System" in group "Mode" is on
 expect slider "Font size" reads "17"
 expect button "Reset Appearance" is disabled

@@ -37,7 +37,7 @@ pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use event_loop::run;
 pub use file_key_store::FileKeyStore;
 pub use key_store_check::check_key_store;
-pub use linux::{cache_folder, data_folder, emoji_font};
+pub use linux::{cache_folder, data_folder, emoji_font, system_font_files};
 pub use time_zone_files::TimeZoneFiles;
 pub use window_host::{
     InputMethodEvent, InputMethodRequest, InputMethodState, KeyPress, MOST_SURROUNDING_TEXT_BYTES,

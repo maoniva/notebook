@@ -62,6 +62,10 @@ pub fn layout_fingerprint(bundled_layout_hash: u64, emoji_font_identity: Option<
         .to_le_bytes()
 }
 
+pub const fn fingerprint_with_bytes(layout_fingerprint: [u8; 8], bytes: &[u8]) -> [u8; 8] {
+    mix_bytes(u64::from_le_bytes(layout_fingerprint), bytes).to_le_bytes()
+}
+
 /// A layout fingerprint with `values` mixed in, in their order.
 ///
 /// The eight bytes differ whenever the fingerprint or any of the values does, for what changes a height beyond the

@@ -237,6 +237,15 @@ pub fn emoji_font() -> Option<host_contract::EmojiFont> {
     })
 }
 
+/// The files of San Francisco, the platform's own font, or `None` when they are not there or on any platform other
+/// than macOS.
+#[must_use]
+pub fn system_font_files() -> Option<host_contract::SystemFontFiles> {
+    cfg!(target_os = "macos")
+        .then(|| host_shared::system_font::macos_system_font_files(std::path::Path::is_file))
+        .flatten()
+}
+
 /// The cache folder of the app named `identifier` on macOS, as [`host_shared::data_folder::apple_cache_folder`] finds it
 /// in this process's environment.
 #[cfg(target_os = "macos")]

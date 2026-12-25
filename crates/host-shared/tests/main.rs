@@ -5,6 +5,7 @@ mod emoji_font;
 mod fallback_preferences;
 mod first_use;
 mod frame_log;
+mod system_font;
 mod thread_working_time;
 mod warm_up;
 mod zone_file;
