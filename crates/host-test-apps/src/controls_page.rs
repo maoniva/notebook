@@ -42,6 +42,11 @@ pub enum ControlsPage {
     /// `spin button`, and a spinner 40 by 40 at 20 60, named `spinner`, which declares a layer and draws one dot. Each
     /// press of the button takes the dot once round, clockwise from the top, in [`crate::SPINNER_ROUND_MILLIS`].
     Spinner,
+    /// The kit's views, with a layer inside a parent that fades: a button labelled "Fade", 100 by 28 at 20 20, named
+    /// `fade button`, and a card 160 by 80 at 20 60, named `fading card`, filled with the ink, which holds a pane 140
+    /// by 60 in its middle, named `pane`, filled with the row fill, which declares a layer. Each press of the button
+    /// fades the card out, or in again, evenly in [`crate::CARD_FADE_MILLIS`], and it is a layer while it fades.
+    Fade,
     /// The kit's animation: buttons 64 by 28 at 20 20, 92 20, 164 20, 236 20 and 308 20, labelled "Ease", "Spring",
     /// "Coast", "Level" and "Grow" and named `ease button`, `spring button`, `coast button`, `level button` and `grow
     /// button`. The first three move a box 60 by 40 at 20 70, named `box`, inside a view named `box animation`, to its
@@ -127,6 +132,7 @@ impl ControlsPage {
             "views" => Some(Self::Views),
             "layer" => Some(Self::Layer),
             "spinner" => Some(Self::Spinner),
+            "fade" => Some(Self::Fade),
             "animation" => Some(Self::Animation),
             "store" => Some(Self::Store),
             "bar" => Some(Self::Bar),

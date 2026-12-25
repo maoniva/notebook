@@ -1,0 +1,54 @@
+# On the iPhone the platform's selection views lie between two surfaces of the app's, so a frame is drawn in two
+# stretches, and what the root itself draws is kept once for each: "notebook" under the selection and "root, stretch 2"
+# over it. A frame with nothing new draws neither again, and a typed letter only the notebook view under them. The
+# toolbar comes over the selection, so its layers lie in the second stretch and its row of controls stays good as they
+# come and go; while the toolbar only grows in or shrinks away, neither stretch of the root is drawn again.
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect surfaces 2
+expect kept images drawn again "notebook" piece 0, "notebook view" piece 0, "root, stretch 2" piece 0
+force frame
+expect surfaces 2
+expect no kept image drawn again
+type "a"
+refresh
+expect frame
+expect kept images drawn again "notebook view" piece 0
+
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+expect frame
+expect kept images drawn again "notebook" piece 0, "root, stretch 2" piece 0, "toolbar animation" piece 0, "scrolled content" piece 0
+clipboard answers
+refresh
+expect surfaces 2
+wait 60 ms
+refresh
+expect frame
+expect no kept image drawn again
+wait 300 ms
+refresh
+expect frame
+expect kept images drawn again "notebook" piece 0, "root, stretch 2" piece 0, "root, stretch 2" piece 1
+force frame
+expect surfaces 2
+expect no kept image drawn again
+
+platform selects 0 to 8
+refresh
+expect frame
+expect kept images drawn again "notebook" piece 0, "root, stretch 2" piece 0, "toolbar animation" piece 0
+wait 60 ms
+refresh
+expect frame
+expect no kept image drawn again
+wait 300 ms
+refresh
+expect frame
+expect kept images drawn again "notebook" piece 0, "root, stretch 2" piece 0

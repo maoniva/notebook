@@ -1,0 +1,43 @@
+# On the iPhone the slot of the platform's selection views follows the text field that has the text input, and each
+# stretch of the frame that it makes is drawn by one renderer with one table of kept images. On the overlay page the list
+# "Rows", whose content is a layer, comes after the page's field and before the overlay, so it lies over the selection
+# views while the page's field has the input, and under them while the overlay's field has it. Its kept image is good on
+# either side: only the root's own images are drawn again, whose parts the slot cuts anew.
+#
+# A finger alone is used, as a mouse left over the list as the overlay closes would show the row's action under it.
+controls overlay
+host ios
+app area 400 by 340
+
+refresh
+expect kept images drawn again "overlay page" piece 0, "scrolled content" piece 0, "overlay page" piece 1
+
+# With no slot yet the list lies in the only stretch. A tap on the page's field brings a slot before it, so the list lies
+# in the second stretch, before that stretch's piece 1.
+finger down at 80 244
+finger up at 80 244
+refresh
+expect frame
+expect kept images drawn again "overlay page" piece 0, "root, stretch 2" piece 1
+
+# "Open With Field" opens the overlay, which keeps its own two pieces and its lines' scrolled content.
+finger down at 80 174
+finger up at 80 174
+refresh
+expect frame
+expect kept images drawn again "root, stretch 2" piece 1, "views overlay" piece 0, "scrolled content" piece 0, "views overlay" piece 1
+# A tap on the overlay's field moves the slot into the overlay, whose drawing is then the root's. The list and the
+# overlay's lines lie before the slot, in the first stretch, between the root's three pieces there.
+finger down at 324 188
+finger up at 324 188
+refresh
+expect frame
+expect kept images drawn again "overlay page" piece 0, "overlay page" piece 1, "overlay page" piece 2, "root, stretch 2" piece 0
+# "Close" gives the page's field the input back, so the list moves from under the selection views to over them.
+finger down at 215 188
+finger up at 215 188
+refresh
+expect frame
+expect kept images drawn again "overlay page" piece 0, "root, stretch 2" piece 1
+force frame
+expect no kept image drawn again

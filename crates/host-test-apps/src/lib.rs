@@ -12,6 +12,7 @@ mod controls_app;
 mod controls_page;
 mod dialog_page;
 mod document_app;
+mod fade_page;
 mod field_page;
 mod form_page;
 mod layers_app;
@@ -33,6 +34,7 @@ pub use controls_app::{
 pub use controls_page::ControlsPage;
 pub use dialog_page::{RENAME_BUTTON, THROW_AWAY_BUTTON};
 pub use document_app::DocumentApp;
+pub use fade_page::CARD_FADE_MILLIS;
 pub use field_page::{FIELD_ORIGIN, FIELD_WIDTH};
 pub use form_page::{FORM_FIELD_WIDTH, FORM_WIDE_VIEW_WIDTH};
 pub use layers_app::{LayersApp, RowsChange};
