@@ -1,9 +1,10 @@
 # Roadmap
 
-Phases 0 to 2 are built, and Phase 3 up to the component kit (#308). Phase 3's spec is issue #147, with its design in
-`docs/design/sync.md`. The current work is the three specs under "Before Phase 3.3", of which the polish spec (#684) is
-done, with its checks on the Mac and the iPhone waiting in #747, and Phase 4.1 (#185) is next. Phase 4 has six approved
-specs, of which the first is one of those three. Everything after that is a list of intentions, not a plan.
+Phases 0 to 2 are built, and Phase 3 up to the component kit (#308). Phase 3's spec is issue #147, with its design
+in `docs/design/sync.md`. The current work is the three specs under "Before Phase 3.3", of which the polish spec
+(#684) is done, with its checks on the Mac and the iPhone waiting in #747, and Phase 4.1 (#185) is next. Phase 4.2
+(#181) is built beside them, on `phase-4-transcription`. Phase 4 has six approved specs, of which the first is one
+of those three. Everything after that is a list of intentions, not a plan.
 `docs/architecture.md` holds the crates and rules this refers to.
 
 | Phase | Result | Where it is proven |
@@ -129,14 +130,17 @@ branch and its own pull request into `main`.
 | Sub-phase | Spec | Starts once these have merged into `main` |
 |---|---|---|
 | 4.1 Appearance settings | #185 | The polish spec (#684) |
-| 4.2 Model text | #181 | Phase 3 and the spelling spec (#685) |
+| 4.2 Model text | #181 | Built now, beside #185, #685 and #307; it merges when the owner says so (#846) |
 | 4.3 Transcribing | #187 | 4.1 and 4.2 |
 | 4.4 Photos and transcriptions across devices | #188 | 4.3, and the conversion run on the Mac library |
 | 4.5 Review | #191 | 4.3 |
 | 4.6 The info sidebar and viewers | #193 | 4.4 and 4.5 |
 
 - The order is five steps: 4.1, which comes before Phase 3.3, then 4.2, then 4.3, then 4.4 beside 4.5, then 4.6.
-- A sub-phase's branch is cut from `main` and never from another phase branch. A design note may be written
+- 4.2 is built beside the specs before it, since the owner chose so on 25 December 2026: its branch,
+  `phase-4-transcription`, is cut from `phase-4.1-appearance-settings`, and does not merge into `main` until the
+  owner says so (#846).
+- Every other sub-phase's branch is cut from `main` and never from another phase branch. A design note may be written
   sooner, on a branch off the newest phase branch.
 - The tool that converts transcriptions imported from the Swift app (#184) is the last ticket of 4.2. The owner
   runs it on the Mac library after 4.2 merges and before 4.4 starts; no agent runs it.
