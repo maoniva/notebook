@@ -109,7 +109,7 @@ pub fn text_field_following<A: 'static>(
         look,
         events,
         TextFieldOutsideValues {
-            followed_text: Some(derived_for_kit("followed text", move || text.get())),
+            followed_text: Some(FollowedText::Kept(text)),
             problem: None,
         },
     )
@@ -145,7 +145,7 @@ pub fn text_field_following_marked<A: 'static>(
         look,
         events,
         TextFieldOutsideValues {
-            followed_text: Some(text),
+            followed_text: Some(FollowedText::Derived(text)),
             problem: Some(derived_for_kit("followed text problem", move || {
                 text.with(|text| problem(text))
             })),
@@ -155,8 +155,23 @@ pub fn text_field_following_marked<A: 'static>(
 
 #[derive(Clone, Copy, Default)]
 struct TextFieldOutsideValues {
-    followed_text: Option<Derived<String>>,
+    followed_text: Option<FollowedText>,
     problem: Option<Derived<Option<String>>>,
+}
+
+#[derive(Clone, Copy)]
+enum FollowedText {
+    Kept(Reactive<String>),
+    Derived(Derived<String>),
+}
+
+impl FollowedText {
+    fn with<R>(self, read: impl FnOnce(&String) -> R) -> R {
+        match self {
+            Self::Kept(text) => text.with(read),
+            Self::Derived(text) => text.with(read),
+        }
+    }
 }
 
 fn field_view<A: 'static>(
@@ -169,7 +184,7 @@ fn field_view<A: 'static>(
     let mut field = TextField::new(ControlId::new(name, 0), label, look, &Theme::LIGHT);
     let sent_text = outside_values
         .followed_text
-        .map_or_else(String::new, |text| text.get());
+        .map_or_else(String::new, |text| text.with(Clone::clone));
     field.set_text(&sent_text, false);
     let mut view = leaf(
         name,
