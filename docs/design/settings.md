@@ -112,7 +112,7 @@ A notebook may hold a value of every setting but `appearance_mode`.
   platform, so it comes from the host, as it does today.
 - **`note_date_format` is one pattern**, however it was chosen: a format of the menu is stored as its pattern, such as
   `EEEE, MMMM d, yyyy`, so a device that does not offer it shows it as a custom one. The pane shows the menu's entry
-  whose pattern is equal, and Custom otherwise (#707). The menu's patterns, in the spec's order: `MMMM d, yyyy`,
+  whose pattern is equal, and Custom otherwise (#832). The menu's patterns, in the spec's order: `MMMM d, yyyy`,
   `EEEE, MMMM d, yyyy`, `EEE, MMM d, yyyy`, `MMM d, yyyy`, `d MMMM yyyy`, `M/d/yy` and `yyyy-MM-dd`. The last needs
   `MM` and `dd`, a month and a day of two figures, so the codes read are the spec's eight and those two, and the key
   to the codes lists all ten.
@@ -599,11 +599,12 @@ The stepper, the switch and the swatch of the November note are not built; the p
   chosen. #709 must fit a third segment: "EB Garamond" makes every segment 97 pixels wide under a mouse, so three do
   not fit beside the label in the panel's 320, and the row would wrap them below it. Weight is a choice, shown while
   the chosen font has all three weights. Format is a menu row (#832) of the seven formats, each written as today's date
-  in the person's time zone, which the app hands the pane and which follows a change of the zone. For a stored pattern
-  none of the seven has, the row reads "Custom", which is then the menu's last item, checked, and choosing it changes
-  nothing. #707 offers Custom always, with a text field, a live example and a key to the codes. Space below is a choice
-  of 0 to 3. Every other row is a slider. Note width is not shown where the primary pointer is a finger. Opacity, Size,
-  Format and Space below show only while Show is not None.
+  in the person's time zone, which the app hands the pane and which follows a change of the zone and, with the next
+  event or frame, of the day. An open menu keeps the items and the check mark it opened with until it closes. For a
+  stored pattern none of the seven has, the row reads "Custom", which is then the menu's last item, checked, and
+  choosing it changes nothing. #707 offers Custom always, with a text field, a live example and a key to the codes.
+  Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown where the primary pointer is
+  a finger. Opacity, Size, Format and Space below show only while Show is not None.
 - **A slider's words.** The text size and the note width in pixels, such as "13" and "544"; the line height as a
   factor, such as "1.53"; the spacings in lines, such as "0.3"; the first line indent in widths of 0, such as "1.5";
   the note spacing as a percentage; the opacities from 0 to 1, such as "0.6"; the divider width and the date's size as

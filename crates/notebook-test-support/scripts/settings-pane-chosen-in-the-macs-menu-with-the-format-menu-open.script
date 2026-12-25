@@ -31,3 +31,17 @@ wait 400 ms
 refresh
 expect dialog "Appearance" is focused
 expect no menu "Format"
+
+press key shift tab
+press key shift tab
+press key shift tab
+press key down
+refresh
+expect menu item "December 24, 2026" is on, focused
+choose menu bar item "Appearance…"
+expect handled
+wait 400 ms
+refresh
+expect no menu "Format"
+expect no dialog "Appearance"
+expect caret at note 1 block 1 offset 13

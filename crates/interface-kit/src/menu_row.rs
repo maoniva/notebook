@@ -154,7 +154,7 @@ fn menu_row_menu_view<K: MenuItemKey + 'static, A: 'static>(
         let chosen = chosen.get();
         MenuShown {
             content: MenuContent {
-                id: ControlId::new(name, MENU_PART),
+                id: ControlId::new(name, MENU_PART_NO_ITEM_HAS),
                 label: label.to_owned(),
                 items: values.with(|values| {
                     values
@@ -184,4 +184,4 @@ fn menu_row_menu_view<K: MenuItemKey + 'static, A: 'static>(
     }))
 }
 
-const MENU_PART: u64 = u64::MAX;
+const MENU_PART_NO_ITEM_HAS: u64 = u64::MAX;

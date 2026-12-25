@@ -10,6 +10,7 @@ refresh
 press keys for appearance
 wait 400 ms
 refresh
+expect menu button "Format" at 828 488, 144 by 0
 scroll 100 lines down at 840 300
 refresh
 expect menu button "Format" at 828 348, 144 by 28

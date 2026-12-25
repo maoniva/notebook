@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use host_contract::PointerKind;
+use interface_kit::current_event_time;
 use notebook_drawing::TypeSettings;
 use notebook_settings::SettingsInEffect;
 use notebook_settings_pane::{SettingsPaneProps, ShownSettings};
@@ -39,7 +40,7 @@ impl SettingsValues {
                 "settings in the settings pane",
                 shell.settings_in_settings_pane().cloned(),
             ),
-            today: Reactive::new("today", shell.today()),
+            today: Reactive::new("today", shell.today_at(current_event_time())),
         }
     }
 
@@ -63,6 +64,6 @@ impl SettingsValues {
             |held| held.as_ref() == shell.settings_in_settings_pane(),
             || shell.settings_in_settings_pane().cloned(),
         );
-        self.today.set(shell.today());
+        self.today.set(shell.today_at(current_event_time()));
     }
 }
