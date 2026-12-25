@@ -28,6 +28,7 @@ click button "Reset"
 wait 400 ms
 refresh
 click segment "Written" in group "Show"
+wait 400 ms
 refresh
 expect menu button "Format" reads "December 24, 2026"
 expect no text field "Custom format"
