@@ -73,7 +73,8 @@ fn request_check(checker: &NSSpellChecker, document_tag: NSInteger, asked: Asked
     );
     // SAFETY: the range is the whole of the string, no options are given, so none is of a wrong type, and the block
     // takes the arguments AppKit's documentation names. What the block holds can be sent to the thread AppKit calls it
-    // on: a string and a `Send` function behind a lock.
+    // on: a string and a `Send` function behind a lock. The shared checker is called off the main thread, which Apple's
+    // documentation neither allows nor forbids: docs/open-questions/ (0024) weighs it.
     let _ = unsafe {
         checker
             .requestCheckingOfString_range_types_options_inSpellDocumentWithTag_completionHandler(

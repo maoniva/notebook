@@ -142,7 +142,9 @@ keeps the block's id keeps the words of its common start, and the other is a new
   lighter, which #712 picked against the dark paper. Its lengths join `theme.rs` beside `COMPOSING_UNDERLINES`.
 - **Order.** Over the text and the selection's highlight, under the caret. On a host that draws the selection they are
   in the stretch under the platform's selection views.
-- They change no layout and no height, so an answer asks for a frame and lays nothing out.
+- They change no layout and no height, so an answer lays nothing out. It asks for a frame when it changes the underlines
+  of a block in the viewport or of one a list drag moves, whose home may lie elsewhere, and when 16 requests were
+  unanswered, since the frame then asks about the blocks that waited.
 
 ## The menu on the Mac
 
@@ -396,9 +398,10 @@ never becomes a dash.
 | `replaces_misspelled_words` | `automaticSpellingCorrectionEnabled`, sent again on its notification | `false`, and nothing reads it | `false` | what the script says |
 
 - **No checker's work is on the main thread.** A corrected word took up to 13.5 ms there and suggestions up to 45, and a
-  frame has 16. Each Apple host runs its checker on one serial queue, and hands each answer to the main thread, where it
-  becomes a `ServiceReply`. The Mac's checker gave the same answers off the main thread in 1,000 tries, though Apple's
-  documentation does not promise it (`docs/open-questions/0024-the-macs-spell-checker-off-the-main-thread.md`).
+  frame has 16. Each Apple host asks its checker from one thread of its own, one text at a time, and
+  hands each answer to the main thread, where it becomes a `ServiceReply`. The Mac's checker gave the same answers off
+  the main thread in 1,000 tries, though Apple's documentation does not promise it
+  (`docs/open-questions/0024-the-macs-spell-checker-off-the-main-thread.md`).
   `requestCheckingOfString:` is called in the order asked, after any word learned or ignored before it, and answers on a
   thread of its own, in no promised order. None is needed: the app matches the answers to requests to find words by
   `RequestId` and text, and those to `ReplaceTyped` by `RequestId` alone.

@@ -2032,21 +2032,27 @@ install, with the warm-up. Each run held both budgets and recorded no problem. T
 ### With the misspelled words underlined
 
 On 25 December 2026 (#712), on the Mac with its own checker and the large generated library, against the commit the
-ticket began from, both at one sitting:
+ticket began from:
 
 | What | Before | With the checker | Budget |
 |---|---|---|---|
-| Refreshes that wanted a frame and got none, scrolling the notebook view, 7 runs each | 44 to 70 of 343 to 369, 16.4 in 100 on average, 19.0 at most | 60 to 74 of 359 to 373, 18.1 in 100 on average, 19.8 at most | At most 19 in 100 |
-| Drawing a frame, scrolling the notebook view | 95 in 100 within 7.70 to 7.92 ms | 95 in 100 within 7.63 to 8.01 ms | 9 ms |
+| Refreshes that wanted a frame and got none, scrolling the notebook view, 18 runs each in turns at one sitting | 51 to 78 of 350 to 377, 17.7 in 100 in all, 20.7 at most, 4 runs over the budget | 48 to 77 of 347 to 376, 17.6 in 100 in all, 20.5 at most, 7 runs over the budget | At most 19 in 100 |
+| Drawing a frame, scrolling the notebook view, 7 runs each | 95 in 100 within 7.70 to 7.92 ms | 95 in 100 within 7.63 to 8.01 ms | 9 ms |
 | Drawing a frame, typing | 95 in 100 within 8.44 ms | 95 in 100 within 8.76 ms | 9 ms |
 | Handling a typed key | 95 in 100 within 2.09 ms | 95 in 100 within 2.03 ms | none |
 | Cold open on a later launch | median 224.4 ms | median 224.9 ms | 300 ms |
 
-- One of the 7 scrolls with the checker was over the budget for refreshes. Before, the highest was just within it.
+- **The budget for refreshes was not held in every run, with the checker or without it**, and the checker does not
+  change the average. #870 records it. In the last two runs with the checker 23 in 100 of the frames that no answer came
+  during took more than 22 ms to follow the one before, against 25 in 100 before the ticket, so the answers are not what
+  makes a refresh go without a frame.
+- An earlier sitting of 7 runs each gave 16.4 in 100 before and 18.1 with the checker. The host then sent the app a wake
+  before each answer and laid the window out after it. It does neither now, unless the answer asks for a frame.
 - `trace typing` did not end by itself on either commit: its display link stopped after the last key, so its trace was
-  not written. The typing rows are read from the frame log.
-- On Linux a typed key with the words near the viewport underlined counts 3,384,853 instructions against 3,357,995
-  without a checker, and ten turns of the wheel 49,778,641 against 49,841,917.
+  not written. The typing rows are read from the frame log. They, the drawing and the cold open are from the earlier
+  sitting.
+- On Linux a typed key beside two underlined words counts 3,456,016 instructions, against 3,355,640 without a checker,
+  and ten turns of the wheel with each block asked about, none with a misspelled word, 49,871,128 against 49,847,955.
 
 ## Scrolling on the Mac
 
