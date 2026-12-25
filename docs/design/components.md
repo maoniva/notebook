@@ -1114,7 +1114,7 @@ to give it back.
   content's own coordinates, until the viewport comes within half its length of an end of the extent that is not past
   the content's own end, and is then laid around the viewport again. So most scrolls only move the content's group: no
   view's drawing runs and no row is set up. The content's layer covers the part of the content inside the extent, as
-  wide as the scroll view, its empty places too. Its views draw, and a list's rows are set up, further out than the
+  far across as the scroll view lies in the drawn area around it, its empty places too. Its views draw, and a list's rows are set up, further out than the
   extent: by the deepest reach of a row's shadow in either of the theme's sizes
   (`ControlSizes::DEEPEST_REACH_OF_A_ROW_SHADOW`), so that a view that comes or goes past the covered rectangle's edge
   changes no pixel inside it, and by half a pixel so that no view's edge lies on the area's. An item that reaches

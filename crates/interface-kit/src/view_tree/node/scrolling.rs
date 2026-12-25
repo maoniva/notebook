@@ -20,9 +20,9 @@ use crate::view_tree::scrolled::ScrollerParts;
 const CLEAR_OF_VIEWS_AT_WHOLE_PIXELS: f64 = 0.5;
 
 /// The extent of a scroll view's content that is drawn, as last laid out. `covered` is the part of the content inside
-/// it, as wide as the scroll view and in the coordinates of the content's layer, which the layer covers. `drawn_area` is
-/// the part of the app area whose views draw and whose rows a list mounts, which reaches far enough past the extent that
-/// the shadow of a view outside it that falls inside it is drawn too.
+/// it, as far across as the scroll view lies in the drawn area around it and in the coordinates of the content's layer,
+/// which the layer covers. `drawn_area` is the part of the app area whose views draw and whose rows a list mounts, which
+/// reaches far enough past the extent that the shadow of a view outside it that falls inside it is drawn too.
 #[derive(Clone, Copy)]
 pub struct ScrolledExtent {
     extent: DrawnExtent,

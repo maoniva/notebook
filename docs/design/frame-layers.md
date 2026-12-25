@@ -167,11 +167,18 @@ scroll draws only the bands that newly show. `frame_layers/bands.rs` holds which
   way.
 
 The kit's scroll view and its list give their content a covered rectangle that reaches one viewport's length past each
-end of the viewport along the axis they scroll, cut at the content's ends and as wide as the viewport, and move it only
-when the viewport comes within half its length of an end of it (`docs/design/components.md`, "What shows"). The content
-number stays as it moves (#875). The notebook view covers as much of its notes by the same rule, cut where
-the laid out blocks end, so its rectangle too is larger than the frame, and is kept as bands (`docs/design/components.md`,
-"The notebook view's leaf"). A band at that cut is drawn again once the blocks past it are laid out (#878).
+end of the viewport along the axis they scroll, cut at the content's ends and only as far across as the viewport, and
+move it only when the viewport comes within half its length of an end of it (`docs/design/components.md`, "What shows").
+The content number stays as it moves (#875). The notebook view covers as much of its notes by the same rule, cut where
+the laid out blocks end, so its rectangle too is larger than the frame, and is kept as bands
+(`docs/design/components.md`, "The notebook view's leaf"). A band at that cut is drawn again once the blocks past it are
+laid out (#878).
+
+The layer wider than the frame is the content of the toolbar's row on an iPhone
+(`toolbar-row-scroll-draws-only-the-bands-that-newly-show`,
+`toolbar-row-band-that-lacked-controls-is-drawn-again-as-it-shows`). A pane of the strip is at most as wide and as tall
+as the app area, so it is kept whole, and a pan of the strip that only moves the panes draws none of them again
+(`panning-the-strip-draws-no-kept-image-again`).
 
 ## Memory
 
