@@ -30,7 +30,7 @@ pub struct DatePattern {
 /// Why a pattern does not read as a [`DatePattern`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DatePatternProblem {
-    /// It holds nothing.
+    /// It holds nothing but white space.
     Empty,
     /// It is longer than 64 bytes.
     TooLong,
@@ -69,7 +69,7 @@ impl DatePattern {
     ///
     /// The first [`DatePatternProblem`] it has, from its start.
     pub fn read(pattern: &str) -> Result<Self, DatePatternProblem> {
-        if pattern.is_empty() {
+        if pattern.trim().is_empty() {
             return Err(DatePatternProblem::Empty);
         }
         if pattern.len() > LONGEST_PATTERN_BYTES {

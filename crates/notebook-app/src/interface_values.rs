@@ -50,6 +50,8 @@ pub struct InterfaceValues {
     pub search_text: Reactive<String>,
     /// Whether the model's `settings_pane` is open.
     pub settings_pane_open: Reactive<bool>,
+    /// The model's `custom_note_date_format`.
+    pub custom_note_date_format: Reactive<Option<String>>,
 }
 
 /// The reactive values of `model`, made in the current scope.
@@ -74,6 +76,7 @@ pub fn make_interface_values(model: &InterfaceModel) -> InterfaceValues {
         chrome,
         search_text,
         settings_pane,
+        custom_note_date_format,
     } = model.fields();
     InterfaceValues {
         selection: Reactive::new("selection", *selection),
@@ -94,10 +97,14 @@ pub fn make_interface_values(model: &InterfaceModel) -> InterfaceValues {
         chrome: Reactive::new("chrome", *chrome),
         search_text: Reactive::new("search text", search_text.clone()),
         settings_pane_open: Reactive::new("settings pane open", settings_pane.is_open()),
+        custom_note_date_format: Reactive::new(
+            "custom note date format",
+            custom_note_date_format.clone(),
+        ),
     }
 }
 
-/// Writes `model` into `values`, each value stamped only if its field changed, the two that are not `Copy` compared
+/// Writes `model` into `values`, each value stamped only if its field changed, the three that are not `Copy` compared
 /// in place and cloned only when they differ.
 pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) {
     let InterfaceFields {
@@ -119,6 +126,7 @@ pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) 
         chrome,
         search_text,
         settings_pane,
+        custom_note_date_format,
     } = model.fields();
     values.selection.set(*selection);
     values.typing_format.set(*typing_format);
@@ -139,6 +147,10 @@ pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) 
     values.note_list_shows.set(*note_list_shows);
     values.chrome.set(*chrome);
     values.settings_pane_open.set(settings_pane.is_open());
+    values.custom_note_date_format.set_when_changed(
+        |held| held == custom_note_date_format,
+        || custom_note_date_format.clone(),
+    );
     values
         .search_text
         .set_when_changed(|held| held == search_text, || search_text.clone());

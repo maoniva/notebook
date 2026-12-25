@@ -1,6 +1,7 @@
 # A custom format typed on A reaches B with a sync, where the open settings pane turns to it: the row Format reads
 # "Custom" and the field holds the pattern, in place of a text typed there that does not read. A character typed next on
-# B adds to that pattern. A format of the menu chosen on A hides B's field.
+# B adds to that pattern. A format of the menu chosen on A hides B's field. A text typed on B that does not read ends with
+# the pattern it was typed over: neither it nor Custom comes back when A returns to that pattern.
 devices A B
 note written 2026-12-05
   body "Milk"
@@ -60,6 +61,32 @@ on B: refresh
 on B: expect menu button "Format" reads "Dec 24, 2026"
 on B: expect no text field "Custom format"
 on B: expect drawn note dates "Dec 5, 2026" at 228 405
+
+on B: click menu button "Format"
+on B: refresh
+on B: click menu item "Custom"
+on B: refresh
+on B: click text field "Custom format"
+on B: type "Q"
+on B: refresh
+on B: expect text field "Custom format" reads "MMM d, yyyyQ"
+on A: click menu button "Format"
+on A: refresh
+on A: click menu item "December 24, 2026"
+on A: wait 1000 ms
+sync A
+sync B
+on B: refresh
+on B: expect menu button "Format" reads "December 24, 2026"
+on A: click menu button "Format"
+on A: refresh
+on A: click menu item "Dec 24, 2026"
+on A: wait 1000 ms
+sync A
+sync B
+on B: refresh
+on B: expect menu button "Format" reads "Dec 24, 2026"
+on B: expect no text field "Custom format"
 sync all
 on A: refresh
 on B: refresh

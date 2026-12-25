@@ -86,6 +86,7 @@ fn a_pattern_that_does_not_read_says_why() {
     let no_code = |letters: &str| DatePatternProblem::NoSuchCode(letters.to_owned());
     for (pattern, problem) in [
         ("", DatePatternProblem::Empty),
+        ("  ", DatePatternProblem::Empty),
         ("MMMMM d", no_code("MMMMM")),
         ("EE", no_code("EE")),
         ("d MMMM y", no_code("y")),

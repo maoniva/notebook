@@ -78,6 +78,7 @@ pub struct InterfaceModel {
     chrome: ChromeShowing,
     search_text: String,
     settings_pane: SettingsPaneShowing,
+    custom_note_date_format: Option<String>,
 }
 
 /// The formats the next typed character takes, set by a format action at `caret`, which typing moves along.
@@ -218,6 +219,9 @@ pub enum Action {
     /// Closes the settings pane, as Escape, Done, a press outside it and a drag that lets it go do. It is taken only
     /// while the pane is open.
     CloseSettingsPane,
+    /// Puts the text in the settings pane's field for a custom format of the note date, whether or not it reads as a
+    /// pattern, or takes away the field's text with `None`. It is taken only while the pane is open.
+    EditCustomNoteDateFormat(Option<String>),
     /// Sets a holder's value of a setting, as a row of the settings pane does. A change not settled, such as each move
     /// of a slider's drag, is read at once and saved only by the settled one that ends it. No change is an undo step.
     SetSetting {
@@ -315,6 +319,7 @@ impl InterfaceModel {
             chrome: ChromeShowing::with_open(OpenSidebars::AT_FIRST_LAUNCH),
             search_text: String::new(),
             settings_pane: SettingsPaneShowing::Closed,
+            custom_note_date_format: None,
         }
     }
 
@@ -417,9 +422,7 @@ impl InterfaceModel {
         let taken = match action {
             Action::Named(named) => changed.apply_named_by_control(named, &mut applying)?,
             Action::NamedByKey(named) => changed.apply_named_by_key(named, &mut applying)?,
-            Action::PlaceCaretAtLaunch(caret) => {
-                changed.place_caret_at_launch(caret, &mut applying)
-            }
+            Action::PlaceCaretAtLaunch(at) => changed.place_caret_at_launch(at, &mut applying),
             Action::FocusWindow(focused) => changed.focus_window(focused),
             Action::ShowToolbar => changed.set_toolbar(ToolbarShowing::Shown),
             Action::HideToolbar => changed.set_toolbar(ToolbarShowing::Hidden),
@@ -453,6 +456,7 @@ impl InterfaceModel {
             Action::OpenSearchHit(found) => changed.open_search_hit(found, &mut applying)?,
             Action::SetWrittenDay { note, day } => written_day::set(note, day, &mut applying),
             Action::CloseSettingsPane => changed.close_settings_pane(),
+            Action::EditCustomNoteDateFormat(text) => changed.edit_custom_note_date_format(text),
             setting @ (Action::SetSetting { .. }
             | Action::ResetAppearance
             | Action::ClearSetting { .. }

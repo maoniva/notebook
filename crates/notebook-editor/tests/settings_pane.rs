@@ -97,3 +97,18 @@ fn opening_the_settings_pane_puts_back_a_dragged_list_item() {
 
     assert_eq!(model.dragged_list_item(), None);
 }
+
+#[test]
+fn the_custom_format_s_text_is_kept_only_while_the_settings_pane_is_open() {
+    let mut model = InterfaceModel::new();
+    let edit = || Action::EditCustomNoteDateFormat(Some("d.M.yyQ".to_owned()));
+
+    assert!(!applied(&mut model, edit()));
+    assert_eq!(model.custom_note_date_format(), None);
+    toggled(&mut model);
+    assert!(applied(&mut model, edit()));
+    assert_eq!(model.custom_note_date_format(), Some("d.M.yyQ"));
+    toggled(&mut model);
+
+    assert_eq!(model.custom_note_date_format(), None);
+}

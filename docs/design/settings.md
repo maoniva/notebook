@@ -611,9 +611,10 @@ The stepper, the switch and the swatch of the November note are not built; the p
   zone; and a key to the ten codes, each with what it writes today, and to words in single quotes.
   - Each edit that reads is stored as `note_date_format` at once. One that does not read stores nothing: the field is
     marked with the reason, such as "Q is not a code.", which stands in the example's place until the text reads.
-  - The field's text is a store in the rows' scope, kept with the pattern stored as it was typed. Once the stored
-    pattern is another, as from another device, the text no longer holds and the row and the field follow the stored
-    one, so nothing watches for the change. The kit's `map_actions_with` gives each action the stored pattern.
+  - The field's text is the interface model's while the pane is open, since a remote change ends it too. It ends once
+    the stored pattern becomes another one than the text, as from another device, once a format of the menu is chosen and
+    with Reset Appearance; the row and the field then follow the stored pattern, and an ended text does not come back
+    when that pattern returns.
   - Escape in the field puts a text that does not read back to the pattern in use, and closes the pane when the text
     reads. Return does nothing.
 - **A slider's words.** The text size and the note width in pixels, such as "13" and "544"; the line height as a
@@ -632,12 +633,14 @@ The stepper, the switch and the swatch of the November note are not built; the p
   height against the app area's, and is described as "Preview", taking no focus and no caret. Under a mouse there is
   none: the notebook is the preview.
 
-**In the interface model**: one field, whether the settings pane is open. The actions:
+**In the interface model**: whether the settings pane is open, and the text in the custom format's field, none until
+Custom is chosen or a text is typed there. The actions:
 
 | Action | Name | Keys | What applying it does |
 |---|---|---|---|
 | `ToggleSettingsPane` | "appearance" | Cmd+, / Ctrl+, | Opens the pane, or closes it when open; opening ends an open composition, brings back hidden chrome and puts a dragged list item back. The Mac's "Appearance…" and the iPhone's button name it |
 | `CloseSettingsPane` | none | | Closes it. Sent when the panel closes |
+| `EditCustomNoteDateFormat(text)` | none | | Puts the text in the custom format's field, or ends it with none. Closing the pane ends it too |
 | `SetSetting { setting, value, settled }` | none | | Gives back a change to the library's value |
 | `ResetAppearance` | none | | Gives back the reset, after the dialog's confirmation |
 | `ChangeTextSize(change)` | as now | as now | "How a change flows" |

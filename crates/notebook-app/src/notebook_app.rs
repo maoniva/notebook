@@ -276,9 +276,10 @@ fn root(values: &RootValues) -> View<AppNews> {
     .overlay_of_views(
         values.interface.settings_pane_open,
         "settings pane overlay",
-        values
-            .settings
-            .settings_pane_props(values.host.primary_pointer),
+        values.settings.settings_pane_props(
+            values.interface.custom_note_date_format,
+            values.host.primary_pointer,
+        ),
         OverlayOfViews {
             set_up: settings_pane,
             close: AppNews::SettingsPane(SettingsPaneAction::Close),

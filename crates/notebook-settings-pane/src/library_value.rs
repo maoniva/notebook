@@ -3,7 +3,7 @@ use reactive_values::{Derived, Readable, ValueData, derived};
 
 use crate::settings_pane::SettingsPaneProps;
 
-pub fn library_value<T: Copy + PartialEq + ValueData + 'static>(
+pub fn library_value<T: Clone + PartialEq + ValueData + 'static>(
     props: SettingsPaneProps,
     name: &'static str,
     before_they_are_read: T,
@@ -12,9 +12,10 @@ pub fn library_value<T: Copy + PartialEq + ValueData + 'static>(
     let settings = props.settings;
     derived(name, move || {
         settings.with(|settings| {
-            settings
-                .as_ref()
-                .map_or(before_they_are_read, |settings| value(&settings.library))
+            settings.as_ref().map_or_else(
+                || before_they_are_read.clone(),
+                |settings| value(&settings.library),
+            )
         })
     })
 }

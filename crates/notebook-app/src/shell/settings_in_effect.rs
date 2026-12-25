@@ -8,8 +8,8 @@ use notebook_drawing::{
 use notebook_editor::Action;
 use notebook_model::{NotebookId, SettingValue};
 use notebook_settings::{
-    AppearanceMode, Font, NoteDateShown, Setting, SettingChange, SettingsDeviceFacts,
-    SettingsHolder, SettingsInEffect, SettingsPlatform,
+    AppearanceMode, Font, NOTE_DATE_FORMAT, NoteDateShown, Setting, SettingChange,
+    SettingsDeviceFacts, SettingsHolder, SettingsInEffect, SettingsPlatform,
 };
 use notebook_settings_pane::{SettingsPaneAction, ShownSettings};
 use notebook_view::{NoteSpacing, NoteViewMargins, ViewportAnchor};
@@ -99,21 +99,38 @@ impl NotebookShell {
 
     /// Does what a control of the settings pane asks for.
     pub fn take_settings_pane_action(&mut self, action: SettingsPaneAction) {
-        let action = match action {
-            SettingsPaneAction::ResetAppearance => Action::ResetAppearance,
-            SettingsPaneAction::Close => Action::CloseSettingsPane,
+        match action {
+            SettingsPaneAction::ResetAppearance => {
+                self.end_custom_note_date_format();
+                let _ = self.apply_action(Action::ResetAppearance, self.last_event_time);
+            }
+            SettingsPaneAction::Close => {
+                let _ = self.apply_action(Action::CloseSettingsPane, self.last_event_time);
+            }
+            SettingsPaneAction::ChooseCustomNoteDateFormat => self.choose_custom_note_date_format(),
+            SettingsPaneAction::TypeCustomNoteDateFormat(typed) => {
+                self.type_custom_note_date_format(typed);
+            }
+            SettingsPaneAction::FinishCustomNoteDateFormat(end) => {
+                self.finish_custom_note_date_format(end);
+            }
             SettingsPaneAction::Set {
                 setting,
                 value,
                 settled,
-            } => Action::SetSetting {
-                holder: SettingsHolder::Library,
-                setting,
-                value,
-                settled,
-            },
-        };
-        let _ = self.apply_action(action, self.last_event_time);
+            } => {
+                if *setting == NOTE_DATE_FORMAT {
+                    self.end_custom_note_date_format();
+                }
+                let set = Action::SetSetting {
+                    holder: SettingsHolder::Library,
+                    setting,
+                    value,
+                    settled,
+                };
+                let _ = self.apply_action(set, self.last_event_time);
+            }
+        }
         self.requests.push(HostRequest::Frame);
     }
 
@@ -196,12 +213,14 @@ impl NotebookShell {
     }
 
     fn hold_settings_in_settings_pane(&mut self) {
+        let pattern_before = self.note_date_pattern_in_settings_pane();
         self.settings.in_settings_pane = self.library.settings().map(|settings| {
             Arc::new(ShownSettings {
                 library: settings.in_effect_in(None),
                 defaults: settings.defaults(),
             })
         });
+        self.end_custom_note_date_format_over_another_pattern(pattern_before.as_deref());
     }
 
     pub(super) fn settings_in_effect_in(

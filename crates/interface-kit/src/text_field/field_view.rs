@@ -118,8 +118,8 @@ pub fn text_field_following<A: 'static>(
 /// The value a text field made by [`text_field_following_marked`] follows, and what tells its problem.
 #[derive(Clone, Copy, Debug)]
 pub struct FollowedTextWithProblem {
-    /// The value the field's text follows. Its user puts every edit in it, one with a problem too, and keeps what it
-    /// stores apart.
+    /// The value the field's text follows, derived from where its user keeps every edit, one with a problem too, apart
+    /// from what it stores.
     pub text: Derived<String>,
     /// The words of what is wrong with a text, or none.
     pub problem: fn(&str) -> Option<String>,

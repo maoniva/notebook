@@ -335,9 +335,7 @@ and no effect or observer is introduced.
 
 As built (#346): `store(name, StoreParts { model, make_values, stamp_values, apply })` makes a `Store`, a `Copy`
 handle whose `values()` are its fields' values; `View::sending_to(store)` makes a view whose actions go to the store,
-of the type the store sends up; and `View::map_actions(map)` maps a component's actions by a plain function. `View::map_actions_with(property, map)`
-(#707) also gives that function the property's value as it stands when the action is applied, for a store whose draft
-goes with a value outside it, since a store's own function reads none. Every
+of the type the store sends up; and `View::map_actions(map)` maps a component's actions by a plain function. Every
 action a view sends is the kit's `Sent`, either an action of its tree's type or one for a store, which carries the
 store's action across each boundary above it; a leaf inside a boundary is given a context that carries what it sends
 across it. `KitApp::keep_actions_applied` keeps the record and `actions_applied` reads it. `ControlsApp`'s page `store`

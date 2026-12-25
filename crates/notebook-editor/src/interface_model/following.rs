@@ -61,6 +61,7 @@ impl Action {
             | Self::OpenSearchHit(_)
             | Self::SetWrittenDay { .. }
             | Self::CloseSettingsPane
+            | Self::EditCustomNoteDateFormat(_)
             | Self::SetSetting { .. }
             | Self::ResetAppearance
             | Self::ClearSetting { .. }
@@ -114,6 +115,7 @@ impl Action {
             | Self::OpenSearchHit(_)
             | Self::SetWrittenDay { .. }
             | Self::CloseSettingsPane
+            | Self::EditCustomNoteDateFormat(_)
             | Self::SetSetting { .. }
             | Self::ResetAppearance
             | Self::ClearSetting { .. }
