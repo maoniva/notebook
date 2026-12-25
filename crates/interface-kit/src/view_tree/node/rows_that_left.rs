@@ -113,7 +113,6 @@ impl RowInLayer {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    /// Keeps what the row last drew and covered, as it leaves its list.
     pub(super) fn note_row_left(&self) {
         let (Some(row), Some(drawn)) = (&self.row_in_layer, self.branch_last_drawn()) else {
             return;
@@ -123,8 +122,6 @@ impl<A: Clone + 'static> Node<A> {
         (left.drawings.borrow_mut()).remember(row.row_number, drawn.group.clone());
     }
 
-    /// `frame` with the whole of the row in its drawn area. A row in only part of that area would otherwise leave out
-    /// the views outside it, and would seem to have changed when it comes back whole.
     pub(super) fn frame_with_whole_row(&self, frame: &FrameDrawing) -> FrameDrawing {
         FrameDrawing {
             drawn_area: frame.drawn_area.union(self.rect),

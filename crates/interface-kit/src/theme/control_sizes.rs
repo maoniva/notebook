@@ -6,7 +6,6 @@ use super::ControlSizes;
 const BLUR_DEVIATIONS_TO_CLEAR: u16 = 3;
 
 impl ControlSizes {
-    /// How far a row's shadow reaches below the row, whichever of the sizes it is drawn at.
     pub(crate) const DEEPEST_REACH_OF_A_ROW_SHADOW: u16 = {
         let with_a_mouse = Self::MOUSE.reach_of_a_row_shadow();
         let with_a_finger = Self::FINGER.reach_of_a_row_shadow();

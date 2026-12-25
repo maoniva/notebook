@@ -1,10 +1,10 @@
 use std::ops::Range;
 
-/// The extent of a long content that is drawn, along the axis it scrolls and in the content's own coordinates: what
-/// its viewport shows and one viewport's length past each end of it, kept as it is until the viewport comes within
-/// half its length of an end of the extent that is not past the content's own.
+/// The part of a long content that is drawn, along the axis it scrolls and in the content's own coordinates.
 ///
-/// Both ends lie on whole pixels, so that a layer that covers the extent covers whole device pixels at a whole scale.
+/// It is what the content's viewport shows and one viewport's length past each end of it, kept as it is until the
+/// viewport comes within half its length of an end of the extent that is not past the content's own. Both ends lie on
+/// whole pixels, so that a layer that covers the extent covers whole device pixels at a whole scale.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DrawnExtent {
     start: f64,
@@ -21,6 +21,7 @@ impl DrawnExtent {
     }
 
     /// The extent to draw while `viewport` of a content `content_length` long shows, where `last` was drawn before.
+    #[must_use]
     pub fn after(last: Option<Self>, viewport: &Range<f64>, content_length: f64) -> Self {
         last.filter(|last| last.reaches_past(viewport, content_length))
             .unwrap_or_else(|| Self::around(viewport))
@@ -35,6 +36,7 @@ impl DrawnExtent {
     }
 
     /// Where the extent starts and ends.
+    #[must_use]
     pub const fn ends(self) -> Range<f64> {
         self.start..self.end
     }

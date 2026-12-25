@@ -13,9 +13,6 @@ pub struct LastDrawnLayer {
 }
 
 impl LastDrawnLayer {
-    /// Notes that `own` is what the layer draws in this frame, raising its newest stamp when a view came or went, or a
-    /// leaf drew another part of its content, where a kept image would show it.
-    /// The number never falls, though what raised it leaves the layer.
     fn note(last_drawn: &mut Option<Box<Self>>, own: &mut LayerContent) {
         let Some(last) = last_drawn else {
             *last_drawn = Some(Box::new(Self {
