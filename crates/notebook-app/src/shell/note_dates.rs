@@ -50,7 +50,6 @@ impl NotebookShell {
         Some(settings.note_date_format.words(day))
     }
 
-    /// Today in the person's time zone, as days since the Unix epoch.
     pub(crate) fn today(&self) -> i32 {
         self.sidebars
             .time_zone
