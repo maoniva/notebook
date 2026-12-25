@@ -39,7 +39,7 @@ The same key, content number, covered rectangle and scale draw nothing.
   group's offset, scaling, turn and opacity are applied as it is composed, so a change to any of them draws nothing
   again. A group scaled above 1 is composed from an enlarged image, a little soft, while it runs.
 - **Its pixels lie on the device pixels of the group's own coordinates**: the image starts a whole number of device
-  pixels from the group's origin. A group whose origin falls on a whole device pixel is then composed pixel for pixel.
+  pixels from the group's origin. A group whose origin falls on a whole device pixel is then copied pixel for pixel.
 - **It is as large as the ink of its items**, worked out from the items as they are drawn: a shadow with its blur, a
   line with its pen's width, a glyph with its own bounds, each cut by the clips around it. The covered rectangle is not
   used for the size, since the kit adds it up from the views' rectangles, and a shadow or a focus ring reaches beyond
@@ -73,8 +73,21 @@ the frame's target:
 
 ### How close the pixels are
 
-A layer group at whole device pixels, with no scaling and no turn, is meant to give exactly the pixels of drawing it
-straight through. #312 proves it on the processor or writes down by how much it does not hold.
+A layer group at whole device pixels, with no scaling and no turn, was meant to give exactly the pixels of drawing it
+straight through. On Skia's processor target it does so only in part (#312, at scales 1, 2 and 3):
+
+- **Exactly the same**: whatever lies on opaque paper of the layer's own, such as text, lines and shadows on the root; a
+  shadow, an emoji or one see-through rectangle in a layer with nothing behind it; a layer under clips with square
+  corners; and a layer that fades, which is one picture either way.
+- **Off by at most 2 in a channel**: smooth edges, such as a glyph's or a line's, and overlapping see-through items, in
+  a layer with no paper of its own. Blending an item into a clear image and the image onto what lies beneath rounds
+  once more than blending the item there.
+- **Further off along a clip's rounded corner**, by 38 in the worst case measured, where a layer's items hide one
+  another. Straight through, the corner's smooth edge cuts each item by itself, so a little of a hidden item shows
+  there. Composed, it cuts the finished image once, and nothing hidden shows. The composed corner is the truer one.
+
+So the two ways are compared under the counted pixel rule on every frame. How a corner's few pixels count towards it is
+for #313 to see on the scripts.
 
 ## Stretches
 
@@ -136,9 +149,8 @@ host that draws a frame in stretches reads it after each.
 
 Both are the test host's (#313), and run on every script.
 
-- **Both ways.** Every frame is drawn straight through and from layers, and the two compared: exactly, or under the
-  counted pixel rule (ADR 0020), as "How close the pixels are" allows. Stored images come from the straight-through
-  drawing.
+- **Both ways.** Every frame is drawn straight through and from layers, and the two compared under the counted pixel
+  rule (ADR 0020), as "How close the pixels are" says. Stored images come from the straight-through drawing.
 - **The content number.** When a layer group has the key and the content number it had in the frame before, its items
   from each frame are drawn straight through and must not differ inside both covered rectangles.
 

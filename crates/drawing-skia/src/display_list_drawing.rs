@@ -13,14 +13,15 @@ use skia_safe::{
 use crate::shadow_images::ShadowImages;
 use crate::typefaces::Typefaces;
 
-/// Makes the canvas calls of `display_list` on `canvas`, at `scale`: the one translation of a display list into Skia's calls, which every target of the renderer shares.
+/// Makes the canvas calls of `display_list` on `canvas`, at `scale`, with every layer group drawn as the plain group with
+/// the same items: the one translation of a display list into Skia's calls, which every target of the renderer shares.
 ///
 /// A clip with square corners lets through whole device pixels, those whose centres it holds, and covers none part
 /// way: its edges are moved to the nearest edges between device pixels before Ganesh sees it. So Ganesh cuts with the
 /// graphics card's scissor wherever its edges fall, a clip narrower than half a device pixel among them, and compiles
 /// no program for them, which a sidebar sliding shut would otherwise ask for at a new place on most frames, and Metal
 /// compiled on the main thread on the Mac (#497).
-pub fn draw_display_list(
+pub fn draw_straight_through(
     canvas: &Canvas,
     kept_for_drawing: &mut KeptForDrawing,
     display_list: &DisplayList,
@@ -34,58 +35,63 @@ pub fn draw_display_list(
 
 fn draw_items(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, display_list: &DisplayList) {
     for item in display_list.items() {
-        match item {
-            DisplayItem::FillRect { rect, colour } => {
-                canvas.draw_rect(skia_rect(*rect), &fill_paint(*colour));
-            }
-            DisplayItem::FillRectFadingDown { rect, colour } => {
-                fill_rect_fading(canvas, *rect, [*colour, clear(*colour)]);
-            }
-            DisplayItem::FillRectFadingUp { rect, colour } => {
-                fill_rect_fading(canvas, *rect, [clear(*colour), *colour]);
-            }
-            DisplayItem::FillRoundedRect {
-                rect,
-                corner_radius,
-                colour,
-            } => {
-                canvas.draw_rrect(rounded_rect(*rect, *corner_radius), &fill_paint(*colour));
-            }
-            DisplayItem::StrokePath {
-                path,
-                width,
-                colour,
-            } => {
-                canvas.draw_path(&skia_path(path), &stroke_paint(*width, *colour));
-            }
-            DisplayItem::FillPath { path, colour } => {
-                canvas.draw_path(&skia_path(path), &fill_paint(*colour));
-            }
-            DisplayItem::Clip {
-                rect,
-                corner_radius,
-                items,
-            } => {
-                canvas.save();
-                clip_to(canvas, *rect, *corner_radius);
-                draw_items(canvas, kept_for_drawing, items);
-                canvas.restore();
-            }
-            DisplayItem::Group(group) => draw_group(canvas, kept_for_drawing, group),
-            DisplayItem::RoundedRectShadow(shadow) => {
-                if !kept_for_drawing.shadow_images.draw(canvas, shadow) {
-                    fill_shadow(canvas, shadow);
-                }
-            }
-            DisplayItem::GlyphRun(glyph_run) => {
-                fill_glyph_run(canvas, &mut kept_for_drawing.typefaces, glyph_run);
-            }
-            DisplayItem::PlatformViewSlot(_) => {}
-        }
+        draw_item(canvas, kept_for_drawing, item);
     }
 }
 
-/// What drawing keeps between frames: the typefaces made for glyph runs, and the images of shadows.
+/// Makes the canvas calls of `item` on `canvas`, in the canvas's own coordinates.
+pub fn draw_item(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, item: &DisplayItem) {
+    match item {
+        DisplayItem::FillRect { rect, colour } => {
+            canvas.draw_rect(skia_rect(*rect), &fill_paint(*colour));
+        }
+        DisplayItem::FillRectFadingDown { rect, colour } => {
+            fill_rect_fading(canvas, *rect, [*colour, clear(*colour)]);
+        }
+        DisplayItem::FillRectFadingUp { rect, colour } => {
+            fill_rect_fading(canvas, *rect, [clear(*colour), *colour]);
+        }
+        DisplayItem::FillRoundedRect {
+            rect,
+            corner_radius,
+            colour,
+        } => {
+            canvas.draw_rrect(rounded_rect(*rect, *corner_radius), &fill_paint(*colour));
+        }
+        DisplayItem::StrokePath {
+            path,
+            width,
+            colour,
+        } => {
+            canvas.draw_path(&skia_path(path), &stroke_paint(*width, *colour));
+        }
+        DisplayItem::FillPath { path, colour } => {
+            canvas.draw_path(&skia_path(path), &fill_paint(*colour));
+        }
+        DisplayItem::Clip {
+            rect,
+            corner_radius,
+            items,
+        } => {
+            canvas.save();
+            clip_to(canvas, *rect, *corner_radius);
+            draw_items(canvas, kept_for_drawing, items);
+            canvas.restore();
+        }
+        DisplayItem::Group(group) => draw_group(canvas, kept_for_drawing, group),
+        DisplayItem::RoundedRectShadow(shadow) => {
+            if !kept_for_drawing.shadow_images.draw(canvas, shadow) {
+                fill_shadow(canvas, shadow);
+            }
+        }
+        DisplayItem::GlyphRun(glyph_run) => {
+            fill_glyph_run(canvas, &mut kept_for_drawing.typefaces, glyph_run);
+        }
+        DisplayItem::PlatformViewSlot(_) => {}
+    }
+}
+
+/// What drawing an item keeps between frames: the typefaces made for glyph runs, and the images of shadows.
 #[derive(Debug, Default)]
 pub struct KeptForDrawing {
     /// The typefaces made for the glyph runs drawn so far.
@@ -111,6 +117,13 @@ fn draw_group(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, group: &Gr
     } else {
         canvas.save_layer_alpha(None, group.opacity.into());
     }
+    enter_coordinates_of(canvas, group);
+    draw_items(canvas, kept_for_drawing, &group.items);
+    canvas.restore();
+}
+
+/// Moves, scales and turns `canvas` so that what is drawn on it next lies in the group's own coordinates.
+pub fn enter_coordinates_of(canvas: &Canvas, group: &Group) {
     canvas.translate((group.offset.x, group.offset.y));
     let Group { scaling, turn, .. } = group;
     if !scaling.is_none() {
@@ -124,8 +137,6 @@ fn draw_group(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, group: &Gr
             Some(skia_safe::Point::new(turn.about.x, turn.about.y)),
         );
     }
-    draw_items(canvas, kept_for_drawing, &group.items);
-    canvas.restore();
 }
 
 fn fill_rect_fading(canvas: &Canvas, rect: Rect, [top, bottom]: [Colour; 2]) {
@@ -147,22 +158,10 @@ fn fill_rect_fading(canvas: &Canvas, rect: Rect, [top, bottom]: [Colour; 2]) {
 }
 
 fn fill_glyph_run(canvas: &Canvas, typefaces: &mut Typefaces, glyph_run: &GlyphRun) {
-    let Some(typeface) = typefaces.typeface(&glyph_run.font, &glyph_run.normalized_coords) else {
+    let Some(font) = font_of(typefaces, glyph_run) else {
         return;
     };
-    let mut font = Font::from_typeface(typeface, glyph_run.font_size);
-    font.set_hinting(FontHinting::None);
-    font.set_subpixel(true);
-    font.set_baseline_snap(false);
-    font.set_edging(Edging::AntiAlias);
-    let (glyph_ids, places): (Vec<u16>, Vec<skia_safe::Point>) = glyph_run
-        .glyphs
-        .iter()
-        .filter_map(|glyph| {
-            let id = u16::try_from(glyph.id).ok()?;
-            Some((id, skia_safe::Point::new(glyph.place.x, glyph.place.y)))
-        })
-        .unzip();
+    let (glyph_ids, places) = glyphs_and_places(glyph_run);
     let origin = (glyph_run.origin.x, glyph_run.origin.y);
     canvas.draw_glyphs_at(
         &glyph_ids,
@@ -171,6 +170,29 @@ fn fill_glyph_run(canvas: &Canvas, typefaces: &mut Typefaces, glyph_run: &GlyphR
         &font,
         &fill_paint(glyph_run.colour),
     );
+}
+
+/// The font `glyph_run` is drawn with, or `None` when Skia cannot read it.
+pub fn font_of(typefaces: &mut Typefaces, glyph_run: &GlyphRun) -> Option<Font> {
+    let typeface = typefaces.typeface(&glyph_run.font, &glyph_run.normalized_coords)?;
+    let mut font = Font::from_typeface(typeface, glyph_run.font_size);
+    font.set_hinting(FontHinting::None);
+    font.set_subpixel(true);
+    font.set_baseline_snap(false);
+    font.set_edging(Edging::AntiAlias);
+    Some(font)
+}
+
+/// The glyphs of `glyph_run` Skia can draw, and each one's place from the run's origin.
+pub fn glyphs_and_places(glyph_run: &GlyphRun) -> (Vec<u16>, Vec<skia_safe::Point>) {
+    glyph_run
+        .glyphs
+        .iter()
+        .filter_map(|glyph| {
+            let id = u16::try_from(glyph.id).ok()?;
+            Some((id, skia_safe::Point::new(glyph.place.x, glyph.place.y)))
+        })
+        .unzip()
 }
 
 /// Blurs `shadow` onto `canvas` as Skia's mask filter does, on whichever engine draws the canvas.
@@ -193,7 +215,8 @@ pub fn fill_shadow(canvas: &Canvas, shadow: &RoundedRectShadow) {
     canvas.restore();
 }
 
-fn clip_to(canvas: &Canvas, rect: Rect, corner_radius: f32) {
+/// Lets what is drawn on `canvas` next through only inside `rect`, with its corners rounded.
+pub fn clip_to(canvas: &Canvas, rect: Rect, corner_radius: f32) {
     if corner_radius > 0.0 {
         canvas.clip_rrect(rounded_rect(rect, corner_radius), ClipOp::Intersect, true);
     } else {

@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use drawing::{
-    Colour, DisplayItem, DisplayList, FontData, FrameSize, Glyph, GlyphRun, Group, Path, PathStep,
-    RoundedRectShadow,
+    Colour, DisplayItem, DisplayList, FontData, FrameSize, Glyph, GlyphRun, Group, Layer, Path,
+    PathStep, RoundedRectShadow,
 };
 use geometry::{Point, Rect, Scaling, Size};
 
@@ -103,7 +103,15 @@ fn nested_groups() -> DisplayItem {
     });
     let mut scaled = DisplayList::new();
     scaled.push(DisplayItem::Group(Group::new(faded).faded(128)));
-    DisplayItem::Group(Group::new(scaled).scaled(Scaling::new(Point::new(24.0, 24.0), 0.75)))
+    DisplayItem::Group(
+        Group::new(scaled)
+            .scaled(Scaling::new(Point::new(24.0, 24.0), 0.75))
+            .layered(Layer {
+                key: 1,
+                content_number: 1,
+                covered: rect(4.0, 20.0, 40.0, 8.0),
+            }),
+    )
 }
 
 fn glyph_run(font: &FontData, index: usize) -> GlyphRun {
@@ -158,6 +166,7 @@ struct KindsOfItem {
     clip: Held,
     faded_group: Held,
     scaled_group: Held,
+    layer_group: Held,
 }
 
 impl KindsOfItem {
@@ -182,6 +191,9 @@ impl KindsOfItem {
                     }
                     if !group.scaling.is_none() {
                         self.scaled_group = Held::Yes;
+                    }
+                    if group.layer.is_some() {
+                        self.layer_group = Held::Yes;
                     }
                     self.note(&group.items);
                 }
@@ -209,6 +221,7 @@ fn the_frame_holds_every_kind_of_display_item() {
             clip: Held::Yes,
             faded_group: Held::Yes,
             scaled_group: Held::Yes,
+            layer_group: Held::Yes,
         }
     );
 }

@@ -93,6 +93,10 @@ impl ClippedPlace {
 /// Each stretch draws what the list draws between two slots, inside the same groups and clips as in the list, so
 /// that drawing the stretches one over another with each slot's view between them draws what the list draws. A
 /// stretch with nothing between its slots draws nothing.
+///
+/// A layer group that holds a slot, as only the root does, lies in several stretches, each drawing another part of
+/// it. The first stretch's part keeps the group's key and each later one has a key worked out from that key and the
+/// stretch's number, so that a key stays unique within a frame.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SplitAtSlots {
     /// What is drawn before the first slot, between each two, and after the last, from back to front.
@@ -159,12 +163,14 @@ impl DisplayList {
             split.stretches.push(self.clone());
             return split;
         }
+        let split_layer_keys = self.keys_of_layer_groups_with_slots();
         let mut stretch = Self::new();
         for piece in pieces_at_slots(self, Vector::new(0.0, 0.0)) {
             match piece {
                 Piece::Items(items) => {
+                    let number = split.stretches.len();
                     for item in items.into_items() {
-                        stretch.push(item);
+                        stretch.push(keyed_for_stretch(item, number, &split_layer_keys));
                     }
                 }
                 Piece::Slot(slot) => {
@@ -176,6 +182,43 @@ impl DisplayList {
         split.stretches.push(stretch);
         split
     }
+
+    fn keys_of_layer_groups_with_slots(&self) -> Vec<u64> {
+        self.items()
+            .iter()
+            .filter_map(|item| match item {
+                DisplayItem::Group(group) if group.items.holds_slot() => {
+                    group.layer.map(|layer| layer.key)
+                }
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+fn keyed_for_stretch(
+    mut item: DisplayItem,
+    number: usize,
+    split_layer_keys: &[u64],
+) -> DisplayItem {
+    if number > 0
+        && let DisplayItem::Group(group) = &mut item
+        && let Some(layer) = &mut group.layer
+        && split_layer_keys.contains(&layer.key)
+    {
+        layer.key = key_in_stretch(layer.key, number);
+    }
+    item
+}
+
+const STRETCH_STEP: u64 = 0xfe;
+const KEY_PRIME: u64 = 0x0100_0000_01b3;
+
+fn key_in_stretch(key: u64, number: usize) -> u64 {
+    let number = u64::try_from(number).unwrap_or(u64::MAX);
+    [STRETCH_STEP, number]
+        .into_iter()
+        .fold(key, |hash, step| (hash ^ step).wrapping_mul(KEY_PRIME))
 }
 
 fn gather_slots(list: &DisplayList, offset: Vector, slots: &mut Vec<PlatformViewSlot>) {

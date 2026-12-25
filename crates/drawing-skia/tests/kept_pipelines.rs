@@ -1,3 +1,4 @@
+mod kept_images;
 mod moved_draws;
 
 use std::path::{Path, PathBuf};

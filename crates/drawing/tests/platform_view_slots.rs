@@ -6,6 +6,8 @@ use geometry::{Point, Rect, Scaling, Size, Vector};
 
 const INK: Colour = Colour::opaque(28, 27, 24);
 
+const ROOT_KEY_IN_SECOND_STRETCH: u64 = 243_925_555_158_729_764;
+
 const fn fill(x: f32, y: f32) -> DisplayItem {
     DisplayItem::FillRect {
         rect: Rect::new(Point::new(x, y), Size::new(4.0, 2.0)),
@@ -144,7 +146,7 @@ fn slots_split_the_list_into_the_stretches_between_them_each_slot_in_the_app_are
             )]),
             list(vec![DisplayItem::Group(
                 Group::new(list(vec![DisplayItem::Group(second_pane), fill(3.0, 3.0)]))
-                    .layered(layer(1))
+                    .layered(layer(ROOT_KEY_IN_SECOND_STRETCH))
             )]),
             DisplayList::new(),
         ]
@@ -210,4 +212,54 @@ fn a_list_gives_its_paste_control_slot_in_its_top_level_coordinates() {
         list(vec![selection_views(0.0, 0.0)]).paste_control_slot(),
         None
     );
+}
+
+#[test]
+fn a_layer_group_split_at_slots_has_a_key_of_its_own_in_each_stretch_and_one_that_is_not_split_keeps_its_key()
+ {
+    let whole = Group::new(list(vec![fill(4.0, 4.0)])).layered(layer(2));
+    let root = Group::new(list(vec![
+        fill(0.0, 0.0),
+        selection_views(0.0, 0.0),
+        DisplayItem::Group(whole),
+        DisplayItem::PlatformViewSlot(PlatformViewSlot::PasteControl(paste_control(30.0, 40.0))),
+        fill(3.0, 3.0),
+    ]))
+    .layered(layer(1));
+
+    let split = list(vec![DisplayItem::Group(root)]).split_at_slots();
+
+    let keys: Vec<Vec<u64>> = split.stretches.iter().map(layer_keys).collect();
+    assert_eq!(
+        keys,
+        vec![
+            vec![1],
+            vec![ROOT_KEY_IN_SECOND_STRETCH, 2],
+            vec![243_928_853_693_614_397],
+        ]
+    );
+}
+
+fn layer_keys(display_list: &DisplayList) -> Vec<u64> {
+    let mut keys = Vec::new();
+    for item in display_list.items() {
+        if let DisplayItem::Group(group) = item {
+            keys.extend(group.layer.map(|layer| layer.key));
+            keys.extend(layer_keys(&group.items));
+        }
+    }
+    keys
+}
+
+#[test]
+fn a_list_knows_whether_a_layer_group_is_anywhere_in_it() {
+    let plain = Group::new(list(vec![fill(0.0, 0.0)]));
+    let inside = DisplayItem::Clip {
+        rect: Rect::new(Point::new(0.0, 0.0), Size::new(400.0, 600.0)),
+        corner_radius: 0.0,
+        items: list(vec![DisplayItem::Group(plain.clone().layered(layer(2)))]),
+    };
+
+    assert!(!list(vec![DisplayItem::Group(plain)]).holds_layer_group());
+    assert!(list(vec![DisplayItem::Group(Group::new(list(vec![inside])))]).holds_layer_group());
 }

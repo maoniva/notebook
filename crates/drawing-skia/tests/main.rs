@@ -5,6 +5,7 @@ mod emoji;
 mod every_kind_of_item;
 mod fading_rect;
 mod filled_rects;
+mod frame_layers;
 #[cfg(feature = "vulkan")]
 mod frames_not_presented;
 mod glyphs;

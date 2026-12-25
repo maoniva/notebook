@@ -13,6 +13,7 @@ pub struct DisplayList {
     items: Option<Arc<Vec<DisplayItem>>>,
     holds_slot: bool,
     holds_layer_group_with_slot: bool,
+    holds_layer_group: bool,
 }
 
 impl PartialEq for DisplayList {
@@ -29,6 +30,7 @@ impl DisplayList {
             items: None,
             holds_slot: false,
             holds_layer_group_with_slot: false,
+            holds_layer_group: false,
         }
     }
 
@@ -56,6 +58,7 @@ impl DisplayList {
         let held = slots_held(&item);
         self.holds_slot |= held.slot;
         self.holds_layer_group_with_slot |= held.layer_group_with_slot;
+        self.holds_layer_group |= holds_layer_group(&item);
         Arc::make_mut(self.items.get_or_insert_default()).push(item);
     }
 
@@ -94,6 +97,12 @@ impl DisplayList {
         self.holds_layer_group_with_slot
     }
 
+    /// Whether a layer group is among the items, or inside any of them.
+    #[must_use]
+    pub const fn holds_layer_group(&self) -> bool {
+        self.holds_layer_group
+    }
+
     /// The items, from back to front.
     #[must_use]
     pub fn items(&self) -> &[DisplayItem] {
@@ -104,6 +113,14 @@ impl DisplayList {
     #[must_use]
     pub fn into_items(self) -> Vec<DisplayItem> {
         self.items.map_or_else(Vec::new, Arc::unwrap_or_clone)
+    }
+}
+
+const fn holds_layer_group(item: &DisplayItem) -> bool {
+    match item {
+        DisplayItem::Clip { items, .. } => items.holds_layer_group(),
+        DisplayItem::Group(group) => group.layer.is_some() || group.items.holds_layer_group(),
+        _ => false,
     }
 }
 
@@ -327,7 +344,8 @@ impl Group {
 /// A renderer that keeps no layers draws a layer group exactly as the plain group with the same items.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Layer {
-    /// A number the same on every frame for the same layer group, and unique within a frame.
+    /// A number the same on every frame for the same layer group, and unique within a frame. The part of a layer group
+    /// that lies in a later stretch of a list split at its slots has a key of its own.
     pub key: u64,
     /// A number that changes only when the layer group's content changes: the same key with the same content number
     /// promises the same content, of which the items may draw another part as the covered rectangle moves.
