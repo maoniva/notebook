@@ -1,13 +1,12 @@
 use std::sync::Arc;
 
-use host_contract::PointerKind;
 use interface_kit::{LeafSharedState, current_event_time};
 use notebook_drawing::TypeSettings;
 use notebook_settings::SettingsInEffect;
 use notebook_settings_pane::{SettingsPaneProps, ShownSettings};
 use reactive_values::{Derived, Reactive, Readable, derived};
 
-use super::appearance_preview_leaf::AppearancePreviewProps;
+use super::appearance_preview_leaf::{AppearancePreviewProps, SettingsPaneWithPreviewProps};
 use super::host_values::HostValues;
 use crate::appearance_preview::PreviewPart;
 use crate::shell::{NotebookShell, type_settings_in};
@@ -52,29 +51,25 @@ impl SettingsValues {
         }
     }
 
-    pub(super) const fn settings_pane_props(
+    pub(super) fn settings_pane_with_preview_props(
         self,
         custom_note_date_format: Reactive<Option<String>>,
-        primary_pointer: Derived<PointerKind>,
-    ) -> SettingsPaneProps {
-        SettingsPaneProps {
-            settings: self.in_settings_pane,
-            custom_note_date_format,
-            today: self.today,
-            primary_pointer,
-        }
-    }
-
-    pub(super) fn appearance_preview_props(
-        self,
         shell: LeafSharedState<NotebookShell>,
         host: HostValues,
-    ) -> AppearancePreviewProps {
-        AppearancePreviewProps {
-            shell,
-            settings: self.in_settings_pane,
-            part: self.part_in_preview,
-            room: host.appearance_preview_room,
+    ) -> SettingsPaneWithPreviewProps {
+        SettingsPaneWithPreviewProps {
+            pane: SettingsPaneProps {
+                settings: self.in_settings_pane,
+                custom_note_date_format,
+                today: self.today,
+                primary_pointer: host.primary_pointer,
+            },
+            preview: AppearancePreviewProps {
+                shell,
+                settings: self.in_settings_pane,
+                part: self.part_in_preview,
+                room: host.appearance_preview_room,
+            },
         }
     }
 

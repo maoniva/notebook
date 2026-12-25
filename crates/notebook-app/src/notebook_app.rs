@@ -22,7 +22,7 @@ use reactive_values::{Reactive, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values};
 use crate::shell::{NotebookShell, SearchRequestWaiting, is_taken_by_the_app};
-use appearance_preview_leaf::{SettingsPaneWithPreviewProps, settings_pane_with_preview};
+use appearance_preview_leaf::settings_pane_with_preview;
 use sidebar_chrome::{SidePanelsSources, SidebarChromeValues};
 use toolbar_values::ToolbarValues;
 pub use value_stamps::KeptValuesChangedAt;
@@ -278,15 +278,11 @@ fn root(values: &RootValues) -> View<AppNews> {
     .overlay_of_views(
         values.interface.settings_pane_open,
         "settings pane overlay",
-        SettingsPaneWithPreviewProps {
-            pane: values.settings.settings_pane_props(
-                values.interface.custom_note_date_format,
-                values.host.primary_pointer,
-            ),
-            preview: values
-                .settings
-                .appearance_preview_props(values.notebook_view.shell(), values.host),
-        },
+        values.settings.settings_pane_with_preview_props(
+            values.interface.custom_note_date_format,
+            values.notebook_view.shell(),
+            values.host,
+        ),
         OverlayOfViews {
             set_up: settings_pane_with_preview,
             close: AppNews::SettingsPane(SettingsPaneAction::Close),

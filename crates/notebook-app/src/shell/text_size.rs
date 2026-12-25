@@ -29,7 +29,6 @@ impl NotebookShell {
         self.fonts.font_data()
     }
 
-    /// Runs `draw` with the fonts the notes are laid out in, for what draws sample notes beside them.
     pub(crate) fn draw_with_fonts(&mut self, draw: impl FnOnce(&mut Fonts)) {
         draw(&mut self.fonts);
     }

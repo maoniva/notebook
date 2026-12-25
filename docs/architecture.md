@@ -362,8 +362,8 @@ the sync engine.
     arguments of a callback type such as `dyn Fn(Reactive<u32>)` are not read, so a helper that makes values in its
     caller's scope and returns their handles is allowed, as long as it writes no holder of handles in its body, such
     as a `let rows: Vec<Reactive<u32>>`, which fails there as anywhere.
-    The notebook view's leaf, the one leaf outside the kit, is in `notebook-app`, with one line in `exceptions.txt`
-    for it. A handle whose type is inferred, behind a type alias or a renamed
+    The two leaves outside the kit, the notebook view's and the appearance preview's (#710), are in `notebook-app`,
+    with a line each in `exceptions.txt`. A handle whose type is inferred, behind a type alias or a renamed
     import, a handle inside a type of the crate's own held in a holder, and a holder in a return type are not seen
     (`docs/not-yet.md`).
 28. The crates on the interface thread do no blocking work. A crate `layers.toml` lists under `no-blocking-work`,
