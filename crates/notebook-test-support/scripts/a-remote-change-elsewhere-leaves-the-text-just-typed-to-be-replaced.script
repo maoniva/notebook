@@ -1,5 +1,6 @@
 # A block another device adds or removes elsewhere leaves the word being typed typed text, and what the checker was
-# asked about it stands. One whose removal takes out the line break at the end of the typed block forgets both.
+# asked about it stands. One whose removal takes out the line break at either end of the typed block forgets
+# both.
 
 devices A B
 note
@@ -52,6 +53,21 @@ sync all
 on A: expect note 1 blocks body "a the receive teh ", body "Last"
 on A: spell checker answers
 on A: expect note 1 blocks body "a the receive teh ", body "Last"
+
+on B: press key end
+on B: press key return
+on B: wait 800 ms
+sync all
+on A: expect note 1 blocks body "a the receive teh ", body "", body "Last"
+on A: press keys for move to notebook end
+on A: type " teh "
+on B: press key backspace
+on B: wait 800 ms
+sync all
+on A: expect note 1 blocks body "a the receive teh ", body "Last teh "
+on A: spell checker answers
+on A: spell checker answers
+on A: expect note 1 blocks body "a the receive teh ", body "Last teh "
 
 on A: wait 400 ms
 on A: refresh

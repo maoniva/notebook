@@ -80,9 +80,27 @@ fn two_spaces_after_a_word_become_a_full_stop_only_when_both_may_be_replaced() {
     assert_eq!(typed("In 1999  "), "In 1999. ");
     assert_eq!(typed("(So)  "), "(So). ");
     assert_eq!(typed("“So”  "), "“So”. ");
+    assert_eq!(typed("So.  "), "So.  ");
+    assert_eq!(typed("So   "), "So   ");
+    assert_eq!(typed("  "), "  ");
+    assert_eq!(
+        after_replacing("Old  ", 4, CheckerReplacements::default()),
+        "Old  "
+    );
+}
+
+#[test]
+fn two_spaces_become_a_full_stop_after_a_quote_that_closes_and_not_after_one_that_opens() {
     assert_eq!(typed("«So»  "), "«So». ");
     assert_eq!(typed("say \"so\"  "), "say \"so\". ");
+    assert_eq!(typed("„So“  "), "„So“. ");
+    assert_eq!(typed("»So«  "), "»So«. ");
+    assert_eq!(typed("« So »  "), "« So ». ");
+    assert_eq!(typed("“But I—”  "), "“But I—”. ");
+    assert_eq!(typed("\"But I—\"  "), "\"But I—\". ");
     for opened in [
+        "« So » say “  ",
+        "\"So\" say \"  ",
         "say “  ",
         "say ‘  ",
         "say «  ",
@@ -93,13 +111,6 @@ fn two_spaces_after_a_word_become_a_full_stop_only_when_both_may_be_replaced() {
     ] {
         assert_eq!(typed(opened), opened);
     }
-    assert_eq!(typed("So.  "), "So.  ");
-    assert_eq!(typed("So   "), "So   ");
-    assert_eq!(typed("  "), "  ");
-    assert_eq!(
-        after_replacing("Old  ", 4, CheckerReplacements::default()),
-        "Old  "
-    );
 }
 
 #[test]

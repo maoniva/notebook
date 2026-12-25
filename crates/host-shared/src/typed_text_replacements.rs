@@ -85,7 +85,7 @@ pub fn typed_text_replacements(
     keep_where_no_other_is(&mut kept, capitals_for_i, replaceable);
     if switches.capitals {
         kept.sort_by_key(|made| made.range.start);
-        let runs = runs_of(text, |character| !character.is_whitespace());
+        let runs = stretches_of_characters(text, |character| !character.is_whitespace());
         for run in runs.into_iter().filter(|run| overlap(run, replaceable)) {
             if !overlaps_any(&run, &places_of_text_replacements) && starts_a_sentence(text, &run) {
                 put_capital(text, &run, replaceable, &mut kept);
@@ -130,12 +130,15 @@ fn is_one_letter_in_brackets(text: &str, letter: &Range<usize>) -> bool {
         && text[letter.end..].starts_with(CLOSING_BRACKETS)
 }
 
-/// The stretches of `text` whose characters all belong to one by `belongs`, each as long as it goes, in order.
-pub fn runs_of(text: &str, belongs: impl Fn(char) -> bool) -> Vec<Range<usize>> {
+/// The longest stretches of `text` that hold only characters `is_in_a_stretch` is true for, in order.
+pub fn stretches_of_characters(
+    text: &str,
+    is_in_a_stretch: impl Fn(char) -> bool,
+) -> Vec<Range<usize>> {
     let mut runs = Vec::new();
     let mut start = None;
     for (at, character) in text.char_indices() {
-        if belongs(character) {
+        if is_in_a_stretch(character) {
             start.get_or_insert(at);
         } else if let Some(start) = start.take() {
             runs.push(start..at);
@@ -222,7 +225,23 @@ fn with_capital(word: &str) -> String {
     })
 }
 
+fn closes_a_quotation_open_before(text_to_quote: &str) -> bool {
+    let mut marks = text_to_quote.chars();
+    let last = marks.next_back();
+    let count = |mark| marks.clone().filter(|character| *character == mark).count();
+    match last {
+        Some('"') => count('"') % 2 == 1,
+        Some('”') => count('“') > count('”'),
+        Some('’') => count('‘') > count('’'),
+        Some('»') => count('«') > count('»'),
+        _ => false,
+    }
+}
+
 fn opens_a_quotation(text_to_quote: &str) -> bool {
+    if closes_a_quotation_open_before(text_to_quote) {
+        return false;
+    }
     let before_quotes = text_to_quote.trim_end_matches(QUOTES);
     before_quotes.is_empty()
         || before_quotes.ends_with(char::is_whitespace)

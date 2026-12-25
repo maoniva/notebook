@@ -1,7 +1,9 @@
 use std::ops::Range;
 
 use host_contract::PlatformReplacement;
-use host_shared::{CheckerReplacements, TypingSwitches, runs_of, typed_text_replacements};
+use host_shared::{
+    CheckerReplacements, TypingSwitches, stretches_of_characters, typed_text_replacements,
+};
 
 const MISSPELLED_WORDS: &[(&str, &[&str])] = &[
     ("recieve", &["receive", "relieve"]),
@@ -58,7 +60,7 @@ impl TestSpellChecker {
     /// ignored as they are written.
     #[must_use]
     pub fn misspelled_words(&self, text: &str) -> Vec<Range<usize>> {
-        let mut words = runs_of(text, is_in_a_word);
+        let mut words = stretches_of_characters(text, is_in_a_word);
         words.retain(|word| {
             let written = &text[word.clone()];
             let let_be = self
@@ -187,7 +189,7 @@ fn spellings_listed_for(written: &str) -> Option<&'static [&'static str]> {
 }
 
 fn words_replaced(text: &str, listed: &[(&str, &str)]) -> Vec<PlatformReplacement> {
-    runs_of(text, is_in_a_word)
+    stretches_of_characters(text, is_in_a_word)
         .into_iter()
         .filter_map(|word| {
             let (_, put) = listed

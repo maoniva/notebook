@@ -260,7 +260,8 @@ happens to the block since the request was sent decides:
   One whose place ends inside the replaced text is forgotten and not sent again, since the word it asked about is gone.
 - **Any other change to the block's text forgets all its unanswered requests**:
   - every deletion, by Backspace too, though Backspace leaves the typed stretch standing, and also one that takes out
-    the line break at either end of the block and so joins it with another;
+    the line break at either end of the block, by joining it with another or, on another device, by removing the block
+    before or after it in the note;
   - typing, a line break too, once the caret has moved by anything but typing since the request was sent;
   - an Undo, a Redo, a paste, a remote change, a suggestion chosen in the menu, and any other action that changes the
     text.
@@ -289,8 +290,8 @@ stays there, and the caret goal that moving up and down keeps is kept.
 **How one becomes an edit.** #713 built it for a suggestion alone, as `MakeReplacement { over, text }`, one replacement
 with the caret after it. #714 widened it to `MakeReplacements { replacements, caret }`, as follows, and #716 adds
 `known_to_text_input`. One action, `MakeReplacements { replacements, caret, known_to_text_input }`, serves a suggestion
-and a platform replacement. It takes a list, each with its own range and text, and makes them as
-edits joined in one undo step, that:
+and a platform replacement. It takes a list, each with its own range and text, and makes
+them as edits joined in one undo step, that:
 
 - gives each new text the formats of the first character it replaces, so no range is empty and no text holds a line
   break. Text typed over a word takes the typing's formats instead, which is a row in `docs/not-yet.md`, so this is not
@@ -319,7 +320,7 @@ never becomes a dash.
 | A corrected word | `correctionForWordRange:` | `with_corrected_words` is true |
 | "i" to "I", in "i'm" too | `checkString:` with `NSTextCheckingTypeCorrection`, of whose results the host takes only this one, and not for one letter in brackets | the switch for capitals is on |
 | A capital at a sentence's start | the host, by the rule below | the switch for capitals is on |
-| A full stop for two spaces | the host: a letter, a digit, a closing quote or a closing bracket, then two spaces. A quote of any shape closes unless a space, an opening bracket, a dash or nothing comes before it, since „so“ and »so« close with marks that open elsewhere. | its switch is on |
+| A full stop for two spaces | the host: a letter, a digit, a closing quote or a closing bracket, then two spaces. A quote closes when its opening partner is still open before it, as in « so » and “But I—”. Any other closes unless a space, an opening bracket, a dash or nothing comes before it and the quotes beside it, whatever its shape, since „so“ and »so« close with marks that open elsewhere. | its switch is on |
 
 - The checker does not follow these switches itself, but for the capital in what it corrects, and gives no capital for a
   word spelled right and no full stop. So the host picks the types and makes the capital at a sentence's start and the
@@ -476,8 +477,15 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
   - every row of the table under "Taking an answer", with answers held until the last key, the two Backspace cases
     among them: "teh " and four Backspaces before an old "teh x", and "teh", Return and Backspace before "def";
   - "some ", Backspace, "thign " at a block's start, which ends as "Something ";
-  - "omw ", after a "teh " that stays, with their answers held while the switch for corrected words turns off, which still ends as "on my way ";
-  - "(a) " and "(i) " at a block's start with capitals on, which stay.
+  - "omw ", after a "teh " that stays, with their answers held while the switch for corrected words turns off, which
+    still ends as "on my way ";
+  - "(a) " and "(i) " at a block's start with capitals on, which stay;
+  - "teh " whose answer the checker fails to give, which stays, and "recieve " after it, which ends as "receive ";
+  - "teh" with its space typed once another device added a block elsewhere, which ends as "the ", and "recieve " with its
+    answer held while another device removes a block elsewhere, which ends as "receive ";
+  - "teh " with its answer held while another device removes the block after or before it, which stays;
+  - "teh " with its answer held while the note and its date are selected, or between two presses of Down, which ends as
+    "the " with the date still selected and the caret in the column it started from.
 - #713's scripts release the right button and move the mouse after the right-click: no toolbar shows before the menu
   opens or while it is open, and one shows after it has closed and after a scroll dropped the answer.
 - #716 has a scenario in `tools/ios-scenarios/` that taps an underlined word, chooses in iOS's menu, types a space, and
