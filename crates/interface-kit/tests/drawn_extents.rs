@@ -92,7 +92,11 @@ const fn change_on(_: &ShownRows, event: &HostEvent) -> Option<Change> {
 }
 
 fn started(root: fn(&Values) -> View<Change>, layers_off: LayersOff) -> ScrolledApp {
-    started_on(root, layers_off, state(Size::new(260.0, 300.0), 1.0))
+    started_on(root, layers_off, host_state())
+}
+
+fn host_state() -> HostState {
+    state(Size::new(260.0, 300.0), 1.0)
 }
 
 fn started_on(
@@ -160,11 +164,7 @@ fn list_of_240_rows(values: &Values) -> View<Change> {
     list_of(values, row_of_the_list)
 }
 
-fn row_that_holds_a_text_input_at_60(
-    key: u64,
-    row: Reactive<ShadedRow>,
-    props: NoProps,
-) -> View<Change> {
+fn row_60_holding_a_text_input(key: u64, row: Reactive<ShadedRow>, props: NoProps) -> View<Change> {
     if key != 60 {
         return row_of_the_list(key, row, props);
     }
@@ -178,7 +178,7 @@ fn row_that_holds_a_text_input_at_60(
 }
 
 fn list_with_a_text_input_in_row_60(values: &Values) -> View<Change> {
-    list_of(values, row_that_holds_a_text_input_at_60)
+    list_of(values, row_60_holding_a_text_input)
 }
 
 fn easing_row_of_the_list(_: u64, row: Reactive<ShadedRow>, _: NoProps) -> View<Change> {
@@ -316,8 +316,16 @@ fn a_row_that_changed_while_it_was_away_raises_the_content_number_as_it_comes_ba
     assert_eq!(back_again, back);
 }
 
-fn content_numbers_before_and_after_the_list_was_no_layer(change_while_away: bool) -> [u64; 2] {
-    let mut on_a_host_that_draws_the_selection = state(Size::new(260.0, 300.0), 1.0);
+const SHADE_THE_FIRST_ROW: HostEventKind = HostEventKind::Wake;
+
+fn layer_of_the_list_if_any(app: &mut ScrolledApp, millis: u64) -> Option<Layer> {
+    (drawn_layers(&app.draw_frame(frame_at(millis))).get(1)).map(|(_, layer)| *layer)
+}
+
+fn content_numbers_before_and_after_the_list_was_no_layer(
+    while_away: Option<HostEventKind>,
+) -> [u64; 2] {
+    let mut on_a_host_that_draws_the_selection = host_state();
     (on_a_host_that_draws_the_selection.abilities).draws_selection = true;
     let mut app = started_on(
         list_with_a_text_input_in_row_60,
@@ -325,35 +333,39 @@ fn content_numbers_before_and_after_the_list_was_no_layer(change_while_away: boo
         on_a_host_that_draws_the_selection,
     );
     let before = scrolled_layer(&mut app, 0);
-    let mut layers_on_the_way_down = 2;
-    for step in 1..=16 {
-        scroll(&mut app, step * 10, down(200.0));
-        layers_on_the_way_down = drawn_layers(&app.draw_frame(frame_at(step * 10 + 5))).len();
+    let mut times = (10..1000).step_by(10);
+    let row_60_set_up = (times.by_ref())
+        .find(|millis| {
+            scroll(&mut app, *millis, down(200.0));
+            layer_of_the_list_if_any(&mut app, millis + 5).is_none()
+        })
+        .expect("the list is drawn in the layer around it once row 60 is set up");
+    if let Some(event) = while_away {
+        app.handle_event(at(row_60_set_up + 6, event));
     }
-    assert_eq!(layers_on_the_way_down, 1);
-    if change_while_away {
-        app.handle_event(at(170, HostEventKind::Wake));
-    }
-    for step in 18..=33 {
-        scroll(&mut app, step * 10, down(-200.0));
-        app.draw_frame(frame_at(step * 10 + 5));
-    }
-    let back = scrolled_layer(&mut app, 340);
+    let first_row_back = times
+        .find_map(|millis| {
+            scroll(&mut app, millis, down(-200.0));
+            layer_of_the_list_if_any(&mut app, millis + 5)
+                .filter(|layer| layer.covered.origin == Point::new(0.0, 0.0))
+        })
+        .expect("the list's own layer comes back to the first row");
+    assert_eq!(scrolled_layer(&mut app, 1000), first_row_back);
 
-    assert_eq!(back.covered.origin, Point::new(0.0, 0.0));
-    [before, back].map(|layer| layer.content_number)
+    [before, first_row_back].map(|layer| layer.content_number)
 }
 
 #[test]
 fn a_row_that_changed_while_the_list_was_no_layer_raises_the_content_number_as_it_comes_back() {
-    let [before, back] = content_numbers_before_and_after_the_list_was_no_layer(true);
+    let [before, back] =
+        content_numbers_before_and_after_the_list_was_no_layer(Some(SHADE_THE_FIRST_ROW));
 
     assert!(back > before, "{before} then {back}");
 }
 
 #[test]
 fn a_list_that_was_no_layer_for_a_while_keeps_the_content_number_when_no_row_changed() {
-    let [before, back] = content_numbers_before_and_after_the_list_was_no_layer(false);
+    let [before, back] = content_numbers_before_and_after_the_list_was_no_layer(None);
 
     assert_eq!(back, before);
 }
