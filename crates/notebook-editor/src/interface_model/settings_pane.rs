@@ -1,4 +1,4 @@
-use notebook_settings::{NOTE_DATE_FORMAT, SettingsHolder};
+use notebook_settings::NOTE_DATE_FORMAT;
 
 use super::{Action, InterfaceModel};
 
@@ -48,7 +48,7 @@ impl InterfaceModel {
     pub(super) fn end_custom_note_date_format_as_settings_change(&mut self, action: &Action) {
         let sets_the_pattern = matches!(
             action,
-            Action::SetSetting { holder: SettingsHolder::Library, setting, .. } if **setting == NOTE_DATE_FORMAT
+            Action::SetSetting { setting, .. } if **setting == NOTE_DATE_FORMAT
         );
         if sets_the_pattern || matches!(action, Action::ResetAppearance) {
             self.custom_note_date_format = None;

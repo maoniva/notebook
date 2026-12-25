@@ -9,7 +9,7 @@ use notebook_editor::Action;
 use notebook_model::{NotebookId, SettingValue};
 use notebook_settings::{
     AppearanceMode, Font, NoteDateShown, Setting, SettingChange, SettingsDeviceFacts,
-    SettingsHolder, SettingsInEffect, SettingsPlatform,
+    SettingsInEffect, SettingsPlatform,
 };
 use notebook_settings_pane::{SettingsPaneAction, ShownSettings};
 use notebook_view::{NoteSpacing, NoteViewMargins, ViewportAnchor};
@@ -131,7 +131,6 @@ impl NotebookShell {
                 value,
                 settled,
             } => Some(Action::SetSetting {
-                holder: SettingsHolder::Library,
                 setting,
                 value,
                 settled,

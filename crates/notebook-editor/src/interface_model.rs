@@ -4,7 +4,7 @@ use notebook_model::{
     Block, BlockId, Formats, Indent, NoteBlock, NoteId, NoteOrder, NotebookId, Selection,
     SettingValue, TextOffset, TextPosition, TextSelection,
 };
-use notebook_settings::{Setting, SettingsHolder};
+use notebook_settings::Setting;
 
 use crate::actions::{NamedAction, Sidebar};
 use crate::caret_movement::SelectionWithCaretGoal;
@@ -226,11 +226,9 @@ pub enum Action {
     /// Puts the text in the settings pane's field for a custom format of the note date, whether or not it reads as a
     /// pattern, or ends it with `None` ([`InterfaceModel::custom_note_date_format`]). It is taken only while the pane is open.
     EditCustomNoteDateFormat(Option<String>),
-    /// Sets a holder's value of a setting, as a row of the settings pane does. A change not settled, such as each move
+    /// Sets the library's value of a setting, as a row of the settings pane does. A change not settled, such as each move
     /// of a slider's drag, is read at once and saved only by the settled one that ends it. No change is an undo step.
     SetSetting {
-        /// What the value belongs to: the library, or a notebook.
-        holder: SettingsHolder,
         /// The setting.
         setting: &'static Setting,
         /// The value.
@@ -241,20 +239,6 @@ pub enum Action {
     /// Clears the library's value of every setting of the settings pane's Appearance page, as Reset Appearance does once
     /// it is confirmed.
     ResetAppearance,
-    /// Clears a holder's value of a setting, so that the next step of the lookup gives it.
-    ClearSetting {
-        /// What the value belonged to.
-        holder: SettingsHolder,
-        /// The setting.
-        setting: &'static Setting,
-    },
-    /// Keeps a setting on this device from now on, or lifts that, so that it no longer travels to other devices.
-    KeepSettingOnThisDevice {
-        /// The setting.
-        setting: &'static Setting,
-        /// Whether it is kept on this device.
-        kept: bool,
-    },
 }
 
 impl Action {
@@ -472,10 +456,7 @@ impl InterfaceModel {
             Action::SetWrittenDay { note, day } => written_day::set(note, day, applying),
             Action::CloseSettingsPane => self.close_settings_pane(),
             Action::EditCustomNoteDateFormat(text) => self.edit_custom_note_date_format(text),
-            setting @ (Action::SetSetting { .. }
-            | Action::ResetAppearance
-            | Action::ClearSetting { .. }
-            | Action::KeepSettingOnThisDevice { .. }) => {
+            setting @ (Action::SetSetting { .. } | Action::ResetAppearance) => {
                 setting_changes::give_setting_change(setting, applying)
             }
             Action::ShowChrome
