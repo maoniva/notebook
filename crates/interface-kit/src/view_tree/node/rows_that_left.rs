@@ -22,7 +22,7 @@ impl LastDrawings {
             .extend(just_left.map(|(row_number, group)| (row_number, group.fingerprint())));
     }
 
-    fn differ_from(&self, row_number: usize, group: &Group) -> bool {
+    fn show_another_drawing_than(&self, row_number: usize, group: &Group) -> bool {
         (self.of_rows_just_left.get(&row_number))
             .map(Group::fingerprint)
             .or_else(|| self.fingerprints.get(&row_number).copied())
@@ -38,7 +38,8 @@ impl LastDrawings {
 /// What a list keeps of the rows that were set up and have left: where those that left since the last frame lay, and
 /// what the last row to leave each place drew there, which a renderer may still keep an image of. Of a drawing it keeps
 /// a fingerprint, worked out only once the list's layer is drawn, since a frame that raises the content number, as one
-/// that shows other rows, has them all forgotten.
+/// that shows other rows, has them all forgotten: worked out as the rows left, they made switching notebooks take 0.4%
+/// more instructions.
 #[derive(Default)]
 pub struct RowsThatLeft {
     covered_since_drawn: RefCell<Vec<Rect>>,
@@ -56,6 +57,11 @@ impl RowsThatLeft {
         self.last_drawings.borrow_mut().keep_only_fingerprints();
     }
 
+    /// Forgets what the rows that left drew.
+    pub fn forget_drawings(&self) {
+        self.last_drawings.borrow_mut().forget_all();
+    }
+
     fn note_left(&self, row_number: usize, covered: Option<Rect>, group: &Group) {
         self.covered_since_drawn.borrow_mut().extend(covered);
         (self.last_drawings.borrow_mut().of_rows_just_left).insert(row_number, group.clone());
@@ -63,7 +69,7 @@ impl RowsThatLeft {
 
     fn stamp_of_row_set_up(&self, row_number: usize, group: &Group) -> u64 {
         let mut last_drawings = self.last_drawings.borrow_mut();
-        if !last_drawings.differ_from(row_number, group) {
+        if !last_drawings.show_another_drawing_than(row_number, group) {
             return 0;
         }
         last_drawings.forget_all();
@@ -118,16 +124,21 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    /// Notes that the layer that holds a list was drawn. If its content number has risen no image of what was drawn
-    /// before is used again, so what the rows that left drew is forgotten.
-    pub fn note_layer_of_rows_drawn(&self, content_number_rose: bool) {
-        for rows in self.children.iter().filter_map(|child| child.rows.as_ref()) {
-            let mut last_drawings = rows.rows_that_left.last_drawings.borrow_mut();
-            if content_number_rose {
-                last_drawings.forget_all();
-            } else {
-                last_drawings.keep_only_fingerprints();
-            }
-        }
+    /// Forgets what the rows that left the list in this scrolled content drew, once no image of what was drawn before is
+    /// used again.
+    pub fn forget_drawings_of_rows_that_left(&self) {
+        self.rows_placed_inside()
+            .for_each(RowsThatLeft::forget_drawings);
+    }
+
+    /// Keeps only fingerprints of what the rows that left the list in this scrolled content drew.
+    pub fn keep_only_fingerprints_of_rows_that_left(&self) {
+        (self.rows_placed_inside()).for_each(RowsThatLeft::keep_only_fingerprints);
+    }
+
+    fn rows_placed_inside(&self) -> impl Iterator<Item = &RowsThatLeft> {
+        (self.children.iter())
+            .filter_map(|child| child.rows.as_ref())
+            .map(|rows| &*rows.rows_that_left)
     }
 }

@@ -128,7 +128,7 @@ impl NodeScroller {
         self.in_sight.get()
     }
 
-    /// The extent of its content that was drawn when it was last laid out, or none where only what shows draws.
+    /// What of its content was drawn and covered when it was last laid out, or none where only what shows draws.
     pub const fn scrolled_extent(&self) -> Option<ScrolledExtent> {
         self.scrolled_extent.get()
     }

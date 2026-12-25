@@ -113,6 +113,11 @@ fn started(root: fn(&Values) -> View<Change>, layers_off: LayersOff) -> Scrolled
 }
 
 fn scrolled_layer_after(app: &mut ScrolledApp, millis: u64, pixels: Vector) -> Layer {
+    scroll(app, millis, pixels);
+    scrolled_layer(app, millis + 5)
+}
+
+fn scroll(app: &mut ScrolledApp, millis: u64, pixels: Vector) {
     app.handle_event(at(
         millis,
         HostEventKind::Scroll(ScrollEvent {
@@ -122,12 +127,11 @@ fn scrolled_layer_after(app: &mut ScrolledApp, millis: u64, pixels: Vector) -> L
             modifiers: Modifiers::NONE,
         }),
     ));
-    scrolled_layer(app, millis + 5)
 }
 
 fn scrolled_layer(app: &mut ScrolledApp, millis: u64) -> Layer {
     let layers = drawn_layers(&app.draw_frame(frame_at(millis)));
-    assert!(layers.len() >= 2, "{layers:?}");
+    assert_eq!(layers.len(), 2, "{layers:?}");
     layers[1].1
 }
 
@@ -299,16 +303,23 @@ fn rows_that_come_back_as_they_left_keep_the_content_number() {
     assert_eq!(on_the_way_back.covered.origin, Point::new(0.0, 0.0));
 }
 
-fn content_numbers_there_and_back(root: fn(&Values) -> View<Change>) -> [u64; 2] {
+fn outermost_scrolled_layer(app: &mut ScrolledApp, millis: u64) -> Layer {
+    drawn_layers(&app.draw_frame(frame_at(millis)))[1].1
+}
+
+fn content_numbers_there_and_back(
+    root: fn(&Values) -> View<Change>,
+    layer_of_the_list: fn(&mut ScrolledApp, u64) -> Layer,
+) -> [u64; 2] {
     let mut app = started(root, LayersOff::NONE);
-    let before = scrolled_layer(&mut app, 0);
-    for step in 1..=20 {
-        scrolled_layer_after(&mut app, step * 10, down(700.0));
+    let before = layer_of_the_list(&mut app, 0);
+    let there = [down(700.0); 20];
+    let and_back = [down(-700.0); 20];
+    for (millis, pixels) in (10..).step_by(10).zip(there.into_iter().chain(and_back)) {
+        scroll(&mut app, millis, pixels);
+        layer_of_the_list(&mut app, millis + 5);
     }
-    for step in 21..=40 {
-        scrolled_layer_after(&mut app, step * 10, down(-700.0));
-    }
-    let back = scrolled_layer(&mut app, 410);
+    let back = layer_of_the_list(&mut app, 410);
 
     assert_eq!(back.covered.origin, Point::new(0.0, 0.0));
     [before, back].map(|layer| layer.content_number)
@@ -316,14 +327,15 @@ fn content_numbers_there_and_back(root: fn(&Values) -> View<Change>) -> [u64; 2]
 
 #[test]
 fn a_whole_long_list_scrolled_through_and_back_keeps_the_content_number() {
-    let [before, back] = content_numbers_there_and_back(list_of_240_rows);
+    let [before, back] = content_numbers_there_and_back(list_of_240_rows, scrolled_layer);
 
     assert_eq!(back, before);
 }
 
 #[test]
 fn rows_with_a_layer_of_their_own_come_back_without_raising_the_list_s_content_number() {
-    let [before, back] = content_numbers_there_and_back(list_of_rows_that_scroll);
+    let [before, back] =
+        content_numbers_there_and_back(list_of_rows_that_scroll, outermost_scrolled_layer);
 
     assert_eq!(back, before);
 }

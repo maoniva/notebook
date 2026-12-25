@@ -1,9 +1,12 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
-use geometry::{Point, Rect, Vector};
+use geometry::{Point, Rect, Scaling, Vector};
 
-use crate::{DisplayItem, FontData, GlyphRun, Group, Path, PathStep, RoundedRectShadow};
+use crate::{
+    ClippedPlace, DisplayItem, FontData, GlyphRun, Group, Layer, Path, PathStep,
+    PlatformPasteControl, PlatformViewSlot, RoundedRectShadow,
+};
 
 impl Group {
     /// A number that tells what the group draws from what another does without keeping either: the same for two groups
@@ -12,7 +15,8 @@ impl Group {
     ///
     /// It leaves out what a renderer draws nothing from: glyph runs' labels, and the content numbers and covered
     /// rectangles of layer groups, which change for a view set up anew though it draws what the last one did. A font
-    /// counts by where its shared bytes lie, so a fingerprint means nothing in another run of the program.
+    /// counts by where its shared bytes lie, so a fingerprint means nothing in another run of the program, nor once a font
+    /// it counted is let go of, when another may take its place in memory.
     #[must_use]
     pub fn fingerprint(&self) -> u64 {
         let mut hasher = DefaultHasher::new();
@@ -31,13 +35,24 @@ fn add_group(hasher: &mut impl Hasher, group: &Group) {
         items,
     } = group;
     add_vector(hasher, *offset);
-    add_point(hasher, scaling.about);
-    add_number(hasher, scaling.factor);
+    add_scaling(hasher, *scaling);
     add_point(hasher, turn.about);
     add_number(hasher, turn.degrees);
     opacity.hash(hasher);
-    layer.map(|layer| layer.key).hash(hasher);
+    layer.is_some().hash(hasher);
+    if let Some(layer) = layer {
+        add_layer(hasher, layer);
+    }
     add_items(hasher, items.items());
+}
+
+fn add_layer(hasher: &mut impl Hasher, layer: &Layer) {
+    let Layer {
+        key,
+        content_number: _content_number,
+        covered: _covered,
+    } = layer;
+    key.hash(hasher);
 }
 
 fn add_items(hasher: &mut impl Hasher, items: &[DisplayItem]) {
@@ -90,8 +105,47 @@ fn add_item(hasher: &mut impl Hasher, item: &DisplayItem) {
             add_items(hasher, items.items());
         }
         DisplayItem::Group(group) => add_group(hasher, group),
-        DisplayItem::PlatformViewSlot(slot) => format!("{slot:?}").hash(hasher),
+        DisplayItem::PlatformViewSlot(slot) => add_slot(hasher, slot),
     }
+}
+
+fn add_slot(hasher: &mut impl Hasher, slot: &PlatformViewSlot) {
+    std::mem::discriminant(slot).hash(hasher);
+    match slot {
+        PlatformViewSlot::SelectionViews(place) => add_clipped_place(hasher, place),
+        PlatformViewSlot::PasteControl(control) => {
+            let PlatformPasteControl {
+                place,
+                ink,
+                fill,
+                opacity,
+                scaling,
+                takes_presses,
+            } = control;
+            add_clipped_place(hasher, place);
+            ink.hash(hasher);
+            fill.hash(hasher);
+            opacity.hash(hasher);
+            add_scaling(hasher, *scaling);
+            takes_presses.hash(hasher);
+        }
+    }
+}
+
+fn add_clipped_place(hasher: &mut impl Hasher, place: &ClippedPlace) {
+    let ClippedPlace {
+        rect,
+        clip,
+        clip_corner_radius,
+    } = place;
+    add_rect(hasher, *rect);
+    add_rect(hasher, *clip);
+    add_number(hasher, *clip_corner_radius);
+}
+
+fn add_scaling(hasher: &mut impl Hasher, scaling: Scaling) {
+    add_point(hasher, scaling.about);
+    add_number(hasher, scaling.factor);
 }
 
 fn add_shadow(hasher: &mut impl Hasher, shadow: &RoundedRectShadow) {
@@ -117,7 +171,7 @@ fn add_glyph_run(hasher: &mut impl Hasher, run: &GlyphRun) {
         colour,
         origin,
         glyphs,
-        ..
+        label: _label,
     } = run;
     add_font(hasher, font);
     add_number(hasher, *font_size);

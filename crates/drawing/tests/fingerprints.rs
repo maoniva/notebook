@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use drawing::{
-    Colour, DisplayItem, DisplayList, FontData, Glyph, GlyphRun, Group, Layer, Path, PathStep,
-    RoundedRectShadow,
+    ClippedPlace, Colour, DisplayItem, DisplayList, FontData, Glyph, GlyphRun, Group, Layer, Path,
+    PathStep, PlatformPasteControl, PlatformViewSlot, RoundedRectShadow,
 };
 use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
 
@@ -62,6 +62,29 @@ const fn shadow(drop: f32) -> DisplayItem {
     })
 }
 
+const fn whole(rect: Rect) -> ClippedPlace {
+    ClippedPlace {
+        rect,
+        clip: rect,
+        clip_corner_radius: 0.0,
+    }
+}
+
+const fn selection_views_at(rect: Rect) -> DisplayItem {
+    DisplayItem::PlatformViewSlot(PlatformViewSlot::SelectionViews(whole(rect)))
+}
+
+const fn paste_control(takes_presses: bool) -> DisplayItem {
+    DisplayItem::PlatformViewSlot(PlatformViewSlot::PasteControl(PlatformPasteControl {
+        place: whole(square(4.0)),
+        ink: INK,
+        fill: INK,
+        opacity: 255,
+        scaling: Scaling::NONE,
+        takes_presses,
+    }))
+}
+
 fn clip(side: f32) -> DisplayItem {
     DisplayItem::Clip {
         rect: square(4.0),
@@ -98,9 +121,20 @@ fn groups_that_draw_the_same_from_items_of_their_own_have_one_fingerprint() {
     assert_eq!(drawn().fingerprint(), drawn().fingerprint());
 }
 
+fn assert_all_differ(groups: &[Group]) {
+    for (index, group) in groups.iter().enumerate() {
+        for other in &groups[index + 1..] {
+            assert_ne!(
+                group.fingerprint(),
+                other.fingerprint(),
+                "{group:?} and {other:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn every_difference_a_renderer_would_draw_gives_another_fingerprint() {
-    let font = font();
     let stroke = |x: f32, width: f32| DisplayItem::StrokePath {
         path: line_to(x),
         width,
@@ -142,21 +176,56 @@ fn every_difference_a_renderer_would_draw_gives_another_fingerprint() {
             path: line_to(3.0),
             colour: INK,
         }),
-        holding(run_of(&font, 1, None)),
-        holding(run_of(&font, 2, None)),
-        holding(run_of(&FontData::new(Arc::new([1_u8, 2, 3]), 1), 1, None)),
+        holding(filled(4.0)).layered(Layer {
+            key: 8,
+            content_number: 1,
+            covered: square(4.0),
+        }),
+        holding(DisplayItem::FillRectFadingUp {
+            rect: square(4.0),
+            colour: INK,
+        }),
+        holding(selection_views_at(square(4.0))),
+        holding(selection_views_at(square(5.0))),
+        holding(paste_control(true)),
+        holding(paste_control(false)),
         holding(DisplayItem::Group(holding(filled(4.0)))),
     ];
 
-    for (index, group) in groups.iter().enumerate() {
-        for other in &groups[index + 1..] {
-            assert_ne!(
-                group.fingerprint(),
-                other.fingerprint(),
-                "{group:?} and {other:?}"
-            );
-        }
-    }
+    assert_all_differ(&groups);
+}
+
+#[test]
+fn every_difference_in_a_glyph_run_gives_another_fingerprint() {
+    let font = font();
+    let run_with = |change: fn(&mut GlyphRun)| {
+        let mut run = GlyphRun {
+            font: font.clone(),
+            font_size: 15.0,
+            normalized_coords: vec![0, 8847],
+            colour: INK,
+            origin: Point::new(0.0, 0.0),
+            glyphs: [Glyph {
+                id: 1,
+                place: Point::new(0.0, 0.0),
+            }]
+            .into(),
+            label: None,
+        };
+        change(&mut run);
+        DisplayItem::GlyphRun(run)
+    };
+    let groups = [
+        holding(run_of(&font, 1, None)),
+        holding(run_of(&font, 2, None)),
+        holding(run_of(&FontData::new(Arc::new([1_u8, 2, 3]), 1), 1, None)),
+        holding(run_with(|run| run.font_size = 16.0)),
+        holding(run_with(|run| run.normalized_coords = vec![0, 0])),
+        holding(run_with(|run| run.origin = Point::new(1.0, 0.0))),
+        holding(run_with(|run| run.colour = Colour::opaque(0, 0, 0))),
+    ];
+
+    assert_all_differ(&groups);
 }
 
 #[test]

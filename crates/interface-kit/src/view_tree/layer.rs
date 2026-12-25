@@ -149,6 +149,9 @@ pub fn row_path(parent_path: u64, key: u64) -> u64 {
 /// the leaf whose view the slot of the platform's selection views follows, on a host that draws the selection. A pane
 /// that holds that slot can be no layer group, so its layer is handed on to the views inside it that do not hold the
 /// slot.
+///
+/// `draws_past_viewport` says whether the nearest scroll view around draws past its viewport, whatever clips lie between:
+/// `drawn_area` is cut to those as it is anywhere.
 #[derive(Clone, Copy, PartialEq)]
 pub struct FrameDrawing {
     pub scale: f32,

@@ -291,13 +291,17 @@ impl<A: Clone + 'static> Node<A> {
         if drawn_in_layer_around {
             content.note_stamp(self.layering.moved_at);
             content.take_in_layer(&own, place_in_layer);
-            self.note_layer_of_rows_drawn(false);
+            self.forget_drawings_of_rows_that_left();
             return group;
         }
         if self.layering.kind == Some(LayerKind::Root) {
             content.take_in_layer(&own, place_in_layer);
         }
-        self.note_layer_of_rows_drawn(!self.layering.content_number_unchanged());
+        if self.layering.content_number_unchanged() {
+            self.keep_only_fingerprints_of_rows_that_left();
+        } else {
+            self.forget_drawings_of_rows_that_left();
+        }
         group.layered(self.layer_of(&own))
     }
 
@@ -411,7 +415,7 @@ impl<A: Clone + 'static> Node<A> {
         let mut items = drawing.items;
         if let Some(rows) = &self.rows {
             if !frame.draws_past_viewport {
-                rows.rows_that_left.keep_only_fingerprints();
+                rows.rows_that_left.forget_drawings();
             }
             let rows_gone = rows.rows_that_left.take_covered_since_drawn();
             (content.cover_changes).extend(rows_gone.into_iter().map(CoverChange::went));

@@ -1097,13 +1097,16 @@ to give it back.
   row just set up are newer than the layer's though nothing drawn before changed. But a renderer may still keep the band
   that showed the row's place before, so the list keeps a fingerprint of what each row that left last drew
   (`Group::fingerprint`), by its place among the rows, and a row set up again in a place that drew something else raises
-  the number: the row changed while it was away, or another took its place. Once the number has risen, for whatever
-  reason, no band drawn before is used again, and the list forgets its fingerprints. A fingerprint leaves out the
-  content number of a layer inside the row, which is another each time the row is set up. While the list draws past its
-  viewport, a row draws all its views while any part of it lies in the drawn area, so that one that left in part does not
-  seem to have changed. A row that comes or goes inside what the layer covers in both frames raises the number as any
-  view does, and the number never falls as a row leaves (#875). Any change of the keys of views held by key raises the
-  number too, whether or not the view that came or went draws, or lies inside what the layer covers.
+  the number: the row changed while it was away, or another took its place. Once the number of the content's own layer
+  has risen, for whatever reason, no band drawn before is used again, and the list forgets its fingerprints. Where the
+  content is no layer of its own, or is drawn in the layer around it, each scroll raises the number of that layer, and
+  the list keeps none. A fingerprint leaves out the content number of a layer inside the row, which is another each time
+  the row is set up. While the list draws past its viewport, a row draws all its views while any part of it lies in the
+  drawn area, so that one that left in part does not seem to have changed. A scroll view inside a row is laid out by the
+  part of it in the drawn area, so a row that left with one cut off may raise the number as it comes back, which costs a
+  redraw and leaves no stale band. A row that comes or goes inside what the layer covers in both frames raises the
+  number as any view does, and the number never falls as a row leaves (#875). Any change of the keys of views held by
+  key raises the number too, whether or not the view that came or went draws, or lies inside what the layer covers.
 - **A leaf that says what it drew** (#876, "Leaves") gives its layer the rectangle and the number it says, in place of its
   view's rectangle and its drawing's newest stamp. The kit turns the number into a stamp: the revision of the frame that
   first drew under another number than the frame before, so that the layer's number only grows, also when the leaf changed
