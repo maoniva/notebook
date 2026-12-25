@@ -24,16 +24,16 @@ pub struct MenuRowValue<K> {
 
 /// The view of a form's row for a choice of more than four values: a button that opens the kit's [`menu`] of `values`.
 ///
-/// The button shows the words of the value `chosen` names, and opens the menu as an overlay of itself, below where it is
-/// drawn, or above it where only there it fits.
-/// It is a [`bar_button`] at the form's sizes, [`crate::ControlSizes::choice_height`] tall and as wide as its words,
-/// in the host's theme. A mouse's press opens the menu as it goes down, and a finger's when it is let go over the button, so
-/// that a pan of a scroll view around it opens nothing. The keys of [`opens_menu`] open it too while the button has the
-/// focus, the menu then starting with its first item highlighted. The menu's check mark is on the value chosen, and choosing an item
-/// sends the action `choose` gives for its key. It is described as a menu button labelled `label`, the row's label, with the chosen
-/// value's words as its value, and expanded while its menu is open; its view is named `name`, and its menu is
-/// labelled `label` too. A `chosen` that names none of `values` shows no words. Its
-/// words follow `values` as they change, and a menu that is open keeps the items it opened with.
+/// The button shows the words of the value `chosen` names, and opens the menu as an overlay of itself, below where it
+/// is drawn, or above it where only there it fits. It is a [`bar_button`] at the form's sizes,
+/// [`crate::ControlSizes::choice_height`] tall and as wide as its words, in the host's theme. A mouse's press opens the
+/// menu as it goes down, and a finger's when it is let go over the button, so that a pan of a scroll view around it
+/// opens nothing. The keys of [`opens_menu`] open it too while the button has the focus, the menu then starting with
+/// its first item highlighted. The menu's check mark is on the value chosen, and choosing an item sends the action
+/// `choose` gives for its key. It is described as a menu button labelled `label`, the row's label, with the chosen
+/// value's words as its value, and expanded while its menu is open; its view is named `name`, and its menu is labelled
+/// `label` too. A `chosen` that names none of `values` shows no words. Its words follow `values` as they change, and a
+/// menu that is open keeps the items it opened with.
 #[must_use]
 pub fn menu_row<K: MenuItemKey + 'static, A: Clone + 'static>(
     name: &'static str,

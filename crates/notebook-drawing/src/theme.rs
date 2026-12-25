@@ -171,7 +171,8 @@ pub const NEW_NOTE_PULL: NewNotePull = NewNotePull {
     on_when_armed: true,
 };
 
-/// How one kind of block, or the note date, is set: its type, and the space above and below its text, which are part of its height.
+/// How one kind of block, or the note date, is set: its type, and the space above and below its text, which are part of
+/// its height.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct KindTypography {
     /// The type of its text.
@@ -182,8 +183,8 @@ pub struct KindTypography {
     pub space_below: u16,
 }
 
-/// The sizes a notebook view's blocks are laid out and drawn at, for one set of type settings: the design values that decide
-/// where lines break and how tall blocks are.
+/// The sizes a notebook view's blocks are laid out and drawn at, for one set of type settings: the design values that
+/// decide where lines break and how tall blocks are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Typography {
     /// Body blocks, list items and section breaks.

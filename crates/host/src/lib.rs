@@ -8,8 +8,8 @@
 ///
 /// A program that runs on both calls [`window::run`] with [`window::WindowOptions`], finds its data and cache
 /// folders with [`window::data_folder`] and [`window::cache_folder`], the platform's emoji font with
-/// [`window::emoji_font`] and its own font's files with [`window::system_font_files`], checks the host's key store with [`window::check_key_store`], and never asks which
-/// platform it runs on.
+/// [`window::emoji_font`] and its own font's files with [`window::system_font_files`], checks the host's key store with
+/// [`window::check_key_store`], and never asks which platform it runs on.
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod window {
     #[cfg(target_os = "linux")]

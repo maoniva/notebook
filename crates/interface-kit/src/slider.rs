@@ -53,14 +53,14 @@ impl<A> Copy for SliderEvents<A> {}
 /// A slider: a rounded bar as wide as it is given that holds its `label` at the leading side and the words of `value`
 /// at the trailing side, and is filled from the leading side to the value.
 ///
-/// It keeps no value: it shows `value`, and sends each change through `events`. A press of the mouse sets it to where it
-/// lies and a drag follows the pointer, also outside the bar. A finger's sideways drag moves it by as much as the finger
-/// moves, an up-and-down drag goes to the scroll view behind it, and a tap does nothing. A drag within a few pixels of
-/// the default stays there, and plays a haptic as it lands, on a host that plays them. A double-click or double tap
-/// puts it at its default. While it has the keyboard's focus, Left and Right move it a step, with Shift ten, and on
-/// past an amount whose words are the ones shown, and Home and End go to its ends, but for during a drag, when they do nothing; Escape during a drag puts back the value from
-/// before the drag, wherever the focus is. A press leaves the focus where it was. It is described as a slider labelled
-/// `label`, and its view is named `name`.
+/// It keeps no value: it shows `value`, and sends each change through `events`. A press of the mouse sets it to where
+/// it lies and a drag follows the pointer, also outside the bar. A finger's sideways drag moves it by as much as the
+/// finger moves, an up-and-down drag goes to the scroll view behind it, and a tap does nothing. A drag within a few
+/// pixels of the default stays there, and plays a haptic as it lands, on a host that plays them. A double-click or
+/// double tap puts it at its default. While it has the keyboard's focus, Left and Right move it a step, with Shift ten,
+/// and on past an amount whose words are the ones shown, and Home and End go to its ends, but for during a drag, when
+/// they do nothing; Escape during a drag puts back the value from before the drag, wherever the focus is. A press
+/// leaves the focus where it was. It is described as a slider labelled `label`, and its view is named `name`.
 ///
 /// # Panics
 ///

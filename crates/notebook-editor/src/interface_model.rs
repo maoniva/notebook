@@ -224,10 +224,12 @@ pub enum Action {
     /// while the pane is open.
     CloseSettingsPane,
     /// Puts the text in the settings pane's field for a custom format of the note date, whether or not it reads as a
-    /// pattern, or ends it with `None` ([`InterfaceModel::custom_note_date_format`]). It is taken only while the pane is open.
+    /// pattern, or ends it with `None` ([`InterfaceModel::custom_note_date_format`]). It is taken only while the pane
+    /// is open.
     EditCustomNoteDateFormat(Option<String>),
-    /// Sets the library's value of a setting, as a row of the settings pane does. A change not settled, such as each move
-    /// of a slider's drag, is read at once and saved only by the settled one that ends it. No change is an undo step.
+    /// Sets the library's value of a setting, as a row of the settings pane does. A change not settled, such as each
+    /// move of a slider's drag, is read at once and saved only by the settled one that ends it. No change is an undo
+    /// step.
     SetSetting {
         /// The setting.
         setting: &'static Setting,
@@ -236,8 +238,8 @@ pub enum Action {
         /// Whether the change is saved.
         settled: bool,
     },
-    /// Clears the library's value of every setting of the settings pane's Appearance page, as Reset Appearance does once
-    /// it is confirmed.
+    /// Clears the library's value of every setting of the settings pane's Appearance page, as Reset Appearance does
+    /// once it is confirmed.
     ResetAppearance,
 }
 

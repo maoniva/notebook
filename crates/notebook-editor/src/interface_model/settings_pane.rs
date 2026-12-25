@@ -27,11 +27,11 @@ impl InterfaceModel {
         self.settings_pane.is_open()
     }
 
-    /// The text in the settings pane's field for a custom format of the note date, or `None` until Custom is chosen or a
-    /// text is typed there.
+    /// The text in the settings pane's field for a custom format of the note date, or `None` until Custom is chosen or
+    /// a text is typed there.
     ///
-    /// It ends as the pane closes, as the library's pattern is set, by a format chosen in the menu too, and as Appearance
-    /// is reset. The app ends it once another pattern is stored some other way, as from another device.
+    /// It ends as the pane closes, as the library's pattern is set, by a format chosen in the menu too, and as
+    /// Appearance is reset. The app ends it once another pattern is stored some other way, as from another device.
     #[must_use]
     pub fn custom_note_date_format(&self) -> Option<&str> {
         self.custom_note_date_format.as_deref()
