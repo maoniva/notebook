@@ -1,0 +1,65 @@
+# On the iPhone a press on a note list row brings the note's first line just below the status bar, 47 tall, where a note
+# spacing of 0% leaves a top margin of 26, which is shorter. The first note's block lies at 26 and its note view ends at
+# 86, so the second's block lies at 113, and the viewport goes to 113 - 47 = 66 in place of its note view's top, 87.
+note
+  body "Milk"
+note
+  body "Plan the launch"
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+  body "Line 30"
+  body "Line 31"
+  body "Line 32"
+  body "Line 33"
+  body "Line 34"
+  body "Line 35"
+  body "Line 36"
+  body "Line 37"
+  body "Line 38"
+  body "Line 39"
+  body "Line 40"
+host ios
+app area 400 by 800
+launched at 2026-12-24 09:00:00
+setting note_spacing 0
+
+covered insets 47 0 34 0
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap list row 2
+wait 1000 ms
+refresh
+expect strip offset 0
+expect caret at note 2 block 1 offset 0
+expect viewport offset 66
+expect block tops 113 200 234 268 302 336 370 404 438 472 506 540 574 608 642 676 710 744 778 812 846

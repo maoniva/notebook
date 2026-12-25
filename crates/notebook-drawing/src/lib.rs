@@ -13,6 +13,7 @@ mod block_layout;
 mod composing;
 mod estimate;
 mod note_date;
+mod note_separator_look;
 mod theme;
 mod type_settings;
 mod viewport;
@@ -25,11 +26,13 @@ pub use estimate::{NoteContents, estimated_note_height};
 pub use note_date::{
     NoteDateLayout, draw_note_dates, drawn_note_date_lies_at, lay_out_note_date, note_date_label,
 };
+pub use note_separator_look::NoteSeparatorLook;
 pub use theme::{
     COMPOSING_UNDERLINES, ComposingUnderlineSizes, DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH,
-    FOUND_WORD_OVERHANG, INFO_SIDEBAR_WIDTHS, KindTypography, LEAST_TEXT_COLUMN_WIDTH,
-    LEAST_WINDOW_HEIGHT, NEW_NOTE_CONTROL_HEIGHT, NEW_NOTE_PULL, NOTE_VIEW_MARGINS,
-    NOTES_SIDEBAR_WIDTHS, NewNotePull, SIDE_MARGIN, SidebarWidths, Theme, Typography,
+    FOUND_WORD_OVERHANG, INFO_SIDEBAR_WIDTHS, KindTypography, LEAST_NOTE_SEPARATOR_WIDTH,
+    LEAST_TEXT_COLUMN_WIDTH, LEAST_WINDOW_HEIGHT, NEW_NOTE_CONTROL_HEIGHT, NEW_NOTE_PULL,
+    NOTE_VIEW_MARGINS, NOTES_SIDEBAR_WIDTHS, NewNotePull, SIDE_MARGIN, SidebarWidths, Theme,
+    Typography,
 };
 pub use type_settings::{NoteDateTypeSettings, TextLayoutEnvironment, TypeSettings};
 pub use viewport::{

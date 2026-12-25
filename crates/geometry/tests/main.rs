@@ -2,4 +2,5 @@
 
 mod pixels;
 mod rects;
+mod shares;
 mod whole_numbers;

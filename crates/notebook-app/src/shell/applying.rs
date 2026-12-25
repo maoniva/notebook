@@ -388,10 +388,11 @@ impl NotebookShell {
                 self.jumped();
             }
             Ask::JumpToNoteView(note) => {
+                let covered_top = self.covered_top();
                 if let Some(view) = self.view.as_mut()
-                    && let Some(top) = view.note_view_top(note)
+                    && let Some(offset) = view.viewport_offset_at_note(note, covered_top)
                 {
-                    view.scroll_to(top);
+                    view.scroll_to(offset);
                     self.scroller_move = Some(ScrollerMove::Jump);
                 }
             }

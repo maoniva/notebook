@@ -9,12 +9,14 @@ mod far_places;
 mod note_dates;
 mod note_order;
 mod note_texts;
+mod note_view_margins;
 mod notebook_view;
 mod placing;
 mod view_places;
 
 pub use far_places::EstimatedPlace;
 pub use note_texts::NoteText;
+pub use note_view_margins::{NoteSpacing, NoteViewMargins};
 pub use notebook_view::{
-    LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, NotebookView, PlacedBlock, ViewportAnchor,
+    LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, PlacedBlock, ViewportAnchor,
 };

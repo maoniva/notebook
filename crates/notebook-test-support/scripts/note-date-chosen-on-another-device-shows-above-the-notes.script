@@ -18,6 +18,8 @@ on B: expect block tops 266
 on A: press keys for appearance
 on A: wait 400 ms
 on A: refresh
+on A: scroll 300 pixels down at 850 400
+on A: refresh
 on A: click segment "Written" in group "Show"
 on A: refresh
 on A: expect drawn note dates "December 1, 2026" at 228 245

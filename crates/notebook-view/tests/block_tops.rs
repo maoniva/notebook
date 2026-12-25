@@ -1,6 +1,6 @@
 use notebook_model::{BlockId, Id, NoteId, Time};
 use notebook_view::{
-    LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, NotebookView, PlacedBlock,
+    LaidOutBlock, LaidOutRun, NoteEntry, NoteSpacing, NoteViewMargins, NotebookView, PlacedBlock,
 };
 
 pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
@@ -8,6 +8,7 @@ pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
     bottom_margin: 40,
     separator_height: 1,
     room_above_short_note_percent: 40,
+    spacing: NoteSpacing::WIDEST,
 };
 
 pub fn note(number: u8) -> NoteId {

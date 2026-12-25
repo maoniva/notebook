@@ -2,12 +2,12 @@ use std::collections::HashMap;
 use std::hash::BuildHasher;
 
 use drawing::{Colour, DisplayItem, DisplayList, GlyphRun};
-use geometry::{Point, Rect, Size, pixels_from_whole, pixels_from_whole_u32};
+use geometry::{Point, Rect, Size, pixels_from_whole, pixels_from_whole_u32, share_of_the_way};
 use notebook_model::NoteId;
 use notebook_view::NotebookView;
 use text_layout::{Fonts, ParagraphLayout, TextColours, TextStyle};
 
-use crate::theme::{Typography, WHOLE_SHARE};
+use crate::theme::Typography;
 use crate::type_settings::TextLayoutEnvironment;
 use crate::viewport::{ViewportPicture, screen_y_anywhere};
 
@@ -125,7 +125,5 @@ pub const fn note_date_label(note: NoteId) -> u128 {
 }
 
 fn share_of_alpha(alpha: u8, share: u32) -> u8 {
-    let share = u64::from(share).min(WHOLE_SHARE);
-    let nearest = (share * u64::from(alpha) + WHOLE_SHARE / 2) / WHOLE_SHARE;
-    u8::try_from(nearest).unwrap_or(alpha)
+    u8::try_from(share_of_the_way(0, u64::from(alpha), share)).unwrap_or(alpha)
 }
