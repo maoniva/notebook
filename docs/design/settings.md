@@ -591,7 +591,7 @@ The stepper, the switch and the swatch of the November note are not built; the p
   Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. #201 adds Weight, Line height
   and Note width to Text, and the group Paragraphs and lists, with Paragraph spacing, First line indent and List item
   spacing. #202 adds Font to Text, above Weight. #704 adds the group Between notes, with Note spacing, Divider opacity
-  and Divider width. #706 adds the group Note date, with Show, Opacity, Size and Space below, and #832 its row Format.
+  and Divider width. #706 adds the group Note date, with Show, Opacity, Size and Space below, and #832 its row Format, below Show.
   Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows Appearance alone, with
   no way to change page.
 - **Which row is which control.** Mode and Show are choices. Font is a choice of Inter, System and EB Garamond on every
@@ -604,7 +604,7 @@ The stepper, the switch and the swatch of the November note are not built; the p
   event or frame, of the day. An open menu keeps the items and the check mark it opened with until it closes. The menu's last
   item is Custom ("The custom format", below).
   Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown where the primary pointer is
-  a finger. Opacity, Size, Format and Space below show only while Show is not None.
+  a finger. Format, Opacity, Size and Space below show only while Show is not None.
 - **The custom format** (#707, `custom_note_date_format.rs`). The row Format reads "Custom" for a stored pattern none of
   the seven has, and once Custom is chosen, which stores nothing. Below the row are then a text field, "Custom format",
   holding the pattern in use, so it starts from the format before; today's date in that pattern, in the person's time

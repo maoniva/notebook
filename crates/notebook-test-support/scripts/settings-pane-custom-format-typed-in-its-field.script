@@ -55,9 +55,9 @@ type "Q"
 refresh
 expect text field "Custom format" reads "d.M.yyQ"
 expect text field "Custom format" has problem "Q is not a code."
-expect text field "Custom format" at 684 778, 288 by 28
-expect drawn in 684 792 1 by 1 stroke destructive 684 778 288 by 28 width 1
-expect drawn in 684 819 1 by 1 text destructive 684.77 814.23 94.59 by 10.66 "Inter Regular" opsz 14 wght 500 size 13 baseline 824
+expect text field "Custom format" at 684 706, 288 by 28
+expect drawn in 684 720 1 by 1 stroke destructive 684 706 288 by 28 width 1
+expect drawn in 684 747 1 by 1 text destructive 684.77 742.23 94.59 by 10.66 "Inter Regular" opsz 14 wght 500 size 13 baseline 752
 expect text "Q is not a code." is plain
 expect no text "24.12.26"
 expect library setting note_date_format "d.M.yy"

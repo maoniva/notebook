@@ -28,7 +28,7 @@ refresh
 wait 200 ms
 finger up at 20 60
 refresh
-expect text field "Custom format" at 20 174, 350 by 36
+expect text field "Custom format" at 20 78, 350 by 36
 tap text field "Custom format"
 refresh
 expect focus on text field "Custom format"

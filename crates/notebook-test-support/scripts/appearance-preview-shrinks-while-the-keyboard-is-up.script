@@ -23,7 +23,7 @@ keyboard shows 336 pixels tall
 wait 1000 ms
 refresh
 expect group "Preview" at 0 359, 390 by 149
-expect text field "Custom format" at 20 322, 350 by 36
+expect text field "Custom format" at 20 317, 350 by 36
 type " EEEE"
 refresh
 expect drawn in 0 359 390 by 149 fill paper 0 359 390 by 149, text #37342c99 24.8 389.44 138.52 by 16.1 "Inter Regular" size 17 baseline 402
