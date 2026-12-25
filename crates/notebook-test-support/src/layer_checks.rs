@@ -1,7 +1,7 @@
 mod straight_through;
 
 use drawing::{DisplayItem, DisplayList, Group, Layer};
-use drawing_skia::{Image, LayerGroupDrawing, ProcessorRenderer};
+use drawing_skia::{Image, KeptImageName, LayerGroupDrawing, ProcessorRenderer};
 use geometry::{Point, Rect, Scale, Scaling, Size, Turn, Vector, pixels_from_whole_count};
 use host_contract::Frame;
 use reactive_values::{CheckSwitch, check_switch};
@@ -23,8 +23,16 @@ const PIXELS_DIFFERING_WITH_A_SCALED_LAYER_GROUP: usize = 2_705;
 pub struct LayerChecks {
     straight_through: StraightThrough,
     from_kept_images: ProcessorRenderer,
+    kept_images_drawn_again: Option<Vec<KeptImageDrawnAgain>>,
     layers_before: Vec<DrawnLayer>,
     frames_checked: usize,
+}
+
+/// A kept image a frame drew again: a layer piece, by its number from 0, of the layer of this name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeptImageDrawnAgain {
+    pub layer: String,
+    pub piece: usize,
 }
 
 #[derive(Debug)]
@@ -56,6 +64,7 @@ impl Default for LayerChecks {
         Self {
             straight_through: StraightThrough::default(),
             from_kept_images,
+            kept_images_drawn_again: None,
             layers_before: Vec::new(),
             frames_checked: 0,
         }
@@ -63,6 +72,11 @@ impl Default for LayerChecks {
 }
 
 impl LayerChecks {
+    /// The kept images the last frame checked drew again, from back to front, or `None` when no frame has been checked.
+    pub(crate) fn kept_images_drawn_again(&self) -> Option<&[KeptImageDrawnAgain]> {
+        self.kept_images_drawn_again.as_deref()
+    }
+
     /// Checks `frame` as [`Self::check`] does while the check switch of the reactive values is on, as it is in every
     /// script but one that counts instructions. While it is off no thread is started to draw on either, as every
     /// allocation of the app takes more instructions in a process that has had a second thread.
@@ -152,9 +166,7 @@ impl LayerChecks {
     fn check_both_ways(&mut self, frame: &FrameToCheck<'_>) -> Result<(), String> {
         let straight_through =
             (self.straight_through).start(frame.stretches.clone(), frame.size, frame.scale);
-        let from_kept_images: Vec<Image> = (frame.stretches.iter())
-            .map(|stretch| (self.from_kept_images).draw_new_image(stretch, frame.size, frame.scale))
-            .collect();
+        let from_kept_images = self.draw_from_kept_images(frame);
         let drawings: Vec<[Image; 2]> = (straight_through.images().into_iter())
             .zip(from_kept_images)
             .map(<[Image; 2]>::from)
@@ -186,6 +198,20 @@ impl LayerChecks {
     }
 }
 
+impl LayerChecks {
+    fn draw_from_kept_images(&mut self, frame: &FrameToCheck<'_>) -> Vec<Image> {
+        let mut drawn_again = Vec::new();
+        let mut images = Vec::new();
+        for (stretch, list) in frame.stretches.iter().enumerate() {
+            images.push((self.from_kept_images).draw_new_image(list, frame.size, frame.scale));
+            let in_stretch = self.from_kept_images.frame_layers().drawn_again();
+            drawn_again.extend((in_stretch.into_iter()).map(|image| frame.named(image, stretch)));
+        }
+        self.kept_images_drawn_again = Some(drawn_again);
+        images
+    }
+}
+
 impl FrameToCheck<'_> {
     fn layers(&self) -> Vec<DrawnLayer> {
         let mut layers = Vec::new();
@@ -203,14 +229,26 @@ impl FrameToCheck<'_> {
     }
 
     fn layer_named(&self, key: u64, stretch: usize) -> String {
-        let name = (self.name_of_layer)(key).or_else(|| {
-            (self.is_later_part_of_the_root(key, stretch))
-                .then(|| format!("root, stretch {}", stretch + 1))
-        });
-        name.map_or_else(
+        self.name_of(key, stretch).map_or_else(
             || format!("the layer of no view, with the key {key},"),
             |name| format!("the layer `{name}`"),
         )
+    }
+
+    fn named(&self, image: KeptImageName, stretch: usize) -> KeptImageDrawnAgain {
+        let key = image.layer_key;
+        KeptImageDrawnAgain {
+            layer: (self.name_of(key, stretch))
+                .unwrap_or_else(|| format!("no view, with the key {key}")),
+            piece: image.piece,
+        }
+    }
+
+    fn name_of(&self, key: u64, stretch: usize) -> Option<String> {
+        (self.name_of_layer)(key).or_else(|| {
+            (self.is_later_part_of_the_root(key, stretch))
+                .then(|| format!("root, stretch {}", stretch + 1))
+        })
     }
 
     fn is_later_part_of_the_root(&self, key: u64, stretch: usize) -> bool {

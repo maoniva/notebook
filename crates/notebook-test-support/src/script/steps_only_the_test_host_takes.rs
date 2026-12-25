@@ -1,7 +1,7 @@
 use crate::script::described_steps::DescribedStep;
 use crate::script::menu_bar_steps::MenuBarStep;
 use crate::script::sidebar_steps::SidebarStep;
-use crate::script::steps::{InputStep, Step};
+use crate::script::steps::{Expectation, InputStep, Step};
 use crate::script::sync_steps::SyncStep;
 use crate::script::toolbar_steps::ToolbarStep;
 use crate::script::touch_steps::TouchStep;
@@ -10,7 +10,7 @@ impl Step {
     /// Whether only the test host can take the step, so that a script with it is not run on a driven window
     /// (`docs/design/driving-a-host.md`). The step is one of these:
     ///
-    /// - It tells the app what a real platform decides itself: the platform's appearance and time zone, how far the
+    /// - It tells the app what a real platform decides itself: the platform's appearance and time zone, the screen's scale, how far the
     ///   window can grow, the widest app area, the window's going into full screen and out of it, a choice from the
     ///   menu bar, a selection the platform drags, and its command to select everything. A driven window cannot make
     ///   the platform decide these on a script's word.
@@ -20,12 +20,14 @@ impl Step {
     ///   and neither driven window has a call for either.
     /// - It is a finger's touch: `finger` and `second finger`, `tap at`, `tap <control>` and
     ///   `finger down on <control>`. No driven window passes a touch.
+    /// - It reads which kept images a frame drew again, which the runner draws on the test host alone.
     ///
     /// A repeat of steps, or a step on one device, is one only the test host takes when a step inside it is.
     pub fn only_the_test_host_takes(&self) -> bool {
         match self {
             Self::Input(
                 InputStep::Appearance(_)
+                | InputStep::ScreenScale(_)
                 | InputStep::TimeZone(_)
                 | InputStep::MouseLeaveOrCancel(..),
             )
@@ -35,6 +37,7 @@ impl Step {
                 | SidebarStep::EnterFullScreen
                 | SidebarStep::LeaveFullScreen,
             )
+            | Self::Expect(Expectation::KeptImagesDrawnAgain(_))
             | Self::MenuBar(MenuBarStep::Choose(_))
             | Self::Toolbar(
                 ToolbarStep::PlatformDragsSelection { .. } | ToolbarStep::PlatformSendsSelectAll,

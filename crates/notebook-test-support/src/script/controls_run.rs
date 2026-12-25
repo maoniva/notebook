@@ -3,7 +3,7 @@ mod platform_steps_on_a_page;
 
 use std::time::Duration;
 
-use geometry::{Point, Rect};
+use geometry::Point;
 use host_contract::{
     AppArea, ClipboardContent, EventOutcome, HostRequest, Key, KeyEvent, KeyState, Modifiers,
     PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ServiceRequest,
@@ -20,10 +20,7 @@ use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
 use crate::script::drawn_in_steps::check_drawn_in;
 use crate::script::focus_ring_checks::{check_focus_drawn, check_focus_not_drawn};
-use crate::script::frame_checks::{
-    check_actions_applied, check_layer_groups_covering, compare_with_stored_image,
-    no_frame_to_compare, said_drawn_again,
-};
+use crate::script::frame_checks::{compare_with_stored_image, no_frame_to_compare};
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
@@ -183,6 +180,10 @@ impl ControlsRun {
                 state.preferences.appearance = *appearance;
                 self.host.set_state(state)
             }
+            InputStep::ScreenScale(scale) => self.set_app_area(AppArea {
+                scale: *scale,
+                ..self.host.state().area
+            }),
             InputStep::Scroll { delta, at } => self.scroll(*delta, *at),
             InputStep::Pointer(pointer_step, PointerPlace::At(point)) => {
                 self.use_mouse(*pointer_step, *point)
@@ -270,6 +271,7 @@ impl ControlsRun {
             }
             Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
+            Expectation::KeptImagesDrawnAgain(expected) => self.check_kept_images(expected),
             Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
             Expectation::ActionsApplied(expected) => self.check_actions_applied(expected),
             _ => Err(not_on_a_page()),
@@ -287,26 +289,6 @@ impl ControlsRun {
             draw_image(frame),
             DrawnOn::Processor,
         )
-    }
-
-    fn check_actions_applied(&self, expected: &[String]) -> Result<(), String> {
-        check_actions_applied(self.host.app().actions_applied(), expected)
-    }
-
-    fn check_layer_groups(&self, expected: &[Rect]) -> Result<(), String> {
-        check_layer_groups_covering(self.host.last_frame(), expected)
-    }
-
-    fn check_drawn_again(&self, expected: &[String]) -> Result<(), String> {
-        let drawn = self.host.app().drawn_again();
-        if drawn == expected {
-            return Ok(());
-        }
-        Err(format!(
-            "expected {}, but the last frame drew {}",
-            said_drawn_again(expected),
-            said_drawn_again(drawn)
-        ))
     }
 
     fn with_text_input(&mut self) -> Result<(), String> {

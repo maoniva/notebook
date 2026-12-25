@@ -167,8 +167,12 @@ Linux measuring program to set. The kit's switch is a row in `docs/not-yet.md`.
 
 For the layer checks and the scenarios, `FrameLayers` says which kept images the last frame drew again and which it only
 composed, each named by its layer's key and its piece's number, in the order they were composed, and the bytes kept. A
-host that draws a frame in stretches reads it after each. No script reads it yet, so only `drawing-skia`'s tests do,
-since what a frame drew again cannot be seen in its pixels.
+host that draws a frame in stretches reads it after each.
+
+What a frame drew again cannot be seen in its pixels, so scripts read it, through the renderer of the layer checks:
+`expect kept images drawn again` names each by the view that declared the layer and the piece's number, and `expect no
+kept image drawn again` expects none (`docs/design/scripts.md`, "Expectations"). What a frame only composed and the
+bytes kept are read by `drawing-skia`'s tests alone.
 
 ## The two checks
 

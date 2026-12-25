@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use drawing_skia::Image;
-use geometry::{Insets, Point, Rect, Size, Vector};
+use geometry::{Insets, Point, Rect, Scale, Size, Vector};
 use host_contract::{
     Appearance, EventOutcome, Frame, HostRequest, HostState, InputOffset, InputRange,
     InputSelection, KeyEvent, Lifecycle, Modifiers, PointerId, PointerPhase, RequestId,
@@ -274,6 +274,18 @@ pub trait ScriptHost {
     fn change_appearance(&mut self, appearance: Appearance) -> Result<EventOutcome, String> {
         Err(format!(
             "this host cannot change the platform's appearance to {appearance:?}"
+        ))
+    }
+
+    /// Changes the scale of the screen the window is on, as when it moves to another screen.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a real window whose screen is the platform's.
+    fn change_screen_scale(&mut self, scale: Scale) -> Result<EventOutcome, String> {
+        Err(format!(
+            "this host cannot change its screen's scale to {}",
+            scale.0
         ))
     }
 

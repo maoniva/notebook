@@ -1,4 +1,4 @@
-use geometry::Size;
+use geometry::{Scale, Size};
 use host_contract::{ScreenPosition, WindowPlace};
 
 use crate::script::steps::{Expectation, InputStep, ReadStep, Step, WindowExpectation};
@@ -8,6 +8,9 @@ use crate::script::words::Values;
 pub const WINDOW_STEPS: &[(&str, ReadStep)] = &[
     ("window placed", |values| {
         Ok(Step::Input(InputStep::PlaceWindow(window_place(values)?)))
+    }),
+    ("screen scale changes to", |values| {
+        Ok(Step::Input(InputStep::ScreenScale(read_scale(values)?)))
     }),
     ("expect window opens", read_expect_window_opens),
     ("expect saved window place", |values| {
@@ -28,6 +31,15 @@ pub fn app_area_size(values: &mut Values) -> Result<Size, String> {
     values.exactly("by")?;
     let height = values.number("a height in pixels")?;
     Ok(Size::new(width, height))
+}
+
+/// A screen's scale, in device pixels to a pixel.
+pub fn read_scale(values: &mut Values) -> Result<Scale, String> {
+    let scale: f32 = values.number("a scale, in device pixels to a pixel")?;
+    if scale.is_nan() || scale <= 0.0 {
+        return Err(format!("a scale is above 0, and {scale} is not"));
+    }
+    Ok(Scale(scale))
 }
 
 fn read_expect_window_opens(values: &mut Values) -> Result<Step, String> {

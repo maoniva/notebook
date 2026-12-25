@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use drawing_skia::Image;
-use geometry::{Insets, Point, Rect, Size, Vector};
+use geometry::{Insets, Point, Rect, Scale, Size, Vector};
 use host_contract::{
     Appearance, EventOutcome, Frame, HostRequest, HostState, InputOffset, InputRange,
     InputSelection, KeyEvent, Lifecycle, Modifiers, PointerButton, PointerEvent, PointerId,
@@ -233,6 +233,12 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn change_appearance(&mut self, appearance: Appearance) -> Result<EventOutcome, String> {
         Ok(change_appearance(self, appearance))
+    }
+
+    fn change_screen_scale(&mut self, scale: Scale) -> Result<EventOutcome, String> {
+        let mut state = Self::state(self).clone();
+        state.area.scale = scale;
+        Ok(self.set_state(state))
     }
 
     fn change_time_zone(
