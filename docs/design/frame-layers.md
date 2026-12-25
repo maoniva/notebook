@@ -167,8 +167,8 @@ scroll draws only the bands that newly show. `frame_layers/bands.rs` holds which
   way.
 
 The kit's scroll view and its list give their content a covered rectangle that reaches one viewport's length past each
-end of the viewport along the axis they scroll, cut at the content's ends and only as far across as the viewport, and move it only
-when the viewport comes within half its length of an end of it (`docs/design/components.md`, "What shows"). The content
+end of the viewport along the axis they scroll, cut at the content's ends and only as far across as the
+viewport, and move it only when the viewport comes within half its length of an end of it (`docs/design/components.md`, "What shows"). The content
 number stays as it moves (#875). The notebook view covers as much of its notes by the same rule, cut where
 the laid out blocks end, so its rectangle too is larger than the frame, and is kept as bands (`docs/design/components.md`,
 "The notebook view's leaf"). A band at that cut is drawn again once the blocks past it are laid out (#878).

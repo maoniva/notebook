@@ -47,8 +47,8 @@ refresh
 expect no kept image drawn again
 expect kept images drawn ahead "scrolled content" piece 0 band 2
 
-# A longer move shows a part of band 2 past 546, which it lacks, so it is drawn again in that frame,
-# and band 3 ahead of it.
+# A longer move shows a part of band 2 past 546, which it lacks, so it is drawn again in that frame, and band 3
+# ahead of it.
 move scroller "toolbar row" to 400 dragging
 refresh
 expect kept images drawn again "scrolled content" piece 0 band 2
