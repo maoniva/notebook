@@ -30,22 +30,23 @@ pub struct MenuRowValue<K> {
 /// in the host's theme. A mouse's press opens the menu as it goes down, and a finger's when it is let go over the button, so
 /// that a pan of a scroll view around it opens nothing. The keys of [`opens_menu`] open it too while the button has the
 /// focus, the menu then starting with its first item highlighted. The menu's check mark is on the value chosen, and choosing an item
-/// sends `choose` with its key. It is described as a menu button labelled `label`, the row's label, with the chosen
+/// sends the action `choose` gives for its key, if any. It is described as a menu button labelled `label`, the row's label, with the chosen
 /// value's words as its value, and expanded while its menu is open; its view is named `name`, and its menu is
-/// labelled `label` too. A `chosen` that names none of `values` shows no words.
+/// labelled `label` too. A `chosen` that names none of `values` shows no words. Its
+/// words follow `values` as they change, and a menu that is open keeps the items it opened with.
 #[must_use]
 pub fn menu_row<K: MenuItemKey + 'static, A: Clone + 'static>(
     name: &'static str,
     label: &'static str,
     chosen: impl Property<K> + Copy,
-    values: Vec<MenuRowValue<K>>,
-    choose: fn(K) -> A,
+    values: impl Property<Vec<MenuRowValue<K>>>,
+    choose: fn(K) -> Option<A>,
 ) -> View<A> {
     let (theme, follower) = host_theme_at_form_row_sizes("menu row theme");
     let chosen = derived_for_kit("menu row chosen", move || {
         chosen.read_with(|chosen| *chosen)
     });
-    let values = derived_for_kit("menu row values", move || values.clone());
+    let values = derived_for_kit("menu row values", move || values.read_with(Clone::clone));
     let words = derived_for_kit("menu row words", move || {
         let chosen = chosen.get();
         values.with(|values| {
@@ -116,7 +117,7 @@ struct MenuRowMenu<K: 'static, A> {
     values: Derived<Vec<MenuRowValue<K>>>,
     menu_opened_by: Reactive<Option<MenuOpenedBy>>,
     button_drawn_rect: Reactive<Rect>,
-    choose: fn(K) -> A,
+    choose: fn(K) -> Option<A>,
 }
 
 impl<K, A> Clone for MenuRowMenu<K, A> {
@@ -153,7 +154,7 @@ fn menu_row_menu_view<K: MenuItemKey + 'static, A: 'static>(
         let chosen = chosen.get();
         MenuShown {
             content: MenuContent {
-                id: ControlId::new(name, MENU_PART),
+                id: ControlId::new(name, MENU_PART_NO_ITEM_HAS),
                 label: label.to_owned(),
                 items: values.with(|values| {
                     values
@@ -176,9 +177,11 @@ fn menu_row_menu_view<K: MenuItemKey + 'static, A: 'static>(
         },
     )
     .across(&SentMap::new(move |event| match event {
-        MenuRowMenuEvent::Chosen(key) => Sent::Action(choose(key)),
+        MenuRowMenuEvent::Chosen(key) => {
+            Sent::ToStore(Rc::new(move |_| choose(key).map(Sent::Action)))
+        }
         MenuRowMenuEvent::Closed => set_menu_opened_by(menu_opened_by, None),
     }))
 }
 
-const MENU_PART: u64 = 1;
+const MENU_PART_NO_ITEM_HAS: u64 = u64::MAX;

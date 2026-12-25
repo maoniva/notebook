@@ -1,5 +1,7 @@
-use notebook_model::SettingValue;
-use notebook_settings::{AppearanceMode, Font, NoteDateShown, SettingsHolder};
+use notebook_model::{DatePattern, SettingValue};
+use notebook_settings::{
+    AppearanceMode, Font, NoteDateShown, OFFERED_NOTE_DATE_PATTERNS, SettingsHolder,
+};
 
 use crate::support::{device, notebook, number, settings_of, synced, text};
 
@@ -151,6 +153,16 @@ fn a_date_pattern_that_does_not_read_reads_as_the_default_pattern() {
             format_read_from(pattern),
             "MMMM d, yyyy",
             "pattern {pattern:?}"
+        );
+    }
+}
+
+#[test]
+fn every_note_date_pattern_offered_reads() {
+    for pattern in OFFERED_NOTE_DATE_PATTERNS {
+        assert_eq!(
+            DatePattern::read(pattern).map(|read| read.text().to_owned()),
+            Ok(pattern.to_owned())
         );
     }
 }

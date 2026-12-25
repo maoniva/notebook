@@ -1736,22 +1736,24 @@ and `form-choice-is-one-tab-stop` check it, and `form-rows-at-a-finger-s-sizes` 
 As built (#755), `menu_row(name, label, chosen, values, choose)` in `menu_row.rs` is the view of a form's row for a
 choice of more than four values, such as the note date's Format: a button showing the words of the value chosen that
 opens the kit's menu of the values. Each `MenuRowValue` gives the key that answers it and its words; `choose` turns the
-key of the item chosen into the row's action.
+key of the item chosen into the row's action, or into none for an item that changes nothing, as the settings pane's
+"Custom" (#832). `values` is a property, so the words may change while the row shows; an open menu keeps the items it
+opened with.
 
 - **Its button** is a `bar_button` showing the chosen value's words, as a worded button is drawn, at the theme of a
   form row's sizes it shares with the choice (`host_theme_at_form_row_sizes` in `form.rs`), so `choice_height`,
   28 / 36, tall, in the host's theme.
 - **Its menu** is the kit's `menu`, an overlay of the button set up in the row's scope, labelled by the row's label,
   its check mark on the value chosen. It opens from where the button is drawn, below it or above it where there is no
-  room below, also in the body of a scroll view that has scrolled (#831). A mouse's press on the button opens it as
-  the press goes down, as the menu page's menu buttons do, where other buttons send on release. A finger's opens it
-  when it is let go over the button (`ViewPressParts::finger_release`), so a pan of a scrolling body that starts on
-  the row scrolls it and opens nothing. `MenuShown::opened_by` tells the menu which: only a press still down may be
-  let go on an item to choose it. The keys of `opens_menu`, Down, Up, Return and Space, open it while the button has
-  the focus, before Return and Space would press it. A key opens it with its first item highlighted, as any menu a key
-  opens does, not the chosen one; a row that should open on its chosen value would need the menu to start its
-  highlight on a given item. Choosing an item sends `choose` with its key, and the menu takes no focus, which stays on
-  the row. A press on the button while its menu is open, a press outside it and Tab close it and choose nothing.
+  room below, also in the body of a scroll view that has scrolled (#831). A mouse's press on the button opens it as the
+  press goes down, as the menu page's menu buttons do, where other buttons send on release. A finger's opens it when it
+  is let go over the button (`ViewPressParts::finger_release`), so a pan of a scrolling body that starts on the row
+  scrolls it and opens nothing. `MenuShown::opened_by` tells the menu which: only a press still down may be let go on
+  an item to choose it. The keys of `opens_menu`, Down, Up, Return and Space, open it while the button has the focus,
+  before Return and Space would press it. A key opens it with its first item highlighted, as any menu a key opens does,
+  not the chosen one; a row that should open on its chosen value would need the menu to start its highlight on a given
+  item. Choosing an item sends the action `choose` gives for its key, and the menu takes no focus, which stays on the
+  row. A press on the button while its menu is open, a press outside it and Tab close it and choose nothing.
 - **Its own state.** Whether the menu is open, and by what, is a value of the kit's in the row's scope, which the
   button's press and keys and the menu's closing set as an action to a store does (`Sent::ToStore`), so the row's user
   keeps only the value chosen. The builders `on_press_or_finger_release_sent` and `on_keys_sent`, which `on_keys`

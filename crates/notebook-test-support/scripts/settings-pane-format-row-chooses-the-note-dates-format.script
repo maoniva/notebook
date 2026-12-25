@@ -1,0 +1,32 @@
+# The settings pane's row Format shows only while a note date does, and reads as today's date in the format chosen. Its
+# menu holds the seven formats, each as today's date, the chosen one checked. Choosing one stores its pattern and writes
+# the note date in it, here "20 December 2025" above a note written that day.
+note written 2025-12-20
+  body "Milk"
+host linux desktop
+app area 1000 by 1000
+launched at 2026-12-24 21:00:00
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+expect no menu button "Format"
+
+click segment "Written" in group "Show"
+refresh
+expect menu button "Format" reads "December 24, 2026"
+expect library setting note_date_format cleared
+expect drawn note dates "December 20, 2025" at 228 405
+
+press menu button "Format"
+refresh
+expect menu "Format" holds menu item "December 24, 2026" on, menu item "Thursday, December 24, 2026", menu item "Thu, Dec 24, 2026", menu item "Dec 24, 2026", menu item "24 December 2026", menu item "12/24/26", menu item "2026-12-24"
+release on menu item "24 December 2026"
+wait 400 ms
+refresh
+expect no menu "Format"
+expect menu button "Format" reads "24 December 2026"
+expect library setting note_date_format "d MMMM yyyy"
+expect drawn note dates "20 December 2025" at 228 405
+

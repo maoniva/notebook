@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use drawing::DisplayList;
 use geometry::Point;
-use host_contract::PointerPhase;
+use host_contract::{HostTime, PointerPhase};
 use notebook_drawing::{
     ViewportPicture, draw_note_dates, drawn_note_date_lies_at, lay_out_note_date,
 };
@@ -48,6 +48,10 @@ impl NotebookShell {
             NoteDateShown::Modified => zone.day_of(summary.modified),
         };
         Some(settings.note_date_format.words(day))
+    }
+
+    pub(crate) fn today_at(&self, time: HostTime) -> i32 {
+        self.sidebars.time_zone.day_of(self.wall_time(time))
     }
 
     pub(super) fn draw_note_dates(&self, picture: ViewportPicture, display_list: &mut DisplayList) {

@@ -1,0 +1,19 @@
+# In the settings pane's body scrolled by the wheel, the Format menu opens from where its row is drawn.
+note
+  body "Milk"
+host linux desktop
+app area 1000 by 500
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+expect menu button "Format" at 828 488, 144 by 0
+scroll 100 lines down at 840 300
+refresh
+expect menu button "Format" at 828 348, 144 by 28
+press menu button "Format"
+refresh
+expect menu "Format" in menu button "Format" at 758 152, 234 by 192

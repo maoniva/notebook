@@ -112,7 +112,7 @@ A notebook may hold a value of every setting but `appearance_mode`.
   platform, so it comes from the host, as it does today.
 - **`note_date_format` is one pattern**, however it was chosen: a format of the menu is stored as its pattern, such as
   `EEEE, MMMM d, yyyy`, so a device that does not offer it shows it as a custom one. The pane shows the menu's entry
-  whose pattern is equal, and Custom otherwise (#707). The menu's patterns, in the spec's order: `MMMM d, yyyy`,
+  whose pattern is equal, and Custom otherwise (#832). The menu's patterns, in the spec's order: `MMMM d, yyyy`,
   `EEEE, MMMM d, yyyy`, `EEE, MMM d, yyyy`, `MMM d, yyyy`, `d MMMM yyyy`, `M/d/yy` and `yyyy-MM-dd`. The last needs
   `MM` and `dd`, a month and a day of two figures, so the codes read are the spec's eight and those two, and the key
   to the codes lists all ten.
@@ -590,16 +590,21 @@ The stepper, the switch and the swatch of the November note are not built; the p
   Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. #201 adds Weight, Line height
   and Note width to Text, and the group Paragraphs and lists, with Paragraph spacing, First line indent and List item
   spacing. #202 adds Font to Text, above Weight. #704 adds the group Between notes, with Note spacing, Divider opacity
-  and Divider width. #706 adds the group Note date, with Show, Opacity, Size and Space below. Phase 4.3's provider keys
-  and prompts become further pages of this panel; until then it shows Appearance alone, with no way to change page.
+  and Divider width. #706 adds the group Note date, with Show, Opacity, Size and Space below, and #832 its row Format.
+  Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows Appearance alone, with
+  no way to change page.
 - **Which row is which control.** Mode and Show are choices. Font is a choice of Inter, System and EB Garamond on every
   host, as the spec reads: where the host names no font of its own, System is offered and drawn as Inter ("The
   platform's font"). Until #709 the row offers Inter and EB Garamond, and a library whose font is System shows neither
   chosen. #709 must fit a third segment: "EB Garamond" makes every segment 97 pixels wide under a mouse, so three do
   not fit beside the label in the panel's 320, and the row would wrap them below it. Weight is a choice, shown while
-  the chosen font has all three weights. Format is a menu row, whose Custom shows a text field, a live example and a
-  key to the codes (#707). Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown
-  where the primary pointer is a finger. Opacity, Size, Format and Space below show only while Show is not None.
+  the chosen font has all three weights. Format is a menu row (#832) of the seven formats, each written as today's date
+  in the person's time zone, which the app hands the pane and which follows a change of the zone and, with the next
+  event or frame, of the day. An open menu keeps the items and the check mark it opened with until it closes. For a
+  stored pattern none of the seven has, the row reads "Custom", which is then the menu's last item, checked, and
+  choosing it changes nothing. #707 offers Custom always, with a text field, a live example and a key to the codes.
+  Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown where the primary pointer is
+  a finger. Opacity, Size, Format and Space below show only while Show is not None.
 - **A slider's words.** The text size and the note width in pixels, such as "13" and "544"; the line height as a
   factor, such as "1.53"; the spacings in lines, such as "0.3"; the first line indent in widths of 0, such as "1.5";
   the note spacing as a percentage; the opacities from 0 to 1, such as "0.6"; the divider width and the date's size as
@@ -639,7 +644,9 @@ the interface for them, when it comes, adds its actions and nothing beneath them
 - **Keys while it shows.** The kit's panel keeps every key, so `NotebookApp` turns a key for an action that applies
   over the pane, its own key and the text size keys, into the choice of the menu bar's item of that name, as the Mac
   sends it (`NamedAction::applies_over_the_settings_pane`). While a dialog asks, the pane's own among them, the pane's
-  key and menu item do nothing.
+  key and menu item do nothing. While the menu of a row is open, such as Format's, they close the menu and the pane
+  together, whichever way the menu was opened, and the focus goes back to the notebook view, as when the pane closes
+  alone (#832).
 - **Its scroller** on a host that owns its scrollers lies wholly inside the notebook's and clear of the note list's
   under a mouse, and with a finger wholly inside the pane of the strip that fills the screen, as the scripts
   `settings-pane-scroller-lies-clear-of-the-sidebars-on-macos` and
@@ -970,6 +977,7 @@ Each is added by the ticket that leaves it out.
 | #709 | The system's font | "The platform's font", `system_font_files` |
 | #705 | Dates in the person's time zone | "Dates", `time_zone` |
 | #706 | The note date | "The note date" |
+| #832 | The row Format | "The settings pane", the seven formats, and the pane's key while a menu is open |
 | #707 | How the note date reads | `note_date_format`, "Dates" for a custom pattern |
 | #708 | Selecting and copying the note date | "The note date in a selection" |
 | #710 | The appearance preview | "The settings pane", the appearance preview |

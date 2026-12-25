@@ -113,7 +113,7 @@ fn size_choice(size_chosen: Reactive<usize>) -> View<ControlsAction> {
 const COLOUR_WORDS: [&str; 6] = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple"];
 
 fn colour_menu_row(colour_chosen: Reactive<usize>) -> View<ControlsAction> {
-    let values = COLOUR_WORDS
+    let values: Vec<_> = COLOUR_WORDS
         .iter()
         .enumerate()
         .map(|(key, words)| MenuRowValue {
@@ -128,7 +128,7 @@ fn colour_menu_row(colour_chosen: Reactive<usize>) -> View<ControlsAction> {
             "Colour",
             colour_chosen,
             values,
-            ControlsAction::ColourChosen,
+            |colour| Some(ControlsAction::ColourChosen(colour)),
         ),
     )
 }
