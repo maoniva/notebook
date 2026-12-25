@@ -23,4 +23,4 @@ splitting-a-block | 3140659 | the menu bar this first step to undo makes and sen
 switching-notebooks | 13268964 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 typing-a-key | 3345109 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 typing-a-key-in-a-long-note | 2262906 | the note list keeps the rows one viewport past each end of what shows set up, and each frame that lays it out places them too (#875), counted on the Linux machine on 25 December 2026
-typing-in-an-overlay-of-views | 352927 | the overlay's scroll view works out the stretch of its content it draws past what shows (#875), counted on the Linux machine on 25 December 2026
+typing-in-an-overlay-of-views | 352927 | the overlay's scroll view works out the extent of its content it draws past what shows (#875), counted on the Linux machine on 25 December 2026

@@ -8,7 +8,7 @@ use crate::animation::DragAxis;
 
 mod app_scrolling;
 pub mod axis;
-pub mod drawn_stretch;
+pub mod drawn_extent;
 pub mod momentum;
 
 use axis::AlongAxis;

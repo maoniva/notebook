@@ -1049,17 +1049,18 @@ to give it back.
 - **What shows.** A view draws only while its rectangle meets the drawn area, or, for a view of no width or height,
   while its corner lies in it; its children are still visited, since they may lie outside it. The drawn area is the
   part of the app area that shows there, widened to the whole of each pane around the view that shows in it and to the
-  drawn stretch of each scroll view around it.
-- **A scroll view and a list draw past what shows** (#875). The drawn stretch of a scroll view, `DrawnStretch`, is what
+  drawn extent of each scroll view around it.
+- **A scroll view and a list draw past what shows** (#875). The drawn extent of a scroll view, `DrawnExtent`, is what
   its viewport shows and one viewport's length past each end of it along the axis it scrolls. It is kept, in the
-  content's own coordinates, until the viewport comes within half its length of an end of the stretch that is not past
+  content's own coordinates, until the viewport comes within half its length of an end of the extent that is not past
   the content's own end, and is then laid around the viewport again. So most scrolls only move the content's group: no
-  view's drawing runs and no row is set up. The content's layer covers the part of the content inside the stretch, as
+  view's drawing runs and no row is set up. The content's layer covers the part of the content inside the extent, as
   wide as the scroll view, its empty places too. Its views draw, and a list's rows are set up, 54.5 px further out: the
-  deepest reach of the theme's row shadow, so that a view that comes or goes past the covered rectangle's edge changes no
+  deepest reach of a row's shadow in either of the theme's sizes, so that a view that comes or goes past the covered rectangle's edge changes no
   pixel inside it, and half a pixel so that no view's edge lies on the area's. An item that reaches further out of its
-  view would leave a stale band, which the script runner's content number check finds. The rows past the viewport are not
-  described, pressed or asked whether they are still. With scrolled content off (`LayersOff`) only what shows draws.
+  view would leave a stale band (`docs/not-yet.md`), which the script runner's content number check finds. The rows past
+  the viewport are not described, pressed or asked whether they are still: an animation in one asks for no frame until
+  the row is scrolled into sight, where it goes on from the frame's time and its band is drawn again. With scrolled content off (`LayersOff`) only what shows draws.
 - **A pane that shows draws whole** (#860). While any of a layer of the kind `Pane` meets the drawn area around it, the
   drawn area inside it is the smallest rectangle that holds both, and a list in it places the rows that meet that, so a
   pane that slides into sight is drawn once, as its first pixels show, and no more as the rest of it does. Its views are
@@ -1079,7 +1080,12 @@ to give it back.
   shows it. A layer declared only while a value is true starts each time with a number above those it had. A row that
   scrolls into sight past the edge of what its layer covered raises none: there the covered rectangle grows or moves. A
   list's row adds no stamp to its layer until something in it changes after it was first drawn, since the values of a
-  row just set up are newer than the layer's though nothing drawn before changed; a row that comes or goes inside what
+  row just set up are newer than the layer's though nothing drawn before changed. But a renderer may still keep the band
+  that showed the row's place before, so the list remembers what each row that left last drew, by its place among the
+  rows, and a row set up again in a place that drew something else raises the number: the row changed while it was away,
+  or another took its place. The list remembers 200 rows, letting go of the farthest first, and a row back in a place it
+  no longer remembers raises the number too. A row draws all its views while any part of it lies in the drawn area, so
+  that one that left in part does not seem to have changed. A row that comes or goes inside what
   the layer covers in both frames raises the number as any view does, and the number never falls as a row leaves
   (#875). Any change
   of the keys of views held by key raises the number too, whether or not the view that came or went draws, or lies

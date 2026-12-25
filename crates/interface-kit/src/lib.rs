@@ -97,6 +97,7 @@ pub use form::{
 };
 pub use header_button::{HeaderButtonDrawing, HeaderButtonLook, ShownHeaderButton};
 pub use keyboard_focus::{FocusCause, opens_menu, presses_button};
+pub use kit_scroller::drawn_extent::DrawnExtent;
 pub use kit_scroller::{
     FINGER_DRAG_DISTANCE, KitScroller, KitScrollerPlace, KitScrollerResponse, is_host_scroller_move,
 };

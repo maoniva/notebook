@@ -1,7 +1,7 @@
 use geometry::Rect;
 use reactive_values::revision;
 
-use crate::view_tree::layer::{LayerContent, LayerTotals};
+use crate::view_tree::layer::LayerContent;
 use crate::view_tree::node::layering::NodeLayering;
 
 pub(super) struct LastDrawnLayer {
@@ -30,21 +30,6 @@ impl NodeLayering {
         last.covered = own.totals.covered;
         last.content_number_unchanged = last.content_number == own.totals.newest_stamp;
         last.content_number = own.totals.newest_stamp;
-    }
-
-    /// What a list's row that adds up to `totals` adds to its layer: no stamp until something in it changed after it was
-    /// first drawn. A row is set up as it comes into the drawn area, so its stamps are newer than the layer's others
-    /// though nothing drawn before changed.
-    pub fn totals_of_row(&mut self, totals: LayerTotals) -> LayerTotals {
-        let first = *(self.newest_stamp_first_drawn).get_or_insert(totals.newest_stamp);
-        LayerTotals {
-            newest_stamp: if totals.newest_stamp > first {
-                totals.newest_stamp
-            } else {
-                0
-            },
-            ..totals
-        }
     }
 
     pub(super) fn last_covered(&self) -> Option<Rect> {

@@ -42,7 +42,6 @@ pub struct NodeLayering {
     last_drawn: Option<Box<LastDrawnLayer>>,
     checked: Option<CheckedItems>,
     covered_while_it_draws: Option<Rect>,
-    newest_stamp_first_drawn: Option<u64>,
 }
 
 #[derive(Clone, Copy)]
@@ -72,7 +71,6 @@ impl NodeLayering {
             last_drawn: None,
             checked: None,
             covered_while_it_draws: None,
-            newest_stamp_first_drawn: None,
         }
     }
 
@@ -181,12 +179,15 @@ impl<A: Clone + 'static> Node<A> {
         parent_in_layer: Point,
         content: &mut LayerContent,
     ) -> Group {
-        if self.row_key.is_none() {
+        if self.row_in_layer.is_none() {
             return self.group_kept_or_drawn(frame, parent_in_layer, content);
         }
         let totals_around = std::mem::take(&mut content.totals);
-        let group = self.group_kept_or_drawn(frame, parent_in_layer, content);
-        content.totals = self.layering.totals_of_row(content.totals);
+        let frame = self.frame_with_whole_row(frame);
+        let group = self.group_kept_or_drawn(&frame, parent_in_layer, content);
+        if let Some(row) = &mut self.row_in_layer {
+            content.totals = row.totals_in_layer(&group, content.totals);
+        }
         content.take_in_totals(totals_around);
         group
     }
@@ -405,7 +406,7 @@ impl<A: Clone + 'static> Node<A> {
             content.came_or_went.push(own_rect);
         }
         if let Some(rows) = &self.rows {
-            (content.came_or_went).extend(rows.take_gone_since_drawn());
+            (content.came_or_went).extend(rows.left.take_covered_since_drawn());
         }
         self.push_children_groups(frame, content, &mut items);
         Group::new(items)
@@ -432,8 +433,8 @@ impl<A: Clone + 'static> Node<A> {
             return;
         }
         let mut clipped = frame.inside_clip(self.rect);
-        if let Some(stretch) = (self.scroller.as_ref()).and_then(NodeScroller::drawn_stretch) {
-            clipped.drawn_area = stretch.drawn;
+        if let Some(extent) = (self.scroller.as_ref()).and_then(NodeScroller::drawn_extent) {
+            clipped.drawn_area = extent.drawn;
         }
         let mut clipped_items = DisplayList::new();
         clipped_items.make_room_for(self.children.len());

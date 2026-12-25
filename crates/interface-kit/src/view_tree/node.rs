@@ -43,6 +43,7 @@ mod pressing;
 mod reach;
 mod row_gestures;
 mod rows;
+mod rows_that_left;
 mod scroller_pull;
 mod scrolling_to_focus;
 pub use scroller_pull::ScrollerPull;
@@ -64,6 +65,7 @@ pub use overlays::OverlayWithFocus;
 use reach::NodeReach;
 pub use rows::NodeList;
 use rows::NodeRows;
+use rows_that_left::RowInLayer;
 use views_held::ViewsHeld;
 
 pub type Layouts = TaffyTree<Size>;
@@ -114,6 +116,7 @@ pub struct Node<A> {
     rows: Option<NodeRows<A>>,
     keyed: Option<KeyedParts<A>>,
     row_key: Option<u64>,
+    row_in_layer: Option<Box<RowInLayer>>,
     part: u64,
     hover_shown: Option<Reactive<bool>>,
     root_size: Option<Size>,
@@ -304,6 +307,7 @@ impl<A: Clone + 'static> Node<A> {
             rows,
             keyed: view.keyed,
             row_key: None,
+            row_in_layer: None,
             part: 0,
             hover_shown: values.hover_shown,
             root_size: None,

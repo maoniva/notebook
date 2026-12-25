@@ -62,6 +62,12 @@ struct BranchDrawing {
     totals: LayerTotals,
 }
 
+/// What a branch of the view tree last drew, and what that covered in its layer.
+pub struct LastDrawnBranch<'branch> {
+    pub group: &'branch Group,
+    pub covered: Option<Rect>,
+}
+
 /// What the view at the head of a branch of the tree keeps of it, so that the frame's walks leave the branch out
 /// while nothing it is laid out or drawn from changes.
 pub struct KeptBranch {
@@ -198,10 +204,12 @@ impl<A: Clone + 'static> Node<A> {
         group
     }
 
-    pub(super) fn branch_last_covered(&self) -> Option<Rect> {
-        (self.kept_branch.as_ref())
-            .and_then(|branch| branch.drawing.as_ref())
-            .and_then(|drawing| drawing.totals.covered)
+    pub(super) fn branch_last_drawn(&self) -> Option<LastDrawnBranch<'_>> {
+        let drawing = self.kept_branch.as_ref()?.drawing.as_ref()?;
+        Some(LastDrawnBranch {
+            group: &drawing.group,
+            covered: drawing.totals.covered,
+        })
     }
 
     pub(super) fn branch_reads_unchanged_after(&self, stamp: u64) -> bool {

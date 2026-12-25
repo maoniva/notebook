@@ -30,7 +30,7 @@ scroll 24 pixels down at 100 100
 refresh
 expect no kept image drawn again
 expect kept images drawn ahead "scrolled content" piece 0 band 2
-expect drawn again first line, second line, row remove, rows row 13, row lines, first line, second line, row remove, rows row 14, row lines, first line, second line, row remove, rows row 15, row lines
+expect drawn again rows row 13, row lines, first line, second line, row remove, rows row 14, row lines, first line, second line, row remove, rows row 15, row lines, first line, second line, row pin, row remove
 scroll 76 pixels down at 100 100
 refresh
 expect no kept image drawn again

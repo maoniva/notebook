@@ -3,7 +3,24 @@ use text_layout::{FontFamily, ParagraphStyle};
 
 use super::ControlSizes;
 
+const BLUR_DEVIATIONS_TO_CLEAR: u16 = 3;
+
 impl ControlSizes {
+    /// How far a row's shadow reaches below the row, whichever of the sizes it is drawn at.
+    pub(crate) const DEEPEST_REACH_OF_A_ROW_SHADOW: u16 = {
+        let with_a_mouse = Self::MOUSE.reach_of_a_row_shadow();
+        let with_a_finger = Self::FINGER.reach_of_a_row_shadow();
+        if with_a_mouse > with_a_finger {
+            with_a_mouse
+        } else {
+            with_a_finger
+        }
+    };
+
+    const fn reach_of_a_row_shadow(&self) -> u16 {
+        self.row_shadow_drop + BLUR_DEVIATIONS_TO_CLEAR * self.row_shadow_blur_deviation
+    }
+
     /// The sizes for a mouse or a pen.
     pub const MOUSE: Self = Self {
         control_size: 26,

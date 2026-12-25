@@ -95,6 +95,10 @@ These are words for how the code is built. They are defined here and kept out of
   drawing.
 - **Stretch** of a display list: what the list draws between two of its platform view slots, or before the first or
   after the last, with the groups and clips around it; a list with no slot is one stretch.
+- **Viewport** of a scroll view or a list: the part of its content that shows. The glossary's viewport is the notebook
+  view's.
+- **Drawn extent** of a scroll view or a list: the part of its content that is drawn, from one viewport's length before
+  its viewport to one after it, along the axis it scrolls (`docs/design/components.md`, "What shows").
 - **Style**: how a view asks to be laid out, in the kit's own type.
 - **Shell**: `NotebookShell` in `notebook-app`, what is left of the app from before the kit's app: the state and the
   code the notebook view's leaf and the app's views share, behind one shared cell. It shrinks as the views

@@ -9,7 +9,7 @@ use host_contract::{
 use reactive_values::{Derived, GatheredReads, Reactive, Readable};
 
 use crate::kit_scroller::axis::AlongAxis;
-use crate::kit_scroller::drawn_stretch::DrawnStretch;
+use crate::kit_scroller::drawn_extent::DrawnExtent;
 use crate::kit_scroller::{KitScroller, KitScrollerPlace, ScrolledRange};
 use crate::theme::ControlSizes;
 use crate::view_tree::node::Node;
@@ -17,25 +17,22 @@ use crate::view_tree::node::NodeOverlay;
 use crate::view_tree::node::scroller_pull::{ScrollerPlaceAndMotion, ScrollerPull};
 use crate::view_tree::scrolled::ScrollerParts;
 
-const DEEPEST_REACH_OF_A_SHADOW: f64 = ControlSizes::MOUSE.row_shadow_drop as f64
-    + 3.0 * ControlSizes::MOUSE.row_shadow_blur_deviation as f64;
-
 const CLEAR_OF_VIEWS_AT_WHOLE_PIXELS: f64 = 0.5;
 
-/// The stretch of a scroll view's content that is drawn, as last laid out. `covered` is the part of the content inside
+/// The extent of a scroll view's content that is drawn, as last laid out. `covered` is the part of the content inside
 /// it, as wide as the scroll view and in the coordinates of the content's layer, which the layer covers. `drawn` is the
-/// part of the app area whose views draw and whose rows a list mounts, which reaches far enough past the stretch that
+/// part of the app area whose views draw and whose rows a list mounts, which reaches far enough past the extent that
 /// the shadow of a view outside it that falls inside it is drawn too.
 #[derive(Clone, Copy)]
-pub struct ScrolledStretch {
-    stretch: DrawnStretch,
+pub struct ScrolledExtent {
+    extent: DrawnExtent,
     pub covered: Rect,
     pub drawn: Rect,
 }
 
 /// What a scroll view's node keeps: the kit scroller that follows the host's scroller or makes its own momentum, and
 /// the offset its content layer is moved by, which it writes whenever the kit scroller moves, what the host's moves of
-/// its scroller make of a pull it hands on, and the stretch of its content that is drawn.
+/// its scroller make of a pull it hands on, and the extent of its content that is drawn.
 pub struct NodeScroller {
     kit_scroller: RefCell<KitScroller>,
     offset: Reactive<f64>,
@@ -48,11 +45,11 @@ pub struct NodeScroller {
     pull: Cell<ScrollerPull>,
     in_sight: Cell<Rect>,
     content_length: Cell<f64>,
-    drawn_stretch: Cell<Option<ScrolledStretch>>,
+    drawn_extent: Cell<Option<ScrolledExtent>>,
 }
 
-fn ends_from(origin: f64, axis: ScrollAxis, rect: Rect) -> Range<f64> {
-    let start = f64::from(axis.of_point(rect.origin)) - origin;
+fn ends_in_content(content_start: f64, axis: ScrollAxis, rect: Rect) -> Range<f64> {
+    let start = f64::from(axis.of_point(rect.origin)) - content_start;
     start..start + f64::from(axis.of_size(rect.size))
 }
 
@@ -75,7 +72,7 @@ impl NodeScroller {
             pull: Cell::new(ScrollerPull::Scrolls),
             in_sight: Cell::new(Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0))),
             content_length: Cell::new(0.0),
-            drawn_stretch: Cell::new(None),
+            drawn_extent: Cell::new(None),
         }
     }
 
@@ -131,43 +128,44 @@ impl NodeScroller {
         self.in_sight.get()
     }
 
-    /// The stretch of its content that was drawn when it was last laid out, or none where only what shows draws.
-    pub const fn drawn_stretch(&self) -> Option<ScrolledStretch> {
-        self.drawn_stretch.get()
+    /// The extent of its content that was drawn when it was last laid out, or none where only what shows draws.
+    pub const fn drawn_extent(&self) -> Option<ScrolledExtent> {
+        self.drawn_extent.get()
     }
 
     /// Draws nothing of its content past what shows.
     pub fn draw_only_what_shows(&self) {
-        self.drawn_stretch.set(None);
+        self.drawn_extent.set(None);
     }
 
-    /// Draws the stretch of its content around `viewport`, the part of the app area that shows it, where the content
+    /// Draws the extent of its content around `viewport`, the part of the app area that shows it, where the content
     /// starts at `content_start` while it is not scrolled.
-    pub fn draw_stretch_around(&self, viewport: Rect, content_start: Point) -> ScrolledStretch {
+    pub fn draw_extent_around(&self, viewport: Rect, content_start: Point) -> ScrolledExtent {
         let across = self.axis.across();
-        let origin = f64::from(self.axis.of_point(content_start)) - self.offset();
-        let last = self.drawn_stretch.get().map(|last| last.stretch);
+        let start_along = f64::from(self.axis.of_point(content_start)) - self.offset();
+        let start_across = f64::from(across.of_point(content_start));
         let content_length = self.content_length.get();
-        let stretch = DrawnStretch::after(
-            last,
-            &ends_from(origin, self.axis, viewport),
+        let extent = DrawnExtent::after(
+            self.drawn_extent.get().map(|last| last.extent),
+            &ends_in_content(start_along, self.axis, viewport),
             content_length,
         );
-        let ends = stretch.ends();
-        let shown_across = ends_from(f64::from(across.of_point(content_start)), across, viewport);
+        let Range { start, end } = extent.ends();
+        let shown_across = ends_in_content(start_across, across, viewport);
         let covered = (self.axis)
-            .endless_across(ends.start.max(0.0)..ends.end.min(content_length).ceil())
+            .endless_across(start.max(0.0)..end.min(content_length).ceil())
             .overlap(across.endless_across(shown_across.start.floor()..shown_across.end.ceil()));
-        let past = DEEPEST_REACH_OF_A_SHADOW + CLEAR_OF_VIEWS_AT_WHOLE_PIXELS;
-        let in_the_app_area = origin + ends.start - past..origin + ends.end + past;
-        let drawn = ScrolledStretch {
-            stretch,
+        let margin =
+            f64::from(ControlSizes::DEEPEST_REACH_OF_A_ROW_SHADOW) + CLEAR_OF_VIEWS_AT_WHOLE_PIXELS;
+        let drawn_along = start_along + start - margin..start_along + end + margin;
+        let scrolled_extent = ScrolledExtent {
+            extent,
             covered: covered.unwrap_or_default(),
             drawn: (self.axis.endless_along(viewport))
-                .part_inside(self.axis.endless_across(in_the_app_area)),
+                .part_inside(self.axis.endless_across(drawn_along)),
         };
-        self.drawn_stretch.set(Some(drawn));
-        drawn
+        self.drawn_extent.set(Some(scrolled_extent));
+        scrolled_extent
     }
 
     pub fn scrolled_range(&self) -> ScrolledRange {

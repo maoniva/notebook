@@ -12,14 +12,14 @@ use crate::view_tree::layer::{MovingGroupNumbers, drawn_area_inside_pane};
 
 use crate::view_tree::layer::LayersOff;
 use crate::view_tree::layer::child_path;
-use crate::view_tree::node::scrolling::ScrolledStretch;
+use crate::view_tree::node::scrolling::ScrolledExtent;
 use crate::view_tree::node::{Layouts, Mounting, Node};
 
 /// Where a view's parent lies, which its own place is read from: its corner in the app area, the place its children
 /// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
 /// the area whose views draw and whose rows a list mounts, which is the part that shows widened to the whole of each
-/// pane around that shows in it and to the drawn stretch of each scroll view around, the same area without those
-/// stretches, whose rows alone a list describes and takes input for, the part of the app area that stays in sight wherever the scroll views around are
+/// pane around that shows in it and to the drawn extent of each scroll view around, the same area without those
+/// extents, whose rows alone a list describes and takes input for, the part of the app area that stays in sight wherever the scroll views around are
 /// scrolled to, as if each had no end along its axis, and wherever a motion or a drag has the views around, as if each
 /// lay where it comes to rest, the device pixels' scale, the host's state, once the host has started the app, whether a
 /// view around it is out of the person's reach, and the kinds of layer that are off.
@@ -30,7 +30,7 @@ pub struct ParentPlace {
     pub layer_drawn: Point,
     pub shown: Rect,
     pub drawn: Rect,
-    pub drawn_without_stretches: Rect,
+    pub drawn_without_extents: Rect,
     pub in_sight: Rect,
     pub scale: f32,
     pub host_state: HostStateSeen,
@@ -243,7 +243,7 @@ impl<A: Clone + 'static> Node<A> {
             },
             shown: self.clipped_to_own_rect(parent.shown),
             drawn,
-            drawn_without_stretches: self.drawn_area_inside(parent.drawn_without_stretches),
+            drawn_without_extents: self.drawn_area_inside(parent.drawn_without_extents),
             in_sight: (self.scroller.as_ref())
                 .map_or(in_sight, |scroller| scroller.axis().endless_along(in_sight)),
             scale: parent.scale,
@@ -271,30 +271,30 @@ impl<A: Clone + 'static> Node<A> {
 
     fn lay_out_drawn_area(&mut self, layouts: &Layouts, parent: &ParentPlace) -> Rect {
         let viewport = self.drawn_area_inside(parent.drawn);
-        self.lay_out_drawn_stretch(layouts, viewport, parent.layers_off)
-            .map_or(viewport, |stretch| stretch.drawn)
+        self.lay_out_drawn_extent(layouts, viewport, parent.layers_off)
+            .map_or(viewport, |extent| extent.drawn)
     }
 
-    fn lay_out_drawn_stretch(
+    fn lay_out_drawn_extent(
         &mut self,
         layouts: &Layouts,
         viewport: Rect,
         layers_off: LayersOff,
-    ) -> Option<ScrolledStretch> {
+    ) -> Option<ScrolledExtent> {
         let scroller = self.scroller.as_ref()?;
         let content = self.children.first_mut()?;
-        let stretch = if content.layering.may_declare_layer(layers_off) && has_area(viewport) {
+        let extent = if content.layering.may_declare_layer(layers_off) && has_area(viewport) {
             let laid_out = layouts
                 .layout(content.layout_id?)
                 .expect("a mounted view's layout node is in the layout tree");
             let content_start = Point::new(laid_out.location.x, laid_out.location.y);
-            Some(scroller.draw_stretch_around(viewport, sum(self.rect.origin, content_start)))
+            Some(scroller.draw_extent_around(viewport, sum(self.rect.origin, content_start)))
         } else {
             scroller.draw_only_what_shows();
             None
         };
-        (content.layering).cover_while_it_draws(stretch.map(|stretch| stretch.covered));
-        stretch
+        (content.layering).cover_while_it_draws(extent.map(|extent| extent.covered));
+        extent
     }
 
     fn write_drawn_rect(&self) {
