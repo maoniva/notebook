@@ -1221,16 +1221,24 @@ What moves a count between runs, as each trap was looked for:
   counts still held the runner's checks: the two scripts of the most frames and sidebars spread most. One at a time on
   a quiet machine `typing-a-key` spread 0.004% over eight runs and `scrolling-the-notebook-view` 0.004% over five;
   twelve at once, 0.03% and 0.24%. Valgrind's `--fair-sched=yes` left the spread as it was.
-- **Lists that grow.** The notebook view's list of drawn items takes no room ahead, so it grows several times in each
-  frame, and each time the allocator either makes it longer where it is or copies it, by what lies behind it, which
-  the threads' frees move as above. On 25 December 2026, 24 runs of `closing-the-info-sidebar` at once on the Linux
-  machine fell on counts about 48,000 instructions apart, 0.8% from the least to the most, nearly all of it `memcpy`
-  inside `realloc`. Seven runs of every script there spread `opening-the-info-sidebar` by 1.4% and the interactions
-  but these two by at most 0.17%. The job counted `closing-the-info-sidebar` from 12,017,456 to 12,459,491 in three
-  runs of the same code, 3.7%, most likely for the same reason. The baselines of both were therefore the highest counts
-  seen and not the middle ones, so a growth of up to about 5% could pass unseen until they came down. The list
-  takes its room at once since #877, and #878 set both lower, to the highest counts of ten runs there, five of which
-  spread by at most 0.22%; #884 is to see runs of the job count as steadily.
+- **Lists that grow.** A list of drawn items that takes no room ahead grows several times as it fills, and each time the
+  allocator either makes it longer where it is or copies it, by what lies behind it, which the threads' frees move as
+  above. The notebook view's list was one until #877. On 25 December 2026, 24 runs of `closing-the-info-sidebar` at
+  once on the Linux machine fell on counts about 48,000 instructions apart, 0.8% from the least to the most, nearly all
+  of it `memcpy` inside `realloc`, and the job counted the same code from 12,017,456 to 12,459,491, 3.7%. The baselines
+  of it and of `opening-the-info-sidebar` were therefore the highest counts seen until the list took its room at once
+  (#877) and each block kept its drawing (#878). Counted again that day at bc251559 (#884), seven runs each:
+
+  | Interaction | The job | Spread of the job | The Linux machine | Spread there |
+  |---|---|---|---|---|
+  | `closing-the-info-sidebar` | 10,128,138 to 10,136,872 | 0.09% | 10,128,295 to 10,138,001 | 0.10% |
+  | `opening-the-info-sidebar` | 12,169,274 to 12,194,202 | 0.20% | 12,164,065 to 12,192,391 | 0.23% |
+
+  No list of drawn items grows in a counted step of these two any more: a note date, a note separator and the caret
+  each draw into a list that never outgrows its first room. Lists still grow where a paragraph is drawn for the first
+  time (`crates/text-layout/src/paragraph.rs`), where the Appearance preview draws a whole viewport (`draw_viewport`),
+  and in a few of the interface kit's views, at most 64 times in an interaction. They are left as they are, since no
+  interaction spread by more than 0.23% in the seven runs on the Linux machine.
 - **The wall clock.** The test host's time is the script's and the app reads no clock of its own. The storage thread
   checkpoints its write-ahead log after 50 ms idle by the wall clock, which can fall in a counted step under
   Valgrind's slowdown; in sixteen runs of `scrolling-the-notebook-view` at once, `checkpoint_past` ran in no counted
@@ -1241,14 +1249,15 @@ What moves a count between runs, as each trap was looked for:
   processor and the fonts each has: so the baselines come from the runner alone.
 
 The gate allows 1% of growth (`xtask/src/instruction_counts/rule.rs`). With each baseline the middle of its runs, no
-run measured fell more than 0.19% from its baseline (`scrolling-the-notebook-view`), so unchanged code passes;
-`closing-the-info-sidebar` and `opening-the-info-sidebar` are held to their highest counts since ("Lists that grow"
-above). A count may shrink by any amount: on 10 December 2026 a shrink past 1% failed too, and the small savings of
+run measured fell more than 0.19% from its baseline (`scrolling-the-notebook-view`), so unchanged code passes.
+A count may shrink by any amount: on 10 December 2026 a shrink past 1% failed too, and the small savings of
 several merges, together past it, failed pushes of the phase branch that had grown nothing. A pull request that
 shrinks a count by much lowers its baseline, or a later growth can take the room back unseen. To set a baseline again,
 put the job's line of each count that moved from its log into a file, from the interaction's name on, and run `cargo
 xtask instruction-counts --measured <file> --write "<why>"`; a change that adds a script adds its baseline the same
-way.
+way. When a job ran more than once, take each run's log with `gh api --allow-escape-sequences
+repos/maoniva/notebook/actions/jobs/<job>/logs`: `gh run view --job <job> --log` prints the latest run's log for every
+one of them.
 
 ## A first use on Linux
 
