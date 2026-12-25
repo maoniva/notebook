@@ -19,7 +19,7 @@ tasks:
     testThreads: share
   lint: sh -c "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings"
   scripts-with-layers-off:
-    cmd: env NOTEBOOK_EVERY_LAYER_OFF=1 cargo nextest run --locked -p notebook-test-support scripts::
+    cmd: "env NOTEBOOK_EVERY_LAYER_OFF=1 cargo nextest run --locked -p notebook-test-support scripts::"
     testThreads: share
   generated-runs: cargo run --locked --release -p notebook-test-support --bin run-generated-runs --
   large-library: cargo run --locked --release -p notebook-test-support --bin generate-library -- large
