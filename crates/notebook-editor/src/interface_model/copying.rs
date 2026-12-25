@@ -9,6 +9,12 @@ use super::applying::Applying;
 use super::{Ask, InterfaceModel, LoadedNotebook};
 use crate::actions::NamedAction;
 
+struct Copied {
+    fragment: Fragment,
+    plain_text: String,
+    text_without_note_dates: Option<String>,
+}
+
 impl InterfaceModel {
     pub(super) fn copy(
         &self,
@@ -20,27 +26,27 @@ impl InterfaceModel {
         };
         let note_dates = note_dates_copied(selection, applying);
         let lifted = match note_dates.as_slice() {
-            [alone] if selection.holds_a_note_date_alone() => Ok((
-                CopiedNoteDate::fragment_of_a_note_date_alone(),
-                alone.words.clone(),
-                Some(String::new()),
-            )),
+            [alone] if selection.holds_a_note_date_alone() => Ok(Copied {
+                fragment: CopiedNoteDate::fragment_of_a_note_date_alone(),
+                plain_text: alone.words.clone(),
+                text_without_note_dates: Some(String::new()),
+            }),
             _ => lift_with_text_without_note_dates(selection, &note_dates, applying),
         };
-        let Ok((fragment, plain_text, text_without_note_dates)) = lifted else {
+        let Ok(copied) = lifted else {
             return false;
         };
         let mut representations = vec![ClipboardRepresentation {
             format: FRAGMENT_FORMAT.to_owned(),
-            bytes: fragment_bytes(&fragment),
+            bytes: fragment_bytes(&copied.fragment),
         }];
-        if let Some(text) = text_without_note_dates {
+        if let Some(text) = copied.text_without_note_dates {
             representations.push(ClipboardRepresentation {
                 format: TEXT_WITHOUT_NOTE_DATES_FORMAT.to_owned(),
                 bytes: text.into_bytes(),
             });
         }
-        representations.push(ClipboardRepresentation::plain_text(&plain_text));
+        representations.push(ClipboardRepresentation::plain_text(&copied.plain_text));
         let content = ClipboardContent { representations };
         applying.ask(Ask::WriteClipboard {
             content,
@@ -86,7 +92,7 @@ fn lift_with_text_without_note_dates(
     selection: Selection,
     note_dates: &[CopiedNoteDate],
     applying: &Applying<'_, impl LoadedNotebook>,
-) -> Result<(Fragment, String, Option<String>), Refusal> {
+) -> Result<Copied, Refusal> {
     let lift = |note_dates: &[CopiedNoteDate]| {
         lift_fragment_with_plain_text(
             applying.run(),
@@ -101,7 +107,11 @@ fn lift_with_text_without_note_dates(
     } else {
         Some(lift(&[])?.1)
     };
-    Ok((fragment, plain_text, text_without_note_dates))
+    Ok(Copied {
+        fragment,
+        plain_text,
+        text_without_note_dates,
+    })
 }
 
 fn note_dates_copied(

@@ -33,6 +33,7 @@ clipboard answers
 expect clipboard plain text "December 2, 2026\nMilk\nBread"
 
 wait 1000 ms
+# The keys scroll the second note's date into the middle of the app area, with the first note above it.
 press keys for move to notebook start
 press keys for extend selection to note end
 press keys for extend selection to note end

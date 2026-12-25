@@ -1,4 +1,4 @@
-use notebook_model::{BlockId, Selection, SelectionEnd, TextPosition, TextSelection};
+use notebook_model::{Selection, SelectionEnd, TextPosition, TextSelection};
 
 use super::applying::Applying;
 use super::{Action, Ask, InterfaceModel, LoadedNotebook, TextInputChange};
@@ -15,9 +15,9 @@ impl InterfaceModel {
         applying: &Applying<'_, impl LoadedNotebook>,
     ) {
         let run = applying.run();
-        let first_block_beside = |block: BlockId| run.first_block_of(run.note_of(block)?);
         let end_after = |before: SelectionEnd, text: TextPosition| {
-            let begins_its_note = first_block_beside(text.block)
+            let begins_its_note = run
+                .first_block_beside(text.block)
                 .is_some_and(|first_block| text.is_at(TextPosition::start_of(first_block)));
             if before.is_note_date_start() && begins_its_note {
                 SelectionEnd::NoteDateStart(text.block)
@@ -28,7 +28,8 @@ impl InterfaceModel {
         let selection = self.selection().map_or_else(
             || Selection::of_text(after),
             |before| {
-                let note_date = first_block_beside(after.head.block)
+                let note_date = run
+                    .first_block_beside(after.head.block)
                     .filter(|_| before.holds_a_note_date_alone())
                     .map(|first_block| before.with_note_date_above(first_block));
                 note_date.unwrap_or_else(|| Selection {

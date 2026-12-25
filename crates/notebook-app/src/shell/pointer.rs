@@ -81,7 +81,9 @@ impl NotebookShell {
 
     fn follow_mouse_hover(&mut self, point: Point, time: HostTime) {
         self.show_pointer_shape(point);
-        if !self.sidebar_edge_holds(point) {
+        let button_of_our_drag_held =
+            self.mouse_button_held && !self.platform_runs_selection_gestures();
+        if !button_of_our_drag_held && !self.sidebar_edge_holds(point) {
             self.show_toolbar_for_mouse_move(time);
         }
     }

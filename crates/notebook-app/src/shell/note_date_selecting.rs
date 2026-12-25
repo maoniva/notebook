@@ -78,15 +78,16 @@ impl NotebookShell {
 
     pub(super) fn let_go_of_note_dates_pressed_above_moved_blocks(&mut self) {
         let run = self.library.loaded_run();
-        let moved = |first_block: BlockId| {
-            let note = run.note_of(first_block);
-            note.and_then(|note| run.first_block_of(note)) != Some(first_block)
-        };
+        let no_longer_first_in_its_note =
+            |block: BlockId| run.first_block_beside(block) != Some(block);
         let drag_ends = self
             .pointer_selecting
-            .note_date_pressed()
-            .is_some_and(moved);
-        let hold_ends = self.note_date_hold.note_date_held().is_some_and(moved);
+            .first_block_under_the_note_date_dragged_from()
+            .is_some_and(no_longer_first_in_its_note);
+        let hold_ends = self
+            .note_date_hold
+            .first_block_under_the_note_date_held()
+            .is_some_and(no_longer_first_in_its_note);
         if drag_ends {
             self.cancel_selecting();
         }

@@ -262,6 +262,12 @@ impl<'a> LoadedRun<'a> {
             .next()
             .map(|note_block| note_block.block.id())
     }
+
+    /// The first loaded block of the note of the loaded block with the id.
+    #[must_use]
+    pub fn first_block_beside(self, block: BlockId) -> Option<BlockId> {
+        self.first_block_of(self.note_of(block)?)
+    }
 }
 
 /// The change an edit produces: blocks to put, blocks to remove and the selection afterwards.

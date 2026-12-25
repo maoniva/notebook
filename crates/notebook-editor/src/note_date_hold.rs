@@ -63,7 +63,7 @@ impl NoteDateHold {
 
     /// The first block under the note date held, or `None` while there is no hold.
     #[must_use]
-    pub fn note_date_held(&self) -> Option<BlockId> {
+    pub fn first_block_under_the_note_date_held(&self) -> Option<BlockId> {
         self.held.map(|held| held.first_block)
     }
 

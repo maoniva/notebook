@@ -34,7 +34,7 @@ enum MenuBarEditMenuActsOn {
         has_caret_or_selection: bool,
         has_characters_selected: bool,
         has_something_to_copy: bool,
-        takes_a_paste: bool,
+        has_a_place_to_paste: bool,
         steps: StepsTheMenuBarOffers,
     },
     TextField {
@@ -202,7 +202,8 @@ impl NotebookShell {
             has_caret_or_selection: selection.is_some(),
             has_characters_selected: self.selection_holds_characters(),
             has_something_to_copy: selection.is_some_and(|selection| !selection.is_caret()),
-            takes_a_paste: selection.is_some_and(|selection| !selection.holds_a_note_date_alone()),
+            has_a_place_to_paste: selection
+                .is_some_and(|selection| !selection.holds_a_note_date_alone()),
             steps,
         }
     }
@@ -274,15 +275,17 @@ impl MenuBarEditMenuActsOn {
                 has_caret_or_selection,
                 has_characters_selected,
                 has_something_to_copy,
-                takes_a_paste,
+                has_a_place_to_paste,
                 steps,
             } => match action {
                 NamedAction::Cut => always_if(has_characters_selected),
                 NamedAction::Copy | NamedAction::CopyAsMarkdown => always_if(has_something_to_copy),
-                NamedAction::Paste if takes_a_paste => MenuBarItemEnabled::WhileClipboardHolds(
-                    formats_that_allow_paste(PasteStyle::Copied),
-                ),
-                NamedAction::PasteAndMatchStyle if takes_a_paste => {
+                NamedAction::Paste if has_a_place_to_paste => {
+                    MenuBarItemEnabled::WhileClipboardHolds(formats_that_allow_paste(
+                        PasteStyle::Copied,
+                    ))
+                }
+                NamedAction::PasteAndMatchStyle if has_a_place_to_paste => {
                     MenuBarItemEnabled::WhileClipboardHolds(formats_that_allow_paste(
                         PasteStyle::AtTheCaret,
                     ))

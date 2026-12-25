@@ -214,9 +214,10 @@ impl PointerSelecting {
         }
     }
 
-    /// The first block under the note date the press down began on, or `None` when none is down that did.
+    /// The first block under the note date whose start is where a drag of the press down selects from, or `None` when
+    /// no press is down or it selects from a text position.
     #[must_use]
-    pub fn note_date_pressed(&self) -> Option<BlockId> {
+    pub fn first_block_under_the_note_date_dragged_from(&self) -> Option<BlockId> {
         match self.pressed.as_ref()?.first_unit.start {
             SelectionEnd::NoteDateStart(first_block) => Some(first_block),
             SelectionEnd::Text(_) => None,
