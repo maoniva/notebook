@@ -71,6 +71,9 @@ const EB_GARAMOND_FONT_FILES: [&[u8]; 2] = [
     include_bytes!("../../../assets/fonts/EBGaramond-Italic.ttf"),
 ];
 
+const BUNDLED_LAYOUT_HASH: u64 =
+    crate::fingerprint::bundled_layout_hash(&[&INTER_FONT_FILES, &EB_GARAMOND_FONT_FILES]);
+
 /// The fonts text is laid out with, and what laying out needs to keep between paragraphs.
 ///
 /// The fonts are the ones bundled in `assets/fonts/`, built into the program, and the platform's emoji font when
@@ -289,7 +292,7 @@ impl Fonts {
     #[must_use]
     pub fn layout_fingerprint(&self) -> [u8; 8] {
         crate::fingerprint::layout_fingerprint(
-            INTER_FONT_FILES.iter().chain(&EB_GARAMOND_FONT_FILES),
+            BUNDLED_LAYOUT_HASH,
             self.emoji_font
                 .as_ref()
                 .map(|emoji| emoji.identity.as_slice()),

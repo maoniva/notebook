@@ -23,6 +23,10 @@ impl LaidOutStretch {
     const fn blocks_left_below(self) -> bool {
         self.last + 1 < self.loaded
     }
+
+    const fn blocks_left(self) -> bool {
+        self.blocks_left_above() || self.blocks_left_below()
+    }
 }
 
 impl NotebookShell {
@@ -52,7 +56,7 @@ impl NotebookShell {
         self.layout_amount_left_in_frame = None;
         if self
             .laid_out_stretch()
-            .is_some_and(|stretch| stretch.blocks_left_above() || stretch.blocks_left_below())
+            .is_some_and(LaidOutStretch::blocks_left)
         {
             self.requests.push(HostRequest::Frame);
         }
@@ -74,7 +78,8 @@ impl NotebookShell {
         let (Some(state), Some(view), Some(mut stretch)) = (
             self.host_state.as_ref(),
             self.view.as_ref(),
-            self.laid_out_stretch(),
+            self.laid_out_stretch()
+                .filter(|stretch| amount > 0 && stretch.blocks_left()),
         ) else {
             return 0;
         };

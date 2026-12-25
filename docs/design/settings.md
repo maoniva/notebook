@@ -706,7 +706,9 @@ position of its own note. In `notebook-model` they are `SelectionEnd::Text(TextP
 position without asking the notebook which block that is. A caret is still one text position. The shell notes the notes
 of such ends before a remote change, and moves each to its note's first block after it by an action,
 `MoveNoteDateEnds`; a date selected alone stays alone. A drag that selects from a note date, or a finger's hold on one,
-ends when a remote change puts another block first in its note, and the toolbar still waits for the button's release.
+ends when a remote change puts another block first in its note, or deletes the block under the date or leaves it no
+longer loaded. After such a drag the toolbar still waits for the primary button's release, on every host
+(`docs/design/toolbar.md`, "When it shows with a mouse").
 
 - **A note date is selected** when the selection holds the start of its note's date and the place just after it, the
   first text position of its note. So a selection that runs from one note into the next, by a drag, by the keys or by

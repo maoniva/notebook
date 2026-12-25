@@ -652,7 +652,8 @@ what it depends on:
   which keeps the selection. `ReleasePress`, which `PointerSelecting` gives when a press is released, shows the
   toolbar when the selection holds characters. A mouse move with no button held is not an action yet, so the shell
   applies `ShowToolbar` for it while a selection holds characters and is not the one Escape last hid the toolbar
-  over, which the shell keeps; a toolbar hidden any other way shows again on the next mouse move. Escape puts a dragged list item back when there is one, and otherwise applies `Cancel`,
+  over, which the shell keeps, but for a move after a remote change ended a drag (`docs/design/toolbar.md`, "When it
+  shows with a mouse"); a toolbar hidden any other way shows again on the next mouse move. Escape puts a dragged list item back when there is one, and otherwise applies `Cancel`,
   which hides the toolbar.
 - **The shell's follow-ups.** The caret's blink restarts and a frame is asked for whenever an action asks
   `TellTextInput`, and only then, so that a move that leaves the caret where it was restarts the blink as before. The
@@ -764,8 +765,9 @@ shell, each applying `ShowToolbar` or `HideToolbar` (`docs/not-yet.md`, "The int
   where the platform runs the selection gestures, as on iOS. There a finger's press is the platform's gesture, not a
   `Press`, and leaves the toolbar as it is: its outcome reaches the model later, as `SelectFromPlatform` or
   `EditMenuWanted`, so that a second tap on the caret in place hides the toolbar it showed.
-- **A mouse move** with no button held shows the toolbar while the selection holds characters, except over the
-  selection Escape last hid it over, which the shell keeps.
+- **A mouse move** that drags no selection shows the toolbar while the selection holds characters, except over the
+  selection Escape last hid it over, and while the button of a drag a remote change ended is still held, both of which
+  the shell keeps (`docs/design/toolbar.md`, "When it shows with a mouse").
 
 Typing through the text input document whose range cannot be turned into text positions applies `HideToolbar` too,
 as `Type` would have, since there is nothing to type over.
