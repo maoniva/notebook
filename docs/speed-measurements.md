@@ -2029,6 +2029,25 @@ install, with the warm-up. Each run held both budgets and recorded no problem. T
   run while s25 and s26 were being written, by the frame log's `stretches` line (#344). A renderer that draws only the
   items between two slots would save no more than that, so the split stays as it is.
 
+### With the misspelled words underlined
+
+On 25 December 2026 (#712), on the Mac with its own checker and the large generated library, against the commit the
+ticket began from, both at one sitting:
+
+| What | Before | With the checker | Budget |
+|---|---|---|---|
+| Refreshes that wanted a frame and got none, scrolling the notebook view, 7 runs each | 44 to 70 of 343 to 369, 16.4 in 100 on average, 19.0 at most | 60 to 74 of 359 to 373, 18.1 in 100 on average, 19.8 at most | At most 19 in 100 |
+| Drawing a frame, scrolling the notebook view | 95 in 100 within 7.70 to 7.92 ms | 95 in 100 within 7.63 to 8.01 ms | 9 ms |
+| Drawing a frame, typing | 95 in 100 within 8.44 ms | 95 in 100 within 8.76 ms | 9 ms |
+| Handling a typed key | 95 in 100 within 2.09 ms | 95 in 100 within 2.03 ms | none |
+| Cold open on a later launch | median 224.4 ms | median 224.9 ms | 300 ms |
+
+- One of the 7 scrolls with the checker was over the budget for refreshes. Before, the highest was just within it.
+- `trace typing` did not end by itself on either commit: its display link stopped after the last key, so its trace was
+  not written. The typing rows are read from the frame log.
+- On Linux a typed key with the words near the viewport underlined counts 3,384,853 instructions against 3,357,995
+  without a checker, and ten turns of the wheel 49,778,641 against 49,841,917.
+
 ## Scrolling on the Mac
 
 The Mac's budget for scrolling was set on 19 November 2026 by ticket #75 from the platform's own `NSTextView`, the
