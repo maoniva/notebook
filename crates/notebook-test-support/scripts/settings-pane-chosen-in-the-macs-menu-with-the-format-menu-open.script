@@ -35,6 +35,8 @@ expect no menu "Format"
 press key shift tab
 press key shift tab
 press key shift tab
+press key shift tab
+press key shift tab
 press key down
 refresh
 expect menu item "December 24, 2026" is on, focused

@@ -1,6 +1,7 @@
 use std::path::Path;
 use std::sync::mpsc;
 
+use notebook_model::StoredSettings;
 use notebook_store::{
     ChangeNumber, ContentId, PartWorkSender, RequestNumber, Save, Storage, StorageAnswer,
     StorageRequest,
@@ -26,6 +27,18 @@ pub fn save(storage: &Storage, save: Save) {
         .expect("the storage thread runs");
     let saved = storage.wait_for_reply().map(|reply| reply.answer);
     assert!(matches!(saved, Some(Ok(StorageAnswer::Saved))), "{saved:?}");
+}
+
+/// The settings the library file holds.
+pub fn stored_settings(library_file: &Path) -> StoredSettings {
+    let (storage, _part_work) = opened(library_file);
+    storage
+        .send(RequestNumber(3), StorageRequest::ReadSettings)
+        .expect("the storage thread runs");
+    match storage.wait_for_reply().map(|reply| reply.answer) {
+        Some(Ok(StorageAnswer::Settings(stored))) => stored,
+        other => panic!("the settings are not read: {other:?}"),
+    }
 }
 
 /// The records the change queue holds, oldest change first, of its first 64 rows.

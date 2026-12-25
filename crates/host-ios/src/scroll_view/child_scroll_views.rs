@@ -32,9 +32,16 @@ define_class!(
             let view: &UIView = self.as_ref();
             let across =
                 std::ptr::eq(own_pan, recognizer) && pan_is_across(recognizer, view, self.ivars().axis);
+            let kept_by_app = self
+                .ivars()
+                .text_input_view
+                .load()
+                .is_some_and(|view| view.app_keeps_pan(&self.panGestureRecognizer(), recognizer));
             // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on UIScrollView
             // as here, and is called with the argument UIKit passed.
-            !across && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
+            !across
+                && !kept_by_app
+                && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
         }
 
         #[unsafe(method(touchesBegan:withEvent:))]

@@ -1,0 +1,29 @@
+# While an on-screen keyboard covers the sheet's foot, the appearance preview stays above it at a third of the room left,
+# and the note date there follows a custom format as it is typed.
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+setting note_date_format "d.M.yy"
+
+covered insets 59 0 34 0
+refresh
+press keys for appearance
+wait 1000 ms
+refresh
+
+finger pans 600 pixels up at 100 400
+wait 1000 ms
+refresh
+
+tap text field "Custom format"
+keyboard shows 336 pixels tall
+wait 1000 ms
+refresh
+expect group "Preview" at 0 359, 390 by 149
+expect text field "Custom format" at 20 317, 350 by 36
+type " EEEE"
+refresh
+expect drawn in 0 359 390 by 149 fill paper 0 359 390 by 149, text #37342c99 24.8 389.44 138.52 by 16.1 "Inter Regular" size 17 baseline 402

@@ -776,9 +776,9 @@ as `Type` would have, since there is nothing to type over.
 
 Built in Phase 4.1 (#783), after `docs/design/settings.md`, "How a change flows".
 
-- **A setting changes only by an action.** `Action::SetSetting`, `ClearSetting` and `KeepSettingOnThisDevice` give the
-  `SettingChange` they name, and `ChangeTextSize` gives one of `text_size` (the table of named actions above). `apply`
-  gives them back in `Applied::setting_changes`, beside the content changes, and none is an undo step.
+- **A setting changes only by an action.** `Action::SetSetting` and `ResetAppearance` give the `SettingChange` they
+  name, both of the library's values, and `ChangeTextSize` gives one of `text_size` (the table of named actions
+  above). `apply` gives them back in `Applied::setting_changes`, beside the content changes, and none is an undo step.
 - **The app makes them.** `notebook-app` makes each on the open library at the action's time, which saves a settled
   one as an edit is saved, and takes the settings in effect in the current notebook (`Settings::in_effect_in`) again.
   When the text size differs, the notebook view is laid out anew, keeping the caret's block or the viewport anchor in place, as

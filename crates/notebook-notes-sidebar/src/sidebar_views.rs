@@ -89,8 +89,8 @@ pub enum NotesSidebarButton {
 pub struct NotesSidebarProps<A> {
     /// How it shows.
     pub look: Derived<NotesSidebarLook>,
-    /// The action of a press on one of its buttons: New Note, Appearance, the note order button or the notebook switcher, the
-    /// last two of which open their menus.
+    /// The action of a press on one of its buttons: New Note, Appearance, the note order button or the notebook
+    /// switcher, the last two of which open their menus.
     pub pressed: fn(NotesSidebarButton) -> A,
     /// The action of a key that uses one of its buttons while it has the keyboard's focus: Return or Space on New
     /// Note and Appearance, and Return, Space, Down or Up on the two that open menus.
@@ -118,9 +118,9 @@ impl<A> Copy for NotesSidebarProps<A> {}
 /// The notes sidebar as views over the whole of the pane or panel it lies in, in its own coordinates, faded with the
 /// chrome.
 ///
-/// It holds what backs it on a phone's strip, the note list, the notebook switcher, its header's Appearance, note order and
-/// New Note buttons and the search field. The header and the search field are described before the note list, though they
-/// draw over it.
+/// It holds what backs it on a phone's strip, the note list, the notebook switcher, its header's Appearance, note order
+/// and New Note buttons and the search field. The header and the search field are described before the note list,
+/// though they draw over it.
 #[must_use]
 pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     let look = props.look;

@@ -347,10 +347,10 @@ impl FormPageValues {
 /// and "Large", and a row "Colour" with a menu row of six colours. "Slider" holds a slider "Amount" from 0 to 100 whose
 /// default is 40, at 60 to begin with. The page scrolls where the app area is lower than it. Below the form, words
 /// read back the size chosen, as "Chosen Medium", and the colour, as "Colour Green". Below them, under
-/// the form, a group "Date" holds a row "Pattern" with a text field that follows the pattern last typed or put, "d MMMM"
-/// to begin with, marked while it is empty or holds a "Q", and the buttons "Usual Pattern" and "No Pattern", which store
-/// "d MMMM" and an empty pattern. A pattern typed is stored only while it has no problem; words below the group read back
-/// the pattern stored, as "Stored d MMMM".
+/// the form, a group "Date" holds a row "Pattern" with a text field that follows the pattern last typed or put,
+/// "d MMMM" to begin with, marked while it is empty or holds a "Q", and the buttons "Usual Pattern" and "No Pattern",
+/// which store "d MMMM" and an empty pattern. A pattern typed is stored only while it has no problem; words below the
+/// group read back the pattern stored, as "Stored d MMMM".
 pub fn form_page(values: FormPageValues) -> View<ControlsAction> {
     let FormPageValues {
         name,

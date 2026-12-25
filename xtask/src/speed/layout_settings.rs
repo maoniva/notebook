@@ -6,11 +6,12 @@ use super::Measurement;
 use super::logs::Log;
 use super::measuring;
 use super::statistics::Sorted;
-use crate::speed_budgets;
+use crate::speed_budgets::{self, ShareWithin, SpeedBudget};
 
 pub const MEASUREMENT: Measurement = Measurement {
     name: "layout-settings",
-    summary: "changes each setting the notes are laid out at in the settings pane over the large generated library",
+    summary: "changes each setting the notes are laid out at in the settings pane, and drags one over the appearance preview, over the large \
+              generated library",
     take,
     report,
     in_each_note_order: false,
@@ -43,6 +44,29 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     quiet.release()
 }
 
+struct TimedChange {
+    name: &'static str,
+    logged_as: String,
+    budget: &'static SpeedBudget<ShareWithin>,
+}
+
+fn timed_changes() -> Vec<TimedChange> {
+    let mut changes: Vec<TimedChange> = SETTINGS
+        .into_iter()
+        .map(|setting| TimedChange {
+            name: setting,
+            logged_as: format!("change layout setting {setting}"),
+            budget: &speed_budgets::CHANGING_A_LAYOUT_SETTING,
+        })
+        .collect();
+    changes.push(TimedChange {
+        name: "line height, over the appearance preview",
+        logged_as: "drag over appearance preview".to_owned(),
+        budget: &speed_budgets::DRAGGING_OVER_THE_APPEARANCE_PREVIEW,
+    });
+    changes
+}
+
 fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
     println!(
@@ -51,33 +75,35 @@ fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     );
     println!("| Setting | Times | Median | Budget's share within | Slowest |");
     println!("|---|---|---|---|---|");
-    let budget = speed_budgets::CHANGING_A_LAYOUT_SETTING.limit;
     let mut measured = Vec::new();
-    for setting in SETTINGS {
+    for change in timed_changes() {
         let times = Sorted::new(
-            log.values_of_every(&format!("change layout setting {setting}"), &["ms"])?
+            log.values_of_every(&change.logged_as, &["ms"])?
                 .into_iter()
                 .flatten()
                 .collect(),
         );
-        let at_rank = times.at_rank(budget.fraction());
+        let at_rank = times.at_rank(change.budget.limit.fraction());
         println!(
-            "| {setting} | {} | {:.2} | {at_rank:.2} | {:.2} |",
+            "| {} | {} | {:.2} | {at_rank:.2} | {:.2} |",
+            change.name,
             times.count(),
             times.median(),
             times.largest()
         );
-        measured.push((setting, (times.count() > 0).then_some(at_rank)));
+        measured.push((change, (times.count() > 0).then_some(at_rank)));
     }
     println!();
     let mut verdicts = Vec::new();
-    for (setting, at_rank) in measured {
+    for (change, at_rank) in measured {
+        let limit = change.budget.limit;
         verdicts.push(measuring::report_against_budget(
-            &speed_budgets::CHANGING_A_LAYOUT_SETTING,
+            change.budget,
             &format!(
-                "{setting} {} in {} within {:.2} ms",
-                budget.count,
-                budget.out_of,
+                "{} {} in {} within {:.2} ms",
+                change.name,
+                limit.count,
+                limit.out_of,
                 at_rank.unwrap_or(f64::NAN)
             ),
             at_rank,

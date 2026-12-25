@@ -131,8 +131,8 @@ impl PointerSelecting {
 
     /// The action that puts the selection head under the pointer, held within the viewport of `viewport_height`,
     /// while a press is down: from the first unit's end to the unit under the pointer when it comes before the first
-    /// unit, and from the first unit's start to its end otherwise. It gives `None` when that is `selection`, and while the
-    /// press is a click on a note date.
+    /// unit, and from the first unit's start to its end otherwise. It gives `None` when that is `selection`, and while
+    /// the press is a click on a note date.
     #[must_use]
     pub fn selection_under_pointer(
         &self,
