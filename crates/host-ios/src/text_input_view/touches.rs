@@ -47,6 +47,18 @@ impl TextInputView {
             && self.kind_where_gesture_started(recognizer) == Some(HitKind::Toolbar)
     }
 
+    /// Whether `recognizer` is a pan that starts where the app answers `HitKind::KeepsPans`, such as on the header of a
+    /// sheet over the scroll views, which no scroll view's pan may begin from.
+    pub fn app_keeps_pan(
+        &self,
+        pan: &UIPanGestureRecognizer,
+        recognizer: &UIGestureRecognizer,
+    ) -> bool {
+        let pan: &UIGestureRecognizer = pan;
+        std::ptr::eq(pan, recognizer)
+            && self.kind_where_gesture_started(recognizer) == Some(HitKind::KeepsPans)
+    }
+
     /// Whether `recognizer` is `notebook_pan`, the notebook scroll view's pan, starting outside the region the app gave
     /// the window's first scroller, as over a phone's notes sidebar, where an up-and-down pan belongs to the note list
     /// or to nothing.
@@ -96,7 +108,10 @@ impl TextInputView {
         for touch in touches {
             let place = self.app_point_of(touch.locationInView(Some(self.as_ref())));
             let kind = place.and_then(|point| self.hit_kind_at(point));
-            let on_control = matches!(kind, Some(HitKind::Control | HitKind::Toolbar));
+            let on_control = matches!(
+                kind,
+                Some(HitKind::Control | HitKind::Toolbar | HitKind::KeepsPans)
+            );
             if on_control && self.send_touch(&touch, PointerPhase::Down) == EventOutcome::Handled {
                 self.ivars().app_touches.borrow_mut().push(touch_id(&touch));
                 if kind == Some(HitKind::Toolbar) {

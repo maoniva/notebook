@@ -124,6 +124,9 @@ pub enum HitKind {
     /// The toolbar, which the platform's text gestures leave alone, and from which a finger's pan scrolls only a
     /// scroller laid over it, such as its row's, along its axis: never the notebook's under it.
     Toolbar,
+    /// A surface of the app that lies over scrollers and scrolls none of them, such as the header of a sheet that a
+    /// finger drags down by: no scroller's pan begins there, so the finger stays the app's.
+    KeepsPans,
     /// Nothing that takes a gesture.
     Background,
 }

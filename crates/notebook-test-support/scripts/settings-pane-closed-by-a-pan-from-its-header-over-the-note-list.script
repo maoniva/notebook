@@ -1,0 +1,30 @@
+# On the iPhone the note list's scroller lies behind the settings pane's sheet. A finger's pan that starts on the sheet's
+# header is the app's, as no scroller's pan begins there: it closes the pane and leaves the note list where it was. One
+# that starts on the foot, over the appearance preview, scrolls nothing and leaves the pane open.
+library small
+host ios
+app area 400 by 300
+launched at 2026-12-24 09:00:00
+
+refresh
+finger pans 300 pixels right at 100 200
+wait 1000 ms
+refresh
+tap button "Appearance"
+wait 1000 ms
+refresh
+expect dialog "Appearance" is focused
+expect hit kind at 100 26 keeps-pans
+expect hit kind at 100 280 keeps-pans
+expect scroller "note list" at 156 of 456
+
+finger pans 100 pixels up at 100 280
+refresh
+expect dialog "Appearance" is focused
+expect scroller "note list" at 156 of 456
+
+finger pans 250 pixels down at 100 26
+wait 1000 ms
+refresh
+expect no dialog "Appearance"
+expect scroller "note list" at 156 of 456

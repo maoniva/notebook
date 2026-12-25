@@ -967,7 +967,7 @@ pane in the real program on Linux, drags a slider and finds its value kept after
 | 1, opening it | `settings-pane-opens-from-the-macs-application-menu`, `settings-pane-opens-and-closes-by-its-key` |
 | 2, the iPhone's button | `settings-pane-opens-from-the-notes-sidebar-with-a-finger` |
 | 3, the notebook in view and scrolling | `settings-pane-lets-the-notebook-scroll-behind-it`, `panel-floats-at-the-top-right-of-a-wide-room` |
-| 4, closing it | `settings-pane-opens-and-closes-by-its-key`, `settings-pane-opens-from-the-notes-sidebar-with-a-finger` |
+| 4, closing it | `settings-pane-opens-and-closes-by-its-key`, `settings-pane-opens-from-the-notes-sidebar-with-a-finger`, `settings-pane-closed-by-a-pan-from-its-header-over-the-note-list` |
 | 5, the preview at the foot | `appearance-preview-stays-in-place-while-the-settings-scroll` |
 | 6, the part a setting changes | the scripts `appearance-preview-follows-...` |
 | 7, the notebook follows a slider | `settings-pane-font-size-and-its-keys-follow-each-other`, `settings-changed-in-the-middle-of-a-notebook-keep-the-anchor` |

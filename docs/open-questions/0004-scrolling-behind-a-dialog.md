@@ -18,7 +18,9 @@ dialog"). Should a wheel or a trackpad over its scrim also scroll nothing?
 
 - The kit's panel as a sheet with a finger (`docs/design/components.md`, "The panel") has a header and a foot that no
   scroller of its own covers. On a host that owns its scrollers a scroll that starts on either moves the page's scroller
-  behind the sheet, out of sight. The test host showed it with a wheel; a finger's pan was not tried (#810).
+  behind the sheet, out of sight. The test host showed it with a wheel (#810). A finger's pan that starts there scrolls
+  nothing since #203: the app answers `HitKind::KeepsPans` over both (`docs/design/host-contract.md`, "What lies under a
+  point"). A dialog's scrim could answer the same, for a finger alone.
 
 **Ways to stop it:**
 

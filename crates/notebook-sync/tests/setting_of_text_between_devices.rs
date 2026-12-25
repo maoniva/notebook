@@ -42,11 +42,8 @@ fn prompt_in_effect(library_file: &Path, device_facts: SettingsDeviceFacts) -> S
 #[test]
 fn a_new_setting_of_text_is_stored_synced_and_read_back_on_a_device_of_another_platform() {
     let mut server = HarnessServer::default();
-    let mut devices = TwoDevices::synced(
-        &mut server,
-        "tests/setting-of-text",
-        library_of_notes(&[1]),
-    );
+    let mut devices =
+        TwoDevices::synced(&mut server, "tests/setting-of-text", library_of_notes(&[1]));
     assert_eq!(PROMPT.reach(), Reach::EveryDevice);
     assert_eq!(
         prompt_in_effect(&devices.b_library, IPHONE),

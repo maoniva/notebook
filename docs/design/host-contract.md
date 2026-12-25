@@ -991,7 +991,7 @@ HostEventKind::MenuBarItemChosen { action: String }
 ## What lies under a point
 
 ```
-App::hit_kind(&self, point: Point) -> HitKind       // Text, Control, Toolbar or Background
+App::hit_kind(&self, point: Point) -> HitKind       // Text, Control, Toolbar, KeepsPans or Background
 App::is_bare_paper(&self, point: Point) -> bool     // by default, whether hit_kind answers Background
 ```
 
@@ -1004,7 +1004,16 @@ and a finger's pan that starts there scrolls the notebook nothing, whatever its 
 November 2026). Over the toolbar's row, a scroller of its own, the row takes a pan along its axis and none goes on to
 its parent; over the parts of the toolbar no scroller covers, such as its menu, the scroller under it lets no pan
 begin. On iOS the notebook's scroll view refuses its own pan wherever one starts over `Toolbar`. A wheel's or a
-trackpad's scroll over the toolbar keeps the nesting rule under "Scrolling". It answers `Control`
+trackpad's scroll over the toolbar keeps the nesting rule under "Scrolling".
+
+The app answers `KeepsPans` over a surface of its own that lies over scrollers and scrolls none of them, as the header
+and the foot of the kit's sheet do. A finger's pan that starts there begins on no scroller, whichever lie under it and
+whatever its direction, so the finger stays the app's and its moves keep coming: on iOS the notebook's scroll view and
+each child refuse their pan there. In the simulator, before there was this answer, the note list's scroll view behind
+the sheet took a drag down the sheet's header, and the sheet did not close (#203). A wheel's or a trackpad's scroll keeps
+the nesting rule there too.
+
+The app answers `Control`
 over the new note control and over a list marker, which a finger holds for 400 ms to drag its list
 item, and `Text` over any other part of a block, both where the last frame drew them, a bounce included. A finger
 the app takes reaches it as `PointerEvent`s with a pointer of its own; a second finger that touches down while the
