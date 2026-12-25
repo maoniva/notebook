@@ -534,6 +534,7 @@ Every call of `library.end_undo_step()`, with the `ContentChange` that replaces 
 | When the caret was last shown from | `CaretBlink` | Its phase is worked out when drawing from the time; the shell restarts it as the model's selection or focus changes |
 | Layouts, the kept frame, what the last frame drew, the far read, the frame's layout amount | The shell | Caches |
 | The input stretch, where the viewport was when the platform last heard, whether text input started | The shell's text input document | What the platform has been told, which the document keeps in step with the model |
+| The misspelled words of the blocks near the viewport, with the text each was found in, the requests about them and when each text last changed | The shell's `Spelling` | Derived from the text by the platform's checker, as a layout is, and set by no action (`docs/design/spelling.md`) |
 | The note the selection head was in | The shell | A cache, for reading the selection back after its blocks are let go of |
 | Wakes, a paste or cut waiting on the clipboard, service ids, requests for the host | The shell | Pending work |
 | The host state, fonts, the launch time, the ids' seed, the platform's body text size a script chose | The shell | What the app is given |

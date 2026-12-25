@@ -849,6 +849,7 @@ Phase 1 needs two services, the clipboard and haptics, and Phase 3 adds the key 
 | `PlayHaptic(Haptic)` | `HapticPlayed` | Sent only to a host whose `haptics` is `Played` (below). The app waits for nothing in the reply. |
 | `ReadSecrets { store }`, `WriteSecret { store, account, bytes }`, `DeleteSecret { store, account }` | `SecretsRead(Vec<Secret>)`; `SecretWritten` or `SecretAlreadyThere(bytes)`; `SecretDeleted` | The host's key store, which never overwrites a secret: `docs/design/sync.md`, "The host's key store" |
 | `CheckClipboard { formats: Vec<String> }` | `ClipboardChecked(bool)` | Whether the clipboard holds any of the formats, without reading it, so the platform does not ask the person to allow a paste. Asked for a finger's toolbar, which shows Paste only while it is `true` (`docs/design/toolbar.md`). A host that cannot tell answers `Failed(Unavailable)`. |
+| `FindMisspelledWords { text }` | `MisspelledWordsFound(Vec<Range<usize>>)` | The misspelled words of a block's text, as UTF-8 bytes of it, in order. Sent only to a host whose `spell_checker` is not `None` (`docs/design/spelling.md`). |
 
 ```
 ClipboardContent        { representations: Vec<ClipboardRepresentation> }
@@ -901,8 +902,9 @@ its platform gives that moment:
   haptic that comes too late to match the gesture is no use, so the app never tries one again.
 - A simulator plays none. How a haptic feels is checked on a device.
 
-Spell checking will be services of the same shape, which `docs/design/spelling.md` settles. So will opening a link
-and the primary selection on Linux, each a row in `docs/not-yet.md`.
+Suggesting spellings, learning a word and replacing typed text will be services of the same shape, which
+`docs/design/spelling.md` settles. So will opening a link and the primary selection on Linux, each a row in
+`docs/not-yet.md`.
 
 ### Requests that are not services
 
@@ -1048,6 +1050,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `secrets: Secrets` | `Shared`, `DeviceOnly`, `Unavailable` | `DeviceOnly`: files in the data folder | `Unavailable` until it is signed with a profile | `Shared`: iCloud Keychain | When `Unavailable`, the app starts no sync and holds no sync status (`docs/design/sync.md`, "The host's key store") |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
 | `window_growth: WindowGrowth` | `EitherSide`, `RightSide`, `Never` | `EitherSide` on X11, `RightSide` on Wayland, `Never` while maximised or full screen | `EitherSide`, `Never` in full screen | `Never` | Whether to ask for room with `GrowWindow` when a sidebar opens with none beside the text, and on which side; where none can come, the text column narrows instead (under "The window's least size and growing it") |
+| `spell_checker: SpellChecker` | `None`, `FindsWords`, `FindsAndReplaces` | `None` | `FindsAndReplaces`: the shared `NSSpellChecker` | `None` until #716 | When not `None`, the app asks for the misspelled words of the blocks near the viewport and underlines them (`docs/design/spelling.md`) |
 | `settings_platform: &'static str` | At most 16 characters of `a-z0-9`, never empty | `linux` | `macos` | `ios` | The name a setting's value is stored and sent under when it goes only to the devices of one platform, such as the font weight. It is data: shared code compares it with stored names and never with a literal, and never branches on it (`docs/design/settings.md`, "What the host contract gains") |
 
 - The test host reports whatever mix a test asks for, so iOS's behaviour can be tested on Linux.
@@ -1545,6 +1548,7 @@ pub struct HostAbilities {
     pub key_conventions: KeyConventions,        // CommandKey, ControlKey
     pub haptics: Haptics,                       // Played, NotPlayed
     pub covered_top: CoveredTop,                // Backed, TextOnly
+    pub spell_checker: SpellChecker,            // None, FindsWords, FindsAndReplaces
 }
 pub struct Preferences {
     pub appearance: Appearance,                 // Light, Dark

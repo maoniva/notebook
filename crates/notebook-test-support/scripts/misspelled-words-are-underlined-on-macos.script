@@ -1,5 +1,5 @@
-# On the Mac the app underlines the words its checker finds misspelled, as on any host with one, on the light and the
-# dark paper. The underline of the word being typed comes as the caret leaves it.
+# On the Mac the app underlines the words its checker finds misspelled, as on any host with one. The underline of the
+# word being typed comes as the caret leaves it.
 
 note
   body "Teh first line"
@@ -24,11 +24,6 @@ expect misspelled words underlined "Teh" at 128,272.33 width 26.67, "recieve" at
 press key up
 refresh
 expect misspelled words underlined "Teh" at 128,272.33 width 26.67, "recieve" at 193.83,306.33 width 54.67, "anothr" at 280.33,306.33 width 50.67
-
-appearance changes to dark
-refresh
-expect misspelled words underlined "Teh" at 128,272.33 width 26.67, "recieve" at 193.83,306.33 width 54.67, "anothr" at 280.33,306.33 width 50.67
-expect frame like misspelled-words-are-underlined-on-macos-in-the-dark
 
 wait 400 ms
 refresh

@@ -138,8 +138,8 @@ keeps the block's id keeps the words of its common start, and the other is a new
   one on each of its lines.
 - **Look.** A row of round dots, 2.67 across and 1.33 apart, as `UITextView` draws, their bottom where a composing
   underline's is. The row starts at the word's left edge and holds as many whole dots as fit. Their colour joins
-  `Theme` as `misspelled_word`: 255, 56, 60 in the light appearance. The dark one was not measured, and #712 picks it
-  against the dark paper. Its lengths join `theme.rs` beside `COMPOSING_UNDERLINES`.
+  `Theme` as `misspelled_word`: 255, 56, 60 in the light appearance and 255, 66, 69 in the dark one, a little
+  lighter, which #712 picked against the dark paper. Its lengths join `theme.rs` beside `COMPOSING_UNDERLINES`.
 - **Order.** Over the text and the selection's highlight, under the caret. On a host that draws the selection they are
   in the stretch under the platform's selection views.
 - They change no layout and no height, so an answer asks for a frame and lays nothing out.
