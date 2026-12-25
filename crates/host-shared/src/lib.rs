@@ -1,5 +1,6 @@
-//! What every host shares: the frame log, what a host does for a first use, the rules for where an app's data folder and the platform's emoji font are, the preferences a host
-//! reports while it reads none from its platform, the offsets from UTC a compiled zone file (`TZif`) gives from 1970 to 2100, the traits a host's clipboard, haptics and key store stand behind, the input
+//! What every host shares: the frame log, what a host does for a first use, the rules for where an app's data folder and the platform's emoji font are, the files of the
+//! platform's own font, the preferences a host
+//! reports while it reads none from its platform, the offsets from UTC a compiled zone file (`TZif`) gives from 1970 to 2100, the walk of the zone files, the traits a host's clipboard, haptics and key store stand behind, the input
 //! method's events and the wheel's deltas, the rules for wakes from another thread, and the time a thread itself has
 //! worked, with the one offer of it to the time limit on a derived value that every host makes.
 //!

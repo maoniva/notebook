@@ -1,12 +1,13 @@
 use std::collections::{HashMap, HashSet};
 use std::hash::BuildHasher;
 
-use drawing::{Colour, DisplayItem, DisplayList, GlyphRun};
-use geometry::{Point, Rect, Size, pixels_from_whole, pixels_from_whole_u32, share_of_the_way};
+use drawing::{DisplayItem, DisplayList, GlyphRun};
+use geometry::{Point, Rect, Size, pixels_from_whole, pixels_from_whole_u32};
 use notebook_model::NoteId;
 use notebook_view::NotebookView;
 use text_layout::{Fonts, ParagraphLayout, TextColours, TextStyle};
 
+use crate::share_of_alpha::with_share_of_alpha;
 use crate::theme::Typography;
 use crate::type_settings::TextLayoutEnvironment;
 use crate::viewport::{ViewportPicture, screen_y_anywhere};
@@ -127,12 +128,8 @@ pub fn draw_note_dates<S: BuildHasher>(
     paint: NoteDatePaint<'_>,
     display_list: &mut DisplayList,
 ) {
-    let ink = Colour {
-        alpha: share_of_alpha(picture.theme.ink.alpha, paint.opacity),
-        ..picture.theme.ink
-    };
     let colours = TextColours {
-        ink,
+        ink: with_share_of_alpha(picture.theme.ink, paint.opacity),
         highlight: picture.theme.highlight,
     };
     for placed in placed_note_dates(view, note_dates, picture) {
@@ -160,8 +157,4 @@ pub fn draw_note_dates<S: BuildHasher>(
 #[must_use]
 pub const fn note_date_label(note: NoteId) -> u128 {
     u128::from_be_bytes(note.id().to_bytes())
-}
-
-fn share_of_alpha(alpha: u8, share: u32) -> u8 {
-    u8::try_from(share_of_the_way(0, u64::from(alpha), share)).unwrap_or(alpha)
 }

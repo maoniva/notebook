@@ -42,7 +42,8 @@ pub struct Setting {
 
 impl Setting {
     /// A setting of text, such as a prompt, that goes to every device and only the library holds. Any text is in its
-    /// range.
+    /// range. No setting is declared with it yet: it is there for the settings of text of Phase 4.3, and until then
+    /// only tests declare one (`docs/design/settings.md`, "What Phase 4.3 builds on").
     #[must_use]
     pub const fn library_text_for_every_device(name: &'static str, default: &'static str) -> Self {
         Self {

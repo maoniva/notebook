@@ -9,7 +9,7 @@ use interface_kit::{
     DrawContext, Leaf, LeafSharedState, Length, PanelFoot, Role, Style, View, column, leaf,
     uncovered_room,
 };
-use notebook_drawing::Theme;
+use notebook_drawing::{APPEARANCE_PREVIEW_SHARE_OF_HEIGHT, Theme};
 use notebook_settings_pane::{SettingsPaneProps, ShownSettings, settings_pane};
 use reactive_values::{Derived, Reactive, Readable};
 
@@ -17,8 +17,6 @@ use super::AppNews;
 use crate::appearance_preview::{AppearancePreview, AppearancePreviewLook, AppearancePreviewPart};
 use crate::environment::theme;
 use crate::shell::NotebookShell;
-
-const SHARE_OF_THE_UNCOVERED_HEIGHT: f32 = 1.0 / 3.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct AppearancePreviewRoom {
@@ -42,7 +40,7 @@ impl AppearancePreviewRoom {
         let uncovered = uncovered_room(&state.area);
         let sizes = interface_kit::Theme::for_host(state).sizes;
         Self {
-            height: (uncovered.size.height * SHARE_OF_THE_UNCOVERED_HEIGHT).floor(),
+            height: (uncovered.size.height * APPEARANCE_PREVIEW_SHARE_OF_HEIGHT).floor(),
             hairline: f32::from(sizes.row_edge_width),
             covered_below: (state.area.size.height - uncovered.origin.y - uncovered.size.height)
                 .max(0.0),
