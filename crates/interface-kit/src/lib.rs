@@ -123,12 +123,12 @@ pub use text_field::{
 };
 pub use theme::{ControlSizes, Theme};
 pub use view_tree::{
-    Alignment, Children, Direction, DrawContext, FocusRequest, FocusRequestWithRaise, FocusSeen,
-    GroupNumbers, KitApp, KitParts, LayerKind, LayersOff, Leaf, LeafContext, LeafSharedState,
-    Length, ListLook, ListRooms, ListRow, ListRowLines, ListRowLook, ListRows, OverlayOfViews,
-    PasteControlLook, Placing, Property, RowAction, RowActionShows, RowGlide, RowReveal, RowSwipe,
-    ScrollViewOptions, StillViews, Store, StoreParts, Style, TextLook, View, ViewsSeen, animation,
-    animation_with, button, column, component, cut_text, draw_list_row_action, leaf, list,
-    list_row_action_places, paste_control_slot, row, scroll_view, shown_when, store, text,
-    views_by_key, with_kit_fonts,
+    Alignment, Children, Direction, DrawContext, DrawnContent, FocusRequest, FocusRequestWithRaise,
+    FocusSeen, GroupNumbers, KitApp, KitParts, LayerKind, LayersOff, Leaf, LeafContext,
+    LeafSharedState, Length, ListLook, ListRooms, ListRow, ListRowLines, ListRowLook, ListRows,
+    OverlayOfViews, PasteControlLook, Placing, Property, RowAction, RowActionShows, RowGlide,
+    RowReveal, RowSwipe, ScrollViewOptions, StillViews, Store, StoreParts, Style, TextLook, View,
+    ViewsSeen, animation, animation_with, button, column, component, cut_text,
+    draw_list_row_action, leaf, list, list_row_action_places, paste_control_slot, row, scroll_view,
+    shown_when, store, text, views_by_key, with_kit_fonts,
 };

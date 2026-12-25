@@ -437,9 +437,11 @@ impl<A: Clone + 'static> Node<A> {
         let origin = Point::new(0.0, 0.0);
         let mut content = LayerContent::new(origin);
         let group = self.group(frame, origin, &mut content);
-        if group.layer.is_none() {
-            root_group.layer =
-                (root_group.layer).map(|root| root_layer_with_overlay(root, self.path, &content));
+        if group.layer.is_none()
+            && let Some(root) = root_group.layer
+        {
+            (self.layering).note_drawn_in_root_s_layer(&mut content, root.covered);
+            root_group.layer = Some(root_layer_with_overlay(root, self.path, &content));
         }
         root_group.items.push(DisplayItem::Group(group));
     }

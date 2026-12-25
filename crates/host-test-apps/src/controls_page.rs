@@ -38,6 +38,14 @@ pub enum ControlsPage {
     /// `pane words`. Each press of the button moves the pane right by [`crate::PANE_MOVE`] through its group's
     /// offset alone.
     Layer,
+    /// A leaf that draws part of a content longer than the page, named `long leaf`: twenty rows, each 100 tall and as
+    /// wide as the app area, filled with the row fill and the paper in turn. It declares a layer, draws the rows that
+    /// show and up to three past each end of them, and says what those cover. Over it are three buttons, 100 by 28,
+    /// "Down" at 20 20, "Up" at 128 20 and "Shade" at 236 20, named `down button`, `up button` and `shade button`. The
+    /// first two scroll the leaf by one row through its group's offset, and "Shade" fills the second row with the ink,
+    /// or with the paper again. The leaf's view moves with its group, so once a whole app area's height is scrolled the
+    /// leaf is out of sight and draws nothing.
+    Leaf,
     /// The kit's views, with a spinner over a page that stands still: a button labelled "Spin", 100 by 28 at 20 20, named
     /// `spin button`, and a spinner 40 by 40 at 20 60, named `spinner`, which declares a layer and draws one dot. Each
     /// press of the button takes the dot once round, clockwise from the top, in [`crate::SPINNER_ROUND_MILLIS`].
@@ -131,6 +139,7 @@ impl ControlsPage {
             "calendar" => Some(Self::Calendar),
             "views" => Some(Self::Views),
             "layer" => Some(Self::Layer),
+            "leaf" => Some(Self::Leaf),
             "spinner" => Some(Self::Spinner),
             "fade" => Some(Self::Fade),
             "animation" => Some(Self::Animation),

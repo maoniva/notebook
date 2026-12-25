@@ -225,13 +225,73 @@ pub struct LayerTotals {
     pub covered: Option<Rect>,
 }
 
+/// What a view covers otherwise than in the last frame, in its layer's own coordinates.
+#[derive(Clone, Copy)]
+pub struct CoverChange {
+    pub before: Option<Rect>,
+    pub now: Option<Rect>,
+}
+
+impl CoverChange {
+    /// A view at `rect` that drew nothing in the last frame and draws now, or the other way round.
+    pub const fn came_or_went(rect: Rect) -> Self {
+        Self {
+            before: None,
+            now: Some(rect),
+        }
+    }
+
+    fn moved_by(self, by: Vector) -> Self {
+        let moved = |rect: Option<Rect>| rect.map(|rect| rect.moved_by(by));
+        Self {
+            before: moved(self.before),
+            now: moved(self.now),
+        }
+    }
+
+    fn differs_inside(self, area: Edges) -> bool {
+        let inside = |rect: Option<Rect>| rect.and_then(|rect| Edges::of(rect).shared_with(area));
+        inside(self.before) != inside(self.now)
+    }
+}
+
+/// A rectangle by its four edges, so that parts cut from it by the same edges are equal, which the sizes of a [`Rect`],
+/// each rounded, do not promise.
+#[derive(Clone, Copy, PartialEq)]
+struct Edges {
+    left: f32,
+    top: f32,
+    right: f32,
+    bottom: f32,
+}
+
+impl Edges {
+    fn of(rect: Rect) -> Self {
+        Self {
+            left: rect.origin.x,
+            top: rect.origin.y,
+            right: rect.origin.x + rect.size.width,
+            bottom: rect.origin.y + rect.size.height,
+        }
+    }
+
+    fn shared_with(self, other: Self) -> Option<Self> {
+        let shared = Self {
+            left: self.left.max(other.left),
+            top: self.top.max(other.top),
+            right: self.right.min(other.right),
+            bottom: self.bottom.min(other.bottom),
+        };
+        (shared.left < shared.right && shared.top < shared.bottom).then_some(shared)
+    }
+}
+
 /// What one layer's views add up to while the frame is drawn: their totals, whose newest stamp is the layer's content
-/// number, and the rectangles of the views that drew nothing in the last frame and draw now, or the other way round,
-/// each in the layer's own coordinates.
+/// number, and what its views cover otherwise than in the last frame.
 pub struct LayerContent {
     pub place: Point,
     pub totals: LayerTotals,
-    pub came_or_went: Vec<Rect>,
+    pub cover_changes: Vec<CoverChange>,
 }
 
 impl LayerContent {
@@ -239,7 +299,7 @@ impl LayerContent {
         Self {
             place,
             totals: LayerTotals::default(),
-            came_or_went: Vec::new(),
+            cover_changes: Vec::new(),
         }
     }
 
@@ -271,21 +331,21 @@ impl LayerContent {
             covered: (inner.totals.covered).map(|covered| covered.moved_by(from_place)),
             ..inner.totals
         });
-        (self.came_or_went)
-            .extend((inner.came_or_went.iter()).map(|rect| rect.moved_by(from_place)));
+        (self.cover_changes)
+            .extend((inner.cover_changes.iter()).map(|change| change.moved_by(from_place)));
     }
 
-    /// Whether a view came or went inside what the layer covers and covered in the last frame, `covered_before`, where
-    /// an image kept of the layer would show the difference.
+    /// Whether a view came or went, or a leaf drew another part of its content, inside what the layer covers and
+    /// covered in the last frame, `covered_before`, where an image kept of the layer would show the difference.
     pub fn differs_inside(&self, covered_before: Option<Rect>) -> bool {
-        if self.came_or_went.is_empty() {
+        if self.cover_changes.is_empty() {
             return false;
         }
         let covered_in_both = (self.totals.covered)
             .zip(covered_before)
-            .and_then(|(now, before)| now.overlap(before));
+            .and_then(|(now, before)| Edges::of(now).shared_with(Edges::of(before)));
         covered_in_both.is_some_and(|covered| {
-            (self.came_or_went.iter()).any(|rect| rect.overlap(covered).is_some())
+            (self.cover_changes.iter()).any(|change| change.differs_inside(covered))
         })
     }
 
@@ -296,7 +356,7 @@ impl LayerContent {
     }
 }
 
-/// The root's layer with what an overlay at `overlay_path` draws in it, `drawn`, where the overlay holds a platform view
+/// The root's layer with what an overlay at `overlay_path` draws in it, `drawn`, counted with what the root covers, where the overlay holds a platform view
 /// slot and so is no layer of its own. The content number is another for each overlay and for each stamp of its content,
 /// so that one that comes, goes or draws other items changes it.
 pub fn root_layer_with_overlay(root: Layer, overlay_path: u64, drawn: &LayerContent) -> Layer {
@@ -305,11 +365,7 @@ pub fn root_layer_with_overlay(root: Layer, overlay_path: u64, drawn: &LayerCont
             hash_after_row(root.content_number, overlay_path),
             drawn.totals.newest_stamp,
         ),
-        covered: match drawn.totals.covered {
-            Some(covered) if root.covered.size == Size::default() => covered,
-            Some(covered) => root.covered.union(covered),
-            None => root.covered,
-        },
+        covered: drawn.covered_rect(),
         ..root
     }
 }

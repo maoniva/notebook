@@ -372,6 +372,18 @@ below says; any other host event goes on to the views and the app's `other_event
 The kit also tells a leaf the size it is laid out at whenever that changes (`sized`, #820), also while none of it shows
 and it is not drawn, so that a text field scrolled out of sight describes where it lies and is a stop.
 
+A leaf that draws part of a content longer than its view says so (`drawn_content`, #876). After each drawing it gives a
+`DrawnContent`: the rectangle its items cover, in its own coordinates, which may reach past its view's, and a number of
+its content that is another once anything it drew under it, inside any rectangle it covered, would be drawn otherwise.
+So drawing more of the same content moves the rectangle and keeps the number, and "The frame" says what the kit makes
+of both. The number need not grow, such as a hash of the content. What the leaf's drawing reads beside the content,
+such as whether it is held, is part of that number too, as the kit no longer counts the values the leaf's drawing read.
+A leaf that says nothing covers its view's rectangle, and every change of a value its drawing read is a change of its
+content. What shows, presses, hit kinds, the text input document and the slot of the platform's selection views go by
+the view's rectangle either way. That rectangle moves with the view's group, so a leaf scrolled by its group's offset
+until its view is out of sight draws nothing, wherever its content reaches. The leaf page of the test app (`controls
+leaf`) shows such a leaf.
+
 The trait also takes the pointer, in its own coordinates: a press of the primary button when the leaf is the topmost
 view under it that takes the pointer, and, once it used that press, every pointer event of the primary button up to and
 including the release or a cancel, so a drag stays with it; a press it uses sends no view's press. It takes an editing
@@ -1068,6 +1080,16 @@ to give it back.
   scrolls into sight past the edge of what its layer covered raises none: there the covered rectangle grows. Any change
   of the keys of views held by key raises the number too, whether or not the view that came or went draws, or lies
   inside what the layer covers.
+- **A leaf that says what it drew** (#876, "Leaves") gives its layer the rectangle and the number it says, in place of its
+  view's rectangle and its drawing's newest stamp. The kit turns the number into a stamp: the revision of the frame that
+  first drew under another number than the frame before, so that the layer's number only grows, also when the leaf changed
+  out of sight or is mounted again under the same key. What the view draws around the leaf, its looks and the focus ring,
+  covers the view's rectangle, and raises the stamp when its items change. The scale, the view's size, whether it is
+  shown and the views that come and go count as for any view. Where the leaf covers another rectangle than in the last
+  frame, the part it covers in one of the two alone is counted as views that come and go are: it raises the layer's
+  number if it lies inside what the layer covers in both. For a leaf alone in its layer none of it does; with the kind
+  `LeafContent` off, or beside a look of its view, the layer around may cover more than the leaf, and a kept image of it
+  would show rows that are gone, or lack new ones.
 - **A view shown while a value is true** reads the value as a derived value, whose stamp its layer notes, so a view
   that goes raises its layer's content number.
 - **Branches left out** (#668). The frame's walks of the tree, the two of the layout and the one that draws it, leave
@@ -2158,6 +2180,12 @@ view (`docs/not-yet.md`).
   but for the place of a view that neither draws nor clips, or the frame fails naming the view and its layer. Drawing
   the items again, not reading the kept ones, is what lets the check catch a drawing that changed with nothing it read
   changing.
+- A leaf that says what it drew (#876) may draw other items under the same number, since it draws another part of its
+  content. When its drawing did not run since the last frame, its items must still equal the last frame's. When it did,
+  the kit compares its place, the number it says and the items its view draws around it, and leaves the leaf's own items
+  to the script runner's check of the content number (`docs/design/frame-layers.md`, "The two checks"), which compares
+  the pixels inside both covered rectangles. The kit could not: an item, such as a glyph run or a tall fill, may lie
+  across a rectangle's edge and be cut otherwise in each frame while its pixels inside both stay.
 - Each view of a branch the frame left out (#668) has its items compared the same way, whatever its layer's content
   number; its place is the one kept from its last visit, which the check cannot tell from a new one. What such a
   view's layout reads is worked out again too, so that the check for missed reads takes it as it does the rest (#675).

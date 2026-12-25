@@ -8,7 +8,19 @@ use interface_kit::{
 use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::controls_app::ControlsAction;
-use crate::controls_app::{LIST_PAGE_ROOM, LIST_PAGE_ROWS_PINNED_EVERY, LIST_PAGE_WIDTH};
+
+/// Every how many rows of the list page a row has an action that always shows, beside the one that shows under the
+/// mouse.
+const LIST_PAGE_ROWS_PINNED_EVERY: usize = 5;
+
+/// How many rows the list page's list has.
+pub const LIST_PAGE_ROWS: usize = 40;
+
+/// How wide the list page's list is, from the app area's left edge.
+pub const LIST_PAGE_WIDTH: f32 = 260.0;
+
+/// The room the list page's list keeps clear above its first row and below its last.
+pub const LIST_PAGE_ROOM: f32 = 8.0;
 
 /// One row of the list page, as the list shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -55,7 +67,7 @@ const PIN: Picture = Picture {
 
 /// The list page's rows, with the second lines its actions wrote.
 pub fn list_page_rows(second_lines: &std::collections::BTreeMap<u64, String>) -> Vec<ListPageRow> {
-    (1..=u64::try_from(crate::controls_app::LIST_PAGE_ROWS).unwrap_or(u64::MAX))
+    (1..=u64::try_from(LIST_PAGE_ROWS).unwrap_or(u64::MAX))
         .map(|key| ListPageRow {
             key,
             first_line: format!("Row {key}"),

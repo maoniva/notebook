@@ -2,7 +2,7 @@ use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
 
 use drawing::{Colour, DisplayList};
-use geometry::{Point, Scale, Size, pixels_from_whole_u32};
+use geometry::{Point, Rect, Scale, Size, pixels_from_whole_u32};
 use host_contract::{
     EventOutcome, HitKind, HostEvent, HostRequest, HostState, HostTime, InputChanges,
     InputContentType, KeyEvent, PlatformPasteControl, PointerEvent, RequestId, ScrollEvent,
@@ -65,6 +65,16 @@ impl DrawContext {
     }
 }
 
+/// What a leaf that draws part of a long content says of its drawing ([`Leaf::drawn_content`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawnContent {
+    /// The rectangle its items cover, in the leaf's own coordinates, which may reach past its view's.
+    pub covered: Rect,
+    /// A number that is another once anything the leaf drew under it, inside any rectangle it covered, would be drawn
+    /// otherwise. It stays while only the rectangle changes, and need not grow.
+    pub content_number: u64,
+}
+
 /// A view with logic of its own, which measures, draws and describes itself and takes keys and scrolls.
 ///
 /// It draws in its own coordinates, says whether a press gives it the keyboard's focus, and is generic over the app's
@@ -78,6 +88,17 @@ pub trait Leaf<A>: 'static {
 
     /// Draws the leaf into `display_list`, in its own coordinates.
     fn draw(&self, context: &DrawContext, display_list: &mut DisplayList);
+
+    /// What the drawing [`Leaf::draw`] just made covers and when its content last changed, for a leaf that draws part of
+    /// a content longer than its view, so that its layer keeps its content number while the leaf draws more of the same
+    /// content. Its reads are tracked with the drawing's. `None`, for every other leaf, has the leaf cover its view's
+    /// rectangle, and every change of a value its drawing read change its content.
+    ///
+    /// What shows of the leaf, and where it takes the pointer, stay its view's rectangle.
+    fn drawn_content(&self, context: &DrawContext) -> Option<DrawnContent> {
+        let _ = context;
+        None
+    }
 
     /// Takes the size it is laid out at, whenever that changes and before it is next drawn or described, also while
     /// none of it shows and it is not drawn.

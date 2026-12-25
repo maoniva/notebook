@@ -1,20 +1,21 @@
 mod item_check;
+mod last_drawn;
+mod leaf_content;
 
 use drawing::{ClippedPlace, DisplayItem, DisplayList, Group, Layer, PlatformViewSlot};
-use geometry::{Point, Rect, Vector};
-use reactive_values::{Derived, GatheredReads, Reactive, Readable, revision};
+use geometry::{Point, Rect, Size, Vector};
+use reactive_values::{Derived, GatheredReads, Readable, revision};
 
-use crate::keyboard_focus::draw_focus_ring;
 use crate::view_tree::layer::{
-    FrameDrawing, GroupNumbers, LayerContent, LayerKind, LayersOff, MovingGroupNumbers,
+    CoverChange, FrameDrawing, GroupNumbers, LayerContent, LayerKind, LayersOff, MovingGroupNumbers,
 };
-use crate::view_tree::leaf::{DrawContext, Leaf, leaf_identity};
+use crate::view_tree::leaf::leaf_identity;
 use crate::view_tree::node::Node;
-use crate::view_tree::node::ShownFocusRing;
-use crate::view_tree::view::Look;
-use std::rc::Rc;
+use crate::view_tree::node::view_drawing::ViewDrawing;
 
 use item_check::CheckedItems;
+use last_drawn::LastDrawnLayer;
+use leaf_content::LastLeafContent;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum LayerOfView {
@@ -35,16 +36,11 @@ pub struct NodeLayering {
     last_place_in_layer: Option<Point>,
     moved_at: u64,
     in_drawn_area: bool,
-    drew: bool,
+    drew_in_own_rect: bool,
+    leaf_content: Option<Box<LastLeafContent>>,
     last_drawn: Option<Box<LastDrawnLayer>>,
+    last_drawn_in_root_s_layer: Option<Box<LastDrawnLayer>>,
     checked: Option<CheckedItems>,
-}
-
-struct LastDrawnLayer {
-    covered: Option<Rect>,
-    views_came_or_went_at: u64,
-    content_number: u64,
-    content_number_unchanged: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -70,8 +66,10 @@ impl NodeLayering {
             last_place_in_layer: None,
             moved_at: 0,
             in_drawn_area: false,
-            drew: false,
+            drew_in_own_rect: false,
+            leaf_content: None,
             last_drawn: None,
+            last_drawn_in_root_s_layer: None,
             checked: None,
         }
     }
@@ -159,22 +157,60 @@ impl NodeLayering {
     }
 
     fn note_layer_drawn(&mut self, own: &mut LayerContent) {
-        let Some(last) = &mut self.last_drawn else {
-            self.last_drawn = Some(Box::new(LastDrawnLayer {
-                covered: own.totals.covered,
-                views_came_or_went_at: 0,
-                content_number: own.totals.newest_stamp,
-                content_number_unchanged: false,
-            }));
-            return;
-        };
-        if own.differs_inside(last.covered) {
-            last.views_came_or_went_at = revision();
+        LastDrawnLayer::note(&mut self.last_drawn, own);
+    }
+
+    /// Notes that what an overlay drew, `drawn`, is part of the root's layer, which covers `root_covered` without it.
+    pub(super) fn note_drawn_in_root_s_layer(
+        &mut self,
+        drawn: &mut LayerContent,
+        root_covered: Rect,
+    ) {
+        if root_covered.size != Size::default() {
+            drawn.cover(root_covered);
         }
-        own.note_stamp(last.views_came_or_went_at);
-        last.covered = own.totals.covered;
-        last.content_number_unchanged = last.content_number == own.totals.newest_stamp;
-        last.content_number = own.totals.newest_stamp;
+        LastDrawnLayer::note(&mut self.last_drawn_in_root_s_layer, drawn);
+    }
+
+    fn drew(&self) -> bool {
+        self.drew_in_own_rect || (self.leaf_content.as_ref()).is_some_and(|leaf| leaf.covers())
+    }
+
+    /// Adds what the view drew to the content of the layer it is in, at `own_rect` in that layer: `drawing`, whose
+    /// newest read has the stamp `newest_read_stamp`, or nothing while the view is out of sight.
+    fn count_drawing(
+        &mut self,
+        drawing: &mut ViewDrawing,
+        newest_read_stamp: u64,
+        own_rect: Rect,
+        content: &mut LayerContent,
+    ) {
+        let said = drawing.leaf_content.take();
+        let draws_around_the_leaf =
+            (said.as_ref()).map(|said| !said.around_the_leaf.items().is_empty());
+        if self.in_drawn_area && (said.is_some() || self.leaf_content.is_some()) {
+            self.leaf_content.get_or_insert_default().take(said);
+        }
+        let mut content_is_said = false;
+        if let Some(leaf) = &mut self.leaf_content {
+            let from_layer_s_corner = Vector::new(own_rect.origin.x, own_rect.origin.y);
+            leaf.count_in(content, self.in_drawn_area, from_layer_s_corner);
+            content_is_said = leaf.is_said();
+        }
+        if !content_is_said {
+            content.note_stamp(newest_read_stamp);
+        }
+        let draws_in_own_rect =
+            draws_around_the_leaf.unwrap_or_else(|| !drawing.items.items().is_empty());
+        if draws_in_own_rect {
+            content.cover(own_rect);
+        }
+        if self.drew_in_own_rect != draws_in_own_rect {
+            self.drew_in_own_rect = draws_in_own_rect;
+            content
+                .cover_changes
+                .push(CoverChange::came_or_went(own_rect));
+        }
     }
 
     fn last_covered(&self) -> Option<Rect> {
@@ -300,9 +336,9 @@ impl<A: Clone + 'static> Node<A> {
         if let Some(numbers) = self.layering.group_numbers {
             content.note_stamp(numbers.changed_at());
         }
-        let drew = self.layering.drew;
+        let drew = self.layering.drew();
         let group = self.group_in_content(frame, content);
-        if moved && (drew || self.layering.drew || self.clips_children()) {
+        if moved && (drew || self.layering.drew() || self.clips_children()) {
             self.layering.moved_at = revision();
         }
         content.note_stamp(self.layering.moved_at);
@@ -383,24 +419,18 @@ impl<A: Clone + 'static> Node<A> {
         let drawn_area = frame.drawn_area;
         self.layering.in_drawn_area =
             self.rect.overlap(drawn_area).is_some() || drawn_area.contains(self.rect.origin);
-        let mut items = if self.layering.in_drawn_area {
+        let mut drawing = if self.layering.in_drawn_area {
             self.drawing.get()
         } else {
-            DisplayList::new()
+            ViewDrawing::default()
         };
-        content.note_stamp(self.drawing.newest_read_stamp());
         if let Some(keyed) = &self.keyed {
             content.note_stamp(keyed.keys.changed_at());
         }
         let own_rect = Rect::new(place_in_content, self.rect.size);
-        let draws = !items.items().is_empty();
-        if draws {
-            content.cover(own_rect);
-        }
-        if self.layering.drew != draws {
-            self.layering.drew = draws;
-            content.came_or_went.push(own_rect);
-        }
+        let newest_read_stamp = self.drawing.newest_read_stamp();
+        (self.layering).count_drawing(&mut drawing, newest_read_stamp, own_rect, content);
+        let mut items = drawing.items;
         self.push_children_groups(frame, content, &mut items);
         Group::new(items)
             .scaled(self.layering.group_numbers_now.scaling)
@@ -442,28 +472,4 @@ impl<A: Clone + 'static> Node<A> {
             items: clipped_items,
         });
     }
-}
-
-pub(super) fn draw_view<A: 'static>(
-    looks: &[Look],
-    leaf: Option<&Rc<dyn Leaf<A>>>,
-    context: &DrawContext,
-    shown_focus_ring: Reactive<Option<ShownFocusRing>>,
-) -> DisplayList {
-    let mut display_list = DisplayList::new();
-    for look in looks {
-        look(context, &mut display_list);
-    }
-    if let Some(leaf) = leaf {
-        leaf.draw(context, &mut display_list);
-    }
-    if let Some(ring) = shown_focus_ring.get() {
-        draw_focus_ring(
-            ring.around
-                .unwrap_or_else(|| Rect::new(Point::new(0.0, 0.0), context.size())),
-            &ring.theme,
-            &mut display_list,
-        );
-    }
-    display_list
 }
