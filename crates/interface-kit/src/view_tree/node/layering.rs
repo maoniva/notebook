@@ -287,6 +287,11 @@ impl<A: Clone + 'static> Node<A> {
             (own.totals.covered).map(|views| self.layering.covered_while_it_draws.unwrap_or(views));
         let covered_before = self.layering.last_covered();
         self.layering.note_layer_drawn(&mut own);
+        if self.layering.content_number_unchanged() {
+            self.keep_only_fingerprints_of_rows_that_left();
+        } else {
+            self.forget_drawings_of_rows_that_left();
+        }
         let drawn_in_layer_around =
             group.items.holds_slot() && self.layering.kind != Some(LayerKind::Root);
         let covered_now_or_before = own.totals.covered.or(covered_before).is_some();
@@ -296,16 +301,10 @@ impl<A: Clone + 'static> Node<A> {
         if drawn_in_layer_around {
             content.note_stamp(self.layering.moved_at);
             content.take_in_layer(&own, place_in_layer);
-            self.forget_drawings_of_rows_that_left();
             return group;
         }
         if self.layering.kind == Some(LayerKind::Root) {
             content.take_in_layer(&own, place_in_layer);
-        }
-        if self.layering.content_number_unchanged() {
-            self.keep_only_fingerprints_of_rows_that_left();
-        } else {
-            self.forget_drawings_of_rows_that_left();
         }
         group.layered(self.layer_of(&own))
     }
