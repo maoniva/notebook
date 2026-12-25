@@ -210,12 +210,17 @@ fn filled_box(width: f32, height: f32) -> View<Action> {
     column(()).style(sized(width, height)).draw(fill_box)
 }
 
-fn covered_rects(root: fn(&Values) -> View<Action>) -> Vec<Rect> {
-    let mut app = started_app_on(root, iphone_like(true, PasteControl::Platform));
-    (drawn_layers(&app.draw_frame(frame_at(0))).iter())
-        .map(|(offset, layer)| layer.covered.moved_by(*offset))
+fn first_frame(root: fn(&Values) -> View<Action>) -> Frame {
+    started_app_on(root, iphone_like(true, PasteControl::Platform)).draw_frame(frame_at(0))
+}
+
+fn offsets_and_covered_rects(frame: &Frame) -> Vec<(Vector, Rect)> {
+    (drawn_layers(frame).into_iter())
+        .map(|(offset, layer)| (offset, layer.covered))
         .collect()
 }
+
+const NOTHING: Rect = rect(0.0, 0.0, 0.0, 0.0);
 
 fn pane_holding_the_selection_views_below_its_corner(_: &Values) -> View<Action> {
     column((column((
@@ -228,16 +233,23 @@ fn pane_holding_the_selection_views_below_its_corner(_: &Values) -> View<Action>
 #[test]
 fn a_layer_handed_on_covers_what_its_view_draws_where_its_parent_lies_away_from_the_pane_s_corner()
 {
+    let frame = first_frame(pane_holding_the_selection_views_below_its_corner);
+
     assert_eq!(
-        covered_rects(pane_holding_the_selection_views_below_its_corner),
+        offsets_and_covered_rects(&frame),
         [
-            rect(0.0, 0.0, 0.0, 0.0),
-            rect(0.0, 0.0, 0.0, 0.0),
-            rect(0.0, 0.0, 0.0, 0.0),
-            rect(0.0, 60.0, 100.0, 20.0),
+            (Vector::new(0.0, 0.0), NOTHING),
+            (Vector::new(0.0, 0.0), NOTHING),
+            (Vector::new(0.0, 0.0), NOTHING),
+            (Vector::new(0.0, -30.0), rect(0.0, 90.0, 100.0, 20.0)),
         ],
-        "the root, the view above that draws nothing, the leaf's content, and the box 60 below the view around it"
+        "the root, the view above that draws nothing, the leaf's content, and the box, from the pane's corner"
     );
+    let pane = group(&root(&frame.display_list).items.items()[0]);
+    let below_the_corner = group(&pane.items.items()[1]);
+    let layer_of_box = group(&below_the_corner.items.items()[2]);
+    let filled = group(&layer_of_box.items.items()[0]);
+    assert_eq!(filled.offset, Vector::new(0.0, 90.0));
 }
 
 fn layer_beside_the_selection_views(_: &Values) -> View<Action> {
@@ -251,13 +263,37 @@ fn layer_beside_the_selection_views(_: &Values) -> View<Action> {
 #[test]
 fn a_layer_beside_the_selection_views_stays_one_layer() {
     assert_eq!(
-        covered_rects(layer_beside_the_selection_views),
+        offsets_and_covered_rects(&first_frame(layer_beside_the_selection_views)),
         [
-            rect(0.0, 0.0, 0.0, 0.0),
-            rect(0.0, 0.0, 0.0, 0.0),
-            rect(0.0, 60.0, 100.0, 40.0),
+            (Vector::new(0.0, 0.0), NOTHING),
+            (Vector::new(0.0, 0.0), NOTHING),
+            (Vector::new(0.0, 60.0), rect(0.0, 0.0, 100.0, 40.0)),
         ],
         "the root, the leaf's content and the layer of both boxes"
+    );
+}
+
+fn layer_holding_the_selection_views_inside_a_pane(_: &Values) -> View<Action> {
+    column((column((
+        column(()).style(sized(100.0, 30.0)),
+        column((holder(true), filled_box(100.0, 20.0))).layer(LayerKind::Animation),
+    ))
+    .layer(LayerKind::Pane),))
+}
+
+#[test]
+fn a_layer_that_holds_the_selection_views_inside_a_pane_hands_the_pane_s_layer_on() {
+    assert_eq!(
+        offsets_and_covered_rects(&first_frame(
+            layer_holding_the_selection_views_inside_a_pane
+        )),
+        [
+            (Vector::new(0.0, 0.0), NOTHING),
+            (Vector::new(0.0, 0.0), NOTHING),
+            (Vector::new(0.0, 0.0), NOTHING),
+            (Vector::new(0.0, 0.0), rect(0.0, 60.0, 100.0, 20.0)),
+        ],
+        "the root, the view above that draws nothing, the leaf's content, and the box, from the inner layer's corner"
     );
 }
 

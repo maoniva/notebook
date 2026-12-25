@@ -160,8 +160,9 @@ pub struct FrameDrawing {
 }
 
 impl FrameDrawing {
-    /// What the root's group is drawn with in the app area `area`, whose scale last changed at `scale_stamp`, on a host
-    /// that draws the selection itself.
+    /// What the root's group is drawn with in the app area `area`, whose scale last changed at `scale_stamp`, with no
+    /// slot for the platform's selection views. On a host that draws the selection the caller names the leaf they
+    /// follow.
     pub const fn over_app_area(area: AppArea, scale_stamp: u64) -> Self {
         let whole = Rect::new(Point::new(0.0, 0.0), area.size);
         Self {
@@ -174,12 +175,10 @@ impl FrameDrawing {
         }
     }
 
-    /// What the views inside a pane at `pane` are drawn with, whose layer goes to them if it holds the slot of the
-    /// selection views.
+    /// What the views inside a pane at `pane` are drawn with, but for whether its layer is handed on to them.
     pub fn inside_pane(&self, pane: Rect) -> Self {
         Self {
             drawn_area: drawn_area_inside_pane(self.drawn_area, pane),
-            hands_layer_on: true,
             ..*self
         }
     }

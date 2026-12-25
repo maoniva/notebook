@@ -106,6 +106,7 @@ expect no kept image drawn again
 wait 40 ms
 refresh
 expect no kept image drawn again
+# At rest the notebook view's pane has left sight, which draws the root again.
 wait 2000 ms
 refresh
 expect kept images drawn again "notebook" piece 0
@@ -115,6 +116,7 @@ expect strip offset 390
 finger down at 300 700
 wait 16 ms
 finger moves to 285 700
+# The pan's start stops the text input, which draws the root again.
 refresh
 expect kept images drawn again "notebook" piece 0
 wait 16 ms

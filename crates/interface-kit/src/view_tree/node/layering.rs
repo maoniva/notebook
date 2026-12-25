@@ -227,7 +227,7 @@ impl<A: Clone + 'static> Node<A> {
                 .moved(offset);
         }
         self.layering.place_in_content = place_in_layer;
-        let takes_layer = frame.hands_layer_on && !self.holds_selection_views_inside(frame);
+        let takes_layer = frame.hands_layer_on && !self.hands_layer_on(frame);
         self.layering.set_layer(if takes_layer {
             LayerOfView::HandedOnByPane
         } else {
@@ -244,10 +244,10 @@ impl<A: Clone + 'static> Node<A> {
         self.layering.note_layer_drawn(&mut own);
         let mut items = DisplayList::new();
         items.push(DisplayItem::Group(group));
-        let back_to_the_pane_s_corner = Vector::new(-parent_in_layer.x, -parent_in_layer.y);
+        let back_to_the_layer_s_corner = Vector::new(-parent_in_layer.x, -parent_in_layer.y);
         Group::new(items)
             .layered(self.layer_of(&own))
-            .moved(back_to_the_pane_s_corner)
+            .moved(back_to_the_layer_s_corner)
     }
 
     fn declared_layer_s_group(
@@ -265,21 +265,22 @@ impl<A: Clone + 'static> Node<A> {
         own.note_stamp(frame.scale_stamp);
         own.note_stamp(sized_at);
         self.note_when_shown_and_declared(&mut own);
-        let mut inside = if self.layering.declares_pane() {
+        let around_views_inside = if self.layering.declares_pane() {
             frame.inside_pane(self.rect)
         } else {
             *frame
         };
-        if inside.hands_layer_on && !self.holds_selection_views_inside(frame) {
-            inside = inside.inside_layer_group();
-        }
+        let inside = FrameDrawing {
+            hands_layer_on: self.hands_layer_on(frame),
+            ..around_views_inside
+        };
         let group = self.group_in_content(&inside, &mut own);
         let covered_before = self.layering.last_covered();
         self.layering.note_layer_drawn(&mut own);
         let drawn_in_layer_around =
             group.items.holds_slot() && self.layering.kind != Some(LayerKind::Root);
-        let shows_its_place = own.totals.covered.or(covered_before).is_some();
-        if moved && (shows_its_place || !drawn_in_layer_around) {
+        let covered_now_or_before = own.totals.covered.or(covered_before).is_some();
+        if moved && (covered_now_or_before || !drawn_in_layer_around) {
             self.layering.moved_at = revision();
         }
         if drawn_in_layer_around {
@@ -316,6 +317,11 @@ impl<A: Clone + 'static> Node<A> {
             content_number: own.totals.newest_stamp,
             covered: own.covered_rect(),
         }
+    }
+
+    fn hands_layer_on(&self, frame: &FrameDrawing) -> bool {
+        (frame.hands_layer_on || self.layering.declares_pane())
+            && self.holds_selection_views_inside(frame)
     }
 
     fn holds_selection_views_inside(&self, frame: &FrameDrawing) -> bool {

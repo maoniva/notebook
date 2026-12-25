@@ -1109,10 +1109,11 @@ to give it back.
   as no fade or scaling lies around a text holder or the root's end.
 - **A pane that holds the selection views' slot hands its layer on** (#860). Each view on the way down to the slot gives
   every view in it that neither holds the slot nor declares a layer a layer group of its own, around the view's group
-  and in the pane's coordinates, with the view's key; the views inside one, or inside a layer declared there, are drawn
-  as part of it. The views from the pane down to the slot count in the layer around the pane, and so does a move of the
-  pane while they draw something. So the strip that settles while the notebook view holds the text input moves its fade
-  and its leaf's content as kept images, and since the views around them draw nothing the root's content number stays.
+  and in the coordinates of the pane, or of the declared layer nearest around the view where one inside the pane holds
+  the slot, with the view's key; the views inside one, or inside a layer declared there, are drawn as part of it. The
+  views from the pane down to the slot count in the layer around the pane, and so does a move of the pane while they
+  draw something. So the strip that settles while the notebook view holds the text input moves its fade and its leaf's
+  content as kept images, and since the views around them draw nothing the root's content number stays.
 - The frame is one group, the root's, holding each view's group in tree order: its own drawing, then its children's.
 - An offset at rest is rounded to whole device pixels. While a far place is read, the kit hands the host the last
   frame again (ADR 0013).
