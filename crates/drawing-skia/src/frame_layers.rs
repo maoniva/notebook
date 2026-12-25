@@ -9,8 +9,11 @@ use drawing::Layer;
 use geometry::{Rect, Scale};
 use skia_safe::Image;
 
-use bands::{BandedPiece, BandsLie};
+use bands::{BandsLie, PiecesInBands};
 pub use compositor::compose_frame;
+use cut_layer::CutBy;
+
+const LARGEST_DISTANCE_FROM_WHOLE: f32 = 1.0 / 256.0;
 
 /// How a renderer draws the layer groups of a frame: the renderer's switch, which is no setting of the app.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -75,31 +78,13 @@ struct FrameLayer {
     content_number: u64,
     covered: Rect,
     scale: Scale,
-    kept_as: KeptAs,
-    pieces: Vec<LayerPiece>,
+    cuts: Vec<CutBy>,
+    pieces: KeptPieces,
 }
 
-#[derive(Clone, Copy)]
-enum KeptAs {
-    Whole,
-    Bands {
-        lie: BandsLie,
-        frame_start: Option<f32>,
-    },
-}
-
-impl KeptAs {
-    const fn bands_lie(self) -> Option<BandsLie> {
-        match self {
-            Self::Whole => None,
-            Self::Bands { lie, .. } => Some(lie),
-        }
-    }
-}
-
-enum LayerPiece {
-    Whole(PieceImage),
-    Bands(BandedPiece),
+enum KeptPieces {
+    Whole(Vec<PieceImage>),
+    Bands(PiecesInBands),
 }
 
 enum PieceImage {
@@ -169,29 +154,19 @@ impl FrameLayers {
 
     fn images(&self) -> impl Iterator<Item = (KeptImageName, &KeptImage)> {
         self.layers.iter().flat_map(|(layer_key, layer)| {
-            (layer.pieces.iter().enumerate()).flat_map(move |(piece, kept)| {
-                kept.images().map(move |(band, image)| {
-                    let name = KeptImageName {
-                        layer_key: *layer_key,
-                        piece,
-                        band,
-                    };
-                    (name, image)
-                })
+            (layer.pieces.images()).map(|(piece, band, image)| {
+                let name = KeptImageName {
+                    layer_key: *layer_key,
+                    piece,
+                    band,
+                };
+                (name, image)
             })
         })
     }
 
-    fn take_still_good(
-        &mut self,
-        layer: &Layer,
-        scale: Scale,
-        bands_lie: Option<BandsLie>,
-        piece_count: usize,
-    ) -> Option<FrameLayer> {
-        self.layers
-            .remove(&layer.key)
-            .filter(|kept| kept.is_still_good(layer, scale, bands_lie, piece_count))
+    fn take(&mut self, layer: &Layer) -> Option<FrameLayer> {
+        self.layers.remove(&layer.key)
     }
 
     fn keep(&mut self, layer: &Layer, frame_layer: FrameLayer) {
@@ -220,24 +195,34 @@ impl FrameLayer {
         layer: &Layer,
         scale: Scale,
         bands_lie: Option<BandsLie>,
-        piece_count: usize,
+        cuts: &[CutBy],
     ) -> bool {
         self.content_number == layer.content_number
             && (self.covered == layer.covered || bands_lie.is_some())
             && self.scale == scale
-            && self.kept_as.bands_lie() == bands_lie
-            && self.pieces.len() == piece_count
+            && self.pieces.bands_lie() == bands_lie
+            && self.cuts == cuts
     }
 }
 
-impl LayerPiece {
-    fn images(&self) -> impl Iterator<Item = (Option<i32>, &KeptImage)> {
+impl KeptPieces {
+    const fn bands_lie(&self) -> Option<BandsLie> {
+        match self {
+            Self::Whole(_) => None,
+            Self::Bands(bands) => Some(bands.lie()),
+        }
+    }
+
+    fn images(&self) -> impl Iterator<Item = (usize, Option<i32>, &KeptImage)> {
         let (whole, bands) = match self {
-            Self::Whole(image) => (image.kept(), None),
-            Self::Bands(piece) => (None, Some(piece.images())),
+            Self::Whole(pieces) => (Some(pieces), None),
+            Self::Bands(bands) => (None, Some(bands.images())),
         };
-        (whole.into_iter().map(|image| (None, image)))
-            .chain((bands.into_iter().flatten()).map(|(band, image)| (Some(band), image)))
+        let whole = (whole.into_iter().flatten().enumerate())
+            .filter_map(|(piece, image)| Some((piece, None, image.kept()?)));
+        whole.chain(
+            (bands.into_iter().flatten()).map(|(piece, band, image)| (piece, Some(band), image)),
+        )
     }
 }
 

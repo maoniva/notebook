@@ -10,11 +10,12 @@ use skia_safe::{
 use super::bands::BandsLie;
 use super::cut_layer::{CutLayer, Part, PlacedItem, enter};
 use super::ink_bounds::ink_bounds;
-use super::{FrameLayer, FrameLayers, KeptAs, KeptImage, LayerPiece, PieceImage};
+use super::{
+    FrameLayer, FrameLayers, KeptImage, KeptPieces, LARGEST_DISTANCE_FROM_WHOLE, PieceImage,
+};
 use crate::display_list_drawing::{KeptForDrawing, draw_item, enter_coordinates_of};
 
 const LARGEST_SCALE_DIFFERENCE: f32 = 1.0 / 65_536.0;
-const LARGEST_DISTANCE_FROM_WHOLE: f32 = 1.0 / 256.0;
 
 /// Draws `display_list` onto `canvas` at `scale`, with each layer group in it composed from the kept images of its
 /// layer pieces, of which it draws again those that `frame_layers` does not hold as they are now.
@@ -29,9 +30,8 @@ pub fn compose_frame(
 ) {
     frame_layers.start_frame();
     let cut = CutLayer::new(display_list);
-    let mut pieces: Vec<LayerPiece> = (cut.pieces.iter())
-        .map(|_| LayerPiece::Whole(PieceImage::NotKept))
-        .collect();
+    let not_kept = cut.pieces.iter().map(|_| PieceImage::NotKept);
+    let mut pieces = KeptPieces::Whole(not_kept.collect());
     canvas.save();
     canvas.scale((scale.0, scale.0));
     Compositor {
@@ -57,15 +57,16 @@ impl Compositor<'_> {
     fn compose_layer_group(&mut self, group: &Group, layer: &Layer) {
         let cut = CutLayer::new(&group.items);
         let bands_lie = BandsLie::in_layer_covering(layer.covered, self.scale, self.frame_size);
-        let still_good =
-            (self.frame_layers).take_still_good(layer, self.scale, bands_lie, cut.pieces.len());
-        let mut frame_layer = match still_good {
-            Some(kept) => self.covering_now(kept, layer, &cut),
-            None => self.start_again(layer, bands_lie, &cut),
+        let mut frame_layer = match self.frame_layers.take(layer) {
+            Some(kept) if kept.is_still_good(layer, self.scale, bands_lie, &cut.cuts()) => {
+                self.covering_now(kept, layer, &cut)
+            }
+            kept_before => self.start_again(layer, bands_lie, &cut, kept_before.as_ref()),
         };
         self.canvas.save();
-        if let ([Part::Piece(_)], [LayerPiece::Whole(PieceImage::Kept(image))]) =
-            (cut.parts.as_slice(), frame_layer.pieces.as_mut_slice())
+        if let [Part::Piece(_)] = cut.parts.as_slice()
+            && let KeptPieces::Whole(images) = &mut frame_layer.pieces
+            && let [PieceImage::Kept(image)] = images.as_mut_slice()
         {
             enter_coordinates_of(self.canvas, group);
             self.show(image, group.opacity);
@@ -75,7 +76,9 @@ impl Compositor<'_> {
             }
             enter_coordinates_of(self.canvas, group);
             self.compose_parts(&cut.parts, &cut.pieces, &mut frame_layer.pieces);
-            self.draw_a_band_ahead(layer.key, &mut frame_layer, &cut.pieces);
+            if let KeptPieces::Bands(bands) = &mut frame_layer.pieces {
+                self.draw_a_band_ahead(layer.key, bands, &cut.pieces);
+            }
             if group.opacity < u8::MAX {
                 self.canvas.restore();
             }
@@ -88,18 +91,18 @@ impl Compositor<'_> {
         &mut self,
         parts: &[Part<'_>],
         items: &[Vec<PlacedItem<'_>>],
-        pieces: &mut [LayerPiece],
+        pieces: &mut KeptPieces,
     ) {
         let layer_to_device = self.canvas.local_to_device();
         for part in parts {
             match part {
-                Part::Piece(number) => match &mut pieces[*number] {
-                    LayerPiece::Whole(PieceImage::DrawsNothing) => {}
-                    LayerPiece::Whole(PieceImage::Kept(image)) => self.show(image, u8::MAX),
-                    LayerPiece::Whole(PieceImage::NotKept) => {
-                        draw_piece(self.canvas, self.kept_for_drawing, &items[*number]);
+                Part::Piece(number) => match pieces {
+                    KeptPieces::Whole(images) => {
+                        self.compose_whole(&mut images[*number], &items[*number]);
                     }
-                    LayerPiece::Bands(piece) => self.compose_bands(piece, &items[*number]),
+                    KeptPieces::Bands(bands) => {
+                        self.compose_bands(bands, *number, &items[*number]);
+                    }
                 },
                 Part::Layer {
                     around,
@@ -128,28 +131,43 @@ impl Compositor<'_> {
         }
     }
 
+    fn compose_whole(&mut self, image: &mut PieceImage, items: &[PlacedItem<'_>]) {
+        match image {
+            PieceImage::DrawsNothing => {}
+            PieceImage::Kept(image) => self.show(image, u8::MAX),
+            PieceImage::NotKept => draw_piece(self.canvas, self.kept_for_drawing, items),
+        }
+    }
+
     fn start_again(
         &mut self,
         layer: &Layer,
         bands_lie: Option<BandsLie>,
         cut: &CutLayer<'_>,
+        kept_before: Option<&FrameLayer>,
     ) -> FrameLayer {
+        let pieces = match bands_lie {
+            None => {
+                let images = cut.pieces.iter().map(|items| self.keep_piece(items));
+                KeptPieces::Whole(images.collect())
+            }
+            Some(lie) => {
+                let mut bands = self.pieces_in_bands(lie, layer.covered, cut);
+                if let Some(before) = kept_before.filter(|before| before.scale == self.scale)
+                    && let KeptPieces::Bands(bands_before) = &before.pieces
+                    && bands_before.lie() == lie
+                {
+                    bands.set_frame_start_in_layer(bands_before.frame_start_in_layer());
+                }
+                KeptPieces::Bands(bands)
+            }
+        };
         FrameLayer {
             content_number: layer.content_number,
             covered: layer.covered,
             scale: self.scale,
-            kept_as: bands_lie.map_or(KeptAs::Whole, |lie| KeptAs::Bands {
-                lie,
-                frame_start: None,
-            }),
-            pieces: cut
-                .pieces
-                .iter()
-                .map(|items| match bands_lie {
-                    None => LayerPiece::Whole(self.keep_piece(items)),
-                    Some(lie) => LayerPiece::Bands(self.piece_in_bands(lie, layer.covered, items)),
-                })
-                .collect(),
+            cuts: cut.cuts(),
+            pieces,
         }
     }
 

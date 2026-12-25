@@ -20,7 +20,8 @@ The design is written before its code. `docs/not-yet.md` says which parts are no
 ## The kept table
 
 Each renderer has one table, from a layer group's key to what is kept of it: the content number, the covered rectangle
-and the device scale it was drawn with, and its layer pieces. A piece that draws something is one kept image, with its
+and the device scale it was drawn with, and its layer pieces. A piece that draws something is one kept image, or one for
+each of its bands drawn so far where the layer is larger than the frame ("Bands"). Each image has its
 place in the layer in device pixels, the frame it was drawn in and the frame it was last shown in.
 
 A layer is **drawn again**, every piece of it, when any of these holds:
@@ -28,22 +29,24 @@ A layer is **drawn again**, every piece of it, when any of these holds:
 - its content number changed,
 - the device scale changed,
 - its covered rectangle changed, for a layer kept whole; a layer kept as bands keeps every band ("Bands"),
-- it is cut into another number of pieces than it was, since an inner layer came or went,
+- its pieces are cut by other inner layers than they were, by their keys and in their order, since one came or went,
 - it was let go, or never kept.
 
-The same key, content number, covered rectangle and scale draw nothing.
+The same key, content number, covered rectangle and scale draw nothing of a layer kept whole. One kept as bands then
+draws only bands it does not hold, as they come to show and ahead of a move.
 
 ## A kept image
 
 - **It holds the piece at the device's scale, in the group's own coordinates**, with no scaling and no turn. The
-  group's offset, scaling, turn and opacity are applied as it is composed, so a change to any of them draws nothing
-  again. A group scaled above 1 is composed from an enlarged image, a little soft, while it runs.
+  group's offset, scaling, turn and opacity are applied as it is composed, so a change to any of them draws no
+  kept image again. A move may bring into sight, or near it, bands of a large layer that were not drawn yet. A group scaled above 1 is composed from an enlarged image, a little soft, while it runs.
 - **Its pixels lie on the device pixels of the group's own coordinates**: the image starts a whole number of device
   pixels from the group's origin. A group whose origin falls on a whole device pixel is then copied pixel for pixel.
 - **It is as large as the ink of its items**, worked out from the items as they are drawn: a shadow with its blur, a
   line with its pen's width, a glyph with its own bounds, each cut by the clips around it. The covered rectangle is not
   used for the size, since the kit adds it up from the views' rectangles, and a shadow or a focus ring reaches beyond
-  its view. The covered rectangle says only when to draw again.
+  its view. The covered rectangle says when to draw again, and for a layer larger than the frame that it is kept as
+  bands, how they lie and how far ahead they are drawn.
 - **An image Skia cannot make**, such as one larger than the card's textures, is not kept: the piece is drawn straight
   through in its place, on every frame.
 
@@ -143,13 +146,19 @@ scroll draws only the bands that newly show. `frame_layers/bands.rs` holds which
 - **A band that shows is always drawn in that same frame**, so nothing is ever blank or blurred. What shows is worked
   out from the clips around the layer.
 - **When the covered rectangle moves and the content number stays**, every band is kept, inside the new rectangle or not,
-  until memory lets it go (#315). A band remembers the rectangle it was drawn under, and is drawn again when the part of
-  it that shows was covered otherwise then: when it shows a part it lacked, or still holds a part that is gone.
-- **Ahead of a scroll**, a layer that moved since the last frame draws the nearest band it lacks, up to one screen past
+  until memory lets it go (#315). The content number promises the same pixels only inside what the layer covered then
+  and covers now. So a band drawn under another rectangle is drawn again when it shows ink, its own or the piece's now,
+  outside either: when it lacks a part, still holds one that is gone, or holds a shadow that reaches past the edge.
+  Inside both the renderer relies on the content number, also for an item that arrives outside them and reaches in, such
+  as a shadow; the check of the content number finds one that the number does not tell of.
+- **When other inner layers cut the pieces**, the bands are drawn again as they show, though the content number stays: a
+  piece is then another part of the layer's items.
+- **Ahead of a scroll**, a layer that moved since it was last composed draws the nearest band it lacks, up to one screen past
   what shows, on the side the move brings into sight. Nothing outside the covered rectangle is drawn ahead, and a frame,
   or a stretch of one, draws one band ahead at most, over all its layers. A layer that did not move draws none.
 - **Between device pixels**, scaled or turned, the bands that show are first joined into one image, which is then sampled,
-  so that no seam shows between two of them.
+  so that no seam shows between two of them. That image is made in each such frame, as large as the bands that show, and
+  is reported neither as drawn again nor as drawn ahead (`docs/not-yet.md`).
 - **A layer that comes to be larger than the frame, or no longer is**, is drawn again, since its pieces are kept the other
   way.
 

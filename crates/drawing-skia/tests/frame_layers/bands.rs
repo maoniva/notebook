@@ -1,4 +1,4 @@
-use drawing::{DisplayItem, DisplayList, Group};
+use drawing::{DisplayItem, DisplayList, Group, RoundedRectShadow};
 use drawing_skia::{KeptImageName, ProcessorRenderer};
 use geometry::{Point, Rect, Scaling, Turn, Vector};
 
@@ -125,8 +125,8 @@ fn a_layer_as_large_as_the_frame_is_kept_whole() {
 }
 
 #[test]
-fn a_covered_rectangle_that_moved_keeps_the_bands_inside_both_and_draws_the_band_that_shows_a_part_it_lacked()
- {
+fn a_covered_rectangle_that_moved_keeps_every_band_and_draws_the_band_that_shows_a_part_it_lacked()
+{
     let mut renderer = keeping_layers();
     let first = rect(0.0, 0.0, 40.0, 400.0);
     draw(&mut renderer, &scrolled_down(first, 0.0));
@@ -308,10 +308,11 @@ fn bands_moved_by_part_of_a_device_pixel_scaled_turned_or_faded_show_no_seam_bet
     let paper = Group::new(list([fill(TALL, PAPER)])).layered(layer(ROWS, 1, TALL));
     let to_the_seam = Vector::new(0.0, -220.0);
     let about = Point::new(20.0, 256.0);
-    for (composed, group) in [
-        ("moved", paper.clone().moved(Vector::new(0.0, -220.5))),
+    for (composed, alpha, group) in [
+        ("moved", 255, paper.clone().moved(Vector::new(0.0, -220.5))),
         (
             "scaled",
+            255,
             paper
                 .clone()
                 .scaled(Scaling::new(about, 0.77))
@@ -319,12 +320,13 @@ fn bands_moved_by_part_of_a_device_pixel_scaled_turned_or_faded_show_no_seam_bet
         ),
         (
             "turned",
+            255,
             paper
                 .clone()
                 .turned(Turn::new(about, 7.0))
                 .moved(to_the_seam),
         ),
-        ("faded", paper.faded(128).moved(to_the_seam)),
+        ("faded", 128, paper.faded(128).moved(to_the_seam)),
     ] {
         let mut renderer = keeping_layers();
         let frame = frame_by(&mut renderer, &alone(group), 1.0);
@@ -333,11 +335,10 @@ fn bands_moved_by_part_of_a_device_pixel_scaled_turned_or_faded_show_no_seam_bet
             [band(ROWS, 0, 0), band(ROWS, 0, 1)],
             "{composed}"
         );
-        let expected = if composed == "faded" { 128 } else { 255 };
         for y in 30..42 {
             assert_eq!(
                 crate::drawn::pixel(&frame, 20, y)[3],
-                expected,
+                alpha,
                 "{composed}, row {y}"
             );
         }
@@ -356,5 +357,171 @@ fn bands_at_a_scale_between_whole_ones_meet_on_whole_device_pixels() {
     assert_eq!(
         renderer.frame_layers().drawn_again(),
         [band(ROWS, 0, 0), band(ROWS, 0, 1)]
+    );
+}
+
+fn rows_with_inner_layers_at(inner: [u8; 2], covered: Rect) -> Group {
+    let items = (0..100_u8)
+        .map(|number| (number, rect(0.0, f32::from(number) * 20.0, 40.0, 20.0)))
+        .filter(|(_, place)| covered.holds(*place))
+        .flat_map(|(number, place)| {
+            if !inner.contains(&number) {
+                return row(number, place).to_vec();
+            }
+            let own = rect(0.0, 0.0, 40.0, 20.0);
+            let layer_group = Group::new(list(row(number, own)))
+                .layered(layer(100 + u64::from(number), 1, own))
+                .moved(Vector::new(0.0, place.origin.y));
+            vec![DisplayItem::Group(layer_group)]
+        });
+    Group::new(list(items)).layered(layer(ROWS, 1, covered))
+}
+
+#[test]
+fn another_inner_layer_in_place_of_the_one_that_cut_the_pieces_draws_the_bands_that_show_again() {
+    let mut renderer = keeping_layers();
+    let scrolled = |covered: Rect, offset: f32| {
+        alone(rows_with_inner_layers_at([2, 12], covered).moved(Vector::new(0.0, -offset)))
+    };
+    draw(&mut renderer, &scrolled(rect(0.0, 0.0, 40.0, 200.0), 0.0));
+
+    draw(
+        &mut renderer,
+        &scrolled(rect(0.0, 60.0, 40.0, 240.0), 110.0),
+    );
+
+    assert_eq!(
+        renderer.frame_layers().drawn_again(),
+        [band(ROWS, 0, 0), whole(112)]
+    );
+}
+
+fn shadowed_cards(covered_height: f32, cards: &[Rect]) -> DisplayList {
+    let items = cards.iter().flat_map(|card| {
+        let shadow = DisplayItem::RoundedRectShadow(RoundedRectShadow {
+            rect: *card,
+            corner_radius: 0.0,
+            drop: 2.0,
+            blur_deviation: 6.0,
+            colour: INK,
+        });
+        [shadow, fill(*card, PAPER)]
+    });
+    let covered = rect(0.0, 0.0, 40.0, covered_height);
+    alone(
+        Group::new(list(items))
+            .layered(layer(ROWS, 1, covered))
+            .moved(Vector::new(20.0, -200.0)),
+    )
+}
+
+#[test]
+fn a_shadow_past_the_covered_rectangle_is_drawn_again_in_the_next_band_when_a_card_comes_or_goes() {
+    let first = rect(0.0, 0.0, 40.0, 240.0);
+    let second = rect(0.0, 240.0, 40.0, 16.0);
+    let one_card = shadowed_cards(240.0, &[first]);
+    let two_cards = shadowed_cards(256.0, &[first, second]);
+
+    for (before, after) in [(&one_card, &two_cards), (&two_cards, &one_card)] {
+        let mut renderer = keeping_layers();
+        draw(&mut renderer, before);
+
+        draw(&mut renderer, after);
+
+        assert_eq!(
+            renderer.frame_layers().drawn_again(),
+            [band(ROWS, 0, 0), band(ROWS, 0, 1)]
+        );
+    }
+}
+
+#[test]
+fn a_band_before_the_layer_s_origin_has_a_number_below_zero() {
+    let mut renderer = keeping_layers();
+    let covered = rect(0.0, -300.0, 40.0, 600.0);
+    let group = Group::new(list([fill(covered, PAPER)])).layered(layer(ROWS, 1, covered));
+
+    draw(&mut renderer, &alone(group.moved(Vector::new(0.0, 40.0))));
+
+    assert_eq!(
+        renderer.frame_layers().drawn_again(),
+        [band(ROWS, 0, -1), band(ROWS, 0, 0)]
+    );
+}
+
+#[test]
+fn a_new_scale_draws_the_bands_that_show_again() {
+    let mut renderer = keeping_layers();
+    draw(&mut renderer, &scrolled_down(TALL, 0.0));
+
+    frame_by(&mut renderer, &scrolled_down(TALL, 0.0), 2.0);
+
+    assert_eq!(renderer.frame_layers().drawn_again(), [band(ROWS, 0, 0)]);
+    assert_eq!(renderer.frame_layers().bytes_kept(), 80 * 512 * 4);
+}
+
+#[test]
+fn a_layer_that_comes_to_be_larger_than_the_frame_or_no_longer_is_is_drawn_again() {
+    let mut renderer = keeping_layers();
+    let small = rect(0.0, 0.0, 40.0, 80.0);
+    draw(&mut renderer, &scrolled_down(small, 0.0));
+    assert_eq!(renderer.frame_layers().drawn_again(), [whole(ROWS)]);
+
+    draw(&mut renderer, &scrolled_down(TALL, 0.0));
+    assert_eq!(renderer.frame_layers().drawn_again(), [band(ROWS, 0, 0)]);
+
+    draw(&mut renderer, &scrolled_down(small, 0.0));
+    assert_eq!(renderer.frame_layers().drawn_again(), [whole(ROWS)]);
+}
+
+#[test]
+fn a_band_the_covered_rectangle_left_is_only_composed_when_it_shows_again_as_it_was() {
+    let mut renderer = keeping_layers();
+    let first = rect(0.0, 0.0, 40.0, 400.0);
+    draw(&mut renderer, &scrolled_down(first, 0.0));
+    draw(
+        &mut renderer,
+        &scrolled_down(rect(0.0, 300.0, 40.0, 500.0), 600.0),
+    );
+
+    draw(&mut renderer, &scrolled_down(first, 0.0));
+
+    assert_eq!(renderer.frame_layers().drawn_again(), []);
+    assert_eq!(renderer.frame_layers().only_composed(), [band(ROWS, 0, 0)]);
+}
+
+#[test]
+fn bands_side_by_side_are_drawn_ahead_towards_either_end() {
+    let mut renderer = keeping_layers();
+    let wide = rect(0.0, 0.0, 1000.0, 40.0);
+    let scrolled_across = |offset: f32| alone(rows_across(wide).moved(Vector::new(-offset, 0.0)));
+    draw(&mut renderer, &scrolled_across(300.0));
+
+    draw(&mut renderer, &scrolled_across(290.0));
+    assert_eq!(
+        renderer.frame_layers().drawn_ahead(),
+        Some(band(ROWS, 0, 0))
+    );
+    draw(&mut renderer, &scrolled_across(300.0));
+    assert_eq!(
+        renderer.frame_layers().drawn_ahead(),
+        Some(band(ROWS, 0, 2))
+    );
+}
+
+#[test]
+fn a_layer_whose_content_changes_as_it_moves_still_draws_a_band_ahead() {
+    let mut renderer = keeping_layers();
+    draw(&mut renderer, &scrolled_down(TALL, 90.0));
+    let changed = rows_down(TALL)
+        .layered(layer(ROWS, 2, TALL))
+        .moved(Vector::new(0.0, -100.0));
+
+    draw(&mut renderer, &alone(changed));
+
+    assert_eq!(renderer.frame_layers().drawn_again(), [band(ROWS, 0, 0)]);
+    assert_eq!(
+        renderer.frame_layers().drawn_ahead(),
+        Some(band(ROWS, 0, 1))
     );
 }
