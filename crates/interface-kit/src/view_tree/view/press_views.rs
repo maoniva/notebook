@@ -1,4 +1,4 @@
-use host_contract::Haptic;
+use host_contract::{Haptic, PointerKind};
 
 use crate::view_tree::property::Property;
 use crate::view_tree::sent::Sent;
@@ -30,8 +30,29 @@ pub enum PressSends {
 pub struct ViewPressParts<A> {
     /// What it sends.
     pub action: Sent<A>,
-    /// When it sends it.
+    /// When it sends `action`.
     pub sends_when: PressSends,
+    /// What a finger's press sends in place of `action`, when it is let go over the view, if it differs from a mouse's
+    /// or a pen's.
+    pub finger_release: Option<Sent<A>>,
+}
+
+impl<A> ViewPressParts<A> {
+    pub const fn new(sends_when: PressSends, action: Sent<A>) -> Self {
+        Self {
+            action,
+            sends_when,
+            finger_release: None,
+        }
+    }
+
+    /// What a press of a pointer of `kind` sends, and when.
+    pub const fn sent_by(&self, kind: PointerKind) -> (&Sent<A>, PressSends) {
+        match (&self.finger_release, kind) {
+            (Some(finger_release), PointerKind::Finger) => (finger_release, PressSends::OnRelease),
+            _ => (&self.action, self.sends_when),
+        }
+    }
 }
 
 /// Which view inside a view a finger's press on it goes to.
@@ -74,15 +95,23 @@ impl PressTaking {
 impl<A> View<A> {
     /// The view sending `action` when pressed, unless a view over it takes the press first.
     #[must_use]
-    pub fn on_press(self, action: A) -> Self {
-        self.on_press_sent(Sent::Action(action))
+    pub fn on_press(mut self, action: A) -> Self {
+        self.press = Some(ViewPressParts::new(
+            PressSends::OnDown,
+            Sent::Action(action),
+        ));
+        self
     }
 
     #[must_use]
-    pub(crate) fn on_press_sent(mut self, sent: Sent<A>) -> Self {
+    pub(crate) fn on_press_or_finger_release_sent(
+        mut self,
+        pressed: Sent<A>,
+        finger_released: Sent<A>,
+    ) -> Self {
         self.press = Some(ViewPressParts {
-            action: sent,
-            sends_when: PressSends::OnDown,
+            finger_release: Some(finger_released),
+            ..ViewPressParts::new(PressSends::OnDown, pressed)
         });
         self
     }
@@ -91,10 +120,10 @@ impl<A> View<A> {
     /// is held while the press stays over it; a press let go elsewhere, or cancelled, sends nothing.
     #[must_use]
     pub fn on_release(mut self, action: A) -> Self {
-        self.press = Some(ViewPressParts {
-            action: Sent::Action(action),
-            sends_when: PressSends::OnRelease,
-        });
+        self.press = Some(ViewPressParts::new(
+            PressSends::OnRelease,
+            Sent::Action(action),
+        ));
         self
     }
 

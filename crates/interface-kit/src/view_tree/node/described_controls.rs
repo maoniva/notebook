@@ -9,7 +9,7 @@ use crate::view_tree::view::ViewDescription;
 
 impl<A: Clone + 'static> Node<A> {
     pub(super) fn described_rect(&self, description: &ViewDescription) -> Option<Rect> {
-        let rect = Rect::new(self.drawn_place, self.rect.size);
+        let rect = self.drawn_rect();
         if description.where_shown {
             rect.overlap(self.last_walk.shown_area)
         } else {

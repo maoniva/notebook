@@ -5,8 +5,8 @@ use crate::theme::{
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use interface_kit::{
-    ControlId, MenuContent, MenuFrom, MenuItem, MenuShown, Picture, PictureStep, ShownHeaderButton,
-    Theme,
+    ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, Picture, PictureStep,
+    ShownHeaderButton, Theme,
 };
 use notebook_editor::NoteListShows;
 use notebook_model::NoteOrder;
@@ -243,7 +243,7 @@ impl NotesSidebarHeader {
                     items,
                 },
                 from: MenuFrom::Control(button),
-                by_key,
+                opened_by: MenuOpenedBy::key_or_press(by_key),
             },
         })
     }
