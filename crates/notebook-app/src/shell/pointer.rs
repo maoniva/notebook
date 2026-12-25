@@ -81,9 +81,7 @@ impl NotebookShell {
 
     fn follow_mouse_hover(&mut self, point: Point, time: HostTime) {
         self.show_pointer_shape(point);
-        let button_of_our_drag_held =
-            self.mouse_button_held && !self.platform_runs_selection_gestures();
-        if !button_of_our_drag_held && !self.sidebar_edge_holds(point) {
+        if !self.mouse_button_held_after_its_drag_ended && !self.sidebar_edge_holds(point) {
             self.show_toolbar_for_mouse_move(time);
         }
     }
@@ -138,6 +136,17 @@ impl NotebookShell {
                 PointerPhase::Up | PointerPhase::Cancel => self.mouse_button_held = false,
                 PointerPhase::Enter | PointerPhase::Move | PointerPhase::Leave => {}
             }
+            let presses_or_releases_the_drags_button =
+                pointer.button == Some(PointerButton::Primary);
+            if presses_or_releases_the_drags_button || pointer.phase == PointerPhase::Cancel {
+                self.mouse_button_held_after_its_drag_ended = false;
+            }
+        }
+    }
+
+    pub(super) fn follow_selection_made_after_a_drag_ended(&mut self, before: Option<Selection>) {
+        if self.selection() != before {
+            self.mouse_button_held_after_its_drag_ended = false;
         }
     }
 

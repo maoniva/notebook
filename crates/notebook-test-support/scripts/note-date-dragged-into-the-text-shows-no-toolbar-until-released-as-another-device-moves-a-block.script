@@ -1,5 +1,5 @@
-# A drag from the note date into the text on B ends when a remote change moves its note's first block down. The toolbar
-# still waits for the button to be released.
+# A drag from the note date into the text on B ends when a remote change moves its note's first block down. The selection
+# stays as the drag left it, and the toolbar waits for the primary button to be released, whatever another button does.
 devices A B
 note written 2026-12-01
   body "Milk"
@@ -28,6 +28,12 @@ sync A
 sync B
 on B: refresh
 on B: expect note 1 blocks body "Bread", body "Milk"
+on B: move pointer to 240 270
+on B: refresh
+on B: expect selection from note 1 block 1 offset 0 to note 1 block 2 offset 4
+on B: expect no toolbar
+on B: middle press at 300 300
+on B: middle release at 300 300
 on B: move pointer to 335 300
 on B: refresh
 on B: expect no toolbar
@@ -35,5 +41,3 @@ on B: release at 335 300
 on B: move pointer to 337 300
 on B: refresh
 on B: expect toolbar opacity 255
-on B: wait 1000 ms
-on B: refresh

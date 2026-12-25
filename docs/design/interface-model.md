@@ -764,8 +764,9 @@ shell, each applying `ShowToolbar` or `HideToolbar` (`docs/not-yet.md`, "The int
   where the platform runs the selection gestures, as on iOS. There a finger's press is the platform's gesture, not a
   `Press`, and leaves the toolbar as it is: its outcome reaches the model later, as `SelectFromPlatform` or
   `EditMenuWanted`, so that a second tap on the caret in place hides the toolbar it showed.
-- **A mouse move** with no button held shows the toolbar while the selection holds characters, except over the
-  selection Escape last hid it over, which the shell keeps.
+- **A mouse move** that drags no selection shows the toolbar while the selection holds characters, except over the
+  selection Escape last hid it over, and while the button of a drag a remote change ended is still held, both of which
+  the shell keeps (`docs/design/toolbar.md`, "When it shows with a mouse").
 
 Typing through the text input document whose range cannot be turned into text positions applies `HideToolbar` too,
 as `Type` would have, since there is nothing to type over.

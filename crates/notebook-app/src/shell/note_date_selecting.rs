@@ -90,6 +90,7 @@ impl NotebookShell {
             .is_some_and(no_longer_first_in_its_note);
         if drag_ends {
             self.cancel_selecting();
+            self.mouse_button_held_after_its_drag_ended = true;
         }
         if hold_ends {
             self.note_date_hold.let_go();

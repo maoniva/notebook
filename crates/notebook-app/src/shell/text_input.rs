@@ -423,10 +423,12 @@ impl TextInputDocument for NotebookShell {
             input.text_position(selection.anchor),
             input.text_position(selection.head),
         ) {
+            let before = self.selection();
             self.apply_action(
                 Action::SelectFromPlatform(TextSelection { anchor, head }),
                 self.last_event_time,
             );
+            self.follow_selection_made_after_a_drag_ended(before);
         }
     }
 }
