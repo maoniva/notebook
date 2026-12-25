@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use geometry::whole_pixels_nearest;
+use geometry::{whole_pixels_i64_as_f64, whole_pixels_nearest};
 use notebook_view::NotebookView;
 
 use super::NotebookShell;
@@ -11,11 +11,10 @@ struct ContentPlace {
 
 impl ContentPlace {
     fn below_content_origin(&self, notebook_y: u64) -> f64 {
-        let below = self
-            .notebook_top_below_content_origin
-            .saturating_add_unsigned(notebook_y);
-        let far = if below < 0 { i32::MIN } else { i32::MAX };
-        f64::from(i32::try_from(below).unwrap_or(far))
+        whole_pixels_i64_as_f64(
+            self.notebook_top_below_content_origin
+                .saturating_add_unsigned(notebook_y),
+        )
     }
 
     fn in_content(&self, stretch: &Range<u64>) -> Range<f64> {
@@ -53,7 +52,7 @@ impl NotebookShell {
                 .saturating_sub_unsigned(view.viewport_offset()),
         };
         let extent = drawing.content.extent_around(
-            &place.in_content(&(view.viewport_offset()..view.viewport_bottom())),
+            &place.in_content(&view.viewport_stretch()),
             &place.in_content(&(0..view.notebook_height())),
         );
         laid_out_part_with_what_shows(view, &laid_out, &place.in_notebook(&extent))

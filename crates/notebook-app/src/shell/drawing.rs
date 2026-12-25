@@ -311,7 +311,7 @@ impl NotebookShell {
         let is_drawn = if self.caret_in_viewport().is_some() {
             self.caret_blink.is_shown(self.frame_time)
         } else {
-            self.notebook_view_drawing.content.holds(&part)
+            self.notebook_view_drawing.content.holds_drawing_of(&part)
         };
         is_drawn.then_some(part)
     }
@@ -391,8 +391,7 @@ fn parts_that_show<'parts>(
     picture: ViewportPicture,
     parts: &'parts [DrawnPart],
 ) -> Vec<&'parts DrawnPart> {
-    let viewport = view.viewport_offset()..view.viewport_bottom();
-    let shown = drawn_stretch_of(view, &viewport, picture).unwrap_or_default();
+    let shown = drawn_stretch_of(view, &view.viewport_stretch(), picture).unwrap_or_default();
     (parts.iter())
         .filter(|part| part.kind == DrawnPartKind::MovedBlock || part.stretch.overlaps(shown))
         .collect()

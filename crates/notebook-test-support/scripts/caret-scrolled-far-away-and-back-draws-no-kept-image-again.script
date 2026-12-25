@@ -1,0 +1,124 @@
+# A caret whose block a scroll takes past all that the notebook view draws, one viewport of 400 beyond what shows, is
+# drawn as it was once its block is drawn again. So the scroll back, over what was drawn before, draws no kept image
+# again, neither as the caret's block comes into what is drawn nor as the caret comes into sight.
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+  body "Line 30"
+  body "Line 31"
+  body "Line 32"
+  body "Line 33"
+  body "Line 34"
+  body "Line 35"
+  body "Line 36"
+  body "Line 37"
+  body "Line 38"
+  body "Line 39"
+  body "Line 40"
+  body "Line 41"
+  body "Line 42"
+  body "Line 43"
+  body "Line 44"
+  body "Line 45"
+  body "Line 46"
+  body "Line 47"
+  body "Line 48"
+  body "Line 49"
+  body "Line 50"
+  body "Line 51"
+  body "Line 52"
+  body "Line 53"
+  body "Line 54"
+  body "Line 55"
+  body "Line 56"
+  body "Line 57"
+  body "Line 58"
+  body "Line 59"
+  body "Line 60"
+  body "Line 61"
+  body "Line 62"
+  body "Line 63"
+  body "Line 64"
+  body "Line 65"
+  body "Line 66"
+  body "Line 67"
+  body "Line 68"
+  body "Line 69"
+  body "Line 70"
+  body "Line 71"
+  body "Line 72"
+  body "Line 73"
+  body "Line 74"
+  body "Line 75"
+  body "Line 76"
+  body "Line 77"
+  body "Line 78"
+  body "Line 79"
+  body "Line 80"
+  body "Line 81"
+  body "Line 82"
+  body "Line 83"
+  body "Line 84"
+  body "Line 85"
+  body "Line 86"
+  body "Line 87"
+  body "Line 88"
+  body "Line 89"
+  body "Line 90"
+host linux desktop
+app area 800 by 400
+launched at 2026-01-01 12:00:00
+
+refresh
+window gains focus
+refresh
+scroll 900 pixels up
+refresh
+click at 300 200
+refresh
+expect caret drawn at 187 182
+scroll 300 pixels up
+refresh
+scroll 300 pixels up
+refresh
+scroll 300 pixels up
+refresh
+expect no caret drawn
+
+scroll 300 pixels down
+refresh
+expect no kept image drawn again
+scroll 300 pixels down
+refresh
+expect no kept image drawn again
+scroll 300 pixels down
+refresh
+expect no kept image drawn again
+expect caret drawn at 187 182

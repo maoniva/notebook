@@ -158,7 +158,7 @@ host linux desktop
 app area 480 by 720
 launched at 2026-09-21 14:13:20
 
-# The launch read starts at item 92, so items 135 to 150 are drawn with their numbers in the first frame.
+# The launch read starts at item 92, so items 136 to 150 show with their numbers in the first frame.
 refresh
 expect list numbers 136 137 138 139 140 141 142 143 144 145 146 147 148 149 150
 

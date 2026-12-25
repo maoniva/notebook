@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::ops::Range;
 
 use geometry::whole_pixels_difference;
 use notebook_model::{BlockId, NoteId};
@@ -348,14 +349,19 @@ impl NotebookView {
     /// The laid out blocks that the viewport shows some of, in notebook order.
     #[must_use]
     pub fn blocks_in_viewport(&self) -> Vec<PlacedBlock> {
-        self.blocks_in(&(self.viewport_offset..self.viewport_bottom()))
-            .to_vec()
+        self.blocks_in(&self.viewport_stretch()).to_vec()
     }
 
     /// How far the bottom of the viewport is from the top of the notebook view.
     #[must_use]
     pub fn viewport_bottom(&self) -> u64 {
         self.viewport_offset + u64::from(self.viewport_height)
+    }
+
+    /// The stretch of the notebook view that the viewport shows, measured from the notebook view's top.
+    #[must_use]
+    pub fn viewport_stretch(&self) -> Range<u64> {
+        self.viewport_offset..self.viewport_bottom()
     }
 
     fn largest_viewport_offset(&self) -> u64 {

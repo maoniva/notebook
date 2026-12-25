@@ -130,6 +130,13 @@ pub fn whole_pixels_as_f64(whole: u64) -> f64 {
     f64::from(u32::try_from(whole).unwrap_or(u32::MAX))
 }
 
+/// A whole number of pixels either side of zero as an `f64`, kept within `i32`.
+#[must_use]
+pub fn whole_pixels_i64_as_f64(whole: i64) -> f64 {
+    let kept = whole.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
+    f64::from(i32::try_from(kept).unwrap_or_default())
+}
+
 /// The largest whole number of pixels no longer than `length`, counted from zero: 0 for a length below zero.
 #[must_use]
 pub fn whole_pixels_at_most_from_zero(length: f32) -> u64 {

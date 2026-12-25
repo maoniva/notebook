@@ -12,7 +12,8 @@ pub use pixels::{
     pixels_from_whole, pixels_from_whole_i64, pixels_from_whole_u32, pixels_from_whole_usize,
     pixels_on_whole_device_pixels, whole_pixels_as_f64, whole_pixels_at_least,
     whole_pixels_at_most, whole_pixels_at_most_from_zero, whole_pixels_covering,
-    whole_pixels_difference, whole_pixels_nearest, whole_pixels_toward_zero, whole_pixels_u16,
+    whole_pixels_difference, whole_pixels_i64_as_f64, whole_pixels_nearest,
+    whole_pixels_toward_zero, whole_pixels_u16,
 };
 pub use shares::{WHOLE_SHARE, share_of_the_way, share_of_the_way_in_ten_thousandths};
 pub use whole_numbers::{opacity_nearest, whole_count_nearest};

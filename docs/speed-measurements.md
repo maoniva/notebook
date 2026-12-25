@@ -1227,8 +1227,8 @@ What moves a count between runs, as each trap was looked for:
   machine fell on counts about 48,000 instructions apart, 0.8% from the least to the most, nearly all of it `memcpy`
   inside `realloc`. Seven runs of every script there spread `opening-the-info-sidebar` by 1.4% and the interactions
   but these two by at most 0.17%. The job counted `closing-the-info-sidebar` from 12,017,456 to 12,459,491 in three
-  runs of the same code, 3.7%, most likely for the same reason. The baselines of both are therefore the highest counts
-  seen and not the middle ones, and a growth of up to about 5% can pass unseen until they come down. The list
+  runs of the same code, 3.7%, most likely for the same reason. The baselines of both were therefore the highest counts
+  seen and not the middle ones, so a growth of up to about 5% could pass unseen until they came down. The list
   takes its room at once since #877, and #878 set both lower, to the highest counts of ten runs there, five of which
   spread by at most 0.22%; #884 is to see runs of the job count as steadily.
 - **The wall clock.** The test host's time is the script's and the app reads no clock of its own. The storage thread

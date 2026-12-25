@@ -26,7 +26,7 @@ impl NotebookView {
     /// far the note date's top is from the top of the notebook view. None when no note date shows.
     #[must_use]
     pub fn note_dates_in_viewport(&self) -> Vec<(NoteId, u64)> {
-        self.note_dates_in(&(self.viewport_offset()..self.viewport_bottom()))
+        self.note_dates_in(&self.viewport_stretch())
     }
 
     /// The notes some of whose note date, or of the space below it, lies in `stretch`, as

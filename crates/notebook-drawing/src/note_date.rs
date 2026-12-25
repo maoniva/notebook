@@ -102,10 +102,11 @@ fn placed_note_dates<'dates, S: BuildHasher>(
     view: &NotebookView,
     note_dates: &'dates HashMap<NoteId, NoteDateLayout, S>,
     picture: ViewportPicture,
-    tops: Vec<(NoteId, u64)>,
+    note_date_tops: Vec<(NoteId, u64)>,
 ) -> Vec<PlacedNoteDate<'dates>> {
     let left = pixels_from_whole(picture.text_left);
-    tops.into_iter()
+    note_date_tops
+        .into_iter()
         .filter_map(|(note, top)| {
             let y = screen_y_anywhere(view, picture, top)?;
             Some(PlacedNoteDate {

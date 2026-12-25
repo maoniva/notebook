@@ -85,7 +85,7 @@ impl PlacingCaret<'_> {
         if viewport_anchor.distance_below_viewport_top.is_none() {
             return self.end_of(viewport_anchor.block);
         }
-        let viewport = self.view.viewport_offset()..self.view.viewport_bottom();
+        let viewport = self.view.viewport_stretch();
         let first_in_viewport = self
             .view
             .laid_out_blocks()
@@ -104,7 +104,7 @@ impl PlacingCaret<'_> {
         let blank = loaded[first..]
             .iter()
             .all(|note_block| note_block.block.is_blank());
-        let viewport = self.view.viewport_offset()..self.view.viewport_bottom();
+        let viewport = self.view.viewport_stretch();
         let first_block_shown = self.placed(loaded[first].block.id()).is_some_and(|placed| {
             placed.block_top >= viewport.start && placed.bottom() <= viewport.end
         });

@@ -125,9 +125,8 @@ impl NotebookViewContent {
         extent.ends()
     }
 
-    pub(super) fn holds(&self, part: &DrawnPart) -> bool {
-        self.drawn.contains(&PartPlace::of(part))
-            && self.drawn_under_number.get(&PartPlace::of(part)) == Some(part)
+    pub(super) fn holds_drawing_of(&self, part: &DrawnPart) -> bool {
+        self.drawn_under_number.get(&PartPlace::of(part)) == Some(part)
     }
 
     pub(super) fn take(&mut self, frame: PartsOfFrame) {

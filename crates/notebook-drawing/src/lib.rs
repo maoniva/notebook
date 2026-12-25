@@ -4,10 +4,12 @@
 //! [`lay_out_block`] lays a block out in a text layout environment, and [`draw_viewport`] draws what a
 //! [`NotebookView`](notebook_view::NotebookView)'s viewport shows: the blocks at their block tops and the note
 //! separators, over the paper, with the selection behind the text it covers, and
-//! [`draw_notes_in`] draws any stretch of them, with some blocks drawn away from their places, as a list drag draws them. [`caret_rect_in_viewport`] and [`draw_caret`] place the caret over it,
+//! [`draw_notes_in`] draws any stretch of them, with some blocks drawn away from their places, as a list drag draws
+//! them. [`caret_rect_in_viewport`] and [`draw_caret`] place the caret over it,
 //! [`caret_rect_where_laid_out`] places it beyond the viewport too, and
 //! [`draw_composing_underlines`] underlines composing text. [`lay_out_note_date`] and [`draw_note_dates`] do the same
-//! for the note date above a note's first block, when one shows. Both draw a stretch of the notes as [`DrawnPart`]s, each whole.
+//! for the note dates above the notes' first blocks in any stretch. Both draw a stretch of the notes as [`DrawnPart`]s,
+//! each whole.
 
 mod block_layout;
 mod composing;

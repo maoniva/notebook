@@ -17,6 +17,8 @@ impl NotebookApp {
     ///
     /// A frame shows the same either way, except that a view inside an off layer may lie a device pixel away while the
     /// layer is moved by part of a device pixel, so this is for a script and a measurement to compare the two.
+    ///
+    /// With [`LayerKind::LeafContent`] off the notebook view draws only what shows of it, and not a viewport beyond.
     #[must_use]
     pub fn with_layers_off(self, layers_off: LayersOff) -> Self {
         let app = Self {

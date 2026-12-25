@@ -192,7 +192,7 @@ pub fn draw_notes_in<S: BuildHasher>(
         }
     };
     let is_moved = |block: BlockId| contents.moved.iter().any(|(moved, _)| *moved == block);
-    let viewport = view.viewport_offset()..view.viewport_bottom();
+    let viewport = view.viewport_stretch();
     for placed in view.blocks_in(stretch) {
         if let (false, Some(y), Some(top)) = (
             is_moved(placed.block),
