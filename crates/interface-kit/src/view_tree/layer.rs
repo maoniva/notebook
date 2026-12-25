@@ -185,8 +185,13 @@ impl FrameDrawing {
 
     /// What the views inside a layer group are drawn with: no layer goes to them.
     pub const fn inside_layer_group(&self) -> Self {
+        self.with_layer_handed_on(false)
+    }
+
+    /// This drawing, with the layer of the pane around handed on to the views inside, or kept from them.
+    pub const fn with_layer_handed_on(&self, hands_layer_on: bool) -> Self {
         Self {
-            hands_layer_on: false,
+            hands_layer_on,
             ..*self
         }
     }

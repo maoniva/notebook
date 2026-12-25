@@ -2,7 +2,7 @@ use std::path::Path;
 
 use stored_images::StoredImageUpdate;
 
-use crate::script::steps::{Expectation, Step};
+use crate::script::steps::Step;
 use crate::script::{
     HowToRun, PagesOfControls, ScriptFailure, StepOrStart, read_lines, read_script, run_on,
     run_script_file, stored_images_of_script, test_host,
@@ -90,14 +90,20 @@ fn expects_layers(steps: &[(usize, StepOrStart)]) -> bool {
 impl Step {
     fn expects_layers(&self) -> bool {
         match self {
-            Self::Expect(
-                Expectation::LayerGroupsCovering(_) | Expectation::KeptImagesDrawnAgain(_),
-            ) => true,
+            Self::Expect(expectation) => expectation.is_about_layers(),
             Self::On { step, .. } => step.expects_layers(),
             Self::RepeatUntilNoFrame(steps) | Self::RepeatRounds(_, steps) => {
                 steps.iter().any(Self::expects_layers)
             }
-            _ => false,
+            Self::Input(_)
+            | Self::Toolbar(_)
+            | Self::Touch(_)
+            | Self::Clipboard(_)
+            | Self::Scroller(_)
+            | Self::Sidebar(_)
+            | Self::MenuBar(_)
+            | Self::Described(_)
+            | Self::Sync(_) => false,
         }
     }
 }

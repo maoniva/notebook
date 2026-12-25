@@ -46,6 +46,25 @@ fn a_frame_composed_from_a_stale_image_fails_naming_the_frame_and_the_layer() {
 }
 
 #[test]
+fn a_frame_composed_from_a_stale_image_of_a_layer_no_view_declares_names_it_by_its_key() {
+    let mut host = TestHost::new(
+        LayersApp::new(RowsChange::ColouredOutsideTheCovered),
+        linux_desktop_state(Size::new(40.0, 100.0)),
+    );
+    let mut checks = LayerChecks::default();
+    assert_eq!(checks.check(host.force_frame(), &|_| None), Ok(()));
+
+    assert_eq!(
+        checks.check(host.force_frame(), &|_| None),
+        Err(
+            "frame 2 drawn from kept images differs from the same frame drawn straight through in 3000 pixels, more \
+             than the 995 allowed, most of them in the layer of no view (key 7)"
+                .to_owned()
+        )
+    );
+}
+
+#[test]
 fn a_script_fails_at_the_step_that_drew_a_layer_otherwise_with_the_same_content_number() {
     let text = "library small
 host linux desktop
@@ -93,7 +112,7 @@ fn a_layer_that_no_view_declares_is_named_by_its_key() {
     assert_eq!(
         checks.check(host.force_frame(), &|_| None),
         Err(
-            "the layer of no view, with the key 7, draws other pixels in frame 2 than in the frame before, inside \
+            "the layer of no view (key 7) draws other pixels in frame 2 than in the frame before, inside \
              what it covers in both, and its content number did not change"
                 .to_owned()
         )

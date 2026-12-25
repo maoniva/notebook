@@ -14,7 +14,7 @@ use interface_kit::{
 };
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch, set_time_limit_clock};
 
-use crate::support::mouse;
+use crate::support::{FILLED_BOX_COLOUR, fill_box, mouse};
 
 pub mod logged_app;
 
@@ -168,18 +168,10 @@ pub fn pointer_at(
     app.handle_event(at(millis, HostEventKind::Pointer(mouse(phase, x, y))))
 }
 
-const BOX: Colour = Colour::opaque(10, 20, 30);
 const PRESSED_OUTER: Colour = Colour::opaque(200, 0, 0);
 const PRESSED_INNER: Colour = Colour::opaque(0, 0, 200);
 const PRESSED_HIDE: Colour = Colour::opaque(0, 200, 0);
 const PRESSED_WIDEN: Colour = Colour::opaque(200, 200, 0);
-
-fn fill_box(context: &DrawContext, display_list: &mut DisplayList) {
-    display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
-        colour: BOX,
-    });
-}
 
 fn draw_presses(pressed: &Vec<Action>, _: &DrawContext, display_list: &mut DisplayList) {
     for action in pressed {
@@ -237,7 +229,7 @@ pub fn drawn_fills(frame: &Frame) -> Vec<(Colour, Rect)> {
 fn drawn_boxes(frame: &Frame) -> Vec<Rect> {
     drawn_fills(frame)
         .into_iter()
-        .filter(|(colour, _)| *colour == BOX)
+        .filter(|(colour, _)| *colour == FILLED_BOX_COLOUR)
         .map(|(_, rect)| rect)
         .collect()
 }

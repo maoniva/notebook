@@ -227,7 +227,7 @@ impl<A: Clone + 'static> Node<A> {
                 .moved(offset);
         }
         self.layering.place_in_content = place_in_layer;
-        let takes_layer = frame.hands_layer_on && !self.hands_layer_on(frame);
+        let takes_layer = frame.hands_layer_on && !self.hands_layer_on_to_views_inside(frame);
         self.layering.set_layer(if takes_layer {
             LayerOfView::HandedOnByPane
         } else {
@@ -270,10 +270,8 @@ impl<A: Clone + 'static> Node<A> {
         } else {
             *frame
         };
-        let inside = FrameDrawing {
-            hands_layer_on: self.hands_layer_on(frame),
-            ..around_views_inside
-        };
+        let inside =
+            around_views_inside.with_layer_handed_on(self.hands_layer_on_to_views_inside(frame));
         let group = self.group_in_content(&inside, &mut own);
         let covered_before = self.layering.last_covered();
         self.layering.note_layer_drawn(&mut own);
@@ -319,7 +317,7 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    fn hands_layer_on(&self, frame: &FrameDrawing) -> bool {
+    fn hands_layer_on_to_views_inside(&self, frame: &FrameDrawing) -> bool {
         (frame.hands_layer_on || self.layering.declares_pane())
             && self.holds_selection_views_inside(frame)
     }

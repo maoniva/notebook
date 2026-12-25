@@ -74,11 +74,16 @@ fn a_script_that_expects_layer_groups_is_passed_over_with_every_layer_off() {
 }
 
 #[test]
-fn a_script_that_expects_kept_images_drawn_again_is_passed_over_with_every_layer_off() {
-    assert_eq!(
-        run_with_every_layer_off("refresh\nexpect kept images drawn again \"pane\" piece 0\n"),
-        Ok(RunWithEveryLayerOff::PassedOver)
-    );
+fn a_script_that_expects_kept_images_drawn_again_or_none_is_passed_over_with_every_layer_off() {
+    for expected in [
+        "kept images drawn again \"pane\" piece 0",
+        "no kept image drawn again",
+    ] {
+        assert_eq!(
+            run_with_every_layer_off(&format!("refresh\nexpect {expected}\n")),
+            Ok(RunWithEveryLayerOff::PassedOver)
+        );
+    }
 }
 
 #[test]
