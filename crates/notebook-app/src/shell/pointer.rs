@@ -16,6 +16,45 @@ pub struct FingerInMargin {
     toolbar_shown_at_down: bool,
 }
 
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct MouseButtonsHeld {
+    any_button: bool,
+    button_of_drag_a_remote_change_ended: bool,
+}
+
+impl MouseButtonsHeld {
+    pub(super) const fn any_button(self) -> bool {
+        self.any_button
+    }
+
+    const fn button_of_drag_a_remote_change_ended(self) -> bool {
+        self.button_of_drag_a_remote_change_ended
+    }
+
+    pub(super) fn follow_pointer(&mut self, pointer: &PointerEvent) {
+        if pointer.kind != PointerKind::Mouse {
+            return;
+        }
+        let primary = pointer.button == Some(PointerButton::Primary);
+        match pointer.phase {
+            PointerPhase::Down => self.any_button = true,
+            PointerPhase::Up | PointerPhase::Cancel => self.any_button = false,
+            PointerPhase::Enter | PointerPhase::Move | PointerPhase::Leave => return,
+        }
+        if primary || pointer.phase == PointerPhase::Cancel {
+            self.button_of_drag_a_remote_change_ended = false;
+        }
+    }
+
+    pub(super) const fn follow_drag_ended_by_remote_change(&mut self) {
+        self.button_of_drag_a_remote_change_ended = true;
+    }
+
+    pub(super) const fn follow_changed_selection(&mut self) {
+        self.button_of_drag_a_remote_change_ended = false;
+    }
+}
+
 impl NotebookShell {
     pub(super) fn handle_notebook_view_pointer(
         &mut self,
@@ -81,9 +120,11 @@ impl NotebookShell {
 
     fn follow_mouse_hover(&mut self, point: Point, time: HostTime) {
         self.show_pointer_shape(point);
-        let button_of_our_drag_held =
-            self.mouse_button_held && !self.platform_runs_selection_gestures();
-        if !button_of_our_drag_held && !self.sidebar_edge_holds(point) {
+        if !self
+            .mouse_buttons_held
+            .button_of_drag_a_remote_change_ended()
+            && !self.sidebar_edge_holds(point)
+        {
             self.show_toolbar_for_mouse_move(time);
         }
     }
@@ -131,19 +172,9 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn record_mouse_button_held(&mut self, pointer: &PointerEvent) {
-        if pointer.kind == PointerKind::Mouse {
-            match pointer.phase {
-                PointerPhase::Down => self.mouse_button_held = true,
-                PointerPhase::Up | PointerPhase::Cancel => self.mouse_button_held = false,
-                PointerPhase::Enter | PointerPhase::Move | PointerPhase::Leave => {}
-            }
-        }
-    }
-
     fn follow_mouse_hover_where_no_leaf_lies(&mut self, pointer: &PointerEvent, time: HostTime) {
         if is_mouse_enter_or_move(pointer)
-            && !self.mouse_button_held
+            && !self.mouse_buttons_held.any_button()
             && (self.strip_side_panes_hold(pointer.position)
                 || self.toolbar_contains(pointer.position)
                 || self.new_note_control_contains(pointer.position))

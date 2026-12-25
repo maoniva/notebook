@@ -66,11 +66,12 @@ impl NotebookShell {
     /// toolbar, hides the toolbar, one on the toolbar's bar closes its more menu, a mouse's enter or move over the toolbar, the
     /// new note control or a sidebar pane of the strip with no mouse button held shapes the pointer and shows the toolbar, and a mouse's cancel with no mouse button held, or its primary
     /// button's release, ends a selection still going; after a release the held leaf took, the selection is already
-    /// ended and that does nothing.
+    /// ended and that does nothing. The mouse's primary press or release, or its cancel, lets the toolbar show on a move
+    /// again after a remote change ended a drag.
     pub fn follow_any_pointer(&mut self, pointer: &PointerEvent, time: HostTime) {
         self.last_event_time = time;
-        let button_held_before = self.mouse_button_held;
-        self.record_mouse_button_held(pointer);
+        let button_held_before = self.mouse_buttons_held.any_button();
+        self.mouse_buttons_held.follow_pointer(pointer);
         self.end_selection_for_mouse_cancel_with_no_button_held(pointer, button_held_before);
         self.end_selection_for_mouse_primary_release(pointer, time);
         self.close_more_menu_for_a_press_on_the_bar(pointer);

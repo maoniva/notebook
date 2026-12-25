@@ -356,6 +356,9 @@ impl NotebookShell {
 
     fn follow_model(&mut self, before: &Watched, time: HostTime) {
         let action = &before.action;
+        if self.model.selection() != before.model.selection() {
+            self.mouse_buttons_held.follow_changed_selection();
+        }
         let toolbar = self.model.toolbar();
         let toolbar_before = before.model.toolbar();
         if toolbar == ToolbarShowing::Shown
