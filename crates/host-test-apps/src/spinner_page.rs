@@ -3,13 +3,13 @@ use std::f64::consts::TAU;
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, pixels_from_f64};
 use interface_kit::{
-    Alignment, DrawContext, Ease, Easing, Goal, LayerKind, Length, Motion, Style, Theme, View,
-    animated, button, column,
+    DrawContext, Ease, Easing, Goal, LayerKind, Length, Motion, Style, Theme, View, animated,
+    button, column,
 };
 use reactive_values::Reactive;
 
-use crate::animation_page::placed_at;
 use crate::controls_app::ControlsAction;
+use crate::page_parts::{PAGE_BUTTON_STYLE, placed_at};
 
 /// How long the spinner page's spinner takes to go once round, in milliseconds.
 pub const SPINNER_ROUND_MILLIS: u16 = 1_000;
@@ -17,14 +17,6 @@ pub const SPINNER_ROUND_MILLIS: u16 = 1_000;
 const SPINNER_SIDE: f32 = 40.0;
 const DOT_SIDE: f32 = 8.0;
 const RESTS_WITHIN: f64 = 0.001;
-
-const BUTTON_STYLE: Style = Style {
-    width: Length::Fixed(100.0),
-    height: Length::Fixed(28.0),
-    align_children: Alignment::Centre,
-    justify_children: Alignment::Centre,
-    ..Style::ROW
-};
 
 const SPINNER_STYLE: Style = Style {
     width: Length::Fixed(SPINNER_SIDE),
@@ -63,7 +55,7 @@ pub fn spinner_page(goal: Reactive<Goal>) -> View<ControlsAction> {
     column((
         button("Spin")
             .named("spin button")
-            .style(placed_at(20.0, 20.0, BUTTON_STYLE))
+            .style(placed_at(20.0, 20.0, PAGE_BUTTON_STYLE))
             .on_press(ControlsAction::Spin),
         column(())
             .named("spinner")

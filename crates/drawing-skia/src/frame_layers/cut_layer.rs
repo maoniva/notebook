@@ -90,6 +90,7 @@ fn cut<'list>(
                 });
                 start_piece(parts, pieces);
             }
+            DisplayItem::Group(group) if group.opacity == 0 && group.items.holds_layer_group() => {}
             DisplayItem::Group(group) if group.items.holds_layer_group() => {
                 if group.opacity == u8::MAX {
                     let inside = with(around.iter().copied(), Around::Coordinates(group));
