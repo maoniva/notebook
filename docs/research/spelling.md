@@ -110,7 +110,11 @@ the menu sends something else, below.
   English and German preferred, no German word was underlined but "Buhc", which is wrong in both.
 - **"teh " at the very start of a note** was not corrected by the keyboard. At its end it became "The ".
 - s2, s3, s27 and s28 came out as before, and so did s4, with the 4 of 10 that `docs/research/ios-text-input.md` gives.
-  s28 was run twice: the first time the keyboard was not up when the script typed.
+- **s28 is not steady.** Once the keyboard was not up when the script typed, and twice in 14 runs its last check found
+  no "1. " after two Undos, against none in 10 of `phase-spelling` without #716. In 14 more runs, none of which failed,
+  the calls were written down: iOS never made `replaceRange:withText:`, the call #716 changed. The keys came about 310 ms
+  apart, and a pause of 500 ms ends an undo step, so a late key would split "Eggs" in two and leave what was found. The
+  two failing runs were not written down, so that is inferred.
 
 The pictures are on the Linux machine in `/var/tmp/notebook-rust/iphone-spelling/pictures/`.
 
