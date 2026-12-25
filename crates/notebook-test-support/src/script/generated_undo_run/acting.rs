@@ -140,6 +140,7 @@ impl Acting {
         let Some(selection) = self.app().selection() else {
             return false;
         };
+        let selection = selection.text();
         let note_of = |block| self.app().with_loaded_run(|run| run.note_of(block));
         note_of(selection.anchor.block) != note_of(selection.head.block)
     }

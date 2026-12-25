@@ -1,6 +1,6 @@
 use geometry::Point;
 use interface_kit::{
-    ControlId, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuShown, View, menu,
+    ControlId, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, View, menu,
 };
 use notebook_model::{NoteId, NotebookId, NotebookSummary};
 use reactive_values::{Derived, Readable, derived};
@@ -106,7 +106,7 @@ impl NoteRowMenu {
                 items,
             },
             from: MenuFrom::Point(self.at),
-            by_key: false,
+            opened_by: MenuOpenedBy::Press,
         }
     }
 }

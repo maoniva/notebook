@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use host_contract::{PointerKind, ScrollerName};
-use interface_kit::{ControlSizes, PanelContent, View, panel};
+use interface_kit::{ControlSizes, FieldEnd, PanelContent, View, panel};
 use notebook_model::SettingValue;
 use notebook_settings::{Setting, SettingsInEffect};
 use reactive_values::{Derived, Reactive};
@@ -21,6 +21,12 @@ pub enum SettingsPaneAction {
     Close,
     /// The library's value of every setting of the page is cleared, which the person has confirmed.
     ResetAppearance,
+    /// Custom is chosen in the menu of the note date's formats, so that its field shows, holding the pattern in use.
+    ChooseCustomNoteDateFormat,
+    /// The text in the custom format's field changes, to one that may not read as a pattern.
+    TypeCustomNoteDateFormat(String),
+    /// Return or Escape is pressed in the custom format's field.
+    FinishCustomNoteDateFormat(FieldEnd),
     /// The library's value of a setting changes.
     Set {
         /// The setting.
@@ -46,6 +52,11 @@ pub struct ShownSettings {
 pub struct SettingsPaneProps {
     /// The settings it shows, or `None` until they are read at launch, when nothing opens it.
     pub settings: Reactive<Option<Arc<ShownSettings>>>,
+    /// The text in the custom format's field, which may not read as a pattern, or `None` while neither
+    /// Custom was chosen nor a text typed, or since it ended. The interface model says when it ends.
+    pub custom_note_date_format: Reactive<Option<String>>,
+    /// Today in the person's time zone, as days since the Unix epoch, which the formats of the note date are shown as.
+    pub today: Reactive<i32>,
     /// The device's primary pointer: a finger is not shown the note width, which is not read there.
     pub primary_pointer: Derived<PointerKind>,
 }

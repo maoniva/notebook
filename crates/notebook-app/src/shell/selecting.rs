@@ -22,16 +22,25 @@ impl NotebookShell {
             time,
             double_click_interval: state.preferences.double_click_interval,
         };
-        let selection = self.model.selection();
+        let on_a_note_date = self.a_note_date_lies_at(point);
+        let selection = self.selection();
         let mut selecting = std::mem::take(&mut self.pointer_selecting);
         let action = self
             .placing_caret()
             .and_then(|placing| selecting.press(press, selection, &placing));
         self.pointer_selecting = selecting;
         let Some(action) = action else {
-            return EventOutcome::Ignored;
+            return if self.pointer_selecting.is_pressed() {
+                EventOutcome::Handled
+            } else {
+                EventOutcome::Ignored
+            };
         };
+        self.end_composition_for_own_change();
         self.apply_action(action, time);
+        if on_a_note_date {
+            self.focus_the_notebook_view_by_pointer();
+        }
         EventOutcome::Handled
     }
 
@@ -40,7 +49,7 @@ impl NotebookShell {
         point: Point,
         time: HostTime,
     ) -> EventOutcome {
-        let selection = self.model.selection();
+        let selection = self.selection();
         let mut selecting = std::mem::take(&mut self.pointer_selecting);
         let action = self
             .placing_caret()
@@ -95,7 +104,7 @@ impl NotebookShell {
     }
 
     pub(super) fn follow_pointer_with_selection_head(&mut self, time: HostTime) -> bool {
-        let selection = self.model.selection();
+        let selection = self.selection();
         let viewport_height = self.viewport_height();
         let Some(action) = self.placing_caret().and_then(|placing| {
             self.pointer_selecting
@@ -103,7 +112,9 @@ impl NotebookShell {
         }) else {
             return false;
         };
+        self.end_composition_for_own_change();
         self.apply_action(action, time);
+        self.focus_the_notebook_view_by_pointer();
         true
     }
 

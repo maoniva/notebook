@@ -112,7 +112,8 @@ A notebook may hold a value of every setting but `appearance_mode`.
   platform, so it comes from the host, as it does today.
 - **`note_date_format` is one pattern**, however it was chosen: a format of the menu is stored as its pattern, such as
   `EEEE, MMMM d, yyyy`, so a device that does not offer it shows it as a custom one. The pane shows the menu's entry
-  whose pattern is equal, and Custom otherwise (#707). The menu's patterns, in the spec's order: `MMMM d, yyyy`,
+  whose pattern is equal, and Custom otherwise (#832) or once Custom is chosen (#707). So a custom pattern left equal to
+  one of the menu's reads as that entry after a relaunch, and its field shows again once Custom is chosen. The menu's patterns, in the spec's order: `MMMM d, yyyy`,
   `EEEE, MMMM d, yyyy`, `EEE, MMM d, yyyy`, `MMM d, yyyy`, `d MMMM yyyy`, `M/d/yy` and `yyyy-MM-dd`. The last needs
   `MM` and `dd`, a month and a day of two figures, so the codes read are the spec's eight and those two, and the key
   to the codes lists all ten.
@@ -590,16 +591,32 @@ The stepper, the switch and the swatch of the November note are not built; the p
   Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. #201 adds Weight, Line height
   and Note width to Text, and the group Paragraphs and lists, with Paragraph spacing, First line indent and List item
   spacing. #202 adds Font to Text, above Weight. #704 adds the group Between notes, with Note spacing, Divider opacity
-  and Divider width. #706 adds the group Note date, with Show, Opacity, Size and Space below. Phase 4.3's provider keys
-  and prompts become further pages of this panel; until then it shows Appearance alone, with no way to change page.
+  and Divider width. #706 adds the group Note date, with Show, Opacity, Size and Space below, and #832 its row Format.
+  Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows Appearance alone, with
+  no way to change page.
 - **Which row is which control.** Mode and Show are choices. Font is a choice of Inter, System and EB Garamond on every
   host, as the spec reads: where the host names no font of its own, System is offered and drawn as Inter ("The
   platform's font"). The three fit beside the label in the panel's 320, and on an iPhone 375 wide, since a choice's
   segment is only as wide as its own words need: EB Garamond's is 97 under a mouse and 110 with a finger, and the
   others keep 72 and 84 (#709, `docs/design/components.md`, "The choice"). Weight is a choice, shown while
-  the chosen font has all three weights. Format is a menu row, whose Custom shows a text field, a live example and a
-  key to the codes (#707). Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown
-  where the primary pointer is a finger. Opacity, Size, Format and Space below show only while Show is not None.
+  the chosen font has all three weights. Format is a menu row (#832) of the seven formats, each written as today's date
+  in the person's time zone, which the app hands the pane and which follows a change of the zone and, with the next
+  event or frame, of the day. An open menu keeps the items and the check mark it opened with until it closes. The menu's last
+  item is Custom ("The custom format", below).
+  Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown where the primary pointer is
+  a finger. Opacity, Size, Format and Space below show only while Show is not None.
+- **The custom format** (#707, `custom_note_date_format.rs`). The row Format reads "Custom" for a stored pattern none of
+  the seven has, and once Custom is chosen, which stores nothing. Below the row are then a text field, "Custom format",
+  holding the pattern in use, so it starts from the format before; today's date in that pattern, in the person's time
+  zone; and a key to the ten codes, each with what it writes today, and to words in single quotes.
+  - Each edit that reads is stored as `note_date_format` at once. One that does not read stores nothing: the field is
+    marked with the reason, such as "Q is not a code.", which stands in the example's place until the text reads.
+  - The field's text is the interface model's while the pane is open, since a remote change ends it too. It ends once
+    the stored pattern becomes another one than the text, as from another device, once a format of the menu is chosen and
+    with Reset Appearance; the row and the field then follow the stored pattern, and an ended text does not come back
+    when that pattern returns.
+  - Escape in the field puts a text that does not read back to the pattern in use, and closes the pane when the text
+    reads. Return does nothing.
 - **A slider's words.** The text size and the note width in pixels, such as "13" and "544"; the line height as a
   factor, such as "1.53"; the spacings in lines, such as "0.3"; the first line indent in widths of 0, such as "1.5";
   the note spacing as a percentage; the opacities from 0 to 1, such as "0.6"; the divider width and the date's size as
@@ -616,12 +633,14 @@ The stepper, the switch and the swatch of the November note are not built; the p
   height against the app area's, and is described as "Preview", taking no focus and no caret. Under a mouse there is
   none: the notebook is the preview.
 
-**In the interface model**: one field, whether the settings pane is open. The actions:
+**In the interface model**: whether the settings pane is open, and the text in the custom format's field, none until
+Custom is chosen or a text is typed there. The actions:
 
 | Action | Name | Keys | What applying it does |
 |---|---|---|---|
 | `ToggleSettingsPane` | "appearance" | Cmd+, / Ctrl+, | Opens the pane, or closes it when open; opening ends an open composition, brings back hidden chrome and puts a dragged list item back. The Mac's "Appearance…" and the iPhone's button name it |
 | `CloseSettingsPane` | none | | Closes it. Sent when the panel closes |
+| `EditCustomNoteDateFormat(text)` | none | | Puts the text in the custom format's field, or ends it with none. Closing the pane ends it too |
 | `SetSetting { setting, value, settled }` | none | | Gives back a change to the library's value |
 | `ResetAppearance` | none | | Gives back the reset, after the dialog's confirmation |
 | `ChangeTextSize(change)` | as now | as now | "How a change flows" |
@@ -639,7 +658,9 @@ the interface for them, when it comes, adds its actions and nothing beneath them
 - **Keys while it shows.** The kit's panel keeps every key, so `NotebookApp` turns a key for an action that applies
   over the pane, its own key and the text size keys, into the choice of the menu bar's item of that name, as the Mac
   sends it (`NamedAction::applies_over_the_settings_pane`). While a dialog asks, the pane's own among them, the pane's
-  key and menu item do nothing.
+  key and menu item do nothing. While the menu of a row is open, such as Format's, they close the menu and the pane
+  together, whichever way the menu was opened, and the focus goes back to the notebook view, as when the pane closes
+  alone (#832).
 - **Its scroller** on a host that owns its scrollers lies wholly inside the notebook's and clear of the note list's
   under a mouse, and with a finger wholly inside the pane of the strip that fills the screen, as the scripts
   `settings-pane-scroller-lies-clear-of-the-sidebars-on-macos` and
@@ -647,7 +668,8 @@ the interface for them, when it comes, adds its actions and nothing beneath them
 - **Focus.** The notebook view's focus is `false` meanwhile, and typing into a field of the pane is not the model's
   `Type`.
 - **Escape** reaches the pane before it is an action, as it reaches a dialog (`docs/design/sidebars.md`, "The order of
-  Escape", step 1): a focused field or an open menu takes it first, and the pane closes on the next.
+  Escape", step 1): an open menu takes it first, and so does the custom format's field while its text does not read, and
+  the pane closes on the next.
 - **On a host that owns its scrollers**, the notebook still scrolls under the panel, as it does under a dialog
   (`docs/open-questions/0004-scrolling-behind-a-dialog.md`), which is what the floating panel wants.
 
@@ -667,42 +689,50 @@ The note date (`GLOSSARY.md`) is drawn above a note's first block when `note_dat
   **Note height** holds it. Since it is one line, its words never change the height: only whether it shows, its size
   and the space below do, and those enter what a saved note height is keyed by. An estimated note height adds it
   exactly. Edited following an edit, or Written following a written day set in the info sidebar, draws only.
-- **It is not text.** It is laid out by `notebook-drawing` from the note's dates and the settings, as a margin is, and
-  holds no text position: the caret never enters it, arrow keys pass it by, and no edit, Cut or Delete changes it. A
-  plain click on its words, with either button or a finger, moves no caret, selects nothing and raises no keyboard; a
-  tap on them only hides a showing toolbar, as a finger's press anywhere off the text does. A click beside them on its
+- **It is not text, but it can be selected** ("The note date in a selection"). It is laid out by `notebook-drawing` from
+  the note's dates and the settings, as a margin is, and holds no text position: the caret never enters it, arrow keys
+  pass it by, and no edit, Cut or Delete changes it. A plain click on its words, with either button or a finger, moves no
+  caret, selects nothing and raises no keyboard; a tap on them only hides a showing toolbar, as a finger's press
+  anywhere off the text does. A click beside them on its
   line, or on the space below, goes to the note's first line. The words are not bare paper.
 - **A new note** shows its date at once.
 
 ### The note date in a selection
 
-Today a selection lies between two text positions, and the note date has none. **A selection end** becomes one of
-two: a text position, or **the start of a note's date**, which lies after every text position of the note before and
-before every text position of its own note. In `notebook-model`, `Selection`'s anchor and head become `SelectionEnd`,
-`Text(TextPosition)` or `NoteDateStart(NoteId)`; a caret is still one text position.
+A selection lies between two **selection ends**, its anchor and its head, and an end is one of two: a text position,
+or **the start of a note's date**, which lies after every text position of the note before and before every text
+position of its own note. In `notebook-model` they are `SelectionEnd::Text(TextPosition)` and
+`SelectionEnd::NoteDateStart(BlockId)`, which names the date by its note's first block, so that an end reads as a text
+position without asking the notebook which block that is. A caret is still one text position. The shell notes the notes
+of such ends before a remote change, and moves each to its note's first block after it by an action,
+`MoveNoteDateEnds`; a date selected alone stays alone. A drag that selects from a note date, or a finger's hold on one,
+ends when a remote change puts another block first in its note, and the toolbar still waits for the button's release.
 
 - **A note date is selected** when the selection holds the start of its note's date and the place just after it, the
   first text position of its note. So a selection that runs from one note into the next, by a drag, by the keys or by
-  Select All, holds the date between them, and the date is drawn selected.
+  Select All, holds the date between them, and the date's words are drawn over the selection's fill. Select All starts
+  at its note's own date when that shows, but in a note with no text it leaves a caret, so that typing goes on.
 - **A selection of the date alone** runs from the start of its date to its note's first text position. A double-click
-  on the date gives it, as does a press on the date and a drag within it. A drag that starts on the date and goes
-  down keeps the start of the date as its anchor; one that goes up keeps the note's first text position, so the date
-  is held either way. With a finger, a hold on the date gives it, and the toolbar offers Copy alone.
-- **Its text range.** Every edit, the undo history, and the platform's text input see a selection's text range, in
-  which the start of a note's date reads as its note's first text position (ADR 0007). Typing, Cut, Delete and a paste
-  over a selection that runs over a date act on the text alone. With the date alone selected, the text range is empty
-  and not a caret, and they do nothing.
+  on the date gives it, as does a press on the date and a drag of more than 4 pixels; until then the press is a click,
+  which does nothing. A drag that starts on the date and goes down keeps the start of the date as its anchor; one that
+  goes up keeps the note's first text position, so the date is held either way. With a finger, a hold of half a second
+  on the date gives it, and the toolbar offers Copy alone. With a pointer the toolbar has no Copy, so none shows.
+  A press that selects on a date, and a drag from one, give the notebook view the focus.
+- **Its text.** Every edit, the undo history, and the platform's text input see a selection as a `TextSelection`, two
+  text positions, in which the start of a note's date reads as its note's first text position (ADR 0007). Typing, Cut,
+  Delete and a paste over a selection that runs over a date act on the text alone. With the date alone selected there is
+  no text and yet no caret, and they do nothing, as formats, kinds and indents do. An arrow key goes on from its note's
+  first text position.
 - **Copies.** Plain text and Markdown copies hold each selected date's words on a line of its own above its note's
   first copied block; in Markdown it is a paragraph of its own. The app's own clipboard format does not carry it, so a
-  paste into Notebook leaves it out.
+  paste into Notebook leaves it out: a copy of the date alone carries a fragment with no text, whose paste changes
+  nothing. Paste and Match Style reads text, so a copy that holds a date also carries its plain text without the dates,
+  as `com.maoniva.notebook.text-without-note-dates`, which that paste wants first. Copy as Markdown writes plain text
+  alone, dates and all, so a paste of it into Notebook puts them in as text, as it does Markdown's marks.
 - **When the date stops showing**, by a setting or a remote change, a selection end at the start of a date is read
-  as its note's first text position by
-  `SelectionEnd::text_position(&self, first_text_position: impl Fn(NoteId) -> TextPosition) -> TextPosition`, the
-  one function every reader of an end goes through, for drawing, comparing two ends, the text range told to the
-  platform and copies. Nothing changes the selection: the model changes only when an action is applied (ADR 0014),
-  and the next action that sets the selection replaces the end.
-- **`GLOSSARY.md`'s selection** holds the selection end: a selection lies between two selection ends, its anchor and
-  its head, and an end is a text position or the start of a note's date ("Selection end").
+  as its note's first text position by the shell's one reader of the selection, `selection()`. Nothing changes the
+  selection then: the model changes only when an action is applied (ADR 0014), and the next action, whatever it is,
+  first makes such an end a text position.
 
 ## Dates
 
@@ -731,7 +761,8 @@ Every date the app shows is the day and hour it was where the person is (#705). 
   d`, and two single quotes are one. Any character but a letter, a single quote or a line break stands for itself.
   Outside quotes a run of the same letter is read whole, and reads as a code only when the whole run is one of the
   ten, so `MMMMM`, `EE`, `y`, `yyy` and `ddd` do not read. Any other letter outside quotes, ASCII or not, a quote left
-  open, or a line break, in quotes or outside, which would put the note date on two lines, makes the pattern one that
+  open, a line break, in quotes or outside, which would put the note date on two lines, or nothing but white space, in
+  quotes or outside, which would show no date, makes the pattern one that
   does not read: it changes nothing, marks the field with the reason, and a stored one reads as the default pattern.
   `DatePattern::read` in `notebook-model` is the one reader: it gives the pattern, which writes a day by `words`, or
   the `DatePatternProblem` that says why there is none. `notebook-settings` reads a stored pattern through it, and the
@@ -976,7 +1007,8 @@ Each is added by the ticket that leaves it out.
 | #709 | The system's font | "The platform's font", `SystemFontFiles` |
 | #705 | Dates in the person's time zone | "Dates", `time_zone` |
 | #706 | The note date | "The note date" |
-| #707 | How the note date reads | `note_date_format`, "Dates" for a custom pattern |
+| #832 | The row Format | "The settings pane", the seven formats, and the pane's key while a menu is open |
+| #707 | How the note date reads | `note_date_format`, "Dates" for a custom pattern, "The settings pane", the custom format |
 | #708 | Selecting and copying the note date | "The note date in a selection" |
 | #710 | The appearance preview | "The settings pane", the appearance preview |
 | #203 | Closing checks | "Testing", end to end, the Mac and the iPhone, the rows for `docs/not-yet.md` |

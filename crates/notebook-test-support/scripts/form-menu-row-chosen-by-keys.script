@@ -9,6 +9,9 @@ app area 600 by 400
 refresh
 press key shift tab
 press key shift tab
+press key shift tab
+press key shift tab
+press key shift tab
 expect focus on menu button "Colour"
 
 press key down

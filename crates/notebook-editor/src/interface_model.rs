@@ -2,7 +2,7 @@ use host_contract::{ComposingClause, InputRange, PointerButton};
 use notebook_editing::LoadedRun;
 use notebook_model::{
     Block, BlockId, Formats, Indent, NoteBlock, NoteId, NoteOrder, NotebookId, Selection,
-    SettingValue, TextOffset, TextPosition,
+    SettingValue, TextOffset, TextPosition, TextSelection,
 };
 use notebook_settings::{Setting, SettingsHolder};
 
@@ -17,12 +17,14 @@ mod blank_notes;
 mod caret_placing;
 mod chrome;
 mod composing;
+mod copying;
 mod fields;
 mod following;
 mod gestures;
 mod loaded_notebook;
 mod named;
 mod new_note;
+mod note_date_selecting;
 mod note_ends;
 mod notebooks;
 mod platform_selection_drag;
@@ -78,13 +80,14 @@ pub struct InterfaceModel {
     chrome: ChromeShowing,
     search_text: String,
     settings_pane: SettingsPaneShowing,
+    custom_note_date_format: Option<String>,
 }
 
 /// The formats the next typed character takes, set by a format action at `caret`, which typing moves along.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TypingFormat {
     /// The caret the formats were set at, or typing has moved them to.
-    pub caret: Selection,
+    pub caret: TextSelection,
     /// The formats.
     pub formats: Formats,
 }
@@ -126,6 +129,8 @@ pub enum Action {
     ReleasePress,
     /// Moves the selection head as a drag after a press moves the pointer, or scrolls the text under it.
     DragSelection(Selection),
+    /// Moves the selection's ends at note dates after a remote change put other blocks first in their notes.
+    MoveNoteDateEnds(Selection),
     /// Checks or unchecks the checkbox list item, as a click or a tap on its list marker does.
     ToggleCheckedAt(BlockId),
     /// Notes the list item a list drag lifted.
@@ -141,7 +146,7 @@ pub enum Action {
     /// Lets go of the list item a list drag lifted, which goes back where it was.
     PutBackListItem,
     /// The platform's text input sets the selection, as a tap on the iPhone does, ending the undo step if it moves.
-    SelectFromPlatform(Selection),
+    SelectFromPlatform(TextSelection),
     /// The platform's text input replaces `over` with `text`, ending any composition, and puts the caret after it.
     Type {
         /// The text replaced.
@@ -166,8 +171,8 @@ pub enum Action {
     FinishComposing,
     /// The clipboard's reply to a paste holds this, to put in place of the selection.
     PasteArrived(Pasted),
-    /// The clipboard says the content of a cut of `Selection` is written, so the selection can be deleted.
-    CutWritten(Selection),
+    /// The clipboard says the content of a cut of this text is written, so the selection can be deleted.
+    CutWritten(TextSelection),
     /// The platform would show its own edit menu, as when the person selects text or taps the caret where it
     /// already is. It shows the toolbar, but hides it when `after_tap_in_place` and the selection is a caret with the
     /// toolbar shown: tapping the caret in place again hides the toolbar.
@@ -218,6 +223,9 @@ pub enum Action {
     /// Closes the settings pane, as Escape, Done, a press outside it and a drag that lets it go do. It is taken only
     /// while the pane is open.
     CloseSettingsPane,
+    /// Puts the text in the settings pane's field for a custom format of the note date, whether or not it reads as a
+    /// pattern, or ends it with `None` ([`InterfaceModel::custom_note_date_format`]). It is taken only while the pane is open.
+    EditCustomNoteDateFormat(Option<String>),
     /// Sets a holder's value of a setting, as a row of the settings pane does. A change not settled, such as each move
     /// of a slider's drag, is read at once and saved only by the settled one that ends it. No change is an undo step.
     SetSetting {
@@ -276,7 +284,7 @@ pub struct NamedActionReads {
     pub selection_back: bool,
     /// A screen of blocks past the loaded ones is read beside this selection, as [`ReadFirst::BlocksBeside`] of its
     /// head and then its anchor, where either is in the first or the last loaded block.
-    pub beside_selection: Option<Selection>,
+    pub beside_selection: Option<TextSelection>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -315,6 +323,7 @@ impl InterfaceModel {
             chrome: ChromeShowing::with_open(OpenSidebars::AT_FIRST_LAUNCH),
             search_text: String::new(),
             settings_pane: SettingsPaneShowing::Closed,
+            custom_note_date_format: None,
         }
     }
 
@@ -324,12 +333,18 @@ impl InterfaceModel {
         self.selection.map(|selection| selection.selection())
     }
 
+    /// The text of the selection, which is what edits, the undo history and the platform's text input see of it.
+    #[must_use]
+    pub fn text_selection(&self) -> Option<TextSelection> {
+        self.selection().map(|selection| selection.text())
+    }
+
     /// The formats text typed over `selection` at `start` of `block` takes: the typing format when it was set at
     /// `selection`, and otherwise the formats of the text before `start`.
     #[must_use]
     pub fn typing_formats_at(
         &self,
-        selection: Selection,
+        selection: TextSelection,
         block: &Block,
         start: TextOffset,
     ) -> Formats {
@@ -367,6 +382,7 @@ impl InterfaceModel {
         let selection_ends = self
             .selection()
             .filter(|selection| !selection.is_caret())
+            .map(|selection| selection.text())
             .map(|selection| [selection.anchor.block, selection.head.block]);
         self.composition
             .as_ref()
@@ -379,23 +395,11 @@ impl InterfaceModel {
     /// Whether every block the selection is in is loaded, as it is until the person scrolls far from it.
     #[must_use]
     pub fn selection_is_loaded(&self, run: LoadedRun<'_>) -> bool {
-        self.selection().is_none_or(|selection| {
+        self.text_selection().is_none_or(|selection| {
             [selection.anchor.block, selection.head.block]
                 .into_iter()
                 .all(|block| NoteBlock::place_in(run.blocks, block).is_some())
         })
-    }
-
-    /// The reads applying `action` over `run` starts with, before it changes anything. The app makes the first
-    /// before it ends a composition, which needs the selection's block, and waits for storage before the second.
-    #[must_use]
-    pub fn reads_before_named(&self, action: NamedAction, run: LoadedRun<'_>) -> NamedActionReads {
-        NamedActionReads {
-            selection_back: action.acts_on_selection() && !self.selection_is_loaded(run),
-            beside_selection: self
-                .selection()
-                .filter(|_| named::reads_beside_selection(action)),
-        }
     }
 
     /// Applies `action` over `notebook`: changes the model, plans the edits it makes, and gives back the changes to
@@ -412,64 +416,73 @@ impl InterfaceModel {
     ) -> Result<Applied, ReadFirst> {
         let mut changed = self.clone();
         let mut applying = Applying::new(notebook);
+        changed.let_go_of_note_dates_not_shown(&applying);
+        if changed.refuses_an_edit_of_a_note_date_alone(&action, &mut applying) {
+            return Ok(applying.finish(true));
+        }
         let composes = matches!(action, Action::Compose { .. });
         changed.hide_chrome_for_typing(&action);
-        let taken = match action {
-            Action::Named(named) => changed.apply_named_by_control(named, &mut applying)?,
-            Action::NamedByKey(named) => changed.apply_named_by_key(named, &mut applying)?,
-            Action::PlaceCaretAtLaunch(caret) => {
-                changed.place_caret_at_launch(caret, &mut applying)
-            }
-            Action::FocusWindow(focused) => changed.focus_window(focused),
-            Action::ShowToolbar => changed.set_toolbar(ToolbarShowing::Shown),
-            Action::HideToolbar => changed.set_toolbar(ToolbarShowing::Hidden),
-            Action::Press { selection, button } => changed.press(selection, button, &mut applying),
-            Action::ReleasePress => changed.release_press(),
-            Action::DragSelection(selection) => changed.drag_selection(selection),
-            Action::ToggleCheckedAt(item) => changed.toggle_checked_at(item, &mut applying)?,
-            Action::LiftListItem(item) => changed.lift_list_item(item),
-            Action::DropListItem { gap, indent } => {
-                changed.drop_list_item(gap, indent, &mut applying)?
-            }
-            Action::PutBackListItem => changed.dragged_list_item.take().is_some(),
-            Action::SelectFromPlatform(selection) => changed.select_from_platform(selection),
-            Action::Type { over, text } => changed.type_text(over, &text, &mut applying)?,
-            compose @ Action::Compose { .. } => {
-                changed.compose_from_platform(compose, &mut applying)?
-            }
-            Action::EndComposing => changed.end_composition(&mut applying)?,
-            Action::FinishComposing => changed.finish_composition(&mut applying)?,
-            Action::PasteArrived(pasted) => changed.put_pasted(pasted, &mut applying)?,
-            Action::CutWritten(cut) => changed.delete_cut(cut, &mut applying)?,
+        changed.end_custom_note_date_format_as_settings_change(&action);
+        let taken = changed.take(action, &mut applying)?;
+        if !composes {
+            changed.end_undo_step_as_the_caret_moves(self.text_selection(), &mut applying);
+        }
+        changed.remove_blank_note_left(self.text_selection(), &mut applying);
+        *self = changed;
+        Ok(applying.finish(taken))
+    }
+
+    fn take(
+        &mut self,
+        action: Action,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        Ok(match action {
+            Action::Named(named) => self.apply_named_by_control(named, applying)?,
+            Action::NamedByKey(named) => self.apply_named_by_key(named, applying)?,
+            Action::PlaceCaretAtLaunch(at) => self.place_caret_at_launch(at, applying),
+            Action::FocusWindow(focused) => self.focus_window(focused),
+            Action::ShowToolbar => self.set_toolbar(ToolbarShowing::Shown),
+            Action::HideToolbar => self.set_toolbar(ToolbarShowing::Hidden),
+            Action::Press { selection, button } => self.press(selection, button, applying),
+            Action::ReleasePress => self.release_press(),
+            Action::DragSelection(selection) => self.drag_selection(selection),
+            Action::MoveNoteDateEnds(moved) => self.move_note_date_ends(moved, applying),
+            Action::ToggleCheckedAt(item) => self.toggle_checked_at(item, applying)?,
+            Action::LiftListItem(item) => self.lift_list_item(item),
+            Action::DropListItem { gap, indent } => self.drop_list_item(gap, indent, applying)?,
+            Action::PutBackListItem => self.dragged_list_item.take().is_some(),
+            Action::SelectFromPlatform(selection) => self.select_from_platform(selection),
+            Action::Type { over, text } => self.type_text(over, &text, applying)?,
+            compose @ Action::Compose { .. } => self.compose_from_platform(compose, applying)?,
+            Action::EndComposing => self.end_composition(applying)?,
+            Action::FinishComposing => self.finish_composition(applying)?,
+            Action::PasteArrived(pasted) => self.put_pasted(pasted, applying)?,
+            Action::CutWritten(cut) => self.delete_cut(cut, applying)?,
             Action::EditMenuWanted { .. }
             | Action::StartPlatformSelectionDrag
             | Action::EndPlatformSelectionDrag
             | Action::StartKeyboardCaretFloat
-            | Action::EndKeyboardCaretFloat => changed.apply_platform_gesture(&action),
-            Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
-            Action::SwitchNotebook(notebook) => changed.switch_notebook(notebook, &applying)?,
-            Action::FocusNotebookView(focused) => changed.focus_notebook_view(focused),
-            Action::Search(text) => changed.search(text),
-            Action::OpenSearchHit(found) => changed.open_search_hit(found, &mut applying)?,
-            Action::SetWrittenDay { note, day } => written_day::set(note, day, &mut applying),
-            Action::CloseSettingsPane => changed.close_settings_pane(),
+            | Action::EndKeyboardCaretFloat => self.apply_platform_gesture(&action),
+            Action::GoToNote(note) => self.go_to_note(note, applying)?,
+            Action::SwitchNotebook(notebook) => self.switch_notebook(notebook, applying)?,
+            Action::FocusNotebookView(focused) => self.focus_notebook_view(focused),
+            Action::Search(text) => self.search(text),
+            Action::OpenSearchHit(found) => self.open_search_hit(found, applying)?,
+            Action::SetWrittenDay { note, day } => written_day::set(note, day, applying),
+            Action::CloseSettingsPane => self.close_settings_pane(),
+            Action::EditCustomNoteDateFormat(text) => self.edit_custom_note_date_format(text),
             setting @ (Action::SetSetting { .. }
             | Action::ResetAppearance
             | Action::ClearSetting { .. }
             | Action::KeepSettingOnThisDevice { .. }) => {
-                setting_changes::give_setting_change(setting, &mut applying)
+                setting_changes::give_setting_change(setting, applying)
             }
             Action::ShowChrome
             | Action::RestChrome
             | Action::KeepSidebarInFull(_)
-            | Action::SettleSidebars(_) => changed.apply_chrome_action(&action),
-        };
-        if !composes {
-            changed.end_undo_step_as_the_caret_moves(self.selection(), &mut applying);
-        }
-        changed.remove_blank_note_left(self.selection(), &mut applying);
-        *self = changed;
-        Ok(applying.finish(taken))
+            | Action::SettleSidebars(_) => self.apply_chrome_action(&action),
+        })
     }
 
     const fn set_selection(&mut self, selection: Selection) {

@@ -1110,7 +1110,8 @@ by the ticket that builds it.
   the reactive value `text`, which its user changes through `edited`, such as an app's search text: a change of the
   value that the field did not send, such as the search emptied by New Note, replaces the field's text before the next
   event or frame, and the host's text input is told with a `Changed` of everything while the field has it.
-  `text_field_marked(name, label, look, events, problem)` (#756) makes one marked by its problem ("The marked text
+  `text_field_marked(name, label, look, events, problem)` (#756) makes one marked by its problem, and
+  `text_field_following_marked(name, label, look, events, followed)` (#830) one that does both ("The marked text
   field"). Over its text it says the text hit kind, and the control hit kind elsewhere.
 - **The scroll view** (#332): `scroll_view(options, content)`, written in `docs/design/scroll-view.md`, "The kit's
   scroll view". Its content declares a layer that a scroll moves by its group's offset alone.
@@ -1309,7 +1310,7 @@ by the ticket that builds it.
   root's list, over everything, and carries the toolbar's opacity, scaling and colours, since a slot sits in no group
   that fades or scales.
 - **The menu** (#339): `menu(shown, MenuEvents { chosen, closed })` shows a menu from a property of a
-  `MenuShown`: its content, where it opens from and whether a key opened it. It is meant as an overlay: it opens once,
+  `MenuShown`: its content, where it opens from and what opened it. It is meant as an overlay: it opens once,
   when it is mounted, at the time of the event that mounted it, inside the app area, takes every pointer while it is
   open, since a press outside it closes it, and its keys, and takes no focus. It sends `chosen(key)` with an item
   chosen and `closed()` when it closes, after which its opener's value turns false and it fades. `on_secondary_press`
@@ -1389,10 +1390,11 @@ pub enum MenuItem<K> {
 }
 
 pub struct MenuContent<K> { pub id: ControlId, pub label: String, pub items: Vec<MenuItem<K>> }
-pub struct MenuShown<K> { pub content: MenuContent<K>, pub from: MenuFrom, pub by_key: bool }
+pub struct MenuShown<K> { pub content: MenuContent<K>, pub from: MenuFrom, pub opened_by: MenuOpenedBy }
 pub struct MenuEvents<K, A> { pub chosen: fn(K) -> A, pub closed: fn() -> A }
 
 pub enum MenuFrom { Control(Rect), Point(Point) }
+pub enum MenuOpenedBy { Key, Press, Release }    // only a press still down may be let go on an item to choose it
 ```
 
 Items are made with `MenuItem::item(key, label)` and `checked`, `enabled`, `destructive` and `with_second_line`. A
@@ -1660,13 +1662,14 @@ heading below:
 | One of two to four | `choice` |
 | One of more than four | `menu_row`, a button that opens the kit's menu |
 | An amount | `slider`, across the whole row, which holds its own name |
-| Words a person types, which can be refused | `text_field_marked`, the kit's text field with a problem |
+| Words a person types, which can be refused | `text_field_following_marked`, the kit's text field that follows a value and has a problem, or `text_field_marked`, which keeps its own text |
 
 The choice, the menu row and the slider do not keep the value they show: the app does, handing it in as a property and
-changing it by the action they send. The marked text field keeps its own text, which starts empty, and sends its edits to the app;
-it is handed only its problem, so it cannot show a stored value yet (`docs/not-yet.md`).
+changing it by the action they send. A text field that follows a value shows the app's too, and the app keeps an edit
+with a problem in that value, apart from what it stores. `text_field_marked` keeps its own text, which starts empty,
+and is handed only its problem.
 
-The form itself, as built (#753), is four functions in `form.rs`:
+The form itself, as built (#753), is these functions in `form.rs`:
 
 - `form(groups)`, the groups one below another, as wide as it is given.
 - `form_group(title, rows)`, its title in the secondary ink and the words' type, `form_side_room` below the group's top
@@ -1677,6 +1680,10 @@ The form itself, as built (#753), is four functions in `form.rs`:
   centred on the line. A view that does not fit beside its label goes below it at the leading side, `form_label_gap`
   below the label's line, by the style's wrapping.
 - `form_row_across(view)`, one view as wide as the row between the side rooms, centred on a line as tall as a row.
+- `form_lines(lines)` (#707), small lines under a row that say more about its value, between the side rooms and
+  `form_title_gap` apart. Each is a `form_words(name, words, kind)`: a property's words in the words' type, cut to the
+  width and described as `Text`, in the secondary ink for a `Remark` and in the destructive colour for a `Problem`. The
+  settings pane's custom format shows both.
 
 The sizes are the theme's `form_row_height`, 36 / 48, `form_side_room`, 16 / 20, `form_label_gap`, 8, and
 `form_title_gap`, 4, mouse / finger. Views that are not leaves cannot read the host, so each group and row holds a leaf
@@ -1734,31 +1741,40 @@ and `form-choice-is-one-tab-stop` check it, and `form-rows-at-a-finger-s-sizes` 
 As built (#755), `menu_row(name, label, chosen, values, choose)` in `menu_row.rs` is the view of a form's row for a
 choice of more than four values, such as the note date's Format: a button showing the words of the value chosen that
 opens the kit's menu of the values. Each `MenuRowValue` gives the key that answers it and its words; `choose` turns the
-key of the item chosen into the row's action.
+key of the item chosen into the row's action. `values` is a property, so the words may change while the row shows; an open menu keeps the items it
+opened with.
 
 - **Its button** is a `bar_button` showing the chosen value's words, as a worded button is drawn, at the theme of a
   form row's sizes it shares with the choice (`host_theme_at_form_row_sizes` in `form.rs`), so `choice_height`,
   28 / 36, tall, in the host's theme.
 - **Its menu** is the kit's `menu`, an overlay of the button set up in the row's scope, labelled by the row's label,
-  its check mark on the value chosen. It opens from where the button lies, below it or above it where there is no room
-  below. A press on the button opens it as the press goes down, as the menu page's menu buttons do, where other
-  buttons send on release, and so do the keys of `opens_menu`, Down, Up, Return and Space, while the button has the
-  focus, before Return and Space would press it. A key opens it with its first item highlighted, as any menu a key
-  opens does, not the chosen one; a row that should open on its chosen value would need the menu to start its
-  highlight on a given item. Choosing an item sends `choose` with its key, and the menu takes no focus, which stays on
-  the row. A press on the button while its menu is open, a press outside it and Tab close it and choose nothing.
+  its check mark on the value chosen. It opens from where the button is drawn, below it or above it where there is no
+  room below, also in the body of a scroll view that has scrolled (#831). A mouse's press on the button opens it as the
+  press goes down, as the menu page's menu buttons do, where other buttons send on release. A finger's opens it when it
+  is let go over the button (`ViewPressParts::finger_release`), so a pan of a scrolling body that starts on the row
+  scrolls it and opens nothing. `MenuShown::opened_by` tells the menu which: only a press still down may be let go on
+  an item to choose it. The keys of `opens_menu`, Down, Up, Return and Space, open it while the button has the focus,
+  before Return and Space would press it. A key opens it with its first item highlighted, as any menu a key opens does,
+  not the chosen one; a row that should open on its chosen value would need the menu to start its highlight on a given
+  item. Choosing an item sends the action `choose` gives for its key, and the menu takes no focus, which stays on the
+  row. A press on the button while its menu is open, a press outside it and Tab close it and choose nothing.
 - **Its own state.** Whether the menu is open, and by what, is a value of the kit's in the row's scope, which the
   button's press and keys and the menu's closing set as an action to a store does (`Sent::ToStore`), so the row's user
-  keeps only the value chosen. The builders `on_press_sent` and `on_keys_sent`, which `on_press` and `on_keys` call
-  with an action, take a `Sent`, so a view of the kit can set its own state. Where the button lies comes from the
-  layout: a view of the kit can ask the layout to write its place in the app area into a value (`View::placed_into`),
-  which the menu reads as it opens.
+  keeps only the value chosen. The builders `on_press_or_finger_release_sent` and `on_keys_sent`, which `on_keys`
+  calls with an action, take a `Sent`, so a view of the kit can set its own state. Where the button is drawn comes
+  from the layout, which places the views again after every scroll: a view of the kit can ask it to write its drawn
+  rectangle in the app area, at whole device pixels, into a value (`View::drawn_rect_kept_in`), which the menu reads
+  as it opens. Only the menu reads that value, as it opens, so while the menu is closed a scroll draws nothing again
+  for it and asks for no frame.
 - **Described** as a `MenuButton` labelled by the row's label and named by the row's name, with the chosen value's words
   as its value, and `Expanded` while its menu is open; it is one Tab stop.
 
 The page `form` holds a row "Colour" in the group "Choice", a menu row of six colours, with words below the form that
 read back the colour chosen. The scripts `form-menu-row-chosen-by-a-press` and `form-menu-row-chosen-by-keys` check
-it, and `form-choice-is-one-tab-stop` that it is one Tab stop after the choice, and `form-rows-at-a-finger-s-sizes` its
+it, `form-menu-row-in-a-scrolled-body-opens-its-menu-at-the-row`, `form-menu-row-panned-and-tapped-with-a-finger`,
+`form-menu-row-tapped-after-a-flick`, `form-menu-row-on-a-host-that-owns-its-scrollers` and
+`form-menu-row-in-a-body-the-macs-scroller-moved` check it in the page scrolled, where the app area is lower than the
+form, `form-choice-is-one-tab-stop` that it is one Tab stop after the choice, and `form-rows-at-a-finger-s-sizes` its
 finger's size.
 
 ### The slider
@@ -1816,6 +1832,18 @@ The page `form` marks its field "Name" while it is empty, as "A name is needed."
 the page refuses, as "Nobody is not a name."; the page keeps the field's text through `NameEdited`. The script
 `form-field-marked-with-its-problem` checks its description and its hairline as each problem comes and is cleared by
 typing.
+
+As built (#830), `text_field_following_marked(name, label, look, events, followed)` is one that also follows a value, such
+as the pattern of a setting. `followed` is a `FollowedTextWithProblem`: the derived `text` the field follows, and a plain
+function, `problem`, that gives the words of what is wrong with a text. The field holds the value from its first frame.
+Its user puts every edit in that value, one with a problem too, and keeps what it stores apart: an edit with a problem
+stays in the field, marked, while the stored value is as it was. The problem is worked out from the value followed, so a
+change the field did not send, as by another control, replaces the text and its mark together. A stored value that
+changes some other way, as from another device, is for the user to put in the followed value too.
+
+The page `form` shows one, its field "Pattern", which follows the pattern last typed or put by a button. The page stores
+no typed pattern that is empty or holds a "Q". The script `form-field-following-a-value-marked-with-its-problem` checks
+it.
 
 ## The calendar
 

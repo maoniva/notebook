@@ -1,0 +1,41 @@
+# In a body scrolled by the wheel, the form page's menu row "Colour" opens its menu from where the row is drawn, by a
+# press as it goes down and by a key, here above the row. Scrolling draws again no view that was in view, and asks for no
+# frame but its own.
+controls form
+host linux desktop
+app area 600 by 300
+
+refresh
+scroll 5 lines down
+refresh
+expect menu button "Colour" at 526 198, 58 by 28
+scroll 1 lines down
+refresh
+scroll 0.5 lines up
+refresh
+expect nothing drawn again
+refresh
+expect no frame
+expect menu button "Colour" at 526 188, 58 by 28
+press menu button "Colour"
+refresh
+expect menu "Colour" in menu button "Colour" at 412 18, 180 by 166
+release on menu item "Blue"
+refresh
+expect no menu "Colour"
+expect menu button "Colour" reads "Blue"
+
+press key shift tab
+press key shift tab
+press key shift tab
+press key shift tab
+press key shift tab
+refresh
+expect focus on menu button "Colour"
+scroll 9.1 lines up
+refresh
+expect menu button "Colour" at 536 198, 48 by 28
+press key down
+refresh
+expect menu "Colour" in menu button "Colour" at 412 28, 180 by 166
+expect menu item "Red" is focused

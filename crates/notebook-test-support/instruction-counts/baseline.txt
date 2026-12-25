@@ -21,5 +21,5 @@ searching | 37079232 | a frame leaves the plain views nothing changed out of its
 splitting-a-block | 3140659 | the menu bar this first step to undo makes and sends again holds one item more, Appearance…, and the settings pane adds two reactive values and its opening to each event's and frame's walks (#199): 0.50 points of the growth, after 0.56 that was there before it, counted on the Linux machine
 switching-notebooks | 13268964 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 typing-a-key | 3345109 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
-typing-a-key-in-a-long-note | 2146210 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+typing-a-key-in-a-long-note | 2168380 | the Appearance settings, 0.92 points before #707 (the settings in effect and the panel's reactive values each event compares), and #707's custom note date format, one more reactive value compared and stamped on each event, 0.11 points (#707)
 typing-in-an-overlay-of-views | 342488 | the overlay page gains a button and two lines for its menu and dialog, and the walks for overlays look inside each open one (#760), counted on the Linux machine

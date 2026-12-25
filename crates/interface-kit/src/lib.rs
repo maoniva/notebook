@@ -91,13 +91,17 @@ pub use dialog::{
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
-pub use form::{form, form_button, form_group, form_row, form_row_across};
+pub use form::{
+    FormWordsKind, form, form_button, form_group, form_lines, form_row, form_row_across, form_words,
+};
 pub use header_button::{HeaderButtonDrawing, HeaderButtonLook, ShownHeaderButton};
 pub use keyboard_focus::{FocusCause, opens_menu, presses_button};
 pub use kit_scroller::{
     FINGER_DRAG_DISTANCE, KitScroller, KitScrollerPlace, KitScrollerResponse, is_host_scroller_move,
 };
-pub use menu::{MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuShown, menu};
+pub use menu::{
+    MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuOpenedBy, MenuShown, menu,
+};
 pub use menu_row::{MenuRowValue, menu_row};
 pub use one_line::cut_to_width;
 pub use outline::rounded_path;
@@ -112,8 +116,8 @@ pub use side_panels::{
 pub use slider::{SliderAmounts, SliderChange, SliderEvents, slider};
 pub use spring_value::{SpringTimes, SpringValue};
 pub use text_field::{
-    FieldEnd, TextFieldEvents, TextFieldLook, TextFieldShape, text_field, text_field_following,
-    text_field_marked,
+    FieldEnd, FollowedTextWithProblem, TextFieldEvents, TextFieldLook, TextFieldShape, text_field,
+    text_field_following, text_field_following_marked, text_field_marked,
 };
 pub use theme::{ControlSizes, Theme};
 pub use view_tree::{

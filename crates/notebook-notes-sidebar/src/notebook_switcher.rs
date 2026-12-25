@@ -6,8 +6,8 @@ use crate::theme::{
 use drawing::{DisplayItem, DisplayList, RoundedRectShadow};
 use geometry::{Point, Rect, Size, whole_pixels_at_most};
 use interface_kit::{
-    ControlId, ControlState, ControlStates, MenuContent, MenuFrom, MenuItem, MenuShown, Picture,
-    PictureStep, Theme,
+    ControlId, ControlState, ControlStates, MenuContent, MenuFrom, MenuItem, MenuOpenedBy,
+    MenuShown, Picture, PictureStep, Theme,
 };
 use notebook_model::{NotebookId, NotebookSummary};
 use text_layout::{Fonts, Paragraph, ParagraphLayout, TextColours};
@@ -190,7 +190,7 @@ impl NotebookSwitcher {
                     items,
                 },
                 from: MenuFrom::Control(shown.rect),
-                by_key,
+                opened_by: MenuOpenedBy::key_or_press(by_key),
             },
         })
     }

@@ -44,7 +44,7 @@ pub use notebook_name::{
     FIRST_NOTEBOOK_NAME, NotebookNameProblem, notebook_name, notebook_name_key, same_notebook_name,
 };
 pub use order_key::{OrderKey, OrderKeyError};
-pub use selection::{Affinity, Selection, TextPosition};
+pub use selection::{Affinity, Selection, SelectionEnd, TextPosition, TextSelection};
 pub use setting_rows::{
     DeviceSettingRow, DeviceSettingWrite, KeptOnDeviceWrite, SettingWrites, SettingsHolder,
     StoredSettings, SyncedSettingRow,

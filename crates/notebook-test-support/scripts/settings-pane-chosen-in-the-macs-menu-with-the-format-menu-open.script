@@ -1,0 +1,47 @@
+# "Appearance…" in the Mac's application menu, chosen while the settings pane's Format menu is open, closes the menu and
+# the pane together, as the pane's key does, and the focus goes back to the notes, where typing goes on.
+note
+  body "Milk"
+host macos desktop
+app area 700 by 1000
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+window gains focus
+refresh
+choose menu bar item "Appearance…"
+wait 400 ms
+refresh
+click menu button "Format"
+refresh
+expect menu button "Format" is expanded
+choose menu bar item "Appearance…"
+expect handled
+refresh
+expect no menu "Format"
+wait 400 ms
+refresh
+expect no dialog "Appearance"
+expect caret at note 1 block 1 offset 4
+type " and eggs"
+expect note 1 blocks body "Milk and eggs"
+choose menu bar item "Appearance…"
+wait 400 ms
+refresh
+expect dialog "Appearance" is focused
+expect no menu "Format"
+
+press key shift tab
+press key shift tab
+press key shift tab
+press key down
+refresh
+expect menu item "December 24, 2026" is on, focused
+choose menu bar item "Appearance…"
+expect handled
+wait 400 ms
+refresh
+expect no menu "Format"
+expect no dialog "Appearance"
+expect caret at note 1 block 1 offset 13

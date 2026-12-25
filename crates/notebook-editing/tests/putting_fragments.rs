@@ -1,7 +1,7 @@
 use notebook_editing::{Edit, FragmentPut, NotePlace, PutNote, Refusal, plan_edit};
 use notebook_model::{
-    BlockId, Formats, Fragment, FragmentBlock, Indent, Kind, NoteBlock, Selection, Span,
-    TextPosition,
+    BlockId, Formats, Fragment, FragmentBlock, Indent, Kind, NoteBlock, Span, TextPosition,
+    TextSelection,
 };
 
 use crate::support::{
@@ -163,7 +163,7 @@ fn a_fragment_put_over_a_selection_across_notes_lands_in_the_note_at_its_start()
         written((3, 4, 0x40), BODY, "c0"),
         written((3, 5, 0x80), BODY, "c1"),
     ]);
-    let selection = Selection {
+    let selection = TextSelection {
         anchor: at(4, "c0", 1),
         head: at(2, "a1", 1),
     };

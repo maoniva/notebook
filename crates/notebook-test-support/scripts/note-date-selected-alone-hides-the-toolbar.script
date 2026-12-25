@@ -1,0 +1,38 @@
+# With the mouse a toolbar that shows over text hides when the note date alone becomes selected, by a double-click or by
+# a drag, since it has no control for it.
+note written 2026-12-01
+  body "Milk"
+  body "Bread"
+host linux desktop, macos desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+press at 230 330
+move pointer to 500 330
+release at 500 330
+refresh
+expect toolbar opacity 255
+click at 300 244
+wait 100 ms
+click at 300 244
+refresh
+expect no toolbar
+expect selection drawn 228 232 146.79102 by 26
+
+wait 1000 ms
+press at 230 330
+move pointer to 500 330
+release at 500 330
+refresh
+expect toolbar opacity 255
+press at 300 244
+move pointer to 320 244
+refresh
+expect no toolbar
+release at 320 244
+refresh
+expect no toolbar
+wait 1000 ms
+refresh

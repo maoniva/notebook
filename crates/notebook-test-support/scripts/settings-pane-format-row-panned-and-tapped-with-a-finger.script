@@ -1,0 +1,46 @@
+# With a finger, a pan of the settings pane's body that starts on the row Format scrolls it and opens no menu, and a tap
+# on the row opens the menu from where the row is drawn.
+note
+  body "Milk"
+host ios leaving scrolling to the app
+app area 390 by 700
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+press keys for appearance
+wait 600 ms
+refresh
+finger down at 20 650
+finger moves to 20 600
+refresh
+finger moves to 20 100
+refresh
+wait 200 ms
+finger up at 20 100
+refresh
+finger down at 20 650
+finger moves to 20 600
+refresh
+finger moves to 20 100
+refresh
+wait 200 ms
+finger up at 20 100
+refresh
+expect menu button "Format" at 207 518, 163 by 36
+
+finger down on menu button "Format"
+refresh
+expect no menu "Format"
+finger moves to 288 556
+refresh
+finger moves to 288 616
+refresh
+wait 200 ms
+finger up at 288 616
+refresh
+expect no menu "Format"
+expect menu button "Format" at 207 598, 163 by 36
+tap menu button "Format"
+refresh
+expect menu "Format" in menu button "Format" at 74 230, 308 by 364

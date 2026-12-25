@@ -109,15 +109,53 @@ pub fn text_field_following<A: 'static>(
         look,
         events,
         TextFieldOutsideValues {
-            followed_text: Some(text),
+            followed_text: Some(derived_for_kit("followed text", move || text.get())),
             problem: None,
+        },
+    )
+}
+
+/// The value a text field made by [`text_field_following_marked`] follows, and what tells its problem.
+#[derive(Clone, Copy, Debug)]
+pub struct FollowedTextWithProblem {
+    /// The value the field's text follows, derived from where its user keeps every edit, one with a problem too, apart
+    /// from what it stores.
+    pub text: Derived<String>,
+    /// The words of what is wrong with a text, or none.
+    pub problem: fn(&str) -> Option<String>,
+}
+
+/// A text field whose text follows a value, as [`text_field_following`] makes one, and which is marked while that text
+/// has a problem, as [`text_field_marked`] makes one.
+///
+/// The problem is worked out from the value the field follows, so a change of the value that the field did not send
+/// changes the text and its mark together.
+#[must_use]
+pub fn text_field_following_marked<A: 'static>(
+    name: &'static str,
+    label: &str,
+    look: TextFieldLook,
+    events: TextFieldEvents<A>,
+    followed: FollowedTextWithProblem,
+) -> View<A> {
+    let FollowedTextWithProblem { text, problem } = followed;
+    field_view(
+        name,
+        label,
+        look,
+        events,
+        TextFieldOutsideValues {
+            followed_text: Some(text),
+            problem: Some(derived_for_kit("followed text problem", move || {
+                text.with(|text| problem(text))
+            })),
         },
     )
 }
 
 #[derive(Clone, Copy, Default)]
 struct TextFieldOutsideValues {
-    followed_text: Option<Reactive<String>>,
+    followed_text: Option<Derived<String>>,
     problem: Option<Derived<Option<String>>>,
 }
 
@@ -131,7 +169,7 @@ fn field_view<A: 'static>(
     let mut field = TextField::new(ControlId::new(name, 0), label, look, &Theme::LIGHT);
     let sent_text = outside_values
         .followed_text
-        .map_or_else(String::new, |text| text.get_untracked_for_kit());
+        .map_or_else(String::new, |text| text.get());
     field.set_text(&sent_text, false);
     let mut view = leaf(
         name,
@@ -172,7 +210,7 @@ impl<A> TextFieldLeaf<A> {
         let Some(followed) = self.outside_values.followed_text else {
             return;
         };
-        if self.follow_text(&followed.get_untracked_for_kit()) {
+        if followed.with(|text| self.follow_text(text)) {
             context.request(HostRequest::TextInput(TextInputRequest::Changed(
                 EVERY_INPUT_CHANGE,
             )));

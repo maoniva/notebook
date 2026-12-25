@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use host_contract::{ComposingClause, InputRange};
 use notebook_editing::{Edit, LoadedRun, StepJoining, block_with_text_replaced};
-use notebook_model::{Block, BlockId, Formats, NoteBlock, Selection, TextOffset, TextPosition};
+use notebook_model::{Block, BlockId, Formats, NoteBlock, TextOffset, TextPosition, TextSelection};
 
 use super::applying::Applying;
 use super::{
@@ -21,7 +21,7 @@ pub struct Composition {
     replaced: TextRange,
     text: String,
     clauses: Vec<ComposingClause>,
-    selection_before: Option<Selection>,
+    selection_before: Option<TextSelection>,
     formats: Formats,
     pub(super) finishes_deletion: bool,
 }
@@ -161,7 +161,7 @@ impl InterfaceModel {
             if !range.start.is_at(range.end) {
                 self.replace_range(range, "", applying)?;
             } else if had_composition {
-                self.select_from_platform(Selection::caret(range.start));
+                self.select_from_platform(TextSelection::caret(range.start));
             }
             return Ok(true);
         }
@@ -217,11 +217,11 @@ impl InterfaceModel {
             finishes_deletion,
         } = composing;
         let (start, end) = (range.start, range.end);
-        let selection_before = self.selection();
+        let selection_before = self.text_selection();
         let Some(stored) = applying.run().block(start.block) else {
             return;
         };
-        let replaced_selection = Selection {
+        let replaced_selection = TextSelection {
             anchor: start,
             head: end,
         };
@@ -250,7 +250,7 @@ impl InterfaceModel {
             formats,
             finishes_deletion,
         });
-        self.set_selection(Selection { anchor, head });
+        self.set_text_selection(TextSelection { anchor, head });
         applying.ask(Ask::Reveal(head));
     }
 
@@ -325,7 +325,7 @@ impl InterfaceModel {
                     - composing.start,
             )
         };
-        self.selection()
+        self.text_selection()
             .map_or_else(InputRange::default, |selection| InputRange {
                 start: relative(selection.anchor),
                 end: relative(selection.head),
@@ -336,7 +336,7 @@ impl InterfaceModel {
         &mut self,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
-        let selection = self.selection();
+        let selection = self.text_selection();
         let Some(composition) = self.let_go_of_composition() else {
             return Ok(false);
         };
@@ -351,7 +351,7 @@ impl InterfaceModel {
             text: composition.text,
             formats: composition.formats,
         };
-        let Some(replaced_selection) = self.selection() else {
+        let Some(replaced_selection) = self.text_selection() else {
             return Ok(true);
         };
         let after = applying.finishing_deletion(composition.finishes_deletion, |applying| {
@@ -362,9 +362,9 @@ impl InterfaceModel {
         let Some(after) = after else {
             return Ok(true);
         };
-        self.set_selection(after);
+        self.set_text_selection(after);
         if let Some(selection) = selection {
-            self.set_selection(selection);
+            self.set_text_selection(selection);
         }
         if let Some(before) = composition.selection_before {
             self.keep_typing_format_at(before);
@@ -387,7 +387,7 @@ impl InterfaceModel {
     pub(super) fn let_go_of_composition(&mut self) -> Option<Composition> {
         let composition = self.composition.take()?;
         if let Some(before) = composition.selection_before {
-            self.set_selection(before);
+            self.set_text_selection(before);
         }
         Some(composition)
     }

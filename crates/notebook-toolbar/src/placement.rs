@@ -3,7 +3,7 @@ use std::fmt;
 use geometry::{Insets, Point, Rect, Size};
 use host_contract::PointerKind;
 use interface_kit::ControlSizes;
-use notebook_model::{BlockId, Selection, TextPosition};
+use notebook_model::{BlockId, TextPosition, TextSelection};
 
 /// The part of the app area the toolbar may use: its size, the parts the platform covers and the on-screen
 /// keyboard.
@@ -39,7 +39,7 @@ impl ToolbarRoom {
 #[derive(Clone, Copy)]
 pub struct SelectionOnScreen<'a> {
     /// The selection.
-    pub selection: Selection,
+    pub selection: TextSelection,
     /// The rectangle around the selection's text, in the app area.
     pub rect: Rect,
     /// Where a laid out block's top is, in the app area, or `None` for a block that is not laid out.
@@ -97,7 +97,7 @@ struct Spot {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct KeptPlace {
-    selection: Selection,
+    selection: TextSelection,
     area_width: f32,
     centre: f32,
     side: Side,
@@ -179,7 +179,7 @@ impl ToolbarPlacement {
 
     /// Keeps the place the toolbar has for `selection` as well, as when the keyboard moves the caret while it floats it
     /// and the toolbar stays where it is, as iOS's edit menu does.
-    pub const fn carry_to(&mut self, selection: Selection) {
+    pub const fn carry_to(&mut self, selection: TextSelection) {
         if let Some(kept) = self.kept.as_mut() {
             kept.selection = selection;
         }
@@ -205,8 +205,8 @@ impl ToolbarPlacement {
 /// same, or `now` holds characters and keeps the selection anchor of `was` or overlaps it.
 #[must_use]
 pub fn selection_keeps_toolbar_place(
-    was: Selection,
-    now: Selection,
+    was: TextSelection,
+    now: TextSelection,
     comes_before: &dyn Fn(TextPosition, TextPosition) -> bool,
 ) -> bool {
     if was == now {
@@ -215,7 +215,7 @@ pub fn selection_keeps_toolbar_place(
     if now.is_caret() {
         return false;
     }
-    let in_order = |selection: Selection| {
+    let in_order = |selection: TextSelection| {
         if comes_before(selection.head, selection.anchor) {
             (selection.head, selection.anchor)
         } else {

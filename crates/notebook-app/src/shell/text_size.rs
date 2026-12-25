@@ -69,7 +69,7 @@ impl NotebookShell {
 
     pub(super) fn place_to_keep(&self) -> Option<ViewportAnchor> {
         let view = self.view.as_ref()?;
-        let caret_block = self.model.selection().and_then(|selection| {
+        let caret_block = self.model.text_selection().and_then(|selection| {
             caret_rect_in_viewport(
                 view,
                 &self.layouts,

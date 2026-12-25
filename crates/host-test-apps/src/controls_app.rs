@@ -71,6 +71,10 @@ pub enum ControlsAction {
     ToggleForm,
     /// The form page's text field "Name" holds this text after an edit.
     NameEdited(String),
+    /// The form page's text field "Pattern" holds this text after an edit.
+    PatternEdited(String),
+    /// A button of the form page stores this pattern.
+    PatternPut(&'static str),
     /// The form page's row "Nickname" shows, or hides.
     ToggleNickname,
     /// The form page's choice "Size" chose its segment of this index.
@@ -280,6 +284,8 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
         ControlsAction::Animation(action) => model.animation = model.animation.apply(action),
         ControlsAction::ToggleForm => model.form_open = !model.form_open,
         ControlsAction::NameEdited(name) => model.form.name = name,
+        ControlsAction::PatternEdited(typed) => model.form.edit_pattern(typed),
+        ControlsAction::PatternPut(pattern) => model.form.put_pattern(pattern),
         ControlsAction::ToggleNickname => model.form.nickname_shown = !model.form.nickname_shown,
         ControlsAction::SizeChosen(index) => model.form.size_chosen = index,
         ControlsAction::AmountSet(change) => model.form.amount = change.value,

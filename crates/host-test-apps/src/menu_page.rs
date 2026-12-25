@@ -3,8 +3,8 @@ use geometry::{Insets, Point, Rect, Size};
 use host_contract::{HitKind, KeyEvent};
 use interface_kit::{
     ControlId, ControlState, ControlStates, DrawContext, Length, MenuContent, MenuEvents, MenuFrom,
-    MenuItem, MenuShown, Placing, Property, Role, Style, TextLook, Theme, View, column, menu,
-    opens_menu, text,
+    MenuItem, MenuOpenedBy, MenuShown, Placing, Property, Role, Style, TextLook, Theme, View,
+    column, menu, opens_menu, text,
 };
 use reactive_values::{Reactive, Readable, derived};
 
@@ -183,7 +183,7 @@ fn fruit_menu(props: MenuProps) -> View<ControlsAction> {
                 items: fruit(),
             },
             from,
-            by_key: open.by_key,
+            opened_by: MenuOpenedBy::key_or_press(open.by_key),
         }
     });
     menu(

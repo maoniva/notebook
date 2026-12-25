@@ -1,14 +1,16 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use notebook_drawing::{
-    BlockLayout, FoundWordDrawn, NoteDateTypeSettings, NoteSeparatorLook, TextLayoutEnvironment,
-    Theme, TypeSettings, ViewportContents, ViewportPicture, ViewportSelection, draw_note_dates,
-    draw_viewport, draw_viewport_with_moved_blocks, lay_out_block, lay_out_note_date,
+    BlockLayout, FoundWordDrawn, NoteDatePaint, NoteDateTypeSettings, NoteSeparatorLook,
+    TextLayoutEnvironment, Theme, TypeSettings, ViewportContents, ViewportPicture,
+    ViewportSelection, draw_note_dates, draw_viewport, draw_viewport_with_moved_blocks,
+    lay_out_block, lay_out_note_date,
 };
 use notebook_model::{
-    Block, BlockId, Formats, Id, Kind, ListPlace, NoteId, Selection, TextOffset, TextPosition, Time,
+    Block, BlockId, Formats, Id, Kind, ListPlace, NoteId, TextOffset, TextPosition, TextSelection,
+    Time,
 };
 use notebook_view::{
     LaidOutBlock, LaidOutRun, NoteEntry, NoteSpacing, NoteViewMargins, NotebookView,
@@ -232,7 +234,7 @@ fn selected(block: &Block, from: usize, to: usize, filled: bool) -> ViewportSele
         )
     };
     ViewportSelection {
-        selection: Selection {
+        selection: TextSelection {
             anchor: position(from),
             head: position(to),
         },
@@ -465,7 +467,16 @@ fn a_note_date_is_drawn_at_its_opacitys_share_of_a_see_through_ink() {
     };
 
     let mut display_list = DisplayList::new();
-    draw_note_dates(&view, &note_dates, picture, 6_000, &mut display_list);
+    draw_note_dates(
+        &view,
+        &note_dates,
+        picture,
+        NoteDatePaint {
+            opacity: 6_000,
+            selected: &HashSet::new(),
+        },
+        &mut display_list,
+    );
     let alphas: Vec<u8> = display_list
         .items()
         .iter()

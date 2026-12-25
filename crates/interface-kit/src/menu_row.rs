@@ -8,7 +8,9 @@ use crate::bar_views::bar_button;
 use crate::describing::{ControlId, ControlState, ControlStates};
 use crate::form::host_theme_at_form_row_sizes;
 use crate::keyboard_focus::opens_menu;
-use crate::menu::{MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuShown, menu};
+use crate::menu::{
+    MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuOpenedBy, MenuShown, menu,
+};
 use crate::view_tree::{Property, Sent, SentMap, View, column, with_kit_fonts};
 
 /// One value of a [`menu_row`].
@@ -22,27 +24,29 @@ pub struct MenuRowValue<K> {
 
 /// The view of a form's row for a choice of more than four values: a button that opens the kit's [`menu`] of `values`.
 ///
-/// The button shows the words of the value `chosen` names, and opens the menu as an overlay of itself, below it, or
-/// above it where only there it fits.
+/// The button shows the words of the value `chosen` names, and opens the menu as an overlay of itself, below where it is
+/// drawn, or above it where only there it fits.
 /// It is a [`bar_button`] at the form's sizes, [`crate::ControlSizes::choice_height`] tall and as wide as its words,
-/// in the host's theme. A press opens the menu as it goes down, and so do the keys of [`opens_menu`] while it has the focus, the menu
-/// then starting with its first item highlighted. The menu's check mark is on the value chosen, and choosing an item
-/// sends `choose` with its key. It is described as a menu button labelled `label`, the row's label, with the chosen
+/// in the host's theme. A mouse's press opens the menu as it goes down, and a finger's when it is let go over the button, so
+/// that a pan of a scroll view around it opens nothing. The keys of [`opens_menu`] open it too while the button has the
+/// focus, the menu then starting with its first item highlighted. The menu's check mark is on the value chosen, and choosing an item
+/// sends the action `choose` gives for its key. It is described as a menu button labelled `label`, the row's label, with the chosen
 /// value's words as its value, and expanded while its menu is open; its view is named `name`, and its menu is
-/// labelled `label` too. A `chosen` that names none of `values` shows no words.
+/// labelled `label` too. A `chosen` that names none of `values` shows no words. Its
+/// words follow `values` as they change, and a menu that is open keeps the items it opened with.
 #[must_use]
 pub fn menu_row<K: MenuItemKey + 'static, A: Clone + 'static>(
     name: &'static str,
     label: &'static str,
     chosen: impl Property<K> + Copy,
-    values: Vec<MenuRowValue<K>>,
+    values: impl Property<Vec<MenuRowValue<K>>>,
     choose: fn(K) -> A,
 ) -> View<A> {
     let (theme, follower) = host_theme_at_form_row_sizes("menu row theme");
     let chosen = derived_for_kit("menu row chosen", move || {
         chosen.read_with(|chosen| *chosen)
     });
-    let values = derived_for_kit("menu row values", move || values.clone());
+    let values = derived_for_kit("menu row values", move || values.read_with(Clone::clone));
     let words = derived_for_kit("menu row words", move || {
         let chosen = chosen.get();
         values.with(|values| {
@@ -65,28 +69,28 @@ pub fn menu_row<K: MenuItemKey + 'static, A: Clone + 'static>(
         })
     });
     let menu_opened_by = Reactive::new_for_kit("menu row menu opened by", None::<MenuOpenedBy>);
-    let button_place = Reactive::new_for_kit("menu row button place", Rect::default());
+    let button_drawn_rect = Reactive::new_for_kit("menu row button drawn rect", Rect::default());
     let button = bar_button(name, theme, content, false, true)
         .describe_value(words)
         .describe_states_from(menu_opened_by, |menu_opened_by| {
             ControlStates::NONE.with_if(ControlState::Expanded, menu_opened_by.is_some())
         })
-        .on_press_sent(set_menu_opened_by(
-            menu_opened_by,
-            Some(MenuOpenedBy::Press),
-        ))
+        .on_press_or_finger_release_sent(
+            set_menu_opened_by(menu_opened_by, Some(MenuOpenedBy::Press)),
+            set_menu_opened_by(menu_opened_by, Some(MenuOpenedBy::Release)),
+        )
         .on_keys_sent(
             opens_menu,
             set_menu_opened_by(menu_opened_by, Some(MenuOpenedBy::Key)),
         )
-        .placed_into(button_place);
+        .drawn_rect_kept_in(button_drawn_rect);
     let menu_row_menu = MenuRowMenu {
         name,
         label,
         chosen,
         values,
         menu_opened_by,
-        button_place,
+        button_drawn_rect,
         choose,
     };
     column((
@@ -101,12 +105,6 @@ pub fn menu_row<K: MenuItemKey + 'static, A: Clone + 'static>(
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum MenuOpenedBy {
-    Press,
-    Key,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum MenuRowMenuEvent<K> {
     Chosen(K),
     Closed,
@@ -118,7 +116,7 @@ struct MenuRowMenu<K: 'static, A> {
     chosen: Derived<K>,
     values: Derived<Vec<MenuRowValue<K>>>,
     menu_opened_by: Reactive<Option<MenuOpenedBy>>,
-    button_place: Reactive<Rect>,
+    button_drawn_rect: Reactive<Rect>,
     choose: fn(K) -> A,
 }
 
@@ -149,14 +147,14 @@ fn menu_row_menu_view<K: MenuItemKey + 'static, A: 'static>(
         chosen,
         values,
         menu_opened_by,
-        button_place,
+        button_drawn_rect,
         choose,
     } = menu_row_menu;
     let shown = derived_for_kit("menu row menu shown", move || {
         let chosen = chosen.get();
         MenuShown {
             content: MenuContent {
-                id: ControlId::new(name, MENU_PART),
+                id: ControlId::new(name, MENU_PART_NO_ITEM_HAS),
                 label: label.to_owned(),
                 items: values.with(|values| {
                     values
@@ -167,8 +165,8 @@ fn menu_row_menu_view<K: MenuItemKey + 'static, A: 'static>(
                         .collect()
                 }),
             },
-            from: MenuFrom::Control(button_place.get()),
-            by_key: menu_opened_by.get() == Some(MenuOpenedBy::Key),
+            from: MenuFrom::Control(button_drawn_rect.get()),
+            opened_by: menu_opened_by.get().unwrap_or(MenuOpenedBy::Press),
         }
     });
     menu(
@@ -179,9 +177,11 @@ fn menu_row_menu_view<K: MenuItemKey + 'static, A: 'static>(
         },
     )
     .across(&SentMap::new(move |event| match event {
-        MenuRowMenuEvent::Chosen(key) => Sent::Action(choose(key)),
+        MenuRowMenuEvent::Chosen(key) => {
+            Sent::ToStore(Rc::new(move |_| Some(Sent::Action(choose(key)))))
+        }
         MenuRowMenuEvent::Closed => set_menu_opened_by(menu_opened_by, None),
     }))
 }
 
-const MENU_PART: u64 = 1;
+const MENU_PART_NO_ITEM_HAS: u64 = u64::MAX;

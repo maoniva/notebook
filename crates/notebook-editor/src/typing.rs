@@ -1,5 +1,5 @@
 use notebook_editing::Edit;
-use notebook_model::{Block, Formats, Kind, Selection, Span, TextOffset};
+use notebook_model::{Block, Formats, Kind, Span, TextOffset, TextSelection};
 
 use crate::actions::CaretMovement;
 use crate::caret_movement::{CaretBlock, caret_offset_of};
@@ -67,7 +67,7 @@ pub fn typing_formats(block: &Block, offset: TextOffset) -> Formats {
 #[must_use]
 pub fn deletion(
     blocks: &[CaretBlock<'_>],
-    selection: Selection,
+    selection: TextSelection,
     movement: CaretMovement,
     head_kind: Kind,
 ) -> Option<Edit> {

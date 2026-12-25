@@ -29,6 +29,7 @@ impl InterfaceModel {
             chrome,
             search_text,
             settings_pane,
+            custom_note_date_format,
         } = self;
         InterfaceFields {
             selection,
@@ -49,6 +50,7 @@ impl InterfaceModel {
             chrome,
             search_text,
             settings_pane,
+            custom_note_date_format,
         }
     }
 }
@@ -95,4 +97,7 @@ pub struct InterfaceFields<'a> {
     pub search_text: &'a String,
     /// Whether the settings pane is open.
     pub settings_pane: &'a SettingsPaneShowing,
+    /// The text in the settings pane's field for a custom format of the note date, as
+    /// [`InterfaceModel::custom_note_date_format`] gives it.
+    pub custom_note_date_format: &'a Option<String>,
 }

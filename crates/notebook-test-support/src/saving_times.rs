@@ -6,7 +6,7 @@ use crate::generated_library::refuse_protected_data_folder;
 use notebook_app::wall_clock;
 use notebook_editing::Patch;
 use notebook_library::{OpenLibrary, ViewToSave};
-use notebook_model::{Block, NoteBlock, Selection, TextOffset, TextPosition};
+use notebook_model::{Block, NoteBlock, TextOffset, TextPosition, TextSelection};
 use notebook_store::{FingerprintedTextLayoutEnvironment, LaunchRequest, ViewportAnchorToSave};
 use notebook_store_sqlite::start_storage_thread;
 
@@ -58,7 +58,7 @@ pub fn time_saves(library_file: PathBuf, out: &mut dyn Write) -> Result<(), Stri
         let edited = edited_blocks(&library, first, save)?;
         let patch = Patch {
             put_notes: Vec::new(),
-            selection: Selection::caret(TextPosition::new(anchor.block, TextOffset::START)),
+            selection: TextSelection::caret(TextPosition::new(anchor.block, TextOffset::START)),
             put: edited,
             remove: Vec::new(),
             remove_notes: Vec::new(),

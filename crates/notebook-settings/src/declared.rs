@@ -156,10 +156,20 @@ pub const NOTE_DATE_SHOWN: Setting = every_device(
     SettingDefault::Text(NOTE_DATE_SHOWN_NAMES[0]),
     SettingRange::Named(&NOTE_DATE_SHOWN_NAMES),
 );
+/// The patterns the app offers for the note date, the first its default.
+pub const OFFERED_NOTE_DATE_PATTERNS: [&str; 7] = [
+    "MMMM d, yyyy",
+    "EEEE, MMMM d, yyyy",
+    "EEE, MMM d, yyyy",
+    "MMM d, yyyy",
+    "d MMMM yyyy",
+    "M/d/yy",
+    "yyyy-MM-dd",
+];
 /// The note date's pattern of Unicode's date codes.
 pub const NOTE_DATE_FORMAT: Setting = every_device(
     "note_date_format",
-    SettingDefault::Text("MMMM d, yyyy"),
+    SettingDefault::Text(OFFERED_NOTE_DATE_PATTERNS[0]),
     SettingRange::DatePattern,
 );
 /// The note date's opacity, in ten-thousandths.

@@ -1,0 +1,32 @@
+# On a host that owns its scrollers the form page's menu row "Colour" opens its menu from where the row is drawn once
+# the host's scroller has moved the body, with a finger on the release. A pan that starts on the row, whose touch the
+# platform takes away as it begins, scrolls the body and opens nothing.
+controls form
+host ios
+app area 600 by 400
+
+refresh
+finger down at 548 388
+refresh
+expect no menu "Colour"
+move scroller "form page" to 30.4 dragging
+finger cancelled at 548 376
+refresh
+move scroller "form page" to 60.4 settled
+refresh
+refresh
+expect no frame
+expect no menu "Colour"
+expect menu button "Colour" at 516 318, 64 by 36
+
+finger down at 548 336
+refresh
+expect no menu "Colour"
+finger up at 548 336
+refresh
+expect menu "Colour" in menu button "Colour" at 372 38, 220 by 276
+finger down at 420 240
+finger up at 420 240
+refresh
+expect no menu "Colour"
+expect menu button "Colour" reads "Blue"

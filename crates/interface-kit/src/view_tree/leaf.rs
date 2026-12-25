@@ -387,36 +387,40 @@ impl<A> Leaf<A> for TextLeaf {
 /// A line of words cut to the width its view is given, ending in an ellipsis where it is cut.
 pub struct CutTextLeaf {
     shown: Derived<String>,
-    look: TextLook,
+    look: Derived<TextLook>,
 }
 
 impl CutTextLeaf {
-    pub fn new(look: TextLook, shown: impl Property<String>) -> Self {
+    pub fn new(look: impl Property<TextLook>, shown: impl Property<String>) -> Self {
         Self {
             shown: derived_for_kit("cut text", move || shown.read_with(Clone::clone)),
-            look,
+            look: derived_for_kit("cut text look", move || look.read_with(|look| *look)),
         }
     }
 }
 
 impl<A> Leaf<A> for CutTextLeaf {
     fn measure(&self) -> Size {
-        Size::new(0.0, f32::from(self.look.paragraph.line_height))
+        Size::new(
+            0.0,
+            self.look.with(|look| f32::from(look.paragraph.line_height)),
+        )
     }
 
     fn draw(&self, context: &DrawContext, display_list: &mut DisplayList) {
         let width = u16::try_from(geometry::whole_pixels_at_most(context.size().width).max(0))
             .unwrap_or(u16::MAX);
+        let look = self.look.get();
         let laid_out = self.shown.with(|text| {
             with_kit_fonts(|fonts| {
-                crate::one_line::cut_to_width(fonts, text, self.look.paragraph, width)
+                crate::one_line::cut_to_width(fonts, text, look.paragraph, width)
             })
         });
         laid_out.draw(
             Point::new(0.0, 0.0),
             TextColours {
-                ink: self.look.ink,
-                highlight: self.look.ink,
+                ink: look.ink,
+                highlight: look.ink,
             },
             display_list,
         );

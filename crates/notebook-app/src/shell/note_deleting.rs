@@ -200,7 +200,7 @@ impl NotebookShell {
     }
 
     pub(super) fn selection_touches(&self, note: NoteId) -> bool {
-        let Some(selection) = self.model.selection() else {
+        let Some(selection) = self.model.text_selection() else {
             return false;
         };
         let loaded_note = |block| {

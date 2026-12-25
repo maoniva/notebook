@@ -7,21 +7,21 @@ use host_contract::{
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
-use super::{Menu, MenuContent, MenuFrom, MenuItemKey, MenuOpening, MenuResponse};
+use super::{Menu, MenuContent, MenuFrom, MenuItemKey, MenuOpenedBy, MenuOpening, MenuResponse};
 use crate::animation::current_event_time;
 use crate::describing::ControlDescriptions;
 use crate::theme::Theme;
 use crate::view_tree::{DrawContext, Leaf, LeafContext, Property, View, leaf, with_kit_fonts};
 
-/// What a menu view shows and where it opens from: its content, where it opens, and whether a key opened it.
+/// What a menu view shows and where it opens from: its content, where it opens, and what opened it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MenuShown<K> {
     /// Its items, its id and its label.
     pub content: MenuContent<K>,
     /// Where it opens from, in the app area.
     pub from: MenuFrom,
-    /// Whether a key opened it, so that it starts with its first item highlighted.
-    pub by_key: bool,
+    /// What opened it.
+    pub opened_by: MenuOpenedBy,
 }
 
 impl<K> MenuShown<K> {
@@ -36,7 +36,7 @@ impl<K> MenuShown<K> {
                 items: Vec::new(),
             },
             from: MenuFrom::Point(geometry::Point::new(0.0, 0.0)),
-            by_key: false,
+            opened_by: MenuOpenedBy::Press,
         }
     }
 }
@@ -106,7 +106,7 @@ impl<K: MenuItemKey + 'static, A> MenuLeaf<K, A> {
                     MenuOpening {
                         from: shown.from,
                         within,
-                        by_key: shown.by_key,
+                        opened_by: shown.opened_by,
                         time: current_event_time(),
                     },
                     &theme,

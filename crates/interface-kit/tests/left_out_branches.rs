@@ -8,9 +8,9 @@ use host_contract::{
 };
 use interface_kit::{
     ControlId, ControlSizes, DrawContext, Ease, Easing, Goal, KitApp, KitParts, Leaf, ListLook,
-    ListRows, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuShown, Motion, PasteControlLook,
-    Picture, RowGlide, RowSwipe, ScrollViewOptions, Style, View, animated, column, component, leaf,
-    list, menu, scroll_view,
+    ListRows, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, Motion,
+    PasteControlLook, Picture, RowGlide, RowSwipe, ScrollViewOptions, Style, View, animated,
+    column, component, leaf, list, menu, scroll_view,
 };
 use part_timing::{part_timing_clock_counting_reads, set_part_timing_clock, take_timed_parts};
 use reactive_values::{
@@ -734,7 +734,7 @@ fn menu_view(values: Values) -> View<Change> {
                 items: vec![MenuItem::item(1, "Keep")],
             },
             from: MenuFrom::Point(Point::new(20.0, 20.0)),
-            by_key: false,
+            opened_by: MenuOpenedBy::Press,
         }
     });
     menu(

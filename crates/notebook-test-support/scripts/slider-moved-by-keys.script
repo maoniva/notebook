@@ -6,6 +6,9 @@ app area 232 by 600
 
 refresh
 press key shift tab
+press key shift tab
+press key shift tab
+press key shift tab
 refresh
 expect focus on slider "Amount" drawn
 expect slider "Amount" steps up and down

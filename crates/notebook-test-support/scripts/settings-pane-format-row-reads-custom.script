@@ -1,0 +1,38 @@
+# With a stored pattern that is none of the seven the settings pane offers, the row Format reads "Custom", the last item
+# of its menu, checked. Choosing it changes nothing, and choosing one of the seven checks that one.
+note written 2025-12-20
+  body "Milk"
+host linux desktop
+app area 1000 by 1000
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+setting note_date_format "EEE d MMM ''yy"
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+expect menu button "Format" reads "Custom"
+expect drawn note dates "Sat 20 Dec '25" at 228 405
+
+click menu button "Format"
+refresh
+expect menu "Format" holds menu item "December 24, 2026", menu item "Thursday, December 24, 2026", menu item "Thu, Dec 24, 2026", menu item "Dec 24, 2026", menu item "24 December 2026", menu item "12/24/26", menu item "2026-12-24", menu item "Custom" on
+click menu item "Custom"
+wait 400 ms
+refresh
+expect no menu "Format"
+expect menu button "Format" reads "Custom"
+expect library setting note_date_format "EEE d MMM ''yy"
+
+click menu button "Format"
+refresh
+click menu item "Dec 24, 2026"
+wait 400 ms
+refresh
+expect menu button "Format" reads "Dec 24, 2026"
+expect library setting note_date_format "MMM d, yyyy"
+expect drawn note dates "Dec 20, 2025" at 228 405
+click menu button "Format"
+refresh
+expect menu "Format" holds menu item "December 24, 2026", menu item "Thursday, December 24, 2026", menu item "Thu, Dec 24, 2026", menu item "Dec 24, 2026" on, menu item "24 December 2026", menu item "12/24/26", menu item "2026-12-24", menu item "Custom"

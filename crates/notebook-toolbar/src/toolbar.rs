@@ -33,6 +33,8 @@ pub enum SelectionHolds {
     /// No characters: the selection is a caret.
     #[default]
     Caret,
+    /// A note date and no characters.
+    NoteDate,
     /// Characters, but not the whole note.
     Characters,
     /// The whole note it is in.

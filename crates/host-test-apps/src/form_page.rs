@@ -1,9 +1,10 @@
 use host_contract::{ScrollAxis, ScrollBar, ScrollerName};
 use interface_kit::{
-    Alignment, ChoiceSegment, Length, MenuRowValue, Role, ScrollViewOptions, SliderAmounts,
-    SliderEvents, Style, TextFieldEvents, TextFieldLook, TextFieldShape, TextLook, View, button,
-    choice, column, form, form_group, form_row, form_row_across, menu_row, scroll_view, shown_when,
-    slider, text, text_field, text_field_marked,
+    Alignment, ChoiceSegment, FollowedTextWithProblem, Length, MenuRowValue, Role,
+    ScrollViewOptions, SliderAmounts, SliderEvents, Style, TextFieldEvents, TextFieldLook,
+    TextFieldShape, TextLook, View, button, choice, column, form, form_group, form_row,
+    form_row_across, menu_row, scroll_view, shown_when, slider, text, text_field,
+    text_field_following_marked, text_field_marked,
 };
 use reactive_values::{Reactive, Readable, derived};
 
@@ -112,7 +113,7 @@ fn size_choice(size_chosen: Reactive<usize>) -> View<ControlsAction> {
 const COLOUR_WORDS: [&str; 6] = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple"];
 
 fn colour_menu_row(colour_chosen: Reactive<usize>) -> View<ControlsAction> {
-    let values = COLOUR_WORDS
+    let values: Vec<_> = COLOUR_WORDS
         .iter()
         .enumerate()
         .map(|(key, words)| MenuRowValue {
@@ -154,11 +155,72 @@ fn amount_slider(amount: Reactive<i64>) -> View<ControlsAction> {
     )
 }
 
+const USUAL_PATTERN: &str = "d MMMM";
+
+const REFUSED_CODE: char = 'Q';
+
+fn pattern_problem(pattern: &str) -> Option<String> {
+    if pattern.is_empty() {
+        Some("A pattern is needed.".to_owned())
+    } else if pattern.contains(REFUSED_CODE) {
+        Some(format!("{REFUSED_CODE} is not a code."))
+    } else {
+        None
+    }
+}
+
+fn pattern_field(field_pattern: Reactive<String>) -> View<ControlsAction> {
+    text_field_following_marked(
+        "pattern field",
+        "Pattern",
+        form_field_look(),
+        TextFieldEvents {
+            edited: ControlsAction::PatternEdited,
+            finished: ControlsAction::FieldFinished,
+        },
+        FollowedTextWithProblem {
+            text: derived("pattern followed", move || field_pattern.get()),
+            problem: pattern_problem,
+        },
+    )
+    .style(form_field_style(FORM_FIELD_WIDTH))
+}
+
+fn pattern_button(
+    name: &'static str,
+    label: &'static str,
+    pattern: &'static str,
+) -> View<ControlsAction> {
+    form_row_across(
+        form_button(label, Length::Auto)
+            .named(name)
+            .describe(Role::Button, label)
+            .on_press(ControlsAction::PatternPut(pattern)),
+    )
+}
+
+fn pattern_group(field_pattern: Reactive<String>) -> View<ControlsAction> {
+    form_group(
+        "Date",
+        (
+            form_row("Pattern", pattern_field(field_pattern)),
+            pattern_button("usual pattern button", "Usual Pattern", USUAL_PATTERN),
+            pattern_button("no pattern button", "No Pattern", ""),
+        ),
+    )
+}
+
 fn read_back(name: &'static str, words: impl Fn() -> String + 'static) -> View<ControlsAction> {
     let words = derived(name, words);
     text(TextLook::WORDS, words)
         .named(name)
         .describe(Role::Text, words)
+}
+
+fn stored_pattern_words(pattern: Reactive<String>) -> View<ControlsAction> {
+    read_back("stored pattern words", move || {
+        format!("Stored {}", pattern.get())
+    })
 }
 
 const fn size_segment(name: &'static str, index: usize) -> ChoiceSegment<ControlsAction> {
@@ -199,7 +261,8 @@ fn profile_group(name: Reactive<String>, nickname_shown: Reactive<bool>) -> View
 }
 
 /// The form page's model: the text of its field "Name", whether the row "Nickname" shows, the index of the size and
-/// of the colour chosen, and the slider's amount.
+/// of the colour chosen, the slider's amount, the pattern stored, and the field's pattern, last typed or put, which can
+/// have a problem.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FormPageModel {
     pub name: String,
@@ -207,6 +270,24 @@ pub struct FormPageModel {
     pub size_chosen: usize,
     pub colour_chosen: usize,
     pub amount: i64,
+    pub pattern: String,
+    pub field_pattern: String,
+}
+
+impl FormPageModel {
+    /// Keeps the text of the field "Pattern" after an edit, and stores it when it has no problem.
+    pub fn edit_pattern(&mut self, typed: String) {
+        if pattern_problem(&typed).is_none() {
+            self.pattern.clone_from(&typed);
+        }
+        self.field_pattern = typed;
+    }
+
+    /// Stores `pattern` as a button gives it, whatever its problem.
+    pub fn put_pattern(&mut self, pattern: &str) {
+        pattern.clone_into(&mut self.pattern);
+        pattern.clone_into(&mut self.field_pattern);
+    }
 }
 
 impl Default for FormPageModel {
@@ -217,6 +298,8 @@ impl Default for FormPageModel {
             size_chosen: 1,
             colour_chosen: 3,
             amount: 60,
+            pattern: USUAL_PATTERN.to_owned(),
+            field_pattern: USUAL_PATTERN.to_owned(),
         }
     }
 }
@@ -229,6 +312,8 @@ pub struct FormPageValues {
     size_chosen: Reactive<usize>,
     colour_chosen: Reactive<usize>,
     amount: Reactive<i64>,
+    pattern: Reactive<String>,
+    field_pattern: Reactive<String>,
 }
 
 impl FormPageValues {
@@ -239,6 +324,8 @@ impl FormPageValues {
             size_chosen: Reactive::new("size chosen", model.size_chosen),
             colour_chosen: Reactive::new("colour chosen", model.colour_chosen),
             amount: Reactive::new("amount", model.amount),
+            pattern: Reactive::new("pattern", model.pattern.clone()),
+            field_pattern: Reactive::new("field pattern", model.field_pattern.clone()),
         }
     }
 
@@ -248,6 +335,8 @@ impl FormPageValues {
         self.size_chosen.set(model.size_chosen);
         self.colour_chosen.set(model.colour_chosen);
         self.amount.set(model.amount);
+        self.pattern.set(model.pattern.clone());
+        self.field_pattern.set(model.field_pattern.clone());
     }
 }
 
@@ -257,7 +346,11 @@ impl FormPageValues {
 /// room, and a button "Across" across the whole width. "Choice" holds a row "Size" with a choice of "Small", "Medium"
 /// and "Large", and a row "Colour" with a menu row of six colours. "Slider" holds a slider "Amount" from 0 to 100 whose
 /// default is 40, at 60 to begin with. The page scrolls where the app area is lower than it. Below the form, words
-/// read back the size chosen, as "Chosen Medium", and the colour, as "Colour Green".
+/// read back the size chosen, as "Chosen Medium", and the colour, as "Colour Green". Below them, under
+/// the form, a group "Date" holds a row "Pattern" with a text field that follows the pattern last typed or put, "d MMMM"
+/// to begin with, marked while it is empty or holds a "Q", and the buttons "Usual Pattern" and "No Pattern", which store
+/// "d MMMM" and an empty pattern. A pattern typed is stored only while it has no problem; words below the group read back
+/// the pattern stored, as "Stored d MMMM".
 pub fn form_page(values: FormPageValues) -> View<ControlsAction> {
     let FormPageValues {
         name,
@@ -265,6 +358,8 @@ pub fn form_page(values: FormPageValues) -> View<ControlsAction> {
         size_chosen,
         colour_chosen,
         amount,
+        pattern,
+        field_pattern,
     } = values;
     let size_words = read_back("chosen size words", move || {
         format!(
@@ -309,6 +404,12 @@ pub fn form_page(values: FormPageValues) -> View<ControlsAction> {
             scroll_bar: ScrollBar::Shown,
             line_length: FORM_WHEEL_LINE,
         },
-        column((groups, size_words, colour_words)),
+        column((
+            groups,
+            size_words,
+            colour_words,
+            pattern_group(field_pattern),
+            stored_pattern_words(pattern),
+        )),
     )
 }

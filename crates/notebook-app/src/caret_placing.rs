@@ -1,8 +1,7 @@
 use std::collections::HashMap;
 
 use geometry::{Point, pixels_from_whole_i64, whole_pixels_at_most};
-use notebook_drawing::BlockLayout;
-use notebook_drawing::ViewportPicture;
+use notebook_drawing::{BlockLayout, NoteDateLayout, ViewportPicture, drawn_note_date_at};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, TextOffset, TextPosition};
 use notebook_store::NoteBlock;
@@ -35,7 +34,8 @@ pub struct PlacingCaret<'a> {
     pub view: &'a NotebookView,
     pub layouts: &'a HashMap<BlockId, BlockLayout>,
     pub library: &'a OpenLibrary,
-    pub text_left: i32,
+    pub note_dates: &'a HashMap<NoteId, NoteDateLayout>,
+    pub picture: ViewportPicture,
     pub shift: NotesShift,
 }
 
@@ -46,6 +46,17 @@ impl PlacingCaret<'_> {
             return self.position_in_block(hit, point);
         }
         self.position_in_note_margin(notebook_y)
+    }
+
+    /// The first block of the note whose note date's words lie at `point`, once that block is loaded.
+    pub fn note_date_at(&self, point: Point) -> Option<BlockId> {
+        let note = drawn_note_date_at(self.view, self.note_dates, self.picture, point)?;
+        let loaded = self.library.loaded_blocks();
+        let first = loaded
+            .iter()
+            .position(|note_block| note_block.note == note)?;
+        self.starts_note(first, note)
+            .then(|| loaded[first].block.id())
     }
 
     pub fn notebook_y(&self, point: Point) -> u64 {
@@ -106,7 +117,7 @@ impl PlacingCaret<'_> {
             .shift
             .on_screen(self.view.distance_below_viewport_top(placed.block_top));
         Point::new(
-            point.x - geometry::pixels_from_whole(self.text_left),
+            point.x - geometry::pixels_from_whole(self.picture.text_left),
             point.y - block_top_y,
         )
     }

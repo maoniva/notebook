@@ -1,0 +1,15 @@
+# Select All in a note with no text leaves the caret there, though its note date shows, so typing goes on.
+note written 2026-12-01
+  body ""
+host linux desktop, macos desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+press keys for select all
+expect caret at note 1 block 1 offset 0
+type "a"
+expect note 1 blocks body "a"
+wait 1000 ms
+refresh

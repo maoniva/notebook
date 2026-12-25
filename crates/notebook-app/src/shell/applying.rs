@@ -9,18 +9,20 @@ use notebook_editor::{
     NoteBlockCount, NotebookEnd, ReadFirst, StepPatch, TextInputChange, ToolbarShowing,
 };
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, ListNumbering, NoteId, Selection, Time};
+use notebook_model::{BlockId, ListNumbering, NoteId, TextSelection, Time};
 use notebook_settings::Settings;
 use notebook_store::NotePart;
 use notebook_view::ViewportAnchor;
 
 use super::NotebookShell;
+use super::note_dates::NoteDateWording;
 use crate::new_ids::NewIds;
 
 struct AppNotebook<'a> {
     library: &'a OpenLibrary,
     layouts: &'a HashMap<BlockId, BlockLayout>,
     text_left: Option<f32>,
+    note_date_wording: Option<NoteDateWording<'a>>,
     notes: OnceCell<Vec<NoteBlockCount>>,
     reads_made: &'a [ReadFirst],
     new_ids: &'a mut NewIds,
@@ -74,6 +76,12 @@ impl LoadedNotebook for AppNotebook<'_> {
 
     fn settings(&self) -> Option<&Settings> {
         self.library.settings()
+    }
+
+    fn note_date_words(&self, note: NoteId) -> Option<String> {
+        let notes = &self.library.notebook()?.notes;
+        let summary = notes.iter().find(|summary| summary.id == note)?;
+        self.note_date_wording?.words(summary)
     }
 
     fn new_block_id(&mut self) -> BlockId {
@@ -171,6 +179,7 @@ impl NotebookShell {
             library: &self.library,
             layouts: &self.layouts,
             text_left,
+            note_date_wording: NoteDateWording::of(&self.sidebars, &self.settings),
             notes: OnceCell::new(),
             reads_made,
             new_ids: &mut self.new_ids,
@@ -216,7 +225,7 @@ impl NotebookShell {
         }
     }
 
-    fn read_rest_of_notes(&mut self, selection: Selection) {
+    fn read_rest_of_notes(&mut self, selection: TextSelection) {
         self.wait_for_storage();
         let notes: Vec<NoteId> = [selection.anchor.block, selection.head.block]
             .iter()
@@ -327,10 +336,10 @@ impl NotebookShell {
             ContentChange::EndUndoStep => self.library.end_undo_step(),
             ContentChange::JoinLatestUndoSteps => self.library.join_latest_undo_steps(),
             ContentChange::Undo => {
-                self.undo_or_redo(UndoOrRedo::Undo, before.model.selection(), time);
+                self.undo_or_redo(UndoOrRedo::Undo, before.model.text_selection(), time);
             }
             ContentChange::Redo => {
-                self.undo_or_redo(UndoOrRedo::Redo, before.model.selection(), time);
+                self.undo_or_redo(UndoOrRedo::Redo, before.model.text_selection(), time);
             }
             ContentChange::SetWrittenDay { note, day } => {
                 let time = self.last_event_time;
@@ -428,7 +437,7 @@ impl NotebookShell {
         if matches!(before.action, Action::Type { .. } | Action::Compose { .. }) {
             self.keep_input_stretch_after_typing();
         }
-        let selection_moved = self.model.selection() != before.model.selection();
+        let selection_moved = self.model.text_selection() != before.model.text_selection();
         if reveals || selection_moved || matches!(before.action, Action::SelectFromPlatform(_)) {
             self.caret_blink.restart(time);
         }

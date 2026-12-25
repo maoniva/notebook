@@ -140,7 +140,8 @@ _Avoid_: Side, gravity, bias
 **Selection**:
 A stretch of a notebook between two selection ends, the selection anchor and the selection head. It can cross blocks
 and notes but never notebooks, and a notebook has exactly one at a time. It holds the text between its ends, and each
-note date that lies between them.
+note date that lies between them. An edit and the platform see its text alone, so a selection of a note date alone
+holds no text and is not a caret.
 
 **Selection end**:
 One of a selection's two ends: a text position, or the start of a note's note date, which lies after every text
@@ -211,7 +212,8 @@ keyboard is floating the caret, whether the window has the keyboard's focus, whe
 sidebars are open and whether they lie beside the notebook view or on a phone's strip with it, whether the info
 sidebar's dates read as relative or in full, whether typing or Escape hid the chrome, a scroll rested it and which
 sidebars show in full, the current notebook, the note order, whether the note list shows the notebook's notes or
-Recently Deleted, the search text, and whether the settings pane is open. It changes only when an action is applied.
+Recently Deleted, the search text, whether the settings pane is open, and the text in its field for a custom format of
+the note date. It changes only when an action is applied.
 _Avoid_: UI model, view model, session
 _Not in code_: ui model, view model
 
@@ -250,7 +252,7 @@ _Avoid_: Note gap, margin scale
 
 **Note date**:
 The written or the modified date of a note, drawn above its first block when a person asks for it. It is not part of
-the note's text: it can be selected and copied, and no edit changes it.
+the note's text: it can be selected, alone or in a selection that runs over it, and copied, and no edit changes it.
 _Avoid_: Note date header, date header, date line
 _Not in code_: date header
 

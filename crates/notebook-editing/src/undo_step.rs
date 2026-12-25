@@ -1,5 +1,5 @@
 use icu_segmenter::GraphemeClusterSegmenter;
-use notebook_model::{BlockId, NoteId, Selection};
+use notebook_model::{BlockId, NoteId, TextSelection};
 
 use crate::Patch;
 use crate::edit::changes_nothing;
@@ -47,7 +47,7 @@ pub struct SelectionsOfDeletion {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SelectionWithItsNotes {
     /// The selection.
-    pub selection: Selection,
+    pub selection: TextSelection,
     /// The note of its anchor.
     pub anchor_note: Option<NoteId>,
     /// The note of its head.

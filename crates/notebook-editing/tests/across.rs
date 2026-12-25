@@ -1,5 +1,5 @@
 use notebook_editing::{Edit, LoadedRun, NotePlace, PutNote, Refusal, plan_edit};
-use notebook_model::{Formats, Kind, Selection, TextPosition};
+use notebook_model::{Formats, Kind, TextPosition, TextSelection};
 
 use crate::support::{BODY, at, blocks, caret, id, indent, note, span, texts, whole_run, written};
 
@@ -12,8 +12,8 @@ fn replaced(start: TextPosition, end: TextPosition, typed: &str) -> Edit {
     }
 }
 
-const fn selected(anchor: TextPosition, head: TextPosition) -> Selection {
-    Selection { anchor, head }
+const fn selected(anchor: TextPosition, head: TextPosition) -> TextSelection {
+    TextSelection { anchor, head }
 }
 
 #[test]

@@ -140,7 +140,7 @@ pub struct View<A> {
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
     pub(crate) visit_timing: VisitTiming,
-    pub(crate) placed_into: Option<Reactive<Rect>>,
+    pub(crate) drawn_rect_kept_in: Option<Reactive<Rect>>,
 }
 
 impl<A> std::fmt::Debug for View<A> {
@@ -193,13 +193,13 @@ impl<A> View<A> {
             described_place: DescribedPlace::IN_TREE,
             scope: current_scope_id(),
             scope_owners: Vec::new(),
-            placed_into: None,
+            drawn_rect_kept_in: None,
         }
     }
 
     #[must_use]
-    pub(crate) const fn placed_into(mut self, place: Reactive<Rect>) -> Self {
-        self.placed_into = Some(place);
+    pub(crate) const fn drawn_rect_kept_in(mut self, drawn_rect: Reactive<Rect>) -> Self {
+        self.drawn_rect_kept_in = Some(drawn_rect);
         self
     }
 
@@ -425,7 +425,7 @@ pub fn text<A>(look: TextLook, shown: impl Property<String>) -> View<A> {
 /// One line of words that shows a property's text cut to the width its parent gives it, ending in an ellipsis where it
 /// is cut. It takes the room left along a row and the whole width of a column.
 #[must_use]
-pub fn cut_text<A>(look: TextLook, shown: impl Property<String>) -> View<A> {
+pub fn cut_text<A>(look: impl Property<TextLook>, shown: impl Property<String>) -> View<A> {
     let mut view = leaf("cut text", CutTextLeaf::new(look, shown)).style(Style {
         grow: 1.0,
         shrink: 1.0,

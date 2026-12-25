@@ -1,0 +1,54 @@
+# A drag that starts on a note date holds it and the text the pointer goes to, down its own note or up the note before.
+# A drag from the text up onto the words of its note's date holds that date too.
+note written 2026-12-01
+  body "Milk"
+note written 2026-12-02
+  body "Bread"
+  bullet "Eggs"
+host linux desktop, macos desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+expect drawn note dates "December 2, 2026" at 228 232
+expect block tops 885 919
+
+press at 300 244
+move pointer to 500 294
+release at 500 294
+expect selection from note 2 block 1 offset 0 to note 2 block 1 offset 5
+refresh
+expect selection drawn 228 232 150.24414 by 26, 228 284 47.27295 by 26
+press keys for copy
+clipboard answers
+expect clipboard plain text "December 2, 2026\nBread"
+wait 1000 ms
+
+press at 500 294
+move pointer to 300 244
+release at 300 244
+expect selection from note 2 block 1 offset 5 to note 2 block 1 offset 0
+refresh
+expect selection drawn 228 232 150.24414 by 26, 228 284 47.27295 by 26
+press keys for copy as markdown
+clipboard answers
+expect clipboard plain text "December 2, 2026\n\nBread"
+wait 1000 ms
+
+press keys for move to notebook start
+press keys for extend selection to note end
+press keys for extend selection to note end
+refresh
+expect drawn note dates "December 2, 2026" at 228 488
+press at 300 500
+move pointer to 500 200
+release at 500 200
+expect selection from note 2 block 1 offset 0 to note 1 block 1 offset 4
+refresh
+expect selection drawn 228 488 150.24414 by 26
+press keys for copy
+clipboard answers
+expect clipboard plain text "\nDecember 2, 2026\n"
+wait 1000 ms
+refresh

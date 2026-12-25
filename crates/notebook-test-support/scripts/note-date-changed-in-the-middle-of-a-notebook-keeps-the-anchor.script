@@ -27,6 +27,8 @@ refresh
 expect slider "Size" reads "50%"
 expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
 expect block tops 3228 3418 3504 3590 3754 3814
+scroll 100 lines down at 860 400
+refresh
 click segment "3" in group "Space below"
 refresh
 expect viewport anchor at note 3 block 3, -137 pixels below the viewport top

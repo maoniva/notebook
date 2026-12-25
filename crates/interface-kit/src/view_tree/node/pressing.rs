@@ -13,7 +13,7 @@ pub struct ViewPress<'tree, A> {
     pub action: &'tree Sent<A>,
     pub haptic: Option<Haptic>,
     pub held: Reactive<bool>,
-    pub sends: PressSends,
+    pub sends_when: PressSends,
     pub path: u64,
     /// Whether the view takes its press now.
     pub enabled: bool,
@@ -29,13 +29,13 @@ impl<A: Clone + 'static> Node<A> {
         if self.gives_a_finger_s_presses_to_the_nearest_view(kind)
             && let Some(nearest) = self.nearest_view_taking_presses(point)
         {
-            return nearest.own_press();
+            return nearest.own_press(kind);
         }
         self.children
             .iter()
             .rev()
             .find_map(|child| child.press_at(point, kind))
-            .or_else(|| self.own_press())
+            .or_else(|| self.own_press(kind))
     }
 
     /// Whether a pointer of `kind` at `point` is over the view at `path` as its press counts it, or `None` when that
@@ -78,18 +78,18 @@ impl<A: Clone + 'static> Node<A> {
             .is_none_or(|enabled| enabled())
     }
 
-    fn own_press(&self) -> Option<ViewPress<'_, A>> {
-        self.press
-            .as_ref()
-            .zip(self.held)
-            .map(|(press, held)| ViewPress {
-                action: &press.action,
+    fn own_press(&self, kind: PointerKind) -> Option<ViewPress<'_, A>> {
+        self.press.as_ref().zip(self.held).map(|(press, held)| {
+            let (action, sends_when) = press.sent_by(kind);
+            ViewPress {
+                action,
                 haptic: self.press_taking.haptic,
                 held,
-                sends: press.sends_when,
+                sends_when,
                 path: self.path,
                 enabled: self.is_enabled(),
-            })
+            }
+        })
     }
 
     fn gives_a_finger_s_presses_to_the_nearest_view(&self, kind: PointerKind) -> bool {
