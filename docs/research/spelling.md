@@ -98,7 +98,8 @@ the menu sends something else, below.
   `replace:`, so the menu closed and nothing changed, while the same tap in a `UITextView` replaced the word. Once the
   host answered it, the choice came in, one Undo took it back, and a space typed after it was a step of its own.
 - **The host now takes a choice only from that class**, and only where the text in `range` is still `originalText`. The
-  scenario ran the same with both checks. A menu open while the text changes under it was not tried.
+  scenario ran the same with both checks. When a Redo changed the word under the open menu, the menu closed and nothing
+  else changed (#717).
 - **"No Replacements Found"** is the menu's one row for a word with no suggestion, such as "xqzvk". It is drawn grey and
   a tap on it changed nothing.
 - **iOS drew no second underline** under any word the app underlined.
@@ -114,7 +115,7 @@ the menu sends something else, below.
   no "1. " after two Undos, against none in 10 of `phase-spelling` without #716. In 14 more runs, none of which failed,
   the calls were written down: iOS never made `replaceRange:withText:`, the call #716 changed. The keys came about 310 ms
   apart, and a pause of 500 ms ends an undo step, so a late key would split "Eggs" in two and leave what was found. The
-  two failing runs were not written down, so that is inferred.
+  two failing runs were not written down, so that is inferred. #717 ran it 10 times more and none failed.
 
 The pictures are on the Linux machine in `/var/tmp/notebook-rust/iphone-spelling/pictures/`.
 
@@ -187,17 +188,45 @@ off. A switch was changed by naming it on the program's command line, which reac
 - A process that asked for suggestions and corrected words left an empty language model named by its process number in
   `~/Library/LanguageModeling`, some seconds after it ended. `checker.sh` removes the ones its own runs left.
 
+### In the program's own window
+
+#717 ran `program-in-its-window.sh` on 25 December 2026. It loads `program-in-its-window.m` into `notebook-desktop` on a
+library of two lines, which types, right-clicks and chooses menu bar items through the calls AppKit makes. The switches it
+tries are set for that process alone. The settings and the dictionary were the same after each run.
+
+- "recieve" had its red dots. A right-click on it opened the menu with "receive", "relieve", Learn Spelling and Ignore
+  Spelling, and one on "word" the toolbar.
+- Edit ended with Spelling, which held "Check Spelling While Typing" and "Correct Spelling Automatically", each with its
+  check mark while on. Each did what it says when chosen.
+- The notification AppKit posts of a changed switch turned "Correct Spelling Automatically" on, and changed nothing once
+  the person had chosen it. The switch itself was not touched in System Settings.
+- With every switch on, what was typed became this, and one Undo gave each back:
+
+  | Typed | Became |
+  |---|---|
+  | "We saw teh " | "We saw the " |
+  | "so i'm " | "So I’m " |
+  | "He said \"" | "He said “" |
+  | "One -- " | "One — " |
+  | "The end  " | "The end. " |
+
+- **Return and letters typed over the word while its menu was open**, since AppKit's text input had the keys that type
+  first. #717 gives them to the menu (`docs/design/host-contract.md`, "Keys").
+
+The pictures of #717 are on the Linux machine in `/var/tmp/notebook-rust/spelling-closing-checks/`.
+
 ## Not seen
 
 The other four pairs of the spelling and correcting traits; the text view's trait for capitals, which stayed as Notebook
 has it, and those for smart quotes, smart dashes and inline predictions, which Notebook does not set; iOS's menu with
-actions refused; an iPhone; an iPad's hardware keyboard; dark mode's red; a
-checker's answers while an input method composes; a switch changed while the program runs.
+actions refused; an iPhone; an iPad's hardware keyboard; `UITextView`'s red in the dark; a checker's answers while an
+input method composes; a switch changed in System Settings while the program runs.
 
 ## Steps to repeat
 
 1. The Mac's checker: copy `docs/research/spelling/checker.m` and `checker.sh` to a folder there and run
-   `bash checker.sh <that folder>`.
+   `bash checker.sh <that folder>`. The program's window: build `notebook-desktop` and `generate-library` in release in a
+   checkout there and run `docs/research/spelling/program-in-its-window.sh <results folder>`.
 2. The iPhone: apply `text-view-traits.patch`, build `notebook-ios-scenarios` and bundle it as
    `docs/research/ios-text-input.md` says, and make the library with `generate-library --text
    docs/research/spelling/note.txt`. Then run `underlines.sh`, `taps.sh` and `switch.sh`, each as its first lines say.
