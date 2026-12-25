@@ -1,10 +1,10 @@
 # Roadmap
 
 Phases 0 to 2 are built, and Phase 3 up to the component kit (#308). Phase 3's spec is issue #147, with its design in
-`docs/design/sync.md`. The current work is the three specs under "Before Phase 3.3", of which the polish spec (#684) and
-Phase 4.1 (#185) are done, the first with its checks on the Mac and the iPhone waiting in #747, and spelling (#685) is
-next. Phase 4 has six approved specs, of which the first is Phase 4.1. Everything after that is a list of intentions, not
-a plan.
+`docs/design/sync.md`. The three specs under "Before Phase 3.3" are done: the polish spec (#684), with its checks on the
+Mac and the iPhone waiting in #747, Phase 4.1 (#185), and spelling (#685), whose last checks that need a person are in
+#717's pull request. Phase 3.3 (#307) is next. Phase 4 has six approved specs, of which the first is Phase 4.1. Everything after that is a list of
+intentions, not a plan.
 `docs/architecture.md` holds the crates and rules this refers to.
 
 | Phase | Result | Where it is proven |
@@ -118,7 +118,7 @@ its own pull request into `main`, and starts once the one before it has merged.
 |---|---|---|
 | Polish, done | #684 | Sidebars with no borders and the Mac window's larger corners, undo steps a person can trust, a dashed list and lists started by typing, Copy as Markdown, and the menu bar's Edit menu |
 | Phase 4.1: Appearance settings, done | #185 | A floating panel on the Mac and a sheet on the iPhone for the text, the spacing and the note date, and the model of settings beneath it |
-| Spelling | #685 | Misspelled words marked and corrected by the platform's own checker |
+| Spelling, done | #685 | Misspelled words marked and corrected by the platform's own checker |
 
 ## Phase 4: settings and transcription
 

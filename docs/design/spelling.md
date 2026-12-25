@@ -173,6 +173,9 @@ such an event drops the answer. Until then it sends no `ShowToolbar` on a move o
 shows none either, since `PointerSelecting` gives `ReleasePress` for a primary press alone. The model holds nothing for
 it: the action only hides the toolbar. `docs/design/toolbar.md` points here for this.
 
+- **The keys go to the menu while it is open**: an arrow, a letter and Return choose in it and type nothing over the word.
+  The macOS host gives a key that types to the text input system first, so it asks the app whether something over the
+  text takes it (`docs/design/host-contract.md`, "Keys").
 - **A suggestion** replaces the word by the action below, and is an undo step of its own.
 - **Learn Spelling and Ignore Spelling** send the word as it is written. The app takes the underline from every kept
   word with the same text at once, marks every kept answer as old, and forgets the unanswered requests to find words,
@@ -519,6 +522,27 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
 - `host-shared`'s capital and full stop are tested in its own test program against literal texts.
 - **On the Mac and in the simulator** the checks run on stand-in libraries. No test learns a word or changes a setting
   there. Learn Spelling is sent only on the test host.
+
+## The stories, and what shows each
+
+Read against what was built by #717, on 25 December 2026. A script is one of
+`crates/notebook-test-support/scripts/`. "In the program's window" is `docs/research/spelling/program-in-its-window.sh`,
+which looks at the real program on the Mac with the system's checker (`docs/research/spelling.md`), and s2 and s29 are
+scenarios of `tools/ios-scenarios/`, in the simulator.
+
+| Story of #685 | Shown by |
+|---|---|
+| 1. A red dotted line under a word the Mac does not know | `misspelled-words-are-underlined-on-macos`, `misspelled-words-are-underlined-in-the-dark`; in the program's window |
+| 2. The word being typed left alone | `misspelled-word-being-typed-is-not-underlined` |
+| 3. Suggestions, Learn Spelling and Ignore Spelling on a right-click | `right-click-on-a-misspelled-word-offers-suggestions`, `learn-spelling-takes-the-underline-from-every-place`, `ignore-spelling-lasts-until-the-app-closes`; in the program's window, but for learning and ignoring |
+| 4. The toolbar on a right-click anywhere else | `right-click-beside-a-misspelled-word-shows-the-toolbar`; in the program's window |
+| 5. Corrected words, text replacements, quotes and dashes, as System Settings say | `typed-text-is-replaced-on-macos`, `typed-text-is-replaced-only-by-the-kinds-switched-on`; in the program's window, but for text replacements, which are the person's own; `host-macos`'s `macos_spell_checker` tests |
+| 6. One Undo gives back what was typed | `a-corrected-word-undone-is-left-as-typed`, `a-smart-quote-undone-stays-straight`; in the program's window |
+| 7. Checking and correcting switched in the Edit menu | `spelling-is-checked-and-corrected-by-the-switches-in-the-edit-menu`, `a-spelling-switch-follows-the-platforms-until-chosen`; in the program's window |
+| 8. Underlines on the iPhone, and suggestions on a tap | `a-suggestion-of-the-iphone-replaces-the-tapped-word`; s29 |
+| 9. The iPhone's keyboard goes on correcting | `a-word-the-iphone-keyboard-corrects-loses-its-underline`, `undo-a-corrected-word-on-ios`; s2 and s29 |
+| 10. Typing and scrolling as quick as before | The instruction counts `typing-a-key-with-a-spell-checker`, `ending-a-corrected-word` and `scrolling-the-notebook-view-with-a-spell-checker`; `spelling-requests-wait-for-room`; on the Mac, `docs/speed-measurements.md`, "At the end of the spelling spec" |
+| 11. Words checked on the device and sent nowhere | `misspelled-learned-and-ignored-words-stay-on-their-device`, `spelling-switches-stay-on-their-device`. That the system's own checkers send nothing is Apple's word and was not tried. |
 
 ## What `docs/not-yet.md` gains
 

@@ -27,6 +27,13 @@ pub trait App {
         self.text_input()
     }
 
+    /// Whether something over the text takes a key that types before the text does, such as an open menu, whose keys
+    /// choose among its items, so that a host whose platform's text input system sees typing first gives the app the key
+    /// instead. By default nothing does.
+    fn takes_keys_before_text_input(&self) -> bool {
+        false
+    }
+
     /// What lies under a point of the app area.
     fn hit_kind(&self, point: Point) -> HitKind;
 
@@ -78,6 +85,10 @@ impl<T: App + ?Sized> App for Box<T> {
 
     fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {
         (**self).text_input_at(now)
+    }
+
+    fn takes_keys_before_text_input(&self) -> bool {
+        (**self).takes_keys_before_text_input()
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {

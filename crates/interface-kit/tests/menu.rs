@@ -250,6 +250,16 @@ fn a_menu_opens_below_its_control_with_its_items_and_their_states() {
 }
 
 #[test]
+fn an_open_menu_takes_the_keys_that_type_before_the_text_under_it_until_it_closes() {
+    let mut app = below_a_button();
+    let open = app.takes_keys_before_text_input();
+
+    named(&mut app, NamedKey::Escape, 10);
+
+    assert_eq!((open, app.takes_keys_before_text_input()), (true, false));
+}
+
+#[test]
 fn a_menu_opens_above_its_control_when_it_fits_only_there_and_stays_inside_the_room() {
     let app = open(
         MenuFrom::Control(Rect::new(Point::new(350.0, 250.0), Size::new(40.0, 26.0))),

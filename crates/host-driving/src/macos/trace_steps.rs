@@ -1,4 +1,4 @@
-use objc2_app_kit::{NSEventType, NSScrollView, NSWindow};
+use objc2_app_kit::{NSEventType, NSScrollView, NSWindow, NSWindowDelegate as _};
 use objc2_core_graphics::CGScrollEventUnit;
 use objc2_foundation::NSPoint;
 
@@ -25,7 +25,7 @@ pub(super) fn play(played: &Played) {
     };
     let step = match *played {
         Played::Close => {
-            window.performClose(None);
+            close_though_its_buttons_are_faded(&window);
             return;
         }
         Played::Step(step) => step,
@@ -68,6 +68,14 @@ pub(super) fn play(played: &Played) {
         ScrollInputStep::SelectionDrag { past_the_end } => {
             drag_selection(&window, &scroll_view, past_the_end);
         }
+    }
+}
+
+fn close_though_its_buttons_are_faded(window: &NSWindow) {
+    if let Some(delegate) = window.delegate()
+        && delegate.windowShouldClose(window)
+    {
+        window.close();
     }
 }
 

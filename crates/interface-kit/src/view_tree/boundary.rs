@@ -114,6 +114,10 @@ impl<B: 'static, A: 'static> Leaf<A> for BoundaryLeaf<B, A> {
         self.inner.text_input_content_type()
     }
 
+    fn takes_keys_before_text_input(&self) -> bool {
+        self.inner.takes_keys_before_text_input()
+    }
+
     fn text_input(&self) -> Option<RefMut<'_, dyn TextInputDocument>> {
         self.inner.text_input()
     }

@@ -87,14 +87,14 @@ static void command(SEL selector) {
     on_main(^{ [view doCommandBySelector:selector]; });
 }
 
-static void escape(void) {
+static void press_key(NSString *characters, unsigned short code) {
     on_main(^{
         for (int released = 0; released < 2; released++) {
             NSEvent *event = [NSEvent keyEventWithType:released ? NSEventTypeKeyUp : NSEventTypeKeyDown
                                               location:NSZeroPoint modifierFlags:0
                                              timestamp:NSProcessInfo.processInfo.systemUptime
-                                          windowNumber:window.windowNumber context:nil characters:@"\033"
-                           charactersIgnoringModifiers:@"\033" isARepeat:NO keyCode:53];
+                                          windowNumber:window.windowNumber context:nil characters:characters
+                           charactersIgnoringModifiers:characters isARepeat:NO keyCode:code];
             released ? [view keyUp:event] : [view keyDown:event];
         }
     });
@@ -163,16 +163,19 @@ static void run(void) {
     press(@"recieve", YES);
     picture(@"menu-of-suggestions");
     say_text("right-clicked recieve");
-    escape();
+    press_key(@"\033", 53);
     say_text("  after Escape");
     press(@"recieve", YES);
-    command(@selector(insertNewline:));
+    picture(@"menu-opened-again");
+    press_key(@"\uF701", 125);
+    picture(@"first-suggestion-lit");
+    press_key(@"\r", 36);
     say_text("the first suggestion chosen");
     choose(@"Undo");
     say_text("  after one Undo");
     press(@"word", YES);
     picture(@"toolbar-on-a-right-word");
-    escape();
+    press_key(@"\033", 53);
     choose(@"Check Spelling While Typing");
     say_edit_menu("checking chosen");
     picture(@"checking-off");

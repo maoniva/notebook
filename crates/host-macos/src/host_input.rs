@@ -27,7 +27,8 @@ pub struct KeysToApp {
 
 /// Gives the app a key press, or leaves it to the text input system, as [`key_event`] decides.
 ///
-/// A press the app ignores goes on to the text input system too, while text input is started, and back to the
+/// While something over the text takes the keys, such as an open menu, the app has a key that types first too, unless
+/// text is composed. A press the app ignores goes on to the text input system too, while text input is started, and back to the
 /// platform otherwise.
 pub fn press_key<A: App>(
     host: &mut ScrollerHost<A>,
@@ -39,8 +40,9 @@ pub fn press_key<A: App>(
         .with_text_input_at(typing.now, |document| document.marked_range().is_some())
         .unwrap_or(false);
     let (event, taker) = key_event(key, KeyState::Pressed, typing.repeat, composing);
+    let typed_into_text = composing || !host.takes_keys_before_text_input();
     match taker {
-        KeyTaker::InputSystem if typing.started => KeyRoute::ToInputSystem,
+        KeyTaker::InputSystem if typing.started && typed_into_text => KeyRoute::ToInputSystem,
         KeyTaker::InputSystem | KeyTaker::App => {
             if !keys.pressed.contains(&key.key_code) {
                 keys.pressed.push(key.key_code);
