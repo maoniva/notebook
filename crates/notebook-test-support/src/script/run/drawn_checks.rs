@@ -15,6 +15,16 @@ use crate::script::frame_checks::{
 };
 
 impl ScriptRun {
+    pub(super) fn check_no_block_drawn_again(&self) -> Result<(), String> {
+        let count = self.host.app().blocks_drawn_again().len();
+        if count == 0 {
+            return Ok(());
+        }
+        Err(format!(
+            "expected no block drawn again, but the last frame drew {count} blocks again"
+        ))
+    }
+
     pub(super) fn check_drawn_again(&self, expected: &[String]) -> Result<(), String> {
         let drawn = self.host.app().drawn_again();
         if drawn == expected {

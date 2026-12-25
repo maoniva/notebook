@@ -1,0 +1,32 @@
+# At the smallest text and a note spacing of 0%, notes of one line lie closer than a header of the info sidebar is tall,
+# so each header gives way to the next note's: it ends where the next one starts, and none covers another. The
+# first is cut at the pin top, 54, as it leaves.
+note
+  body "Monday 1"
+  body "Monday 2"
+  body "Monday 3"
+  body "Monday 4"
+  body "Monday 5"
+  body "Monday 6"
+  body "Monday 7"
+  body "Monday 8"
+note
+  body "Tuesday"
+note
+  body "Wednesday"
+host linux desktop
+app area 900 by 600
+launched at 2026-11-22 09:00:00
+setting text_size 10
+setting line_height 10000
+setting note_spacing 0
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect block tops 10 23 36 49 62 75 88 101 135 169
+expect group 1 "Note Dates" at 670 54, 230 by 27
+expect group 2 "Note Dates" at 670 81, 230 by 44
+expect group 3 "Note Dates" at 670 125, 230 by 44
+wait 1000 ms
+refresh

@@ -4,7 +4,7 @@ setting text_size 23
 note
   body "Milk"
 host linux desktop, macos desktop
-app area 700 by 700
+app area 700 by 800
 launched at 2026-12-24 09:00:00
 
 refresh

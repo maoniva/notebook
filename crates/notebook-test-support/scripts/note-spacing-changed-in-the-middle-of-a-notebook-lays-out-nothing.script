@@ -1,0 +1,38 @@
+# The note spacing, changed in the middle of a notebook, moves the note views and lays no block out again, and the block at
+# the viewport anchor stays where it was on screen, in each frame of the slider's drag. The spacing grows from 0%, so the
+# blocks below the gap between two notes move down and none comes into the viewport.
+library small
+host linux desktop
+app area 1000 by 800
+launched at 2026-12-24 09:00:00
+setting note_spacing 0
+
+refresh
+click at 350 300
+refresh
+scroll 700 pixels up
+wait 1000 ms
+refresh
+expect viewport anchor at note 3 block 6, -91 pixels below the viewport top
+expect block tops 2588 2752 2812 2899 3139 3199 3233 3293 3353 3387 3421
+press keys for appearance
+wait 400 ms
+refresh
+
+press slider "Note spacing"
+refresh
+expect slider "Note spacing" reads "50%"
+expect viewport anchor at note 3 block 6, -91 pixels below the viewport top
+expect no block drawn again
+expect block tops 3023 3187 3247 3508 3748 3808 3842 3902
+move pointer to 990 500
+refresh
+expect slider "Note spacing" reads "100%"
+expect viewport anchor at note 3 block 6, -91 pixels below the viewport top
+expect no block drawn again
+expect block tops 3458 3622 3682 4117
+release at 990 500
+refresh
+expect viewport anchor at note 3 block 6, -91 pixels below the viewport top
+wait 1000 ms
+refresh

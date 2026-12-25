@@ -374,6 +374,7 @@ impl ScriptRun {
             Expectation::NotebookHeight(expected) => self.check_notebook_height(*expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
             Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
+            Expectation::NoBlockDrawnAgain => self.check_no_block_drawn_again(),
             Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
             Expectation::ActionsApplied(expected) => self.check_actions_applied(expected),
             Expectation::Setting(setting) => self.check_setting(setting),

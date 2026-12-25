@@ -23,6 +23,8 @@ expect notebook height 5743
 press keys for appearance
 wait 400 ms
 refresh
+scroll 300 pixels down at 500 400
+refresh
 click segment "None" in group "Show"
 wait 1000 ms
 refresh
