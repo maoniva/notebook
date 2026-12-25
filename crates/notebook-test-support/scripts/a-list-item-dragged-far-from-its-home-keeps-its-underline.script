@@ -29,3 +29,6 @@ refresh
 repeat 6 times, wait 100 ms, refresh
 expect viewport offset 758
 expect misspelled words underlined "Teh" at 52,16.33 width 26.67
+
+press key escape
+repeat until no frame, wait 100 ms, refresh

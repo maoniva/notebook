@@ -29,3 +29,6 @@ spell checker answers
 spell checker answers
 refresh
 expect misspelled words underlined none
+
+wait 400 ms
+refresh
