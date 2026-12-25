@@ -23,6 +23,7 @@ expect button "First" at 16 68, 80 by 18
 keyboard hides
 wait 500 ms
 refresh
+expect button "First" at 16 68, 80 by 28
 
 finger down at 96 122
 finger up at 96 122
