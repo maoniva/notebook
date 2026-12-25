@@ -1,5 +1,5 @@
 # The settings pane's formats of the note date read as today's date also once midnight passes while the pane is open and
-# nothing happens: the row with the next frame, and its menu when a key opens it.
+# nothing happens: the row with the next frame, and its menu when a key or a press opens it.
 note
   body "Milk"
 host linux desktop
@@ -27,3 +27,8 @@ refresh
 wait 86400000 ms
 refresh
 expect menu button "Format" reads "December 26, 2026"
+wait 86400000 ms
+click menu button "Format"
+refresh
+expect menu button "Format" reads "December 27, 2026"
+expect menu "Format" holds menu item "December 27, 2026" on, menu item "Sunday, December 27, 2026", menu item "Sun, Dec 27, 2026", menu item "Dec 27, 2026", menu item "27 December 2026", menu item "12/27/26", menu item "2026-12-27"
