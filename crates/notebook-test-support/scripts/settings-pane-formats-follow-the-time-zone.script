@@ -1,0 +1,27 @@
+# The settings pane's formats of the note date read as today's date where the person is: launched at nine in the evening
+# of the 24th in UTC, the 25th in Tokyo. They follow the time zone as it changes while the pane is open.
+note written 2025-12-20
+  body "Milk"
+host linux desktop
+app area 1000 by 1000
+launched at 2026-12-24 21:00:00
+setting note_date_shown "written"
+setting note_date_format "d MMMM yyyy"
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+expect menu button "Format" reads "24 December 2026"
+time zone Asia/Tokyo
+refresh
+expect menu button "Format" reads "25 December 2026"
+press menu button "Format"
+refresh
+expect menu "Format" holds menu item "December 25, 2026", menu item "Friday, December 25, 2026", menu item "Fri, Dec 25, 2026", menu item "Dec 25, 2026", menu item "25 December 2026" on, menu item "12/25/26", menu item "2026-12-25"
+release on menu item "12/25/26"
+wait 400 ms
+refresh
+expect menu button "Format" reads "12/25/26"
+expect library setting note_date_format "M/d/yy"
+expect drawn note dates "12/20/25" at 228 405

@@ -46,6 +46,8 @@ pub struct ShownSettings {
 pub struct SettingsPaneProps {
     /// The settings it shows, or `None` until they are read at launch, when nothing opens it.
     pub settings: Reactive<Option<Arc<ShownSettings>>>,
+    /// Today in the person's time zone, as days since the Unix epoch, which the formats of the note date are shown as.
+    pub today: Reactive<i32>,
     /// The device's primary pointer: a finger is not shown the note width, which is not read there.
     pub primary_pointer: Derived<PointerKind>,
 }

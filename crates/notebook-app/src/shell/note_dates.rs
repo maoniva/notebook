@@ -50,6 +50,13 @@ impl NotebookShell {
         Some(settings.note_date_format.words(day))
     }
 
+    /// Today in the person's time zone, as days since the Unix epoch.
+    pub(crate) fn today(&self) -> i32 {
+        self.sidebars
+            .time_zone
+            .day_of(self.wall_time(self.last_event_time))
+    }
+
     pub(super) fn draw_note_dates(&self, picture: ViewportPicture, display_list: &mut DisplayList) {
         let (Some(view), Some(settings)) = (self.view.as_ref(), self.settings_in_effect()) else {
             return;

@@ -19,6 +19,7 @@ pub(super) struct SettingsValues {
     pub(super) in_effect: Reactive<Option<SettingsInEffect>>,
     pub(super) layout_settings: Derived<Option<LayoutSettings>>,
     in_settings_pane: Reactive<Option<Arc<ShownSettings>>>,
+    today: Reactive<i32>,
 }
 
 impl SettingsValues {
@@ -38,6 +39,7 @@ impl SettingsValues {
                 "settings in the settings pane",
                 shell.settings_in_settings_pane().cloned(),
             ),
+            today: Reactive::new("today", shell.today()),
         }
     }
 
@@ -47,6 +49,7 @@ impl SettingsValues {
     ) -> SettingsPaneProps {
         SettingsPaneProps {
             settings: self.in_settings_pane,
+            today: self.today,
             primary_pointer,
         }
     }
@@ -60,5 +63,6 @@ impl SettingsValues {
             |held| held.as_ref() == shell.settings_in_settings_pane(),
             || shell.settings_in_settings_pane().cloned(),
         );
+        self.today.set(shell.today());
     }
 }

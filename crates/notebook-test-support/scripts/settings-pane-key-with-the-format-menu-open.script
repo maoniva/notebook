@@ -1,0 +1,55 @@
+# The settings pane's key pressed while its Format menu is open closes the menu and the pane together, and the focus
+# goes back to the notes, where typing goes on. The pane opens again with no menu.
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 700 by 1000
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+window gains focus
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+click menu button "Format"
+refresh
+expect menu button "Format" is expanded
+press keys for appearance
+expect handled
+refresh
+expect no menu "Format"
+wait 400 ms
+refresh
+expect no menu "Format"
+expect no dialog "Appearance"
+expect caret at note 1 block 1 offset 4
+type " and eggs"
+expect note 1 blocks body "Milk and eggs"
+
+press keys for appearance
+wait 400 ms
+refresh
+expect dialog "Appearance" is focused
+expect no menu "Format"
+expect menu button "Format" is plain
+
+press key shift tab
+press key shift tab
+press key shift tab
+expect focus on menu button "Format"
+press key down
+refresh
+expect menu item "December 24, 2026" is on, focused
+press keys for appearance
+expect handled
+wait 400 ms
+refresh
+expect no menu "Format"
+expect no dialog "Appearance"
+type " and tea"
+expect note 1 blocks body "Milk and eggs and tea"
+refresh
+wait 1000 ms
+refresh

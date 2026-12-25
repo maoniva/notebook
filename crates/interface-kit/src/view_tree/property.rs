@@ -53,6 +53,12 @@ impl Property<Self> for String {
     }
 }
 
+impl<T: 'static> Property<Self> for Vec<T> {
+    fn read_with<R>(&self, read: impl FnOnce(&Self) -> R) -> R {
+        read(self)
+    }
+}
+
 impl Property<Self> for bool {
     fn read_with<R>(&self, read: impl FnOnce(&Self) -> R) -> R {
         read(self)
