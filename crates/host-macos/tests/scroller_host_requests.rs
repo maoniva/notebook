@@ -14,7 +14,10 @@ use host_contract::{
     ServiceResult, WindowPlace,
 };
 use host_macos::MACOS_ABILITIES;
-use host_shared::{MisspelledWordsFound, PlatformClipboard, PlatformHaptics, PlatformSpellChecker};
+use host_shared::{
+    MisspelledWordsFound, PlatformClipboard, PlatformHaptics, PlatformSpellChecker,
+    SpellingsSuggested,
+};
 
 use host_test_apps::RecordingApp;
 
@@ -412,6 +415,7 @@ fn a_paste_s_item_stays_enabled_on_a_host_with_no_clipboard() {
 #[derive(Debug, Default)]
 struct CheckerOnAThread {
     answering: Rc<RefCell<Vec<std::thread::JoinHandle<()>>>>,
+    asked: Rc<RefCell<Vec<String>>>,
 }
 
 impl PlatformSpellChecker for CheckerOnAThread {
@@ -421,6 +425,76 @@ impl PlatformSpellChecker for CheckerOnAThread {
             std::thread::spawn(move || found(std::iter::once(start..start + 3).collect()));
         self.answering.borrow_mut().push(answering);
     }
+
+    fn suggest_spellings(
+        &mut self,
+        text: String,
+        word: std::ops::Range<usize>,
+        suggested: SpellingsSuggested,
+    ) {
+        self.asked
+            .borrow_mut()
+            .push(format!("suggest for {}", &text[word]));
+        suggested(vec!["the".to_owned(), "ten".to_owned()]);
+    }
+
+    fn learn_spelling(&mut self, word: String) {
+        self.asked.borrow_mut().push(format!("learn {word}"));
+    }
+
+    fn ignore_spelling(&mut self, word: String) {
+        self.asked.borrow_mut().push(format!("ignore {word}"));
+    }
+}
+
+#[test]
+fn suggestions_and_words_to_learn_and_ignore_reach_the_checker_in_order_and_are_answered() {
+    let word = || "teh".to_owned();
+    let services = move || {
+        [
+            ServiceRequest::SuggestSpellings {
+                text: "é teh".to_owned(),
+                word: 3..6,
+            },
+            ServiceRequest::LearnSpelling { word: word() },
+            ServiceRequest::IgnoreSpelling { word: word() },
+        ]
+    };
+    let mut host = asking(move |kind| match kind {
+        HostEventKind::Started(_) => (1..)
+            .zip(services())
+            .map(|(id, service)| HostRequest::Service {
+                id: RequestId(id),
+                service,
+            })
+            .collect(),
+        _ => Vec::new(),
+    });
+    let checker = CheckerOnAThread::default();
+    let asked = Rc::clone(&checker.asked);
+    host.use_spell_checker(Box::new(checker));
+
+    host.end_layout_pass(AT_START);
+    host.pass_thread_wakes(AT_100);
+
+    let replies: Vec<ServiceResult> = host
+        .app()
+        .events
+        .iter()
+        .filter_map(|event| match &event.kind {
+            HostEventKind::ServiceReply { result, .. } => Some(result.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(asked.take(), ["suggest for teh", "learn teh", "ignore teh"]);
+    assert_eq!(
+        replies,
+        [
+            ServiceResult::SpellingsSuggested(vec!["the".to_owned(), "ten".to_owned()]),
+            ServiceResult::SpellingLearned,
+            ServiceResult::SpellingIgnored,
+        ]
+    );
 }
 
 #[test]

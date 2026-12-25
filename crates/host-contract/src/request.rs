@@ -337,6 +337,27 @@ pub enum ServiceRequest {
         /// The whole text of one block, which a checker needs to tell the language.
         text: String,
     },
+    /// Suggest spellings for one misspelled word of a text. Asked only of a host whose
+    /// [`HostAbilities::spell_checker`](crate::HostAbilities) is
+    /// [`SpellChecker::FindsAndReplaces`](crate::SpellChecker::FindsAndReplaces), as the two below are. Answered with
+    /// [`ServiceResult::SpellingsSuggested`].
+    SuggestSpellings {
+        /// The whole text of the word's block.
+        text: String,
+        /// The word, as UTF-8 byte offsets into the text on character boundaries.
+        word: Range<usize>,
+    },
+    /// Put a word in the person's own dictionary, so that no app finds it misspelled again. Answered with
+    /// [`ServiceResult::SpellingLearned`].
+    LearnSpelling {
+        /// The word, as it is written.
+        word: String,
+    },
+    /// Find a word misspelled no more until the app closes. Answered with [`ServiceResult::SpellingIgnored`].
+    IgnoreSpelling {
+        /// The word, as it is written.
+        word: String,
+    },
 }
 
 /// The items of the host's key store a request names.
@@ -406,6 +427,13 @@ pub enum ServiceResult {
     /// The misspelled words of the text asked about, as UTF-8 byte offsets into it: each on character boundaries, in
     /// order and not overlapping.
     MisspelledWordsFound(Vec<Range<usize>>),
+    /// The spellings suggested for the word asked about, the best first, or none.
+    SpellingsSuggested(Vec<String>),
+    /// The person's dictionary holds the word. Every request to find misspelled words made after the one to learn it
+    /// knows of it.
+    SpellingLearned,
+    /// The word is ignored until the app closes, by every request to find misspelled words made after this one.
+    SpellingIgnored,
     /// The service did nothing.
     Failed(ServiceFailure),
 }

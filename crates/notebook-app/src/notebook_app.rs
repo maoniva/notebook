@@ -21,7 +21,7 @@ use notebook_toolbar::toolbar_views;
 use reactive_values::{Reactive, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values};
-use crate::shell::{NotebookShell, SearchRequestWaiting, is_taken_by_the_app};
+use crate::shell::{NotebookShell, SearchRequestWaiting, SpellingMenuItem, is_taken_by_the_app};
 use appearance_preview_leaf::settings_pane_with_appearance_preview;
 use sidebar_chrome::{SidePanelsSources, SidebarChromeValues};
 use toolbar_values::ToolbarValues;
@@ -39,6 +39,7 @@ mod settings_events;
 mod settings_values;
 mod sidebar_chrome;
 mod sidebar_views;
+mod spelling_menu_value;
 mod stamping;
 mod strip_values;
 mod text_input;
@@ -62,6 +63,7 @@ struct RootValues {
     notes_found: Worker<NotesFound>,
     info_sidebar_look: Reactive<InfoSidebarLook>,
     info_sidebar_notes: Reactive<Vec<HeaderNote>>,
+    spelling_menu: spelling_menu_value::SpellingMenuValue,
     warm_up_dialog: warm_up_dialog::WarmUpDialogValue,
     host: host_values::HostValues,
     strip: strip_values::StripValues,
@@ -92,6 +94,8 @@ enum AppNews {
     NotesSidebarMenuChose(NotesSidebarMenuItem),
     NotesSidebarMenuClosed,
     NotesSidebarDialogAnswered(DialogAnswer),
+    SpellingMenuChose(SpellingMenuItem),
+    SpellingMenuClosed,
     SearchEdited(String),
     SearchFinished(FieldEnd),
     DatesPressed,
@@ -149,6 +153,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
             "info sidebar notes",
             shell.borrow().info_sidebar_notes().to_vec(),
         ),
+        spelling_menu: spelling_menu_value::SpellingMenuValue::new(),
         warm_up_dialog: warm_up_dialog::WarmUpDialogValue::new(),
         host,
         strip,
@@ -196,6 +201,8 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
             shell.borrow_mut().choose_in_notes_sidebar_menu(item);
         }
         AppNews::NotesSidebarMenuClosed => shell.borrow_mut().forget_notes_sidebar_menus(),
+        AppNews::SpellingMenuChose(item) => shell.borrow_mut().choose_in_spelling_menu(item),
+        AppNews::SpellingMenuClosed => shell.borrow_mut().forget_spelling_menu(),
         AppNews::NotesSidebarDialogAnswered(answer) => {
             shell.borrow_mut().answer_notes_sidebar_dialog(&answer);
         }
@@ -274,8 +281,8 @@ fn root(values: &RootValues) -> View<AppNews> {
         width: Length::Fill,
         height: Length::Fill,
         ..Style::COLUMN
-    })
-    .overlay_of_views(
+    });
+    let views = values.spelling_menu.menu_over(views).overlay_of_views(
         values.interface.settings_pane_open,
         "settings pane overlay",
         values.settings.settings_pane_with_appearance_preview_props(
@@ -432,6 +439,7 @@ impl App for NotebookApp {
                     .choice_in_place_of_key_over_settings_pane(&event)
             })
             .unwrap_or(event);
+        self.shell.borrow_mut().drop_suggestions_awaited_at(&event);
         let time = event.time;
         let outcome = self.kit.handle_event(self.in_the_mode_in_effect(event));
         let changed_mode = self.shell().state_in_changed_mode();

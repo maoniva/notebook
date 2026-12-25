@@ -1,6 +1,6 @@
 use host_contract::PointerButton;
 use notebook_editing::{Edit, StepJoining, lift_list_item};
-use notebook_model::{BlockId, Indent, Kind, Selection};
+use notebook_model::{BlockId, Indent, Kind, Selection, TextSelection};
 
 use super::TextInputChange;
 use super::applying::Applying;
@@ -35,6 +35,19 @@ impl InterfaceModel {
         } else if selection.text().is_caret() {
             self.toolbar = ToolbarShowing::Hidden;
         }
+        applying.change(ContentChange::EndUndoStep);
+        applying.ask(Ask::TellTextInput(TextInputChange::Selection));
+        true
+    }
+
+    pub(super) fn select_misspelled_word(
+        &mut self,
+        word: TextSelection,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> bool {
+        self.set_text_selection(word);
+        self.typing_format = None;
+        self.toolbar = ToolbarShowing::Hidden;
         applying.change(ContentChange::EndUndoStep);
         applying.ask(Ask::TellTextInput(TextInputChange::Selection));
         true

@@ -14,6 +14,7 @@ impl ScriptRun {
                 Ok(())
             }
             SpellingStep::ExpectAskedAbout(texts) => self.spell_checker.check_asked_about(texts),
+            SpellingStep::ExpectLearned(words) => self.spell_checker.check_learned(words),
             SpellingStep::ExpectUnderlined(words) => {
                 check_underlined(self.host.last_frame(), self.appearance_drawn_in(), words)
             }

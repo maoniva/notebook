@@ -2,6 +2,7 @@ pub const SCREENS_LOADED_AROUND_VIEWPORT: u64 = 1;
 pub const SCREENS_KEPT_AROUND_VIEWPORT: u64 = 3;
 pub const BLOCKS_LAID_OUT_IN_A_FRAME: usize = 16;
 pub const MOST_SPELLING_REQUESTS_UNANSWERED: usize = 16;
+pub const MOST_SPELLINGS_SUGGESTED: usize = 5;
 pub const SPELLING_PAUSE: std::time::Duration = std::time::Duration::from_millis(300);
 pub const SCROLL_SPEED_WINDOW: std::time::Duration = std::time::Duration::from_millis(100);
 pub const SCROLL_READ_AHEAD_TIME: std::time::Duration = std::time::Duration::from_millis(100);

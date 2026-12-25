@@ -4,8 +4,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Mutex, PoisonError};
 
 use block2::RcBlock;
-use host_contract::input_offset_from_utf16;
-use host_shared::{MisspelledWordsFound, PlatformSpellChecker};
+use host_contract::{InputOffset, input_offset_from_utf16, utf16_from_input_offset};
+use host_shared::{MisspelledWordsFound, PlatformSpellChecker, SpellingsSuggested};
 use objc2::rc::autoreleasepool;
 use objc2_app_kit::NSSpellChecker;
 use objc2_foundation::{
@@ -19,23 +19,63 @@ pub struct SystemSpellChecker {
     asked: Option<Sender<Asked>>,
 }
 
-struct Asked {
-    text: String,
-    found: MisspelledWordsFound,
+enum Asked {
+    MisspelledWords {
+        text: String,
+        found: MisspelledWordsFound,
+    },
+    Spellings {
+        text: String,
+        word: Range<usize>,
+        suggested: SpellingsSuggested,
+    },
+    ToLearn(String),
+    ToIgnore(String),
+}
+
+impl Asked {
+    fn answer_nothing(self) {
+        match self {
+            Self::MisspelledWords { found, .. } => found(Vec::new()),
+            Self::Spellings { suggested, .. } => suggested(Vec::new()),
+            Self::ToLearn(_) | Self::ToIgnore(_) => {}
+        }
+    }
+}
+
+impl SystemSpellChecker {
+    fn ask(&mut self, asked: Asked) {
+        let asking = self.asked.get_or_insert_with(start_checker_thread);
+        if let Err(refused) = asking.send(asked) {
+            refused.0.answer_nothing();
+        }
+    }
 }
 
 impl PlatformSpellChecker for SystemSpellChecker {
     fn find_misspelled_words(&mut self, text: String, found: MisspelledWordsFound) {
-        let asked = Asked { text, found };
-        let refused = match self
-            .asked
-            .get_or_insert_with(start_checker_thread)
-            .send(asked)
-        {
-            Ok(()) => return,
-            Err(refused) => refused.0,
-        };
-        (refused.found)(Vec::new());
+        self.ask(Asked::MisspelledWords { text, found });
+    }
+
+    fn suggest_spellings(
+        &mut self,
+        text: String,
+        word: Range<usize>,
+        suggested: SpellingsSuggested,
+    ) {
+        self.ask(Asked::Spellings {
+            text,
+            word,
+            suggested,
+        });
+    }
+
+    fn learn_spelling(&mut self, word: String) {
+        self.ask(Asked::ToLearn(word));
+    }
+
+    fn ignore_spelling(&mut self, word: String) {
+        self.ask(Asked::ToIgnore(word));
     }
 }
 
@@ -49,12 +89,50 @@ fn check_each(to_check: &Receiver<Asked>) {
     let checker = NSSpellChecker::sharedSpellChecker();
     let document_tag = NSSpellChecker::uniqueSpellDocumentTag();
     for asked in to_check {
-        autoreleasepool(|_| request_check(&checker, document_tag, asked));
+        autoreleasepool(|_| match asked {
+            Asked::MisspelledWords { text, found } => {
+                request_check(&checker, document_tag, text, found);
+            }
+            Asked::Spellings {
+                text,
+                word,
+                suggested,
+            } => suggested(suggested_spellings(&checker, document_tag, &text, &word)),
+            Asked::ToLearn(word) => checker.learnWord(&NSString::from_str(&word)),
+            Asked::ToIgnore(word) => {
+                checker.ignoreWord_inSpellDocumentWithTag(&NSString::from_str(&word), document_tag);
+            }
+        });
     }
 }
 
-fn request_check(checker: &NSSpellChecker, document_tag: NSInteger, asked: Asked) {
-    let Asked { text, found } = asked;
+fn suggested_spellings(
+    checker: &NSSpellChecker,
+    document_tag: NSInteger,
+    text: &str,
+    word: &Range<usize>,
+) -> Vec<String> {
+    let units = |offset| utf16_from_input_offset(text, InputOffset(offset));
+    let start = units(word.start);
+    let range = NSRange::new(start, units(word.end) - start);
+    checker
+        .guessesForWordRange_inString_language_inSpellDocumentWithTag(
+            range,
+            &NSString::from_str(text),
+            None,
+            document_tag,
+        )
+        .map_or_else(Vec::new, |guesses| {
+            guesses.iter().map(|guess| guess.to_string()).collect()
+        })
+}
+
+fn request_check(
+    checker: &NSSpellChecker,
+    document_tag: NSInteger,
+    text: String,
+    found: MisspelledWordsFound,
+) {
     let platform_text = NSString::from_str(&text);
     let whole = NSRange::new(0, platform_text.length());
     let found = Mutex::new(Some(found));

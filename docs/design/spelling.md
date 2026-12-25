@@ -66,8 +66,8 @@ PlatformReplacement { range: Range<usize>, text: String }
 ```
 
 - **The request #712 adds is `ServiceRequest::FindMisspelledWords`, and the event that answers it is
-  `HostEventKind::ServiceReply` with `ServiceResult::MisspelledWordsFound`.** #713 adds the suggestions, learning and
-  ignoring, and #714 `ReplaceTyped` and the preference.
+  `HostEventKind::ServiceReply` with `ServiceResult::MisspelledWordsFound`.** #713 added the suggestions, learning and
+  ignoring, and #714 adds `ReplaceTyped` and the preference.
 - **Ranges are UTF-8 bytes of the `text` sent**, on character boundaries, in order and not overlapping (ADR 0004).
   Both platforms count in UTF-16 code units, and the host converts.
 - **`text` is a whole block's.** The Mac's checker finds out the language from the text, and is lenient with a word
@@ -156,8 +156,10 @@ With `FindsAndReplaces`, a right-click with the pointer on an underlined word:
    Suggestions", then a separator, Learn Spelling and Ignore Spelling.
 
 The menu waits for its answer because its size depends on it. The Mac's suggestions took 45 ms at worst, which is
-under three frames of 60 a second. Any event that presses a key or a button, scrolls or changes the text before then
-drops the answer. `Failed` opens the menu with "No Suggestions".
+under three frames of 60 a second. Any event that presses a key or a button, scrolls or changes the text of the
+word's block before then drops the answer. While the menu is open, a change of that text from another device carries the
+word over as "Where misspelled words are kept" says, so a suggestion still goes over it, and closes the menu when the
+word goes. So does any action that moves the selection. `Failed` opens the menu with "No Suggestions".
 
 **The shell holds the toolbar back** from that right-click until the menu has closed or, where none has opened, until
 such an event drops the answer. Until then it sends no `ShowToolbar` on a move of the mouse. Releasing the right button
@@ -174,12 +176,9 @@ it: the action only hides the toolbar. `docs/design/toolbar.md` points here for 
 - A word learned or forgotten in another app shows once a block is next asked about.
 - **Anywhere else**, also on a misspelled word that is not underlined, a right-click shows the toolbar as
   `docs/design/toolbar.md` says.
-- **Notes that change with #713**: `docs/design/toolbar.md`, "When it shows with a mouse", where a right-click always
-  shows the toolbar and keeps a selection it is inside, and the row for `Press` in `docs/design/interface-model.md`,
-  which gains the new action beside it. Both name this exception already.
 - **ADR 0014.** The shell looks in the kept words to choose the action, as it looks in the layouts to find the text
   under a press. What the press does to the model is in the action alone. "What stays outside" of
-  `docs/design/interface-model.md` gains a row for the kept words with #712.
+  `docs/design/interface-model.md` has a row for the kept words and the menu.
 
 ## Platform replacements
 
@@ -274,7 +273,8 @@ The Mac answers in a few milliseconds, so a person seldom gets there first.
 
 The app asks nothing while a composition is open, and drops an answer that comes during one, so none interrupts it.
 
-**How one becomes an edit.** One action, `MakeReplacements { replacements, caret, known_to_text_input }`, serves a
+**How one becomes an edit.** #713 built it for a suggestion alone, as `MakeReplacement { over, text }`, one replacement
+with the caret after it. #714 widens it to what follows, and #716 adds `known_to_text_input`. One action, `MakeReplacements { replacements, caret, known_to_text_input }`, serves a
 suggestion and a platform replacement. It takes a list, each with its own range and text, and makes one edit of them all
 that:
 

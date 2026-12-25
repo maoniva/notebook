@@ -69,6 +69,7 @@ mod sidebar_menus;
 mod sidebar_strip;
 mod sidebars;
 mod spelling;
+mod spelling_menu;
 mod strip_list_fades;
 mod switching_notebooks;
 mod syncing;
@@ -99,6 +100,7 @@ pub use settings_in_effect::{note_separator_look_in, note_spacing_in, type_setti
 pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};
 use sidebars::ShownSidebars;
 pub use sidebars::{side_of, side_panels_sizes};
+pub use spelling_menu::SpellingMenuItem;
 pub use strip_list_fades::StripListFades;
 use text_input::InputStretch;
 pub use toolbar::DrawnToolbarControl;

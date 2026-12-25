@@ -73,7 +73,9 @@ const fn clipboard_step_is_expectation(step: &ClipboardStep) -> bool {
 
 const fn spelling_step_is_expectation(step: &SpellingStep) -> bool {
     match step {
-        SpellingStep::ExpectAskedAbout(_) | SpellingStep::ExpectUnderlined(_) => true,
+        SpellingStep::ExpectAskedAbout(_)
+        | SpellingStep::ExpectLearned(_)
+        | SpellingStep::ExpectUnderlined(_) => true,
         SpellingStep::CheckerAnswers | SpellingStep::CheckerHoldsAnswers => false,
     }
 }

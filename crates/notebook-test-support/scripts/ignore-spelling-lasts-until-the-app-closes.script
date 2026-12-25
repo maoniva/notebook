@@ -1,0 +1,37 @@
+# Ignore Spelling takes the word's underlines away wherever it is drawn and teaches the platform nothing. The word is
+# ignored where it is typed later too, and is misspelled again once the app has closed.
+
+note
+  body "I recieve teh post"
+  body "They recieve teh too"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+refresh
+expect misspelled words underlined "recieve" at 137.35,272.33 width 54.67, "teh" at 200.7,272.33 width 22.67, "recieve" at 172.94,306.33 width 54.67, "teh" at 236.29,306.33 width 22.67
+right click at 160 262
+refresh
+click menu item "Ignore Spelling"
+refresh
+expect no menu "recieve"
+expect misspelled words underlined "teh" at 200.7,272.33 width 22.67, "teh" at 236.29,306.33 width 22.67
+expect spelling learned none
+refresh
+expect misspelled words underlined "teh" at 200.7,272.33 width 22.67, "teh" at 236.29,306.33 width 22.67
+press keys for move to notebook end
+type " recieve "
+wait 300 ms
+refresh
+refresh
+expect misspelled words underlined "teh" at 200.7,272.33 width 22.67, "teh" at 236.29,306.33 width 22.67
+wait 800 ms
+refresh
+launch again
+refresh
+refresh
+expect misspelled words underlined "recieve" at 137.35,272.33 width 54.67, "teh" at 200.7,272.33 width 22.67, "recieve" at 172.94,306.33 width 54.67, "teh" at 236.29,306.33 width 22.67, "recieve" at 297,306.33 width 54.67
+wait 400 ms
+refresh

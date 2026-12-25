@@ -8,6 +8,7 @@ use notebook_model::{BlockId, NoteBlock};
 use notebook_view::{NotebookView, PlacedBlock};
 
 use super::NotebookShell;
+use super::spelling_menu::SpellingMenu;
 use crate::carried_over_words::carried_over;
 use crate::settings::{MOST_SPELLING_REQUESTS_UNANSWERED, SPELLING_PAUSE};
 
@@ -18,6 +19,7 @@ pub(super) struct Spelling {
     text_changed_at: HashMap<BlockId, HostTime>,
     loaded_blocks_revision: Option<u64>,
     frame_advanced: bool,
+    pub(super) menu: Option<SpellingMenu>,
 }
 
 #[derive(Clone, Debug)]
@@ -60,6 +62,28 @@ impl NotebookShell {
         self.host_state
             .as_ref()
             .is_some_and(|state| state.abilities.spell_checker != SpellChecker::None)
+    }
+
+    pub(super) fn suggests_spellings(&self) -> bool {
+        self.host_state
+            .as_ref()
+            .is_some_and(|state| state.abilities.spell_checker == SpellChecker::FindsAndReplaces)
+    }
+
+    pub(super) fn underlined_words(&self, block: BlockId) -> Vec<Range<usize>> {
+        self.spelling
+            .kept
+            .get(&block)
+            .map_or_else(Vec::new, |kept| self.words_in_shown_text(block, kept))
+    }
+
+    pub(super) fn let_go_of_misspelled(&mut self, word: &str) {
+        for kept in self.spelling.kept.values_mut() {
+            let text = &kept.text;
+            kept.misspelled.retain(|range| text[range.clone()] != *word);
+            kept.fresh = false;
+        }
+        self.spelling.unanswered.clear();
     }
 
     pub(super) fn carry_misspelled_words_over(&mut self, put: &[NoteBlock]) {

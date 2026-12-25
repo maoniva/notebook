@@ -124,6 +124,9 @@ pub enum Action {
         /// The button pressed.
         button: PointerButton,
     },
+    /// A right-click on an underlined misspelled word, whose spelling menu the app opens: selects the word and hides the
+    /// toolbar.
+    SelectMisspelledWord(TextSelection),
     /// The press that began selecting is released. It shows the toolbar when the selection holds characters, and is
     /// taken only then.
     ReleasePress,
@@ -152,6 +155,15 @@ pub enum Action {
         /// The text replaced.
         over: TextRange,
         /// The text put in its place, which may hold line breaks.
+        text: String,
+    },
+    /// Puts `text`, which holds no line break, in place of `over`, a stretch of one block, as a suggestion chosen for a
+    /// misspelled word does. It takes the formats of the first character it replaces, is an undo step of its own,
+    /// leaves the caret after it and hides the toolbar.
+    MakeReplacement {
+        /// The text replaced.
+        over: TextRange,
+        /// The text put in its place.
         text: String,
     },
     /// The platform's text input opens or changes the composition: `text` is composed over `over`.
@@ -431,6 +443,7 @@ impl InterfaceModel {
             Action::ShowToolbar => self.set_toolbar(ToolbarShowing::Shown),
             Action::HideToolbar => self.set_toolbar(ToolbarShowing::Hidden),
             Action::Press { selection, button } => self.press(selection, button, applying),
+            Action::SelectMisspelledWord(word) => self.select_misspelled_word(word, applying),
             Action::ReleasePress => self.release_press(),
             Action::DragSelection(selection) => self.drag_selection(selection),
             Action::MoveNoteDateEnds(moved) => self.move_note_date_ends(moved, applying),
@@ -440,6 +453,9 @@ impl InterfaceModel {
             Action::PutBackListItem => self.dragged_list_item.take().is_some(),
             Action::SelectFromPlatform(selection) => self.select_from_platform(selection),
             Action::Type { over, text } => self.type_text(over, &text, applying)?,
+            Action::MakeReplacement { over, text } => {
+                self.make_replacement(over, &text, applying)?
+            }
             compose @ Action::Compose { .. } => self.compose_from_platform(compose, applying)?,
             Action::EndComposing => self.end_composition(applying)?,
             Action::FinishComposing => self.finish_composition(applying)?,

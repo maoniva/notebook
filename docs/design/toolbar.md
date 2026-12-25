@@ -177,7 +177,7 @@ The owner's rule (spec #87, ticket #99):
 - A click that only places the caret shows nothing, and hides a toolbar that showed.
 - A right-click shows it, on the notebook view and not on a view over it, such as the toolbar's own bar or a sidebar
   (`docs/design/components.md`). Outside the selection it first puts the caret where it was clicked; inside a
-  selection that holds characters it keeps the selection. From #713 on, where the host's spell checker also replaces,
+  selection that holds characters it keeps the selection. Where the host's spell checker also replaces,
   a right-click on an underlined misspelled word selects the word and opens the spelling menu instead,
   and the shell holds the toolbar back for as long as `docs/design/spelling.md`, "The menu on the Mac", says. Once the
   menu closes with the word still selected, the next move of the mouse shows the toolbar, as after a double click.

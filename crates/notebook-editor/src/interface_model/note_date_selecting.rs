@@ -108,6 +108,8 @@ impl Action {
             | Self::ShowToolbar
             | Self::HideToolbar
             | Self::Press { .. }
+            | Self::SelectMisspelledWord(_)
+            | Self::MakeReplacement { .. }
             | Self::ReleasePress
             | Self::DragSelection(_)
             | Self::MoveNoteDateEnds(_)

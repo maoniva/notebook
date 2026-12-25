@@ -237,6 +237,21 @@ impl BlockLayout {
         ))
     }
 
+    /// The rectangles of the characters of `text`, a range of UTF-8 byte offsets into the block's text, from the block's
+    /// top left corner: one for each line that holds any of them, as tall as the line and as wide as they are.
+    #[must_use]
+    pub fn text_rects(&self, text: &Range<usize>) -> Vec<Rect> {
+        let (left, top) = (f32::from(self.text_left), f32::from(self.text_top));
+        self.paragraph
+            .text_rects(text)
+            .into_iter()
+            .map(|line| {
+                let origin = Point::new(left + line.origin.x, top + line.origin.y);
+                Rect::new(origin, line.size)
+            })
+            .collect()
+    }
+
     pub(crate) fn drawn_at_origin(&self, drawn: DrawnBlock) -> (DisplayList, BlockDrawing) {
         let mut kept = self.kept_drawing.0.borrow_mut();
         if let Some((kept_drawn, display_list)) = kept.as_ref()

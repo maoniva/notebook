@@ -103,8 +103,12 @@ impl NotebookShell {
                 EventOutcome::Handled
             }
             PointerPhase::Down if secondary => {
+                let misspelled = self.underlined_word_at(pointer.position);
                 self.focus_follows_press_at(pointer.position);
-                if self.platform_runs_selection_gestures() {
+                if let Some(misspelled) = misspelled {
+                    self.select_misspelled_word(misspelled, time);
+                    EventOutcome::Handled
+                } else if self.platform_runs_selection_gestures() {
                     EventOutcome::Ignored
                 } else {
                     self.show_toolbar_on_right_click(pointer.position, time)
