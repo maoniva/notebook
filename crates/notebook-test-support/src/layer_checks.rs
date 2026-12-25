@@ -154,7 +154,7 @@ impl LayerChecks {
                 return Err(format!(
                     "{} draws other pixels in frame {} than in the frame before, inside what it covers in \
                      both, and its content number did not change",
-                    frame.layer_named(now.layer.key, now.stretch),
+                    frame.said_layer(now.layer.key, now.stretch),
                     frame.number,
                 ));
             }
@@ -195,16 +195,16 @@ impl LayerChecks {
             frame.topmost_layer_nearest_to_most_differing_pixels(&drawings),
         ))
     }
-}
 
-impl LayerChecks {
     fn draw_from_kept_images(&mut self, frame: &FrameToCheck<'_>) -> Vec<Image> {
         let mut drawn_again = Vec::new();
         let mut images = Vec::new();
         for (stretch, list) in frame.stretches.iter().enumerate() {
             images.push((self.from_kept_images).draw_new_image(list, frame.size, frame.scale));
             let in_stretch = self.from_kept_images.frame_layers().drawn_again();
-            drawn_again.extend((in_stretch.into_iter()).map(|image| frame.named(image, stretch)));
+            drawn_again.extend(
+                (in_stretch.into_iter()).map(|image| frame.kept_image_drawn_again(image, stretch)),
+            );
         }
         self.kept_images_drawn_again = Some(drawn_again);
         images
@@ -227,23 +227,23 @@ impl FrameToCheck<'_> {
         layers
     }
 
-    fn layer_named(&self, key: u64, stretch: usize) -> String {
-        self.name_of(key, stretch).map_or_else(
+    fn said_layer(&self, key: u64, stretch: usize) -> String {
+        self.layer_name_in_stretch(key, stretch).map_or_else(
             || format!("the layer of no view, with the key {key},"),
             |name| format!("the layer `{name}`"),
         )
     }
 
-    fn named(&self, image: KeptImageName, stretch: usize) -> KeptImageDrawnAgain {
+    fn kept_image_drawn_again(&self, image: KeptImageName, stretch: usize) -> KeptImageDrawnAgain {
         let key = image.layer_key;
         KeptImageDrawnAgain {
-            layer: (self.name_of(key, stretch))
+            layer: (self.layer_name_in_stretch(key, stretch))
                 .unwrap_or_else(|| format!("no view, with the key {key}")),
             piece: image.piece,
         }
     }
 
-    fn name_of(&self, key: u64, stretch: usize) -> Option<String> {
+    fn layer_name_in_stretch(&self, key: u64, stretch: usize) -> Option<String> {
         (self.name_of_layer)(key).or_else(|| {
             (self.is_later_part_of_the_root(key, stretch))
                 .then(|| format!("root, stretch {}", stretch + 1))
@@ -291,7 +291,7 @@ impl FrameToCheck<'_> {
             .filter(|layer| layer.pixels > 0)
             .map_or_else(
                 || "no layer".to_owned(),
-                |layer| self.layer_named(layer.key, layer.stretch),
+                |layer| self.said_layer(layer.key, layer.stretch),
             )
     }
 }

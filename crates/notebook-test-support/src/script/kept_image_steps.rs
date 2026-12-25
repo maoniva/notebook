@@ -1,3 +1,5 @@
+use reactive_values::{CheckSwitch, check_switch};
+
 use crate::layer_checks::{KeptImageDrawnAgain, LayerChecks};
 use crate::script::steps::{Expectation, ReadStep, Step};
 use crate::script::words::Values;
@@ -33,10 +35,15 @@ pub(in crate::script) fn check_kept_images_drawn_again(
     let said_expected = said_kept_images(expected);
     let checks = layer_checks.ok_or_else(|| {
         format!(
-            "expected {said_expected}, but this host's frames are not drawn from kept images, as only the test host's \
-             are"
+            "expected {said_expected}, but this run has no layer checks, which draw each frame from kept images"
         )
     })?;
+    if check_switch() == CheckSwitch::Off {
+        return Err(format!(
+            "expected {said_expected}, but the layer checks, which draw each frame from kept images, are off in a \
+             script that counts instructions"
+        ));
+    }
     let drawn_again = checks.kept_images_drawn_again().ok_or_else(|| {
         format!("expected {said_expected}, but no frame has been drawn from kept images")
     })?;

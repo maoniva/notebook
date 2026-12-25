@@ -13,16 +13,21 @@ click at 70 34
 expect handled
 refresh
 expect frame
+expect kept images drawn again "spinner" piece 0
 wait 250 ms
 refresh
+expect frame
 expect kept images drawn again "spinner" piece 0
 expect drawn in 20 60 40 by 40 rounded rect ink 52 76 8 by 8 radius 4 and no others
 wait 250 ms
 refresh
+expect frame
 expect kept images drawn again "spinner" piece 0
 expect drawn in 20 60 40 by 40 rounded rect ink 36 92 8 by 8 radius 4 and no others
 wait 500 ms
 refresh
+expect frame
 expect kept images drawn again "spinner" piece 0
+expect drawn in 20 60 40 by 40 rounded rect ink 36 60 8 by 8 radius 4 and no others
 force frame
 expect no kept image drawn again

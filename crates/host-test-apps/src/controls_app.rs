@@ -45,9 +45,9 @@ pub const LIST_PAGE_ROOM: f32 = 8.0;
 
 /// What the pages of controls do.
 ///
-/// Each page is made of views: the page of views, the layer page, the spinner page, the field page, the list page, the animation page,
-/// the store page, the menu page, the dialog page, the calendar page, the bar page, the form page,
-/// the overlay page and the panel page.
+/// Each page is made of views: the page of views, the layer page, the spinner page, the field page, the list
+/// page, the animation page, the store page, the menu page, the dialog page, the calendar page, the bar page, the form
+/// page, the overlay page and the panel page.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ControlsAction {
     /// A button of the page of views was pressed.

@@ -70,7 +70,6 @@ fn kept_images_expected_of_a_frame_that_only_composed_them_fail_the_step() {
 
 #[test]
 fn kept_images_expected_before_any_frame_is_drawn_from_them_fail_the_step() {
-    let before_any = "but no frame has been drawn from kept images";
     let after_a_launch =
         format!("{NOTEBOOK}refresh\nlaunch again\nexpect no kept image drawn again\n");
 
@@ -83,14 +82,14 @@ fn kept_images_expected_before_any_frame_is_drawn_from_them_fail_the_step() {
             failure_of("launched-again-with-no-frame", &after_a_launch),
         ],
         [
-            format!("4: expected no kept image drawn again, {before_any}"),
-            format!("7: expected no kept image drawn again, {before_any}"),
+            "4: expected no kept image drawn again, but no frame has been drawn from kept images",
+            "7: expected no kept image drawn again, but no frame has been drawn from kept images",
         ]
     );
 }
 
 #[test]
-fn a_host_whose_layers_are_not_checked_fails_the_step_and_says_so() {
+fn a_run_without_the_layer_checks_fails_the_step_and_says_so() {
     let text = format!("{NOTEBOOK}refresh\nexpect no kept image drawn again\n");
 
     assert_eq!(
@@ -101,10 +100,36 @@ fn a_host_whose_layers_are_not_checked_fails_the_step_and_says_so() {
             LayerCheckSwitch::Off
         ),
         Err(
-            "6: expected no kept image drawn again, but this host's frames are not drawn from kept images, as only \
-             the test host's are"
+            "6: expected no kept image drawn again, but this run has no layer checks, which draw each \
+             frame from kept images"
                 .to_owned()
         )
+    );
+}
+
+#[test]
+fn a_script_that_counts_instructions_fails_the_step_and_says_that_its_layer_checks_are_off() {
+    let text = format!(
+        "{LAYER_PAGE}refresh\ncount instructions from here\nforce frame\nexpect no kept image drawn again\n"
+    );
+
+    assert_eq!(
+        failure_of("counting-instructions", &text),
+        "7: expected no kept image drawn again, but the layer checks, which draw each frame from kept images, are off \
+         in a script that counts instructions"
+    );
+}
+
+#[test]
+fn a_page_of_controls_draws_every_kept_image_again_at_another_scale_of_the_screen() {
+    let text = format!(
+        "{LAYER_PAGE}refresh\nscreen scale changes to 2\nrefresh\nexpect no kept image drawn again\n"
+    );
+
+    assert_eq!(
+        failure_of("page-at-another-scale", &text),
+        "7: expected no kept image drawn again, but the last frame had kept images drawn again \"column\" piece 0, \
+         \"pane\" piece 0"
     );
 }
 

@@ -21,10 +21,11 @@ use crate::script::described_steps::DescribedStep;
 use crate::script::drawn_in_steps::check_drawn_in;
 use crate::script::focus_ring_checks::{check_focus_drawn, check_focus_not_drawn};
 use crate::script::frame_checks::{
-    compare_with_stored_image, no_frame_to_compare, said_drawn_again,
+    check_actions_applied, compare_with_stored_image, no_frame_to_compare, said_drawn_again,
 };
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::input_method_steps::InputMethodInput;
+use crate::script::platform_steps::change_screen_scale;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
 use crate::script::run::described_checks::{
     check_described, check_field_selection, middle_of, one_control,
@@ -182,10 +183,7 @@ impl ControlsRun {
                 state.preferences.appearance = *appearance;
                 self.host.set_state(state)
             }
-            InputStep::ScreenScale(scale) => self.set_app_area(AppArea {
-                scale: *scale,
-                ..self.host.state().area
-            }),
+            InputStep::ScreenScale(scale) => change_screen_scale(&mut self.host, *scale),
             InputStep::Scroll { delta, at } => self.scroll(*delta, *at),
             InputStep::Pointer(pointer_step, PointerPlace::At(point)) => {
                 self.use_mouse(*pointer_step, *point)
@@ -291,6 +289,10 @@ impl ControlsRun {
             draw_image(frame),
             DrawnOn::Processor,
         )
+    }
+
+    fn check_actions_applied(&self, expected: &[String]) -> Result<(), String> {
+        check_actions_applied(self.host.app().actions_applied(), expected)
     }
 
     fn check_drawn_again(&self, expected: &[String]) -> Result<(), String> {
