@@ -188,7 +188,8 @@ const BOX_STYLE: Style = Style {
     ..Style::COLUMN
 };
 
-const fn placed_at(x: f32, y: f32, style: Style) -> Style {
+/// `style`, with the view placed at `x` and `y` in its parent.
+pub const fn placed_at(x: f32, y: f32, style: Style) -> Style {
     Style {
         placing: Placing::At(Point::new(x, y)),
         ..style

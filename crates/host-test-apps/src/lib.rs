@@ -20,6 +20,7 @@ mod menu_page;
 mod overlay_page;
 mod panel_page;
 mod recording_app;
+mod spinner_page;
 mod store_page;
 mod views_page;
 
@@ -43,5 +44,5 @@ pub use overlay_page::{
 };
 pub use panel_page::{OPEN_PANEL_BUTTON, PANEL_BODY_HEIGHT, PANEL_PAGE_LIST_TOP, PanelAction};
 pub use recording_app::RecordingApp;
-
+pub use spinner_page::SPINNER_ROUND_MILLIS;
 pub use views_page::{PANE_MOVE, ViewsButton};

@@ -11,9 +11,11 @@ use super::ScriptRun;
 use super::control_checks::TOOLBAR_CONTROL;
 use super::drawn_checks::block_top_of;
 use crate::drawn_items::{DrawnItem, DrawnShape, SAME_PLACE_SLACK, laid_out_items};
+use crate::layer_checks::KeptImageDrawnAgain;
 use crate::script::drawn_blocks::{BlockCorner, DrawnBlockTexts};
 use crate::script::drawn_fills::{carets_of, fills_of, toolbars_of};
 use crate::script::drawn_in_steps::{themes, written_rect};
+use crate::script::kept_image_steps::check_kept_images_drawn_again;
 use crate::script::sidebar_steps::hundredths;
 use crate::script::slot_steps::check_laid_slots;
 use crate::script::steps::Expectation;
@@ -29,6 +31,10 @@ impl ScriptRun {
         };
         let app = self.host.app();
         layer_checks.check_while_switched_on(self.host.last_frame(), &|key| app.name_of_layer(key))
+    }
+
+    pub(super) fn check_kept_images(&self, expected: &[KeptImageDrawnAgain]) -> Result<(), String> {
+        check_kept_images_drawn_again(self.layer_checks.as_ref(), expected)
     }
 
     pub(super) fn check_records_against_frame(&self) -> Result<(), String> {

@@ -1,0 +1,19 @@
+# A kept image holds its layer at the device's scale, so none is good at another: when the window comes to a screen of
+# another scale, the next frame draws every kept image again, each layer's with nothing in it changed. The frame after it
+# draws none.
+library small
+host linux desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect kept images drawn again "notebook" piece 0, "notebook view" piece 0, "notebook" piece 4
+force frame
+expect no kept image drawn again
+
+screen scale changes to 2
+refresh
+expect frame
+expect kept images drawn again "notebook" piece 0, "notebook view" piece 0, "notebook" piece 4
+force frame
+expect no kept image drawn again

@@ -1,4 +1,5 @@
-use host_contract::{Appearance, EventOutcome, PasteControl, TimeZoneOffsets};
+use geometry::Scale;
+use host_contract::{App, Appearance, EventOutcome, PasteControl, TimeZoneOffsets};
 use host_test::TestHost;
 use notebook_app::NotebookApp;
 
@@ -36,6 +37,13 @@ pub fn press_platform_paste_control(
 pub fn change_appearance(host: &mut TestHost<NotebookApp>, appearance: Appearance) -> EventOutcome {
     let mut state = host.state().clone();
     state.preferences.appearance = appearance;
+    host.set_state(state)
+}
+
+/// Changes the scale of the screen the app area is on, as when the window moves to another screen.
+pub fn change_screen_scale<A: App>(host: &mut TestHost<A>, scale: Scale) -> EventOutcome {
+    let mut state = host.state().clone();
+    state.area.scale = scale;
     host.set_state(state)
 }
 

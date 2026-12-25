@@ -92,6 +92,7 @@ pub enum Expectation {
     Haptics(Vec<PlayedHaptic>),
     DrawnAgain(Vec<String>),
     NoBlockDrawnAgain,
+    KeptImagesDrawnAgain(Vec<crate::layer_checks::KeptImageDrawnAgain>),
     LayerGroupsCovering(Vec<geometry::Rect>),
     ActionsApplied(Vec<String>),
 

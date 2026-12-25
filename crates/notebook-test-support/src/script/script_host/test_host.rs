@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use drawing_skia::Image;
-use geometry::{Insets, Point, Rect, Size, Vector};
+use geometry::{Insets, Point, Rect, Scale, Size, Vector};
 use host_contract::{
     Appearance, EventOutcome, Frame, HostRequest, HostState, InputOffset, InputRange,
     InputSelection, KeyEvent, Lifecycle, Modifiers, PointerButton, PointerEvent, PointerId,
@@ -15,7 +15,7 @@ use crate::script::input_method_steps::InputMethodInput;
 use crate::script::mouse_leave_and_cancel_steps::MouseLeaveOrCancel;
 use crate::script::mouse_phase::MousePhase;
 use crate::script::platform_steps::{
-    change_appearance, change_time_zone, press_platform_paste_control,
+    change_appearance, change_screen_scale, change_time_zone, press_platform_paste_control,
 };
 
 use super::ScriptHost;
@@ -233,6 +233,10 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn change_appearance(&mut self, appearance: Appearance) -> Result<EventOutcome, String> {
         Ok(change_appearance(self, appearance))
+    }
+
+    fn change_screen_scale(&mut self, scale: Scale) -> Result<EventOutcome, String> {
+        Ok(change_screen_scale(self, scale))
     }
 
     fn change_time_zone(
