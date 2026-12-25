@@ -21,5 +21,5 @@ pub use ios::ios_state;
 pub use key_store::TestKeyStore;
 pub use linux_desktop::linux_desktop_state;
 pub use macos_desktop::macos_desktop_state;
-pub use spell_checker::TestSpellChecker;
+pub use spell_checker::{PlatformReplacementKind, TestSpellChecker};
 pub use test_host::{PLATFORM_WHEEL_LINE, TestHost, WindowGrowthAsked};

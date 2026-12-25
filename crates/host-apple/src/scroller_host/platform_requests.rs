@@ -262,6 +262,16 @@ impl<A: App> ScrollerHost<A> {
                 word.clone(),
                 Box::new(move |spellings| answer(ServiceResult::SpellingsSuggested(spellings))),
             ),
+            ServiceRequest::ReplaceTyped {
+                text,
+                replaceable,
+                with_corrected_words,
+            } => spell_checker.replace_typed(
+                text.clone(),
+                replaceable.clone(),
+                *with_corrected_words,
+                Box::new(move |replacements| answer(ServiceResult::TypedReplaced(replacements))),
+            ),
             ServiceRequest::LearnSpelling { word } => {
                 spell_checker.learn_spelling(word.clone());
                 answer(ServiceResult::SpellingLearned);

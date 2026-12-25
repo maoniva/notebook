@@ -2054,6 +2054,24 @@ ticket began from:
 - On Linux a typed key beside two underlined words counts 3,456,016 instructions, against 3,355,640 without a checker,
   and ten turns of the wheel with each block asked about, none with a misspelled word, 49,871,128 against 49,847,955.
 
+### With the text just typed replaced
+
+On 25 December 2026 (#714), on the Mac with its own checker, the large generated library and the owner's own switches,
+which have quotes, dashes, text replacements and full stops on and corrected words and capitals off. The typed text is
+"the quick brown fox jumps over the lazy dog", 200 keys, whose every space asks the checker:
+
+| What | #712's build, 3 runs in turns | With the text just typed asked about, 3 runs | Budget |
+|---|---|---|---|
+| Drawing a frame, typing | 95 in 100 within 7.83 to 8.42 ms | 95 in 100 within 7.75 to 8.09 ms | 9 ms |
+| The app's part of a frame and its drawing on the main thread, typing | 95 in 100 within 4.88 to 5.03 ms | 95 in 100 within 4.95 to 5.31 ms | none |
+| Handling a typed key | 95 in 100 within 2.15 to 2.19 ms | 95 in 100 within 2.21 to 2.25 ms | none |
+| The work for one keystroke, `notebook-script-driver type` | not measured | 95 in 100 within 2.54 to 2.56 ms | 3 ms |
+| A key press to its frame, `notebook-script-driver type` | not measured | 99 in 100 within 6.93 to 7.21 ms | 20 ms |
+
+- `trace typing` still does not end by itself, so its rows are read from the frame log, as #712's are.
+- On Linux the space that ends a misspelled word, with the checker's answer and the corrected word put in its place,
+  counts 3,403,436 instructions, and a key typed beside two misspelled words 3,462,032, against 3,461,337 before.
+
 ## Scrolling on the Mac
 
 The Mac's budget for scrolling was set on 19 November 2026 by ticket #75 from the platform's own `NSTextView`, the

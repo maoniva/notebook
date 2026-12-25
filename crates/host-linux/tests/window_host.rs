@@ -68,6 +68,7 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
                 reduce_motion: false,
                 body_text_size: 13,
                 time_zone: host_contract::TimeZoneOffsets::utc(),
+                replaces_misspelled_words: false,
             },
         })]
     );

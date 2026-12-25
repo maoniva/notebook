@@ -10,13 +10,13 @@ use host_apple::{ScrollerHost, StartingState, ViewSize};
 use host_contract::{
     Appearance, AppearanceAsked, ClipboardContent, ClipboardRepresentation, HostEventKind,
     HostRequest, HostTime, MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarMenu,
-    PointerShape, Preferences, RequestId, ScreenPosition, ServiceFailure, ServiceRequest,
-    ServiceResult, WindowPlace,
+    PlatformReplacement, PointerShape, Preferences, RequestId, ScreenPosition, ServiceFailure,
+    ServiceRequest, ServiceResult, WindowPlace,
 };
 use host_macos::MACOS_ABILITIES;
 use host_shared::{
     MisspelledWordsFound, PlatformClipboard, PlatformHaptics, PlatformSpellChecker,
-    SpellingsSuggested,
+    SpellingsSuggested, TypedTextReplaced,
 };
 
 use host_test_apps::RecordingApp;
@@ -48,6 +48,7 @@ fn fallback_preferences() -> Preferences {
         reduce_motion: false,
         body_text_size: 13,
         time_zone: host_contract::TimeZoneOffsets::utc(),
+        replaces_misspelled_words: false,
     }
 }
 
@@ -438,6 +439,23 @@ impl PlatformSpellChecker for CheckerOnAThread {
         suggested(vec!["the".to_owned(), "ten".to_owned()]);
     }
 
+    fn replace_typed(
+        &mut self,
+        text: String,
+        replaceable: std::ops::Range<usize>,
+        with_corrected_words: bool,
+        replaced: TypedTextReplaced,
+    ) {
+        self.asked.borrow_mut().push(format!(
+            "replace in {}, corrected words {with_corrected_words}",
+            &text[replaceable.clone()]
+        ));
+        replaced(vec![PlatformReplacement {
+            range: replaceable,
+            text: "the".to_owned(),
+        }]);
+    }
+
     fn learn_spelling(&mut self, word: String) {
         self.asked.borrow_mut().push(format!("learn {word}"));
     }
@@ -447,14 +465,30 @@ impl PlatformSpellChecker for CheckerOnAThread {
     }
 }
 
+fn service_results(host: &ScrollerHost<RecordingApp>) -> Vec<ServiceResult> {
+    let events = host.app().events.iter();
+    events
+        .filter_map(|event| match &event.kind {
+            HostEventKind::ServiceReply { result, .. } => Some(result.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
 #[test]
-fn suggestions_and_words_to_learn_and_ignore_reach_the_checker_in_order_and_are_answered() {
+fn suggestions_typed_text_and_words_to_learn_and_ignore_reach_the_checker_in_order_and_are_answered()
+ {
     let word = || "teh".to_owned();
     let services = move || {
         [
             ServiceRequest::SuggestSpellings {
                 text: "é teh".to_owned(),
                 word: 3..6,
+            },
+            ServiceRequest::ReplaceTyped {
+                text: "é teh".to_owned(),
+                replaceable: 3..6,
+                with_corrected_words: true,
             },
             ServiceRequest::LearnSpelling { word: word() },
             ServiceRequest::IgnoreSpelling { word: word() },
@@ -477,20 +511,23 @@ fn suggestions_and_words_to_learn_and_ignore_reach_the_checker_in_order_and_are_
     host.end_layout_pass(AT_START);
     host.pass_thread_wakes(AT_100);
 
-    let replies: Vec<ServiceResult> = host
-        .app()
-        .events
-        .iter()
-        .filter_map(|event| match &event.kind {
-            HostEventKind::ServiceReply { result, .. } => Some(result.clone()),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(asked.take(), ["suggest for teh", "learn teh", "ignore teh"]);
     assert_eq!(
-        replies,
+        asked.take(),
+        [
+            "suggest for teh",
+            "replace in teh, corrected words true",
+            "learn teh",
+            "ignore teh"
+        ]
+    );
+    assert_eq!(
+        service_results(&host),
         [
             ServiceResult::SpellingsSuggested(vec!["the".to_owned(), "ten".to_owned()]),
+            ServiceResult::TypedReplaced(vec![PlatformReplacement {
+                range: 3..6,
+                text: "the".to_owned(),
+            }]),
             ServiceResult::SpellingLearned,
             ServiceResult::SpellingIgnored,
         ]

@@ -238,6 +238,12 @@ impl ScriptHost for TestHost<NotebookApp> {
         Ok(change_time_zone(self, time_zone))
     }
 
+    fn switch_corrected_words(&mut self, on: bool) -> Result<EventOutcome, String> {
+        let mut state = Self::state(self).clone();
+        state.preferences.replaces_misspelled_words = on;
+        Ok(self.set_state(state))
+    }
+
     fn set_window_growth(
         &mut self,
         growth: host_contract::WindowGrowth,

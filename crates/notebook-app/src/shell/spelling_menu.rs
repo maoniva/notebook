@@ -6,7 +6,7 @@ use host_contract::{
     ScrollDelta, ServiceRequest, ServiceResult,
 };
 use interface_kit::{ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown};
-use notebook_editor::{Action, TextRange};
+use notebook_editor::{Action, CaretAfterReplacements, Replacement, TextRange};
 use notebook_model::{BlockId, TextOffset, TextPosition, TextSelection};
 
 use super::NotebookShell;
@@ -239,7 +239,11 @@ impl NotebookShell {
                         end: selection.head,
                     };
                     let time = self.last_event_time;
-                    self.apply_action(Action::MakeReplacement { over, text }, time);
+                    let replacement = Action::MakeReplacements {
+                        replacements: vec![Replacement { over, text }],
+                        caret: CaretAfterReplacements::AfterNewText,
+                    };
+                    self.apply_action(replacement, time);
                 }
             }
             SpellingMenuItem::NoSuggestions => {}

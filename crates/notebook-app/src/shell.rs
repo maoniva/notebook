@@ -57,6 +57,7 @@ mod notebook_view_events;
 mod notebook_view_scrolling;
 mod openers_gone;
 mod placed_notes_sidebar;
+mod platform_replacements;
 mod pointer;
 mod revealing;
 mod saving;
@@ -336,6 +337,7 @@ impl NotebookShell {
         }
         self.follow_appearance(before.as_deref(), state);
         self.follow_keyboard(before.as_deref(), state);
+        self.follow_corrected_words_switch(before.as_deref());
         self.requests.push(HostRequest::Frame);
     }
 

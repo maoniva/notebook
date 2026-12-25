@@ -1,0 +1,68 @@
+# A deletion, and typing after the caret was moved, forget what the checker was asked about the block, so that no late
+# answer falls on old text that reads the same.
+
+note
+  body "teh x"
+  body "def"
+  body "teh "
+  body "so"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+platform replacement corrected words on
+platform replacement text replacements on
+platform replacement quotes on
+platform replacement dashes on
+platform replacement capitals on
+platform replacement full stops on
+spell checker holds answers
+window gains focus
+refresh
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+press keys for move to notebook start
+type "teh "
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+spell checker answers
+expect note 1 blocks body "teh x", body "def", body "teh ", body "so"
+
+press key down
+press key home
+type "teh"
+press key return
+press key backspace
+spell checker answers
+expect note 1 blocks body "teh x", body "tehdef", body "teh ", body "so"
+type "m"
+expect note 1 blocks body "teh x", body "tehmdef", body "teh ", body "so"
+
+press key down
+press key end
+type "teh "
+press key home
+type "teh "
+spell checker answers
+spell checker answers
+expect note 1 blocks body "teh x", body "tehmdef", body "The teh teh ", body "so"
+
+press key down
+press key end
+type " recieve "
+press key left
+press key left
+type "x"
+spell checker answers
+expect note 1 blocks body "teh x", body "tehmdef", body "The teh teh ", body "so recievxe "
+wait 400 ms
+refresh
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+refresh

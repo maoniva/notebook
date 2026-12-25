@@ -67,7 +67,7 @@ PlatformReplacement { range: Range<usize>, text: String }
 
 - **The request #712 adds is `ServiceRequest::FindMisspelledWords`, and the event that answers it is
   `HostEventKind::ServiceReply` with `ServiceResult::MisspelledWordsFound`.** #713 added the suggestions, learning and
-  ignoring, and #714 adds `ReplaceTyped` and the preference.
+  ignoring, and #714 `ReplaceTyped` and the preference.
 - **Ranges are UTF-8 bytes of the `text` sent**, on character boundaries, in order and not overlapping (ADR 0004).
   Both platforms count in UTF-16 code units, and the host converts.
 - **`text` is a whole block's.** The Mac's checker finds out the language from the text, and is lenient with a word
@@ -257,9 +257,11 @@ happens to the block since the request was sent decides:
   where the replaced text ends, or after it, are forgotten and sent again in the same order, each with the text as it is
   now and its place moved, or grown, with that text. The answers to the first sending are dropped. All of them are sent
   again, also where the replaced text lies before the place, because a capital depends on the text before it.
+  One whose place ends inside the replaced text is forgotten and not sent again, since the word it asked about is gone.
 - **Any other change to the block's text forgets all its unanswered requests**:
   - every deletion, by Backspace too, though Backspace leaves the typed stretch standing, and also one that takes out
-    the line break at either end of the block and so joins it with another;
+    the line break at either end of the block, by joining it with another or, on another device, by removing the block
+    before or after it in the note;
   - typing, a line break too, once the caret has moved by anything but typing since the request was sent;
   - an Undo, a Redo, a paste, a remote change, a suggestion chosen in the menu, and any other action that changes the
     text.
@@ -273,17 +275,23 @@ Typed faster than the checker answers, with every switch on:
 | After an old "a ": "foo", two spaces, "bar " | The full stop is put in and the request about "bar " is sent again, so "foo. Bar " comes out. "word", two spaces and "teh " give "word. The " in the same way. |
 | "teh " at the start of a block that holds an old "teh x", then Backspace four times | The first Backspace forgets the request. The old "teh " now lies where the typed one was, and stays. |
 | "teh" at the start of the block "def", Return, Backspace | Taking out the line break forgets the request about the block it ended, so "tehdef" stays, and so does "tehmdef" with an "m" typed next. |
-| "teh " after an old "teh " in a block, then a click at the block's start and "teh " | The typing after the click forgets the first request, so its answer cannot fall on the old word. The second word is asked about by itself, and "The teh teh " comes out. |
+| "teh " after an old "teh " in a block, then the caret moved to the block's start and "teh " | The typing after the move forgets the first request, so its answer cannot fall on the old word. The second word is asked about by itself, and "The teh teh " comes out. |
 
 **Accepted:** a word whose answer had not come yet at a deletion, or at typing elsewhere in its block, stays as typed.
 The Mac answers in a few milliseconds, so a person seldom gets there first.
 
-The app asks nothing while a composition is open, and drops an answer that comes during one, so none interrupts it.
+The app asks nothing about typed text while a composition is open, and drops an answer that comes during one, so none
+interrupts it. Only the switch for corrected words turning off sends the unanswered requests again during one ("The two
+switches"). A request the checker fails to answer is forgotten, and its word stays as typed.
+
+**The selection stays where it is in the text**, wherever it was put before the answer came: an end at a note date
+stays there, and the caret goal that moving up and down keeps is kept.
 
 **How one becomes an edit.** #713 built it for a suggestion alone, as `MakeReplacement { over, text }`, one replacement
-with the caret after it. #714 widens it to what follows, and #716 adds `known_to_text_input`. One action, `MakeReplacements { replacements, caret, known_to_text_input }`, serves a
-suggestion and a platform replacement. It takes a list, each with its own range and text, and makes one edit of them all
-that:
+with the caret after it. #714 widened it to `MakeReplacements { replacements, caret }`, as follows, and #716 adds
+`known_to_text_input`. One action, `MakeReplacements { replacements, caret, known_to_text_input }`, serves a suggestion
+and a platform replacement. It takes a list, each with its own range and text, and makes
+them as edits joined in one undo step, that:
 
 - gives each new text the formats of the first character it replaces, so no range is empty and no text holds a line
   break. Text typed over a word takes the typing's formats instead, which is a row in `docs/not-yet.md`, so this is not
@@ -310,9 +318,9 @@ never becomes a dash.
 |---|---|---|
 | Text replacement, quotes, dashes | `checkString:` over the block, with the types whose switches are on | each one's switch is on |
 | A corrected word | `correctionForWordRange:` | `with_corrected_words` is true |
-| "i" to "I", to be tried by #714 | `checkString:` with `NSTextCheckingTypeCorrection`, of whose results the host takes only this one, and not for one letter in brackets | the switch for capitals is on |
+| "i" to "I", in "i'm" too | `checkString:` with `NSTextCheckingTypeCorrection`, of whose results the host takes only this one, and not for one letter in brackets | the switch for capitals is on |
 | A capital at a sentence's start | the host, by the rule below | the switch for capitals is on |
-| A full stop for two spaces | the host: a letter, a digit, a closing quote or a closing bracket, then two spaces | its switch is on |
+| A full stop for two spaces | the host: a letter, a digit, a closing quote or a closing bracket, then two spaces. A quote closes when its opening partner is still open before it, as in « so » and “But I—”. Any other closes unless a space, an opening bracket, a dash or nothing comes before it and the quotes beside it, whatever its shape, since „so“ and »so« close with marks that open elsewhere. | its switch is on |
 
 - The checker does not follow these switches itself, but for the capital in what it corrects, and gives no capital for a
   word spelled right and no full stop. So the host picks the types and makes the capital at a sentence's start and the
@@ -328,13 +336,21 @@ never becomes a dash.
   - Such a run gets a capital when it starts the block, or follows a run that ends a sentence: one that ends in `.`, `!`
     or `?`, once closing quotes and brackets after it are taken off, as in `.”` or `.)`. A run with another full stop
     inside, as "e.g.", or of one letter and a full stop ends none.
-  - "i" is left to the checker, which finds the language itself, since "i" is a word of other languages. #714 tries
-    "i'm" and "i'll", and "i" in Italian text. Where the checker gives no capital, or a wrong one, the host does nothing
-    about it, and #714 writes that as a row in `docs/not-yet.md`.
+  - "i" is left to the checker, which finds the language itself, since "i" is a word of other languages.
+    #714 tried it on the Mac: with the switch for capitals on, the checker gives "I" for "i", "i'm", "i'll", "i've" and
+    "i'd", with either apostrophe, and nothing for "im" and "i.e.", nor for the "i" of a sentence it knows to be Italian
+    or Norwegian. It gives these only when it is asked for misspelled words as well. An "i" alone in its block, before
+    there is text to tell the language by, becomes "I" in any language. The host takes the letter alone, since the
+    checker also turns the apostrophe to the kind its own switch asks for. Where the checker gives no capital, or a
+    wrong one, the host does nothing about it, which is a row in `docs/not-yet.md`.
   - After "etc." or "vs." the capital is wrong, and one Undo takes it back.
 - Where two fall on the same word, a text replacement wins over a corrected word. The capital goes over a corrected word
   and never over a text replacement, which the person wrote as they want it: "eml" for `joe@a.com` stays so at a block's
   start.
+- **A corrected word is one the checker finds misspelled** in the block as it is. With too little text to tell the
+  language it is lenient, as it is with the underline: "teh " alone in a block stays, and in "We saw teh " it becomes
+  "the". `correctionForWordRange:` is given the language the checker found for the word.
+- What the checker would put in with a line break is dropped, since a block holds none.
 - The host never sends `recordResponse:` or any other call that teaches the checker, except for Learn Spelling.
 
 ## The two switches
@@ -447,7 +463,7 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
 | `expect spelling asked about "<text>" ...` | The texts of the requests since the last look, in order |
 | `expect misspelled words underlined "<word>" at <x>,<y> width <w>, ...` | The rows of dots the frame drew, as literals |
 | `expect spelling learned "<word>"` | What the test host's checker was taught |
-| `platform replacement <kind> on`, `off` | The host's switch for one kind: `corrected words`, `text replacements`, `quotes`, `dashes`, `capitals`, `full stops` |
+| `platform replacement <kind> on`, `off` | The host's switch for one kind: `corrected words`, `text replacements`, `quotes`, `dashes`, `capitals`, `full stops`. While every one is off, a request about text just typed is answered at once, also when answers are held. |
 | `platform suggests "<text>" for the selection` | A choice in iOS's menu: `replace_range_as_own_step` over the selected word (#716) |
 
 - The carrying over of kept words is tested through scripts that type, undo and sync before, in and after a word.
@@ -461,8 +477,15 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
   - every row of the table under "Taking an answer", with answers held until the last key, the two Backspace cases
     among them: "teh " and four Backspaces before an old "teh x", and "teh", Return and Backspace before "def";
   - "some ", Backspace, "thign " at a block's start, which ends as "Something ";
-  - "omw " with its answer held while the switch for corrected words turns off, which still ends as "on my way ";
-  - "(a) " and "(i) " at a block's start with capitals on, which stay.
+  - "omw ", after a "teh " that stays, with their answers held while the switch for corrected words turns off, which
+    still ends as "on my way ";
+  - "(a) " and "(i) " at a block's start with capitals on, which stay;
+  - "teh " whose answer the checker fails to give, which stays, and "recieve " after it, which ends as "receive ";
+  - "teh" with its space typed once another device added a block elsewhere, which ends as "the ", and "recieve " with its
+    answer held while another device removes a block elsewhere, which ends as "receive ";
+  - "teh " with its answer held while another device removes the block after or before it, which stays;
+  - "teh " with its answer held while the note and its date are selected, or between two presses of Down, which ends as
+    "the " with the date still selected and the caret in the column it started from.
 - #713's scripts release the right button and move the mouse after the right-click: no toolbar shows before the menu
   opens or while it is open, and one shows after it has closed and after a scroll dropped the answer.
 - #716 has a scenario in `tools/ios-scenarios/` that taps an underlined word, chooses in iOS's menu, types a space, and

@@ -29,6 +29,7 @@ mod note_ends;
 mod notebooks;
 mod platform_selection_drag;
 mod read_first;
+mod replacements;
 mod search;
 mod setting_changes;
 mod settings_pane;
@@ -49,6 +50,7 @@ pub use fields::InterfaceFields;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
 pub use platform_selection_drag::PlatformSelectionDrag;
 pub use read_first::{BlockInNote, ReadFirst};
+pub use replacements::{CaretAfterReplacements, Replacement, offset_kept_in_text};
 pub use search::SearchHitPlace;
 pub use settings_pane::SettingsPaneShowing;
 pub use sidebars::{DatesRead, NoteListShows, OpenSidebars, SidebarArrangement};
@@ -157,14 +159,14 @@ pub enum Action {
         /// The text put in its place, which may hold line breaks.
         text: String,
     },
-    /// Puts `text`, which holds no line break, in place of `over`, a stretch of one block, as a suggestion chosen for a
-    /// misspelled word does. It takes the formats of the first character it replaces, is an undo step of its own,
-    /// leaves the caret after it and hides the toolbar.
-    MakeReplacement {
-        /// The text replaced.
-        over: TextRange,
-        /// The text put in its place.
-        text: String,
+    /// Puts new text in place of stretches of one block, as a suggestion chosen for a misspelled word and what the
+    /// platform makes of typed text do. Each takes the formats of the first character it replaces, and all of them are
+    /// one undo step of their own.
+    MakeReplacements {
+        /// What to replace, in order and not overlapping.
+        replacements: Vec<Replacement>,
+        /// Where the caret is left.
+        caret: CaretAfterReplacements,
     },
     /// The platform's text input opens or changes the composition: `text` is composed over `over`.
     Compose {
@@ -453,9 +455,10 @@ impl InterfaceModel {
             Action::PutBackListItem => self.dragged_list_item.take().is_some(),
             Action::SelectFromPlatform(selection) => self.select_from_platform(selection),
             Action::Type { over, text } => self.type_text(over, &text, applying)?,
-            Action::MakeReplacement { over, text } => {
-                self.make_replacement(over, &text, applying)?
-            }
+            Action::MakeReplacements {
+                replacements,
+                caret,
+            } => self.make_replacements(&replacements, caret, applying)?,
             compose @ Action::Compose { .. } => self.compose_from_platform(compose, applying)?,
             Action::EndComposing => self.end_composition(applying)?,
             Action::FinishComposing => self.finish_composition(applying)?,

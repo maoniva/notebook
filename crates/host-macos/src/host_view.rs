@@ -299,7 +299,7 @@ impl HostContentView {
         content_view.addSubview(&scroll_view);
         content_view.setNeedsLayout(true);
         content_view.track_the_mouse();
-        content_view.follow_system_time_zone_changes();
+        content_view.follow_system_changes();
         let weak_content_view = Weak::new(&*content_view);
         content_view
             .ivars()

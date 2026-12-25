@@ -1,4 +1,7 @@
-use notebook_editor::{Action, Ask, ContentChange, TextInputChange, TextRange, ToolbarShowing};
+use notebook_editor::{
+    Action, Ask, CaretAfterReplacements, ContentChange, Replacement, TextInputChange, TextRange,
+    ToolbarShowing,
+};
 use notebook_model::{Formats, TextSelection};
 
 use super::{FixedNotebook, at, caret, described, model_with};
@@ -41,12 +44,15 @@ fn a_replacement_keeps_the_formats_of_its_first_character_and_undoes_to_the_sele
 
     let applied = model
         .apply(
-            Action::MakeReplacement {
-                over: TextRange {
-                    start: word().anchor,
-                    end: word().head,
-                },
-                text: "relieve".to_owned(),
+            Action::MakeReplacements {
+                replacements: vec![Replacement {
+                    over: TextRange {
+                        start: word().anchor,
+                        end: word().head,
+                    },
+                    text: "relieve".to_owned(),
+                }],
+                caret: CaretAfterReplacements::AfterNewText,
             },
             &mut notebook,
         )
@@ -74,5 +80,49 @@ fn a_replacement_keeps_the_formats_of_its_first_character_and_undoes_to_the_sele
             Ask::Reveal(at(1, "I relieve it", 9)),
             Ask::TellTextInput(TextInputChange::TextAndSelection),
         ]
+    );
+}
+
+#[test]
+fn replacements_of_typed_text_are_one_undo_step_and_keep_the_caret_in_the_text_around_them() {
+    const TYPED: &str = "teh  so";
+    let mut notebook = FixedNotebook::of(&[(1, TYPED)]);
+    let mut model = model_with(caret(1, TYPED, 5));
+    let over = |start, end| TextRange {
+        start: at(1, TYPED, start),
+        end: at(1, TYPED, end),
+    };
+
+    let applied = model
+        .apply(
+            Action::MakeReplacements {
+                replacements: vec![
+                    Replacement {
+                        over: over(0, 3),
+                        text: "Those".to_owned(),
+                    },
+                    Replacement {
+                        over: over(3, 5),
+                        text: ". ".to_owned(),
+                    },
+                ],
+                caret: CaretAfterReplacements::KeptInText,
+            },
+            &mut notebook,
+        )
+        .expect("the block is loaded");
+
+    assert_eq!(
+        described(&applied.changes),
+        [
+            "Alone edit putting \"teh. so\"",
+            "Alone edit putting \"Those. so\"",
+            "JoinLatestUndoSteps",
+        ]
+    );
+    assert_eq!(model.text_selection(), Some(caret(1, "Those. so", 7)));
+    assert_eq!(
+        applied.asks,
+        [Ask::TellTextInput(TextInputChange::TextAndSelection)]
     );
 }

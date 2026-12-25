@@ -1,5 +1,7 @@
 use std::ops::Range;
 
+use host_contract::PlatformReplacement;
+
 /// Takes the misspelled words of a text from the platform's checker, on whichever thread it answers.
 ///
 /// They are UTF-8 byte offsets into the text, on character boundaries, in order and not overlapping.
@@ -7,6 +9,11 @@ pub type MisspelledWordsFound = Box<dyn FnOnce(Vec<Range<usize>>) + Send>;
 
 /// Takes the spellings suggested for a word, the best first, on whichever thread the platform's checker answers.
 pub type SpellingsSuggested = Box<dyn FnOnce(Vec<String>) + Send>;
+
+/// Takes what the platform puts in place of text just typed, on whichever thread the platform's checker answers.
+///
+/// Each range is UTF-8 byte offsets into the text, on character boundaries, and they are in order and not overlapping.
+pub type TypedTextReplaced = Box<dyn FnOnce(Vec<PlatformReplacement>) + Send>;
 
 /// The platform's checker of spelling, which works away from the main thread.
 pub trait PlatformSpellChecker: std::fmt::Debug {
@@ -21,6 +28,17 @@ pub trait PlatformSpellChecker: std::fmt::Debug {
         text: String,
         word: Range<usize>,
         suggested: SpellingsSuggested,
+    );
+
+    /// Has found what the platform puts in place of the text just typed, `replaceable` of `text` as UTF-8 byte offsets
+    /// into it, a corrected word only `with_corrected_words` and every other kind by the platform's own switch for it,
+    /// and returns at once. `replaced` is called once, later or before this returns, from any thread.
+    fn replace_typed(
+        &mut self,
+        text: String,
+        replaceable: Range<usize>,
+        with_corrected_words: bool,
+        replaced: TypedTextReplaced,
     );
 
     /// Puts `word` in the person's own dictionary, before any text asked about after this is checked.

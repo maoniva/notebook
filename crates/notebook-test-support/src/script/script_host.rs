@@ -270,6 +270,16 @@ pub trait ScriptHost {
         ))
     }
 
+    /// Turns the platform's switch for correcting misspelled words as they are typed on or off.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a real window whose switch is the platform's.
+    fn switch_corrected_words(&mut self, on: bool) -> Result<EventOutcome, String> {
+        let _ = on;
+        Err("this host cannot turn the platform's switch for corrected words".to_owned())
+    }
+
     /// Changes the platform's time zone to the one `time_zone` gives, as when the person travels or sets another.
     ///
     /// # Errors

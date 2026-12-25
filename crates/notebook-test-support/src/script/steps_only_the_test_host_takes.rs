@@ -1,6 +1,9 @@
+use host_test::PlatformReplacementKind;
+
 use crate::script::described_steps::DescribedStep;
 use crate::script::menu_bar_steps::MenuBarStep;
 use crate::script::sidebar_steps::SidebarStep;
+use crate::script::spelling_steps::SpellingStep;
 use crate::script::steps::{InputStep, Step};
 use crate::script::sync_steps::SyncStep;
 use crate::script::toolbar_steps::ToolbarStep;
@@ -10,10 +13,10 @@ impl Step {
     /// Whether only the test host can take the step, so that a script with it is not run on a driven window
     /// (`docs/design/driving-a-host.md`). The step is one of these:
     ///
-    /// - It tells the app what a real platform decides itself: the platform's appearance and time zone, how far the
-    ///   window can grow, the widest app area, the window's going into full screen and out of it, a choice from the
-    ///   menu bar, a selection the platform drags, and its command to select everything. A driven window cannot make
-    ///   the platform decide these on a script's word.
+    /// - It tells the app what a real platform decides itself: the platform's appearance and time zone, its switch for
+    ///   corrected words, how far the window can grow, the widest app area, the window's going into full screen and
+    ///   out of it, a choice from the menu bar, a selection the platform drags, and its command to select everything.
+    ///   A driven window cannot make the platform decide these on a script's word.
     /// - It is a scripted sync engine's: a remote change or a status the engine sends. A driven window runs the
     ///   app's own engine.
     /// - It is a mouse's leave of the window or its cancel. The Linux host does not pass on winit's `CursorLeft`,
@@ -36,6 +39,10 @@ impl Step {
                 | SidebarStep::LeaveFullScreen,
             )
             | Self::MenuBar(MenuBarStep::Choose(_))
+            | Self::Spelling(SpellingStep::PlatformReplacementSwitch(
+                PlatformReplacementKind::CorrectedWords,
+                _,
+            ))
             | Self::Toolbar(
                 ToolbarStep::PlatformDragsSelection { .. } | ToolbarStep::PlatformSendsSelectAll,
             )

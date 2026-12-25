@@ -11,7 +11,7 @@ use super::undo_step_ends::{replaces_text_already_typed, typed_joining};
 use super::{
     ContentChange, InterfaceModel, LoadedNotebook, Pasted, ReadFirst, TextRange, ToolbarShowing,
 };
-use crate::typing::{TypedPiece, formats_of_character_at, typed_pieces};
+use crate::typing::{TypedPiece, typed_pieces};
 
 impl InterfaceModel {
     pub(super) fn keep_typing_format_at(&mut self, typed_at: TextSelection) {
@@ -306,26 +306,6 @@ impl InterfaceModel {
         };
         fragment_of_lines_in_formats(text, formats)
             .map_or(Ok(true), |fragment| self.put_fragment(fragment, applying))
-    }
-
-    pub(super) fn make_replacement(
-        &mut self,
-        over: TextRange,
-        text: &str,
-        applying: &mut Applying<'_, impl LoadedNotebook>,
-    ) -> Result<bool, ReadFirst> {
-        let (Some(selection), Some(replaced)) = (
-            self.text_selection(),
-            applying.run().block(over.start.block),
-        ) else {
-            return Ok(false);
-        };
-        let formats = formats_of_character_at(&replaced.block, over.start.text_offset);
-        let edit = replacement(over.start, over.end, text, formats);
-        self.toolbar = ToolbarShowing::Hidden;
-        self.typing_format = None;
-        self.edit_alone_and_show(&edit, selection, applying)?;
-        Ok(true)
     }
 
     pub(super) fn delete_cut(

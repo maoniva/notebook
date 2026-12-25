@@ -4,13 +4,41 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Mutex, PoisonError};
 
 use block2::RcBlock;
-use host_contract::{InputOffset, input_offset_from_utf16, utf16_from_input_offset};
-use host_shared::{MisspelledWordsFound, PlatformSpellChecker, SpellingsSuggested};
-use objc2::rc::autoreleasepool;
-use objc2_app_kit::NSSpellChecker;
-use objc2_foundation::{
-    NSArray, NSInteger, NSOrthography, NSRange, NSString, NSTextCheckingResult, NSTextCheckingType,
+use host_contract::{
+    InputOffset, PlatformReplacement, input_offset_from_utf16, utf16_from_input_offset,
 };
+use host_shared::{
+    CheckerReplacements, MisspelledWordsFound, PlatformSpellChecker, SpellingsSuggested,
+    TypedTextReplaced, TypingSwitches, capital_for_i, typed_text_replacements,
+};
+use objc2::MainThreadMarker;
+use objc2::rc::{Retained, autoreleasepool};
+use objc2_app_kit::{
+    NSSpellChecker, NSSpellCheckerDidChangeAutomaticSpellingCorrectionNotification,
+};
+use objc2_foundation::{
+    NSArray, NSInteger, NSNotification, NSNotificationCenter, NSOperationQueue, NSOrthography,
+    NSRange, NSString, NSTextCheckingResult, NSTextCheckingType,
+};
+
+/// Calls `follow` on the main thread each time the system's switch for corrected words changes, until the process ends.
+///
+/// `follow` should hold what it reaches weakly, since the notification centre keeps it to the end.
+pub fn watch_corrected_words_switch(_main_thread: MainThreadMarker, follow: impl Fn() + 'static) {
+    let block = RcBlock::new(move |_notification: NonNull<NSNotification>| follow());
+    // SAFETY: the block is called only on the main queue, whatever thread posts the notification, and the marker shows
+    // that `follow` was made on the main thread too. The name is a constant string AppKit defines and never frees. The
+    // centre keeps the returned observer, and with it the block, until the process ends, so neither is freed on another
+    // thread.
+    let _observer = unsafe {
+        NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
+            Some(NSSpellCheckerDidChangeAutomaticSpellingCorrectionNotification),
+            None,
+            Some(&NSOperationQueue::mainQueue()),
+            &block,
+        )
+    };
+}
 
 /// The system's shared checker of spelling, asked in order from one thread of its own, which starts with the first
 /// text to check. It uses one document tag for the app's life.
@@ -29,8 +57,15 @@ enum Asked {
         word: Range<usize>,
         suggested: SpellingsSuggested,
     },
+    Replacements(JustTyped, TypedTextReplaced),
     ToLearn(String),
     ToIgnore(String),
+}
+
+struct JustTyped {
+    text: String,
+    replaceable: Range<usize>,
+    with_corrected_words: bool,
 }
 
 impl Asked {
@@ -38,6 +73,7 @@ impl Asked {
         match self {
             Self::MisspelledWords { found, .. } => found(Vec::new()),
             Self::Spellings { suggested, .. } => suggested(Vec::new()),
+            Self::Replacements(_, replaced) => replaced(Vec::new()),
             Self::ToLearn(_) | Self::ToIgnore(_) => {}
         }
     }
@@ -70,6 +106,21 @@ impl PlatformSpellChecker for SystemSpellChecker {
         });
     }
 
+    fn replace_typed(
+        &mut self,
+        text: String,
+        replaceable: Range<usize>,
+        with_corrected_words: bool,
+        replaced: TypedTextReplaced,
+    ) {
+        let just_typed = JustTyped {
+            text,
+            replaceable,
+            with_corrected_words,
+        };
+        self.ask(Asked::Replacements(just_typed, replaced));
+    }
+
     fn learn_spelling(&mut self, word: String) {
         self.ask(Asked::ToLearn(word));
     }
@@ -98,6 +149,22 @@ fn check_each(to_check: &Receiver<Asked>) {
                 word,
                 suggested,
             } => suggested(suggested_spellings(&checker, document_tag, &text, &word)),
+            Asked::Replacements(just_typed, replaced) => {
+                let from_checker = checker_replacements(&checker, document_tag, &just_typed);
+                let switches = TypingSwitches {
+                    capitals: NSSpellChecker::isAutomaticCapitalizationEnabled(),
+                    full_stops: NSSpellChecker::isAutomaticPeriodSubstitutionEnabled(),
+                };
+                let JustTyped {
+                    text, replaceable, ..
+                } = just_typed;
+                replaced(typed_text_replacements(
+                    &text,
+                    &replaceable,
+                    from_checker,
+                    switches,
+                ));
+            }
             Asked::ToLearn(word) => checker.learnWord(&NSString::from_str(&word)),
             Asked::ToIgnore(word) => {
                 checker.ignoreWord_inSpellDocumentWithTag(&NSString::from_str(&word), document_tag);
@@ -112,9 +179,7 @@ fn suggested_spellings(
     text: &str,
     word: &Range<usize>,
 ) -> Vec<String> {
-    let units = |offset| utf16_from_input_offset(text, InputOffset(offset));
-    let start = units(word.start);
-    let range = NSRange::new(start, units(word.end) - start);
+    let range = platform_range(text, word);
     checker
         .guessesForWordRange_inString_language_inSpellDocumentWithTag(
             range,
@@ -171,12 +236,147 @@ fn misspelled_words(text: &str, results: &NSArray<NSTextCheckingResult>) -> Vec<
     let mut words: Vec<Range<usize>> = results
         .iter()
         .filter(|result| result.resultType() == NSTextCheckingType::Spelling)
-        .map(|result| {
-            let range = result.range();
-            let offset = |units| input_offset_from_utf16(text, units).0;
-            offset(range.location)..offset(range.location + range.length)
-        })
+        .map(|result| range_in(text, &result))
         .collect();
     words.sort_by_key(|word| word.start);
     words
+}
+
+fn platform_range(text: &str, range: &Range<usize>) -> NSRange {
+    let units = |offset| utf16_from_input_offset(text, InputOffset(offset));
+    let start = units(range.start);
+    NSRange::new(start, units(range.end) - start)
+}
+
+fn range_in(text: &str, result: &NSTextCheckingResult) -> Range<usize> {
+    let range = result.range();
+    let offset = |units| input_offset_from_utf16(text, units).0;
+    offset(range.location)..offset(range.location + range.length)
+}
+
+fn misspelled_words_and_kinds_switched_on() -> u64 {
+    let switched_kinds = [
+        (
+            NSSpellChecker::isAutomaticTextReplacementEnabled(),
+            NSTextCheckingType::Replacement,
+        ),
+        (
+            NSSpellChecker::isAutomaticQuoteSubstitutionEnabled(),
+            NSTextCheckingType::Quote,
+        ),
+        (
+            NSSpellChecker::isAutomaticDashSubstitutionEnabled(),
+            NSTextCheckingType::Dash,
+        ),
+        (
+            NSSpellChecker::isAutomaticCapitalizationEnabled(),
+            NSTextCheckingType::Correction,
+        ),
+    ];
+    switched_kinds
+        .into_iter()
+        .filter(|(is_on, _)| *is_on)
+        .fold(NSTextCheckingType::Spelling.0, |kinds, (_, kind)| {
+            kinds | kind.0
+        })
+}
+
+struct CheckedText {
+    text: Retained<NSString>,
+    results: Retained<NSArray<NSTextCheckingResult>>,
+    orthography: Option<Retained<NSOrthography>>,
+}
+
+impl CheckedText {
+    fn check(checker: &NSSpellChecker, document_tag: NSInteger, text: &str) -> Self {
+        let text = NSString::from_str(text);
+        let whole = NSRange::new(0, text.length());
+        let mut orthography = None;
+        // SAFETY: the range is the whole of the string, no options are given, so none is of a wrong type, the
+        // orthography is written to a variable that outlives the call, and no word count is asked for.
+        let results = unsafe {
+            checker.checkString_range_types_options_inSpellDocumentWithTag_orthography_wordCount(
+                &text,
+                whole,
+                misspelled_words_and_kinds_switched_on(),
+                None,
+                document_tag,
+                Some(&mut orthography),
+                std::ptr::null_mut(),
+            )
+        };
+        Self {
+            text,
+            results,
+            orthography,
+        }
+    }
+
+    fn correction_of(
+        &self,
+        checker: &NSSpellChecker,
+        document_tag: NSInteger,
+        word: NSRange,
+    ) -> Option<Retained<NSString>> {
+        let language = checker
+            .languageForWordRange_inString_orthography(
+                word,
+                &self.text,
+                self.orthography.as_deref(),
+            )
+            .unwrap_or_else(|| checker.language());
+        checker.correctionForWordRange_inString_language_inSpellDocumentWithTag(
+            word,
+            &self.text,
+            &language,
+            document_tag,
+        )
+    }
+}
+
+fn checker_replacements(
+    checker: &NSSpellChecker,
+    document_tag: NSInteger,
+    just_typed: &JustTyped,
+) -> CheckerReplacements {
+    let JustTyped {
+        text,
+        replaceable,
+        with_corrected_words,
+    } = just_typed;
+    let looked_at = CheckedText::check(checker, document_tag, text);
+    let mut made = CheckerReplacements::default();
+    for result in &looked_at.results {
+        let range = range_in(text, &result);
+        if range.start < replaceable.start || replaceable.end < range.end {
+            continue;
+        }
+        let kind = result.resultType();
+        let put_in = result.replacementString().map(|put_in| put_in.to_string());
+        if let (NSTextCheckingType::Correction, Some(corrected)) = (kind, &put_in)
+            && let Some(capital) = capital_for_i(&text[range.clone()], range.start, corrected)
+        {
+            made.capitals_for_i.push(capital);
+        } else if kind == NSTextCheckingType::Spelling || kind == NSTextCheckingType::Correction {
+            let is_new = made.corrected_words.iter().all(|word| word.range != range);
+            let corrected = (*with_corrected_words && is_new)
+                .then(|| {
+                    looked_at.correction_of(checker, document_tag, platform_range(text, &range))
+                })
+                .flatten();
+            made.corrected_words
+                .extend(corrected.map(|corrected| PlatformReplacement {
+                    range,
+                    text: corrected.to_string(),
+                }));
+        } else if let Some(text) = put_in {
+            let of_its_kind = if kind == NSTextCheckingType::Replacement {
+                &mut made.text_replacements
+            } else {
+                &mut made.punctuation
+            };
+            of_its_kind.push(PlatformReplacement { range, text });
+        }
+    }
+    made
 }

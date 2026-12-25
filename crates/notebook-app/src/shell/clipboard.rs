@@ -58,7 +58,10 @@ impl NotebookShell {
         if self.take_key_store_reply(id, &result) {
             return EventOutcome::Handled;
         }
-        if self.take_misspelled_words(id, &result) || self.take_suggested_spellings(id, &result) {
+        if self.take_misspelled_words(id, &result)
+            || self.take_suggested_spellings(id, &result)
+            || self.take_typed_text_replacements(id, &result)
+        {
             return EventOutcome::Handled;
         }
         if self.take_clipboard_check(id, &result) || self.finish_cut(id, &result, time) {

@@ -4,10 +4,12 @@ use std::ops::Range;
 use host_contract::{
     HostRequest, HostTime, RequestId, ServiceRequest, ServiceResult, SpellChecker,
 };
+use notebook_editor::TypedText;
 use notebook_model::{BlockId, NoteBlock};
 use notebook_view::{NotebookView, PlacedBlock};
 
 use super::NotebookShell;
+use super::platform_replacements::ChangedText;
 use super::spelling_menu::SpellingMenu;
 use crate::carried_over_words::carried_over;
 use crate::settings::{MOST_SPELLING_REQUESTS_UNANSWERED, SPELLING_PAUSE};
@@ -20,6 +22,8 @@ pub(super) struct Spelling {
     loaded_blocks_revision: Option<u64>,
     frame_advanced: bool,
     pub(super) menu: Option<SpellingMenu>,
+    pub(super) typed_text: TypedText,
+    pub(super) changed_texts: Vec<ChangedText>,
 }
 
 #[derive(Clone, Debug)]
@@ -203,6 +207,9 @@ impl NotebookShell {
             .map(|note_block| note_block.block.id())
             .collect();
         self.spelling.kept.retain(|block, _| loaded.contains(block));
+        self.spelling
+            .typed_text
+            .forget_in(|block| !loaded.contains(&block));
     }
 
     pub(super) fn take_misspelled_words(&mut self, id: RequestId, result: &ServiceResult) -> bool {

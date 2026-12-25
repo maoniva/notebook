@@ -56,6 +56,7 @@ pub fn service_result(services: PlatformServices<'_>, service: ServiceRequest) -
         ServiceRequest::PlayHaptic(_)
         | ServiceRequest::FindMisspelledWords { .. }
         | ServiceRequest::SuggestSpellings { .. }
+        | ServiceRequest::ReplaceTyped { .. }
         | ServiceRequest::LearnSpelling { .. }
         | ServiceRequest::IgnoreSpelling { .. } => Err(ServiceFailure::Unavailable),
         ServiceRequest::WriteClipboard(_)

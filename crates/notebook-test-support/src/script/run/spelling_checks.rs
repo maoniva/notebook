@@ -1,5 +1,7 @@
 use host_contract::{RequestId, ServiceResult};
 
+use host_test::PlatformReplacementKind;
+
 use super::ScriptRun;
 use crate::script::spelling_steps::{SpellingStep, check_underlined};
 
@@ -16,6 +18,13 @@ impl ScriptRun {
             }
             SpellingStep::CheckerHoldsAnswers => {
                 self.spell_checker.hold_answers();
+                Ok(())
+            }
+            SpellingStep::PlatformReplacementSwitch(kind, on) => {
+                self.spell_checker.switch(*kind, *on);
+                if *kind == PlatformReplacementKind::CorrectedWords {
+                    self.host.switch_corrected_words(*on)?;
+                }
                 Ok(())
             }
             SpellingStep::ExpectAskedAbout(texts) => self.spell_checker.check_asked_about(texts),
