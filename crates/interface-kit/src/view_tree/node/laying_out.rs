@@ -10,6 +10,7 @@ use crate::describing::clipped_to;
 use crate::kit_scroller::axis::AlongAxis;
 use crate::view_tree::layer::MovingGroupNumbers;
 
+use crate::view_tree::layer::LayersOff;
 use crate::view_tree::layer::child_path;
 use crate::view_tree::node::{Layouts, Mounting, Node};
 
@@ -17,8 +18,8 @@ use crate::view_tree::node::{Layouts, Mounting, Node};
 /// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
 /// the part of it that stays in sight wherever the scroll views around are scrolled to, as if each had no end along its
 /// axis, and wherever a motion or a drag has the views around, as if each lay where it comes to rest, the device
-/// pixels' scale, the host's state, once the host has started the app, and whether a view around it is out of the
-/// person's reach.
+/// pixels' scale, the host's state, once the host has started the app, whether a view around it is out of the person's
+/// reach, and the kinds of layer that are off.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParentPlace {
     pub origin: Point,
@@ -29,6 +30,7 @@ pub struct ParentPlace {
     pub scale: f32,
     pub host_state: HostStateSeen,
     pub out_of_reach: bool,
+    pub layers_off: LayersOff,
 }
 
 /// The host's state, once the host has started the app, and how many times it has changed, which tells two apart.
@@ -224,7 +226,9 @@ impl<A: Clone + 'static> Node<A> {
             in_layer.rounded_to_device_pixels(parent.scale),
         );
         self.write_drawn_rect();
-        let children_in_layer = self.layering.read_laid_out_in_layer(in_layer);
+        let children_in_layer = self
+            .layering
+            .read_laid_out_in_layer(in_layer, parent.layers_off);
         let out_of_reach = self.hide_views_of_hovered_row_if_out_of_reach() || parent.out_of_reach;
         let in_sight = self.part_in_sight(parent.in_sight.moved_by(numbers.offset_from_rest));
         self.lay_out_scroller(layouts, parent, in_sight, out_of_reach);
@@ -242,6 +246,7 @@ impl<A: Clone + 'static> Node<A> {
             scale: parent.scale,
             host_state: parent.host_state.clone(),
             out_of_reach,
+            layers_off: parent.layers_off,
         };
         if self.rows.is_some() {
             self.place_rows(layouts, &inside);

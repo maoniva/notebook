@@ -25,7 +25,7 @@ mod views_seen;
 pub use focus_request_with_raise::FocusRequestWithRaise;
 pub use keyed::views_by_key;
 pub use kit_app::{KitApp, KitParts};
-pub use layer::{GroupNumbers, LayerKind};
+pub use layer::{GroupNumbers, LayerKind, LayersOff};
 pub use leaf::with_kit_fonts;
 pub use leaf::{DrawContext, Leaf, TextLook};
 pub use leaf::{draw_line, lay_out_line, line_size};

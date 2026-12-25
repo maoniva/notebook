@@ -134,14 +134,14 @@ impl FrameWatch for LastFrameKept {
 
 /// Why a script does not run in a driven window with `abilities`, or `None` when it does.
 ///
-/// The script's scene opens a host in `state`, written `host_words` in the script, and `test_host_step` is the first
-/// step it takes that only the test host can, if any.
+/// The script's scene opens a host in `state`, written `host_words` in the script, and `test_host_line` is the first
+/// line it holds that only the test host can take, if any.
 #[must_use]
 pub fn why_a_driven_window_does_not_run(
     state: &HostState,
     abilities: HostAbilities,
     host_words: &str,
-    test_host_step: Option<&str>,
+    test_host_line: Option<&str>,
 ) -> Option<String> {
     if state.abilities != abilities {
         return Some(format!(
@@ -160,6 +160,6 @@ pub fn why_a_driven_window_does_not_run(
                 .to_owned(),
         );
     }
-    test_host_step
-        .map(|step| format!("the script's step \"{step}\" is one only the test host can take"))
+    test_host_line
+        .map(|line| format!("the script's line \"{line}\" is one only the test host can take"))
 }

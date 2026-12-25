@@ -1,5 +1,7 @@
+use drawing_skia::LayerGroupDrawing;
 use geometry::{Scale, Size};
 use host_contract::{HostState, TimeZoneOffsets};
+use interface_kit::LayersOff;
 use notebook_model::Time;
 
 use crate::script::Failure;
@@ -15,6 +17,7 @@ mod device_places;
 mod devices;
 mod hosts;
 mod launch_conditions;
+mod layers_off;
 mod library;
 mod settings;
 mod steps_ahead;
@@ -42,6 +45,10 @@ pub struct Scene {
     pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
     pub sidebars_at_first_launch: SidebarsAtFirstLaunch,
     pub system_font: SystemFont,
+    /// The kinds of layer the kit declares none of.
+    pub layers_off: LayersOff,
+    /// How the host draws the layer groups of its frames.
+    pub layer_group_drawing: LayerGroupDrawing,
     pub first_step_line: usize,
     /// The devices of a script of several devices, by name, each its own app on one server; none for a script of one.
     pub devices: Vec<String>,
@@ -50,8 +57,8 @@ pub struct Scene {
     pub devices_apart: bool,
     /// The host and the app area of each device that has its own.
     pub device_places: Vec<DevicePlace>,
-    /// The script's first step that only the test host can take, in the script's words.
-    pub test_host_step: Option<String>,
+    /// The script's first line that only the test host can take, in the script's words.
+    pub test_host_line: Option<String>,
     /// Whether the app of a script of one device syncs through an engine the script plays, which sends what its
     /// steps say and takes every message: when the scene says so, or a step sends a remote change.
     pub sync_engine_scripted: bool,
@@ -138,8 +145,11 @@ enum SceneWord {
     ReducedMotion,
     TestHostOnly,
     InstructionsCountedFromLaunch,
+    FramesDrawnFromKeptImages,
     Setting,
 }
+
+const FRAMES_DRAWN_FROM_KEPT_IMAGES: &str = "frames drawn from kept images";
 
 const SCENE_LINES: &[(&str, SceneWord)] = &[
     ("library", SceneWord::Library),
@@ -167,6 +177,11 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
     (
         "system font",
         SceneWord::Launch(LaunchCondition::SystemFont),
+    ),
+    ("layers off", SceneWord::Launch(LaunchCondition::LayersOff)),
+    (
+        FRAMES_DRAWN_FROM_KEPT_IMAGES,
+        SceneWord::FramesDrawnFromKeptImages,
     ),
     ("devices", SceneWord::Devices),
     ("sync engine scripted", SceneWord::ScriptedSyncEngine),
@@ -200,6 +215,8 @@ pub struct SceneLines {
     blocks_laid_out_in_a_frame: Option<BlocksLaidOutInAFrame>,
     sidebars_at_first_launch: Option<SidebarsAtFirstLaunch>,
     system_font: Option<SystemFont>,
+    layers_off: Option<LayersOff>,
+    frames_from_kept_images: Option<()>,
     devices: Option<(Vec<String>, bool)>,
     device_places: Vec<DevicePlace>,
     scripted_sync_engine: Option<()>,
@@ -255,9 +272,15 @@ impl SceneLines {
             SceneWord::ScriptedSyncEngine
             | SceneWord::ReducedMotion
             | SceneWord::TestHostOnly
-            | SceneWord::InstructionsCountedFromLaunch => self.set_switch(scene_word)?,
+            | SceneWord::InstructionsCountedFromLaunch
+            | SceneWord::FramesDrawnFromKeptImages => self.set_switch(scene_word)?,
         }
         values.end()
+    }
+
+    /// Whether the scene has the host draw its frames from kept images.
+    pub const fn draws_from_kept_images(&self) -> bool {
+        self.frames_from_kept_images.is_some()
     }
 
     fn set_switch(&mut self, scene_word: SceneWord) -> Result<(), String> {
@@ -270,6 +293,10 @@ impl SceneLines {
             SceneWord::InstructionsCountedFromLaunch => (
                 &mut self.instructions_counted_from_launch,
                 "instructions counted from launch",
+            ),
+            SceneWord::FramesDrawnFromKeptImages => (
+                &mut self.frames_from_kept_images,
+                FRAMES_DRAWN_FROM_KEPT_IMAGES,
             ),
             _ => {
                 return Err(format!(
@@ -333,10 +360,9 @@ impl SceneLines {
             });
         }
         let (app_area, scale) = self.app_area.ok_or_else(|| missing("app area"))?;
-        let controls = matches!(library, SceneLibrary::Controls(_));
         let launched_at = match self.launched_at {
             Some(time) => time,
-            None if controls => Time::from_unix_millis(0),
+            None if matches!(library, SceneLibrary::Controls(_)) => Time::from_unix_millis(0),
             None => return Err(missing("launch time")),
         };
         let (devices, devices_apart) = self.devices.unwrap_or_default();
@@ -356,12 +382,14 @@ impl SceneLines {
                 .unwrap_or(BlocksLaidOutInAFrame::Every),
             sidebars_at_first_launch: self.sidebars_at_first_launch.unwrap_or_default(),
             system_font: self.system_font.unwrap_or_default(),
+            layers_off: self.layers_off.unwrap_or_default(),
+            layer_group_drawing: layer_group_drawing(self.frames_from_kept_images),
             first_step_line: line,
             devices_apart,
             device_places: self.device_places,
             devices,
             settings: self.settings,
-            test_host_step: None,
+            test_host_line: line_of_kept_images(self.frames_from_kept_images),
             sync_engine_scripted: self.scripted_sync_engine.is_some(),
             reduced_motion: self.reduced_motion.is_some(),
             time_zone: self.time_zone.unwrap_or_else(TimeZoneOffsets::utc),
@@ -410,6 +438,18 @@ const fn counting_start(counted_from_launch: Option<()>) -> CountingStart {
         CountingStart::Launch
     } else {
         CountingStart::Never
+    }
+}
+
+fn line_of_kept_images(frames_from_kept_images: Option<()>) -> Option<String> {
+    frames_from_kept_images.map(|()| FRAMES_DRAWN_FROM_KEPT_IMAGES.to_owned())
+}
+
+const fn layer_group_drawing(frames_from_kept_images: Option<()>) -> LayerGroupDrawing {
+    if frames_from_kept_images.is_some() {
+        LayerGroupDrawing::FromKeptImages
+    } else {
+        LayerGroupDrawing::StraightThrough
     }
 }
 

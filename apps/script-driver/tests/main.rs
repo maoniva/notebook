@@ -54,7 +54,7 @@ fn assert_script_written_for_linux_rather_than_a_stored_ios_one_not_run(name: &s
     assert_not_run(
         &script,
         name,
-        &format!("the script's step \"{step}\" is one only the test host can take"),
+        &format!("the script's line \"{step}\" is one only the test host can take"),
     );
     std::fs::remove_dir_all(&script_folder).expect("the script's folder is removed");
 }
@@ -83,7 +83,7 @@ fn a_script_with_a_finger_step_is_not_run_as_one_only_the_test_host_takes() {
         &Path::new(SCRIPTS_FOLDER)
             .join("a-finger-pressed-on-a-desktop-sidebar-s-bare-fill-hides-the-toolbar.script"),
         "finger-step",
-        "the script's step \"finger down at 1100 780\" is one only the test host can take",
+        "the script's line \"finger down at 1100 780\" is one only the test host can take",
     );
 }
 

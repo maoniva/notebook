@@ -1,3 +1,4 @@
+use drawing_skia::LayerGroupDrawing;
 use notebook_store::Save;
 use stored_images::StoredImages;
 
@@ -64,11 +65,14 @@ impl ScriptRun {
             let app = launched_app(&path, app_settings, &storage, launched_sync)?;
             let state = scene.host_state(place.host);
             let words = place.host.words();
-            open_host(app, state, words, scene.test_host_step.as_deref())
+            open_host(app, state, words, scene.test_host_line.as_deref())
         });
-        let Some(host) = opened.map_err(failure)? else {
+        let Some(mut host) = opened.map_err(failure)? else {
             return Ok(None);
         };
+        if scene.layer_group_drawing == LayerGroupDrawing::FromKeptImages {
+            host.draw_from_kept_images().map_err(failure)?;
+        }
         let mut run = Self {
             layer_checks: (place.checks_layers && host.checks_layers()).then(LayerChecks::default),
             host,

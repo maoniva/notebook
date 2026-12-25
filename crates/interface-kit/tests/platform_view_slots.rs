@@ -5,11 +5,16 @@ use geometry::{Point, Rect, Scaling, Size};
 use host_contract::{
     App, ClippedPlace, HostEventKind, PasteControl, PlatformPasteControl, PlatformViewSlot,
 };
-use interface_kit::{KitApp, LayerKind, View, column, component, leaf, paste_control_slot};
+use interface_kit::{
+    KitApp, LayerKind, LayersOff, View, column, component, leaf, paste_control_slot,
+};
 use reactive_values::Reactive;
 
 use crate::own_text_input::{OneWord, OwnInputHolder};
-use crate::view_tree::{Action, Model, Values, at, frame_at, rect, sized, started_app_on, state};
+use crate::support::drawn_layers;
+use crate::view_tree::{
+    Action, Model, Values, app_showing, at, frame_at, rect, sized, started_app_on, state,
+};
 
 const PASTE_CONTROL: PlatformPasteControl = PlatformPasteControl {
     place: ClippedPlace {
@@ -197,4 +202,20 @@ fn a_branch_holding_a_slot_moves_it_when_the_app_area_changes() {
             clip_corner_radius: 0.0,
         })]
     );
+}
+
+#[test]
+fn a_root_whose_layer_is_off_holds_the_slots_in_a_frame_with_no_layer_group() {
+    let mut on = started_app_on(holding_pane, iphone_like(true, PasteControl::Platform));
+    let mut off = app_showing(holding_pane).with_layers_off(LayersOff::EVERY_KIND);
+    off.handle_event(at(
+        0,
+        HostEventKind::Started(iphone_like(true, PasteControl::Platform)),
+    ));
+
+    let (on, off) = (on.draw_frame(frame_at(0)), off.draw_frame(frame_at(0)));
+
+    assert_eq!(off.display_list.slots().len(), 2);
+    assert_eq!(off.display_list.slots(), on.display_list.slots());
+    assert_eq!(drawn_layers(&off), []);
 }

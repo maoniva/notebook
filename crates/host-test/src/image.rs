@@ -29,12 +29,15 @@ pub fn draw_device_image(frame: &Frame) -> Image {
 /// It is drawn at one image pixel per pixel.
 #[must_use]
 pub fn draw_over_selection_image(frame: &Frame) -> Image {
-    let over_selection = frame
+    draw_list_at(frame, &over_selection(frame), Scale(1.0))
+}
+
+pub fn over_selection(frame: &Frame) -> DisplayList {
+    frame
         .display_list
         .split_at_slots()
         .around_selection_views()
-        .map_or_else(DisplayList::new, |(_, over)| over);
-    draw_list_at(frame, &over_selection, Scale(1.0))
+        .map_or_else(DisplayList::new, |(_, over)| over)
 }
 
 fn draw_at(frame: &Frame, scale: Scale) -> Image {
@@ -42,5 +45,14 @@ fn draw_at(frame: &Frame, scale: Scale) -> Image {
 }
 
 fn draw_list_at(frame: &Frame, display_list: &DisplayList, scale: Scale) -> Image {
-    ProcessorRenderer::new().draw_new_image(display_list, frame.size, scale)
+    draw_list_with(&mut ProcessorRenderer::new(), frame, display_list, scale)
+}
+
+pub fn draw_list_with(
+    renderer: &mut ProcessorRenderer,
+    frame: &Frame,
+    display_list: &DisplayList,
+    scale: Scale,
+) -> Image {
+    renderer.draw_new_image(display_list, frame.size, scale)
 }

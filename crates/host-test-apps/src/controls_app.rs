@@ -5,7 +5,7 @@ use host_contract::{
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, Goal, KitApp,
-    KitParts, RowReveal, SliderChange, View,
+    KitParts, LayersOff, RowReveal, SliderChange, View,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 use std::collections::BTreeMap;
@@ -415,6 +415,18 @@ impl ControlsApp {
         };
         app.kit.keep_actions_applied();
         app
+    }
+
+    /// The app with the kinds of layer `layers_off` off, asked for before a host starts it.
+    ///
+    /// A frame shows the same either way, except that a view inside an off layer may lie a device pixel away while the
+    /// layer is moved by part of a device pixel, so this is for a script and a measurement to compare the two.
+    #[must_use]
+    pub fn with_layers_off(self, layers_off: LayersOff) -> Self {
+        Self {
+            kit: self.kit.with_layers_off(layers_off),
+            ..self
+        }
     }
 
     /// The page it shows.

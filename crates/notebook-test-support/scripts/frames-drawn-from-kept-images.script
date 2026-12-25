@@ -1,0 +1,16 @@
+# With the renderer's switch on, the host draws its frames from kept images. The text of the notebook view's layer, which
+# has no paper of its own, then differs a little from the same text drawn straight through, so the frame has a stored
+# image of its own.
+library small
+host linux desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+frames drawn from kept images
+
+refresh
+expect frame like small-library-from-kept-images
+scroll 3 lines up
+refresh
+scroll 3 lines down
+refresh
+expect frame like small-library-from-kept-images
