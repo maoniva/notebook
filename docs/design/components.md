@@ -1081,6 +1081,10 @@ to give it back.
 - **Nested layers** are each their own: the outer layer's content number and covered rectangle leave out an inner
   layer's views and group numbers, but note its size and its shown-when value, since those move the views after it. That is right only for a renderer that keeps the inner layer as its own
   image, drawn over the outer one; one that keeps the outer layer whole must draw the inner layers in it again.
+- **The switch** (#857). `KitApp::with_layers_off(LayersOff)`, asked for before a host starts the app, turns kinds of
+  layer off. A view of an off kind declares none: it and the views inside it are laid out, rounded and counted in the
+  layer around it, as a view that declares no layer is, and its group numbers count there too. What a frame shows is the
+  same either way, so a test or a measurement can compare the two (`docs/design/frame-layers.md`, "The two switches").
 - **Slots.** A platform view slot names a view the host owns, where it goes and what clips it (#341). A view whose
   group holds a slot gets no layer group, even when it declares one: the kit adds what its layer would have added up
   to, its stamps and what it covers, to the layer around it, and the layers inside it stay. An overlay that holds a slot

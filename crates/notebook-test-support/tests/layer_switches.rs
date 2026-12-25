@@ -1,0 +1,105 @@
+use geometry::Size;
+use host_test::{TestHost, linux_desktop_state};
+use host_test_apps::{LayersApp, RowsChange};
+use notebook_test_support::{
+    RunWithEveryLayerOff, ScriptFailure, run_script, run_script_with_every_layer_off,
+};
+
+use crate::support::{failure_of, script_path};
+
+const LAYER_PAGE: &str = "controls layer\nhost linux desktop\napp area 400 by 300\n";
+
+fn run_with_every_layer_off(steps: &str) -> Result<RunWithEveryLayerOff, ScriptFailure> {
+    run_script_with_every_layer_off(
+        &script_path("every-layer-off"),
+        &format!("{LAYER_PAGE}{steps}"),
+    )
+}
+
+#[test]
+fn a_scene_turns_every_kind_of_layer_off() {
+    let text = format!(
+        "{LAYER_PAGE}layers off every kind\nrefresh\nexpect layer groups covering 0 0 1 by 1\n"
+    );
+
+    assert_eq!(
+        failure_of("every-kind-off", &text),
+        "6: expected other layer groups, but the last frame's say: expect layer groups covering "
+    );
+}
+
+#[test]
+fn a_scene_turns_the_kinds_of_layer_it_names_off() {
+    let text = format!(
+        "{LAYER_PAGE}layers off root, scrolled content, notebook view, animations, overlays\nrefresh\n\
+         expect layer groups covering 20 60 160 by 80\n"
+    );
+
+    assert_eq!(
+        run_script(&script_path("every-kind-but-panes"), &text),
+        Ok(())
+    );
+}
+
+#[test]
+fn a_kind_of_layer_there_is_none_of_is_refused() {
+    let text = format!("{LAYER_PAGE}layers off sidebars\nrefresh\n");
+
+    assert_eq!(
+        failure_of("unknown-kind", &text),
+        "4: expected a kind of layer, but found \"sidebars\""
+    );
+}
+
+#[test]
+fn a_script_run_with_every_layer_off_takes_its_steps() {
+    assert_eq!(
+        run_with_every_layer_off("refresh\nexpect frame\n"),
+        Ok(RunWithEveryLayerOff::Taken)
+    );
+    assert_eq!(
+        run_with_every_layer_off("refresh\nexpect no frame\n").map_err(|failure| failure.line),
+        Err(5)
+    );
+}
+
+#[test]
+fn a_script_that_expects_layer_groups_is_passed_over_with_every_layer_off() {
+    assert_eq!(
+        run_with_every_layer_off(
+            "refresh\nrepeat 2 times, force frame, expect layer groups covering 0 0 1 by 1\n"
+        ),
+        Ok(RunWithEveryLayerOff::PassedOver)
+    );
+}
+
+#[test]
+fn a_script_whose_frames_are_drawn_from_kept_images_is_passed_over_with_every_layer_off() {
+    assert_eq!(
+        run_with_every_layer_off("frames drawn from kept images\nrefresh\n"),
+        Ok(RunWithEveryLayerOff::PassedOver)
+    );
+}
+
+#[test]
+fn a_host_that_draws_from_kept_images_shows_a_layer_that_kept_its_content_number_as_it_was() {
+    let images = |from_kept_images| {
+        let mut host = TestHost::new(
+            LayersApp::new(RowsChange::Coloured),
+            linux_desktop_state(Size::new(40.0, 100.0)),
+        );
+        if from_kept_images {
+            host.draw_from_kept_images();
+        }
+        [(); 2].map(|()| {
+            host.force_frame();
+            host.last_image().expect("a frame is drawn")
+        })
+    };
+
+    let [first, second] = images(true);
+    let [first_straight_through, second_straight_through] = images(false);
+    assert_eq!(first, second);
+    assert_eq!(first, first_straight_through);
+    assert_ne!(first_straight_through, second_straight_through);
+}

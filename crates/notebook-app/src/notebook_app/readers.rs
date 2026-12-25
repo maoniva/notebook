@@ -1,5 +1,6 @@
 use geometry::{Point, Rect};
 use host_contract::InputSelection;
+use interface_kit::LayersOff;
 use notebook_editor::{ChromeRegion, InterfaceModel, OpenSidebars};
 use notebook_model::{BlockId, Selection, SettingValue};
 use notebook_settings::Setting;
@@ -12,6 +13,17 @@ use crate::key_store_services::KeyStoreServices;
 use crate::shell::{DrawnToolbarControl, NotebookShell};
 
 impl NotebookApp {
+    /// The app with the kinds of layer `layers_off` off, asked for before a host starts it.
+    ///
+    /// What a frame shows is the same either way, so this is for a script and a measurement to compare the two.
+    #[must_use]
+    pub fn with_layers_off(self, layers_off: LayersOff) -> Self {
+        Self {
+            kit: self.kit.with_layers_off(layers_off),
+            ..self
+        }
+    }
+
     /// The name of the view that declares the layer of `key`, or `None` when no view does.
     ///
     /// A layer group carries only its key, so the script runner's layer checks name the one at fault through this.

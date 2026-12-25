@@ -8,6 +8,7 @@ mod generate_library;
 mod generated_runs;
 mod generated_undo_runs;
 mod layer_checks;
+mod layer_switches;
 mod layout_settings;
 mod measuring_refusals;
 mod notebook_switching;

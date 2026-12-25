@@ -79,6 +79,8 @@ host starts the app there, at host time zero:
 | `blocks laid out in a frame <n>`, `blocks laid out in a frame of the app` | How many blocks that came from storage the app lays out in one frame, nearest the viewport first: `n`, or the app's own amount |
 | `sidebars at first launch of the app`, `sidebars at first launch closed` | Which sidebars open when the library file holds none the device kept: the app's own, the notes sidebar alone on the desktop, or none |
 | `system font stand-in` | The host names files of the platform's own font (`docs/design/host-contract.md`, "The platform's own font"): copies of the bundled EB Garamond's two files, in the script's own folder, which stand in for it. Without the line the host names none, as on Linux, and text in the system's font is Inter |
+| `layers off every kind`, `layers off <kind>, ...` | The kinds of layer the kit declares none of, whose views draw into the layer around them (`docs/design/frame-layers.md`, "The two switches"): `root`, `scrolled content`, `notebook view`, `panes`, `animations` and `overlays`, such as `layers off panes, animations`. Without the line every kind is on |
+| `frames drawn from kept images` | The renderer's switch: the host draws each frame from kept images, so `expect frame like` compares with a stored image drawn that way too, a few pixels of which may differ from one drawn straight through. Only the test host can: the script driver passes the script over. Without the line every image is drawn straight through |
 | `devices <name> <name> ...` | Two to four devices, by name, such as `devices A B`, each its own app on the test host with a library file and key of its own, all syncing with one in-memory server (`docs/design/sync.md`, "Testing"). The devices' key stores share their library keys, as iCloud Keychain does. The first device's library is the one the scene names: before its app launches, it starts a library and pushes it there; each other device joins that library and pulls it into a new library file before its own app launches, so every device starts with the same library, synced. With `apart` after the names, as in `devices A B apart`, each device starts with the scene's library, a key store of its own and no library, and syncs nothing before its app launches, so each starts a library of its own at its first round, until `library keys reach every device`. Every step then names its device with `on`, or is a step of several devices below. The script runs on the test host only: the script driver passes it over. |
 | `host of <device> <host>`, `app area of <device> <w> by <h>` | In a scene of several devices, that device reports another host, or has another app area, than the scene's `host` and `app area` lines give the rest, such as `host of Mac macos desktop signed for the keychain`. The app area takes `at scale <s>` as the scene's does. Each is given once for a device, and one for a device the scene does not name is refused |
 | `sync engine scripted` | The app of a script of one device syncs through an engine the script plays, with no engine and no server behind it: the engine takes every message the app sends and sends only what `sync engine sends status` and `remote change puts note <n> block <m> text "<text>"` say. Without it, `devices` or a step that sends a remote change, the app holds no sync engine. Its steps run on the test host only |
@@ -93,7 +95,7 @@ setting ...`, and writes that device's library file alone, after the devices syn
 queued until the device's first `sync`. In a scene of one device it names none.
 
 Each scene line but `setting` is required once, except that a script names a library or writes notes, never both, and
-the default text size, the system's font, the devices, `sync engine scripted` and `reduced motion` may be left out, a script naming no devices being one app on one device. A script that names no default text size runs at a default text size of 17 px, the size every script was
+the default text size, the system's font, the layers that are off, `frames drawn from kept images`, the devices, `sync engine scripted` and `reduced motion` may be left out, a script naming no devices being one app on one device. A script that names no default text size runs at a default text size of 17 px, the size every script was
 written at before the app's own default became 13 px, so that a script's block tops, viewport offsets and stored
 images stay the literals they were worked out at whatever the app's default is. A script about the app's own
 default, such as `default-text-size`, names `default text size of the app`. A script that names no sidebars at first launch opens with them closed, as every script was written before the sidebars, so its text column is the whole app area's, up to 592 wide and centred. In the same way, a script that names no amount of blocks laid out in a frame has the app lay out in each frame every block storage brought it, as every script was written before the amount was bounded (`docs/design/storage.md`, "Reading ahead of a scroll"), and a script about the bound names it. The script driver runs each script at the
@@ -385,7 +387,15 @@ images, as a renderer that keeps layers does (`docs/design/frame-layers.md`), an
 A layer group is named after the view that declared it, a later stretch's part of the root as `root, stretch 2`, and one
 no view declares by its key.
 Each device of a script keeps the images of its own layers, and starts again with none when its app is launched again.
-The stored images still come from the straight-through drawing `draw_image` makes.
+The stored images still come from the straight-through drawing `draw_image` makes, but for those of a script with the scene
+line `frames drawn from kept images`.
+
+**With every layer off.** `livetree task scripts-with-layers-off` runs every script with every kind of layer off, whatever
+its scene says, the layer checks included, so that a frame is shown to look the same with no layers. It passes over the
+scripts whose expectations are about layers, each named in its test's output: those with a step `expect layer groups
+covering`, and those whose scene has `frames drawn from kept images`. A new step that expects something of the layers
+joins them in `Step::expects_layers` (`script/every_layer_off.rs`).
+
 The checks run wherever the check for missed reads does, so not in a script that counts instructions, but are left out of
 the generated runs, whose steps are many (`docs/not-yet.md` has both), and of a host with a real window, whose own
 renderer draws its frames. A frame the runner draws once a script has ended is not checked either: the script fails

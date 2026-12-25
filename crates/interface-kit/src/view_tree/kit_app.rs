@@ -211,7 +211,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             let tree = Node::mount(root_view.layer(LayerKind::Root), frame, ROOT_PATH);
             (values, frame, (tree, every_pointer))
         });
-        let focus = KeyboardFocus::new(ControlId::new(tree.name, 0));
         Self {
             model: Some(model),
             values,
@@ -220,6 +219,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             other_events,
             keeps_last_frame,
             last_frame: None,
+            focus: KeyboardFocus::new(ControlId::new(tree.name, 0)),
             tree,
             layouts: unrounded_layouts(),
             laid_out_area: None,
@@ -227,7 +227,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             frame,
             now: HostTime::default(),
             host_state: HostStateSeen::default(),
-            focus,
             window_focused: false,
             requests: KitRequests::new(),
             leaf_hold: None,

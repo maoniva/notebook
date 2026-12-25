@@ -237,6 +237,16 @@ pub trait ScriptHost {
         DrawnOn::Processor
     }
 
+    /// Draws the host's frames from kept images from now on, as the scene line `frames drawn from kept images` asks
+    /// before the first.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a real window, whose own program sets how it draws.
+    fn draw_from_kept_images(&mut self) -> Result<(), String> {
+        Err("only the test host draws its frames from kept images for a script".to_owned())
+    }
+
     /// Whether the runner checks the layer groups of each frame the host's app draws, drawing the frame both straight
     /// through and from kept images (`docs/design/scripts.md`, "The layer checks"), as it does on the test host alone:
     /// a real window's frames are drawn by its own renderer.

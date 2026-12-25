@@ -1,5 +1,6 @@
 use geometry::{Scale, Size};
 
+use super::layers_off::read_layers_off;
 use super::{
     BlocksLaidOutInAFrame, DefaultTextSize, SceneLines, SidebarsAtFirstLaunch, SystemFont,
     read_launch_time, set_once,
@@ -16,6 +17,7 @@ pub(super) enum LaunchCondition {
     BlocksLaidOutInAFrame,
     SidebarsAtFirstLaunch,
     SystemFont,
+    LayersOff,
     TimeZone,
 }
 
@@ -51,6 +53,11 @@ impl SceneLines {
                 values.exactly("stand-in")?;
                 set_once(&mut self.system_font, SystemFont::StandIn, "a system font")
             }
+            LaunchCondition::LayersOff => set_once(
+                &mut self.layers_off,
+                read_layers_off(values)?,
+                "which layers are off",
+            ),
             LaunchCondition::SidebarsAtFirstLaunch => set_once(
                 &mut self.sidebars_at_first_launch,
                 read_sidebars_at_first_launch(values)?,

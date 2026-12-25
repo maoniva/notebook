@@ -4,6 +4,7 @@ use host_contract::{EmojiFont, EmojiFontSizing};
 use stored_images::StoredImages;
 
 use host_test::TestKeyStore;
+use interface_kit::LayersOff;
 use notebook_app::{KeyStoreServices, NotebookApp};
 use notebook_model::Time;
 use notebook_store_sqlite::{start_storage_thread, start_storage_thread_with_file_parts};
@@ -41,6 +42,7 @@ pub(super) struct AppSettings {
     pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
     pub sidebars_at_first_launch: SidebarsAtFirstLaunch,
     pub system_font: SystemFont,
+    pub layers_off: LayersOff,
     pub launches_before: u64,
 }
 
@@ -55,6 +57,7 @@ impl AppSettings {
             blocks_laid_out_in_a_frame: scene.blocks_laid_out_in_a_frame,
             sidebars_at_first_launch: scene.sidebars_at_first_launch,
             system_font: scene.system_font,
+            layers_off: scene.layers_off,
             launches_before: 0,
         })
     }
@@ -119,7 +122,8 @@ pub(super) fn launched_app(
         file: PathBuf::from(SUBSET_OF_LINUX_EMOJI_FONT),
         sizing: EmojiFontSizing::TextSize,
     })
-    .with_actions_applied_kept();
+    .with_actions_applied_kept()
+    .with_layers_off(settings.layers_off);
     let app = match settings.system_font {
         SystemFont::StandIn => app.with_system_font_files(&stand_in_files(library_path)),
         SystemFont::None => app,

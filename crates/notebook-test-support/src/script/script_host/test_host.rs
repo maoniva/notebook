@@ -8,7 +8,7 @@ use host_contract::{
     PointerKind, PointerPhase, RequestId, ScrollEvent, Scroller, ScrollerMotion, ScrollerName,
     ServiceResult, TextCommand, WindowPlace,
 };
-use host_test::{TestHost, TestKeyStore, draw_device_image, draw_image, draw_over_selection_image};
+use host_test::{TestHost, TestKeyStore};
 use notebook_app::NotebookApp;
 
 use crate::script::input_method_steps::InputMethodInput;
@@ -46,6 +46,11 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn checks_layers(&self) -> bool {
         true
+    }
+
+    fn draw_from_kept_images(&mut self) -> Result<(), String> {
+        Self::draw_from_kept_images(self);
+        Ok(())
     }
 
     fn state(&self) -> &HostState {
@@ -318,7 +323,11 @@ impl ScriptHost for TestHost<NotebookApp> {
     fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {
         let state = Self::state(self).clone();
         let key_store = self.take_key_store();
+        let from_kept_images = self.draws_from_kept_images();
         *self = Self::new(app, state);
+        if from_kept_images {
+            Self::draw_from_kept_images(self);
+        }
         if let Some(key_store) = key_store {
             Self::use_key_store(self, key_store);
         }
@@ -346,15 +355,15 @@ impl ScriptHost for TestHost<NotebookApp> {
     }
 
     fn last_frame_image(&self) -> Result<Option<Image>, String> {
-        Ok(self.last_frame().map(draw_image))
+        Ok(self.last_image())
     }
 
     fn last_over_selection_image(&self) -> Result<Option<Image>, String> {
-        Ok(self.last_frame().map(draw_over_selection_image))
+        Ok(Self::last_over_selection_image(self))
     }
 
     fn last_frame_device_image(&self) -> Result<Option<Image>, String> {
-        Ok(self.last_frame().map(draw_device_image))
+        Ok(self.last_device_image())
     }
 }
 

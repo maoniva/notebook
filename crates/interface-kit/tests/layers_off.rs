@@ -52,7 +52,7 @@ fn stamp_values(model: &Model, values: &Values) {
     values.overlay_open.set(model.overlay_open);
 }
 
-fn apply(mut model: Model, change: Change) -> Model {
+const fn apply(mut model: Model, change: Change) -> Model {
     match change {
         Change::Shade => model.shade = 200,
         Change::HideTheSecondBox => model.second_box_shown = false,
@@ -75,8 +75,8 @@ fn change_at_a_press(_: &Model, event: &HostEvent) -> Option<Change> {
     };
     CHANGES
         .into_iter()
-        .zip([0.0, 1.0, 2.0, 3.0])
-        .find_map(|(change, x)| (pointer.position.x == x).then_some(change))
+        .zip([0.5, 1.5, 2.5, 3.5])
+        .find_map(|(change, end)| (pointer.position.x < end).then_some(change))
 }
 
 const fn placed_at(x: f32, y: f32, style: Style) -> Style {

@@ -16,6 +16,7 @@ use host_shared::offer_thread_working_time_to_time_limit;
 use crate::TestKeyStore;
 
 mod full_screen;
+mod kept_images;
 mod key_store;
 mod menu_bar;
 mod scrollers;
@@ -23,6 +24,7 @@ mod slots_laid;
 mod warming_up;
 mod window_sizing;
 
+use kept_images::KeptImages;
 pub use scrollers::PLATFORM_WHEEL_LINE;
 use slots_laid::SlotsLaid;
 pub use window_sizing::WindowGrowthAsked;
@@ -51,6 +53,7 @@ pub struct TestHost<A: App> {
     frame_wanted: bool,
     wake_at: Option<HostTime>,
     last_frame: Option<Frame>,
+    kept_images: KeptImages,
     slots_laid: SlotsLaid,
     pressed_keys: HashSet<Key>,
     pub(crate) text_input_content_type: Option<InputContentType>,
@@ -91,6 +94,7 @@ impl<A: App> TestHost<A> {
             frame_wanted: false,
             wake_at: None,
             last_frame: None,
+            kept_images: KeptImages::default(),
             slots_laid: SlotsLaid::default(),
             pressed_keys: HashSet::new(),
             text_input_content_type: None,
@@ -368,6 +372,7 @@ impl<A: App> TestHost<A> {
             self.state.area.scale
         );
         self.slots_laid = SlotsLaid::of(&frame, &self.state);
+        self.kept_images.draw(&frame);
         self.last_frame.insert(frame)
     }
 

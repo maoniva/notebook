@@ -3,13 +3,14 @@ mod platform_steps_on_a_page;
 
 use std::time::Duration;
 
+use drawing_skia::LayerGroupDrawing;
 use geometry::{Point, Rect};
 use host_contract::{
     AppArea, ClipboardContent, EventOutcome, HostRequest, Key, KeyEvent, KeyState, Modifiers,
     PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ServiceRequest,
     ServiceResult,
 };
-use host_test::{TestHost, draw_image};
+use host_test::TestHost;
 use host_test_apps::{ControlsApp, ControlsPage};
 use interface_kit::DescribesControls;
 use reactive_values::{CheckSwitch, set_check_switch, set_time_limit_clock};
@@ -68,9 +69,10 @@ impl ControlsRun {
     ) -> Self {
         set_value_checks(scene.counting_start.check_switch());
         let state = scene.host_state(host);
-        let host = scene
-            .counting_start
-            .launch(|| TestHost::new(ControlsApp::new(page), state));
+        let host = scene.counting_start.launch(|| {
+            let app = ControlsApp::new(page).with_layers_off(scene.layers_off);
+            TestHost::new(app, state)
+        });
         let mut run = Self {
             host,
             stored_images: stored_images.clone(),
@@ -83,6 +85,9 @@ impl ControlsRun {
             layer_checks: LayerChecks::default(),
             frame_drawn_unchecked: false,
         };
+        if scene.layer_group_drawing == LayerGroupDrawing::FromKeptImages {
+            run.host.draw_from_kept_images();
+        }
         run.host.take_requests();
         run
     }
@@ -277,16 +282,11 @@ impl ControlsRun {
     }
 
     fn check_frame_like(&self, name: &str) -> Result<(), String> {
-        let frame = self
+        let image = self
             .host
-            .last_frame()
+            .last_image()
             .ok_or_else(|| no_frame_to_compare(name))?;
-        compare_with_stored_image(
-            &self.stored_images,
-            name,
-            draw_image(frame),
-            DrawnOn::Processor,
-        )
+        compare_with_stored_image(&self.stored_images, name, image, DrawnOn::Processor)
     }
 
     fn check_actions_applied(&self, expected: &[String]) -> Result<(), String> {
