@@ -7,8 +7,7 @@ use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
 
 use crate::view_tree::leaf::LeafIdentity;
 
-/// Which kind of part a view's layer is. The kit keeps it on the view that declares it; nothing reads which kind it
-/// is yet.
+/// Which kind of part a view's layer is, by which [`LayersOff`] turns layers off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LayerKind {
     /// The whole tree, declared by the kit's app.
@@ -23,6 +22,60 @@ pub enum LayerKind {
     Animation,
     /// A view mounted away from the view that opened it, laid out on top of everything, such as a menu or a dialog.
     Overlay,
+}
+
+impl LayerKind {
+    const EVERY: [Self; 6] = [
+        Self::Root,
+        Self::ScrolledContent,
+        Self::LeafContent,
+        Self::Pane,
+        Self::Animation,
+        Self::Overlay,
+    ];
+
+    const fn bit(self) -> u8 {
+        match self {
+            Self::Root => 1,
+            Self::ScrolledContent => 1 << 1,
+            Self::LeafContent => 1 << 2,
+            Self::Pane => 1 << 3,
+            Self::Animation => 1 << 4,
+            Self::Overlay => 1 << 5,
+        }
+    }
+}
+
+/// The kinds of layer that are off: a view of one draws its group with no key, into the layer around it, where what it
+/// draws counts (`docs/design/frame-layers.md`, "The two switches").
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LayersOff {
+    kinds: u8,
+}
+
+impl LayersOff {
+    /// Every kind is on.
+    pub const NONE: Self = Self { kinds: 0 };
+    /// Every kind is off, so a frame holds no layer group.
+    pub const EVERY_KIND: Self = Self::of(&LayerKind::EVERY);
+
+    /// The kinds `kinds` are off, and every other is on.
+    #[must_use]
+    pub const fn of(kinds: &[LayerKind]) -> Self {
+        let mut off = 0;
+        let mut left = kinds;
+        while let [kind, rest @ ..] = left {
+            off |= kind.bit();
+            left = rest;
+        }
+        Self { kinds: off }
+    }
+
+    /// Whether the kind `kind` is off.
+    #[must_use]
+    pub const fn holds(self, kind: LayerKind) -> bool {
+        self.kinds & kind.bit() != 0
+    }
 }
 
 /// How a view's group is moved, scaled, turned and faded, worked out apart from its drawing, so that a move, a fade

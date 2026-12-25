@@ -1,6 +1,15 @@
 use super::KitApp;
+use crate::view_tree::layer::LayersOff;
 
 impl<M, V, A> KitApp<M, V, A> {
+    /// The same app with the kinds of layer `layers_off` off, asked for before a host starts it.
+    ///
+    /// What a frame shows is the same either way, so this is for a test and a measurement to compare the two.
+    #[must_use]
+    pub fn with_layers_off(self, layers_off: LayersOff) -> Self {
+        Self { layers_off, ..self }
+    }
+
     /// The views whose drawing ran for the last frame, in tree order.
     #[must_use]
     pub fn drawn_again(&self) -> &[String] {

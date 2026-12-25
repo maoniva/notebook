@@ -1,11 +1,12 @@
 use geometry::{Point, Rect, Size};
 use part_timing::time_part;
+use taffy::TaffyTree;
 use taffy::prelude::length;
 
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::overlays_mounted::OverlaysMounted;
 use crate::view_tree::kit_app::timed_parts::{LAYOUT, VIEW_TREE_UPDATE};
-use crate::view_tree::node::{Mounting, ParentPlace, compute_layout};
+use crate::view_tree::node::{Layouts, Mounting, ParentPlace, compute_layout};
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn lay_out(&mut self, area: Size, scale: f32) {
@@ -49,6 +50,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             scale,
             host_state: self.host_state.clone(),
             out_of_reach: false,
+            layers_off: self.layers_off,
         };
         self.tree.read_layout(&mut self.layouts, &place);
         self.overlays_mounted = OverlaysMounted::default();
@@ -57,4 +59,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.overlays_mounted.add_mounted(overlay);
         });
     }
+}
+
+pub(super) fn unrounded_layouts() -> Layouts {
+    let mut layouts = TaffyTree::new();
+    layouts.disable_rounding();
+    layouts
 }
