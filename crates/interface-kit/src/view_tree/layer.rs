@@ -76,6 +76,11 @@ impl LayersOff {
 pub struct GroupNumbers {
     /// How far the view is moved from its laid-out place, its children and where it takes the pointer with it.
     pub offset: Vector,
+    /// How far the content of the view's leaf is moved from the view's corner, with the view's rectangle left where it
+    /// is, for a leaf that shows part of a content longer than its view. The leaf's drawing and what it says it covers
+    /// ([`crate::Leaf::drawn_content`]) are in the content's coordinates; what it takes and answers stay in the view's.
+    /// Such a view draws nothing around its leaf and holds no views.
+    pub content_offset: Vector,
     /// The point its items are scaled about, and by how much.
     pub scaling: Scaling,
     /// The point its items are turned about, and how far.
@@ -88,10 +93,15 @@ impl GroupNumbers {
     /// A group drawn at its laid-out place, at its size, unturned and unfaded.
     pub const NONE: Self = Self {
         offset: Vector::new(0.0, 0.0),
+        content_offset: Vector::new(0.0, 0.0),
         scaling: Scaling::NONE,
         turn: Turn::NONE,
         opacity: u8::MAX,
     };
+
+    pub(crate) fn moves_content(&self) -> bool {
+        self.content_offset != Self::NONE.content_offset
+    }
 }
 
 /// A view's group numbers now, and how far its motion or a drag has it from where it comes to rest.

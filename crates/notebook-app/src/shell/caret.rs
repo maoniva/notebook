@@ -2,7 +2,7 @@ use geometry::Rect;
 use host_contract::{EventOutcome, HostRequest, HostTime};
 use notebook_drawing::{ViewportSelection, caret_rect_in_viewport};
 use notebook_editor::{Action, WindowFocus};
-use notebook_model::Selection;
+use notebook_model::{Selection, TextPosition};
 
 use super::NotebookShell;
 use crate::caret_placing::{NotesShift, PlacingCaret};
@@ -68,11 +68,16 @@ impl NotebookShell {
         })
     }
 
+    pub(super) fn app_drawn_caret_position(&self) -> Option<TextPosition> {
+        self.selection()?
+            .caret_position()
+            .filter(|_| self.app_draws_caret())
+    }
+
     pub(super) fn caret_in_viewport(&self) -> Option<Rect> {
-        let caret = self.selection()?.caret_position()?;
-        let view = self.view.as_ref().filter(|_| self.app_draws_caret())?;
+        let caret = self.app_drawn_caret_position()?;
         caret_rect_in_viewport(
-            view,
+            self.view.as_ref()?,
             &self.layouts,
             caret,
             self.bounced_picture(self.host_state.as_ref()?),

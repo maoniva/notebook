@@ -169,8 +169,9 @@ scroll draws only the bands that newly show. `frame_layers/bands.rs` holds which
 The kit's scroll view and its list give their content a covered rectangle that reaches one viewport's length past each
 end of the viewport along the axis they scroll, cut at the content's ends and as wide as the viewport, and move it only
 when the viewport comes within half its length of an end of it (`docs/design/components.md`, "What shows"). The content
-number stays as it moves (#875). The notebook view's content covers only its viewport until it draws past what shows too
-(`docs/not-yet.md`).
+number stays as it moves (#875). The notebook view covers every block, note date and separator it shows some of,
+whole, so its rectangle too is mostly larger than the frame, and is kept as bands (`docs/design/components.md`, "The
+notebook view's leaf"). It draws none past those yet (`docs/not-yet.md`).
 
 ## Memory
 

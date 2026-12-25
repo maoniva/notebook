@@ -87,8 +87,11 @@ These are words for how the code is built. They are defined here and kept out of
 - **Band**: one of the strips of fixed size that a frame layer larger than the frame is kept in.
 - **Compositor**: the renderer's code that draws a frame from kept images.
 - **Memory limit**: how many bytes of kept images a renderer holds before it lets go of some.
-- **Group numbers**: a view's offset, scaling, turn and opacity, worked out apart from its drawing, so that moving or
-  fading a view changes its group and not its layer's content number.
+- **Group numbers**: a view's offset, content offset, scaling, turn and opacity, worked out apart from its drawing, so
+  that moving or fading a view changes its group and not its layer's content number.
+- **Content origin**: the point a leaf's drawing is measured from. It is the view's corner, or stays with the content of
+  a leaf that scrolls.
+- **Content offset**: how far the content origin lies from the view's corner.
 - **Item check**: the check, run while the check switch is on, as on the test host, that each view in a layer group whose content number did not change
   draws the items it drew in the last frame at the same place in the layer. A leaf that says what it drew is compared
   by what it says once its drawing ran again (`docs/design/components.md`, "The checks on the test host").

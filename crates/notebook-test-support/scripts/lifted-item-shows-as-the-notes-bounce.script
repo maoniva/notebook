@@ -1,0 +1,19 @@
+# A list item lifted by a drag and held above the top of the app area comes back into sight as the notes bounce past
+# their start, which moves everything drawn down by the bounce. The pointer at -30 has the item 43 pixels above the top,
+# and a bounce of 40 leaves it 3 above, with 23 of its 26 pixels in sight.
+note
+  bullet "Apples"
+  bullet "Bread"
+  bullet "Milk"
+  bullet "Salt"
+host macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press at 144 238
+move pointer to 144 -30
+move scroller notebook to -40 dragging
+refresh
+expect bounce -40
+expect lifted item drawn at 128 -3

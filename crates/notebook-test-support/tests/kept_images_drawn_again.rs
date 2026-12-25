@@ -35,7 +35,7 @@ fn a_kept_image_drawn_again_fails_the_expectation_of_none_which_names_it() {
     assert_eq!(
         failure_of("a-kept-image-drawn-again", &text),
         "6: expected no kept image drawn again, but the last frame had kept images drawn again \
-         \"notebook\" piece 0, \"notebook view\" piece 0, \"notebook\" piece 4"
+         \"notebook\" piece 0, \"notebook view\" piece 0 band 0, \"notebook\" piece 4"
     );
 }
 
@@ -158,7 +158,7 @@ on B: expect no kept image drawn again
     assert_eq!(
         failure_of("kept-images-of-devices", text),
         "12: on B: expected no kept image drawn again, but the last frame had kept images \
-         drawn again \"notebook\" piece 0, \"notebook view\" piece 0, \"notebook\" piece 4"
+         drawn again \"notebook\" piece 0, \"notebook view\" piece 0 band 0, \"notebook\" piece 4"
     );
 }
 

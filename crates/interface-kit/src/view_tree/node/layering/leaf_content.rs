@@ -2,7 +2,8 @@ use geometry::{Rect, Vector};
 use reactive_values::revision;
 
 use crate::view_tree::layer::{CoverChange, LayerContent};
-use crate::view_tree::node::view_drawing::SaidLeafContent;
+use crate::view_tree::node::Node;
+use crate::view_tree::node::view_drawing::{SaidLeafContent, ViewDrawing};
 
 /// What a view keeps of what its leaf says of its drawing, from the first time it says anything.
 #[derive(Default)]
@@ -60,5 +61,17 @@ impl LastLeafContent {
             });
             self.covered = covered;
         }
+    }
+}
+
+impl<A: Clone + 'static> Node<A> {
+    pub(super) fn check_nothing_lies_around_a_moved_content(&self, drawing: &ViewDrawing) {
+        let draws_around_the_leaf = (drawing.leaf_content.as_ref())
+            .is_some_and(|said| !said.around_the_leaf.items().is_empty());
+        debug_assert!(
+            !(draws_around_the_leaf && self.layering.group_numbers_now.moves_content()),
+            "the view `{}` draws around a leaf whose content is moved from it: give the look to a view around it",
+            self.name
+        );
     }
 }

@@ -41,7 +41,7 @@ impl NodeLayering {
         if self.in_drawn_area {
             leaf.take(said);
         }
-        let from_layer_s_corner = Vector::new(own_rect.origin.x, own_rect.origin.y);
+        let from_layer_s_corner = Vector::new(self.place_in_content.x, self.place_in_content.y);
         leaf.count_in(content, self.in_drawn_area, from_layer_s_corner);
         if !leaf.is_said() {
             content.note_stamp(newest_read_stamp);

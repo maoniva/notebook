@@ -9,7 +9,7 @@ use notebook_view::NotebookView;
 
 use crate::block_layout::BlockLayout;
 use crate::theme::COMPOSING_UNDERLINES;
-use crate::viewport::{ViewportPicture, caret_rect_in_viewport};
+use crate::viewport::{ViewportPicture, caret_rect_where_laid_out, drawn_stretch_of_block};
 
 /// A stretch of composing text to underline: one clause, or all of the composing text when it has no clauses.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,10 +31,12 @@ pub struct ComposingText<'a> {
     pub underlines: Vec<ComposingUnderline>,
 }
 
-/// The underlines under each stretch of `composing`, one for each line it runs over, in the area `picture` fills.
+/// The underlines under each stretch of `composing`, one for each line it runs over, from the content origin
+/// of `picture`.
 ///
 /// Each is thin, or heavy for the active clause, with a gap at its end so that clauses next to each other read
-/// apart. A line the viewport of `view` does not show has none.
+/// apart. There are none while the viewport of `view` shows none of the block; while it shows some of it, every line has its
+/// own.
 #[must_use]
 pub fn composing_underlines<S: BuildHasher>(
     view: &NotebookView,
@@ -42,10 +44,13 @@ pub fn composing_underlines<S: BuildHasher>(
     composing: &ComposingText<'_>,
     picture: ViewportPicture,
 ) -> Vec<Rect> {
+    if drawn_stretch_of_block(view, composing.block, picture).is_none() {
+        return Vec::new();
+    }
     let mut underlines = Vec::new();
     let caret_rect = |byte: usize| {
         let offset = TextOffset::new(composing.text, byte).ok()?;
-        caret_rect_in_viewport(
+        caret_rect_where_laid_out(
             view,
             layouts,
             TextPosition::new(composing.block, offset),

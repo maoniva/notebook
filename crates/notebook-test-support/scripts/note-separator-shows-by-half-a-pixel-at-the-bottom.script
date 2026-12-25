@@ -1,0 +1,70 @@
+# A note separator whose top lies on the viewport's bottom shows once the scroller has moved half a pixel further, which
+# is a device pixel at the Mac's scale of 2: its upper half is the lowest row of the app area. The scroll brings nothing
+# else into sight, so no kept image is drawn again.
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+note
+  body "Next 1"
+  body "Next 2"
+  body "Next 3"
+  body "Next 4"
+  body "Next 5"
+  body "Next 6"
+  body "Next 7"
+  body "Next 8"
+  body "Next 9"
+  body "Next 10"
+  body "Next 11"
+  body "Next 12"
+  body "Next 13"
+  body "Next 14"
+  body "Next 15"
+  body "Next 16"
+  body "Next 17"
+  body "Next 18"
+  body "Next 19"
+  body "Next 20"
+  body "Next 21"
+  body "Next 22"
+  body "Next 23"
+  body "Next 24"
+  body "Next 25"
+  body "Next 26"
+  body "Next 27"
+  body "Next 28"
+  body "Next 29"
+  body "Next 30"
+host macos desktop
+app area 480 by 360 at scale 2
+launched at 2026-09-21 14:13:20
+
+refresh
+move scroller notebook to 772 dragging
+refresh
+move scroller notebook to 772 dragging
+refresh
+expect device pixels at 480 719 255 254 252
+move scroller notebook by 0.5 dragging
+refresh
+expect drawn in 0 359 480 by 1 fill paper 0 0 480 by 360, fill separator 24 359.5 432 by 0.5 and no others
+expect device pixels at 480 719 226 223 216
+expect no kept image drawn again

@@ -26,11 +26,12 @@ impl CheckedItems {
     }
 
     fn differs_from(&self, last: &Self) -> bool {
-        if self.place_in_layer != last.place_in_layer {
-            return true;
-        }
         if self.should_equal(last) {
-            return self.drawing != last.drawing;
+            return self.place_in_layer != last.place_in_layer || self.drawing != last.drawing;
+        }
+        if (self.place_in_layer.zip(last.place_in_layer)).is_some_and(|(now, before)| now != before)
+        {
+            return true;
         }
         let said = (self.drawing.leaf_content.as_ref()).zip(last.drawing.leaf_content.as_ref());
         said.is_none_or(|(now, before)| !now.is_the_content_of(before))

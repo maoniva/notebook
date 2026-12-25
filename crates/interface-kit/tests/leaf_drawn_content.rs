@@ -2,22 +2,31 @@ use std::cell::Cell;
 
 use drawing::{Colour, DisplayItem, DisplayList, Layer};
 use geometry::{Point, Rect, Size, Vector, pixels_from_whole_usize};
-use host_contract::{App, Frame, HostEvent, HostEventKind, PointerPhase};
+use host_contract::{
+    App, EventOutcome, Frame, HitKind, HostEvent, HostEventKind, HostTime, PointerEvent,
+    PointerPhase,
+};
 use interface_kit::{
-    DrawContext, DrawnContent, GroupNumbers, KitApp, KitParts, LayerKind, LayersOff, Leaf, Placing,
-    Style, View, column, leaf, shown_when,
+    DrawContext, DrawnContent, GroupNumbers, KitApp, KitParts, LayerKind, LayersOff, Leaf,
+    LeafContext, Placing, Style, View, column, leaf, shown_when,
 };
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch};
 
 use crate::support::{drawn_layers, fill_box, mouse};
 use crate::view_tree::{at, drawn_fills, frame_at, never_kept, rect, sized, state};
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct LeafMoves {
+    view_right: f32,
+    content_up: f32,
+}
+
 #[derive(Clone, Debug)]
 struct Model {
     drawn_from: f32,
     shade: u8,
     look_shade: u8,
-    leaf_offset: f32,
+    leaf_moves: LeafMoves,
     shown: bool,
 }
 
@@ -25,7 +34,10 @@ const START: Model = Model {
     drawn_from: 0.0,
     shade: 100,
     look_shade: 0,
-    leaf_offset: 0.0,
+    leaf_moves: LeafMoves {
+        view_right: 0.0,
+        content_up: 0.0,
+    },
     shown: true,
 };
 
@@ -34,7 +46,7 @@ struct Values {
     drawn_from: Reactive<f32>,
     shade: Reactive<u8>,
     look_shade: Reactive<u8>,
-    leaf_offset: Reactive<f32>,
+    leaf_moves: Reactive<LeafMoves>,
     shown: Reactive<bool>,
 }
 
@@ -43,7 +55,7 @@ fn make_values(model: &Model) -> Values {
         drawn_from: Reactive::new("drawn from", model.drawn_from),
         shade: Reactive::new("shade", model.shade),
         look_shade: Reactive::new("look shade", model.look_shade),
-        leaf_offset: Reactive::new("leaf offset", model.leaf_offset),
+        leaf_moves: Reactive::new("leaf moves", model.leaf_moves),
         shown: Reactive::new("shown", model.shown),
     }
 }
@@ -52,7 +64,7 @@ fn stamp_values(model: &Model, values: &Values) {
     values.drawn_from.set(model.drawn_from);
     values.shade.set(model.shade);
     values.look_shade.set(model.look_shade);
-    values.leaf_offset.set(model.leaf_offset);
+    values.leaf_moves.set(model.leaf_moves);
     values.shown.set(model.shown);
 }
 
@@ -64,15 +76,19 @@ enum Change {
     MoveOutOfSight,
     MoveBack,
     Toggle,
+    ScrollTheContent,
+    DrawFromTheTop,
 }
 
-const CHANGES: [Change; 6] = [
+const CHANGES: [Change; 8] = [
     Change::DrawFurtherDown,
     Change::Shade,
     Change::ShadeTheLook,
     Change::MoveOutOfSight,
     Change::MoveBack,
     Change::Toggle,
+    Change::ScrollTheContent,
+    Change::DrawFromTheTop,
 ];
 
 const fn apply(mut model: Model, change: Change) -> Model {
@@ -80,9 +96,11 @@ const fn apply(mut model: Model, change: Change) -> Model {
         Change::DrawFurtherDown => model.drawn_from += 100.0,
         Change::Shade => model.shade += 1,
         Change::ShadeTheLook => model.look_shade += 1,
-        Change::MoveOutOfSight => model.leaf_offset = 500.0,
-        Change::MoveBack => model.leaf_offset = 0.0,
+        Change::MoveOutOfSight => model.leaf_moves.view_right = 500.0,
+        Change::MoveBack => model.leaf_moves.view_right = 0.0,
         Change::Toggle => model.shown = !model.shown,
+        Change::ScrollTheContent => model.leaf_moves.content_up += 150.25,
+        Change::DrawFromTheTop => model.drawn_from = 0.0,
     }
     model
 }
@@ -148,7 +166,10 @@ impl DrivenApp {
     }
 }
 
+const LONG_LEAF_ENDS_AT: f32 = 1000.0;
+
 thread_local! {
+    static POINTER_TAKEN_AT: Cell<Option<Point>> = const { Cell::new(None) };
     static PLANTED_WIDTH: Cell<f32> = const { Cell::new(100.0) };
 }
 
@@ -185,12 +206,33 @@ impl Leaf<Change> for LongLeaf {
 
     fn draw(&self, _: &DrawContext, display_list: &mut DisplayList) {
         let Point { x, y } = self.covered().origin;
-        for row_top in [0.0, 100.0, 200.0] {
+        let drawn_rows = [0.0, 100.0, 200.0]
+            .into_iter()
+            .filter(|row_top| y + row_top < LONG_LEAF_ENDS_AT);
+        for row_top in drawn_rows {
             display_list.push(DisplayItem::FillRect {
                 rect: rect(x, y + row_top, PLANTED_WIDTH.get(), 90.0),
                 colour: Colour::opaque(self.shade.get(), 0, 0),
             });
         }
+    }
+
+    fn takes_pointer(&self) -> bool {
+        true
+    }
+
+    fn pointer(
+        &self,
+        pointer: &PointerEvent,
+        _: HostTime,
+        _: &mut LeafContext<'_, Change>,
+    ) -> EventOutcome {
+        POINTER_TAKEN_AT.set(Some(pointer.position));
+        EventOutcome::Ignored
+    }
+
+    fn hit_kind(&self, point: Point) -> Option<HitKind> {
+        (point == Point::new(40.0, 60.0)).then_some(HitKind::Text)
     }
 
     fn drawn_content(&self, _: &DrawContext) -> Option<DrawnContent> {
@@ -214,8 +256,9 @@ fn long_leaf_in_its_layer(values: &Values, says: Says) -> View<Change> {
             (*shade > 0).then_some(Colour::opaque(0, *shade, 0))
         })
         .layer(LayerKind::LeafContent)
-        .group_numbers_from(values.leaf_offset, |offset| GroupNumbers {
-            offset: Vector::new(*offset, 0.0),
+        .group_numbers_from(values.leaf_moves, |moves| GroupNumbers {
+            offset: Vector::new(moves.view_right, 0.0),
+            content_offset: Vector::new(0.0, -moves.content_up),
             ..GroupNumbers::NONE
         })
         .style(sized(100.0, 100.0))
@@ -603,4 +646,91 @@ fn a_view_that_comes_or_goes_beside_a_leaf_that_says_what_it_drew_raises_their_l
     .map(|frame| drawn_layers(&frame)[0].1);
 
     assert_eq!(raises(&layers), [true, false, true]);
+}
+
+#[test]
+fn a_leaf_s_content_moves_with_its_content_offset_while_its_view_and_its_layer_s_number_stay() {
+    let mut app = DrivenApp::showing(long_leaf_page, LayersOff::NONE);
+    let frames = [
+        app.frame(),
+        app.frame_after(Change::ScrollTheContent),
+        app.frame_after(Change::ScrollTheContent),
+    ];
+    app.kit.handle_event(at(
+        100,
+        HostEventKind::Pointer(mouse(PointerPhase::Move, 40.0, 60.0)),
+    ));
+
+    assert_eq!(
+        frames
+            .each_ref()
+            .map(|frame| drawn_fills(frame)[0].1.origin.y),
+        [0.0, -150.0, -301.0],
+        "on whole device pixels at a scale of 1"
+    );
+    let layers = frames.each_ref().map(leaf_s_layer);
+    assert_eq!(
+        layers.map(|layer| layer.covered),
+        [rect(0.0, 0.0, 100.0, 300.0); 3]
+    );
+    assert_eq!(raises(&layers), [false, false]);
+    assert_eq!(POINTER_TAKEN_AT.get(), Some(Point::new(40.0, 60.0)));
+    assert_eq!(app.kit.hit_kind(Point::new(40.0, 60.0)), HitKind::Text);
+}
+
+#[test]
+fn a_content_offset_with_the_leaf_s_layer_off_moves_what_it_covers_and_raises_the_number_around_it()
+{
+    let mut app = DrivenApp::showing(
+        long_leaf_on_a_tall_card,
+        LayersOff::of(&[LayerKind::LeafContent]),
+    );
+    let layers = [
+        app.frame(),
+        app.frame_after(Change::ScrollTheContent),
+        app.frame(),
+    ]
+    .map(|frame| drawn_layers(&frame)[1].1);
+
+    assert_eq!(
+        layers.map(|layer| layer.covered),
+        [
+            rect(0.0, 0.0, 100.0, 350.0),
+            rect(0.0, -150.0, 100.0, 500.0),
+            rect(0.0, -150.0, 100.0, 500.0),
+        ]
+    );
+    assert_eq!(raises(&layers), [true, false]);
+}
+
+#[test]
+fn a_look_around_a_leaf_whose_content_is_moved_is_refused() {
+    let mut app = DrivenApp::showing(long_leaf_page, LayersOff::NONE);
+    app.frame_after(Change::ScrollTheContent);
+
+    let message = crate::panic_message(|| {
+        app.frame_after(Change::ShadeTheLook);
+    });
+
+    assert_eq!(
+        message,
+        "the view `long leaf` draws around a leaf whose content is moved from it: give the look to a view around it"
+    );
+}
+
+#[test]
+fn a_leaf_that_draws_nothing_of_a_part_of_its_content_keeps_its_number_as_it_draws_again() {
+    let mut app = DrivenApp::showing(long_leaf_page, LayersOff::NONE);
+    app.frame();
+    for _ in 0..9 {
+        app.frame_after(Change::DrawFurtherDown);
+    }
+    let layers = [
+        app.frame(),
+        app.frame_after(Change::DrawFurtherDown),
+        app.frame_after(Change::DrawFromTheTop),
+    ];
+
+    assert_eq!(drawn_fills(&layers[1]), []);
+    assert_eq!(raises(&layers.each_ref().map(leaf_s_layer)), [false, false]);
 }

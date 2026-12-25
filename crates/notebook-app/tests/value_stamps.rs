@@ -83,11 +83,11 @@ fn keys_that_change_none_of_the_kept_values_leave_their_stamps_and_a_change_show
             ("another key typed", stamps(1, 1, 8, 85, 69)),
             ("composing begun", stamps(91, 1, 8, 85, 69)),
             ("composing ended", stamps(93, 1, 8, 85, 69)),
-            ("scrolled", stamps(93, 1, 8, 98, 69)),
-            ("a new note made", stamps(93, 1, 8, 103, 102)),
-            ("a larger text size", stamps(93, 1, 110, 112, 102)),
-            ("search started", stamps(93, 1, 110, 112, 102)),
-            ("a letter searched for", stamps(93, 130, 110, 112, 102)),
+            ("scrolled", stamps(93, 1, 8, 99, 69)),
+            ("a new note made", stamps(93, 1, 8, 105, 104)),
+            ("a larger text size", stamps(93, 1, 112, 115, 104)),
+            ("search started", stamps(93, 1, 112, 115, 104)),
+            ("a letter searched for", stamps(93, 133, 112, 115, 104)),
         ]
     );
 }

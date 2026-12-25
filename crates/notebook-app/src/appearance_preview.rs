@@ -114,6 +114,7 @@ impl AppearancePreviewLook<'_> {
             theme: self.theme,
             bounce: 0,
             scroller_fraction: 0.0,
+            viewport_below_content_origin: 0,
             note_separator: note_separator_look_in(self.settings),
         }
     }
@@ -183,7 +184,9 @@ impl AppearancePreview {
             opacity: look.settings.note_date_opacity,
             selected: &HashSet::new(),
         };
-        draw_note_dates(&view, &note_dates, picture, paint, items);
+        for note_date in draw_note_dates(&view, &note_dates, picture, paint) {
+            items.push_all_of(&note_date.items);
+        }
     }
 
     fn lay_out(&mut self, fonts: &mut Fonts, environment: TextLayoutEnvironment) {

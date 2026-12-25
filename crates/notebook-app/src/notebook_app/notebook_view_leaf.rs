@@ -8,8 +8,9 @@ use host_contract::{
     ScrollEvent, ServiceResult, TextCommand, TextInputDocument,
 };
 use interface_kit::{
-    DrawContext, FocusRequest, GroupNumbers, LayerKind, Leaf, LeafContext, LeafSharedState, Length,
-    Role, Style, View, ViewsSeen, column, component, current_event_time, leaf, shown_when,
+    DrawContext, DrawnContent, FocusRequest, GroupNumbers, LayerKind, Leaf, LeafContext,
+    LeafSharedState, Length, Role, Style, View, ViewsSeen, column, component, current_event_time,
+    leaf, shown_when,
 };
 use reactive_values::{Derived, Reactive, Readable};
 
@@ -26,7 +27,7 @@ struct NotebookViewProps {
     shell: LeafSharedState<NotebookShell>,
     drawing_number: Reactive<u64>,
     layout_settings: Derived<Option<LayoutSettings>>,
-    scroller_fraction: Reactive<f32>,
+    content_offset: Reactive<f32>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -44,12 +45,12 @@ impl NotebookViewValues {
                 shell: LeafSharedState::new("notebook view's shell", Rc::clone(shared)),
                 drawing_number: Reactive::new(
                     "notebook view drawing number",
-                    shell.notebook_view_drawing_number(),
+                    shell.notebook_view_content().drawing_number(),
                 ),
                 layout_settings: settings.layout_settings,
-                scroller_fraction: Reactive::new(
-                    "notebook scroller fraction",
-                    shell.notebook_scroller_fraction(),
+                content_offset: Reactive::new(
+                    "notebook view content offset",
+                    shell.notebook_view_content_offset(),
                 ),
             },
             paper: host.paper,
@@ -65,10 +66,10 @@ impl NotebookViewValues {
         self.at_root.set(!shell.sidebars_on_strip());
         self.leaf_props
             .drawing_number
-            .set(shell.notebook_view_drawing_number());
+            .set(shell.notebook_view_content().drawing_number());
         self.leaf_props
-            .scroller_fraction
-            .set(shell.notebook_scroller_fraction());
+            .content_offset
+            .set(shell.notebook_view_content_offset());
     }
 
     pub(super) fn paper_view(self) -> View<AppNews> {
@@ -165,7 +166,19 @@ impl Leaf<AppNews> for NotebookViewLeaf {
 
     fn draw(&self, _: &DrawContext, display_list: &mut DisplayList) {
         self.follow_drawing();
-        display_list.push_all_of(self.shell.borrow().notebook_view_items());
+        self.shell
+            .borrow()
+            .notebook_view_content()
+            .draw(display_list);
+    }
+
+    fn drawn_content(&self, context: &DrawContext) -> Option<DrawnContent> {
+        let shell = self.shell.borrow();
+        Some(
+            shell
+                .notebook_view_content()
+                .drawn_content(context.size().width),
+        )
     }
 
     fn advance(&self, time: HostTime) {
@@ -279,7 +292,7 @@ fn notebook_view_leaf(props: NotebookViewProps) -> View<AppNews> {
         shell,
         drawing_number,
         layout_settings,
-        scroller_fraction,
+        content_offset,
     } = props;
     let shell = shell.get();
     leaf(
@@ -292,8 +305,8 @@ fn notebook_view_leaf(props: NotebookViewProps) -> View<AppNews> {
         },
     )
     .layer(LayerKind::LeafContent)
-    .group_numbers_from(scroller_fraction, |fraction| GroupNumbers {
-        offset: Vector::new(0.0, -fraction),
+    .group_numbers_from(content_offset, |offset| GroupNumbers {
+        content_offset: Vector::new(0.0, *offset),
         ..GroupNumbers::NONE
     })
     .style(FILLS_ITS_PLACE)

@@ -4,8 +4,8 @@
 # notebook view's pane lies in the root's layer while it holds the text input.
 #
 # The frames that do draw one are those in which something else changes too: the text input stops as a pan starts and
-# starts again as the finger lifts, which takes its platform view from the root and puts it back, and a pane comes into
-# sight or leaves it.
+# starts again as the finger lifts, which takes its platform view from the root and puts it back, a pane comes into sight
+# or leaves it, and the notes come into sight after their pane, past the margin beside them.
 library small
 host ios
 app area 390 by 800
@@ -14,7 +14,7 @@ launched at 2026-11-22 09:00:00
 refresh
 wait 100 ms
 refresh
-expect kept images drawn again "notebook" piece 0, "notebook view" piece 0, "strip bottom fade" piece 0
+expect kept images drawn again "notebook" piece 0, "notebook view" piece 0 band 0, "notebook view" piece 0 band 1, "notebook view" piece 0 band 2, "strip bottom fade" piece 0
 expect strip offset 0
 
 # The info sidebar comes into sight on the way to the left.
@@ -122,11 +122,12 @@ expect kept images drawn again "notebook" piece 0
 wait 16 ms
 finger moves to 270 700
 refresh
-expect kept images drawn again "notebook view" piece 0, "strip notebook view" piece 1
+expect kept images drawn again "strip notebook view" piece 1
 wait 16 ms
 finger moves to 255 700
+# The notes, kept as bands, are drawn once some of their text shows, past the margin beside it.
 refresh
-expect no kept image drawn again
+expect kept images drawn again "notebook view" piece 0 band 0, "notebook view" piece 0 band 1, "notebook view" piece 0 band 2
 wait 16 ms
 finger moves to 240 700
 refresh

@@ -7,10 +7,12 @@
 //! [`draw_viewport_with_moved_blocks`] with some blocks drawn away from their places, as a list drag draws them. [`caret_rect_in_viewport`] and [`draw_caret`] place the caret over it,
 //! [`caret_rect_where_laid_out`] places it beyond the viewport too, and
 //! [`draw_composing_underlines`] underlines composing text. [`lay_out_note_date`] and [`draw_note_dates`] do the same
-//! for the note date above a note's first block, when one shows.
+//! for the note date above a note's first block, when one shows. Both draw a viewport as [`DrawnPart`]s, each whole, and
+//! [`drawn_stretch_of_whole_parts`] is the stretch of the notes they are all of.
 
 mod block_layout;
 mod composing;
+mod drawn_part;
 mod estimate;
 mod note_date;
 mod note_separator_look;
@@ -23,6 +25,7 @@ pub use block_layout::{BlockLayout, lay_out_block};
 pub use composing::{
     ComposingText, ComposingUnderline, composing_underlines, draw_composing_underlines,
 };
+pub use drawn_part::{DrawnPart, DrawnPartKind, DrawnStretch};
 pub use estimate::{NoteContents, estimated_note_height};
 pub use note_date::{
     NoteDateLayout, NoteDatePaint, draw_note_dates, drawn_note_date_at, drawn_note_date_rect,
@@ -40,5 +43,6 @@ pub use type_settings::{NoteDateTypeSettings, TextLayoutEnvironment, TypeSetting
 pub use viewport::{
     DrawnViewport, FoundWordDrawn, ViewportContents, ViewportPicture, ViewportSelection,
     caret_rect_in_viewport, caret_rect_where_laid_out, draw_caret, draw_paper, draw_viewport,
-    draw_viewport_with_moved_blocks, glyph_run_label, screen_y_anywhere,
+    draw_viewport_with_moved_blocks, drawn_stretch_of_block, drawn_stretch_of_whole_parts,
+    glyph_run_label, screen_y_anywhere,
 };

@@ -1,12 +1,13 @@
 use std::collections::{HashMap, HashSet};
 
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{Colour, DisplayItem};
 use geometry::{Point, Rect, Size};
 use notebook_drawing::{
-    BlockLayout, FoundWordDrawn, NoteDatePaint, NoteDateTypeSettings, NoteSeparatorLook,
-    TextLayoutEnvironment, Theme, TypeSettings, ViewportContents, ViewportPicture,
-    ViewportSelection, draw_note_dates, draw_viewport, draw_viewport_with_moved_blocks,
-    lay_out_block, lay_out_note_date,
+    BlockLayout, DrawnPartKind, FoundWordDrawn, NoteDatePaint, NoteDateTypeSettings,
+    NoteSeparatorLook, TextLayoutEnvironment, Theme, TypeSettings, ViewportContents,
+    ViewportPicture, ViewportSelection, draw_note_dates, draw_viewport,
+    draw_viewport_with_moved_blocks, drawn_stretch_of_whole_parts, lay_out_block,
+    lay_out_note_date,
 };
 use notebook_model::{
     Block, BlockId, Formats, Id, Kind, ListPlace, NoteId, TextOffset, TextPosition, TextSelection,
@@ -31,6 +32,7 @@ const PICTURE: ViewportPicture = ViewportPicture {
     theme: Theme::LIGHT,
     bounce: 0,
     scroller_fraction: 0.0,
+    viewport_below_content_origin: 0,
     note_separator: NoteSeparatorLook::DEFAULT,
 };
 
@@ -286,9 +288,10 @@ fn a_block_drawn_again_with_another_selection_found_word_or_theme_shows_it() {
             selection,
             found_word,
             moved: &[],
+            shown_further_up: 0.0,
         };
         let drawn = draw_viewport_with_moved_blocks(&view, &layouts, picture, contents);
-        (drawn.display_list.items().len(), drawn.drawn_again.len())
+        (drawn.display_list().items().len(), drawn.drawn_again.len())
     };
     let found_word = FoundWordDrawn {
         block: plain.id(),
@@ -330,9 +333,10 @@ fn a_block_drawn_as_it_was_kept_moves_with_the_scrolling() {
             selection: None,
             found_word: None,
             moved: &[],
+            shown_further_up: 0.0,
         };
         let drawn = draw_viewport_with_moved_blocks(&view, &layouts, picture, contents);
-        match drawn.display_list.items() {
+        match drawn.display_list().items() {
             [DisplayItem::GlyphRun(glyph_run)] => (glyph_run.origin, drawn.drawn_again.len()),
             items => panic!("one glyph run is drawn, not {items:?}"),
         }
@@ -340,6 +344,38 @@ fn a_block_drawn_as_it_was_kept_moves_with_the_scrolling() {
 
     assert_eq!(text_origin_at(0.0), (Point::new(20.0, 106.0), 1));
     assert_eq!(text_origin_at(0.5), (Point::new(20.0, 105.5), 0));
+}
+
+#[test]
+fn a_block_drawn_from_an_origin_that_stays_with_the_notes_keeps_its_place_as_the_viewport_scrolls()
+{
+    let (mut view, layouts) =
+        laid_out_alone(&block(Kind::Body, 0, &"Plain words ".repeat(200)), None);
+    let mut drawn_after_scrolling_to = |viewport_offset: u16| {
+        view.scroll_to(u64::from(viewport_offset));
+        let picture = ViewportPicture {
+            viewport_below_content_origin: 1000 + i32::from(viewport_offset),
+            ..PICTURE
+        };
+        let contents = ViewportContents {
+            selection: None,
+            found_word: None,
+            moved: &[],
+            shown_further_up: 0.0,
+        };
+        let drawn = draw_viewport_with_moved_blocks(&view, &layouts, picture, contents);
+        (drawn.parts, drawn_stretch_of_whole_parts(&view, picture))
+    };
+
+    let at_the_start = drawn_after_scrolling_to(0);
+
+    let [part] = at_the_start.0.as_slice() else {
+        panic!("one block is drawn, not {:?}", at_the_start.0);
+    };
+    assert_eq!(part.kind, DrawnPartKind::Block);
+    assert_eq!(part.stretch.top, 1000);
+    assert_eq!(at_the_start.1, Some(part.stretch));
+    assert_eq!(drawn_after_scrolling_to(150), at_the_start);
 }
 
 #[test]
@@ -466,8 +502,7 @@ fn a_note_date_is_drawn_at_its_opacitys_share_of_a_see_through_ink() {
         ..PICTURE
     };
 
-    let mut display_list = DisplayList::new();
-    draw_note_dates(
+    let drawn = draw_note_dates(
         &view,
         &note_dates,
         picture,
@@ -475,11 +510,10 @@ fn a_note_date_is_drawn_at_its_opacitys_share_of_a_see_through_ink() {
             opacity: 6_000,
             selected: &HashSet::new(),
         },
-        &mut display_list,
     );
-    let alphas: Vec<u8> = display_list
-        .items()
+    let alphas: Vec<u8> = drawn
         .iter()
+        .flat_map(|note_date| note_date.items.items())
         .map(|item| match item {
             DisplayItem::GlyphRun(run) => run.colour.alpha,
             other => panic!("a note date draws glyphs, not {other:?}"),

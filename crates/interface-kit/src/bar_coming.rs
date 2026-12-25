@@ -1,4 +1,4 @@
-use geometry::{Point, Scaling, Turn, Vector, pixels_from_f64};
+use geometry::{Point, Scaling, pixels_from_f64};
 use reactive_values::Reactive;
 
 use crate::animation::{Animated, Goal, Motion, animated};
@@ -148,9 +148,8 @@ pub fn bar_look(come: f64, motion: BarMotion) -> BarLook {
 pub fn bar_group_numbers(come: f64, motion: BarMotion, grows_from: Point) -> GroupNumbers {
     let look = bar_look(come, motion);
     GroupNumbers {
-        offset: Vector::new(0.0, 0.0),
         scaling: Scaling::new(grows_from, look.scale),
-        turn: Turn::NONE,
         opacity: look.opacity,
+        ..GroupNumbers::NONE
     }
 }
