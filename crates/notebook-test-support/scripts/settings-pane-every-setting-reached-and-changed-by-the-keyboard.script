@@ -1,0 +1,79 @@
+# From the settings pane's opening, Tab reaches every setting in the pane's order, scrolling to those out of sight, and an
+# arrow key changes each by a step or to the segment beside it. The menu of formats opens and is chosen from by keys.
+note written 2026-12-01
+  body "Milk"
+host linux desktop
+app area 1200 by 500
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+expect dialog "Appearance" is focused
+
+press key tab
+press key right
+expect setting appearance_mode "light"
+press key tab
+press key right
+expect setting font "system"
+press key tab
+press key left
+expect setting font_weight 350
+press key tab
+press key right
+expect setting text_size 18
+press key tab
+press key right
+expect setting line_height 15400
+press key tab
+press key right
+expect setting text_width 550
+press key tab
+press key right
+expect setting block_spacing 4000
+press key tab
+press key right
+expect setting first_line_indent 5000
+press key tab
+press key right
+expect setting list_item_spacing 4000
+press key tab
+press key left
+expect setting note_spacing 9500
+press key tab
+press key left
+expect setting note_separator_opacity 9000
+press key tab
+press key left
+expect setting note_separator_width 9500
+refresh
+expect slider "Divider width" at 884 460, 288 by 28
+press key tab
+press key right
+expect setting note_date_shown "modified"
+press key tab
+press key return
+refresh
+press key down
+press key return
+expect setting note_date_format "EEEE, MMMM d, yyyy"
+wait 400 ms
+refresh
+press key tab
+press key right
+expect setting note_date_opacity 7000
+press key tab
+press key right
+expect setting note_date_size 100
+press key tab
+press key right
+expect setting note_date_space_below 2
+press key tab
+refresh
+expect focus on button "Reset Appearance" drawn
+expect button "Reset Appearance" at 884 460, 135 by 28
+wait 1000 ms
+refresh

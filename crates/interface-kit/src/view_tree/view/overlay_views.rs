@@ -17,8 +17,8 @@ pub struct ShownWhen<A> {
     pub set_up: Box<dyn Fn() -> View<A>>,
 }
 
-/// An overlay a view opens: the component it shows while a value is true, and what the kit sends to close it, which only
-/// one opened by [`View::overlay_of_views`] names.
+/// An overlay a view opens: the component it shows while a value is true, and what the kit sends to close it, which
+/// only one opened by [`View::overlay_of_views`] names.
 pub struct OverlayOpening<A> {
     pub shown_when: ShownWhen<A>,
     pub close: Option<Sent<A>>,

@@ -20,10 +20,11 @@
 //! height in a column that scrolls, sets up only the rows in view, marks one and reveals a row over an [`Eased`] scroll. A [`HeaderButtonDrawing`] is
 //! a button with a picture and no bar, as a sidebar's header holds, as a view draws it. A [`calendar`] shows a month to choose a day from,
 //! with Cancel and Set beside the control it opened from. A
-//! [`panel`] floats at the top right of the app area, over the views it leaves in sight, or with a finger rises as a sheet
-//! over all of it below what the platform covers at the top, and scrolls what its user lays on it. Every size, colour and timing comes from its [`Theme`], whose
-//! [`ControlSizes`] depend on the pointer. Each control says what it is and what it is called, as a
-//! [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a screen reader could read.
+//! [`panel`] floats at the top right of the app area, over the views it leaves in sight, or with a finger rises as a
+//! sheet over all of it below what the platform covers at the top, and scrolls what its user lays on it. Every size,
+//! colour and timing comes from its [`Theme`], whose [`ControlSizes`] depend on the pointer. Each control says what it
+//! is and what it is called, as a [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a
+//! screen reader could read.
 
 mod animation;
 mod bar_button_content;
@@ -108,6 +109,7 @@ pub use outline::rounded_path;
 pub use panel::{PanelContent, PanelFoot, panel};
 pub use panes::{Pane, PanePlace, PanesPlace, PanesRoom, panes, panes_place};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
+pub use room::uncovered_room;
 pub use side_panels::{
     OpenSidebars, SidePanelsEdgePointer, SidePanelsMoment, SidePanelsPlace, SidePanelsRoom,
     SidePanelsSizes, SidePanelsStart, SidePanelsSwipe, SidebarButtonDrawing, SidebarPlace,

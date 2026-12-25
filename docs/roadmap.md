@@ -1,10 +1,10 @@
 # Roadmap
 
 Phases 0 to 2 are built, and Phase 3 up to the component kit (#308). Phase 3's spec is issue #147, with its design in
-`docs/design/sync.md`. The current work is the three specs under "Polish, Appearance settings and spelling", of which
-the polish spec (#684) is done, with its checks on the Mac and the iPhone waiting in #747, and Phase 4.1 (#185) is under
-way, and Phase 3.3, frame layers (#307), beside them. Phase 4 has six approved specs, of which the first is one of those
-three. Everything after that is a list of intentions, not a plan.
+`docs/design/sync.md`. The current work is the specs under "Polish, Appearance settings and spelling", of which the
+polish spec (#684) and Phase 4.1 (#185) are done, the first with its checks on the Mac and the iPhone waiting in #747,
+and spelling (#685) is next, and Phase 3.3, frame layers (#307), beside it. Phase 4 has six approved specs, of which the
+first is Phase 4.1. Everything after that is a list of intentions, not a plan.
 `docs/architecture.md` holds the crates and rules this refers to.
 
 | Phase | Result | Where it is proven |
@@ -118,7 +118,7 @@ when the owner chose to start it beside them.
 | Spec | Issue | Result |
 |---|---|---|
 | Polish, done | #684 | Sidebars with no borders and the Mac window's larger corners, undo steps a person can trust, a dashed list and lists started by typing, Copy as Markdown, and the menu bar's Edit menu |
-| Phase 4.1: Appearance settings | #185 | A floating panel on the Mac and a sheet on the iPhone for the text, the spacing and the note date, and the model of settings beneath it |
+| Phase 4.1: Appearance settings, done | #185 | A floating panel on the Mac and a sheet on the iPhone for the text, the spacing and the note date, and the model of settings beneath it |
 | Spelling | #685 | Misspelled words marked and corrected by the platform's own checker |
 
 ## Phase 3.3: frame layers
@@ -129,7 +129,7 @@ issue #307.
 
 - It is built beside the Appearance and spelling specs, on `phase-3.3-frame-layers`, which was cut from Appearance's
   branch. `main` is merged into it once each of them has merged.
-- Its pull request into `main` opens after Appearance's has merged.
+- Its pull request into `main` opens once the owner says so (#848).
 
 ## Phase 4: settings and transcription
 
@@ -140,7 +140,7 @@ branch and its own pull request into `main`.
 
 | Sub-phase | Spec | Starts once these have merged into `main` |
 |---|---|---|
-| 4.1 Appearance settings | #185 | The polish spec (#684) |
+| 4.1 Appearance settings, done | #185 | The polish spec (#684) |
 | 4.2 Model text | #181 | Phase 3 and the spelling spec (#685) |
 | 4.3 Transcribing | #187 | 4.1 and 4.2 |
 | 4.4 Photos and transcriptions across devices | #188 | 4.3, and the conversion run on the Mac library |
@@ -172,6 +172,7 @@ Not planned and not approved:
 - Tables and other blocks that hold blocks (ADR 0002), and marks on text beyond the five formats, such as a link
   or a date.
 - Custom colours for the text and the paper, in light and in dark (#200).
+- More fonts to choose from, and a setting for the type of the interface's own labels, which stay in Inter.
 - Spell checking on Linux, and grammar.
 - Undo that survives closing the app.
 - Exporting a note as Markdown to the system's Trash before it is deleted for good, and a deleted notebook's notes

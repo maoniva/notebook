@@ -146,9 +146,10 @@ impl<A: App> TestHost<A> {
     /// one, along its axis. The scroller moves, kept between its ends, and the move is sent dragging and then settled;
     /// a pan that moves no scroller sends nothing and gives `Ignored`.
     ///
-    /// A pan that does not start on the toolbar, across the axis of every scroller it could go to, or where no scroller
-    /// lies, is one no scroller's pan begins for, so the touch goes on to the app as a finger's pointer: down at
-    /// `start`, moved 12 along the pan and then to its end, and lifted there, all at the same time.
+    /// Off the toolbar, no scroller's pan begins for a pan across the axis of every scroller it could go to, for one
+    /// that starts where no scroller lies, or for any that starts where the app answers `HitKind::KeepsPans`. The touch
+    /// of such a pan goes on to the app as a finger's pointer: down at `start`, moved 12 along the pan and then to its
+    /// end, and lifted there, all at the same time.
     ///
     /// # Panics
     ///
@@ -159,7 +160,11 @@ impl<A: App> TestHost<A> {
             Scrolling::HostScroller,
             "only a host that owns its scrollers pans them with a finger"
         );
-        let hands_on_to_parent = self.app.hit_kind(start) != HitKind::Toolbar;
+        let kind = self.app.hit_kind(start);
+        if kind == HitKind::KeepsPans {
+            return self.pass_on_pan(start, movement);
+        }
+        let hands_on_to_parent = kind != HitKind::Toolbar;
         let content_moves = Vector::new(-movement.x, -movement.y);
         if hands_on_to_parent && !self.scroller_pan_begins(start, content_moves) {
             return self.pass_on_pan(start, movement);

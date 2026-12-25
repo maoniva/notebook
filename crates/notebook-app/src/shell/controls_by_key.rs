@@ -16,8 +16,9 @@ pub enum ControlUsedByKey {
 }
 
 impl NotebookShell {
-    /// Does what a key does to `control`: opens a menu or the settings pane, makes a new note or shows or hides the notes sidebar. A Note
-    /// Actions button whose note is gone does nothing, and the key, which the kit already took, goes no further.
+    /// Does what a key does to `control`: opens a menu or the settings pane, makes a new note or shows or hides the
+    /// notes sidebar. A Note Actions button whose note is gone does nothing, and the key, which the kit already took,
+    /// goes no further.
     pub fn use_control_by_key(&mut self, control: ControlUsedByKey) {
         let time = self.last_event_time;
         match control {

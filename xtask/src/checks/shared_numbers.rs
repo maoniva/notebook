@@ -9,9 +9,9 @@ pub const CHECK: Check = Check {
     rule: 21,
     summary: "no number raised by hand is taken for two things, here or here and on a branch built beside this one",
     limits: Some(
-        "branches other than origin/main and origin/phase-*, commits not fetched since the last fetch, a rule's \
-         text in docs/architecture.md, which is compared through its checks' names, and the sync Worker's \
-         migration tags (docs/not-yet.md)",
+        "branches other than origin/main, origin/phase-* and origin/spec-*, commits not fetched since the last \
+         fetch, a rule's text in docs/architecture.md, which is compared through its checks' names, and the sync \
+         Worker's migration tags (docs/not-yet.md)",
     ),
     reads_docs: true,
     run,

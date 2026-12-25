@@ -50,9 +50,9 @@ pub enum ControlsPage {
     /// whichever end is nearer where a coast from there would rest. A coasting box 60 by 40 at 20 130, named `coasting
     /// box` inside `coasting box animation`, moves across with a drag and coasts on when let go. A meter 200 by 12 at
     /// 20 190, named `meter`, fills from its left by its level, from a quarter to three quarters and back over 200 ms
-    /// at each press of "Level". A panel 200 wide at 20 220, named `panel`, holds the words "Panel" and, after a press of
-    /// "Grow", "Grown" below them; a box 60 by 20 below it, named `glider`, glides on the theme's spring to where the
-    /// panel's growing puts it.
+    /// at each press of "Level". A panel 200 wide at 20 220, named `panel`, holds the words "Panel" and, after a press
+    /// of "Grow", "Grown" below them; a box 60 by 20 below it, named `glider`, glides on the theme's spring to where
+    /// the panel's growing puts it.
     Animation,
     /// A store in a scope: a button 100 by 28 at 20 20, named `form button`, labelled "Close Form" while the form
     /// shows and "Open Form" while it does not, and below it the form, named `form`, which shows at the start. The form

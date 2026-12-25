@@ -53,14 +53,14 @@ impl<A> Copy for SliderEvents<A> {}
 /// A slider: a rounded bar as wide as it is given that holds its `label` at the leading side and the words of `value`
 /// at the trailing side, and is filled from the leading side to the value.
 ///
-/// It keeps no value: it shows `value`, and sends each change through `events`. A press of the mouse sets it to where it
-/// lies and a drag follows the pointer, also outside the bar. A finger's sideways drag moves it by as much as the finger
-/// moves, an up-and-down drag goes to the scroll view behind it, and a tap does nothing. A drag within a few pixels of
-/// the default stays there, and plays a haptic as it lands, on a host that plays them. A double-click or double tap
-/// puts it at its default. While it has the keyboard's focus, Left and Right move it a step, with Shift ten, and Home
-/// and End go to its ends, but for during a drag, when they do nothing; Escape during a drag puts back the value from
-/// before the drag, wherever the focus is. A press leaves the focus where it was. It is described as a slider labelled
-/// `label`, and its view is named `name`.
+/// It keeps no value: it shows `value`, and sends each change through `events`. A press of the mouse sets it to where
+/// it lies and a drag follows the pointer, also outside the bar. A finger's sideways drag moves it by as much as the
+/// finger moves, an up-and-down drag goes to the scroll view behind it, and a tap does nothing. A drag within a few
+/// pixels of the default stays there, and plays a haptic as it lands, on a host that plays them. A double-click or
+/// double tap puts it at its default. While it has the keyboard's focus, Left and Right move it a step, with Shift ten,
+/// and on past an amount whose words are the ones shown, and Home and End go to its ends, but for during a drag, when
+/// they do nothing; Escape during a drag puts back the value from before the drag, wherever the focus is. A press
+/// leaves the focus where it was. It is described as a slider labelled `label`, and its view is named `name`.
 ///
 /// # Panics
 ///
@@ -90,6 +90,7 @@ pub fn slider<A: 'static>(
         label,
         value,
         words,
+        words_of: events.words,
         amounts,
         changed: events.changed,
         theme: Reactive::new_for_kit("slider theme", Theme::LIGHT),
@@ -125,6 +126,7 @@ struct SliderLeaf<A> {
     label: &'static str,
     value: Derived<i64>,
     words: Derived<String>,
+    words_of: fn(i64) -> String,
     amounts: SliderAmounts,
     changed: fn(SliderChange) -> A,
     theme: Reactive<Theme>,
@@ -143,6 +145,19 @@ impl<A> SliderLeaf<A> {
         if value != self.value.get() {
             self.send(value, true, context);
         }
+    }
+
+    fn stepped_to_other_words(&self, value: i64, steps: i64) -> i64 {
+        let words = (self.words_of)(value);
+        let mut to = self.amounts.stepped(value, steps);
+        while (self.words_of)(to) == words {
+            let next = self.amounts.stepped(to, steps.signum());
+            if next == to {
+                break;
+            }
+            to = next;
+        }
+        to
     }
 
     fn follows_last_press(&self, press: PressAt, distance: f32) -> bool {
@@ -324,7 +339,7 @@ impl<A: 'static> Leaf<A> for SliderLeaf<A> {
             Key::Named(NamedKey::Home) if key.modifiers == Modifiers::NONE => self.amounts.least,
             Key::Named(NamedKey::End) if key.modifiers == Modifiers::NONE => self.amounts.most,
             _ => match key_steps(key) {
-                Some(steps) => self.amounts.stepped(value, steps),
+                Some(steps) => self.stepped_to_other_words(value, steps),
                 None => return EventOutcome::Ignored,
             },
         };

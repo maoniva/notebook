@@ -1,0 +1,38 @@
+# With a finger the appearance preview opens at its heading, and the font, the weight, the font size and the line height
+# each lay it out anew as they change, still at its heading.
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-12-24 09:00:00
+
+covered insets 59 0 34 0
+refresh
+press keys for appearance
+wait 1000 ms
+refresh
+expect drawn in 0 560 390 by 250 text ink 24.66 609.08 205.19 by 24.32 "Inter Regular" opsz 14 wght 650 size 26 baseline 628, text ink 24.43 648.23 322.68 by 16.31 "Inter Regular" size 17 baseline 661, text ink 24.86 674.63 332.07 by 15.9 "Inter Regular" size 17 baseline 687, text ink 25.49 708.23 334.63 by 16.31 "Inter Regular" size 17 baseline 721, text ink 24.17 734.05 189.4 by 13.15 "Inter Regular" size 17 baseline 747, text ink 36.56 773.41 5.31 by 5.31 "Inter Regular" size 17 baseline 781, text ink 53.49 768.63 142.98 by 12.58 "Inter Regular" size 17 baseline 781, text ink 36.56 807.41 5.31 by 2.59 "Inter Regular" size 17 baseline 815, text ink 52.81 802.63 90.2 by 7.37 "Inter Regular" size 17 baseline 815
+
+finger down at 195 323
+finger moves to 275 323
+refresh
+finger up at 275 323
+refresh
+expect drawn in 0 560 390 by 250 text ink 24.86 616.26 268.33 by 31.81 "Inter Regular" opsz 14 wght 650 size 34 baseline 641, text ink 24.56 667.47 328.44 by 21.11 "Inter Regular" size 22 baseline 684, text ink 24.75 701.47 336 by 20.39 "Inter Regular" size 22 baseline 718, text ink 25.7 735.99 174.28 by 20.58 "Inter Regular" size 22 baseline 752, text ink 25.93 779.47 334.15 by 21.11 "Inter Regular" size 22 baseline 796
+
+finger down at 195 371
+finger moves to 255 371
+refresh
+finger up at 255 371
+refresh
+expect drawn in 0 560 390 by 250 text ink 24.86 620.26 268.33 by 31.81 "Inter Regular" opsz 14 wght 650 size 34 baseline 645, text ink 24.56 676.47 328.44 by 21.11 "Inter Regular" size 22 baseline 693, text ink 24.75 715.47 336 by 20.39 "Inter Regular" size 22 baseline 732, text ink 25.7 754.99 174.28 by 20.58 "Inter Regular" size 22 baseline 771, text ink 25.93 805.47 334.15 by 4.53 "Inter Regular" size 22 baseline 822
+
+tap segment "Semilight"
+wait 1000 ms
+refresh
+expect drawn in 0 560 390 by 250 text ink 24.86 620.26 267.48 by 31.81 "Inter Regular" opsz 14 wght 600 size 34 baseline 645, text ink 24.56 676.47 325.63 by 21.11 "Inter Regular" opsz 14 wght 350 size 22 baseline 693, text ink 24.75 715.47 333.3 by 20.39 "Inter Regular" opsz 14 wght 350 size 22 baseline 732, text ink 25.7 754.99 172.75 by 20.58 "Inter Regular" opsz 14 wght 350 size 22 baseline 771, text ink 25.93 805.47 331.91 by 4.53 "Inter Regular" opsz 14 wght 350 size 22 baseline 822
+
+tap segment "EB Garamond"
+wait 1000 ms
+refresh
+expect drawn in 0 560 390 by 250 text ink 23.93 620.03 222.94 by 33.66 "EB Garamond Regular" wght 650 size 34 baseline 644, text ink 24 677.49 328.13 by 21.78 "EB Garamond Regular" size 22 baseline 693, text ink 24.77 716.49 337.17 by 21.78 "EB Garamond Regular" size 22 baseline 732, text ink 24.42 767.49 330.44 by 21.78 "EB Garamond Regular" size 22 baseline 783, text ink 24.53 806.47 213.49 by 3.53 "EB Garamond Regular" size 22 baseline 822

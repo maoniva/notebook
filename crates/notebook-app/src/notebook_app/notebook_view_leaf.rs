@@ -57,6 +57,10 @@ impl NotebookViewValues {
         }
     }
 
+    pub(super) const fn shell(self) -> LeafSharedState<NotebookShell> {
+        self.leaf_props.shell
+    }
+
     pub(super) fn stamp(self, shell: &NotebookShell) {
         self.at_root.set(!shell.sidebars_on_strip());
         self.leaf_props

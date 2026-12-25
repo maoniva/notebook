@@ -148,6 +148,18 @@ impl Settings {
         }
     }
 
+    /// One setting's value in effect, whether or not it is one of the Appearance panel's, in a notebook or where none
+    /// is open yet, by the lookup of [`Settings::in_effect_in`].
+    #[must_use]
+    pub fn value_in_effect(&self, notebook: Option<NotebookId>, setting: &Setting) -> SettingValue {
+        let notebook_value = notebook
+            .and_then(|notebook| self.holder_value(SettingsHolder::Notebook(notebook), setting));
+        let found = notebook_value
+            .filter(|_| setting.notebook_may_hold())
+            .or_else(|| self.holder_value(SettingsHolder::Library, setting));
+        read_into_range(setting, found, self.device_facts.body_text_size)
+    }
+
     /// Every setting's default on this device, which the library's values are once none is stored.
     #[must_use]
     pub fn defaults(&self) -> SettingsInEffect {
@@ -215,15 +227,6 @@ impl Settings {
         self.synced.remove(&holder);
         self.device.remove(&holder);
         self.unsettled.retain(|(held, _), _| *held != holder);
-    }
-
-    fn value_in_effect(&self, notebook: Option<NotebookId>, setting: &Setting) -> SettingValue {
-        let notebook_value = notebook
-            .and_then(|notebook| self.holder_value(SettingsHolder::Notebook(notebook), setting));
-        let found = notebook_value
-            .filter(|_| setting.notebook_may_hold())
-            .or_else(|| self.holder_value(SettingsHolder::Library, setting));
-        read_into_range(setting, found, self.device_facts.body_text_size)
     }
 
     fn holder_value(&self, holder: SettingsHolder, setting: &Setting) -> Option<&SettingValue> {

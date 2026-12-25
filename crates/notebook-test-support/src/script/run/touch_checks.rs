@@ -55,6 +55,7 @@ const fn hit_kind_words(kind: HitKind) -> &'static str {
         HitKind::Text => "text",
         HitKind::Control => "a control",
         HitKind::Toolbar => "the toolbar",
+        HitKind::KeepsPans => "a surface that keeps pans",
         HitKind::Background => "background",
     }
 }

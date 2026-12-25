@@ -4,8 +4,8 @@ use crate::describing::ControlId;
 use crate::keyboard_focus::KeyboardFocus;
 use crate::view_tree::node::Node;
 
-/// How many overlays the last layout mounted, and whether one of views may have the focus as it opens, so that a walk of
-/// the views looks for one only when there is one.
+/// How many overlays the last layout mounted, and whether one of views may have the focus as it opens, so that a walk
+/// of the views looks for one only when there is one.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct OverlaysMounted {
     of_one_leaf: usize,

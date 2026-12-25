@@ -99,8 +99,8 @@ pub struct NoteOrderMenuOffers {
 /// The band at the top of the notes sidebar: the places its views draw its buttons at, and the note order menu.
 ///
 /// It holds the New Note button, the note order button before it and, on a phone's strip, the Appearance button before
-/// that. The buttons are level with the button that opens the sidebar, and slide with the sidebar. The note order button
-/// opens a menu of the three note orders, with a check mark on the current one.
+/// that. The buttons are level with the button that opens the sidebar, and slide with the sidebar. The note order
+/// button opens a menu of the three note orders, with a check mark on the current one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NotesSidebarHeader {
     new_note: Option<ShownHeaderButton>,
@@ -154,8 +154,8 @@ impl NotesSidebarHeader {
 
     /// Puts its buttons where a phone's strip shows them, as the Swift app's iPhone sidebar did: the note order button,
     /// 44 square, at the trailing end of the notebook's title, the Appearance button as large before it, and New
-    /// Note as a circle 46 across at the trailing end of the foot, beside the search field, where `room` places them while
-    /// the note list has scrolled `scrolled`.
+    /// Note as a circle 46 across at the trailing end of the foot, beside the search field, where `room` places them
+    /// while the note list has scrolled `scrolled`.
     pub fn place_on_strip(&mut self, room: NotesSidebarOnStrip, shown: Rect, scrolled: f64) {
         let title_scale = crate::title_scale(scrolled);
         let note_order = room.note_order(title_scale);

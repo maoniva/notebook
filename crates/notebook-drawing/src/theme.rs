@@ -101,6 +101,12 @@ pub const DEFAULT_TEXT_WIDTH: u16 = 544;
 /// The least room between the text and each side of the app area, in pixels.
 pub const SIDE_MARGIN: u16 = 24;
 
+/// The share of the height nothing covers that the appearance preview takes.
+pub const APPEARANCE_PREVIEW_SHARE_OF_HEIGHT: f32 = 1.0 / 3.0;
+
+/// The room the appearance preview keeps above a heading or a note date it shows, in whole pixels.
+pub const APPEARANCE_PREVIEW_ROOM_ABOVE: u16 = SIDE_MARGIN;
+
 /// The widths a sidebar beside the notebook view opens at first and may be dragged between, in pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct SidebarWidths {
@@ -165,7 +171,8 @@ pub const NEW_NOTE_PULL: NewNotePull = NewNotePull {
     on_when_armed: true,
 };
 
-/// How one kind of block, or the note date, is set: its type, and the space above and below its text, which are part of its height.
+/// How one kind of block, or the note date, is set: its type, and the space above and below its text, which are part of
+/// its height.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct KindTypography {
     /// The type of its text.
@@ -176,8 +183,8 @@ pub struct KindTypography {
     pub space_below: u16,
 }
 
-/// The sizes a notebook view's blocks are laid out and drawn at, for one set of type settings: the design values that decide
-/// where lines break and how tall blocks are.
+/// The sizes a notebook view's blocks are laid out and drawn at, for one set of type settings: the design values that
+/// decide where lines break and how tall blocks are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Typography {
     /// Body blocks, list items and section breaks.
