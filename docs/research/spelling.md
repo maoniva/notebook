@@ -1,0 +1,171 @@
+# Spelling on the iPhone and the Mac
+
+Tried on 25 December 2026 for #711: in the iOS 26.5 simulator on an iPhone 17 Pro, with Notebook on a stand-in
+library, and on macOS 26.6.2 with a small program and not with Notebook. The design it led to is
+`docs/design/spelling.md`. The programs, the scripts and the patch are in `docs/research/spelling/`; the pictures are
+on the Linux machine in `/var/tmp/notebook-rust/spelling/results/`.
+
+**Verdict.**
+
+- **iOS draws no red underline in Notebook's text view**, with any of five pairs of its
+  spelling and correcting traits, so the app has to draw it.
+- **iOS does offer suggestions there already.** A tap on a misspelled word selects it and shows iOS's own menu of
+  suggestions, and a choice arrives as `replaceRange:withText:`.
+- **No app can read iOS's Check Spelling switch** through UIKit, and Notebook's view behaves the same with it off.
+- **The Mac's checker** takes a plain string, answers on another thread in 2 ms for 100 words, and needs no text view.
+- **The Mac has no setting for checking while typing that covers every app.** Its typing switches are reported, but
+  the checker does not follow most of them by itself, and it makes neither capitals nor full stops.
+
+## The iPhone
+
+`underlines.sh` played the same taps and keys into Notebook and into a `UITextView` with the same text (`note.txt`:
+"recieve" in its fifth line, "anothr" in its sixth), for five pairs of `spellCheckingType` and `autocorrectionType`.
+Notebook's traits today are yes and yes; `text-view-traits.patch`, over `6a4b4905`, let the run change them and wrote
+down UIKit's calls. One run of each pair.
+
+### Whether iOS underlines a misspelled word
+
+| Traits: spelling, correcting | `UITextView` | Notebook's text view |
+|---|---|---|
+| yes, no | Red dots under "recieve" and "xqzvk" once a space ends each. The words that were there from the start get none until the caret has been in them. | No red underline |
+| yes, yes | "recieve" becomes "receive" and "xqzvk" "Zack", each with a thin blue line | The same corrected words and blue lines. No red underline |
+| no, yes | As yes, yes | As yes, yes |
+| default, default | As yes, yes | As yes, yes |
+| no, no | Nothing | Nothing |
+
+- The blue line is iOS's mark of a word it has just corrected. iOS draws it in Notebook's view too, and it is gone
+  from the pictures taken after taps elsewhere. Red dots never came in Notebook's view: not for the words there at the
+  start, not for one typed, and not for one the caret had visited.
+- `UITextView`'s dots are 8 device pixels across with 4 between them at 3 pixels a point, so 2.67 points and 1.33, in
+  the colour 255, 56, 60 in the light appearance.
+
+### What a tap on a misspelled word does
+
+- **In Notebook's view** one tap on "recieve", with the caret elsewhere (`taps.sh`), selects the word with a highlight
+  and no handles and shows a menu of iOS's with "receive" and "relieve" above it. A second tap puts the menu away and
+  leaves the word selected with handles. The same two taps on a correct word place the caret and show the toolbar.
+- On a word just typed or just corrected, the first tap placed the caret and the second showed the menu. `UITextView`
+  showed it at the first.
+- On a word iOS corrected, the menu also offers the word as it was typed, with an arrow.
+- The menu comes with spelling yes or correcting yes, and not with both off. No way to refuse it alone was
+  found: `editMenuForTextRange:suggestedActions:` was not called for it, and `canPerformAction:withSender:` was asked
+  only about `copy:`, `paste:` and `select:` in the whole run. Refusing those three was not tried, and calls to the
+  edit menu interaction's delegate were not logged.
+- After the menu is put away the toolbar shows for the selected word. In three runs the next tap of the script fell on
+  its Cut, which is why "receive" is missing from the later pictures of those runs.
+
+### How a corrected word arrives
+
+| What | Calls to the text view |
+|---|---|
+| A word the keyboard corrects, "recieve" and a space | `replaceRange:withText:` over the word with "receive", then `insertText:` with the space |
+| A choice in iOS's menu | `replaceRange:withText:` over the word, and nothing else |
+
+One Undo after a choice brought "recieve" back, selected.
+
+### The Check Spelling switch
+
+`switch.sh` turned off Settings, General, Keyboard, Check Spelling in the simulator, typed "recieve " and tapped the
+"recieve" of the fifth line, with spelling yes and correcting no.
+
+- `UITextView` drew no red dots and offered no suggestions, although its trait said yes.
+- Notebook's view offered iOS's menu as before.
+- The switch is kept as `KeyboardCheckSpelling` among the keyboard's own preferences. UIKit's headers name no way to
+  read it: they hold the trait and `UITextChecker`, nothing of the switch.
+
+### `UITextChecker`
+
+`ios-checker.m`, run in the simulator, asked it off the main thread.
+
+- It answers one misspelled word at a time, in UTF-16 code units: "recieve" after an emoji is at 3.
+- It has to be told a language and does not find one out: "Ich habe das Buch gelesen" as `en_US` has three misspelled
+  words. It names its languages as `en_US` where the person's preferred languages say `en-US`.
+- It marks parts of an address: "exampel.com" and "recieve" of `https://exampel.com/recieve`, and all of
+  `joe@exampel.com`. The Mac's checker marks neither.
+- A block of 10 words took 0.03 ms, of 100 words 0.21 ms and of 1,000 words 2.11 ms (medians of 20 blocks, the slowest
+  2.59 ms), on the Mac's processor. An iPhone was not timed.
+- A word ignored in one `UITextChecker` is still misspelled in another.
+
+## The Mac
+
+`checker.sh` builds and runs `checker.m`: with the person's own switches, with every switch on and with every switch
+off. A switch was changed by naming it on the program's command line, which reaches that process alone.
+
+### What it answers for a string
+
+- A misspelled word is a range in UTF-16 code units. "teh", "recieve", "iPhnoe", "isn’tt" and the whole of
+  "well-knwon" are misspelled; addresses, words in capitals, words with digits and a word written twice are not.
+- **It finds out the language from the text**: a German sentence has no misspelled word, and a French one its own
+  slip. With too little text to tell, it is lenient: "teh" alone was misspelled in the first run, and passed in every
+  run after the system's language service had started. Within "I recieve teh letter" it was always misspelled. So a
+  checker is asked about a whole block, never a word.
+- `ignoreWord:` holds for one document tag and for the word as it is written: "Recieve" stays misspelled after
+  "recieve" is ignored, and "recieve" does under another tag.
+- `guessesForWordRange:` gives the best first: "receive, relieve", 15 for "teh", none for "xqzvkjw".
+  `correctionForWordRange:` gives one word or none: "receive", "the", "another", "word".
+
+### How long it takes
+
+| Block | `checkString:`, median and slowest | `requestCheckingOfString:`: the call | its answer |
+|---|---|---|---|
+| 10 words | 0.47 and 0.91 ms | 0.003 ms | 0.56 and 0.75 ms |
+| 100 words | 1.71 and 2.01 ms | 0.005 ms | 1.76 and 2.20 ms |
+| 1,000 words | 11.94 and 12.21 ms | 0.004 ms | 11.79 and 12.16 ms |
+
+- 40 different blocks each, in one process of the last run. In an earlier run one `checkString:` took 39 ms.
+- `requestCheckingOfString:` answers on a thread that is not the main one.
+- **Suggestions are slow**: over 8 words, `guessesForWordRange:` took 14.7 ms on average and 32.5 at most, and in the
+  run before 19.8 and 44.9. `correctionForWordRange:` took 3.5 ms on average and 13.5 at most.
+- 1,000 corrected words asked on a queue off the main thread, while the main thread checked blocks, all gave the answers
+  the main thread had given.
+
+### Which platform replacements it returns
+
+| Platform replacement | What gives it | Whether the checker follows the switch |
+|---|---|---|
+| Smart quotes, `"` and `'` | `checkString:` with the type for quotes, each quote by the text before it | No: they come with the switch off |
+| Dashes, `--` and `---` to `—`, and `...` to `…` | The type for dashes | No |
+| The person's text replacements | The type for replacements. The one the owner has was found; it was counted and not printed | The switch stayed on in every run, so not seen |
+| A corrected word | `correctionForWordRange:` | No |
+| "dont" to "don’t" | `NSTextCheckingTypeCorrection`, which gave nothing for "teh" and "recieve" | No |
+| "i" to "I", and "dont" to "Don’t" at a sentence's start | `NSTextCheckingTypeCorrection` | Yes, the one for capitals |
+| A capital for any other word at a sentence's start | Nothing: "hello. world " came back unchanged with every type | |
+| A full stop for two spaces | Nothing | |
+
+`NSTextView`, sent the same letters by `insertText:` in a window never shown, made quotes and dashes smart, and "dont"
+"Don’t", by the switches. It corrected no misspelled word, capitalised no "world" and made no full stop.
+
+### Which settings it reports
+
+- `NSSpellChecker` reports six switches of System Settings: text replacements, corrected words, quotes, dashes,
+  capitals and the full stop. Each but text replacement followed the switch named on the command line; that one stayed
+  on.
+- **There is none for checking while typing.** The class has no such property. A new `NSTextView` starts with it off,
+  and still does with `NSAllowContinuousSpellChecking` or `CheckSpellingWhileTyping` named on the command line, on or
+  off; neither is set for every app on the owner's Mac.
+
+### What a run leaves behind
+
+- The program learned no word and sets nothing for the person. What was compared before and after each run is every
+  setting for every app and the sizes and times of the files in `~/Library/Spelling`. They were the same in every run
+  but the first, whose difference was not printed, so for that run it is inferred. The program's own settings, where
+  AppKit could keep that a text view checks while typing, were looked at once, after a run that set it: there were none.
+- macOS itself keeps, among the settings for every app, which languages the checker last asked for and when
+  (`NSLinguisticDataAssetsRequested`). The first run fell at the time written there, which is its likely difference.
+- A process that asked for suggestions and corrected words left an empty language model named by its process number in
+  `~/Library/LanguageModeling`, some seconds after it ended. `checker.sh` removes the ones its own runs left.
+
+## Not seen
+
+The other four pairs of the spelling and correcting traits; the text view's trait for capitals, which stayed as Notebook
+has it, and those for smart quotes, smart dashes and inline predictions, which Notebook does not set; iOS's menu with
+actions refused; an iPhone; an iPad's hardware keyboard; dark mode's red; languages other than English in Notebook; a
+checker's answers while an input method composes; a switch changed while the program runs.
+
+## Steps to repeat
+
+1. The Mac's checker: copy `docs/research/spelling/checker.m` and `checker.sh` to a folder there and run
+   `bash checker.sh <that folder>`.
+2. The iPhone: apply `text-view-traits.patch`, build `notebook-ios-scenarios` and bundle it as
+   `docs/research/ios-text-input.md` says, and make the library with `generate-library --text
+   docs/research/spelling/note.txt`. Then run `underlines.sh`, `taps.sh` and `switch.sh`, each as its first lines say.
