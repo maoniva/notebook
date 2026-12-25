@@ -198,8 +198,8 @@ impl<A> View<A> {
     }
 
     #[must_use]
-    pub(crate) const fn drawn_rect_kept_in(mut self, kept_in: Reactive<Rect>) -> Self {
-        self.drawn_rect_kept_in = Some(kept_in);
+    pub(crate) const fn drawn_rect_kept_in(mut self, drawn_rect: Reactive<Rect>) -> Self {
+        self.drawn_rect_kept_in = Some(drawn_rect);
         self
     }
 

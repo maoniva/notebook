@@ -14,6 +14,8 @@ finger cancelled at 548 376
 refresh
 move scroller "form page" to 60.4 settled
 refresh
+refresh
+expect no frame
 expect no menu "Colour"
 expect menu button "Colour" at 516 318, 64 by 36
 

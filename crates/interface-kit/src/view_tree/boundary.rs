@@ -316,6 +316,7 @@ fn press_across<B: 'static, A: 'static>(
     ViewPressParts {
         action: map.sent(press.action),
         sends_when: press.sends_when,
+        finger_release: press.finger_release.map(|sent| map.sent(sent)),
     }
 }
 

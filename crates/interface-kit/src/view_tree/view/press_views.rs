@@ -23,20 +23,6 @@ pub enum PressSends {
     OnDown,
     /// When the press is let go over the view: a press let go elsewhere, or cancelled, sends nothing.
     OnRelease,
-    /// When a mouse's press goes down, and when a finger's is let go over the view, so that a pan of a scroll view
-    /// around it that starts on the view sends nothing.
-    ByPointerKind,
-}
-
-impl PressSends {
-    /// Whether a press of a pointer of `kind` sends when it is let go, rather than as it goes down.
-    pub const fn on_release_of(self, kind: PointerKind) -> bool {
-        match self {
-            Self::OnDown => false,
-            Self::OnRelease => true,
-            Self::ByPointerKind => matches!(kind, PointerKind::Finger),
-        }
-    }
 }
 
 /// What a view's press sends, and when.
@@ -46,6 +32,27 @@ pub struct ViewPressParts<A> {
     pub action: Sent<A>,
     /// When it sends it.
     pub sends_when: PressSends,
+    /// What a finger's press sends in place of `action`, when it is let go over the view, if it differs from a mouse's
+    /// or a pen's.
+    pub finger_release: Option<Sent<A>>,
+}
+
+impl<A> ViewPressParts<A> {
+    pub const fn new(sends_when: PressSends, action: Sent<A>) -> Self {
+        Self {
+            action,
+            sends_when,
+            finger_release: None,
+        }
+    }
+
+    /// What a press of a pointer of `kind` sends, and when.
+    pub const fn sent_by(&self, kind: PointerKind) -> (&Sent<A>, PressSends) {
+        match (&self.finger_release, kind) {
+            (Some(finger_release), PointerKind::Finger) => (finger_release, PressSends::OnRelease),
+            _ => (&self.action, self.sends_when),
+        }
+    }
 }
 
 /// Which view inside a view a finger's press on it goes to.
@@ -88,30 +95,36 @@ impl PressTaking {
 impl<A> View<A> {
     /// The view sending `action` when pressed, unless a view over it takes the press first.
     #[must_use]
-    pub fn on_press(self, action: A) -> Self {
-        self.on_press_sent(Sent::Action(action))
+    pub fn on_press(mut self, action: A) -> Self {
+        self.press = Some(ViewPressParts::new(
+            PressSends::OnDown,
+            Sent::Action(action),
+        ));
+        self
     }
 
     #[must_use]
-    pub(crate) fn on_press_sent(self, sent: Sent<A>) -> Self {
-        self.sending_when(PressSends::OnDown, sent)
-    }
-
-    #[must_use]
-    pub(crate) fn on_press_or_a_fingers_release_sent(self, sent: Sent<A>) -> Self {
-        self.sending_when(PressSends::ByPointerKind, sent)
-    }
-
-    fn sending_when(mut self, sends_when: PressSends, action: Sent<A>) -> Self {
-        self.press = Some(ViewPressParts { action, sends_when });
+    pub(crate) fn on_press_or_finger_release_sent(
+        mut self,
+        pressed: Sent<A>,
+        finger_released: Sent<A>,
+    ) -> Self {
+        self.press = Some(ViewPressParts {
+            finger_release: Some(finger_released),
+            ..ViewPressParts::new(PressSends::OnDown, pressed)
+        });
         self
     }
 
     /// The view sending `action` when a press on it is let go over it, unless a view over it takes the press first. It
     /// is held while the press stays over it; a press let go elsewhere, or cancelled, sends nothing.
     #[must_use]
-    pub fn on_release(self, action: A) -> Self {
-        self.sending_when(PressSends::OnRelease, Sent::Action(action))
+    pub fn on_release(mut self, action: A) -> Self {
+        self.press = Some(ViewPressParts::new(
+            PressSends::OnRelease,
+            Sent::Action(action),
+        ));
+        self
     }
 
     /// The view asking the host to play `haptic` when its press sends its action, by the pointer or by Return or

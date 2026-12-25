@@ -8,7 +8,9 @@ use crate::bar_views::bar_button;
 use crate::describing::{ControlId, ControlState, ControlStates};
 use crate::form::host_theme_at_form_row_sizes;
 use crate::keyboard_focus::opens_menu;
-use crate::menu::{MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuShown, menu};
+use crate::menu::{
+    MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuOpenedBy, MenuShown, menu,
+};
 use crate::view_tree::{Property, Sent, SentMap, View, column, with_kit_fonts};
 
 /// One value of a [`menu_row`].
@@ -72,10 +74,10 @@ pub fn menu_row<K: MenuItemKey + 'static, A: Clone + 'static>(
         .describe_states_from(menu_opened_by, |menu_opened_by| {
             ControlStates::NONE.with_if(ControlState::Expanded, menu_opened_by.is_some())
         })
-        .on_press_or_a_fingers_release_sent(set_menu_opened_by(
-            menu_opened_by,
-            Some(MenuOpenedBy::Press),
-        ))
+        .on_press_or_finger_release_sent(
+            set_menu_opened_by(menu_opened_by, Some(MenuOpenedBy::Press)),
+            set_menu_opened_by(menu_opened_by, Some(MenuOpenedBy::Release)),
+        )
         .on_keys_sent(
             opens_menu,
             set_menu_opened_by(menu_opened_by, Some(MenuOpenedBy::Key)),
@@ -99,12 +101,6 @@ pub fn menu_row<K: MenuItemKey + 'static, A: Clone + 'static>(
             menu_row_menu_view,
         ),
     ))
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum MenuOpenedBy {
-    Press,
-    Key,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -169,7 +165,7 @@ fn menu_row_menu_view<K: MenuItemKey + 'static, A: 'static>(
                 }),
             },
             from: MenuFrom::Control(button_drawn_rect.get()),
-            by_key: menu_opened_by.get() == Some(MenuOpenedBy::Key),
+            opened_by: menu_opened_by.get().unwrap_or(MenuOpenedBy::Press),
         }
     });
     menu(

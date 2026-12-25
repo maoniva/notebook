@@ -406,6 +406,10 @@ impl<A: Clone + 'static> Node<A> {
                 .all(Self::is_still)
     }
 
+    const fn drawn_rect(&self) -> Rect {
+        Rect::new(self.drawn_place, self.rect.size)
+    }
+
     /// Whether a value this view or one under it lays out, draws or shows from has changed after the stamp `stamp`.
     pub fn reads_changed_after(&self, stamp: u64) -> bool {
         if self.branch_reads_unchanged_after(stamp) {

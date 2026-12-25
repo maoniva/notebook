@@ -1309,7 +1309,7 @@ by the ticket that builds it.
   root's list, over everything, and carries the toolbar's opacity, scaling and colours, since a slot sits in no group
   that fades or scales.
 - **The menu** (#339): `menu(shown, MenuEvents { chosen, closed })` shows a menu from a property of a
-  `MenuShown`: its content, where it opens from and whether a key opened it. It is meant as an overlay: it opens once,
+  `MenuShown`: its content, where it opens from and what opened it. It is meant as an overlay: it opens once,
   when it is mounted, at the time of the event that mounted it, inside the app area, takes every pointer while it is
   open, since a press outside it closes it, and its keys, and takes no focus. It sends `chosen(key)` with an item
   chosen and `closed()` when it closes, after which its opener's value turns false and it fades. `on_secondary_press`
@@ -1389,10 +1389,11 @@ pub enum MenuItem<K> {
 }
 
 pub struct MenuContent<K> { pub id: ControlId, pub label: String, pub items: Vec<MenuItem<K>> }
-pub struct MenuShown<K> { pub content: MenuContent<K>, pub from: MenuFrom, pub by_key: bool }
+pub struct MenuShown<K> { pub content: MenuContent<K>, pub from: MenuFrom, pub opened_by: MenuOpenedBy }
 pub struct MenuEvents<K, A> { pub chosen: fn(K) -> A, pub closed: fn() -> A }
 
 pub enum MenuFrom { Control(Rect), Point(Point) }
+pub enum MenuOpenedBy { Key, Press, Release }    // only a press still down may be let go on an item to choose it
 ```
 
 Items are made with `MenuItem::item(key, label)` and `checked`, `enabled`, `destructive` and `with_second_line`. A
@@ -1742,28 +1743,31 @@ key of the item chosen into the row's action.
   its check mark on the value chosen. It opens from where the button is drawn, below it or above it where there is no
   room below, also in the body of a scroll view that has scrolled (#831). A mouse's press on the button opens it as
   the press goes down, as the menu page's menu buttons do, where other buttons send on release. A finger's opens it
-  when it is let go over the button, so a pan of a scrolling body that starts on the row scrolls it and opens nothing
-  (`PressSends::ByPointerKind`). The keys of `opens_menu`, Down, Up, Return and Space, open it while the button has
+  when it is let go over the button (`ViewPressParts::finger_release`), so a pan of a scrolling body that starts on
+  the row scrolls it and opens nothing. `MenuShown::opened_by` tells the menu which: only a press still down may be
+  let go on an item to choose it. The keys of `opens_menu`, Down, Up, Return and Space, open it while the button has
   the focus, before Return and Space would press it. A key opens it with its first item highlighted, as any menu a key
   opens does, not the chosen one; a row that should open on its chosen value would need the menu to start its
   highlight on a given item. Choosing an item sends `choose` with its key, and the menu takes no focus, which stays on
   the row. A press on the button while its menu is open, a press outside it and Tab close it and choose nothing.
 - **Its own state.** Whether the menu is open, and by what, is a value of the kit's in the row's scope, which the
   button's press and keys and the menu's closing set as an action to a store does (`Sent::ToStore`), so the row's user
-  keeps only the value chosen. The builders `on_press_or_a_fingers_release_sent` and `on_keys_sent`, which `on_keys`
+  keeps only the value chosen. The builders `on_press_or_finger_release_sent` and `on_keys_sent`, which `on_keys`
   calls with an action, take a `Sent`, so a view of the kit can set its own state. Where the button is drawn comes
   from the layout, which places the views again after every scroll: a view of the kit can ask it to write its drawn
   rectangle in the app area, at whole device pixels, into a value (`View::drawn_rect_kept_in`), which the menu reads
-  as it opens. No drawing reads that value, so writing it after a scroll draws nothing again and asks for no frame.
+  as it opens. Only the menu reads that value, as it opens, so while the menu is closed a scroll draws nothing again
+  for it and asks for no frame.
 - **Described** as a `MenuButton` labelled by the row's label and named by the row's name, with the chosen value's words
   as its value, and `Expanded` while its menu is open; it is one Tab stop.
 
 The page `form` holds a row "Colour" in the group "Choice", a menu row of six colours, with words below the form that
 read back the colour chosen. The scripts `form-menu-row-chosen-by-a-press` and `form-menu-row-chosen-by-keys` check
 it, `form-menu-row-in-a-scrolled-body-opens-its-menu-at-the-row`, `form-menu-row-panned-and-tapped-with-a-finger`,
-`form-menu-row-on-a-host-that-owns-its-scrollers` and `form-menu-row-in-a-body-the-macs-scroller-moved` check it in
-the page scrolled, where the app area is lower than the form, `form-choice-is-one-tab-stop` that it is one Tab stop
-after the choice, and `form-rows-at-a-finger-s-sizes` its finger's size.
+`form-menu-row-tapped-after-a-flick`, `form-menu-row-on-a-host-that-owns-its-scrollers` and
+`form-menu-row-in-a-body-the-macs-scroller-moved` check it in the page scrolled, where the app area is lower than the
+form, `form-choice-is-one-tab-stop` that it is one Tab stop after the choice, and `form-rows-at-a-finger-s-sizes` its
+finger's size.
 
 ### The slider
 

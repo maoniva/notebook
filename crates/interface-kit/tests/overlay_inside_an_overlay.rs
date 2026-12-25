@@ -1,8 +1,8 @@
 use geometry::Point;
 use host_contract::{App, EventOutcome, HitKind, Key, NamedKey, PointerPhase};
 use interface_kit::{
-    ControlId, DescribesControls, KitApp, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuShown,
-    OverlayOfViews, Placing, Style, View, column, menu,
+    ControlId, DescribesControls, KitApp, MenuContent, MenuEvents, MenuFrom, MenuItem,
+    MenuOpenedBy, MenuShown, OverlayOfViews, Placing, Style, View, column, menu,
 };
 use reactive_values::Reactive;
 
@@ -31,7 +31,7 @@ fn one_item_menu(_: NoProps) -> View<Logged> {
                     items: vec![MenuItem::item("keep", "Keep")],
                 },
                 from: MenuFrom::Point(Point::new(200.0, 100.0)),
-                by_key: false,
+                opened_by: MenuOpenedBy::Press,
             },
         ),
         MenuEvents {

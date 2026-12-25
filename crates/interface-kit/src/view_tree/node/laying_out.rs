@@ -252,7 +252,7 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     fn write_drawn_rect(&self) {
-        let drawn_rect = Rect::new(self.drawn_place, self.rect.size);
+        let drawn_rect = self.drawn_rect();
         if let Some(drawn_rect_kept_in) = self.drawn_rect_kept_in
             && drawn_rect_kept_in.get_untracked_for_kit() != drawn_rect
         {

@@ -5,15 +5,15 @@ use reactive_values::Reactive;
 use crate::nearest_control::nearest_control;
 use crate::view_tree::node::Node;
 use crate::view_tree::sent::Sent;
-use crate::view_tree::view::FingerPresses;
+use crate::view_tree::view::{FingerPresses, PressSends};
 
 /// What a press of the pointer on a view does: the action it sends, the haptic it plays with it, and the view's held
-/// value, which the press sets until the pointer lets go, whether it sends its action only then, and where the view is.
+/// value, which the press sets until the pointer lets go, when it sends its action, and where the view is.
 pub struct ViewPress<'tree, A> {
     pub action: &'tree Sent<A>,
     pub haptic: Option<Haptic>,
     pub held: Reactive<bool>,
-    pub sends_on_release: bool,
+    pub sends: PressSends,
     pub path: u64,
     /// Whether the view takes its press now.
     pub enabled: bool,
@@ -79,17 +79,17 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     fn own_press(&self, kind: PointerKind) -> Option<ViewPress<'_, A>> {
-        self.press
-            .as_ref()
-            .zip(self.held)
-            .map(|(press, held)| ViewPress {
-                action: &press.action,
+        self.press.as_ref().zip(self.held).map(|(press, held)| {
+            let (action, sends) = press.sent_by(kind);
+            ViewPress {
+                action,
                 haptic: self.press_taking.haptic,
                 held,
-                sends_on_release: press.sends_when.on_release_of(kind),
+                sends,
                 path: self.path,
                 enabled: self.is_enabled(),
-            })
+            }
+        })
     }
 
     fn gives_a_finger_s_presses_to_the_nearest_view(&self, kind: PointerKind) -> bool {

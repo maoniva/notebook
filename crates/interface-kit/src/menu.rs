@@ -138,6 +138,25 @@ pub enum MenuFrom {
     Point(Point),
 }
 
+/// What opened a menu, which says how it starts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuOpenedBy {
+    /// A key: it starts with its first item highlighted.
+    Key,
+    /// A press as it went down, which may be dragged onto an item and released there to choose it.
+    Press,
+    /// A press let go: only a press on the menu itself chooses an item.
+    Release,
+}
+
+impl MenuOpenedBy {
+    /// A key, or else a press as it went down.
+    #[must_use]
+    pub const fn key_or_press(by_key: bool) -> Self {
+        if by_key { Self::Key } else { Self::Press }
+    }
+}
+
 /// How a menu opens.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MenuOpening {
@@ -145,9 +164,8 @@ pub struct MenuOpening {
     pub from: MenuFrom,
     /// The room it stays inside: the app area less what covers it, such as an on-screen keyboard.
     pub within: Rect,
-    /// Whether a key opened it, so that it starts with its first item highlighted. A menu a press opened starts with
-    /// none, and the press may be dragged onto an item and released there to choose it.
-    pub by_key: bool,
+    /// What opened it.
+    pub opened_by: MenuOpenedBy,
     /// When it opened.
     pub time: HostTime,
 }
@@ -263,7 +281,7 @@ impl<K: MenuItemKey> Menu<K> {
         let mut panel = placing::lay_out_panel(items, theme, fonts, room);
         placing::place_panel(&mut panel, opening.from, room, theme);
         let grows_from = placing::nearest_edge_point(panel.rect, opening.from);
-        if opening.by_key {
+        if opening.opened_by == MenuOpenedBy::Key {
             panel.highlighted = keys::first_stop(&panel);
         }
         let mut appearance = BarAppearance::default();
@@ -276,7 +294,7 @@ impl<K: MenuItemKey> Menu<K> {
             panels: vec![panel],
             submenus,
             held: None,
-            opening_press: !opening.by_key,
+            opening_press: opening.opened_by == MenuOpenedBy::Press,
             resting: None,
             typed: None,
             appearance,
