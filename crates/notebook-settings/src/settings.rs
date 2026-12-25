@@ -166,14 +166,14 @@ impl Settings {
     #[must_use]
     pub fn spelling_in_effect(&self) -> SpellingInEffect {
         SpellingInEffect {
-            check_spelling: self.switch_is_on(&CHECK_SPELLING),
-            correct_spelling: self.switch_is_on(&CORRECT_SPELLING),
+            check_spelling: self.setting_is_on(&CHECK_SPELLING),
+            correct_spelling: self.setting_is_on(&CORRECT_SPELLING),
         }
     }
 
     /// Whether a setting whose value is 1 for on and 0 for off is on, by the library's value, else its default.
     #[must_use]
-    pub fn switch_is_on(&self, setting: &Setting) -> bool {
+    pub fn setting_is_on(&self, setting: &Setting) -> bool {
         self.value_in_effect(None, setting) == SettingValue::Number(1)
     }
 
@@ -183,7 +183,8 @@ impl Settings {
         self.device_facts.replaces_misspelled_words = replaces;
     }
 
-    /// The default on this device of every setting of the Appearance panel, which the library's values are once none is stored.
+    /// The default on this device of every setting of the Appearance panel, which the library's values are once none is
+    /// stored.
     #[must_use]
     pub fn defaults(&self) -> SettingsInEffect {
         Self::from_stored(StoredSettings::default(), self.device_facts).in_effect_in(None)

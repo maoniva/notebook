@@ -108,9 +108,9 @@ impl NotebookShell {
         })
     }
 
-    /// The key to take in place of `event`, when it chose an item of the menu bar's Edit menu while a dialog is open
-    /// or, as `field_has_focus` says when asked, a text field has the keyboard's focus, so that the item does there
-    /// what its key does.
+    /// The key to take in place of `event`, when it chose an item of the menu bar's Edit menu outside its Spelling
+    /// submenu while a dialog is open or, as `field_has_focus` says when asked, a text field has the keyboard's focus,
+    /// so that the item does there what its key does.
     #[must_use]
     pub fn key_in_place_of_menu_bar_choice(
         &self,

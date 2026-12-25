@@ -267,8 +267,8 @@ it stored rows and changes and read values and writes as literals, and it is the
   library to name a setting.
 - **`SpellingInEffect`** holds the two switches of spelling apart from `SettingsInEffect`, since the settings pane
   compares the library's `SettingsInEffect` with the defaults to say whether there is anything to reset.
-- **`SettingsInEffect`** is a struct of typed fields, one for each setting of the Appearance panel, which
-  `notebook-app` turns into what `notebook-drawing`, `notebook-view` and the kit are made with. `notebook-drawing`, `notebook-view` and
+- **`SettingsInEffect`** is a struct of typed fields, one for each setting of the Appearance panel, which `notebook-app`
+  turns into what `notebook-drawing`, `notebook-view` and the kit are made with. `notebook-drawing`, `notebook-view` and
   `interface-kit` do not depend on `notebook-settings`.
 
 ## Looking a value up

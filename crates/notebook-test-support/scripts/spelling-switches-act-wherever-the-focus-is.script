@@ -13,6 +13,8 @@ refresh
 press key command "f"
 refresh
 expect text field "Search" is focused
+refresh
+expect misspelled words underlined "Teh" at 328,366.33 width 26.67
 choose menu bar item "Check Spelling While Typing"
 expect handled
 refresh
@@ -33,13 +35,17 @@ refresh
 expect menu bar items checked "Check Spelling While Typing"
 expect text field "Name" is focused
 expect text field "Name" reads "Journal"
+refresh
+expect misspelled words underlined "Teh" at 328,366.33 width 26.67
 press key escape
 wait 600 ms
 refresh
+expect no text field "Name"
 
 choose menu bar item "Appearance…"
 wait 600 ms
 refresh
+expect dialog "Appearance" is focused
 choose menu bar item "Correct Spelling Automatically"
 expect handled
 refresh
