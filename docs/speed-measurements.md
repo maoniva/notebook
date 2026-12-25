@@ -1115,6 +1115,22 @@ Opening the library file and making the app, which hashes the fonts, took 1.0 ms
 after a reboot. The 218.9 ms is of one run, 123.0 ms of it the wait for the first frame, before the app lays anything
 out, which took 79.0 to 79.9 ms in the other three.
 
+### A cold open in the system's font
+
+Measured on Linux on 24 December 2026 (#709), as "A cold open in EB Garamond" above was, with the notes in the edited
+order. Linux names no font of its own, so System is Inter there; for the third row a build changed for the runs named
+EB Garamond's two files as the system's, which a launch then opened, as a trace of its system calls showed. Every run
+held its budgets. Medians in milliseconds, two runs of each:
+
+| Font | After an install, within 240 | First launch, within 150 | Later launch, within 150 | After a reboot, within 240 |
+|---|---|---|---|---|
+| Inter | 105.8 and 106.8 | 95.3 and 91.8 | 90.0 and 90.3 | 175.4 and 175.0 |
+| System, as Inter | 107.8 and 136.3 | 91.0 and 97.1 | 89.9 and 89.9 | 176.4 and 178.3 |
+| System, from two stand-in files | 107.5 and 106.4 | 96.6 and 96.2 | 90.3 and 90.5 | 177.0 and 177.7 |
+
+The 136.3 ms is of launches spread from 110.1 to 205.8 ms. San Francisco's own files, 7.9 and 1.1 MB, have not been
+measured: that takes the Mac.
+
 ## Instruction counts on the test host
 
 `cargo xtask instruction-counts` counts the instructions of each user interaction on the test host under Valgrind
