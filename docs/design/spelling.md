@@ -261,7 +261,7 @@ Typed faster than the checker answers, with every switch on:
 
 | Typed, before any answer comes | What happens |
 |---|---|
-| After an old "a ": "recieve teh ", or `dosen't ` and one more space | Each comes out as it does when typed slowly: the later requests are sent again after each platform replacement. |
+| After an old "a ": "recieve teh ", or `dosen't ` and one more space | "a receive the " and "a doesn’t. " come out, as when typed slowly: the later requests are sent again after each platform replacement. |
 | After an old "a ": "foo", two spaces, "bar " | The full stop is put in and the request about "bar " is sent again, so "foo. Bar " comes out. "word", two spaces and "teh " give "word. The " in the same way. |
 | "teh " at the start of a block that holds an old "teh x", then Backspace four times | The first Backspace forgets the request. The old "teh " now lies where the typed one was, and stays. |
 | "teh" at the start of the block "def", Return, Backspace | Taking out the line break forgets the request about the block it ended, so "tehdef" stays, and so does "tehmdef" with an "m" typed next. |
@@ -411,9 +411,11 @@ never becomes a dash.
 - **Nothing leaves the device.** Both checkers are the system's own, and the app sends a word to no service.
 - **The test host's checker** knows a short list and nothing else: "recieve" (receive, relieve), "teh" (the, ten),
   "anothr" (another), "somethign" (something), "dosen't" (doesn't, with either apostrophe) and "xqzvk" (no suggestion).
-  It corrects each to its first suggestion, holds "omw" as a text replacement for "on my way" and "hl" for "hello",
-  gives "I" for "i", and makes the same punctuation, capitals and full stops as the Mac through the functions of
-  `host-shared`. It keeps the words learned and ignored for a script to read, and asks no dictionary of the system's.
+  It finds each also with a capital first letter, and its answer then has one too, as "Something" for "Somethign". An
+  answer for "dosen't" keeps the apostrophe that is in the text. It corrects each to its first suggestion, holds "omw"
+  as a text replacement for "on my way" and "hl" for "hello", gives "I" for "i", and makes the same punctuation,
+  capitals and full stops as the Mac through the functions of `host-shared`. It keeps the words learned and ignored for
+  a script to read, and asks no dictionary of the system's.
 
 ## Speed
 
