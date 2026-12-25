@@ -115,6 +115,44 @@ pub fn text_field_following<A: 'static>(
     )
 }
 
+/// The value a text field made by [`text_field_following_marked`] follows, and what tells its problem.
+#[derive(Clone, Copy, Debug)]
+pub struct FollowedTextWithProblem {
+    /// The value the field's text follows. Its user puts every edit in it, one with a problem too, and keeps what it
+    /// stores apart.
+    pub text: Reactive<String>,
+    /// The words of what is wrong with a text, or none.
+    pub problem: fn(&str) -> Option<String>,
+}
+
+/// A text field whose text follows a value, as [`text_field_following`] makes one, and which is marked while that text
+/// has a problem, as [`text_field_marked`] makes one.
+///
+/// The problem is worked out from the value the field follows, so a change of the value that the field did not send
+/// changes the text and its mark together.
+#[must_use]
+pub fn text_field_following_marked<A: 'static>(
+    name: &'static str,
+    label: &str,
+    look: TextFieldLook,
+    events: TextFieldEvents<A>,
+    followed: FollowedTextWithProblem,
+) -> View<A> {
+    let FollowedTextWithProblem { text, problem } = followed;
+    field_view(
+        name,
+        label,
+        look,
+        events,
+        TextFieldOutsideValues {
+            followed_text: Some(text),
+            problem: Some(derived_for_kit("followed text problem", move || {
+                text.with(|text| problem(text))
+            })),
+        },
+    )
+}
+
 #[derive(Clone, Copy, Default)]
 struct TextFieldOutsideValues {
     followed_text: Option<Reactive<String>>,

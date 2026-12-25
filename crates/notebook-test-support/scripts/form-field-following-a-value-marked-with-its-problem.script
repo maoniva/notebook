@@ -1,0 +1,86 @@
+# The form page's text field "Pattern" follows the pattern last typed or put by a button, and is marked while it has a
+# problem. It holds the pattern from the first frame. A text with a problem stays in the field, marked in its
+# description and its hairline, while the page stores nothing of it, and typing on clears the mark. A button that
+# changes the stored pattern changes the field's text and its mark, also over a text refused, and also when it stores
+# the same pattern again, though that pattern has a problem of its own. That button also takes back a text typed and
+# stored since the last frame, so no refresh stands between the last text typed and its press.
+controls form
+host linux desktop
+app area 600 by 700
+
+refresh
+expect text field "Pattern" reads "d MMMM"
+expect text field "Pattern" has no problem
+expect drawn in 384 496 1 by 1 stroke row edge 384 482 200 by 28 width 1
+expect text "Stored d MMMM" is plain
+expect text field "Pattern" at 384 482, 200 by 28
+
+click text field "Pattern"
+press key end
+type " yQ"
+refresh
+expect text field "Pattern" reads "d MMMM yQ"
+expect text field "Pattern" has problem "Q is not a code."
+expect drawn in 384 496 1 by 1 stroke destructive 384 482 200 by 28 width 1
+expect text "Stored d MMMM y" is plain
+
+press key backspace
+refresh
+expect text field "Pattern" reads "d MMMM y"
+expect text field "Pattern" has no problem
+expect drawn in 384 496 1 by 1 stroke row edge 384 482 200 by 28 width 1
+expect text "Stored d MMMM y" is plain
+
+type "Q"
+refresh
+expect text field "Pattern" reads "d MMMM yQ"
+expect text "Stored d MMMM y" is plain
+expect text field "Pattern" has problem "Q is not a code."
+expect drawn in 384 496 1 by 1 stroke destructive 384 482 200 by 28 width 1
+expect text input requests start, raise keyboard, changed selection and geometry, changed selection and geometry, changed text and selection and geometry
+click button "Usual Pattern"
+refresh
+expect text input requests changed text and selection and geometry
+expect text field "Pattern" reads "d MMMM"
+expect text field "Pattern" has no problem
+expect drawn in 384 496 1 by 1 stroke row edge 384 482 200 by 28 width 1
+expect text "Stored d MMMM" is plain
+
+click text field "Pattern"
+press key end
+type "Q"
+refresh
+expect text field "Pattern" reads "d MMMMQ"
+expect text field "Pattern" has problem "Q is not a code."
+expect drawn in 384 496 1 by 1 stroke destructive 384 482 200 by 28 width 1
+expect text "Stored d MMMM" is plain
+click button "Usual Pattern"
+refresh
+expect text field "Pattern" reads "d MMMM"
+expect text field "Pattern" has no problem
+expect drawn in 384 496 1 by 1 stroke row edge 384 482 200 by 28 width 1
+
+click button "No Pattern"
+refresh
+expect text field "Pattern" reads ""
+expect text field "Pattern" has problem "A pattern is needed."
+expect drawn in 384 496 1 by 1 stroke destructive 384 482 200 by 28 width 1
+
+click text field "Pattern"
+type "Q"
+refresh
+expect text field "Pattern" reads "Q"
+expect text field "Pattern" has problem "Q is not a code."
+expect text "Stored " is plain
+click button "No Pattern"
+refresh
+expect text field "Pattern" reads ""
+expect text field "Pattern" has problem "A pattern is needed."
+
+click text field "Pattern"
+type "d"
+click button "No Pattern"
+refresh
+expect text field "Pattern" reads ""
+expect text field "Pattern" has problem "A pattern is needed."
+expect text "Stored " is plain
