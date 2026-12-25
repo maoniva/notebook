@@ -15,7 +15,7 @@ use crate::bar_page::{BarPageButton, BarPageModel, BarPageValues, bar_page};
 use crate::calendar_page::{CalendarPageValues, FIRST_CHOSEN, calendar_page};
 use crate::controls_page::ControlsPage;
 use crate::dialog_page::{Asking, DialogPageValues, dialog_page};
-use crate::fade_page::{card_goal, fade_page};
+use crate::fade_page::{fade_page, fading_card_goal};
 use crate::field_page::{field_page, finish_words_for};
 use crate::form_page::{FormPageModel, FormPageValues, form_page};
 use crate::list_page::{ListPageRow, ListPageRowAction, list_page, list_page_rows};
@@ -131,7 +131,7 @@ struct ControlsModel {
     finish_words: String,
     pane_moves: u16,
     spinner_rounds: u16,
-    card_faded_out: bool,
+    fading_card_out: bool,
     marked_row: Option<u64>,
     revealed_row: Option<RowReveal>,
     row_second_lines: BTreeMap<u64, String>,
@@ -158,7 +158,7 @@ struct ControlsValues {
     finish_words: Reactive<String>,
     pane_offset: Reactive<f32>,
     spinner_goal: Reactive<Goal>,
-    card_goal: Reactive<Goal>,
+    fading_card_goal: Reactive<Goal>,
     row_second_lines: Reactive<BTreeMap<u64, String>>,
     rows: Derived<Vec<ListPageRow>>,
     marked_row: Reactive<Option<u64>>,
@@ -187,7 +187,10 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         finish_words: Reactive::new("field finish words", model.finish_words.clone()),
         pane_offset: Reactive::new("pane offset", pane_offset(model)),
         spinner_goal: Reactive::new("spinner goal", spinner_goal(model.spinner_rounds)),
-        card_goal: Reactive::new("card goal", card_goal(model.card_faded_out)),
+        fading_card_goal: Reactive::new(
+            "fading card goal",
+            fading_card_goal(model.fading_card_out),
+        ),
         row_second_lines,
         rows: derived("list page rows", move || {
             row_second_lines.with(list_page_rows)
@@ -234,7 +237,9 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
         ControlsPage::Field => values.finish_words.set(model.finish_words.clone()),
         ControlsPage::Layer => values.pane_offset.set(pane_offset(model)),
         ControlsPage::Spinner => (values.spinner_goal).set(spinner_goal(model.spinner_rounds)),
-        ControlsPage::Fade => values.card_goal.set(card_goal(model.card_faded_out)),
+        ControlsPage::Fade => values
+            .fading_card_goal
+            .set(fading_card_goal(model.fading_card_out)),
         ControlsPage::List => {
             values.row_second_lines.set(model.row_second_lines.clone());
             values.marked_row.set(model.marked_row);
@@ -276,7 +281,7 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
         }
         ControlsAction::MovePane => model.pane_moves += 1,
         ControlsAction::Spin => model.spinner_rounds += 1,
-        ControlsAction::FadeCard => model.card_faded_out = !model.card_faded_out,
+        ControlsAction::FadeCard => model.fading_card_out = !model.fading_card_out,
         ControlsAction::RowPressed(key) => {
             model.marked_row = Some(key);
             let asked = model.revealed_row.map_or(0, |revealed| revealed.asked + 1);
@@ -335,7 +340,7 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
         ControlsPage::Field => field_page(values.finish_words),
         ControlsPage::Layer => layer_page(values.pane_offset),
         ControlsPage::Spinner => spinner_page(values.spinner_goal),
-        ControlsPage::Fade => fade_page(values.card_goal),
+        ControlsPage::Fade => fade_page(values.fading_card_goal),
         ControlsPage::List => list_page(values.rows, values.marked_row, values.revealed_row),
         ControlsPage::Animation => animation_page(values.animation),
         ControlsPage::Store => store_page(values.form_open, values.form_done_words),
@@ -381,7 +386,7 @@ impl ControlsApp {
                     finish_words: "Nothing Submitted".to_owned(),
                     pane_moves: 0,
                     spinner_rounds: 0,
-                    card_faded_out: false,
+                    fading_card_out: false,
                     marked_row: None,
                     revealed_row: None,
                     row_second_lines: BTreeMap::new(),

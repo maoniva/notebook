@@ -2,12 +2,13 @@ use drawing::{DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect, Size, Vector, pixels_from_f64};
 use interface_kit::{
     Alignment, Animated, DragAxis, DragRelease, DrawContext, Ease, Easing, Goal, GroupNumbers,
-    Length, Motion, Placing, Style, TextLook, Theme, View, animated, animation, button, column,
-    shown_when, text,
+    Length, Motion, Style, TextLook, Theme, View, animated, animation, button, column, shown_when,
+    text,
 };
 use reactive_values::Reactive;
 
 use crate::controls_app::ControlsAction;
+use crate::page_parts::{fill_view_with_row_fill, placed_at};
 
 /// A kind of move the animation page's buttons move its box by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -188,21 +189,6 @@ const BOX_STYLE: Style = Style {
     ..Style::COLUMN
 };
 
-/// `style`, with the view placed at `x` and `y` in its parent.
-pub const fn placed_at(x: f32, y: f32, style: Style) -> Style {
-    Style {
-        placing: Placing::At(Point::new(x, y)),
-        ..style
-    }
-}
-
-fn fill_with_row_fill(context: &DrawContext, display_list: &mut DisplayList) {
-    display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
-        colour: Theme::LIGHT.row_fill,
-    });
-}
-
 /// The group numbers that move a view `place` pixels across, as a drag along its row does.
 pub fn offset_across(place: f64) -> GroupNumbers {
     GroupNumbers {
@@ -242,7 +228,7 @@ fn moving_box(name: &'static str) -> View<ControlsAction> {
     column(())
         .named(name)
         .style(BOX_STYLE)
-        .draw(fill_with_row_fill)
+        .draw(fill_view_with_row_fill)
 }
 
 fn grown_line(_: ()) -> View<ControlsAction> {
@@ -262,7 +248,7 @@ fn growing_panel(grown: Reactive<bool>) -> View<ControlsAction> {
             gap: 4.0,
             ..Style::COLUMN
         })
-        .draw(fill_with_row_fill),
+        .draw(fill_view_with_row_fill),
         moving_box("glider")
             .style(Style {
                 height: Length::Fixed(20.0),

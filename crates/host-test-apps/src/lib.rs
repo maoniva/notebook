@@ -19,6 +19,7 @@ mod layers_app;
 mod list_page;
 mod menu_page;
 mod overlay_page;
+mod page_parts;
 mod panel_page;
 mod recording_app;
 mod spinner_page;

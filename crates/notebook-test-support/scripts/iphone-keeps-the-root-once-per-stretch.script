@@ -28,6 +28,7 @@ expect kept images drawn again "notebook" piece 0, "root, stretch 2" piece 0, "t
 clipboard answers
 refresh
 expect surfaces 2
+expect no kept image drawn again
 wait 60 ms
 refresh
 expect frame

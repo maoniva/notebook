@@ -1,8 +1,9 @@
 # On the fade page, a press of "Fade" fades a card in ink out over 240 ms, and another fades it in again. The card holds
 # a pane in the row fill that declares a layer of its own, and is a layer itself while it fades. The two are composed
-# into one picture and faded together, so no ink of the card shows through the pane: the layer checks compare each frame
-# here with the same frame drawn straight through, and the pane is 8400 pixels of it, far more than they let differ. The
-# frames part way through draw no kept image again.
+# into one picture and faded together, so no more of the card's ink shows through the pane, whose fill is a little
+# see-through, than in the same frame drawn straight through. The layer checks compare the two on each frame, and the pane
+# is 8400 pixels of it, far more than they let differ. The frames part way through draw no kept image again, and the card
+# faded to nothing has none drawn.
 controls fade
 host linux desktop
 app area 400 by 300
@@ -35,7 +36,7 @@ expect no kept image drawn again
 wait 60 ms
 refresh
 expect frame
-expect kept images drawn again "fade page" piece 0, "fade page" piece 1
+expect kept images drawn again "fade page" piece 0
 refresh
 expect no frame
 

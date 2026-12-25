@@ -434,3 +434,27 @@ fn a_plain_group_that_fades_with_an_inner_layer_in_it_is_faded_as_one_picture() 
         ]
     );
 }
+
+#[test]
+fn a_plain_group_faded_to_nothing_with_an_inner_layer_in_it_has_no_image_drawn() {
+    let covered = rect(0.0, 0.0, 60.0, 40.0);
+    let faded_out = Group::new(list([
+        fill(rect(5.0, 5.0, 40.0, 20.0), INK),
+        DisplayItem::Group(spinner(1)),
+    ]))
+    .faded(0);
+    let root = Group::new(list([
+        fill(covered, PAPER),
+        DisplayItem::Group(faded_out),
+        fill(rect(0.0, 35.0, 60.0, 2.0), INK),
+    ]))
+    .layered(layer(ROOT, 1, covered));
+    let frame = list([DisplayItem::Group(root)]);
+    let mut renderer = keeping_layers();
+
+    let from_layers = frame_by(&mut renderer, &frame, 1.0);
+
+    let straight_through = frame_by(&mut ProcessorRenderer::new(), &frame, 1.0);
+    assert_eq!(largest_difference(&straight_through, &from_layers), 0);
+    assert_eq!(renderer.frame_layers().drawn_again(), [piece(ROOT, 0)]);
+}
