@@ -1,0 +1,13 @@
+# Under a mouse the settings pane floats beside the notes, which show each change, so it holds no appearance preview.
+note
+  body "Milk"
+host linux desktop
+app area 1000 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for appearance
+wait 1000 ms
+refresh
+expect dialog "Appearance" is focused
+expect no group "Preview"

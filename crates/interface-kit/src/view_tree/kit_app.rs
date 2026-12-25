@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use geometry::{Point, Size};
 use host_contract::{
-    App, AppArea, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
+    App, AppArea, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
     HostRequest, HostTime, Key, KeyEvent, NamedKey, PointerEvent, PointerId, TextInputDocument,
     ThreadWaker,
 };
@@ -375,11 +375,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.take_finger_held(event.time);
         self.follow_window_focus(event);
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
-            self.host_state.follow(state.clone());
-            self.requests
-                .set_plays_haptics(state.abilities.haptics == Haptics::Played);
-            self.tree.follow_host(state);
-            self.want_frame();
+            self.follow_host_state(state);
         }
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {
             self.want_frame();

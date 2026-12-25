@@ -1,12 +1,15 @@
 use std::sync::Arc;
 
 use host_contract::PointerKind;
-use interface_kit::current_event_time;
+use interface_kit::{LeafSharedState, current_event_time};
 use notebook_drawing::TypeSettings;
 use notebook_settings::SettingsInEffect;
 use notebook_settings_pane::{SettingsPaneProps, ShownSettings};
 use reactive_values::{Derived, Reactive, Readable, derived};
 
+use super::appearance_preview_leaf::AppearancePreviewProps;
+use super::host_values::HostValues;
+use crate::appearance_preview::PreviewPart;
 use crate::shell::{NotebookShell, type_settings_in};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +24,7 @@ pub(super) struct SettingsValues {
     pub(super) layout_settings: Derived<Option<LayoutSettings>>,
     in_settings_pane: Reactive<Option<Arc<ShownSettings>>>,
     today: Reactive<i32>,
+    part_in_preview: Reactive<PreviewPart>,
 }
 
 impl SettingsValues {
@@ -41,6 +45,10 @@ impl SettingsValues {
                 shell.settings_in_settings_pane().cloned(),
             ),
             today: Reactive::new("today", shell.today_at(current_event_time())),
+            part_in_preview: Reactive::new(
+                "part in the appearance preview",
+                shell.part_in_appearance_preview(),
+            ),
         }
     }
 
@@ -57,6 +65,19 @@ impl SettingsValues {
         }
     }
 
+    pub(super) fn appearance_preview_props(
+        self,
+        shell: LeafSharedState<NotebookShell>,
+        host: HostValues,
+    ) -> AppearancePreviewProps {
+        AppearancePreviewProps {
+            shell,
+            settings: self.in_settings_pane,
+            part: self.part_in_preview,
+            room: host.appearance_preview_room,
+        }
+    }
+
     pub(super) fn stamp(self, shell: &NotebookShell) {
         self.in_effect.set_when_changed(
             |held| held.as_ref() == shell.settings_in_effect(),
@@ -66,6 +87,7 @@ impl SettingsValues {
             |held| held.as_ref() == shell.settings_in_settings_pane(),
             || shell.settings_in_settings_pane().cloned(),
         );
+        self.part_in_preview.set(shell.part_in_appearance_preview());
         self.today.set(shell.today_at(current_event_time()));
     }
 }

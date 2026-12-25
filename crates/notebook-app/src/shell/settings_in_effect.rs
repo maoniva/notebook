@@ -16,6 +16,7 @@ use notebook_view::{NoteSpacing, NoteViewMargins, ViewportAnchor};
 use text_layout::FontFamily;
 
 use super::NotebookShell;
+use crate::appearance_preview::PreviewPart;
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct ShellSettings {
@@ -26,6 +27,7 @@ pub(super) struct ShellSettings {
     chosen_body_text_size: Option<u16>,
     platform_appearance: Option<Appearance>,
     appearance_asked: Option<AppearanceAsked>,
+    part_in_preview: PreviewPart,
 }
 
 impl ShellSettings {
@@ -74,20 +76,14 @@ impl NotebookShell {
         self.settings
             .in_effect
             .as_ref()
-            .map_or(NoteSpacing::WIDEST, |in_effect| NoteSpacing {
-                line_height: self.type_settings().line_in_ten_thousandths(),
-                share: in_effect.note_spacing,
-            })
+            .map_or(NoteSpacing::WIDEST, note_spacing_in)
     }
 
     pub(super) fn note_separator_look(&self) -> NoteSeparatorLook {
         self.settings
             .in_effect
             .as_ref()
-            .map_or(NoteSeparatorLook::DEFAULT, |in_effect| NoteSeparatorLook {
-                opacity_share: in_effect.note_separator_opacity,
-                width_share: in_effect.note_separator_width,
-            })
+            .map_or(NoteSeparatorLook::DEFAULT, note_separator_look_in)
     }
 
     pub(super) fn widest_text(&self, state: &HostState) -> u16 {
@@ -105,6 +101,24 @@ impl NotebookShell {
 
     pub(crate) const fn settings_in_settings_pane(&self) -> Option<&Arc<ShownSettings>> {
         self.settings.in_settings_pane.as_ref()
+    }
+
+    pub(crate) const fn part_in_appearance_preview(&self) -> PreviewPart {
+        self.settings.part_in_preview
+    }
+
+    pub(super) fn show_first_part_in_appearance_preview(&mut self) {
+        self.settings.part_in_preview = PreviewPart::default();
+    }
+
+    fn show_part_affected_in_appearance_preview(&mut self, changes: &[SettingChange]) {
+        let [SettingChange::Set { setting, .. } | SettingChange::Clear { setting, .. }] = changes
+        else {
+            return;
+        };
+        if let Some(part) = PreviewPart::affected_by(setting) {
+            self.settings.part_in_preview = part;
+        }
     }
 
     /// Does what a control of the settings pane asks for.
@@ -284,6 +298,7 @@ impl NotebookShell {
         if changes.is_empty() {
             return;
         }
+        self.show_part_affected_in_appearance_preview(&changes);
         let settled = changes
             .iter()
             .any(|change| !matches!(change, SettingChange::Set { settled: false, .. }));
@@ -338,6 +353,22 @@ pub const fn type_settings_in(in_effect: &SettingsInEffect) -> TypeSettings {
                 space_below: in_effect.note_date_space_below,
             }),
         },
+    }
+}
+
+/// How much of its margins a note view keeps in the settings `in_effect`.
+pub fn note_spacing_in(in_effect: &SettingsInEffect) -> NoteSpacing {
+    NoteSpacing {
+        line_height: type_settings_in(in_effect).line_in_ten_thousandths(),
+        share: in_effect.note_spacing,
+    }
+}
+
+/// How the note separators look in the settings `in_effect`.
+pub const fn note_separator_look_in(in_effect: &SettingsInEffect) -> NoteSeparatorLook {
+    NoteSeparatorLook {
+        opacity_share: in_effect.note_separator_opacity,
+        width_share: in_effect.note_separator_width,
     }
 }
 

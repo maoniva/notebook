@@ -1,0 +1,38 @@
+# The paragraph spacing and the first line indent take the appearance preview to the place between its two paragraphs,
+# and the list item spacing to its list.
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-12-24 09:00:00
+
+covered insets 59 0 34 0
+refresh
+press keys for appearance
+wait 1000 ms
+refresh
+
+finger pans 300 pixels up at 100 400
+wait 1000 ms
+refresh
+
+finger down at 195 163
+finger moves to 295 163
+refresh
+finger up at 295 163
+refresh
+expect drawn in 0 560 390 by 250 text ink 24.66 584.08 205.19 by 24.32 "Inter Regular" opsz 14 wght 650 size 26 baseline 603, text ink 24.43 623.23 322.68 by 16.31 "Inter Regular" size 17 baseline 636, text ink 24.86 649.63 332.07 by 15.9 "Inter Regular" size 17 baseline 662, text ink 25.49 691.23 334.63 by 16.31 "Inter Regular" size 17 baseline 704, text ink 24.17 717.05 189.4 by 13.15 "Inter Regular" size 17 baseline 730, text ink 36.56 764.41 5.31 by 5.31 "Inter Regular" size 17 baseline 772, text ink 53.49 759.63 142.98 by 12.58 "Inter Regular" size 17 baseline 772, text ink 36.56 798.41 5.31 by 5.31 "Inter Regular" size 17 baseline 806, text ink 52.81 793.63 90.2 by 15.84 "Inter Regular" size 17 baseline 806
+
+finger down at 195 211
+finger moves to 295 211
+refresh
+finger up at 295 211
+refresh
+expect drawn in 0 560 390 by 250 text ink 24.66 560 205.19 by 22.41 "Inter Regular" opsz 14 wght 650 size 26 baseline 577, text ink 56.43 597.23 291.47 by 16.31 "Inter Regular" size 17 baseline 610, text ink 24.9 623.23 276.66 by 16.31 "Inter Regular" size 17 baseline 636, text ink 24.86 649.63 80.54 by 12.57 "Inter Regular" size 17 baseline 662, text ink 57.49 691.23 286.53 by 16.31 "Inter Regular" size 17 baseline 704, text ink 24.75 717.05 237.39 by 13.17 "Inter Regular" size 17 baseline 730, text ink 36.56 764.41 5.31 by 5.31 "Inter Regular" size 17 baseline 772, text ink 53.49 759.63 142.98 by 12.58 "Inter Regular" size 17 baseline 772, text ink 36.56 798.41 5.31 by 5.31 "Inter Regular" size 17 baseline 806, text ink 52.81 793.63 90.2 by 15.84 "Inter Regular" size 17 baseline 806
+
+finger down at 195 259
+finger moves to 345 259
+refresh
+finger up at 345 259
+refresh
+expect drawn in 0 560 390 by 250 text ink 57.49 560 286.53 by 15.54 "Inter Regular" size 17 baseline 572, text ink 24.75 585.05 237.39 by 13.17 "Inter Regular" size 17 baseline 598, text ink 36.56 632.41 5.31 by 5.31 "Inter Regular" size 17 baseline 640, text ink 53.49 627.63 142.98 by 12.58 "Inter Regular" size 17 baseline 640, text ink 36.56 676.41 5.31 by 5.31 "Inter Regular" size 17 baseline 684, text ink 52.81 671.63 90.2 by 15.84 "Inter Regular" size 17 baseline 684, text ink 36.56 720.41 5.31 by 5.31 "Inter Regular" size 17 baseline 728, text ink 52.43 715.05 104.09 by 13.17 "Inter Regular" size 17 baseline 728
