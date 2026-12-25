@@ -99,9 +99,11 @@ impl TextInputView {
         !self.ivars().toolbar_touches.borrow().is_empty()
     }
 
-    /// Passes the app the touches that start on a control or the toolbar, and the rest on to the platform. A touch on
-    /// the text or the paper, or on a control that did not take it, goes to the platform and is watched by the app as
-    /// well, which may take it for a pan of its own as it moves, such as the phone's strip of sidebars.
+    /// Passes the app the touches that start on a control, on the toolbar or where the app keeps pans from scrollers
+    /// (`HitKind::KeepsPans`), and the rest on to the platform. A touch on the text or the paper, or one on a control
+    /// or where the app keeps pans that the app did not take, goes to the platform and is watched by the app as well,
+    /// which may take it for a pan of its own as it moves, such as the phone's strip of sidebars. A touch on the
+    /// toolbar that the app did not take goes to the platform alone.
     pub fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         tell_watcher_of_touch(event);
         let mut passed_on = Vec::new();
@@ -126,7 +128,9 @@ impl TextInputView {
                 }
                 if matches!(
                     kind,
-                    Some(HitKind::Background | HitKind::Text | HitKind::Control)
+                    Some(
+                        HitKind::Background | HitKind::Text | HitKind::Control | HitKind::KeepsPans
+                    )
                 ) {
                     self.ivars()
                         .watched_touches

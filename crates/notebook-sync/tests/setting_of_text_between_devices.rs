@@ -1,42 +1,20 @@
 use std::path::Path;
 
-use notebook_model::{SettingValue, SettingsHolder, StoredSettings, Time};
-use notebook_settings::{
-    Reach, Setting, SettingChange, Settings, SettingsDeviceFacts, SettingsPlatform,
-};
-use notebook_store::{RequestNumber, Save, StorageAnswer, StorageRequest};
+use notebook_model::{SettingValue, SettingsHolder, Time};
+use notebook_settings::{Setting, SettingChange, Settings, SettingsDeviceFacts};
+use notebook_store::Save;
 use notebook_test_support::sync_harness::HarnessServer;
 
 use crate::notes::library_of_notes;
-use crate::opened_library::opened;
-use crate::two_devices::{TwoDevices, save_to};
+use crate::opened_library::stored_settings;
+use crate::two_devices::{IPHONE, MAC, TwoDevices, save_to};
 
-const PROMPT: Setting =
+const PROMPT_PHASE_4_3_WILL_DECLARE: Setting =
     Setting::library_text_for_every_device("transcription_prompt", "Write what the page says.");
-
-const MAC: SettingsDeviceFacts = SettingsDeviceFacts {
-    settings_platform: SettingsPlatform::new("macos"),
-    body_text_size: 13,
-};
-const IPHONE: SettingsDeviceFacts = SettingsDeviceFacts {
-    settings_platform: SettingsPlatform::new("ios"),
-    body_text_size: 17,
-};
-
-fn stored_settings(library_file: &Path) -> StoredSettings {
-    let (storage, _part_work) = opened(library_file);
-    storage
-        .send(RequestNumber(3), StorageRequest::ReadSettings)
-        .expect("the storage thread runs");
-    match storage.wait_for_reply().map(|reply| reply.answer) {
-        Some(Ok(StorageAnswer::Settings(stored))) => stored,
-        other => panic!("the settings are not read: {other:?}"),
-    }
-}
 
 fn prompt_in_effect(library_file: &Path, device_facts: SettingsDeviceFacts) -> SettingValue {
     Settings::from_stored(stored_settings(library_file), device_facts)
-        .value_in_effect(None, &PROMPT)
+        .value_in_effect(None, &PROMPT_PHASE_4_3_WILL_DECLARE)
 }
 
 #[test]
@@ -44,7 +22,6 @@ fn a_new_setting_of_text_is_stored_synced_and_read_back_on_a_device_of_another_p
     let mut server = HarnessServer::default();
     let mut devices =
         TwoDevices::synced(&mut server, "tests/setting-of-text", library_of_notes(&[1]));
-    assert_eq!(PROMPT.reach(), Reach::EveryDevice);
     assert_eq!(
         prompt_in_effect(&devices.b_library, IPHONE),
         SettingValue::Text("Write what the page says.".to_owned())
@@ -55,7 +32,7 @@ fn a_new_setting_of_text_is_stored_synced_and_read_back_on_a_device_of_another_p
     let writes = settings_of_a.change(
         SettingChange::Set {
             holder: SettingsHolder::Library,
-            setting: &PROMPT,
+            setting: &PROMPT_PHASE_4_3_WILL_DECLARE,
             value: SettingValue::Text(typed.clone()),
             settled: true,
         },

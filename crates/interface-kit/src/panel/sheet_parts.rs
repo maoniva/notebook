@@ -126,4 +126,5 @@ pub fn sheet_foot<A>(foot: View<A>, theme: Derived<Theme>) -> View<A> {
             draw_line_at(0.0, theme, context, display_list);
         })
         .hit_kind(HitKind::KeepsPans)
+        .hit_kind_throughout(HitKind::KeepsPans)
 }

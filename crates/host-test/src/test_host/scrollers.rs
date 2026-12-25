@@ -146,9 +146,10 @@ impl<A: App> TestHost<A> {
     /// one, along its axis. The scroller moves, kept between its ends, and the move is sent dragging and then settled;
     /// a pan that moves no scroller sends nothing and gives `Ignored`.
     ///
-    /// A pan that does not start on the toolbar, across the axis of every scroller it could go to, or where no scroller
-    /// lies, and any pan that starts where the app answers `HitKind::KeepsPans`, is one no scroller's pan begins for, so the touch goes on to the app as a finger's pointer: down at
-    /// `start`, moved 12 along the pan and then to its end, and lifted there, all at the same time.
+    /// No scroller's pan begins for a pan that does not start on the toolbar and goes across the axis of every scroller
+    /// it could go to, or starts where no scroller lies. None begins for any pan that starts where the app answers
+    /// `HitKind::KeepsPans` either. The touch of such a pan goes on to the app as a finger's pointer: down at `start`,
+    /// moved 12 along the pan and then to its end, and lifted there, all at the same time.
     ///
     /// # Panics
     ///

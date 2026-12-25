@@ -49,6 +49,8 @@ expect setting note_separator_opacity 9000
 press key tab
 press key left
 expect setting note_separator_width 9500
+refresh
+expect slider "Divider width" at 884 460, 288 by 28
 press key tab
 press key right
 expect setting note_date_shown "modified"
@@ -72,5 +74,6 @@ expect setting note_date_space_below 2
 press key tab
 refresh
 expect focus on button "Reset Appearance" drawn
+expect button "Reset Appearance" at 884 460, 135 by 28
 wait 1000 ms
 refresh

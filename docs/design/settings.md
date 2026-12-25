@@ -987,9 +987,9 @@ pane in the real program on Linux, drags a slider and finds its value kept after
 | 21, selecting and copying it | `note-date-between-two-notes-is-selected-and-copied`, `note-date-selected-alone-takes-no-edit` |
 | 22, the day it was here | `dates-read-in-a-time-zone-west-of-utc`, `note-date-in-the-time-zone` |
 | 23, Reset Appearance | `settings-pane-reset-asks-first-and-clears-every-setting` |
-| 24, each reach | `a-font-a-spacing-and-a-note-date-chosen-on-one-device-are-drawn-on-the-other`, `a-weight-chosen-on-an-iphone-is-drawn-on-another-and-not-on-the-mac`, `a-font-size-chosen-on-one-device-leaves-the-others-text-as-it-was` |
+| 24, each reach | `a-font-a-spacing-and-a-note-date-chosen-on-one-device-are-drawn-on-the-other`, `a-weight-chosen-on-an-iphone-is-drawn-on-another-and-not-on-the-mac`, `a-font-size-chosen-on-one-device-leaves-the-others-text-as-it-was`, `settings-pane-changes-stay-on-their-device` |
 | 25, a notebook's own value | `a-setting-reaches-the-other-device-with-no-relaunch`, `switch-to-a-notebook-of-another-line-height-and-width-lays-out-at-them` |
-| 26, Phase 4.3's pages | "What Phase 4.3 builds on" |
+| 26, Phase 4.3's pages | for its settings of text, `notebook-sync`'s test `a_new_setting_of_text_is_stored_synced_and_read_back_on_a_device_of_another_platform`; a further page is shown by reading the code ("What Phase 4.3 builds on"), and its check comes with the first one |
 
 ## What Phase 4.3 builds on
 
