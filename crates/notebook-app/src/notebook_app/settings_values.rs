@@ -51,7 +51,7 @@ impl SettingsValues {
         }
     }
 
-    pub(super) fn settings_pane_with_preview_props(
+    pub(super) const fn settings_pane_with_preview_props(
         self,
         custom_note_date_format: Reactive<Option<String>>,
         shell: LeafSharedState<NotebookShell>,
