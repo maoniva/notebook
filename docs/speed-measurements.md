@@ -1128,8 +1128,22 @@ held its budgets. Medians in milliseconds, two runs of each:
 | System, as Inter | 107.8 and 136.3 | 91.0 and 97.1 | 89.9 and 89.9 | 176.4 and 178.3 |
 | System, from two stand-in files | 107.5 and 106.4 | 96.6 and 96.2 | 90.3 and 90.5 | 177.0 and 177.7 |
 
-The 136.3 ms is of launches spread from 110.1 to 205.8 ms. San Francisco's own files, 7.9 and 1.1 MB, have not been
-measured: that takes the Mac.
+The 136.3 ms is of launches spread from 110.1 to 205.8 ms.
+
+On the Mac, San Francisco's own files, 7.9 and 1.1 MB, were measured on 25 December 2026 (#709) on the owner's M1 Mac,
+macOS 26.6.2, on the display marked for agents, leased alone, by `docs/research/macos-scrolling/cold-open.py` as
+`tools/speed-mac.sh` runs it, on the large generated library and on a copy of it with the row `(NULL, 'font', '',
+'system', 1)` added to `synced_settings`, with a release build of `notebook-desktop`. The two fonts took turns, two
+rounds of each. Every run held its budgets. Medians in milliseconds:
+
+| Font | After an install, 5 launches, within 1000 | Later launch, 10 launches, within 300 |
+|---|---|---|
+| Inter | 547.1 and 559.9 | 260.5 and 255.4 |
+| System | 543.3 and 550.3 | 262.1 and 264.6 |
+
+One launch after an install with Inter, in the first round, took 1805.3 ms; every other launch after an install took
+499.7 to 593.3 ms with System and from 526.9 ms with Inter. With System, the program had mapped `SFNSItalic.ttf` once its first frame was presented, and with Inter
+it had not (`vmmap`); `SFNS.ttf` is mapped by AppKit in both.
 
 ## Instruction counts on the test host
 

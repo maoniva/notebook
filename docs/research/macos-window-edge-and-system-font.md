@@ -41,4 +41,40 @@ screen, and macOS before 26.
 - The iOS 18.6 and 26.5 simulators hold `SFUI.ttf` and `SFUIItalic.ttf` with the same tables, under
   `/System/Library/Fonts/Core/`.
 
-Not seen: the files read by an app on an iPhone, and either font laid out or drawn by our own code.
+Not seen: the files read by an app on an iPhone.
+
+## San Francisco beside a text view of Apple's
+
+Tried on 25 December 2026 (#709) on the same Mac and in the iOS 26.5 simulator on an iPhone 17 Pro, with throwaway
+programs, a probe of `text-layout` and Swift programs of `NSTextView` and `UITextView` on TextKit 1.
+
+- **The text.** A large and a small heading; body text with bold, italic, bold italic, underline, strikethrough and
+  highlight; figures, times, fractions and dates in plain, bold and italic; and a bullet, a dash, a numbered and two
+  checkbox items. At text sizes 13 and 17 on the Mac, 544 pixels wide and lists one indent step less, and at 17 on the
+  iPhone, 354 wide and lists 326. Each kind at the app's sizes and weights: headings at 650 and 600, bold at 850 and
+  800, body at 400 and bold at 700.
+- **The text views** set the system font at the same size, the weight by `kCTFontVariationAttribute` and italic by its
+  trait, with no line fragment padding. Run again with `systemFont` and `boldSystemFont`, italic by the font manager on
+  the Mac and by the trait on iOS, the Mac's glyphs stood where they did before.
+- **Line breaks and glyphs.** In every paragraph, on the Mac and in the simulator, `text-layout` from the files the
+  hosts name broke every line at the same character as the text view, and set every glyph within 0.05 pixels of it.
+  Core Text sets the optical size from the point size and keeps it within the axis, 17 for text at 13, as
+  `text-layout` does.
+- **The `trak` tables.** Both files and the simulator's carry one, whose track 0 runs from +82 units of 2,048 at 6
+  points to -52 at 17 and back to 0 from 80. Core Text set the glyphs where `text-layout`, which reads no `trak`,
+  sets them, so a text view adds no spacing by size to San Francisco, and the app needs none.
+- **Bold italic.** The font manager's bold italic on the Mac is the italic's named instance Bold Italic, which sets its
+  `YAXS` axis to 430, as Medium Italic does 436 and Semibold Italic 419.2. An italic made at a weight, by
+  `kCTFontVariationAttribute` or by `systemFont(ofSize:weight:)` with the italic trait, keeps 400, as `text-layout`
+  does. The advances are the same, and at 17 the two draw alike to the eye.
+- **Bold on iOS.** `UIFont.boldSystemFont` is Semibold, at 590, where the Mac's is 700. The app sets the weight the
+  settings give on both.
+- **Drawn.** The macOS host drew the note through the script driver on the agent display, with the script's
+  stand-in changed for the run to copies of `SFNS.ttf` and `SFNSItalic.ttf`, and the iOS host in the simulator from
+  its own files, with the note as its starter library: both break where the text views do. The app's glyphs look
+  a little lighter than those of the text view drawn by `cacheDisplay` into a picture, in the same ink and paper.
+- **The files.** With System chosen, `notebook-desktop` had mapped `SFNSItalic.ttf` once its first frame was presented,
+  and with Inter it had not (`vmmap`); AppKit maps `SFNS.ttf` in both. In the simulator the app drew San Francisco from
+  the files under `SIMULATOR_ROOT`, whose root was the iOS 26.5 runtime's.
+
+The pictures are in `/var/tmp/notebook-rust/system-font-comparison/`, named in #709's pull request.

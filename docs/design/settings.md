@@ -793,10 +793,11 @@ Every date the app shows is the day and hour it was where the person is (#705). 
 - **Where the host names no file**, as on Linux, System is still offered in the Font row and is laid out and drawn
   as Inter, as the spec says; a library synced from the Mac with System shows System chosen. The test host stands
   another bundled font in for it, so a script shows System differ from Inter.
-- **Not yet tried on Apple's devices.** All of it is built and tested on Linux against stand-ins (#709). How San
-  Francisco itself is laid out and drawn is still to be compared with a text view of Apple's.
-- **If it cannot be made right** on the Mac and in the simulator, System is left out of the row, its row goes in
-  `docs/not-yet.md`, and the owner is told why. Nothing else in this note depends on it.
+- **Seen beside a text view of Apple's** on the Mac and in the simulator (#709;
+  `docs/research/macos-window-edge-and-system-font.md`, "San Francisco beside a text view of Apple's"). A note of
+  every format and heading breaks its lines where `NSTextView` and `UITextView` break the same text, and its glyphs
+  stand within 0.05 pixels of theirs, at 13 and 17 pixels. Core Text adds no spacing from the fonts' `trak` tables to
+  San Francisco, so `text-layout` adds none either.
 - **EB Garamond** is bundled as a subset to what the bundled Inter covers, Latin and Latin Extended, upright and
   italic, in `assets/fonts/` with `EBGaramond-OFL.txt` beside it, by the owner's ruling of 23 November 2026 (#202).
   The two files are 272,492 and 214,200 bytes, 486,692 together, where the whole files are 1,605,644. They are
