@@ -64,7 +64,8 @@ impl Default for LayerChecks {
 
 impl LayerChecks {
     /// Checks `frame` as [`Self::check`] does while the check switch of the reactive values is on, as it is in every
-    /// script but one that counts instructions.
+    /// script but one that counts instructions. While it is off no thread is started to draw on either, as every
+    /// allocation of the app takes more instructions in a process that has had a second thread.
     ///
     /// # Errors
     ///
