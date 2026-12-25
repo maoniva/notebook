@@ -1,0 +1,33 @@
+# With a finger the settings pane's sheet holds the appearance preview at its foot, a third of the sheet's height that
+# nothing covers. It stays in place and draws nothing again while the settings scroll, and a tap on it does nothing: it
+# takes no focus and shows no caret.
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-12-24 09:00:00
+
+covered insets 59 0 34 0
+refresh
+press keys for appearance
+wait 1000 ms
+refresh
+expect drawn in 0 560 390 by 250 text ink 24.66 609.08 205.19 by 24.32 "Inter Regular" opsz 14 wght 650 size 26 baseline 628, text ink 24.43 648.23 322.68 by 16.31 "Inter Regular" size 17 baseline 661, text ink 24.86 674.63 332.07 by 15.9 "Inter Regular" size 17 baseline 687, text ink 25.49 708.23 334.63 by 16.31 "Inter Regular" size 17 baseline 721, text ink 24.17 734.05 189.4 by 13.15 "Inter Regular" size 17 baseline 747, text ink 36.56 773.41 5.31 by 5.31 "Inter Regular" size 17 baseline 781, text ink 53.49 768.63 142.98 by 12.58 "Inter Regular" size 17 baseline 781, text ink 36.56 807.41 5.31 by 2.59 "Inter Regular" size 17 baseline 815, text ink 52.81 802.63 90.2 by 7.37 "Inter Regular" size 17 baseline 815
+expect dialog "Appearance" at 0 59, 390 by 785
+expect group "Preview" at 0 560, 390 by 250
+
+finger pans 300 pixels up at 100 400
+wait 1000 ms
+refresh
+finger pans 20 pixels down at 100 400
+refresh
+expect group "Preview" at 0 560, 390 by 250
+expect nothing drawn again
+expect drawn in 0 560 390 by 250 text ink 24.66 609.08 205.19 by 24.32 "Inter Regular" opsz 14 wght 650 size 26 baseline 628, text ink 24.43 648.23 322.68 by 16.31 "Inter Regular" size 17 baseline 661, text ink 24.86 674.63 332.07 by 15.9 "Inter Regular" size 17 baseline 687, text ink 25.49 708.23 334.63 by 16.31 "Inter Regular" size 17 baseline 721, text ink 24.17 734.05 189.4 by 13.15 "Inter Regular" size 17 baseline 747, text ink 36.56 773.41 5.31 by 5.31 "Inter Regular" size 17 baseline 781, text ink 53.49 768.63 142.98 by 12.58 "Inter Regular" size 17 baseline 781, text ink 36.56 807.41 5.31 by 2.59 "Inter Regular" size 17 baseline 815, text ink 52.81 802.63 90.2 by 7.37 "Inter Regular" size 17 baseline 815
+
+tap at 100 650
+wait 1000 ms
+refresh
+expect dialog "Appearance" is focused
+expect no caret drawn
+expect group "Preview" at 0 560, 390 by 250

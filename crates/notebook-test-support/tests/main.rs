@@ -7,6 +7,7 @@ mod focus_ring_drawn;
 mod generate_library;
 mod generated_runs;
 mod generated_undo_runs;
+mod kept_images_drawn_again;
 mod layer_checks;
 mod layer_switches;
 mod layout_settings;

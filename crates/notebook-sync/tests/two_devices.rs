@@ -1,12 +1,22 @@
 use std::path::PathBuf;
 
 use host_test::TestKeyStore;
+use notebook_settings::{SettingsDeviceFacts, SettingsPlatform};
 use notebook_store::Save;
 use notebook_sync_contract::{SyncEngine, ToEngine};
 use notebook_test_support::sync_harness::{DeviceEngine, HarnessServer, sync_library_file};
 use notebook_test_support::{ScratchFolder, make_library_file};
 
 use crate::opened_library::opened;
+
+pub const MAC: SettingsDeviceFacts = SettingsDeviceFacts {
+    settings_platform: SettingsPlatform::new("macos"),
+    body_text_size: 13,
+};
+pub const IPHONE: SettingsDeviceFacts = SettingsDeviceFacts {
+    settings_platform: SettingsPlatform::new("ios"),
+    body_text_size: 17,
+};
 
 /// Devices A and B, each with a library file of its own, both in the library A started.
 pub struct TwoDevices {

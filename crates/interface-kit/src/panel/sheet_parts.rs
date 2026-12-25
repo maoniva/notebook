@@ -1,5 +1,6 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect, Size};
+use host_contract::HitKind;
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
 use super::motion::PanelMotion;
@@ -68,6 +69,8 @@ pub fn sheet_header<A: 'static>(title: &'static str, close: A, theme: Derived<Th
         let top = context.size().height - f32::from(theme.sizes.row_edge_width);
         draw_line_at(top, theme, context, display_list);
     })
+    .hit_kind(HitKind::KeepsPans)
+    .hit_kind_throughout(HitKind::KeepsPans)
 }
 
 /// `header` as the handle that a finger drags its sheet down by, which sends `close` when it lets the sheet go far
@@ -112,7 +115,8 @@ fn closing_when_let_go<A: Clone>(
     }
 }
 
-/// A sheet's foot: its user's `foot`, under a hairline.
+/// A sheet's foot: its user's `foot`, under a hairline. It keeps every pan that starts on it from scrollers, so `foot`
+/// holds no scroll view and no text field.
 pub fn sheet_foot<A>(foot: View<A>, theme: Derived<Theme>) -> View<A> {
     column((foot,))
         .style(Style {
@@ -122,4 +126,6 @@ pub fn sheet_foot<A>(foot: View<A>, theme: Derived<Theme>) -> View<A> {
         .draw_from(theme, |theme, context, display_list| {
             draw_line_at(0.0, theme, context, display_list);
         })
+        .hit_kind(HitKind::KeepsPans)
+        .hit_kind_throughout(HitKind::KeepsPans)
 }

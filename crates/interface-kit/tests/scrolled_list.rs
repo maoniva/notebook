@@ -5,13 +5,13 @@ use geometry::{Point, Rect, Size, Vector};
 use host_contract::{App, EventOutcome, HostEvent, HostEventKind, PointerPhase, ScrollerName};
 use interface_kit::{
     ControlId, ControlSizes, DescribesControls, DrawContext, KitApp, KitParts, ListLook, ListRows,
-    Role, RowGlide, RowReveal, View, column, list, shown_when,
+    OverlayOfViews, Role, RowGlide, RowReveal, View, column, list, shown_when,
 };
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch, set_time_limit_clock};
 
 use crate::panic_message;
 use crate::scrolled_views::{Drawn, drawn, wheel_lines_at};
-use crate::support::mouse;
+use crate::support::{WHOLE_AREA, mouse};
 use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -465,14 +465,33 @@ fn revealing_list(values: &RevealValues) -> View<RevealAction> {
     .revealed_row(values.reveal)
 }
 
-fn revealing_app(model: RevealModel) -> KitApp<RevealModel, RevealValues, RevealAction> {
+fn overlay_with_a_revealing_list(values: RevealValues) -> View<RevealAction> {
+    revealing_list(&values).style(WHOLE_AREA)
+}
+
+fn page_with_a_revealing_list_in_an_overlay(values: &RevealValues) -> View<RevealAction> {
+    column(()).overlay_of_views(
+        values.rows.map(|rows| !rows.is_empty()),
+        "overlay with a list",
+        *values,
+        OverlayOfViews {
+            set_up: overlay_with_a_revealing_list,
+            close: RevealAction::AddRows,
+        },
+    )
+}
+
+fn revealing_app(
+    root: fn(&RevealValues) -> View<RevealAction>,
+    model: RevealModel,
+) -> KitApp<RevealModel, RevealValues, RevealAction> {
     set_time_limit_clock(stopped_clock);
     set_check_switch(CheckSwitch::On);
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model,
         make_values: reveal_values,
         stamp_values: stamp_reveal,
-        root: revealing_list,
+        root,
         apply: apply_reveal,
         other_events: reveal_on_a_press,
         keeps_last_frame: never_kept,
@@ -493,10 +512,13 @@ fn content_layer_offset(frame: &host_contract::Frame) -> Option<Vector> {
 
 #[test]
 fn a_row_asked_to_be_revealed_before_it_is_among_the_rows_is_revealed_once_it_is() {
-    let mut app = revealing_app(RevealModel {
-        count: 10,
-        reveal: None,
-    });
+    let mut app = revealing_app(
+        revealing_list,
+        RevealModel {
+            count: 10,
+            reveal: None,
+        },
+    );
     app.draw_frame(frame_at(0));
 
     app.handle_event(at(
@@ -516,10 +538,29 @@ fn a_row_asked_to_be_revealed_before_it_is_among_the_rows_is_revealed_once_it_is
 
 #[test]
 fn a_row_asked_to_be_revealed_when_the_app_starts_is_revealed() {
-    let mut app = revealing_app(RevealModel {
-        count: 30,
-        reveal: Some(ROW_20),
-    });
+    let mut app = revealing_app(
+        revealing_list,
+        RevealModel {
+            count: 30,
+            reveal: Some(ROW_20),
+        },
+    );
+    app.draw_frame(frame_at(0));
+    app.draw_frame(frame_at(20));
+    let frame = app.draw_frame(frame_at(1_000));
+
+    assert_eq!(content_layer_offset(&frame), Some(Vector::new(0.0, -870.0)));
+}
+
+#[test]
+fn a_row_asked_to_be_revealed_in_a_list_in_an_overlay_of_views_is_revealed() {
+    let mut app = revealing_app(
+        page_with_a_revealing_list_in_an_overlay,
+        RevealModel {
+            count: 30,
+            reveal: Some(ROW_20),
+        },
+    );
     app.draw_frame(frame_at(0));
     app.draw_frame(frame_at(20));
     let frame = app.draw_frame(frame_at(1_000));

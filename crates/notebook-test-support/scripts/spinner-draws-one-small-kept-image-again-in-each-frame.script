@@ -1,0 +1,33 @@
+# On the spinner page, a press of "Spin" takes the spinner once round in 1000 ms over a page that stands still. The
+# spinner draws its dot at another place in each frame and declares a layer, so each frame draws the spinner's one small
+# kept image again and only composes the page's, and the frame after the last draws none.
+controls spinner
+host linux desktop
+app area 400 by 300
+
+refresh
+expect kept images drawn again "spinner page" piece 0, "spinner" piece 0
+move pointer to 70 34
+refresh
+click at 70 34
+expect handled
+refresh
+expect frame
+expect kept images drawn again "spinner" piece 0
+wait 250 ms
+refresh
+expect frame
+expect kept images drawn again "spinner" piece 0
+expect drawn in 20 60 40 by 40 rounded rect ink 52 76 8 by 8 radius 4 and no others
+wait 250 ms
+refresh
+expect frame
+expect kept images drawn again "spinner" piece 0
+expect drawn in 20 60 40 by 40 rounded rect ink 36 92 8 by 8 radius 4 and no others
+wait 500 ms
+refresh
+expect frame
+expect kept images drawn again "spinner" piece 0
+expect drawn in 20 60 40 by 40 rounded rect ink 36 60 8 by 8 radius 4 and no others
+force frame
+expect no kept image drawn again

@@ -18,6 +18,7 @@ impl HostScrollView {
             && pan_is_across(recognizer, view, ScrollAxis::Vertical);
         let notebook_pan_held = self.text_input_view().is_some_and(|view| {
             view.toolbar_holds_notebook_pan(&self.panGestureRecognizer(), recognizer)
+                || view.app_keeps_pan(&self.panGestureRecognizer(), recognizer)
                 || view.pan_starts_outside_notebook_region(&self.panGestureRecognizer(), recognizer)
         });
         // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on UIScrollView as

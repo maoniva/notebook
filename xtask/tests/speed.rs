@@ -379,8 +379,8 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          and applies another device's library of 20,152 records\n  \
          note-list  scrolls the note list of the large generated library and goes to notes from it\n  \
          notebooks  switches between the large generated library's notebook and a second one\n  \
-         layout-settings changes each setting the notes are laid out at in the settings pane over the large generated \
-         library\n  \
+         layout-settings changes each setting the notes are laid out at in the settings pane, and drags one over the \
+         appearance preview, over the large generated library\n  \
          search     types searches into the notes sidebar's search field over the large generated library\n  \
          sidebars   opens and closes the info sidebar and the notes sidebar over the large generated library\n  \
          animation  moves a box on a spring on the kit's animation page of the test app, 40 times\n  \
@@ -566,7 +566,7 @@ fn the_notebooks_report_holds_switching_notebooks_to_its_budget() {
     assert!(outcome.succeeded);
 }
 
-fn layout_settings_log(slow_line_height_ms: f64) -> String {
+fn layout_settings_log(slow_line_height_ms: f64, drag_over_appearance_preview_ms: f64) -> String {
     [
         "font",
         "weight",
@@ -583,6 +583,8 @@ fn layout_settings_log(slow_line_height_ms: f64) -> String {
              ms={slow_line_height_ms:.3}\n"
         )
         .repeat(10)
+        + &format!("drag over appearance preview: ms={drag_over_appearance_preview_ms:.3}\n")
+            .repeat(20)
 }
 
 #[test]
@@ -590,7 +592,7 @@ fn the_layout_settings_report_holds_each_setting_to_the_budget() {
     let outcome = Fixture::new("speed_layout_settings")
         .file(
             "logs/layout-settings/layout-settings.log",
-            &layout_settings_log(7.0),
+            &layout_settings_log(7.0, 4.0),
         )
         .speed(&["layout-settings", "--logs", "logs"]);
 
@@ -610,10 +612,26 @@ fn one_layout_setting_over_the_budget_fails() {
     let outcome = Fixture::new("speed_layout_settings_over")
         .file(
             "logs/layout-settings/layout-settings.log",
-            &layout_settings_log(2000.0),
+            &layout_settings_log(2000.0, 4.0),
         )
         .speed(&["layout-settings", "--logs", "logs"]);
 
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_drag_over_the_appearance_preview_is_held_to_a_budget_of_its_own() {
+    let outcome = Fixture::new("speed_drag_over_appearance_preview")
+        .file(
+            "logs/layout-settings/layout-settings.log",
+            &layout_settings_log(7.0, 9.0),
+        )
+        .speed(&["layout-settings", "--logs", "logs"]);
+
+    assert!(outcome.output.contains(
+        "Dragging a slider over the appearance preview: line height, over the appearance preview 95 in 100 within \
+         9.00 ms, over the budget of 95 in 100 within 8 ms\n"
+    ));
     assert!(!outcome.succeeded);
 }
 

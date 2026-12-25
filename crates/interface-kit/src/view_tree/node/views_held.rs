@@ -4,8 +4,8 @@ use crate::view_tree::view::{LeafWork, View};
 /// view inside it.
 ///
 /// A plain view neither scrolls, lists, opens an overlay, shows views that come and go, has the focus at the start nor
-/// holds a leaf that does more than draw, and a plain view that describes nothing is not focusable. Rows and keyed views
-/// are mounted later, so a view that holds them may come to hold one focused at the start.
+/// holds a leaf that does more than draw, and a plain view that describes nothing is not focusable. Rows and keyed
+/// views are mounted later, so a view that holds them may come to hold one focused at the start.
 #[derive(Clone, Copy)]
 pub struct ViewsHeld {
     pub only_plain_views: bool,

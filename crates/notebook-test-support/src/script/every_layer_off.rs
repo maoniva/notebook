@@ -54,8 +54,8 @@ fn run_script_file_with_every_layer_off(path: &Path) -> Result<(), ScriptFailure
 /// Runs the script `text` on the test host, as [`crate::run_script`] does, with every kind of layer off
 /// whatever its scene says, so that everything its frames draw lies in no layer group.
 ///
-/// A script with a step that expects something of the layer groups, or whose scene has the frames drawn from kept
-/// images, is passed over, and the result says so.
+/// A script with a step that expects something of the layer groups or their kept images, or whose scene has the frames
+/// drawn from kept images, is passed over, and the result says so.
 ///
 /// # Errors
 ///
@@ -90,7 +90,9 @@ fn expects_layers(steps: &[(usize, StepOrStart)]) -> bool {
 impl Step {
     fn expects_layers(&self) -> bool {
         match self {
-            Self::Expect(Expectation::LayerGroupsCovering(_)) => true,
+            Self::Expect(
+                Expectation::LayerGroupsCovering(_) | Expectation::KeptImagesDrawnAgain(_),
+            ) => true,
             Self::On { step, .. } => step.expects_layers(),
             Self::RepeatUntilNoFrame(steps) | Self::RepeatRounds(_, steps) => {
                 steps.iter().any(Self::expects_layers)

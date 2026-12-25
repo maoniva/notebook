@@ -14,8 +14,6 @@ impl Action {
                 | Self::NamedByKey(NamedAction::ChangeTextSize(_))
                 | Self::SetSetting { .. }
                 | Self::ResetAppearance
-                | Self::ClearSetting { .. }
-                | Self::KeepSettingOnThisDevice { .. }
         )
     }
 
@@ -64,9 +62,7 @@ impl Action {
             | Self::CloseSettingsPane
             | Self::EditCustomNoteDateFormat(_)
             | Self::SetSetting { .. }
-            | Self::ResetAppearance
-            | Self::ClearSetting { .. }
-            | Self::KeepSettingOnThisDevice { .. } => false,
+            | Self::ResetAppearance => false,
         }
     }
 
@@ -119,9 +115,7 @@ impl Action {
             | Self::CloseSettingsPane
             | Self::EditCustomNoteDateFormat(_)
             | Self::SetSetting { .. }
-            | Self::ResetAppearance
-            | Self::ClearSetting { .. }
-            | Self::KeepSettingOnThisDevice { .. } => false,
+            | Self::ResetAppearance => false,
         }
     }
 }

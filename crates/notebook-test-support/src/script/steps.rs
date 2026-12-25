@@ -22,6 +22,7 @@ use crate::script::input_method_steps::{
     read_expect_composing_range, read_expect_fills_drawn, read_expect_selection_rects_answered,
     read_replaces,
 };
+use crate::script::kept_image_steps::KEPT_IMAGE_STEPS;
 use crate::script::list_drag_steps::LIST_DRAG_STEPS;
 use crate::script::menu_bar_steps::{MENU_BAR_STEPS, MenuBarStep};
 use crate::script::mouse_button_steps::MOUSE_BUTTON_STEPS;
@@ -101,6 +102,7 @@ pub enum InputStep {
     MouseLeaveOrCancel(MouseLeaveOrCancel, Point),
     WindowFocus(bool),
     Appearance(host_contract::Appearance),
+    ScreenScale(geometry::Scale),
     TimeZone(host_contract::TimeZoneOffsets),
     LaunchAgain(Option<SavedAnchor>),
     SystemFont(crate::script::scene::system_font_stand_in::SystemFontStep),
@@ -378,6 +380,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         STEPS,
         DRAWN_STEPS,
         DRAWN_AGAIN_STEPS,
+        KEPT_IMAGE_STEPS,
         DRAWN_IN_STEPS,
         SAVING_STEPS,
         crate::script::scene::system_font_stand_in::SYSTEM_FONT_STEPS,

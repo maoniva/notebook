@@ -95,6 +95,7 @@ const HIT_KINDS: &[(&str, HitKind)] = &[
     ("text", HitKind::Text),
     ("control", HitKind::Control),
     ("toolbar", HitKind::Toolbar),
+    ("keeps-pans", HitKind::KeepsPans),
     ("background", HitKind::Background),
 ];
 

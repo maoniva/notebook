@@ -22,9 +22,9 @@
 //!
 //! [`CaretBlink`] says when the caret is shown as it blinks, and [`ClickCounting`] counts presses into the double and
 //! triple clicks that select by word and by block. [`DragScrolling`] scrolls while a selection is dragged past the
-//! viewport, [`NoteDateHold`] selects a note date a finger holds, and [`ListDragging`] drags a list item with its child blocks to another place in its list.
-//! [`NewNotePull`] follows a finger's pull of the notebook view past its end, from the moves of the
-//! scroller a host owns, which arms the new note action and runs it when the finger lets go.
+//! viewport, [`NoteDateHold`] selects a note date a finger holds, and [`ListDragging`] drags a list item with its child
+//! blocks to another place in its list. [`NewNotePull`] follows a finger's pull of the notebook view past its end, from
+//! the moves of the scroller a host owns, which arms the new note action and runs it when the finger lets go.
 
 mod action_table;
 mod actions;

@@ -121,7 +121,7 @@ A notebook may hold a value of every setting but `appearance_mode`.
   `TEXT_SIZES` and `TextSizeSteps` go.
 - **Phase 4.3's choices join this table** with the reach every device, held by the library: the provider, each
   provider's model, thinking, crop pages, preselect and the prompts (#187). They are numbers and text, so nothing
-  below changes for them. A provider key is not a setting: it lives in the host's key store.
+  below changes for them ("What Phase 4.3 builds on"). A provider key is not a setting: it lives in the host's key store.
 
 ## How an amount becomes pixels
 
@@ -453,8 +453,8 @@ the entry whose `changed` is later; when the times are equal, the server's.
 A setting changes only by an action (ADR 0014), and the change lands in the open library as an edit does
 (`docs/architecture.md`, "How a change flows").
 
-1. A row of the pane or a key gives an action, also when a script presses them: `SetSetting`, `ClearSetting`,
-   `KeepSettingOnThisDevice`, `ResetAppearance` or `ChangeTextSize`.
+1. A row of the pane or a key gives an action, also when a script presses them: `SetSetting`, `ResetAppearance` or
+   `ChangeTextSize`.
 2. `InterfaceModel::apply` gives back a `SettingChange` among what it gives back. `ChangeTextSize` becomes a change to
    the current notebook's `text_size` when the notebook holds one, and to the library's otherwise.
 3. `notebook-app` carries it out: `OpenLibrary` makes the change on its `Settings` at the time passed in. A settled
@@ -591,7 +591,7 @@ The stepper, the switch and the swatch of the November note are not built; the p
   Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. #201 adds Weight, Line height
   and Note width to Text, and the group Paragraphs and lists, with Paragraph spacing, First line indent and List item
   spacing. #202 adds Font to Text, above Weight. #704 adds the group Between notes, with Note spacing, Divider opacity
-  and Divider width. #706 adds the group Note date, with Show, Opacity, Size and Space below, and #832 its row Format.
+  and Divider width. #706 adds the group Note date, with Show, Opacity, Size and Space below, and #832 its row Format, below Show.
   Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows Appearance alone, with
   no way to change page.
 - **Which row is which control.** Mode and Show are choices. Font is a choice of Inter, System and EB Garamond on every
@@ -604,7 +604,7 @@ The stepper, the switch and the swatch of the November note are not built; the p
   event or frame, of the day. An open menu keeps the items and the check mark it opened with until it closes. The menu's last
   item is Custom ("The custom format", below).
   Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown where the primary pointer is
-  a finger. Opacity, Size, Format and Space below show only while Show is not None.
+  a finger. Format, Opacity, Size and Space below show only while Show is not None.
 - **The custom format** (#707, `custom_note_date_format.rs`). The row Format reads "Custom" for a stored pattern none of
   the seven has, and once Custom is chosen, which stores nothing. Below the row are then a text field, "Custom format",
   holding the pattern in use, so it starts from the format before; today's date in that pattern, in the person's time
@@ -626,12 +626,22 @@ The stepper, the switch and the swatch of the November note are not built; the p
   the opacities of the divider and the note date, and 1% for the note date's size.
 - **It shows and writes the library's values**, whatever the current notebook holds, since no interface sets a
   notebook's yet. A row follows the library's value as it changes, from a remote change too.
-- **The appearance preview** (#710): with a finger, the sheet's foot, about a third of its height, holds a notebook
-  view drawn by the notebook view's own layout and drawing from fixed sample text, which is not in the library: the
-  end of one note, the separator, then a note with its date, a heading, two paragraphs and a list of three items. It
-  follows every setting at once, moves to the part the setting being changed affects, scales the note spacing by its
-  height against the app area's, and is described as "Preview", taking no focus and no caret. Under a mouse there is
-  none: the notebook is the preview.
+- **The appearance preview** (#710, `appearance_preview.rs` in `notebook-app`): with a finger, the sheet's foot holds a
+  notebook view drawn by the notebook view's own layout and drawing from fixed sample text, which is not in the library:
+  the end of one note, the separator, then a note with its date, a heading, two body blocks and a list of three items. It
+  is described as "Preview", taking no focus and no caret. Under a mouse there is none: the notebook is the preview.
+  - It is a third of the height nothing covers, so it shrinks while the on-screen keyboard is up, and its paper goes
+    down to the bottom edge under what the platform covers there.
+  - It follows every setting at once in the mode in effect. The sample note was written on 19 December 2026, whatever
+    the day, and shows no date while Show is None.
+  - It moves to the part the setting being changed affects and stays there: the heading for the font, the weight, the
+    font size and the line height; the gap between the body blocks for their spacing and the first line indent; the list;
+    the separator; or the note date. Mode and Reset Appearance leave it where it is, and so does a remote change. The
+    shell holds the part beside the settings in effect, not the interface model, since a change of a setting alone moves
+    it, and each opening of the pane starts it at the heading.
+  - The note spacing is scaled by its height against the app area's, and with it the one line a note keeps at the
+    closest spacing, so each step of the slider moves the sample notes and they lie as close, for the appearance
+    preview's height, as the notes do for the app area's.
 
 **In the interface model**: whether the settings pane is open, and the text in the custom format's field, none until
 Custom is chosen or a text is typed there. The actions:
@@ -645,8 +655,8 @@ Custom is chosen or a text is typed there. The actions:
 | `ResetAppearance` | none | | Gives back the reset, after the dialog's confirmation |
 | `ChangeTextSize(change)` | as now | as now | "How a change flows" |
 
-No action sets a notebook's value or keeps a setting on this device: no interface does, and scripts send no actions
-(ADR 0014). `SettingChange` still holds a notebook holder, `Clear` and `KeepOnThisDevice`, on purpose: they are the
+No action gives a notebook a value it does not hold or keeps a setting on this device: no interface does, and
+scripts send no actions (ADR 0014). `SettingChange` still holds a notebook holder, `Clear` and `KeepOnThisDevice`, on purpose: they are the
 model the spec asks for, reached today by `notebook-settings`' own tests and by the scene lines that store rows, and
 the interface for them, when it comes, adds its actions and nothing beneath them.
 
@@ -837,7 +847,8 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
 - **Four environments are still kept.** A person trying a slider makes many in a row and keeps saved heights only of
   the four looks used last (`docs/open-questions/0022-saved-note-heights-when-notebooks-have-their-own-look.md`).
 - **Speed.** A budget for a change of one layout setting on the large generated library, set from three runs, in
-  `xtask/src/speed_budgets.rs` with its runs in `docs/speed-measurements.md` (#201).
+  `xtask/src/speed_budgets.rs` with its runs in `docs/speed-measurements.md` (#201), and one for a finger's drag of a
+  slider over the appearance preview, half of a phone's frame of 16.7 ms (#710).
 
 ## What the host contract gains
 
@@ -946,6 +957,52 @@ each carry a comment pointing here, and this table wins over their criteria:
 | #196: a record holding a name this build does not know, kept and pushed back whole | Storage's and `notebook-merge`'s tests and the payload's round trip, since no scene line can name a setting this build does not declare |
 | #196: B laid out anew at a value A's change brought to it | `a-setting-from-another-device-lays-out-anew-and-keeps-the-anchor` (#201), with the line height, the first settings that travel and change the layout being #201's. The text size's reach is this device, also a notebook's, so none ever arrives |
 
+### Where each story of the spec is checked
+
+By scripts on the test host, named here by one or two of those that show it; `livetree task end-to-end` also opens the
+pane in the real program on Linux, drags a slider and finds its value kept after a relaunch.
+
+| Story | Scripts |
+|---|---|
+| 1, opening it | `settings-pane-opens-from-the-macs-application-menu`, `settings-pane-opens-and-closes-by-its-key` |
+| 2, the iPhone's button | `settings-pane-opens-from-the-notes-sidebar-with-a-finger` |
+| 3, the notebook in view and scrolling | `settings-pane-lets-the-notebook-scroll-behind-it`, `panel-floats-at-the-top-right-of-a-wide-room` |
+| 4, closing it | `settings-pane-opens-and-closes-by-its-key`, `settings-pane-opens-from-the-notes-sidebar-with-a-finger`, `settings-pane-closed-by-a-pan-from-its-header-over-the-note-list` |
+| 5, the preview at the foot | `appearance-preview-stays-in-place-while-the-settings-scroll` |
+| 6, the part a setting changes | the scripts `appearance-preview-follows-...` |
+| 7, the notebook follows a slider | `settings-pane-font-size-and-its-keys-follow-each-other`, `settings-changed-in-the-middle-of-a-notebook-keep-the-anchor` |
+| 8, one slider put back | `slider-put-at-its-default-by-a-double-click`, `slider-put-at-its-default-by-a-double-tap`, `slider-caught-at-its-default-plays-one-haptic` |
+| 9, scrolling past sliders | `slider-passes-a-finger-s-upward-drag-to-the-scroll-view` |
+| 10, the keyboard | `settings-pane-every-setting-reached-and-changed-by-the-keyboard` |
+| 11, Light, Dark or the system's | `settings-pane-mode-draws-in-its-appearance-under-a-light-platform` |
+| 12, font and weight | `eb-garamond-draws-the-notes-and-leaves-the-toolbar-and-the-note-list-in-inter`, `system-font-is-opened-once-when-it-is-first-chosen`, `weight-light-semilight-and-regular` |
+| 13, font size and line height | `settings-pane-font-size-and-its-keys-follow-each-other`, `line-height-at-its-ends-and-between` |
+| 14, note width | `note-width-at-its-ends-and-between` |
+| 15, paragraphs and lists | `paragraph-spacing-at-its-ends-and-between`, `first-line-indent-at-its-ends-and-between`, `list-item-spacing-at-its-ends-and-between` |
+| 16, note spacing | `note-spacing-at-its-ends-and-between` |
+| 17, the divider | `note-separator-opacity-and-width-at-their-ends` |
+| 18, the note date | `note-date-chosen-in-the-settings-pane-lies-above-the-first-block`, `note-date-follows-an-edit-and-a-written-day` |
+| 19, how it reads | `settings-pane-format-row-chooses-the-note-dates-format`, `settings-pane-custom-format-typed-in-its-field` |
+| 20, its strength, size and room below | `note-date-chosen-in-the-settings-pane-lies-above-the-first-block` |
+| 21, selecting and copying it | `note-date-between-two-notes-is-selected-and-copied`, `note-date-selected-alone-takes-no-edit` |
+| 22, the day it was here | `dates-read-in-a-time-zone-west-of-utc`, `note-date-in-the-time-zone` |
+| 23, Reset Appearance | `settings-pane-reset-asks-first-and-clears-every-setting` |
+| 24, each reach | `a-font-a-spacing-and-a-note-date-chosen-on-one-device-are-drawn-on-the-other`, `a-weight-chosen-on-an-iphone-is-drawn-on-another-and-not-on-the-mac`, `a-font-size-chosen-on-one-device-leaves-the-others-text-as-it-was`, `settings-pane-changes-stay-on-their-device` |
+| 25, a notebook's own value | `a-setting-reaches-the-other-device-with-no-relaunch`, `switch-to-a-notebook-of-another-line-height-and-width-lays-out-at-them` |
+| 26, Phase 4.3's pages | for its settings of text, `notebook-sync`'s test `a_new_setting_of_text_is_stored_synced_and_read_back_on_a_device_of_another_platform`; a further page is shown by reading the code ("What Phase 4.3 builds on"), and its check comes with the first one |
+
+## What Phase 4.3 builds on
+
+- **A setting of text.** `Setting::library_text_for_every_device` declares a setting any text is in the range of, such
+  as a prompt, held by the library alone, with the reach every device. `Settings::change` writes it and
+  `Settings::value_in_effect` reads it, with no new table, column, record or payload. `notebook-sync`'s test
+  `a_new_setting_of_text_is_stored_synced_and_read_back_on_a_device_of_another_platform` declares one and shows it.
+  Reset Appearance clears only `APPEARANCE_SETTINGS`, so it leaves such a setting alone.
+- **A page.** The settings pane's body is one view of the kit's panel, and `appearance_page` is a function that makes
+  one from the pane's props. A further page is a function beside it, shown in its place while a value of the interface
+  model names it, as `shown_when` shows a row. Which page is open, the way to change it and a title that follows it come
+  with the first page that needs them.
+
 ## What `docs/architecture.md` gains
 
 - #195 adds `notebook-settings` and `notebook-settings-pane` to the crate table, the layer picture and `layers.toml`.
@@ -962,8 +1019,11 @@ Each is added by the ticket that leaves it out.
 - Removing the entries of a setting no build knows any more (#196).
 - EB Garamond's Greek, Cyrillic and the Vietnamese letters U+1EA0 to U+1EF1 (#202).
 - Dates and the names of days and months in other languages, and the time of day in the note date (#707).
-- More fonts, a setting for the interface's own type, Dynamic Type, and reading the Linux desktop's dark mode, which
-  the spec leaves out (#203). Custom colours are #200.
+- Further pages of the settings pane, and a way to change page (#203).
+
+What else the spec leaves out has its place already: Dynamic Type and reading the Linux desktop's dark mode in
+`docs/not-yet.md`, and, being on no phase's plan, custom colours (#200), more fonts, a setting for the interface's own
+type and the sync section under "After Phase 4" in `docs/roadmap.md`.
 
 ## Options weighed
 

@@ -981,6 +981,10 @@ or frame, and one made in a key's event scrolls though the pointer moved since. 
 out (`view_tree/node/scrolling_to_focus.rs`), and lays them out again where one scrolled, all within the event that moved
 the focus, or within the frame when the focus moves in the frame's own layout.
 
+An on-screen keyboard that comes up or moves while a text field has the focus scrolls to the field in the same way,
+since a scroll view that makes room for the keyboard, as a sheet's body does, may no longer show it (#710). One that goes
+away scrolls nothing, and neither does one that comes while no field has the focus.
+
 **Which keys move it.**
 
 | Key | Where | What it does |
@@ -1633,17 +1637,20 @@ the first's alone, "The sheet" is the second's, and the rest is both's.
   as it leaves every overlay of views, and goes to what lies there.
 - **The sheet's drag** (#811, #812). Its header is a handle that waits for the pointer to move ("Animation", "A gesture
   drives it"), so a press let go on Done presses it, and one that first goes 10 pixels up or down holds the sheet and
-  presses nothing. The sheet then lies as far below its place as the finger went down from where it touched, and never
-  above its place. Let go past a third of its height, or moving down faster than 600 pixels a second, it sends the
-  closing action and falls from there at the finger's speed; let go otherwise, it sends nothing and springs back up, as
-  it does, still, when the platform takes the finger away. A sheet closed another way while a finger holds it falls
-  from where it was held. Its body's scroll view hands a pull on to the same drag ("A scroll view that hands a pull
-  on"), so a finger's drag down that finds the body at its top moves the sheet and closes it by the same rule. A drag
-  up, or one that finds the body scrolled, scrolls the body and leaves the sheet in its place, and a slider in the body
-  dragged sideways keeps the finger: on a host that owns its scrollers the scroller's pan does not begin for a drag
-  across its axis (`docs/design/host-contract.md`, "What no scroller takes reaches the app"), so the scroller does not
-  move, and the kit keeps no guard of its own. A floating panel's body only scrolls, and stays at its start
-  when a drag catches its scroller still on its way back from a pull of the sheet it was.
+  presses nothing. The header and the foot, with every control in them, and the view behind the sheet, which shows above
+  it and where a drag has moved it down from, answer `HitKind::KeepsPans`, so no scroller of the page behind the sheet
+  takes the finger (`docs/design/host-contract.md`, "What lies under a point"). The sheet then lies as far below its
+  place as the finger went down from where it touched, and never above its place. Let go past a third of its height, or
+  moving down faster than 600 pixels a second, it sends the closing action and falls from there at the finger's speed;
+  let go otherwise, it sends nothing and springs back up, as it does, still, when the platform takes the finger away. A
+  sheet closed another way while a finger holds it falls from where it was held. Its body's scroll view hands a pull on
+  to the same drag ("A scroll view that hands a pull on"), so a finger's drag down that finds the body at its top moves
+  the sheet and closes it by the same rule. A drag up, or one that finds the body scrolled, scrolls the body and leaves
+  the sheet in its place, and a slider in the body dragged sideways keeps the finger: on a host that owns its scrollers
+  the scroller's pan does not begin for a drag across its axis (`docs/design/host-contract.md`, "What no scroller takes
+  reaches the app"), so the scroller does not move, and the kit keeps no guard of its own. A floating panel's body only
+  scrolls, and stays at its start when a drag catches its scroller still on its way back from a pull of the sheet it
+  was.
 - **Keys.** Its view is `focused_at_start`, so it has the focus as it opens and keeps every key ("Views and
   components"). It is no stop, so Tab goes to the first of its views and round them all, its body scrolling to each it
   cuts away ("The focus scrolls to its control", #813). No ring is drawn around the panel, as none is around any control
@@ -1816,7 +1823,8 @@ side and its value's words at the trailing side, `slider_side_room`, 10 / 12, in
   of the second press does nothing, moved or let go.
 - **Keys.** It is one Tab stop. Left and Right move it a step, with Shift ten, and Home and End go to its ends. The steps
   are the ones a drag offers, counted from the least, so a key from an amount between two goes to the next one, and only
-  Shift's ten pass the default. While it is dragged these keys are taken and do nothing. A press
+  Shift's ten pass the default. A key goes on past an amount whose words are the ones shown, so each press that moves it
+  changes what a person reads: Right from a line height of 15294, "1.53", goes to 15400, not to 15300. While it is dragged these keys are taken and do nothing. A press
   leaves the focus where it was, as on the choice. Escape during a drag puts back the value from before it, settled,
   wherever the focus is, since the kit offers Escape first to a leaf that holds the pointer and asks
   for it (`Leaf::takes_escape_while_held`); the rest of that drag does

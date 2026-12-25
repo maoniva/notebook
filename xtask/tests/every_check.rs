@@ -30,8 +30,8 @@ fn check_with_no_names_runs_every_check_in_order() {
          inside a macro's body\n\
          library-versions: ok\n  not checked: what each step's SQL builds and what a saved file holds, which the \
          tests of notebook-store-sqlite check\n\
-         shared-numbers: ok\n  not checked: branches other than origin/main and origin/phase-*, commits not \
-         fetched since the last fetch, a rule's text in docs/architecture.md, which is compared through its \
+         shared-numbers: ok\n  not checked: branches other than origin/main, origin/phase-* and origin/spec-*, commits \
+         not fetched since the last fetch, a rule's text in docs/architecture.md, which is compared through its \
          checks' names, and the sync Worker's migration tags (docs/not-yet.md)\n\
          protected-data-folders: ok\n  not checked: a folder's name built from pieces at run time, a name of the \
          app identifier's start written with no / beside it (an argument to Path::join), a # inside a string of a \
@@ -84,8 +84,8 @@ fn check_docs_runs_only_the_checks_that_read_docs() {
          right under a line of text, where it underlines a heading, and in a git repository the files git does not \
          track\ntask-rows: ok\n  not checked: tasks named outside tables, and the Task column of the table of \
          what each task leaves on disk\n\
-         shared-numbers: ok\n  not checked: branches other than origin/main and origin/phase-*, commits not \
-         fetched since the last fetch, a rule's text in docs/architecture.md, which is compared through its \
+         shared-numbers: ok\n  not checked: branches other than origin/main, origin/phase-* and origin/spec-*, commits \
+         not fetched since the last fetch, a rule's text in docs/architecture.md, which is compared through its \
          checks' names, and the sync Worker's migration tags (docs/not-yet.md)\n\
          glossary-names: ok\n  not checked: names a macro puts together from pieces, words in comments, string literals and Markdown, and a function giving a TextOffset unless it is named exactly offset or offsets (docs/not-yet.md)\n\
          not-yet-rows: ok\n  not checked: a reason that puts something off in words other than until, for now, \

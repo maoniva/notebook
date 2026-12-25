@@ -32,6 +32,9 @@ pub fn read_into_range(
         {
             Some(SettingValue::Text(pattern.clone()))
         }
+        (SettingRange::AnyText, Some(SettingValue::Text(text))) => {
+            Some(SettingValue::Text(text.clone()))
+        }
         _ => None,
     };
     read.unwrap_or_else(|| default_value(setting, body_text_size))

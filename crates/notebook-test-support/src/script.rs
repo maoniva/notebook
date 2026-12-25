@@ -21,6 +21,7 @@ mod generated_run;
 mod generated_undo_run;
 mod haptic_steps;
 mod input_method_steps;
+mod kept_image_steps;
 mod key_steps;
 mod launch_time;
 mod library_file_saves;

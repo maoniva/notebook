@@ -226,9 +226,8 @@ _Avoid_: Scroll (as a name for this), scroll view, canvas, document
 
 **Note view**:
 A note as laid out in a notebook view: its blocks, with a top margin above them and a bottom margin below. A note
-shorter than the viewport gets margins large enough for it to be seen alone. At the widest
-note spacing, the default, neither margin is less than the minimum the theme sets; a lower one takes both down towards
-one line.
+shorter than the viewport gets margins large enough for it to be seen alone. At the widest note spacing, the default,
+neither margin is less than the minimum the theme sets; a lower one takes both down towards one line.
 _Avoid_: Note page, slot
 _Not in code_: note page
 
@@ -475,8 +474,8 @@ _Avoid_: Password, seed, master key
 _Not in code_: master key
 
 **Record**:
-The encrypted copy of one notebook, note or block, or of the library's settings, that the server stores. The server can read a
-record's name, kind, size, when it changed and which device wrote it, and nothing else.
+The encrypted copy of one notebook, note or block, or of the library's settings, that the server stores. The server can
+read a record's name, kind, size, when it changed and which device wrote it, and nothing else.
 _Avoid_: Document, row, object
 
 **Device**:

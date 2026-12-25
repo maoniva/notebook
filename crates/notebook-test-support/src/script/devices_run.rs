@@ -20,10 +20,10 @@ pub(in crate::script) struct DevicesRun {
     libraries_seen: Vec<LibraryId>,
 }
 
-/// Runs `steps` on the scene's devices, each under its own host or else the one of `place`: the first device holds the scene's library, starts
-/// a library and pushes it, and each other, whose key store holds the first one's library key, joins it and pulls
-/// it into a library file of its own, before its app launches. Devices that start apart each hold the scene's
-/// library and a key store of their own, and sync nothing before their apps launch.
+/// Runs `steps` on the scene's devices, each under its own host or else the one of `place`: the first device holds the
+/// scene's library, starts a library and pushes it, and each other, whose key store holds the first one's library key,
+/// joins it and pulls it into a library file of its own, before its app launches. Devices that start apart each hold
+/// the scene's library and a key store of their own, and sync nothing before their apps launch.
 pub fn take_steps_on_devices(
     scene: &Scene,
     place: RunPlace<'_>,

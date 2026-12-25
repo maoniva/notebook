@@ -1,7 +1,7 @@
 use interface_kit::FieldEnd;
 use notebook_editor::Action;
 use notebook_model::{DatePattern, SettingValue};
-use notebook_settings::{NOTE_DATE_FORMAT, SettingsHolder};
+use notebook_settings::NOTE_DATE_FORMAT;
 
 use super::NotebookShell;
 
@@ -17,7 +17,6 @@ impl NotebookShell {
         if self.model.settings_pane_open() && DatePattern::read(&typed).is_ok() {
             let _ = self.apply_action(
                 Action::SetSetting {
-                    holder: SettingsHolder::Library,
                     setting: &NOTE_DATE_FORMAT,
                     value: SettingValue::Text(typed.clone()),
                     settled: true,

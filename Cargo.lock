@@ -1681,6 +1681,7 @@ dependencies = [
  "host-test",
  "notebook-merge",
  "notebook-model",
+ "notebook-settings",
  "notebook-store",
  "notebook-store-sqlite",
  "notebook-sync-contract",

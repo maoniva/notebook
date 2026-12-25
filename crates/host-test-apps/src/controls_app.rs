@@ -4,8 +4,8 @@ use host_contract::{
     HostTime, TextInputDocument,
 };
 use interface_kit::{
-    CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
-    LayersOff, RowReveal, SliderChange, View,
+    CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, Goal, KitApp,
+    KitParts, LayersOff, RowReveal, SliderChange, View,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 use std::collections::BTreeMap;
@@ -25,6 +25,7 @@ use crate::overlay_page::{
     MenuAndDialogValues, OverlayAction, OverlayPageModel, OverlayPageValues, overlay_page,
 };
 use crate::panel_page::{PanelAction, PanelPageModel, PanelPageValues, panel_page};
+use crate::spinner_page::{spinner_goal, spinner_page};
 use crate::store_page::store_page;
 use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
 use applying_overlay_pages::apply_to_overlay_pages;
@@ -44,9 +45,9 @@ pub const LIST_PAGE_ROOM: f32 = 8.0;
 
 /// What the pages of controls do.
 ///
-/// Each page is made of views: the page of views, the layer page, the field page, the list page, the animation page,
-/// the store page, the menu page, the dialog page, the calendar page, the bar page, the form page,
-/// the overlay page and the panel page.
+/// Each page is made of views: the page of views, the layer page, the spinner page, the field page, the list
+/// page, the animation page, the store page, the menu page, the dialog page, the calendar page, the bar page, the form
+/// page, the overlay page and the panel page.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ControlsAction {
     /// A button of the page of views was pressed.
@@ -59,6 +60,8 @@ pub enum ControlsAction {
     FieldFinished(FieldEnd),
     /// The pane of the layer page moves right by [`PANE_MOVE`].
     MovePane,
+    /// The spinner page's spinner goes once round.
+    Spin,
     /// A row of the list page, by its key, was pressed, or Return or Space pressed on it.
     RowPressed(u64),
     /// One of the actions of a row of the list page was pressed.
@@ -124,6 +127,7 @@ struct ControlsModel {
     field_text: String,
     finish_words: String,
     pane_moves: u16,
+    spinner_rounds: u16,
     marked_row: Option<u64>,
     revealed_row: Option<RowReveal>,
     row_second_lines: BTreeMap<u64, String>,
@@ -149,6 +153,7 @@ struct ControlsValues {
     pressed: Reactive<Option<ViewsButton>>,
     finish_words: Reactive<String>,
     pane_offset: Reactive<f32>,
+    spinner_goal: Reactive<Goal>,
     row_second_lines: Reactive<BTreeMap<u64, String>>,
     rows: Derived<Vec<ListPageRow>>,
     marked_row: Reactive<Option<u64>>,
@@ -176,6 +181,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         pressed: Reactive::new("pressed button", model.pressed),
         finish_words: Reactive::new("field finish words", model.finish_words.clone()),
         pane_offset: Reactive::new("pane offset", pane_offset(model)),
+        spinner_goal: Reactive::new("spinner goal", spinner_goal(model.spinner_rounds)),
         row_second_lines,
         rows: derived("list page rows", move || {
             row_second_lines.with(list_page_rows)
@@ -221,6 +227,7 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
         ControlsPage::Views => values.pressed.set(model.pressed),
         ControlsPage::Field => values.finish_words.set(model.finish_words.clone()),
         ControlsPage::Layer => values.pane_offset.set(pane_offset(model)),
+        ControlsPage::Spinner => (values.spinner_goal).set(spinner_goal(model.spinner_rounds)),
         ControlsPage::List => {
             values.row_second_lines.set(model.row_second_lines.clone());
             values.marked_row.set(model.marked_row);
@@ -261,6 +268,7 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
             model.finish_words = finish_words_for(end, &model.field_text);
         }
         ControlsAction::MovePane => model.pane_moves += 1,
+        ControlsAction::Spin => model.spinner_rounds += 1,
         ControlsAction::RowPressed(key) => {
             model.marked_row = Some(key);
             let asked = model.revealed_row.map_or(0, |revealed| revealed.asked + 1);
@@ -318,6 +326,7 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
         ControlsPage::Views => views_page(values.pressed),
         ControlsPage::Field => field_page(values.finish_words),
         ControlsPage::Layer => layer_page(values.pane_offset),
+        ControlsPage::Spinner => spinner_page(values.spinner_goal),
         ControlsPage::List => list_page(values.rows, values.marked_row, values.revealed_row),
         ControlsPage::Animation => animation_page(values.animation),
         ControlsPage::Store => store_page(values.form_open, values.form_done_words),
@@ -362,6 +371,7 @@ impl ControlsApp {
                     field_text: String::new(),
                     finish_words: "Nothing Submitted".to_owned(),
                     pane_moves: 0,
+                    spinner_rounds: 0,
                     marked_row: None,
                     revealed_row: None,
                     row_second_lines: BTreeMap::new(),

@@ -6,7 +6,7 @@ use super::{
     read_launch_time, set_once,
 };
 use crate::script::time_zone_steps::read_time_zone;
-use crate::script::window_steps::app_area_size;
+use crate::script::window_steps::{app_area_size, read_scale};
 use crate::script::words::Values;
 
 #[derive(Clone, Copy, Debug)]
@@ -74,11 +74,7 @@ pub(super) fn read_app_area(values: &mut Values<'_>) -> Result<(Size, Scale), St
     }
     values.exactly("at")?;
     values.exactly("scale")?;
-    let scale: f32 = values.number("a scale, in device pixels to a pixel")?;
-    if scale.is_nan() || scale <= 0.0 {
-        return Err(format!("a scale is above 0, and {scale} is not"));
-    }
-    Ok((size, Scale(scale)))
+    Ok((size, read_scale(values)?))
 }
 
 fn read_default_text_size(values: &mut Values<'_>) -> Result<DefaultTextSize, String> {

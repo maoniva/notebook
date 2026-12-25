@@ -29,6 +29,10 @@ impl NotebookShell {
         self.fonts.font_data()
     }
 
+    pub(crate) fn lend_fonts(&mut self, use_fonts: impl FnOnce(&mut Fonts)) {
+        use_fonts(&mut self.fonts);
+    }
+
     /// Draws emoji, and text the bundled fonts cannot draw, in `emoji_font`: the platform's colour
     /// emoji font, which a program finds through its host, sized as the platform's text system sizes it. The bundled
     /// fonts alone draw a box for each code point of an emoji.
