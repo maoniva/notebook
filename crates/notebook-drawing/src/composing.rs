@@ -9,7 +9,7 @@ use notebook_view::NotebookView;
 
 use crate::block_layout::BlockLayout;
 use crate::theme::COMPOSING_UNDERLINES;
-use crate::viewport::{ViewportPicture, caret_rect_where_laid_out, drawn_stretch_of_block};
+use crate::viewport::{ViewportPicture, caret_rect_where_laid_out};
 
 /// A stretch of composing text to underline: one clause, or all of the composing text when it has no clauses.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,8 +35,7 @@ pub struct ComposingText<'a> {
 /// of `picture`.
 ///
 /// Each is thin, or heavy for the active clause, with a gap at its end so that clauses next to each other read
-/// apart. There are none while the viewport of `view` shows none of the block; while it shows some of it, every line has its
-/// own.
+/// apart. There are none while the block is not laid out in `view`.
 #[must_use]
 pub fn composing_underlines<S: BuildHasher>(
     view: &NotebookView,
@@ -44,9 +43,6 @@ pub fn composing_underlines<S: BuildHasher>(
     composing: &ComposingText<'_>,
     picture: ViewportPicture,
 ) -> Vec<Rect> {
-    if drawn_stretch_of_block(view, composing.block, picture).is_none() {
-        return Vec::new();
-    }
     let mut underlines = Vec::new();
     let caret_rect = |byte: usize| {
         let offset = TextOffset::new(composing.text, byte).ok()?;

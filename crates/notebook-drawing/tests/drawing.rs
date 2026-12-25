@@ -5,9 +5,8 @@ use geometry::{Point, Rect, Size};
 use notebook_drawing::{
     BlockLayout, DrawnPartKind, FoundWordDrawn, NoteDatePaint, NoteDateTypeSettings,
     NoteSeparatorLook, TextLayoutEnvironment, Theme, TypeSettings, ViewportContents,
-    ViewportPicture, ViewportSelection, draw_note_dates, draw_viewport,
-    draw_viewport_with_moved_blocks, drawn_stretch_of_whole_parts, lay_out_block,
-    lay_out_note_date,
+    ViewportPicture, ViewportSelection, draw_note_dates, draw_notes_in, draw_viewport,
+    drawn_stretch_of, lay_out_block, lay_out_note_date,
 };
 use notebook_model::{
     Block, BlockId, Formats, Id, Kind, ListPlace, NoteId, TextOffset, TextPosition, TextSelection,
@@ -290,7 +289,13 @@ fn a_block_drawn_again_with_another_selection_found_word_or_theme_shows_it() {
             moved: &[],
             shown_further_up: 0.0,
         };
-        let drawn = draw_viewport_with_moved_blocks(&view, &layouts, picture, contents);
+        let drawn = draw_notes_in(
+            &view,
+            &layouts,
+            picture,
+            contents,
+            &view.stretch_of_whole_parts(),
+        );
         (drawn.display_list().items().len(), drawn.drawn_again.len())
     };
     let found_word = FoundWordDrawn {
@@ -335,7 +340,13 @@ fn a_block_drawn_as_it_was_kept_moves_with_the_scrolling() {
             moved: &[],
             shown_further_up: 0.0,
         };
-        let drawn = draw_viewport_with_moved_blocks(&view, &layouts, picture, contents);
+        let drawn = draw_notes_in(
+            &view,
+            &layouts,
+            picture,
+            contents,
+            &view.stretch_of_whole_parts(),
+        );
         match drawn.display_list().items() {
             [DisplayItem::GlyphRun(glyph_run)] => (glyph_run.origin, drawn.drawn_again.len()),
             items => panic!("one glyph run is drawn, not {items:?}"),
@@ -363,8 +374,17 @@ fn a_block_drawn_from_an_origin_that_stays_with_the_notes_keeps_its_place_as_the
             moved: &[],
             shown_further_up: 0.0,
         };
-        let drawn = draw_viewport_with_moved_blocks(&view, &layouts, picture, contents);
-        (drawn.parts, drawn_stretch_of_whole_parts(&view, picture))
+        let drawn = draw_notes_in(
+            &view,
+            &layouts,
+            picture,
+            contents,
+            &view.stretch_of_whole_parts(),
+        );
+        (
+            drawn.parts,
+            drawn_stretch_of(&view, &view.stretch_of_whole_parts(), picture),
+        )
     };
 
     let at_the_start = drawn_after_scrolling_to(0);
@@ -510,6 +530,7 @@ fn a_note_date_is_drawn_at_its_opacitys_share_of_a_see_through_ink() {
             opacity: 6_000,
             selected: &HashSet::new(),
         },
+        &view.stretch_of_whole_parts(),
     );
     let alphas: Vec<u8> = drawn
         .iter()

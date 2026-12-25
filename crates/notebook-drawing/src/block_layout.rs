@@ -100,7 +100,15 @@ impl SpaceBelow {
 }
 
 #[derive(Clone, Debug, Default)]
-struct KeptDrawing(RefCell<Option<(DrawnBlock, DisplayList)>>);
+struct KeptDrawing(RefCell<Option<KeptBlock>>);
+
+#[derive(Clone, Debug)]
+struct KeptBlock {
+    drawn: DrawnBlock,
+    at_origin: DisplayList,
+    left_top: Point,
+    placed: DisplayList,
+}
 
 impl PartialEq for KeptDrawing {
     fn eq(&self, _: &Self) -> bool {
@@ -234,16 +242,29 @@ impl BlockLayout {
         ))
     }
 
-    pub(crate) fn drawn_at_origin(&self, drawn: DrawnBlock) -> (DisplayList, BlockDrawing) {
+    pub(crate) fn drawn_at(
+        &self,
+        drawn: DrawnBlock,
+        left_top: Point,
+        place: impl FnOnce(&DisplayList) -> DisplayList,
+    ) -> (DisplayList, BlockDrawing) {
         let mut kept = self.kept_drawing.0.borrow_mut();
-        if let Some((kept_drawn, display_list)) = kept.as_ref()
-            && *kept_drawn == drawn
-        {
-            return (display_list.clone(), BlockDrawing::Kept);
+        if let Some(kept) = kept.as_mut().filter(|kept| kept.drawn == drawn) {
+            if kept.left_top != left_top {
+                kept.left_top = left_top;
+                kept.placed = place(&kept.at_origin);
+            }
+            return (kept.placed.clone(), BlockDrawing::Kept);
         }
-        let display_list = self.draw_at_origin(&drawn);
-        *kept = Some((drawn, display_list.clone()));
-        (display_list, BlockDrawing::Again)
+        let at_origin = self.draw_at_origin(&drawn);
+        let placed = place(&at_origin);
+        *kept = Some(KeptBlock {
+            drawn,
+            at_origin,
+            left_top,
+            placed: placed.clone(),
+        });
+        (placed, BlockDrawing::Again)
     }
 
     fn draw_at_origin(&self, drawn: &DrawnBlock) -> DisplayList {

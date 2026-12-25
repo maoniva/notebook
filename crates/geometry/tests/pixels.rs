@@ -1,7 +1,8 @@
 use geometry::{
     Scale, pixels_from_f64, pixels_from_whole, pixels_from_whole_u32, pixels_from_whole_usize,
     pixels_on_whole_device_pixels, whole_pixels_at_least, whole_pixels_at_most,
-    whole_pixels_covering, whole_pixels_nearest, whole_pixels_toward_zero, whole_pixels_u16,
+    whole_pixels_covering, whole_pixels_i64_as_f64, whole_pixels_nearest, whole_pixels_toward_zero,
+    whole_pixels_u16,
 };
 
 #[test]
@@ -83,4 +84,20 @@ fn a_length_rounds_to_the_nearest_whole_device_pixel_at_its_scale() {
     assert_eq!(pixels_on_whole_device_pixels(0.2, Scale(2.0)), 0.0);
     assert_eq!(pixels_on_whole_device_pixels(10.25, Scale(1.0)), 10.0);
     assert_eq!(pixels_on_whole_device_pixels(10.25, Scale(0.0)), 10.25);
+}
+
+#[test]
+fn whole_pixels_either_side_of_zero_are_kept_within_i32_as_an_f64() {
+    assert_eq!(
+        whole_pixels_i64_as_f64(-600).to_bits(),
+        (-600.0_f64).to_bits()
+    );
+    assert_eq!(
+        whole_pixels_i64_as_f64(i64::MIN).to_bits(),
+        (-2_147_483_648.0_f64).to_bits()
+    );
+    assert_eq!(
+        whole_pixels_i64_as_f64(i64::MAX).to_bits(),
+        2_147_483_647.0_f64.to_bits()
+    );
 }

@@ -58,7 +58,7 @@ impl NotebookShell {
         if !keyboard_rose(before, state) || notebook_is_dragged || caret_was_under_keyboard {
             return;
         }
-        let viewport = view.viewport_offset()..view.viewport_bottom();
+        let viewport = view.viewport_stretch();
         let Some(head) = self.model.text_selection().map(|selection| selection.head) else {
             return;
         };

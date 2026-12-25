@@ -51,7 +51,8 @@ impl NotebookView {
     /// and note date the viewport shows some of. Where an end of the viewport lies on none of them, the stretch goes on
     /// to the next one, or to the notebook view's end when there is none, at most a viewport height past the viewport.
     ///
-    /// A note separator on the viewport's bottom edge counts as shown, as in [`Self::note_separators_in_viewport`].
+    /// A note separator on the viewport's bottom edge counts as shown, as a host's scroller shows it a
+    /// fraction of a pixel further.
     ///
     /// So it stays while the viewport scrolls with no other of them coming into it or leaving it.
     #[must_use]
@@ -88,14 +89,43 @@ impl NotebookView {
         start..end
     }
 
-    /// The top of each note separator the viewport shows, in notebook order, with one on its bottom edge, which a host's
-    /// scroller shows a fraction of a pixel further.
+    /// The stretch of the notebook view whose blocks are all laid out, with every note separator and note date in it at
+    /// its place: from the first laid out block to the last, or from the notebook view's start and to its end, or the
+    /// viewport's bottom where that lies further down, where no block is left there. `None` when no block is laid out.
     #[must_use]
-    pub fn note_separators_in_viewport(&self) -> &[u64] {
+    pub fn laid_out_stretch(&self) -> Option<Range<u64>> {
+        let blocks = self.laid_out_blocks();
+        let (first, last) = (blocks.first()?, blocks.last()?);
+        let start = if self.run.reaches_start {
+            0
+        } else {
+            first.block_top
+        };
+        let end = if self.run.reaches_end {
+            self.notebook_height().max(self.viewport_bottom())
+        } else {
+            last.bottom()
+        };
+        Some(start..end)
+    }
+
+    /// The laid out blocks that lie in `stretch` with some of themselves, in notebook order.
+    #[must_use]
+    pub fn blocks_in(&self, stretch: &Range<u64>) -> &[PlacedBlock] {
+        let blocks = self.laid_out_blocks();
+        let first = blocks.partition_point(|placed| placed.bottom() <= stretch.start);
+        let end = blocks.partition_point(|placed| placed.block_top < stretch.end);
+        &blocks[first..end.max(first)]
+    }
+
+    /// The top of each note separator that lies in `stretch` with some of itself, in notebook order.
+    #[must_use]
+    pub fn note_separators_in(&self, stretch: &Range<u64>) -> &[u64] {
         let separators = self.note_separators();
-        let first = separators.partition_point(|top| *top < self.viewport_offset());
-        let end = separators.partition_point(|top| *top < self.separators_show_down_to());
-        &separators[first..end]
+        let first =
+            separators.partition_point(|top| top + self.separator_height() <= stretch.start);
+        let end = separators.partition_point(|top| *top < stretch.end);
+        &separators[first..end.max(first)]
     }
 
     fn separators_show_down_to(&self) -> u64 {

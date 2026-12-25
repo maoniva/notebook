@@ -169,7 +169,7 @@ press keys for extend selection up
 expect selection from note 1 block 151 offset 0 to note 1 block 148 offset 0
 expect blocks loaded from note 1 block 124 to note 1 block 152 and no others
 refresh
-expect list numbers 136 137 138 139 140 141 142 143 144 145 146 147 148 1 149 150
+expect list numbers 137 138 139 140 141 142 143 144 145 146 147 148 1 149 150
 press keys for copy
 clipboard answers
 expect clipboard plain text "147. Item 147\n148. Item 148\n\t1. Nested\n149. "

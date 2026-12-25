@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-/// The part of a long content that is drawn, along the axis it scrolls and in the content's own coordinates.
+/// The part of a long content that is drawn, along the axis it scrolls and in coordinates that stay with the content.
 ///
 /// It is what the content's viewport shows and one viewport's length past each end of it, kept as it is until the
 /// viewport comes within half its length of an end of the extent that is not past the content's own. Both ends lie on
@@ -20,17 +20,17 @@ impl DrawnExtent {
         }
     }
 
-    /// The extent to draw while `viewport` of a content `content_length` long shows, where `last` was drawn before.
+    /// The extent to draw while `viewport` of the content that lies in `content` shows, where `last` was drawn before.
     #[must_use]
-    pub fn after(last: Option<Self>, viewport: &Range<f64>, content_length: f64) -> Self {
-        last.filter(|last| last.reaches_past(viewport, content_length))
+    pub fn after(last: Option<Self>, viewport: &Range<f64>, content: &Range<f64>) -> Self {
+        last.filter(|last| last.reaches_past(viewport, content))
             .unwrap_or_else(|| Self::around(viewport))
     }
 
-    fn reaches_past(&self, viewport: &Range<f64>, content_length: f64) -> bool {
+    fn reaches_past(&self, viewport: &Range<f64>, content: &Range<f64>) -> bool {
         let half_a_viewport = (viewport.end - viewport.start) / 2.0;
-        let holds_the_start = self.start <= 0.0;
-        let holds_the_end = self.end >= content_length;
+        let holds_the_start = self.start <= content.start;
+        let holds_the_end = self.end >= content.end;
         (holds_the_start || viewport.start - self.start >= half_a_viewport)
             && (holds_the_end || self.end - viewport.end >= half_a_viewport)
     }

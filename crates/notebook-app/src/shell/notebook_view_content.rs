@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size, pixels_from_whole};
-use interface_kit::DrawnContent;
+use interface_kit::{DrawnContent, DrawnExtent};
 use notebook_drawing::{DrawnPart, DrawnPartKind, DrawnStretch};
 
 const FARTHEST_SCROLLED_FROM_ORIGIN: u64 = 8192;
@@ -26,6 +27,7 @@ impl PartPlace {
 pub struct NotebookViewContent {
     scrolled_distance_at_origin: i64,
     drawn: Vec<PartPlace>,
+    extent: Option<DrawnExtent>,
     covered: DrawnStretch,
     drawing_number: u64,
     content_number: u64,
@@ -108,8 +110,23 @@ impl NotebookViewContent {
             || (nothing_drawn && scrolled_from_origin > 0)
         {
             self.scrolled_distance_at_origin = scrolled_distance;
+            self.extent = None;
             self.start_new_content();
         }
+    }
+
+    pub(super) fn extent_around(
+        &mut self,
+        viewport: &Range<f64>,
+        notebook: &Range<f64>,
+    ) -> Range<f64> {
+        let extent = DrawnExtent::after(self.extent, viewport, notebook);
+        self.extent = Some(extent);
+        extent.ends()
+    }
+
+    pub(super) fn holds_drawing_of(&self, part: &DrawnPart) -> bool {
+        self.drawn_under_number.get(&PartPlace::of(part)) == Some(part)
     }
 
     pub(super) fn take(&mut self, frame: PartsOfFrame) {

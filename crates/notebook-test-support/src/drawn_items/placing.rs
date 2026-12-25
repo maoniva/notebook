@@ -121,6 +121,11 @@ impl Placing {
         Some(Self { clip, ..self })
     }
 
+    pub fn holds_some_of_the_height_between(&self, top: f32, bottom: f32) -> bool {
+        let clip = self.clip.edges();
+        bottom > clip.top && top < clip.bottom
+    }
+
     pub fn drawn(&self, shape: DrawnShape, colour: Colour, bounds: Rect) -> Option<DrawnItem> {
         let alpha = faded_alpha(colour.alpha, self.opacity);
         if alpha == 0 {

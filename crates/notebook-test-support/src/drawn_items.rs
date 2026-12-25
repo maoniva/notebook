@@ -154,6 +154,9 @@ pub struct PlacedGlyphRun<'f> {
     pub label: Option<u128>,
     /// The point in the app area the glyphs' places are measured from, such as the top left corner of a block's text.
     pub origin: Point,
+    /// Whether some of a line of it, from its baseline up to a font size above, lies between the top and the bottom of the
+    /// app area, whatever clips are around it, since the notebook view draws notes past both.
+    pub shows: bool,
     /// The run as the display list holds it.
     pub run: &'f GlyphRun,
 }
@@ -194,11 +197,21 @@ fn place_runs<'f>(list: &'f DisplayList, placing: Placing, runs: &mut Vec<Placed
             DisplayItem::GlyphRun(run) => runs.push(PlacedGlyphRun {
                 label: run.label,
                 origin: placing.point(run.origin),
+                shows: a_line_shows(run, &placing),
                 run,
             }),
             _ => {}
         }
     }
+}
+
+fn a_line_shows(run: &GlyphRun, placing: &Placing) -> bool {
+    let em = placing.length(run.font_size);
+    (run.glyphs.iter()).any(|glyph| {
+        let on_baseline = Point::new(run.origin.x + glyph.place.x, run.origin.y + glyph.place.y);
+        let baseline = placing.point(on_baseline).y;
+        placing.holds_some_of_the_height_between(baseline - em, baseline)
+    })
 }
 
 /// Every item `frame` lays out, in drawing order, where the display list puts it with every group's offset but before

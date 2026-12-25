@@ -1,0 +1,48 @@
+# With the notebook view's kind of layer off, nothing keeps what was drawn past the viewport, so the notebook view draws
+# only the blocks that show some of themselves, and draws again as a scroll brings one more into sight.
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+  body "Line 30"
+host linux desktop
+app area 800 by 400
+launched at 2026-01-01 12:00:00
+layers off notebook view
+
+refresh
+refresh
+scroll 50 pixels up
+refresh
+expect drawn again notebook view
+scroll 50 pixels up
+refresh
+expect drawn again notebook view
+force frame
+expect nothing drawn again

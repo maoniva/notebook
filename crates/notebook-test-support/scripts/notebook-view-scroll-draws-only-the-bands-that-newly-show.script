@@ -1,0 +1,65 @@
+# A scroll of the notebook view draws only the bands of its content that newly show, and one band ahead of it at most in
+# a frame. The blocks are drawn one viewport, 600, past each end of what shows, and further only once the viewport comes
+# within 300 of the end of that. A band is 256 tall: band 0 starts at the content origin, the viewport's top at launch,
+# and band -1 ends there. The library opens at the end of its last note, so nothing lies below.
+library large
+host linux desktop
+app area 800 by 600
+launched at 2026-09-21 14:13:20
+
+refresh
+expect kept images drawn again "notebook" piece 0, "notebook view" piece 0 band 0, "notebook view" piece 0 band 1, "notebook" piece 4
+expect no kept image drawn ahead
+refresh
+scroll 100 pixels up
+refresh
+expect kept images drawn again "notebook view" piece 0 band -1
+expect kept images drawn ahead "notebook view" piece 0 band -2
+expect no block drawn again
+scroll 100 pixels up
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "notebook view" piece 0 band -3
+expect no block drawn again
+scroll 100 pixels up
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+expect nothing drawn again
+
+# The viewport comes nearer than 300 to -600, so the blocks up to -1000 are drawn, and band -3, which lacks those past
+# -600, is drawn ahead again. The bands that show stay as they are.
+scroll 100 pixels up
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "notebook view" piece 0 band -3
+expect drawn again notebook view
+expect no block drawn again
+scroll 100 pixels up
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "notebook view" piece 0 band -4
+expect nothing drawn again
+
+# A scroll that stops draws nothing ahead.
+force frame
+expect no kept image drawn again
+expect no kept image drawn ahead
+
+# Back over what was drawn, nothing is drawn.
+scroll 100 pixels down
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+scroll 100 pixels down
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+scroll 100 pixels down
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+scroll 100 pixels down
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead

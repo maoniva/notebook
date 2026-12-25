@@ -1,7 +1,7 @@
 # The notebook view's content keeps its place in its layer while the notebook view scrolls, so a scroll that brings no
 # block into sight moves the kept image and draws nothing of it again: by whole pixels, by half of one, and past the
-# end while the scroll view bounces. A scroll that brings a block into sight draws again the band that lacked it, and
-# typing draws every band that shows. Half a pixel lies on a device pixel at the Mac's scale of 2.
+# end while the scroll view bounces. A scroll that brings a block into sight draws nothing again either, since the block
+# was drawn before it showed, and typing draws every band that shows. Half a pixel lies on a device pixel at the Mac's scale of 2.
 library small
 host macos desktop
 app area 480 by 360 at scale 2
@@ -38,7 +38,7 @@ expect no kept image drawn again
 move scroller notebook by -100 dragging
 refresh
 expect blocks drawn at -156.5 111.5 171.5 205.5 265.5 325.5
-expect kept images drawn again "notebook view" piece 0 band -3
+expect no kept image drawn again
 
 # Past the end, which the heights of the blocks brought in have moved up.
 move scroller notebook to 5789 dragging

@@ -21,8 +21,7 @@ struct BlocksOnScreen {
 impl BlocksOnScreen {
     fn of(frame: &Frame, app: &NotebookApp) -> Self {
         let mut text_tops: Vec<(u128, f32)> = DrawnBlockTexts::of(frame)
-            .texts()
-            .iter()
+            .texts_that_show()
             .map(|drawn| (drawn.label, drawn.text_corner.y))
             .collect();
         text_tops.sort_by(|(_, one), (_, other)| one.total_cmp(other));
@@ -40,7 +39,7 @@ impl DrawnFrames {
         self.before_last = std::mem::replace(&mut self.last, noted);
     }
 
-    /// Checks that the glyphs of every block drawn in both of the last two frames moved on screen by how far
+    /// Checks that the glyphs of every block that shows in both of the last two frames moved on screen by how far
     /// scrolling moved the viewport between them, to within a pixel, as a scroller's fraction of a pixel moves them.
     pub fn check_no_drift(&self) -> Result<(), String> {
         let (Some(before), Some(last)) = (&self.before_last, &self.last) else {

@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::ops::Range;
 
 use geometry::{Point, Rect};
 use host_contract::HostTime;
@@ -15,14 +16,14 @@ use super::settings_in_effect::ShellSettings;
 use super::sidebars::ShownSidebars;
 
 impl NotebookShell {
-    pub(super) fn lay_out_note_dates(&mut self) {
+    pub(super) fn lay_out_note_dates(&mut self, stretch: &Range<u64>) {
         let mut before = std::mem::take(&mut self.notebook_view_drawing.note_dates);
         let (Some(state), Some(view)) = (self.host_state.as_ref(), self.view.as_ref()) else {
             return;
         };
         let environment = self.text_layout_environment(state);
         let words_of_notes: Vec<(NoteId, String)> = view
-            .note_dates_in_viewport()
+            .note_dates_in(stretch)
             .into_iter()
             .filter_map(|(note, _)| {
                 let summary = self.notes().iter().find(|summary| summary.id == note)?;
@@ -60,6 +61,7 @@ impl NotebookShell {
         &self,
         view: &NotebookView,
         picture: ViewportPicture,
+        stretch: &Range<u64>,
     ) -> Vec<DrawnPart> {
         let Some(settings) = self.settings_in_effect() else {
             return Vec::new();
@@ -77,7 +79,7 @@ impl NotebookShell {
                 })
         };
         let selected = view
-            .note_dates_in_viewport()
+            .note_dates_in(stretch)
             .into_iter()
             .map(|(note, _)| note)
             .filter(is_selected)
@@ -90,6 +92,7 @@ impl NotebookShell {
                 opacity: settings.note_date_opacity,
                 selected: &selected,
             },
+            stretch,
         )
     }
 

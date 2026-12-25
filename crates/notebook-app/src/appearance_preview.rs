@@ -184,7 +184,13 @@ impl AppearancePreview {
             opacity: look.settings.note_date_opacity,
             selected: &HashSet::new(),
         };
-        for note_date in draw_note_dates(&view, &note_dates, picture, paint) {
+        for note_date in draw_note_dates(
+            &view,
+            &note_dates,
+            picture,
+            paint,
+            &view.stretch_of_whole_parts(),
+        ) {
             items.push_all_of(&note_date.items);
         }
     }

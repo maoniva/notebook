@@ -1,13 +1,14 @@
 use std::collections::HashMap;
+use std::ops::Range;
 use std::rc::Rc;
 
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector, pixels_from_whole};
 use host_contract::{CoveredTop, HostState, HostTime};
 use notebook_drawing::{
-    DrawnPart, DrawnPartKind, DrawnStretch, DrawnViewport, NoteDateLayout, ViewportContents,
+    DrawnNotes, DrawnPart, DrawnPartKind, DrawnStretch, NoteDateLayout, ViewportContents,
     ViewportPicture, caret_rect_where_laid_out, draw_caret, draw_composing_underlines,
-    draw_viewport_with_moved_blocks, drawn_stretch_of_block, drawn_stretch_of_whole_parts,
+    draw_notes_in, drawn_stretch_of, drawn_stretch_of_block,
 };
 use notebook_editor::InterfaceModel;
 use notebook_model::{BlockId, NoteId};
@@ -26,6 +27,7 @@ const DRAW_NOTEBOOK_VIEW_WHEN_DUE: &str = "draw_notebook_view_when_due";
 pub(super) struct NotebookViewDrawing {
     pub(super) content: NotebookViewContent,
     due: bool,
+    pub(super) draws_only_what_shows: bool,
     pub(super) note_dates: HashMap<NoteId, NoteDateLayout>,
 }
 
@@ -128,9 +130,10 @@ impl NotebookShell {
         let Some(state) = self.host_state.clone() else {
             return;
         };
-        self.lay_out_note_dates();
         self.keep_content_origin_near();
-        let drawn = self.draw_notebook_view(&state);
+        let stretch = self.choose_stretch_to_draw();
+        self.lay_out_note_dates(&stretch);
+        let drawn = self.draw_notebook_view(&state, &stretch);
         if self.notebook_view_out_of_sight(&state) {
             self.last_frame = LastFrame {
                 scrolled_distance: self.last_frame.scrolled_distance,
@@ -188,7 +191,7 @@ impl NotebookShell {
         })
     }
 
-    fn viewport_below_content_origin(&self) -> i64 {
+    pub(super) fn viewport_below_content_origin(&self) -> i64 {
         self.notebook_view_drawing
             .content
             .viewport_below_content_origin(self.scrolled_distance_now())
@@ -204,49 +207,46 @@ impl NotebookShell {
         }
     }
 
-    fn draw_notebook_view(&mut self, state: &HostState) -> PartsOfFrame {
+    fn draw_notebook_view(&mut self, state: &HostState, stretch: &Range<u64>) -> PartsOfFrame {
         let picture = self.content_picture(state);
         let shift = NotesShift::of(self.bounced_picture(state));
         let view = (self.view.as_ref()).filter(|_| bounce_leaves_notes_in_sight(shift, state));
-        let mut parts = view.map_or_else(Vec::new, |view| self.note_date_parts(view, picture));
+        let mut parts = view.map_or_else(Vec::new, |view| {
+            self.note_date_parts(view, picture, stretch)
+        });
         let list_drag = &self.list_drag.frame;
         let moved = block_moves(list_drag);
         let contents = self.viewport_contents(&moved, shift);
-        let DrawnViewport {
-            parts: viewport_parts,
+        let DrawnNotes {
+            parts: note_parts,
             places,
             drawn_again,
         } = view
-            .map(|view| draw_viewport_with_moved_blocks(view, &self.layouts, picture, contents))
+            .map(|view| draw_notes_in(view, &self.layouts, picture, contents, stretch))
             .unwrap_or_default();
-        parts.extend(viewport_parts);
+        parts.extend(note_parts);
         let to_app_area = ContentToAppArea::of(self, state, shift);
         let places: Vec<(BlockId, Point)> = places
             .into_iter()
             .map(|(block, at)| (block, to_app_area.point(at)))
             .filter(|(_, at)| at.y < state.area.size.height)
             .collect();
-        let filled_with = |colour| {
-            (parts.iter())
-                .flat_map(|part| filled_with(&part.items, colour))
-                .map(|rect| Rect::new(to_app_area.point(rect.origin), rect.size))
-                .collect()
-        };
-        let selection_rects = filled_with(picture.theme.selection);
-        let found_word_rects = filled_with(picture.theme.found_word);
+        let parts_shown = view.map_or_else(Vec::new, |view| parts_that_show(view, picture, &parts));
+        let selection_rects = to_app_area.fills(&parts_shown, picture.theme.selection);
+        let found_word_rects = to_app_area.fills(&parts_shown, picture.theme.found_word);
         let lifted_item = list_drag.lifted_item.and_then(|item| {
             let (_, at) = places.iter().find(|(block, _)| *block == item)?;
             Some(*at)
         });
         let caret_is_shown = self.caret_blink.is_shown(self.frame_time);
-        if let Some(view) = view {
-            parts.extend(self.composing_underlines_part(view, picture));
-            parts.extend(self.caret_part(view, picture).filter(|_| caret_is_shown));
-        }
         let caret = self.caret_to_draw().filter(|_| caret_is_shown);
-        let covered = view
-            .and_then(|view| stretch_covered(view, picture, &parts))
+        let drawn_stretch = view
+            .and_then(|view| drawn_stretch_of(view, stretch, picture))
             .unwrap_or_default();
+        if let Some(view) = view {
+            parts.extend(self.parts_over_the_text(view, picture, drawn_stretch));
+        }
+        let covered = stretch_covered(drawn_stretch, &parts);
         self.last_frame = LastFrame {
             blocks: (self.view.as_ref())
                 .map(NotebookView::blocks_in_viewport)
@@ -264,6 +264,19 @@ impl NotebookShell {
         };
         self.kept_frame.drawn(state.area);
         PartsOfFrame { parts, covered }
+    }
+
+    fn parts_over_the_text(
+        &self,
+        view: &NotebookView,
+        picture: ViewportPicture,
+        drawn_stretch: DrawnStretch,
+    ) -> impl Iterator<Item = DrawnPart> {
+        let parts = [
+            self.composing_underlines_part(view, picture),
+            self.caret_part(view, picture),
+        ];
+        (parts.into_iter().flatten()).filter(move |part| part.stretch.overlaps(drawn_stretch))
     }
 
     fn composing_underlines_part(
@@ -290,11 +303,17 @@ impl NotebookShell {
         let rect = caret_rect_where_laid_out(view, &self.layouts, caret, picture)?;
         let mut items = DisplayList::new();
         draw_caret(rect, picture, &mut items);
-        Some(DrawnPart {
+        let part = DrawnPart {
             kind: DrawnPartKind::Caret,
             stretch,
             items,
-        })
+        };
+        let is_drawn = if self.caret_in_viewport().is_some() {
+            self.caret_blink.is_shown(self.frame_time)
+        } else {
+            self.notebook_view_drawing.content.holds_drawing_of(&part)
+        };
+        is_drawn.then_some(part)
     }
 
     fn viewport_contents<'a>(
@@ -354,22 +373,33 @@ impl ContentToAppArea {
             .moved_by(self.by_whole_pixels)
             .moved_by(Vector::new(0.0, -self.scroller_fraction))
     }
+
+    fn fills(self, parts: &[&DrawnPart], colour: Colour) -> Vec<Rect> {
+        (parts.iter())
+            .flat_map(|part| filled_with(&part.items, colour))
+            .map(|rect| Rect::new(self.point(rect.origin), rect.size))
+            .collect()
+    }
 }
 
 fn bounce_leaves_notes_in_sight(shift: NotesShift, state: &HostState) -> bool {
     pixels_from_whole(shift.bounce).abs() < state.area.size.height
 }
 
-fn stretch_covered(
+fn parts_that_show<'parts>(
     view: &NotebookView,
     picture: ViewportPicture,
-    parts: &[DrawnPart],
-) -> Option<DrawnStretch> {
-    let whole_parts = drawn_stretch_of_whole_parts(view, picture)?;
+    parts: &'parts [DrawnPart],
+) -> Vec<&'parts DrawnPart> {
+    let shown = drawn_stretch_of(view, &view.viewport_stretch(), picture).unwrap_or_default();
+    (parts.iter())
+        .filter(|part| part.kind == DrawnPartKind::MovedBlock || part.stretch.overlaps(shown))
+        .collect()
+}
+
+fn stretch_covered(drawn: DrawnStretch, parts: &[DrawnPart]) -> DrawnStretch {
     let moved_blocks = (parts.iter()).filter(|part| part.kind == DrawnPartKind::MovedBlock);
-    Some(moved_blocks.fold(whole_parts, |covered, part| {
-        covered.joined_with(part.stretch)
-    }))
+    moved_blocks.fold(drawn, |covered, part| covered.joined_with(part.stretch))
 }
 
 fn filled_with(display_list: &DisplayList, colour: Colour) -> Vec<Rect> {
