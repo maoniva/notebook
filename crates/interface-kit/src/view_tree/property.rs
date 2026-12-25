@@ -77,6 +77,18 @@ impl Property<Self> for crate::Theme {
     }
 }
 
+impl Property<Self> for crate::view_tree::TextLook {
+    fn read_with<R>(&self, read: impl FnOnce(&Self) -> R) -> R {
+        read(self)
+    }
+}
+
+impl Property<Self> for crate::FormWordsKind {
+    fn read_with<R>(&self, read: impl FnOnce(&Self) -> R) -> R {
+        read(self)
+    }
+}
+
 impl Property<Self> for crate::BarButtonContent {
     fn read_with<R>(&self, read: impl FnOnce(&Self) -> R) -> R {
         read(self)

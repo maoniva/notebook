@@ -1,5 +1,6 @@
 //! Tests of `interface-kit` through its public interface.
 
+mod actions_mapped_with_a_value;
 mod animated_drags;
 mod animated_springs;
 mod asked_frames;

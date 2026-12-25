@@ -1,0 +1,53 @@
+# In the settings pane's field for a custom format, Escape puts a text that does not read back to the pattern in use, and
+# closes the pane when the text reads. Return leaves the field as it is. The pane's key closes the pane from the field
+# too, and the focus goes back to the notes, where typing goes on.
+note written 2025-12-20
+  body "Milk"
+host linux desktop, macos desktop
+app area 1000 by 1000
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+setting note_date_format "d.M.yy"
+
+refresh
+window gains focus
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+click text field "Custom format"
+type "Q"
+refresh
+expect text field "Custom format" has problem "Q is not a code."
+press key return
+expect handled
+refresh
+expect text field "Custom format" reads "d.M.yyQ"
+
+press key escape
+refresh
+expect text field "Custom format" reads "d.M.yy"
+expect text field "Custom format" has no problem
+expect focus on text field "Custom format"
+press key escape
+wait 400 ms
+refresh
+expect no dialog "Appearance"
+expect library setting note_date_format "d.M.yy"
+
+press keys for appearance
+wait 400 ms
+refresh
+click text field "Custom format"
+type "Q"
+refresh
+press keys for appearance
+expect handled
+wait 400 ms
+refresh
+expect no dialog "Appearance"
+expect library setting note_date_format "d.M.yy"
+type " and eggs"
+expect note 1 blocks body "Milk and eggs"
+wait 1000 ms
+refresh

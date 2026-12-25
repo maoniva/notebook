@@ -112,7 +112,8 @@ A notebook may hold a value of every setting but `appearance_mode`.
   platform, so it comes from the host, as it does today.
 - **`note_date_format` is one pattern**, however it was chosen: a format of the menu is stored as its pattern, such as
   `EEEE, MMMM d, yyyy`, so a device that does not offer it shows it as a custom one. The pane shows the menu's entry
-  whose pattern is equal, and Custom otherwise (#832). The menu's patterns, in the spec's order: `MMMM d, yyyy`,
+  whose pattern is equal, and Custom otherwise (#832) or once Custom is chosen (#707). So a custom pattern left equal to
+  one of the menu's reads as that entry after a relaunch, and its field shows again once Custom is chosen. The menu's patterns, in the spec's order: `MMMM d, yyyy`,
   `EEEE, MMMM d, yyyy`, `EEE, MMM d, yyyy`, `MMM d, yyyy`, `d MMMM yyyy`, `M/d/yy` and `yyyy-MM-dd`. The last needs
   `MM` and `dd`, a month and a day of two figures, so the codes read are the spec's eight and those two, and the key
   to the codes lists all ten.
@@ -600,11 +601,21 @@ The stepper, the switch and the swatch of the November note are not built; the p
   not fit beside the label in the panel's 320, and the row would wrap them below it. Weight is a choice, shown while
   the chosen font has all three weights. Format is a menu row (#832) of the seven formats, each written as today's date
   in the person's time zone, which the app hands the pane and which follows a change of the zone and, with the next
-  event or frame, of the day. An open menu keeps the items and the check mark it opened with until it closes. For a
-  stored pattern none of the seven has, the row reads "Custom", which is then the menu's last item, checked, and
-  choosing it changes nothing. #707 offers Custom always, with a text field, a live example and a key to the codes.
+  event or frame, of the day. An open menu keeps the items and the check mark it opened with until it closes. The menu's last
+  item is Custom ("The custom format", below).
   Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown where the primary pointer is
   a finger. Opacity, Size, Format and Space below show only while Show is not None.
+- **The custom format** (#707, `custom_note_date_format.rs`). The row Format reads "Custom" for a stored pattern none of
+  the seven has, and once Custom is chosen, which stores nothing. Below the row are then a text field, "Custom format",
+  holding the pattern in use, so it starts from the format before; today's date in that pattern, in the person's time
+  zone; and a key to the ten codes, each with what it writes today, and to words in single quotes.
+  - Each edit that reads is stored as `note_date_format` at once. One that does not read stores nothing: the field is
+    marked with the reason, such as "Q is not a code.", which stands in the example's place until the text reads.
+  - The field's text is a store in the rows' scope, kept with the pattern stored as it was typed. Once the stored
+    pattern is another, as from another device, the text no longer holds and the row and the field follow the stored
+    one, so nothing watches for the change. The kit's `map_actions_with` gives each action the stored pattern.
+  - Escape in the field puts a text that does not read back to the pattern in use, and closes the pane when the text
+    reads. Return does nothing.
 - **A slider's words.** The text size and the note width in pixels, such as "13" and "544"; the line height as a
   factor, such as "1.53"; the spacings in lines, such as "0.3"; the first line indent in widths of 0, such as "1.5";
   the note spacing as a percentage; the opacities from 0 to 1, such as "0.6"; the divider width and the date's size as
@@ -654,7 +665,8 @@ the interface for them, when it comes, adds its actions and nothing beneath them
 - **Focus.** The notebook view's focus is `false` meanwhile, and typing into a field of the pane is not the model's
   `Type`.
 - **Escape** reaches the pane before it is an action, as it reaches a dialog (`docs/design/sidebars.md`, "The order of
-  Escape", step 1): a focused field or an open menu takes it first, and the pane closes on the next.
+  Escape", step 1): an open menu takes it first, and so does the custom format's field while its text does not read, and
+  the pane closes on the next.
 - **On a host that owns its scrollers**, the notebook still scrolls under the panel, as it does under a dialog
   (`docs/open-questions/0004-scrolling-behind-a-dialog.md`), which is what the floating panel wants.
 
@@ -978,7 +990,7 @@ Each is added by the ticket that leaves it out.
 | #705 | Dates in the person's time zone | "Dates", `time_zone` |
 | #706 | The note date | "The note date" |
 | #832 | The row Format | "The settings pane", the seven formats, and the pane's key while a menu is open |
-| #707 | How the note date reads | `note_date_format`, "Dates" for a custom pattern |
+| #707 | How the note date reads | `note_date_format`, "Dates" for a custom pattern, "The settings pane", the custom format |
 | #708 | Selecting and copying the note date | "The note date in a selection" |
 | #710 | The appearance preview | "The settings pane", the appearance preview |
 | #203 | Closing checks | "Testing", end to end, the Mac and the iPhone, the rows for `docs/not-yet.md` |

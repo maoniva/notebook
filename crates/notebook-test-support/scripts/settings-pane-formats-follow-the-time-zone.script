@@ -18,7 +18,7 @@ refresh
 expect menu button "Format" reads "25 December 2026"
 press menu button "Format"
 refresh
-expect menu "Format" holds menu item "December 25, 2026", menu item "Friday, December 25, 2026", menu item "Fri, Dec 25, 2026", menu item "Dec 25, 2026", menu item "25 December 2026" on, menu item "12/25/26", menu item "2026-12-25"
+expect menu "Format" holds menu item "December 25, 2026", menu item "Friday, December 25, 2026", menu item "Fri, Dec 25, 2026", menu item "Dec 25, 2026", menu item "25 December 2026" on, menu item "12/25/26", menu item "2026-12-25", menu item "Custom"
 release on menu item "12/25/26"
 wait 400 ms
 refresh

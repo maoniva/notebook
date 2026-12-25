@@ -1,0 +1,52 @@
+# A custom format is kept across a relaunch, and its field shows it again. One left equal to a format of the menu, as
+# Custom leaves it when nothing is typed, reads as that format after a relaunch, since only the pattern is stored, and
+# its field shows again once Custom is chosen.
+note written 2025-12-20
+  body "Milk"
+host linux desktop
+app area 1000 by 1000
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+click menu button "Format"
+refresh
+click menu item "Custom"
+wait 400 ms
+refresh
+expect text field "Custom format" reads "MMMM d, yyyy"
+close window
+expect window closes
+
+launch again
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+expect menu button "Format" reads "December 24, 2026"
+expect no text field "Custom format"
+click menu button "Format"
+refresh
+click menu item "Custom"
+wait 400 ms
+refresh
+expect text field "Custom format" reads "MMMM d, yyyy"
+click text field "Custom format"
+type " EEE"
+refresh
+expect library setting note_date_format "MMMM d, yyyy EEE"
+close window
+expect window closes
+
+launch again
+refresh
+expect drawn note dates "December 20, 2025 Sat" at 228 405
+press keys for appearance
+wait 400 ms
+refresh
+expect menu button "Format" reads "Custom"
+expect text field "Custom format" reads "MMMM d, yyyy EEE"
+expect text "December 24, 2026 Thu" is plain

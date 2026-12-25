@@ -14,6 +14,7 @@ use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::list::{ListParts, RowSource, RowSwipeParts, RowsParts};
+use crate::view_tree::property::Property;
 use crate::view_tree::sent::{Sent, SentMap};
 use crate::view_tree::view::{
     Drag, OnKey, OnPointer, OnSecondaryPress, OverlayOpening, ShownWhen, View, ViewMotion,
@@ -306,6 +307,27 @@ impl<B: 'static> View<B> {
     #[must_use]
     pub fn map_actions<A: 'static>(self, map: fn(B) -> A) -> View<A> {
         self.across(&SentMap::new(move |action| Sent::Action(map(action))))
+    }
+
+    /// The view, its actions of type `B` mapped as [`Self::map_actions`] does, by a plain function also given the value
+    /// of `property` as it stands when the action is applied, such as the stored value a store's draft goes with.
+    #[must_use]
+    pub fn map_actions_with<V: Clone + 'static, A: 'static>(
+        self,
+        property: impl Property<V>,
+        map: fn(B, V) -> A,
+    ) -> View<A>
+    where
+        B: Clone,
+    {
+        let property = Rc::new(property);
+        self.across(&SentMap::new(move |action: B| {
+            let property = Rc::clone(&property);
+            Sent::ToStore(Rc::new(move |_| {
+                let value = property.read_with(Clone::clone);
+                Some(Sent::Action(map(action.clone(), value)))
+            }))
+        }))
     }
 }
 

@@ -128,7 +128,7 @@ fn colour_menu_row(colour_chosen: Reactive<usize>) -> View<ControlsAction> {
             "Colour",
             colour_chosen,
             values,
-            |colour| Some(ControlsAction::ColourChosen(colour)),
+            ControlsAction::ColourChosen,
         ),
     )
 }
@@ -179,7 +179,7 @@ fn pattern_field(field_pattern: Reactive<String>) -> View<ControlsAction> {
             finished: ControlsAction::FieldFinished,
         },
         FollowedTextWithProblem {
-            text: field_pattern,
+            text: derived("pattern followed", move || field_pattern.get()),
             problem: pattern_problem,
         },
     )
