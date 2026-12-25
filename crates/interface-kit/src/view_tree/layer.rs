@@ -143,14 +143,52 @@ pub fn row_path(parent_path: u64, key: u64) -> u64 {
 }
 
 /// What every view's group is drawn with in one frame: the device pixels' scale, the stamp of its last change, the
-/// part of the app area that shows, which a scroll view narrows to its own rectangle for its content, and the address
-/// of the leaf whose view the slot of the platform's selection views follows, on a host that draws the selection.
+/// part of the app area that shows, which a scroll view narrows to its own rectangle for its content, the area whose
+/// views draw, which is that part and the whole of each pane around them that shows in it, and the address of the leaf
+/// whose view the slot of the platform's selection views follows, on a host that draws the selection. A pane that holds
+/// that slot can be no layer group, so its layer is handed on to the views inside it that do not hold the slot.
 #[derive(Clone, Copy)]
 pub struct FrameDrawing {
     pub scale: f32,
     pub scale_stamp: u64,
     pub shown_area: Rect,
+    pub drawn_area: Rect,
     pub selection_views_leaf: Option<LeafIdentity>,
+    pub layer_handed_on: bool,
+}
+
+impl FrameDrawing {
+    /// What the views inside a pane at `pane` are drawn with: every view in the pane draws while any of the pane shows,
+    /// so that one that slides draws nothing again as more of it shows.
+    pub fn inside_pane(&self, pane: Rect, holds_selection_views: bool) -> Self {
+        Self {
+            drawn_area: drawn_area_inside_pane(self.drawn_area, pane),
+            layer_handed_on: holds_selection_views,
+            ..*self
+        }
+    }
+
+    /// What the views inside a view at `clip` that clips them are drawn with.
+    pub fn inside_clip(&self, clip: Rect) -> Self {
+        let clipped = |area: Rect| {
+            (area.overlap(clip)).unwrap_or_else(|| Rect::new(clip.origin, Size::new(0.0, 0.0)))
+        };
+        Self {
+            shown_area: clipped(self.shown_area),
+            drawn_area: clipped(self.drawn_area),
+            ..*self
+        }
+    }
+}
+
+/// The area whose views draw inside a pane at `pane`, where `drawn_area` is the one around it: the whole pane too while
+/// any of it is in that area.
+pub fn drawn_area_inside_pane(drawn_area: Rect, pane: Rect) -> Rect {
+    if pane.overlap(drawn_area).is_some() {
+        drawn_area.union(pane)
+    } else {
+        drawn_area
+    }
 }
 
 /// What some views drawn as part of one layer add up to: the newest stamp they read, and what their items cover, in the

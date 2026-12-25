@@ -1,3 +1,5 @@
+mod item_check;
+
 use drawing::{ClippedPlace, DisplayItem, DisplayList, Group, Layer, PlatformViewSlot};
 use geometry::{Point, Rect, Size, Vector};
 use reactive_values::{Derived, GatheredReads, Reactive, Readable, revision};
@@ -12,27 +14,27 @@ use crate::view_tree::node::ShownFocusRing;
 use crate::view_tree::view::Look;
 use std::rc::Rc;
 
-/// The layer a view is checked in: its name, whether its content number is the last frame's, and whether the view is in
-/// a branch the frame left out.
-#[derive(Clone, Copy)]
-pub struct CheckedLayer {
-    name: &'static str,
-    unchanged: bool,
-    left_out_of_frame: bool,
+use item_check::CheckedItems;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LayerOfView {
+    None,
+    Declared,
+    HandedOnByPane,
 }
 
 /// What a view keeps of the layer it declares, if any, and of its group numbers and the item check.
 pub struct NodeLayering {
     kind: Option<LayerKind>,
     layer_while: Option<Derived<bool>>,
-    declared: bool,
+    layer: LayerOfView,
     group_numbers: Option<Derived<MovingGroupNumbers>>,
     group_numbers_now: GroupNumbers,
     laid_out_in_layer: Point,
     place_in_content: Point,
     last_place_in_layer: Option<Point>,
     moved_at: u64,
-    in_shown_area: bool,
+    in_drawn_area: bool,
     drew: bool,
     last_drawn: Option<Box<LastDrawnLayer>>,
     checked: Option<CheckedItems>,
@@ -51,12 +53,6 @@ struct GroupParent {
     drawn: Point,
 }
 
-#[derive(PartialEq)]
-struct CheckedItems {
-    place_in_layer: Point,
-    items: DisplayList,
-}
-
 impl NodeLayering {
     pub const fn new(
         kind: Option<LayerKind>,
@@ -66,14 +62,14 @@ impl NodeLayering {
         Self {
             kind,
             layer_while,
-            declared: false,
+            layer: LayerOfView::None,
             group_numbers,
             group_numbers_now: GroupNumbers::NONE,
             laid_out_in_layer: Point::new(0.0, 0.0),
             place_in_content: Point::new(0.0, 0.0),
             last_place_in_layer: None,
             moved_at: 0,
-            in_shown_area: false,
+            in_drawn_area: false,
             drew: false,
             last_drawn: None,
             checked: None,
@@ -118,12 +114,12 @@ impl NodeLayering {
         self.laid_out_in_layer = laid_out_in_layer;
         let declared = self.kind.is_some_and(|kind| !layers_off.holds(kind))
             && self.layer_while.is_none_or(|layer_while| layer_while.get());
-        if declared != self.declared {
-            self.declared = declared;
-            self.last_drawn = None;
-            self.checked = None;
+        if declared {
+            self.set_layer(LayerOfView::Declared);
+        } else if self.declares_layer() {
+            self.set_layer(LayerOfView::None);
         }
-        if self.declared {
+        if declared {
             Point::new(0.0, 0.0)
         } else {
             laid_out_in_layer
@@ -135,14 +131,31 @@ impl NodeLayering {
         self.kind = None;
     }
 
-    pub const fn is_in_shown_area(&self) -> bool {
-        self.in_shown_area
+    pub const fn is_in_drawn_area(&self) -> bool {
+        self.in_drawn_area
     }
 
     /// Whether the view's children lie in a layer of its own as [`Self::read_laid_out_in_layer`] last read it, which
     /// one that declares a layer only while a value is true does not always.
-    pub const fn declares_layer(&self) -> bool {
-        self.declared
+    pub fn declares_layer(&self) -> bool {
+        self.layer == LayerOfView::Declared
+    }
+
+    /// Whether the view declares the layer of a pane as [`Self::read_laid_out_in_layer`] last read it.
+    pub fn declares_pane(&self) -> bool {
+        self.declares_layer() && self.kind == Some(LayerKind::Pane)
+    }
+
+    fn is_layer(&self) -> bool {
+        self.layer != LayerOfView::None
+    }
+
+    fn set_layer(&mut self, layer: LayerOfView) {
+        if layer != self.layer {
+            self.layer = layer;
+            self.last_drawn = None;
+            self.checked = None;
+        }
     }
 
     fn note_layer_drawn(&mut self, own: &mut LayerContent) {
@@ -202,42 +215,110 @@ impl<A: Clone + 'static> Node<A> {
             place_in_layer.x - parent_in_layer.x,
             place_in_layer.y - parent_in_layer.y,
         );
-        if self
-            .layering
-            .last_place_in_layer
-            .is_some_and(|last| last != place_in_layer)
-        {
+        let moved = (self.layering.last_place_in_layer).is_some_and(|last| last != place_in_layer);
+        self.layering.last_place_in_layer = Some(place_in_layer);
+        if self.layering.declares_layer() {
+            return self
+                .declared_layer_s_group(frame, place_in_layer, moved, content)
+                .moved(offset);
+        }
+        self.layering.place_in_content = place_in_layer;
+        let takes_layer = frame.layer_handed_on && !self.holds_selection_views_inside(frame);
+        self.layering.set_layer(if takes_layer {
+            LayerOfView::HandedOnByPane
+        } else {
+            LayerOfView::None
+        });
+        if !takes_layer {
+            return self.counted_group(frame, moved, content).moved(offset);
+        }
+        let mut own = LayerContent::new(content.place);
+        own.note_stamp(frame.scale_stamp);
+        let inside = FrameDrawing {
+            layer_handed_on: false,
+            ..*frame
+        };
+        let group = self.counted_group(&inside, moved, &mut own).moved(offset);
+        self.layering.note_layer_drawn(&mut own);
+        let mut items = DisplayList::new();
+        items.push(DisplayItem::Group(group));
+        Group::new(items).layered(self.layer_of(&own))
+    }
+
+    fn declared_layer_s_group(
+        &mut self,
+        frame: &FrameDrawing,
+        place_in_layer: Point,
+        moved: bool,
+        content: &mut LayerContent,
+    ) -> Group {
+        if moved {
             self.layering.moved_at = revision();
         }
-        self.layering.last_place_in_layer = Some(place_in_layer);
-        content.note_stamp(self.layering.moved_at);
         let sized_at = self.size.changed_at();
         content.note_stamp(sized_at);
         self.note_when_shown_and_declared(content);
-        if !self.layering.declared {
-            if let Some(numbers) = self.layering.group_numbers {
-                content.note_stamp(numbers.changed_at());
-            }
-            self.layering.place_in_content = place_in_layer;
-            return self.group_in_content(frame, content).moved(offset);
-        }
         self.layering.place_in_content = Point::new(0.0, 0.0);
         let mut own = LayerContent::new(self.drawn_place);
         own.note_stamp(frame.scale_stamp);
         own.note_stamp(sized_at);
         self.note_when_shown_and_declared(&mut own);
-        let group = self.group_in_content(frame, &mut own).moved(offset);
+        let group = if self.layering.declares_pane() {
+            let inside = frame.inside_pane(self.rect, self.holds_selection_views_inside(frame));
+            self.group_in_content(&inside, &mut own)
+        } else {
+            self.group_in_content(frame, &mut own)
+        };
         self.layering.note_layer_drawn(&mut own);
-        let covered = own.covered_rect();
         if group.items.holds_slot() && self.layering.kind != Some(LayerKind::Root) {
+            if own.totals.covered.is_some() {
+                content.note_stamp(self.layering.moved_at);
+            }
             content.take_in_layer(&own, place_in_layer);
             return group;
         }
-        group.layered(Layer {
+        group.layered(self.layer_of(&own))
+    }
+
+    fn counted_group(
+        &mut self,
+        frame: &FrameDrawing,
+        moved: bool,
+        content: &mut LayerContent,
+    ) -> Group {
+        content.note_stamp(self.size.changed_at());
+        self.note_when_shown_and_declared(content);
+        if let Some(numbers) = self.layering.group_numbers {
+            content.note_stamp(numbers.changed_at());
+        }
+        let drew = self.layering.drew;
+        let group = self.group_in_content(frame, content);
+        if moved && (drew || self.layering.drew || self.clips_children()) {
+            self.layering.moved_at = revision();
+        }
+        content.note_stamp(self.layering.moved_at);
+        group
+    }
+
+    fn layer_of(&self, own: &LayerContent) -> Layer {
+        Layer {
             key: self.path,
             content_number: own.totals.newest_stamp,
-            covered,
-        })
+            covered: own.covered_rect(),
+        }
+    }
+
+    fn holds_selection_views_inside(&self, frame: &FrameDrawing) -> bool {
+        frame.selection_views_leaf.is_some()
+            && (self.children.iter()).any(|child| {
+                child.is_followed_by_selection_views(frame)
+                    || child.holds_selection_views_inside(frame)
+            })
+    }
+
+    fn is_followed_by_selection_views(&self, frame: &FrameDrawing) -> bool {
+        (frame.selection_views_leaf.zip(self.leaf.as_ref()))
+            .is_some_and(|(holder, leaf)| leaf_identity(leaf) == holder)
     }
 
     fn push_group_and_selection_views_slot(
@@ -252,12 +333,7 @@ impl<A: Clone + 'static> Node<A> {
             parent.in_layer,
             content,
         )));
-        let holds_selection = frame.selection_views_leaf.is_some_and(|holder| {
-            self.leaf
-                .as_ref()
-                .is_some_and(|leaf| leaf_identity(leaf) == holder)
-        });
-        if !holds_selection {
+        if !self.is_followed_by_selection_views(frame) {
             return;
         }
         let offset = self.layering.group_numbers_now.offset;
@@ -292,10 +368,10 @@ impl<A: Clone + 'static> Node<A> {
 
     fn group_in_content(&mut self, frame: &FrameDrawing, content: &mut LayerContent) -> Group {
         let place_in_content = self.layering.place_in_content;
-        let shown_area = frame.shown_area;
-        self.layering.in_shown_area =
-            self.rect.overlap(shown_area).is_some() || shown_area.contains(self.rect.origin);
-        let mut items = if self.layering.in_shown_area {
+        let drawn_area = frame.drawn_area;
+        self.layering.in_drawn_area =
+            self.rect.overlap(drawn_area).is_some() || drawn_area.contains(self.rect.origin);
+        let mut items = if self.layering.in_drawn_area {
             self.drawing.get()
         } else {
             DisplayList::new()
@@ -337,13 +413,7 @@ impl<A: Clone + 'static> Node<A> {
             }
             return;
         }
-        let clipped = FrameDrawing {
-            shown_area: frame
-                .shown_area
-                .overlap(self.rect)
-                .unwrap_or_else(|| Rect::new(self.rect.origin, Size::new(0.0, 0.0))),
-            ..*frame
-        };
+        let clipped = frame.inside_clip(self.rect);
         let mut clipped_items = DisplayList::new();
         clipped_items.make_room_for(self.children.len());
         for child in &mut self.children {
@@ -359,76 +429,6 @@ impl<A: Clone + 'static> Node<A> {
             corner_radius: self.clip_corner_radius(),
             items: clipped_items,
         });
-    }
-
-    /// The item check: for each view that shows inside a layer whose content number is the last frame's, its items,
-    /// drawn again, and its place in the layer, as rounded for its group, must equal the last frame's. So must those of
-    /// each view of a branch the frame left out, whatever its layer's content number. A view that
-    /// came into sight or left it is not compared.
-    ///
-    /// # Errors
-    ///
-    /// The first view, in tree order, whose items or place differ, named with its layer.
-    pub fn check_layer_items(&mut self, layer: Option<CheckedLayer>) -> Result<(), String> {
-        let left_out_of_frame =
-            self.last_frame_left_branch_out() || layer.is_some_and(|layer| layer.left_out_of_frame);
-        if left_out_of_frame {
-            self.bring_layout_values_up_to_date();
-        }
-        let layer = if self.layering.declared {
-            Some(CheckedLayer {
-                name: self.name,
-                unchanged: left_out_of_frame || self.layering.content_number_unchanged(),
-                left_out_of_frame,
-            })
-        } else {
-            layer.map(|layer| CheckedLayer {
-                left_out_of_frame,
-                ..layer
-            })
-        };
-        match layer {
-            Some(layer) if self.layering.in_shown_area => {
-                let context = DrawContext {
-                    size: self.size.get(),
-                    held: self.held,
-                    focused: self.focused,
-                    frame: self.frame,
-                };
-                let drawn = CheckedItems {
-                    place_in_layer: self.layering.place_in_content,
-                    items: draw_view(
-                        &self.looks,
-                        self.leaf.as_ref(),
-                        &context,
-                        self.shown_focus_ring,
-                    ),
-                };
-                if (layer.unchanged || layer.left_out_of_frame)
-                    && let Some(last) = &self.layering.checked
-                    && *last != drawn
-                {
-                    let drew_other_items = format!(
-                        "the view `{}` drew other items, or moved, in the layer `{}`",
-                        self.name, layer.name
-                    );
-                    let why_it_should_not = if layer.unchanged {
-                        "whose content number did not change"
-                    } else {
-                        "in a branch of the view tree the frame left out"
-                    };
-                    return Err(format!(
-                        "{drew_other_items}, {why_it_should_not}: a read went untracked"
-                    ));
-                }
-                self.layering.checked = Some(drawn);
-            }
-            _ => self.layering.checked = None,
-        }
-        for child in &mut self.children {
-            child.check_layer_items(layer)?;
-        }
-        Ok(())
     }
 }
 

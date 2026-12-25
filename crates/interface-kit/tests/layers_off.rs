@@ -272,7 +272,7 @@ fn with_every_kind_off_a_frame_holds_no_layer_group_and_shows_the_same() {
     assert_eq!(drawn(&on), drawn(&off));
 }
 
-fn tall_card_inside_a_pane(values: &Values) -> View<Change> {
+fn tall_card_inside_a_layer(values: &Values) -> View<Change> {
     let card = column((
         column(()).style(sized(100.0, 100.0)).draw(fill_box),
         column(()).style(sized(100.0, 100.0)).draw(fill_box),
@@ -283,25 +283,25 @@ fn tall_card_inside_a_pane(values: &Values) -> View<Change> {
     .layer(values.kind);
     column((column((card,))
         .style(placed_at(0.0, 0.0, sized(100.0, 300.0)))
-        .layer(LayerKind::Pane),))
+        .layer(LayerKind::LeafContent),))
 }
 
 #[test]
 fn a_view_that_comes_into_or_goes_out_of_sight_in_an_off_layer_raises_the_content_number_of_the_one_around_it()
  {
-    let mut app = app_showing(tall_card_inside_a_pane, LayerKind::ScrolledContent)
+    let mut app = app_showing(tall_card_inside_a_layer, LayerKind::ScrolledContent)
         .with_layers_off(LayersOff::of(&[LayerKind::ScrolledContent]));
     app.handle_event(started_at_height(150.0));
-    let mut panes = vec![drawn_layers(&app.draw_frame(frame_at(0)))[1].1];
+    let mut around = vec![drawn_layers(&app.draw_frame(frame_at(0)))[1].1];
     for (millis, height) in [(10, 160.0), (20, 400.0), (30, 410.0), (40, 150.0)] {
         app.handle_event(at(
             millis,
             HostEventKind::StateChanged(state(Size::new(200.0, height), 1.0)),
         ));
-        panes.push(drawn_layers(&app.draw_frame(frame_at(millis + 5)))[1].1);
+        around.push(drawn_layers(&app.draw_frame(frame_at(millis + 5)))[1].1);
     }
 
-    let raised: Vec<bool> = panes
+    let raised: Vec<bool> = around
         .windows(2)
         .map(|pair| pair[1].content_number > pair[0].content_number)
         .collect();

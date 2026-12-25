@@ -445,7 +445,8 @@ the middle pane, named `strip bottom fade`, so a pan moves it with the pane and 
 covered top is a view at the end of the root, named `covered top fade` (#342), which fills the app area, so the fade
 spans the app area's width rather than the notebook view's. On a host that draws the selection, the slot of its selection views follows the leaf's content
 layer (#341), so everything drawn after the leaf, the strip's fade, the toolbar and the pane after the middle one among
-it, lies over the platform's selection, and the pane that holds the leaf gets no layer group of its own.
+it, lies over the platform's selection, and the pane that holds the leaf gets no layer group of its own but hands its
+layer on (#860, "The frame").
 
 It holds the notebook's text input document, answered in its own coordinates. One vector of the shell's,
 `notebook_view_place`, the strip's shift and the scroller's fraction, takes the app area to the leaf's coordinates, and
@@ -1037,11 +1038,19 @@ to give it back.
   the group numbers of each view inside it but the layer's own, and the values read by the drawing of each view that
   shows. Its covered rectangle is the union of the rectangles of the views in it that drew any item,
   in the layer's own coordinates. A layer inside a layer is its own: the outer layer's number and check stop at it.
+  The place of a view in its layer counts in the content number too when it changes, but not that of a view that
+  neither draws nor clips the views inside it, which shows nowhere, nor that of a layer in the one around it, which
+  changes only its group (#860). So a pan of the strip or a sidebar that slides changes neither its own content
+  number nor the root's.
 - **Group numbers.** `View::group_numbers_from(property, fn)` gives a view's offset, scaling, turn and opacity
   (`GroupNumbers`) as a derived value of their own, read when the tree is laid out. The offset moves the view, its
   children and where it takes the pointer, so a move changes the group and not its layer's content number.
 - **What shows.** A view draws only while its rectangle meets the app area, or, for a view of no width or height,
   while its corner lies in it; its children are still visited, since they may lie outside it.
+- **A pane that shows draws whole** (#860). While any of a layer of the kind `Pane` meets the app area, every view that
+  meets the pane's own rectangle draws, and a list in it places the rows that meet it there, so a pane that slides into
+  sight is drawn once, as its first pixels show, and no more as the rest of it does. Its views are described, pressed
+  and scrolled by what shows, as before. With panes off (`LayersOff`) only what shows draws.
 - **Rounding in a layer.** Each view's place in the layer it is in is worked out from the laid-out locations down
   from that layer, never through the layer's own offset, and rounded to whole device pixels by
   `Point::rounded_to_device_pixels`; its group's offset is that place less its parent's. So moving a layer by any
@@ -1097,6 +1106,11 @@ to give it back.
   root is the one layer group that may hold slots. The display list refuses a slot in a layer group below
   the top level, and in a group that is scaled, turned or faded, in debug builds; the kit's views keep it out of both,
   as no fade or scaling lies around a text holder or the root's end.
+- **A pane that holds the selection views' slot hands its layer on** (#860). Each view inside it that does not hold the
+  slot, nor has a layer, is drawn in a layer group of its own, around the view's group and in the pane's coordinates,
+  with the view's key; the views from the pane down to the slot count in the layer around the pane. So the strip that
+  settles while the notebook view holds the text input moves its fade and its leaf's content as kept images, and since
+  the views around them draw nothing the root's content number stays.
 - The frame is one group, the root's, holding each view's group in tree order: its own drawing, then its children's.
 - An offset at rest is rounded to whole device pixels. While a far place is read, the kit hands the host the last
   frame again (ADR 0013).

@@ -235,6 +235,53 @@ fn a_moved_layer_keeps_its_content_number_and_draws_nothing_again() {
     assert_eq!(app.drawn_again(), &[] as &[String]);
 }
 
+#[test]
+fn a_layer_that_only_moves_leaves_the_content_number_of_the_layer_around_it_as_it_was() {
+    let mut app = started_app(moved_layer, Size::new(200.0, 100.0));
+    let before = drawn_layers(&app.draw_frame(frame_at(0)));
+    press_at(&mut app, 10, MOVE_AT);
+    let after = drawn_layers(&app.draw_frame(frame_at(20)));
+
+    assert_eq!(after[1].0, Vector::new(50.0, 20.0));
+    assert_eq!(after[0], before[0]);
+}
+
+fn views_placed_by_a_value(values: &Values, draws: bool) -> View<Action> {
+    let placed = column(())
+        .named("placed")
+        .style_from(values.offset, |offset| {
+            placed_at(20.0 + *offset, 20.0, sized(20.0, 20.0))
+        });
+    let box_that_stays = column(())
+        .style(placed_at(0.0, 50.0, sized(100.0, 20.0)))
+        .draw(fill_box);
+    let placed = if draws { placed.draw(fill_box) } else { placed };
+    column((presses(), placed, box_that_stays))
+}
+
+fn root_s_content_numbers_as_a_view_is_placed_elsewhere(
+    root: fn(&Values) -> View<Action>,
+) -> (u64, u64) {
+    let mut app = started_app(root, Size::new(200.0, 100.0));
+    let before = content_numbers(&app.draw_frame(frame_at(0)));
+    press_at(&mut app, 10, MOVE_AT);
+    let after = content_numbers(&app.draw_frame(frame_at(20)));
+    (before[0], after[0])
+}
+
+#[test]
+fn a_view_placed_elsewhere_raises_its_layer_s_content_number_only_if_it_draws() {
+    let (before, after) = root_s_content_numbers_as_a_view_is_placed_elsewhere(|values| {
+        views_placed_by_a_value(values, false)
+    });
+    assert_eq!(after, before);
+
+    let (before, after) = root_s_content_numbers_as_a_view_is_placed_elsewhere(|values| {
+        views_placed_by_a_value(values, true)
+    });
+    assert!(after > before, "{after} after {before}");
+}
+
 fn shaded_layer(values: &Values) -> View<Action> {
     column((
         presses(),

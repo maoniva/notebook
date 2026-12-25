@@ -1,0 +1,141 @@
+# On a desktop a sidebar that slides open or shut moves by its group's offset alone. The frame that first shows some of
+# it draws every view of it, so the frames after that only move it draw no kept image again, neither the sidebar's as
+# more of it shows, nor the root's as the sidebar's edge comes to lie where it can be dragged.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect notes sidebar shown 0 0 250 by 800 progress 1
+
+# The notes sidebar shuts and opens.
+press keys for show or hide notes sidebar
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 1000 ms
+refresh
+expect no kept image drawn again
+
+press keys for show or hide notes sidebar
+wait 30 ms
+refresh
+expect kept images drawn again "left panel" piece 0, "scrolled content" piece 0, "left panel" piece 1
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 1000 ms
+refresh
+expect no kept image drawn again
+
+# The info sidebar opens and shuts.
+press keys for show or hide info sidebar
+wait 30 ms
+refresh
+expect kept images drawn again "right panel" piece 0
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 1000 ms
+refresh
+expect no kept image drawn again
+
+press keys for show or hide info sidebar
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 30 ms
+refresh
+expect no kept image drawn again
+wait 1000 ms
+refresh
+expect no kept image drawn again

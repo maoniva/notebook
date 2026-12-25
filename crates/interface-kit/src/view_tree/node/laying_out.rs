@@ -8,7 +8,7 @@ use taffy::NodeId;
 use crate::animation::Glide;
 use crate::describing::clipped_to;
 use crate::kit_scroller::axis::AlongAxis;
-use crate::view_tree::layer::MovingGroupNumbers;
+use crate::view_tree::layer::{MovingGroupNumbers, drawn_area_inside_pane};
 
 use crate::view_tree::layer::LayersOff;
 use crate::view_tree::layer::child_path;
@@ -16,7 +16,7 @@ use crate::view_tree::node::{Layouts, Mounting, Node};
 
 /// Where a view's parent lies, which its own place is read from: its corner in the app area, the place its children
 /// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
-/// the part of it that stays in sight wherever the scroll views around are scrolled to, as if each had no end along its
+/// the area whose views draw, as [`FrameDrawing`](crate::view_tree::layer::FrameDrawing) has it, the part of it that stays in sight wherever the scroll views around are scrolled to, as if each had no end along its
 /// axis, and wherever a motion or a drag has the views around, as if each lay where it comes to rest, the device
 /// pixels' scale, the host's state, once the host has started the app, whether a view around it is out of the person's
 /// reach, and the kinds of layer that are off.
@@ -26,6 +26,7 @@ pub struct ParentPlace {
     pub in_layer: Point,
     pub layer_drawn: Point,
     pub shown: Rect,
+    pub drawn: Rect,
     pub in_sight: Rect,
     pub scale: f32,
     pub host_state: HostStateSeen,
@@ -240,7 +241,8 @@ impl<A: Clone + 'static> Node<A> {
             } else {
                 parent.layer_drawn
             },
-            shown: self.part_shown(parent),
+            shown: self.clipped_to_own_rect(parent.shown),
+            drawn: self.drawn_area_inside(parent.drawn),
             in_sight: (self.scroller.as_ref())
                 .map_or(in_sight, |scroller| scroller.axis().endless_along(in_sight)),
             scale: parent.scale,
@@ -266,14 +268,20 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    fn part_shown(&self, parent: &ParentPlace) -> Rect {
+    fn drawn_area_inside(&self, drawn_area: Rect) -> Rect {
+        self.clipped_to_own_rect(if self.layering.declares_pane() {
+            drawn_area_inside_pane(drawn_area, self.rect)
+        } else {
+            drawn_area
+        })
+    }
+
+    fn clipped_to_own_rect(&self, area: Rect) -> Rect {
         if self.clips_children() {
-            parent
-                .shown
-                .overlap(self.rect)
+            area.overlap(self.rect)
                 .unwrap_or_else(|| Rect::new(self.rect.origin, Size::new(0.0, 0.0)))
         } else {
-            parent.shown
+            area
         }
     }
 

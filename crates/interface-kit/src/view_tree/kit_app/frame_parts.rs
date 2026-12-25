@@ -42,10 +42,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             scale: area.scale.0,
             scale_stamp: self.frame.device_scale.changed_at(),
             shown_area: Rect::new(origin, area.size),
+            drawn_area: Rect::new(origin, area.size),
             selection_views_leaf: abilities
                 .draws_selection
                 .then(|| self.text_input_holder())
                 .flatten(),
+            layer_handed_on: false,
         };
         time_part(SHOW_FOCUS, || self.show_focus());
         let root_group = self.root_group_with_overlays(&frame, abilities.paste_control);

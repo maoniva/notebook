@@ -55,7 +55,9 @@ struct BranchSurroundings {
     scale: f32,
     scale_stamp: u64,
     shown_area: Rect,
+    drawn_area: Rect,
     selection_views_leaf: Option<LeafIdentity>,
+    layer_handed_on: bool,
     parent_in_layer: Point,
     layer_drawn: Point,
 }
@@ -176,7 +178,9 @@ impl<A: Clone + 'static> Node<A> {
             scale: frame.scale,
             scale_stamp: frame.scale_stamp,
             shown_area: frame.shown_area,
+            drawn_area: frame.drawn_area,
             selection_views_leaf: frame.selection_views_leaf,
+            layer_handed_on: frame.layer_handed_on,
             parent_in_layer,
             layer_drawn: content.place,
         };
@@ -240,7 +244,7 @@ impl<A: Clone + 'static> Node<A> {
     fn gather_branch_reads(&self, reads: &mut BranchReads) {
         self.gather_own_reads(&mut reads.own);
         reads.moves_by_itself |= self.moves_by_itself();
-        reads.may_miss_some |= self.scroller.is_some() || !self.layering.is_in_shown_area();
+        reads.may_miss_some |= self.scroller.is_some() || !self.layering.is_in_drawn_area();
         reads.holds_paste_control |= self.paste_control_look.is_some();
         for child in &self.children {
             match &child.kept_branch {

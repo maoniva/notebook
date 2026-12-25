@@ -605,7 +605,7 @@ fn a_pan_moves_only_the_panes_group_offsets_keeping_their_keys_and_drawing_nothi
     assert_eq!(offsets(&into_sight), [-300.0, 100.0, 500.0]);
     assert_eq!(offsets(&panned), [-280.0, 120.0, 520.0]);
     assert_eq!(offsets(&settling), [-307.0, 93.0, 493.0]);
-    assert_eq!(drawn_into_sight, ["first pane"]);
+    assert_eq!(drawn_into_sight, ["first pane", "pane content"]);
     assert_eq!(drawn_while_panned, Vec::<String>::new());
     assert_eq!(drawn_while_settling, Vec::<String>::new());
 }

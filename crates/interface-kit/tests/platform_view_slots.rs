@@ -1,17 +1,18 @@
 use std::cell::{Cell, RefCell};
 
 use drawing::{Colour, DisplayItem, DisplayList, Group};
-use geometry::{Point, Rect, Scaling, Size};
+use geometry::{Point, Rect, Scaling, Size, Vector};
 use host_contract::{
-    App, ClippedPlace, HostEventKind, PasteControl, PlatformPasteControl, PlatformViewSlot,
+    App, ClippedPlace, Frame, HostEventKind, PasteControl, PlatformPasteControl, PlatformViewSlot,
+    PointerPhase,
 };
 use interface_kit::{
-    KitApp, LayerKind, LayersOff, View, column, component, leaf, paste_control_slot,
+    GroupNumbers, KitApp, LayerKind, LayersOff, View, column, component, leaf, paste_control_slot,
 };
 use reactive_values::Reactive;
 
 use crate::own_text_input::{OneWord, OwnInputHolder};
-use crate::support::drawn_layers;
+use crate::support::{drawn_layers, fill_box, mouse};
 use crate::view_tree::{
     Action, Model, Values, app_showing, at, frame_at, rect, sized, started_app_on, state,
 };
@@ -150,6 +151,58 @@ fn no_selection_views_slot_follows_a_leaf_that_holds_no_text_input() {
         frame.display_list.slots(),
         vec![PlatformViewSlot::PasteControl(PASTE_CONTROL)]
     );
+}
+
+fn moved_pane_holding_the_selection_views(values: &Values) -> View<Action> {
+    column((
+        column(())
+            .style(sized(200.0, 40.0))
+            .draw(fill_box)
+            .on_press(Action::HideInner),
+        column((
+            holder(true),
+            column(()).style(sized(100.0, 20.0)).draw(fill_box),
+        ))
+        .layer(LayerKind::Pane)
+        .group_numbers_from(values.inner_shown, |at_rest| GroupNumbers {
+            offset: Vector::new(if *at_rest { 0.0 } else { 30.0 }, 0.0),
+            ..GroupNumbers::NONE
+        }),
+    ))
+}
+
+#[test]
+fn a_moved_pane_holding_the_selection_views_hands_its_layer_on_so_no_content_number_changes() {
+    let mut app = started_app_on(
+        moved_pane_holding_the_selection_views,
+        iphone_like(true, PasteControl::Platform),
+    );
+
+    let before = app.draw_frame(frame_at(0));
+    app.handle_event(at(
+        10,
+        HostEventKind::Pointer(mouse(PointerPhase::Down, 5.0, 5.0)),
+    ));
+    let after = app.draw_frame(frame_at(20));
+
+    let place_of_slot = |frame: &Frame| match frame.display_list.slots().as_slice() {
+        [PlatformViewSlot::SelectionViews(place)] => place.rect.origin.x,
+        slots => panic!("expected the selection views' slot, found {slots:?}"),
+    };
+    assert_eq!((place_of_slot(&before), place_of_slot(&after)), (0.0, 30.0));
+    let covered: Vec<Rect> = (drawn_layers(&after).iter())
+        .map(|(_, layer)| layer.covered)
+        .collect();
+    assert_eq!(
+        covered,
+        [
+            rect(0.0, 0.0, 200.0, 40.0),
+            rect(0.0, 0.0, 0.0, 0.0),
+            rect(0.0, 60.0, 100.0, 20.0),
+        ],
+        "the root, the leaf's content and the box the pane hands its layer on to"
+    );
+    assert_eq!(drawn_layers(&after), drawn_layers(&before));
 }
 
 fn drawn_with_its_branch_left_out() -> KitApp<Model, Values, Action> {

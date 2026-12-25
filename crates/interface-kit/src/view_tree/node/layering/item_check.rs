@@ -1,0 +1,100 @@
+use drawing::DisplayList;
+use geometry::Point;
+use reactive_values::Readable;
+
+use crate::view_tree::leaf::DrawContext;
+use crate::view_tree::node::Node;
+use crate::view_tree::node::layering::draw_view;
+
+/// The layer a view is checked in: its name, whether its content number is the last frame's, and whether the view is in
+/// a branch the frame left out.
+#[derive(Clone, Copy)]
+pub struct CheckedLayer {
+    name: &'static str,
+    unchanged: bool,
+    left_out_of_frame: bool,
+}
+
+#[derive(PartialEq)]
+pub(super) struct CheckedItems {
+    place_in_layer: Option<Point>,
+    items: DisplayList,
+}
+
+impl<A: Clone + 'static> Node<A> {
+    /// The item check: for each view that shows inside a layer whose content number is the last frame's, its items,
+    /// drawn again, and its place in the layer, as rounded for its group, must equal the last frame's. So must those of
+    /// each view of a branch the frame left out, whatever its layer's content number. A view that
+    /// came into sight or left it is not compared, nor is the place of one that neither draws nor clips.
+    ///
+    /// # Errors
+    ///
+    /// The first view, in tree order, whose items or place differ, named with its layer.
+    pub fn check_layer_items(&mut self, layer: Option<CheckedLayer>) -> Result<(), String> {
+        let left_out_of_frame =
+            self.last_frame_left_branch_out() || layer.is_some_and(|layer| layer.left_out_of_frame);
+        if left_out_of_frame {
+            self.bring_layout_values_up_to_date();
+        }
+        let layer = if self.layering.is_layer() {
+            Some(CheckedLayer {
+                name: self.name,
+                unchanged: left_out_of_frame || self.layering.content_number_unchanged(),
+                left_out_of_frame,
+            })
+        } else {
+            layer.map(|layer| CheckedLayer {
+                left_out_of_frame,
+                ..layer
+            })
+        };
+        match layer {
+            Some(layer) if self.layering.in_drawn_area => {
+                let drawn = self.items_to_check();
+                if (layer.unchanged || layer.left_out_of_frame)
+                    && let Some(last) = &self.layering.checked
+                    && *last != drawn
+                {
+                    let drew_other_items = format!(
+                        "the view `{}` drew other items, or moved, in the layer `{}`",
+                        self.name, layer.name
+                    );
+                    let why_it_should_not = if layer.unchanged {
+                        "whose content number did not change"
+                    } else {
+                        "in a branch of the view tree the frame left out"
+                    };
+                    return Err(format!(
+                        "{drew_other_items}, {why_it_should_not}: a read went untracked"
+                    ));
+                }
+                self.layering.checked = Some(drawn);
+            }
+            _ => self.layering.checked = None,
+        }
+        for child in &mut self.children {
+            child.check_layer_items(layer)?;
+        }
+        Ok(())
+    }
+
+    fn items_to_check(&self) -> CheckedItems {
+        let context = DrawContext {
+            size: self.size.get(),
+            held: self.held,
+            focused: self.focused,
+            frame: self.frame,
+        };
+        let items = draw_view(
+            &self.looks,
+            self.leaf.as_ref(),
+            &context,
+            self.shown_focus_ring,
+        );
+        let shows_its_place = !items.items().is_empty() || self.clips_children();
+        CheckedItems {
+            place_in_layer: shows_its_place.then_some(self.layering.place_in_content),
+            items,
+        }
+    }
+}

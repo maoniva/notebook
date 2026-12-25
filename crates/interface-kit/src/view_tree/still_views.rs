@@ -86,7 +86,9 @@ impl<A: Clone + 'static> StillViews<A> {
             scale: self.area.scale.0,
             scale_stamp: 0,
             shown_area: Rect::new(Point::new(0.0, 0.0), self.area.size),
+            drawn_area: Rect::new(Point::new(0.0, 0.0), self.area.size),
             selection_views_leaf: None,
+            layer_handed_on: false,
         });
         display_list.push(DisplayItem::Group(group));
     }
@@ -104,6 +106,7 @@ impl<A: Clone + 'static> StillViews<A> {
                 in_layer: origin,
                 layer_drawn: origin,
                 shown: Rect::new(origin, self.area.size),
+                drawn: Rect::new(origin, self.area.size),
                 in_sight: Rect::new(origin, self.area.size),
                 scale: self.area.scale.0,
                 host_state: HostStateSeen::default(),

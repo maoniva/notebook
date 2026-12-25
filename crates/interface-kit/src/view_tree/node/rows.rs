@@ -333,7 +333,7 @@ impl<A: Clone + 'static> Node<A> {
         let source = Rc::clone(&rows.source);
         let sizes = rows.sizes.sizes();
         let swiping = Rc::clone(&rows.swiping);
-        let wanted = rows_in_view(sizes, source.count(), self.rect, inside.shown);
+        let wanted = rows_in_view(sizes, source.count(), self.rect, inside.drawn);
         let mounting = Mounting {
             frame: self.frame,
             time: self.frame.time.get_untracked_for_kit(),

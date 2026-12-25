@@ -113,7 +113,8 @@ uses some of it up here. On the scripts it is enough for every frame but those o
 - **Where a split falls is part of the content number.** The kit does not raise the root's content number when a slot
   comes, goes or moves to between other items, since the root's own content is the same; but each stretch's part is not.
   A view or an overlay that holds a slot is the exception: it gets no layer of its own, so what it draws counts in the
-  layer around it, which may be the root's.
+  layer around it, which may be the root's. A pane hands its layer on to the views inside it that do not hold the slot
+  (`docs/design/components.md`, "Slots").
   So the split works each part's content number out from the group's and from where among the items the slots before and
   after the stretch lie, counting the items that draw something. A slot that only moves on the screen changes neither,
   and a slot with nothing before it or nothing after it cuts nothing off, so it draws nothing again. An item that comes
