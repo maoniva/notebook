@@ -1,7 +1,8 @@
-# On the strip, a pane is never wider than the frame, so it is kept whole. The sideways layer that is wider is the
-# toolbar's row over the notebook view's pane, kept as bands side by side, each 256 wide. The row shows 208 of its
-# content, draws one such length past each end of that, and draws further only once what shows comes within 104 of the
-# end. Band 0 starts with the content.
+# A band of the toolbar's row that was drawn before all its controls were is drawn again as it shows. Beyond what
+# `toolbar-row-scroll-draws-only-the-bands-that-newly-show` holds, the app area is so narrow that a scroll of the row
+# moves what its layer covers. The strip's panes are no wider than the frame. The row is, so its bands lie side by side,
+# each 256 wide, band 0 at the start of the content. It shows 208 of the content, draws as much past each end of that,
+# and draws further only once what shows comes within 104 of the end of what is drawn.
 note
   body "Lunch with Sam on March 14 at noon."
 host ios
@@ -26,22 +27,18 @@ expect layer groups covering 0 0 240 by 568, -240 0 0 by 0, 0 0 240 by 568, 0 0 
 expect no kept image drawn again
 expect no kept image drawn ahead
 
-# Within what was drawn, a scroll draws nothing.
-move scroller "toolbar row" to 40 dragging
-refresh
-expect no kept image drawn again
-expect no kept image drawn ahead
-move scroller "toolbar row" to 80 dragging
-refresh
-expect no kept image drawn again
-expect no kept image drawn ahead
-
 # What shows ends at 338, nearer than 104 to 416, so the controls up to 546 are drawn, and band 1, which shows but lacks
 # only what lies past 416, is drawn ahead again.
 move scroller "toolbar row" to 130 dragging
 refresh
 expect no kept image drawn again
 expect kept images drawn ahead "scrolled content" piece 0 band 1
+
+# At rest nothing is drawn ahead, though band 2, with the controls from 512 to 546, is yet to be drawn. The next move
+# draws it ahead.
+force frame
+expect no kept image drawn again
+expect no kept image drawn ahead
 move scroller "toolbar row" to 170 dragging
 refresh
 expect no kept image drawn again
@@ -54,15 +51,8 @@ refresh
 expect kept images drawn again "scrolled content" piece 0 band 2
 expect kept images drawn ahead "scrolled content" piece 0 band 3
 
-# A scroll that stops draws nothing ahead, and scrolling back over what was drawn draws nothing.
-force frame
-expect no kept image drawn again
-expect no kept image drawn ahead
+# Scrolling back over what was drawn draws nothing, though the layer covers other controls again.
 move scroller "toolbar row" to 130 dragging
-refresh
-expect no kept image drawn again
-expect no kept image drawn ahead
-move scroller "toolbar row" to 0 dragging
 refresh
 expect no kept image drawn again
 expect no kept image drawn ahead

@@ -174,9 +174,10 @@ the laid out blocks end, so its rectangle too is larger than the frame, and is k
 (`docs/design/components.md`, "The notebook view's leaf"). A band at that cut is drawn again once the blocks past it are
 laid out (#878).
 
-A layer wider than the frame, as the content of the toolbar's row is on an iPhone, has its bands side by side
-(`toolbar-row-in-a-narrow-strip-draws-only-the-bands-that-newly-show`). A pane of the strip is at most as wide and as
-tall as the app area, so it is kept whole, and a pan of the strip that only moves the panes draws none of them again
+The layer wider than the frame is the content of the toolbar's row on an iPhone
+(`toolbar-row-scroll-draws-only-the-bands-that-newly-show`,
+`toolbar-row-band-that-lacked-controls-is-drawn-again-as-it-shows`). A pane of the strip is at most as wide and as tall
+as the app area, so it is kept whole, and a pan of the strip that only moves the panes draws none of them again
 (`panning-the-strip-draws-no-kept-image-again`).
 
 ## Memory
