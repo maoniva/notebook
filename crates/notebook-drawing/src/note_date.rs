@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::BuildHasher;
 
 use drawing::{Colour, DisplayItem, DisplayList, GlyphRun};
@@ -55,17 +55,39 @@ struct PlacedNoteDate<'dates> {
     corner: Point,
 }
 
-/// Whether the words of a note date that [`draw_note_dates`] draws from the same arguments lie at `point`.
+impl PlacedNoteDate<'_> {
+    fn words_rect(&self) -> Rect {
+        Rect::new(self.corner, self.layout.size())
+    }
+}
+
+/// The note whose note date's words, as [`draw_note_dates`] draws them from the same arguments, lie at `point`.
 #[must_use]
-pub fn drawn_note_date_lies_at<S: BuildHasher>(
+pub fn drawn_note_date_at<S: BuildHasher>(
     view: &NotebookView,
     note_dates: &HashMap<NoteId, NoteDateLayout, S>,
     picture: ViewportPicture,
     point: Point,
-) -> bool {
+) -> Option<NoteId> {
     placed_note_dates(view, note_dates, picture)
         .iter()
-        .any(|placed| Rect::new(placed.corner, placed.layout.size()).contains(point))
+        .find(|placed| placed.words_rect().contains(point))
+        .map(|placed| placed.note)
+}
+
+/// Where the words of the note date of `note` lie, as [`draw_note_dates`] draws them from the same arguments, or `None`
+/// when it draws none.
+#[must_use]
+pub fn drawn_note_date_rect<S: BuildHasher>(
+    view: &NotebookView,
+    note_dates: &HashMap<NoteId, NoteDateLayout, S>,
+    picture: ViewportPicture,
+    note: NoteId,
+) -> Option<Rect> {
+    placed_note_dates(view, note_dates, picture)
+        .iter()
+        .find(|placed| placed.note == note)
+        .map(PlacedNoteDate::words_rect)
 }
 
 fn placed_note_dates<'dates, S: BuildHasher>(
@@ -86,17 +108,27 @@ fn placed_note_dates<'dates, S: BuildHasher>(
         .collect()
 }
 
-/// Draws the note dates the viewport of `view` shows, each in the ink at `opacity`, in ten-thousandths of the ink's
-/// own. A note whose note date is not in `note_dates` draws none.
+/// How the note dates of a frame are painted.
+#[derive(Clone, Copy, Debug)]
+pub struct NoteDatePaint<'frame> {
+    /// How opaque their ink is, in ten-thousandths of the ink's own.
+    pub opacity: u32,
+    /// The notes whose note dates the selection holds, each drawn over the fill of the selection.
+    pub selected: &'frame HashSet<NoteId>,
+}
+
+/// Draws the note dates the viewport of `view` shows as `paint` says.
+///
+/// A note whose note date is not in `note_dates` draws none.
 pub fn draw_note_dates<S: BuildHasher>(
     view: &NotebookView,
     note_dates: &HashMap<NoteId, NoteDateLayout, S>,
     picture: ViewportPicture,
-    opacity: u32,
+    paint: NoteDatePaint<'_>,
     display_list: &mut DisplayList,
 ) {
     let ink = Colour {
-        alpha: share_of_alpha(picture.theme.ink.alpha, opacity),
+        alpha: share_of_alpha(picture.theme.ink.alpha, paint.opacity),
         ..picture.theme.ink
     };
     let colours = TextColours {
@@ -104,6 +136,12 @@ pub fn draw_note_dates<S: BuildHasher>(
         highlight: picture.theme.highlight,
     };
     for placed in placed_note_dates(view, note_dates, picture) {
+        if paint.selected.contains(&placed.note) {
+            display_list.push(DisplayItem::FillRect {
+                rect: placed.words_rect(),
+                colour: picture.theme.selection,
+            });
+        }
         let mut drawn = DisplayList::new();
         placed.layout.line.draw(placed.corner, colours, &mut drawn);
         for item in drawn.into_items() {

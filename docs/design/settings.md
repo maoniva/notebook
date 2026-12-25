@@ -689,42 +689,50 @@ The note date (`GLOSSARY.md`) is drawn above a note's first block when `note_dat
   **Note height** holds it. Since it is one line, its words never change the height: only whether it shows, its size
   and the space below do, and those enter what a saved note height is keyed by. An estimated note height adds it
   exactly. Edited following an edit, or Written following a written day set in the info sidebar, draws only.
-- **It is not text.** It is laid out by `notebook-drawing` from the note's dates and the settings, as a margin is, and
-  holds no text position: the caret never enters it, arrow keys pass it by, and no edit, Cut or Delete changes it. A
-  plain click on its words, with either button or a finger, moves no caret, selects nothing and raises no keyboard; a
-  tap on them only hides a showing toolbar, as a finger's press anywhere off the text does. A click beside them on its
+- **It is not text, but it can be selected** ("The note date in a selection"). It is laid out by `notebook-drawing` from
+  the note's dates and the settings, as a margin is, and holds no text position: the caret never enters it, arrow keys
+  pass it by, and no edit, Cut or Delete changes it. A plain click on its words, with either button or a finger, moves no
+  caret, selects nothing and raises no keyboard; a tap on them only hides a showing toolbar, as a finger's press
+  anywhere off the text does. A click beside them on its
   line, or on the space below, goes to the note's first line. The words are not bare paper.
 - **A new note** shows its date at once.
 
 ### The note date in a selection
 
-Today a selection lies between two text positions, and the note date has none. **A selection end** becomes one of
-two: a text position, or **the start of a note's date**, which lies after every text position of the note before and
-before every text position of its own note. In `notebook-model`, `Selection`'s anchor and head become `SelectionEnd`,
-`Text(TextPosition)` or `NoteDateStart(NoteId)`; a caret is still one text position.
+A selection lies between two **selection ends**, its anchor and its head, and an end is one of two: a text position,
+or **the start of a note's date**, which lies after every text position of the note before and before every text
+position of its own note. In `notebook-model` they are `SelectionEnd::Text(TextPosition)` and
+`SelectionEnd::NoteDateStart(BlockId)`, which names the date by its note's first block, so that an end reads as a text
+position without asking the notebook which block that is. A caret is still one text position. The shell notes the notes
+of such ends before a remote change, and moves each to its note's first block after it by an action,
+`MoveNoteDateEnds`; a date selected alone stays alone. A drag that selects from a note date, or a finger's hold on one,
+ends when a remote change puts another block first in its note, and the toolbar still waits for the button's release.
 
 - **A note date is selected** when the selection holds the start of its note's date and the place just after it, the
   first text position of its note. So a selection that runs from one note into the next, by a drag, by the keys or by
-  Select All, holds the date between them, and the date is drawn selected.
+  Select All, holds the date between them, and the date's words are drawn over the selection's fill. Select All starts
+  at its note's own date when that shows, but in a note with no text it leaves a caret, so that typing goes on.
 - **A selection of the date alone** runs from the start of its date to its note's first text position. A double-click
-  on the date gives it, as does a press on the date and a drag within it. A drag that starts on the date and goes
-  down keeps the start of the date as its anchor; one that goes up keeps the note's first text position, so the date
-  is held either way. With a finger, a hold on the date gives it, and the toolbar offers Copy alone.
-- **Its text range.** Every edit, the undo history, and the platform's text input see a selection's text range, in
-  which the start of a note's date reads as its note's first text position (ADR 0007). Typing, Cut, Delete and a paste
-  over a selection that runs over a date act on the text alone. With the date alone selected, the text range is empty
-  and not a caret, and they do nothing.
+  on the date gives it, as does a press on the date and a drag of more than 4 pixels; until then the press is a click,
+  which does nothing. A drag that starts on the date and goes down keeps the start of the date as its anchor; one that
+  goes up keeps the note's first text position, so the date is held either way. With a finger, a hold of half a second
+  on the date gives it, and the toolbar offers Copy alone. With a pointer the toolbar has no Copy, so none shows.
+  A press that selects on a date, and a drag from one, give the notebook view the focus.
+- **Its text.** Every edit, the undo history, and the platform's text input see a selection as a `TextSelection`, two
+  text positions, in which the start of a note's date reads as its note's first text position (ADR 0007). Typing, Cut,
+  Delete and a paste over a selection that runs over a date act on the text alone. With the date alone selected there is
+  no text and yet no caret, and they do nothing, as formats, kinds and indents do. An arrow key goes on from its note's
+  first text position.
 - **Copies.** Plain text and Markdown copies hold each selected date's words on a line of its own above its note's
   first copied block; in Markdown it is a paragraph of its own. The app's own clipboard format does not carry it, so a
-  paste into Notebook leaves it out.
+  paste into Notebook leaves it out: a copy of the date alone carries a fragment with no text, whose paste changes
+  nothing. Paste and Match Style reads text, so a copy that holds a date also carries its plain text without the dates,
+  as `com.maoniva.notebook.text-without-note-dates`, which that paste wants first. Copy as Markdown writes plain text
+  alone, dates and all, so a paste of it into Notebook puts them in as text, as it does Markdown's marks.
 - **When the date stops showing**, by a setting or a remote change, a selection end at the start of a date is read
-  as its note's first text position by
-  `SelectionEnd::text_position(&self, first_text_position: impl Fn(NoteId) -> TextPosition) -> TextPosition`, the
-  one function every reader of an end goes through, for drawing, comparing two ends, the text range told to the
-  platform and copies. Nothing changes the selection: the model changes only when an action is applied (ADR 0014),
-  and the next action that sets the selection replaces the end.
-- **`GLOSSARY.md`'s selection** holds the selection end: a selection lies between two selection ends, its anchor and
-  its head, and an end is a text position or the start of a note's date ("Selection end").
+  as its note's first text position by the shell's one reader of the selection, `selection()`. Nothing changes the
+  selection then: the model changes only when an action is applied (ADR 0014), and the next action, whatever it is,
+  first makes such an end a text position.
 
 ## Dates
 

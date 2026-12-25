@@ -1,5 +1,5 @@
 use notebook_editing::{Refusal, lift_fragment};
-use notebook_model::{Formats, Fragment, FragmentBlock, Kind, Selection, Span};
+use notebook_model::{Formats, Fragment, FragmentBlock, Kind, Span, TextSelection};
 
 use crate::support::{BODY, at, blocks, caret, indent, span, whole_run, written};
 
@@ -17,7 +17,7 @@ fn a_lifted_fragment_holds_the_selected_part_of_each_block_with_its_kind_indent_
         written((1, 1, 0x40), BODY, "hello world").with_spans(vec![span(0, 11, Formats::BOLD)]),
         written((1, 2, 0x80), Kind::Bullet, "second line").indented(1),
     ]);
-    let selection = Selection {
+    let selection = TextSelection {
         anchor: at(2, "second line", 6),
         head: at(1, "hello world", 6),
     };
@@ -41,7 +41,7 @@ fn a_lifted_fragment_keeps_every_whole_block_between_and_not_the_boundaries_betw
         written((2, 3, 0x40), Kind::SmallHeading, "Tuesday"),
         written((2, 4, 0x80), BODY, "Fixed"),
     ]);
-    let selection = Selection {
+    let selection = TextSelection {
         anchor: at(1, "Monday", 3),
         head: at(4, "Fixed", 0),
     };
@@ -63,7 +63,7 @@ fn a_lifted_fragment_keeps_every_whole_block_between_and_not_the_boundaries_betw
 fn a_fragment_lifted_from_inside_one_block_is_one_part_block() {
     let loaded = blocks(&[written((1, 1, 0x40), Kind::Numbered, "Lunch with Sam")
         .with_spans(vec![span(6, 10, Formats::ITALIC)])]);
-    let selection = Selection {
+    let selection = TextSelection {
         anchor: at(1, "Lunch with Sam", 8),
         head: at(1, "Lunch with Sam", 14),
     };
@@ -92,7 +92,7 @@ fn nothing_is_lifted_from_a_caret_or_from_blocks_not_loaded() {
     assert_eq!(
         lift_fragment(
             whole_run(&loaded),
-            Selection {
+            TextSelection {
                 anchor: at(1, "hello", 0),
                 head: at(9, "hello", 2),
             }

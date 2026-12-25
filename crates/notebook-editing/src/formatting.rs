@@ -1,4 +1,4 @@
-use notebook_model::{Formats, NoteBlock, Selection, TextPosition};
+use notebook_model::{Formats, NoteBlock, TextPosition, TextSelection};
 
 use crate::edit::{LoadedRun, Patch, PlannedEdit, Refusal};
 use crate::note_blocks::{NoteBlocks, rebuilt};
@@ -25,7 +25,7 @@ impl Formatting {
 pub fn plan_set_format(
     run: LoadedRun<'_>,
     formatting: &Formatting,
-    selection: Selection,
+    selection: TextSelection,
 ) -> Result<PlannedEdit, Refusal> {
     let place = |position: TextPosition| {
         let place =

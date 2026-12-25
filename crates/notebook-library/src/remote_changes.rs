@@ -1,7 +1,9 @@
 use std::cmp::Ordering;
 
 use notebook_editing::{NotePlace, NotesGoneOrCome, Patch, PutNote, WrittenBlock};
-use notebook_model::{BlockId, NoteBlock, NoteId, Selection, SettingsHolder, TextPosition, Time};
+use notebook_model::{
+    BlockId, NoteBlock, NoteId, SettingsHolder, TextPosition, TextSelection, Time,
+};
 use notebook_store::{
     Content, ContentId, DeletedNote, RemoteChange, RemoteChangeWritten, StorageAnswer,
     StorageRequest, StoreError, StoredNote,
@@ -358,7 +360,7 @@ impl OpenLibrary {
             put,
             remove,
             remove_notes: Vec::new(),
-            selection: Selection::caret(TextPosition::start_of(any_block)),
+            selection: TextSelection::caret(TextPosition::start_of(any_block)),
         };
         notebook_editing::apply_patch(&mut self.loaded_blocks, &patch);
     }

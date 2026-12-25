@@ -1,0 +1,44 @@
+# With a note date selected alone, typing, Enter, Cut, Backspace, Delete, a paste, a format and a kind do nothing, and
+# it stays selected. An arrow key puts the caret at its note's first text position.
+note written 2026-12-01
+  body "Milk"
+  body "Bread"
+host linux desktop, macos desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+click at 300 244
+wait 100 ms
+click at 300 244
+refresh
+expect selection drawn 228 232 146.79102 by 26
+type "x"
+press key return
+press key backspace
+press key delete
+press keys for bold
+press keys for large heading
+press keys for cut
+press keys for paste
+expect unanswered clipboard requests 0
+expect note 1 blocks body "Milk", body "Bread"
+refresh
+expect selection drawn 228 232 146.79102 by 26
+expect drawn note dates "December 1, 2026" at 228 232
+
+press keys for extend selection down
+expect selection from note 1 block 1 offset 0 to note 1 block 2 offset 0
+refresh
+click at 300 244
+wait 1000 ms
+click at 300 244
+wait 100 ms
+click at 300 244
+press keys for move right
+expect caret at note 1 block 1 offset 0
+type "x"
+expect note 1 blocks body "xMilk", body "Bread"
+wait 1000 ms
+refresh

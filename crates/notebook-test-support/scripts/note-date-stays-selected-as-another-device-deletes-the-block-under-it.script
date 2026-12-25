@@ -1,0 +1,41 @@
+# The note date selected on B stays selected when a remote change deletes the block that was first under it.
+devices A B
+note written 2026-12-01
+  body "Milk"
+  body "Bread"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+on A: setting note_date_shown "written" changed at 2026-12-23 08:00:00
+on B: setting note_date_shown "written" changed at 2026-12-23 08:00:00
+
+on A: refresh
+on B: refresh
+sync all
+on A: refresh
+on B: refresh
+on B: click at 300 244
+on B: wait 100 ms
+on B: click at 300 244
+on B: refresh
+on B: expect selection drawn 228 232 146.79102 by 26
+on A: press keys for move to note start
+on A: press keys for move blocks down
+on A: press keys for extend selection to note end
+on A: press key backspace
+on A: press key backspace
+on A: wait 1000 ms
+on A: refresh
+on A: expect note 1 blocks body "Bread"
+sync A
+sync B
+on B: refresh
+on B: expect note 1 blocks body "Bread"
+on B: expect selection drawn 228 245 146.79102 by 26
+on B: press keys for copy
+on B: clipboard answers
+on B: expect clipboard plain text "December 1, 2026"
+on B: wait 1000 ms
+on B: refresh
+sync all
+expect every library holds the same rows

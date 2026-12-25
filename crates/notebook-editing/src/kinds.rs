@@ -1,4 +1,4 @@
-use notebook_model::{BlockId, Kind, Selection};
+use notebook_model::{BlockId, Kind, TextSelection};
 
 use crate::edit::{LoadedRun, PlannedEdit, Refusal};
 use crate::note_blocks::{plan_in_each_note, rebuilt};
@@ -20,7 +20,7 @@ pub const fn checked_given(checked: bool) -> impl Fn(Kind) -> Kind {
 pub fn plan_kinds(
     run: LoadedRun<'_>,
     first_and_last: (BlockId, BlockId),
-    selection: Selection,
+    selection: TextSelection,
     new_kind: impl Fn(Kind) -> Kind,
 ) -> Result<PlannedEdit, Refusal> {
     plan_in_each_note(run, first_and_last, selection, |note, changed| {

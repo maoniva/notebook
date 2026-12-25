@@ -2,7 +2,7 @@ use host_contract::HostTime;
 use notebook_editing::{NoteDeletion, SelectionWithItsNotes, SelectionsOfDeletion, UndoOrRedo};
 use notebook_editor::Action;
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, NoteId, Selection, TextPosition, Time};
+use notebook_model::{BlockId, NoteId, TextPosition, TextSelection, Time};
 use notebook_store::NotePart;
 
 use super::NotebookShell;
@@ -21,7 +21,7 @@ impl NotebookShell {
         &self,
         of_step: SelectionWithItsNotes,
         removed_note: Option<NoteId>,
-        selection_before: Option<Selection>,
+        selection_before: Option<TextSelection>,
     ) -> CaretCandidates {
         let notes = self.library.notebook().map(|notebook| &notebook.notes);
         CaretCandidates {
@@ -35,10 +35,10 @@ impl NotebookShell {
     }
 
     pub(super) fn selection_with_its_notes(&self) -> Option<SelectionWithItsNotes> {
-        Some(self.with_its_notes(self.model.selection()?))
+        Some(self.with_its_notes(self.model.text_selection()?))
     }
 
-    fn with_its_notes(&self, selection: Selection) -> SelectionWithItsNotes {
+    fn with_its_notes(&self, selection: TextSelection) -> SelectionWithItsNotes {
         SelectionWithItsNotes {
             selection,
             anchor_note: self.note_of_block(selection.anchor.block),
@@ -49,7 +49,7 @@ impl NotebookShell {
     pub(super) fn undo_or_redo(
         &mut self,
         undo_or_redo: UndoOrRedo,
-        selection_before: Option<Selection>,
+        selection_before: Option<TextSelection>,
         time: HostTime,
     ) {
         if let Some(deletion) = self.library.note_deletion_for(undo_or_redo) {
@@ -87,7 +87,7 @@ impl NotebookShell {
         &mut self,
         deletion: NoteDeletion,
         undo_or_redo: UndoOrRedo,
-        selection_before: Option<Selection>,
+        selection_before: Option<TextSelection>,
         time: HostTime,
     ) {
         let NoteDeletion {
@@ -121,7 +121,7 @@ impl NotebookShell {
     }
 
     fn keep_selection_in_notes_held(&mut self, candidates: CaretCandidates, time: HostTime) {
-        let Some(selection) = self.model.selection() else {
+        let Some(selection) = self.model.text_selection() else {
             return;
         };
         let kept = self
@@ -139,7 +139,7 @@ impl NotebookShell {
         self.library.loaded_note_block(block).is_some()
     }
 
-    fn selection_still_there(&mut self, place: SelectionWithItsNotes) -> Option<Selection> {
+    fn selection_still_there(&mut self, place: SelectionWithItsNotes) -> Option<TextSelection> {
         let SelectionWithItsNotes {
             selection,
             anchor_note,
@@ -164,15 +164,17 @@ impl NotebookShell {
         };
         let Some(head) = within(selection.head) else {
             let first = self.library.loaded_run().blocks_of(head_note?).next()?;
-            return Some(Selection::caret(TextPosition::start_of(first.block.id())));
+            return Some(TextSelection::caret(TextPosition::start_of(
+                first.block.id(),
+            )));
         };
-        Some(Selection {
+        Some(TextSelection {
             anchor: within(selection.anchor).unwrap_or(head),
             head,
         })
     }
 
-    fn caret_beside_note_removed(&mut self, removed: usize) -> Option<Selection> {
+    fn caret_beside_note_removed(&mut self, removed: usize) -> Option<TextSelection> {
         let notes = &self.library.notebook()?.notes;
         let note_before = removed.checked_sub(1).and_then(|before| notes.get(before));
         let caret = if let Some(before) = note_before.map(|note| note.id) {
@@ -183,14 +185,14 @@ impl NotebookShell {
         } else {
             return self.caret_at_start_of(notes.first()?.id);
         };
-        Some(Selection::caret(caret))
+        Some(TextSelection::caret(caret))
     }
 
-    fn caret_at_start_of(&mut self, note: NoteId) -> Option<Selection> {
+    fn caret_at_start_of(&mut self, note: NoteId) -> Option<TextSelection> {
         self.read_note_unless_loaded(note, NotePart::Whole)?;
         let first = self.library.loaded_run().blocks_of(note).next()?;
         let start = TextPosition::start_of(first.block.id());
-        Some(Selection::caret(start))
+        Some(TextSelection::caret(start))
     }
 
     fn read_note_unless_loaded(&mut self, note: NoteId, part: NotePart) -> Option<()> {

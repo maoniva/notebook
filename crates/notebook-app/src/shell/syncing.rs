@@ -2,7 +2,7 @@ use host_contract::{
     HostRequest, HostTime, Lifecycle, RequestId, Secrets, ServiceResult, ThreadWaker,
 };
 use notebook_editor::Action;
-use notebook_model::{Selection, TextOffset, TextPosition};
+use notebook_model::{TextOffset, TextPosition, TextSelection};
 use notebook_store::{RemoteChange, ReplyWake};
 use notebook_sync_contract::{
     EngineWake, KeyStoreRequest, RemoteChangeNumber, SyncEngine, SyncStatus, ToApp, ToEngine,
@@ -128,6 +128,7 @@ impl NotebookShell {
 
     fn take_in_remote_change(&mut self, change: RemoteChangeNumber, remote_change: RemoteChange) {
         let time = self.last_event_time;
+        let notes_of_note_date_ends = self.notes_of_note_date_ends();
         let view = self.view_to_save();
         let kept = self.block_kept_on_screen();
         let note_shown = kept.and_then(|block| self.note_of_block(block));
@@ -150,6 +151,8 @@ impl NotebookShell {
         let shown = still_held.or_else(|| notes.first()).map(|note| note.id);
         self.read_where_no_block_is_loaded(shown);
         self.bring_view_up_to_date();
+        self.let_go_of_note_dates_pressed_above_moved_blocks();
+        self.move_note_date_ends_to_their_notes_first_blocks(notes_of_note_date_ends, time);
         self.keep_selection_within_its_blocks(time);
         self.requests.push(HostRequest::Frame);
         self.tell_engine(ToEngine::ChangeApplied {
@@ -160,7 +163,7 @@ impl NotebookShell {
     }
 
     fn keep_selection_within_its_blocks(&mut self, time: HostTime) {
-        let Some(selection) = self.model.selection() else {
+        let Some(selection) = self.model.text_selection() else {
             return;
         };
         let run = self.library.loaded_run();
@@ -181,7 +184,7 @@ impl NotebookShell {
             };
             within_text(position, loaded.block.text())
         };
-        let kept = Selection {
+        let kept = TextSelection {
             anchor: within(selection.anchor),
             head: within(selection.head),
         };

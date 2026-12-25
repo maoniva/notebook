@@ -32,7 +32,7 @@ click at 300 270
 expect caret at note 1 block 1 offset 0
 expect bare paper at 500 244
 
-# A drag from the text up over the date goes on to the first line's start.
+# A drag from the text up onto the date's words holds the date and the text down to where the drag began.
 press at 400 330
 move pointer to 300 244
 release at 300 244

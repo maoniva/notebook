@@ -4,7 +4,9 @@ use std::time::Duration;
 use geometry::Point;
 use host_contract::{HostTime, ModifierKey, Modifiers, PointerButton};
 use notebook_editor::{Action, PointerSelecting, SelectingBy, SelectingPress, TextUnitsAt};
-use notebook_model::{BlockId, Id, Selection, TextOffset, TextPosition, Time};
+use notebook_model::{
+    BlockId, Id, Selection, SelectionEnd, TextOffset, TextPosition, TextSelection, Time,
+};
 
 const TEXT: &str = "one two three";
 const DOUBLE_CLICK_INTERVAL: Duration = Duration::from_millis(500);
@@ -21,17 +23,21 @@ fn at(byte: usize) -> TextPosition {
     )
 }
 
+fn end_at(byte: usize) -> SelectionEnd {
+    SelectionEnd::Text(at(byte))
+}
+
 fn from_to(anchor: usize, head: usize) -> Selection {
-    Selection {
+    Selection::of_text(TextSelection {
         anchor: at(anchor),
         head: at(head),
-    }
+    })
 }
 
 struct LineOfTenPixelCharacters;
 
 impl TextUnitsAt for LineOfTenPixelCharacters {
-    fn text_unit_at(&self, point: Point, by: SelectingBy) -> Option<Range<TextPosition>> {
+    fn text_unit_at(&self, point: Point, by: SelectingBy) -> Option<Range<SelectionEnd>> {
         let byte = (0..=TEXT.len())
             .min_by_key(|byte| {
                 (point.x / 10.0 - f32::from(u8::try_from(*byte).unwrap_or(u8::MAX)))
@@ -40,20 +46,20 @@ impl TextUnitsAt for LineOfTenPixelCharacters {
             })
             .unwrap_or(0);
         match by {
-            SelectingBy::Character => Some(at(byte)..at(byte)),
+            SelectingBy::Character => Some(end_at(byte)..end_at(byte)),
             SelectingBy::Word => {
                 let start = TEXT[..byte].rfind(' ').map_or(0, |space| space + 1);
                 let end = TEXT[byte..]
                     .find(' ')
                     .map_or(TEXT.len(), |space| byte + space);
-                Some(at(start)..at(end))
+                Some(end_at(start)..end_at(end))
             }
-            SelectingBy::Block => Some(at(0)..at(TEXT.len())),
+            SelectingBy::Block => Some(end_at(0)..end_at(TEXT.len())),
         }
     }
 
-    fn comes_before(&self, one: TextPosition, other: TextPosition) -> bool {
-        one.text_offset.get() < other.text_offset.get()
+    fn comes_before(&self, one: SelectionEnd, other: SelectionEnd) -> bool {
+        one.text_position().text_offset < other.text_position().text_offset
     }
 }
 

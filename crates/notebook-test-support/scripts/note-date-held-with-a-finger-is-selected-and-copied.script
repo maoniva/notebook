@@ -1,0 +1,42 @@
+# On the iPhone a finger held still on a note date for half a second selects it and shows the toolbar with Copy alone,
+# which copies its words. The platform is told of no text selected. A finger that moves away or lifts sooner selects
+# nothing.
+note written 2026-12-01
+  body "Milk"
+  body "Bread"
+host ios
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+finger down at 300 244
+wait 400 ms
+finger up at 300 244
+wait 200 ms
+refresh
+expect no selection drawn
+finger down at 300 244
+finger moves to 300 260
+wait 600 ms
+finger up at 300 260
+refresh
+expect no selection drawn
+expect caret at note 1 block 2 offset 5
+
+finger down at 300 244
+wait 500 ms
+refresh
+expect selection drawn 228 232 146.79102 by 26
+expect toolbar controls copy
+expect selection rects answered 227 284 2 by 26
+expect input text "Milk\nBread"
+finger up at 300 244
+refresh
+expect toolbar controls copy
+clipboard answers
+click control for copy
+clipboard answers
+expect clipboard plain text "December 1, 2026"
+refresh
+expect no toolbar

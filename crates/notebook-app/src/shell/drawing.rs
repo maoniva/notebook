@@ -214,7 +214,10 @@ impl NotebookShell {
             places,
             drawn_again,
         } = drawn_viewport;
-        let selection_rects = filled_with(&drawn, picture.theme.selection);
+        let selection_rects = [&*display_list, &drawn]
+            .into_iter()
+            .flat_map(|drawn| filled_with(drawn, picture.theme.selection))
+            .collect();
         let found_word_rects = filled_with(&drawn, picture.theme.found_word);
         let lifted_item = list_drag.lifted_item.and_then(|item| {
             places

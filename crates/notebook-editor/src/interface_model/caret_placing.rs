@@ -1,5 +1,5 @@
 use notebook_editing::LoadedRun;
-use notebook_model::{NoteId, Selection, TextPosition};
+use notebook_model::{NoteId, TextPosition, TextSelection};
 
 use super::applying::Applying;
 use super::{
@@ -22,7 +22,7 @@ impl InterfaceModel {
         let Some(caret) = start_of_note(applying.run(), note) else {
             return Ok(false);
         };
-        self.set_selection(Selection::caret(caret));
+        self.set_text_selection(TextSelection::caret(caret));
         self.toolbar = ToolbarShowing::Hidden;
         applying.ask(Ask::JumpToNoteView(note));
         applying.ask(Ask::TellTextInput(TextInputChange::Selection));
@@ -48,7 +48,7 @@ impl InterfaceModel {
             .note_of(caret.block)
             .filter(|&note| is_blank(applying.run(), applying.notes(), note))
             .and_then(|note| start_of_note(applying.run(), note));
-        self.set_selection(Selection::caret(blank_note_start.unwrap_or(caret)));
+        self.set_text_selection(TextSelection::caret(blank_note_start.unwrap_or(caret)));
         let Some(blank_note_start) = blank_note_start else {
             return true;
         };

@@ -22,7 +22,7 @@
 //!
 //! [`CaretBlink`] says when the caret is shown as it blinks, and [`ClickCounting`] counts presses into the double and
 //! triple clicks that select by word and by block. [`DragScrolling`] scrolls while a selection is dragged past the
-//! viewport, and [`ListDragging`] drags a list item with its child blocks to another place in its list.
+//! viewport, [`NoteDateHold`] selects a note date a finger holds, and [`ListDragging`] drags a list item with its child blocks to another place in its list.
 //! [`NewNotePull`] follows a finger's pull of the notebook view past its end, from the moves of the
 //! scroller a host owns, which arms the new note action and runs it when the finger lets go.
 
@@ -45,6 +45,7 @@ mod list_drag_slides;
 mod list_dragging;
 mod list_marker_reach;
 mod new_note_pull;
+mod note_date_hold;
 mod notebook_and_note_ends;
 mod pointer_selecting;
 mod sidebar;
@@ -83,6 +84,7 @@ pub use list_dragging::{
 };
 pub use list_marker_reach::{LIST_MARKER_REACH_FOR_FINGER, list_marker_hit_area};
 pub use new_note_pull::{NewNotePull, PullChange};
+pub use note_date_hold::{NOTE_DATE_HOLD, NOTE_DATE_HOLD_SLOP, NoteDateHold};
 pub use pointer_selecting::{PointerSelecting, SelectingPress, TextUnitsAt};
 pub use text_commands::action_for_text_command;
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};

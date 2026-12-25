@@ -157,7 +157,7 @@ impl Content {
 
 /// What is selected in `app`.
 pub fn selected_in(app: &NotebookApp) -> Option<Selected> {
-    let selection = app.selection()?;
+    let selection = app.selection()?.text();
     let end = |position: TextPosition| {
         let (number, blank) = app.with_loaded_run(|run| {
             let held = |note| run.blocks_of(note).map(|held| &held.block);

@@ -84,8 +84,11 @@ impl BarControl {
         }
     }
 
-    /// Whether the bar holds it while the toolbar shows `state`.
+    /// Whether the bar holds it while the toolbar shows `state`. For a note date alone it holds Copy alone.
     pub const fn shows_in_row(self, state: ToolbarState) -> bool {
+        if matches!(state.selection, SelectionHolds::NoteDate) {
+            return matches!(self.listed.group, ControlGroup::Copy);
+        }
         match self.listed.group {
             ControlGroup::Cut | ControlGroup::Copy => {
                 !matches!(state.selection, SelectionHolds::Caret)

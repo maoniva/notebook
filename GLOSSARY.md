@@ -140,7 +140,8 @@ _Avoid_: Side, gravity, bias
 **Selection**:
 A stretch of a notebook between two selection ends, the selection anchor and the selection head. It can cross blocks
 and notes but never notebooks, and a notebook has exactly one at a time. It holds the text between its ends, and each
-note date that lies between them.
+note date that lies between them. An edit and the platform see its text alone, so a selection of a note date alone
+holds no text and is not a caret.
 
 **Selection end**:
 One of a selection's two ends: a text position, or the start of a note's note date, which lies after every text
@@ -251,7 +252,7 @@ _Avoid_: Note gap, margin scale
 
 **Note date**:
 The written or the modified date of a note, drawn above its first block when a person asks for it. It is not part of
-the note's text: it can be selected and copied, and no edit changes it.
+the note's text: it can be selected, alone or in a selection that runs over it, and copied, and no edit changes it.
 _Avoid_: Note date header, date header, date line
 _Not in code_: date header
 

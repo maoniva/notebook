@@ -8,7 +8,6 @@ use crate::settings::SCREENS_KEPT_AROUND_VIEWPORT;
 impl NotebookShell {
     pub(super) fn read_far_viewport(&mut self) {
         let holds_a_selection = self
-            .model
             .selection()
             .is_some_and(|selection| !selection.is_caret());
         if holds_a_selection || self.library.is_loading_in_place() {

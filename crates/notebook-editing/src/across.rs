@@ -1,4 +1,4 @@
-use notebook_model::{Block, Formats, NoteBlock, NoteId, Selection, TextPosition};
+use notebook_model::{Block, Formats, NoteBlock, NoteId, TextPosition, TextSelection};
 
 use crate::edit::{LoadedRun, NotePlace, PlannedEdit, PutNote, Refusal};
 use crate::note_blocks::{NoteBlocks, rebuilt};
@@ -15,7 +15,7 @@ pub struct Across<'a> {
 pub fn plan_replace_across(
     run: LoadedRun<'_>,
     across: &Across<'_>,
-    selection: Selection,
+    selection: TextSelection,
 ) -> Result<PlannedEdit, Refusal> {
     let Across {
         start,
@@ -77,7 +77,7 @@ fn within_note(
     note: &NoteBlocks<'_>,
     end_index: usize,
     range: &Replaced<'_>,
-    selection: Selection,
+    selection: TextSelection,
 ) -> PlannedEdit {
     let start_block = note.block();
     let end_block = &note.blocks[end_index].block;
@@ -97,7 +97,7 @@ fn across_notes(
     notes: &[NoteBlocks<'_>],
     at_end: &NoteBlocks<'_>,
     range: &Replaced<'_>,
-    selection: Selection,
+    selection: TextSelection,
 ) -> Result<PlannedEdit, Refusal> {
     let (first, last) = (&notes[0], &notes[notes.len() - 1]);
     let end_index = at_end.index;
@@ -145,7 +145,7 @@ fn across_notes(
     Ok(merged(planned, removed, put_notes, caret))
 }
 
-fn start_note_kept(note: &NoteBlocks<'_>, range: &Replaced<'_>) -> (Vec<NoteBlock>, Selection) {
+fn start_note_kept(note: &NoteBlocks<'_>, range: &Replaced<'_>) -> (Vec<NoteBlock>, TextSelection) {
     let start_block = note.block();
     let text_end = start_block.text().len();
     let (kept, caret) = joined(
@@ -164,7 +164,7 @@ fn end_note_kept(
     end_index: usize,
     range: &Replaced<'_>,
     takes_typed_text: bool,
-) -> (Vec<NoteBlock>, Selection) {
+) -> (Vec<NoteBlock>, TextSelection) {
     let end_block = &note.blocks[end_index].block;
     let untyped = Replaced {
         inserted: "",
@@ -194,7 +194,7 @@ fn merged(
     planned: Vec<PlannedEdit>,
     removed: Vec<NoteId>,
     put_notes: Vec<PutNote>,
-    caret: Selection,
+    caret: TextSelection,
 ) -> PlannedEdit {
     let mut planned = planned.into_iter();
     let mut all = planned
@@ -217,7 +217,7 @@ fn joined(
     (head_block, head_end): (&Block, usize),
     range: &Replaced<'_>,
     (tail_block, tail_start): (&Block, usize),
-) -> (Block, Selection) {
+) -> (Block, TextSelection) {
     let head = &head_block.text()[..head_end];
     let tail = &tail_block.text()[tail_start..];
     let around = [head, tail].concat();

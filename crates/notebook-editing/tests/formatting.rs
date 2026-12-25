@@ -1,5 +1,5 @@
 use notebook_editing::{Edit, Refusal, plan_edit};
-use notebook_model::{Formats, Selection, TextPosition};
+use notebook_model::{Formats, TextPosition, TextSelection};
 
 use crate::support::{BODY, BOLD, ITALIC, at, blocks, id, note, span, whole_run, written};
 
@@ -23,7 +23,7 @@ fn spans_after(
     on: bool,
 ) -> Vec<notebook_model::Span> {
     let before = blocks(&[written((1, 1, 0x40), BODY, TWELVE).with_spans(spans)]);
-    let selection = Selection {
+    let selection = TextSelection {
         anchor: at(1, TWELVE, start),
         head: at(1, TWELVE, end),
     };
@@ -104,7 +104,7 @@ fn a_format_across_blocks_and_notes_changes_each_block_the_range_touches_and_is_
         written((2, 4, 0x40), BODY, "ef").with_spans(vec![span(0, 2, BOLD)]),
         written((2, 5, 0x80), BODY, "gh"),
     ]);
-    let selection = Selection {
+    let selection = TextSelection {
         anchor: at(1, "ab", 1),
         head: at(5, "gh", 1),
     };
@@ -144,7 +144,7 @@ fn a_format_across_blocks_and_notes_changes_each_block_the_range_touches_and_is_
 fn a_format_the_range_already_has_or_at_a_caret_changes_nothing() {
     let before = blocks(&[written((1, 1, 0x40), BODY, TWELVE).with_spans(vec![span(2, 6, BOLD)])]);
     let planned = |start: usize, end: usize| {
-        let selection = Selection {
+        let selection = TextSelection {
             anchor: at(1, TWELVE, start),
             head: at(1, TWELVE, end),
         };

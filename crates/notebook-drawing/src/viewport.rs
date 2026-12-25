@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use drawing::{DisplayItem, DisplayList, GlyphRun};
 use geometry::{Point, Rect, Size, Vector, pixels_from_whole, pixels_from_whole_u32};
-use notebook_model::{BlockId, Selection, TextPosition};
+use notebook_model::{BlockId, TextPosition, TextSelection};
 use notebook_view::NotebookView;
 
 use crate::block_layout::{BlockDrawing, BlockLayout, DrawnBlock, SelectedInBlock};
@@ -38,7 +38,7 @@ pub struct ViewportPicture {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ViewportSelection {
     /// The selection.
-    pub selection: Selection,
+    pub selection: TextSelection,
     /// Whether it is filled behind the text it covers: `false` where the host draws the selection.
     pub filled: bool,
 }

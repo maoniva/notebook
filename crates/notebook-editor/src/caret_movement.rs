@@ -1,4 +1,6 @@
-use notebook_model::{Affinity, BlockId, Selection, TextOffset, TextPosition};
+use notebook_model::{
+    Affinity, BlockId, Selection, SelectionEnd, TextOffset, TextPosition, TextSelection,
+};
 use text_layout::{CaretOffset, LineAffinity, ParagraphLayout};
 /// Where a move of the caret or of the selection head goes, in left to right text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -77,9 +79,9 @@ impl SelectionWithCaretGoal {
         movement: CaretMovement,
         extend: bool,
     ) -> Option<Self> {
-        let selection = self.selection;
+        let selection = self.selection.text();
         let caret_blocks = CaretBlocks(blocks);
-        let from = if extend || selection.is_caret() {
+        let from = if extend || self.selection.is_caret() {
             selection.head
         } else {
             let (start, end) = caret_blocks.ends_of(selection)?;
@@ -93,8 +95,8 @@ impl SelectionWithCaretGoal {
         let (to, caret_goal) = caret_blocks.step(from, movement, self.caret_goal)?;
         let selection = if extend {
             Selection {
-                anchor: selection.anchor,
-                head: to,
+                anchor: self.selection.anchor,
+                head: SelectionEnd::Text(to),
             }
         } else {
             Selection::caret(to)
@@ -115,7 +117,7 @@ impl CaretBlocks<'_, '_> {
             .position(|caret_block| caret_block.block == block)
     }
 
-    fn ends_of(&self, selection: Selection) -> Option<(TextPosition, TextPosition)> {
+    fn ends_of(&self, selection: TextSelection) -> Option<(TextPosition, TextPosition)> {
         let place = |position: TextPosition| {
             self.index_of(position.block)
                 .map(|index| (index, position.text_offset))

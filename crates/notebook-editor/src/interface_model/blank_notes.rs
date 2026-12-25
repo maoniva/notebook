@@ -1,5 +1,5 @@
 use notebook_editing::{Edit, LoadedRun, UndoOrRedo};
-use notebook_model::{NoteId, Selection};
+use notebook_model::{NoteId, TextSelection};
 
 use super::applying::Applying;
 use super::{ContentChange, InterfaceModel, LoadedNotebook, StepPatch};
@@ -7,10 +7,10 @@ use super::{ContentChange, InterfaceModel, LoadedNotebook, StepPatch};
 impl InterfaceModel {
     pub(super) fn remove_blank_note_left(
         &self,
-        before: Option<Selection>,
+        before: Option<TextSelection>,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) {
-        let (Some(before), Some(after)) = (before, self.selection()) else {
+        let (Some(before), Some(after)) = (before, self.text_selection()) else {
             return;
         };
         let only_makes_notes = applying.changes().iter().all(|change| match change {

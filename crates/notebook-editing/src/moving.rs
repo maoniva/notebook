@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use notebook_model::{BlockId, NoteBlock, OrderKey, Selection};
+use notebook_model::{BlockId, NoteBlock, OrderKey, TextSelection};
 
 use crate::edit::{LoadedRun, MoveDirection, PlannedEdit, Refusal};
 use crate::note_blocks::{NoteBlocks, plan_in_each_note};
@@ -8,7 +8,7 @@ use crate::note_blocks::{NoteBlocks, plan_in_each_note};
 pub fn plan_block_moves(
     run: LoadedRun<'_>,
     first_and_last: (BlockId, BlockId),
-    selection: Selection,
+    selection: TextSelection,
     direction: MoveDirection,
 ) -> Result<PlannedEdit, Refusal> {
     plan_in_each_note(run, first_and_last, selection, |note, touched| {

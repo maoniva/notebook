@@ -54,7 +54,10 @@ impl NotebookShell {
 
     pub(super) fn block_kept_on_screen(&self) -> Option<BlockId> {
         let view = self.view.as_ref()?;
-        let caret_block = self.model.selection().map(|selection| selection.head.block);
+        let caret_block = self
+            .model
+            .text_selection()
+            .map(|selection| selection.head.block);
         let in_viewport = view.blocks_in_viewport();
         caret_block
             .filter(|block| in_viewport.iter().any(|placed| placed.block == *block))

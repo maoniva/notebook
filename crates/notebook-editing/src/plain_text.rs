@@ -37,18 +37,17 @@ pub fn kind_of_typed_list_marker(typed: &str) -> Option<Kind> {
         .find_map(|(marker, kind)| (*marker == typed).then_some(*kind))
 }
 
-pub fn plain_text_of(
+pub fn plain_text_lines(
     fragment: &Fragment,
     list_numbers: impl Iterator<Item = Option<u32>>,
-) -> String {
+) -> Vec<String> {
     match fragment.blocks() {
-        [block] => block.text().to_owned(),
+        [block] => vec![block.text().to_owned()],
         blocks => blocks
             .iter()
             .zip(list_numbers)
             .map(|(block, list_number)| plain_text_line(block, list_number))
-            .collect::<Vec<_>>()
-            .join("\n"),
+            .collect(),
     }
 }
 

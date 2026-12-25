@@ -32,7 +32,11 @@ pub(super) fn within_text(position: TextPosition, text: &str) -> TextPosition {
 
 impl NotebookShell {
     pub(super) fn remember_selection_head_note(&mut self) {
-        let Some(head) = self.model.selection().map(|selection| selection.head.block) else {
+        let Some(head) = self
+            .model
+            .text_selection()
+            .map(|selection| selection.head.block)
+        else {
             return;
         };
         if let Some(note_block) = self.library.loaded_note_block(head) {
@@ -54,7 +58,7 @@ impl NotebookShell {
         if self.selection_is_loaded() {
             return true;
         }
-        let Some(selection) = self.model.selection() else {
+        let Some(selection) = self.model.text_selection() else {
             return false;
         };
         let Some(known) = self

@@ -1,5 +1,5 @@
 use notebook_editing::{LoadedRun, StepJoining};
-use notebook_model::Selection;
+use notebook_model::TextSelection;
 
 use super::applying::Applying;
 use super::{ContentChange, InterfaceModel, LoadedNotebook, TextRange};
@@ -7,11 +7,10 @@ use super::{ContentChange, InterfaceModel, LoadedNotebook, TextRange};
 impl InterfaceModel {
     pub(super) fn end_undo_step_as_the_caret_moves(
         &self,
-        before: Option<Selection>,
+        before: Option<TextSelection>,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) {
-        let moved =
-            matches!((before, self.selection()), (Some(before), Some(after)) if before != after);
+        let moved = matches!((before, self.text_selection()), (Some(before), Some(after)) if before != after);
         if moved && applying.changes().is_empty() {
             applying.change(ContentChange::EndUndoStep);
         }
@@ -19,7 +18,7 @@ impl InterfaceModel {
 }
 
 pub(super) fn replaces_text_already_typed(
-    selection: Selection,
+    selection: TextSelection,
     range: TextRange,
     text: &str,
 ) -> bool {

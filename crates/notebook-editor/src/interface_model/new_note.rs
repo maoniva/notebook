@@ -1,5 +1,5 @@
 use notebook_editing::{Edit, LoadedRun, StepJoining};
-use notebook_model::{Block, NoteId, Selection, TextOffset, TextPosition};
+use notebook_model::{Block, NoteId, TextOffset, TextPosition, TextSelection};
 
 use super::TextInputChange;
 use super::applying::Applying;
@@ -31,7 +31,7 @@ impl InterfaceModel {
         let Some((note, caret)) = going_to else {
             return Ok(false);
         };
-        self.set_selection(Selection::caret(caret));
+        self.set_text_selection(TextSelection::caret(caret));
         self.toolbar = ToolbarShowing::Hidden;
         self.search_text.clear();
         self.note_list_shows = super::NoteListShows::Notes;
@@ -54,7 +54,9 @@ impl InterfaceModel {
         let note = applying.new_note_id();
         let block = applying.new_block_id();
         let caret = TextPosition::new(block, TextOffset::START);
-        let before = self.selection().unwrap_or_else(|| Selection::caret(caret));
+        let before = self
+            .text_selection()
+            .unwrap_or_else(|| TextSelection::caret(caret));
         applying.edit(&Edit::AddNote { note, block }, before, StepJoining::Alone)?;
         Some((note, caret))
     }

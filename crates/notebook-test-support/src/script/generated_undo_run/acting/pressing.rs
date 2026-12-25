@@ -124,7 +124,7 @@ impl Acting {
         if app.notes().is_empty() {
             return Ok(());
         }
-        let head = app.selection().map(|selection| selection.head.block);
+        let head = app.selection().map(|selection| selection.text().head.block);
         let caret_is_loaded = app
             .with_loaded_run(|run| (run.blocks.iter()).any(|held| Some(held.block.id()) == head));
         if caret_is_loaded {

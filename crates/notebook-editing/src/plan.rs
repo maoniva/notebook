@@ -1,6 +1,6 @@
 use notebook_model::{
-    Block, BlockId, BlockParts, Formats, Kind, NoteBlock, OrderKey, Selection, TextOffset,
-    TextPosition,
+    Block, BlockId, BlockParts, Formats, Kind, NoteBlock, OrderKey, TextOffset, TextPosition,
+    TextSelection,
 };
 
 use crate::across::{Across, plan_replace_across};
@@ -26,7 +26,7 @@ use crate::spans::{Replacement, spans_after, spans_after_replacing, spans_before
 pub fn plan_edit(
     edit: &Edit,
     run: LoadedRun<'_>,
-    selection: Selection,
+    selection: TextSelection,
 ) -> Result<PlannedEdit, Refusal> {
     match edit {
         Edit::ReplaceText {
@@ -101,7 +101,7 @@ pub struct Replacing<'a> {
 pub fn plan_replace_text(
     run: LoadedRun<'_>,
     replacing: &Replacing<'_>,
-    selection: Selection,
+    selection: TextSelection,
 ) -> Result<PlannedEdit, Refusal> {
     let Replacing {
         block,
@@ -164,7 +164,7 @@ fn plan_split(
     run: LoadedRun<'_>,
     at: TextPosition,
     new_block: BlockId,
-    selection: Selection,
+    selection: TextSelection,
 ) -> Result<PlannedEdit, Refusal> {
     let note = NoteBlocks::around(run, at.block)?;
     let old = note.block();
@@ -175,7 +175,7 @@ fn plan_split(
     }
     if text.is_empty() && old.kind().is_list_item() {
         let body = rebuilt(old, |parts| parts.kind = Kind::Body);
-        return Ok(note.finish_with_block(body, selection, Selection::caret(at)));
+        return Ok(note.finish_with_block(body, selection, TextSelection::caret(at)));
     }
     let new_kind = kind_after_split(old.kind());
     let mut edited = note.blocks.to_vec();
@@ -197,7 +197,7 @@ fn plan_split(
                 block: empty,
             },
         );
-        return Ok(note.finish(&edited, selection, Selection::caret(at)));
+        return Ok(note.finish(&edited, selection, TextSelection::caret(at)));
     }
     let order_key = OrderKey::between(Some(old.order_key()), note.key_after()?);
     let (head_text, tail_text) = text.split_at(split_at);
@@ -224,7 +224,7 @@ fn plan_split(
 fn plan_join(
     run: LoadedRun<'_>,
     block: BlockId,
-    selection: Selection,
+    selection: TextSelection,
 ) -> Result<PlannedEdit, Refusal> {
     let note = NoteBlocks::around(run, block)?;
     let joined = note.block();
@@ -257,11 +257,11 @@ fn built(parts: BlockParts) -> Block {
     Block::new(parts).expect("a split keeps a block's text and spans in canonical form")
 }
 
-pub fn caret_in(block: BlockId, text: &str, byte: usize) -> Selection {
+pub fn caret_in(block: BlockId, text: &str, byte: usize) -> TextSelection {
     let offset = if byte == 0 {
         TextOffset::START
     } else {
         TextOffset::new(text, byte).expect("an edit puts the caret on a character boundary")
     };
-    Selection::caret(TextPosition::new(block, offset))
+    TextSelection::caret(TextPosition::new(block, offset))
 }

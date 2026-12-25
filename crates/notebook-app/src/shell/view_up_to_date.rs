@@ -53,7 +53,7 @@ impl NotebookShell {
                 self.lay_out_run(environment, LayingOut::OnlyBlocksLaidOut);
             }
         }
-        if self.model.selection().is_none() {
+        if self.model.text_selection().is_none() {
             let caret = self
                 .placing_caret()
                 .and_then(|placing| placing.caret_at_launch());

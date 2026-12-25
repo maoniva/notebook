@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use host_contract::ClipboardContent;
-use notebook_model::{BlockId, Fragment, NoteId, Selection, TextOffset, TextPosition};
+use notebook_model::{BlockId, Fragment, NoteId, TextOffset, TextPosition, TextSelection};
 
 use crate::actions::NotebookEnd;
 
@@ -20,7 +20,7 @@ pub enum Ask {
         /// What to write.
         content: ClipboardContent,
         /// The selection a cut deletes.
-        cut: Option<Selection>,
+        cut: Option<TextSelection>,
     },
     /// Read the clipboard, to paste what it holds in this style.
     ReadClipboard(PasteStyle),
