@@ -9,8 +9,6 @@ use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::controls_app::ControlsAction;
 
-/// Every how many rows of the list page a row has an action that always shows, beside the one that shows under the
-/// mouse.
 const LIST_PAGE_ROWS_PINNED_EVERY: usize = 5;
 
 /// How many rows the list page's list has.

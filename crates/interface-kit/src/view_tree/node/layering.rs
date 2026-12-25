@@ -161,11 +161,7 @@ impl NodeLayering {
     }
 
     /// Notes that what an overlay drew, `drawn`, is part of the root's layer, which covers `root_covered` without it.
-    pub(super) fn note_drawn_in_root_s_layer(
-        &mut self,
-        drawn: &mut LayerContent,
-        root_covered: Rect,
-    ) {
+    pub fn note_drawn_in_root_s_layer(&mut self, drawn: &mut LayerContent, root_covered: Rect) {
         if root_covered.size != Size::default() {
             drawn.cover(root_covered);
         }
@@ -176,8 +172,6 @@ impl NodeLayering {
         self.drew_in_own_rect || (self.leaf_content.as_ref()).is_some_and(|leaf| leaf.covers())
     }
 
-    /// Adds what the view drew to the content of the layer it is in, at `own_rect` in that layer: `drawing`, whose
-    /// newest read has the stamp `newest_read_stamp`, or nothing while the view is out of sight.
     fn count_drawing(
         &mut self,
         drawing: &mut ViewDrawing,
@@ -191,12 +185,11 @@ impl NodeLayering {
         if self.in_drawn_area && (said.is_some() || self.leaf_content.is_some()) {
             self.leaf_content.get_or_insert_default().take(said);
         }
-        let mut content_is_said = false;
-        if let Some(leaf) = &mut self.leaf_content {
+        let content_is_said = self.leaf_content.as_mut().is_some_and(|leaf| {
             let from_layer_s_corner = Vector::new(own_rect.origin.x, own_rect.origin.y);
             leaf.count_in(content, self.in_drawn_area, from_layer_s_corner);
-            content_is_said = leaf.is_said();
-        }
+            leaf.is_said()
+        });
         if !content_is_said {
             content.note_stamp(newest_read_stamp);
         }

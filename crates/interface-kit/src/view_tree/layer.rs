@@ -258,7 +258,7 @@ impl CoverChange {
 /// A rectangle by its four edges, so that parts cut from it by the same edges are equal, which the sizes of a [`Rect`],
 /// each rounded, do not promise.
 #[derive(Clone, Copy, PartialEq)]
-struct Edges {
+pub struct Edges {
     left: f32,
     top: f32,
     right: f32,

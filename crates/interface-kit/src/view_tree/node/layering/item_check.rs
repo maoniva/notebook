@@ -21,7 +21,7 @@ pub(super) struct CheckedItems {
 }
 
 impl CheckedItems {
-    fn should_equal(&self, last: &Self) -> bool {
+    const fn should_equal(&self, last: &Self) -> bool {
         self.drawing_runs == last.drawing_runs || self.drawing.leaf_content.is_none()
     }
 
