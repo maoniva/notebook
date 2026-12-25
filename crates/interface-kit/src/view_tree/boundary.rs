@@ -11,7 +11,7 @@ use host_contract::{
 
 use crate::describing::ControlDescriptions;
 use crate::view_tree::keyed::KeyedParts;
-use crate::view_tree::leaf::{DrawContext, Leaf};
+use crate::view_tree::leaf::{DrawContext, DrawnContent, Leaf};
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::list::{ListParts, RowSource, RowSwipeParts, RowsParts};
 use crate::view_tree::sent::{Sent, SentMap};
@@ -33,6 +33,10 @@ impl<B: 'static, A: 'static> Leaf<A> for BoundaryLeaf<B, A> {
 
     fn draw(&self, context: &DrawContext, display_list: &mut DisplayList) {
         self.inner.draw(context, display_list);
+    }
+
+    fn drawn_content(&self, context: &DrawContext) -> Option<DrawnContent> {
+        self.inner.drawn_content(context)
     }
 
     fn sized(&self, size: Size) {

@@ -99,9 +99,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         frame: &FrameDrawing,
         paste_control: PasteControl,
     ) -> Group {
-        let mut root_group = self.tree.root_group(frame);
+        let (mut root_group, mut root_layer_s_content) = self.tree.root_group(frame);
         self.tree.visit_mounted_overlays_mut(&mut |overlay| {
-            overlay.push_overlay_group(frame, &mut root_group);
+            overlay.push_overlay_group(frame, &mut root_group, &mut root_layer_s_content);
         });
         if paste_control == PasteControl::Platform
             && let Some(control) = self.tree.paste_control()

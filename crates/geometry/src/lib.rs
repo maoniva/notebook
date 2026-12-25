@@ -1,10 +1,12 @@
 //! Points, sizes and rectangles, in pixels that do not depend on the screen's density, and the conversions
 //! between their numbers, whole ones, opacities and shares.
 
+mod edges;
 mod pixels;
 mod shares;
 mod whole_numbers;
 
+pub use edges::Edges;
 pub use pixels::{
     LARGEST_EXACT_WHOLE_PIXELS, device_pixels_covering, pixels_from_device, pixels_from_f64,
     pixels_from_whole, pixels_from_whole_i64, pixels_from_whole_u32, pixels_from_whole_usize,
@@ -140,12 +142,7 @@ impl Rect {
     /// The part of the rectangle that `other` shares, or `None` when they share none or only touch.
     #[must_use]
     pub fn overlap(&self, other: Self) -> Option<Self> {
-        let left = self.origin.x.max(other.origin.x);
-        let top = self.origin.y.max(other.origin.y);
-        let right = (self.origin.x + self.size.width).min(other.origin.x + other.size.width);
-        let bottom = (self.origin.y + self.size.height).min(other.origin.y + other.size.height);
-        (left < right && top < bottom)
-            .then(|| Self::new(Point::new(left, top), Size::new(right - left, bottom - top)))
+        self.edges().overlap(other.edges()).map(Edges::rect)
     }
 
     /// The part of the rectangle inside `region`, or an empty rectangle at the region's corner when none of it is.

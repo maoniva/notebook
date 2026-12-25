@@ -1,10 +1,9 @@
-use drawing::DisplayList;
 use geometry::Point;
 use reactive_values::Readable;
 
 use crate::view_tree::leaf::DrawContext;
 use crate::view_tree::node::Node;
-use crate::view_tree::node::layering::draw_view;
+use crate::view_tree::node::view_drawing::{ViewDrawing, draw_view};
 
 /// The layer a view is checked in: its name, whether its content number is the last frame's, and whether the view is in
 /// a branch the frame left out.
@@ -15,17 +14,37 @@ pub struct CheckedLayer {
     left_out_of_frame: bool,
 }
 
-#[derive(PartialEq)]
 pub(super) struct CheckedItems {
     place_in_layer: Option<Point>,
-    items: DisplayList,
+    drawing: ViewDrawing,
+    drawing_runs: u64,
+}
+
+impl CheckedItems {
+    const fn should_equal(&self, last: &Self) -> bool {
+        self.drawing_runs == last.drawing_runs || self.drawing.leaf_content.is_none()
+    }
+
+    fn differs_from(&self, last: &Self) -> bool {
+        if self.place_in_layer != last.place_in_layer {
+            return true;
+        }
+        if self.should_equal(last) {
+            return self.drawing != last.drawing;
+        }
+        let said = (self.drawing.leaf_content.as_ref()).zip(last.drawing.leaf_content.as_ref());
+        said.is_none_or(|(now, before)| !now.is_the_content_of(before))
+    }
 }
 
 impl<A: Clone + 'static> Node<A> {
     /// The item check: for each view that shows inside a layer whose content number is the last frame's, its items,
     /// drawn again, and its place in the layer, as rounded for its group, must equal the last frame's. So must those of
     /// each view of a branch the frame left out, whatever its layer's content number. A view that
-    /// came into sight or left it is not compared, nor is the place of one that neither draws nor clips.
+    /// came into sight or left it is not compared, nor is the place of one that neither draws nor clips. A leaf that
+    /// says what it drew ([`crate::Leaf::drawn_content`]) may draw another part of its content under the same number, so
+    /// once its drawing ran again only its place, the content it says it drew and what its view draws around it are
+    /// compared, and the script runner's check of the content number compares the pixels.
     ///
     /// # Errors
     ///
@@ -53,7 +72,7 @@ impl<A: Clone + 'static> Node<A> {
                 let drawn = self.items_to_check();
                 if (layer.unchanged || layer.left_out_of_frame)
                     && let Some(last) = &self.layering.checked
-                    && *last != drawn
+                    && drawn.differs_from(last)
                 {
                     let drew_other_items = format!(
                         "the view `{}` drew other items, or moved, in the layer `{}`",
@@ -85,16 +104,17 @@ impl<A: Clone + 'static> Node<A> {
             focused: self.focused,
             frame: self.frame,
         };
-        let items = draw_view(
+        let drawing = draw_view(
             &self.looks,
             self.leaf.as_ref(),
             &context,
             self.shown_focus_ring,
         );
-        let shows_its_place = !items.items().is_empty() || self.clips_children();
+        let shows_its_place = !drawing.items.items().is_empty() || self.clips_children();
         CheckedItems {
             place_in_layer: shows_its_place.then_some(self.layering.place_in_content),
-            items,
+            drawing,
+            drawing_runs: self.drawing.runs(),
         }
     }
 }

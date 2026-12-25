@@ -198,9 +198,9 @@ For #315.
   host starts it (`with_layers_off`), and it does not change after.
   - **An overlay's own layer** is a kind too. With overlays off, an overlay is drawn in the root's layer as one that holds
     a platform view slot is, and which overlay it is counts in the root's content number. With the root off and overlays
-    on, an overlay keeps its layer. A view that comes into or goes out of sight in an off overlay raises the root's
-    content number only through the stamps, at least one of which changes with it, such as those of a view's place, size,
-    group numbers, shown-when value or keys.
+    on, an overlay keeps its layer. A view that comes into or goes out of sight, or a leaf that
+    draws another part of its content, in the root or in an overlay drawn in its layer raises the root's content number
+    where the root and the overlays drawn in its layer together cover the place in both frames.
   - **With the root off** the root's group has no key, so what lies in no other layer is drawn straight through in every
     frame, and the layers inside it are kept as before. With every kind off a frame holds no layer group at all, so the
     renderer keeps nothing.
@@ -233,7 +233,9 @@ counts instructions. `docs/design/scripts.md`, "The layer checks", says how; `no
 - **The content number.** When a layer group has the key and the content number it had in the frame before, its items
   from each frame are drawn straight through and must not differ at all inside both covered rectangles. The inner
   layers are left out of the items, since each is checked by its own number. The kit's own check compares the items of
-  each view instead, so it names the view and not only the layer, but cannot see a view that comes into sight.
+  each view instead, so it names the view and not only the layer, but cannot see a view that comes into sight. Of a leaf
+  that says what it drew, once its drawing ran again, it compares what the leaf says and not its own items, which this
+  check alone then holds to the number (`docs/design/components.md`, "The checks on the test host").
 
 That composing itself is checked was shown by hand (#313): with the place of each composed image off by one device
 pixel in `frame_layers/compositor.rs`, 884 of 891 scripts failed, naming the frame and the layer group.
