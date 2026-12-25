@@ -38,7 +38,7 @@ impl Action {
             | Self::HideToolbar
             | Self::Press { .. }
             | Self::SelectMisspelledWord(_)
-            | Self::MakeReplacement { .. }
+            | Self::MakeReplacements { .. }
             | Self::ReleasePress
             | Self::DragSelection(_)
             | Self::MoveNoteDateEnds(_)
@@ -84,7 +84,7 @@ impl Action {
             | Self::EndPlatformSelectionDrag => true,
             Self::Press { .. }
             | Self::SelectMisspelledWord(_)
-            | Self::MakeReplacement { .. }
+            | Self::MakeReplacements { .. }
             | Self::Named(_)
             | Self::NamedByKey(_)
             | Self::PlaceCaretAtLaunch(_)

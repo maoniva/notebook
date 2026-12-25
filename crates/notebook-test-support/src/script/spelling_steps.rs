@@ -4,7 +4,7 @@ use geometry::{Point, Rect};
 use host_contract::{
     Appearance, Frame, HostRequest, RequestId, ServiceFailure, ServiceRequest, ServiceResult,
 };
-use host_test::TestSpellChecker;
+use host_test::{PlatformReplacementKind, TestSpellChecker};
 
 use crate::drawn_items::{DrawnItem, DrawnShape, SAME_PLACE_SLACK, drawn_items, glyphs_drawn_from};
 use crate::script::block_lines::quoted;
@@ -18,6 +18,8 @@ pub enum SpellingStep {
     CheckerAnswers,
     CheckerRefuses,
     CheckerHoldsAnswers,
+    /// The platform's switch for what it puts in place of typed text, one kind of it, turned on or off.
+    PlatformReplacementSwitch(PlatformReplacementKind, bool),
     ExpectAskedAbout(Vec<String>),
     ExpectUnderlined(Vec<UnderlinedWord>),
     ExpectLearned(Vec<String>),
@@ -44,6 +46,16 @@ pub const SPELLING_STEPS: &[(&str, ReadStep)] = &[
     ("spell checker holds answers", |_| {
         Ok(Step::Spelling(SpellingStep::CheckerHoldsAnswers))
     }),
+    ("platform replacement", |values| {
+        let kind = values.one_of(
+            "corrected words, text replacements, quotes, dashes, capitals or full stops",
+            REPLACEMENT_KINDS,
+        )?;
+        let on = values.one_of("on or off", &[("on", true), ("off", false)])?;
+        Ok(Step::Spelling(SpellingStep::PlatformReplacementSwitch(
+            kind, on,
+        )))
+    }),
     ("expect spelling asked about", |values| {
         Ok(Step::Spelling(SpellingStep::ExpectAskedAbout(
             quoted_or_none(values)?,
@@ -59,6 +71,18 @@ pub const SPELLING_STEPS: &[(&str, ReadStep)] = &[
             values.list_or_none(read_underlined_word)?,
         )))
     }),
+];
+
+const REPLACEMENT_KINDS: &[(&str, PlatformReplacementKind)] = &[
+    ("corrected words", PlatformReplacementKind::CorrectedWords),
+    (
+        "text replacements",
+        PlatformReplacementKind::TextReplacements,
+    ),
+    ("quotes", PlatformReplacementKind::Quotes),
+    ("dashes", PlatformReplacementKind::Dashes),
+    ("capitals", PlatformReplacementKind::Capitals),
+    ("full stops", PlatformReplacementKind::FullStops),
 ];
 
 fn quoted_or_none(values: &mut Values) -> Result<Vec<String>, String> {
@@ -111,6 +135,7 @@ impl ScriptSpellChecker {
                     self.asked_about.push(text.clone());
                 }
                 ServiceRequest::SuggestSpellings { .. }
+                | ServiceRequest::ReplaceTyped { .. }
                 | ServiceRequest::LearnSpelling { .. }
                 | ServiceRequest::IgnoreSpelling { .. } => {}
                 ServiceRequest::WriteClipboard(_)
@@ -130,12 +155,26 @@ impl ScriptSpellChecker {
         self.holds_answers = true;
     }
 
-    /// The answer to the oldest unanswered request, unless the answers are held.
+    /// Turns the platform's switch for one kind of replacement of typed text on or off.
+    pub fn switch(&mut self, kind: PlatformReplacementKind, on: bool) {
+        self.checker.switch(kind, on);
+    }
+
+    /// The answer to the oldest unanswered request, unless the answers are held. A request about typed text is answered
+    /// even then while every switch is off, since no answer could replace anything.
     pub fn answer_unless_held(&mut self) -> Option<(RequestId, ServiceResult)> {
-        if self.holds_answers {
+        if !self.holds_answers {
+            return self.answer().ok();
+        }
+        if self.checker.replaces_anything() {
             return None;
         }
-        self.answer().ok()
+        let typed = self
+            .unanswered
+            .iter()
+            .position(|(_, service)| matches!(service, ServiceRequest::ReplaceTyped { .. }))?;
+        let (id, _) = self.unanswered.remove(typed)?;
+        Some((id, ServiceResult::TypedReplaced(Vec::new())))
     }
 
     /// The answer to the oldest unanswered request.
@@ -152,6 +191,15 @@ impl ScriptSpellChecker {
             ServiceRequest::SuggestSpellings { text, word } => {
                 ServiceResult::SpellingsSuggested(self.checker.suggested_spellings(&text[word]))
             }
+            ServiceRequest::ReplaceTyped {
+                text,
+                replaceable,
+                with_corrected_words,
+            } => ServiceResult::TypedReplaced(self.checker.replace_typed(
+                &text,
+                &replaceable,
+                with_corrected_words,
+            )),
             ServiceRequest::LearnSpelling { word } => {
                 self.checker.learn(word);
                 ServiceResult::SpellingLearned

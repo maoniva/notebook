@@ -1,0 +1,33 @@
+# At a block's start an address, a word with a capital of its own and one letter in brackets stay as they are typed.
+
+note
+  body ""
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+platform replacement corrected words on
+platform replacement text replacements on
+platform replacement quotes on
+platform replacement dashes on
+platform replacement capitals on
+platform replacement full stops on
+window gains focus
+refresh
+type "https://a.com "
+press key return
+type "joe@a.com "
+press key return
+type "a.com "
+press key return
+type "iPhone "
+press key return
+type "(a) "
+press key return
+type "(i) "
+press key return
+type "foo "
+expect note 1 blocks body "https://a.com ", body "joe@a.com ", body "a.com ", body "iPhone ", body "(a) ", body "(i) ", body "Foo "
+
+wait 400 ms
+refresh

@@ -78,7 +78,8 @@ const fn spelling_step_is_expectation(step: &SpellingStep) -> bool {
         | SpellingStep::ExpectUnderlined(_) => true,
         SpellingStep::CheckerAnswers
         | SpellingStep::CheckerRefuses
-        | SpellingStep::CheckerHoldsAnswers => false,
+        | SpellingStep::CheckerHoldsAnswers
+        | SpellingStep::PlatformReplacementSwitch(..) => false,
     }
 }
 

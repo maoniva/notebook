@@ -1,0 +1,32 @@
+# An answer that comes while a composition is open is dropped, and text a composition leaves is typed text.
+
+note
+  body "a "
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+platform replacement corrected words on
+platform replacement text replacements on
+platform replacement quotes on
+platform replacement dashes on
+platform replacement capitals on
+platform replacement full stops on
+window gains focus
+refresh
+press key end
+spell checker holds answers
+type "recieve "
+input method composes "te"
+spell checker answers
+expect note 1 blocks body "a recieve "
+expect composing range 10 to 12
+input method composes "teh"
+input method commits "teh"
+type " "
+spell checker answers
+expect note 1 blocks body "a recieve the "
+wait 400 ms
+refresh
+spell checker answers
+refresh

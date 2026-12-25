@@ -1,0 +1,27 @@
+# On macOS too, text just typed is replaced in the paper by what the platform puts in its place, and one Undo takes a
+# replacement back.
+
+note
+  body "a"
+host macos desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+platform replacement text replacements on
+platform replacement quotes on
+platform replacement capitals on
+platform replacement full stops on
+window gains focus
+refresh
+press keys for move to notebook end
+type " \"omw\" they said  so i"
+press key return
+expect note 1 blocks body "a “on my way” they said. So I", body ""
+
+type "some words  "
+expect note 1 blocks body "a “on my way” they said. So I", body "Some words. "
+
+press keys for undo
+expect note 1 blocks body "a “on my way” they said. So I", body "Some words  "
+wait 400 ms
+refresh

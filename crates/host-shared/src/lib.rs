@@ -2,8 +2,9 @@
 //! and the platform's emoji font are, the files of the platform's own font, the preferences a host reports while it
 //! reads none from its platform, the offsets from UTC from 1970 to 2100 of a compiled zone file (`TZif`) and of a zone
 //! the platform answers one time at a time, the traits a host's clipboard, haptics and key store stand behind, the
-//! input method's events and the wheel's deltas, the rules for wakes from another thread, and the time a thread itself
-//! has worked, with the one offer of it to the time limit on a derived value that every host makes.
+//! input method's events and the wheel's deltas, the rules for wakes from another thread, what a host puts in
+//! place of text just typed, and the time a thread itself has worked, with the one offer of it to the time limit on a
+//! derived value that every host makes.
 //!
 //! None of it calls a platform's libraries but the thread's processor clock, read through `rustix` on every platform
 //! a host runs on, so all of it is built and tested on every platform.
@@ -30,6 +31,7 @@ mod platform_spell_checker;
 pub mod system_font;
 mod thread_wakes;
 mod thread_working_time;
+mod typed_text_replacements;
 mod warm_up;
 /// The offsets from UTC a compiled zone file of the platform's gives, from 1970 to 2100.
 pub mod zone_file;
@@ -47,7 +49,12 @@ pub use platform_clipboard::{
 };
 pub use platform_input::{InputMethodEvent, WheelDelta};
 pub use platform_key_store::{PlatformKeyStore, SecretWrite};
-pub use platform_spell_checker::{MisspelledWordsFound, PlatformSpellChecker, SpellingsSuggested};
+pub use platform_spell_checker::{
+    MisspelledWordsFound, PlatformSpellChecker, SpellingsSuggested, TypedTextReplaced,
+};
 pub use thread_wakes::ThreadWakes;
 pub use thread_working_time::{offer_thread_working_time_to_time_limit, thread_working_time};
+pub use typed_text_replacements::{
+    CheckerReplacements, TypingSwitches, capital_for_i, typed_text_replacements,
+};
 pub use warm_up::{AppActivity, WarmUp};

@@ -67,7 +67,7 @@ PlatformReplacement { range: Range<usize>, text: String }
 
 - **The request #712 adds is `ServiceRequest::FindMisspelledWords`, and the event that answers it is
   `HostEventKind::ServiceReply` with `ServiceResult::MisspelledWordsFound`.** #713 added the suggestions, learning and
-  ignoring, and #714 adds `ReplaceTyped` and the preference.
+  ignoring, and #714 `ReplaceTyped` and the preference.
 - **Ranges are UTF-8 bytes of the `text` sent**, on character boundaries, in order and not overlapping (ADR 0004).
   Both platforms count in UTF-16 code units, and the host converts.
 - **`text` is a whole block's.** The Mac's checker finds out the language from the text, and is lenient with a word
@@ -281,9 +281,9 @@ The Mac answers in a few milliseconds, so a person seldom gets there first.
 The app asks nothing while a composition is open, and drops an answer that comes during one, so none interrupts it.
 
 **How one becomes an edit.** #713 built it for a suggestion alone, as `MakeReplacement { over, text }`, one replacement
-with the caret after it. #714 widens it to what follows, and #716 adds `known_to_text_input`. One action, `MakeReplacements { replacements, caret, known_to_text_input }`, serves a
-suggestion and a platform replacement. It takes a list, each with its own range and text, and makes one edit of them all
-that:
+with the caret after it. #714 widened it to `MakeReplacements { replacements, caret }`, as follows, and #716 adds
+`known_to_text_input`. One action, `MakeReplacements { replacements, caret, known_to_text_input }`, serves a suggestion
+and a platform replacement. It takes a list, each with its own range and text, and makes one edit of them all that:
 
 - gives each new text the formats of the first character it replaces, so no range is empty and no text holds a line
   break. Text typed over a word takes the typing's formats instead, which is a row in `docs/not-yet.md`, so this is not
@@ -310,7 +310,7 @@ never becomes a dash.
 |---|---|---|
 | Text replacement, quotes, dashes | `checkString:` over the block, with the types whose switches are on | each one's switch is on |
 | A corrected word | `correctionForWordRange:` | `with_corrected_words` is true |
-| "i" to "I", to be tried by #714 | `checkString:` with `NSTextCheckingTypeCorrection`, of whose results the host takes only this one, and not for one letter in brackets | the switch for capitals is on |
+| "i" to "I", in "i'm" too | `checkString:` with `NSTextCheckingTypeCorrection`, of whose results the host takes only this one, and not for one letter in brackets | the switch for capitals is on |
 | A capital at a sentence's start | the host, by the rule below | the switch for capitals is on |
 | A full stop for two spaces | the host: a letter, a digit, a closing quote or a closing bracket, then two spaces | its switch is on |
 
@@ -328,13 +328,21 @@ never becomes a dash.
   - Such a run gets a capital when it starts the block, or follows a run that ends a sentence: one that ends in `.`, `!`
     or `?`, once closing quotes and brackets after it are taken off, as in `.”` or `.)`. A run with another full stop
     inside, as "e.g.", or of one letter and a full stop ends none.
-  - "i" is left to the checker, which finds the language itself, since "i" is a word of other languages. #714 tries
-    "i'm" and "i'll", and "i" in Italian text. Where the checker gives no capital, or a wrong one, the host does nothing
-    about it, and #714 writes that as a row in `docs/not-yet.md`.
+  - "i" is left to the checker, which finds the language itself, since "i" is a word of other languages.
+    #714 tried it on the Mac: with the switch for capitals on, the checker gives "I" for "i", "i'm", "i'll", "i've" and
+    "i'd", with either apostrophe, and nothing for "im" and "i.e.", nor for the "i" of a sentence it knows to be Italian
+    or Norwegian. It gives these only when it is asked for misspelled words as well. An "i" alone in its block, before
+    there is text to tell the language by, becomes "I" in any language. The host takes the letter alone, since the
+    checker also turns the apostrophe to the kind its own switch asks for. Where the checker gives no capital, or a
+    wrong one, the host does nothing about it, which is a row in `docs/not-yet.md`.
   - After "etc." or "vs." the capital is wrong, and one Undo takes it back.
 - Where two fall on the same word, a text replacement wins over a corrected word. The capital goes over a corrected word
   and never over a text replacement, which the person wrote as they want it: "eml" for `joe@a.com` stays so at a block's
   start.
+- **A corrected word is one the checker finds misspelled** in the block as it is. With too little text to tell the
+  language it is lenient, as it is with the underline: "teh " alone in a block stays, and in "We saw teh " it becomes
+  "the". `correctionForWordRange:` is given the language the checker found for the word.
+- What the checker would put in with a line break is dropped, since a block holds none.
 - The host never sends `recordResponse:` or any other call that teaches the checker, except for Learn Spelling.
 
 ## The two switches
@@ -447,7 +455,7 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
 | `expect spelling asked about "<text>" ...` | The texts of the requests since the last look, in order |
 | `expect misspelled words underlined "<word>" at <x>,<y> width <w>, ...` | The rows of dots the frame drew, as literals |
 | `expect spelling learned "<word>"` | What the test host's checker was taught |
-| `platform replacement <kind> on`, `off` | The host's switch for one kind: `corrected words`, `text replacements`, `quotes`, `dashes`, `capitals`, `full stops` |
+| `platform replacement <kind> on`, `off` | The host's switch for one kind: `corrected words`, `text replacements`, `quotes`, `dashes`, `capitals`, `full stops`. While every one is off, a request about text just typed is answered at once, also when answers are held. |
 | `platform suggests "<text>" for the selection` | A choice in iOS's menu: `replace_range_as_own_step` over the selected word (#716) |
 
 - The carrying over of kept words is tested through scripts that type, undo and sync before, in and after a word.

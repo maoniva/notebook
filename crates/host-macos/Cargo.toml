@@ -73,7 +73,10 @@ objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "=0.6.2"
 objc2-foundation = { version = "=0.3.2", default-features = false, features = [
+    "NSOperation",
     "NSOrthography",
+    "NSUserDefaults",
+    "block2",
     "NSTextCheckingResult",
     "NSKeyValueObserving",
 ] }

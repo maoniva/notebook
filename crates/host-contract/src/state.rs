@@ -83,8 +83,8 @@ pub enum SpellChecker {
     None,
     /// It finds misspelled words. The platform itself suggests spellings and replaces typed text.
     FindsWords,
-    /// It finds misspelled words, suggests spellings, and learns and ignores words. The platform does nothing about
-    /// them in the app's text by itself.
+    /// It finds misspelled words, suggests spellings, learns and ignores words, and says what the platform puts in place
+    /// of text just typed. The platform does none of it in the app's text by itself.
     FindsAndReplaces,
 }
 
@@ -200,6 +200,9 @@ pub struct Preferences {
     pub body_text_size: u16,
     /// Where the person is, which turns a time into their local day and hour.
     pub time_zone: TimeZoneOffsets,
+    /// The platform's switch for correcting misspelled words as they are typed is on. False on a host that does not
+    /// answer for typed text ([`SpellChecker::FindsAndReplaces`]).
+    pub replaces_misspelled_words: bool,
 }
 
 /// Light or dark.
