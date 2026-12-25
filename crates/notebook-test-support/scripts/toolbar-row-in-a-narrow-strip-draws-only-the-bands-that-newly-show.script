@@ -1,0 +1,68 @@
+# On the strip, a pane is never wider than the frame, so it is kept whole. The sideways layer that is wider is the
+# toolbar's row over the notebook view's pane, kept as bands side by side, each 256 wide. The row shows 208 of its
+# content, draws one such length past each end of that, and draws further only once what shows comes within 104 of the
+# end. Band 0 starts with the content.
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 240 by 568
+launched at 2026-11-19 09:00:00
+
+refresh
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+
+# Band 1 comes ahead as the toolbar moves into its place, with the controls up to 416 in it.
+clipboard answers
+refresh
+wait 400 ms
+refresh
+expect kept images drawn ahead "scrolled content" piece 0 band 1
+wait 400 ms
+refresh
+force frame
+expect layer groups covering 0 0 240 by 568, -240 0 0 by 0, 0 0 240 by 568, 0 0 0 by 0, 0 0 240 by 568, 240 0 0 by 0, 16 178 416 by 50
+expect no kept image drawn again
+expect no kept image drawn ahead
+
+# Within what was drawn, a scroll draws nothing.
+move scroller "toolbar row" to 40 dragging
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+move scroller "toolbar row" to 80 dragging
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+
+# What shows ends at 338, nearer than 104 to 416, so the controls up to 546 are drawn, and band 1, which shows but lacks
+# only what lies past 416, is drawn ahead again.
+move scroller "toolbar row" to 130 dragging
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "scrolled content" piece 0 band 1
+move scroller "toolbar row" to 170 dragging
+refresh
+expect no kept image drawn again
+expect kept images drawn ahead "scrolled content" piece 0 band 2
+
+# A longer move shows a part of band 2 past 546, which it lacks, so it is drawn again in that frame,
+# and band 3 ahead of it.
+move scroller "toolbar row" to 400 dragging
+refresh
+expect kept images drawn again "scrolled content" piece 0 band 2
+expect kept images drawn ahead "scrolled content" piece 0 band 3
+
+# A scroll that stops draws nothing ahead, and scrolling back over what was drawn draws nothing.
+force frame
+expect no kept image drawn again
+expect no kept image drawn ahead
+move scroller "toolbar row" to 130 dragging
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+move scroller "toolbar row" to 0 dragging
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
