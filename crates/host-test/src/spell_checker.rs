@@ -1,14 +1,14 @@
 use std::ops::Range;
 
-const MISSPELLED_WORDS: &[&str] = &["recieve", "teh", "anothr", "dosen't", "xqzvk"];
+const MISSPELLED_WORDS: &[&str] = &["recieve", "teh", "anothr", "somethign", "dosen't", "xqzvk"];
 
 /// The test host's checker of spelling, which finds a fixed short list of words misspelled and every other word right.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TestSpellChecker;
 
 impl TestSpellChecker {
-    /// The misspelled words of `text`, as UTF-8 byte offsets into it, in order: "recieve", "teh", "anothr", "dosen't"
-    /// with either apostrophe, and "xqzvk", in any case of letters.
+    /// The misspelled words of `text`, as UTF-8 byte offsets into it, in order: "recieve", "teh", "anothr",
+    /// "somethign", "dosen't" with either apostrophe, and "xqzvk", in any case of letters.
     #[must_use]
     pub fn misspelled_words(self, text: &str) -> Vec<Range<usize>> {
         let mut words = Vec::new();

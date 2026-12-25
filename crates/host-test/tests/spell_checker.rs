@@ -18,5 +18,6 @@ fn the_test_checker_finds_the_words_of_its_list_and_no_part_of_a_longer_word() {
         found("It dosen't, it dosen\u{2019}t. Anothr"),
         ["dosen't", "dosen\u{2019}t", "Anothr"]
     );
+    assert_eq!(found("Somethign, somethign"), ["Somethign", "somethign"]);
     assert_eq!(found(""), [""; 0]);
 }
