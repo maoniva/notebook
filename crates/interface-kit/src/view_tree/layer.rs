@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
 
-use drawing::{DisplayItem, DisplayList, HASH_OF_NO_STEPS, hash_after_index, hash_after_row};
+use drawing::{
+    DisplayItem, DisplayList, HASH_OF_NO_STEPS, Layer, hash_after_index, hash_after_row,
+};
 use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
 
 use crate::view_tree::leaf::LeafIdentity;
@@ -108,11 +110,13 @@ pub struct FrameDrawing {
 }
 
 /// What one layer's views add up to while the frame is drawn: the newest stamp they read, which is its content
-/// number, and what their items cover, in the layer's own coordinates.
+/// number, what their items cover, and the rectangles of the views that drew nothing in the last frame and draw now, or
+/// the other way round, each in the layer's own coordinates.
 pub struct LayerContent {
     pub place: Point,
     pub newest_stamp: u64,
     pub covered: Option<Rect>,
+    pub came_or_went: Vec<Rect>,
 }
 
 impl LayerContent {
@@ -121,6 +125,7 @@ impl LayerContent {
             place,
             newest_stamp: 0,
             covered: None,
+            came_or_went: Vec::new(),
         }
     }
 
@@ -140,11 +145,43 @@ impl LayerContent {
         if let Some(covered) = inner.covered {
             self.cover(covered.moved_by(Vector::new(place.x, place.y)));
         }
+        self.came_or_went.extend(
+            (inner.came_or_went.iter()).map(|rect| rect.moved_by(Vector::new(place.x, place.y))),
+        );
+    }
+
+    /// Whether a view came or went inside what the layer covers and covered in the last frame, `covered_before`, where
+    /// an image kept of the layer would show the difference.
+    pub fn differs_inside(&self, covered_before: Option<Rect>) -> bool {
+        let covered_in_both = (self.covered)
+            .zip(covered_before)
+            .and_then(|(now, before)| now.overlap(before));
+        covered_in_both.is_some_and(|covered| {
+            (self.came_or_went.iter()).any(|rect| rect.overlap(covered).is_some())
+        })
     }
 
     pub fn covered_rect(&self) -> Rect {
         self.covered
             .unwrap_or_else(|| Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)))
+    }
+}
+
+/// The root's layer with what an overlay at `overlay_path` draws in it, `drawn`, where the overlay holds a platform view
+/// slot and so is no layer of its own. The content number is another for each overlay and for each stamp of its content,
+/// so that one that comes, goes or draws other items changes it.
+pub fn root_layer_with_overlay(root: Layer, overlay_path: u64, drawn: &LayerContent) -> Layer {
+    Layer {
+        content_number: hash_after_row(
+            hash_after_row(root.content_number, overlay_path),
+            drawn.newest_stamp,
+        ),
+        covered: match drawn.covered {
+            Some(covered) if root.covered.size == Size::default() => covered,
+            Some(covered) => root.covered.union(covered),
+            None => root.covered,
+        },
+        ..root
     }
 }
 

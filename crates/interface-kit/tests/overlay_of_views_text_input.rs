@@ -1,6 +1,6 @@
 use std::cell::{RefCell, RefMut};
 
-use drawing::DisplayList;
+use drawing::{Colour, DisplayItem, DisplayList, Layer};
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, Capitalize, EventOutcome, HostEvent, HostEventKind, InputContentType, InputRange, Key,
@@ -14,11 +14,11 @@ use reactive_values::Reactive;
 
 use crate::own_text_input::OneWord;
 use crate::support::{NoProps, WHOLE_AREA, click, press_key_with_text};
-use crate::view_tree::at;
 use crate::view_tree::logged_app::{
-    BUTTON, Logged, Model, Values, focused, letter, log_view, logged, press_key,
+    BUTTON, Log, Logged, Model, Values, focused, letter, log_view, logged, press_key,
     started_with_window_focus, tab,
 };
+use crate::view_tree::{at, frame_at, sized, state};
 
 const FIELD_SIZE: Size = Size::new(100.0, 20.0);
 
@@ -295,4 +295,58 @@ fn an_overlay_that_keeps_keys_lets_past_its_field_only_a_key_whose_text_can_be_t
             "{key:?} held with Alt"
         );
     }
+}
+
+fn overlay_with_a_field_and_a_box_that_shows_the_log(log: Reactive<Log>) -> View<Logged> {
+    column((
+        leaf("overlay field", TextTaker::field_of_the_overlay()).focused_at_start(),
+        column(())
+            .style(sized(40.0, 30.0))
+            .fill_from(log, |log, _| {
+                Some(Colour::opaque(if log.is_empty() { 10 } else { 200 }, 0, 0))
+            }),
+    ))
+    .style(WHOLE_AREA)
+}
+
+fn page_under_a_box_that_shows_the_log(values: &Values) -> View<Logged> {
+    column((log_view(values),)).named("root").overlay_of_views(
+        Reactive::new("overlay open", true),
+        "overlay",
+        values.log,
+        OverlayOfViews {
+            set_up: overlay_with_a_field_and_a_box_that_shows_the_log,
+            close: Logged::Pressed("shut"),
+        },
+    )
+}
+
+fn root_layer_drawn(app: &mut KitApp<Model, Values, Logged>, millis: u64) -> Layer {
+    let frame = app.draw_frame(frame_at(millis));
+    assert_eq!(frame.display_list.slots().len(), 1);
+    match &frame.display_list.items()[0] {
+        DisplayItem::Group(root) => root.layer.expect("the root is a layer group"),
+        other => panic!("expected the root's group, found {other:?}"),
+    }
+}
+
+#[test]
+fn an_overlay_drawn_in_the_root_s_layer_for_its_slot_counts_in_what_the_root_covers_and_its_content_number()
+ {
+    let mut app = started_with_window_focus(page_under_a_box_that_shows_the_log);
+    let mut draws_selection = state(Size::new(400.0, 300.0), 1.0);
+    draws_selection.abilities.draws_selection = true;
+    app.handle_event(at(10, HostEventKind::StateChanged(draws_selection)));
+
+    let before = root_layer_drawn(&mut app, 20);
+    let unchanged = root_layer_drawn(&mut app, 30);
+    app.handle_event(at(40, HostEventKind::TextCommand(TextCommand::SelectAll)));
+    let filled_otherwise = root_layer_drawn(&mut app, 50);
+
+    assert_eq!(
+        before.covered,
+        Rect::new(Point::new(0.0, 20.0), Size::new(40.0, 30.0))
+    );
+    assert_eq!(before, unchanged);
+    assert_ne!(unchanged.content_number, filled_otherwise.content_number);
 }

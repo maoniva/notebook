@@ -1,3 +1,4 @@
+mod layers_on_a_page;
 mod platform_steps_on_a_page;
 
 use std::time::Duration;
@@ -14,6 +15,7 @@ use interface_kit::DescribesControls;
 use reactive_values::{CheckSwitch, set_check_switch, set_time_limit_clock};
 use stored_images::{DrawnOn, StoredImages};
 
+use crate::layer_checks::LayerChecks;
 use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
 use crate::script::drawn_in_steps::check_drawn_in;
@@ -52,6 +54,8 @@ pub struct ControlsRun {
     haptics: ScriptHaptics,
     text_input_requests: ScriptTextInputRequests,
     counting_instructions: bool,
+    layer_checks: LayerChecks,
+    frame_drawn_unchecked: bool,
 }
 
 impl ControlsRun {
@@ -76,6 +80,8 @@ impl ControlsRun {
             haptics: ScriptHaptics::default(),
             text_input_requests: ScriptTextInputRequests::default(),
             counting_instructions: scene.counting_start == CountingStart::Launch,
+            layer_checks: LayerChecks::default(),
+            frame_drawn_unchecked: false,
         };
         run.host.take_requests();
         run
@@ -98,7 +104,9 @@ impl ControlsRun {
             _ => self.take_one(step),
         };
         self.answer_clipboard();
-        taken.and_then(|()| self.check_every_control_labelled())
+        taken
+            .and_then(|()| self.check_layers_if_drawn())
+            .and_then(|()| self.check_every_control_labelled())
     }
 
     fn with_place_found(&self, step: &Step) -> Result<Step, String> {
@@ -148,11 +156,14 @@ impl ControlsRun {
     fn take_input(&mut self, input: &InputStep) -> Result<(), String> {
         let outcome = match input {
             InputStep::Refresh => {
-                self.last_refresh_drew = Some(self.host.refresh().is_some());
+                let drew = self.host.refresh().is_some();
+                self.last_refresh_drew = Some(drew);
+                self.frame_drawn_unchecked = drew;
                 return Ok(());
             }
             InputStep::ForceFrame => {
                 self.host.force_frame();
+                self.frame_drawn_unchecked = true;
                 return Ok(());
             }
             InputStep::Wait(duration) => {

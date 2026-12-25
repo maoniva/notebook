@@ -93,9 +93,15 @@ places and sizes for each kind of item):
   another. Straight through, the corner's smooth edge cuts each item by itself, so a little of a hidden item shows
   there. Composed, it cuts the finished image once, and nothing hidden shows. The composed corner is the truer one.
 
-So the two ways are compared under the counted pixel rule on every frame. The rule's count is set for a graphics card's
-frame, and a frame with many lines and rounded shapes in moved layers, such as the toolbar's pictures, uses some of it up
-here; whether it is enough is for #313 to see on the scripts.
+So the two ways are compared under the counted pixel rule on every frame. The rule's count, 995 pixels, is set for a
+graphics card's frame, and a frame with many lines and rounded shapes in moved layers, such as the toolbar's pictures,
+uses some of it up here. On the scripts it is enough for every frame but those of one case (#313):
+
+- **A layer group that is scaled or turned**, or lies in a group that is, may differ in 2,705 pixels. Composed from a
+  scaled image, its edges and glyphs are a little soft. Three scripts have a frame that needed it, each while the
+  toolbar or a menu of it grows or shrinks: `toolbar-more-menu-closes` differs in 1,803 pixels in frame 12,
+  `toolbar-grows-and-shrinks-with-a-finger` in 1,452 in frame 5, and
+  `toolbar-hides-while-the-platform-drags-the-selection` in 1,052 in frame 6. The count is half again the largest.
 
 ## Stretches
 
@@ -156,19 +162,22 @@ Both are set by the test host, the measuring build and the Linux measuring progr
 
 ## What the table reports
 
-For the test host and the scenarios, `FrameLayers` says which kept images the last frame drew again and which it only
+For the layer checks and the scenarios, `FrameLayers` says which kept images the last frame drew again and which it only
 composed, each named by its layer's key and its piece's number, in the order they were composed, and the bytes kept. A
-host that draws a frame in stretches reads it after each. Until #313 only `drawing-skia`'s tests read it, since what a
-frame drew again cannot be seen in its pixels.
+host that draws a frame in stretches reads it after each. No script reads it yet, so only `drawing-skia`'s tests do,
+since what a frame drew again cannot be seen in its pixels.
 
 ## The two checks
 
-Both are the test host's (#313), and run on every script.
+Both are the script runner's, on the test host (#313), and run after every frame of every script. `docs/design/scripts.md`,
+"The layer checks", says how; `notebook_test_support::LayerChecks` is them.
 
 - **Both ways.** Every frame is drawn straight through and from layers, and the two compared under the counted pixel
   rule (ADR 0020), as "How close the pixels are" says. Stored images come from the straight-through drawing.
 - **The content number.** When a layer group has the key and the content number it had in the frame before, its items
-  from each frame are drawn straight through and must not differ inside both covered rectangles.
+  from each frame are drawn straight through and must not differ at all inside both covered rectangles. The inner
+  layers are left out of the items, since each is checked by its own number. The kit's own check compares the items of
+  each view instead, so it names the view and not only the layer, but cannot see a view that comes into sight.
 
 ## The warm-up
 

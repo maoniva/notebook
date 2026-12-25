@@ -1048,6 +1048,10 @@ to give it back.
   rounded place depends on it: a change of scale raises every layer's content number.
 - **Out of sight.** A view that does not show still adds its size and the stamp of what its drawing last read, so a
   view scrolling out of sight does not lower its layer's content number.
+- **Into and out of sight inside a layer** (#313). A view that starts or stops drawing inside what its layer covers both
+  in this frame and in the last raises the layer's content number, since a kept image of the layer lacks it or still
+  shows it. A row that scrolls into sight past the edge of what its layer covered raises none: there the covered
+  rectangle grows.
 - **A view shown while a value is true** reads the value as a derived value, whose stamp its layer notes, so a view
   that goes raises its layer's content number.
 - **Branches left out** (#668). The frame's walks of the tree, the two of the layout and the one that draws it, leave
@@ -1077,7 +1081,8 @@ to give it back.
   image, drawn over the outer one; one that keeps the outer layer whole must draw the inner layers in it again.
 - **Slots.** A platform view slot names a view the host owns, where it goes and what clips it (#341). A view whose
   group holds a slot gets no layer group, even when it declares one: the kit adds what its layer would have added up
-  to, its stamps and what it covers, to the layer around it, and the layers inside it stay. The
+  to, its stamps and what it covers, to the layer around it, and the layers inside it stay. An overlay that holds a slot
+  is drawn in the root's layer the same way, and which overlay it is counts in the root's content number too (#313). The
   root is the one layer group that may hold slots. The display list refuses a slot in a layer group below
   the top level, and in a group that is scaled, turned or faded, in debug builds; the kit's views keep it out of both,
   as no fade or scaling lies around a text holder or the root's end.

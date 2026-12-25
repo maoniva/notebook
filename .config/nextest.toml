@@ -21,7 +21,9 @@ default-filter = "test(/real_worker::/)"
 
 # A test that runs past 2 minutes is stopped, so that one that hangs fails instead of stalling the run. The one
 # exception scrolls the generated large library from its end to its start, which took 115 s under a load average of
-# 17 on 5 December 2026, so it has 6 minutes. Each profile takes these overrides.
+# 17 on 5 December 2026, so it has 6 minutes. It starts before the others, so that the run does
+# not wait for it alone at its end. Each profile takes these overrides.
 [[profile.default.overrides]]
 filter = "test(=scripts::scroll_large_library_to_start)"
 slow-timeout = { period = "60s", terminate-after = 6 }
+priority = 100

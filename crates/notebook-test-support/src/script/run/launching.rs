@@ -15,6 +15,7 @@ use crate::sync_harness::DeviceEngine;
 use notebook_store::{Save, ViewportAnchorToSave};
 
 use crate::generated_library::write_library_file;
+use crate::layer_checks::LayerChecks;
 use crate::script::recorded_storage::RecordedStorage;
 use crate::script::scene::system_font_stand_in::{place_stand_in, stand_in_files};
 use crate::script::scene::{
@@ -184,14 +185,29 @@ impl super::ScriptRun {
         self.last_refresh_drew = None;
         self.last_outcome = None;
         self.pointer_shape = None;
+        self.layer_checks = (self.layer_checks.take()).map(|_| LayerChecks::default());
         self.clipboard.forget_requests();
         self.host.launch_again(app)
     }
 }
 
-/// Where a run is made: the host it runs under, and the folder of the stored images it compares frames with.
+/// Where a run is made: the host it runs under, the folder of the stored images it compares frames with, and whether
+/// it checks the layer groups of each frame, where its host can (`docs/design/scripts.md`, "The layer checks").
 #[derive(Clone, Copy, Debug)]
 pub struct RunPlace<'a> {
     pub host: HostKind,
     pub stored_images: &'a StoredImages,
+    pub checks_layers: bool,
+}
+
+impl<'a> RunPlace<'a> {
+    /// The place of a script's run, whose layer groups are checked.
+    #[must_use]
+    pub const fn of_a_script(host: HostKind, stored_images: &'a StoredImages) -> Self {
+        Self {
+            host,
+            stored_images,
+            checks_layers: true,
+        }
+    }
 }

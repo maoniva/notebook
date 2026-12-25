@@ -44,6 +44,10 @@ impl ScriptHost for TestHost<NotebookApp> {
         })
     }
 
+    fn checks_layers(&self) -> bool {
+        true
+    }
+
     fn state(&self) -> &HostState {
         Self::state(self)
     }

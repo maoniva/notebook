@@ -31,6 +31,8 @@ pub const COUNTED_CHANNEL_DIFFERENCE: u8 = 4;
 /// images").
 pub const GRAPHICS_CARD_PIXELS_DIFFERING: usize = 995;
 
+const PIXELS_COMPARED_AT_ONCE: usize = 64;
+
 const DRAWN_IMAGES_FOLDER: &str = "/var/tmp/notebook-rust/drawn-images";
 const DRAWN_IMAGES_FOLDER_VARIABLE: &str = "NOTEBOOK_DRAWN_IMAGES_FOLDER";
 
@@ -290,9 +292,16 @@ fn count_pixels_differing(
     channels_per_pixel: usize,
     channel_difference: u8,
 ) -> usize {
+    let run_length = PIXELS_COMPARED_AT_ONCE * channels_per_pixel;
     stored
-        .chunks(channels_per_pixel)
-        .zip(drawn.chunks(channels_per_pixel))
+        .chunks(run_length)
+        .zip(drawn.chunks(run_length))
+        .filter(|(stored, drawn)| stored != drawn)
+        .flat_map(|(stored, drawn)| {
+            stored
+                .chunks(channels_per_pixel)
+                .zip(drawn.chunks(channels_per_pixel))
+        })
         .filter(|(stored, drawn)| {
             stored
                 .iter()

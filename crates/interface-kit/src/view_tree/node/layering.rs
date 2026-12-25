@@ -33,6 +33,9 @@ pub struct NodeLayering {
     last_place_in_layer: Option<Point>,
     moved_at: u64,
     in_shown_area: bool,
+    drew: bool,
+    covered_in_last_frame: Option<Rect>,
+    views_came_or_went_at: u64,
     content_number_before: Option<u64>,
     last_content_number: Option<u64>,
     checked: Option<CheckedItems>,
@@ -67,6 +70,9 @@ impl NodeLayering {
             last_place_in_layer: None,
             moved_at: 0,
             in_shown_area: false,
+            drew: false,
+            covered_in_last_frame: None,
+            views_came_or_went_at: 0,
             content_number_before: None,
             last_content_number: None,
             checked: None,
@@ -110,6 +116,7 @@ impl NodeLayering {
         if declared != self.declared {
             self.declared = declared;
             self.last_content_number = None;
+            self.covered_in_last_frame = None;
             self.checked = None;
         }
         if self.declared {
@@ -132,6 +139,14 @@ impl NodeLayering {
     /// that declares a layer only while a value is true does not always.
     pub const fn declares_layer(&self) -> bool {
         self.declared
+    }
+
+    fn note_views_that_came_or_went(&mut self, own: &mut LayerContent) {
+        if own.differs_inside(self.covered_in_last_frame) {
+            self.views_came_or_went_at = revision();
+        }
+        self.covered_in_last_frame = own.covered;
+        own.note_stamp(self.views_came_or_went_at);
     }
 
     fn content_number_unchanged(&self) -> bool {
@@ -202,6 +217,7 @@ impl<A: Clone + 'static> Node<A> {
         own.note_stamp(frame.scale_stamp);
         own.note_stamp(sized_at);
         let group = self.group_in_content(frame, &mut own).moved(offset);
+        self.layering.note_views_that_came_or_went(&mut own);
         let content_number = own.newest_stamp;
         self.layering.content_number_before =
             self.layering.last_content_number.replace(content_number);
@@ -269,8 +285,13 @@ impl<A: Clone + 'static> Node<A> {
             DisplayList::new()
         };
         content.note_stamp(self.drawing.newest_read_stamp());
-        if !items.items().is_empty() {
-            content.cover(Rect::new(place_in_content, self.rect.size));
+        let own_rect = Rect::new(place_in_content, self.rect.size);
+        let draws = !items.items().is_empty();
+        if draws {
+            content.cover(own_rect);
+        }
+        if std::mem::replace(&mut self.layering.drew, draws) != draws {
+            content.came_or_went.push(own_rect);
         }
         self.push_children_groups(frame, content, &mut items);
         Group::new(items)

@@ -404,6 +404,12 @@ impl ControlsApp {
         self.kit.drawn_again()
     }
 
+    /// The name of the view that declares the layer of `key`, or `None` when no view does.
+    #[must_use]
+    pub fn name_of_layer(&self, key: u64) -> Option<String> {
+        self.kit.name_of_layer(key)
+    }
+
     /// The actions applied for the last frame, in order, each named by the store it went to, or `app` for the page's
     /// own, as `form: Done`.
     #[must_use]

@@ -190,6 +190,7 @@ impl<A: Clone + 'static> Node<A> {
         let mut branch_content = LayerContent::new(content.place);
         let group = draw(self, &mut branch_content);
         content.take_in(&branch_content, Point::new(0.0, 0.0));
+        branch_content.came_or_went.clear();
         self.gather_branch_reads_that_may_differ();
         if let Some(branch) = &mut self.kept_branch {
             branch.visited_since_drawn = false;

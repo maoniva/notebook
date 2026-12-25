@@ -37,6 +37,7 @@ mod drawn_items;
 mod generate_command;
 mod generated_library;
 mod generated_runs_command;
+mod layer_checks;
 mod layout_settings_times;
 mod library_rows;
 mod no_receipt;
@@ -73,6 +74,7 @@ pub use generated_library::{
     GeneratedLibraryError, make_generated_library, make_library_file, refuse_protected_data_folder,
 };
 pub use generated_runs_command::run_generated_runs;
+pub use layer_checks::{LayerChecks, PIXELS_DIFFERING_WITH_A_SCALED_LAYER_GROUP};
 pub use layout_settings_times::time_layout_settings;
 pub use library_rows::LibraryRows;
 pub use no_receipt::NoReceipt;
