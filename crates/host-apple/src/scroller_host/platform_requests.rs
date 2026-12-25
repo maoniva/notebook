@@ -108,7 +108,7 @@ impl<A: App> ScrollerHost<A> {
         self.platform.key_store = Some(key_store);
     }
 
-    /// Has the misspelled words the app asks for found by `spell_checker` from now on, in place of answering that none
+    /// Has the app's requests about spelling carried out by `spell_checker` from now on, in place of answering that none
     /// is available. Each answer reaches the app when [`Self::pass_thread_wakes`] is called after it came.
     pub fn use_spell_checker(&mut self, spell_checker: Box<dyn PlatformSpellChecker>) {
         self.platform.spell_checker = Some(spell_checker);
@@ -242,18 +242,48 @@ impl<A: App> ScrollerHost<A> {
         }
     }
 
+    fn hand_to_spell_checker(&mut self, id: RequestId, service: &ServiceRequest) -> bool {
+        let Some(spell_checker) = self.platform.spell_checker.as_deref_mut() else {
+            return false;
+        };
+        let late_answers = self.platform.late_answers.clone();
+        let wakes = Arc::clone(&self.thread_wakes);
+        let answer = move |result| {
+            late_answers.keep(id, result);
+            wakes.signal_host();
+        };
+        match service {
+            ServiceRequest::FindMisspelledWords { text } => spell_checker.find_misspelled_words(
+                text.clone(),
+                Box::new(move |words| answer(ServiceResult::MisspelledWordsFound(words))),
+            ),
+            ServiceRequest::SuggestSpellings { text, word } => spell_checker.suggest_spellings(
+                text.clone(),
+                word.clone(),
+                Box::new(move |spellings| answer(ServiceResult::SpellingsSuggested(spellings))),
+            ),
+            ServiceRequest::LearnSpelling { word } => {
+                spell_checker.learn_spelling(word.clone());
+                answer(ServiceResult::SpellingLearned);
+            }
+            ServiceRequest::IgnoreSpelling { word } => {
+                spell_checker.ignore_spelling(word.clone());
+                answer(ServiceResult::SpellingIgnored);
+            }
+            ServiceRequest::WriteClipboard(_)
+            | ServiceRequest::ReadClipboard { .. }
+            | ServiceRequest::PlayHaptic(_)
+            | ServiceRequest::CheckClipboard { .. }
+            | ServiceRequest::ReadSecrets { .. }
+            | ServiceRequest::WriteSecret { .. }
+            | ServiceRequest::DeleteSecret { .. } => return false,
+        }
+        true
+    }
+
     fn answer_services(&mut self, now: HostTime) {
         for (id, service) in std::mem::take(&mut self.platform.services_to_answer) {
-            if let ServiceRequest::FindMisspelledWords { text } = &service
-                && let Some(spell_checker) = self.platform.spell_checker.as_deref_mut()
-            {
-                let late_answers = self.platform.late_answers.clone();
-                let wakes = Arc::clone(&self.thread_wakes);
-                let found = move |words| {
-                    late_answers.keep(id, ServiceResult::MisspelledWordsFound(words));
-                    wakes.signal_host();
-                };
-                spell_checker.find_misspelled_words(text.clone(), Box::new(found));
+            if self.hand_to_spell_checker(id, &service) {
                 continue;
             }
             let result = match (service, self.platform.haptics.as_deref_mut()) {

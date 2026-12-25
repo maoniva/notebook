@@ -125,7 +125,10 @@ impl ScriptClipboard {
             | ServiceRequest::ReadSecrets { .. }
             | ServiceRequest::WriteSecret { .. }
             | ServiceRequest::DeleteSecret { .. }
-            | ServiceRequest::FindMisspelledWords { .. } => {
+            | ServiceRequest::FindMisspelledWords { .. }
+            | ServiceRequest::SuggestSpellings { .. }
+            | ServiceRequest::LearnSpelling { .. }
+            | ServiceRequest::IgnoreSpelling { .. } => {
                 unreachable!("the clipboard keeps no request but the clipboard's")
             }
         };

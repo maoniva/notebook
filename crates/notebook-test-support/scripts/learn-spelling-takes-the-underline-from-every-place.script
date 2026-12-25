@@ -1,0 +1,45 @@
+# Learn Spelling puts the word, as it is written, in the person's own dictionary, and its underlines go at once wherever
+# it is drawn. Every other word keeps its underline, also with other capitals, and it stays learned after a relaunch.
+
+note
+  body "I recieve teh post"
+  body "They recieve teh Teh too"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+refresh
+expect spelling learned none
+expect spelling asked about "I recieve teh post" "They recieve teh Teh too"
+expect misspelled words underlined "recieve" at 137.35,272.33 width 54.67, "teh" at 200.7,272.33 width 22.67, "recieve" at 172.94,306.33 width 54.67, "teh" at 236.29,306.33 width 22.67, "Teh" at 266.43,306.33 width 26.67
+right click at 210 262
+refresh
+expect menu "teh" holds menu item "the", menu item "ten", menu item "Learn Spelling", menu item "Ignore Spelling"
+spell checker holds answers
+click menu item "Learn Spelling"
+refresh
+expect no menu "teh"
+wait 400 ms
+refresh
+expect misspelled words underlined "recieve" at 137.35,272.33 width 54.67, "recieve" at 172.94,306.33 width 54.67, "Teh" at 266.43,306.33 width 26.67
+expect spelling asked about "I recieve teh post" "They recieve teh Teh too"
+expect spelling learned none
+spell checker answers
+expect spelling learned "teh"
+spell checker answers
+spell checker answers
+refresh
+expect misspelled words underlined "recieve" at 137.35,272.33 width 54.67, "recieve" at 172.94,306.33 width 54.67, "Teh" at 266.43,306.33 width 26.67
+expect note 1 blocks body "I recieve teh post", body "They recieve teh Teh too"
+wait 400 ms
+refresh
+launch again
+refresh
+spell checker answers
+spell checker answers
+refresh
+expect misspelled words underlined "recieve" at 137.35,272.33 width 54.67, "recieve" at 172.94,306.33 width 54.67, "Teh" at 266.43,306.33 width 26.67
+wait 400 ms
+refresh

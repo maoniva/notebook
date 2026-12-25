@@ -1,0 +1,22 @@
+# A suggestion takes the formats of the first character of the word it replaces, over all of its own length.
+
+note
+  body "Try anothr somethign now" bold 4 to 6 italic 6 to 10
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+refresh
+spell checker holds answers
+right click at 180 276
+spell checker answers
+refresh
+expect menu "anothr" holds menu item "another", menu item "Learn Spelling", menu item "Ignore Spelling"
+click menu item "another"
+expect note 1 blocks body "Try another somethign now" bold 4 to 11
+wait 400 ms
+refresh
+spell checker answers
+refresh

@@ -114,7 +114,10 @@ pub fn key_store_answer(result: ServiceResult) -> KeyStoreAnswer {
         | ServiceResult::ClipboardRead(_)
         | ServiceResult::HapticPlayed
         | ServiceResult::ClipboardChecked(_)
-        | ServiceResult::MisspelledWordsFound(_) => {
+        | ServiceResult::MisspelledWordsFound(_)
+        | ServiceResult::SpellingsSuggested(_)
+        | ServiceResult::SpellingLearned
+        | ServiceResult::SpellingIgnored => {
             KeyStoreAnswer::Failed("the host answered with another service's reply".to_owned())
         }
     }

@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::ops::Range;
 
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size, pixels_from_whole_u32};
+use geometry::{Point, Rect, Size, Vector, pixels_from_whole_u32};
 use notebook_model::{Affinity, ListPlace, TextPosition};
 use text_layout::{CaretOffset, LineAffinity, ParagraphLayout};
 
@@ -235,6 +235,18 @@ impl BlockLayout {
             point.x - f32::from(self.text_left),
             point.y - f32::from(self.text_top),
         ))
+    }
+
+    /// The rectangles of the characters of `range`, UTF-8 byte offsets into the block's text, from the block's top left
+    /// corner: one for each line that holds any of them, as tall as the line and as wide as they are.
+    #[must_use]
+    pub fn text_rects(&self, range: &Range<usize>) -> Vec<Rect> {
+        let text_origin = Vector::new(f32::from(self.text_left), f32::from(self.text_top));
+        self.paragraph
+            .text_rects(range)
+            .into_iter()
+            .map(|line| line.moved_by(text_origin))
+            .collect()
     }
 
     pub(crate) fn drawn_at_origin(&self, drawn: DrawnBlock) -> (DisplayList, BlockDrawing) {

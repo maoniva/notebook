@@ -1,7 +1,9 @@
 use std::collections::VecDeque;
 
 use geometry::{Point, Rect};
-use host_contract::{Appearance, Frame, HostRequest, RequestId, ServiceRequest, ServiceResult};
+use host_contract::{
+    Appearance, Frame, HostRequest, RequestId, ServiceFailure, ServiceRequest, ServiceResult,
+};
 use host_test::TestSpellChecker;
 
 use crate::drawn_items::{DrawnItem, DrawnShape, SAME_PLACE_SLACK, drawn_items, glyphs_drawn_from};
@@ -14,9 +16,11 @@ use crate::script::words::Values;
 #[derive(Clone, Debug, PartialEq)]
 pub enum SpellingStep {
     CheckerAnswers,
+    CheckerRefuses,
     CheckerHoldsAnswers,
     ExpectAskedAbout(Vec<String>),
     ExpectUnderlined(Vec<UnderlinedWord>),
+    ExpectLearned(Vec<String>),
 }
 
 /// The row of dots under a misspelled word, or under the part of it on one line.
@@ -34,10 +38,22 @@ pub const SPELLING_STEPS: &[(&str, ReadStep)] = &[
     ("spell checker answers", |_| {
         Ok(Step::Spelling(SpellingStep::CheckerAnswers))
     }),
+    ("spell checker refuses", |_| {
+        Ok(Step::Spelling(SpellingStep::CheckerRefuses))
+    }),
     ("spell checker holds answers", |_| {
         Ok(Step::Spelling(SpellingStep::CheckerHoldsAnswers))
     }),
-    ("expect spelling asked about", read_expect_asked_about),
+    ("expect spelling asked about", |values| {
+        Ok(Step::Spelling(SpellingStep::ExpectAskedAbout(
+            quoted_or_none(values)?,
+        )))
+    }),
+    ("expect spelling learned", |values| {
+        Ok(Step::Spelling(SpellingStep::ExpectLearned(quoted_or_none(
+            values,
+        )?)))
+    }),
     ("expect misspelled words underlined", |values| {
         Ok(Step::Spelling(SpellingStep::ExpectUnderlined(
             values.list_or_none(read_underlined_word)?,
@@ -45,7 +61,7 @@ pub const SPELLING_STEPS: &[(&str, ReadStep)] = &[
     }),
 ];
 
-fn read_expect_asked_about(values: &mut Values) -> Result<Step, String> {
+fn quoted_or_none(values: &mut Values) -> Result<Vec<String>, String> {
     let mut texts = Vec::new();
     if values.next_is("none") {
         values.exactly("none")?;
@@ -55,7 +71,7 @@ fn read_expect_asked_about(values: &mut Values) -> Result<Step, String> {
             texts.push(quoted(values)?);
         }
     }
-    Ok(Step::Spelling(SpellingStep::ExpectAskedAbout(texts)))
+    Ok(texts)
 }
 
 fn read_underlined_word(values: &mut Values) -> Result<UnderlinedWord, String> {
@@ -74,26 +90,38 @@ fn read_underlined_word(values: &mut Values) -> Result<UnderlinedWord, String> {
 }
 
 /// The checker of spelling as the script plays it: whether it holds its answers, the requests not answered yet,
-/// oldest first, and the texts asked about that no expectation has checked.
+/// oldest first, the texts asked about that no expectation has checked, and the words it was taught.
 #[derive(Debug, Default)]
 pub struct ScriptSpellChecker {
     holds_answers: bool,
-    unanswered: VecDeque<(RequestId, String)>,
+    checker: TestSpellChecker,
+    unanswered: VecDeque<(RequestId, ServiceRequest)>,
     asked_about: Vec<String>,
 }
 
 impl ScriptSpellChecker {
-    /// Keeps the requests to find misspelled words among `requests`.
+    /// Keeps the requests about spelling among `requests`.
     pub fn take_requests(&mut self, requests: &[HostRequest]) {
         for request in requests {
-            if let HostRequest::Service {
-                id,
-                service: ServiceRequest::FindMisspelledWords { text },
-            } = request
-            {
-                self.unanswered.push_back((*id, text.clone()));
-                self.asked_about.push(text.clone());
+            let HostRequest::Service { id, service } = request else {
+                continue;
+            };
+            match service {
+                ServiceRequest::FindMisspelledWords { text } => {
+                    self.asked_about.push(text.clone());
+                }
+                ServiceRequest::SuggestSpellings { .. }
+                | ServiceRequest::LearnSpelling { .. }
+                | ServiceRequest::IgnoreSpelling { .. } => {}
+                ServiceRequest::WriteClipboard(_)
+                | ServiceRequest::ReadClipboard { .. }
+                | ServiceRequest::PlayHaptic(_)
+                | ServiceRequest::CheckClipboard { .. }
+                | ServiceRequest::ReadSecrets { .. }
+                | ServiceRequest::WriteSecret { .. }
+                | ServiceRequest::DeleteSecret { .. } => continue,
             }
+            self.unanswered.push_back((*id, service.clone()));
         }
     }
 
@@ -116,15 +144,71 @@ impl ScriptSpellChecker {
     ///
     /// Returns an error when no request is unanswered.
     pub fn answer(&mut self) -> Result<(RequestId, ServiceResult), String> {
-        let (id, text) = self.unanswered.pop_front().ok_or(
-            "expected a request about spelling to answer, but the app has made none that is unanswered",
-        )?;
-        let words = TestSpellChecker.misspelled_words(&text);
-        Ok((id, ServiceResult::MisspelledWordsFound(words)))
+        let (id, service) = self.oldest_unanswered()?;
+        let result = match service {
+            ServiceRequest::FindMisspelledWords { text } => {
+                ServiceResult::MisspelledWordsFound(self.checker.misspelled_words(&text))
+            }
+            ServiceRequest::SuggestSpellings { text, word } => {
+                ServiceResult::SpellingsSuggested(self.checker.suggested_spellings(&text[word]))
+            }
+            ServiceRequest::LearnSpelling { word } => {
+                self.checker.learn(word);
+                ServiceResult::SpellingLearned
+            }
+            ServiceRequest::IgnoreSpelling { word } => {
+                self.checker.ignore(word);
+                ServiceResult::SpellingIgnored
+            }
+            ServiceRequest::WriteClipboard(_)
+            | ServiceRequest::ReadClipboard { .. }
+            | ServiceRequest::PlayHaptic(_)
+            | ServiceRequest::CheckClipboard { .. }
+            | ServiceRequest::ReadSecrets { .. }
+            | ServiceRequest::WriteSecret { .. }
+            | ServiceRequest::DeleteSecret { .. } => {
+                unreachable!("the checker keeps no request but those about spelling")
+            }
+        };
+        Ok((id, result))
     }
 
-    /// Forgets the requests of an app that is no longer running.
+    /// The answer to the oldest unanswered request of a checker that is not available.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when no request is unanswered.
+    pub fn refuse(&mut self) -> Result<(RequestId, ServiceResult), String> {
+        let (id, _) = self.oldest_unanswered()?;
+        Ok((id, ServiceResult::Failed(ServiceFailure::Unavailable)))
+    }
+
+    fn oldest_unanswered(&mut self) -> Result<(RequestId, ServiceRequest), String> {
+        self.unanswered.pop_front().ok_or_else(|| {
+            "expected a request about spelling to answer, but the app has made none that is unanswered".to_owned()
+        })
+    }
+
+    /// Checks the words the checker was taught, in order.
+    ///
+    /// # Errors
+    ///
+    /// Returns what differed.
+    pub fn check_learned(&self, expected: &[String]) -> Result<(), String> {
+        let learned = self.checker.learned_words();
+        if learned == expected {
+            return Ok(());
+        }
+        Err(format!(
+            "expected spelling learned {}, but the checker was taught {}",
+            said_texts(expected, "none"),
+            said_texts(learned, "none")
+        ))
+    }
+
+    /// Forgets the requests of an app that is no longer running, and the words ignored until it closed.
     pub fn forget_requests(&mut self) {
+        self.checker.forget_ignored_words();
         self.unanswered.clear();
         self.asked_about.clear();
     }
@@ -139,19 +223,20 @@ impl ScriptSpellChecker {
         if asked == expected {
             return Ok(());
         }
-        let said = |texts: &[String]| {
-            if texts.is_empty() {
-                return "nothing".to_owned();
-            }
-            let quoted: Vec<String> = texts.iter().map(|text| format!("{text:?}")).collect();
-            quoted.join(" ")
-        };
         Err(format!(
             "expected spelling asked about {}, but the app asked about {}",
-            said(expected),
-            said(&asked)
+            said_texts(expected, "nothing"),
+            said_texts(&asked, "nothing")
         ))
     }
+}
+
+fn said_texts(texts: &[String], none: &str) -> String {
+    if texts.is_empty() {
+        return none.to_owned();
+    }
+    let quoted: Vec<String> = texts.iter().map(|text| format!("{text:?}")).collect();
+    quoted.join(" ")
 }
 
 /// Checks that the rows of dots `frame` drew in the colour of misspelled words are `expected`, in drawing order.

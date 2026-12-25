@@ -8,12 +8,13 @@ use notebook_editor::{
 };
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, ListNumbering, NoteBlock, NoteId,
-    OrderKey, TextOffset, TextPosition, TextSelection, Time,
+    OrderKey, Span, TextOffset, TextPosition, TextSelection, Time,
 };
 use notebook_settings::Settings;
 use text_layout::{FontFamily, Fonts, Paragraph, ParagraphLayout, ParagraphStyle};
 
 mod notebooks;
+mod spelling;
 mod text_input;
 mod toolbar;
 
@@ -116,6 +117,27 @@ impl FixedNotebook {
 impl FixedNotebook {
     pub fn with_settings(mut self, settings: Settings) -> Self {
         self.settings = Some(settings);
+        self
+    }
+
+    pub fn with_format(
+        mut self,
+        block: u8,
+        bytes: std::ops::Range<usize>,
+        formats: Formats,
+    ) -> Self {
+        for note_block in &mut self.blocks {
+            if note_block.block.id() == block_id(block) {
+                let parts = note_block.block.clone().into_parts();
+                let offset = |byte| TextOffset::new(&parts.text, byte).expect("a boundary");
+                let spans = vec![Span {
+                    start: offset(bytes.start),
+                    end: offset(bytes.end),
+                    formats,
+                }];
+                note_block.block = Block::new(BlockParts { spans, ..parts }).expect("a block");
+            }
+        }
         self
     }
 

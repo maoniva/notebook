@@ -74,6 +74,7 @@ impl NotebookShell {
         }
         let edit_time = self.wall_time(self.last_event_time);
         apply(&mut self.library, edit_time);
+        self.follow_text_under_spelling_menu();
         self.ask_for_the_save_wake();
         if let Some(state) = &self.host_state {
             let kept_layouts_height_changes = self.lay_out_loaded_blocks(

@@ -5,16 +5,16 @@ use std::rc::Rc;
 use geometry::Point;
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostTime, PointerEvent, TextInputDocument, ThreadWaker, WindowPlace,
+    HostTime, TextInputDocument, ThreadWaker, WindowPlace,
 };
 use interface_kit::{
-    CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
-    Length, OverlayOfViews, Placing, RowGlide, RowReveal, SidePanelsEdgePointer, SidePanelsPlace,
-    Style, View, column, component, current_event_time, panes_place, shown_when, side_panels_place,
+    ControlDescriptions, DescribesControls, KitApp, KitParts, Length, OverlayOfViews, Placing,
+    RowGlide, RowReveal, SidePanelsPlace, Style, View, column, component, current_event_time,
+    panes_place, shown_when, side_panels_place,
 };
-use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, NoteActionsItem};
-use notebook_model::{NoteId, Time};
-use notebook_notes_sidebar::{NoteRowPress, NotesFound, NotesSidebarMenuItem};
+use notebook_info_sidebar::{HeaderNote, InfoSidebarLook};
+use notebook_model::Time;
+use notebook_notes_sidebar::NotesFound;
 use notebook_settings_pane::SettingsPaneAction;
 use notebook_store::Storage;
 use notebook_toolbar::toolbar_views;
@@ -22,11 +22,13 @@ use reactive_values::{Reactive, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values};
 use crate::shell::{NotebookShell, SearchRequestWaiting, is_taken_by_the_app};
+use app_news::AppNews;
 use appearance_preview_leaf::settings_pane_with_appearance_preview;
 use sidebar_chrome::{SidePanelsSources, SidebarChromeValues};
 use toolbar_values::ToolbarValues;
 pub use value_stamps::KeptValuesChangedAt;
 
+mod app_news;
 mod appearance_preview_leaf;
 mod covered_top_value;
 mod host_values;
@@ -39,6 +41,7 @@ mod settings_events;
 mod settings_values;
 mod sidebar_chrome;
 mod sidebar_views;
+mod spelling_menu_value;
 mod stamping;
 mod strip_values;
 mod text_input;
@@ -62,6 +65,7 @@ struct RootValues {
     notes_found: Worker<NotesFound>,
     info_sidebar_look: Reactive<InfoSidebarLook>,
     info_sidebar_notes: Reactive<Vec<HeaderNote>>,
+    spelling_menu: spelling_menu_value::SpellingMenuValue,
     warm_up_dialog: warm_up_dialog::WarmUpDialogValue,
     host: host_values::HostValues,
     strip: strip_values::StripValues,
@@ -73,46 +77,6 @@ struct RootValues {
     notebook_view: notebook_view_leaf::NotebookViewValues,
     covered_top: covered_top_value::CoveredTopValue,
     new_note_control: new_note_control_view::NewNoteControlValues,
-}
-
-#[derive(Clone, Debug)]
-enum AppNews {
-    Event(HostEvent),
-    ActionOffTheNotebookView(notebook_editor::NamedAction),
-    NewNoteInHeader,
-    NoteOrderInHeader,
-    AppearanceInHeader,
-    NotebookSwitcherPressed,
-    SidebarButtonPressed(notebook_editor::Sidebar),
-    SidebarEdgePointer(SidePanelsEdgePointer),
-    DesktopSidebarTookPointer,
-    ControlUsedByKey(crate::shell::ControlUsedByKey),
-    NewNoteControlPressed,
-    NoteRowPressed(NoteRowPress),
-    NotesSidebarMenuChose(NotesSidebarMenuItem),
-    NotesSidebarMenuClosed,
-    NotesSidebarDialogAnswered(DialogAnswer),
-    SearchEdited(String),
-    SearchFinished(FieldEnd),
-    DatesPressed,
-    NoteActionsPressed(NoteId),
-    NoteActionChose(NoteActionsItem),
-    NoteActionsClosed,
-    WrittenDateCancelled,
-    WrittenDaySet(CalendarDay),
-    NoteActionsDialogAnswered(DialogAnswer),
-    ToolbarControlPressed(&'static str),
-    EditMenuAsked,
-    AnyPointer(PointerEvent, HostTime),
-    StripPanStarted(HostTime),
-    StripSettled(usize, HostTime),
-    SettingsPane(SettingsPaneAction),
-}
-
-impl From<SettingsPaneAction> for AppNews {
-    fn from(action: SettingsPaneAction) -> Self {
-        Self::SettingsPane(action)
-    }
 }
 
 fn make_values(shell: &SharedShell) -> RootValues {
@@ -149,6 +113,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
             "info sidebar notes",
             shell.borrow().info_sidebar_notes().to_vec(),
         ),
+        spelling_menu: spelling_menu_value::SpellingMenuValue::new(),
         warm_up_dialog: warm_up_dialog::WarmUpDialogValue::new(),
         host,
         strip,
@@ -196,6 +161,8 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
             shell.borrow_mut().choose_in_notes_sidebar_menu(item);
         }
         AppNews::NotesSidebarMenuClosed => shell.borrow_mut().forget_notes_sidebar_menus(),
+        AppNews::SpellingMenuChose(item) => shell.borrow_mut().choose_in_spelling_menu(item),
+        AppNews::SpellingMenuClosed => shell.borrow_mut().forget_spelling_menu(),
         AppNews::NotesSidebarDialogAnswered(answer) => {
             shell.borrow_mut().answer_notes_sidebar_dialog(&answer);
         }
@@ -274,8 +241,8 @@ fn root(values: &RootValues) -> View<AppNews> {
         width: Length::Fill,
         height: Length::Fill,
         ..Style::COLUMN
-    })
-    .overlay_of_views(
+    });
+    let views = values.spelling_menu.menu_over(views).overlay_of_views(
         values.interface.settings_pane_open,
         "settings pane overlay",
         values.settings.settings_pane_with_appearance_preview_props(
@@ -432,6 +399,7 @@ impl App for NotebookApp {
                     .choice_in_place_of_key_over_settings_pane(&event)
             })
             .unwrap_or(event);
+        self.shell.borrow_mut().drop_suggestions_awaited_at(&event);
         let time = event.time;
         let outcome = self.kit.handle_event(self.in_the_mode_in_effect(event));
         let changed_mode = self.shell().state_in_changed_mode();
