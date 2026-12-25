@@ -1134,8 +1134,10 @@ to give it back.
   (`Group::fingerprint`), by its place among the rows, and a row set up again in a place that drew something else raises
   the number: the row changed while it was away, or another took its place. Once the number of the content's own layer
   has risen, for whatever reason, no band drawn before is used again, and the list forgets its fingerprints. Where the
-  content is no layer of its own, or is drawn in the layer around it, each scroll raises the number of that layer, and
-  the list keeps none. A fingerprint leaves out the content number of a layer inside the row, which is another each time
+  kind of the content's layer is off, each scroll raises the number of the layer around it, and the list keeps none.
+  Content drawn in the layer around it only for a while, because a row holds the slot of the platform's selection views,
+  keeps its fingerprints until its own number rises: a renderer may still keep the bands of its own layer, which comes
+  back with that number (#887). A fingerprint leaves out the content number of a layer inside the row, which is another each time
   the row is set up. While the list draws past its viewport, a row draws all its views while any part of it lies in the
   drawn area, so that one that left in part does not seem to have changed. A scroll view inside a row is laid out by the
   part of it in the drawn area, so a row that left with one cut off may raise the number as it comes back, which costs a

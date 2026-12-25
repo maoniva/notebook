@@ -1,18 +1,21 @@
+use std::cell::{Cell, RefCell};
+
 use drawing::{Colour, DisplayItem, DisplayList, Layer};
 use geometry::{Point, Rect, Size, Vector, pixels_from_f64};
 use host_contract::{
-    App, HostEvent, HostEventKind, HostRequest, Modifiers, ScrollAxis, ScrollBar, ScrollDelta,
-    ScrollEvent, ScrollPhase, ScrollerName,
+    App, HostEvent, HostEventKind, HostRequest, HostState, Modifiers, ScrollAxis, ScrollBar,
+    ScrollDelta, ScrollEvent, ScrollPhase, ScrollerName,
 };
 use interface_kit::{
     ControlId, ControlSizes, DescribesControls, DrawContext, Ease, Easing, Goal, KitApp, KitParts,
     LayerKind, LayersOff, Length, ListLook, ListRows, Motion, Role, ScrollViewOptions, Style, View,
-    animated, column, list, row, scroll_view,
+    animated, column, leaf, list, row, scroll_view,
 };
 use reactive_values::{
     CheckSwitch, Reactive, Readable, derived, set_check_switch, set_time_limit_clock,
 };
 
+use crate::own_text_input::{OneWord, OwnInputHolder};
 use crate::scrolled_views::{Drawn, drawn};
 use crate::support::{NoProps, drawn_layers, fill_box};
 use crate::view_tree::{at, frame_at, never_kept, rect, sized, state, stopped_clock};
@@ -89,6 +92,14 @@ const fn change_on(_: &ShownRows, event: &HostEvent) -> Option<Change> {
 }
 
 fn started(root: fn(&Values) -> View<Change>, layers_off: LayersOff) -> ScrolledApp {
+    started_on(root, layers_off, state(Size::new(260.0, 300.0), 1.0))
+}
+
+fn started_on(
+    root: fn(&Values) -> View<Change>,
+    layers_off: LayersOff,
+    host_state: HostState,
+) -> ScrolledApp {
     set_time_limit_clock(stopped_clock);
     set_check_switch(CheckSwitch::On);
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
@@ -105,10 +116,7 @@ fn started(root: fn(&Values) -> View<Change>, layers_off: LayersOff) -> Scrolled
         keeps_last_frame: never_kept,
     })
     .with_layers_off(layers_off);
-    app.handle_event(at(
-        0,
-        HostEventKind::Started(state(Size::new(260.0, 300.0), 1.0)),
-    ));
+    app.handle_event(at(0, HostEventKind::Started(host_state)));
     app
 }
 
@@ -150,6 +158,27 @@ fn row_of_the_list(_: u64, row: Reactive<ShadedRow>, _: NoProps) -> View<Change>
 
 fn list_of_240_rows(values: &Values) -> View<Change> {
     list_of(values, row_of_the_list)
+}
+
+fn row_that_holds_a_text_input_at_60(
+    key: u64,
+    row: Reactive<ShadedRow>,
+    props: NoProps,
+) -> View<Change> {
+    if key != 60 {
+        return row_of_the_list(key, row, props);
+    }
+    column((leaf(
+        "own input holder",
+        OwnInputHolder {
+            holds: Cell::new(true),
+            document: RefCell::new(OneWord::default()),
+        },
+    ),))
+}
+
+fn list_with_a_text_input_in_row_60(values: &Values) -> View<Change> {
+    list_of(values, row_that_holds_a_text_input_at_60)
 }
 
 fn easing_row_of_the_list(_: u64, row: Reactive<ShadedRow>, _: NoProps) -> View<Change> {
@@ -285,6 +314,48 @@ fn a_row_that_changed_while_it_was_away_raises_the_content_number_as_it_comes_ba
         "{before:?} then {back:?}"
     );
     assert_eq!(back_again, back);
+}
+
+fn content_numbers_before_and_after_the_list_was_no_layer(change_while_away: bool) -> [u64; 2] {
+    let mut on_a_host_that_draws_the_selection = state(Size::new(260.0, 300.0), 1.0);
+    (on_a_host_that_draws_the_selection.abilities).draws_selection = true;
+    let mut app = started_on(
+        list_with_a_text_input_in_row_60,
+        LayersOff::NONE,
+        on_a_host_that_draws_the_selection,
+    );
+    let before = scrolled_layer(&mut app, 0);
+    let mut layers_on_the_way_down = 2;
+    for step in 1..=16 {
+        scroll(&mut app, step * 10, down(200.0));
+        layers_on_the_way_down = drawn_layers(&app.draw_frame(frame_at(step * 10 + 5))).len();
+    }
+    assert_eq!(layers_on_the_way_down, 1);
+    if change_while_away {
+        app.handle_event(at(170, HostEventKind::Wake));
+    }
+    for step in 18..=33 {
+        scroll(&mut app, step * 10, down(-200.0));
+        app.draw_frame(frame_at(step * 10 + 5));
+    }
+    let back = scrolled_layer(&mut app, 340);
+
+    assert_eq!(back.covered.origin, Point::new(0.0, 0.0));
+    [before, back].map(|layer| layer.content_number)
+}
+
+#[test]
+fn a_row_that_changed_while_the_list_was_no_layer_raises_the_content_number_as_it_comes_back() {
+    let [before, back] = content_numbers_before_and_after_the_list_was_no_layer(true);
+
+    assert!(back > before, "{before} then {back}");
+}
+
+#[test]
+fn a_list_that_was_no_layer_for_a_while_keeps_the_content_number_when_no_row_changed() {
+    let [before, back] = content_numbers_before_and_after_the_list_was_no_layer(false);
+
+    assert_eq!(back, before);
 }
 
 #[test]

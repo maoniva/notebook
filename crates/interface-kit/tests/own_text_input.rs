@@ -80,7 +80,7 @@ pub struct OwnInputHolder {
     pub document: RefCell<OneWord>,
 }
 
-impl Leaf<Action> for OwnInputHolder {
+impl<A: 'static> Leaf<A> for OwnInputHolder {
     fn measure(&self) -> Size {
         Size::new(100.0, 60.0)
     }
