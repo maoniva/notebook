@@ -162,7 +162,7 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
     let mut parts = separator_parts(view, picture);
     let mut places = Vec::new();
     let mut drawn_again = Vec::new();
-    let mut draw = |kind: DrawnPartKind, block: BlockId, left_top: Point| {
+    let mut draw = |kind: DrawnPartKind, block: BlockId, left_top: Point, top: i32| {
         if let Some(layout) = layouts.get(&block) {
             let selected = selected_blocks
                 .as_ref()
@@ -178,7 +178,7 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
             let (block_list, drawing) = layout.drawn_at_origin(drawn);
             parts.push(DrawnPart {
                 kind,
-                stretch: DrawnStretch::from_top(whole_pixels_at_least(left_top.y), layout.height()),
+                stretch: DrawnStretch::from_top(top, layout.height()),
                 items: placed_and_labelled(&block_list, left_top, block),
             });
             if drawing == BlockDrawing::Again {
@@ -189,15 +189,18 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
     };
     let is_moved = |block: BlockId| contents.moved.iter().any(|(moved, _)| *moved == block);
     for placed in view.blocks_in_viewport() {
-        if let (false, Some(y)) = (
+        if let (false, Some(y), Some(top)) = (
             is_moved(placed.block),
             screen_y(view, picture, placed.block_top),
+            whole_pixels_below_content_origin(view, picture, placed.block_top),
         ) {
-            draw(DrawnPartKind::Block, placed.block, Point::new(text_left, y));
+            let left_top = Point::new(text_left, y);
+            draw(DrawnPartKind::Block, placed.block, left_top, top);
         }
     }
     for (block, left_top) in moved_block_places(view, layouts, picture, contents) {
-        draw(DrawnPartKind::MovedBlock, block, left_top);
+        let top = whole_pixels_at_least(left_top.y);
+        draw(DrawnPartKind::MovedBlock, block, left_top, top);
     }
     if !contents.moved.is_empty() {
         put_in_notebook_order(view, &mut places);
@@ -246,6 +249,7 @@ pub const fn glyph_run_label(block: BlockId) -> u128 {
 
 fn placed_and_labelled(block_list: &DisplayList, left_top: Point, block: BlockId) -> DisplayList {
     let mut display_list = DisplayList::new();
+    display_list.make_room_for(block_list.items().len());
     let label = glyph_run_label(block);
     let right_and_down = Vector::new(left_top.x, left_top.y);
     for item in block_list.items() {
@@ -421,12 +425,20 @@ pub fn screen_y_anywhere(
     picture: ViewportPicture,
     notebook_y: u64,
 ) -> Option<f32> {
-    let below_top = i64::try_from(notebook_y).ok()?
+    let whole = whole_pixels_below_content_origin(view, picture, notebook_y)?;
+    Some(pixels_from_whole(whole) - picture.scroller_fraction)
+}
+
+fn whole_pixels_below_content_origin(
+    view: &NotebookView,
+    picture: ViewportPicture,
+    notebook_y: u64,
+) -> Option<i32> {
+    let below_origin = i64::try_from(notebook_y).ok()?
         - i64::try_from(view.viewport_offset()).ok()?
         - i64::from(picture.bounce)
         + i64::from(picture.viewport_below_content_origin);
-    let whole = i32::try_from(below_top).ok()?;
-    Some(pixels_from_whole(whole) - picture.scroller_fraction)
+    i32::try_from(below_origin).ok()
 }
 
 /// The stretch of whole parts around the viewport of `view` ([`NotebookView::stretch_of_whole_parts`]), as `picture`
@@ -437,8 +449,7 @@ pub fn drawn_stretch_of_whole_parts(
     picture: ViewportPicture,
 ) -> Option<DrawnStretch> {
     let whole_parts = view.stretch_of_whole_parts();
-    let drawn_at =
-        |notebook_y| screen_y_anywhere(view, picture, notebook_y).map(whole_pixels_at_least);
+    let drawn_at = |notebook_y| whole_pixels_below_content_origin(view, picture, notebook_y);
     Some(DrawnStretch {
         top: drawn_at(whole_parts.start)?,
         bottom: drawn_at(whole_parts.end)?,
@@ -456,9 +467,6 @@ pub fn drawn_stretch_of_block(
     let placed = *view.placed(block)?;
     let shows =
         placed.bottom() > view.viewport_offset() && placed.block_top < view.viewport_bottom();
-    let y = screen_y_anywhere(view, picture, placed.block_top).filter(|_| shows)?;
-    Some(DrawnStretch::from_top(
-        whole_pixels_at_least(y),
-        placed.height,
-    ))
+    let top = whole_pixels_below_content_origin(view, picture, placed.block_top)?;
+    shows.then(|| DrawnStretch::from_top(top, placed.height))
 }

@@ -63,14 +63,19 @@ impl PartsOfFrame {
 impl NotebookViewContent {
     pub(crate) fn draw(&self, display_list: &mut DisplayList) {
         let mut moved_blocks = self.moved_blocks.iter();
-        for place in &self.drawn {
-            let part = if place.kind == DrawnPartKind::MovedBlock {
-                moved_blocks.next()
-            } else {
-                self.drawn_under_number.get(place)
-            };
-            if let Some(part) = part {
-                display_list.push_all_of(&part.items);
+        let parts: Vec<&DrawnPart> = (self.drawn.iter())
+            .filter_map(|place| {
+                if place.kind == DrawnPartKind::MovedBlock {
+                    moved_blocks.next()
+                } else {
+                    self.drawn_under_number.get(place)
+                }
+            })
+            .collect();
+        display_list.make_room_for(parts.iter().map(|part| part.items.items().len()).sum());
+        for part in parts {
+            for item in part.items.items() {
+                display_list.push(item.clone());
             }
         }
     }
