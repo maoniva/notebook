@@ -1625,7 +1625,8 @@ the first's alone, "The sheet" is the second's, and the rest is both's.
   as it leaves every overlay of views, and goes to what lies there.
 - **The sheet's drag** (#811, #812). Its header is a handle that waits for the pointer to move ("Animation", "A gesture
   drives it"), so a press let go on Done presses it, and one that first goes 10 pixels up or down holds the sheet and
-  presses nothing. The sheet then lies as far below its place as the finger went down from where it touched, and never
+  presses nothing. The header and the foot answer `HitKind::KeepsPans`, so no scroller of the page behind the sheet takes
+  the finger (`docs/design/host-contract.md`, "What lies under a point"). The sheet then lies as far below its place as the finger went down from where it touched, and never
   above its place. Let go past a third of its height, or moving down faster than 600 pixels a second, it sends the
   closing action and falls from there at the finger's speed; let go otherwise, it sends nothing and springs back up, as
   it does, still, when the platform takes the finger away. A sheet closed another way while a finger holds it falls
