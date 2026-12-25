@@ -195,11 +195,12 @@ impl NotebookShell {
         let still_reads_so = self
             .loaded_block(block)
             .is_some_and(|loaded| loaded.text() == text);
-        let in_viewport = self.view.as_ref().is_some_and(|view| {
-            view.blocks_in_viewport()
-                .iter()
-                .any(|placed| placed.block == block)
-        });
+        let may_be_drawn = self.is_moved_by_a_list_drag(block)
+            || self.view.as_ref().is_some_and(|view| {
+                view.blocks_in_viewport()
+                    .iter()
+                    .any(|placed| placed.block == block)
+            });
         let mut underlines_change = false;
         if still_reads_so {
             let misspelled = match result {
@@ -220,7 +221,7 @@ impl NotebookShell {
                 });
             self.spelling.kept.insert(block, kept);
         }
-        if (underlines_change && in_viewport) || asked_in_full {
+        if (underlines_change && may_be_drawn) || asked_in_full {
             self.requests.push(HostRequest::Frame);
         }
         true
@@ -235,15 +236,26 @@ impl NotebookShell {
         }
         view.blocks_in_viewport()
             .iter()
-            .filter_map(|placed| {
-                let kept = self.spelling.kept.get(&placed.block)?;
+            .map(|placed| placed.block)
+            .filter(|block| !self.is_moved_by_a_list_drag(*block))
+            .chain(self.list_drag.frame.moved.iter().map(|moved| moved.block))
+            .filter_map(|block| {
+                let kept = self.spelling.kept.get(&block)?;
                 if kept.misspelled.is_empty() {
                     return None;
                 }
-                let words = self.words_in_shown_text(placed.block, kept);
-                Some((placed.block, words))
+                let words = self.words_in_shown_text(block, kept);
+                Some((block, words))
             })
             .collect()
+    }
+
+    fn is_moved_by_a_list_drag(&self, block: BlockId) -> bool {
+        self.list_drag
+            .frame
+            .moved
+            .iter()
+            .any(|moved| moved.block == block)
     }
 
     fn words_in_shown_text(&self, block: BlockId, kept: &KeptWords) -> Vec<Range<usize>> {
