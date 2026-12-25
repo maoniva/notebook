@@ -11,7 +11,7 @@ formatting-a-selection | 581138 | 0.88 points that were there before #868, and 0
 going-to-a-note | 16709920 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 launch-to-first-frame | 60023011 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
 opening-an-overlay-of-views | 1672600 | the panel page's two values take the reactive values past a doubling of the list that holds them, so its one move, 29207 instructions, falls inside the counted steps (#197), counted on the Linux machine
-opening-the-info-sidebar | 13986572 | a frame gathers what a branch of the view tree read with no repeats to sort out (#868), after a drop of 3.03 points that was there before it, counted by the job on 25 December 2026
+opening-the-info-sidebar | 14273034 | each view is laid out and drawn with the area its layer is drawn over, so that a sliding sidebar draws no kept image again (#860), 1.3 points; the rest is that in this run of the job the lists of drawn items were copied as they grew, where the job's run before it on the same code counted 14120682
 opening-the-notes-sidebar | 27123357 | a frame gathers what a branch of the view tree read with no repeats to sort out (#868), counted by the job on 25 December 2026
 placing-the-caret | 735432 | a frame gathers what a branch of the view tree read with no repeats to sort out (#868), counted by the job on 25 December 2026
 saving | 3467344 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
