@@ -23,3 +23,4 @@ expect note 1 blocks body "Did you receive it" bold 15 to 18, body "He receive i
 wait 400 ms
 refresh
 refresh
+expect misspelled words underlined none

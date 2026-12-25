@@ -70,9 +70,10 @@ impl InterfaceModel {
             }
             CaretAfterReplacements::AfterNewText => {
                 self.toolbar = ToolbarShowing::Hidden;
-                let caret_was_after_word = replacements
-                    .iter()
-                    .any(|made| before.is_caret() && before.head.is_at(made.over.end));
+                let caret_was_after_word = before.is_caret()
+                    && replacements
+                        .first()
+                        .is_some_and(|made| before.head.is_at(made.over.end));
                 if !caret_was_after_word {
                     self.typing_format = None;
                 }

@@ -1,6 +1,6 @@
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
-use objc2::{msg_send, sel};
+use objc2::{DefinedClass, msg_send, sel};
 use objc2_foundation::{NSObject, NSString};
 use objc2_ui_kit::{UITextInput, UITextInputDelegate, UITextRange};
 
@@ -25,6 +25,12 @@ impl TextInputView {
         let Some(range) = TextRange::units_of(&suggestion.range) else {
             return;
         };
+        if let Some(scroll_view) = self.ivars().scroll_view.load() {
+            scroll_view.note_happening(
+                "suggestion chosen",
+                &format!("start={} end={}", range.start, range.end),
+            );
+        }
         let delegate = self.input_delegate();
         let me: Option<&ProtocolObject<dyn UITextInput>> = Some(ProtocolObject::from_ref(self));
         if let Some(delegate) = &delegate {
@@ -54,11 +60,11 @@ fn suggestion_in_private_text_replacement(sender: &AnyObject) -> Option<ChosenSu
     // SAFETY: the sender is UIKit's `UITextReplacement`, as was just checked, whose `range` takes nothing and gives a
     // `UITextRange` (docs/research/spelling.md); its class is checked below before it is used as one.
     let range: Option<Retained<AnyObject>> = unsafe { msg_send![sender, range] };
-    // SAFETY: the sender is UIKit's `UITextReplacement`, whose `originalText` takes nothing and gives an `NSString`
-    // (docs/research/spelling.md); its class is checked below before it is used as one.
+    // SAFETY: the sender is UIKit's `UITextReplacement`, as was just checked, whose `originalText` takes nothing and
+    // gives an `NSString` (docs/research/spelling.md); its class is checked below before it is used as one.
     let original: Option<Retained<AnyObject>> = unsafe { msg_send![sender, originalText] };
-    // SAFETY: the sender is UIKit's `UITextReplacement`, whose `replacementText` takes nothing and gives an `NSString`
-    // (docs/research/spelling.md); its class is checked below before it is used as one.
+    // SAFETY: the sender is UIKit's `UITextReplacement`, as was just checked, whose `replacementText` takes nothing and
+    // gives an `NSString` (docs/research/spelling.md); its class is checked below before it is used as one.
     let text: Option<Retained<AnyObject>> = unsafe { msg_send![sender, replacementText] };
     let text = text?.downcast_ref::<NSString>()?.to_string();
     (!text.is_empty()).then_some(ChosenSuggestion {

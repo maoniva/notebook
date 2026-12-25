@@ -386,10 +386,11 @@ never becomes a dash.
   toolbar would be. The app does nothing for the tap and opens no menu, and the text view's traits stay as they are.
 - **How a choice arrives.** One in the menu comes as the action `replace:`, with a private `UITextReplacement` that
   holds the range and the text. `UITextView` answers it and `UITextInput` does not name it, so a view of our own that
-  lacks it closes the menu and changes nothing. The host answers it, looks up `range` and `replacementText` each time
-  before it reads them, and does nothing where they are missing, or where the text in the range is no longer the word
-  the menu opened for. It tells UIKit before and after that the text changes, since the view makes the change and not
-  the keyboard. One in the bar over the keyboard comes as `replaceRange:withText:`.
+  lacks it closes the menu and changes nothing. The host answers it, but reads only a sender whose class is named
+  `UITextReplacement` and which answers `range`, `originalText` and `replacementText`. It does nothing for any other,
+  nor where the text in `range` is no longer `originalText`, the word the menu opened for. It tells UIKit before and
+  after that the text changes, since the view makes the change and not the keyboard. One in the bar over the keyboard
+  comes as `replaceRange:withText:`.
 - **A choice as an undo step.** `replace_range` does not make it one: it takes a replacement of exactly the selection
   for typing over it, and what is typed next joins it. So #716 added a call to `TextInputDocument`,
   `replace_range_as_own_step(range, text)`. The iOS host makes it for `replace:` and `replaceRange:withText:`, and goes

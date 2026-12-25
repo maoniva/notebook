@@ -93,10 +93,10 @@ the menu sends something else, below.
 `tools/ios-scenarios/misspelled-note.txt`. s29 is the scenario, and all its checks were as expected.
 
 - **A choice in the menu sends `replace:`** to the view, after asking it `canPerformAction:withSender:`. The sender is
-  a private `UITextReplacement`, which answers `range`, `originalText`, `replacementText` and `menuTitle`. The view did
-  not answer `replace:`, so the menu closed and nothing changed, while the same tap in a `UITextView` replaced the word.
-  Once the host answered it, the choice came in, one Undo took it back, and a space typed after it was a step of its
-  own.
+  a private `UITextReplacement`, which answers `range`, `originalText`, `replacementText` and `menuTitle`. The first
+  gave the view's own `UITextRange`, and the next two an `NSString` each. The view did not answer
+  `replace:`, so the menu closed and nothing changed, while the same tap in a `UITextView` replaced the word. Once the
+  host answered it, the choice came in, one Undo took it back, and a space typed after it was a step of its own.
 - **The host now takes a choice only from that class**, and only where the text in `range` is still `originalText`. The
   scenario ran the same with both checks. A menu open while the text changes under it was not tried.
 - **"No Replacements Found"** is the menu's one row for a word with no suggestion, such as "xqzvk". It is drawn grey and

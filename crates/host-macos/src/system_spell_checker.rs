@@ -4,8 +4,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Mutex, PoisonError};
 
 use block2::RcBlock;
-use host_apple::bytes_of_platform_range;
-use host_contract::{InputOffset, PlatformReplacement, utf16_from_input_offset};
+use host_apple::{bytes_of_platform_range, platform_range};
+use host_contract::PlatformReplacement;
 use host_shared::{
     CheckerReplacements, MisspelledWordsFound, PlatformMisspelledWordFinder, PlatformSpellChecker,
     SpellingsSuggested, TypedTextReplaced, TypingSwitches, capital_for_i, typed_text_replacements,
@@ -241,12 +241,6 @@ fn misspelled_words(text: &str, results: &NSArray<NSTextCheckingResult>) -> Vec<
         .collect();
     words.sort_by_key(|word| word.start);
     words
-}
-
-fn platform_range(text: &str, range: &Range<usize>) -> NSRange {
-    let units = |offset| utf16_from_input_offset(text, InputOffset(offset));
-    let start = units(range.start);
-    NSRange::new(start, units(range.end) - start)
 }
 
 fn misspelled_words_and_kinds_switched_on() -> u64 {
