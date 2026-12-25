@@ -4,10 +4,12 @@
 # views while the page's field has the input, and under them while the overlay's field has it. Its kept image is good on
 # either side: only the root's own images are drawn again, whose parts the slot cuts anew.
 #
+# The app area is as tall as the page, so that the root is kept whole and not as bands.
+#
 # A finger alone is used, as a mouse left over the list as the overlay closes would show the row's action under it.
 controls overlay
 host ios
-app area 400 by 340
+app area 400 by 346
 
 refresh
 expect kept images drawn again "overlay page" piece 0, "scrolled content" piece 0, "overlay page" piece 1

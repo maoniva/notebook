@@ -1,3 +1,4 @@
+mod bands;
 mod compositor;
 mod cut_layer;
 mod ink_bounds;
@@ -8,6 +9,7 @@ use drawing::Layer;
 use geometry::{Rect, Scale};
 use skia_safe::Image;
 
+use bands::{BandedPiece, BandsLie};
 pub use compositor::compose_frame;
 
 /// How a renderer draws the layer groups of a frame: the renderer's switch, which is no setting of the app.
@@ -17,7 +19,8 @@ pub enum LayerGroupDrawing {
     #[default]
     StraightThrough,
     /// Each from its kept images, drawn again only when its content number, its covered rectangle or the scale
-    /// changed.
+    /// changed. One larger than the frame is kept as bands, of which a frame draws those that show and are not kept,
+    /// or lack a part that shows, and at most one ahead of a layer that moves.
     FromKeptImages,
 }
 
@@ -41,6 +44,9 @@ pub struct KeptImageName {
     /// Which of the layer's pieces it is, from back to front: 0 for what it draws before its first inner layer group,
     /// 1 for what it draws after that one, and so on. Pieces that draw nothing are counted and have no image.
     pub piece: usize,
+    /// Which band of the piece it is, where the layer is larger than the frame and kept as bands: 0 for the one that
+    /// starts at the origin of the layer's own coordinates, 1 for the one after it, and -1 for the one before it.
+    pub band: Option<i32>,
 }
 
 /// The frame layers a renderer keeps: a table from a layer group's key to the kept images of its layer pieces, each
@@ -52,6 +58,7 @@ pub struct KeptImageName {
 pub struct FrameLayers {
     frame: u64,
     images_shown_in_frame: usize,
+    drawn_ahead: Option<KeptImageName>,
     layers: HashMap<u64, FrameLayer>,
 }
 
@@ -68,10 +75,34 @@ struct FrameLayer {
     content_number: u64,
     covered: Rect,
     scale: Scale,
+    kept_as: KeptAs,
     pieces: Vec<LayerPiece>,
 }
 
+#[derive(Clone, Copy)]
+enum KeptAs {
+    Whole,
+    Bands {
+        lie: BandsLie,
+        frame_start: Option<f32>,
+    },
+}
+
+impl KeptAs {
+    const fn bands_lie(self) -> Option<BandsLie> {
+        match self {
+            Self::Whole => None,
+            Self::Bands { lie, .. } => Some(lie),
+        }
+    }
+}
+
 enum LayerPiece {
+    Whole(PieceImage),
+    Bands(BandedPiece),
+}
+
+enum PieceImage {
     DrawsNothing,
     Kept(KeptImage),
     NotKept,
@@ -92,16 +123,22 @@ struct LastShown {
 }
 
 impl FrameLayers {
-    /// The kept images the last frame drew again, from back to front.
+    /// The kept images the last frame drew again to show them, from back to front.
     #[must_use]
     pub fn drawn_again(&self) -> Vec<KeptImageName> {
-        self.shown_in_last_frame(|image| image.drawn_in_frame == self.frame)
+        self.shown_in_last_frame(|name, image| self.was_drawn_to_show(name, image))
+    }
+
+    /// The band the last frame drew ahead of a layer that moved, before it shows: at most one a frame.
+    #[must_use]
+    pub const fn drawn_ahead(&self) -> Option<KeptImageName> {
+        self.drawn_ahead
     }
 
     /// The kept images the last frame only composed, from back to front.
     #[must_use]
     pub fn only_composed(&self) -> Vec<KeptImageName> {
-        self.shown_in_last_frame(|image| image.drawn_in_frame < self.frame)
+        self.shown_in_last_frame(|name, image| !self.was_drawn_to_show(name, image))
     }
 
     /// How many bytes the pixels of every kept image take, shown in the last frame or not.
@@ -112,10 +149,17 @@ impl FrameLayers {
             .sum()
     }
 
-    fn shown_in_last_frame(&self, wanted: impl Fn(&KeptImage) -> bool) -> Vec<KeptImageName> {
+    fn was_drawn_to_show(&self, name: KeptImageName, image: &KeptImage) -> bool {
+        image.drawn_in_frame == self.frame && self.drawn_ahead != Some(name)
+    }
+
+    fn shown_in_last_frame(
+        &self,
+        wanted: impl Fn(KeptImageName, &KeptImage) -> bool,
+    ) -> Vec<KeptImageName> {
         let mut shown: Vec<(LastShown, KeptImageName)> = self
             .images()
-            .filter(|(_, image)| wanted(image))
+            .filter(|(name, image)| wanted(*name, image))
             .filter_map(|(name, image)| Some((image.last_shown?, name)))
             .filter(|(last_shown, _)| last_shown.frame == self.frame)
             .collect();
@@ -125,20 +169,16 @@ impl FrameLayers {
 
     fn images(&self) -> impl Iterator<Item = (KeptImageName, &KeptImage)> {
         self.layers.iter().flat_map(|(layer_key, layer)| {
-            layer
-                .pieces
-                .iter()
-                .enumerate()
-                .filter_map(|(piece, kept)| match kept {
-                    LayerPiece::Kept(image) => Some((
-                        KeptImageName {
-                            layer_key: *layer_key,
-                            piece,
-                        },
-                        image,
-                    )),
-                    LayerPiece::DrawsNothing | LayerPiece::NotKept => None,
+            (layer.pieces.iter().enumerate()).flat_map(move |(piece, kept)| {
+                kept.images().map(move |(band, image)| {
+                    let name = KeptImageName {
+                        layer_key: *layer_key,
+                        piece,
+                        band,
+                    };
+                    (name, image)
                 })
+            })
         })
     }
 
@@ -146,11 +186,12 @@ impl FrameLayers {
         &mut self,
         layer: &Layer,
         scale: Scale,
+        bands_lie: Option<BandsLie>,
         piece_count: usize,
     ) -> Option<FrameLayer> {
         self.layers
             .remove(&layer.key)
-            .filter(|kept| kept.is_still_good(layer, scale, piece_count))
+            .filter(|kept| kept.is_still_good(layer, scale, bands_lie, piece_count))
     }
 
     fn keep(&mut self, layer: &Layer, frame_layer: FrameLayer) {
@@ -160,6 +201,7 @@ impl FrameLayers {
     const fn start_frame(&mut self) {
         self.frame += 1;
         self.images_shown_in_frame = 0;
+        self.drawn_ahead = None;
     }
 
     const fn next_shown(&mut self) -> LastShown {
@@ -173,10 +215,37 @@ impl FrameLayers {
 }
 
 impl FrameLayer {
-    fn is_still_good(&self, layer: &Layer, scale: Scale, piece_count: usize) -> bool {
+    fn is_still_good(
+        &self,
+        layer: &Layer,
+        scale: Scale,
+        bands_lie: Option<BandsLie>,
+        piece_count: usize,
+    ) -> bool {
         self.content_number == layer.content_number
-            && self.covered == layer.covered
+            && (self.covered == layer.covered || bands_lie.is_some())
             && self.scale == scale
+            && self.kept_as.bands_lie() == bands_lie
             && self.pieces.len() == piece_count
+    }
+}
+
+impl LayerPiece {
+    fn images(&self) -> impl Iterator<Item = (Option<i32>, &KeptImage)> {
+        let (whole, bands) = match self {
+            Self::Whole(image) => (image.kept(), None),
+            Self::Bands(piece) => (None, Some(piece.images())),
+        };
+        (whole.into_iter().map(|image| (None, image)))
+            .chain((bands.into_iter().flatten()).map(|(band, image)| (Some(band), image)))
+    }
+}
+
+impl PieceImage {
+    const fn kept(&self) -> Option<&KeptImage> {
+        match self {
+            Self::Kept(image) => Some(image),
+            Self::DrawsNothing | Self::NotKept => None,
+        }
     }
 }

@@ -276,7 +276,7 @@ impl ControlsRun {
             }
             Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
-            Expectation::KeptImagesDrawnAgain(expected) => self.check_kept_images(expected),
+            Expectation::KeptImagesDrawn(expected) => self.check_kept_images(expected),
             Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
             Expectation::ActionsApplied(expected) => self.check_actions_applied(expected),
             _ => Err(not_on_a_page()),

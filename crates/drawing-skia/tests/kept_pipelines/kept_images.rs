@@ -44,6 +44,16 @@ fn a_warm_up_readies_a_layer_group_composed_from_its_kept_image_in_each_way_a_fr
     });
     let whole = alone(DisplayItem::Group(layer_group.clone()));
     let about = Point::new(40.0, 30.0);
+    let tall = rect(10.0, 10.0, 60.0, 2000.0);
+    let in_bands = Group::new(alone(DisplayItem::FillRect {
+        rect: tall,
+        colour: INK,
+    }))
+    .layered(Layer {
+        key: 2,
+        content_number: 1,
+        covered: tall,
+    });
 
     for (composed, alpha, frame) in [
         ("whole", 255, whole.clone()),
@@ -74,6 +84,18 @@ fn a_warm_up_readies_a_layer_group_composed_from_its_kept_image_in_each_way_a_fr
             alone(DisplayItem::Group(
                 layer_group.turned(Turn::new(about, 70.0)),
             )),
+        ),
+        (
+            "in bands",
+            255,
+            alone(DisplayItem::Group(
+                in_bands.clone().moved(Vector::new(0.0, -220.0)),
+            )),
+        ),
+        (
+            "in bands moved by part of a device pixel",
+            255,
+            alone(DisplayItem::Group(in_bands.moved(Vector::new(0.0, -220.5)))),
         ),
     ] {
         renderer

@@ -27,7 +27,7 @@ A layer is **drawn again**, every piece of it, when any of these holds:
 
 - its content number changed,
 - the device scale changed,
-- its covered rectangle changed, for a layer kept whole; a layer kept as bands keeps every band inside both rectangles,
+- its covered rectangle changed, for a layer kept whole; a layer kept as bands keeps every band ("Bands"),
 - it is cut into another number of pieces than it was, since an inner layer came or went,
 - it was let go, or never kept.
 
@@ -132,15 +132,29 @@ uses some of it up here. On the scripts it is enough for every frame but those o
 
 ## Bands
 
-For #314. A layer larger than the frame along one axis is kept as bands across the other, fixed in the layer's own
-coordinates, so that a scroll draws only the bands that newly show.
+A layer larger than the frame along one axis is kept as bands along it, fixed in the layer's own coordinates, so that a
+scroll draws only the bands that newly show. `frame_layers/bands.rs` holds which bands there are and what each lacks.
 
-- A layer taller than the frame is cut into bands of a fixed height, and one wider into bands of a fixed width. The size
-  starts at 256 points and is set by measurement. A layer larger both ways is a row in `docs/not-yet.md`.
-- A band that shows is always drawn in that same frame, so nothing is ever blank or blurred. Bands up to one screen
-  ahead, in the direction the layer last moved on the screen, are drawn at most one a frame.
-- A band records which part of it lay inside the covered rectangle when it was drawn, and is drawn again when it shows a
-  part it lacked. Bands outside the covered rectangle are kept until memory lets them go.
+- **How they lie.** A layer whose covered rectangle is taller than the frame is cut into bands one below another, each
+  256 points tall, and one wider than the frame into bands side by side, each 256 points wide. #318 measures the size.
+  A layer larger both ways has bands along its height (`docs/not-yet.md`). Each layer piece has bands of its own, named
+  by their numbers: band 0 starts at the layer's origin and band -1 ends there.
+- **What a band holds** is the piece's ink inside it, so a shadow that reaches past the covered rectangle is kept too.
+- **A band that shows is always drawn in that same frame**, so nothing is ever blank or blurred. What shows is worked
+  out from the clips around the layer.
+- **When the covered rectangle moves and the content number stays**, every band is kept, inside the new rectangle or not,
+  until memory lets it go (#315). A band remembers the rectangle it was drawn under, and is drawn again when the part of
+  it that shows was covered otherwise then: when it shows a part it lacked, or still holds a part that is gone.
+- **Ahead of a scroll**, a layer that moved since the last frame draws the nearest band it lacks, up to one screen past
+  what shows, on the side the move brings into sight. Nothing outside the covered rectangle is drawn ahead, and a frame,
+  or a stretch of one, draws one band ahead at most, over all its layers. A layer that did not move draws none.
+- **Between device pixels**, scaled or turned, the bands that show are first joined into one image, which is then sampled,
+  so that no seam shows between two of them.
+- **A layer that comes to be larger than the frame, or no longer is**, is drawn again, since its pieces are kept the other
+  way.
+
+The kit's scrolled content covers little more than its viewport until it draws beyond what shows (`docs/not-yet.md`), so
+its covered rectangle is seldom larger than the frame.
 
 ## Memory
 
@@ -187,12 +201,13 @@ line, `layers off` or `frames drawn from kept images` (`docs/design/scripts.md`)
 ## What the table reports
 
 For the layer checks and the scenarios, `FrameLayers` says which kept images the last frame drew again and which it only
-composed, each named by its layer's key and its piece's number, in the order they were composed, and the bytes kept. A
-host that draws a frame in stretches reads it after each.
+composed, each named by its layer's key, its piece's number and its band's, if it is one, in the order they were
+composed, which band it drew ahead, and the bytes kept. A host that draws a frame in stretches reads it after each.
 
 What a frame drew again cannot be seen in its pixels, so scripts read it, through the renderer of the layer checks:
 `expect kept images drawn again` names each by the view that declared the layer and the piece's number, and `expect no
-kept image drawn again` expects none (`docs/design/scripts.md`, "Expectations"). What a frame only composed and the
+kept image drawn again` expects none, and `expect kept images drawn ahead` and `expect no kept image drawn ahead` do so
+for a band drawn ahead (`docs/design/scripts.md`, "Expectations"). What a frame only composed and the
 bytes kept are read by `drawing-skia`'s tests alone.
 
 ## The two checks

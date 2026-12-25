@@ -37,7 +37,7 @@ impl Step {
                 | SidebarStep::EnterFullScreen
                 | SidebarStep::LeaveFullScreen,
             )
-            | Self::Expect(Expectation::KeptImagesDrawnAgain(_))
+            | Self::Expect(Expectation::KeptImagesDrawn(_))
             | Self::MenuBar(MenuBarStep::Choose(_))
             | Self::Toolbar(
                 ToolbarStep::PlatformDragsSelection { .. } | ToolbarStep::PlatformSendsSelectAll,
