@@ -4,7 +4,7 @@
 # xtask/src/instruction_counts/rule.rs allows. A change that grows a count on purpose raises its baseline here, and
 # one that shrinks a count by much lowers it, each with the reason in one line (docs/tasks.md says how).
 applying-a-remote-change | 3022569 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
-closing-the-info-sidebar | 12249585 | a frame gathers what a branch of the view tree read with no repeats to sort out (#868), after a drop of 5.15 points that was there before it, counted by the job on 25 December 2026
+closing-the-info-sidebar | 12459491 | the highest of 17 runs of the job since #868, as three runs of the same code, #876's, spread 3.7%: the list of drawn items is copied or stays in place as it grows (docs/speed-measurements.md), counted by the job on 25 December 2026
 closing-the-notes-sidebar | 12532350 | each view is laid out, drawn and compared with the area whose views draw beside the part that shows, and notes its move once it is known to draw, and a pane that shows draws whole (#860), 1.29 points on the Linux machine, counted by the job on 25 December 2026
 dragging-a-slider-over-the-appearance-preview | 61063115 | the first count: three moves of the line height, each laying out the notes and the appearance preview (#710), counted on the Linux machine
 formatting-a-selection | 581138 | 0.88 points that were there before #868, and 0.36 from the number of the last gathering that #868 keeps in each reactive value, which moves what the allocator does on GitHub's runner, counted by the job on 25 December 2026
@@ -13,7 +13,7 @@ launch-to-first-frame | 60023011 | the middle of 3 runs of the job on 10 Decembe
 opening-an-overlay-of-views | 1672600 | the panel page's two values take the reactive values past a doubling of the list that holds them, so its one move, 29207 instructions, falls inside the counted steps (#197), counted on the Linux machine
 opening-the-info-sidebar | 14273034 | each view is laid out and drawn with the area its layer is drawn over, so that a sliding sidebar draws no kept image again (#860), 1.3 points; the rest is that in this run of the job the lists of drawn items were copied as they grew, where the job's run before it on the same code counted 14120682
 opening-the-notes-sidebar | 27123357 | a frame gathers what a branch of the view tree read with no repeats to sort out (#868), counted by the job on 25 December 2026
-placing-the-caret | 735432 | a frame gathers what a branch of the view tree read with no repeats to sort out (#868), counted by the job on 25 December 2026
+placing-the-caret | 742833 | 0.67 points from laying out and drawing each view with the area its layer is drawn over (#860), and 0.34 from asking each view that shows what its leaf says it drew (#876), counted by the job on 25 December 2026
 saving | 3467344 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 scrolling-an-overlay-of-views | 267584 | each view is laid out, drawn and compared with the area whose views draw beside the part that shows, and notes its move once it is known to draw (#860): 2.02 points of the growth, after 0.49 that was there before it, counted by the job on 25 December 2026
 scrolling-the-note-list | 37289354 | a frame gathers what a branch of the view tree read with no repeats to sort out (#868), counted by the job on 25 December 2026
