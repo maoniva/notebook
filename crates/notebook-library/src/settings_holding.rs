@@ -17,6 +17,13 @@ impl OpenLibrary {
         self.settings.as_ref()
     }
 
+    /// Takes in what the platform's own switch for corrected words says now.
+    pub const fn follow_platform_replacing_misspelled_words(&mut self, replaces: bool) {
+        if let Some(settings) = self.settings.as_mut() {
+            settings.follow_platform_replacing_misspelled_words(replaces);
+        }
+    }
+
     /// Makes one change of the settings at `time`. The rows a settled change writes are saved a short delay after, as
     /// an edit is; no change is an undo step. Does nothing before [`OpenLibrary::hold_settings`].
     pub fn change_setting(&mut self, change: SettingChange, time: Time) {

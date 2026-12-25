@@ -1,8 +1,8 @@
 use notebook_editor::{Action, InterfaceModel, NamedAction, TextSizeChange};
 use notebook_model::{Id, NotebookId, SettingValue, Time};
 use notebook_settings::{
-    FONT, SettingChange, Settings, SettingsDeviceFacts, SettingsHolder, SettingsPlatform,
-    StoredSettings, TEXT_SIZE,
+    CHECK_SPELLING, CORRECT_SPELLING, FONT, Setting, SettingChange, Settings, SettingsDeviceFacts,
+    SettingsHolder, SettingsPlatform, StoredSettings, TEXT_SIZE,
 };
 
 use crate::interface_model::FixedNotebook;
@@ -10,6 +10,7 @@ use crate::interface_model::FixedNotebook;
 const BODY_TEXT_13: SettingsDeviceFacts = SettingsDeviceFacts {
     settings_platform: SettingsPlatform::new("any"),
     body_text_size: 13,
+    replaces_misspelled_words: false,
 };
 
 const fn notebook(byte: u8) -> NotebookId {
@@ -159,6 +160,7 @@ fn setting_a_setting_changes_the_librarys_value_as_given() {
 fn a_host_default_past_the_range_steps_smaller_from_the_nearest_end_and_no_larger() {
     let facts = SettingsDeviceFacts {
         body_text_size: 40,
+        replaces_misspelled_words: false,
         ..BODY_TEXT_13
     };
     let settings = Settings::from_stored(StoredSettings::default(), facts);
@@ -175,4 +177,37 @@ fn the_key_for_the_default_text_size_gives_no_change_where_nothing_holds_one() {
     let changes = text_size_changes_of(TextSizeChange::Default, settings_holding(&[]));
 
     assert_eq!(changes, []);
+}
+
+#[test]
+fn a_switch_of_spelling_is_set_in_the_library_to_the_other_of_on_and_off() {
+    let set = |setting: &'static Setting, value: i64| SettingChange::Set {
+        holder: SettingsHolder::Library,
+        setting,
+        value: SettingValue::Number(value),
+        settled: true,
+    };
+    let checking = Action::NamedByKey(NamedAction::ToggleCheckSpelling);
+    let correcting = Action::NamedByKey(NamedAction::ToggleCorrectSpelling);
+    let mut turned_over = settings_holding(&[]);
+    for change in [set(&CHECK_SPELLING, 0), set(&CORRECT_SPELLING, 1)] {
+        turned_over.change(change, Time::from_unix_millis(1000));
+    }
+
+    assert_eq!(
+        setting_changes_of(checking.clone(), settings_holding(&[])),
+        [set(&CHECK_SPELLING, 0)]
+    );
+    assert_eq!(
+        setting_changes_of(correcting.clone(), settings_holding(&[])),
+        [set(&CORRECT_SPELLING, 1)]
+    );
+    assert_eq!(
+        setting_changes_of(checking, turned_over.clone()),
+        [set(&CHECK_SPELLING, 1)]
+    );
+    assert_eq!(
+        setting_changes_of(correcting, turned_over),
+        [set(&CORRECT_SPELLING, 0)]
+    );
 }

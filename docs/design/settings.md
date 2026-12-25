@@ -90,7 +90,15 @@ a record hold. The rows are in the spec's order, which is the pane's.
 | `note_date_size` | Size | ten-thousandths of the way from body text to a large heading | 0 to 10000 | 0 | every device |
 | `note_date_space_below` | Space below | whole lines | 0 to 3 | 1 | every device |
 
-A notebook may hold a value of every setting but `appearance_mode`.
+Two more settings are the switches of the menu bar's Edit menu (#715, `docs/design/spelling.md`, "The two switches").
+They have no row in the settings pane, and resetting Appearance leaves them as they are.
+
+| Name | On the menu | Stored as | Range | Default | Reach |
+|---|---|---|---|---|---|
+| `check_spelling` | Check Spelling While Typing | 1 for on, 0 for off | 0, 1 | 1 | this device |
+| `correct_spelling` | Correct Spelling Automatically | 1 for on, 0 for off | 0, 1 | the host's `replaces_misspelled_words`, followed as it changes | this device |
+
+A notebook may hold a value of every setting but `appearance_mode`, `check_spelling` and `correct_spelling`.
 
 - **A value is a whole number or text**, and nothing else. A choice among named things is text, so that a row in a
   library file and an entry in a record read without a key to them.
@@ -208,7 +216,11 @@ pub enum Reach { EveryDevice, EachPlatform, ThisDevice }
 pub enum SettingsHolder { Library, Notebook(NotebookId) }
 
 /// What the host says of the device: the settings platform and the defaults that differ by platform.
-pub struct SettingsDeviceFacts { pub settings_platform: SettingsPlatform, pub body_text_size: u16 }
+pub struct SettingsDeviceFacts {
+    pub settings_platform: SettingsPlatform,
+    pub body_text_size: u16,
+    pub replaces_misspelled_words: bool,
+}
 /// The settings platform, a name such as `macos` that no shared code compares with a literal. A stored row's
 /// platform stays text, any platform's, and is compared with this device's through `is_named`, or found by this
 /// platform's stored name.
@@ -220,6 +232,10 @@ impl Settings {
     pub fn from_stored(stored: StoredSettings, device: SettingsDeviceFacts) -> Self;
     /// Every setting in effect in a notebook: the notebook's, else the library's, else the default, read into range.
     pub fn in_effect(&self, notebook: NotebookId) -> SettingsInEffect;
+    /// The two switches of spelling in effect on this device.
+    pub fn spelling_in_effect(&self) -> SpellingInEffect;
+    /// Takes in what the platform's own switch for corrected words says now.
+    pub fn follow_platform_replacing_misspelled_words(&mut self, replaces: bool);
     /// The library's own value, which the settings pane shows and writes.
     pub fn library_value(&self, setting: &Setting) -> Option<SettingValue>;
     /// Makes one change, and says what to write: nothing for a change that is not settled.
@@ -248,7 +264,9 @@ it stored rows and changes and read values and writes as literals, and it is the
 - **Why not in `notebook-library`.** The open library is where a change lands ("How a change flows"), but the lookup
   is arithmetic with literals to test, and `notebook-merge` and the pane would otherwise depend on the whole open
   library to name a setting.
-- **`SettingsInEffect`** is a struct of typed fields, one for each setting, which `notebook-app` turns into what
+- **`SpellingInEffect`** holds the two switches of spelling apart from `SettingsInEffect`, since the settings pane
+  compares the library's `SettingsInEffect` with the defaults to say whether there is anything to reset.
+- **`SettingsInEffect`** is a struct of typed fields, one for each setting of the Appearance panel, which `notebook-app` turns into what
   `notebook-drawing`, `notebook-view` and the kit are made with. `notebook-drawing`, `notebook-view` and
   `interface-kit` do not depend on `notebook-settings`.
 
@@ -268,7 +286,7 @@ For a setting in a notebook on this device:
 
 - **Each setting by itself.** A notebook with a font of its own follows the library's spacing as it changes.
 - **A cleared value is no value.** Step 2 passes over an entry that holds none ("Tables").
-- **A notebook's value of a setting it may not hold is ignored**, so `appearance_mode` is one choice for the app
+- **A notebook's value of a setting it may not hold is ignored**, so `appearance_mode`, say, is one choice for the app
   whatever a record says.
 - **A change not yet settled** is held beside the stored values and read before them, for the holder it names, until
   a settled change of the same setting replaces it.

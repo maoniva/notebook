@@ -8,13 +8,15 @@ use notebook_model::{
 };
 
 use crate::declared::{
-    APPEARANCE_MODE, BLOCK_SPACING, FIRST_LINE_INDENT, FONT, FONT_WEIGHT, LINE_HEIGHT,
-    LIST_ITEM_SPACING, NOTE_DATE_FORMAT, NOTE_DATE_OPACITY, NOTE_DATE_SHOWN, NOTE_DATE_SIZE,
-    NOTE_DATE_SPACE_BELOW, NOTE_SEPARATOR_OPACITY, NOTE_SEPARATOR_WIDTH, NOTE_SPACING, Reach,
-    Setting, TEXT_SIZE, TEXT_WIDTH, appearance_setting_named,
+    APPEARANCE_MODE, BLOCK_SPACING, CHECK_SPELLING, CORRECT_SPELLING, FIRST_LINE_INDENT, FONT,
+    FONT_WEIGHT, LINE_HEIGHT, LIST_ITEM_SPACING, NOTE_DATE_FORMAT, NOTE_DATE_OPACITY,
+    NOTE_DATE_SHOWN, NOTE_DATE_SIZE, NOTE_DATE_SPACE_BELOW, NOTE_SEPARATOR_OPACITY,
+    NOTE_SEPARATOR_WIDTH, NOTE_SPACING, Reach, Setting, TEXT_SIZE, TEXT_WIDTH,
+    appearance_setting_named,
 };
 use crate::in_effect::{
-    APPEARANCE_MODE_CHOICES, FONT_CHOICES, NOTE_DATE_SHOWN_CHOICES, SettingsInEffect, choice_named,
+    APPEARANCE_MODE_CHOICES, FONT_CHOICES, NOTE_DATE_SHOWN_CHOICES, SettingsInEffect,
+    SpellingInEffect, choice_named,
 };
 use crate::reading::{date_pattern_in_range, read_into_range};
 use crate::settings_platform::SettingsDeviceFacts;
@@ -157,7 +159,24 @@ impl Settings {
         let found = notebook_value
             .filter(|_| setting.notebook_may_hold())
             .or_else(|| self.holder_value(SettingsHolder::Library, setting));
-        read_into_range(setting, found, self.device_facts.body_text_size)
+        read_into_range(setting, found, &self.device_facts)
+    }
+
+    /// The two switches of spelling in effect on this device: each the library's value, else its default.
+    #[must_use]
+    pub fn spelling_in_effect(&self) -> SpellingInEffect {
+        let is_on =
+            |setting: &Setting| self.value_in_effect(None, setting) == SettingValue::Number(1);
+        SpellingInEffect {
+            check_spelling: is_on(&CHECK_SPELLING),
+            correct_spelling: is_on(&CORRECT_SPELLING),
+        }
+    }
+
+    /// Takes in what the platform's own switch for corrected words says now, which `correct_spelling` follows until a
+    /// person chooses.
+    pub const fn follow_platform_replacing_misspelled_words(&mut self, replaces: bool) {
+        self.device_facts.replaces_misspelled_words = replaces;
     }
 
     /// Every setting's default on this device, which the library's values are once none is stored.

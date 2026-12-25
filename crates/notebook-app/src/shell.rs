@@ -337,7 +337,7 @@ impl NotebookShell {
         }
         self.follow_appearance(before.as_deref(), state);
         self.follow_keyboard(before.as_deref(), state);
-        self.follow_corrected_words_switch(before.as_deref());
+        self.follow_platforms_switch_for_corrected_words(state);
         self.requests.push(HostRequest::Frame);
     }
 

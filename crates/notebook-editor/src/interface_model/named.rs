@@ -2,8 +2,10 @@ use notebook_editing::{LoadedRun, StepJoining, UndoOrRedo};
 use notebook_model::{
     BlockId, Formats, NoteBlock, Selection, SelectionEnd, TextPosition, TextSelection,
 };
+use notebook_settings::{CHECK_SPELLING, CORRECT_SPELLING};
 
 use super::applying::Applying;
+use super::setting_changes::toggle_switch;
 use super::{
     Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, NamedActionReads, PasteStyle,
     ReadFirst, StepPatch, TextInputChange, ToolbarShowing, TypingFormat,
@@ -79,11 +81,9 @@ impl InterfaceModel {
                 .unwrap_or_else(|| self.hide_toolbar_on_cancel())),
             NamedAction::ChangeTextSize(change) => Ok(self.change_text_size(change, applying)),
             NamedAction::ToggleSettingsPane => Ok(self.toggle_settings_pane()),
-            NamedAction::ShowEditMenu => {
-                self.toolbar = ToolbarShowing::Hidden;
-                applying.ask(Ask::ShowEditMenu);
-                Ok(true)
-            }
+            NamedAction::ToggleCheckSpelling => Ok(toggle_switch(&CHECK_SPELLING, applying)),
+            NamedAction::ToggleCorrectSpelling => Ok(toggle_switch(&CORRECT_SPELLING, applying)),
+            NamedAction::ShowEditMenu => Ok(self.show_edit_menu(applying)),
             NamedAction::ToggleSidebar(_)
             | NamedAction::ToggleRelativeDates
             | NamedAction::SetNoteOrder(_)
@@ -91,6 +91,12 @@ impl InterfaceModel {
             | NamedAction::ShowRecentlyDeleted
             | NamedAction::ShowNotes => Ok(self.apply_sidebar_action(action, applying)),
         }
+    }
+
+    fn show_edit_menu(&mut self, applying: &mut Applying<'_, impl LoadedNotebook>) -> bool {
+        self.toolbar = ToolbarShowing::Hidden;
+        applying.ask(Ask::ShowEditMenu);
+        true
     }
 
     fn apply_sidebar_action(

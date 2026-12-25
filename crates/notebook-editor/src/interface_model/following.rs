@@ -10,9 +10,15 @@ impl Action {
     pub const fn may_change_settings(&self) -> bool {
         matches!(
             self,
-            Self::Named(NamedAction::ChangeTextSize(_))
-                | Self::NamedByKey(NamedAction::ChangeTextSize(_))
-                | Self::SetSetting { .. }
+            Self::Named(
+                NamedAction::ChangeTextSize(_)
+                    | NamedAction::ToggleCheckSpelling
+                    | NamedAction::ToggleCorrectSpelling
+            ) | Self::NamedByKey(
+                NamedAction::ChangeTextSize(_)
+                    | NamedAction::ToggleCheckSpelling
+                    | NamedAction::ToggleCorrectSpelling
+            ) | Self::SetSetting { .. }
                 | Self::ResetAppearance
         )
     }

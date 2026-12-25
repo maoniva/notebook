@@ -1,4 +1,4 @@
-use host_contract::{HostState, RequestId, ServiceRequest, ServiceResult};
+use host_contract::{RequestId, ServiceRequest, ServiceResult};
 use notebook_editor::{
     Action, CaretAfterReplacements, NamedAction, ReplaceablePlace, Replacement, StretchOfBlock,
     TextRange, TypedChange, TypedPiece, typed_pieces,
@@ -278,9 +278,9 @@ impl NotebookShell {
             return;
         };
         let with_corrected_words = self
-            .host_state
-            .as_ref()
-            .is_some_and(|state| state.preferences.replaces_misspelled_words);
+            .settings
+            .spelling_in_effect()
+            .is_some_and(|spelling| spelling.correct_spelling);
         let id = self.ask_for_service(ServiceRequest::ReplaceTyped {
             text,
             replaceable: range,
@@ -289,14 +289,9 @@ impl NotebookShell {
         self.spelling.typed_text.keep_request(id, place);
     }
 
-    pub(super) fn follow_corrected_words_switch(&mut self, before: Option<&HostState>) {
-        let is_on = |state: &HostState| state.preferences.replaces_misspelled_words;
-        let turned_off =
-            before.is_some_and(is_on) && !self.host_state.as_deref().is_some_and(is_on);
-        if turned_off {
-            for place in self.spelling.typed_text.take_requests() {
-                self.ask_to_replace_typed(place);
-            }
+    pub(super) fn ask_again_without_corrected_words(&mut self) {
+        for place in self.spelling.typed_text.take_requests() {
+            self.ask_to_replace_typed(place);
         }
     }
 

@@ -189,7 +189,9 @@ impl NamedAction {
             | Self::StartSearch
             | Self::ShowRecentlyDeleted
             | Self::ShowNotes
-            | Self::ToggleSettingsPane => false,
+            | Self::ToggleSettingsPane
+            | Self::ToggleCheckSpelling
+            | Self::ToggleCorrectSpelling => false,
         }
     }
 }

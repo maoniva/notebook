@@ -91,6 +91,16 @@ pub struct SettingsInEffect {
     pub note_date_space_below: u8,
 }
 
+/// The two switches of spelling in effect on this device, of which a notebook holds no value and the Appearance panel
+/// shows none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SpellingInEffect {
+    /// `check_spelling`.
+    pub check_spelling: bool,
+    /// `correct_spelling`.
+    pub correct_spelling: bool,
+}
+
 impl SettingsInEffect {
     /// The value of one setting as it would be stored, a choice by its stored name, or `None` for a setting that is
     /// none of the Appearance panel's.

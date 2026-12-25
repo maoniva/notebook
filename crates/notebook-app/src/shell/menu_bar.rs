@@ -3,6 +3,7 @@ use host_contract::{
     MenuBarItem, MenuBarItemEnabled, MenuBarKey, MenuBarMenu, ModifierKey, TextInputDocument,
 };
 use notebook_editor::{ACTIONS, ActionRow, ChordKey, NamedAction, PasteStyle, Sidebar};
+use notebook_settings::SpellingInEffect;
 
 use super::NotebookShell;
 use super::clipboard::formats_that_allow_paste;
@@ -20,6 +21,7 @@ pub struct ShownMenuBar {
 struct WhatTheMenuBarShows {
     hides: SidebarsTheMenuBarHides,
     menu_bar_edit_menu_acts_on: MenuBarEditMenuActsOn,
+    spelling: Option<SpellingInEffect>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,6 +86,10 @@ impl NotebookShell {
         let shows = WhatTheMenuBarShows {
             hides: self.sidebars_the_menu_bar_hides(),
             menu_bar_edit_menu_acts_on: self.menu_bar_edit_menu_acts_on(),
+            spelling: self
+                .settings
+                .spelling_in_effect()
+                .filter(|_| self.suggests_spellings()),
         };
         if self.menu_bar.made_from != Some(shows) {
             self.menu_bar.made_from = Some(shows);
@@ -231,7 +237,7 @@ fn menu_bar_menus(shows: WhatTheMenuBarShows) -> Vec<MenuBarMenu> {
             title: "File".to_owned(),
             entries: vec![always("New Note", NamedAction::NewNote)],
         },
-        menu_bar_edit_menu(shows.menu_bar_edit_menu_acts_on),
+        menu_bar_edit_menu(shows),
         MenuBarMenu {
             title: "View".to_owned(),
             entries: vec![
@@ -248,24 +254,51 @@ fn menu_bar_menus(shows: WhatTheMenuBarShows) -> Vec<MenuBarMenu> {
     ]
 }
 
-fn menu_bar_edit_menu(acts_on: MenuBarEditMenuActsOn) -> MenuBarMenu {
+fn menu_bar_edit_menu(shows: WhatTheMenuBarShows) -> MenuBarMenu {
+    let acts_on = shows.menu_bar_edit_menu_acts_on;
     let edit = |label: &str, action| item(label, action, acts_on.enabled(action));
+    let mut entries = vec![
+        edit("Undo", NamedAction::Undo),
+        edit("Redo", NamedAction::Redo),
+        MenuBarEntry::Separator,
+        edit("Cut", NamedAction::Cut),
+        edit("Copy", NamedAction::Copy),
+        edit("Copy as Markdown", NamedAction::CopyAsMarkdown),
+        edit("Paste", NamedAction::Paste),
+        edit("Paste and Match Style", NamedAction::PasteAndMatchStyle),
+        edit("Select All", NamedAction::SelectAll),
+        MenuBarEntry::Separator,
+        edit("Find", NamedAction::StartSearch),
+    ];
+    entries.extend(shows.spelling.map(spelling_submenu));
     MenuBarMenu {
         title: "Edit".to_owned(),
-        entries: vec![
-            edit("Undo", NamedAction::Undo),
-            edit("Redo", NamedAction::Redo),
-            MenuBarEntry::Separator,
-            edit("Cut", NamedAction::Cut),
-            edit("Copy", NamedAction::Copy),
-            edit("Copy as Markdown", NamedAction::CopyAsMarkdown),
-            edit("Paste", NamedAction::Paste),
-            edit("Paste and Match Style", NamedAction::PasteAndMatchStyle),
-            edit("Select All", NamedAction::SelectAll),
-            MenuBarEntry::Separator,
-            edit("Find", NamedAction::StartSearch),
-        ],
+        entries,
     }
+}
+
+fn spelling_submenu(spelling: SpellingInEffect) -> MenuBarEntry {
+    let switch = |label: &str, action, checked| {
+        MenuBarEntry::Item(MenuBarItem {
+            checked,
+            ..menu_bar_item(label, action, MenuBarItemEnabled::Always)
+        })
+    };
+    MenuBarEntry::Submenu(MenuBarMenu {
+        title: "Spelling".to_owned(),
+        entries: vec![
+            switch(
+                "Check Spelling While Typing",
+                NamedAction::ToggleCheckSpelling,
+                spelling.check_spelling,
+            ),
+            switch(
+                "Correct Spelling Automatically",
+                NamedAction::ToggleCorrectSpelling,
+                spelling.correct_spelling,
+            ),
+        ],
+    })
 }
 
 impl MenuBarEditMenuActsOn {
@@ -345,6 +378,7 @@ fn menu_bar_item(label: &str, action: NamedAction, enabled: MenuBarItemEnabled) 
         key: row.and_then(menu_bar_key),
         action: row.map_or("", |row| row.name).to_owned(),
         enabled,
+        checked: false,
     }
 }
 
