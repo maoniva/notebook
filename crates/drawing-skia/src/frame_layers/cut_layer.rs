@@ -37,6 +37,17 @@ pub enum Part<'list> {
     },
 }
 
+/// What cuts a layer group's items into pieces, in drawing order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CutBy {
+    /// The inner layer group of this key.
+    Layer(u64),
+    /// The start of a plain group that holds an inner layer group and fades.
+    FadeStart,
+    /// The end of that group.
+    FadeEnd,
+}
+
 /// A display list cut around the layer groups in it: its layer pieces, and the order they and the layer groups are
 /// composed in.
 pub struct CutLayer<'list> {
@@ -49,6 +60,27 @@ impl<'list> CutLayer<'list> {
         let mut pieces = Vec::new();
         let parts = parts_of(display_list, &Rc::from([]), &mut pieces);
         Self { pieces, parts }
+    }
+
+    /// What cuts the pieces, which two lists share when their pieces are the same parts of the layer's items.
+    pub fn cuts(&self) -> Vec<CutBy> {
+        let mut cuts = Vec::new();
+        gather_cuts(&self.parts, &mut cuts);
+        cuts
+    }
+}
+
+fn gather_cuts(parts: &[Part<'_>], cuts: &mut Vec<CutBy>) {
+    for part in parts {
+        match part {
+            Part::Piece(_) => {}
+            Part::Layer { layer, .. } => cuts.push(CutBy::Layer(layer.key)),
+            Part::Faded { parts, .. } => {
+                cuts.push(CutBy::FadeStart);
+                gather_cuts(parts, cuts);
+                cuts.push(CutBy::FadeEnd);
+            }
+        }
     }
 }
 

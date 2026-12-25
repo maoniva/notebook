@@ -1,3 +1,7 @@
+use drawing::{Colour, DisplayItem, DisplayList, Group, Layer};
+use geometry::{Point, Rect, Size, Vector};
+use host_contract::Frame;
+
 use crate::other_hosts::LayerCheckSwitch;
 use crate::records_against_frame::run_giving_changed_frames;
 use crate::support::failure_of;
@@ -165,5 +169,59 @@ fn a_kept_image_s_layer_is_named_in_quotes() {
     assert_eq!(
         failure_of("unquoted-layer", &text),
         "4: expected the name of a layer in quotes, such as \"pane\", but found pane"
+    );
+}
+
+fn with_a_tall_layer_moved_up_by_200_in_each_frame_after_the_first(
+    number: usize,
+    frame: &Frame,
+) -> Frame {
+    let covered = Rect::new(Point::new(0.0, 0.0), Size::new(20.0, 3000.0));
+    let mut fill = DisplayList::new();
+    fill.push(DisplayItem::FillRect {
+        rect: covered,
+        colour: Colour::opaque(200, 0, 0),
+    });
+    let layer = Layer {
+        key: 7,
+        content_number: 1,
+        covered,
+    };
+    let up = if number == 1 { 0.0 } else { -200.0 };
+    let mut changed = frame.clone();
+    changed.display_list.push(DisplayItem::Group(
+        Group::new(fill).layered(layer).moved(Vector::new(0.0, up)),
+    ));
+    changed
+}
+
+#[test]
+fn the_bands_of_a_layer_larger_than_the_frame_are_named_by_their_numbers_drawn_again_and_ahead() {
+    let run = |steps: &str| {
+        run_giving_changed_frames(
+            "bands-of-a-tall-layer",
+            &format!("{NOTEBOOK}refresh\nforce frame\n{steps}"),
+            with_a_tall_layer_moved_up_by_200_in_each_frame_after_the_first,
+            LayerCheckSwitch::On,
+        )
+    };
+
+    assert_eq!(
+        run(
+            "expect kept images drawn again \"no view (key 7)\" piece 0 band 2\n\
+             expect kept images drawn ahead \"no view (key 7)\" piece 0 band 3\n\
+             force frame\n\
+             expect no kept image drawn again\n\
+             expect no kept image drawn ahead\n"
+        ),
+        Ok(())
+    );
+    assert_eq!(
+        run("expect no kept image drawn ahead\n"),
+        Err(
+            "7: expected no kept image drawn ahead, but the last frame had kept images drawn ahead \
+             \"no view (key 7)\" piece 0 band 3"
+                .to_owned()
+        )
     );
 }

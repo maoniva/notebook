@@ -83,7 +83,7 @@ These are words for how the code is built. They are defined here and kept out of
 - **Frame layer**: a layer group as the renderer keeps it between frames (`docs/design/frame-layers.md`).
 - **Kept image**: the pixels of a frame layer, or of one part of it, that the renderer drew once and composes frames from.
 - **Layer piece**: the part of a frame layer's own items that lies before its first inner layer group, between two, or
-  after its last, kept as an image of its own.
+  after its last, kept as an image of its own, or as bands where the layer is larger than the frame.
 - **Band**: one of the strips of fixed size that a frame layer larger than the frame is kept in.
 - **Compositor**: the renderer's code that draws a frame from kept images.
 - **Memory limit**: how many bytes of kept images a renderer holds before it lets go of some.

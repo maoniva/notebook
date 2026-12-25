@@ -1,3 +1,4 @@
+mod bands;
 mod exact_pixels;
 
 use drawing::{
@@ -42,7 +43,11 @@ const fn layer(key: u64, content_number: u64, covered: Rect) -> Layer {
 }
 
 const fn piece(layer_key: u64, piece: usize) -> KeptImageName {
-    KeptImageName { layer_key, piece }
+    KeptImageName {
+        layer_key,
+        piece,
+        band: None,
+    }
 }
 
 fn keeping_layers() -> ProcessorRenderer {

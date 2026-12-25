@@ -23,16 +23,24 @@ const PIXELS_DIFFERING_WITH_A_SCALED_LAYER_GROUP: usize = 2_705;
 pub struct LayerChecks {
     straight_through: StraightThrough,
     from_kept_images: ProcessorRenderer,
-    kept_images_drawn_again: Option<Vec<KeptImageDrawnAgain>>,
+    kept_images_drawn: Option<KeptImagesDrawn>,
     layers_before: Vec<DrawnLayer>,
     frames_checked: usize,
 }
 
-/// A kept image a frame drew again: a layer piece, by its number from 0, of the layer of this name.
+/// A kept image: a layer piece, by its number from 0, of the layer of this name, or a band of it by its own number.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct KeptImageDrawnAgain {
+pub struct KeptImageOfLayer {
     pub layer: String,
     pub piece: usize,
+    pub band: Option<i32>,
+}
+
+/// The kept images a frame drew: those it drew again to show them, and the bands it drew ahead of layers that moved.
+#[derive(Debug, Default)]
+pub struct KeptImagesDrawn {
+    pub again: Vec<KeptImageOfLayer>,
+    pub ahead: Vec<KeptImageOfLayer>,
 }
 
 #[derive(Debug)]
@@ -64,7 +72,7 @@ impl Default for LayerChecks {
         Self {
             straight_through: StraightThrough::default(),
             from_kept_images,
-            kept_images_drawn_again: None,
+            kept_images_drawn: None,
             layers_before: Vec::new(),
             frames_checked: 0,
         }
@@ -72,8 +80,8 @@ impl Default for LayerChecks {
 }
 
 impl LayerChecks {
-    pub(crate) fn kept_images_drawn_again(&self) -> Option<&[KeptImageDrawnAgain]> {
-        self.kept_images_drawn_again.as_deref()
+    pub(crate) const fn kept_images_drawn(&self) -> Option<&KeptImagesDrawn> {
+        self.kept_images_drawn.as_ref()
     }
 
     /// Checks `frame` as [`Self::check`] does while the check switch of the reactive values is on, as it is in every
@@ -197,16 +205,16 @@ impl LayerChecks {
     }
 
     fn draw_from_kept_images(&mut self, frame: &FrameToCheck<'_>) -> Vec<Image> {
-        let mut drawn_again = Vec::new();
+        let mut drawn = KeptImagesDrawn::default();
         let mut images = Vec::new();
         for (stretch, list) in frame.stretches.iter().enumerate() {
             images.push((self.from_kept_images).draw_new_image(list, frame.size, frame.scale));
-            let in_stretch = self.from_kept_images.frame_layers().drawn_again();
-            drawn_again.extend(
-                (in_stretch.into_iter()).map(|image| frame.kept_image_drawn_again(image, stretch)),
-            );
+            let in_stretch = self.from_kept_images.frame_layers();
+            let named = |image| frame.kept_image_of_layer(image, stretch);
+            (drawn.again).extend(in_stretch.drawn_again().into_iter().map(named));
+            (drawn.ahead).extend(in_stretch.drawn_ahead().map(named));
         }
-        self.kept_images_drawn_again = Some(drawn_again);
+        self.kept_images_drawn = Some(drawn);
         images
     }
 }
@@ -234,12 +242,13 @@ impl FrameToCheck<'_> {
         )
     }
 
-    fn kept_image_drawn_again(&self, image: KeptImageName, stretch: usize) -> KeptImageDrawnAgain {
+    fn kept_image_of_layer(&self, image: KeptImageName, stretch: usize) -> KeptImageOfLayer {
         let key = image.layer_key;
-        KeptImageDrawnAgain {
+        KeptImageOfLayer {
             layer: (self.layer_name_in_stretch(key, stretch))
                 .unwrap_or_else(|| no_view_with_key(key)),
             piece: image.piece,
+            band: image.band,
         }
     }
 
