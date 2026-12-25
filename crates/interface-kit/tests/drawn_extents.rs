@@ -21,11 +21,13 @@ use crate::view_tree::{at, frame_at, never_kept, rect, sized, state, stopped_clo
 enum Change {
     ShadeTheFirstRow,
     KeepTenRows,
+    ShadeEveryRow,
 }
 
 #[derive(Clone, Copy)]
 struct ShownRows {
     first_shade: u8,
+    shade: u8,
     count: u64,
 }
 
@@ -46,7 +48,11 @@ fn rows_of(shown: &ShownRows) -> Vec<ShadedRow> {
     (1..=shown.count)
         .map(|key| ShadedRow {
             key,
-            shade: if key == 1 { shown.first_shade } else { 0 },
+            shade: if key == 1 {
+                shown.first_shade
+            } else {
+                shown.shade
+            },
         })
         .collect()
 }
@@ -65,6 +71,10 @@ const fn apply(mut shown: ShownRows, change: Change) -> ShownRows {
     match change {
         Change::ShadeTheFirstRow => shown.first_shade += 100,
         Change::KeepTenRows => shown.count = 10,
+        Change::ShadeEveryRow => {
+            shown.first_shade += 100;
+            shown.shade += 100;
+        }
     }
     shown
 }
@@ -73,6 +83,7 @@ const fn change_on(_: &ShownRows, event: &HostEvent) -> Option<Change> {
     match event.kind {
         HostEventKind::Wake => Some(Change::ShadeTheFirstRow),
         HostEventKind::WindowFocus(false) => Some(Change::KeepTenRows),
+        HostEventKind::WindowFocus(true) => Some(Change::ShadeEveryRow),
         _ => None,
     }
 }
@@ -83,6 +94,7 @@ fn started(root: fn(&Values) -> View<Change>, layers_off: LayersOff) -> Scrolled
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: ShownRows {
             first_shade: 0,
+            shade: 0,
             count: 240,
         },
         make_values: values,
@@ -115,7 +127,7 @@ fn scrolled_layer_after(app: &mut ScrolledApp, millis: u64, pixels: Vector) -> L
 
 fn scrolled_layer(app: &mut ScrolledApp, millis: u64) -> Layer {
     let layers = drawn_layers(&app.draw_frame(frame_at(millis)));
-    assert_eq!(layers.len(), 2, "{layers:?}");
+    assert!(layers.len() >= 2, "{layers:?}");
     layers[1].1
 }
 
@@ -158,6 +170,29 @@ fn easing_row_of_the_list(_: u64, row: Reactive<ShadedRow>, _: NoProps) -> View<
 
 fn list_of_rows_that_ease(values: &Values) -> View<Change> {
     list_of(values, easing_row_of_the_list)
+}
+
+fn row_of_two_boxes(_: u64, _: Reactive<ShadedRow>, _: NoProps) -> View<Change> {
+    column((
+        column(()).style(sized(100.0, 26.0)).draw(fill_box),
+        column(()).style(sized(100.0, 26.0)).draw(fill_box),
+    ))
+}
+
+fn list_of_rows_of_two_boxes(values: &Values) -> View<Change> {
+    list_of(values, row_of_two_boxes)
+}
+
+fn row_that_scrolls(_: u64, _: Reactive<ShadedRow>, _: NoProps) -> View<Change> {
+    row((scroll_view(
+        boxes_scrolled(ScrollAxis::Horizontal),
+        row(()).style(sized(400.0, 20.0)).draw(fill_box),
+    )
+    .style(sized(200.0, 20.0)),))
+}
+
+fn list_of_rows_that_scroll(values: &Values) -> View<Change> {
+    list_of(values, row_that_scrolls)
 }
 
 fn list_of(
@@ -264,22 +299,49 @@ fn rows_that_come_back_as_they_left_keep_the_content_number() {
     assert_eq!(on_the_way_back.covered.origin, Point::new(0.0, 0.0));
 }
 
-#[test]
-fn a_row_away_for_more_rows_than_a_list_remembers_raises_the_content_number_once() {
-    let mut app = started(list_of_240_rows, LayersOff::NONE);
+fn content_numbers_there_and_back(root: fn(&Values) -> View<Change>) -> [u64; 2] {
+    let mut app = started(root, LayersOff::NONE);
     let before = scrolled_layer(&mut app, 0);
     for step in 1..=20 {
         scrolled_layer_after(&mut app, step * 10, down(700.0));
     }
-    let back = scrolled_layer_after(&mut app, 210, down(-100_000.0));
-    scrolled_layer_after(&mut app, 220, down(1000.0));
-    let back_again = scrolled_layer_after(&mut app, 230, down(-1000.0));
+    for step in 21..=40 {
+        scrolled_layer_after(&mut app, step * 10, down(-700.0));
+    }
+    let back = scrolled_layer(&mut app, 410);
+
+    assert_eq!(back.covered.origin, Point::new(0.0, 0.0));
+    [before, back].map(|layer| layer.content_number)
+}
+
+#[test]
+fn a_whole_long_list_scrolled_through_and_back_keeps_the_content_number() {
+    let [before, back] = content_numbers_there_and_back(list_of_240_rows);
+
+    assert_eq!(back, before);
+}
+
+#[test]
+fn rows_with_a_layer_of_their_own_come_back_without_raising_the_list_s_content_number() {
+    let [before, back] = content_numbers_there_and_back(list_of_rows_that_scroll);
+
+    assert_eq!(back, before);
+}
+
+#[test]
+fn a_row_that_changed_with_a_row_in_sight_raises_the_content_number_no_second_time() {
+    let mut app = started(list_of_240_rows, LayersOff::NONE);
+    let before = scrolled_layer(&mut app, 0);
+    scrolled_layer_after(&mut app, 10, down(1000.0));
+    app.handle_event(at(20, HostEventKind::WindowFocus(true)));
+    let changed = scrolled_layer(&mut app, 25);
+    let back = scrolled_layer_after(&mut app, 30, down(-1000.0));
 
     assert!(
-        back.content_number > before.content_number,
-        "{before:?} then {back:?}"
+        changed.content_number > before.content_number,
+        "{before:?} then {changed:?}"
     );
-    assert_eq!(back_again, back);
+    assert_eq!(back.content_number, changed.content_number);
 }
 
 #[test]
@@ -444,6 +506,20 @@ fn a_list_whose_content_is_no_layer_draws_only_the_rows_any_part_of_which_shows(
     assert_eq!(
         drawn(&frame).last(),
         Some(&Drawn::Fill(rect(8.0, 298.0, 244.0, 52.0)))
+    );
+}
+
+#[test]
+fn a_row_that_shows_in_part_in_a_list_whose_content_is_no_layer_draws_only_the_view_that_shows() {
+    let mut app = started(
+        list_of_rows_of_two_boxes,
+        LayersOff::of(&[LayerKind::ScrolledContent]),
+    );
+    let frame = app.draw_frame(frame_at(0));
+
+    assert_eq!(
+        drawn(&frame).last(),
+        Some(&Drawn::Fill(rect(8.0, 298.0, 100.0, 26.0)))
     );
 }
 

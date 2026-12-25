@@ -18,8 +18,9 @@ use crate::view_tree::node::{Layouts, Mounting, Node};
 /// Where a view's parent lies, which its own place is read from: its corner in the app area, the place its children
 /// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
 /// the area whose views draw and whose rows a list mounts, which is the part that shows widened to the whole of each
-/// pane around that shows in it and to the drawn extent of each scroll view around, the same area without those
-/// extents, whose rows alone a list describes and takes input for, the part of the app area that stays in sight wherever the scroll views around are
+/// pane around that shows in it and, in the content of each scroll view around, to its drawn extent and as far past it
+/// as a row's shadow reaches, the same area not widened for scroll views, whose rows alone a list describes and takes
+/// input for, the part of the app area that stays in sight wherever the scroll views around are
 /// scrolled to, as if each had no end along its axis, and wherever a motion or a drag has the views around, as if each
 /// lay where it comes to rest, the device pixels' scale, the host's state, once the host has started the app, whether a
 /// view around it is out of the person's reach, and the kinds of layer that are off.
@@ -272,7 +273,7 @@ impl<A: Clone + 'static> Node<A> {
     fn lay_out_drawn_area(&mut self, layouts: &Layouts, parent: &ParentPlace) -> Rect {
         let viewport = self.drawn_area_inside(parent.drawn);
         self.lay_out_drawn_extent(layouts, viewport, parent.layers_off)
-            .map_or(viewport, |extent| extent.drawn)
+            .map_or(viewport, |extent| extent.drawn_area)
     }
 
     fn lay_out_drawn_extent(

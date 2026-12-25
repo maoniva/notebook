@@ -155,6 +155,7 @@ pub struct FrameDrawing {
     pub scale_stamp: u64,
     pub shown_area: Rect,
     pub drawn_area: Rect,
+    pub draws_past_viewport: bool,
     pub selection_views_leaf: Option<LeafIdentity>,
     pub hands_layer_on: bool,
 }
@@ -170,6 +171,7 @@ impl FrameDrawing {
             scale_stamp,
             shown_area: whole,
             drawn_area: whole,
+            draws_past_viewport: false,
             selection_views_leaf: None,
             hands_layer_on: false,
         }
@@ -192,6 +194,29 @@ impl FrameDrawing {
     pub const fn with_layer_handed_on(&self, hands_layer_on: bool) -> Self {
         Self {
             hands_layer_on,
+            ..*self
+        }
+    }
+
+    /// What the content of a scroll view at `viewport` is drawn with, where its views draw in `drawn_past_viewport`, or
+    /// only in what shows.
+    pub fn inside_scroll_view(&self, viewport: Rect, drawn_past_viewport: Option<Rect>) -> Self {
+        let clipped = self.inside_clip(viewport);
+        Self {
+            drawn_area: drawn_past_viewport.unwrap_or(clipped.drawn_area),
+            draws_past_viewport: drawn_past_viewport.is_some(),
+            ..clipped
+        }
+    }
+
+    /// What a list's row at `row` is drawn with. Where its list draws past its viewport, all the row's views draw while
+    /// any part of it does: one that left in part would otherwise seem to have changed when it comes back whole.
+    pub fn for_row(&self, row: Rect) -> Self {
+        if !self.draws_past_viewport {
+            return *self;
+        }
+        Self {
+            drawn_area: self.drawn_area.union(row),
             ..*self
         }
     }

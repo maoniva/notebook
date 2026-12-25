@@ -28,7 +28,7 @@ pub struct NodeRows<A> {
     source: Rc<dyn RowSource<A>>,
     sizes: Rc<ListSizing>,
     swiping: Rc<RowSwiping>,
-    pub(super) left: Rc<RowsThatLeft>,
+    pub(super) rows_that_left: Rc<RowsThatLeft>,
 }
 
 impl<A> Clone for NodeRows<A> {
@@ -37,7 +37,7 @@ impl<A> Clone for NodeRows<A> {
             source: Rc::clone(&self.source),
             sizes: Rc::clone(&self.sizes),
             swiping: Rc::clone(&self.swiping),
-            left: Rc::clone(&self.left),
+            rows_that_left: Rc::clone(&self.rows_that_left),
         }
     }
 }
@@ -48,7 +48,7 @@ impl<A> NodeRows<A> {
             source: parts.source,
             sizes: parts.sizes,
             swiping: parts.swiping,
-            left: Rc::default(),
+            rows_that_left: Rc::default(),
         }
     }
 
@@ -373,7 +373,7 @@ impl<A: Clone + 'static> Node<A> {
         for (index, row) in &mut placed {
             row.last_walk.drawn_past_viewport = !in_viewport.contains(index);
             (row.row_in_layer
-                .get_or_insert_with(|| RowInLayer::boxed(*index, &rows.left)))
+                .get_or_insert_with(|| RowInLayer::boxed(*index, &rows.rows_that_left)))
             .set_row_number(*index);
             let key = row.row_key.unwrap_or(0);
             let below = rows

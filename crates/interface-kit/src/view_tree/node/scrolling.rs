@@ -20,14 +20,14 @@ use crate::view_tree::scrolled::ScrollerParts;
 const CLEAR_OF_VIEWS_AT_WHOLE_PIXELS: f64 = 0.5;
 
 /// The extent of a scroll view's content that is drawn, as last laid out. `covered` is the part of the content inside
-/// it, as wide as the scroll view and in the coordinates of the content's layer, which the layer covers. `drawn` is the
-/// part of the app area whose views draw and whose rows a list mounts, which reaches far enough past the extent that
+/// it, as wide as the scroll view and in the coordinates of the content's layer, which the layer covers. `drawn_area` is
+/// the part of the app area whose views draw and whose rows a list mounts, which reaches far enough past the extent that
 /// the shadow of a view outside it that falls inside it is drawn too.
 #[derive(Clone, Copy)]
 pub struct ScrolledExtent {
     extent: DrawnExtent,
     pub covered: Rect,
-    pub drawn: Rect,
+    pub drawn_area: Rect,
 }
 
 /// What a scroll view's node keeps: the kit scroller that follows the host's scroller or makes its own momentum, and
@@ -45,7 +45,7 @@ pub struct NodeScroller {
     pull: Cell<ScrollerPull>,
     in_sight: Cell<Rect>,
     content_length: Cell<f64>,
-    drawn_extent: Cell<Option<ScrolledExtent>>,
+    scrolled_extent: Cell<Option<ScrolledExtent>>,
 }
 
 fn ends_in_content(content_start: f64, axis: ScrollAxis, rect: Rect) -> Range<f64> {
@@ -72,7 +72,7 @@ impl NodeScroller {
             pull: Cell::new(ScrollerPull::Scrolls),
             in_sight: Cell::new(Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0))),
             content_length: Cell::new(0.0),
-            drawn_extent: Cell::new(None),
+            scrolled_extent: Cell::new(None),
         }
     }
 
@@ -129,13 +129,13 @@ impl NodeScroller {
     }
 
     /// The extent of its content that was drawn when it was last laid out, or none where only what shows draws.
-    pub const fn drawn_extent(&self) -> Option<ScrolledExtent> {
-        self.drawn_extent.get()
+    pub const fn scrolled_extent(&self) -> Option<ScrolledExtent> {
+        self.scrolled_extent.get()
     }
 
     /// Draws nothing of its content past what shows.
     pub fn draw_only_what_shows(&self) {
-        self.drawn_extent.set(None);
+        self.scrolled_extent.set(None);
     }
 
     /// Draws the extent of its content around `viewport`, the part of the app area that shows it, where the content
@@ -146,7 +146,7 @@ impl NodeScroller {
         let start_across = f64::from(across.of_point(content_start));
         let content_length = self.content_length.get();
         let extent = DrawnExtent::after(
-            self.drawn_extent.get().map(|last| last.extent),
+            self.scrolled_extent.get().map(|last| last.extent),
             &ends_in_content(start_along, self.axis, viewport),
             content_length,
         );
@@ -161,10 +161,10 @@ impl NodeScroller {
         let scrolled_extent = ScrolledExtent {
             extent,
             covered: covered.unwrap_or_default(),
-            drawn: (self.axis.endless_along(viewport))
+            drawn_area: (self.axis.endless_along(viewport))
                 .part_inside(self.axis.endless_across(drawn_along)),
         };
-        self.drawn_extent.set(Some(scrolled_extent));
+        self.scrolled_extent.set(Some(scrolled_extent));
         scrolled_extent
     }
 

@@ -1067,12 +1067,14 @@ to give it back.
   content's own coordinates, until the viewport comes within half its length of an end of the extent that is not past
   the content's own end, and is then laid around the viewport again. So most scrolls only move the content's group: no
   view's drawing runs and no row is set up. The content's layer covers the part of the content inside the extent, as
-  wide as the scroll view, its empty places too. Its views draw, and a list's rows are set up, 54.5 px further out: the
-  deepest reach of a row's shadow in either of the theme's sizes, so that a view that comes or goes past the covered rectangle's edge changes no
-  pixel inside it, and half a pixel so that no view's edge lies on the area's. An item that reaches further out of its
-  view would leave a stale band (`docs/not-yet.md`), which the script runner's content number check finds. The rows past
-  the viewport are not described, pressed or asked whether they are still: an animation in one asks for no frame until
-  the row is scrolled into sight, where it goes on from the frame's time and its band is drawn again. With scrolled content off (`LayersOff`) only what shows draws.
+  wide as the scroll view, its empty places too. Its views draw, and a list's rows are set up, further out than the
+  extent: by the deepest reach of a row's shadow in either of the theme's sizes
+  (`ControlSizes::DEEPEST_REACH_OF_A_ROW_SHADOW`), so that a view that comes or goes past the covered rectangle's edge
+  changes no pixel inside it, and by half a pixel so that no view's edge lies on the area's. An item that reaches
+  further out of its view would leave a stale band (`docs/not-yet.md`), which the script runner's content number check
+  finds. The rows past the viewport are not described, pressed or asked whether they are still: an animation in one asks
+  for no frame until the row is scrolled into sight, where it goes on from the frame's time and its band is drawn again.
+  With scrolled content off (`LayersOff`) only what shows draws.
 - **A pane that shows draws whole** (#860). While any of a layer of the kind `Pane` meets the drawn area around it, the
   drawn area inside it is the smallest rectangle that holds both, and a list in it places the rows that meet that, so a
   pane that slides into sight is drawn once, as its first pixels show, and no more as the rest of it does. Its views are
@@ -1093,15 +1095,15 @@ to give it back.
   scrolls into sight past the edge of what its layer covered raises none: there the covered rectangle grows or moves. A
   list's row adds no stamp to its layer until something in it changes after it was first drawn, since the values of a
   row just set up are newer than the layer's though nothing drawn before changed. But a renderer may still keep the band
-  that showed the row's place before, so the list remembers what each row that left last drew, by its place among the
-  rows, and a row set up again in a place that drew something else raises the number: the row changed while it was away,
-  or another took its place. The list remembers 200 rows, letting go of the farthest first, and a row back in a place it
-  no longer remembers raises the number too. A row draws all its views while any part of it lies in the drawn area, so
-  that one that left in part does not seem to have changed. A row that comes or goes inside what
-  the layer covers in both frames raises the number as any view does, and the number never falls as a row leaves
-  (#875). Any change
-  of the keys of views held by key raises the number too, whether or not the view that came or went draws, or lies
-  inside what the layer covers.
+  that showed the row's place before, so the list keeps a fingerprint of what each row that left last drew
+  (`Group::fingerprint`), by its place among the rows, and a row set up again in a place that drew something else raises
+  the number: the row changed while it was away, or another took its place. Once the number has risen, for whatever
+  reason, no band drawn before is used again, and the list forgets its fingerprints. A fingerprint leaves out the
+  content number of a layer inside the row, which is another each time the row is set up. While the list draws past its
+  viewport, a row draws all its views while any part of it lies in the drawn area, so that one that left in part does not
+  seem to have changed. A row that comes or goes inside what the layer covers in both frames raises the number as any
+  view does, and the number never falls as a row leaves (#875). Any change of the keys of views held by key raises the
+  number too, whether or not the view that came or went draws, or lies inside what the layer covers.
 - **A leaf that says what it drew** (#876, "Leaves") gives its layer the rectangle and the number it says, in place of its
   view's rectangle and its drawing's newest stamp. The kit turns the number into a stamp: the revision of the frame that
   first drew under another number than the frame before, so that the layer's number only grows, also when the leaf changed

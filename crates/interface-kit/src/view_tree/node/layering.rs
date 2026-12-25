@@ -12,7 +12,6 @@ use crate::view_tree::layer::{
 };
 use crate::view_tree::leaf::leaf_identity;
 use crate::view_tree::node::Node;
-use crate::view_tree::node::scrolling::NodeScroller;
 use crate::view_tree::node::view_drawing::ViewDrawing;
 
 use item_check::CheckedItems;
@@ -187,7 +186,7 @@ impl<A: Clone + 'static> Node<A> {
             return self.group_kept_or_drawn(frame, parent_in_layer, content);
         }
         let totals_around = std::mem::take(&mut content.totals);
-        let frame = self.frame_with_whole_row(frame);
+        let frame = frame.for_row(self.rect);
         let group = self.group_kept_or_drawn(&frame, parent_in_layer, content);
         if let Some(row) = &mut self.row_in_layer {
             content.totals = row.totals_in_layer(&group, content.totals);
@@ -292,11 +291,13 @@ impl<A: Clone + 'static> Node<A> {
         if drawn_in_layer_around {
             content.note_stamp(self.layering.moved_at);
             content.take_in_layer(&own, place_in_layer);
+            self.note_layer_of_rows_drawn(false);
             return group;
         }
         if self.layering.kind == Some(LayerKind::Root) {
             content.take_in_layer(&own, place_in_layer);
         }
+        self.note_layer_of_rows_drawn(!self.layering.content_number_unchanged());
         group.layered(self.layer_of(&own))
     }
 
@@ -409,7 +410,10 @@ impl<A: Clone + 'static> Node<A> {
         (self.layering).count_drawing(&mut drawing, newest_read_stamp, own_rect, content);
         let mut items = drawing.items;
         if let Some(rows) = &self.rows {
-            let rows_gone = rows.left.take_covered_since_drawn();
+            if !frame.draws_past_viewport {
+                rows.rows_that_left.keep_only_fingerprints();
+            }
+            let rows_gone = rows.rows_that_left.take_covered_since_drawn();
             (content.cover_changes).extend(rows_gone.into_iter().map(CoverChange::went));
         }
         self.push_children_groups(frame, content, &mut items);
@@ -436,10 +440,13 @@ impl<A: Clone + 'static> Node<A> {
             }
             return;
         }
-        let mut clipped = frame.inside_clip(self.rect);
-        if let Some(extent) = (self.scroller.as_ref()).and_then(NodeScroller::drawn_extent) {
-            clipped.drawn_area = extent.drawn;
-        }
+        let clipped = match &self.scroller {
+            Some(scroller) => {
+                let extent = scroller.scrolled_extent();
+                frame.inside_scroll_view(self.rect, extent.map(|extent| extent.drawn_area))
+            }
+            None => frame.inside_clip(self.rect),
+        };
         let mut clipped_items = DisplayList::new();
         clipped_items.make_room_for(self.children.len());
         for child in &mut self.children {
