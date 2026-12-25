@@ -13,7 +13,8 @@ use sync_protocol::{
 use crate::opened_library::opened;
 use crate::two_devices::engine_in_foreground;
 
-/// What the device of `library_file`, whose seed is `seed`, is signed in with, once it has synced, and the key of its library.
+/// What the device of `library_file`, whose seed is `seed`, is signed in with, once it has synced, and the key of its
+/// library.
 pub fn signed_in_with_key(
     library_file: &Path,
     keys: &mut TestKeyStore,

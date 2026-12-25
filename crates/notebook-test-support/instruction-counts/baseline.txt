@@ -6,6 +6,7 @@
 applying-a-remote-change | 3022569 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 closing-the-info-sidebar | 13214584 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 closing-the-notes-sidebar | 13232143 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+dragging-a-slider-over-the-appearance-preview | 61063115 | the first count: three moves of the line height, each laying out the notes and the appearance preview (#710), counted on the Linux machine
 formatting-a-selection | 574032 | the menu bar this first bold makes and sends again holds one item more, Appearance…, and the settings pane adds two reactive values and its opening to each event's and frame's walks (#199), counted on the Linux machine
 going-to-a-note | 16709920 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 launch-to-first-frame | 60023011 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)

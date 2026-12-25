@@ -32,7 +32,8 @@ pub struct PanelContent<A> {
     pub scroller: ScrollerName,
     /// How far one line of a wheel that clicks scrolls its body, in pixels.
     pub line_length: f32,
-    /// The action a sheet's Done and a drag that closes it send: the one its user gives [`crate::OverlayOfViews`] as `close`.
+    /// The action a sheet's Done and a drag that closes it send: the one its user gives [`crate::OverlayOfViews`] as
+    /// `close`.
     pub close: A,
     /// What it holds, laid out at the panel's width.
     pub body: View<A>,
@@ -148,7 +149,7 @@ pub fn panel<A: Clone + 'static>(content: PanelContent<A>) -> View<A> {
     let behind_sheet = column(())
         .named("behind the sheet")
         .style_from(host, behind_sheet_style)
-        .hit_kind(HitKind::Control);
+        .hit_kind(HitKind::KeepsPans);
     let moved_panel = animation(
         motion.lowered(),
         |lowered| moved_down(*lowered),

@@ -299,8 +299,8 @@ impl NotebookView {
     }
 
     /// The viewport offset that goes to `note`: its note view's top, or less where its top margin is shorter than the
-    /// `covered_top` pixels at the top of the viewport, so that its note date, or its first block when no note date shows,
-    /// lies just below them. `None` when the view holds no such note.
+    /// `covered_top` pixels at the top of the viewport, so that its note date, or its first block when no note date
+    /// shows, lies just below them. `None` when the view holds no such note.
     #[must_use]
     pub fn viewport_offset_at_note(&self, note: NoteId, covered_top: u32) -> Option<u64> {
         let content = self.placed.note_content(note)?;

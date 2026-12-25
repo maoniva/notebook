@@ -1,0 +1,38 @@
+# The font size chosen in A's settings pane, whose reach is this device, stays on A: after a sync that brings B the line
+# height chosen with it, B draws its text at its own size on taller lines.
+devices A B
+note
+  body "Milk"
+  body "Bread"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+
+on A: refresh
+on B: refresh
+sync all
+on A: refresh
+on B: refresh
+on B: expect block tops 252 286
+
+on A: press keys for appearance
+on A: wait 400 ms
+on A: refresh
+on A: press slider "Font size"
+on A: release on slider "Font size"
+on A: press slider "Line height"
+on A: release on slider "Line height"
+on A: refresh
+on A: expect setting text_size 21
+on A: expect block tops 241 289
+on A: wait 1000 ms
+on A: refresh
+sync A
+sync B
+on B: refresh
+on B: expect setting text_size 17
+on B: expect setting line_height 17500
+on B: expect block tops 248 287
+on B: expect drawn in 204 200 592 by 200 fill paper 0 0 1000 by 600, text ink 229.49 256.23 31.19 by 12.77 "Inter Regular" size 17 baseline 269, text ink 229.49 295.63 44.47 by 12.58 "Inter Regular" size 17 baseline 308
+sync all
+expect every library holds the same rows

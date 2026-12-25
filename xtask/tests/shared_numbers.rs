@@ -1,8 +1,8 @@
 use crate::fixture::{ALLOW_HINT, small_workspace};
 
-const NOT_CHECKED: &str = "  not checked: branches other than origin/main and origin/phase-*, commits not fetched \
-                           since the last fetch, a rule's text in docs/architecture.md, which is compared through \
-                           its checks' names, and the sync Worker's migration tags (docs/not-yet.md)\n";
+const NOT_CHECKED: &str = "  not checked: branches other than origin/main, origin/phase-* and origin/spec-*, commits \
+                           not fetched since the last fetch, a rule's text in docs/architecture.md, which is \
+                           compared through its checks' names, and the sync Worker's migration tags (docs/not-yet.md)\n";
 const HASHES: &str = "crates/notebook-store-sqlite/tests/library_file.rs";
 const SYNC_TABLES: &str = "crates/notebook-sync/src/sync_tables.rs";
 
@@ -33,6 +33,7 @@ fn a_library_file_version_another_branch_took_for_other_tables_fails_naming_both
     let outcome = fixture
         .tracked_by_git(&[HASHES])
         .remote_branch("origin/phase-4-tags", &[(HASHES, &theirs)])
+        .remote_branch("origin/spec-tables", &[(HASHES, &theirs)])
         .remote_branch("origin/phase-4-same", &[(HASHES, &same)])
         .remote_branch("origin/research/tags", &[(HASHES, &theirs)])
         .check(&["shared-numbers"]);
@@ -42,7 +43,10 @@ fn a_library_file_version_another_branch_took_for_other_tables_fails_naming_both
         "shared-numbers | origin/phase-4-tags: library file version 3 | rule 21: library file version 3 is the \
          tables of hash ours3 here and the tables of hash theirs3 on origin/phase-4-tags; the branch that merges \
          second takes the next number\n\
-         shared-numbers: 1 failure\n"
+         shared-numbers | origin/spec-tables: library file version 3 | rule 21: library file version 3 is the \
+         tables of hash ours3 here and the tables of hash theirs3 on origin/spec-tables; the branch that merges \
+         second takes the next number\n\
+         shared-numbers: 2 failures\n"
             .to_owned()
             + NOT_CHECKED
             + ALLOW_HINT

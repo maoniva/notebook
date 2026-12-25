@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use host_contract::{PointerKind, ScrollerName};
-use interface_kit::{ControlSizes, FieldEnd, PanelContent, View, panel};
+use interface_kit::{ControlSizes, FieldEnd, PanelContent, PanelFoot, View, panel};
 use notebook_model::SettingValue;
 use notebook_settings::{Setting, SettingsInEffect};
 use reactive_values::{Derived, Reactive};
@@ -61,12 +61,14 @@ pub struct SettingsPaneProps {
     pub primary_pointer: Derived<PointerKind>,
 }
 
-/// The settings pane: the kit's panel, titled "Appearance", holding the page of theme settings.
+/// The settings pane: the kit's panel, titled "Appearance", holding the page of theme settings, with
+/// `appearance_preview` at its foot where the panel is a sheet.
 ///
 /// Its user opens it as an overlay of views, and turns each [`SettingsPaneAction`] into an action of its own.
 #[must_use]
 pub fn settings_pane<A: Clone + From<SettingsPaneAction> + 'static>(
     props: SettingsPaneProps,
+    appearance_preview: PanelFoot<A>,
 ) -> View<A> {
     panel(PanelContent {
         name: SETTINGS_PANE,
@@ -75,6 +77,6 @@ pub fn settings_pane<A: Clone + From<SettingsPaneAction> + 'static>(
         line_length: f32::from(ControlSizes::MOUSE.form_row_height),
         close: SettingsPaneAction::Close.into(),
         body: appearance_page(props),
-        foot: None,
+        foot: Some(appearance_preview),
     })
 }

@@ -2,6 +2,7 @@ use drawing::Colour;
 use host_contract::{HostState, PointerKind};
 use reactive_values::{Derived, Reactive, Readable, derived};
 
+use super::appearance_preview_leaf::AppearancePreviewRoom;
 use crate::environment::paper;
 use crate::shell::NotebookShell;
 
@@ -10,6 +11,7 @@ pub(super) struct HostValues {
     pub(super) state: Reactive<Option<HostState>>,
     pub(super) paper: Derived<Option<Colour>>,
     pub(super) primary_pointer: Derived<PointerKind>,
+    pub(super) appearance_preview_room: Derived<AppearancePreviewRoom>,
 }
 
 impl HostValues {
@@ -25,6 +27,13 @@ impl HostValues {
                     state
                         .as_ref()
                         .map_or(PointerKind::Mouse, |state| state.abilities.primary_pointer)
+                })
+            }),
+            appearance_preview_room: derived("appearance preview room", move || {
+                state.with(|state| {
+                    state
+                        .as_ref()
+                        .map_or(AppearancePreviewRoom::NONE, AppearancePreviewRoom::of)
                 })
             }),
         }

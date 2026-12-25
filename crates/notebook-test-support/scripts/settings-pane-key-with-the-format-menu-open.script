@@ -38,6 +38,8 @@ expect menu button "Format" is plain
 press key shift tab
 press key shift tab
 press key shift tab
+press key shift tab
+press key shift tab
 expect focus on menu button "Format"
 press key down
 refresh

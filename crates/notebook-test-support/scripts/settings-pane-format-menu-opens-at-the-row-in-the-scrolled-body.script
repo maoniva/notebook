@@ -13,7 +13,7 @@ refresh
 expect menu button "Format" at 828 488, 144 by 0
 scroll 100 lines down at 840 300
 refresh
-expect menu button "Format" at 828 348, 144 by 28
+expect menu button "Format" at 828 276, 144 by 28
 press menu button "Format"
 refresh
-expect menu "Format" in menu button "Format" at 758 126, 234 by 218
+expect menu "Format" in menu button "Format" at 758 54, 234 by 218

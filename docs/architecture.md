@@ -145,7 +145,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-notes-sidebar` | What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from the interface kit's views, whose presses send actions (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
 | `notebook-info-sidebar` | What the info sidebar shows, as views: where each note's header sits beside its note, and the header's lines (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
 | `notebook-settings-pane` | The settings pane's set-up function: its page, groups and rows, built from the kit's views, and the actions they send (`docs/design/settings.md`, "The settings pane") | Another part's state, and where the pane lies |
-| `notebook-app` | Puts the parts together as the kit's app: the root's set-up, the stamping of the interface model, the handling of news about the app, the notebook view's leaf, and the shell, which turns input into actions, applies them, and carries out the edits and asks they give back. With part timing's switch on, as in the speed measurement's build or through its own feature `part-timing` for its tests, it times drawing the notebook view inside each stamp, making the menu bar, the shell's steps of a frame's advance, and the shell's steps of typing over a range, reading the selection, waiting for storage and applying the typed text, and the kit times each of the toolbar's views that a pass of the layout or drawing visits (rule 29). The only crate that sees all of them. | Platform calls |
+| `notebook-app` | Puts the parts together as the kit's app: the root's set-up, the stamping of the interface model, the handling of news about the app, the notebook view's leaf, the appearance preview and its leaf, and the shell, which turns input into actions, applies them, and carries out the edits and asks they give back. With part timing's switch on, as in the speed measurement's build or through its own feature `part-timing` for its tests, it times drawing the notebook view inside each stamp, making the menu bar, the shell's steps of a frame's advance, and the shell's steps of typing over a range, reading the selection, waiting for storage and applying the typed text, and the kit times each of the toolbar's views that a pass of the layout or drawing visits (rule 29). The only crate that sees all of them. | Platform calls |
 | `sync-protocol` | The sync server's protocol as plain data: routes, request and reply bodies, base64url, cursors and results. The client's cryptography in RustCrypto crates: the derived keys, the envelope, the admission proofs, the device key, its id and the message it signs. Nonces, keys and times are passed in (`docs/design/sync.md`). | Input or output, time, randomness, Notebook types |
 | `notebook-sync-contract` | The sync contract: the messages between the app and whatever syncs it, the sync status, the key store requests, and the app's end, `SyncEngine`, over a `SyncEngineLink` (ADR 0019). Not a crate of the engine. | Behaviour, an engine's types, the host contract |
 | `notebook-merge` | The merge rules of sync: a notebook, a note and a block merged three ways against the copy last agreed, both versions of overlapping text kept as two blocks, formats for each character, the deleted state, numbered notebook names, the order key kept by the smaller id, and the later of two synced values of a setting. Pure values, used by `notebook-sync` alone (`docs/design/sync.md`, "Merge rules"). | Storage, the network, payloads |
@@ -310,17 +310,16 @@ the sync engine.
     the check sees, before anything compiles, a step or saved file left out of a list and a version claimed twice
     after a merge. In a git repository that holds
     `crates/notebook-store`, a missing `library_file.rs` means it has moved, and the check cannot run.
-21. A number raised by hand is not taken for two things. For each remote-tracking branch `origin/main` and
-    `origin/phase-*` that `HEAD` does not already hold, read with git as last fetched, never checked out, the check
-    fails when that branch and this tree give one number different meanings: a library file version with another
-    hash of the tables in `SCHEMA_HASHES`, a step of the sync file part with other SQL, a decision record of
-    `docs/adr/` or an open question of `docs/open-questions/` with another file name, or a rule of this list that
-    no check here and there shares a name for. A decision record or open question number taken twice in this tree
-    fails too. The branch that merges second takes the next number. It passes outside a git repository, and leaves
-    out a rule's text, which is edited often, and the sync Worker's migration tags (`docs/not-yet.md`). In a git
-    repository that holds `crates/notebook-store` it cannot run when a file or folder it reads the numbers from is
-    missing, or when `SYNC_FILE_PART` is declared and none of its steps can be read, its `steps` list wrapped or
-    not.
+21. A number raised by hand is not taken for two things. For each remote-tracking branch `origin/main`,
+    `origin/phase-*` and `origin/spec-*` that `HEAD` does not already hold, read with git as last fetched, never
+    checked out, the check fails when that branch and this tree give one number different meanings: a library file
+    version with another hash of the tables in `SCHEMA_HASHES`, a step of the sync file part with other SQL, a decision
+    record of `docs/adr/` or an open question of `docs/open-questions/` with another file name, or a rule of this list
+    that no check here and there shares a name for. A decision record or open question number taken twice in this tree
+    fails too. The branch that merges second takes the next number. It passes outside a git repository, and leaves out
+    a rule's text, which is edited often, and the sync Worker's migration tags (`docs/not-yet.md`). In a git repository
+    that holds `crates/notebook-store` it cannot run when a file or folder it reads the numbers from is missing, or
+    when `SYNC_FILE_PART` is declared and none of its steps can be read, its `steps` list wrapped or not.
 22. No identifier in the workspace's Rust holds words that a `GLOSSARY.md` entry lists under `_Not in code_`, as
     whole words in any case form (`SearchMatch`, `search_match`, `SEARCH_MATCH`) or with an `s` or `es` on a word,
     so `SearchResults` fails for "search result" while `ResearchMatch` passes for "search match". The field holds
@@ -369,8 +368,8 @@ the sync engine.
     arguments of a callback type such as `dyn Fn(Reactive<u32>)` are not read, so a helper that makes values in its
     caller's scope and returns their handles is allowed, as long as it writes no holder of handles in its body, such
     as a `let rows: Vec<Reactive<u32>>`, which fails there as anywhere.
-    The notebook view's leaf, the one leaf outside the kit, is in `notebook-app`, with one line in `exceptions.txt`
-    for it. A handle whose type is inferred, behind a type alias or a renamed
+    The two leaves outside the kit, the notebook view's and the appearance preview's (#710), are in `notebook-app`,
+    with a line each in `exceptions.txt`. A handle whose type is inferred, behind a type alias or a renamed
     import, a handle inside a type of the crate's own held in a holder, and a holder in a return type are not seen
     (`docs/not-yet.md`).
 28. The crates on the interface thread do no blocking work. A crate `layers.toml` lists under `no-blocking-work`,

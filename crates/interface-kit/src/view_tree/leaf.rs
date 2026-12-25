@@ -79,8 +79,8 @@ pub trait Leaf<A>: 'static {
     /// Draws the leaf into `display_list`, in its own coordinates.
     fn draw(&self, context: &DrawContext, display_list: &mut DisplayList);
 
-    /// Takes the size it is laid out at, whenever that changes and before it is next drawn or described, also while none
-    /// of it shows and it is not drawn.
+    /// Takes the size it is laid out at, whenever that changes and before it is next drawn or described, also while
+    /// none of it shows and it is not drawn.
     fn sized(&self, size: Size) {
         let _ = size;
     }

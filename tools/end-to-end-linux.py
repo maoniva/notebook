@@ -411,6 +411,10 @@ class Session:
     def saved_text_size(self):
         return read_saved_text_size(self.library)
 
+    def saved_line_height(self):
+        rows = read_rows(self.library, "SELECT value FROM synced_settings WHERE setting = 'line_height'")
+        return rows[0][0] if len(rows) == 1 else rows or None
+
 
 def read_pixel_rule():
     try:
@@ -602,6 +606,8 @@ SEARCHED_WORD = "Eggs"
 WRITTEN_DAY = 20758
 WRITTEN_DAY_LABEL = "1 November 2026"
 EDITED_ORDER = 2
+# In ten-thousandths of the text size, as the library file keeps it: four fifths of the way along the slider.
+CHOSEN_LINE_HEIGHT = 22000
 LIST_LINES = ["Bread", "Milk", "Eggs"]
 PASTED_TEXT = "Groceries\n* Bread\n\t* Whole wheat\n[x] Milk"
 APP_CLIPBOARD_FORMAT = "com.maoniva.notebook.fragment"
@@ -928,6 +934,26 @@ def text_after_caret(session, count):
 
 
 
+def line_height_changed_in_the_settings_pane(session, places):
+    session.keys("ctrl+comma")
+    session.control_place("Slider", "Line height")
+    session.expect(
+        "the settings pane opens at the window's top right",
+        (884.0, 232.0, 288.0, 28.0),
+        lambda: session.control_rect("Slider", "Line height"),
+    )
+    x, y, width, height = session.control_rect("Slider", "Line height")
+    session.press((x + width / 2, y + height / 2))
+    session.move_pointer((x + width * 0.7, y + height / 2))
+    session.move_pointer((x + width * 0.8, y + height / 2))
+    session.expect("no line height is saved while its slider is dragged", None, session.saved_line_height)
+    session.release()
+    session.expect("the line height is saved as its slider is let go", CHOSEN_LINE_HEIGHT, session.saved_line_height)
+    session.expect_frame("line-height-changed")
+    session.keys("Escape")
+    session.expect("Escape closes the settings pane", None, lambda: session.control_rect("Slider", "Line height"))
+
+
 def closed_and_reopened(session, places):
     session.close()
     both_notes = [
@@ -956,6 +982,7 @@ def closed_and_reopened(session, places):
     )
     session.expect_frame("reopened")
     session.expect("the text size is kept", 14, session.saved_text_size)
+    session.expect("the line height is kept", CHOSEN_LINE_HEIGHT, session.saved_line_height)
     session.expect(
         "the note order and the current notebook are kept",
         [(EDITED_ORDER, FIRST_NOTEBOOK)],
@@ -1000,6 +1027,7 @@ STEPS = [
     note_order_changed,
     deleted_and_restored,
     notebook_made_and_switched,
+    line_height_changed_in_the_settings_pane,
     closed_and_reopened,
     main_version_library_opened,
 ]
