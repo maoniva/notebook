@@ -40,7 +40,10 @@ fn the_test_checker_lets_a_word_be_as_it_is_written_once_learned_or_until_the_ap
     checker.learn("teh".to_owned());
     checker.ignore("anothr".to_owned());
 
-    assert_eq!(checker.misspelled_words("teh Teh anothr"), [4..7]);
+    assert_eq!(
+        checker.misspelled_words("teh Teh anothr Teh"),
+        [4..7, 15..18]
+    );
     assert_eq!(checker.learned_words(), ["teh"]);
 
     checker.forget_ignored_words();

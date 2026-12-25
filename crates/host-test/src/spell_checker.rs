@@ -10,6 +10,7 @@ const MISSPELLED_WORDS: &[(&str, &[&str])] = &[
 ];
 
 /// The test host's checker of spelling, which finds a fixed short list of words misspelled and every other word right.
+///
 /// It keeps the words it was taught and told to ignore, for a test to read, and asks no dictionary of the system's.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TestSpellChecker {

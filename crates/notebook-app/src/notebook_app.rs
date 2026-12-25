@@ -5,28 +5,30 @@ use std::rc::Rc;
 use geometry::Point;
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostTime, PointerEvent, TextInputDocument, ThreadWaker, WindowPlace,
+    HostTime, TextInputDocument, ThreadWaker, WindowPlace,
 };
 use interface_kit::{
-    CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
-    Length, OverlayOfViews, Placing, RowGlide, RowReveal, SidePanelsEdgePointer, SidePanelsPlace,
-    Style, View, column, component, current_event_time, panes_place, shown_when, side_panels_place,
+    ControlDescriptions, DescribesControls, KitApp, KitParts, Length, OverlayOfViews, Placing,
+    RowGlide, RowReveal, SidePanelsPlace, Style, View, column, component, current_event_time,
+    panes_place, shown_when, side_panels_place,
 };
-use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, NoteActionsItem};
-use notebook_model::{NoteId, Time};
-use notebook_notes_sidebar::{NoteRowPress, NotesFound, NotesSidebarMenuItem};
+use notebook_info_sidebar::{HeaderNote, InfoSidebarLook};
+use notebook_model::Time;
+use notebook_notes_sidebar::NotesFound;
 use notebook_settings_pane::SettingsPaneAction;
 use notebook_store::Storage;
 use notebook_toolbar::toolbar_views;
 use reactive_values::{Reactive, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values};
-use crate::shell::{NotebookShell, SearchRequestWaiting, SpellingMenuItem, is_taken_by_the_app};
+use crate::shell::{NotebookShell, SearchRequestWaiting, is_taken_by_the_app};
+use app_news::AppNews;
 use appearance_preview_leaf::settings_pane_with_appearance_preview;
 use sidebar_chrome::{SidePanelsSources, SidebarChromeValues};
 use toolbar_values::ToolbarValues;
 pub use value_stamps::KeptValuesChangedAt;
 
+mod app_news;
 mod appearance_preview_leaf;
 mod covered_top_value;
 mod host_values;
@@ -75,48 +77,6 @@ struct RootValues {
     notebook_view: notebook_view_leaf::NotebookViewValues,
     covered_top: covered_top_value::CoveredTopValue,
     new_note_control: new_note_control_view::NewNoteControlValues,
-}
-
-#[derive(Clone, Debug)]
-enum AppNews {
-    Event(HostEvent),
-    ActionOffTheNotebookView(notebook_editor::NamedAction),
-    NewNoteInHeader,
-    NoteOrderInHeader,
-    AppearanceInHeader,
-    NotebookSwitcherPressed,
-    SidebarButtonPressed(notebook_editor::Sidebar),
-    SidebarEdgePointer(SidePanelsEdgePointer),
-    DesktopSidebarTookPointer,
-    ControlUsedByKey(crate::shell::ControlUsedByKey),
-    NewNoteControlPressed,
-    NoteRowPressed(NoteRowPress),
-    NotesSidebarMenuChose(NotesSidebarMenuItem),
-    NotesSidebarMenuClosed,
-    NotesSidebarDialogAnswered(DialogAnswer),
-    SpellingMenuChose(SpellingMenuItem),
-    SpellingMenuClosed,
-    SearchEdited(String),
-    SearchFinished(FieldEnd),
-    DatesPressed,
-    NoteActionsPressed(NoteId),
-    NoteActionChose(NoteActionsItem),
-    NoteActionsClosed,
-    WrittenDateCancelled,
-    WrittenDaySet(CalendarDay),
-    NoteActionsDialogAnswered(DialogAnswer),
-    ToolbarControlPressed(&'static str),
-    EditMenuAsked,
-    AnyPointer(PointerEvent, HostTime),
-    StripPanStarted(HostTime),
-    StripSettled(usize, HostTime),
-    SettingsPane(SettingsPaneAction),
-}
-
-impl From<SettingsPaneAction> for AppNews {
-    fn from(action: SettingsPaneAction) -> Self {
-        Self::SettingsPane(action)
-    }
 }
 
 fn make_values(shell: &SharedShell) -> RootValues {

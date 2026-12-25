@@ -184,6 +184,7 @@ impl NotebookShell {
             ScrollerMotion::Dragging | ScrollerMotion::Decelerating
         ) {
             self.hide_toolbar();
+            self.drop_suggestions_awaited();
         }
     }
 

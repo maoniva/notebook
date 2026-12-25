@@ -3,7 +3,7 @@ use std::ops::Range;
 use geometry::Point;
 use host_contract::{
     HostEvent, HostEventKind, HostRequest, HostTime, KeyState, PointerPhase, RequestId,
-    ScrollerMotion, ServiceRequest, ServiceResult,
+    ServiceRequest, ServiceResult,
 };
 use interface_kit::{ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown};
 use notebook_editor::{Action, TextRange};
@@ -28,7 +28,6 @@ pub enum SpellingMenuItem {
     IgnoreSpelling,
 }
 
-/// A misspelled word as it was right-clicked, with the line of it that lay under the pointer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct WordUnderPointer {
     block: BlockId,
@@ -103,15 +102,15 @@ impl NotebookShell {
     /// Drops the suggestions waited for when `event` presses a key or a button or scrolls, before it is handled, so
     /// that their menu does not open over what the person has gone on to.
     pub fn drop_suggestions_awaited_at(&mut self, event: &HostEvent) {
-        if goes_on_to_something_else(&event.kind)
-            && self
-                .spelling
-                .menu
-                .as_ref()
-                .is_some_and(|menu| matches!(menu.stage, Stage::AwaitsSuggestions(_)))
-        {
-            self.spelling.menu = None;
+        if goes_on_to_something_else(&event.kind) {
+            self.drop_suggestions_awaited();
         }
+    }
+
+    pub(super) fn drop_suggestions_awaited(&mut self) {
+        self.spelling
+            .menu
+            .take_if(|menu| matches!(menu.stage, Stage::AwaitsSuggestions(_)));
     }
 
     pub(super) const fn spelling_menu_holds_toolbar_back(&self) -> bool {
@@ -272,10 +271,6 @@ fn goes_on_to_something_else(kind: &HostEventKind) -> bool {
     match kind {
         HostEventKind::Key(key) => key.state == KeyState::Pressed,
         HostEventKind::Pointer(pointer) => pointer.phase == PointerPhase::Down,
-        HostEventKind::ScrollerMoved { motion, .. } => matches!(
-            motion,
-            ScrollerMotion::Dragging | ScrollerMotion::Decelerating
-        ),
         HostEventKind::Scroll(_)
         | HostEventKind::TextCommand(_)
         | HostEventKind::MenuBarItemChosen { .. } => true,
