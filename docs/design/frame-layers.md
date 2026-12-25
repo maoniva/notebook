@@ -56,7 +56,8 @@ The same key, content number, covered rectangle and scale draw nothing.
   groups and clips around it, drawn into the image with it. The inner layer is composed under the same groups and
   clips.
 - **A plain group that fades and holds an inner layer** is a cut of its own: what it holds is composed into a scratch
-  image and faded as one, so a piece ends before it and another starts after it.
+  image and faded as one, so a piece ends before it and another starts after it. One faded to nothing is passed over:
+  it cuts nothing, and nothing in it is drawn.
 - **What lies at the top level of the list, in no layer group, is drawn straight through**, with the layer groups inside
   it composed.
 

@@ -1,12 +1,12 @@
-use drawing::{DisplayItem, DisplayList};
-use geometry::{Insets, Point, Rect, Vector};
+use geometry::{Insets, Point, Vector};
 use interface_kit::{
-    Alignment, DrawContext, GroupNumbers, LayerKind, Length, Placing, Role, Style, TextLook, Theme,
-    View, button, column, row, text,
+    Alignment, GroupNumbers, LayerKind, Length, Placing, Role, Style, TextLook, View, button,
+    column, row, text,
 };
 use reactive_values::{Reactive, Readable, derived};
 
 use crate::controls_app::ControlsAction;
+use crate::page_parts::{PAGE_BUTTON_STYLE, fill_view_with_row_fill};
 
 /// A button of the page of views.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,14 +19,6 @@ pub enum ViewsButton {
 
 /// How far right a press of the layer page's button moves its pane.
 pub const PANE_MOVE: f32 = 40.0;
-
-const BUTTON_STYLE: Style = Style {
-    width: Length::Fixed(100.0),
-    height: Length::Fixed(28.0),
-    align_children: Alignment::Centre,
-    justify_children: Alignment::Centre,
-    ..Style::ROW
-};
 
 fn pressed_words(pressed: Option<ViewsButton>) -> String {
     match pressed {
@@ -44,12 +36,12 @@ pub fn views_page(pressed: Reactive<Option<ViewsButton>>) -> View<ControlsAction
             button("First")
                 .named("first button")
                 .describe(Role::Button, "First")
-                .style(BUTTON_STYLE)
+                .style(PAGE_BUTTON_STYLE)
                 .on_press(ControlsAction::Pressed(ViewsButton::First)),
             button("Second")
                 .named("second button")
                 .describe(Role::Button, "Second")
-                .style(BUTTON_STYLE)
+                .style(PAGE_BUTTON_STYLE)
                 .on_press(ControlsAction::Pressed(ViewsButton::Second)),
         ))
         .style(Style {
@@ -66,13 +58,6 @@ pub fn views_page(pressed: Reactive<Option<ViewsButton>>) -> View<ControlsAction
     })
 }
 
-fn fill_pane(context: &DrawContext, display_list: &mut DisplayList) {
-    display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
-        colour: Theme::LIGHT.row_fill,
-    });
-}
-
 /// The layer page: a button that moves a pane, which declares a layer, by its group's offset alone.
 pub fn layer_page(pane_offset: Reactive<f32>) -> View<ControlsAction> {
     column((
@@ -80,7 +65,7 @@ pub fn layer_page(pane_offset: Reactive<f32>) -> View<ControlsAction> {
             .named("move button")
             .style(Style {
                 placing: Placing::At(Point::new(20.0, 20.0)),
-                ..BUTTON_STYLE
+                ..PAGE_BUTTON_STYLE
             })
             .on_press(ControlsAction::MovePane),
         column((text(TextLook::WORDS, "Pane").named("pane words"),))
@@ -92,7 +77,7 @@ pub fn layer_page(pane_offset: Reactive<f32>) -> View<ControlsAction> {
                 padding: Insets::new(12.0, 12.0, 12.0, 12.0),
                 ..Style::COLUMN
             })
-            .draw(fill_pane)
+            .draw(fill_view_with_row_fill)
             .layer(LayerKind::Pane)
             .group_numbers_from(pane_offset, |offset| GroupNumbers {
                 offset: Vector::new(*offset, 0.0),

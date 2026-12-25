@@ -4,6 +4,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use crate::arena::ArenaValue;
+use crate::gathered_reads::GatheredReads;
 use crate::set_up;
 
 const FIRST_REVISION: u64 = 1;
@@ -91,7 +92,7 @@ impl Sources {
         self.0.iter().any(|source| source.changed_at() > revision)
     }
 
-    pub fn gather_written_reads(&self, gathered: &mut Vec<Rc<dyn ArenaValue>>) {
+    pub fn gather_written_reads(&self, gathered: &mut GatheredReads) {
         for source in &self.0 {
             Rc::clone(source).gather_written_reads(gathered);
         }

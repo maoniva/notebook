@@ -7,21 +7,14 @@ use interface_kit::{
 use reactive_values::{Reactive, Readable, derived};
 
 use crate::controls_app::ControlsAction;
+use crate::page_parts::PAGE_BUTTON_STYLE;
 
 /// The last step of the store page's form.
 pub const FORM_STEPS: u8 = 3;
 
-const BUTTON_STYLE: Style = Style {
-    width: Length::Fixed(100.0),
-    height: Length::Fixed(28.0),
-    align_children: Alignment::Centre,
-    justify_children: Alignment::Centre,
-    ..Style::ROW
-};
-
 const SMALL_BUTTON_STYLE: Style = Style {
     width: Length::Fixed(60.0),
-    ..BUTTON_STYLE
+    ..PAGE_BUTTON_STYLE
 };
 
 /// What the store page's form does: its own action type, which only its store applies.
@@ -168,7 +161,7 @@ fn form(_: ()) -> View<ControlsAction> {
         button("Done")
             .named("done button")
             .describe(Role::Button, "Done")
-            .style(BUTTON_STYLE)
+            .style(PAGE_BUTTON_STYLE)
             .on_press(FormAction::Done),
     ))
     .named("form")
@@ -191,7 +184,7 @@ pub fn store_page(form_open: Reactive<bool>, done_words: Reactive<String>) -> Vi
         button(form_open.map(|open| form_button_label(*open)))
             .named("form button")
             .describe(Role::Button, form_open.map(|open| form_button_label(*open)))
-            .style(BUTTON_STYLE)
+            .style(PAGE_BUTTON_STYLE)
             .on_press(ControlsAction::ToggleForm),
         shown_when(form_open, "form shown", (), form),
         text(TextLook::WORDS, done_words)
