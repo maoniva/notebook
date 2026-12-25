@@ -31,13 +31,13 @@ pub fn give_setting_change(
 }
 
 /// Gives back the change that turns `setting`, whose value is 1 or 0, on where it is off and off where it is on, as the
-/// library's own value.
-pub fn toggle_switch(
+/// library's own value, or no change while no settings are held.
+pub fn toggle_setting(
     setting: &'static Setting,
     applying: &mut Applying<'_, impl LoadedNotebook>,
 ) -> bool {
     if let Some(settings) = applying.settings() {
-        let is_on = settings.value_in_effect(None, setting) == SettingValue::Number(1);
+        let is_on = settings.switch_is_on(setting);
         applying.change_setting(SettingChange::Set {
             holder: SettingsHolder::Library,
             setting,

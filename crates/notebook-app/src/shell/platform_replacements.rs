@@ -17,7 +17,7 @@ pub(super) struct ChangedText {
 
 impl NotebookShell {
     pub(super) fn note_texts_about_to_change(&mut self, change: &ChangeToLayOut<'_>) {
-        if !self.suggests_spellings() {
+        if !self.checker_finds_and_replaces() {
             return;
         }
         let put = change
@@ -43,7 +43,7 @@ impl NotebookShell {
     }
 
     pub(super) fn blocks_losing_a_line_break(&self, removed: &[BlockId]) -> Vec<BlockId> {
-        if removed.is_empty() || !self.suggests_spellings() {
+        if removed.is_empty() || !self.checker_finds_and_replaces() {
             return Vec::new();
         }
         let pairs = self.library.loaded_run().blocks.windows(2);
@@ -86,7 +86,7 @@ impl NotebookShell {
     }
 
     pub(super) fn follow_typed_text(&mut self, before: &Watched) {
-        if !self.suggests_spellings() {
+        if !self.checker_finds_and_replaces() {
             return;
         }
         let changed = std::mem::take(&mut self.spelling.changed_texts);

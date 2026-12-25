@@ -76,7 +76,7 @@ impl NotebookShell {
                 .is_some_and(|spelling| spelling.check_spelling)
     }
 
-    pub(super) fn suggests_spellings(&self) -> bool {
+    pub(super) fn checker_finds_and_replaces(&self) -> bool {
         self.host_state
             .as_ref()
             .is_some_and(|state| state.abilities.spell_checker == SpellChecker::FindsAndReplaces)

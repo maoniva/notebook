@@ -435,7 +435,7 @@ view and the layouts, and changes nothing but its own gestures' state. It hands 
 |---|---|
 | A key | `NamedByKey` of the named action `action_for_key` finds under the host's key conventions, or nothing, and the key goes on to the platform |
 | A text command | `NamedByKey` of the named action `action_for_text_command` finds, or nothing |
-| A choice of a menu bar item | `NamedByKey` of the named action the item names, or nothing where that action's key is ignored; while a dialog is open or a text field has the focus, an item of the menu bar's Edit menu is taken as its key instead |
+| A choice of a menu bar item | `NamedByKey` of the named action the item names, or nothing where that action's key is ignored; while a dialog is open or a text field has the focus, an item of the menu bar's Edit menu outside its Spelling submenu is taken as its key instead |
 | `replace_range(range, text)` | `Type { over, text }`, with the range turned into text positions through `InputText` |
 | `replace_range_as_own_step(range, text)`, from #716 on | `MakeReplacements`, its range turned the same way, or `Type` where `docs/design/spelling.md`, "The iPhone", says so |
 | `set_composing(composition)` | `Compose`, its range turned the same way |

@@ -5,7 +5,7 @@ use notebook_model::{
 use notebook_settings::{CHECK_SPELLING, CORRECT_SPELLING};
 
 use super::applying::Applying;
-use super::setting_changes::toggle_switch;
+use super::setting_changes::toggle_setting;
 use super::{
     Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, NamedActionReads, PasteStyle,
     ReadFirst, StepPatch, TextInputChange, ToolbarShowing, TypingFormat,
@@ -81,8 +81,8 @@ impl InterfaceModel {
                 .unwrap_or_else(|| self.hide_toolbar_on_cancel())),
             NamedAction::ChangeTextSize(change) => Ok(self.change_text_size(change, applying)),
             NamedAction::ToggleSettingsPane => Ok(self.toggle_settings_pane()),
-            NamedAction::ToggleCheckSpelling => Ok(toggle_switch(&CHECK_SPELLING, applying)),
-            NamedAction::ToggleCorrectSpelling => Ok(toggle_switch(&CORRECT_SPELLING, applying)),
+            NamedAction::ToggleCheckSpelling => Ok(toggle_setting(&CHECK_SPELLING, applying)),
+            NamedAction::ToggleCorrectSpelling => Ok(toggle_setting(&CORRECT_SPELLING, applying)),
             NamedAction::ShowEditMenu => Ok(self.show_edit_menu(applying)),
             NamedAction::ToggleSidebar(_)
             | NamedAction::ToggleRelativeDates

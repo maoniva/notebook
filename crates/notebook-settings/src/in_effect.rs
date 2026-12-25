@@ -51,8 +51,10 @@ pub enum NoteDateShown {
     Modified,
 }
 
-/// The value of every setting in one notebook on this device, each default filled in and each value read into its
-/// range. Amounts are as stored: pixels, ten-thousandths or lines, as each setting says.
+/// The value of every setting of the Appearance panel in one notebook on this device, each default filled in and each
+/// value read into its range.
+///
+/// Amounts are as stored: pixels, ten-thousandths or lines, as each setting says.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SettingsInEffect {
     /// `appearance_mode`.

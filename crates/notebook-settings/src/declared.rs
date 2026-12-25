@@ -245,16 +245,20 @@ pub const APPEARANCE_SETTINGS: [&Setting; 17] = [
     &NOTE_DATE_SPACE_BELOW,
 ];
 
+const SPELLING_SETTINGS: [&Setting; 2] = [&CHECK_SPELLING, &CORRECT_SPELLING];
+
 /// The setting that a stored name names, of the Appearance panel or of spelling, if this build knows it.
 #[must_use]
 pub fn setting_named(name: &str) -> Option<&'static Setting> {
     appearance_setting_named(name).or_else(|| {
-        [&CHECK_SPELLING, &CORRECT_SPELLING]
+        SPELLING_SETTINGS
             .into_iter()
             .find(|setting| setting.name == name)
     })
 }
 
+/// The setting of the Appearance panel that a stored name names, if this build knows it.
+#[must_use]
 pub fn appearance_setting_named(name: &str) -> Option<&'static Setting> {
     APPEARANCE_SETTINGS
         .into_iter()

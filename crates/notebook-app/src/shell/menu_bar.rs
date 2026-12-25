@@ -89,7 +89,7 @@ impl NotebookShell {
             spelling: self
                 .settings
                 .spelling_in_effect()
-                .filter(|_| self.suggests_spellings()),
+                .filter(|_| self.checker_finds_and_replaces()),
         };
         if self.menu_bar.made_from != Some(shows) {
             self.menu_bar.made_from = Some(shows);

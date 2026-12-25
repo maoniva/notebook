@@ -55,6 +55,15 @@ impl NamedAction {
         matches!(self, Self::ToggleSettingsPane | Self::ChangeTextSize(_))
     }
 
+    /// Whether the action may change a setting, as the text size and the two switches of spelling do.
+    #[must_use]
+    pub const fn may_change_settings(self) -> bool {
+        matches!(
+            self,
+            Self::ChangeTextSize(_) | Self::ToggleCheckSpelling | Self::ToggleCorrectSpelling
+        )
+    }
+
     /// Whether the action edits, copies or selects in whatever has the keyboard's focus, the notebook view or a text
     /// field, as undo, redo, cutting, the copies, the pastes and selecting all do.
     #[must_use]
@@ -99,8 +108,8 @@ impl NamedAction {
     }
 
     /// Whether applying the action leaves the typing format as it was: formatting, showing the edit menu, the actions
-    /// of the sidebars, the settings pane and the two switches of spelling, which do not touch the text, and the paste that takes the typing format
-    /// once the clipboard answers.
+    /// of the sidebars, the settings pane and the two switches of spelling, which do not touch the text, and the paste
+    /// that takes the typing format once the clipboard answers.
     #[must_use]
     pub const fn keeps_typing_format(self) -> bool {
         matches!(

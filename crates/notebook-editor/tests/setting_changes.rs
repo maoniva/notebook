@@ -160,7 +160,6 @@ fn setting_a_setting_changes_the_librarys_value_as_given() {
 fn a_host_default_past_the_range_steps_smaller_from_the_nearest_end_and_no_larger() {
     let facts = SettingsDeviceFacts {
         body_text_size: 40,
-        replaces_misspelled_words: false,
         ..BODY_TEXT_13
     };
     let settings = Settings::from_stored(StoredSettings::default(), facts);

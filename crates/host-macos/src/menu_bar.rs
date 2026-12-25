@@ -39,12 +39,12 @@ pub unsafe fn show_app_menu_bar(mtm: MainThreadMarker, app: &MenuBar, target: &A
     }
     for menu in menus {
         // SAFETY: the target answers both selectors and outlives the menus, as the caller promises.
-        let menu_item = unsafe { new_item_opening(mtm, menu, target) };
+        let menu_item = unsafe { new_item_with_submenu(mtm, menu, target) };
         menu_bar.addItem(&menu_item);
     }
 }
 
-unsafe fn new_item_opening(
+unsafe fn new_item_with_submenu(
     mtm: MainThreadMarker,
     menu: &MenuBarMenu,
     target: &AnyObject,
@@ -56,7 +56,7 @@ unsafe fn new_item_opening(
             // SAFETY: the target answers both selectors and outlives the menus, as the caller promises.
             MenuBarEntry::Item(item) => unsafe { new_item(mtm, item, target) },
             // SAFETY: the target answers both selectors and outlives the menus, as the caller promises.
-            MenuBarEntry::Submenu(menu) => unsafe { new_item_opening(mtm, menu, target) },
+            MenuBarEntry::Submenu(menu) => unsafe { new_item_with_submenu(mtm, menu, target) },
             MenuBarEntry::Separator => NSMenuItem::separatorItem(mtm),
         };
         submenu.addItem(&made);
@@ -92,7 +92,7 @@ unsafe fn show_in_application_menu(
             .all(|(shown_item, item)| action_of(shown_item).as_ref() == Some(&item.action));
     if holds_the_same {
         for (shown_item, item) in shown.iter().zip(items) {
-            show_what_it_reads(shown_item, item);
+            show_label_key_and_check_mark(shown_item, item);
         }
         return;
     }
@@ -124,7 +124,7 @@ unsafe fn new_item(
     let action: Retained<AnyObject> = NSString::from_str(&item.action).into();
     // SAFETY: the represented object is an immutable string, which the item retains.
     unsafe { made.setRepresentedObject(Some(&action)) };
-    show_what_it_reads(&made, item);
+    show_label_key_and_check_mark(&made, item);
     made
 }
 
@@ -148,7 +148,7 @@ fn change_in_place(menu_bar: &NSMenu, menus: &[MenuBarMenu]) -> bool {
 fn change_entries_in_place(shown: &NSMenu, menu: &MenuBarMenu) {
     for (shown_item, entry) in items_of(shown).iter().zip(&menu.entries) {
         match entry {
-            MenuBarEntry::Item(item) => show_what_it_reads(shown_item, item),
+            MenuBarEntry::Item(item) => show_label_key_and_check_mark(shown_item, item),
             MenuBarEntry::Submenu(menu) => {
                 if let Some(submenu) = shown_item.submenu() {
                     change_entries_in_place(&submenu, menu);
@@ -187,7 +187,7 @@ fn items_of(menu: &NSMenu) -> Vec<Retained<NSMenuItem>> {
         .collect()
 }
 
-fn show_what_it_reads(shown: &NSMenuItem, item: &MenuBarItem) {
+fn show_label_key_and_check_mark(shown: &NSMenuItem, item: &MenuBarItem) {
     shown.setTitle(&NSString::from_str(&item.label));
     let character = item.key.map(key_equivalent_of);
     shown.setKeyEquivalent(&NSString::from_str(&character.unwrap_or_default()));

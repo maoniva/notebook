@@ -230,7 +230,8 @@ impl SettingsPlatform { pub fn is_named(&self, stored_platform: &str) -> bool; }
 /// Every value a library file holds, as read at launch.
 impl Settings {
     pub fn from_stored(stored: StoredSettings, device: SettingsDeviceFacts) -> Self;
-    /// Every setting in effect in a notebook: the notebook's, else the library's, else the default, read into range.
+    /// Every setting of the Appearance panel in effect in a notebook: the notebook's, else the library's, else the
+    /// default, read into range.
     pub fn in_effect(&self, notebook: NotebookId) -> SettingsInEffect;
     /// The two switches of spelling in effect on this device.
     pub fn spelling_in_effect(&self) -> SpellingInEffect;
@@ -266,8 +267,8 @@ it stored rows and changes and read values and writes as literals, and it is the
   library to name a setting.
 - **`SpellingInEffect`** holds the two switches of spelling apart from `SettingsInEffect`, since the settings pane
   compares the library's `SettingsInEffect` with the defaults to say whether there is anything to reset.
-- **`SettingsInEffect`** is a struct of typed fields, one for each setting of the Appearance panel, which `notebook-app` turns into what
-  `notebook-drawing`, `notebook-view` and the kit are made with. `notebook-drawing`, `notebook-view` and
+- **`SettingsInEffect`** is a struct of typed fields, one for each setting of the Appearance panel, which
+  `notebook-app` turns into what `notebook-drawing`, `notebook-view` and the kit are made with. `notebook-drawing`, `notebook-view` and
   `interface-kit` do not depend on `notebook-settings`.
 
 ## Looking a value up
