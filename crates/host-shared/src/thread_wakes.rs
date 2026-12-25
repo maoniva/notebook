@@ -40,6 +40,12 @@ impl ThreadWakes {
 
     fn wake(&self) {
         self.woken.store(true, Ordering::SeqCst);
+        self.signal_host();
+    }
+
+    /// Calls the signal, if there is one, without marking the app woken: for something the host itself is to take up
+    /// on its main thread. Safe from any thread.
+    pub fn signal_host(&self) {
         if let Some(signal) = self
             .signal
             .lock()

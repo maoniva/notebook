@@ -179,8 +179,8 @@ impl<A: App> ScrollerHost<A> {
                 kind: HostEventKind::WokenByThread,
             });
             self.take_app_requests();
-            self.pass_late_answers(now);
         }
+        self.pass_late_answers(now);
     }
 
     /// The app, to read.

@@ -248,10 +248,10 @@ impl<A: App> ScrollerHost<A> {
                 && let Some(spell_checker) = self.platform.spell_checker.as_deref_mut()
             {
                 let late_answers = self.platform.late_answers.clone();
-                let waker = self.thread_wakes.waker();
+                let wakes = Arc::clone(&self.thread_wakes);
                 let found = move |words| {
                     late_answers.keep(id, ServiceResult::MisspelledWordsFound(words));
-                    waker.wake();
+                    wakes.signal_host();
                 };
                 spell_checker.find_misspelled_words(text.clone(), Box::new(found));
                 continue;

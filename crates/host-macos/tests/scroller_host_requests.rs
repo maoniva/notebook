@@ -422,7 +422,7 @@ impl PlatformSpellChecker for CheckerOnAThread {
 }
 
 #[test]
-fn a_checker_s_answer_from_another_thread_reaches_the_app_once_the_wake_is_passed_on() {
+fn a_checker_s_answer_from_another_thread_reaches_the_app_once_and_as_no_wake_of_its_own() {
     let mut host = asking(|kind| match kind {
         HostEventKind::Started(_) => vec![HostRequest::Service {
             id: RequestId(4),
@@ -440,7 +440,12 @@ fn a_checker_s_answer_from_another_thread_reaches_the_app_once_the_wake_is_passe
             .events
             .iter()
             .map(|event| event.kind.clone())
-            .filter(|kind| matches!(kind, HostEventKind::ServiceReply { .. }))
+            .filter(|kind| {
+                matches!(
+                    kind,
+                    HostEventKind::ServiceReply { .. } | HostEventKind::WokenByThread
+                )
+            })
             .collect()
     };
 
