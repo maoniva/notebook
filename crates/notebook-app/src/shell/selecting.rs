@@ -22,6 +22,7 @@ impl NotebookShell {
             time,
             double_click_interval: state.preferences.double_click_interval,
         };
+        let on_a_note_date = self.a_note_date_lies_at(point);
         let selection = self.selection();
         let mut selecting = std::mem::take(&mut self.pointer_selecting);
         let action = self
@@ -37,10 +38,8 @@ impl NotebookShell {
         };
         self.end_composition_for_own_change();
         self.apply_action(action, time);
-        if self.selection().is_some_and(|selection| {
-            selection.head.is_note_date_start() || selection.holds_a_note_date_alone()
-        }) {
-            self.focus_the_notebook_view_selected_in();
+        if on_a_note_date {
+            self.focus_the_notebook_view_by_pointer();
         }
         EventOutcome::Handled
     }
@@ -115,7 +114,7 @@ impl NotebookShell {
         };
         self.end_composition_for_own_change();
         self.apply_action(action, time);
-        self.focus_the_notebook_view_selected_in();
+        self.focus_the_notebook_view_by_pointer();
         true
     }
 

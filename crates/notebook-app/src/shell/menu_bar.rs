@@ -5,7 +5,7 @@ use host_contract::{
 use notebook_editor::{ACTIONS, ActionRow, ChordKey, NamedAction, PasteStyle, Sidebar};
 
 use super::NotebookShell;
-use super::clipboard::formats_pasted;
+use super::clipboard::formats_that_allow_paste;
 
 const MAKE_MENU_BAR: &str = "make_menu_bar";
 
@@ -34,6 +34,7 @@ enum MenuBarEditMenuActsOn {
         has_caret_or_selection: bool,
         has_characters_selected: bool,
         has_something_to_copy: bool,
+        takes_a_paste: bool,
         steps: StepsTheMenuBarOffers,
     },
     TextField {
@@ -201,6 +202,7 @@ impl NotebookShell {
             has_caret_or_selection: selection.is_some(),
             has_characters_selected: self.selection_holds_characters(),
             has_something_to_copy: selection.is_some_and(|selection| !selection.is_caret()),
+            takes_a_paste: selection.is_some_and(|selection| !selection.holds_a_note_date_alone()),
             steps,
         }
     }
@@ -272,15 +274,18 @@ impl MenuBarEditMenuActsOn {
                 has_caret_or_selection,
                 has_characters_selected,
                 has_something_to_copy,
+                takes_a_paste,
                 steps,
             } => match action {
                 NamedAction::Cut => always_if(has_characters_selected),
                 NamedAction::Copy | NamedAction::CopyAsMarkdown => always_if(has_something_to_copy),
-                NamedAction::Paste if has_caret_or_selection => {
-                    MenuBarItemEnabled::WhileClipboardHolds(formats_pasted(PasteStyle::Copied))
-                }
-                NamedAction::PasteAndMatchStyle if has_caret_or_selection => {
-                    MenuBarItemEnabled::WhileClipboardHolds(formats_pasted(PasteStyle::AtTheCaret))
+                NamedAction::Paste if takes_a_paste => MenuBarItemEnabled::WhileClipboardHolds(
+                    formats_that_allow_paste(PasteStyle::Copied),
+                ),
+                NamedAction::PasteAndMatchStyle if takes_a_paste => {
+                    MenuBarItemEnabled::WhileClipboardHolds(formats_that_allow_paste(
+                        PasteStyle::AtTheCaret,
+                    ))
                 }
                 NamedAction::StartSearch => MenuBarItemEnabled::Always,
                 NamedAction::SelectAll => always_if(has_caret_or_selection),
@@ -291,9 +296,9 @@ impl MenuBarEditMenuActsOn {
                 in_dialog_or_pane,
             } => match action {
                 NamedAction::Cut | NamedAction::Copy => always_if(has_characters_selected),
-                NamedAction::Paste => {
-                    MenuBarItemEnabled::WhileClipboardHolds(formats_pasted(PasteStyle::AtTheCaret))
-                }
+                NamedAction::Paste => MenuBarItemEnabled::WhileClipboardHolds(
+                    formats_that_allow_paste(PasteStyle::AtTheCaret),
+                ),
                 NamedAction::SelectAll => MenuBarItemEnabled::Always,
                 NamedAction::StartSearch => always_if(!in_dialog_or_pane),
                 _ => MenuBarItemEnabled::Never,

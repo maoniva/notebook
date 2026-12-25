@@ -31,7 +31,7 @@ impl NotebookShell {
 
     pub(super) fn read_clipboard(&mut self, style: PasteStyle) {
         let id = self.ask_for_service(ServiceRequest::ReadClipboard {
-            formats: formats_read(style),
+            formats: formats_to_read(style),
         });
         self.clipboard.paste = Some((id, style));
     }
@@ -78,19 +78,22 @@ impl NotebookShell {
 }
 
 /// The formats of which a clipboard holds one when a paste in `style` can use it, most wanted first.
-pub fn formats_pasted(style: PasteStyle) -> Vec<String> {
+pub fn formats_that_allow_paste(style: PasteStyle) -> Vec<String> {
     match style {
         PasteStyle::Copied => vec![FRAGMENT_FORMAT.to_owned(), PLAIN_TEXT_FORMAT.to_owned()],
         PasteStyle::AtTheCaret => vec![PLAIN_TEXT_FORMAT.to_owned()],
     }
 }
 
-fn formats_read(style: PasteStyle) -> Vec<String> {
-    let own_text = match style {
+fn formats_to_read(style: PasteStyle) -> Vec<String> {
+    let own_text_format = match style {
         PasteStyle::Copied => None,
         PasteStyle::AtTheCaret => Some(TEXT_WITHOUT_NOTE_DATES_FORMAT.to_owned()),
     };
-    own_text.into_iter().chain(formats_pasted(style)).collect()
+    own_text_format
+        .into_iter()
+        .chain(formats_that_allow_paste(style))
+        .collect()
 }
 
 fn pasted_in(content: &ClipboardContent, style: PasteStyle) -> Option<Pasted> {

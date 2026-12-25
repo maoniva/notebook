@@ -17,7 +17,7 @@ mod control_presses;
 mod more_menu;
 
 use super::NotebookShell;
-use super::clipboard::formats_pasted;
+use super::clipboard::formats_that_allow_paste;
 use crate::caret_placing::NotesShift;
 use coming_and_going::ComingAndGoing;
 
@@ -86,7 +86,7 @@ impl NotebookShell {
         self.requests.push(HostRequest::Service {
             id,
             service: ServiceRequest::CheckClipboard {
-                formats: formats_pasted(PasteStyle::Copied),
+                formats: formats_that_allow_paste(PasteStyle::Copied),
             },
         });
     }

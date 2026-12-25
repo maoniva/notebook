@@ -151,6 +151,7 @@ impl NotebookShell {
         let shown = still_held.or_else(|| notes.first()).map(|note| note.id);
         self.read_where_no_block_is_loaded(shown);
         self.bring_view_up_to_date();
+        self.let_go_of_note_dates_pressed_above_moved_blocks();
         self.move_note_date_ends_to_their_notes_first_blocks(notes_of_note_date_ends, time);
         self.keep_selection_within_its_blocks(time);
         self.requests.push(HostRequest::Frame);

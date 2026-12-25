@@ -254,6 +254,14 @@ impl<'a> LoadedRun<'a> {
             .iter()
             .filter(move |note_block| note_block.note == note)
     }
+
+    /// The first loaded block of the note.
+    #[must_use]
+    pub fn first_block_of(self, note: NoteId) -> Option<BlockId> {
+        self.blocks_of(note)
+            .next()
+            .map(|note_block| note_block.block.id())
+    }
 }
 
 /// The change an edit produces: blocks to put, blocks to remove and the selection afterwards.

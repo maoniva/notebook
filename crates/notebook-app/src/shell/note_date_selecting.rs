@@ -3,7 +3,7 @@ use host_contract::{
 };
 use interface_kit::FocusCause;
 use notebook_editor::Action;
-use notebook_model::{NoteId, Selection, SelectionEnd};
+use notebook_model::{BlockId, NoteId, Selection, SelectionEnd};
 
 use super::{NOTEBOOK_VIEW, NotebookShell};
 
@@ -70,9 +70,29 @@ impl NotebookShell {
         true
     }
 
-    pub(super) fn focus_the_notebook_view_selected_in(&mut self) {
+    pub(super) fn focus_the_notebook_view_by_pointer(&mut self) {
         if !self.model.notebook_view_focused() {
             self.ask_for_focus(NOTEBOOK_VIEW, FocusCause::Pointer);
+        }
+    }
+
+    pub(super) fn let_go_of_note_dates_pressed_above_moved_blocks(&mut self) {
+        let run = self.library.loaded_run();
+        let moved = |first_block: BlockId| {
+            let note = run.note_of(first_block);
+            note.and_then(|note| run.first_block_of(note)) != Some(first_block)
+        };
+        let drag_ends = self
+            .pointer_selecting
+            .note_date_pressed()
+            .is_some_and(moved);
+        let hold_ends = self.note_date_hold.note_date_held().is_some_and(moved);
+        if drag_ends {
+            self.cancel_selecting();
+        }
+        if hold_ends {
+            self.note_date_hold.let_go();
+            self.wakes.note_date_hold = None;
         }
     }
 
@@ -101,12 +121,8 @@ impl NotebookShell {
             return;
         };
         let run = self.library.loaded_run();
-        let first_block_of = |note: Option<NoteId>| {
-            let first = run.blocks_of(note?).next()?;
-            Some(first.block.id())
-        };
-        let anchor_at = first_block_of(notes.anchor);
-        let head_at = first_block_of(notes.head);
+        let anchor_at = notes.anchor.and_then(|note| run.first_block_of(note));
+        let head_at = notes.head.and_then(|note| run.first_block_of(note));
         let alone_above = anchor_at
             .or(head_at)
             .filter(|_| selection.holds_a_note_date_alone());

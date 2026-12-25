@@ -1,4 +1,4 @@
-# With a note date selected alone the menu bar offers Copy and not Cut, which takes text.
+# With a note date selected alone the menu bar offers Copy, and neither Cut nor Paste, which change text.
 note written 2026-12-01
   body "Milk"
   body "Bread"
@@ -12,7 +12,8 @@ click at 300 244
 wait 100 ms
 click at 300 244
 refresh
+clipboard holds plain text "y"
 expect menu bar items enabled "Copy"
-expect menu bar items disabled "Cut"
+expect menu bar items disabled "Cut", "Paste", "Paste and Match Style"
 wait 1000 ms
 refresh

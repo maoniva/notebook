@@ -15,10 +15,7 @@ impl InterfaceModel {
         applying: &Applying<'_, impl LoadedNotebook>,
     ) {
         let run = applying.run();
-        let first_block_beside = |block: BlockId| {
-            let first = run.blocks_of(run.note_of(block)?).next()?;
-            Some(first.block.id())
-        };
+        let first_block_beside = |block: BlockId| run.first_block_of(run.note_of(block)?);
         let end_after = |before: SelectionEnd, text: TextPosition| {
             let begins_its_note = first_block_beside(text.block)
                 .is_some_and(|first_block| text.is_at(TextPosition::start_of(first_block)));

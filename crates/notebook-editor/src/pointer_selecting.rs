@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use geometry::{Point, pixels_from_whole_u32};
 use host_contract::{HostTime, ModifierKey, Modifiers, PointerButton};
-use notebook_model::{Selection, SelectionEnd};
+use notebook_model::{BlockId, Selection, SelectionEnd};
 use notebook_view::NotebookView;
 
 use crate::{
@@ -211,6 +211,15 @@ impl PointerSelecting {
         match self.pressed.take() {
             Some(pressed) if pressed.clicked_note_date_at.is_none() => Some(Action::ReleasePress),
             _ => None,
+        }
+    }
+
+    /// The first block under the note date the press down began on, or `None` when none is down that did.
+    #[must_use]
+    pub fn note_date_pressed(&self) -> Option<BlockId> {
+        match self.pressed.as_ref()?.first_unit.start {
+            SelectionEnd::NoteDateStart(first_block) => Some(first_block),
+            SelectionEnd::Text(_) => None,
         }
     }
 

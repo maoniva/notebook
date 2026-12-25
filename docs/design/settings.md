@@ -705,7 +705,8 @@ position of its own note. In `notebook-model` they are `SelectionEnd::Text(TextP
 `SelectionEnd::NoteDateStart(BlockId)`, which names the date by its note's first block, so that an end reads as a text
 position without asking the notebook which block that is. A caret is still one text position. The shell notes
 the notes of such ends before a remote change, and moves each to its note's first block after it by an action,
-`MoveNoteDateEnds`; a date selected alone stays alone.
+`MoveNoteDateEnds`; a date selected alone stays alone. A drag or a hold that began on that date
+ends then.
 
 - **A note date is selected** when the selection holds the start of its note's date and the place just after it, the
   first text position of its note. So a selection that runs from one note into the next, by a drag, by the keys or by
@@ -725,7 +726,8 @@ the notes of such ends before a remote change, and moves each to its note's firs
   first copied block; in Markdown it is a paragraph of its own. The app's own clipboard format does not carry it, so a
   paste into Notebook leaves it out: a copy of the date alone carries a fragment with no text, whose paste changes
   nothing. Paste and Match Style reads text, so a copy that holds a date also carries its plain text without the dates,
-  as `com.maoniva.notebook.text-without-note-dates`, which that paste wants first.
+  as `com.maoniva.notebook.text-without-note-dates`, which that paste wants first. Copy as Markdown writes plain text alone, dates and all, so a paste of
+  it into Notebook puts them in as text, as it does Markdown's marks.
 - **When the date stops showing**, by a setting or a remote change, a selection end at the start of a date is read
   as its note's first text position by the shell's one reader of the selection, `selection()`. Nothing changes the
   selection then: the model changes only when an action is applied (ADR 0014), and the next action, whatever it is,

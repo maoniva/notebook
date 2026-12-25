@@ -1,9 +1,9 @@
 use host_contract::{ClipboardContent, ClipboardRepresentation};
 use notebook_editing::{
-    CopiedNoteDate, FRAGMENT_FORMAT, TEXT_WITHOUT_NOTE_DATES_FORMAT, fragment_bytes,
+    CopiedNoteDate, FRAGMENT_FORMAT, Refusal, TEXT_WITHOUT_NOTE_DATES_FORMAT, fragment_bytes,
     lift_fragment_with_plain_text, lift_markdown,
 };
-use notebook_model::{BlockId, NoteBlock, Selection};
+use notebook_model::{BlockId, Fragment, NoteBlock, Selection};
 
 use super::applying::Applying;
 use super::{Ask, InterfaceModel, LoadedNotebook};
@@ -23,25 +23,21 @@ impl InterfaceModel {
             [alone] if selection.holds_a_note_date_alone() => Ok((
                 CopiedNoteDate::fragment_of_a_note_date_alone(),
                 alone.words.clone(),
+                Some(String::new()),
             )),
-            _ => lift_fragment_with_plain_text(
-                applying.run(),
-                selection.text(),
-                &note_dates,
-                applying.list_numbering_before_run(),
-            ),
+            _ => lift_with_text_without_note_dates(selection, &note_dates, applying),
         };
-        let Ok((fragment, plain_text)) = lifted else {
+        let Ok((fragment, plain_text, text_without_note_dates)) = lifted else {
             return false;
         };
         let mut representations = vec![ClipboardRepresentation {
             format: FRAGMENT_FORMAT.to_owned(),
             bytes: fragment_bytes(&fragment),
         }];
-        if !note_dates.is_empty() {
+        if let Some(text) = text_without_note_dates {
             representations.push(ClipboardRepresentation {
                 format: TEXT_WITHOUT_NOTE_DATES_FORMAT.to_owned(),
-                bytes: text_without_note_dates(selection, applying).into_bytes(),
+                bytes: text.into_bytes(),
             });
         }
         representations.push(ClipboardRepresentation::plain_text(&plain_text));
@@ -86,17 +82,26 @@ impl InterfaceModel {
     }
 }
 
-fn text_without_note_dates(
+fn lift_with_text_without_note_dates(
     selection: Selection,
+    note_dates: &[CopiedNoteDate],
     applying: &Applying<'_, impl LoadedNotebook>,
-) -> String {
-    lift_fragment_with_plain_text(
-        applying.run(),
-        selection.text(),
-        &[],
-        applying.list_numbering_before_run(),
-    )
-    .map_or_else(|_| String::new(), |(_, plain_text)| plain_text)
+) -> Result<(Fragment, String, Option<String>), Refusal> {
+    let lift = |note_dates: &[CopiedNoteDate]| {
+        lift_fragment_with_plain_text(
+            applying.run(),
+            selection.text(),
+            note_dates,
+            applying.list_numbering_before_run(),
+        )
+    };
+    let (fragment, plain_text) = lift(note_dates)?;
+    let text_without_note_dates = if note_dates.is_empty() {
+        None
+    } else {
+        Some(lift(&[])?.1)
+    };
+    Ok((fragment, plain_text, text_without_note_dates))
 }
 
 fn note_dates_copied(

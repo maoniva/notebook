@@ -1,4 +1,5 @@
-# A format and a kind leave a selection that begins at a note date as it was, so Copy still holds the date.
+# A format, a kind and a click on a checkbox leave the note date a selection begins at selected, so
+# Copy still holds the date.
 note written 2026-12-01
   body "Milk"
   body "Bread"
@@ -19,5 +20,12 @@ clipboard answers
 expect clipboard plain text "December 1, 2026\nMilk\nBread"
 refresh
 expect selection drawn 228 212 146.79102 by 26, 228 282 60.338867 by 34, 228 340 75.68945 by 34
+press keys for "checkbox"
+refresh
+click at 240 295
+expect note 1 blocks checkbox checked "Milk" bold 0 to 4, checkbox unchecked "Bread" bold 0 to 5
+press keys for copy
+clipboard answers
+expect clipboard plain text "December 1, 2026\n[x] Milk\n[ ] Bread"
 wait 1000 ms
 refresh
