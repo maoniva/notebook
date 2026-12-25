@@ -9,7 +9,7 @@ use interface_kit::{
 };
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch};
 
-use crate::support::mouse;
+use crate::support::{drawn_layers, fill_box, mouse};
 use crate::view_tree::logged_app::{self, Logged, described_button, place_of, press_key, tab};
 use crate::view_tree::{at, frame_at, never_kept, rect, sized, state};
 
@@ -130,44 +130,11 @@ fn presses() -> View<Action> {
     .style(placed_at(0.0, 0.0, sized(40.0, 10.0)))
 }
 
-fn fill_box(context: &DrawContext, display_list: &mut DisplayList) {
-    display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
-        colour: Colour::opaque(10, 20, 30),
-    });
-}
-
-fn gather_layers(items: &DisplayList, layers: &mut Vec<(Vector, Layer)>) {
-    for item in items.items() {
-        match item {
-            DisplayItem::Group(Group {
-                offset,
-                layer,
-                items,
-                ..
-            }) => {
-                if let Some(layer) = layer {
-                    layers.push((*offset, *layer));
-                }
-                gather_layers(items, layers);
-            }
-            DisplayItem::Clip { items, .. } => gather_layers(items, layers),
-            _ => {}
-        }
-    }
-}
-
 fn content_numbers(frame: &Frame) -> Vec<u64> {
     drawn_layers(frame)
         .into_iter()
         .map(|(_, layer)| layer.content_number)
         .collect()
-}
-
-fn drawn_layers(frame: &Frame) -> Vec<(Vector, Layer)> {
-    let mut layers = Vec::new();
-    gather_layers(&frame.display_list, &mut layers);
-    layers
 }
 
 fn keys(frame: &Frame) -> Vec<u64> {

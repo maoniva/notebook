@@ -1,14 +1,14 @@
-use drawing::{Colour, DisplayItem, DisplayList, Layer};
-use geometry::{Point, Rect, Size};
+use drawing::{DisplayList, Layer};
+use geometry::{Point, Size};
 use host_contract::{App, HostEvent, HostEventKind, PointerPhase, ScrollerName};
 use interface_kit::{
     CoastTimes, ControlSizes, DrawContext, Goal, GroupNumbers, KitApp, KitParts, LayerKind,
-    ListLook, ListRows, Motion, Placing, Style, View, animated, animation, column, list,
+    ListLook, ListRows, Motion, Placing, Property, Style, View, animated, animation, column, list,
     shown_when, views_by_key,
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
-use crate::support::{NoProps, mouse};
+use crate::support::{NoProps, drawn_layers, fill_box, mouse};
 use crate::view_tree::{at, frame_at, never_kept, rect, sized, state};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -104,31 +104,10 @@ fn press(app: &mut KitApp<Model, Values, Press>, millis: u64) {
     ));
 }
 
-fn layers_below_the_root(items: &DisplayList, layers: &mut Vec<Layer>) {
-    for item in items.items() {
-        match item {
-            DisplayItem::Group(group) => {
-                layers.extend(group.layer);
-                layers_below_the_root(&group.items, layers);
-            }
-            DisplayItem::Clip { items, .. } => layers_below_the_root(items, layers),
-            _ => {}
-        }
-    }
-}
-
 fn the_declared_layer(app: &mut KitApp<Model, Values, Press>, millis: u64) -> Option<Layer> {
-    let mut layers = Vec::new();
-    layers_below_the_root(&app.draw_frame(frame_at(millis)).display_list, &mut layers);
+    let layers = drawn_layers(&app.draw_frame(frame_at(millis)));
     assert!(layers.len() <= 2, "{layers:?}");
-    layers.get(1).copied()
-}
-
-fn fill_box(context: &DrawContext, display_list: &mut DisplayList) {
-    display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
-        colour: Colour::opaque(10, 20, 30),
-    });
+    layers.get(1).map(|(_, layer)| *layer)
 }
 
 fn draw_item(item: &Item, context: &DrawContext, display_list: &mut DisplayList) {
@@ -195,6 +174,10 @@ fn list_whose_second_row_is_replaced(values: &Values) -> View<Press> {
         };
         vec![drawn_item(1), second, drawn_item(3)]
     });
+    list_of(rows)
+}
+
+fn list_of(rows: impl Property<Vec<Item>>) -> View<Press> {
     list(
         "rows",
         rows,
@@ -235,6 +218,21 @@ fn a_view_that_leaves_a_layer_declared_by_the_view_that_showed_it_raises_the_con
 fn a_list_s_row_that_leaves_for_one_that_draws_nothing_raises_the_content_number() {
     let [before, after] = content_numbers_around_a_press(list_whose_second_row_is_replaced);
     assert!(after > before, "{before} then {after}");
+}
+
+fn list_whose_last_row_leaves(values: &Values) -> View<Press> {
+    list_of(values.items)
+}
+
+#[test]
+fn a_list_s_row_that_leaves_with_none_in_its_place_takes_its_place_out_of_what_the_layer_covers() {
+    let mut app = started(list_whose_last_row_leaves, Size::new(100.0, 400.0));
+    let before = the_declared_layer(&mut app, 0).expect("a layer is declared");
+    press(&mut app, 10);
+    let after = the_declared_layer(&mut app, 20).expect("a layer is declared");
+
+    assert_eq!(before.covered, rect(8.0, 0.0, 84.0, 168.0));
+    assert_eq!(after.covered, rect(8.0, 0.0, 84.0, 110.0));
 }
 
 fn tall_card_in_an_animation(values: &Values) -> View<Press> {

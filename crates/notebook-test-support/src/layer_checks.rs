@@ -2,11 +2,13 @@ mod straight_through;
 
 use drawing::{DisplayItem, DisplayList, Group, Layer};
 use drawing_skia::{Image, LayerGroupDrawing, ProcessorRenderer};
-use geometry::{Point, Rect, Scale, Scaling, Size, Turn, Vector, pixels_from_whole_u32};
+use geometry::{Point, Rect, Scale, Scaling, Size, Turn, Vector, pixels_from_whole_count};
 use host_contract::Frame;
 use reactive_values::{CheckSwitch, check_switch};
 use stored_images::{DrawnOn, compare_pixels, places_of_pixels_differing};
 use straight_through::StraightThrough;
+
+const COUNTED_PIXEL_RULE: DrawnOn = DrawnOn::GraphicsCard;
 
 const PIXELS_DIFFERING_WITH_A_SCALED_LAYER_GROUP: usize = 2_705;
 
@@ -136,9 +138,9 @@ impl LayerChecks {
             let drawings = (self.straight_through).start(lists.to_vec(), covered.size, frame.scale);
             if drawings.images().windows(2).any(|pair| pair[0] != pair[1]) {
                 return Err(format!(
-                    "the layer `{}` draws other pixels in frame {} than in the frame before, inside what it covers in \
+                    "{} draws other pixels in frame {} than in the frame before, inside what it covers in \
                      both, and its content number did not change",
-                    frame.name_of(now.layer.key, now.stretch),
+                    frame.layer_named(now.layer.key, now.stretch),
                     frame.number,
                 ));
             }
@@ -161,7 +163,7 @@ impl LayerChecks {
                 compare_pixels(
                     straight_through.premultiplied_rgba(),
                     from_kept_images.premultiplied_rgba(),
-                    DrawnOn::GraphicsCard,
+                    COUNTED_PIXEL_RULE,
                 )
                 .differing
             })
@@ -169,7 +171,7 @@ impl LayerChecks {
         let allowed = if frame.stretches.iter().any(holds_scaled_layer_group) {
             PIXELS_DIFFERING_WITH_A_SCALED_LAYER_GROUP
         } else {
-            DrawnOn::GraphicsCard.pixels_differing()
+            COUNTED_PIXEL_RULE.pixels_differing()
         };
         if differing <= allowed {
             return Ok(());
@@ -199,14 +201,15 @@ impl FrameToCheck<'_> {
         layers
     }
 
-    fn name_of(&self, key: u64, stretch: usize) -> String {
-        (self.name_of_layer)(key).unwrap_or_else(|| {
-            if self.is_later_part_of_the_root(key, stretch) {
-                format!("root, stretch {}", stretch + 1)
-            } else {
-                format!("of no view, with the key {key}")
-            }
-        })
+    fn layer_named(&self, key: u64, stretch: usize) -> String {
+        let name = (self.name_of_layer)(key).or_else(|| {
+            (self.is_later_part_of_the_root(key, stretch))
+                .then(|| format!("root, stretch {}", stretch + 1))
+        });
+        name.map_or_else(
+            || format!("the layer of no view, with the key {key},"),
+            |name| format!("the layer `{name}`"),
+        )
     }
 
     fn is_later_part_of_the_root(&self, key: u64, stretch: usize) -> bool {
@@ -250,7 +253,7 @@ impl FrameToCheck<'_> {
             .filter(|layer| layer.pixels > 0)
             .map_or_else(
                 || "no layer".to_owned(),
-                |layer| format!("the layer `{}`", self.name_of(layer.key, layer.stretch)),
+                |layer| self.layer_named(layer.key, layer.stretch),
             )
     }
 }
@@ -271,13 +274,11 @@ fn points_differing(
     places_of_pixels_differing(
         straight_through.premultiplied_rgba(),
         from_kept_images.premultiplied_rgba(),
-        DrawnOn::GraphicsCard,
+        COUNTED_PIXEL_RULE,
     )
     .into_iter()
     .map(move |pixel| {
-        let middle = |whole: usize| {
-            (pixels_from_whole_u32(u32::try_from(whole).unwrap_or(u32::MAX)) + 0.5) / scale.0
-        };
+        let middle = |whole: usize| (pixels_from_whole_count(whole) + 0.5) / scale.0;
         Point::new(middle(pixel % width), middle(pixel / width))
     })
 }

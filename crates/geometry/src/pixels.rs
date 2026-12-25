@@ -21,6 +21,13 @@ pub fn pixels_from_whole_u32(whole: u32) -> f32 {
     pixels_from_whole(i32::try_from(whole).unwrap_or(i32::MAX))
 }
 
+/// The length of `whole` pixels counted in memory, such as an image's columns, which is exact up to
+/// [`LARGEST_EXACT_WHOLE_PIXELS`].
+#[must_use]
+pub fn pixels_from_whole_count(whole: usize) -> f32 {
+    pixels_from_whole(i32::try_from(whole).unwrap_or(i32::MAX))
+}
+
 /// The length of `whole` pixels, which may lie far either side of zero.
 ///
 /// It suits a distance on screen worked out from distances in a notebook view. It is exact within

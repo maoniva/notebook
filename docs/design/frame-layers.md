@@ -112,7 +112,8 @@ uses some of it up here. On the scripts it is enough for every frame but those o
   among the stretches of a frame. The first stretch keeps the group's own key.
 - **Where a split falls is part of the content number.** The kit does not raise the root's content number when a slot
   comes, goes or moves to between other items, since the root's own content is the same; but each stretch's part is not.
-  Only an overlay that holds a slot changes the root's number, since it is drawn in the root's layer.
+  A view or an overlay that holds a slot is the exception: it gets no layer of its own, so what it draws counts in the
+  layer around it, which may be the root's.
   So the split works each part's content number out from the group's and from where among the items the slots before and
   after the stretch lie, counting the items that draw something. A slot that only moves on the screen changes neither,
   and a slot with nothing before it or nothing after it cuts nothing off, so it draws nothing again. An item that comes
@@ -160,7 +161,7 @@ For #315.
   into its parent's layer.
 
 The script runner's layer checks set the renderer's switch today. Both are for the test host, the measuring build and the
-Linux measuring program to set; the kit's switch is not built yet.
+Linux measuring program to set. The kit's switch is a row in `docs/not-yet.md`.
 
 ## What the table reports
 

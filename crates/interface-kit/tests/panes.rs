@@ -1,8 +1,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use drawing::{Colour, DisplayItem, DisplayList, Group, Layer};
-use geometry::{Point, Rect, Size, Vector};
+use drawing::{Colour, DisplayItem, DisplayList};
+use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, HostEvent, HostEventKind, HostTime, PointerEvent, PointerKind,
     PointerPhase,
@@ -13,7 +13,7 @@ use interface_kit::{
 };
 use reactive_values::{CheckSwitch, Derived, Reactive, derived, set_check_switch};
 
-use crate::support::pointer;
+use crate::support::{drawn_layers, pointer};
 use crate::view_tree::{at, frame_at, never_kept, state};
 
 mod fingers;
@@ -559,27 +559,8 @@ fn with_less_motion_a_pane_shows_at_once() {
     assert_eq!(run.middle_at(0), 400.0);
 }
 
-fn gather_layers(items: &DisplayList, layers: &mut Vec<(Vector, Layer)>) {
-    for item in items.items() {
-        if let DisplayItem::Group(Group {
-            offset,
-            layer,
-            items,
-            ..
-        }) = item
-        {
-            if let Some(layer) = layer {
-                layers.push((*offset, *layer));
-            }
-            gather_layers(items, layers);
-        }
-    }
-}
-
 fn pane_layers(frame: &Frame) -> Vec<(f32, u64, u64)> {
-    let mut layers = Vec::new();
-    gather_layers(&frame.display_list, &mut layers);
-    layers
+    drawn_layers(frame)
         .into_iter()
         .skip(1)
         .map(|(offset, layer)| (offset.x, layer.key, layer.content_number))

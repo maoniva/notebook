@@ -11,7 +11,8 @@
 //! `docs/design/scripts.md` gives. [`run_script_file`] runs one, and its failure names the file, the line and what
 //! differed. The crate's test program runs every script in its `scripts` folder. [`run_script_file_on`] runs one on
 //! another [`ScriptHost`], such as a real host's window that the `notebook-script-driver` program drives. On the test
-//! host the runner draws each frame twice, straight through and from kept layers, and fails when the two differ.
+//! host the runner draws each frame twice, straight through and from kept layers, and fails when the two differ, but in
+//! a script that counts instructions and in the generated runs (`docs/design/scripts.md`, "The layer checks").
 //! [`sync_harness`] runs several devices' sync engines, as a script's `devices` line does.
 //!
 //! The `read-sync-library` program, through [`report_sync_library`], prints whether a library file joined a library

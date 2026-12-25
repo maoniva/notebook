@@ -4,6 +4,7 @@ use host_test::{TestHost, linux_desktop_state};
 use host_test_apps::{LayersApp, RowsChange};
 use notebook_test_support::LayerChecks;
 
+use crate::other_hosts::LayerCheckSwitch;
 use crate::records_against_frame::{frame_changed, run_giving_changed_frames};
 
 fn three_frames_checked(change: RowsChange) -> Result<(), String> {
@@ -71,7 +72,7 @@ force frame
     };
 
     assert_eq!(
-        run_giving_changed_frames("red-glyphs", text, glyphs_red_in_the_second_frame, true),
+        run_giving_changed_frames("red-glyphs", text, glyphs_red_in_the_second_frame, LayerCheckSwitch::On),
         Err(
             "6: the layer `notebook view` draws other pixels in frame 2 than in the frame before, inside what it \
              covers in both, and its content number did not change"
@@ -92,7 +93,7 @@ fn a_layer_that_no_view_declares_is_named_by_its_key() {
     assert_eq!(
         checks.check(host.force_frame(), &|_| None),
         Err(
-            "the layer `of no view, with the key 7` draws other pixels in frame 2 than in the frame before, inside \
+            "the layer of no view, with the key 7, draws other pixels in frame 2 than in the frame before, inside \
              what it covers in both, and its content number did not change"
                 .to_owned()
         )

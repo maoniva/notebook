@@ -7,7 +7,7 @@ use host_contract::Frame;
 use host_test::TestHost;
 use notebook_test_support::{PassedOver, ScriptHost, run_script, run_script_on};
 
-use crate::other_hosts::{ChangedFrames, FrameChange, WatchedHost};
+use crate::other_hosts::{ChangedFrames, FrameChange, LayerCheckSwitch, WatchedHost};
 use crate::support::remove_kept_library;
 
 const SCENE: &str = "library small
@@ -109,6 +109,7 @@ fn failure_on_planted_frame(step: &str, display_list: DisplayList) -> Result<(),
                 planted_frame: planted.clone(),
                 frame_change: None,
                 changed_frames: ChangedFrames::default(),
+                layer_checks: LayerCheckSwitch::Off,
             });
             Ok(Some(host))
         },
@@ -237,6 +238,7 @@ fn run_with_frames_changed(
             planted_frame: None,
             frame_change: Some(change),
             changed_frames: ChangedFrames::default(),
+            layer_checks: LayerCheckSwitch::Off,
         });
         Ok(Some(host))
     })

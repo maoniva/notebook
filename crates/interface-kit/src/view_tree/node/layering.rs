@@ -108,7 +108,7 @@ impl NodeLayering {
 
     /// Keeps the view's laid-out place in the layer it is in, and gives where its children are laid out from in
     /// theirs: the view's own place, or the origin of the layer it declares. A layer declared only while a value is
-    /// true starts or stops here, and one that starts or stops starts its content numbers again.
+    /// true starts or stops here, and then forgets what it last drew.
     pub fn read_laid_out_in_layer(&mut self, laid_out_in_layer: Point) -> Point {
         self.laid_out_in_layer = laid_out_in_layer;
         let declared =

@@ -13,7 +13,7 @@ use interface_kit::{
 use reactive_values::Reactive;
 
 use crate::own_text_input::OneWord;
-use crate::support::{NoProps, WHOLE_AREA, click, press_key_with_text};
+use crate::support::{NoProps, WHOLE_AREA, click, drawn_layers, press_key_with_text};
 use crate::view_tree::logged_app::{
     BUTTON, Log, Logged, Model, Values, focused, letter, log_view, logged, press_key,
     started_with_window_focus, tab,
@@ -356,20 +356,9 @@ fn a_layer_is_named_after_the_view_that_declares_it_also_when_that_is_an_overlay
     let mut app = started_with_window_focus(page_under_a_box_that_shows_the_log);
     let frame = app.draw_frame(frame_at(20));
 
-    let mut names = Vec::new();
-    for item in frame.display_list.items() {
-        let DisplayItem::Group(root) = item else {
-            continue;
-        };
-        for group in
-            std::iter::once(root).chain(root.items.items().iter().filter_map(|item| match item {
-                DisplayItem::Group(group) => Some(group),
-                _ => None,
-            }))
-        {
-            names.extend(group.layer.map(|layer| app.name_of_layer(layer.key)));
-        }
-    }
+    let names: Vec<Option<String>> = (drawn_layers(&frame).iter())
+        .map(|(_, layer)| app.name_of_layer(layer.key))
+        .collect();
     assert_eq!(names, [Some("root".to_owned()), Some("overlay".to_owned())]);
     assert_eq!(app.name_of_layer(7), None);
 }

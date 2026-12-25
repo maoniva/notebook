@@ -1050,9 +1050,10 @@ to give it back.
   view scrolling out of sight does not lower its layer's content number.
 - **Into and out of sight inside a layer** (#313). A view that starts or stops drawing inside what its layer covers both
   in this frame and in the last raises the layer's content number, since a kept image of the layer lacks it or still
-  shows it. So does a view that leaves the tree, as one held by key or shown while a value is true, and a layer declared
-  only while a value is true starts each time with a number above those it had. A row that scrolls into sight past the edge of what its layer covered raises none: there the covered
-  rectangle grows.
+  shows it. A layer declared only while a value is true starts each time with a number above those it had. A row that
+  scrolls into sight past the edge of what its layer covered raises none: there the covered rectangle grows. Any change
+  of the keys of views held by key raises the number too, whether or not the view that came or went draws, or lies
+  inside what the layer covers.
 - **A view shown while a value is true** reads the value as a derived value, whose stamp its layer notes, so a view
   that goes raises its layer's content number.
 - **Branches left out** (#668). The frame's walks of the tree, the two of the layout and the one that draws it, leave

@@ -39,19 +39,25 @@ pub struct WatchedHost {
     pub planted_frame: Option<Frame>,
     pub frame_change: Option<FrameChange>,
     pub changed_frames: ChangedFrames,
+    pub layer_checks: LayerCheckSwitch,
+}
+
+/// Whether the runner checks the layer groups of the frames a watched host gives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LayerCheckSwitch {
+    On,
+    Off,
 }
 
 /// A change a watched host makes to each frame the test host draws, given the frame's number from 1, as a host whose
 /// drawing differs that way would draw it.
 pub type FrameChange = fn(usize, &Frame) -> Frame;
 
-/// The frames a watched host gives after its frame change: how many the test host has drawn, the last, changed, and
-/// whether the runner checks their layer groups.
+/// The frames a watched host gives after its frame change: how many the test host has drawn, and the last, changed.
 #[derive(Default)]
 pub struct ChangedFrames {
     pub drawn: usize,
     pub last: Option<Frame>,
-    pub checks_layers: bool,
 }
 
 /// The image a watched host gives of its last frame: the test host's, with each channel of its first pixel lowered by
@@ -100,7 +106,7 @@ impl ScriptHost for WatchedHost {
     }
 
     fn checks_layers(&self) -> bool {
-        self.changed_frames.checks_layers
+        self.layer_checks == LayerCheckSwitch::On
     }
 
     fn state(&self) -> &HostState {
@@ -318,6 +324,7 @@ fn run_on_watched_host_drawing(
             planted_frame: None,
             frame_change: None,
             changed_frames: ChangedFrames::default(),
+            layer_checks: LayerCheckSwitch::Off,
         });
         Ok(Some(host))
     });
