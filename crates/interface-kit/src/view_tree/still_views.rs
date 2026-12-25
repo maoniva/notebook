@@ -5,7 +5,7 @@ use reactive_values::{Reactive, ScopeOwner, scope};
 use taffy::TaffyTree;
 
 use crate::animation::with_frame_time;
-use crate::view_tree::layer::{FrameDrawing, ROOT_PATH};
+use crate::view_tree::layer::{FrameDrawing, LayersOff, ROOT_PATH};
 use crate::view_tree::leaf::FrameValues;
 use crate::view_tree::node::{HostStateSeen, Layouts, Mounting, Node, ParentPlace, compute_layout};
 use crate::view_tree::style::{Length, Style};
@@ -108,6 +108,7 @@ impl<A: Clone + 'static> StillViews<A> {
                 scale: self.area.scale.0,
                 host_state: HostStateSeen::default(),
                 out_of_reach: false,
+                layers_off: LayersOff::NONE,
             },
         );
     }

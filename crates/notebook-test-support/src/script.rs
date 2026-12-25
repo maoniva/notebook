@@ -13,6 +13,7 @@ mod drawn_fills;
 mod drawn_frames;
 mod drawn_in_steps;
 mod driven_place;
+mod every_layer_off;
 mod expectations;
 mod focus_ring_checks;
 mod frame_checks;
@@ -56,6 +57,7 @@ mod written_library;
 
 use host_contract::HostState;
 use host_test::TestHost;
+use interface_kit::LayersOff;
 use notebook_app::NotebookApp;
 
 use crate::scratch_folder::worktree_scratch_folder;
@@ -69,6 +71,9 @@ use host_test_apps::ControlsPage;
 use stored_images::{StoredImageUpdate, StoredImages};
 
 pub use crate::script::driven_place::{DrivenPlace, driven_place_of_script_file};
+pub use crate::script::every_layer_off::{
+    RunWithEveryLayerOff, assert_script_file_passes, run_script_with_every_layer_off,
+};
 pub use crate::script::generated_run::{GeneratedRun, GeneratedRunFailure, shortest_failing};
 pub use crate::script::generated_undo_run::{GeneratedUndoRun, GeneratedUndoRunFailure};
 pub use crate::script::input_method_steps::InputMethodInput;
@@ -82,7 +87,7 @@ pub use crate::script::slot_steps::LaidSlots;
 /// Opens the host a script runs against, or gives `None` when the script is not run under that host here.
 ///
 /// It is given the app, the state one of the script's hosts reports, that host in the script's words, such as
-/// `linux desktop`, and the script's first step that only the test host can take, in the script's words, such as
+/// `linux desktop`, and the script's first line that only the test host can take, in the script's words, such as
 /// `window grows never`, and says why when it cannot open the host.
 pub type OpenScriptHost<'a> = dyn FnMut(NotebookApp, HostState, &str, Option<&str>) -> Result<Option<Box<dyn ScriptHost>>, String>
     + 'a;
@@ -192,6 +197,7 @@ pub fn run_script_with_stored_image_update(
         &mut |app, state, _, _| Ok(Some(test_host(app, state))),
         &HowToRun {
             pages: PagesOfControls::OnTheTestHost,
+            every_layer_off: false,
             stored_images: stored_images_of_script(path, update),
         },
     )
@@ -214,6 +220,7 @@ pub fn run_script_on(
 ) -> Result<Option<PassedOver>, ScriptFailure> {
     let how = HowToRun {
         pages: PagesOfControls::PassedOver,
+        every_layer_off: false,
         stored_images: stored_images_of_script(path, StoredImageUpdate::from_environment()),
     };
     run_on(path, text, open_host, &how)
@@ -247,6 +254,7 @@ enum PagesOfControls {
 
 struct HowToRun {
     pages: PagesOfControls,
+    every_layer_off: bool,
     stored_images: StoredImages,
 }
 
@@ -256,24 +264,12 @@ fn run_on(
     open_host: &mut OpenScriptHost<'_>,
     how: &HowToRun,
 ) -> Result<Option<PassedOver>, ScriptFailure> {
-    run_lines(text, &how.stored_images, open_host, how.pages).map_err(|failed| ScriptFailure {
+    run_lines(text, how, open_host).map_err(|failed| ScriptFailure {
         file: path.to_path_buf(),
         line: failed.failure.line,
         message: failed.failure.message,
         kept_library: failed.kept_library,
     })
-}
-
-/// Runs the script in the file at `path`, as one test of the test program that runs every script.
-///
-/// # Panics
-///
-/// Panics with the script's failure, naming its file, its line and where its library is kept, when it does not
-/// pass.
-pub fn assert_script_file_passes(path: &Path) {
-    if let Err(failure) = run_script_file(path) {
-        panic!("{}", failure.report());
-    }
 }
 
 fn test_host(app: NotebookApp, state: HostState) -> Box<dyn ScriptHost> {
@@ -297,11 +293,10 @@ impl From<Failure> for FailedRun {
 
 fn run_lines(
     text: &str,
-    stored_images: &StoredImages,
+    how: &HowToRun,
     open_host: &mut OpenScriptHost<'_>,
-    pages: PagesOfControls,
 ) -> Result<Option<PassedOver>, FailedRun> {
-    take_steps(read_lines(text)?, stored_images, open_host, pages)
+    take_steps(read_lines(text)?, how, open_host)
 }
 
 fn read_lines(text: &str) -> Result<Vec<(usize, StepOrStart)>, FailedRun> {
@@ -354,18 +349,21 @@ enum StepOrStart {
 
 fn take_steps(
     lines: Vec<(usize, StepOrStart)>,
-    stored_images: &StoredImages,
+    how: &HowToRun,
     open_host: &mut OpenScriptHost<'_>,
-    pages: PagesOfControls,
 ) -> Result<Option<PassedOver>, FailedRun> {
     let (
-        scene,
+        mut scene,
         SceneSteps {
             first_line: line,
             steps,
         },
     ) = complete_scene(lines)?;
-    if pages == PagesOfControls::PassedOver
+    let stored_images = &how.stored_images;
+    if how.every_layer_off {
+        scene.layers_off = LayersOff::EVERY_KIND;
+    }
+    if how.pages == PagesOfControls::PassedOver
         && let Some(passed_over) = passed_over_by_other_hosts(&scene)
     {
         return Ok(Some(passed_over));

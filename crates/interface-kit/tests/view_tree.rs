@@ -136,8 +136,14 @@ pub fn started_app_on(
     root: fn(&Values) -> View<Action>,
     host_state: HostState,
 ) -> KitApp<Model, Values, Action> {
+    let mut app = app_showing(root);
+    app.handle_event(at(0, HostEventKind::Started(host_state)));
+    app
+}
+
+pub fn app_showing(root: fn(&Values) -> View<Action>) -> KitApp<Model, Values, Action> {
     set_time_limit_clock(stopped_clock);
-    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+    crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: Model {
             pressed: Vec::new(),
             inner_shown: true,
@@ -149,9 +155,7 @@ pub fn started_app_on(
         apply,
         other_events: no_other_events,
         keeps_last_frame: never_kept,
-    });
-    app.handle_event(at(0, HostEventKind::Started(host_state)));
-    app
+    })
 }
 
 pub fn pointer_at(

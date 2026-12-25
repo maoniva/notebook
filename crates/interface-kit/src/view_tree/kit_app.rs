@@ -11,14 +11,13 @@ use part_timing::{time_part, time_part_and_its_steps, time_step};
 use reactive_values::{
     Reactive, ScopeOwner, revision, scope, set_interface_thread_wake, take_in_answers,
 };
-use taffy::TaffyTree;
 
 use crate::animation::set_current_frame_time;
 use crate::describing::{ControlDescriptions, ControlId, DescribedControls, DescribesControls};
 use crate::keyboard_focus::KeyboardFocus;
 use crate::theme::Theme;
 use crate::view_tree::dragging::BegunDrag;
-use crate::view_tree::layer::{LayerKind, ROOT_PATH};
+use crate::view_tree::layer::{LayerKind, LayersOff, ROOT_PATH};
 use crate::view_tree::leaf::{FrameValues, Leaf};
 use crate::view_tree::leaf_context::KitRequests;
 use crate::view_tree::leaf_document::LeafDocument;
@@ -46,6 +45,7 @@ mod overlay_events;
 mod overlay_views;
 mod overlays_mounted;
 
+use laying_out::unrounded_layouts;
 use overlays_mounted::OverlaysMounted;
 mod panes_fingers;
 mod readers;
@@ -143,6 +143,7 @@ pub struct KitApp<M, V, A> {
     tree: Node<A>,
     layouts: Layouts,
     laid_out_area: Option<Size>,
+    layers_off: LayersOff,
     frame: FrameValues,
     now: HostTime,
     host_state: HostStateSeen,
@@ -210,7 +211,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             let tree = Node::mount(root_view.layer(LayerKind::Root), frame, ROOT_PATH);
             (values, frame, (tree, every_pointer))
         });
-        let focus = KeyboardFocus::new(ControlId::new(tree.name, 0));
         Self {
             model: Some(model),
             values,
@@ -219,13 +219,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             other_events,
             keeps_last_frame,
             last_frame: None,
+            focus: KeyboardFocus::new(ControlId::new(tree.name, 0)),
             tree,
             layouts: unrounded_layouts(),
             laid_out_area: None,
+            layers_off: LayersOff::NONE,
             frame,
             now: HostTime::default(),
             host_state: HostStateSeen::default(),
-            focus,
             window_focused: false,
             requests: KitRequests::new(),
             leaf_hold: None,
@@ -487,10 +488,4 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> DescribesControls
     fn control_descriptions(&self) -> ControlDescriptions {
         self.describe_tree_and_overlays()
     }
-}
-
-fn unrounded_layouts() -> Layouts {
-    let mut layouts = TaffyTree::new();
-    layouts.disable_rounding();
-    layouts
 }

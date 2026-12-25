@@ -157,11 +157,24 @@ For #315.
 
 - **The renderer's switch**, `LayerGroupDrawing`, says whether a frame is drawn straight through or from kept images. Drawn
   straight through, a frame neither reads the table nor changes it. It is a setting of the renderer and not of the app.
-- **The kit's switch** (#313) names the kinds of layer that are off: a view of an off kind draws its group with no key,
-  into its parent's layer.
+- **The kit's switch**, `interface_kit::LayersOff`, names the kinds of layer that are off, any of `LayerKind`'s. A view
+  of an off kind draws its group with no key, into its parent's layer: its stamps, what it covers and the views that came
+  or went inside it count there, and a move of it raises that layer's content number. An app is given the switch before a
+  host starts it (`with_layers_off`), and it does not change after.
+  - **An overlay's own layer** is a kind too. With overlays off, an overlay is drawn in the root's layer as one that holds
+    a platform view slot is, and which overlay it is counts in the root's content number. With the root off and overlays
+    on, an overlay keeps its layer. A view that comes into or goes out of sight in an off overlay raises the root's
+    content number only through a stamp, one of which changes with it, such as that of a view's place, size, group
+    numbers, shown-when value or keys.
+  - **With the root off** the root's group has no key, so what lies in no other layer is drawn straight through in every
+    frame, and the layers inside it are kept as before. With every kind off a frame holds no layer group at all, so the
+    renderer keeps nothing.
+  - **Rounding** follows the layer a view is in, so a view inside an off layer may lie a device pixel away from where it
+    does with the layer on, while the layer is moved by part of a device pixel.
 
-The script runner's layer checks set the renderer's switch today. Both are for the test host, the measuring build and the
-Linux measuring program to set. The kit's switch is a row in `docs/not-yet.md`.
+Neither is an app setting: both are for the test host, the measuring build and the Linux measuring program to set. The
+script runner's layer checks set the renderer's switch for a drawing of their own, and a script sets either with a scene
+line, `layers off` or `frames drawn from kept images` (`docs/design/scripts.md`).
 
 ## What the table reports
 

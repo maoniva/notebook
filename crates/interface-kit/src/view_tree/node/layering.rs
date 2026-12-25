@@ -4,7 +4,7 @@ use reactive_values::{Derived, GatheredReads, Reactive, Readable, revision};
 
 use crate::keyboard_focus::draw_focus_ring;
 use crate::view_tree::layer::{
-    FrameDrawing, GroupNumbers, LayerContent, LayerKind, MovingGroupNumbers,
+    FrameDrawing, GroupNumbers, LayerContent, LayerKind, LayersOff, MovingGroupNumbers,
 };
 use crate::view_tree::leaf::{DrawContext, Leaf, leaf_identity};
 use crate::view_tree::node::Node;
@@ -109,11 +109,15 @@ impl NodeLayering {
 
     /// Keeps the view's laid-out place in the layer it is in, and gives where its children are laid out from in
     /// theirs: the view's own place, or the origin of the layer it declares. A layer declared only while a value is
-    /// true starts or stops here, and then forgets what it last drew.
-    pub fn read_laid_out_in_layer(&mut self, laid_out_in_layer: Point) -> Point {
+    /// true starts or stops here, and then forgets what it last drew. One of a kind in `layers_off` never starts.
+    pub fn read_laid_out_in_layer(
+        &mut self,
+        laid_out_in_layer: Point,
+        layers_off: LayersOff,
+    ) -> Point {
         self.laid_out_in_layer = laid_out_in_layer;
-        let declared =
-            self.kind.is_some() && self.layer_while.is_none_or(|layer_while| layer_while.get());
+        let declared = self.kind.is_some_and(|kind| !layers_off.holds(kind))
+            && self.layer_while.is_none_or(|layer_while| layer_while.get());
         if declared != self.declared {
             self.declared = declared;
             self.last_drawn = None;
