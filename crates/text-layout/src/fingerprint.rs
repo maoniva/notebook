@@ -62,7 +62,7 @@ pub fn layout_fingerprint(bundled_layout_hash: u64, emoji_font_identity: Option<
         .to_le_bytes()
 }
 
-pub fn fingerprint_with_bytes(layout_fingerprint: [u8; 8], bytes: &[u8]) -> [u8; 8] {
+pub const fn fingerprint_with_bytes(layout_fingerprint: [u8; 8], bytes: &[u8]) -> [u8; 8] {
     mix_bytes(u64::from_le_bytes(layout_fingerprint), bytes).to_le_bytes()
 }
 
