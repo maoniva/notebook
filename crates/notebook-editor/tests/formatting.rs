@@ -1,8 +1,8 @@
 use notebook_editing::Edit;
 use notebook_editor::{format_toggled, formats_throughout};
 use notebook_model::{
-    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
-    Span, TextOffset, TextPosition, Time,
+    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Span,
+    TextOffset, TextPosition, TextSelection, Time,
 };
 
 fn id(number: u8) -> BlockId {
@@ -58,7 +58,8 @@ fn a_format_is_cleared_when_every_character_of_the_selection_has_it_and_set_othe
         block(2, "", None),
         block(3, "efgh", Some((0, 2))),
     ];
-    let toggled = |anchor, head| format_toggled(&blocks, Selection { anchor, head }, Formats::BOLD);
+    let toggled =
+        |anchor, head| format_toggled(&blocks, TextSelection { anchor, head }, Formats::BOLD);
     let (in_first, in_last) = (position(1, "abcd", 1), position(3, "efgh", 2));
     let past_bold = position(3, "efgh", 3);
     let before_bold = position(1, "abcd", 0);
@@ -85,13 +86,13 @@ fn a_format_is_cleared_when_every_character_of_the_selection_has_it_and_set_othe
 fn a_format_action_makes_no_edit_at_a_caret_or_over_a_selection_with_no_characters() {
     let blocks = [block(1, "ab", None), block(2, "cd", None)];
     let caret = position(1, "ab", 1);
-    let between = Selection {
+    let between = TextSelection {
         anchor: position(1, "ab", 2),
         head: position(2, "cd", 0),
     };
 
     assert_eq!(
-        format_toggled(&blocks, Selection::caret(caret), Formats::ITALIC),
+        format_toggled(&blocks, TextSelection::caret(caret), Formats::ITALIC),
         None
     );
     assert_eq!(format_toggled(&blocks, between, Formats::ITALIC), None);
@@ -104,7 +105,7 @@ fn a_selection_has_the_formats_every_one_of_its_characters_has() {
         block(2, "", None),
         block(3, "efgh", Some((0, 2))),
     ];
-    let throughout = |anchor, head| formats_throughout(&blocks, Selection { anchor, head });
+    let throughout = |anchor, head| formats_throughout(&blocks, TextSelection { anchor, head });
     let (in_first, in_last) = (position(1, "abcd", 1), position(3, "efgh", 2));
 
     assert_eq!(throughout(in_first, in_last), Formats::BOLD);

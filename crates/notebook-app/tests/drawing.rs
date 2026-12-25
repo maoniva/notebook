@@ -41,7 +41,12 @@ fn the_frame_after_a_key_draws_again_only_the_block_typed_in() {
 
     type_key(&mut host, "n", Modifiers::NONE);
 
-    let caret = host.app().selection().expect("the caret is placed").head;
+    let caret = host
+        .app()
+        .selection()
+        .expect("the caret is placed")
+        .text()
+        .head;
     assert_eq!(drawn_at_first, [34, 35]);
     assert_eq!(place_in_small_library(caret.block), 35);
     assert_eq!(

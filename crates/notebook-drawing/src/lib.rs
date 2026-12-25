@@ -24,7 +24,8 @@ pub use composing::{
 };
 pub use estimate::{NoteContents, estimated_note_height};
 pub use note_date::{
-    NoteDateLayout, draw_note_dates, drawn_note_date_lies_at, lay_out_note_date, note_date_label,
+    NoteDateLayout, NoteDatePaint, draw_note_dates, drawn_note_date_at, drawn_note_date_rect,
+    lay_out_note_date, note_date_label,
 };
 pub use note_separator_look::NoteSeparatorLook;
 pub use theme::{

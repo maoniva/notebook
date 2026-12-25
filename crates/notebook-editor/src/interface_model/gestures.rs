@@ -39,7 +39,7 @@ impl InterfaceModel {
 
     pub(super) fn release_press(&mut self) -> bool {
         let holds_characters = self
-            .selection()
+            .text_selection()
             .is_some_and(|selection| !selection.is_caret());
         if holds_characters {
             self.toolbar = ToolbarShowing::Shown;
@@ -87,13 +87,13 @@ impl InterfaceModel {
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
         applying.change(ContentChange::EndUndoStep);
-        let (Some(edit), Some(selection)) = (edit, self.selection()) else {
+        let (Some(edit), Some(selection)) = (edit, self.text_selection()) else {
             return Ok(false);
         };
         let Some(after) = applying.edit_reading_notes(&edit, selection, StepJoining::Alone)? else {
             return Ok(false);
         };
-        self.set_selection(after);
+        self.set_text_selection(after);
         applying.ask(Ask::TellTextInput(TextInputChange::TextAndSelection));
         Ok(true)
     }

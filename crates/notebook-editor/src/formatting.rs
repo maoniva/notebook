@@ -1,5 +1,5 @@
 use notebook_editing::Edit;
-use notebook_model::{Formats, NoteBlock, Selection, TextPosition};
+use notebook_model::{Formats, NoteBlock, TextPosition, TextSelection};
 
 /// The edit a format action makes over `selection`.
 ///
@@ -9,7 +9,11 @@ use notebook_model::{Formats, NoteBlock, Selection, TextPosition};
 /// Gives `None` at a caret, over a selection that holds no character, and when a selection end's block is not among
 /// `blocks`.
 #[must_use]
-pub fn format_toggled(blocks: &[NoteBlock], selection: Selection, format: Formats) -> Option<Edit> {
+pub fn format_toggled(
+    blocks: &[NoteBlock],
+    selection: TextSelection,
+    format: Formats,
+) -> Option<Edit> {
     let place = |position: TextPosition| {
         NoteBlock::place_in(blocks, position.block).map(|place| (place, position.text_offset.get()))
     };
@@ -63,7 +67,7 @@ const EVERY_FORMAT: [Formats; 5] = [
 /// `blocks` are the loaded blocks, in notebook order. Gives no format at a caret, over a selection that holds no
 /// character, and when a selection end's block is not among `blocks`.
 #[must_use]
-pub fn formats_throughout(blocks: &[NoteBlock], selection: Selection) -> Formats {
+pub fn formats_throughout(blocks: &[NoteBlock], selection: TextSelection) -> Formats {
     EVERY_FORMAT
         .into_iter()
         .filter(|&format| {

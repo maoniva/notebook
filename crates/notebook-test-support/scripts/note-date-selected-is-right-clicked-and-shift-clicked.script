@@ -1,0 +1,44 @@
+# With the mouse no toolbar shows for a note date selected alone, which holds no text for its controls, and a right-click
+# on the note date keeps the selection. A click with Shift on the text goes on from the note date, and one on a note date
+# from the text holds it. A right-click on a note date in a selection of text shows the toolbar.
+note written 2026-12-01
+  body "Milk"
+  body "Bread"
+host linux desktop, macos desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+click at 300 244
+wait 100 ms
+click at 300 244
+refresh
+expect no toolbar
+right click at 300 244
+refresh
+expect no toolbar
+expect selection drawn 228 232 146.79102 by 26
+
+wait 1000 ms
+shift click at 500 294
+refresh
+expect selection drawn 228 232 146.79102 by 26, 228 284 32.9209 by 26
+press keys for copy
+clipboard answers
+expect clipboard plain text "December 1, 2026\nMilk"
+
+wait 1000 ms
+click at 500 330
+expect caret at note 1 block 2 offset 5
+wait 1000 ms
+shift click at 300 244
+press keys for copy
+clipboard answers
+expect clipboard plain text "December 1, 2026\nMilk\nBread"
+right click at 300 244
+refresh
+expect toolbar opacity 255
+expect selection from note 1 block 2 offset 5 to note 1 block 1 offset 0
+wait 1000 ms
+refresh

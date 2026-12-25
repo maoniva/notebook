@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use notebook_model::{BlockId, Indent, NoteBlock, Selection};
+use notebook_model::{BlockId, Indent, NoteBlock, TextSelection};
 
 use crate::edit::{IndentStep, LoadedRun, PlannedEdit, Refusal};
 use crate::note_blocks::{NoteBlocks, plan_in_each_note, rebuilt};
@@ -8,7 +8,7 @@ use crate::note_blocks::{NoteBlocks, plan_in_each_note, rebuilt};
 pub fn plan_indents(
     run: LoadedRun<'_>,
     first_and_last: (BlockId, BlockId),
-    selection: Selection,
+    selection: TextSelection,
     step: IndentStep,
 ) -> Result<PlannedEdit, Refusal> {
     plan_in_each_note(run, first_and_last, selection, |note, changed| {

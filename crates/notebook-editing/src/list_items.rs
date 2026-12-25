@@ -1,4 +1,4 @@
-use notebook_model::{BlockId, Indent, NoteBlock, OrderKey, Selection};
+use notebook_model::{BlockId, Indent, NoteBlock, OrderKey, TextSelection};
 
 use crate::edit::{Edit, Landing, LoadedRun, PlannedEdit, Refusal};
 use crate::note_blocks::{NoteBlocks, rebuilt};
@@ -137,7 +137,7 @@ impl LiftedListItem {
 pub fn plan_list_item_move(
     run: LoadedRun<'_>,
     edit: &Edit,
-    selection: Selection,
+    selection: TextSelection,
 ) -> Result<PlannedEdit, Refusal> {
     let Edit::MoveListItem {
         item,

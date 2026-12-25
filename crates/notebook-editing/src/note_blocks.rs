@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use notebook_model::{Block, BlockId, NoteBlock, OrderKey, Selection};
+use notebook_model::{Block, BlockId, NoteBlock, OrderKey, TextSelection};
 
 use crate::edit::{LoadedRun, Patch, PlannedEdit, Refusal};
 
@@ -87,8 +87,8 @@ impl<'a> NoteBlocks<'a> {
     pub fn finish_with_block(
         &self,
         changed: Block,
-        before: Selection,
-        after: Selection,
+        before: TextSelection,
+        after: TextSelection,
     ) -> PlannedEdit {
         let old = &self.blocks[self.index];
         let mut planned = PlannedEdit {
@@ -105,7 +105,12 @@ impl<'a> NoteBlocks<'a> {
         planned
     }
 
-    pub fn finish(&self, edited: &[NoteBlock], before: Selection, after: Selection) -> PlannedEdit {
+    pub fn finish(
+        &self,
+        edited: &[NoteBlock],
+        before: TextSelection,
+        after: TextSelection,
+    ) -> PlannedEdit {
         let is_in = |blocks: &[NoteBlock], id: BlockId| {
             blocks
                 .iter()
@@ -160,7 +165,7 @@ pub fn rebuilt(block: &Block, change: impl FnOnce(&mut notebook_model::BlockPart
 pub fn plan_in_each_note(
     run: LoadedRun<'_>,
     (first, last): (BlockId, BlockId),
-    selection: Selection,
+    selection: TextSelection,
     edit_note: impl Fn(&NoteBlocks<'_>, Range<usize>) -> Result<Vec<NoteBlock>, Refusal>,
 ) -> Result<PlannedEdit, Refusal> {
     let place =

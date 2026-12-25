@@ -1,11 +1,14 @@
 use host_contract::{ClipboardContent, ClipboardRepresentation};
 use notebook_editing::{
-    FRAGMENT_FORMAT, LoadedRun, StepJoining, UndoOrRedo, fragment_bytes,
+    CopiedNoteDate, FRAGMENT_FORMAT, LoadedRun, StepJoining, UndoOrRedo, fragment_bytes,
     lift_fragment_with_plain_text, lift_markdown,
 };
-use notebook_model::{BlockId, Formats, NoteBlock, Selection, TextPosition};
+use notebook_model::{
+    BlockId, Formats, NoteBlock, Selection, SelectionEnd, TextPosition, TextSelection,
+};
 
 use super::applying::Applying;
+use super::note_date_selecting::note_dates_copied;
 use super::{
     Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, PasteStyle, ReadFirst, StepPatch,
     TextInputChange, ToolbarShowing, TypingFormat,
@@ -154,7 +157,7 @@ impl InterfaceModel {
             return false;
         };
         self.selection = Some(moved);
-        applying.show_selection(moved.selection(), TextInputChange::Selection);
+        applying.show_selection(moved.selection().text(), TextInputChange::Selection);
         true
     }
 
@@ -180,7 +183,7 @@ impl InterfaceModel {
         let Some(caret) = caret else {
             return Ok(false);
         };
-        self.set_selection(Selection::caret(caret));
+        self.set_text_selection(TextSelection::caret(caret));
         applying.ask(Ask::JumpToNotebookEnd(end));
         applying.ask(Ask::TellTextInput(TextInputChange::Selection));
         Ok(true)
@@ -190,7 +193,7 @@ impl InterfaceModel {
         &mut self,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
-        let Some(head) = self.selection().map(|selection| selection.head) else {
+        let Some(head) = self.text_selection().map(|selection| selection.head) else {
             return Ok(false);
         };
         let Some(note) = applying.run().note_of(head.block) else {
@@ -203,9 +206,15 @@ impl InterfaceModel {
         else {
             return Ok(false);
         };
+        let first_block = first.block.id();
+        let anchor = if applying.note_date_words(note).is_some() {
+            SelectionEnd::NoteDateStart(first_block)
+        } else {
+            SelectionEnd::Text(TextPosition::start_of(first_block))
+        };
         self.set_selection(Selection {
-            anchor: TextPosition::start_of(first.block.id()),
-            head: TextPosition::end_of(&last.block),
+            anchor,
+            head: SelectionEnd::Text(TextPosition::end_of(&last.block)),
         });
         applying.ask(Ask::TellTextInput(TextInputChange::Selection));
         Ok(true)
@@ -215,7 +224,7 @@ impl InterfaceModel {
         &mut self,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
-        let Some(selection) = self.selection() else {
+        let Some(selection) = self.text_selection() else {
             return Ok(false);
         };
         applying.start_undo_step_with_next_edit();
@@ -225,7 +234,7 @@ impl InterfaceModel {
         if !self.split_at_caret(applying)? {
             return Ok(false);
         }
-        if let Some(after) = self.selection() {
+        if let Some(after) = self.text_selection() {
             applying.show_selection(after, TextInputChange::TextAndSelection);
         }
         Ok(true)
@@ -236,7 +245,7 @@ impl InterfaceModel {
         movement: CaretMovement,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
-        let Some(selection) = self.selection() else {
+        let Some(selection) = self.text_selection() else {
             return Ok(false);
         };
         if selection.anchor.block == selection.head.block {
@@ -262,11 +271,11 @@ impl InterfaceModel {
             let Some(after) = applying.edit_reading_notes(&edit, selection, joining)? else {
                 return Ok(false);
             };
-            self.set_selection(after);
+            self.set_text_selection(after);
         } else if !self.type_over_selection(selection, "", StepJoining::Deleting, applying)? {
             return Ok(false);
         }
-        if let Some(after) = self.selection() {
+        if let Some(after) = self.text_selection() {
             applying.show_selection(after, TextInputChange::TextAndSelection);
         }
         Ok(true)
@@ -276,11 +285,19 @@ impl InterfaceModel {
         let Some(selection) = self.selection() else {
             return false;
         };
-        let run = applying.run();
-        let numbering_before_run = applying.list_numbering_before_run();
-        let Ok((fragment, plain_text)) =
-            lift_fragment_with_plain_text(run, selection, numbering_before_run)
-        else {
+        let note_dates = note_dates_copied(selection, applying);
+        let lifted = match note_dates.as_slice() {
+            [alone] if selection.holds_a_note_date_alone() => {
+                Ok((CopiedNoteDate::fragment_without_it(), alone.words.clone()))
+            }
+            _ => lift_fragment_with_plain_text(
+                applying.run(),
+                selection.text(),
+                &note_dates,
+                applying.list_numbering_before_run(),
+            ),
+        };
+        let Ok((fragment, plain_text)) = lifted else {
             return false;
         };
         let content = ClipboardContent {
@@ -294,7 +311,7 @@ impl InterfaceModel {
         };
         applying.ask(Ask::WriteClipboard {
             content,
-            cut: (action == NamedAction::Cut).then_some(selection),
+            cut: (action == NamedAction::Cut).then(|| selection.text()),
         });
         true
     }
@@ -303,8 +320,17 @@ impl InterfaceModel {
         let Some(selection) = self.selection() else {
             return false;
         };
-        let numbering_before_run = applying.list_numbering_before_run();
-        let Ok(markdown) = lift_markdown(applying.run(), selection, numbering_before_run) else {
+        let note_dates = note_dates_copied(selection, applying);
+        let lifted = match note_dates.as_slice() {
+            [alone] if selection.holds_a_note_date_alone() => Ok(alone.markdown()),
+            _ => lift_markdown(
+                applying.run(),
+                selection.text(),
+                &note_dates,
+                applying.list_numbering_before_run(),
+            ),
+        };
+        let Ok(markdown) = lifted else {
             return false;
         };
         if markdown.is_empty() {
@@ -352,7 +378,7 @@ impl InterfaceModel {
             UndoOrRedo::Undo => ContentChange::Undo,
             UndoOrRedo::Redo => ContentChange::Redo,
         });
-        self.set_selection(selection);
+        self.set_text_selection(selection);
         applying.show_selection(selection, TextInputChange::TextAndSelection);
         Ok(true)
     }
@@ -362,7 +388,7 @@ impl InterfaceModel {
         format: Formats,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> bool {
-        let Some(selection) = self.selection() else {
+        let Some(selection) = self.text_selection() else {
             return false;
         };
         if let Some(caret) = selection.caret_position() {
@@ -386,7 +412,7 @@ impl InterfaceModel {
         else {
             return false;
         };
-        self.set_selection(after);
+        self.set_text_selection(after);
         applying.show_selection(after, TextInputChange::TextAndSelection);
         true
     }
@@ -396,7 +422,7 @@ impl InterfaceModel {
         action: NamedAction,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
-        let Some(selection) = self.selection() else {
+        let Some(selection) = self.text_selection() else {
             return Ok(false);
         };
         let touched = blocks_touched_by(applying.run(), selection);
@@ -407,14 +433,14 @@ impl InterfaceModel {
             return Ok(true);
         };
         if let Some(after) = applying.edit_reading_notes(&edit, selection, StepJoining::Alone)? {
-            self.set_selection(after);
+            self.set_text_selection(after);
             applying.show_selection(after, TextInputChange::TextAndSelection);
         }
         Ok(true)
     }
 }
 
-fn blocks_touched_by(run: LoadedRun<'_>, selection: Selection) -> Vec<NoteBlock> {
+fn blocks_touched_by(run: LoadedRun<'_>, selection: TextSelection) -> Vec<NoteBlock> {
     let place = |block: BlockId| NoteBlock::place_in(run.blocks, block);
     match (place(selection.anchor.block), place(selection.head.block)) {
         (Some(anchor), Some(head)) => run.blocks[anchor.min(head)..=anchor.max(head)].to_vec(),

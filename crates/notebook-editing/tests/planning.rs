@@ -1,5 +1,5 @@
 use notebook_editing::{Edit, LoadedRun, Refusal, plan_edit};
-use notebook_model::{Formats, Kind, Selection};
+use notebook_model::{Formats, Kind, TextSelection};
 
 use crate::support::{
     BODY, at, blocks, caret, id, indent, key, note, span, text_offset, texts, whole_run, written,
@@ -327,7 +327,7 @@ fn setting_a_list_item_s_kind_to_body_keeps_its_text_and_indent() {
         written((1, 1, 0x40), BODY, "a"),
         written((1, 2, 0x80), Kind::Numbered, "b").indented(1),
     ]);
-    let selection = Selection::caret(at(2, "b", 0));
+    let selection = TextSelection::caret(at(2, "b", 0));
 
     let planned = plan_edit(
         &Edit::SetKind {

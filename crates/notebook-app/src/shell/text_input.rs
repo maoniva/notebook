@@ -6,7 +6,7 @@ use host_contract::{
 };
 use notebook_drawing::{Typography, caret_rect_where_laid_out};
 use notebook_editor::{Action, InputText, TextRange, UnitBoundaries};
-use notebook_model::{BlockId, Selection, TextPosition};
+use notebook_model::{BlockId, TextPosition, TextSelection};
 
 use super::NotebookShell;
 use crate::caret_placing::NotesShift;
@@ -36,7 +36,7 @@ pub struct InputStretch {
 
 impl NotebookShell {
     pub(super) fn start_text_input(&mut self) {
-        if self.model.selection().is_some()
+        if self.model.text_selection().is_some()
             && self.model.notebook_view_focused()
             && !self.text_input_started
         {
@@ -144,7 +144,7 @@ impl NotebookShell {
     fn stretch_over_screen_and_selection(&self, shown: &[PlacedBlock]) -> Option<InputStretch> {
         let loaded = self.library.loaded_blocks();
         let place = |block: BlockId| self.library.place_of(block);
-        let selection = self.model.selection()?;
+        let selection = self.model.text_selection()?;
         let places: Vec<usize> = shown
             .iter()
             .map(|placed| placed.block)
@@ -188,7 +188,11 @@ impl NotebookShell {
     }
 
     pub(super) fn keep_input_stretch_after_typing(&mut self) {
-        let Some(head) = self.model.selection().map(|selection| selection.head.block) else {
+        let Some(head) = self
+            .model
+            .text_selection()
+            .map(|selection| selection.head.block)
+        else {
             return;
         };
         let place = |block: BlockId| self.library.place_of(block);
@@ -420,7 +424,7 @@ impl TextInputDocument for NotebookShell {
             input.text_position(selection.head),
         ) {
             self.apply_action(
-                Action::SelectFromPlatform(Selection { anchor, head }),
+                Action::SelectFromPlatform(TextSelection { anchor, head }),
                 self.last_event_time,
             );
         }
@@ -432,7 +436,7 @@ impl NotebookShell {
         let input = self.input_text();
         let offset_of = |position| input.input_offset(position).unwrap_or_default();
         self.model
-            .selection()
+            .text_selection()
             .map_or_else(InputSelection::default, |selection| InputSelection {
                 anchor: offset_of(selection.anchor),
                 head: offset_of(selection.head),
@@ -443,7 +447,7 @@ impl NotebookShell {
 impl NotebookShell {
     fn with_head_affinity(&self, position: TextPosition) -> TextPosition {
         self.model
-            .selection()
+            .text_selection()
             .map(|selection| selection.head)
             .filter(|head| head.is_at(position))
             .unwrap_or(position)

@@ -2,7 +2,7 @@ use host_contract::{
     HostRequest, HostTime, Lifecycle, RequestId, Secrets, ServiceResult, ThreadWaker,
 };
 use notebook_editor::Action;
-use notebook_model::{Selection, TextOffset, TextPosition};
+use notebook_model::{TextOffset, TextPosition, TextSelection};
 use notebook_store::{RemoteChange, ReplyWake};
 use notebook_sync_contract::{
     EngineWake, KeyStoreRequest, RemoteChangeNumber, SyncEngine, SyncStatus, ToApp, ToEngine,
@@ -151,6 +151,7 @@ impl NotebookShell {
         self.read_where_no_block_is_loaded(shown);
         self.bring_view_up_to_date();
         self.keep_selection_within_its_blocks(time);
+        self.keep_note_date_ends_at_their_notes_first_blocks(time);
         self.requests.push(HostRequest::Frame);
         self.tell_engine(ToEngine::ChangeApplied {
             change,
@@ -160,7 +161,7 @@ impl NotebookShell {
     }
 
     fn keep_selection_within_its_blocks(&mut self, time: HostTime) {
-        let Some(selection) = self.model.selection() else {
+        let Some(selection) = self.model.text_selection() else {
             return;
         };
         let run = self.library.loaded_run();
@@ -181,7 +182,7 @@ impl NotebookShell {
             };
             within_text(position, loaded.block.text())
         };
-        let kept = Selection {
+        let kept = TextSelection {
             anchor: within(selection.anchor),
             head: within(selection.head),
         };

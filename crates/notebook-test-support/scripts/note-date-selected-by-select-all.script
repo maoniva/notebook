@@ -1,0 +1,25 @@
+# Select All holds the note's own date, and Copy writes it above the note. Cut writes it too and takes the text alone.
+note written 2026-12-01
+  body "Milk"
+note written 2026-12-02
+  body "Bread"
+  bullet "Eggs"
+host linux desktop, macos desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+press keys for select all
+expect selection from note 2 block 1 offset 0 to note 2 block 2 offset 4
+refresh
+expect selection drawn 228 232 150.24414 by 26, 228 284 52.27295 by 26, 256 318 40.04297 by 26
+press keys for copy
+clipboard answers
+expect clipboard plain text "December 2, 2026\nBread\n• Eggs"
+press keys for cut
+clipboard answers
+expect clipboard plain text "December 2, 2026\nBread\n• Eggs"
+expect note 2 blocks body ""
+refresh
+expect no selection drawn

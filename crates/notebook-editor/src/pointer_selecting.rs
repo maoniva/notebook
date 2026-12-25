@@ -3,17 +3,21 @@ use std::time::Duration;
 
 use geometry::{Point, pixels_from_whole_u32};
 use host_contract::{HostTime, ModifierKey, Modifiers, PointerButton};
-use notebook_model::{Selection, TextPosition};
+use notebook_model::{Selection, SelectionEnd};
 use notebook_view::NotebookView;
 
-use crate::{Action, ClickCounting, DragScrolling, SELECTION_DRAG_SCROLL_SPEED, SelectingBy};
+use crate::{
+    Action, CLICK_DISTANCE, ClickCounting, DragScrolling, SELECTION_DRAG_SCROLL_SPEED, SelectingBy,
+};
 
-/// The text under the pointer, which selecting with the pointer asks of the laid out blocks.
+/// The text and the note dates under the pointer, which selecting with the pointer asks of the notebook view as laid
+/// out.
 pub trait TextUnitsAt {
-    /// The stretch of text a press or a drag at `point` of the viewport selects, `by` character, word or block.
-    fn text_unit_at(&self, point: Point, by: SelectingBy) -> Option<Range<TextPosition>>;
+    /// The stretch of text a press or a drag at `point` of the viewport selects, `by` character, word or block. On the
+    /// words of a note date it is that note date, from its start to its note's first text position.
+    fn text_unit_at(&self, point: Point, by: SelectingBy) -> Option<Range<SelectionEnd>>;
     /// Whether `one` comes before `other` in the notebook.
-    fn comes_before(&self, one: TextPosition, other: TextPosition) -> bool;
+    fn comes_before(&self, one: SelectionEnd, other: SelectionEnd) -> bool;
 }
 
 /// A press of the pointer on text.
@@ -43,16 +47,19 @@ pub struct PointerSelecting {
 
 #[derive(Clone, Debug, PartialEq)]
 struct Pressed {
-    first_unit: Range<TextPosition>,
+    first_unit: Range<SelectionEnd>,
     by: SelectingBy,
     pointer: Point,
     scrolling: DragScrolling,
+    clicked_note_date_at: Option<Point>,
 }
 
 impl PointerSelecting {
     /// Starts selecting with `press` while the selection is `selection`, and gives the press's action: the caret,
     /// the word or the block under the pointer, as the clicks counted so far say, or `selection` extended to the
-    /// pointer while Shift is held. It gives `None` where there is no text under the pointer.
+    /// pointer while Shift is held. A double click on a note date selects it, and a single click there gives `None`
+    /// and selects it once the pointer moves [`CLICK_DISTANCE`] from it. It gives `None` too where there is no text
+    /// under the pointer.
     pub fn press(
         &mut self,
         press: SelectingPress,
@@ -68,11 +75,17 @@ impl PointerSelecting {
                 .press(press.point, press.time, press.double_click_interval)
         };
         let unit = units.text_unit_at(press.point, by)?;
+        let clicks_a_note_date =
+            extended.is_none() && by == SelectingBy::Character && unit.start.is_note_date_start();
         let (selection, first_unit) = match extended {
             Some(extended) => (
                 Selection {
                     anchor: extended.anchor,
-                    head: unit.start,
+                    head: if units.comes_before(unit.start, extended.anchor) {
+                        unit.start
+                    } else {
+                        unit.end
+                    },
                 },
                 extended.anchor..extended.anchor,
             ),
@@ -89,8 +102,9 @@ impl PointerSelecting {
             by,
             pointer: press.point,
             scrolling: DragScrolling::new(SELECTION_DRAG_SCROLL_SPEED),
+            clicked_note_date_at: clicks_a_note_date.then_some(press.point),
         });
-        Some(Action::Press {
+        (!clicks_a_note_date).then_some(Action::Press {
             selection,
             button: PointerButton::Primary,
         })
@@ -106,12 +120,19 @@ impl PointerSelecting {
     pub const fn follow(&mut self, point: Point) {
         if let Some(pressed) = self.pressed.as_mut() {
             pressed.pointer = point;
+            if let Some(clicked) = pressed.clicked_note_date_at
+                && ((point.x - clicked.x).abs() > CLICK_DISTANCE
+                    || (point.y - clicked.y).abs() > CLICK_DISTANCE)
+            {
+                pressed.clicked_note_date_at = None;
+            }
         }
     }
 
     /// The action that puts the selection head under the pointer, held within the viewport of `viewport_height`,
     /// while a press is down: from the first unit's end to the unit under the pointer when it comes before the first
-    /// unit, and from the first unit's start to its end otherwise. It gives `None` when that is `selection`.
+    /// unit, and from the first unit's start to its end otherwise. It gives `None` when that is `selection`, and while the
+    /// press is a click on a note date.
     #[must_use]
     pub fn selection_under_pointer(
         &self,
@@ -119,7 +140,10 @@ impl PointerSelecting {
         units: &impl TextUnitsAt,
         viewport_height: u32,
     ) -> Option<Action> {
-        let pressed = self.pressed.as_ref()?;
+        let pressed = self
+            .pressed
+            .as_ref()
+            .filter(|pressed| pressed.clicked_note_date_at.is_none())?;
         let bottom = pixels_from_whole_u32(viewport_height.saturating_sub(1));
         let point = Point::new(pressed.pointer.x, pressed.pointer.y.clamp(0.0, bottom));
         let unit = units.text_unit_at(point, pressed.by)?;
@@ -158,8 +182,8 @@ impl PointerSelecting {
 
     /// A press of the secondary button, a right-click, at `point` while the selection is `selection`. Inside a
     /// selection that holds characters it gives [`Action::ShowToolbar`], keeping the selection; elsewhere a
-    /// secondary [`Action::Press`] of a caret there. It forgets the clicks counted, and gives `None` where there is
-    /// no text under the pointer.
+    /// secondary [`Action::Press`] of a caret there, or nothing on a note date, whose words the toolbar of a pointer
+    /// has no control for. It forgets the clicks counted, and gives `None` where there is no text under the pointer.
     pub fn press_secondary(
         &mut self,
         point: Point,
@@ -168,20 +192,25 @@ impl PointerSelecting {
     ) -> Option<Action> {
         let position = units.text_unit_at(point, SelectingBy::Character)?.start;
         self.click_counting.forget();
-        if selection.is_some_and(|selection| holds_position(selection, position, units)) {
+        if selection.is_some_and(|selection| {
+            !selection.holds_a_note_date_alone() && holds_position(selection, position, units)
+        }) {
             return Some(Action::ShowToolbar);
         }
-        Some(Action::Press {
-            selection: Selection::caret(position),
-            button: PointerButton::Secondary,
-        })
+        match position {
+            SelectionEnd::Text(position) => Some(Action::Press {
+                selection: Selection::caret(position),
+                button: PointerButton::Secondary,
+            }),
+            SelectionEnd::NoteDateStart(_) => None,
+        }
     }
 
-    /// The press is released, and gives [`Action::ReleasePress`] when one was down.
+    /// The press is released, and gives [`Action::ReleasePress`] when one was down that selected something.
     pub const fn release(&mut self) -> Option<Action> {
         match self.pressed.take() {
-            Some(_) => Some(Action::ReleasePress),
-            None => None,
+            Some(pressed) if pressed.clicked_note_date_at.is_none() => Some(Action::ReleasePress),
+            _ => None,
         }
     }
 
@@ -191,7 +220,7 @@ impl PointerSelecting {
     }
 }
 
-fn holds_position(selection: Selection, position: TextPosition, units: &impl TextUnitsAt) -> bool {
+fn holds_position(selection: Selection, position: SelectionEnd, units: &impl TextUnitsAt) -> bool {
     if selection.is_caret() {
         return false;
     }

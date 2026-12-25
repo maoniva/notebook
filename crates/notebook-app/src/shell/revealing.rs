@@ -59,7 +59,7 @@ impl NotebookShell {
             return;
         }
         let viewport = view.viewport_offset()..view.viewport_bottom();
-        let Some(head) = self.model.selection().map(|selection| selection.head) else {
+        let Some(head) = self.model.text_selection().map(|selection| selection.head) else {
             return;
         };
         if self
@@ -74,7 +74,7 @@ impl NotebookShell {
         let Some(state) = state.filter(|state| state.area.keyboard.is_some()) else {
             return false;
         };
-        let Some(head) = self.model.selection().map(|selection| selection.head) else {
+        let Some(head) = self.model.text_selection().map(|selection| selection.head) else {
             return false;
         };
         let seen_height = self.height_seen_above_keyboard(state);

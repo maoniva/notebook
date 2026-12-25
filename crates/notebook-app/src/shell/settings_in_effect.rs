@@ -27,6 +27,12 @@ pub(super) struct ShellSettings {
     appearance_asked: Option<AppearanceAsked>,
 }
 
+impl ShellSettings {
+    pub(super) const fn in_effect(&self) -> Option<&SettingsInEffect> {
+        self.in_effect.as_ref()
+    }
+}
+
 impl NotebookShell {
     /// The text size blocks are laid out in, in whole pixels: the one in effect in the current notebook.
     ///
@@ -40,7 +46,7 @@ impl NotebookShell {
     }
 
     pub(super) fn type_settings(&self) -> TypeSettings {
-        self.settings.in_effect.as_ref().map_or(
+        self.settings.in_effect().map_or(
             TypeSettings::at_text_size(DEFAULT_TEXT_SIZE),
             type_settings_in,
         )

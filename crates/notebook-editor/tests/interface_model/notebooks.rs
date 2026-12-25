@@ -31,7 +31,7 @@ fn switching_notebooks_reads_the_other_first_then_lets_go_of_the_selection_and_t
         .expect("the other notebook was read");
     assert!(applied.taken);
     assert_eq!(model.current_notebook(), Some(notebook(2)));
-    assert_eq!(model.selection(), None);
+    assert_eq!(model.text_selection(), None);
     assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
 }
 
@@ -57,7 +57,7 @@ fn the_notebook_view_has_the_keyboards_focus_until_the_shell_says_it_moved_off()
         .expect("nothing is read");
     assert!(applied.taken);
     assert!(!model.notebook_view_focused());
-    assert_eq!(model.selection(), Some(caret(1, "ab", 1)));
+    assert_eq!(model.text_selection(), Some(caret(1, "ab", 1)));
 }
 
 fn showing_recently_deleted(fixed: &mut FixedNotebook) -> InterfaceModel {
@@ -68,7 +68,7 @@ fn showing_recently_deleted(fixed: &mut FixedNotebook) -> InterfaceModel {
         .expect("nothing is read");
     assert!(applied.taken);
     assert_eq!(model.note_list_shows(), NoteListShows::RecentlyDeleted);
-    assert_eq!(model.selection(), Some(caret(1, "ab", 1)));
+    assert_eq!(model.text_selection(), Some(caret(1, "ab", 1)));
     model
 }
 

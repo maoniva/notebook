@@ -1,0 +1,36 @@
+# A selection from one note into the next holds the note date between them: it shows selected, plain text holds it on a
+# line of its own above its note, and Markdown as a paragraph. The app's own format leaves it out of a paste.
+note written 2026-12-01
+  body "Milk"
+note written 2026-12-02
+  body "Bread"
+  bullet "Eggs"
+host linux desktop, macos desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+press keys for move to notebook start
+press keys for extend selection to note end
+press keys for extend selection to note end
+expect selection from note 1 block 1 offset 0 to note 2 block 2 offset 4
+refresh
+
+
+press keys for copy
+clipboard answers
+expect clipboard plain text "Milk\nDecember 2, 2026\nBread\n• Eggs"
+press keys for copy as markdown
+clipboard answers
+expect clipboard plain text "Milk\n\n---\n\nDecember 2, 2026\n\nBread\n\n- Eggs"
+
+press keys for copy
+clipboard answers
+press keys for move to notebook end
+press keys for paste
+clipboard answers
+wait 1000 ms
+refresh
+expect note 2 blocks body "Bread", bullet "EggsMilk", body "Bread", bullet "Eggs"
+refresh

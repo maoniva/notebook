@@ -1,5 +1,6 @@
 use notebook_model::{FragmentBlock, Indent, Kind, NoteId};
 
+use crate::copied_note_dates::CopiedNoteDate;
 use crate::markdown_text::markdown_text;
 
 const SECTION_BREAK: &str = "***";
@@ -15,13 +16,19 @@ pub struct MarkdownBlock<'a> {
     pub is_section_break: bool,
 }
 
-pub fn markdown_of<'a>(blocks: impl Iterator<Item = MarkdownBlock<'a>>) -> String {
+pub fn markdown_of<'a>(
+    blocks: impl Iterator<Item = MarkdownBlock<'a>>,
+    note_dates: &[CopiedNoteDate],
+) -> String {
     let mut notes: Vec<(NoteId, NoteMarkdown)> = Vec::new();
     for markdown_block in blocks {
         match notes.last_mut() {
             Some((note, written)) if *note == markdown_block.note => written.push(markdown_block),
             _ => {
-                let mut written = NoteMarkdown::default();
+                let note_date = note_dates
+                    .iter()
+                    .find(|date| date.note == markdown_block.note);
+                let mut written = NoteMarkdown::under(note_date);
                 written.push(markdown_block);
                 notes.push((markdown_block.note, written));
             }
@@ -55,6 +62,14 @@ struct NoteMarkdown {
 }
 
 impl NoteMarkdown {
+    fn under(note_date: Option<&CopiedNoteDate>) -> Self {
+        note_date.map_or_else(Self::default, |note_date| Self {
+            markdown: note_date.markdown(),
+            line_above: Some(LineAbove::NotAListItem),
+            ..Self::default()
+        })
+    }
+
     fn push(&mut self, markdown_block: MarkdownBlock<'_>) {
         let MarkdownBlock {
             list_number,

@@ -1,6 +1,6 @@
 use notebook_editing::{Edit, plan_edit};
 use notebook_editor::Action;
-use notebook_model::{NoteId, Selection, TextOffset, TextPosition};
+use notebook_model::{NoteId, TextOffset, TextPosition, TextSelection};
 
 use super::NotebookShell;
 
@@ -40,8 +40,8 @@ impl NotebookShell {
         let caret = TextPosition::new(block, TextOffset::START);
         let before = self
             .model
-            .selection()
-            .unwrap_or_else(|| Selection::caret(caret));
+            .text_selection()
+            .unwrap_or_else(|| TextSelection::caret(caret));
         let planned = plan_edit(
             &Edit::AddNote { note, block },
             self.library.loaded_run(),

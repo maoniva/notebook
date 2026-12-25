@@ -6,6 +6,7 @@ pub struct Wakes {
     pub momentum: Option<HostTime>,
     pub save: Option<HostTime>,
     pub list_drag_hold: Option<HostTime>,
+    pub note_date_hold: Option<HostTime>,
     pub close_retry: Option<HostTime>,
     pub relative_dates: Option<HostTime>,
     asked: Option<HostTime>,
@@ -28,6 +29,10 @@ impl Wakes {
         take_due(&mut self.list_drag_hold, now)
     }
 
+    pub fn note_date_hold_is_due(&mut self, now: HostTime) -> bool {
+        take_due(&mut self.note_date_hold, now)
+    }
+
     pub fn close_retry_is_due(&mut self, now: HostTime) -> bool {
         take_due(&mut self.close_retry, now)
     }
@@ -38,6 +43,7 @@ impl Wakes {
             self.momentum,
             self.save,
             self.list_drag_hold,
+            self.note_date_hold,
             self.close_retry,
             self.relative_dates,
         ]

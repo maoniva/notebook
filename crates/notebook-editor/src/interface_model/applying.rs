@@ -1,7 +1,9 @@
 use notebook_editing::{
     Edit, LoadedRun, PlannedEdit, Refusal, StepJoining, UndoOrRedo, apply_patch, plan_edit,
 };
-use notebook_model::{Block, BlockId, ListNumbering, NoteBlock, NoteId, Selection, TextPosition};
+use notebook_model::{
+    Block, BlockId, ListNumbering, NoteBlock, NoteId, TextPosition, TextSelection,
+};
 use notebook_settings::{SettingChange, Settings};
 
 use super::TextInputChange;
@@ -17,7 +19,7 @@ pub struct Applying<'n, N> {
     asks: Vec<Ask>,
     edited_blocks: Option<Vec<NoteBlock>>,
     next_edit_starts_a_step: bool,
-    next_edit_undoes_to: Option<Selection>,
+    next_edit_undoes_to: Option<TextSelection>,
 }
 
 impl<'n, N: LoadedNotebook> Applying<'n, N> {
@@ -63,7 +65,7 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
 
     /// Asks for a screen of blocks past the loaded ones beside the selection head and then its anchor, where either
     /// is in the first or the last loaded block and the loaded blocks do not reach that end of the notebook.
-    pub fn read_beside(&self, selection: Selection) -> Result<(), ReadFirst> {
+    pub fn read_beside(&self, selection: TextSelection) -> Result<(), ReadFirst> {
         self.read_beside_text_positions(&[selection.head, selection.anchor])
     }
 
@@ -134,6 +136,11 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         }
     }
 
+    /// The words of the note date shown above `note`, or `None` when none shows.
+    pub fn note_date_words(&self, note: NoteId) -> Option<String> {
+        self.notebook.note_date_words(note)
+    }
+
     /// An id for a block the action makes.
     pub fn new_block_id(&mut self) -> BlockId {
         self.notebook.new_block_id()
@@ -145,12 +152,12 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
     }
 
     /// Plans `edit` over the blocks as the edits made so far leave them, with `selection` the selection before it.
-    pub fn plan(&mut self, edit: &Edit, selection: Selection) -> Option<PlannedEdit> {
+    pub fn plan(&mut self, edit: &Edit, selection: TextSelection) -> Option<PlannedEdit> {
         self.copy_blocks_once_edited();
         plan_edit(edit, self.run(), selection).ok()
     }
 
-    fn make_edit(&mut self, mut planned: PlannedEdit, joining: StepJoining) -> Selection {
+    fn make_edit(&mut self, mut planned: PlannedEdit, joining: StepJoining) -> TextSelection {
         if planned.changes_nothing() {
             return planned.patch.selection;
         }
@@ -173,9 +180,9 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
     pub fn edit(
         &mut self,
         edit: &Edit,
-        selection: Selection,
+        selection: TextSelection,
         joining: StepJoining,
-    ) -> Option<Selection> {
+    ) -> Option<TextSelection> {
         let planned = self.plan(edit, selection)?;
         Some(self.make_edit(planned, joining))
     }
@@ -185,9 +192,9 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
     pub fn edit_reading_notes(
         &mut self,
         edit: &Edit,
-        selection: Selection,
+        selection: TextSelection,
         joining: StepJoining,
-    ) -> Result<Option<Selection>, ReadFirst> {
+    ) -> Result<Option<TextSelection>, ReadFirst> {
         self.copy_blocks_once_edited();
         match plan_edit(edit, self.run(), selection) {
             Ok(planned) => Ok(Some(self.make_edit(planned, joining))),
@@ -208,7 +215,7 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
     /// the one it is planned over.
     pub fn undoing_first_edit_to<T>(
         &mut self,
-        selection: Option<Selection>,
+        selection: Option<TextSelection>,
         edits: impl FnOnce(&mut Self) -> T,
     ) -> T {
         self.next_edit_undoes_to = selection;
@@ -249,7 +256,7 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
 
     /// Asks to reveal `selection`'s head and to tell the platform's text input of the change, of the text too when
     /// `text` is true.
-    pub fn show_selection(&mut self, selection: Selection, change: TextInputChange) {
+    pub fn show_selection(&mut self, selection: TextSelection, change: TextInputChange) {
         self.ask(Ask::Reveal(selection.head));
         self.ask(Ask::TellTextInput(change));
     }

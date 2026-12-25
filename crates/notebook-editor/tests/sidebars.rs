@@ -4,7 +4,7 @@ use notebook_editor::{
     SidebarArrangement, ToolbarShowing,
 };
 
-use notebook_model::{NoteOrder, Selection};
+use notebook_model::{NoteOrder, TextSelection};
 
 use crate::interface_model::{FixedNotebook, apply, at, block_id, note_id};
 
@@ -169,8 +169,8 @@ fn on_the_strip_opening_a_search_hit_selects_it_shows_it_and_closes_the_notes_si
         .apply(Action::OpenSearchHit(found.clone()), &mut notebook)
         .expect("the found word's block is loaded");
     assert_eq!(
-        model.selection(),
-        Some(Selection {
+        model.text_selection(),
+        Some(TextSelection {
             anchor: at(2, "Book the ferry", 9),
             head: at(2, "Book the ferry", 14),
         })

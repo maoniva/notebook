@@ -4,18 +4,22 @@ use host_contract::{
 };
 use notebook_editing::{FRAGMENT_FORMAT, fragment_from_bytes, fragment_from_plain_text};
 use notebook_editor::{Action, PasteStyle, Pasted};
-use notebook_model::{Fragment, Selection};
+use notebook_model::{Fragment, TextSelection};
 
 use super::NotebookShell;
 
 #[derive(Debug, Default)]
 pub struct ClipboardRequests {
     paste: Option<(RequestId, PasteStyle)>,
-    cut: Option<(RequestId, Selection)>,
+    cut: Option<(RequestId, TextSelection)>,
 }
 
 impl NotebookShell {
-    pub(super) fn write_clipboard(&mut self, content: ClipboardContent, cut: Option<Selection>) {
+    pub(super) fn write_clipboard(
+        &mut self,
+        content: ClipboardContent,
+        cut: Option<TextSelection>,
+    ) {
         let id = self.ask_for_service(ServiceRequest::WriteClipboard(content));
         self.count_own_copy_for_toolbar();
         if let Some(cut) = cut {
@@ -35,7 +39,7 @@ impl NotebookShell {
             return false;
         };
         self.clipboard.cut = None;
-        let still_selected = self.model.selection() == Some(selection);
+        let still_selected = self.model.text_selection() == Some(selection);
         if *result == ServiceResult::ClipboardWritten && still_selected {
             self.end_composition_for_own_change();
             self.apply_action(Action::CutWritten(selection), time);

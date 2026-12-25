@@ -1,5 +1,5 @@
 use notebook_model::{
-    Block, BlockId, BlockParts, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
+    Block, BlockId, BlockParts, Indent, Kind, NoteBlock, NoteId, OrderKey, TextSelection,
 };
 
 use crate::edit::{Edit, LoadedRun, NotePlace, Patch, PlannedEdit, PutNote, Refusal};
@@ -9,7 +9,7 @@ use crate::plan::caret_in;
 pub fn plan_note_edit(
     run: LoadedRun<'_>,
     edit: &Edit,
-    selection: Selection,
+    selection: TextSelection,
 ) -> Result<PlannedEdit, Refusal> {
     match edit {
         Edit::AddNote { note, block } => plan_add_note(run, *note, *block, selection),
@@ -22,7 +22,7 @@ fn plan_add_note(
     run: LoadedRun<'_>,
     note: NoteId,
     block: BlockId,
-    selection: Selection,
+    selection: TextSelection,
 ) -> Result<PlannedEdit, Refusal> {
     if !run.reaches_end {
         return Err(Refusal::NeighbourNotLoaded);
@@ -60,7 +60,7 @@ fn plan_add_note(
 fn plan_remove_note(
     run: LoadedRun<'_>,
     note: NoteId,
-    selection: Selection,
+    selection: TextSelection,
 ) -> Result<PlannedEdit, Refusal> {
     let first = run
         .blocks

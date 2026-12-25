@@ -1,0 +1,48 @@
+# A drag that starts on a note date selects it alone, as a double-click on it does, and Copy copies its words. A click
+# that moves less than a drag does nothing. The app's own format leaves the note date out of a paste into Notebook.
+note written 2026-12-01
+  body "Milk"
+  body "Bread"
+host linux desktop, macos desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+expect drawn note dates "December 1, 2026" at 228 232
+expect caret at note 1 block 2 offset 5
+press at 300 244
+move pointer to 303 246
+expect caret at note 1 block 2 offset 5
+move pointer to 320 246
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 0
+release at 320 246
+refresh
+expect selection drawn 228 232 146.79102 by 26
+expect no caret drawn
+press keys for copy
+clipboard answers
+expect clipboard plain text "December 1, 2026"
+
+# A caret put in the text lets go of it, and the note date is left out of a paste.
+click at 400 330
+expect caret at note 1 block 2 offset 5
+refresh
+expect no selection drawn
+press keys for paste
+clipboard answers
+expect note 1 blocks body "Milk", body "Bread"
+expect caret at note 1 block 2 offset 5
+
+wait 1000 ms
+click at 300 244
+expect caret at note 1 block 2 offset 5
+wait 100 ms
+click at 300 244
+refresh
+expect selection drawn 228 232 146.79102 by 26
+press keys for copy as markdown
+clipboard answers
+expect clipboard plain text "December 1, 2026"
+wait 1000 ms
+refresh

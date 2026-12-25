@@ -31,8 +31,8 @@ impl NotebookShell {
         if let Some(outcome) = self.list_drag_takes_pointer(&pointer, time) {
             return outcome;
         }
-        if self.presses_a_note_date(pointer.phase, pointer.position) {
-            return EventOutcome::Handled;
+        if let Some(outcome) = self.note_date_takes_pointer(&pointer, time) {
+            return outcome;
         }
         if let Some(outcome) =
             self.tap_in_margin_takes_pointer(&pointer, toolbar_shown_at_down, time)
@@ -204,12 +204,13 @@ impl NotebookShell {
         let near = self
             .placing_caret()
             .and_then(|placing| placing.text_position_at(point));
-        let Some(caret) = near.or_else(|| self.model.selection().map(|selection| selection.head))
+        let Some(caret) =
+            near.or_else(|| self.model.text_selection().map(|selection| selection.head))
         else {
             return;
         };
         let caret_tapped_in_place =
-            self.keyboard_is_up() && self.model.selection() == Some(Selection::caret(caret));
+            self.keyboard_is_up() && self.selection() == Some(Selection::caret(caret));
         self.end_composition_for_own_change();
         self.apply_action(
             Action::Press {

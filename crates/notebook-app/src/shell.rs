@@ -8,7 +8,7 @@ use host_contract::{
     ScrollerMove, ThreadWaker, WindowPlace,
 };
 use notebook_drawing::{BlockLayout, TextLayoutEnvironment};
-use notebook_editor::{CaretBlink, InterfaceModel, PointerSelecting};
+use notebook_editor::{CaretBlink, InterfaceModel, NoteDateHold, PointerSelecting};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, Storage};
@@ -47,6 +47,7 @@ mod new_note_control;
 mod new_note_pull;
 mod note_actions;
 mod note_copying;
+mod note_date_selecting;
 mod note_dates;
 mod note_deleting;
 mod note_list;
@@ -134,6 +135,7 @@ pub struct NotebookShell {
     pointer_selecting: PointerSelecting,
     mouse_button_held: bool,
     finger_in_margin: Option<FingerInMargin>,
+    note_date_hold: NoteDateHold,
     scroller_move: Option<ScrollerMove>,
     caret_blink: CaretBlink,
     pointer_shape: Option<PointerShape>,
@@ -176,11 +178,10 @@ impl NotebookShell {
         random_seed: u64,
     ) -> Self {
         let fonts = Fonts::bundled();
-        let layout_fingerprint = fonts.layout_fingerprint();
         Self {
             library: OpenLibrary::open(storage, library_path),
+            layout_fingerprint: fonts.layout_fingerprint(),
             fonts,
-            layout_fingerprint,
             wall_clock: saving::WallClock::running_from(launch_time),
             new_ids: NewIds::new(random_seed),
             last_event_time: HostTime::default(),
@@ -205,6 +206,7 @@ impl NotebookShell {
             pointer_selecting: PointerSelecting::default(),
             mouse_button_held: false,
             finger_in_margin: None,
+            note_date_hold: NoteDateHold::default(),
             scroller_move: None,
             caret_blink: CaretBlink::new(None),
             pointer_shape: None,

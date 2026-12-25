@@ -14,7 +14,7 @@ impl InterfaceModel {
         if !types_the_space {
             return Ok(());
         }
-        let Some(after_marker) = self.selection() else {
+        let Some(after_marker) = self.text_selection() else {
             return Ok(());
         };
         let Some(caret) = after_marker.caret_position() else {
@@ -50,7 +50,7 @@ impl InterfaceModel {
         let Some(after) = marker_out else {
             return Ok(());
         };
-        self.set_selection(after);
+        self.set_text_selection(after);
         applying.change(ContentChange::JoinLatestUndoSteps);
         self.keep_typing_format_at(after_marker);
         applying.ask(Ask::Reveal(after.head));
