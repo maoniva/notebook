@@ -1,0 +1,177 @@
+# Frame layers
+
+How the renderer keeps the parts of a frame that the interface kit declares as layers, and composes a frame from them,
+so that a part that moves, fades or turns, or stands still beside one that changes, is not drawn again. It is the design
+of Phase 3.3 (#307), under ADR 0022. `docs/architecture.md` defines the words: layer group, content number, frame layer,
+kept image, layer piece, band, compositor and memory limit. `docs/design/components.md` says which views declare a
+layer, and how a layer's key and content number are made.
+
+The design is written before its code. `docs/not-yet.md` says which parts are not built.
+
+## Who decides what
+
+- **The kit declares, the renderer keeps.** Every layer group in the display list is a frame layer. Nothing in the
+  renderer chooses which groups to keep: the key does.
+- **All of it lives in `drawing-skia`**, behind `drawing::FrameRenderer`, with the same code for Skia's processor target
+  and for its graphics card targets. No host and no app code knows of it but for the memory warning.
+- **A renderer that keeps nothing draws the same picture.** Drawing a layer group **straight through**, as the plain
+  group with the same items, is always right, and is what the renderer falls back on.
+
+## The kept table
+
+Each renderer has one table, from a layer group's key to what is kept of it: the content number, the covered rectangle
+and the device scale it was drawn with, and its layer pieces. A piece that draws something is one kept image, with its
+place in the layer in device pixels, the frame it was drawn in and the frame it was last shown in.
+
+A layer is **drawn again**, every piece of it, when any of these holds:
+
+- its content number changed,
+- the device scale changed,
+- its covered rectangle changed, for a layer kept whole; a layer kept as bands keeps every band inside both rectangles,
+- it is cut into another number of pieces than it was, since an inner layer came or went,
+- it was let go, or never kept.
+
+The same key, content number, covered rectangle and scale draw nothing.
+
+## A kept image
+
+- **It holds the piece at the device's scale, in the group's own coordinates**, with no scaling and no turn. The
+  group's offset, scaling, turn and opacity are applied as it is composed, so a change to any of them draws nothing
+  again. A group scaled above 1 is composed from an enlarged image, a little soft, while it runs.
+- **Its pixels lie on the device pixels of the group's own coordinates**: the image starts a whole number of device
+  pixels from the group's origin. A group whose origin falls on a whole device pixel is then copied pixel for pixel.
+- **It is as large as the ink of its items**, worked out from the items as they are drawn: a shadow with its blur, a
+  line with its pen's width, a glyph with its own bounds, each cut by the clips around it. The covered rectangle is not
+  used for the size, since the kit adds it up from the views' rectangles, and a shadow or a focus ring reaches beyond
+  its view. The covered rectangle says only when to draw again.
+- **An image Skia cannot make**, such as one larger than the card's textures, is not kept: the piece is drawn straight
+  through in its place, on every frame.
+
+## A layer inside a layer
+
+- **The inner layer is kept apart.** A layer group's own items are cut into layer pieces: what is drawn before its first
+  inner layer group, between each two, and after the last. Pieces are numbered from 0, from back to front. A piece with
+  no ink has no image, so a spinner on a still screen is one large image below and one small one that turns.
+- **Views nest, so an inner layer sits inside plain groups and clips.** A piece holds each of its items inside the plain
+  groups and clips around it, drawn into the image with it. The inner layer is composed under the same groups and
+  clips.
+- **A plain group that fades and holds an inner layer** is a cut of its own: what it holds is composed into a scratch
+  image and faded as one, so a piece ends before it and another starts after it.
+- **What lies at the top level of the list, in no layer group, is drawn straight through**, with the layer groups inside
+  it composed.
+
+## Composing
+
+For each stretch, the compositor draws each layer's kept images and inner layers in the order of the display list, onto
+the frame's target:
+
+- **An image whose place falls on whole device pixels**, unscaled and unturned, is copied with no sampling between
+  pixels. Any other is sampled linearly, with its edges smoothed.
+- **A layer group with an opacity below 1** that is one kept image is drawn at that opacity. One that holds more is
+  composed into a scratch image and faded as a whole, as drawing it straight through does, so that its parts never show
+  through one another.
+
+### How close the pixels are
+
+A layer group at whole device pixels, with no scaling and no turn, was meant to give exactly the pixels of drawing it
+straight through. On Skia's processor target it does so only in part (#312, at scales 1, 2 and 3, with 600 random
+places and sizes for each kind of item):
+
+- **Exactly the same**: text, emoji, shadows and rectangles on whole device pixels that lie on opaque paper of the
+  layer's own, an inner layer of them under clips with square corners among them; a shadow, an emoji or one see-through
+  rectangle in a layer with nothing behind it; and a layer of text or rectangles that fades, which is one picture
+  either way.
+- **Off by at most 2 in a channel**: text, rectangles between device pixels, and overlapping see-through items, in a
+  layer with no paper of its own. Blending an item into a clear image and the image onto what lies beneath rounds once
+  more than blending the item there.
+- **Further off along the edges of paths and rounded rectangles**, on opaque paper too. The largest found, at 6000 more
+  places for each, is 166 for a filled path, 70 for a line and 65 for a rounded rectangle, and up to 360 pixels of one
+  item differ. Skia's processor target covers the smooth edge of the same path otherwise when the path moves by whole
+  pixels, or is cut by the edge of what it is drawn onto or by a clip. The filled path that gives 166 differs by 188
+  between two frames drawn straight through, one moved by whole pixels.
+- **Further off along a clip's rounded corner**, by 38 in the worst case measured, where a layer's items hide one
+  another. Straight through, the corner's smooth edge cuts each item by itself, so a little of a hidden item shows
+  there. Composed, it cuts the finished image once, and nothing hidden shows. The composed corner is the truer one.
+
+So the two ways are compared under the counted pixel rule on every frame. The rule's count is set for a graphics card's
+frame, and a frame with many lines and rounded shapes in moved layers, such as the toolbar's pictures, uses some of it up
+here; whether it is enough is for #313 to see on the scripts.
+
+## Stretches
+
+- **The stretches of one renderer share one table**, so a layer that moves from under a platform view to over it is not
+  drawn again.
+- **The root is kept once per stretch.** `DisplayList::split_at_slots` gives the part of a layer group that lies in each
+  stretch after the first a key of its own, worked out from the group's key and the stretch's place, so a key is unique
+  among the stretches of a frame. The first stretch keeps the group's own key.
+- **Where a split falls is part of the content number.** The kit does not raise the root's content number when a slot
+  comes, goes or moves to between other items, since the root's own content is the same; but each stretch's part is not.
+  So the split works each part's content number out from the group's and from where among the items the slots before and
+  after the stretch lie, counting the items that draw something. A slot that only moves on the screen changes neither,
+  and a slot with nothing before it or nothing after it cuts nothing off, so it draws nothing again. An item that comes
+  to lie before a slot without raising the root's content number, as an inner layer group may, draws the part after the
+  slot again though that part is the same; that is accepted, since it is rare and only costs the drawing.
+- **One Skia context holds every stretch's surface** on the iPhone (#321). Kept images belong to the context and never
+  to a swapchain or a drawable: a resized window keeps them, and losing the device or the context lets go of them all.
+
+## Bands
+
+For #314. A layer larger than the frame along one axis is kept as bands across the other, fixed in the layer's own
+coordinates, so that a scroll draws only the bands that newly show.
+
+- A layer taller than the frame is cut into bands of a fixed height, and one wider into bands of a fixed width. The size
+  starts at 256 points and is set by measurement. A layer larger both ways is a row in `docs/not-yet.md`.
+- A band that shows is always drawn in that same frame, so nothing is ever blank or blurred. Bands up to one screen
+  ahead, in the direction the layer last moved on the screen, are drawn at most one a frame.
+- A band records which part of it lay inside the covered rectangle when it was drawn, and is drawn again when it shows a
+  part it lacked. Bands outside the covered rectangle are kept until memory lets them go.
+
+## Memory
+
+For #315.
+
+- **The memory limit** is four screens' worth of bytes: four times the frame's width times its height times four, over
+  every stretch of one renderer, counting kept images only. The scenarios set it again (#318, #323).
+- **Over the limit**, what was shown longest ago goes first, and among those the bands farthest from the viewport.
+- **When one frame shows more than the limit**, layer groups are kept in the display list's order until it is reached,
+  and the rest are drawn straight through.
+- **An image shows** when any of its pixels lands inside the frame after clips.
+
+### The memory warning
+
+- `HostEventKind::MemoryWarning` tells the app; a host whose platform has no such warning never sends it. The app does
+  nothing on it in this phase.
+- The host tells its own renderer, through a method on `drawing::FrameRenderer`, to let go of everything the last frame
+  did not show, or of everything. The iPhone host does the first on `UIApplication`'s memory warning and the second when
+  the app goes to the background; the Mac host does the first on the system's memory pressure warning.
+
+## The two switches
+
+- **The renderer's switch**, `LayerGroupDrawing`, says whether a frame is drawn straight through or from kept images. Drawn
+  straight through, a frame neither reads the table nor changes it. It is a setting of the renderer and not of the app.
+- **The kit's switch** (#313) names the kinds of layer that are off: a view of an off kind draws its group with no key,
+  into its parent's layer.
+
+Both are set by the test host, the measuring build and the Linux measuring program.
+
+## What the table reports
+
+For the test host and the scenarios, `FrameLayers` says which kept images the last frame drew again and which it only
+composed, each named by its layer's key and its piece's number, in the order they were composed, and the bytes kept. A
+host that draws a frame in stretches reads it after each. Until #313 only `drawing-skia`'s tests read it, since what a
+frame drew again cannot be seen in its pixels.
+
+## The two checks
+
+Both are the test host's (#313), and run on every script.
+
+- **Both ways.** Every frame is drawn straight through and from layers, and the two compared under the counted pixel
+  rule (ADR 0020), as "How close the pixels are" says. Stored images come from the straight-through drawing.
+- **The content number.** When a layer group has the key and the content number it had in the frame before, its items
+  from each frame are drawn straight through and must not differ inside both covered rectangles.
+
+## The warm-up
+
+Composing asks the graphics card for programs of its own. A graphics card renderer's warm-up therefore also composes a
+small layer group from a kept image, made in a table that is thrown away: whole, cut by a clip, crossed by a rounded
+corner, faded, moved by part of a device pixel, scaled and turned.

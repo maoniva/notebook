@@ -1,0 +1,76 @@
+use drawing::DisplayList;
+use geometry::Scale;
+use skia_safe::Canvas;
+
+use crate::display_list_drawing::{KeptForDrawing, draw_straight_through};
+use crate::frame_layers::{FrameLayers, LayerGroupDrawing, compose_frame};
+
+/// Draws frames for one renderer, straight through or from kept images, with all it keeps between them.
+#[derive(Debug, Default)]
+pub struct FrameDrawing {
+    kept_for_drawing: KeptForDrawing,
+    frame_layers: FrameLayers,
+    layer_group_drawing: LayerGroupDrawing,
+}
+
+impl FrameDrawing {
+    /// Draws with typefaces made by the platform's own font machinery, keeping nothing yet.
+    #[cfg(feature = "metal-device")]
+    pub fn of_the_platform() -> Self {
+        Self {
+            kept_for_drawing: KeptForDrawing::of_the_platform(),
+            ..Self::default()
+        }
+    }
+
+    pub const fn set_layer_group_drawing(&mut self, layer_group_drawing: LayerGroupDrawing) {
+        self.layer_group_drawing = layer_group_drawing;
+    }
+
+    pub const fn frame_layers(&self) -> &FrameLayers {
+        &self.frame_layers
+    }
+
+    /// Draws `display_list` onto `canvas` at `scale`, as the renderer's switch says.
+    pub fn draw(&mut self, canvas: &Canvas, display_list: &DisplayList, scale: Scale) {
+        let composed_from = self
+            .layer_group_drawing
+            .composed_from(&mut self.frame_layers);
+        let kept_for_drawing = &mut self.kept_for_drawing;
+        draw_with(canvas, kept_for_drawing, composed_from, display_list, scale);
+    }
+
+    /// Draws `list` onto `canvas` at `scale` for a warm-up, as it says and whatever the renderer's switch says,
+    /// leaving what is kept of the frames' layers as it was.
+    #[cfg(any(feature = "vulkan", feature = "metal"))]
+    pub fn warm_up_with(
+        &mut self,
+        canvas: &Canvas,
+        list: &crate::warm_up::ListToWarmUpWith,
+        scale: Scale,
+    ) {
+        let mut thrown_away = FrameLayers::default();
+        let composed_from = list.layer_group_drawing.composed_from(&mut thrown_away);
+        let kept_for_drawing = &mut self.kept_for_drawing;
+        draw_with(
+            canvas,
+            kept_for_drawing,
+            composed_from,
+            &list.display_list,
+            scale,
+        );
+    }
+}
+
+fn draw_with(
+    canvas: &Canvas,
+    kept_for_drawing: &mut KeptForDrawing,
+    composed_from: Option<&mut FrameLayers>,
+    display_list: &DisplayList,
+    scale: Scale,
+) {
+    match composed_from {
+        None => draw_straight_through(canvas, kept_for_drawing, display_list, scale),
+        Some(layers) => compose_frame(canvas, kept_for_drawing, layers, display_list, scale),
+    }
+}

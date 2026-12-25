@@ -1,9 +1,10 @@
 # Roadmap
 
 Phases 0 to 2 are built, and Phase 3 up to the component kit (#308). Phase 3's spec is issue #147, with its design in
-`docs/design/sync.md`. The current work is the three specs under "Before Phase 3.3", of which the polish spec (#684) is
-done, with its checks on the Mac and the iPhone waiting in #747, and Phase 4.1 (#185) is next. Phase 4 has six approved
-specs, of which the first is one of those three. Everything after that is a list of intentions, not a plan.
+`docs/design/sync.md`. The current work is the three specs under "Polish, Appearance settings and spelling", of which
+the polish spec (#684) is done, with its checks on the Mac and the iPhone waiting in #747, and Phase 4.1 (#185) is under
+way, and Phase 3.3, frame layers (#307), beside them. Phase 4 has six approved specs, of which the first is one of those
+three. Everything after that is a list of intentions, not a plan.
 `docs/architecture.md` holds the crates and rules this refers to.
 
 | Phase | Result | Where it is proven |
@@ -107,17 +108,28 @@ issue #147 and the design is `docs/design/sync.md`.
 - Sync always on, with no settings sheet. The sync status was shown at the foot of the notes sidebar, and is shown
   nowhere since #511 (`docs/not-yet.md`).
 
-## Before Phase 3.3: polish, Appearance settings and spelling
+## Polish, Appearance settings and spelling
 
 Goal: the app a pleasure to write in every day, before more is built on it. The owner put these three specs, in this
-order, before frame layers (Phase 3.3, #307) and every later phase on 19 December 2026. Each has its own branch and
-its own pull request into `main`, and starts once the one before it has merged.
+order, before every later phase on 19 December 2026. Each has its own branch and its own pull request into `main`, and
+starts once the one before it has merged. Frame layers (Phase 3.3, #307) waited for them too until 25 December 2026,
+when the owner chose to start it beside them.
 
 | Spec | Issue | Result |
 |---|---|---|
 | Polish, done | #684 | Sidebars with no borders and the Mac window's larger corners, undo steps a person can trust, a dashed list and lists started by typing, Copy as Markdown, and the menu bar's Edit menu |
 | Phase 4.1: Appearance settings | #185 | A floating panel on the Mac and a sheet on the iPhone for the text, the spacing and the note date, and the model of settings beneath it |
 | Spelling | #685 | Misspelled words marked and corrected by the platform's own checker |
+
+## Phase 3.3: frame layers
+
+Goal: a pan, a scroll or a fade that costs only moving what is already drawn. The renderer keeps the parts of a frame
+that the kit declares as layers and composes frames from them (ADR 0022, `docs/design/frame-layers.md`). The spec is
+issue #307.
+
+- It is built beside the Appearance and spelling specs, on `phase-3.3-frame-layers`, which was cut from Appearance's
+  branch. `main` is merged into it once each of them has merged.
+- Its pull request into `main` opens after Appearance's has merged.
 
 ## Phase 4: settings and transcription
 
@@ -135,7 +147,7 @@ branch and its own pull request into `main`.
 | 4.5 Review | #191 | 4.3 |
 | 4.6 The info sidebar and viewers | #193 | 4.4 and 4.5 |
 
-- The order is five steps: 4.1, which comes before Phase 3.3, then 4.2, then 4.3, then 4.4 beside 4.5, then 4.6.
+- The order is five steps: 4.1, beside which Phase 3.3 is built, then 4.2, then 4.3, then 4.4 beside 4.5, then 4.6.
 - A sub-phase's branch is cut from `main` and never from another phase branch. A design note may be written
   sooner, on a branch off the newest phase branch.
 - The tool that converts transcriptions imported from the Swift app (#184) is the last ticket of 4.2. The owner

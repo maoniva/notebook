@@ -6,7 +6,7 @@ iPhone, and on Vulkan on Linux, through a swapchain of our own, on a graphics ca
 and the test host draw with Skia's processor target, from the same drawing calls. The owner decided this on 23
 November 2026 (#285), and how it is done on 24 November 2026 (#291, with its amendment). It replaces the renderer part
 of ADR 0010: vello_gpu in the apps and vello_cpu in the tests. ADR 0010's presenting stands: a host presents inside
-its scroll view's layout pass, at most once in a commit.
+its scroll view's layout pass, at most once in a commit. ADR 0022 amends it: the renderer also keeps frame layers.
 
 - **Why.** On the owner's iPhone 13 mini a whole frame took vello 13.7 ms, 5.2 ms of the main thread and 8.5 ms of
   the graphics card, and Skia with Ganesh about 3.5 ms. Redrawing the whole app area at every refresh, vello missed

@@ -12,11 +12,17 @@
 //! textures, with glyphs by Core Text, and the crate links Foundation and CoreGraphics, which Skia's Metal code calls
 //! and skia-bindings names only for macOS. The two features name the same types, and a build turns on one of them.
 //!
-//! With any of them, or with `graphite-vulkan` or `graphite-metal` in their place, [`OffScreenDrawing`] draws into a
+//! [`ProcessorRenderer`], and [`GraphicsCardRenderer`] on Vulkan, can keep the display list's layer groups as images and
+//! compose each frame from them, which [`LayerGroupDrawing`] switches on; [`FrameLayers`] says what is kept. Until it is
+//! switched on, every layer group is drawn as the plain group with the same items.
+//!
+//! With `vulkan` or `metal`, or with `graphite-vulkan` or `graphite-metal` in their place, [`OffScreenDrawing`] draws into a
 //! texture off the screen with the build's engine and times the main thread and the graphics card apart: the drawing
 //! of the Graphite comparison. No prebuilt file of Skia holds Ganesh and Graphite together, so a build has one.
 
 mod display_list_drawing;
+mod frame_drawing;
+mod frame_layers;
 #[cfg(feature = "vulkan")]
 mod graphics_card;
 mod image;
@@ -39,6 +45,7 @@ mod vulkan;
 #[cfg(any(feature = "vulkan", feature = "metal"))]
 mod warm_up;
 
+pub use frame_layers::{FrameLayers, KeptImageName, LayerGroupDrawing};
 #[cfg(feature = "vulkan")]
 pub use graphics_card::{
     Card, CardChoice, FRAMES_MADE_AGAIN_BEFORE_GIVING_UP, FRAMES_REFUSED_BEFORE_GIVING_UP,

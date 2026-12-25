@@ -8,15 +8,14 @@ use geometry::{Scale, whole_pixels_u16};
 use skia_safe::gpu::{self, Budgeted, SurfaceOrigin};
 use skia_safe::{Color, Surface};
 
-use crate::display_list_drawing::KeptForDrawing;
-use crate::display_list_drawing::draw_display_list;
+use crate::frame_drawing::FrameDrawing;
 use crate::vulkan::{
     AcquiredImage, GaneshContext, ProgramsBuiltFromMemory, ProgramsInMemory, Swapchain,
     SwapchainFailure, SwapchainSettings, VulkanDevice, flush_for_presenting,
     surface_of_swapchain_image,
 };
 use crate::warm_up::CompiledProgram;
-use crate::{Image, ImageSize};
+use crate::{Image, ImageSize, LayerGroupDrawing};
 use swapchain_failures::{make_again, not_presented_after};
 
 pub use preparation::{PreparationTimes, RendererPreparation, RendererSettings};
@@ -53,8 +52,8 @@ const fn unavailable(reason: String) -> GraphicsCardUnavailable {
 ///
 /// Each frame is drawn at the surface's size, and on a window presented when drawn.
 pub struct GraphicsCardRenderer {
+    frame_drawing: FrameDrawing,
     context: GaneshContext,
-    kept_for_drawing: KeptForDrawing,
     preparation_times: PreparationTimes,
     device: Arc<VulkanDevice>,
     settings: RendererSettings,
@@ -73,6 +72,13 @@ impl GraphicsCardRenderer {
     #[must_use]
     pub fn card(&self) -> &Card {
         self.device.card()
+    }
+
+    /// Draws the frames from now on straight through or from kept images. Until it is called they are drawn straight
+    /// through. What is kept stays kept either way.
+    pub const fn set_layer_group_drawing(&mut self, layer_group_drawing: LayerGroupDrawing) {
+        self.frame_drawing
+            .set_layer_group_drawing(layer_group_drawing);
     }
 
     /// Writes Vulkan's pipeline cache to the folder pipelines are kept in, when one was given and Skia has compiled
@@ -183,7 +189,7 @@ impl GraphicsCardRenderer {
     fn draw_onto(&mut self, skia_surface: &mut Surface, display_list: &DisplayList, scale: Scale) {
         let canvas = skia_surface.canvas();
         canvas.clear(Color::TRANSPARENT);
-        draw_display_list(canvas, &mut self.kept_for_drawing, display_list, scale);
+        self.frame_drawing.draw(canvas, display_list, scale);
     }
 
     fn draw_off_screen(
@@ -338,7 +344,7 @@ impl FrameRenderer for GraphicsCardRenderer {
         };
         crate::warm_up::warm_up_like_swapchain(
             self.context.context(),
-            &mut self.kept_for_drawing,
+            &mut self.frame_drawing,
             &crate::warm_up::SwapchainFrame {
                 display_list,
                 scale,

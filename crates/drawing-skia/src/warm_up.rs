@@ -1,4 +1,5 @@
 mod items_alone;
+mod kept_images;
 #[cfg(feature = "metal")]
 mod metal;
 #[cfg(feature = "vulkan")]
@@ -10,23 +11,48 @@ pub use metal::warm_up_like_texture;
 pub use vulkan::{CompiledProgram, SwapchainFrame, compiled_programs, warm_up_like_swapchain};
 
 use items_alone::one_of_each_kind_alone;
+use kept_images::kept_images_composed_each_way;
+
+use crate::LayerGroupDrawing;
+
+/// A display list a warm-up draws, and how its layer groups are drawn.
+pub struct ListToWarmUpWith {
+    pub display_list: drawing::DisplayList,
+    pub layer_group_drawing: LayerGroupDrawing,
+}
 
 /// The display lists a warm-up draws, in order, each drawn and flushed apart from the others: one list of
 /// `display_list` whole with a copy cut by a clip on whole pixels, since Ganesh compiles a draw such a clip cuts apart
 /// from the same draw whole; the whole list moved by a device pixel, since Ganesh compiles a draw on a moved canvas
-/// apart from the same draw on one that is not, as a circle inside a rounded clip; and one item of each kind alone,
-/// since Ganesh compiles a draw batched with others apart from the same draw alone.
+/// apart from the same draw on one that is not, as a circle inside a rounded clip; one item of each kind alone,
+/// since Ganesh compiles a draw batched with others apart from the same draw alone; and a layer group drawn from its kept
+/// image, each way one is composed, since drawing an image is a program of its own.
 pub fn lists_to_warm_up_with(
     display_list: &drawing::DisplayList,
     size: drawing::FrameSize,
     scale: geometry::Scale,
-) -> Vec<drawing::DisplayList> {
+) -> Vec<ListToWarmUpWith> {
     let mut lists = vec![
         drawn_whole_and_cut_by_a_scissor(display_list, size, scale),
         moved_by_a_device_pixel(display_list, scale),
     ];
     lists.extend(one_of_each_kind_alone(display_list, scale));
+    let drawn = |layer_group_drawing| {
+        move |display_list| ListToWarmUpWith {
+            display_list,
+            layer_group_drawing,
+        }
+    };
+    let from_kept_images = kept_images_composed_each_way(scale);
     lists
+        .into_iter()
+        .map(drawn(LayerGroupDrawing::StraightThrough))
+        .chain(
+            from_kept_images
+                .into_iter()
+                .map(drawn(LayerGroupDrawing::FromKeptImages)),
+        )
+        .collect()
 }
 
 fn moved_by_a_device_pixel(

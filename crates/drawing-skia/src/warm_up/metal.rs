@@ -1,4 +1,4 @@
-use drawing::{DisplayList, FrameRenderer};
+use drawing::DisplayList;
 use geometry::Scale;
 
 use crate::{GraphicsCardRenderer, NotDrawn, TextureLike};
@@ -20,7 +20,9 @@ pub fn warm_up_like_texture(
         .off_screen_texture_like(like)
         .ok_or(NotDrawn::TextureNotDrawable)?;
     for list in super::lists_to_warm_up_with(display_list, like.size, scale) {
-        renderer.draw_frame(&list, scale, &mut texture)?;
+        renderer.draw_onto(&mut texture, |canvas, frame_drawing| {
+            frame_drawing.warm_up_with(canvas, &list, scale);
+        })?;
     }
     Ok(())
 }

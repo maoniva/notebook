@@ -10,12 +10,11 @@ use objc2_metal::{
 };
 use skia_safe::gpu::{self, DirectContext, SurfaceOrigin, backend_render_targets, mtl};
 use skia_safe::image::CachingHint;
-use skia_safe::{Color, ColorType, Surface};
+use skia_safe::{Canvas, Color, ColorType, Surface};
 
 use super::device::MetalDevice;
 use super::texture::{DrawnFrame, MetalTexture, TextureLike};
-use crate::display_list_drawing::KeptForDrawing;
-use crate::display_list_drawing::draw_display_list;
+use crate::frame_drawing::FrameDrawing;
 use crate::{Image, ImageSize};
 
 /// The longest side of a texture [`GraphicsCardRenderer::off_screen_texture`] makes, in device pixels.
@@ -90,8 +89,8 @@ pub struct Adapter {
 /// and its commands handed to the command queue. Presenting the texture is left to the caller, which orders it after
 /// the frame's commands on [`Self::command_queue`].
 pub struct GraphicsCardRenderer {
+    frame_drawing: FrameDrawing,
     context: DirectContext,
-    kept_for_drawing: KeptForDrawing,
     metal: MetalDevice,
     preparation_times: PreparationTimes,
 }
@@ -100,7 +99,7 @@ impl std::fmt::Debug for GraphicsCardRenderer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GraphicsCardRenderer")
             .field("device", &self.metal.name())
-            .field("kept_for_drawing", &self.kept_for_drawing)
+            .field("frame_drawing", &self.frame_drawing)
             .finish_non_exhaustive()
     }
 }
@@ -198,11 +197,32 @@ impl FrameRenderer for GraphicsCardRenderer {
         scale: Scale,
         target: &mut MetalTexture,
     ) -> Result<(), NotDrawn> {
+        self.draw_onto(target, |canvas, frame_drawing| {
+            frame_drawing.draw(canvas, display_list, scale);
+        })
+    }
+
+    fn warm_up(
+        &mut self,
+        display_list: &DisplayList,
+        scale: Scale,
+        target: &MetalTexture,
+    ) -> Result<(), NotDrawn> {
+        crate::warm_up::warm_up_like_texture(self, display_list, scale, target.like())
+    }
+}
+
+impl GraphicsCardRenderer {
+    pub(crate) fn draw_onto(
+        &mut self,
+        target: &mut MetalTexture,
+        draw: impl FnOnce(&Canvas, &mut FrameDrawing),
+    ) -> Result<(), NotDrawn> {
         let size = target.size();
         let mut surface = self.wrapped(target)?;
         let canvas = surface.canvas();
         canvas.clear(Color::TRANSPARENT);
-        draw_display_list(canvas, &mut self.kept_for_drawing, display_list, scale);
+        draw(canvas, &mut self.frame_drawing);
         let drawn_frame = target.readable().then(|| DrawnFrame {
             copy: surface.image_snapshot(),
             size,
@@ -218,17 +238,6 @@ impl FrameRenderer for GraphicsCardRenderer {
         Ok(())
     }
 
-    fn warm_up(
-        &mut self,
-        display_list: &DisplayList,
-        scale: Scale,
-        target: &MetalTexture,
-    ) -> Result<(), NotDrawn> {
-        crate::warm_up::warm_up_like_texture(self, display_list, scale, target.like())
-    }
-}
-
-impl GraphicsCardRenderer {
     /// Reads `drawn_frame` back to memory, waiting for the graphics card to finish drawing it, or gives `None` when
     /// Skia cannot read it.
     pub fn read_back(&mut self, drawn_frame: &DrawnFrame) -> Option<Image> {
@@ -306,7 +315,7 @@ impl RendererPreparation {
         let context = metal.ganesh_context().map_err(unavailable)?;
         Ok(GraphicsCardRenderer {
             context,
-            kept_for_drawing: KeptForDrawing::of_the_platform(),
+            frame_drawing: FrameDrawing::of_the_platform(),
             metal,
             preparation_times: PreparationTimes {
                 device: made_in,

@@ -3,8 +3,7 @@ use geometry::Scale;
 use skia_safe::gpu::{self, Budgeted, DirectContext, SurfaceOrigin};
 use skia_safe::{AlphaType, Color, ImageInfo};
 
-use crate::display_list_drawing::KeptForDrawing;
-use crate::display_list_drawing::draw_display_list;
+use crate::frame_drawing::FrameDrawing;
 use crate::vulkan::{StoredProgram, color_type_of};
 
 /// A display list to warm up with, and the swapchain whose frames it warms up for.
@@ -31,7 +30,7 @@ pub struct SwapchainFrame<'a> {
 /// flush it.
 pub fn warm_up_like_swapchain(
     context: &mut DirectContext,
-    kept_for_drawing: &mut KeptForDrawing,
+    frame_drawing: &mut FrameDrawing,
     frame: &SwapchainFrame<'_>,
 ) -> Result<(), String> {
     let (format, size) = (frame.format, frame.size);
@@ -57,7 +56,7 @@ pub fn warm_up_like_swapchain(
     let canvas = surface.canvas();
     canvas.clear(Color::TRANSPARENT);
     for list in super::lists_to_warm_up_with(frame.display_list, size, frame.scale) {
-        draw_display_list(surface.canvas(), kept_for_drawing, &list, frame.scale);
+        frame_drawing.warm_up_with(surface.canvas(), &list, frame.scale);
         flush(context, &mut surface)?;
     }
     Ok(())
