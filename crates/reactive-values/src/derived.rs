@@ -5,6 +5,7 @@ use std::panic::Location;
 use std::rc::Rc;
 
 use crate::arena::{self, ArenaValue, DROPPED, ValueId};
+use crate::gathered_reads::{GatheredReads, LastGathering};
 use crate::graph::{self, Sources, record_read, run_again_for_check, run_recording};
 use crate::reactive::ValueData;
 use crate::read::{Mapped, Readable};
@@ -20,6 +21,7 @@ struct DerivedNode<T> {
     runs: Cell<u64>,
     dropped: Cell<bool>,
     running: Cell<bool>,
+    last_gathering: LastGathering,
 }
 
 struct RunningFlagCleared<'node> {
@@ -94,8 +96,10 @@ impl<T: PartialEq + 'static> ArenaValue for DerivedNode<T> {
         Some(self.runs.get())
     }
 
-    fn gather_written_reads(self: Rc<Self>, gathered: &mut Vec<Rc<dyn ArenaValue>>) {
-        self.sources.borrow().gather_written_reads(gathered);
+    fn gather_written_reads(self: Rc<Self>, gathered: &mut GatheredReads) {
+        if self.last_gathering.is_first_reach_of(gathered) {
+            self.sources.borrow().gather_written_reads(gathered);
+        }
     }
 
     fn mark_dropped(&self) {
@@ -162,6 +166,7 @@ pub fn derived_for_kit<T: PartialEq + 'static>(
         runs: Cell::new(0),
         dropped: Cell::new(false),
         running: Cell::new(false),
+        last_gathering: LastGathering::default(),
     });
     Derived {
         id: arena::insert(name, Location::caller(), node),

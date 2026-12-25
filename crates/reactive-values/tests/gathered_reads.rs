@@ -3,8 +3,30 @@ use reactive_values::{Derived, GatheredReads, Reactive, Readable, derived, revis
 fn gathered(value: Derived<u32>) -> GatheredReads {
     let mut reads = GatheredReads::default();
     reads.gather(value);
-    reads.drop_repeats();
     reads
+}
+
+#[test]
+fn a_value_read_by_several_derived_values_is_gathered_once_in_each_gathering() {
+    let ((left, right, both), _owner) = scope("pair", || {
+        let count = Reactive::new("count", 1_u32);
+        let other = Reactive::new("other", 1_u32);
+        let left = derived("left", move || count.get() + other.get());
+        let right = derived("right", move || count.get() * 2);
+        let both = derived("both", move || left.get() + right.get());
+        (left, right, both)
+    });
+    both.get();
+
+    let mut first = GatheredReads::default();
+    first.gather(both);
+    first.gather(right);
+    first.gather(left);
+    let mut second = GatheredReads::with_room_of(&first);
+    second.gather(right);
+
+    assert_eq!(format!("{first:?}"), "GatheredReads(2)");
+    assert_eq!(format!("{second:?}"), "GatheredReads(1)");
 }
 
 #[test]
