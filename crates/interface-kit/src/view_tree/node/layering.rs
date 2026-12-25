@@ -172,6 +172,7 @@ impl NodeLayering {
         self.drew_in_own_rect || (self.leaf_content.as_ref()).is_some_and(|leaf| leaf.covers())
     }
 
+    #[inline]
     fn count_drawing(
         &mut self,
         drawing: &mut ViewDrawing,
@@ -179,27 +180,45 @@ impl NodeLayering {
         own_rect: Rect,
         content: &mut LayerContent,
     ) {
-        let said = drawing.leaf_content.take();
-        let draws_around_the_leaf =
-            (said.as_ref()).map(|said| !said.around_the_leaf.items().is_empty());
-        if self.in_drawn_area && (said.is_some() || self.leaf_content.is_some()) {
-            self.leaf_content.get_or_insert_default().take(said);
+        if self.leaf_content.is_some() || drawing.leaf_content.is_some() {
+            self.count_leaf_content(drawing, newest_read_stamp, own_rect, content);
+            return;
         }
-        let content_is_said = self.leaf_content.as_mut().is_some_and(|leaf| {
-            let from_layer_s_corner = Vector::new(own_rect.origin.x, own_rect.origin.y);
-            leaf.count_in(content, self.in_drawn_area, from_layer_s_corner);
-            leaf.is_said()
-        });
-        if !content_is_said {
+        content.note_stamp(newest_read_stamp);
+        self.count_own_rect(!drawing.items.items().is_empty(), own_rect, content);
+    }
+
+    fn count_leaf_content(
+        &mut self,
+        drawing: &mut ViewDrawing,
+        newest_read_stamp: u64,
+        own_rect: Rect,
+        content: &mut LayerContent,
+    ) {
+        let said = drawing.leaf_content.take();
+        let draws_in_own_rect = !(said.as_ref())
+            .map_or(&drawing.items, |said| &said.around_the_leaf)
+            .items()
+            .is_empty();
+        let leaf = self.leaf_content.get_or_insert_default();
+        if self.in_drawn_area {
+            leaf.take(said);
+        }
+        let from_layer_s_corner = Vector::new(own_rect.origin.x, own_rect.origin.y);
+        leaf.count_in(content, self.in_drawn_area, from_layer_s_corner);
+        if !leaf.is_said() {
             content.note_stamp(newest_read_stamp);
         }
-        let draws_in_own_rect =
-            draws_around_the_leaf.unwrap_or_else(|| !drawing.items.items().is_empty());
-        if draws_in_own_rect {
+        self.count_own_rect(draws_in_own_rect, own_rect, content);
+    }
+
+    #[inline]
+    fn count_own_rect(&mut self, draws: bool, own_rect: Rect, content: &mut LayerContent) {
+        if draws {
             content.cover(own_rect);
         }
-        if self.drew_in_own_rect != draws_in_own_rect {
-            self.drew_in_own_rect = draws_in_own_rect;
+        if self.drew_in_own_rect != draws {
+            self.drew_in_own_rect = draws;
             content
                 .cover_changes
                 .push(CoverChange::came_or_went(own_rect));
