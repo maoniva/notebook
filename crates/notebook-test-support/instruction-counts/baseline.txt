@@ -8,13 +8,13 @@ closing-the-info-sidebar | 13214584 | a frame leaves the plain views nothing cha
 closing-the-notes-sidebar | 13232143 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 dragging-a-slider-over-the-appearance-preview | 61063115 | the first count: three moves of the line height, each laying out the notes and the appearance preview (#710), counted on the Linux machine
 ending-a-corrected-word | 3403436 | the first count: the space that ends a misspelled word, the platform's answer for the text just typed and the corrected word put in place (#714), counted on the Linux machine
-formatting-a-selection | 574032 | the menu bar this first bold makes and sends again holds one item more, Appearance…, and the settings pane adds two reactive values and its opening to each event's and frame's walks (#199), counted on the Linux machine
+formatting-a-selection | 579887 | 0.98 points were there before #714 (579680 on phase-spelling at 41ec4926e); #714 adds 207 instructions, 0.04 points, for each change asking whether the host replaces typed text, one more preference compared, and the compiler inlining differently around them, counted on GitHub's runner
 going-to-a-note | 16709920 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 launch-to-first-frame | 60023011 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
 opening-an-overlay-of-views | 1672600 | the panel page's two values take the reactive values past a doubling of the list that holds them, so its one move, 29207 instructions, falls inside the counted steps (#197), counted on the Linux machine
 opening-the-info-sidebar | 14849260 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 opening-the-notes-sidebar | 28031651 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
-placing-the-caret | 805375 | 805133 of it, 1.03 points, was there in the commit #714 began from (41ec4926e), and #714 adds 0.03 points, counted on the Linux machine
+placing-the-caret | 796933 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 saving | 3467344 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 scrolling-an-overlay-of-views | 260982 | the overlay page gains a button and two lines for its menu and dialog, and the walks for overlays look inside each open one (#760), counted on the Linux machine
 scrolling-the-note-list | 38826682 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
