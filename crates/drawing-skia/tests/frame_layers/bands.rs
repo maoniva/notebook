@@ -38,11 +38,14 @@ fn row(number: u8, place: Rect) -> [DisplayItem; 2] {
     ]
 }
 
-fn rows_down(covered: Rect) -> Group {
-    let rows = (0..100_u8)
+fn places_down(covered: Rect) -> impl Iterator<Item = (u8, Rect)> {
+    (0..100_u8)
         .map(|number| (number, rect(0.0, f32::from(number) * 20.0, 40.0, 20.0)))
-        .filter(|(_, place)| covered.holds(*place))
-        .flat_map(|(number, place)| row(number, place));
+        .filter(move |(_, place)| covered.holds(*place))
+}
+
+fn rows_down(covered: Rect) -> Group {
+    let rows = places_down(covered).flat_map(|(number, place)| row(number, place));
     Group::new(list(rows)).layered(layer(ROWS, 1, covered))
 }
 
@@ -361,19 +364,16 @@ fn bands_at_a_scale_between_whole_ones_meet_on_whole_device_pixels() {
 }
 
 fn rows_with_inner_layers_at(inner: [u8; 2], covered: Rect) -> Group {
-    let items = (0..100_u8)
-        .map(|number| (number, rect(0.0, f32::from(number) * 20.0, 40.0, 20.0)))
-        .filter(|(_, place)| covered.holds(*place))
-        .flat_map(|(number, place)| {
-            if !inner.contains(&number) {
-                return row(number, place).to_vec();
-            }
-            let own = rect(0.0, 0.0, 40.0, 20.0);
-            let layer_group = Group::new(list(row(number, own)))
-                .layered(layer(100 + u64::from(number), 1, own))
-                .moved(Vector::new(0.0, place.origin.y));
-            vec![DisplayItem::Group(layer_group)]
-        });
+    let items = places_down(covered).flat_map(|(number, place)| {
+        if !inner.contains(&number) {
+            return row(number, place).to_vec();
+        }
+        let own = rect(0.0, 0.0, 40.0, 20.0);
+        let layer_group = Group::new(list(row(number, own)))
+            .layered(layer(100 + u64::from(number), 1, own))
+            .moved(Vector::new(0.0, place.origin.y));
+        vec![DisplayItem::Group(layer_group)]
+    });
     Group::new(list(items)).layered(layer(ROWS, 1, covered))
 }
 
@@ -457,7 +457,7 @@ fn a_new_scale_draws_the_bands_that_show_again() {
     frame_by(&mut renderer, &scrolled_down(TALL, 0.0), 2.0);
 
     assert_eq!(renderer.frame_layers().drawn_again(), [band(ROWS, 0, 0)]);
-    assert_eq!(renderer.frame_layers().bytes_kept(), 80 * 512 * 4);
+    assert_eq!(renderer.frame_layers().bytes_kept(), 163_840);
 }
 
 #[test]
@@ -524,4 +524,25 @@ fn a_layer_whose_content_changes_as_it_moves_still_draws_a_band_ahead() {
         renderer.frame_layers().drawn_ahead(),
         Some(band(ROWS, 0, 1))
     );
+}
+
+#[test]
+fn a_row_of_pixels_the_covered_rectangle_held_only_in_part_is_drawn_again_when_it_holds_it_whole() {
+    let mut renderer = keeping_layers();
+    let covering = |height: f32, fills: &[Rect]| {
+        let items = fills.iter().map(|place| fill(*place, INK));
+        let covered = rect(0.0, 0.0, 40.0, height);
+        alone(
+            Group::new(list(items))
+                .layered(layer(ROWS, 1, covered))
+                .moved(Vector::new(0.0, -180.0)),
+        )
+    };
+    let first = rect(0.0, 0.0, 40.0, 255.5);
+    let second = rect(0.0, 250.0, 40.0, 250.0);
+    frame_by(&mut renderer, &covering(255.5, &[first]), 1.0);
+
+    let grown = frame_by(&mut renderer, &covering(500.0, &[first, second]), 1.0);
+
+    assert_eq!(crate::drawn::pixel(&grown, 20, 75), [30, 30, 40, 255]);
 }

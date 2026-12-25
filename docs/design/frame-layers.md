@@ -29,11 +29,13 @@ A layer is **drawn again**, every piece of it, when any of these holds:
 - its content number changed,
 - the device scale changed,
 - its covered rectangle changed, for a layer kept whole; a layer kept as bands keeps every band ("Bands"),
-- its pieces are cut by other inner layers than they were, by their keys and in their order, since one came or went,
+- its pieces are cut otherwise than they were, by other inner layers, told by their keys and in their order, or by a
+  plain group around one that starts or stops fading,
 - it was let go, or never kept.
 
 The same key, content number, covered rectangle and scale draw nothing of a layer kept whole. One kept as bands then
-draws only bands it does not hold, as they come to show and ahead of a move.
+draws only bands it does not hold, or that may hold something else than now since the covered rectangle moved, as they
+come to show and ahead of a move.
 
 ## A kept image
 
@@ -149,12 +151,14 @@ scroll draws only the bands that newly show. `frame_layers/bands.rs` holds which
   until memory lets it go (#315). The content number promises the same pixels only inside what the layer covered then
   and covers now. So a band drawn under another rectangle is drawn again when it shows ink, its own or the piece's now,
   outside either: when it lacks a part, still holds one that is gone, or holds a shadow that reaches past the edge.
+  A device pixel covered only in part counts as outside. Where a piece's ink is wider than the covered rectangle, as
+  with a shadow at its side that no clip cuts, each band is drawn again once after each move of that rectangle.
   Inside both the renderer relies on the content number, also for an item that arrives outside them and reaches in, such
   as a shadow; the check of the content number finds one that the number does not tell of.
-- **When other inner layers cut the pieces**, the bands are drawn again as they show, though the content number stays: a
+- **When other inner layers cut the pieces, or a plain group around one starts or stops fading**, the bands are drawn again as they show, though the content number stays: a
   piece is then another part of the layer's items.
-- **Ahead of a scroll**, a layer that moved since it was last composed draws the nearest band it lacks, up to one screen past
-  what shows, on the side the move brings into sight. Nothing outside the covered rectangle is drawn ahead, and a frame,
+- **Ahead of a scroll**, a layer that moved since it was last composed draws the nearest band it lacks, up to the frame's length
+  past what shows, on the side the move brings into sight. Nothing outside the covered rectangle is drawn ahead, and a frame,
   or a stretch of one, draws one band ahead at most, over all its layers. A layer that did not move draws none.
 - **Between device pixels**, scaled or turned, the bands that show are first joined into one image, which is then sampled,
   so that no seam shows between two of them. That image is made in each such frame, as large as the bands that show, and

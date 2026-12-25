@@ -57,11 +57,12 @@ impl BandsLie {
 }
 
 /// The layer pieces of a layer larger than the frame, each as the bands of it drawn so far, by their numbers, fixed in
-/// the layer's own coordinates. Every rectangle is in device pixels counted from the layer's origin.
+/// the layer's own coordinates. Every rectangle is in device pixels counted from the layer's origin, and what the layer
+/// covers may end between two of them.
 pub struct PiecesInBands {
     lie: BandsLie,
     scale: Scale,
-    covered: IRect,
+    covered: skia_safe::Rect,
     frame_start_in_layer: Option<f32>,
     pieces: Vec<BandedPiece>,
 }
@@ -72,14 +73,19 @@ struct BandedPiece {
 }
 
 struct Band {
-    layer_covered: IRect,
+    layer_covered: skia_safe::Rect,
     piece_ink: Option<IRect>,
     image: PieceImage,
 }
 
 impl PiecesInBands {
     /// The pieces with the bounds `ink` of a layer that covers `covered`, with no band drawn yet.
-    pub fn new(lie: BandsLie, scale: Scale, covered: IRect, ink: Vec<Option<IRect>>) -> Self {
+    pub fn new(
+        lie: BandsLie,
+        scale: Scale,
+        covered: skia_safe::Rect,
+        ink: Vec<Option<IRect>>,
+    ) -> Self {
         let pieces = (ink.into_iter())
             .map(|ink| BandedPiece {
                 ink,
@@ -97,7 +103,7 @@ impl PiecesInBands {
 
     /// Takes the `covered` rectangle and the `ink` bounds of the same pieces in a frame whose layer covers another
     /// rectangle, keeping every band.
-    pub fn cover(&mut self, covered: IRect, ink: Vec<Option<IRect>>) {
+    pub fn cover(&mut self, covered: skia_safe::Rect, ink: Vec<Option<IRect>>) {
         self.covered = covered;
         for (piece, ink) in self.pieces.iter_mut().zip(ink) {
             piece.ink = ink;
@@ -108,12 +114,17 @@ impl PiecesInBands {
         self.lie
     }
 
-    pub const fn frame_start_in_layer(&self) -> Option<f32> {
-        self.frame_start_in_layer
+    /// Takes where the frame starts along the bands from `before`, the pieces kept until now, if their bands lie the
+    /// same way at the same scale.
+    pub fn go_on_from(&mut self, before: &Self) {
+        if before.lie == self.lie && before.scale == self.scale {
+            self.frame_start_in_layer = before.frame_start_in_layer;
+        }
     }
 
-    pub const fn set_frame_start_in_layer(&mut self, start: Option<f32>) {
-        self.frame_start_in_layer = start;
+    /// How far along the bands the frame, which now starts at `start` in the layer, moved since it was last told.
+    pub fn move_frame_to(&mut self, start: f32) -> f32 {
+        (self.frame_start_in_layer.replace(start)).map_or(0.0, |last| start - last)
     }
 
     /// The numbers of the bands of `piece` that draw something in `part`, from the layer's start to its end.
@@ -134,8 +145,8 @@ impl PiecesInBands {
     }
 
     /// Whether the band `number` of `piece` has yet to be drawn, or may hold something else in `part` than it would
-    /// drawn now. Its layer's content number promises the same only inside what the layer covered then and covers now.
-    pub fn lacks(&self, piece: usize, number: i32, part: IRect) -> bool {
+    /// if drawn now. Its layer's content number promises the same only inside what the layer covered then and covers now.
+    pub fn must_be_drawn(&self, piece: usize, number: i32, part: IRect) -> bool {
         let banded = &self.pieces[piece];
         let Some(band) = banded.bands.get(&number) else {
             return true;
@@ -143,26 +154,27 @@ impl PiecesInBands {
         if band.layer_covered == self.covered {
             return false;
         }
-        let covered_in_both = IRect::intersect(&band.layer_covered, &self.covered);
+        let same_as_now = IRect::intersect(
+            &whole_device_pixels_inside(band.layer_covered),
+            &whole_device_pixels_inside(self.covered),
+        );
         let part_of_band = self.part_of_band(number, part);
         [band.piece_ink, banded.ink]
             .into_iter()
             .filter_map(|ink| IRect::intersect(&ink?, &part_of_band?))
-            .any(|inked| {
-                IRect::intersect(&inked, &covered_in_both.unwrap_or_default()) != Some(inked)
-            })
+            .any(|inked| IRect::intersect(&inked, &same_as_now.unwrap_or_default()) != Some(inked))
     }
 
     /// The piece and the number of the band nearest to what shows that draws something in the covered part of `ahead`
-    /// and lacks some of it, where `ahead` lies `towards_the_end` of what shows or towards the start.
-    pub fn nearest_lacking(&self, ahead: IRect, towards_the_end: bool) -> Option<(usize, i32)> {
-        let ahead = IRect::intersect(&ahead, &self.covered)?;
+    /// and must be drawn for it, where `ahead` lies `towards_the_end` of what shows or towards the start.
+    pub fn nearest_to_draw(&self, ahead: IRect, towards_the_end: bool) -> Option<(usize, i32)> {
+        let ahead = IRect::intersect(&ahead, &whole_device_pixels_holding(self.covered))?;
         (0..self.pieces.len())
             .flat_map(|piece| {
                 let bands = self.bands_in(piece, ahead).into_iter();
                 bands.map(move |number| (piece, number))
             })
-            .filter(|(piece, number)| self.lacks(*piece, *number, ahead))
+            .filter(|(piece, number)| self.must_be_drawn(*piece, *number, ahead))
             .min_by_key(|(_, number)| if towards_the_end { *number } else { -*number })
     }
 
@@ -225,5 +237,14 @@ pub fn whole_device_pixels_holding(rect: skia_safe::Rect) -> IRect {
         whole_pixels_at_most(rect.top + LARGEST_DISTANCE_FROM_WHOLE),
         whole_pixels_at_least(rect.right - LARGEST_DISTANCE_FROM_WHOLE),
         whole_pixels_at_least(rect.bottom - LARGEST_DISTANCE_FROM_WHOLE),
+    )
+}
+
+fn whole_device_pixels_inside(rect: skia_safe::Rect) -> IRect {
+    IRect::new(
+        whole_pixels_at_least(rect.left - LARGEST_DISTANCE_FROM_WHOLE),
+        whole_pixels_at_least(rect.top - LARGEST_DISTANCE_FROM_WHOLE),
+        whole_pixels_at_most(rect.right + LARGEST_DISTANCE_FROM_WHOLE),
+        whole_pixels_at_most(rect.bottom + LARGEST_DISTANCE_FROM_WHOLE),
     )
 }

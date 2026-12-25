@@ -153,11 +153,8 @@ impl Compositor<'_> {
             }
             Some(lie) => {
                 let mut bands = self.pieces_in_bands(lie, layer.covered, cut);
-                if let Some(before) = kept_before.filter(|before| before.scale == self.scale)
-                    && let KeptPieces::Bands(bands_before) = &before.pieces
-                    && bands_before.lie() == lie
-                {
-                    bands.set_frame_start_in_layer(bands_before.frame_start_in_layer());
+                if let Some(KeptPieces::Bands(before)) = kept_before.map(|kept| &kept.pieces) {
+                    bands.go_on_from(before);
                 }
                 KeptPieces::Bands(bands)
             }

@@ -9,6 +9,8 @@ use crate::frame_layers::{
     FrameLayer, KeptImageName, KeptPieces, LARGEST_DISTANCE_FROM_WHOLE, PieceImage,
 };
 
+const SHORTEST_MOVE: f32 = LARGEST_DISTANCE_FROM_WHOLE;
+
 impl Compositor<'_> {
     pub(super) fn pieces_in_bands(
         &mut self,
@@ -17,7 +19,7 @@ impl Compositor<'_> {
         cut: &CutLayer<'_>,
     ) -> PiecesInBands {
         let ink = self.ink_of_pieces(cut);
-        PiecesInBands::new(lie, self.scale, self.covered_pixels(covered), ink)
+        PiecesInBands::new(lie, self.scale, self.covered_in_device_pixels(covered), ink)
     }
 
     pub(super) fn covering_now(
@@ -32,7 +34,7 @@ impl Compositor<'_> {
         kept.covered = layer.covered;
         if let KeptPieces::Bands(bands) = &mut kept.pieces {
             let ink = self.ink_of_pieces(cut);
-            bands.cover(self.covered_pixels(layer.covered), ink);
+            bands.cover(self.covered_in_device_pixels(layer.covered), ink);
         }
         kept
     }
@@ -48,7 +50,7 @@ impl Compositor<'_> {
         };
         let numbers = bands.bands_in(piece, shown);
         for number in &numbers {
-            if bands.lacks(piece, *number, shown) {
+            if bands.must_be_drawn(piece, *number, shown) {
                 self.draw_band(bands, piece, *number, items);
             }
         }
@@ -79,10 +81,8 @@ impl Compositor<'_> {
         let Some(frame) = self.in_layer(Rect::from_isize(self.frame_size)) else {
             return;
         };
-        let start = lie.start_of(frame);
-        let moved = (bands.frame_start_in_layer()).map_or(0.0, |last| start - last);
-        bands.set_frame_start_in_layer(Some(start));
-        if moved.abs() < LARGEST_DISTANCE_FROM_WHOLE || self.frame_layers.drawn_ahead.is_some() {
+        let moved = bands.move_frame_to(lie.start_of(frame));
+        if moved.abs() < SHORTEST_MOVE || self.frame_layers.drawn_ahead.is_some() {
             return;
         }
         let Some(shown) = self.shown_in_layer() else {
@@ -98,7 +98,7 @@ impl Compositor<'_> {
             shown_range.start.saturating_sub(frame_length)..shown_range.start
         };
         let ahead = lie.part(&ahead, shown);
-        if let Some((piece, band)) = bands.nearest_lacking(ahead, towards_the_end) {
+        if let Some((piece, band)) = bands.nearest_to_draw(ahead, towards_the_end) {
             self.draw_band(bands, piece, band, &items[piece]);
             self.frame_layers.drawn_ahead = Some(KeptImageName {
                 layer_key,
@@ -173,14 +173,14 @@ impl Compositor<'_> {
             .collect()
     }
 
-    fn covered_pixels(&self, covered: geometry::Rect) -> IRect {
+    fn covered_in_device_pixels(&self, covered: geometry::Rect) -> Rect {
         let scale = self.scale.0;
-        whole_device_pixels_holding(Rect::from_xywh(
+        Rect::from_xywh(
             covered.origin.x * scale,
             covered.origin.y * scale,
             covered.size.width * scale,
             covered.size.height * scale,
-        ))
+        )
     }
 
     fn shown_in_layer(&self) -> Option<IRect> {

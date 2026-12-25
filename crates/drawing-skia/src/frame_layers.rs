@@ -22,8 +22,9 @@ pub enum LayerGroupDrawing {
     #[default]
     StraightThrough,
     /// Each from its kept images, drawn again only when its content number, its covered rectangle or the scale
-    /// changed. One larger than the frame is kept as bands, of which a frame draws those that show and are not kept,
-    /// or lack a part that shows, and at most one ahead of a layer that moves.
+    /// changed, or other inner layer groups cut its pieces. One larger than the frame is kept as bands, of which a
+    /// frame draws those that show and are not kept, or that may show something else than now since the covered
+    /// rectangle moved, and at most one ahead of a layer that moves.
     FromKeptImages,
 }
 

@@ -349,8 +349,9 @@ pub struct Layer {
     /// ([`SplitAtSlots`](crate::SplitAtSlots)).
     pub key: u64,
     /// A number that changes only when the layer group's content changes: the same key with the same content number
-    /// promises the same content, of which the items may draw another part as the covered rectangle moves. That of a
-    /// part of a group split at its slots also changes when the slots around it come to lie between other items.
+    /// promises the same content, of which the items may draw another part as the covered rectangle moves. Inside both
+    /// covered rectangles every pixel is then the same, so an item that comes or goes outside one of them and whose
+    /// ink reaches inside both, such as a shadow, changes the number. That of a part of a group split at its slots also changes when the slots around it come to lie between other items.
     pub content_number: u64,
     /// The rectangle the group's items cover, in the group's own coordinates, which may be larger than what shows.
     pub covered: Rect,
