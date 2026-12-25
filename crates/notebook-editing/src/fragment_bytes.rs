@@ -9,6 +9,10 @@ use notebook_model::{
 /// The name of the app's own clipboard format, which carries a fragment as [`fragment_bytes`] writes it.
 pub const FRAGMENT_FORMAT: &str = "com.maoniva.notebook.fragment";
 
+/// The name of the clipboard format that holds a copy's plain text, in UTF-8, without the note dates its plain text for
+/// other apps holds.
+pub const TEXT_WITHOUT_NOTE_DATES_FORMAT: &str = "com.maoniva.notebook.text-without-note-dates";
+
 const VERSION: u8 = 1;
 
 const KIND_BYTES: [(Kind, u8); 8] = [

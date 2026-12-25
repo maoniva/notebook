@@ -128,6 +128,7 @@ impl NotebookShell {
 
     fn take_in_remote_change(&mut self, change: RemoteChangeNumber, remote_change: RemoteChange) {
         let time = self.last_event_time;
+        let notes_of_note_date_ends = self.notes_of_note_date_ends();
         let view = self.view_to_save();
         let kept = self.block_kept_on_screen();
         let note_shown = kept.and_then(|block| self.note_of_block(block));
@@ -150,8 +151,8 @@ impl NotebookShell {
         let shown = still_held.or_else(|| notes.first()).map(|note| note.id);
         self.read_where_no_block_is_loaded(shown);
         self.bring_view_up_to_date();
+        self.move_note_date_ends_to_their_notes_first_blocks(notes_of_note_date_ends, time);
         self.keep_selection_within_its_blocks(time);
-        self.keep_note_date_ends_at_their_notes_first_blocks(time);
         self.requests.push(HostRequest::Frame);
         self.tell_engine(ToEngine::ChangeApplied {
             change,

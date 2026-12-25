@@ -356,14 +356,23 @@ Undo puts back then runs over a note that came between its ends, which is shown 
 Every named action but the moves of the notebook's ends, new note, undo, redo, text size and cancel first reads
 `Selection` when the selection's blocks were let go of, as `acts_on_selection` says today.
 
+**Before every action** `apply` takes two steps for the note dates a selection holds (`docs/design/settings.md`, "The
+note date in a selection"). A selection end at the start of a note date that no longer shows becomes its note's first
+text position. Then, when a note date alone is selected, an action that edits the selected text, such as `Type`, `Cut`
+or `ToggleFormat`, changes nothing and counts as taken; one from the platform's text input asks
+`TellTextInputAfterTyping`, so that the platform reads the unchanged text again. After an edit that keeps the selection,
+such as a format, a kind or a checkbox, an end at the start of a note date stays there while it is still beside its
+note's first text position.
+
 ### Actions without a name
 
 | Action | Sent by | What applying it does |
 |---|---|---|
 | `PlaceCaretAtLaunch(TextPosition)` | The shell, once the notebook view opens with no selection | A caret there, or at the start of its note when the note is blank, with `Reveal` asked when the caret moved to that start. At a blank note that no sidebar covers on the strip it asks `FocusNotebookView`, when the notebook view lacks the keyboard's focus, and `RaiseKeyboard`. |
-| `Press { selection, button }` | A press, by the pointer selecting gesture, with the selection it makes: a caret, a word or a block, or extended from the anchor with Shift | Sets the selection, `EndUndoStep`, lets go of the typing format; asks `TellTextInput`. A primary press that leaves a caret hides the toolbar and one that selects characters leaves it as it was; a secondary press shows it (#99). |
-| `DragSelection(Selection)` | The pointer selecting gesture, as the pointer moves, and as the step before drawing scrolls at an edge | Sets the selection; asks `TellTextInput` when it changed. |
-| `SelectFromPlatform(Selection)` | The text input document's `set_selection`, and the platform's own selection gestures | Sets the selection, keeping the typing format only at the caret it was set at. Hides the toolbar when the selection changed (#98), unless the keyboard floats the caret. |
+| `Press { selection, button }` | A press, by the pointer selecting gesture, with the selection it makes: a caret, a word or a block, or extended from the anchor with Shift | Sets the selection, `EndUndoStep`, lets go of the typing format; asks `TellTextInput`. A primary press that leaves a caret or a note date alone hides the toolbar and one that selects characters leaves it as it was; a secondary press shows it (#99). |
+| `DragSelection(Selection)` | The pointer selecting gesture, as the pointer moves, and as the step before drawing scrolls at an edge | Sets the selection; asks `TellTextInput` when it changed. Hides the toolbar when a note date alone is selected. |
+| `MoveNoteDateEnds(Selection)` | The shell, after a remote change put another block first in the note of a selection end at a note date | Sets the selection, whose ends at note dates are named by their notes' new first blocks, and lets go of the typing format; asks `TellTextInput`. The toolbar stays as it was. |
+| `SelectFromPlatform(TextSelection)` | The text input document's `set_selection`, and the platform's own selection gestures | Sets the selection, keeping the typing format only at the caret it was set at. An end at the start of a note date stays there when the platform sets it at that note's first text position, but for a caret set over a selection, which is a caret in the text. Hides the toolbar when the selection changed (#98), unless the keyboard floats the caret. |
 | `Type { over, text }` | `replace_range`, with the range as text positions; `SplitBlock` too | Below. |
 | `Compose { over, text, selection_in_text, clauses }` | `set_composing` | Below. |
 | `EndComposing` | `end_composing` | Puts the composition in as one `Alone` edit, joined to the step before with `JoinLatestUndoSteps` when it finishes a deletion and changed something, and keeps the selection the input method left. |
@@ -373,7 +382,7 @@ Every named action but the moves of the notebook's ends, new note, undo, redo, t
 | `DropListItem { gap, indent }` | The list drag gesture, on release | Lets go of the dragged list item, and makes an `Alone` edit of its landing at `gap` and `indent`, from `lift_list_item` over the run, when it lands somewhere new; asks `TellTextInput(TextAndSelection)`. |
 | `PutBackListItem` | The list drag gesture, when the platform cancels the touch or a second finger lands; `Cancel` too | Lets go of the dragged list item. |
 | `PasteArrived(Pasted)` | The shell, when the clipboard's reply holds a fragment or plain text, read as the paste's `PasteStyle` asks | Reads `BlocksBeside`. An `Alone` edit of `PutFragment` over the selection, with ids from `new_block_id`; asks `Reveal`, `TellTextInput(TextAndSelection)`. Lets go of the typing format. |
-| `CutWritten(Selection)` | The shell, when the clipboard says a cut's content is written | When the selection is still the one cut, an `Alone` edit that deletes it; asks `Reveal`, `TellTextInput(TextAndSelection)`. |
+| `CutWritten(TextSelection)` | The shell, when the clipboard says a cut's content is written | When the selection is still the one cut, an `Alone` edit that deletes it; asks `Reveal`, `TellTextInput(TextAndSelection)`. |
 | `FocusWindow(WindowFocus)` | The shell, on the host's `WindowFocus` | Sets window focus, `Gained` or `Lost`. Drawing leaves out the caret while it is lost (#101). |
 | `ShowToolbar` | The shell, for #99's mouse move while the selection holds characters | Shows the toolbar. |
 | `HideToolbar` | The shell, for a scroll by the person, a scroller dragged or decelerating, and a finger touching down outside the toolbar and, where the platform runs the selection gestures, outside the text | Hides the toolbar. |

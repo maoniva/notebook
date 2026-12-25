@@ -1,0 +1,23 @@
+# A format and a kind leave a selection that begins at a note date as it was, so Copy still holds the date.
+note written 2026-12-01
+  body "Milk"
+  body "Bread"
+host linux desktop, macos desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+press keys for select all
+press keys for bold
+press keys for copy
+clipboard answers
+expect clipboard plain text "December 1, 2026\nMilk\nBread"
+press keys for large heading
+press keys for copy
+clipboard answers
+expect clipboard plain text "December 1, 2026\nMilk\nBread"
+refresh
+expect selection drawn 228 212 146.79102 by 26, 228 282 60.338867 by 34, 228 340 75.68945 by 34
+wait 1000 ms
+refresh

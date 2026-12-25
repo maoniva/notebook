@@ -2,7 +2,9 @@ use host_contract::{
     ClipboardContent, EventOutcome, HostTime, PLAIN_TEXT_FORMAT, RequestId, ServiceRequest,
     ServiceResult,
 };
-use notebook_editing::{FRAGMENT_FORMAT, fragment_from_bytes, fragment_from_plain_text};
+use notebook_editing::{
+    FRAGMENT_FORMAT, TEXT_WITHOUT_NOTE_DATES_FORMAT, fragment_from_bytes, fragment_from_plain_text,
+};
 use notebook_editor::{Action, PasteStyle, Pasted};
 use notebook_model::{Fragment, TextSelection};
 
@@ -29,7 +31,7 @@ impl NotebookShell {
 
     pub(super) fn read_clipboard(&mut self, style: PasteStyle) {
         let id = self.ask_for_service(ServiceRequest::ReadClipboard {
-            formats: formats_pasted(style),
+            formats: formats_read(style),
         });
         self.clipboard.paste = Some((id, style));
     }
@@ -75,7 +77,7 @@ impl NotebookShell {
     }
 }
 
-/// The formats a paste in `style` reads the clipboard in, most wanted first.
+/// The formats of which a clipboard holds one when a paste in `style` can use it, most wanted first.
 pub fn formats_pasted(style: PasteStyle) -> Vec<String> {
     match style {
         PasteStyle::Copied => vec![FRAGMENT_FORMAT.to_owned(), PLAIN_TEXT_FORMAT.to_owned()],
@@ -83,11 +85,21 @@ pub fn formats_pasted(style: PasteStyle) -> Vec<String> {
     }
 }
 
+fn formats_read(style: PasteStyle) -> Vec<String> {
+    let own_text = match style {
+        PasteStyle::Copied => None,
+        PasteStyle::AtTheCaret => Some(TEXT_WITHOUT_NOTE_DATES_FORMAT.to_owned()),
+    };
+    own_text.into_iter().chain(formats_pasted(style)).collect()
+}
+
 fn pasted_in(content: &ClipboardContent, style: PasteStyle) -> Option<Pasted> {
     match style {
         PasteStyle::Copied => pasted_fragment(content).map(Pasted::Fragment),
         PasteStyle::AtTheCaret => content
-            .plain_text()
+            .representation(TEXT_WITHOUT_NOTE_DATES_FORMAT)
+            .and_then(|bytes| std::str::from_utf8(bytes).ok())
+            .or_else(|| content.plain_text())
             .map(|text| Pasted::Text(text.to_owned())),
     }
 }

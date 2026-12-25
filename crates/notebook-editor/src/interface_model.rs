@@ -17,6 +17,7 @@ mod blank_notes;
 mod caret_placing;
 mod chrome;
 mod composing;
+mod copying;
 mod fields;
 mod following;
 mod gestures;
@@ -128,6 +129,8 @@ pub enum Action {
     ReleasePress,
     /// Moves the selection head as a drag after a press moves the pointer, or scrolls the text under it.
     DragSelection(Selection),
+    /// Moves the selection's ends at note dates after a remote change put other blocks first in their notes.
+    MoveNoteDateEnds(Selection),
     /// Checks or unchecks the checkbox list item, as a click or a tap on its list marker does.
     ToggleCheckedAt(BlockId),
     /// Notes the list item a list drag lifted.
@@ -399,18 +402,6 @@ impl InterfaceModel {
         })
     }
 
-    /// The reads applying `action` over `run` starts with, before it changes anything. The app makes the first
-    /// before it ends a composition, which needs the selection's block, and waits for storage before the second.
-    #[must_use]
-    pub fn reads_before_named(&self, action: NamedAction, run: LoadedRun<'_>) -> NamedActionReads {
-        NamedActionReads {
-            selection_back: action.acts_on_selection() && !self.selection_is_loaded(run),
-            beside_selection: self
-                .text_selection()
-                .filter(|_| named::reads_beside_selection(action)),
-        }
-    }
-
     /// Applies `action` over `notebook`: changes the model, plans the edits it makes, and gives back the changes to
     /// the content and what to ask of the host, in order. When the action needs blocks that are not loaded, it
     /// changes nothing and says which to read; it never names a read that `notebook` says was made.
@@ -426,7 +417,7 @@ impl InterfaceModel {
         let mut changed = self.clone();
         let mut applying = Applying::new(notebook);
         changed.let_go_of_note_dates_not_shown(&applying);
-        if changed.leaves_a_note_date_alone(&action, &mut applying) {
+        if changed.refuses_an_edit_of_a_note_date_alone(&action, &mut applying) {
             return Ok(applying.finish(true));
         }
         let composes = matches!(action, Action::Compose { .. });
@@ -456,6 +447,7 @@ impl InterfaceModel {
             Action::Press { selection, button } => self.press(selection, button, applying),
             Action::ReleasePress => self.release_press(),
             Action::DragSelection(selection) => self.drag_selection(selection),
+            Action::MoveNoteDateEnds(moved) => self.move_note_date_ends(moved, applying),
             Action::ToggleCheckedAt(item) => self.toggle_checked_at(item, applying)?,
             Action::LiftListItem(item) => self.lift_list_item(item),
             Action::DropListItem { gap, indent } => self.drop_list_item(gap, indent, applying)?,

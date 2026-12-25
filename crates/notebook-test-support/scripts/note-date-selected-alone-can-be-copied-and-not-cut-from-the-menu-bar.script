@@ -1,0 +1,18 @@
+# With a note date selected alone the menu bar offers Copy and not Cut, which takes text.
+note written 2026-12-01
+  body "Milk"
+  body "Bread"
+host macos desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+click at 300 244
+wait 100 ms
+click at 300 244
+refresh
+expect menu bar items enabled "Copy"
+expect menu bar items disabled "Cut"
+wait 1000 ms
+refresh

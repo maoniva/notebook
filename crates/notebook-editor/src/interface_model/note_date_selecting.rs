@@ -1,8 +1,7 @@
-use notebook_editing::CopiedNoteDate;
-use notebook_model::{BlockId, NoteBlock, Selection, SelectionEnd, TextSelection};
+use notebook_model::{BlockId, Selection, SelectionEnd, TextPosition, TextSelection};
 
 use super::applying::Applying;
-use super::{Action, Ask, InterfaceModel, LoadedNotebook};
+use super::{Action, Ask, InterfaceModel, LoadedNotebook, TextInputChange};
 use crate::actions::NamedAction;
 
 impl InterfaceModel {
@@ -10,19 +9,64 @@ impl InterfaceModel {
         self.set_selection(Selection::of_text(selection));
     }
 
-    pub(super) fn leaves_a_note_date_alone(
+    pub(super) fn set_selection_after_edit(
+        &mut self,
+        after: TextSelection,
+        applying: &Applying<'_, impl LoadedNotebook>,
+    ) {
+        let run = applying.run();
+        let first_block_beside = |block: BlockId| {
+            let first = run.blocks_of(run.note_of(block)?).next()?;
+            Some(first.block.id())
+        };
+        let end_after = |before: SelectionEnd, text: TextPosition| {
+            let begins_its_note = first_block_beside(text.block)
+                .is_some_and(|first_block| text.is_at(TextPosition::start_of(first_block)));
+            if before.is_note_date_start() && begins_its_note {
+                SelectionEnd::NoteDateStart(text.block)
+            } else {
+                SelectionEnd::Text(text)
+            }
+        };
+        let selection = self.selection().map_or_else(
+            || Selection::of_text(after),
+            |before| {
+                let note_date = first_block_beside(after.head.block)
+                    .filter(|_| before.holds_a_note_date_alone())
+                    .map(|first_block| before.with_note_date_above(first_block));
+                note_date.unwrap_or_else(|| Selection {
+                    anchor: end_after(before.anchor, after.anchor),
+                    head: end_after(before.head, after.head),
+                })
+            },
+        );
+        self.set_selection(selection);
+    }
+
+    pub(super) fn move_note_date_ends(
+        &mut self,
+        selection: Selection,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> bool {
+        self.set_selection(selection);
+        self.typing_format = None;
+        applying.ask(Ask::TellTextInput(TextInputChange::Selection));
+        true
+    }
+
+    pub(super) fn refuses_an_edit_of_a_note_date_alone(
         &self,
         action: &Action,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> bool {
-        let leaves = action.changes_selected_text()
+        let refuses = action.changes_selected_text()
             && self
                 .selection()
                 .is_some_and(|selection| selection.holds_a_note_date_alone());
-        if leaves && action.comes_from_text_input() {
+        if refuses && action.comes_from_text_input() {
             applying.ask(Ask::TellTextInputAfterTyping);
         }
-        leaves
+        refuses
     }
 
     pub(super) fn let_go_of_note_dates_not_shown(
@@ -50,55 +94,90 @@ impl InterfaceModel {
     }
 }
 
-pub(super) fn note_dates_copied(
-    selection: Selection,
-    applying: &Applying<'_, impl LoadedNotebook>,
-) -> Vec<CopiedNoteDate> {
-    let blocks = applying.run().blocks;
-    let place = |block: BlockId| NoteBlock::place_in(blocks, block);
-    let (start, end) = selection.in_order(place);
-    let (Some(first), Some(last)) = (
-        place(start.text_position().block),
-        place(end.text_position().block),
-    ) else {
-        return Vec::new();
-    };
-    blocks[first..=last]
-        .chunk_by(|one, other| one.note == other.note)
-        .map(|blocks_of_note| &blocks_of_note[0])
-        .filter(|first_block| selection.holds_note_date_above(first_block.block.id(), place))
-        .filter_map(|first_block| {
-            Some(CopiedNoteDate {
-                note: first_block.note,
-                words: applying.note_date_words(first_block.note)?,
-            })
-        })
-        .collect()
-}
-
 impl Action {
-    pub(super) const fn changes_selected_text(&self) -> bool {
+    const fn changes_selected_text(&self) -> bool {
         match self {
             Self::Type { .. }
             | Self::Compose { .. }
             | Self::PasteArrived(_)
             | Self::CutWritten(_) => true,
-            Self::Named(named) | Self::NamedByKey(named) => matches!(
-                named,
-                NamedAction::SplitBlock
-                    | NamedAction::Delete(_)
-                    | NamedAction::Cut
-                    | NamedAction::Paste
-                    | NamedAction::PasteAndMatchStyle
-                    | NamedAction::ToggleFormat(_)
-                    | NamedAction::SetKind(_)
-                    | NamedAction::ToggleListKind(_)
-                    | NamedAction::ToggleChecked
-                    | NamedAction::Indent
-                    | NamedAction::Outdent
-                    | NamedAction::MoveBlocks(_)
-            ),
-            _ => false,
+            Self::Named(named) | Self::NamedByKey(named) => named.changes_selected_text(),
+            Self::EndComposing
+            | Self::FinishComposing
+            | Self::SelectFromPlatform(_)
+            | Self::PlaceCaretAtLaunch(_)
+            | Self::FocusWindow(_)
+            | Self::ShowToolbar
+            | Self::HideToolbar
+            | Self::Press { .. }
+            | Self::ReleasePress
+            | Self::DragSelection(_)
+            | Self::MoveNoteDateEnds(_)
+            | Self::ToggleCheckedAt(_)
+            | Self::LiftListItem(_)
+            | Self::DropListItem { .. }
+            | Self::PutBackListItem
+            | Self::EditMenuWanted { .. }
+            | Self::StartPlatformSelectionDrag
+            | Self::EndPlatformSelectionDrag
+            | Self::StartKeyboardCaretFloat
+            | Self::EndKeyboardCaretFloat
+            | Self::ShowChrome
+            | Self::RestChrome
+            | Self::KeepSidebarInFull(_)
+            | Self::GoToNote(_)
+            | Self::SwitchNotebook(_)
+            | Self::FocusNotebookView(_)
+            | Self::SettleSidebars(_)
+            | Self::Search(_)
+            | Self::OpenSearchHit(_)
+            | Self::SetWrittenDay { .. }
+            | Self::CloseSettingsPane
+            | Self::EditCustomNoteDateFormat(_)
+            | Self::SetSetting { .. }
+            | Self::ResetAppearance
+            | Self::ClearSetting { .. }
+            | Self::KeepSettingOnThisDevice { .. } => false,
+        }
+    }
+}
+
+impl NamedAction {
+    const fn changes_selected_text(self) -> bool {
+        match self {
+            Self::SplitBlock
+            | Self::Delete(_)
+            | Self::Cut
+            | Self::Paste
+            | Self::PasteAndMatchStyle
+            | Self::ToggleFormat(_)
+            | Self::SetKind(_)
+            | Self::ToggleListKind(_)
+            | Self::ToggleChecked
+            | Self::Indent
+            | Self::Outdent
+            | Self::MoveBlocks(_) => true,
+            Self::Move(_)
+            | Self::Extend(_)
+            | Self::MoveToNotebookEnd(_)
+            | Self::MoveToNoteEnd(_)
+            | Self::ExtendToNoteEnd(_)
+            | Self::SelectAll
+            | Self::Copy
+            | Self::CopyAsMarkdown
+            | Self::Undo
+            | Self::Redo
+            | Self::NewNote
+            | Self::Cancel
+            | Self::ChangeTextSize(_)
+            | Self::ShowEditMenu
+            | Self::ToggleSidebar(_)
+            | Self::ToggleRelativeDates
+            | Self::SetNoteOrder(_)
+            | Self::StartSearch
+            | Self::ShowRecentlyDeleted
+            | Self::ShowNotes
+            | Self::ToggleSettingsPane => false,
         }
     }
 }

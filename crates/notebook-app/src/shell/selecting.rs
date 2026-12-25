@@ -37,7 +37,11 @@ impl NotebookShell {
         };
         self.end_composition_for_own_change();
         self.apply_action(action, time);
-        self.focus_follows_a_note_date_selected();
+        if self.selection().is_some_and(|selection| {
+            selection.head.is_note_date_start() || selection.holds_a_note_date_alone()
+        }) {
+            self.focus_the_notebook_view_selected_in();
+        }
         EventOutcome::Handled
     }
 
@@ -111,7 +115,7 @@ impl NotebookShell {
         };
         self.end_composition_for_own_change();
         self.apply_action(action, time);
-        self.focus_follows_a_note_date_selected();
+        self.focus_the_notebook_view_selected_in();
         true
     }
 

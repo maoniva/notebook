@@ -41,6 +41,7 @@ impl Action {
             | Self::Press { .. }
             | Self::ReleasePress
             | Self::DragSelection(_)
+            | Self::MoveNoteDateEnds(_)
             | Self::ToggleCheckedAt(_)
             | Self::LiftListItem(_)
             | Self::DropListItem { .. }
@@ -96,6 +97,7 @@ impl Action {
             | Self::RestChrome
             | Self::KeepSidebarInFull(_)
             | Self::DragSelection(_)
+            | Self::MoveNoteDateEnds(_)
             | Self::ToggleCheckedAt(_)
             | Self::LiftListItem(_)
             | Self::DropListItem { .. }

@@ -16,8 +16,7 @@ press keys for extend selection to note end
 press keys for extend selection to note end
 expect selection from note 1 block 1 offset 0 to note 2 block 2 offset 4
 refresh
-
-
+expect selection drawn 228 488 150.24414 by 26, 228 540 52.27295 by 26, 256 574 40.04297 by 26
 press keys for copy
 clipboard answers
 expect clipboard plain text "Milk\nDecember 2, 2026\nBread\n• Eggs"
@@ -25,6 +24,20 @@ press keys for copy as markdown
 clipboard answers
 expect clipboard plain text "Milk\n\n---\n\nDecember 2, 2026\n\nBread\n\n- Eggs"
 
+wait 1000 ms
+press at 500 200
+move pointer to 500 550
+release at 500 550
+expect selection from note 1 block 1 offset 4 to note 2 block 1 offset 5
+refresh
+expect selection drawn 228 488 150.24414 by 26, 228 540 47.27295 by 26
+press keys for copy
+clipboard answers
+expect clipboard plain text "\nDecember 2, 2026\nBread"
+
+press keys for move to notebook start
+press keys for extend selection to note end
+press keys for extend selection to note end
 press keys for copy
 clipboard answers
 press keys for move to notebook end
@@ -33,4 +46,6 @@ clipboard answers
 wait 1000 ms
 refresh
 expect note 2 blocks body "Bread", bullet "EggsMilk", body "Bread", bullet "Eggs"
+refresh
+wait 1000 ms
 refresh

@@ -247,30 +247,34 @@ impl NotebookShell {
         shown: &mut ShownToolbar,
         shift: NotesShift,
     ) -> Option<()> {
-        let ends = self.selection()?;
-        let selection = ends.text();
+        let selection = self.selection()?;
+        let text = selection.text();
+        let pointer = state.abilities.primary_pointer;
+        if selection.holds_a_note_date_alone() && pointer != PointerKind::Finger {
+            return None;
+        }
         let toolbar_state = ToolbarState {
             clipboard_holds_paste: shown.clipboard_holds_paste,
-            ..self.toolbar_state(ends)
+            ..self.toolbar_state(selection)
         };
         let toolbar = shown.toolbar.as_mut()?;
         let placement = &mut shown.placement;
         if self.model.keyboard_floats_caret() {
-            placement.carry_to(selection);
+            placement.carry_to(text);
         }
         toolbar.set_theme(theme_for(state));
         toolbar.show_state(&mut self.fonts, toolbar_state);
         toolbar.arrange_within(toolbar_width(state));
         let placing = self.placing_caret_shifted(shift)?;
-        let rect = self.selection_rect(ends)?;
+        let rect = self.selection_rect(selection)?;
         let block_top = |block: BlockId| self.block_top_on_screen(block);
         let comes_before = |one: TextPosition, other: TextPosition| {
             placing.comes_before(SelectionEnd::Text(one), SelectionEnd::Text(other))
         };
         let input = placement_input(
-            state.abilities.primary_pointer,
+            pointer,
             SelectionOnScreen {
-                selection,
+                selection: text,
                 rect,
                 block_top: &block_top,
                 comes_before: &comes_before,
@@ -286,9 +290,9 @@ impl NotebookShell {
         Some(())
     }
 
-    fn toolbar_state(&self, ends: Selection) -> ToolbarState {
-        let selection = ends.text();
-        let touched = self.blocks_touched_by(selection);
+    fn toolbar_state(&self, selection: Selection) -> ToolbarState {
+        let text = selection.text();
+        let touched = self.blocks_touched_by(text);
         let first_kind = touched
             .first()
             .map(|note_block| note_block.block.kind().unchecked());
@@ -298,15 +302,15 @@ impl NotebookShell {
                 .all(|note_block| note_block.block.kind().unchecked() == *kind)
         });
         ToolbarState {
-            formats: formats_throughout(self.library.loaded_blocks(), selection),
+            formats: formats_throughout(self.library.loaded_blocks(), text),
             kind,
             can_undo: self.library.has_step_to_undo(),
             can_redo: self.library.has_step_to_redo(),
-            selection: if ends.holds_a_note_date_alone() {
+            selection: if selection.holds_a_note_date_alone() {
                 SelectionHolds::NoteDate
-            } else if selection.is_caret() {
+            } else if text.is_caret() {
                 SelectionHolds::Caret
-            } else if self.whole_note_selected(selection) {
+            } else if self.whole_note_selected(text) {
                 SelectionHolds::WholeNote
             } else {
                 SelectionHolds::Characters

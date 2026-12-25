@@ -32,7 +32,7 @@ impl CopiedNoteDate {
     ///
     /// Never: an empty block with no spans is a fragment.
     #[must_use]
-    pub fn fragment_without_it() -> Fragment {
+    pub fn fragment_of_a_note_date_alone() -> Fragment {
         let indent = Indent::new(0).expect("0 is an indent");
         let empty = FragmentBlock::new(Kind::Body, indent, String::new(), Vec::new())
             .expect("an empty text with no spans is a block's");

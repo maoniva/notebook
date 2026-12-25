@@ -29,6 +29,8 @@ wait 500 ms
 refresh
 expect selection drawn 228 232 146.79102 by 26
 expect toolbar controls copy
+expect selection rects answered 227 284 2 by 26
+expect input text "Milk\nBread"
 finger up at 300 244
 refresh
 expect toolbar controls copy

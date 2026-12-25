@@ -175,6 +175,21 @@ impl Selection {
         }
     }
 
+    /// The selection of the note date above `first_block`, its note's first block, alone, with the start of the note
+    /// date at the same one of its two ends as this selection of a note date alone has it.
+    #[must_use]
+    pub const fn with_note_date_above(&self, first_block: BlockId) -> Self {
+        let note_date = Self::of_note_date(first_block);
+        if self.head.is_note_date_start() {
+            Self {
+                anchor: note_date.head,
+                head: note_date.anchor,
+            }
+        } else {
+            note_date
+        }
+    }
+
     /// Its two ends in notebook order, where `place` says how many blocks come before a block.
     #[must_use]
     pub fn in_order(

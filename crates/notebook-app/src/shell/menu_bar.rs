@@ -33,6 +33,7 @@ enum MenuBarEditMenuActsOn {
     NotebookView {
         has_caret_or_selection: bool,
         has_characters_selected: bool,
+        has_something_to_copy: bool,
         steps: StepsTheMenuBarOffers,
     },
     TextField {
@@ -198,7 +199,8 @@ impl NotebookShell {
         let selection = self.selection();
         MenuBarEditMenuActsOn::NotebookView {
             has_caret_or_selection: selection.is_some(),
-            has_characters_selected: selection.is_some_and(|selection| !selection.is_caret()),
+            has_characters_selected: self.selection_holds_characters(),
+            has_something_to_copy: selection.is_some_and(|selection| !selection.is_caret()),
             steps,
         }
     }
@@ -269,11 +271,11 @@ impl MenuBarEditMenuActsOn {
             Self::NotebookView {
                 has_caret_or_selection,
                 has_characters_selected,
+                has_something_to_copy,
                 steps,
             } => match action {
-                NamedAction::Cut | NamedAction::Copy | NamedAction::CopyAsMarkdown => {
-                    always_if(has_characters_selected)
-                }
+                NamedAction::Cut => always_if(has_characters_selected),
+                NamedAction::Copy | NamedAction::CopyAsMarkdown => always_if(has_something_to_copy),
                 NamedAction::Paste if has_caret_or_selection => {
                     MenuBarItemEnabled::WhileClipboardHolds(formats_pasted(PasteStyle::Copied))
                 }

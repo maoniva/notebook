@@ -49,8 +49,7 @@ impl NotebookShell {
     }
 
     pub(super) fn note_dates_show(&self) -> bool {
-        self.note_date_wording()
-            .is_some_and(|wording| wording.settings.note_date_shown != NoteDateShown::None)
+        self.note_date_wording().is_some_and(NoteDateWording::shows)
     }
 
     pub(crate) fn today_at(&self, time: HostTime) -> i32 {
@@ -126,6 +125,10 @@ impl<'a> NoteDateWording<'a> {
             settings: settings.in_effect()?,
             time_zone: &sidebars.time_zone,
         })
+    }
+
+    fn shows(self) -> bool {
+        self.settings.note_date_shown != NoteDateShown::None
     }
 
     pub(super) fn words(self, summary: &NoteSummary) -> Option<String> {

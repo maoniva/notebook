@@ -1,0 +1,33 @@
+# A drag from a note date whose first move lands on the text gives the notebook view the focus, so Copy copies what it
+# selects. So do a drag up from it and a click with Shift on it.
+note written 2026-12-01
+  body "Milk"
+  body "Bread"
+host linux desktop, macos desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+press keys for "search"
+refresh
+press at 300 244
+move pointer to 500 294
+release at 500 294
+refresh
+press keys for copy
+clipboard answers
+expect clipboard plain text "December 1, 2026\nMilk"
+
+wait 1000 ms
+click at 500 330
+refresh
+press keys for "search"
+refresh
+shift click at 300 244
+refresh
+press keys for copy
+clipboard answers
+expect clipboard plain text "December 1, 2026\nMilk\nBread"
+wait 1000 ms
+refresh

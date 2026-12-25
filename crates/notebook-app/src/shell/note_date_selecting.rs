@@ -3,9 +3,15 @@ use host_contract::{
 };
 use interface_kit::FocusCause;
 use notebook_editor::Action;
-use notebook_model::{BlockId, Selection, SelectionEnd};
+use notebook_model::{NoteId, Selection, SelectionEnd};
 
 use super::{NOTEBOOK_VIEW, NotebookShell};
+
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct NotesOfNoteDateEnds {
+    anchor: Option<NoteId>,
+    head: Option<NoteId>,
+}
 
 impl NotebookShell {
     pub(super) fn note_date_takes_pointer(
@@ -64,42 +70,55 @@ impl NotebookShell {
         true
     }
 
-    pub(super) fn focus_follows_a_note_date_selected(&mut self) {
-        let holds_a_note_date_alone = self
-            .selection()
-            .is_some_and(|selection| selection.holds_a_note_date_alone());
-        if holds_a_note_date_alone && !self.model.notebook_view_focused() {
+    pub(super) fn focus_the_notebook_view_selected_in(&mut self) {
+        if !self.model.notebook_view_focused() {
             self.ask_for_focus(NOTEBOOK_VIEW, FocusCause::Pointer);
         }
     }
 
-    pub(super) fn keep_note_date_ends_at_their_notes_first_blocks(&mut self, time: HostTime) {
+    pub(super) fn notes_of_note_date_ends(&self) -> NotesOfNoteDateEnds {
+        let run = self.library.loaded_run();
+        let note_of = |end: SelectionEnd| match end {
+            SelectionEnd::NoteDateStart(first_block) => run.note_of(first_block),
+            SelectionEnd::Text(_) => None,
+        };
+        self.model
+            .selection()
+            .map_or_else(NotesOfNoteDateEnds::default, |selection| {
+                NotesOfNoteDateEnds {
+                    anchor: note_of(selection.anchor),
+                    head: note_of(selection.head),
+                }
+            })
+    }
+
+    pub(super) fn move_note_date_ends_to_their_notes_first_blocks(
+        &mut self,
+        notes: NotesOfNoteDateEnds,
+        time: HostTime,
+    ) {
         let Some(selection) = self.model.selection() else {
             return;
         };
         let run = self.library.loaded_run();
-        let first_of_its_note = |block: BlockId| {
-            let first = run.blocks_of(run.note_of(block)?).next()?;
+        let first_block_of = |note: Option<NoteId>| {
+            let first = run.blocks_of(note?).next()?;
             Some(first.block.id())
         };
-        let kept_end = |end: SelectionEnd| match end {
-            SelectionEnd::NoteDateStart(block) => {
-                SelectionEnd::NoteDateStart(first_of_its_note(block).unwrap_or(block))
-            }
-            SelectionEnd::Text(_) => end,
-        };
-        let kept = match selection.anchor {
-            SelectionEnd::NoteDateStart(block) if selection.holds_a_note_date_alone() => {
-                Selection::of_note_date(first_of_its_note(block).unwrap_or(block))
-            }
-            _ => Selection {
-                anchor: kept_end(selection.anchor),
-                head: kept_end(selection.head),
+        let anchor_at = first_block_of(notes.anchor);
+        let head_at = first_block_of(notes.head);
+        let alone_above = anchor_at
+            .or(head_at)
+            .filter(|_| selection.holds_a_note_date_alone());
+        let moved = alone_above.map_or_else(
+            || Selection {
+                anchor: anchor_at.map_or(selection.anchor, SelectionEnd::NoteDateStart),
+                head: head_at.map_or(selection.head, SelectionEnd::NoteDateStart),
             },
-        };
-        if kept != selection {
-            self.apply_action(Action::DragSelection(kept), time);
-            self.report_own_change(false);
+            |first_block| selection.with_note_date_above(first_block),
+        );
+        if moved != selection {
+            self.apply_action(Action::MoveNoteDateEnds(moved), time);
         }
     }
 }

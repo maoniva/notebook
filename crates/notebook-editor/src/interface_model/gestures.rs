@@ -9,8 +9,11 @@ use crate::actions::NamedAction;
 use crate::kinds::kind_edit;
 
 impl InterfaceModel {
-    pub(super) const fn drag_selection(&mut self, selection: Selection) -> bool {
+    pub(super) fn drag_selection(&mut self, selection: Selection) -> bool {
         self.set_selection(selection);
+        if selection.holds_a_note_date_alone() {
+            self.toolbar = ToolbarShowing::Hidden;
+        }
         true
     }
 
@@ -29,7 +32,7 @@ impl InterfaceModel {
         self.typing_format = None;
         if button == PointerButton::Secondary {
             self.toolbar = ToolbarShowing::Shown;
-        } else if selection.is_caret() {
+        } else if selection.text().is_caret() {
             self.toolbar = ToolbarShowing::Hidden;
         }
         applying.change(ContentChange::EndUndoStep);
@@ -93,7 +96,7 @@ impl InterfaceModel {
         let Some(after) = applying.edit_reading_notes(&edit, selection, StepJoining::Alone)? else {
             return Ok(false);
         };
-        self.set_text_selection(after);
+        self.set_selection_after_edit(after, applying);
         applying.ask(Ask::TellTextInput(TextInputChange::TextAndSelection));
         Ok(true)
     }

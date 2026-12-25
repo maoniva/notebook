@@ -1,17 +1,12 @@
-use host_contract::{ClipboardContent, ClipboardRepresentation};
-use notebook_editing::{
-    CopiedNoteDate, FRAGMENT_FORMAT, LoadedRun, StepJoining, UndoOrRedo, fragment_bytes,
-    lift_fragment_with_plain_text, lift_markdown,
-};
+use notebook_editing::{LoadedRun, StepJoining, UndoOrRedo};
 use notebook_model::{
     BlockId, Formats, NoteBlock, Selection, SelectionEnd, TextPosition, TextSelection,
 };
 
 use super::applying::Applying;
-use super::note_date_selecting::note_dates_copied;
 use super::{
-    Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, PasteStyle, ReadFirst, StepPatch,
-    TextInputChange, ToolbarShowing, TypingFormat,
+    Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, NamedActionReads, PasteStyle,
+    ReadFirst, StepPatch, TextInputChange, ToolbarShowing, TypingFormat,
 };
 use crate::actions::{CaretMovement, NamedAction, NotebookEnd};
 use crate::formatting::format_toggled;
@@ -19,6 +14,18 @@ use crate::kinds::{indent_edit, kind_edit, move_edit};
 use crate::typing::deletion;
 
 impl InterfaceModel {
+    /// The reads applying `action` over `run` starts with, before it changes anything. The app makes the first
+    /// before it ends a composition, which needs the selection's block, and waits for storage before the second.
+    #[must_use]
+    pub fn reads_before_named(&self, action: NamedAction, run: LoadedRun<'_>) -> NamedActionReads {
+        NamedActionReads {
+            selection_back: action.acts_on_selection() && !self.selection_is_loaded(run),
+            beside_selection: self
+                .text_selection()
+                .filter(|_| reads_beside_selection(action)),
+        }
+    }
+
     pub(super) fn apply_named(
         &mut self,
         action: NamedAction,
@@ -207,15 +214,15 @@ impl InterfaceModel {
             return Ok(false);
         };
         let first_block = first.block.id();
-        let anchor = if applying.note_date_words(note).is_some() {
-            SelectionEnd::NoteDateStart(first_block)
-        } else {
-            SelectionEnd::Text(TextPosition::start_of(first_block))
+        let text = TextSelection {
+            anchor: TextPosition::start_of(first_block),
+            head: TextPosition::end_of(&last.block),
         };
-        self.set_selection(Selection {
-            anchor,
-            head: SelectionEnd::Text(TextPosition::end_of(&last.block)),
-        });
+        let mut selection = Selection::of_text(text);
+        if !text.is_caret() && applying.note_date_words(note).is_some() {
+            selection.anchor = SelectionEnd::NoteDateStart(first_block);
+        }
+        self.set_selection(selection);
         applying.ask(Ask::TellTextInput(TextInputChange::Selection));
         Ok(true)
     }
@@ -279,70 +286,6 @@ impl InterfaceModel {
             applying.show_selection(after, TextInputChange::TextAndSelection);
         }
         Ok(true)
-    }
-
-    fn copy(&self, action: NamedAction, applying: &mut Applying<'_, impl LoadedNotebook>) -> bool {
-        let Some(selection) = self.selection() else {
-            return false;
-        };
-        let note_dates = note_dates_copied(selection, applying);
-        let lifted = match note_dates.as_slice() {
-            [alone] if selection.holds_a_note_date_alone() => {
-                Ok((CopiedNoteDate::fragment_without_it(), alone.words.clone()))
-            }
-            _ => lift_fragment_with_plain_text(
-                applying.run(),
-                selection.text(),
-                &note_dates,
-                applying.list_numbering_before_run(),
-            ),
-        };
-        let Ok((fragment, plain_text)) = lifted else {
-            return false;
-        };
-        let content = ClipboardContent {
-            representations: vec![
-                ClipboardRepresentation {
-                    format: FRAGMENT_FORMAT.to_owned(),
-                    bytes: fragment_bytes(&fragment),
-                },
-                ClipboardRepresentation::plain_text(&plain_text),
-            ],
-        };
-        applying.ask(Ask::WriteClipboard {
-            content,
-            cut: (action == NamedAction::Cut).then(|| selection.text()),
-        });
-        true
-    }
-
-    fn copy_as_markdown(&self, applying: &mut Applying<'_, impl LoadedNotebook>) -> bool {
-        let Some(selection) = self.selection() else {
-            return false;
-        };
-        let note_dates = note_dates_copied(selection, applying);
-        let lifted = match note_dates.as_slice() {
-            [alone] if selection.holds_a_note_date_alone() => Ok(alone.markdown()),
-            _ => lift_markdown(
-                applying.run(),
-                selection.text(),
-                &note_dates,
-                applying.list_numbering_before_run(),
-            ),
-        };
-        let Ok(markdown) = lifted else {
-            return false;
-        };
-        if markdown.is_empty() {
-            return false;
-        }
-        applying.ask(Ask::WriteClipboard {
-            content: ClipboardContent {
-                representations: vec![ClipboardRepresentation::plain_text(&markdown)],
-            },
-            cut: None,
-        });
-        true
     }
 
     fn ask_to_paste(
@@ -412,7 +355,7 @@ impl InterfaceModel {
         else {
             return false;
         };
-        self.set_text_selection(after);
+        self.set_selection_after_edit(after, applying);
         applying.show_selection(after, TextInputChange::TextAndSelection);
         true
     }
@@ -433,7 +376,7 @@ impl InterfaceModel {
             return Ok(true);
         };
         if let Some(after) = applying.edit_reading_notes(&edit, selection, StepJoining::Alone)? {
-            self.set_text_selection(after);
+            self.set_selection_after_edit(after, applying);
             applying.show_selection(after, TextInputChange::TextAndSelection);
         }
         Ok(true)

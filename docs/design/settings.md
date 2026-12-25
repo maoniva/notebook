@@ -703,13 +703,14 @@ A selection lies between two **selection ends**, its anchor and its head, and an
 or **the start of a note's date**, which lies after every text position of the note before and before every text
 position of its own note. In `notebook-model` they are `SelectionEnd::Text(TextPosition)` and
 `SelectionEnd::NoteDateStart(BlockId)`, which names the date by its note's first block, so that an end reads as a text
-position without asking the notebook which block that is. A caret is still one text position. When a remote change puts
-another block first in the note, the shell moves the end to it by an action.
+position without asking the notebook which block that is. A caret is still one text position. The shell notes
+the notes of such ends before a remote change, and moves each to its note's first block after it by an action,
+`MoveNoteDateEnds`; a date selected alone stays alone.
 
 - **A note date is selected** when the selection holds the start of its note's date and the place just after it, the
   first text position of its note. So a selection that runs from one note into the next, by a drag, by the keys or by
   Select All, holds the date between them, and the date's words are drawn over the selection's fill. Select All starts
-  at its note's own date when that shows.
+  at its note's own date when that shows, but in a note with no text it leaves a caret, so that typing goes on.
 - **A selection of the date alone** runs from the start of its date to its note's first text position. A double-click
   on the date gives it, as does a press on the date and a drag of more than 4 pixels; until then the press is a click,
   which does nothing. A drag that starts on the date and goes down keeps the start of the date as its anchor; one that
@@ -723,7 +724,8 @@ another block first in the note, the shell moves the end to it by an action.
 - **Copies.** Plain text and Markdown copies hold each selected date's words on a line of its own above its note's
   first copied block; in Markdown it is a paragraph of its own. The app's own clipboard format does not carry it, so a
   paste into Notebook leaves it out: a copy of the date alone carries a fragment with no text, whose paste changes
-  nothing.
+  nothing. Paste and Match Style reads text, so a copy that holds a date also carries its plain text without the dates,
+  as `com.maoniva.notebook.text-without-note-dates`, which that paste wants first.
 - **When the date stops showing**, by a setting or a remote change, a selection end at the start of a date is read
   as its note's first text position by the shell's one reader of the selection, `selection()`. Nothing changes the
   selection then: the model changes only when an action is applied (ADR 0014), and the next action, whatever it is,

@@ -2,7 +2,7 @@ use geometry::Rect;
 use host_contract::{EventOutcome, HostRequest, HostTime};
 use notebook_drawing::{ViewportSelection, caret_rect_in_viewport};
 use notebook_editor::{Action, WindowFocus};
-use notebook_model::{Selection, SelectionEnd};
+use notebook_model::Selection;
 
 use super::NotebookShell;
 use crate::caret_placing::{NotesShift, PlacingCaret};
@@ -19,11 +19,7 @@ impl NotebookShell {
         if self.note_dates_show() {
             return Some(selection);
         }
-        let text_end = |end: SelectionEnd| SelectionEnd::Text(end.text_position());
-        Some(Selection {
-            anchor: text_end(selection.anchor),
-            head: text_end(selection.head),
-        })
+        Some(Selection::of_text(selection.text()))
     }
 
     /// The caret's rectangle in the last frame, in the app area, or `None` when it drew no caret.

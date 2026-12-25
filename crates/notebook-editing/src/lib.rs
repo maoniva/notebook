@@ -57,7 +57,8 @@ pub use edit::{
     PlannedEdit, PutNote, Refusal,
 };
 pub use fragment_bytes::{
-    FRAGMENT_FORMAT, FragmentBytesError, fragment_bytes, fragment_from_bytes,
+    FRAGMENT_FORMAT, FragmentBytesError, TEXT_WITHOUT_NOTE_DATES_FORMAT, fragment_bytes,
+    fragment_from_bytes,
 };
 pub use fragments::{
     lift_fragment, lift_fragment_with_plain_text, lift_markdown, selection_in_order,
