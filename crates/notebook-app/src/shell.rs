@@ -178,11 +178,10 @@ impl NotebookShell {
         random_seed: u64,
     ) -> Self {
         let fonts = Fonts::bundled();
-        let layout_fingerprint = text_size::FamilyFingerprint::of_inter(&fonts);
         Self {
             library: OpenLibrary::open(storage, library_path),
+            layout_fingerprint: text_size::FamilyFingerprint::of_inter(&fonts),
             fonts,
-            layout_fingerprint,
             wall_clock: saving::WallClock::running_from(launch_time),
             new_ids: NewIds::new(random_seed),
             last_event_time: HostTime::default(),
