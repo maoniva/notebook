@@ -1,4 +1,4 @@
-use notebook_model::SettingValue;
+use notebook_model::{DatePattern, SettingValue};
 use notebook_settings::{
     APPEARANCE_SETTINGS, AppearanceMode, BLOCK_SPACING, FONT, Font, NoteDateShown, SettingChange,
     SettingsHolder, SettingsInEffect, TEXT_SIZE,
@@ -25,7 +25,7 @@ fn with_no_stored_value_every_setting_is_its_default_and_the_text_size_the_hosts
             note_separator_opacity: 10000,
             note_separator_width: 10000,
             note_date_shown: NoteDateShown::None,
-            note_date_format: "MMMM d, yyyy".to_owned(),
+            note_date_format: DatePattern::read("MMMM d, yyyy").expect("the default pattern reads"),
             note_date_opacity: 6000,
             note_date_size: 0,
             note_date_space_below: 1,

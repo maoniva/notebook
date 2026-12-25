@@ -1,0 +1,14 @@
+# A stored format that holds a line break does not read, so the note date stays on its one line, in the default format.
+note written 2026-12-05
+  body "Milk"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+setting note_date_space_below 0
+setting note_date_format "d\nMMMM"
+
+refresh
+expect setting note_date_format "MMMM d, yyyy"
+expect drawn note dates "December 5, 2026" at 228 256
+expect block tops 282

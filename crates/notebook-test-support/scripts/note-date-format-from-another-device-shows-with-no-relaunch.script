@@ -1,0 +1,27 @@
+# A note date's format stored on A reaches B with a sync: B's note date changes its words, and no block moves.
+devices A B
+note written 2026-12-05
+  body "Milk"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+on A: setting note_date_shown "written"
+on A: setting note_date_format "'day' d.M.yy"
+on B: setting note_date_shown "written"
+
+on A: refresh
+on A: expect drawn note dates "day 5.12.26" at 228 245
+on B: refresh
+on B: expect drawn note dates "December 5, 2026" at 228 245
+on B: expect block tops 297
+
+sync A
+sync B
+on B: refresh
+on B: expect setting note_date_format "'day' d.M.yy"
+on B: expect drawn note dates "day 5.12.26" at 228 245
+on B: expect block tops 297
+sync all
+on A: refresh
+on B: refresh
+expect every library holds the same rows
