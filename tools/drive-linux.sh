@@ -22,7 +22,7 @@
 set -eu
 
 most_not_run=331
-most_not_run_on_several_devices=88
+most_not_run_on_several_devices=89
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 scripts_folder="$repository_root/crates/notebook-test-support/scripts"

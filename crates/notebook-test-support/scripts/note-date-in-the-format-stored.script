@@ -1,0 +1,21 @@
+# The note date reads in the library's format, whatever way it was chosen: here a pattern the settings pane does not
+# offer, with words in single quotes. The blocks lie where they do for every other format.
+note written 2026-12-05
+  body "Milk"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+setting note_date_format "EEE d MMM ''yy, 'at home'"
+
+refresh
+expect setting note_date_format "EEE d MMM ''yy, 'at home'"
+expect drawn note dates "Sat 5 Dec '26, at home" at 228 245
+expect block tops 297
+close window
+expect window closes
+
+launch again
+refresh
+expect setting note_date_format "EEE d MMM ''yy, 'at home'"
+expect drawn note dates "Sat 5 Dec '26, at home" at 228 245
