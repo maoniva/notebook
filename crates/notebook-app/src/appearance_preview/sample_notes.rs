@@ -31,11 +31,11 @@ const BLOCKS: [(u8, Kind, &str); 7] = [
     (NOTE_SHOWN_WHOLE, Kind::Bullet, "A flask of tea"),
 ];
 const HEADING: usize = 1;
-const SECOND_PARAGRAPH: usize = 3;
+const SECOND_BODY_BLOCK: usize = 3;
 const FIRST_ITEM: usize = 4;
 const LAST_ITEM: usize = 6;
 
-/// The fixed text of the appearance preview: the end of one note, then a note with a heading, two paragraphs and a
+/// The fixed text of the appearance preview: the end of one note, then a note with a heading, two body blocks and a
 /// list of three items. No library holds them.
 #[derive(Debug)]
 pub struct SampleNotes {
@@ -83,8 +83,8 @@ impl SampleNotes {
         self.blocks[HEADING].block.id()
     }
 
-    pub fn second_paragraph(&self) -> BlockId {
-        self.blocks[SECOND_PARAGRAPH].block.id()
+    pub fn second_body_block(&self) -> BlockId {
+        self.blocks[SECOND_BODY_BLOCK].block.id()
     }
 
     pub fn first_item(&self) -> BlockId {

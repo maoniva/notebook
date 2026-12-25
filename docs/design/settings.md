@@ -628,20 +628,20 @@ The stepper, the switch and the swatch of the November note are not built; the p
   notebook's yet. A row follows the library's value as it changes, from a remote change too.
 - **The appearance preview** (#710, `appearance_preview.rs` in `notebook-app`): with a finger, the sheet's foot holds a
   notebook view drawn by the notebook view's own layout and drawing from fixed sample text, which is not in the library:
-  the end of one note, the separator, then a note with its date, a heading, two paragraphs and a list of three items. It
+  the end of one note, the separator, then a note with its date, a heading, two body blocks and a list of three items. It
   is described as "Preview", taking no focus and no caret. Under a mouse there is none: the notebook is the preview.
   - It is a third of the height nothing covers, so it shrinks while the on-screen keyboard is up, and its paper goes
     down to the bottom edge under what the platform covers there.
   - It follows every setting at once in the mode in effect. The sample note was written on 19 December 2026, whatever
     the day, and shows no date while Show is None.
   - It moves to the part the setting being changed affects and stays there: the heading for the font, the weight, the
-    font size and the line height; the gap between the paragraphs for their spacing and the first line indent; the list;
+    font size and the line height; the gap between the body blocks for their spacing and the first line indent; the list;
     the separator; or the note date. Mode and Reset Appearance leave it where it is, and so does a remote change. The
     shell holds the part beside the settings in effect, not the interface model, since a change of a setting alone moves
     it, and each opening of the pane starts it at the heading.
   - The note spacing is scaled by its height against the app area's, and with it the one line a note keeps at the
-    closest spacing, so each step of the slider moves the sample notes and they lie as close, for the preview's height,
-    as the notes do for the app area's.
+    closest spacing, so each step of the slider moves the sample notes and they lie as close, for the appearance
+    preview's height, as the notes do for the app area's.
 
 **In the interface model**: whether the settings pane is open, and the text in the custom format's field, none until
 Custom is chosen or a text is typed there. The actions:

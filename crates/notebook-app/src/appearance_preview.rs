@@ -26,7 +26,7 @@ use sample_notes::{SAMPLE_WRITTEN_DAY, SampleNotes};
 mod sample_notes;
 
 const MORE_THAN_ANY_APPEARANCE_PREVIEW_IS_TALL: u32 = 100_000;
-const ROOM_ABOVE_THE_HEADING: u16 = SIDE_MARGIN;
+const ROOM_ABOVE_THE_PART_SHOWN: u16 = SIDE_MARGIN;
 
 /// The part of the sample notes the appearance preview shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -248,7 +248,7 @@ impl AppearancePreview {
     ) -> u64 {
         let top = |block: BlockId| view.placed(block).map_or(0, |placed| placed.block_top);
         let bottom = |block: BlockId| top(block) + u64::from(self.layouts[&block].height());
-        let near_the_top = |place: u64| place.saturating_sub(u64::from(ROOM_ABOVE_THE_HEADING));
+        let near_the_top = |place: u64| place.saturating_sub(u64::from(ROOM_ABOVE_THE_PART_SHOWN));
         let in_the_middle =
             |place: u64| place.saturating_sub(u64::from(view.viewport_height()) / 2);
         match part {
@@ -257,7 +257,7 @@ impl AppearancePreview {
                 near_the_top(top(self.notes.heading()).saturating_sub(u64::from(note_date_height)))
             }
             AppearancePreviewPart::BetweenBlocks => {
-                in_the_middle(top(self.notes.second_paragraph()))
+                in_the_middle(top(self.notes.second_body_block()))
             }
             AppearancePreviewPart::List => in_the_middle(u64::midpoint(
                 top(self.notes.first_item()),
