@@ -65,7 +65,7 @@ impl ScriptRun {
             let app = launched_app(&path, app_settings, &storage, launched_sync)?;
             let state = scene.host_state(place.host);
             let words = place.host.words();
-            open_host(app, state, words, scene.test_host_step.as_deref())
+            open_host(app, state, words, scene.test_host_line.as_deref())
         });
         let Some(mut host) = opened.map_err(failure)? else {
             return Ok(None);

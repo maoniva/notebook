@@ -58,7 +58,7 @@ pub struct Scene {
     /// The host and the app area of each device that has its own.
     pub device_places: Vec<DevicePlace>,
     /// The script's first line that only the test host can take, in the script's words.
-    pub test_host_step: Option<String>,
+    pub test_host_line: Option<String>,
     /// Whether the app of a script of one device syncs through an engine the script plays, which sends what its
     /// steps say and takes every message: when the scene says so, or a step sends a remote change.
     pub sync_engine_scripted: bool,
@@ -389,7 +389,7 @@ impl SceneLines {
             device_places: self.device_places,
             devices,
             settings: self.settings,
-            test_host_step: test_host_line(self.frames_from_kept_images),
+            test_host_line: line_of_kept_images(self.frames_from_kept_images),
             sync_engine_scripted: self.scripted_sync_engine.is_some(),
             reduced_motion: self.reduced_motion.is_some(),
             time_zone: self.time_zone.unwrap_or_else(TimeZoneOffsets::utc),
@@ -441,7 +441,7 @@ const fn counting_start(counted_from_launch: Option<()>) -> CountingStart {
     }
 }
 
-fn test_host_line(frames_from_kept_images: Option<()>) -> Option<String> {
+fn line_of_kept_images(frames_from_kept_images: Option<()>) -> Option<String> {
     frames_from_kept_images.map(|()| FRAMES_DRAWN_FROM_KEPT_IMAGES.to_owned())
 }
 

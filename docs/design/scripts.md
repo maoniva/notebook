@@ -26,7 +26,7 @@ ticket extends this one format with the steps and expectations it needs. The run
   is a script with a step only the test host can take, such as `appearance changes to dark`, `window grows never`,
   `window enters full screen` or `platform starts dragging the selection`, nor a script whose scene asks for `reduced
   motion` or names a `time zone` other than UTC, since a real window's platform decides those itself, nor one whose
-  scene says `test host only`. A script on a page of the kit's controls and a script of several devices run only on
+  scene says `test host only` or `frames drawn from kept images`. A script on a page of the kit's controls and a script of several devices run only on
   the test host too; `run_script_on` says which of the two passed a script over, and `drive` reports a script of
   several devices with its own reason. `drive` fails when more scripts are not run than the numbers in
   `tools/drive-linux.sh` allow (`docs/tasks.md`), and `precheck` counts them without running any when a script
@@ -391,7 +391,10 @@ The stored images still come from the straight-through drawing `draw_image` make
 line `frames drawn from kept images`.
 
 **With every layer off.** `livetree task scripts-with-layers-off` runs every script with every kind of layer off, whatever
-its scene says, the layer checks included, so that a frame is shown to look the same with no layers. It passes over the
+its scene says, so that every expectation and stored image is met with no layers. The layer checks run, but with no layer
+group they compare only the frame's two drawings, which nothing is kept for, and no content number; the kit's item check
+compares no view either, since each lies in no layer. The check for missed reads of derived values runs as always. So the
+content number check and the item check are left to `livetree task test`. No GitHub job does this run (`docs/not-yet.md`). It passes over the
 scripts whose expectations are about layers, each named in its test's output: those with a step `expect layer groups
 covering`, and those whose scene has `frames drawn from kept images`. A new step that expects something of the layers
 joins them in `Step::expects_layers` (`script/every_layer_off.rs`).

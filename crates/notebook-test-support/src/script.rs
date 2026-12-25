@@ -86,7 +86,7 @@ pub use crate::script::slot_steps::LaidSlots;
 /// Opens the host a script runs against, or gives `None` when the script is not run under that host here.
 ///
 /// It is given the app, the state one of the script's hosts reports, that host in the script's words, such as
-/// `linux desktop`, and the script's first step that only the test host can take, in the script's words, such as
+/// `linux desktop`, and the script's first line that only the test host can take, in the script's words, such as
 /// `window grows never`, and says why when it cannot open the host.
 pub type OpenScriptHost<'a> = dyn FnMut(NotebookApp, HostState, &str, Option<&str>) -> Result<Option<Box<dyn ScriptHost>>, String>
     + 'a;

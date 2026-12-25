@@ -5,8 +5,8 @@ use crate::script::sync_steps::SyncStep;
 impl Scene {
     /// Sets what the launch must know of `step`, a step of the script after it, the words `text`.
     pub fn prepare_for(&mut self, step: &Step, text: &str) {
-        if self.test_host_step.is_none() && step.only_the_test_host_takes() {
-            self.test_host_step = Some(text.to_owned());
+        if self.test_host_line.is_none() && step.only_the_test_host_takes() {
+            self.test_host_line = Some(text.to_owned());
         }
         self.sync_engine_scripted |=
             matches!(step, Step::Sync(SyncStep::RemoteChangePutsText { .. }));

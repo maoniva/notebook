@@ -30,7 +30,7 @@
 //!
 //! It prints one line saying how the script or the trace went, and exits with 0 when it passed, 1 when it failed, 2
 //! when the arguments are wrong, 3 when it does not run: a script that runs under host abilities this host does not
-//! have or takes a step only the test host can, a script on a page of the kit's controls, a script with a step the
+//! have or holds a line only the test host can take, a script on a page of the kit's controls, a script with a step the
 //! driven window cannot take as the platform would, such as a scroll view moved past an end on macOS, or a trace on a
 //! platform other than macOS; and 4 when it does not run because it is a script of several devices.
 
@@ -133,9 +133,9 @@ fn drive(script: &Path, output_folder: &Path) -> ExitCode {
         stored_images_skipped: Rc::default(),
     };
     let mut open_host =
-        |app: NotebookApp, state: HostState, host_words: &str, test_host_step: Option<&str>| {
+        |app: NotebookApp, state: HostState, host_words: &str, test_host_line: Option<&str>| {
             if let Some(why) =
-                why_a_driven_window_does_not_run(&state, HOST_ABILITIES, host_words, test_host_step)
+                why_a_driven_window_does_not_run(&state, HOST_ABILITIES, host_words, test_host_line)
             {
                 not_run = Some(why);
                 return Ok(None);

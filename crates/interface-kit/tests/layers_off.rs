@@ -112,8 +112,24 @@ fn boxes_in_a_layer(values: &Values) -> View<Change> {
 }
 
 fn started_app(kind: LayerKind, layers_off: LayersOff) -> KitApp<Model, Values, Change> {
+    let mut app = app_showing(boxes_in_a_layer, kind).with_layers_off(layers_off);
+    app.handle_event(started_at_height(200.0));
+    app
+}
+
+fn started_at_height(height: f32) -> HostEvent {
+    at(
+        0,
+        HostEventKind::Started(state(Size::new(200.0, height), 1.0)),
+    )
+}
+
+fn app_showing(
+    root: fn(&Values) -> View<Change>,
+    kind: LayerKind,
+) -> KitApp<Model, Values, Change> {
     set_check_switch(CheckSwitch::On);
-    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+    crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: Model {
             kind,
             shade: 100,
@@ -123,17 +139,11 @@ fn started_app(kind: LayerKind, layers_off: LayersOff) -> KitApp<Model, Values, 
         },
         make_values,
         stamp_values,
-        root: boxes_in_a_layer,
+        root,
         apply,
         other_events: change_at_a_press,
         keeps_last_frame: never_kept,
     })
-    .with_layers_off(layers_off);
-    app.handle_event(at(
-        0,
-        HostEventKind::Started(state(Size::new(200.0, 200.0), 1.0)),
-    ));
-    app
 }
 
 fn frame_after(app: &mut KitApp<Model, Values, Change>, millis: u64, change: Change) -> Frame {
@@ -260,4 +270,40 @@ fn with_every_kind_off_a_frame_holds_no_layer_group_and_shows_the_same() {
 
     assert_eq!((drawn_layers(&on).len(), drawn_layers(&off).len()), (3, 0));
     assert_eq!(drawn(&on), drawn(&off));
+}
+
+fn tall_card_inside_a_pane(values: &Values) -> View<Change> {
+    let card = column((
+        column(()).style(sized(100.0, 100.0)).draw(fill_box),
+        column(()).style(sized(100.0, 100.0)).draw(fill_box),
+        column(()).style(sized(100.0, 100.0)).draw(fill_box),
+    ))
+    .style(sized(100.0, 300.0))
+    .draw(fill_box)
+    .layer(values.kind);
+    column((column((card,))
+        .style(placed_at(0.0, 0.0, sized(100.0, 300.0)))
+        .layer(LayerKind::Pane),))
+}
+
+#[test]
+fn a_view_that_comes_into_or_goes_out_of_sight_in_an_off_layer_raises_the_content_number_of_the_one_around_it()
+ {
+    let mut app = app_showing(tall_card_inside_a_pane, LayerKind::ScrolledContent)
+        .with_layers_off(LayersOff::of(&[LayerKind::ScrolledContent]));
+    app.handle_event(started_at_height(150.0));
+    let mut panes = vec![drawn_layers(&app.draw_frame(frame_at(0)))[1].1];
+    for (millis, height) in [(10, 160.0), (20, 400.0), (30, 410.0), (40, 150.0)] {
+        app.handle_event(at(
+            millis,
+            HostEventKind::StateChanged(state(Size::new(200.0, height), 1.0)),
+        ));
+        panes.push(drawn_layers(&app.draw_frame(frame_at(millis + 5)))[1].1);
+    }
+
+    let raised: Vec<bool> = panes
+        .windows(2)
+        .map(|pair| pair[1].content_number > pair[0].content_number)
+        .collect();
+    assert_eq!(raised, [false, true, false, true]);
 }

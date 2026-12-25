@@ -51,7 +51,7 @@ fn driven_place(text: &str, abilities: HostAbilities) -> Result<DrivenPlace, Fai
                     &scene.host_state(*host),
                     abilities,
                     host.words(),
-                    scene.test_host_step.as_deref(),
+                    scene.test_host_line.as_deref(),
                 )
                 .is_none()
             });

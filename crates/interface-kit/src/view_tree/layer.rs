@@ -25,15 +25,6 @@ pub enum LayerKind {
 }
 
 impl LayerKind {
-    const EVERY: [Self; 6] = [
-        Self::Root,
-        Self::ScrolledContent,
-        Self::LeafContent,
-        Self::Pane,
-        Self::Animation,
-        Self::Overlay,
-    ];
-
     const fn bit(self) -> u8 {
         match self {
             Self::Root => 1,
@@ -57,7 +48,7 @@ impl LayersOff {
     /// Every kind is on.
     pub const NONE: Self = Self { kinds: 0 };
     /// Every kind is off, so a frame holds no layer group.
-    pub const EVERY_KIND: Self = Self::of(&LayerKind::EVERY);
+    pub const EVERY_KIND: Self = Self { kinds: u8::MAX };
 
     /// The kinds `kinds` are off, and every other is on.
     #[must_use]
