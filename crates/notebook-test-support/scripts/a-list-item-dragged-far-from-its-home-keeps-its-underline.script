@@ -32,3 +32,6 @@ expect misspelled words underlined "Teh" at 52,16.33 width 26.67
 
 press key escape
 repeat until no frame, wait 100 ms, refresh
+scroll 100 lines down
+repeat until no frame, wait 100 ms, refresh
+expect misspelled words underlined "Teh" at 52,86.33 width 26.67

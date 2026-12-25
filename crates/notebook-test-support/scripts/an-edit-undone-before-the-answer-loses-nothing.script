@@ -25,3 +25,6 @@ expect misspelled words underlined "recieve" at 128,272.33 width 54.67
 wait 400 ms
 refresh
 expect spelling asked about none
+spell checker answers
+refresh
+expect misspelled words underlined "recieve" at 128,272.33 width 54.67

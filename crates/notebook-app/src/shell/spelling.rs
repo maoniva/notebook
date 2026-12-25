@@ -195,12 +195,7 @@ impl NotebookShell {
         let still_reads_so = self
             .loaded_block(block)
             .is_some_and(|loaded| loaded.text() == text);
-        let may_be_drawn = self.is_moved_by_a_list_drag(block)
-            || self.view.as_ref().is_some_and(|view| {
-                view.blocks_in_viewport()
-                    .iter()
-                    .any(|placed| placed.block == block)
-            });
+        let may_be_drawn = self.blocks_that_may_be_drawn().contains(&block);
         let mut underlines_change = false;
         if still_reads_so {
             let misspelled = match result {
@@ -228,17 +223,11 @@ impl NotebookShell {
     }
 
     pub(super) fn misspelled_words_to_draw(&self) -> Vec<(BlockId, Vec<Range<usize>>)> {
-        let Some(view) = self.view.as_ref() else {
-            return Vec::new();
-        };
         if self.spelling.kept.is_empty() {
             return Vec::new();
         }
-        view.blocks_in_viewport()
-            .iter()
-            .map(|placed| placed.block)
-            .filter(|block| !self.is_moved_by_a_list_drag(*block))
-            .chain(self.list_drag.frame.moved.iter().map(|moved| moved.block))
+        self.blocks_that_may_be_drawn()
+            .into_iter()
             .filter_map(|block| {
                 let kept = self.spelling.kept.get(&block)?;
                 if kept.misspelled.is_empty() {
@@ -250,12 +239,17 @@ impl NotebookShell {
             .collect()
     }
 
-    fn is_moved_by_a_list_drag(&self, block: BlockId) -> bool {
-        self.list_drag
-            .frame
-            .moved
-            .iter()
-            .any(|moved| moved.block == block)
+    fn blocks_that_may_be_drawn(&self) -> Vec<BlockId> {
+        let moved = self.list_drag.frame.moved.iter().map(|moved| moved.block);
+        let mut blocks: Vec<BlockId> = moved.collect();
+        if let Some(view) = self.view.as_ref() {
+            for placed in view.blocks_in_viewport() {
+                if !blocks.contains(&placed.block) {
+                    blocks.push(placed.block);
+                }
+            }
+        }
+        blocks
     }
 
     fn words_in_shown_text(&self, block: BlockId, kept: &KeptWords) -> Vec<Range<usize>> {

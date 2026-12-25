@@ -30,5 +30,19 @@ spell checker answers
 refresh
 expect misspelled words underlined none
 
+# The word made misspelled again is asked about and underlined.
+press key up
+press key end
+press key left
+press key left
+press key backspace
+press key down
+wait 300 ms
+refresh
+expect spelling asked about "recieve"
+spell checker answers
+refresh
+expect misspelled words underlined "recieve" at 128,272.33 width 54.67
+
 wait 400 ms
 refresh
