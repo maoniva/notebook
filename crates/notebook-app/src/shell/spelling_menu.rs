@@ -199,7 +199,7 @@ impl NotebookShell {
     }
 
     pub(super) fn select_word_carried_under_spelling_menu(&mut self, time: HostTime) {
-        let Some(menu) = self.spelling.menu.take() else {
+        let Some(menu) = self.spelling.menu.as_ref() else {
             return;
         };
         let RightClickedWord { block, word, .. } = &menu.right_clicked;
@@ -207,9 +207,14 @@ impl NotebookShell {
         if let Some(carried) = carried
             && self.model.text_selection() != Some(carried)
         {
-            self.apply_action(Action::SelectMisspelledWord(carried), time);
+            self.select_with_spelling_menu_kept(carried, time);
         }
-        self.spelling.menu = Some(menu);
+    }
+
+    fn select_with_spelling_menu_kept(&mut self, word: TextSelection, time: HostTime) {
+        let menu = self.spelling.menu.take();
+        self.apply_action(Action::SelectMisspelledWord(word), time);
+        self.spelling.menu = menu;
     }
 
     /// Carries out the item chosen in the menu on a misspelled word, which closes it.
@@ -239,20 +244,12 @@ impl NotebookShell {
             }
             SpellingMenuItem::NoSuggestions => {}
             SpellingMenuItem::LearnSpelling => {
-                self.let_go_of_misspelled(
-                    ServiceRequest::LearnSpelling {
-                        word: written.clone(),
-                    },
-                    &written,
-                );
+                self.let_go_of_misspelled(&written);
+                self.ask_for_service(ServiceRequest::LearnSpelling { word: written });
             }
             SpellingMenuItem::IgnoreSpelling => {
-                self.let_go_of_misspelled(
-                    ServiceRequest::IgnoreSpelling {
-                        word: written.clone(),
-                    },
-                    &written,
-                );
+                self.let_go_of_misspelled(&written);
+                self.ask_for_service(ServiceRequest::IgnoreSpelling { word: written });
             }
         }
     }

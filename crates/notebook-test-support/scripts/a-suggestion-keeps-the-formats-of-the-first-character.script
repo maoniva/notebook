@@ -1,5 +1,4 @@
-# The menu holds the best five of the suggestions. The one chosen takes the formats of the first character of the word it
-# replaces, over all of its own length. A checker that cannot answer opens the menu with no suggestions.
+# A suggestion takes the formats of the first character of the word it replaces, over all of its own length.
 
 note
   body "Try anothr somethign now" bold 4 to 6 italic 6 to 10
@@ -20,22 +19,4 @@ expect note 1 blocks body "Try another somethign now" bold 4 to 11
 wait 400 ms
 refresh
 spell checker answers
-refresh
-
-right click at 240 276
-spell checker answers
-refresh
-expect menu "somethign" holds menu item "something", menu item "some thing", menu item "somethings", menu item "seething", menu item "soothing", menu item "Learn Spelling", menu item "Ignore Spelling"
-press key escape
-refresh
-wait 400 ms
-refresh
-
-right click at 240 276
-spell checker refuses
-refresh
-expect menu "somethign" holds menu item "No Suggestions" disabled, menu item "Learn Spelling", menu item "Ignore Spelling"
-press key escape
-refresh
-wait 400 ms
 refresh

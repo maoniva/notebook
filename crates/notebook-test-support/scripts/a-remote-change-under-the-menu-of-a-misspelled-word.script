@@ -1,6 +1,6 @@
 # A remote change to the word's block before the suggestions come drops them. While the menu is open the suggestion
-# still goes over its word, which a remote change before it has moved with
-# its selection, and one in the word closes the menu.
+# still goes over its word, which a remote change before it has moved with its selection, and one in the word closes the
+# menu.
 
 devices A B
 note

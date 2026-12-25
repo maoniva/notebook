@@ -77,14 +77,13 @@ impl NotebookShell {
             .map_or_else(Vec::new, |kept| self.words_in_shown_text(block, kept))
     }
 
-    pub(super) fn let_go_of_misspelled(&mut self, learn_or_ignore: ServiceRequest, word: &str) {
+    pub(super) fn let_go_of_misspelled(&mut self, word: &str) {
         for kept in self.spelling.kept.values_mut() {
             let text = &kept.text;
             kept.misspelled.retain(|range| text[range.clone()] != *word);
             kept.fresh = false;
         }
         self.spelling.unanswered.clear();
-        self.ask_for_service(learn_or_ignore);
     }
 
     pub(super) fn carry_misspelled_words_over(&mut self, put: &[NoteBlock]) {

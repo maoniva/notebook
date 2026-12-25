@@ -158,8 +158,9 @@ With `FindsAndReplaces`, a right-click with the pointer on an underlined word:
 The menu waits for its answer because its size depends on it. The Mac's suggestions took 45 ms at worst, which is
 under three frames of 60 a second. Before then the answer is dropped by a press of a key or a button, a text
 command, a choice in the menu bar, the window losing the keyboard's focus, and a change to the text of the word's block.
-A scroll drops it too: input that scrolls by some distance, or a host's scroller that has moved, whatever motion it
-reports. Fingers resting on a trackpad scroll nothing and drop nothing. An answer that comes when the word is no longer
+A scroll drops it too: input that scrolls by some distance, or a move of the notebook's scroller, whatever motion a host
+reports for it and also where the app itself glides it on. On a host with scrollers of its own, one that scrolls
+something else, such as the note list, drops nothing. Fingers resting on a trackpad scroll nothing and drop nothing. An answer that comes when the word is no longer
 laid out opens no menu.
 
 While the menu is open, a change of that text from another device carries the word over as "Where misspelled words are
