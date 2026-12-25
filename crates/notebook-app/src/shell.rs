@@ -7,6 +7,7 @@ use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, PointerShape,
     ScrollerMove, ThreadWaker, WindowPlace,
 };
+use interface_kit::FocusRequestWithRaise;
 use notebook_drawing::{BlockLayout, TextLayoutEnvironment};
 use notebook_editor::{CaretBlink, InterfaceModel, NoteDateHold, PointerSelecting};
 use notebook_library::OpenLibrary;
@@ -148,7 +149,7 @@ pub struct NotebookShell {
     new_note_pull: PulledNewNoteControl,
     sidebars: ShownSidebars,
     kit_focus: Option<interface_kit::ControlId>,
-    focus_request_with_raise: interface_kit::FocusRequestWithRaise,
+    focus_request_with_raise: FocusRequestWithRaise,
     note_list_offset: Option<reactive_values::Reactive<f64>>,
     note_list_revisions: Option<note_list::NoteListRevisions>,
     placed_notes_sidebar: Option<placed_notes_sidebar::PlacedNotesSidebar>,
@@ -220,9 +221,7 @@ impl NotebookShell {
             new_note_pull: PulledNewNoteControl::default(),
             sidebars: ShownSidebars::default(),
             kit_focus: None,
-            focus_request_with_raise: interface_kit::FocusRequestWithRaise::for_text_control(
-                NOTEBOOK_VIEW,
-            ),
+            focus_request_with_raise: FocusRequestWithRaise::for_text_control(NOTEBOOK_VIEW),
             note_list_offset: None,
             note_list_revisions: None,
             placed_notes_sidebar: None,
