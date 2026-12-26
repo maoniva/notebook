@@ -108,7 +108,8 @@ pub const TYPE_IN_A_NOTE: ProgramSteps = ProgramSteps {
 };
 
 /// Builds the programs and takes every run of the scenarios `arguments` selects, a run of each way in turn, writing
-/// their logs under `logs_folder`.
+/// their logs under `logs_folder`. The runs in the Mac app hold no quiet lease, since `livetree` grants none on the Mac
+/// (docs/machines.md); they lease the display alone, as `tools/speed-mac.sh` does.
 pub fn take_runs(root: &Path, logs_folder: &Path, arguments: &Arguments) -> Result<(), String> {
     if arguments.in_the_mac_app {
         taking_in_the_mac_app::build_programs(root)?;
@@ -119,7 +120,11 @@ pub fn take_runs(root: &Path, logs_folder: &Path, arguments: &Arguments) -> Resu
         measuring::empty_folder(&logs_folder.join(scenario.name))?;
     }
     let mut screen = None;
-    let quiet = QuietLease::acquire()?;
+    let quiet = if arguments.in_the_mac_app {
+        None
+    } else {
+        Some(QuietLease::acquire()?)
+    };
     for scenario in &arguments.selected {
         for number in RUNS_EACH_WAY {
             for way in Way::BOTH {
@@ -148,7 +153,7 @@ pub fn take_runs(root: &Path, logs_folder: &Path, arguments: &Arguments) -> Resu
             }
         }
     }
-    quiet.release()
+    quiet.map_or(Ok(()), QuietLease::release)
 }
 
 fn build_programs(root: &Path) -> Result<(), String> {
