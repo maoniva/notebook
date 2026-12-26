@@ -62,13 +62,19 @@ expect note count 2
 
 # Lifted short of 92 nothing is deleted, and the row springs back to its place on a spring that takes 300 ms a swing
 # undamped, damped to 0.8: from 68 away, after t seconds it is 68 × e^(-16.76t) × (cos 12.57t + 1.333 sin 12.57t)
-# away, 46.86 after 50 ms, laid out at the whole pixel 47.
+# away, 46.86 after 50 ms, laid out at the whole pixel 47. The finger is still as it lifts, with no frame of its last
+# move owed, so letting go asks for the spring's first frame by itself.
 finger down at 200 118
 finger moves to 212 118
 finger moves to 280 118
 expect list row 1 at 80 86, 320 by 64
+refresh
+refresh
+expect no frame
 finger up at 280 118
 expect haptics none
+refresh
+expect frame
 wait 50 ms
 refresh
 expect list row 1 at 59 86, 341 by 64

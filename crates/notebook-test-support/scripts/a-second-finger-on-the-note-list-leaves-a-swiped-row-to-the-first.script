@@ -1,0 +1,77 @@
+# On the iPhone a second finger that goes down on the note list while the first swipes a row is left out: the row stays
+# with the first finger, which it follows, and springs back once that finger lifts, whether the second finger went down
+# on the same row or on another, and whichever lifts first. The second finger presses no row and swipes none. Lifted
+# past 92 the first finger still deletes its row's note, asking first where the note has text.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+note
+  body "The second note."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list row 1 at 12 86, 376 by 64
+expect list row 2 at 12 156, 376 by 64
+
+# On the same row, lifting after the first finger.
+finger down at 200 118
+finger moves to 212 118
+finger moves to 280 118
+second finger down at 100 118
+finger moves to 270 118
+expect list row 1 at 70 86, 330 by 64
+refresh
+finger up at 270 118
+refresh
+wait 1000 ms
+refresh
+expect list row 1 at 12 86, 376 by 64
+second finger up at 100 118
+refresh
+expect strip offset 400
+expect list row 1 at 12 86, 376 by 64
+
+# On another row, moving as a swipe would and lifting before the first finger.
+finger down at 200 118
+finger moves to 212 118
+finger moves to 280 118
+second finger down at 200 188
+second finger moves to 212 188
+second finger moves to 280 188
+expect strip offset 400
+expect list row 1 at 80 86, 320 by 64
+expect list row 2 at 12 156, 376 by 64
+second finger up at 280 188
+expect list row 1 at 80 86, 320 by 64
+refresh
+finger up at 280 118
+refresh
+wait 1000 ms
+refresh
+expect list row 1 at 12 86, 376 by 64
+expect list row 2 at 12 156, 376 by 64
+expect strip offset 400
+expect note count 2
+
+# Past 92 the first finger's lift asks to delete, with the second finger still down on another row.
+finger down at 200 118
+finger moves to 212 118
+finger moves to 320 118
+second finger down at 200 188
+refresh
+finger up at 320 118
+refresh
+expect dialog "Delete “Lunch with Sam on March 14 at noon.”?" holds text "You can restore it from Recently Deleted.", button "Cancel" focused, button "Delete" destructive
+second finger up at 200 188
+tap button "Delete"
+wait 1000 ms
+refresh
+expect list "Note List" holds list row "The second note." marked
+expect list row 1 at 12 86, 376 by 64
+expect note count 1

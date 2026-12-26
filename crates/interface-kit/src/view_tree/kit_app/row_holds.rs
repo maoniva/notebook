@@ -49,6 +49,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         })
     }
 
+    fn a_row_is_swiped(&self) -> bool {
+        self.row_hold.is_some_and(|hold| {
+            self.tree
+                .list_of_path(hold.list)
+                .is_some_and(|list| list.swiping().swipes())
+        })
+    }
+
     pub(super) fn hold_row(
         &mut self,
         pointer: &PointerEvent,
@@ -65,6 +73,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             });
         if !reached {
             return false;
+        }
+        if self.a_row_is_swiped() {
+            return true;
         }
         let on_the_row_itself = target.as_ref().is_none_or(|target| target.is_row);
         let held_action = target
@@ -152,6 +163,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 if let Some(action) = acts.and_then(|key| list.swipe_action(key)) {
                     self.requests.send(action);
                 }
+                self.want_frame();
                 return;
             }
             list.swiping().forget_unstarted();
