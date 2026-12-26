@@ -19,6 +19,11 @@ path = "tests/main.rs"
 [lints]
 workspace = true
 
+[features]
+# The switches of frame layers as options of a trace of the app: only `tools/layer-scenarios-mac.sh` builds it so
+# (docs/architecture.md, rule 31).
+layer-switches = ["host-driving/layer-switches"]
+
 [dependencies]
 drawing-skia = { path = "../../crates/drawing-skia" }
 geometry = { path = "../../crates/geometry" }

@@ -3,6 +3,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
+use drawing_skia::FrameLayerDrawing;
 use host_contract::{App, Appearance, HostTime, PointerButton, ScreenPosition, ScrollPhase};
 use winit::application::ApplicationHandler;
 use winit::event::{
@@ -15,7 +16,7 @@ use winit::window::{Theme, Window, WindowAttributes, WindowId};
 use super::file_key_store::FileKeyStore;
 use super::time_zone_files::TimeZoneFiles;
 use super::timed_parts::AFTER_EVENTS;
-use super::window_drawing::{FrameLayerDrawing, WindowDrawing, WindowDrawingPreparation};
+use super::window_drawing::{WindowDrawing, WindowDrawingPreparation};
 use super::window_host::{WheelDelta, WindowHost};
 use super::window_parts::{
     change_window, cursor_icon, log_frame_sizes, surface_size, window_attributes,

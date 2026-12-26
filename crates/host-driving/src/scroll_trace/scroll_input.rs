@@ -2,6 +2,8 @@ use std::path::PathBuf;
 
 use host_macos::ScrollEventPhase;
 
+use super::layer_scenarios::layer_scenario;
+
 /// How a program records a scroll trace: the scroll it plays, if any, and where the trace goes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScrollTraceOptions {
@@ -40,6 +42,16 @@ pub enum ScrollInputStep {
         /// Whether ⌘ is held.
         command: bool,
     },
+    /// The mouse button pressed and let go on the text in the middle of the scroll view. Two in a row are a double
+    /// click.
+    Click,
+    /// The right arrow key pressed and let go with Shift held, which takes the selection a character further.
+    SelectionExtendedByAKey,
+    /// A line `scenario started` written to standard error, among the frame log's, before the frames a scenario of frame
+    /// layers measures.
+    ScenarioStarted,
+    /// A line `scenario stopped` written there after those frames.
+    ScenarioStopped,
     /// Nothing, for one refresh.
     Rest,
     /// The scroll view put at its start at once, as before a scroll begins.
@@ -68,8 +80,8 @@ pub enum ScrollInputStep {
 }
 
 /// The names of the scrolls that [`named_scroll`] knows: those a comparison runs, in its order, and then the runs the
-/// Mac's frame budgets and its first use are measured with.
-pub const SCROLL_NAMES: [&str; 12] = [
+/// Mac's frame budgets, its first use and its scenarios of frame layers are measured with.
+pub const SCROLL_NAMES: [&str; 17] = [
     "trackpad-drag",
     "wheel",
     "past-the-start",
@@ -82,10 +94,15 @@ pub const SCROLL_NAMES: [&str; 12] = [
     "note-list-scroll",
     "typing",
     "first-use",
+    "layers-notebook-scroll",
+    "layers-note-list-scroll",
+    "layers-sidebars",
+    "layers-toolbar-fade",
+    "layers-typing",
 ];
 
-const SETTLING_REFRESHES: usize = 180;
-const RESTING_REFRESHES: usize = 60;
+pub(super) const SETTLING_REFRESHES: usize = 180;
+pub(super) const RESTING_REFRESHES: usize = 60;
 const DRAG_REFRESHES: usize = 60;
 const DRAG_DISTANCE_EACH_REFRESH: f64 = 12.0;
 const PAST_AN_END_REFRESHES: usize = 25;
@@ -101,10 +118,10 @@ const SELECTION_HOLD_REFRESHES: usize = 90;
 const SELECTION_HELD_DISTANCE: f64 = 16.0;
 const SELECTION_HELD_REFRESHES: usize = 360;
 const NOTEBOOK_VIEW_CLICKS: usize = 300;
-const NOTE_LIST_CLICKS_EACH_WAY: usize = 120;
-const TYPED_WORDS: &str = "the quick brown fox jumps over the lazy dog ";
+pub(super) const NOTE_LIST_CLICKS_EACH_WAY: usize = 120;
+pub(super) const TYPED_WORDS: &str = "the quick brown fox jumps over the lazy dog ";
 const TYPED_KEYS: usize = 200;
-const REFRESHES_EACH_KEY: usize = 3;
+pub(super) const REFRESHES_EACH_KEY: usize = 3;
 const FIRST_USE_CLICKS: usize = 120;
 const FIRST_USE_TYPED: &str = "the quick brown fox";
 const FIRST_USE_REFRESHES_EACH_KEY: usize = 4;
@@ -137,9 +154,20 @@ const SIDEBAR_REFRESHES: usize = 30;
 /// And `first-use`, from where the library opened as a person's first use would be: 120 clicks of a wheel towards
 /// the end, one at each refresh, "the quick brown fox" typed a key every fourth refresh, and each sidebar opened and
 /// closed with ⌘1 and ⌘2, half a second apart.
+///
+/// And the scenarios of frame layers the app runs on the Mac, each a pass that is not measured and then those that are,
+/// between [`ScrollInputStep::ScenarioStarted`] and [`ScrollInputStep::ScenarioStopped`]:
+///
+/// - `layers-notebook-scroll`: 100 clicks of a wheel up from the end, and 600 more, one at each refresh, with the info
+///   sidebar open.
+/// - `layers-note-list-scroll`: 120 clicks down the note list and 120 back, and twice more.
+/// - `layers-sidebars`: the info sidebar slid open and shut and the notes sidebar shut and open, and six times more.
+/// - `layers-toolbar-fade`: a double click on a word, which shows the toolbar, and a key that hides it, and twelve
+///   times more.
+/// - `layers-typing`: 50 keys typed where the library opened, one every third refresh, and 200 more.
 #[must_use]
 pub fn named_scroll(name: &str) -> Option<Vec<ScrollInputStep>> {
-    if let Some(mut run) = frame_run(name) {
+    if let Some(mut run) = frame_run(name).or_else(|| layer_scenario(name)) {
         run.extend(rest(RESTING_REFRESHES));
         return Some(run);
     }
@@ -191,13 +219,6 @@ pub fn named_scroll(name: &str) -> Option<Vec<ScrollInputStep>> {
 }
 
 fn frame_run(name: &str) -> Option<Vec<ScrollInputStep>> {
-    let wheel = |lines, clicks| std::iter::repeat_n(ScrollInputStep::WheelClick { lines }, clicks);
-    let list_wheel =
-        |lines, clicks| std::iter::repeat_n(ScrollInputStep::NoteListWheelClick { lines }, clicks);
-    let shortcut = |text| ScrollInputStep::Key {
-        text,
-        command: true,
-    };
     let run = match name {
         "notebook-view-scroll" => std::iter::once(ScrollInputStep::JumpToEnd)
             .chain(rest(SETTLING_REFRESHES))
@@ -229,7 +250,22 @@ fn frame_run(name: &str) -> Option<Vec<ScrollInputStep>> {
     Some(run)
 }
 
-fn typed(
+pub(super) fn wheel(lines: i32, clicks: usize) -> impl Iterator<Item = ScrollInputStep> {
+    std::iter::repeat_n(ScrollInputStep::WheelClick { lines }, clicks)
+}
+
+pub(super) fn list_wheel(lines: i32, clicks: usize) -> impl Iterator<Item = ScrollInputStep> {
+    std::iter::repeat_n(ScrollInputStep::NoteListWheelClick { lines }, clicks)
+}
+
+pub(super) const fn shortcut(text: &'static str) -> ScrollInputStep {
+    ScrollInputStep::Key {
+        text,
+        command: true,
+    }
+}
+
+pub(super) fn typed(
     words: &'static str,
     keys: usize,
     refreshes_each_key: usize,
@@ -244,7 +280,7 @@ fn typed(
     })
 }
 
-fn rest(refreshes: usize) -> impl Iterator<Item = ScrollInputStep> {
+pub(super) fn rest(refreshes: usize) -> impl Iterator<Item = ScrollInputStep> {
     std::iter::repeat_n(ScrollInputStep::Rest, refreshes)
 }
 

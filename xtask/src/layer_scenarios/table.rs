@@ -2,7 +2,7 @@ use std::path::Path;
 
 use super::taking::{RUN, SCENARIO_STARTED, SCENARIO_STOPPED, SWITCHES};
 use super::{RUNS_EACH_WAY, Scenario, Way, log_path};
-use crate::speed::logs::{Log, PresentedFrame, WallClockStretch};
+use crate::speed::logs::{FRAME_FINISHED, FRAMES_LOST, Log, PresentedFrame, WallClockStretch};
 use crate::speed::statistics::Sorted;
 
 const SHARE_OF_FRAMES: f64 = 0.95;
@@ -136,6 +136,13 @@ impl RunResult {
         if frames.iter().any(|frame| frame.on_software_driver) {
             return refused("frames the software driver drew in place of the graphics card");
         }
+        let some_never_finished = log.has(FRAME_FINISHED)
+            && frames
+                .iter()
+                .any(|frame| frame.drawing_to_finished.is_none());
+        if log.has(FRAMES_LOST) || some_never_finished {
+            return refused("frames the graphics card never reported finishing");
+        }
         if frames.len() < FEWEST_FRAMES {
             return refused(&format!(
                 "{} frames in its scenario, fewer than {FEWEST_FRAMES}: the input did not reach the window",
@@ -143,11 +150,11 @@ impl RunResult {
             ));
         }
         Ok(Self {
-            drawing: Sorted::new(frames.iter().map(|frame| frame.drawing).collect())
+            drawing: Sorted::new(frames.iter().map(PresentedFrame::whole_drawing).collect())
                 .at_rank(SHARE_OF_FRAMES),
             whole_refreshes_taken: frames
                 .iter()
-                .map(|frame| (frame.whole_frame() / REFRESH_MILLISECONDS).floor())
+                .map(|frame| ((frame.app + frame.whole_drawing()) / REFRESH_MILLISECONDS).floor())
                 .sum(),
             most_bytes_kept: presented
                 .iter()

@@ -14,8 +14,8 @@ doctest = false
 workspace = true
 
 [features]
-# See host-linux's feature of the same name. The Mac's host has none yet (docs/not-yet.md).
-layer-switches = ["host-linux/layer-switches"]
+# See host-linux's and host-macos's features of the same name.
+layer-switches = ["host-linux/layer-switches", "host-macos/layer-switches"]
 
 [target.'cfg(target_os = "linux")'.dependencies]
 host-linux = { path = "../host-linux" }

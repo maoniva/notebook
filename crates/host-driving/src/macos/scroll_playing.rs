@@ -9,9 +9,11 @@ use objc2_core_graphics::{CGEvent, CGEventField, CGScrollEventUnit};
 use objc2_foundation::{NSObjectProtocol, NSPoint, NSString};
 use objc2_quartz_core::CACurrentMediaTime;
 
-use host_macos::ScrollEventPhase;
+use host_contract::NamedKey;
+use host_macos::{ScrollEventPhase, key_code_of};
 
 const NOTE_LIST_MIDDLE_FROM_THE_LEFT: f64 = 120.0;
+const RIGHT_ARROW_CHARACTER: &str = "\u{F703}";
 
 pub fn knob_middle(scroller: &NSScroller) -> f64 {
     let proportion = scroller.knobProportion();
@@ -163,13 +165,31 @@ pub fn give_pressed_view(
 
 /// Gives the window's first responder a key pressed and let go: one that types `text`, or with ⌘ held, a shortcut.
 pub fn press_and_release_key(window: &NSWindow, text: &str, command: bool) {
-    let Some(responder) = window.firstResponder() else {
-        return;
-    };
     let flags = if command {
         NSEventModifierFlags::Command
     } else {
         NSEventModifierFlags::empty()
+    };
+    give_key(window, 0, text, flags);
+}
+
+/// Gives the window's first responder the right arrow key pressed and let go with Shift held.
+pub fn press_shift_and_right_arrow(window: &NSWindow) {
+    if let Some(key_code) = key_code_of(NamedKey::ArrowRight) {
+        give_key(
+            window,
+            key_code,
+            RIGHT_ARROW_CHARACTER,
+            NSEventModifierFlags::Shift
+                | NSEventModifierFlags::Function
+                | NSEventModifierFlags::NumericPad,
+        );
+    }
+}
+
+fn give_key(window: &NSWindow, key_code: u16, text: &str, flags: NSEventModifierFlags) {
+    let Some(responder) = window.firstResponder() else {
+        return;
     };
     let characters = NSString::from_str(text);
     for kind in [NSEventType::KeyDown, NSEventType::KeyUp] {
@@ -183,7 +203,7 @@ pub fn press_and_release_key(window: &NSWindow, text: &str, command: bool) {
             &characters,
             &characters,
             false,
-            0,
+            key_code,
         ) else {
             return;
         };

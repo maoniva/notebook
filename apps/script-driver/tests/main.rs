@@ -162,6 +162,46 @@ fn the_driver_refuses_an_unknown_option_rather_than_take_it_for_a_script() {
     assert!(!output_folder.exists());
 }
 
+fn trace_the_app_with_no_layer_kind_named_sidebar() -> Output {
+    run_driver(
+        &[
+            "trace",
+            "layers-typing",
+            "app",
+            "never-read.sqlite",
+            "never-written.txt",
+            "--layers-off",
+            "sidebar",
+        ]
+        .map(Path::new),
+    )
+}
+
+#[cfg(not(feature = "layer-switches"))]
+#[test]
+fn a_trace_takes_no_switch_of_frame_layers() {
+    let output = trace_the_app_with_no_layer_kind_named_sidebar();
+
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        String::from_utf8_lossy(&output.stderr).starts_with("unknown option --layers-off; usage: ")
+    );
+}
+
+#[cfg(feature = "layer-switches")]
+#[test]
+fn a_trace_of_the_app_built_with_the_switches_of_frame_layers_reads_them() {
+    let output = trace_the_app_with_no_layer_kind_named_sidebar();
+
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "notebook-script-driver: there is no kind of layer named sidebar; the kinds are root, scrolled-content, \
+         notebook-view, panes, animations, overlays; its switches are [--layers-off <kind>[,<kind>...]] \
+         [--layers-on <kind>[,<kind>...]] [--straight-through] [--band-length <points>]\n"
+    );
+}
+
 const SCROLL_TRACES_FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/scroll-traces");
 
 #[test]
@@ -229,7 +269,8 @@ fn a_trace_of_a_scroll_with_no_name_it_knows_is_refused_before_a_window_opens() 
         String::from_utf8_lossy(&output.stderr),
         "notebook-script-driver: no scroll is called a-spin; the scrolls are trackpad-drag, wheel, past-the-start, \
          past-the-end, scroll-bar-drag, selection-past-the-end, selection-past-the-start, selection-held-past-the-end, \
-         notebook-view-scroll, note-list-scroll, typing, first-use and by-hand\n"
+         notebook-view-scroll, note-list-scroll, typing, first-use, layers-notebook-scroll, layers-note-list-scroll, \
+         layers-sidebars, layers-toolbar-fade, layers-typing and by-hand\n"
     );
 }
 
