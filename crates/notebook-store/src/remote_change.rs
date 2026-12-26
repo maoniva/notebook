@@ -7,14 +7,15 @@ use crate::change_queue::{
     ChangeNumber, Content, ContentId, SyncedNotebook, change_number_of, forget_change, kind_and_id,
     queue_change,
 };
-use crate::database::{Database, DatabaseError, Value};
+use crate::database::{Database, DatabaseError};
 use crate::error::StoreError;
+use crate::gathered_blocks::put_blocks_in_one_statement;
 use crate::library_file::in_write_transaction;
 use crate::part_work::PartTransaction;
 use crate::read::{NOTE_SUMMARY_COLUMNS, note_summary_from_row, notebooks_by_name};
 use crate::requests::{NoteSummary, NotebookSummary};
-use crate::rows::{block_values, id, id_value, optional_integer};
-use crate::save::{PUT_BLOCK, PUT_NOTEBOOK_WITH_CREATED, put_note, put_notebook_by};
+use crate::rows::{id, id_value, optional_integer};
+use crate::save::{PUT_NOTEBOOK_WITH_CREATED, put_block, put_note, put_notebook_by};
 use crate::settings::write_synced_settings;
 
 /// One notebook, note or block, or the library's settings, that another device changed, as a remote change brings it.
@@ -204,28 +205,6 @@ const fn is_block_put(item: &RemoteItem) -> bool {
     matches!(item.value, Some(Content::Block(_)))
 }
 
-/// Makes the connection's own table that a run of block puts is gathered in before one statement writes them all.
-pub fn make_remote_blocks_table(database: &mut impl Database) -> Result<(), StoreError> {
-    database.run_batch(
-        "CREATE TEMP TABLE IF NOT EXISTS remote_blocks (\
-             position INTEGER PRIMARY KEY, id BLOB NOT NULL, note_id BLOB NOT NULL, order_key BLOB NOT NULL, \
-             kind INTEGER NOT NULL, checkbox_checked INTEGER NOT NULL, indent INTEGER NOT NULL, text TEXT NOT NULL, \
-             spans BLOB NOT NULL)",
-    )?;
-    Ok(())
-}
-
-const GATHER_REMOTE_BLOCK: &str = "INSERT INTO temp.remote_blocks \
-     (position, id, note_id, order_key, kind, checkbox_checked, indent, text, spans) \
-     VALUES (:position, :id, :note_id, :order_key, :kind, :checkbox_checked, :indent, :text, :spans)";
-
-const PUT_REMOTE_BLOCKS: &str = "INSERT INTO blocks (id, note_row, order_key, kind, checkbox_checked, indent, text, spans) \
-     SELECT r.id, (SELECT note_row FROM notes WHERE id = r.note_id), r.order_key, r.kind, r.checkbox_checked, \
-     r.indent, r.text, r.spans FROM temp.remote_blocks AS r ORDER BY r.position \
-     ON CONFLICT (id) DO UPDATE SET \
-     note_row = excluded.note_row, order_key = excluded.order_key, kind = excluded.kind, \
-     checkbox_checked = excluded.checkbox_checked, indent = excluded.indent, text = excluded.text, spans = excluded.spans";
-
 fn write_block_run(
     database: &mut impl Database,
     run: Vec<RemoteItem>,
@@ -243,20 +222,21 @@ fn write_block_run(
     if standing.is_empty() {
         return Ok(());
     }
-    database.run_batch("SAVEPOINT remote_blocks; DELETE FROM temp.remote_blocks")?;
-    for (position, item) in (0..).zip(&standing) {
-        if let Some(Content::Block(note_block)) = &item.value {
-            let mut values = block_values(note_block.note, &note_block.block);
-            values.push((":position", Value::Integer(position)));
-            database.run(GATHER_REMOTE_BLOCK, &values)?;
+    database.run_batch("SAVEPOINT remote_blocks")?;
+    let blocks = standing.iter().filter_map(|item| match &item.value {
+        Some(Content::Block(note_block)) => Some(note_block),
+        _ => None,
+    });
+    match put_blocks_in_one_statement(database, blocks) {
+        Ok(()) => {}
+        Err(StoreError::Database(error)) => {
+            roll_back_a_broken_rule_else_answer_the_failure(database, "remote_blocks", error)?;
+            for item in standing {
+                let _broken_rule = write_item(database, item, written, refused)?;
+            }
+            return Ok(());
         }
-    }
-    if let Err(error) = database.run(PUT_REMOTE_BLOCKS, &[]) {
-        roll_back_a_broken_rule_else_answer_the_failure(database, "remote_blocks", error)?;
-        for item in standing {
-            let _broken_rule = write_item(database, item, written, refused)?;
-        }
-        return Ok(());
+        Err(other) => return Err(other),
     }
     for item in &standing {
         if item.stays_queued {
@@ -265,7 +245,7 @@ fn write_block_run(
             forget_change(database, item.id)?;
         }
     }
-    database.run_batch("DELETE FROM temp.remote_blocks; RELEASE remote_blocks")?;
+    database.run_batch("RELEASE remote_blocks")?;
     written.extend(standing);
     Ok(())
 }
@@ -315,10 +295,7 @@ fn write_item(
     let outcome = match &item.value {
         Some(Content::Notebook(notebook)) => put_synced_notebook(database, notebook),
         Some(Content::Note(note)) => put_note(database, note),
-        Some(Content::Block(note_block)) => database
-            .run(PUT_BLOCK, &block_values(note_block.note, &note_block.block))
-            .map(|_rows| ())
-            .map_err(StoreError::from),
+        Some(Content::Block(note_block)) => put_block(database, note_block),
         Some(Content::LibrarySettings(settings)) => {
             write_synced_settings(database, SettingsHolder::Library, settings)
         }

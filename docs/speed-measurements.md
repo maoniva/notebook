@@ -47,7 +47,8 @@ their budgets, which already sit within that range. Saving 3 unsaved blocks, whi
 in all three runs, and is reported to the owner on #295 with its budget unchanged. Measured again at one sitting on 5
 December 2026, alternating `main` before Skia and the phase branch three times each, under the quiet lease at a load
 average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the phase branch within 1.04, 3.24 and
-3.31 ms: both are slow, so the machine changed, not the code, and the budget stays.
+3.31 ms: both are slow. That was put down to the machine; #919 found that it is the storage changes since #120, and the
+processor's clock speed ("What made a save slower", below).
 
 The column "With frame layers" holds three runs by ticket #319 on 26 December 2026, with the kinds of layer the kit
 keeps on. "Linux's budgets with frame layers" says what they set and which rows got slower.
@@ -66,7 +67,7 @@ keeps on. "Linux's budgets with frame layers" says what they set and which rows 
 | Cold open on Linux, a later launch: the median of 10, from process start to the first presented frame | `COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | 41.4 ms with kinds and formats drawn; 35.8 to 37.6 ms over four runs from the skeleton | 46.8 ms | 116.7 to 118.9 ms over three runs; the shaders 10 ms from the kept pipelines | 118.0 to 122.9 ms over three runs | 93.2 to 121.3 ms over three runs in each note order; the budget stays at 150 ms | 93.3 to 118.9 ms over three runs in each note order | 88.3, 87.5 and 87.7 ms in the written order, 87.4, 87.5 and 86.6 ms in the created and 88.4, 89.4 and 90.2 ms in the edited |
 | Cold open on Linux after a reboot, with the page cache dropped: the median of 5 | `COLD_OPEN_AFTER_REBOOT_MILLISECONDS` | 65.0 ms with kinds and formats drawn; 56.1 to 56.5 ms over four runs from the skeleton | 68.8 ms | 192.3 to 194.7 ms over three runs | 192.5 to 197.8 ms over three runs | 183.4 to 190.8 ms over three runs in each note order; the budget stays at 240 ms | 171.2 to 176.3 ms over three runs in each note order | 173.7, 174.1 and 176.4 ms in the written order, 174.6, 176.4 and 175.4 ms in the created and 176.4, 177.6 and 177.0 ms in the edited |
 | Reading one screen of blocks from storage: 36 blocks at 17 px and 46 at 13 px on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | `READING` | 95 in 100 within 1.33 ms with kinds and formats drawn; 1.0 to 2.8 ms over eight runs from the skeleton, the slowest read 4.9 ms | 95 in 100 within 1.44 ms, reading 46 blocks a screen; the slowest read 4.85 ms; 2.32 ms in an earlier run | 95 in 100 within 1.65 to 3.33 ms over three runs; it draws nothing | 95 in 100 within 1.57 to 3.74 ms over three runs; it draws nothing | 95 in 100 within 0.85 to 0.92 ms over three runs; it draws nothing | 95 in 100 within 0.86, 0.96 and 1.01 ms over three runs | 95 in 100 within 0.86, 0.88 and 0.92 ms over three runs |
-| Saving 3 unsaved blocks: the anchor's block of the 8,200-block note and the two after it, with the viewport anchor, from asking `notebook-library` for the save to taking in its answer, as the app waits for it on the interface thread, 100 saves | `SAVING` | 95 in 100 within 1.25 to 1.36 ms over five runs; the slowest 4.8 ms, the first save of a run | 95 in 100 within 1.32 ms; the slowest 4.54 ms, the first save | 95 in 100 within 1.27 to 1.31 ms over three runs; it draws nothing | 95 in 100 within 1.26 to 1.42 ms over three runs; it draws nothing | **Over the budget**: 95 in 100 within 3.31 to 3.40 ms over three runs, the first save 6.78 to 9.14 ms; it draws nothing, and is reported to the owner on #295 | **Over the budget**: 95 in 100 within 3.58, 3.33 and 3.65 ms over three runs, the median 2.03 to 2.23 ms, the first save 9.07 to 9.34 ms; over in six of nine later runs, 2.75 to 3.67 ms (#673) | **Over the budget in one**: 95 in 100 within 1.08, 3.04 and 2.66 ms over three runs, the median 0.55, 1.98 and 1.95 ms (#673; "Linux's budgets with frame layers", below) |
+| Saving 3 unsaved blocks: the anchor's block of the 8,200-block note and the two after it, with the viewport anchor, from asking `notebook-library` for the save to taking in its answer, as the app waits for it on the interface thread, 100 saves | `SAVING` | 95 in 100 within 1.25 to 1.36 ms over five runs; the slowest 4.8 ms, the first save of a run | 95 in 100 within 1.32 ms; the slowest 4.54 ms, the first save | 95 in 100 within 1.27 to 1.31 ms over three runs; it draws nothing | 95 in 100 within 1.26 to 1.42 ms over three runs; it draws nothing | **Over the budget**: 95 in 100 within 3.31 to 3.40 ms over three runs, the first save 6.78 to 9.14 ms; it draws nothing, and is reported to the owner on #295 | **Over the budget**: 95 in 100 within 3.58, 3.33 and 3.65 ms over three runs, the median 2.03 to 2.23 ms, the first save 9.07 to 9.34 ms; over in six of nine later runs, 2.75 to 3.67 ms (#673) | **Over the budget in one**: 95 in 100 within 1.08, 3.04 and 2.66 ms over three runs, the median 0.55, 1.98 and 1.95 ms (#673); within it in six runs by #919, 2.23, 2.29, 2.30, 2.07, 2.03 and 2.01 ms ("What made a save slower", below) |
 | Writing a remote change of one slice: one `ApplyRemoteChange` of as many changed blocks of the 8,200-block note as a slice holds, with the sync engine's receipt and every trigger of the library file, from sending the request to the storage thread to taking in its reply, 100 changes (`measure-slice-writing`; `docs/design/sync.md`, "Applying a slice") | `SLICE_WRITING` | At the slice size of 16, with the storage changes of #215: 95 in 100 within 2.07 to 4.75 ms over six runs under the quiet lease, and 2.65 to 3.97 ms in four of six runs on a loaded machine; the other two missed it, at 21.95 ms (before the storage thread waited 50 ms to count itself idle) and 98.72 ms (with a load average of 20 on 12 threads) (`docs/design/storage.md`, "What sync will need"; `docs/not-yet.md`); it draws nothing | not measured | not measured | not measured | 95 in 100 within 5.44 to 5.60 ms over three runs; it draws nothing | 95 in 100 within 5.22, 5.50 and 5.39 ms over three runs | 95 in 100 within 1.70, 4.33 and 4.25 ms over three runs |
 | The work for one keystroke while a pull is applied: a letter typed every 50 ms into block 4,100 of the 8,200-block note, with the frame after it, the app's part on the test host, while its sync engine, on a thread of its own, joins another device's library of 20,152 records and pulls and applies it, until the engine's round ends (`measure-saving-while-pulling`; `docs/design/sync.md`, "Applying a slice") | `TYPING_WHILE_PULLING` | 95 in 100 within 2.02, 2.28 and 2.53 ms over three runs of 153 to 158 letters under the quiet lease, the median 1.26 to 1.58 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 2.07 to 2.10 ms over three runs; it presents nothing | 95 in 100 within 2.31, 2.78 and 2.42 ms over three runs | 95 in 100 within 2.02, 1.99 and 2.06 ms over three runs |
 | Saving while a pull is applied: the save that comes due after every 4 letters of that typing, from the host's tick that makes it to its answer, while the engine's part work and the remote changes share the storage thread with it | `SAVING_WHILE_PULLING` | **Not held**: 95 in 100 within 42.75, 8.27 and 36.36 ms over three runs of 38 or 39 saves, the median 3.55 to 3.77 ms. A save waits for the piece of the engine's part work under way, about 2 ms at the median for a read for a merge or of the change queue, and the slowest pieces take 40 to 53 ms (`docs/not-yet.md`); it presents nothing | not measured | not measured | not measured | **Not held**: 95 in 100 within 4.46, 16.21 and 26.77 ms over three runs; it presents nothing | **Not held**: 95 in 100 within 12.11, 4.93 and 6.41 ms over three runs | **Not held**: 95 in 100 within 13.21, 24.15 and 18.63 ms over three runs |
@@ -2594,7 +2595,8 @@ frame layers, and not layers on with layers off. The measurements and the budget
 
 - **Saving 3 unsaved blocks**, 3.04 ms in the second run against 3, and 2.91, 2.84, 3.25, 2.72 and 2.53 ms in five
   runs after. In six turns each, 95 in 100 took 2.54 to 3.39 ms with 82a51218 and 2.53 to 3.18 ms with 444f3174, both
-  over the budget in some. It draws nothing, and #673 holds it.
+  over the budget in some. It draws nothing. The cause, and the runs since it was cut, are in "What made a save
+  slower", below.
 - **Dragging a slider over the appearance preview**, inside its 8 ms in the three runs, and 8.66, 6.83, 8.49, 5.95,
   7.26 and 6.35 ms in six after them. In thirteen turns each, 82a51218 took 3.99 to 8.41 ms and was over in four, and
   444f3174 took 3.22 to 7.61 and was over in none, the median about 3 ms in both. The slow
@@ -2661,6 +2663,81 @@ spent on text. The table's runs of 59b4dba4 had that same change.
 Six runs of `livetree task speed-layout-settings` one after the other took 3.96, 6.27, **8.59**, 6.77, 7.08 and 7.43 ms,
 so the budget is still missed in some. The budget and the measurement stay as they are, and #307 has the choices for
 the owner.
+
+#### What made a save slower
+
+**The search index, the change queue and the note preview, all added since #120, make a save about half as long again,
+and the search index was merged inside about half of all saves** (#919, 26 December 2026). The merging now runs between
+requests. The budget held in six runs at one sitting, and is not shown to hold at a sitting as slow as the slowest
+before. No save waits for the disk: with `synchronous = NORMAL` a commit syncs nothing, and a trace of the program's
+system calls shows none.
+
+The programs of #120 (a864e1233) and of 59b4dba4 ran in turn under the quiet lease, each on the large generated library
+its own `generate-library` makes, with the anchor where `speed-saving` puts it (note 121, block 4100). `perf stat -e
+cycles,task-clock,instructions` around `measure-saving <library-file>` gave the clock speed. The rows below the first
+two are 59b4dba4's program on copies of its library changed with `sqlite3`: FTS5's own merging off (`INSERT INTO
+block_search (block_search, rank) VALUES ('automerge', 0)`, and `'crisismerge'` at 1000), then with that also the named
+triggers on a changed block or note dropped. Five runs each, 100 saves a run, at a clock speed of 0.9 to 1.3 GHz:
+
+| Program and library | Median, ms | 95 in 100 within, ms |
+|---|---|---|
+| #120's | 1.22 to 1.37 | 1.31 to 1.49 |
+| 59b4dba4's | 1.80 to 1.96 | 2.45 to 2.58 |
+| 59b4dba4's, the index never merged | 1.73 to 1.90 | 1.97 to 2.23 |
+| and without the preview's trigger | 1.66 to 1.94 | 1.86 to 2.11 |
+| or without the change queue's triggers | 1.61 to 1.83 | 1.74 to 2.08 |
+| or without the search index's trigger | 1.37 to 1.53 | 1.45 to 1.65 |
+| or without any of the three | 1.05 to 1.17 | 1.14 to 1.25 |
+
+- **The machine did not change.** #120's program takes 1.31 to 1.49 ms for 95 in 100 here, and took 1.26 to 1.42 in
+  November.
+- **The clock speed is why runs of one build differ by three times.** A save takes about the same cycles at any speed.
+  With other work keeping the processor near 3 GHz, #120's program took 0.42 and 0.43 ms for 95 in 100 and 59b4dba4's
+  0.79 and 0.73. Left alone, the `powersave` governor lets it fall to about 1 GHz in the 20 ms between saves. #319's run
+  at 1.08 ms was a fast one, and its runs over 3 ms were slow ones in which the merging fell badly.
+- **The merging made the slow end.** Each statement that writes blocks ends by adding a segment to the search index, and
+  a save wrote each of its blocks with a statement of its own, so it added three. FTS5 merges four segments of a size
+  into one inside the write that adds the fourth. A save wrote 16 pages of 4 KiB to the log without a merge and 20 to
+  35 with one, about half of the saves.
+
+**What changed**, in `docs/design/storage.md`, "Merging the search index": the storage thread merges between requests, a
+save writes its blocks with one statement, and the connection keeps up to 256 prepared statements, where it kept
+16 and prepared some again. Six turns of 59b4dba4's program with the new one, under the quiet lease, took 2.51 to 2.61 ms
+against 2.10 to 2.15 for 95 in 100. The median hardly moved, 1.85 to 1.94 against 1.85 to 1.92: what is left of the
+rise is the triggers' own work, which the app needs.
+
+Six runs of `livetree task speed-saving` one after the other took 2.23, 2.29, 2.30, 2.07, 2.03 and 2.01 ms, all within
+the 3 ms. The budget and the measurement are unchanged. **These runs do not show that every sitting holds.** The old
+program held too at this sitting, at 2.45 to 2.61 ms, where it took up to 3.67 at earlier ones. What is shown is about
+0.4 ms, or 17 in 100, less in the same sitting. Taken off 3.67 ms, that gives 3.27 or 3.05 ms, both over the 3 ms, so
+`livetree task speed` may still fail on `SAVING` at the slowest sittings.
+
+In turn with 59b4dba4, five runs each, a remote change of 16 blocks took 3.73 to 4.74 ms for 95 in 100 against 4.02 to
+4.49, and nine runs of searching took 21.51 to 36.59 ms against 21.80 to 31.21. Those turns merged 16 pages at a time,
+and the six runs above 4.
+
+**A request that meets a merge.** `measure-saving` waits 20 ms before each save, so its saves never do. One step of 4
+pages, timed on the storage thread in two runs of each measuring program under the quiet lease:
+
+| Program | Steps that merged | Median, ms | 95 in 100 within, ms | Slowest, ms |
+|---|---|---|---|---|
+| `measure-saving` | 59 | 0.83 | 2.09 and 2.83 | 4.06 and 4.49 |
+| `measure-slice-writing` | 145 | 0.70 and 0.74 | 1.44 and 1.73 | 3.48 and 11.72 |
+| `measure-saving-while-pulling` | 389 | 0.53 and 0.56 | 0.81 and 0.93 | 6.00 and 6.14 |
+
+Steps of 16 pages, tried first, in three runs of each:
+
+| Program | Steps that merged | Median, ms | 95 in 100 within, ms | Slowest, ms |
+|---|---|---|---|---|
+| `measure-saving` | 29 | 1.63 to 1.84 | 5.08 to 5.45 | 14.71 to 15.39 |
+| `measure-slice-writing` | 85 | 0.87 to 0.96 | 3.71 to 4.01 | 13.98 to 14.14 |
+| `measure-saving-while-pulling` | 236 | 0.33 | 1.57 to 1.62 | 2.14 to 2.42 |
+
+Three runs each of the budgets a merge could reach, 95 in 100 within: the work for one keystroke while a pull is applied
+2.09, 2.00 and 2.02 ms, inside its 3; taking in the engine's messages 1.64, 1.62 and 1.64 ms, inside its 10; reading a
+screen 0.85, 0.86 and 0.85 ms, inside its 4; a remote change of one slice 3.78, 4.75 and 3.67 ms, inside its 8. Saving
+while a pull is applied, which is not held (#271), took 18.74, 3.68 and 3.68 ms: about three saves in 40 meet a
+checkpoint of the log, 30 to 40 ms long, as with 59b4dba4.
 
 ### A band's length
 
