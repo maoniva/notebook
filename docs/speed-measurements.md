@@ -2162,7 +2162,7 @@ in 100 frames are within, in ms: the middle run of three, then all three in the 
 larger of the two ways' ranges. "Refreshes" are the whole refreshes that long frames took in each run, an estimate of
 those missed (`docs/tasks.md`). "Kept" is the most bytes of kept images in any frame, in MB, launch included.
 
-**The list that stays**, build 91d9671e, with the kinds `root` and `notebook-view` off. The two rows of a kind that was
+**The list that stays**, build 830149cc, with the kinds `root` and `notebook-view` off. The rows of a kind that was
 taken off turn that kind alone on again.
 
 | Scenario | Kinds judged | On | Off | Spread | With the layer | Refreshes, on / off | Kept, on / off | The kind |
@@ -2219,7 +2219,7 @@ The spinner's run composes 7 kept images with the root on and 5 with it off, and
 between them are about one screen of the root's paper. That composing a screen of paper from an image costs more than
 filling it is a reading, not a profile.
 
-**With the root off alone**, build 3078e263, the notebook view's layer was no longer faster in its own scroll but
+**With the root off alone**, build e5a3c734, the notebook view's layer was no longer faster in its own scroll but
 slower.
 
 | Scenario | Kinds off as well | On | Off | Spread | With the layer | Refreshes, on / off | Kept, on / off |
@@ -2270,7 +2270,7 @@ host scrolls between device pixels, on the Mac and in the simulator (#322, #323)
 ### Skia's own caches
 
 What Skia holds on the graphics card beside the kept images, in the first and last run of each way over the measured
-passes, build 91d9671e with `docs/measuring-patches/skia-caches-and-joined-bands-on-a85fdfe1.patch`, which logs it after
+passes, build 830149cc with `docs/measuring-patches/skia-caches-and-joined-bands-on-830149cc.patch`, which logs it after
 each frame. To run it again, `git apply` the patch and run `livetree task layer-scenarios`; the lines `skia caches:` are in
 each run's log.
 
@@ -2287,5 +2287,5 @@ each run's log.
 | Typing in a note, its kind on | 129 | 54.7 to 59.8 | 10.3 |
 
 With the list that stays, Skia's caches do not grow. With the notebook view's kind on they do in its scroll, for as long as
-it goes on: from 61 MB to 207 MB in 45 passes (build a85fdfe1), while the kept images stayed within 17.3 MB. Most of it
+it goes on: from 61 MB to 207 MB in 45 passes (build ab8d7cb8), while the kept images stayed within 17.3 MB. Most of it
 is free for Skia to let go of, which it does only past its budget of 268 MB. #905 holds it.
