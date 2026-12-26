@@ -85,6 +85,14 @@ fn a_script_with_a_step_only_the_test_host_takes_is_not_driven() {
 }
 
 #[test]
+fn a_script_whose_platform_moves_the_selection_is_not_driven() {
+    assert_eq!(
+        place_on_linux(&script("host linux desktop", "platform selects 0 to 4")),
+        Ok(DrivenPlace::NotThisWindow)
+    );
+}
+
+#[test]
 fn a_script_kept_on_the_test_host_is_not_driven() {
     assert_eq!(
         place_on_linux(&script("test host only\nhost linux desktop", "refresh")),

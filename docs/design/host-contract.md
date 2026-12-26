@@ -147,7 +147,7 @@ gains a trackpad, a laptop's touch screen is touched.
 | `Lifecycle(CloseRequested)` | The person asked to close the window | Saves, and sends `HostRequest::Close` once the save is done. The host closes only then. iOS never sends it. |
 | `WindowFocus(bool)` | The window gained or lost the keyboard's focus. A window has no focus until the first `WindowFocus(true)`, so a host sends one when its window opens with the focus, also when the platform reports that focus before the app has started, as AppKit can. | Draws and blinks the caret only while focused, and hides it while unfocused, as the platforms' own text views do; the selection is drawn either way. A host that draws the caret (`draws_caret`) shows or hides its own. |
 | `Wake` | The time the app asked for with `WakeAt` has come | Runs its timers: the caret blink, a delayed save, the end of a double click |
-| `MemoryWarning` | The platform warned that memory is short: `UIApplication`'s memory warning on iOS, the system's memory pressure on the Mac, both from #321. A host without such a warning never sends it, as the Linux host does not | Nothing yet (`docs/not-yet.md`). The host has its own renderer let go of kept images itself ("Who turns a display list into pixels") |
+| `MemoryWarning` | The platform warned that memory is short: `UIApplication`'s memory warning on iOS, the system's memory pressure on the Mac, at its warning and its critical level, which is not confirmed to arrive yet (#904). A host without such a warning never sends it, as the Linux host does not | Nothing yet (`docs/not-yet.md`). The host has its own renderer let go of kept images itself ("Who turns a display list into pixels") |
 | `WokenByThread` | A thread of the app's called the `ThreadWaker` the host gave it (below) | Takes in what its threads left, such as replies from storage, and asks for a frame if that changes what it draws |
 
 - **`WakeAt(HostTime)`** asks for one `Wake` event at or after that time. The app keeps its own timers and asks only
@@ -429,7 +429,7 @@ those. The host calls each itself, whatever the app does:
   is let go of before the last of them is drawn and it is known what the frame shows.
 - **`let_go_of_kept_images(which)`** between two frames, with `KeptImagesToLetGo::NotShownInTheLastFrame` when the
   platform warns that memory is short, beside sending the app `MemoryWarning`, and with `KeptImagesToLetGo::All` when
-  the app goes to the background. The next frame draws again only what it shows and is no longer kept.
+  the iPhone app goes to the background. The next frame draws again only what it shows and is no longer kept.
 
 The display list, `host-contract` and every `notebook-` crate never see pixels or a graphics device, so a renderer
 is chosen or replaced without touching shared code. Two other places were weighed and rejected:

@@ -271,5 +271,13 @@ none of which is on an `ssh` command's `PATH`.
   `idb ui tap --udid "$udid" <x> <y> & sleep 0.12; idb ui tap --udid "$udid" <x> <y> & wait`.
 - `xcrun simctl pbcopy <udid>` puts text on the simulator's clipboard, and a second tap on the caret shows the app's
   toolbar with Paste: the way to put colour emoji in, which `idb ui text` does not type.
+- The simulator's memory warning (Debug, Simulate Memory Warning) has no `simctl` command, and posting
+  `UISimulatedMemoryWarningNotification` with `notifyutil` reaches no app on iOS 26.5. The menu's own call does: a small
+  Objective-C program that loads `/Library/Developer/PrivateFrameworks/CoreSimulator.framework` and calls
+  `simulateMemoryWarning` on the `SimDevice`. The app gets the warning twice.
+- `memory_pressure -S -l warn` simulates the Mac's memory pressure warning and needs `sudo`. Without `-S` it fills the
+  memory for real.
+- `tools/ios-scenarios/drive.sh` ends the app after its last step, so what follows a scenario needs the app launched
+  again.
 - Leave the simulator as you found it: uninstall what you installed, and delete your build folders, since the Mac's
   data volume is small.
