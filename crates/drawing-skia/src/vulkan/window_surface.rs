@@ -44,12 +44,6 @@ fn make_headless_surface(device: &VulkanDevice) -> Result<vk::SurfaceKHR, String
     .map_err(|error| format!("Vulkan made no surface without a window: {error}"))
 }
 
-/// Makes a Vulkan surface of `window` on the device's instance.
-///
-/// # Errors
-///
-/// Returns what failed when the window's handles cannot be read, its window system is one Vulkan's instance
-/// offers no surface for, or Vulkan refuses the surface.
 fn make_window_surface(
     device: &VulkanDevice,
     window: &dyn WindowHandles,

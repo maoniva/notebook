@@ -34,7 +34,7 @@ fn list(items: impl IntoIterator<Item = DisplayItem>) -> DisplayList {
     display_list
 }
 
-fn layered(items: DisplayList, key: u64, covered: Rect) -> Group {
+const fn layered(items: DisplayList, key: u64, covered: Rect) -> Group {
     Group::new(items).layered(Layer {
         key,
         content_number: 1,
