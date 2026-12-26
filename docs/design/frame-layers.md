@@ -71,7 +71,8 @@ come to show and ahead of a move.
   in none between. The scripts `toolbar-fade-draws-no-kept-image-again`, `inner-layer-fades-with-its-parent-as-one-picture`
   and `iphone-keeps-the-root-once-per-stretch` show it. Drawing only the pieces that changed was weighed and put off
   (#313): it would save two frames of each animation, each at most the whole redraw that every frame is without kept
-  images. It comes up again when a measured scenario shows a refresh missed in one of them.
+  images. It comes up again when a frame that starts or ends an animation takes longer than a refresh in a
+  measured scenario.
 - **What lies at the top level of the list, in no layer group, is drawn straight through**, with the layer groups inside
   it composed.
 

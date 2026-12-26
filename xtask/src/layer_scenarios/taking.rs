@@ -46,7 +46,8 @@ pub struct ProgramSteps {
     passes: usize,
 }
 
-/// Turns the wheel fast over the notebook view from the end of the notebook, with the info sidebar open.
+/// Turns the wheel fast over the notebook view up the notebook, with the info sidebar open. The pass that is
+/// not measured starts at the notebook's end, and the others where the one before stopped.
 pub const SCROLL_THE_NOTEBOOK: ProgramSteps = ProgramSteps {
     opens_in_the_long_note: false,
     make_ready: |screen| {
@@ -57,7 +58,8 @@ pub const SCROLL_THE_NOTEBOOK: ProgramSteps = ProgramSteps {
     passes: 15,
 };
 
-/// Turns the wheel over the note list, about a click for each refresh, up from the note at the end of the notebook and down again.
+/// Turns the wheel over the note list, about a click for each refresh, up from the note at the end of the
+/// notebook and down again.
 pub const SCROLL_THE_NOTE_LIST: ProgramSteps = ProgramSteps {
     opens_in_the_long_note: false,
     make_ready: |screen| {
@@ -93,7 +95,7 @@ pub const FADE_THE_TOOLBAR: ProgramSteps = ProgramSteps {
     passes: 12,
 };
 
-/// Types a key every 50 ms into the long note.
+/// Types a key every 50 ms into the long note, each pass starting the same words again.
 pub const TYPE_IN_A_NOTE: ProgramSteps = ProgramSteps {
     opens_in_the_long_note: true,
     make_ready: VirtualScreen::point_at_the_window,

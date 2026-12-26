@@ -40,8 +40,8 @@ impl FrameLayerSwitches {
     ///
     /// # Errors
     ///
-    /// Says what is wrong when an option lacks its value, the kinds of layer are given twice, a kind of layer has another name than those of
-    /// [`LAYER_KIND_NAMES`], or a band's length is no whole number of points from 1.
+    /// Says what is wrong when an option lacks its value or is given twice, a kind of layer has another name than those
+    /// of [`LAYER_KIND_NAMES`], or a band's length is no whole number of points from 1.
     pub fn take_from(words: &mut Vec<String>) -> Result<Self, String> {
         let mut switches = Self::default();
         let mut left = Vec::new();
@@ -55,6 +55,12 @@ impl FrameLayerSwitches {
                 }
                 LAYERS_OFF => {
                     switches.layers_off = layers_off_named(&value_of(LAYERS_OFF, given.next())?)?;
+                }
+                STRAIGHT_THROUGH if switches.straight_through => {
+                    return Err(format!("{STRAIGHT_THROUGH} is given twice"));
+                }
+                BAND_LENGTH if switches.band_length.is_some() => {
+                    return Err(format!("{BAND_LENGTH} is given twice"));
                 }
                 STRAIGHT_THROUGH => switches.straight_through = true,
                 BAND_LENGTH => {

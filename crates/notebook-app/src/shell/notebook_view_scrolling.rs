@@ -1,4 +1,4 @@
-use geometry::{Point, Rect, Scale, pixels_from_f64, whole_pixels_as_f64, whole_pixels_at_most};
+use geometry::{Edges, Rect, Scale, pixels_from_f64, whole_pixels_as_f64, whole_pixels_at_most};
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, ScrollAxis,
     ScrollBar, ScrollEvent, ScrollPhase, ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
@@ -324,11 +324,9 @@ impl NotebookShell {
 }
 
 fn only_leading_edge_moved(from: Rect, to: Rect) -> bool {
-    let trailing_corner = |region: Rect| {
-        Point::new(
-            region.origin.x + region.size.width,
-            region.origin.y + region.size.height,
-        )
+    let with_no_leading_edge = |region: Rect| Edges {
+        left: 0.0,
+        ..region.edges()
     };
-    from.origin.y.total_cmp(&to.origin.y).is_eq() && trailing_corner(from) == trailing_corner(to)
+    with_no_leading_edge(from) == with_no_leading_edge(to)
 }

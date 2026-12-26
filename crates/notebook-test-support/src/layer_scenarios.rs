@@ -9,7 +9,8 @@ use host_contract::{App, Frame, HostState, PointerPhase};
 use host_shared::FrameLog;
 use host_test::{TestHost, ios_state};
 use interface_kit::LayersOff;
-use notebook_app::{NotebookApp, wall_clock};
+use notebook_app::NotebookApp;
+use notebook_model::Time;
 use notebook_store_sqlite::start_storage_thread;
 
 use crate::generated_library::refuse_protected_data_folder;
@@ -25,6 +26,7 @@ const IPHONE_COVERED: Insets = Insets {
     bottom: 34.0,
     ..Insets::ZERO
 };
+const LAUNCHED_AT: Time = Time::from_unix_millis(1_798_189_200_000);
 const NEW_IDS_SEED: u64 = 1;
 const PAN_HEIGHT: f32 = 400.0;
 const PAN_NEAR_THE_LEADING_EDGE: f32 = 59.0;
@@ -80,7 +82,8 @@ pub struct LayerScenarioRun {
     pub library_file: PathBuf,
     /// The kinds of layer that are off.
     pub layers_off: LayersOff,
-    /// How many passes over the scenario are measured, after one that is not: four pans, or one whole turn of the shape.
+    /// How many passes over the scenario are measured, after one that is not. A pass is four pans, or one whole turn of
+    /// the shape.
     pub passes: u16,
 }
 
@@ -100,21 +103,21 @@ pub fn run_layer_scenario(
     frame_log: &mut FrameLog,
 ) -> Result<(), String> {
     refuse_protected_data_folder(&run.library_file)?;
-    let mut measured = ScenarioDrawing {
+    let mut drawing = ScenarioDrawing {
         renderer,
         frame_log,
     };
     let mut host = open_on_an_iphone(&run.library_file, run.layers_off)?;
-    measured.draw_until_rest(&mut host)?;
+    drawing.draw_until_rest(&mut host)?;
     match run.scenario {
-        LayerScenario::StripPan => measured.in_passes(run.passes, |measured| {
-            pan_to_each_sidebar_and_back(measured, &mut host)
+        LayerScenario::StripPan => drawing.in_passes(run.passes, |drawing| {
+            pan_to_each_sidebar_and_back(drawing, &mut host)
         }),
         LayerScenario::Spinner => {
             let still = host.force_frame().clone();
             let mut shape = turning_shape_app(host_state(), run.layers_off);
-            measured.in_passes(run.passes, |measured| {
-                turn_once_over(measured, &still, &mut shape)
+            drawing.in_passes(run.passes, |drawing| {
+                turn_once_over(drawing, &still, &mut shape)
             })
         }
     }
@@ -132,7 +135,7 @@ fn open_on_an_iphone(
     layers_off: LayersOff,
 ) -> Result<TestHost<NotebookApp>, String> {
     let storage = start_storage_thread().map_err(|error| error.to_string())?;
-    let app = NotebookApp::new(storage, library_file.to_owned(), wall_clock(), NEW_IDS_SEED)
+    let app = NotebookApp::new(storage, library_file.to_owned(), LAUNCHED_AT, NEW_IDS_SEED)
         .with_layers_off(layers_off);
     Ok(TestHost::new(app, host_state()))
 }
@@ -209,7 +212,7 @@ fn device_size(frame: &Frame) -> FrameSize {
 }
 
 fn pan_to_each_sidebar_and_back(
-    measured: &mut ScenarioDrawing<'_>,
+    drawing: &mut ScenarioDrawing<'_>,
     host: &mut TestHost<NotebookApp>,
 ) -> Result<(), String> {
     let rightwards = Pan {
@@ -226,7 +229,7 @@ fn pan_to_each_sidebar_and_back(
         (leftwards, StripRest::InfoSidebar),
         (rightwards, StripRest::NotebookView),
     ] {
-        pan(measured, host, across)?;
+        pan(drawing, host, across)?;
         let offset = host.app().strip_offset().unwrap_or_default();
         if StripRest::at(offset) != comes_to_rest_at {
             return Err(format!(
@@ -263,13 +266,13 @@ impl StripRest {
 }
 
 fn pan(
-    measured: &mut ScenarioDrawing<'_>,
+    drawing: &mut ScenarioDrawing<'_>,
     host: &mut TestHost<NotebookApp>,
     Pan { from, to }: Pan,
 ) -> Result<(), String> {
     let step = (to - from) / f32::from(MOVES_OF_A_PAN);
     let mut touch = |phase, x: f32| {
-        measured.refresh(host, |host| {
+        drawing.refresh(host, |host| {
             send_finger(host, phase, Point::new(x, PAN_HEIGHT));
         })
     };
@@ -278,11 +281,11 @@ fn pan(
         touch(PointerPhase::Move, f32::from(number).mul_add(step, from))?;
     }
     touch(PointerPhase::Up, to)?;
-    measured.draw_until_rest(host)
+    drawing.draw_until_rest(host)
 }
 
 fn turn_once_over(
-    measured: &mut ScenarioDrawing<'_>,
+    drawing: &mut ScenarioDrawing<'_>,
     still: &Frame,
     shape: &mut TurningShapeHost,
 ) -> Result<(), String> {
@@ -295,7 +298,7 @@ fn turn_once_over(
             display_list: drawn_over(&still.display_list, &turned.display_list)?,
             ..still.clone()
         };
-        measured.draw(&frame, started)?;
+        drawing.draw(&frame, started)?;
     }
     Ok(())
 }

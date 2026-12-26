@@ -63,4 +63,12 @@ fn a_switch_with_a_value_it_does_not_take_is_refused() {
         refusal(&["--layers-off", "notebook-view", "--layers-off", "root"]),
         "--layers-off is given twice; name every kind in one list"
     );
+    assert_eq!(
+        refusal(&["--straight-through", "--straight-through"]),
+        "--straight-through is given twice"
+    );
+    assert_eq!(
+        refusal(&["--band-length", "128", "--band-length", "512"]),
+        "--band-length is given twice"
+    );
 }

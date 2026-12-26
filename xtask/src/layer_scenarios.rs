@@ -141,6 +141,12 @@ impl Arguments {
                     ));
                 }
                 LAYERS_OFF => read.off_switches.extend([word.clone(), kinds(value()?)?]),
+                STRAIGHT_THROUGH if read.off_switches.contains(word) => {
+                    return Err(format!("{STRAIGHT_THROUGH} is given twice"));
+                }
+                BAND_LENGTH if !read.band_length.is_empty() => {
+                    return Err(format!("{BAND_LENGTH} is given twice"));
+                }
                 STRAIGHT_THROUGH => read.off_switches.push(word.clone()),
                 BAND_LENGTH => read.band_length = vec![word.clone(), points(&value()?)?],
                 "--logs" => read.logs_folder = Some(PathBuf::from(value()?)),

@@ -1,4 +1,5 @@
 use std::fmt::Write as _;
+use std::path::Path;
 
 use crate::fixture::{CheckOutcome, Fixture};
 
@@ -8,6 +9,7 @@ struct RunResult {
     drawing_95_in_100: f64,
     slowest_drawing: f64,
     bytes_kept: Option<u64>,
+    bytes_kept_before_the_measured_frames: Option<u64>,
 }
 
 const fn run(drawing_95_in_100: f64, bytes_kept: Option<u64>) -> RunResult {
@@ -15,6 +17,7 @@ const fn run(drawing_95_in_100: f64, bytes_kept: Option<u64>) -> RunResult {
         drawing_95_in_100,
         slowest_drawing: drawing_95_in_100,
         bytes_kept,
+        bytes_kept_before_the_measured_frames: None,
     }
 }
 
@@ -36,7 +39,12 @@ fn log_of(switches: &str, result: &RunResult) -> String {
             .unwrap();
         }
     };
-    frame(1, 1000.0, 90.0, Some(99_000_000));
+    frame(
+        1,
+        1000.0,
+        90.0,
+        result.bytes_kept_before_the_measured_frames,
+    );
     for number in 0..100 {
         let draw_ms = match number {
             0..94 => 0.5,
@@ -85,7 +93,10 @@ fn every_scenario(name: &str) -> Fixture {
     let strip_pan_on = [
         run(4.0, Some(3 * SCREEN_BYTES)),
         run(4.4, Some(4 * SCREEN_BYTES)),
-        run(4.1, Some(3 * SCREEN_BYTES)),
+        RunResult {
+            bytes_kept_before_the_measured_frames: Some(5 * SCREEN_BYTES),
+            ..run(4.1, Some(3 * SCREEN_BYTES))
+        },
     ];
     let strip_pan_off = [
         run(9.0, Some(SCREEN_BYTES)),
@@ -142,7 +153,7 @@ fn the_table_holds_each_scenario_s_middle_run_of_each_way_and_their_spread() {
     let outcome = fixture.layer_scenarios(&["--logs", "logs"]);
 
     let rows = "\
-| The strip's pan | `--layers-off panes` | 4.10 (4.00, 4.40, 4.10) | 8.50 (9.00, 8.00, 8.50) | 1.00 | faster by 4.40 | 0, 0, 0 and 0, 2, 0 | 17.3 and 4.3 |
+| The strip's pan | `--layers-off panes` | 4.10 (4.00, 4.40, 4.10) | 8.50 (9.00, 8.00, 8.50) | 1.00 | faster by 4.40 | 0, 0, 0 and 0, 2, 0 | 21.6 and 4.3 |
 | The notebook view's scroll | `--layers-off notebook-view` | 3.10 (3.00, 3.10, 3.20) | 5.10 (5.00, 5.10, 5.20) | 0.20 | faster by 2.00 | 0, 0, 0 and 0, 0, 0 | 4.3 and 4.3 |
 | The note list's scroll | `--layers-off scrolled-content` | 3.10 (3.00, 3.10, 3.20) | 3.20 (3.10, 3.20, 3.30) | 0.20 | within the spread | 0, 0, 0 and 0, 0, 0 | 4.3 and 4.3 |
 | A sidebar sliding | `--layers-off panes,animations` | 6.10 (6.00, 6.10, 6.20) | 5.10 (5.00, 5.10, 5.20) | 0.20 | slower by 1.00 | 0, 0, 0 and 0, 0, 0 | 4.3 and 4.3 |
@@ -234,6 +245,14 @@ fn an_unknown_scenario_or_option_and_a_switch_for_logs_already_taken_are_refused
             "--layers-off is given twice; name every kind in one list\n\nusage: ",
         ),
         (
+            &["--straight-through", "--straight-through"],
+            "--straight-through is given twice\n\nusage: ",
+        ),
+        (
+            &["--band-length", "128", "--band-length", "512"],
+            "--band-length is given twice\n\nusage: ",
+        ),
+        (
             &["--layers-off", "root,sidebar"],
             "there is no kind of layer named sidebar; the kinds are root, scrolled-content, notebook-view, panes, \
              animations, overlays\n\nusage: ",
@@ -249,4 +268,31 @@ fn an_unknown_scenario_or_option_and_a_switch_for_logs_already_taken_are_refused
     ] {
         assert_refused(&fixture.layer_scenarios(arguments), why);
     }
+}
+
+#[test]
+fn the_task_takes_the_kinds_of_layer_the_program_takes() {
+    let program_source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../crates/notebook-app/src/frame_layer_switches.rs");
+    let program_source = std::fs::read_to_string(program_source).unwrap();
+    let kinds: Vec<String> = program_source
+        .lines()
+        .filter_map(|line| {
+            line.trim()
+                .strip_prefix("(\"")?
+                .split_once("\", LayerKind::")
+        })
+        .map(|(name, _)| name.replace(' ', "-"))
+        .collect();
+
+    let outcome =
+        every_scenario("layer_scenarios_kinds").layer_scenarios(&["--layers-off", "none"]);
+
+    assert_refused(
+        &outcome,
+        &format!(
+            "there is no kind of layer named none; the kinds are {}\n",
+            kinds.join(", ")
+        ),
+    );
 }
