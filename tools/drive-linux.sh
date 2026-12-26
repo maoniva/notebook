@@ -61,7 +61,7 @@ if [ "$#" -eq 0 ]; then
     set -- $(ls "$scripts_folder" | sed -n 's/\.script$//p')
 fi
 
-places=$(places_of "$@")
+places=$(places_of "$@") || true
 run_folder=$(new_run_folder driven)
 earlier_runs=$(ls -dt "$TASK_RUNS_ROOT"/driven/*/ 2>/dev/null | grep -vxF "$run_folder/" || true)
 last_frame_log_size() {
