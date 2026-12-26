@@ -7,8 +7,11 @@ pub mod logs;
 pub mod measuring;
 mod note_list;
 mod notebook_switching;
+mod other_work;
 mod pulling;
+pub mod quiet_lease;
 mod reading;
+pub mod run_folders;
 pub mod saving;
 pub mod scenario_frames;
 mod scrolling;
@@ -67,11 +70,13 @@ pub const ALL: &[Measurement] = &[
 /// The measurements taken only when named, after those of [`ALL`].
 pub const ONLY_WHEN_NAMED: &[Measurement] = &[first_use::ARRANGEMENTS_MEASUREMENT];
 
+const RUNS_OF: &str = "speed";
+
 /// The usage of `cargo xtask speed`, with the list of measurements.
 pub fn usage() -> String {
     let mut usage = "usage: cargo xtask speed [measurement...] [--logs <folder>]\n\n\
-                     Without --logs, it builds the programs, measures and keeps the logs under \
-                     /var/tmp/notebook-rust/speed/<worktree>/<measurement>.\n\
+                     Without --logs, it builds the programs, measures and keeps the logs of the last ten runs, each \
+                     under /var/tmp/notebook-rust/worktrees/<worktree>/speed/<time>-<process>/<measurement>.\n\
                      With --logs, it reports the logs already in <folder>/<measurement>, or in a folder of each note \
                      order in it.\n\nmeasurements:\n"
         .to_owned();
@@ -133,12 +138,25 @@ fn measure_and_report(
     selected: &[&Measurement],
     logs_folder: Option<&Path>,
 ) -> Result<bool, String> {
-    let measuring = logs_folder.is_none();
-    let logs_folder =
-        logs_folder.map_or_else(|| measuring::logs_folder(root), |folder| root.join(folder));
-    if measuring {
-        measuring::build_programs(root)?;
+    if let Some(folder) = logs_folder {
+        return report_each(root, selected, &root.join(folder), false);
     }
+    measuring::build_programs(root)?;
+    measuring::large_library(root)?;
+    let logs_folder = run_folders::new_run_folder(root, RUNS_OF)?;
+    let quiet = quiet_lease::QuietLease::acquire()?;
+    let within_budgets = report_each(root, selected, &logs_folder, true);
+    println!("\nLogs: {}", logs_folder.display());
+    quiet.release()?;
+    within_budgets
+}
+
+fn report_each(
+    root: &Path,
+    selected: &[&Measurement],
+    logs_folder: &Path,
+    measuring: bool,
+) -> Result<bool, String> {
     let named_order = std::env::var(measuring::NOTE_ORDER_VARIABLE).ok();
     let mut within_budgets = true;
     for (index, measurement) in selected.iter().enumerate() {
@@ -167,7 +185,10 @@ fn measure_and_report(
                 .map_or_else(|| folder.clone(), |order| folder.join(order));
             if measuring {
                 measuring::empty_folder(&folder)?;
+                let other_work = other_work::OtherWork::watch();
                 (measurement.take)(root, &folder, note_order)?;
+                other_work.end(&folder)?;
+                run_folders::keep_only_the_logs(&folder)?;
             }
             if let Some(order) = note_order.filter(|_| in_each) {
                 if order_index > 0 {
@@ -176,10 +197,10 @@ fn measure_and_report(
                 println!("In the {order} note order:\n");
             }
             within_budgets &= (measurement.report)(&folder)?.passes();
+            if let Some(disturbance) = other_work::disturbance(&folder) {
+                println!("\n{disturbance}");
+            }
         }
-    }
-    if measuring {
-        println!("\nLogs: {}", logs_folder.display());
     }
     Ok(within_budgets)
 }

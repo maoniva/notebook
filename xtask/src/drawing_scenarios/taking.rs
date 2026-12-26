@@ -7,7 +7,8 @@ use std::time::Duration;
 use super::taking_in_the_mac_app;
 use super::{Arguments, RUNS, Scenario, log_path};
 use crate::speed::logs::WALL_CLOCK;
-use crate::speed::measuring::{self, QuietLease, RunningProgram, VirtualScreen};
+use crate::speed::measuring::{self, RunningProgram, VirtualScreen};
+use crate::speed::quiet_lease::QuietLease;
 use crate::speed::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
 use crate::speed::scenario_frames::{SCENARIO_STARTED, SCENARIO_STOPPED};
 

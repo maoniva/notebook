@@ -48,6 +48,13 @@ when written; check it still holds before relying on it, and fix this file when 
 
 ## The Linux machine
 
+- The processor clocks down between frames, so the same work took from 3 to 11 ms after an idle moment. `livetree task
+  speed` and `drawing-scenarios` hold the `performance` power profile while they hold the quiet lease, through
+  `powerprofilesctl launch`, which gives it up when the run ends or is killed, and there the same work took 3 to 5 ms
+  (26 December 2026). Hold it for a measurement made by hand: `powerprofilesctl launch -p performance <command>`. The
+  times are then those of the code: a person's first frame after a pause can take longer.
+- A quiet lease does not hold back work started outside `livetree`, such as another project's development server, and
+  such work can double a time. `livetree task speed` says when a measurement met any.
 - 12 cores, 15 GB of memory, Intel UHD 630 graphics. `sudo` needs no password. `tools/setup-linux.sh` installs what
   the machine lacks. Other agents may hold the `apt` lock: pass `-o DPkg::Lock::Timeout=600`.
 - The one real display is the owner's and is asleep, and `livetree` will not wake it, so a display lease

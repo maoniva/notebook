@@ -6,9 +6,10 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use crate::speed::run_folders;
 use taking::RunBy;
 
-const LOGS_FOLDERS: &str = "/var/tmp/notebook-rust/drawing-scenarios";
+const RUNS_OF: &str = "drawing-scenarios";
 const TABLE_FILE: &str = "table.md";
 const RUNS: [u8; 3] = [1, 2, 3];
 const IN_THE_MAC_APP: &str = "--in-the-mac-app";
@@ -78,7 +79,8 @@ pub fn usage() -> String {
     let mut usage = format!(
         "usage: cargo xtask drawing-scenarios [scenario...] [{IN_THE_MAC_APP}] [{LOGS} <folder>]\n\n\
          It builds the programs, runs each scenario three times and writes a table of how long the frames took to draw \
-         beside the logs, in {LOGS_FOLDERS}/<worktree>/{TABLE_FILE}.\n\
+         beside the logs, in /var/tmp/notebook-rust/worktrees/<worktree>/{RUNS_OF}/<time>-<process>/{TABLE_FILE}, \
+         and keeps the last ten runs.\n\
          {IN_THE_MAC_APP}, which tools/drawing-scenarios-mac.sh gives on the Mac, takes the runs of the scenarios the \
          Mac app has, in the script driver's window.\n\
          With {LOGS}, it writes the table of the runs already in <folder>.\n\nscenarios:\n"
@@ -159,9 +161,9 @@ fn measure_and_write_table(root: &Path, arguments: &Arguments) -> Result<(), Str
     let logs_folder = if let Some(folder) = &arguments.logs_folder {
         folder.clone()
     } else {
-        let worktree = root.file_name().unwrap_or(root.as_os_str());
-        let folder = Path::new(LOGS_FOLDERS).join(worktree);
+        let folder = run_folders::new_run_folder(root, RUNS_OF)?;
         taking::take_runs(root, &folder, arguments)?;
+        run_folders::keep_only_the_logs(&folder)?;
         folder
     };
     let table = table::of_scenarios(&logs_folder, &arguments.selected)?;

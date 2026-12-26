@@ -39,7 +39,7 @@ fn the_report_of_saving_while_pulling_holds_keys_saves_and_taking_in_to_their_bu
              every case\"); once it holds in three runs, take its record of not held out of xtask/src/speed_budgets.rs \
              and say so on #271\n\
              Taking in the sync engine's messages while a pull is applied: 95 in 100 within 2.19 ms, within 95 in 100 \
-             within 10 ms\n"
+             within 4 ms\n"
         ),
         "{}",
         outcome.output

@@ -165,7 +165,6 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     let first_library = folder.join("first-launch.sqlite");
     let later_library = folder.join("later-launch.sqlite");
     measuring::copy_large_library(root, &later_library, note_order)?;
-    let quiet = measuring::QuietLease::acquire()?;
     screen.launch_until_first_frame(root, &later_library, &folder.join("warm-up.log"))?;
     for number in 1..=FIRST_LAUNCHES.max(LATER_LAUNCHES) {
         if number <= FIRST_LAUNCHES {
@@ -204,5 +203,5 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
             &folder.join(format!("after-reboot-{number:02}.log")),
         )?;
     }
-    quiet.release()
+    Ok(())
 }

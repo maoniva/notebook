@@ -43,7 +43,7 @@ fn cold_open_logs(name: &str, later_frame: f64) -> Fixture {
         )
         .file(
             "logs/cold-open/after-install-1.log",
-            &launch_log(6000.0, 200.0, 10.0),
+            &launch_log(6000.0, 160.0, 10.0),
         )
 }
 
@@ -61,15 +61,15 @@ fn the_cold_open_report_gives_the_median_of_each_step_and_each_total_against_its
          | Opening the library file and making the app | 2.0 | 2.0 | 2.0 | 2.0 |\n\
          | Event loop | 13.0 | 13.0 | 13.0 | 13.0 |\n\
          | Window | 1.0 | 1.0 | 1.0 | 1.0 |\n\
-         | Until the first frame starts | 163.0 | 4.0 | 7.0 | 55.0 |\n\
+         | Until the first frame starts | 123.0 | 4.0 | 7.0 | 55.0 |\n\
          | First frame: the app, with the launch read | 10.0 | 21.0 | 6.0 | 8.0 |\n\
          | First frame: drawing on the graphics card and presenting | 6.0 | 6.0 | 6.0 | 6.0 |\n\
-         | **Total** (fastest to slowest) | **200.0** (200.0 to 200.0) | **52.0** (50.0 to 54.0) | **40.0** (40.0 to 40.0) | **90.0** (90.0 to 90.0) |\n\
+         | **Total** (fastest to slowest) | **160.0** (160.0 to 160.0) | **52.0** (50.0 to 54.0) | **40.0** (40.0 to 40.0) | **90.0** (90.0 to 90.0) |\n\
          | Launches | 1 | 3 | 1 | 1 |\n\
          \n\
-         Cold open on Linux, the first launch after an install: 200.0 ms, within 240 ms\n\
-         Cold open on Linux, the first launch on a library file: 52.0 ms, within 150 ms\n\
-         Cold open on Linux, a later launch: 40.0 ms, within 150 ms\n\
+         Cold open on Linux, the first launch after an install: 160.0 ms, within 175 ms\n\
+         Cold open on Linux, the first launch on a library file: 52.0 ms, within 125 ms\n\
+         Cold open on Linux, a later launch: 40.0 ms, within 120 ms\n\
          Cold open on Linux after a reboot, with the page cache dropped: 90.0 ms, within 240 ms\n"
     );
     assert!(outcome.succeeded);
@@ -93,7 +93,7 @@ fn the_cold_open_s_steps_inside_the_program_hold_when_the_wall_clock_steps_durin
         "| Opening the library file and making the app | 2.0 | 2.0 | 2.0 | 2.0 |\n\
          | Event loop | 13.0 | 13.0 | 13.0 | 13.0 |\n\
          | Window | 1.0 | 1.0 | 1.0 | 1.0 |\n\
-         | Until the first frame starts | 163.0 | 4.0 | 7.0 | 55.0 |\n"
+         | Until the first frame starts | 123.0 | 4.0 | 7.0 | 55.0 |\n"
     ));
 }
 
@@ -103,8 +103,8 @@ fn a_cold_open_over_its_budget_fails_naming_the_budget() {
         cold_open_logs("speed_cold_open_over", 151.5).speed(&["cold-open", "--logs", "logs"]);
 
     assert!(outcome.output.ends_with(
-        "Cold open on Linux, the first launch on a library file: 52.0 ms, within 150 ms\n\
-         Cold open on Linux, a later launch: 151.5 ms, over the budget of 150 ms\n\
+        "Cold open on Linux, the first launch on a library file: 52.0 ms, within 125 ms\n\
+         Cold open on Linux, a later launch: 151.5 ms, over the budget of 120 ms\n\
          Cold open on Linux after a reboot, with the page cache dropped: 90.0 ms, within 240 ms\n"
     ));
     assert!(!outcome.succeeded);
@@ -187,7 +187,7 @@ fn the_scrolling_report_counts_the_frames_over_the_budget_s_time_after_the_wheel
          Scrolling fast through 200 notes: 2.01 frames in 100 over 16.7 ms, within 5 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 3 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 3 frames, 0 pixels at most, within 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 26 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 18 ms\n"
     );
     assert!(outcome.succeeded);
 }
@@ -208,7 +208,7 @@ fn scrolling_within_the_budget_passes() {
          Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 5 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 2 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 2 frames, 0 pixels at most, within 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 26 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 18 ms\n"
     ));
     assert!(outcome.succeeded);
 }
@@ -230,7 +230,7 @@ fn scrolling_over_its_budget_fails_naming_the_budget() {
          Scrolling fast through 200 notes: 20.10 frames in 100 over 16.7 ms, over the budget of 5 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 1 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 1 frames, 0 pixels at most, within 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 26 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 18 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -248,7 +248,7 @@ fn a_block_that_drifts_while_scrolling_fails_the_drift_budget() {
         "Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 5 in 100\n\
          Drift while scrolling: 12 pixels at most, in 2 of 4 frames, over the budget of 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 4 frames, 0 pixels at most, within 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 26 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 18 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -265,7 +265,7 @@ fn a_frame_that_draws_paper_in_place_of_blocks_while_scrolling_fails_its_budget(
     assert!(outcome.output.ends_with(
         "Drift while scrolling: 0 pixels at most, in 0 of 2 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 1 of 3 frames, 120 pixels at most, over the budget of 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 26 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 18 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -326,7 +326,7 @@ fn the_reading_report_holds_the_screen_reads_of_both_launches_to_the_budget() {
          | First launch | 1.5 | 15.0 | 20 | 0.21 | 0.90 | 4.00 |\n\
          | Later launch | 1.5 | 0.9 | 20 | 0.21 | 0.90 | 3.50 |\n\
          \n\
-         Reading one screen of blocks from storage: 95 in 100 within 0.90 ms, within 95 in 100 within 4 ms\n"
+         Reading one screen of blocks from storage: 95 in 100 within 0.90 ms, within 95 in 100 within 1.3 ms\n"
     );
     assert!(outcome.succeeded);
 }
@@ -344,7 +344,7 @@ fn reading_over_its_budget_fails_naming_the_budget() {
         "| Later launch | 1.5 | 0.9 | 20 | 0.21 | 4.20 | 4.50 |\n\
          \n\
          Reading one screen of blocks from storage: 95 in 100 within 4.20 ms, over the budget of 95 in 100 within \
-         4 ms\n"
+         1.3 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -359,8 +359,8 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          \n\
          usage: cargo xtask speed [measurement...] [--logs <folder>]\n\
          \n\
-         Without --logs, it builds the programs, measures and keeps the logs under \
-         /var/tmp/notebook-rust/speed/<worktree>/<measurement>.\n\
+         Without --logs, it builds the programs, measures and keeps the logs of the last ten runs, each \
+         under /var/tmp/notebook-rust/worktrees/<worktree>/speed/<time>-<process>/<measurement>.\n\
          With --logs, it reports the logs already in <folder>/<measurement>, or in a folder of each note \
          order in it.\n\
          \n\
@@ -477,7 +477,7 @@ fn the_slice_writing_report_holds_the_slice_size_to_the_budget() {
          | 4 | 20 | 1.01 | 1.10 | 1.19 | 9.00 |\n\
          | 8 | 20 | 2.01 | 2.10 | 2.19 | 9.00 |\n\
          \n\
-         Writing a remote change of one slice: 95 in 100 within 2.19 ms, within 95 in 100 within 8 ms\n"
+         Writing a remote change of one slice: 95 in 100 within 2.19 ms, within 95 in 100 within 3 ms\n"
     );
     assert!(outcome.succeeded);
 }
@@ -495,7 +495,7 @@ fn the_slice_writing_report_fails_when_the_slice_size_is_over_the_budget() {
         "| 8 | 20 | 8.01 | 8.11 | 8.19 | 9.00 |\n\
          \n\
          Writing a remote change of one slice: 95 in 100 within 8.19 ms, over the budget of 95 in 100 within \
-         8 ms\n"
+         3 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -532,7 +532,7 @@ fn the_note_list_report_holds_scrolling_and_going_to_a_note_to_their_budgets() {
          | go to note | 4 | 5.50 | 7.00 | 7.00 |\n"
     ));
     assert!(outcome.output.ends_with(
-        "Scrolling the note list: 99 in 100 within 1.50 ms, within 99 in 100 within 2 ms\n\
+        "Scrolling the note list: 99 in 100 within 1.50 ms, within 99 in 100 within 1.8 ms\n\
          Going to a note from the note list: 95 in 100 within 7.00 ms, within 95 in 100 within 12 ms\n"
     ));
     assert!(outcome.succeeded);
@@ -563,7 +563,7 @@ fn the_notebooks_report_holds_switching_notebooks_to_its_budget() {
             .contains("| switch notebook | 20 | 18.50 | 30.00 | 30.00 |\n")
     );
     assert!(outcome.output.ends_with(
-        "Switching notebooks: 95 in 100 within 30.00 ms, within 95 in 100 within 55 ms\n"
+        "Switching notebooks: 95 in 100 within 30.00 ms, within 95 in 100 within 34 ms\n"
     ));
     assert!(outcome.succeeded);
 }
@@ -650,7 +650,7 @@ fn the_search_report_holds_each_letter_typed_to_its_budget() {
             .contains("| search letter | 20 | 32.00 | 60.00 | 60.00 |\n")
     );
     assert!(outcome.output.ends_with(
-        "Searching: 95 in 100 within 60.00 ms, over the budget of 95 in 100 within 50 ms\n"
+        "Searching: 95 in 100 within 60.00 ms, over the budget of 95 in 100 within 37 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -678,7 +678,7 @@ fn the_unchanged_frame_report_holds_a_frame_in_which_nothing_changed_to_its_budg
             .contains("| unchanged frame | 20 | 0.080 | 0.150 | 0.150 |\n")
     );
     assert!(outcome.output.ends_with(
-        "A frame in which nothing changed: 99 in 100 within 0.150 ms, within 99 in 100 within 0.18 ms\n"
+        "A frame in which nothing changed: 99 in 100 within 0.150 ms, within 99 in 100 within 0.17 ms\n"
     ));
     assert!(outcome.succeeded);
 }
@@ -694,7 +694,7 @@ fn an_unchanged_frame_over_its_budget_fails_naming_the_budget() {
 
     assert!(outcome.output.ends_with(
         "A frame in which nothing changed: 99 in 100 within 0.250 ms, over the budget of 99 in 100 within \
-         0.18 ms\n"
+         0.17 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
