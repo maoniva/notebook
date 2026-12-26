@@ -14,7 +14,7 @@ launch-to-first-frame | 60023011 | the middle of 3 runs of the job on 10 Decembe
 opening-an-overlay-of-views | 1672600 | the panel page's two values take the reactive values past a doubling of the list that holds them, so its one move, 29207 instructions, falls inside the counted steps (#197), counted on the Linux machine
 opening-the-info-sidebar | 14849260 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 opening-the-notes-sidebar | 28031651 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
-placing-the-caret | 796933 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+placing-the-caret | 805906 | 0.61 points came from the Appearance settings (801759 on main at 6a4b4905e); the spelling spec adds 0.52 points over its eight merges, 0.05 to 0.20 each, though the script runs with no spell checker and no merge changes how a click places the caret, so it is the code laid out around the spell checker and its key routes (#717), counted on GitHub's runner
 saving | 3467344 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 scrolling-an-overlay-of-views | 260982 | the overlay page gains a button and two lines for its menu and dialog, and the walks for overlays look inside each open one (#760), counted on the Linux machine
 scrolling-the-note-list | 38826682 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
