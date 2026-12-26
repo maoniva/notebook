@@ -1,11 +1,16 @@
-#[cfg(feature = "vulkan")]
+#[cfg(any(
+    feature = "vulkan",
+    feature = "metal",
+    feature = "graphite-vulkan",
+    feature = "graphite-metal"
+))]
 use drawing::KeptImageCounts;
 use drawing::{DisplayList, KeptImagesToLetGo};
 use geometry::Scale;
 use skia_safe::Canvas;
 
 use crate::display_list_drawing::{KeptForDrawing, draw_straight_through};
-use crate::frame_layers::{FrameLayers, LayerGroupDrawing, MemoryLimit, compose_frame};
+use crate::frame_layers::{BandLength, FrameLayers, LayerGroupDrawing, MemoryLimit, compose_frame};
 
 /// Draws frames for one renderer, straight through or from kept images, with all it keeps between them.
 #[derive(Debug, Default)]
@@ -33,6 +38,10 @@ impl FrameDrawing {
         self.frame_layers.set_memory_limit(memory_limit);
     }
 
+    pub const fn set_band_length(&mut self, band_length: BandLength) {
+        self.frame_layers.set_band_length(band_length);
+    }
+
     pub const fn start_frame_in_stretches(&mut self, stretches: usize) {
         self.frame_layers.start_frame_in_stretches(stretches);
     }
@@ -47,7 +56,12 @@ impl FrameDrawing {
 
     /// What the last frame did with its kept images, and the bytes kept now, or none while frames are drawn straight
     /// through.
-    #[cfg(feature = "vulkan")]
+    #[cfg(any(
+        feature = "vulkan",
+        feature = "metal",
+        feature = "graphite-vulkan",
+        feature = "graphite-metal"
+    ))]
     pub fn kept_image_counts(&self) -> Option<KeptImageCounts> {
         match self.layer_group_drawing {
             LayerGroupDrawing::StraightThrough => None,

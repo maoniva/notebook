@@ -29,6 +29,9 @@ part-timing = { path = "../../crates/part-timing", optional = true }
 
 [features]
 part-timing = ["dep:part-timing", "part-timing/on"]
+# The switches of frame layers as options of the program, on Linux: only `livetree task layer-scenarios` builds it
+# (docs/architecture.md, rule 31).
+layer-switches = ["host/layer-switches"]
 
 [dev-dependencies]
 notebook-test-support = { path = "../../crates/notebook-test-support" }

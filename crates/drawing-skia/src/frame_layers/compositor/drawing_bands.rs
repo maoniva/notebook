@@ -20,7 +20,13 @@ impl Compositor<'_> {
         cut: &CutLayer<'_>,
     ) -> PiecesInBands {
         let ink = self.ink_of_pieces(cut);
-        PiecesInBands::new(lie, self.scale, self.covered_in_device_pixels(covered), ink)
+        PiecesInBands::new(
+            lie,
+            self.frame_layers.band_length,
+            self.scale,
+            self.covered_in_device_pixels(covered),
+            ink,
+        )
     }
 
     pub(super) fn covering_now(

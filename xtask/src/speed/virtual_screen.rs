@@ -35,6 +35,7 @@ pub struct VirtualScreen {
     cache_folder: PathBuf,
     data_home: PathBuf,
     program_environment: Vec<(String, String)>,
+    program_arguments: Vec<String>,
 }
 
 impl VirtualScreen {
@@ -95,6 +96,7 @@ impl VirtualScreen {
             cache_folder: folder.join("program-cache"),
             data_home: folder.join("program-data"),
             program_environment: Vec::new(),
+            program_arguments: Vec::new(),
             runtime_folder,
         })
     }
@@ -141,6 +143,11 @@ impl VirtualScreen {
         self.program_environment = environment;
     }
 
+    /// Gives `arguments` after the library to each program launched from now on, in place of those given before.
+    pub fn set_program_arguments(&mut self, arguments: Vec<String>) {
+        self.program_arguments = arguments;
+    }
+
     /// Ends the input's session, so that the next command starts one on the window open then: for a program
     /// launched again.
     pub fn end_input(&mut self) {
@@ -183,6 +190,7 @@ impl VirtualScreen {
         let mut command = Command::new(root.join(DESKTOP_PROGRAM));
         command
             .arg(library)
+            .args(&self.program_arguments)
             .env_remove("DISPLAY")
             .env("WAYLAND_DISPLAY", WAYLAND_DISPLAY)
             .env("XDG_RUNTIME_DIR", &self.runtime_folder)

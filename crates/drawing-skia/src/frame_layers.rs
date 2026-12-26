@@ -10,6 +10,7 @@ use drawing::{KeptImageCounts, Layer};
 use geometry::{Rect, Scale};
 use skia_safe::{IRect, Image};
 
+pub use bands::BandLength;
 use bands::{BandsLie, PiecesInBands};
 pub use compositor::compose_frame;
 use cut_layer::CutBy;
@@ -50,6 +51,16 @@ impl KeptImageName {
 }
 
 impl LayerGroupDrawing {
+    /// From kept images, or straight through when a measuring program's switch says so.
+    #[must_use]
+    pub const fn from_kept_images_unless(straight_through: bool) -> Self {
+        if straight_through {
+            Self::StraightThrough
+        } else {
+            Self::FromKeptImages
+        }
+    }
+
     pub(crate) const fn composed_from(
         self,
         frame_layers: &mut FrameLayers,
@@ -93,6 +104,7 @@ pub struct FrameLayers {
     let_go: Vec<KeptImageName>,
     drawn_straight_through: Vec<KeptImageName>,
     memory_limit: MemoryLimit,
+    band_length: BandLength,
     bytes: BytesInFrame,
     layers: HashMap<u64, FrameLayer>,
 }
@@ -145,6 +157,10 @@ struct LastShown {
 }
 
 impl FrameLayers {
+    pub(crate) const fn set_band_length(&mut self, band_length: BandLength) {
+        self.band_length = band_length;
+    }
+
     /// The kept images the last frame drew again to show them, from back to front.
     #[must_use]
     pub fn drawn_again(&self) -> Vec<KeptImageName> {

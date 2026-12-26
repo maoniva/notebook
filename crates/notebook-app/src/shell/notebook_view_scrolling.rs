@@ -1,4 +1,4 @@
-use geometry::{Scale, pixels_from_f64, whole_pixels_as_f64, whole_pixels_at_most};
+use geometry::{Edges, Rect, Scale, pixels_from_f64, whole_pixels_as_f64, whole_pixels_at_most};
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, ScrollAxis,
     ScrollBar, ScrollEvent, ScrollPhase, ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
@@ -171,9 +171,22 @@ impl NotebookShell {
     }
 
     pub(super) fn drain_notebook_scroll_requests(&mut self) {
+        self.keep_notebook_scroller_beside_the_note_list();
         let kit_scroller = &mut self.notebook_view_scrolling.kit_scroller;
         kit_scroller.drain_requests(&mut self.requests);
         self.wakes.momentum = kit_scroller.wake_at();
+    }
+
+    fn keep_notebook_scroller_beside_the_note_list(&mut self) {
+        let region = self.notebook_scroller_region();
+        let scrolling = &mut self.notebook_view_scrolling;
+        if let Some(place) = &mut scrolling.place
+            && place.region != region
+            && only_leading_edge_moved(place.region, region)
+        {
+            place.region = region;
+            scrolling.kit_scroller.place(*place);
+        }
     }
 
     pub(super) fn wake_notebook_scroller(&mut self, time: HostTime) -> bool {
@@ -308,4 +321,12 @@ impl NotebookShell {
             ViewportMove::None
         }
     }
+}
+
+fn only_leading_edge_moved(from: Rect, to: Rect) -> bool {
+    let with_no_leading_edge = |region: Rect| Edges {
+        left: 0.0,
+        ..region.edges()
+    };
+    with_no_leading_edge(from) == with_no_leading_edge(to)
 }

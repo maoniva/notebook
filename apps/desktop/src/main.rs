@@ -14,17 +14,27 @@
 //! sync thread of its own, joining the oldest library whose key the host's key store holds, or starting one: through
 //! the test key stores `com.maoniva.notebook.test-library-key` and `…test-device-key` with an address from
 //! `NOTEBOOK_SYNC_SERVER`, and through the app's own only with the one built in.
+//!
+//! Built with the feature `layer-switches`, as only `livetree task layer-scenarios` builds it, it also takes the switches
+//! of frame layers as options ([`notebook_app::FrameLayerSwitches`]).
 
 use std::error::Error;
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
 use geometry::Size;
+#[cfg(not(feature = "layer-switches"))]
+use host::window::run;
 use host::window::{
     FirstUse, FirstUseArrangement, WindowOptions, cache_folder, check_key_store, data_folder,
-    emoji_font, run, system_font_files,
+    emoji_font, system_font_files,
 };
+#[cfg(feature = "layer-switches")]
+use host::window::{FrameLayerDrawing, run_measuring_layers};
+#[cfg(feature = "layer-switches")]
+use notebook_app::FrameLayerSwitches;
 use notebook_app::{APP_IDENTIFIER, KeyStoreServices, ProgramApp, ProgramPlaces};
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
 use notebook_sync_net::{ProgramSync, SYNC_FILE_PART, start_program_sync};
@@ -54,6 +64,9 @@ fn main() -> ExitCode {
 
 fn open_notebook() -> Result<(), Box<dyn Error>> {
     let program_started = Instant::now();
+    let arguments: Vec<OsString> = std::env::args_os().collect();
+    #[cfg(feature = "layer-switches")]
+    let (arguments, switches) = FrameLayerSwitches::taken_from_arguments(arguments)?;
     let data_folder = data_folder(APP_IDENTIFIER);
     let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])?;
     let sync = start_program_sync(part_work).unwrap_or_else(|refused| {
@@ -66,7 +79,7 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
     );
     let (opened, sync_refused) = ProgramApp::open(
         storage,
-        std::env::args_os(),
+        arguments,
         ProgramPlaces {
             data_folder: data_folder.as_deref(),
             starter_library: None,
@@ -94,5 +107,17 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
         data_folder,
         processor_frame_file: std::env::var_os(PROCESSOR_FRAME_VARIABLE).map(PathBuf::from),
     };
-    Ok(run(opened.logging_drift(), options)?)
+    #[cfg(feature = "layer-switches")]
+    run_measuring_layers(
+        ProgramApp {
+            app: opened.app.with_layers_off(switches.layers_off),
+            ..opened
+        }
+        .logging_drift(),
+        options,
+        FrameLayerDrawing::of_switches(switches.straight_through, switches.band_length),
+    )?;
+    #[cfg(not(feature = "layer-switches"))]
+    run(opened.logging_drift(), options)?;
+    Ok(())
 }

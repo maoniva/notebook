@@ -17,6 +17,8 @@ pub mod window {
         FirstUse, FirstUseArrangement, WindowOptions, cache_folder, check_key_store, data_folder,
         emoji_font, run, system_font_files,
     };
+    #[cfg(all(target_os = "linux", feature = "layer-switches"))]
+    pub use host_linux::{FrameLayerDrawing, run_measuring_layers};
     #[cfg(target_os = "macos")]
     pub use host_macos::{
         FirstUse, FirstUseArrangement, WindowOptions, cache_folder, check_key_store, data_folder,

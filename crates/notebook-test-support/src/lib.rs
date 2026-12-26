@@ -41,6 +41,7 @@ mod generate_command;
 mod generated_library;
 mod generated_runs_command;
 mod layer_checks;
+mod layer_scenarios;
 mod layout_settings_times;
 mod library_rows;
 mod no_receipt;
@@ -78,6 +79,10 @@ pub use generated_library::{
 };
 pub use generated_runs_command::run_generated_runs;
 pub use layer_checks::LayerChecks;
+pub use layer_scenarios::{
+    LAYER_SCENARIO_STARTED, LAYER_SCENARIO_STOPPED, LayerScenario, LayerScenarioRenderer,
+    LayerScenarioRun, run_layer_scenario,
+};
 pub use layout_settings_times::time_layout_settings;
 pub use library_rows::LibraryRows;
 pub use no_receipt::NoReceipt;

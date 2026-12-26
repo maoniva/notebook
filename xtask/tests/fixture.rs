@@ -264,6 +264,10 @@ impl Fixture {
         self.run_xtask("instruction-counts", arguments)
     }
 
+    pub fn layer_scenarios(&self, arguments: &[&str]) -> CheckOutcome {
+        self.run_xtask("layer-scenarios", arguments)
+    }
+
     pub fn read(&self, path: &str) -> String {
         fs::read_to_string(self.root.join(path)).unwrap()
     }
