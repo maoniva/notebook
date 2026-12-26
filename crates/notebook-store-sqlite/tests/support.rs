@@ -2,6 +2,7 @@ use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
 use std::sync::mpsc::{self, Sender};
+use std::time::{Duration, Instant};
 
 use notebook_store::{
     FilePart, PartTransaction, PartWork, PartWorkSender, RequestNumber, Storage, StorageAnswer,
@@ -145,13 +146,13 @@ impl Asker {
 }
 
 use notebook_model::{
-    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteId, NotebookId, OrderKey,
+    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteId, NoteOrder, NotebookId, OrderKey,
     SettingValue, SettingWrites, SettingsHolder, Span, StoredSettings, SyncedEntry,
     SyncedSettingRow, SyncedSettings, TextOffset, Time,
 };
 use notebook_store::{
     ChangeNumber, ContentId, FingerprintedTextLayoutEnvironment, NoteBlock, NoteToPut,
-    NotebookToPut, Save, SyncedNotebook,
+    NotebookToPut, Save, SearchRequest, SyncedNotebook,
 };
 
 pub const CREATED: i64 = 1_763_500_000_000;
@@ -365,4 +366,69 @@ pub fn library_with_a_notebook() -> (ScratchLibrary, Asker) {
         Ok(StorageAnswer::Saved)
     );
     (path, asker)
+}
+
+pub const KIB: u64 = 1024;
+pub const MIB: u64 = 1024 * KIB;
+
+/// The size of the write-ahead log of the library at `library`, 0 when it has none.
+pub fn log_bytes(library: &Path) -> u64 {
+    let mut log = library.as_os_str().to_owned();
+    log.push("-wal");
+    std::fs::metadata(PathBuf::from(log)).map_or(0, |metadata| metadata.len())
+}
+
+/// Waits until `reached` holds, failing with the message `failure` gives when it does not within 20 seconds.
+pub fn wait_until(mut reached: impl FnMut() -> bool, failure: impl Fn() -> String) {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while !reached() {
+        assert!(Instant::now() < deadline, "{}", failure());
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// What `probe` gives for the library after each of `saves`, the storage thread never without the next one waiting.
+pub fn probed_after_saves_with_the_next_one_waiting<T: Send + 'static>(
+    asker: &mut Asker,
+    library: &Path,
+    saves: impl IntoIterator<Item = Save>,
+    probe: fn(&Path) -> T,
+) -> Vec<T> {
+    let (release, held) = mpsc::channel::<()>();
+    let holding = asker.send_part_work(move |_transaction| {
+        held.recv().expect("the test lets the thread go");
+        Ok(())
+    });
+    let mut save_numbers = Vec::new();
+    let mut probes = Vec::new();
+    for save in saves {
+        save_numbers.push(asker.send(StorageRequest::Save(Box::new(save))));
+        let library = library.to_path_buf();
+        probes.push(asker.send_part_work(move |_transaction| Ok(probe(&library))));
+    }
+    release.send(()).expect("the thread is held");
+    holding
+        .recv()
+        .expect("the holding work ends")
+        .expect("it succeeds");
+    for number in save_numbers {
+        assert_eq!(asker.answer_to(number), Ok(StorageAnswer::Saved));
+    }
+    probes
+        .into_iter()
+        .map(|probe| probe.recv().expect("probed").expect("the probe succeeds"))
+        .collect()
+}
+
+/// How many notes a search for `text` finds.
+pub fn notes_found(asker: &mut Asker, text: &str) -> usize {
+    let request = SearchRequest {
+        text: text.to_owned(),
+        notebook: notebook_id(),
+        note_order: NoteOrder::Created,
+    };
+    match asker.ask(StorageRequest::Search(request)) {
+        Ok(StorageAnswer::SearchHits(hits)) => hits.len(),
+        other => panic!("the search answers with hits, not {other:?}"),
+    }
 }

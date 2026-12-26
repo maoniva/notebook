@@ -140,13 +140,13 @@ fn a_library_goes_under_var_tmp_in_a_folder_for_its_library_file_version_and_tab
     assert_eq!(
         Recipe::SMALL.default_path(),
         std::path::Path::new(
-            "/var/tmp/notebook-rust/generated-libraries/version-16-889f8a55/small.sqlite"
+            "/var/tmp/notebook-rust/generated-libraries/version-17-23e9d2f7/small.sqlite"
         )
     );
     assert_eq!(
         Recipe::LARGE.default_path(),
         std::path::Path::new(
-            "/var/tmp/notebook-rust/generated-libraries/version-16-889f8a55/large.sqlite"
+            "/var/tmp/notebook-rust/generated-libraries/version-17-23e9d2f7/large.sqlite"
         )
     );
 }

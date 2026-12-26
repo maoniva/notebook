@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::fmt;
 use std::path::Path;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -10,6 +10,7 @@ use crate::database::{Database, DatabaseError, FileAccess};
 use crate::deleted_notes::read_deleted_notes;
 use crate::error::StoreError;
 use crate::file_parts::{FilePart, check_file_parts_to_read, open_file_parts};
+use crate::gathered_blocks::make_gathered_blocks_table;
 use crate::library_file::{
     BUSY_WRITE_AHEAD_LOG_LIMIT, IDLE_WRITE_AHEAD_LOG_LIMIT, check_library_file_to_read,
     checkpoint_past, open_library_file,
@@ -17,10 +18,11 @@ use crate::library_file::{
 use crate::part_work::{Arrival, PartWorkSender, run_part_work};
 use crate::read::{read_at_launch, read_blocks, read_note};
 use crate::read_around::read_around;
-use crate::remote_change::{make_remote_blocks_table, write_remote_change};
+use crate::remote_change::write_remote_change;
 use crate::requests::{StorageAnswer, StorageRequest};
 use crate::save::write_save;
 use crate::search::search;
+use crate::search_index_merging::SearchIndexMerging;
 use crate::settings::read_settings;
 use crate::sidebars::read_sidebars;
 use crate::window_place::read_window_place;
@@ -243,6 +245,7 @@ impl StorageServer {
         drop(part_work);
         let mut library: Option<D> = None;
         let mut file_access = FileAccess::ReadAndWrite;
+        let mut merging = SearchIndexMerging::default();
         let mut next_arrival = arrivals.recv().ok();
         while let Some(arrival) = next_arrival.take() {
             let request = match arrival {
@@ -255,6 +258,7 @@ impl StorageServer {
             if let Some((request_number, request)) = request {
                 let closing = matches!(request, StorageRequest::Close);
                 file_access = access_of(&request).unwrap_or(file_access);
+                merging.take_in(&request);
                 let reply = StorageReply {
                     request_number,
                     answer: answer(&mut library, &mut open_database, &file_parts, request),
@@ -271,25 +275,48 @@ impl StorageServer {
                     return;
                 }
             }
-            next_arrival = match arrivals.recv_timeout(IDLE_AFTER) {
-                Ok(arrived) => {
-                    checkpoint_between(
-                        writable(&mut library, file_access),
-                        BUSY_WRITE_AHEAD_LOG_LIMIT,
-                    );
-                    Some(arrived)
-                }
-                Err(RecvTimeoutError::Timeout) => {
-                    checkpoint_between(
-                        writable(&mut library, file_access),
-                        IDLE_WRITE_AHEAD_LOG_LIMIT,
-                    );
-                    arrivals.recv().ok()
-                }
-                Err(RecvTimeoutError::Disconnected) => None,
-            };
+            let library = writable(&mut library, file_access);
+            next_arrival = merge_and_checkpoint_until_arrival(library, &mut merging, &arrivals);
         }
     }
+}
+
+fn merge_and_checkpoint_until_arrival<D: Database>(
+    mut library: Option<&mut D>,
+    merging: &mut SearchIndexMerging,
+    arrivals: &Receiver<Arrival>,
+) -> Option<Arrival> {
+    let mut arrived = arrivals.try_recv();
+    while matches!(arrived, Err(TryRecvError::Empty))
+        && merged_some_pages(library.as_deref_mut(), merging)
+    {
+        checkpoint_between(library.as_deref_mut(), BUSY_WRITE_AHEAD_LOG_LIMIT);
+        arrived = arrivals.try_recv();
+    }
+    match arrived.or_else(|_nothing_waits| arrivals.recv_timeout(IDLE_AFTER)) {
+        Ok(arrival) => {
+            checkpoint_between(library, BUSY_WRITE_AHEAD_LOG_LIMIT);
+            Some(arrival)
+        }
+        Err(RecvTimeoutError::Timeout) => {
+            checkpoint_between(library, IDLE_WRITE_AHEAD_LOG_LIMIT);
+            arrivals.recv().ok()
+        }
+        Err(RecvTimeoutError::Disconnected) => None,
+    }
+}
+
+const TRIED_AGAIN_AFTER_THE_NEXT_ARRIVAL: bool = false;
+
+fn merged_some_pages<D: Database>(
+    library: Option<&mut D>,
+    merging: &mut SearchIndexMerging,
+) -> bool {
+    library.is_some_and(|database| {
+        merging
+            .merge_some(database)
+            .unwrap_or(TRIED_AGAIN_AFTER_THE_NEXT_ARRIVAL)
+    })
 }
 
 const fn access_of(request: &StorageRequest) -> Option<FileAccess> {
@@ -324,7 +351,7 @@ fn answer<D: Database>(
             let mut database = open_database(&path, FileAccess::ReadAndWrite)?;
             open_library_file(&mut database, &path)?;
             open_file_parts(&mut database, file_parts)?;
-            make_remote_blocks_table(&mut database)?;
+            make_gathered_blocks_table(&mut database)?;
             *library = Some(database);
             Ok(StorageAnswer::Opened)
         }
