@@ -23,6 +23,20 @@ fn a_length_rounds_down_to_whole_pixels_within_the_exact_range() {
 }
 
 #[test]
+fn a_length_rounds_down_beside_whole_pixels_up_to_the_ends_of_the_exact_range() {
+    assert_eq!(whole_pixels_at_most(0.999), 0);
+    assert_eq!(whole_pixels_at_most(-0.0), 0);
+    assert_eq!(whole_pixels_at_most(-1.0), -1);
+    assert_eq!(whole_pixels_at_most(-1.001), -2);
+    assert_eq!(whole_pixels_at_most(65_535.99), 65_535);
+    assert_eq!(whole_pixels_at_most(-65_536.01), -65_537);
+    assert_eq!(whole_pixels_at_most(8_388_607.5), 8_388_607);
+    assert_eq!(whole_pixels_at_most(-8_388_607.5), -8_388_608);
+    assert_eq!(whole_pixels_at_most(16_777_215.0), 16_777_215);
+    assert_eq!(whole_pixels_at_most(-16_777_215.0), -16_777_215);
+}
+
+#[test]
 fn a_length_rounds_up_to_whole_pixels_either_side_of_zero() {
     assert_eq!(whole_pixels_at_least(899.1), 900);
     assert_eq!(whole_pixels_at_least(900.0), 900);
