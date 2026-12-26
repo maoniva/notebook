@@ -1,5 +1,8 @@
 # The interface is a tree of views set up by functions
 
+**Narrowed by ADR 0024**, "Menus and sheets are the platform's on iOS and macOS": most menus there are no longer to be drawn
+by the kit.
+
 The interface kit is a small framework of our own: a tree of views kept between frames, laid out by Taffy, drawn into
 groups and routed input through by the kit. A screen, a component or a row is a plain function that runs once, its
 set-up, and returns a view built from the kit's builders, with what it shows and what it does attached. What a view

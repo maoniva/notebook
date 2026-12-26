@@ -1,7 +1,8 @@
 # Our own small interface kit
 
 **Replaced** by ADR 0021, "The interface is a tree of views set up by functions". The kit stays our own and holds no
-Notebook type; it is no longer a set of controls that each part of the app holds and calls by hand.
+Notebook type; it is no longer a set of controls that each part of the app holds and calls by hand. ADR 0024 gives menus
+and sheets on iOS and macOS to the platform.
 
 The toolbar and its controls are our own, built from a small kit and drawn with the same code as the notebook view.
 We chose this because the alternatives each take something the editor needs to own, and because controls we draw

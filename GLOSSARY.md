@@ -15,8 +15,8 @@ a function named `offset` or `offsets` that gives a `TextOffset`.
 ### What you write
 
 **Library**:
-Everything a person keeps in Notebook: all their notebooks and the notes in them. Each device holds a copy, and sync
-keeps the copies the same.
+Everything a person keeps in Notebook: all their notebooks and the notes in them, its settings and its ignored words.
+Each device holds a copy, and sync keeps the copies the same.
 _Avoid_: Database, store, vault (the interface kit's store, a model beside one screen, is another thing: `docs/architecture.md`)
 _Not in code_: vault
 
@@ -101,8 +101,8 @@ neighbours without changing theirs.
 _Avoid_: Position, index, rank
 
 **Blank note**:
-A note whose blocks hold nothing but whitespace. One in which nothing else was ever typed is neither saved nor synced,
-and goes when the person leaves it. One the person emptied is kept until they delete it.
+A note whose blocks hold nothing but whitespace. One that never held anything else is neither saved nor synced, and goes
+when the person leaves it or the app closes. One the person emptied is kept until they delete it.
 _Avoid_: Empty note
 _Not in code_: empty note
 
@@ -195,14 +195,14 @@ _Avoid_: History entry, undo group
 _Not in code_: history entry, undo group
 
 **Misspelled word**:
-A word the platform's spell checker does not know, in the language it takes the text to be in, and that the person has
-not told it to learn, and that is not an ignored word. It is underlined and never stored: it is no part of a note's content.
+A word the platform's spell checker does not know, in the language it takes the text to be in, and that is neither
+learned by the platform nor an ignored word. It is underlined and never stored: it is no part of a note's content.
 _Avoid_: Typo, spelling error, misspelling
 _Not in code_: typo, spelling error, misspelling
 
 **Ignored word**:
-A word the person told Notebook to ignore, as it is written. It is kept with the library, so no device marks it as a
-misspelled word. A word the platform was told to learn is in the platform's own dictionary and is not one.
+A word the person told Notebook to ignore, as it is written. It is kept with the library and synced, so no device marks
+it as a misspelled word. A word the platform was told to learn is in the platform's own dictionary and is not one.
 _Avoid_: Allowed word, custom word, dictionary word
 
 **Platform replacement**:
@@ -223,20 +223,20 @@ input; the interface turns input into actions.
 _Avoid_: Command, shortcut
 
 **Interface model**:
-What the app holds about what the person is doing that is not content: the selection, the typing format, composing
-text, whether the toolbar shows, a list item being dragged, a drag of the selection by the platform, whether the
-keyboard is floating the caret, whether the window has the keyboard's focus, whether the notebook view has it, which
-sidebars are open and whether they lie beside the notebook view or on a phone's strip with it, whether the info
-sidebar's dates read as relative or in full, whether typing or Escape hid the chrome, a scroll rested it and which
-sidebars show in full, the current notebook, the note order, whether the note list shows the notebook's notes or
-Recently Deleted, whether search mode is on, the search text, whether the settings pane is open, and the text in its field for a custom format of
-the note date. It changes only when an action is applied.
+What the app holds about what the person is doing that is not content: the selection, the typing format, composing text,
+whether the toolbar shows, a list item being dragged, a drag of the selection by the platform, whether the keyboard is
+floating the caret, whether the window has the keyboard's focus, whether the notebook view has it, which sidebars are
+open and whether they lie beside the notebook view or on a phone's strip with it, whether the info sidebar's dates read
+as relative or in full, whether typing or Escape hid the chrome, a scroll rested it and which sidebars show in full, the
+current notebook, the note order, whether the note list shows the notebook's notes or Recently Deleted, whether search
+mode is on, the search text, whether the settings pane is open, and the text in its field for a custom format of the
+note date. It changes only when an action is applied.
 _Avoid_: UI model, view model, session
 _Not in code_: ui model, view model
 
 **Time away**:
-How long it is since the person left the app: on the iPhone since it left the screen, on the Mac since it was quit. After
-five minutes the app opens to a new note, and before that where it was.
+How long it is since the person left the app: on the iPhone since it left the screen, on the Mac since it was quit.
+After five minutes the app opens to a new note, and before that where it was.
 _Avoid_: Idle time, timeout, cold open (for this)
 
 ### On screen
@@ -351,13 +351,13 @@ _Avoid_: Callout, context menu (for this menu)
 
 **Menu bar**:
 The platform's bar of menus at the top of the screen, which the Mac has. Notebook puts New Note, the items of the menu
-bar's Edit menu and the items that show or hide each sidebar there, each naming an action. A menu the kit draws inside
-the window is a menu, not the menu bar.
+bar's Edit menu and the items that show or hide each sidebar there, each naming an action. A menu opened inside the
+window is a menu, not the menu bar.
 _Avoid_: Main menu, app menu (for the whole bar), commands
 
 **Chrome**:
 The parts around the notebook view that fade while the person types, scrolls or moves the pointer away: the sidebars
-with their headers, the buttons that open them, and the window chrome. The toolbar is not part of it.
+with their controls, the buttons that open them, and the window chrome. The toolbar is not part of it.
 _Avoid_: Interface, controls (for these parts)
 
 **Window chrome**:
@@ -393,6 +393,7 @@ _Not in code_: info pane
 
 **Notes sidebar controls**:
 The three controls over the foot of the notes sidebar: the search button, the notebook switcher and the new note button.
+That button is not the new note control, which is at the end of the notebook view.
 _Avoid_: Bottom bar, tab bar
 
 **Info sidebar controls**:
@@ -412,14 +413,15 @@ _Avoid_: Notes list, table of contents
 _Not in code_: notes list, table of contents
 
 **Note list filter menu**:
-The menu that chooses what the note list shows and in which order: the note orders, and Recently Deleted as a tick.
+The menu that chooses what the note list shows and in which order: the note orders, Recently Deleted as a tick, and
+Delete All… while deleted notes show.
 _Avoid_: Note order menu, sort menu, filter on its own
 
 **Recently Deleted**:
 Where a deleted note goes, with its blocks as they were, until the person restores it to its notebook or deletes it
 permanently; nothing removes it by its age. Each notebook has its own, which the note list shows in place of the
-notebook's notes, in the note order. A note in Recently Deleted is in no notebook view, no search and no count of a notebook's notes.
-A blank note is deleted permanently at once and never goes there.
+notebook's notes, in the note order. A note in Recently Deleted is in no notebook view, no search and no count of a
+notebook's notes. A blank note is deleted permanently at once and never goes there.
 _Avoid_: Trash, bin, archive
 
 **Current notebook**:
@@ -435,7 +437,7 @@ _Not in code_: notebook picker, notebook menu
 
 **Search mode**:
 The notes sidebar while its search field shows in place of the search button and the notebook switcher: from a press of
-the search button until the person closes it, with or without search text.
+the search button until the person leaves it, with or without search text.
 _Avoid_: Searching, search state
 
 **Search text**:
@@ -503,7 +505,7 @@ _Avoid_: Adjuster, range input, stepper (for this)
 
 **Appearance preview**:
 A sample notebook view pinned at the foot of the settings pane with a finger, drawn from fixed text, never from the
-library, so that a person sees each change while the pane covers their notebook. It goes once the pane is a sheet under the notebook view (#940).
+library, so that a person sees each change while the pane covers their notebook.
 _Avoid_: Preview on its own, sample, live preview
 
 **Text width**:
@@ -521,8 +523,8 @@ _Avoid_: Password, seed, master key
 _Not in code_: master key
 
 **Record**:
-The encrypted copy of one notebook, note or block, or of the library's settings, that the server stores. The server can
-read a record's name, kind, size, when it changed and which device wrote it, and nothing else.
+The encrypted copy of one notebook, note or block, or of the library's settings or ignored words, that the server
+stores. The server can read a record's name, kind, size, when it changed and which device wrote it, and nothing else.
 _Avoid_: Document, row, object
 
 **Device**:
@@ -535,8 +537,8 @@ _Avoid_: Sync cycle, tick, pass
 _Not in code_: sync cycle
 
 **Remote change**:
-What another device changed, as it reaches this device's library: whole notebooks, notes and blocks, and the
-library's settings, written between saves and never an undo step.
+What another device changed, as it reaches this device's library: whole notebooks, notes and blocks, and the library's
+settings and ignored words, written between saves and never an undo step.
 _Avoid_: Remote patch, incoming patch, server update
 _Not in code_: remote patch, incoming patch, server update
 
