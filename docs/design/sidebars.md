@@ -110,14 +110,14 @@ through.
 - **`panes(place, panes)`**, the strip: panes side by side over the whole app area, each `Pane { name, share, view }` as
   wide as its share of the width, laid out once at its place from the left edge, and in a layer of the kind `Pane` where
   that kind is on. The app names its panes, "strip notes sidebar", "strip notebook view" and "strip info sidebar", with
-  the shares 1, 1 and 0.6. A pan and a settle change only the panes' group offset, the shift of `place`, and its rows
-  keep their keys. With the kind on, a pane that has shown once draws nothing again while the strip moves; the kit has
-  it off (`LayersOff::TAKEN_OFF`), so what shows of each pane is drawn in each frame.
+  the shares 1, 1 and 0.6. A pan and a settle change only the panes' group offset, the shift of `place`, and a pane's
+  rows keep their keys. With the kind on, a pane that has shown once draws nothing again while the strip moves; the kit
+  has it off (`LayersOff::TAKEN_OFF`), so what shows of each pane is drawn in each frame.
 - **`side_panels(place, left, middle, right, on_edge)`**, the desktop: a left and a right panel beside a middle part,
   each laid out at its size from the view's corner and moved to where it lies by its group's offset, in a layer of the
   kind `Pane` where that kind is on. `place` is the `SidePanelsPlace`, whose three rectangles the view reads for each
-  frame. With the kind on, a sidebar sliding open or shut draws nothing again but what newly shows; with it off, as the
-  kit has it, what shows is drawn in each frame. Each sidebar's fill is a view under its contents, drawn at the
+  frame. With the kind on, a sidebar sliding open or shut draws nothing again once any of it has shown; with it off, as
+  the kit has it, what shows is drawn in each frame. Each sidebar's fill is a view under its contents, drawn at the
   sidebar's whole width in its own place, so it moves with them. Each sidebar button is its own view beside the kit's
   `side_panels`, inside the root's view named `side panels`; the button's view draws it, takes its press, brings it to
   full strength under the mouse, describes it and, for the notes sidebar's, takes its keys (#562); the chrome fade is
