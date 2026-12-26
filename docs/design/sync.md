@@ -748,7 +748,7 @@ pulled and applied:
 | Saving 3 unsaved blocks while a pull is applied | 95 in 100 within 3 ms, as now |
 | The work for one keystroke while a pull is applied | 95 in 100 within 3 ms, as now |
 | Taking in one remote change on the interface thread, from the wake to its patch applied, laying out what is loaded, when it forces no save | 95 in 100 within 2 ms |
-| Writing one remote change on the storage thread (`ApplyRemoteChange`), with its receipt | 95 in 100 within 8 ms |
+| Writing one remote change on the storage thread (`ApplyRemoteChange`), with its receipt | 95 in 100 within 8 ms, and within 3 ms on Linux since its clock is held steady (#933) |
 
 A remote change that forces a save adds that save, which has the budget of the first row. The slice size is a
 count, not a time, so a test with a fixed clock applies the same slices every run. If the budget fails, the count

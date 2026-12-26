@@ -5,6 +5,8 @@ use std::process::{Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::git_environment::in_folder_repository;
+
 const WORKTREE_FOLDERS: &str = "/var/tmp/notebook-rust/worktrees";
 const HOLDS_THE_CLOCK: &str =
     "echo 'clock held' >> \"$calls\"\ncat\necho 'clock let go' >> \"$calls\"";
@@ -54,7 +56,7 @@ impl StandIns {
 
     fn speed(&self, arguments: &[&str]) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_xtask"));
-        command
+        in_folder_repository(&mut command)
             .arg("speed")
             .args(arguments)
             .current_dir(&self.root)
