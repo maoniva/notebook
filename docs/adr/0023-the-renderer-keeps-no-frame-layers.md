@@ -26,10 +26,11 @@ switched off, it would only be code to maintain.
 
 - **Why they stay out.** Notebook shows text and flat fills. The likely reason, read from the times and not from a
   profile, is that Skia draws those about as fast as it composes images of them, so a kept image gains little, and
-  costs a great deal in each frame that has to draw it again, as every key does. The one gain that held on every
-  machine was the toolbar's fade, by 0.8 ms on Linux, 2.0 on the Mac and 2.2 to 2.4 in the simulator, where the frames
-  drawn without it fit a refresh of 60 Hz all the same. #923 has since given a fading part a texture of its own size,
-  which did not make that fade cheaper in the simulator. Against the gain stand the code, up to 50 MB of kept images
+  costs a great deal in each frame that has to draw it again, as every key does. The one gain that every
+  machine showed was the toolbar's fade, by 0.8 ms on Linux, 2.0 on the Mac and 2.2 to 2.4 in the simulator, where the
+  frames drawn without it fit a refresh of 60 Hz all the same. #923 has since given a fading part a texture of its own
+  size. With it the gain on Linux was 0.6 ms in one round, just past the spread, and within the spread in another; in
+  the simulator it stayed, and the Mac was not timed again. Against the gain stand the code, up to 50 MB of kept images
   with other kinds on, and a wrong content number leaving a stale picture on the screen.
 
 ## What stands

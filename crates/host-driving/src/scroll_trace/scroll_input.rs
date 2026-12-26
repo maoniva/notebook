@@ -15,8 +15,8 @@ pub struct ScrollTraceOptions {
     pub trace_file: PathBuf,
 }
 
-/// One input of a scroll that a trace plays, one at each refresh of the display, given to the window inside the
-/// program.
+/// One input of a scroll that a trace plays, given to the window inside the program at a refresh of the display, as
+/// [`ScrollPlayback`](super::ScrollPlayback) paces them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ScrollInputStep {
     /// A scroll event of a gesture on the trackpad, scrolling by `delta_y` points: positive shows what lies above.
@@ -128,8 +128,8 @@ const FIRST_USE_TYPED: &str = "the quick brown fox";
 const FIRST_USE_REFRESHES_EACH_KEY: usize = 4;
 const SIDEBAR_REFRESHES: usize = 30;
 
-/// The scroll called `name`, as the inputs a trace plays, one at each refresh, or `None` for a name it does not
-/// know.
+/// The scroll called `name`, as the inputs a trace plays, or `None` for a name it does not know. Where it says a
+/// refresh, it means one at which [`ScrollPlayback`](super::ScrollPlayback) plays.
 ///
 /// - `trackpad-drag`: a drag with two fingers from the end towards the start, 12 points a refresh for a second.
 /// - `wheel`: twenty clicks of a wheel from the end towards the start, one every third refresh.

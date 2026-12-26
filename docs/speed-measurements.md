@@ -57,7 +57,7 @@ processor's clock speed ("What made a save slower", below).
 | Scrolling fast through 200 notes: the wheel turned about 240 clicks a second, three body lines each, 78 px at 17 px and 60 px at 13 px, from the end of the large generated library to its start, through all 240 of its notes, counting frames whose app part, drawing and presenting take over 16.7 ms | `SCROLLING_SLOW_FRAMES` | 0.28 to 0.43 in 100 over five runs of about 22,500 frames each, with kinds and formats drawn; 0.04 to 0.23 in 100 from the skeleton | 0.00 in 100, in 15,691 frames, reading ahead without waiting (ticket #77); 1.37 in 100 in 15,126 frames before it | 3.94 to 7.96 in 100 over three runs of 5,360 to 5,536 frames, which the compositor paces at 60 Hz; the median frame 8.0 to 8.3 ms | 1.05 to 1.22 in 100 over three runs of 6,292 to 6,463 frames; the median frame 4.6 to 5.6 ms | 2.62 to 3.65 in 100 over three runs in each note order, of 6,286 to 6,555 frames; the budget tightened from 12 to 5 in 100 | 2.73 to 3.33 in 100 over three runs in each note order, of 7,247 to 7,351 frames |
 | Drift while scrolling: every block drawn in two frames one after the other, while scrolling fast through 200 notes | `SCROLLING_DRIFT_PIXELS` | 0 pixels in every one of 112,271 frames over five runs | 0 pixels in every one of 15,691 frames | 0 pixels in every frame of three runs | 0 pixels in every frame of three runs | 0 pixels in every frame of three runs in each note order | 0 pixels in every frame of three runs in each note order |
 | Paper in place of blocks while scrolling fast: frames of the scrolling run that drew paper where blocks belong that storage had not sent yet or that were not laid out yet | `SCROLLING_PAPER_FRAMES` | not measured at 17 px | 0 frames in each of three runs of about 15,700 | 0 frames in each of three runs | 0 frames in each of three runs | 0 frames in each of three runs in each note order | 0 frames in each of three runs in each note order |
-| The app's part of a frame while scrolling fast: the longest of the scrolling run, taking in replies, laying out at most a frame's amount of blocks and drawing the display list | `SCROLLING_APP_PART_MILLISECONDS` | not measured at 17 px | 7.2 to 7.4 ms over three runs | 14.0 to 17.7 ms over three runs | 18.1 to 21.4 ms over three runs | 18.7 to 22.9 ms over three runs in each note order; the budget stays at 24 ms, which a fifth above 22.9 would raise | 20.2 to 23.5 ms in eight of the nine, three runs in each note order, and **over the budget** in one, 24.2 ms in the created order; taken again, 21.0 to 22.4 ms. The budget raised from 24 to 26 ms on the owner's word (#307): 24 was less than a fifth above the slowest run the layers' branch set it from, 21.5 ms, and was missed at 25.0 ms in #314's run there and at 24.2 in #343's, the one named here. On `main` since, 18.1 to 20.2 ms ("What helps without frame layers", below) |
+| The app's part of a frame while scrolling fast: the longest of the scrolling run, taking in replies, laying out at most a frame's amount of blocks and drawing the display list | `SCROLLING_APP_PART_MILLISECONDS` | not measured at 17 px | 7.2 to 7.4 ms over three runs | 14.0 to 17.7 ms over three runs | 18.1 to 21.4 ms over three runs | 18.7 to 22.9 ms over three runs in each note order; the budget stays at 24 ms, which a fifth above 22.9 would raise | 20.2 to 23.5 ms in eight of the nine, three runs in each note order, and **over the budget** in one, 24.2 ms in the created order; taken again, 21.0 to 22.4 ms. The budget raised from 24 to 26 ms on the owner's word (#307): 24 was less than a fifth above the slowest run the layers' branch set it from, 21.5 ms, and was missed at 25.0 ms in #314's run there and at 24.2 in #343's, the one named here. On `main` since, 18.1 to 20.2 ms, and 36.4 ms in one scroll of the same code before it merged, **over the budget** and unexplained ("What helps without frame layers", below) |
 | The strip's pan: each frame's drawing, the main thread and the graphics card together, while the strip pans to each sidebar and back over the large generated library, drawn off the screen at an iPhone's size by `measure-strip-pan`, 1,000 frames | `STRIP_PAN` | none | none | none | none | none | On 26 December 2026, 95 in 100 within 5.80, 5.05 and 4.64 ms over three runs, the median 2.41 to 2.50 ms and the slowest frame 6.42 ms; the budget, 8 ms, is about two fifths above the slowest run |
 | Cold open on Linux, the first launch after an install: the median of 5, with the program's kept pipelines and the driver's shader cache emptied, from process start to the first presented frame | `COLD_OPEN_AFTER_INSTALL_MILLISECONDS` | not measured on the processor, which compiles nothing | not measured | 282.3 to 291.6 ms over three runs; compiling the shaders 156 ms of it | 300.8 to 309.5 ms over three runs; compiling the shaders 178 to 180 ms of it | 141.3 to 175.3 ms over three runs in each note order, and 164.8 to 181.3 ms in `first-use`; the budget tightened from 350 to 240 ms | 107.2 to 140.8 ms over three runs in each note order, and 120.7 to 143.4 ms in `first-use` |
 | Cold open on Linux, the first launch on a library file: the median of 10, from process start to the first presented frame | `COLD_OPEN_FIRST_LAUNCH_MILLISECONDS` | 53.8 ms with kinds and formats drawn; 49.2 to 50.0 ms over four runs from the skeleton | 57.2 to 57.6 ms over three runs; one earlier run measured 74.5 ms, its launches from 53.4 to 117.3 ms | 115.5 to 118.6 ms over three runs | 119.0 to 120.4 ms over three runs | 106.6 to 123.1 ms over three runs in each note order; the budget stays at 150 ms, a fifth above the slowest | 91.0 to 122.9 ms over three runs in each note order |
@@ -2366,9 +2366,9 @@ Three runs of `tools/speed-mac.sh` of aebd11c34 at one sitting, at load averages
 
 ADR 0023 keeps frame layers, parts of a frame kept as images and composed into later frames, out of the app. These are
 the runs that decided it, all of 26 December 2026 and of the branch `phase-3.3-frame-layers`, whose own
-`docs/speed-measurements.md` at f8cda7dbf holds every run. A cell is a frame's drawing, the main thread and the
-graphics card together, that 95 in 100 frames are within, in ms, as the middle run of three. The spread is the larger
-of the two ways' ranges, and a difference counts only past it. Each kind was turned on and off beside the kinds that
+`docs/speed-measurements.md` at f8cda7dbf holds every run but the simulator's. A cell is a frame's drawing, the main
+thread and the graphics card together, that 95 in 100 frames are within, in ms, as the middle run of three. The spread
+is the larger of the two ways' ranges, and a difference counts only past it. Each kind was turned on and off beside the kinds that
 stayed on, animations and overlays. The runs on Linux and the Mac came before #923 gave a fading part a texture of its
 own size.
 
@@ -2416,7 +2416,8 @@ toolbar's fade and within the spread in the other five scenarios. #923 did not m
 | Before #923 | 3.88 (3.86, 3.99, 3.88) | 6.06 (6.02, 6.09, 6.06) | 0.13 | faster by 2.18 |
 | With #923 | 3.92 (3.57, 3.92, 4.24) | 6.36 (5.47, 6.36, 6.75) | 1.28 | faster by 2.44 |
 
-The runs of the other kinds there are in the branch's own record. No kind was timed on an iPhone.
+The simulator's runs of the other kinds are on `t3/build-issue-323-test-first`, at 82a09a66e. No kind was timed on an
+iPhone.
 
 ## Scrolling on the Mac
 
@@ -2434,14 +2435,16 @@ runs on Linux.
 | The notes drawn with the bounce: how far a frame drew them from where the scroll view's place past an end put them | `MAC_SCROLLING_BOUNCE_DRAWN_WITHIN_POINTS` | within 0.5 points |
 
 - The budget is relative, so that it holds at another refresh rate, where both are measured on the same display: the
-  scrolls play one input a refresh. One more frame leaves room for one frame the trace counts at the edge of a refresh.
+  scrolls play the same inputs at the same pace. One more frame leaves room for one frame the trace counts at the edge of a refresh.
 - The drag of the scroll bar misses it: `docs/research/macos-scrolling.md` says why, and issue #474 holds it.
 - On 21 and 22 November 2026 the trackpad drag measured 15 to 20 frames late against `NSTextView`'s 2 on the commit
   this table was measured at, and 12 to 18 against 1 to 2 on `phase-1-fixes`, at one sitting: over the budget on
   both, so what changed is the Mac or how it was loaded, not the app.
 - Since #924 an input of a trace waits for a refresh that calls back within its first half. A window on the 60 Hz
   display is called back on the beat of the 75 Hz main display, so one input in four came 12 to 13 ms into its refresh.
-  Neither this drag nor the refreshes without a frame (#870, #921) has been timed since, so what the change does to
-  them is not known.
+  Of the four callbacks of a beat, the one near 8.6 ms is past the first half too, so a scroll there plays on about two
+  refreshes in four and is slower than before. A callback that is late because the app held the main thread makes the
+  next input wait as well, and the trace does not show it. Neither this drag nor the refreshes without a frame (#870,
+  #921) has been timed since, so what the change does to them is not known, and 19 in 100 is likely loose now.
 - The bounce is compared with `NSScrollView` over a plain document view, which it equals after every input;
   `NSTextView` goes 6 to 11 points further (`docs/research/macos-scrolling.md`, "The bounce").

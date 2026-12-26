@@ -30,5 +30,5 @@ The other kinds' simulator runs are #323's, on its branch, and no kind was timed
   The toolbar's fade is the likeliest to: 95 in 100 of its frames took up to 6.36 ms in the simulator, and the app's part
   of the frame comes on top. If it is that fade alone, a smaller fix for it comes before layers for the app.
 
-Start then from the branch and its measurements, and time each kind of layer again: its numbers for Linux and the Mac
-are from before #923. `livetree task drawing-scenarios` and `tools/drawing-scenarios-mac.sh` give the times to beat.
+Start then from the branch and its measurements, and time each kind of layer again: its numbers for the Mac are from
+before #923, and so are those for Linux but for the toolbar's fade, where the gain fell to 0.6 ms at most (#307). `livetree task drawing-scenarios` and `tools/drawing-scenarios-mac.sh` give the times to beat.

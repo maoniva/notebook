@@ -135,7 +135,10 @@ where the two traces differ. `docs/research/macos-scrolling.md` holds the first 
 | `frame-drawn` | When the app finishes drawing and presenting a frame, with how long it took |
 | `committed` | At the end of the event loop's turn, after Core Animation's commit, when the scroll view is somewhere new, with the knob's place |
 
-The scroll a trace plays is given inside the program, one input at each refresh: trackpad events made as the
+The scroll a trace plays is given inside the program, one input at each refresh that calls back within its first half.
+A window on a display other than the main one is called back on the main display's beat, and an input that came later
+in a refresh would leave the app too little of it to draw. An input waits for four refreshes at most and is then given
+late, and a rest never waits. A trace does not record the waits. The inputs are trackpad events made as the
 system makes them and given to `scrollWheel:`, wheel clicks the same way, and mouse events posted to the program's
 own queue for a drag of the knob. A selection drag presses the view under the middle of the scroll view, then moves
 the pressed mouse past an end and holds it there: `NSTextView`'s own tracking loop takes drags posted to the queue,
