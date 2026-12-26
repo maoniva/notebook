@@ -71,8 +71,9 @@ come to show and ahead of a move.
   in none between. The scripts `toolbar-fade-draws-no-kept-image-again`, `inner-layer-fades-with-its-parent-as-one-picture`
   and `iphone-keeps-the-root-once-per-stretch` show it. Drawing only the pieces that changed was weighed and put off
   (#313): it would save two frames of each animation, each at most the whole redraw that every frame is without kept
-  images. It comes up again when a frame that starts or ends an animation takes longer than a refresh in a
-  measured scenario.
+  images. It comes up again when a frame that starts or ends an animation takes longer than a refresh to draw in a
+  measured scenario, and the same frame does not with the animations' kind off. No frame of the toolbar's fade or of a
+  sidebar sliding did in #318's runs of the list that stays.
 - **What lies at the top level of the list, in no layer group, is drawn straight through**, with the layer groups inside
   it composed.
 
@@ -127,8 +128,8 @@ uses some of it up here. On the scripts it is enough for every frame but those o
 
 - **The stretches of one renderer share one table**, so a layer that moves from under a platform view to over it is not
   drawn again.
-- **The root is kept once per stretch.** `DisplayList::split_at_slots` gives the part of a layer group that lies in each
-  stretch after the first a key of its own, worked out from the group's key and the stretch's place, so a key is unique
+- **The root is kept once per stretch**, where its kind is on. `DisplayList::split_at_slots` gives the part of a layer
+  group that lies in each stretch after the first a key of its own, worked out from the group's key and the stretch's place, so a key is unique
   among the stretches of a frame. The first stretch keeps the group's own key.
 - **Where a split falls is part of the content number.** The kit does not raise the root's content number when a slot
   comes, goes or moves to between other items, since the root's own content is the same; but each stretch's part is not.
@@ -149,7 +150,8 @@ A layer larger than the frame along one axis is kept as bands along it, fixed in
 scroll draws only the bands that newly show. `frame_layers/bands.rs` holds which bands there are and what each lacks.
 
 - **How they lie.** A layer whose covered rectangle is taller than the frame is cut into bands one below another, each
-  256 points tall, and one wider than the frame into bands side by side, each 256 points wide. #318 measures the size.
+  256 points tall, and one wider than the frame into bands side by side, each 256 points wide. #318 chose the size
+  from runs at 128, 256 and 512 (`docs/speed-measurements.md`, "A band's length").
   A layer larger both ways has bands along its height (`docs/not-yet.md`). Each layer piece has bands of its own, named
   by their numbers: band 0 starts at the layer's origin and band -1 ends there.
 - **What a band holds** is the piece's ink inside it, so a shadow that reaches past the covered rectangle is kept too.
@@ -180,12 +182,14 @@ move it only when the viewport comes within half its length of an end of it (`do
 The content number stays as it moves (#875). The notebook view covers as much of its notes by the same rule, cut where
 the laid out blocks end, so its rectangle too is larger than the frame, and is kept as bands
 (`docs/design/components.md`, "The notebook view's leaf"). A band at that cut is drawn again once the blocks past it are
-laid out (#878).
+laid out (#878). That is so where the notebook view's kind is on, which it is not in the kit's own list.
 
 The layer wider than the frame is the content of the toolbar's row on an iPhone
 (`toolbar-row-scroll-draws-only-the-bands-that-newly-show`,
 `toolbar-row-band-that-lacked-controls-is-drawn-again-as-it-shows`). A pane of the strip is at most as wide and as tall
-as the app area, so it is kept whole, and a pan of the strip that only moves the panes draws none of them again
+as the app area, so it is kept whole, but for the notebook view's: with that view's own kind off its pane holds the notes,
+of which the first and last that show reach past the app area, and is kept as bands. A pan of the strip that only moves
+the panes draws none of them again
 (`panning-the-strip-draws-no-kept-image-again`).
 
 ## Memory
@@ -215,11 +219,13 @@ as the app area, so it is kept whole, and a pan of the strip that only moves the
 - **The stretches of a frame are one frame here**: a host that draws more than one tells the renderer how many, through
   `FrameRenderer::start_frame_in_stretches`, before it draws the first. An image that shows in two of them counts once.
 
-On the iPhone the middle of a pan between the notes sidebar and the notebook view shows more than four screens: the
-root's paper, the sidebar, its list, what lies over that and the notebook view's pane are about a screen each. The
-bands of the notes that find no room are then drawn straight through in each frame until the pan ends
-(`iphone-pan-over-the-memory-limit-draws-the-notes-straight-through`), which #318 and #323 weigh when they set the
-limit.
+On the iPhone the middle of a pan between the notes sidebar and the notebook view shows the sidebar, its list, what lies
+over that and the notebook view's pane, about a screen each. They fit in four screens since the root's paper is no kept
+image. In three, the bands of the notes that find no room are drawn straight through in each frame until the pan ends
+(`iphone-pan-over-the-memory-limit-draws-the-notes-straight-through`). #323 sets the limit from every scenario.
+
+Skia's own textures and glyphs are not counted. With the kit's list they do not grow over the scenarios
+(`docs/speed-measurements.md`, "Skia's own caches"); with the notebook view's kind on they grow as it scrolls (#905).
 
 ### The memory warning
 
@@ -236,7 +242,9 @@ limit.
 - **The renderer's switch**, `LayerGroupDrawing`, says whether a frame is drawn straight through or from kept images. Drawn
   straight through, a frame neither reads the table nor changes it. It is a setting of the renderer and not of the app. The Linux
   host sets it to draw from kept images.
-- **The kit's switch**, `interface_kit::LayersOff`, names the kinds of layer that are off, any of `LayerKind`'s. A view
+- **The kit's switch**, `interface_kit::LayersOff`, names the kinds of layer that are off, any of `LayerKind`'s. An app
+  that is given none has `LayersOff::TAKEN_OFF` off, the kinds that made a scenario slower (`docs/architecture.md`,
+  "Frame layers"): the root and a leaf's content, which is the notebook view's. A view
   of an off kind draws its group with no key, into its parent's layer: its stamps, what it covers and the views that came
   or went inside it count there, and a move of it raises that layer's content number. An app is given the switch before a
   host starts it (`with_layers_off`), and it does not change after.
@@ -253,10 +261,11 @@ limit.
 
 Neither is an app setting: turning either off is for the test host, the measuring build and the Linux measuring program to set. On
 Linux, `measure-layer-scenarios` and the program built with the feature `layer-switches` (`docs/architecture.md`, rule 31)
-take both on the command line, `--layers-off <kind>[,<kind>...]` and `--straight-through`, with `--band-length <points>` for
+take both on the command line, `--layers-off <kind>[,<kind>...]`, which adds to the kinds the kit has off,
+`--layers-on <kind>[,<kind>...]`, which turns some of those on, and `--straight-through`, with `--band-length <points>` for
 the length of a band (`notebook_app::FrameLayerSwitches`), and `livetree task layer-scenarios` runs both. The
 script runner's layer checks set the renderer's switch for a drawing of their own, and a script sets either with a scene
-line, `layers off` or `frames drawn from kept images` (`docs/design/scripts.md`).
+line, `layers off`, `layers on` or `frames drawn from kept images` (`docs/design/scripts.md`).
 
 ## What the table reports
 

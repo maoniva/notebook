@@ -1089,8 +1089,13 @@ to give it back.
 - **Layers.** Only a view that declares a layer, through one function of the kit that names its kind, gives its group
   a key and a content number, which makes it a layer group. The key is a hash of the view's path in the tree, each step
   a child's place or a row's key. The content number is the newest stamp among the values the drawings inside the
-  layer read. In Phase 3.2 the layers are the root, the content of a scrolled list and of a scroll view, the notebook
-  view's content, each of the panes, and whatever is inside a running animation; every group is drawn straight through.
+  layer read.
+- **The components that declare a layer**, by kind: a scrolled list and a scroll view, for their content
+  (`ScrolledContent`); the strip's panes and the desktop's side panels (`Pane`); the animation view, while an animation
+  runs in it (`Animation`); and an overlay (`Overlay`). The kit's app also declares one for the root (`Root`), and the
+  notebook view for its content (`LeafContent`), but the kit has both kinds off (`LayersOff::TAKEN_OFF`), since scenarios
+  on Linux were slower with them (#318; `docs/architecture.md`, "Frame layers"). What this document says of the layers of
+  those two holds where their kind is turned on.
 - **Layers as built (#329).** `View::layer(LayerKind)` is the one function that declares a layer, of the kinds
   `Root`, `ScrolledContent`, `LeafContent` (the notebook view's), `Pane` and `Animation`, and the kit's app declares its root view a
   `Root` layer. The key is an FNV-1a hash of the view's places from the root, so it holds across frames and when a
@@ -1196,8 +1201,8 @@ to give it back.
 - **Nested layers** are each their own: the outer layer's content number and covered rectangle leave out an inner
   layer's views and group numbers, but note its size and its shown-when value, since those move the views after it. That is right only for a renderer that keeps the inner layer as its own
   image, drawn over the outer one; one that keeps the outer layer whole must draw the inner layers in it again.
-- **The switch** (#857). `KitApp::with_layers_off(LayersOff)`, asked for before a host starts the app, turns kinds of
-  layer off. A view of an off kind declares none: it and the views inside it are laid out, rounded and counted in the
+- **The switch** (#857). `KitApp::with_layers_off(LayersOff)`, asked for before a host starts the app, says which
+  kinds of layer are off, in place of the kit's own `LayersOff::TAKEN_OFF`. A view of an off kind declares none: it and the views inside it are laid out, rounded and counted in the
   layer around it, as a view that declares no layer is, and its group numbers count there too. A frame shows the same
   either way, except that a view inside an off layer may lie a device pixel away while the layer is moved by part of
   a device pixel, so a test or a measurement can compare the two (`docs/design/frame-layers.md`, "The two switches").
