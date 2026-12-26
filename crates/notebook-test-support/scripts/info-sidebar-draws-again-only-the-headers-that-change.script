@@ -44,6 +44,7 @@ note
   body "Wednesday line 12"
 host linux desktop
 app area 900 by 600
+layers on scrolled content, panes
 launched at 2026-11-22 09:00:00
 
 press keys for show or hide info sidebar

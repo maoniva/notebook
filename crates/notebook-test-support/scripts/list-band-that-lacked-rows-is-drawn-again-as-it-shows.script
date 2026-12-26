@@ -4,6 +4,7 @@
 controls list
 host linux desktop
 app area 400 by 300
+layers on scrolled content
 
 refresh
 scroll 100 pixels down at 100 100

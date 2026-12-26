@@ -11,7 +11,7 @@ fn taken_from(words: &[&str]) -> (Result<FrameLayerSwitches, String>, Vec<String
 fn the_switches_are_taken_out_of_the_words_wherever_they_stand() {
     let (switches, words) = taken_from(&[
         "--layers-off",
-        "notebook-view,panes",
+        "notebook-view,overlays",
         "a.sqlite",
         "--straight-through",
         "--band-length",
@@ -22,7 +22,13 @@ fn the_switches_are_taken_out_of_the_words_wherever_they_stand() {
     assert_eq!(
         switches,
         Ok(FrameLayerSwitches {
-            layers_off: LayersOff::of(&[LayerKind::Root, LayerKind::LeafContent, LayerKind::Pane]),
+            layers_off: LayersOff::of(&[
+                LayerKind::Root,
+                LayerKind::ScrolledContent,
+                LayerKind::LeafContent,
+                LayerKind::Pane,
+                LayerKind::Overlay
+            ]),
             straight_through: true,
             band_length: Some(128),
         })
@@ -38,7 +44,12 @@ fn with_no_switch_only_the_layers_the_kit_took_off_are_off_and_the_others_are_ke
     assert_eq!(
         switches,
         Ok(FrameLayerSwitches {
-            layers_off: LayersOff::of(&[LayerKind::Root, LayerKind::LeafContent]),
+            layers_off: LayersOff::of(&[
+                LayerKind::Root,
+                LayerKind::ScrolledContent,
+                LayerKind::LeafContent,
+                LayerKind::Pane
+            ]),
             straight_through: false,
             band_length: None,
         })
@@ -52,13 +63,27 @@ fn a_kind_the_kit_took_off_is_turned_on_whatever_the_order_of_the_switches() {
 
     assert_eq!(
         layers_off(&["--layers-on", "root"]),
-        Ok(LayersOff::of(&[LayerKind::LeafContent]))
+        Ok(LayersOff::of(&[
+            LayerKind::ScrolledContent,
+            LayerKind::LeafContent,
+            LayerKind::Pane
+        ]))
     );
     for words in [
-        ["--layers-on", "root,notebook-view", "--layers-off", "panes"],
-        ["--layers-off", "panes", "--layers-on", "root,notebook-view"],
+        [
+            "--layers-on",
+            "root,scrolled-content,notebook-view,panes",
+            "--layers-off",
+            "overlays",
+        ],
+        [
+            "--layers-off",
+            "overlays",
+            "--layers-on",
+            "root,scrolled-content,notebook-view,panes",
+        ],
     ] {
-        assert_eq!(layers_off(&words), Ok(LayersOff::of(&[LayerKind::Pane])));
+        assert_eq!(layers_off(&words), Ok(LayersOff::of(&[LayerKind::Overlay])));
     }
 }
 

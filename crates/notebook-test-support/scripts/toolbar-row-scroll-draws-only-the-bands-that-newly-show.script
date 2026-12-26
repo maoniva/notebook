@@ -4,6 +4,7 @@ note
   body "Lunch with Sam on March 14 at noon."
 host ios
 app area 390 by 844
+layers on scrolled content, panes
 launched at 2026-11-19 09:00:00
 
 covered insets 50 0 34 0

@@ -130,8 +130,12 @@ fn panning_the_strip_draws_images_again_in_fewer_frames_with_panes_as_layers_tha
 
     assert_eq!(
         [
-            frames_drawing_again(LayersOff::TAKEN_OFF),
-            frames_drawing_again(LayersOff::TAKEN_OFF.and(&[LayerKind::Pane])),
+            frames_drawing_again(LayersOff::of(&[LayerKind::Root, LayerKind::LeafContent])),
+            frames_drawing_again(LayersOff::of(&[
+                LayerKind::Root,
+                LayerKind::LeafContent,
+                LayerKind::Pane
+            ])),
         ],
         [(9, 250), (121, 250)]
     );

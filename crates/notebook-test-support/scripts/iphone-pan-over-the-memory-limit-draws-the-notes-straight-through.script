@@ -4,7 +4,7 @@
 library small
 host ios
 app area 390 by 800
-layers on notebook view
+layers on notebook view, scrolled content, panes
 launched at 2026-11-22 09:00:00
 memory limit in screens 3
 

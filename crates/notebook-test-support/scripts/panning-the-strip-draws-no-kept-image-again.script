@@ -13,6 +13,7 @@
 library small
 host ios
 app area 390 by 800
+layers on scrolled content, panes
 launched at 2026-11-22 09:00:00
 
 refresh

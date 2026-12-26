@@ -3,6 +3,7 @@
 controls panel
 host linux desktop
 app area 700 by 300
+layers on scrolled content
 
 refresh
 click button "Open Panel"

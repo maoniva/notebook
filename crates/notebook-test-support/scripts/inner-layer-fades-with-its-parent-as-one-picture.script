@@ -8,6 +8,7 @@
 controls fade
 host linux desktop
 app area 400 by 300
+layers on panes
 
 refresh
 expect kept images drawn again "pane" piece 0

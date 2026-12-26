@@ -31,7 +31,7 @@ fn a_scene_turns_every_kind_of_layer_off() {
 #[test]
 fn a_scene_turns_the_kinds_of_layer_it_names_off() {
     let text = format!(
-        "{LAYER_PAGE}layers off root, scrolled content, notebook view, animations, overlays\nrefresh\n\
+        "{LAYER_PAGE}layers off animations, overlays\nlayers on panes\nrefresh\n\
          expect layer groups covering 20 60 160 by 80\n"
     );
 
@@ -48,24 +48,25 @@ fn a_scene_turns_the_root_s_layer_on_which_the_kit_took_off() {
         run_script(&script_path("root-on"), &text)
     };
 
-    assert_eq!(covering("", "20 60 160 by 80"), Ok(()));
+    assert_eq!(covering("layers on panes\n", "20 60 160 by 80"), Ok(()));
     assert_eq!(
-        covering("layers on root\n", "20 20 100 by 28, 20 60 160 by 80"),
+        covering(
+            "layers on root, panes\n",
+            "20 20 100 by 28, 20 60 160 by 80"
+        ),
         Ok(())
     );
-    assert_eq!(
-        covering("layers off panes\nlayers on root\n", "20 20 160 by 120"),
-        Ok(())
-    );
+    assert_eq!(covering("layers on root\n", "20 20 160 by 120"), Ok(()));
 }
 
 #[test]
 fn a_kind_of_layer_the_kit_has_on_is_refused_in_the_kinds_turned_on() {
-    let text = format!("{LAYER_PAGE}layers on root, panes\nrefresh\n");
+    let text = format!("{LAYER_PAGE}layers on root, overlays\nrefresh\n");
 
     assert_eq!(
         failure_of("kind-on-already", &text),
-        "4: expected a kind of layer the kit has off, root or notebook view, but found \"panes\""
+        "4: expected a kind of layer the kit has off, root, scrolled content, notebook view or panes, but found \
+         \"overlays\""
     );
 }
 

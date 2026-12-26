@@ -24,7 +24,13 @@ pub(super) fn read_layers_on(values: &mut Values<'_>) -> Result<Vec<LayerKind>, 
         .filter(|(_, kind)| LayersOff::TAKEN_OFF.holds(*kind))
         .collect();
     let names: Vec<&str> = taken_off.iter().map(|(name, _)| *name).collect();
-    let what = format!("a kind of layer the kit has off, {}", names.join(" or "));
+    let (last, others) = names
+        .split_last()
+        .ok_or("the kit has no kind of layer off")?;
+    let what = format!(
+        "a kind of layer the kit has off, {} or {last}",
+        others.join(", ")
+    );
     read_layer_kinds(values, &what, &taken_off)
 }
 

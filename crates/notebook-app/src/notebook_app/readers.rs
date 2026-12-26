@@ -19,7 +19,8 @@ impl NotebookApp {
     /// layer is moved by part of a device pixel, so this is for a script and a measurement to compare the two.
     ///
     /// An app that is given none has the kit's own off, [`LayersOff::TAKEN_OFF`]. With
-    /// [`LayerKind::LeafContent`](interface_kit::LayerKind::LeafContent) off the notebook view draws only what shows of it, and not a viewport beyond.
+    /// [`LayerKind::LeafContent`](interface_kit::LayerKind::LeafContent) off the notebook view draws only what shows of
+    /// it, and not a viewport beyond.
     #[must_use]
     pub fn with_layers_off(self, layers_off: LayersOff) -> Self {
         let app = Self {

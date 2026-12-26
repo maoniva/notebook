@@ -5,6 +5,7 @@
 controls panel
 host ios
 app area 390 by 600
+layers on scrolled content
 
 covered insets 50 0 34 0
 refresh

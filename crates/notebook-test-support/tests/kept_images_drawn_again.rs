@@ -9,6 +9,7 @@ use crate::support::failure_of;
 const LAYER_PAGE: &str = "controls layer
 host linux desktop
 app area 400 by 300
+layers on panes
 ";
 
 const NOTEBOOK: &str = "library small
@@ -24,7 +25,7 @@ fn other_kept_images_than_those_drawn_again_fail_the_step_which_names_those_that
 
     assert_eq!(
         failure_of("other-kept-images", &text),
-        "5: expected kept images drawn again \"card\" piece 0, but the last frame had kept images drawn again \
+        "6: expected kept images drawn again \"card\" piece 0, but the last frame had kept images drawn again \
          \"pane\" piece 0"
     );
 }
@@ -47,7 +48,7 @@ fn a_later_stretch_s_part_of_the_root_is_named_by_its_stretch() {
 host ios
 app area 390 by 844
 launched at 2026-11-19 09:00:00
-layers on root
+layers on root, panes
 
 covered insets 50 0 34 0
 refresh
@@ -72,7 +73,7 @@ fn kept_images_expected_of_a_frame_that_only_composed_them_fail_the_step() {
 
     assert_eq!(
         failure_of("only-composed", &text),
-        "7: expected kept images drawn again \"pane\" piece 0, but the last frame had no kept image drawn again"
+        "8: expected kept images drawn again \"pane\" piece 0, but the last frame had no kept image drawn again"
     );
 }
 
@@ -90,7 +91,7 @@ fn kept_images_expected_before_any_frame_is_drawn_from_them_fail_the_step() {
             failure_of("launched-again-with-no-frame", &after_a_launch),
         ],
         [
-            "4: expected no kept image drawn again, but no frame has been drawn from kept images",
+            "5: expected no kept image drawn again, but no frame has been drawn from kept images",
             "8: expected no kept image drawn again, but no frame has been drawn from kept images",
         ]
     );
@@ -123,7 +124,7 @@ fn a_script_that_counts_instructions_fails_the_step_and_says_that_its_layer_chec
 
     assert_eq!(
         failure_of("counting-instructions", &text),
-        "7: expected no kept image drawn again, but the layer checks, which draw each frame from kept images, are off \
+        "8: expected no kept image drawn again, but the layer checks, which draw each frame from kept images, are off \
          in a script that counts instructions"
     );
 }
@@ -136,7 +137,7 @@ fn a_page_of_controls_draws_every_kept_image_again_at_another_scale_of_the_scree
 
     assert_eq!(
         failure_of("page-at-another-scale", &text),
-        "7: expected no kept image drawn again, but the last frame had kept images drawn again \
+        "8: expected no kept image drawn again, but the last frame had kept images drawn again \
          \"pane\" piece 0"
     );
 }
@@ -171,7 +172,7 @@ fn a_kept_image_s_layer_is_named_in_quotes() {
 
     assert_eq!(
         failure_of("unquoted-layer", &text),
-        "4: expected the name of a layer in quotes, such as \"pane\", but found pane"
+        "5: expected the name of a layer in quotes, such as \"pane\", but found pane"
     );
 }
 
