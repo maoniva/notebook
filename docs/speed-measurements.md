@@ -2382,14 +2382,47 @@ frame layers, and not layers on with layers off. The measurements and the budget
   over the budget in some. It draws nothing, and #673 holds it.
 - **Dragging a slider over the appearance preview**, inside its 8 ms in the three runs, and 8.66, 6.83, 8.49, 5.95,
   7.26 and 6.35 ms in six after them. In thirteen turns each, 82a51218 took 3.99 to 8.41 ms and was over in four, and
-  444f3174 took 3.22 to 7.61 and was over in none, the median about 3 ms in both. What makes the slow end slower is not
-  settled. The slow moves are mostly the first of the 20, which fall from up to about 15 ms to 3 over about eight
-  moves, and in all four turns over the budget the time that went over is the second move's. The processor coming up to
-  speed after the waits before the drag, on the `powersave` governor, is likely part of it: with half a second of work
-  put before the first move, five turns each, the first move took 3.83 to 4.00 ms with 82a51218 and 3.86 to 3.98 with
-  444f3174, and the next 2.94 to 3.13 against 2.90 to 2.98. But two turns of each still had a move over 6 ms later in
-  the drag, and in one of 82a51218's 95 in 100 took 7.33 ms. With 20 moves the budget rests on the
-  second slowest. #916 holds it.
+  444f3174 took 3.22 to 7.61 and was over in none, the median about 3 ms in both. "The drag's slow moves",
+  below, has the cause.
+
+#### The drag's slow moves
+
+**The processor's clock makes them slow, and the code is no slower than before frame layers** (#918, 26 December 2026,
+under the quiet lease, the programs at 59b4dba4, whose crates are those of 82a51218). Each move was timed with the
+processor's counters beside the clock, on `docs/measuring-patches/drag-clock-speed-on-59b4dba4.patch`. The counters
+alone went onto 444f3174, in 13 turns with 59b4dba4.
+
+| 13 turns of 20 moves | 444f3174 | 59b4dba4 |
+|---|---|---|
+| Instructions of the first move, median, millions | 31.34 | 31.31 |
+| Instructions of each later move, all of them, millions | 22.63 to 22.68 | 22.59 to 22.64 |
+| Cycles of a later move, median, millions | 10.33 | 10.29 |
+| The clock in a later move, GHz | 1.16 to 3.61 | 1.30 to 3.61 |
+| 95 in 100 within, ms, over the turns | 2.87 to 8.71 | 2.89 to 7.58 |
+| Turns over 8 ms | 1 | 0 |
+
+- **A slow move does no more work.** A later move takes about 10 million cycles, slow or fast: 3 ms at 3.4 GHz and
+  8 ms at 1.3. Every move over 6 ms, 16 at 444f3174 and 15 at 59b4dba4, ran at 2.2 GHz or less, and the later ones
+  among them took 9.6 to 10.3 million. Five other moves took 15 to 17 million, near full clock, and stayed under 6 ms.
+  The first move does about 40 in 100 more work, and it often meets the slowest clock, as low as 0.84 GHz.
+- **444f3174 against 59b4dba4**: they run the same number of instructions to within 0.5 in 100, and the same cycles to
+  within 1. So the code does not explain #319's four turns over against none, and in these turns the older build is the
+  one that went over.
+- **The waits between moves let the clock fall.** The measurement sleeps at least 1 ms at a time while the app settles,
+  and the governor is `powersave`. With that sleep turned into a busy wait of the same length, 95 in 100 took 2.75 to
+  3.14 ms in 13 turns, no move after the first took over 3.14 ms, and the clock stayed at 3.3 GHz or more. The same
+  program with its sleeps, in turn with it, took 3.11 to 7.58.
+- **It is not only the first moves.** The clock also falls in the middle of a drag, to 1.3 GHz at the seventh move of
+  one turn. Over the 26 turns with sleeps at 59b4dba4, leaving out the first move, or the first two or five, leaves
+  the slowest turn at 7.98 ms, against 7.58 with them in. With 100 moves in place of 20, 95 in 100 took 3.11 to
+  7.36 ms in 13 turns, while the first 20 of the same moves were over 8 ms in three, up to 9.10.
+- **What the app spends** is 80 in 100 laying out text: 18 paragraphs a move, shaped from the start though only the line
+  height changed. It is the same in a fast move and a slow one, so it is not the cause, but less of it would leave more
+  room at a slow clock.
+
+Six runs of `livetree task speed-layout-settings` one after the other took 3.96, 6.27, **8.59**, 6.77, 7.08 and 7.43 ms,
+so the budget is still missed in some. The budget and the measurement stay as they are, and #307 has the choices for
+the owner.
 
 ### A band's length
 
