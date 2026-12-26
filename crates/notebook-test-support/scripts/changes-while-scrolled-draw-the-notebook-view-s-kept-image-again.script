@@ -43,6 +43,7 @@ note
 setting note_date_shown "written"
 host linux desktop
 app area 1200 by 500
+layers on notebook view
 launched at 2026-01-01 12:00:00
 sidebars at first launch of the app
 

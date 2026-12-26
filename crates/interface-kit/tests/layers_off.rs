@@ -267,15 +267,20 @@ fn with_the_root_off_the_layers_inside_it_and_the_overlay_s_stay() {
 }
 
 #[test]
-fn an_app_starts_with_every_kind_on_but_the_root_which_the_kit_has_taken_off_its_list() {
+fn an_app_starts_with_every_kind_on_but_the_root_and_a_leaf_s_content_which_the_kit_has_taken_off_its_list()
+ {
     for kind in KINDS_INSIDE_THE_ROOT {
+        let covered = match kind {
+            LayerKind::LeafContent => vec![rect(50.0, 100.0, 30.0, 30.0)],
+            _ => vec![rect(0.0, 0.0, 40.0, 40.0), rect(50.0, 100.0, 30.0, 30.0)],
+        };
         let mut app = kit_app_with_the_kit_s_own_layers(parts_showing(boxes_in_a_layer, kind));
         app.handle_event(started_at_height(200.0));
         app.draw_frame(frame_at(0));
 
         assert_eq!(
             covered_rects(&frame_after(&mut app, 10, Change::OpenTheOverlay)),
-            [rect(0.0, 0.0, 40.0, 40.0), rect(50.0, 100.0, 30.0, 30.0)],
+            covered,
             "{kind:?}"
         );
     }
@@ -287,9 +292,12 @@ fn kinds_are_turned_off_and_on_beside_those_the_kit_has_taken_off() {
         .and(&[LayerKind::Pane, LayerKind::Overlay])
         .but(&[LayerKind::Pane]);
 
-    assert_eq!(off, LayersOff::of(&[LayerKind::Root, LayerKind::Overlay]));
     assert_eq!(
-        LayersOff::TAKEN_OFF.but(&[LayerKind::Root]),
+        off,
+        LayersOff::of(&[LayerKind::Root, LayerKind::LeafContent, LayerKind::Overlay])
+    );
+    assert_eq!(
+        LayersOff::TAKEN_OFF.but(&[LayerKind::Root, LayerKind::LeafContent]),
         LayersOff::NONE
     );
 }

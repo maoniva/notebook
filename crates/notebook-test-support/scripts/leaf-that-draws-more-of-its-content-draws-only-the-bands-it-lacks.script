@@ -5,6 +5,7 @@
 controls leaf
 host linux desktop
 app area 400 by 300
+layers on notebook view
 
 refresh
 expect layer groups covering 0 0 400 by 600

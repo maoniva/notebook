@@ -4,6 +4,7 @@
 library small
 host linux desktop
 app area 480 by 720
+layers on notebook view
 launched at 2026-09-21 14:13:20
 
 refresh

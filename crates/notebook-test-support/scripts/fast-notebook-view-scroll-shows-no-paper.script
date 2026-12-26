@@ -4,6 +4,7 @@
 library large
 host linux desktop
 app area 800 by 600
+layers on notebook view
 launched at 2026-09-21 14:13:20
 
 refresh

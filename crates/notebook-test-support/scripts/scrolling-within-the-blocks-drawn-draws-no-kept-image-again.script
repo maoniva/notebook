@@ -5,6 +5,7 @@
 library small
 host macos desktop
 app area 480 by 360 at scale 2
+layers on notebook view
 launched at 2026-09-21 14:13:20
 
 refresh

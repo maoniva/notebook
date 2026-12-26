@@ -14,6 +14,7 @@ app area 400 by 300
 const NOTEBOOK: &str = "library small
 host linux desktop
 app area 480 by 360
+layers on notebook view
 launched at 2026-09-21 14:13:20
 ";
 
@@ -34,7 +35,7 @@ fn a_kept_image_drawn_again_fails_the_expectation_of_none_which_names_it() {
 
     assert_eq!(
         failure_of("a-kept-image-drawn-again", &text),
-        "6: expected no kept image drawn again, but the last frame had kept images drawn again \
+        "7: expected no kept image drawn again, but the last frame had kept images drawn again \
          \"notebook view\" piece 0 band 0"
     );
 }
@@ -90,7 +91,7 @@ fn kept_images_expected_before_any_frame_is_drawn_from_them_fail_the_step() {
         ],
         [
             "4: expected no kept image drawn again, but no frame has been drawn from kept images",
-            "7: expected no kept image drawn again, but no frame has been drawn from kept images",
+            "8: expected no kept image drawn again, but no frame has been drawn from kept images",
         ]
     );
 }
@@ -107,7 +108,7 @@ fn a_run_without_the_layer_checks_fails_the_step_and_says_so() {
             LayerCheckSwitch::Off
         ),
         Err(
-            "6: expected no kept image drawn again, but this run has no layer checks, which draw each \
+            "7: expected no kept image drawn again, but this run has no layer checks, which draw each \
              frame from kept images"
                 .to_owned()
         )
@@ -147,6 +148,7 @@ note
   body \"Lunch\"
 host linux desktop
 app area 480 by 360
+layers on notebook view
 launched at 2026-01-01 12:00:00
 
 on A: refresh
@@ -158,7 +160,7 @@ on B: expect no kept image drawn again
 
     assert_eq!(
         failure_of("kept-images-of-devices", text),
-        "12: on B: expected no kept image drawn again, but the last frame had kept images \
+        "13: on B: expected no kept image drawn again, but the last frame had kept images \
          drawn again \"notebook view\" piece 0 band 0"
     );
 }
@@ -220,7 +222,7 @@ fn the_bands_of_a_layer_larger_than_the_frame_are_named_by_their_numbers_drawn_a
     assert_eq!(
         run("expect no kept image drawn ahead\n"),
         Err(
-            "7: expected no kept image drawn ahead, but the last frame had kept images drawn ahead \
+            "8: expected no kept image drawn ahead, but the last frame had kept images drawn ahead \
              \"no view (key 7)\" piece 0 band 3"
                 .to_owned()
         )
@@ -237,7 +239,7 @@ fn other_kept_images_than_those_a_memory_warning_let_go_of_fail_the_step_which_n
 
     assert_eq!(
         failure_of("let-go-on-a-memory-warning", &text),
-        "10: expected no kept image let go, but the last frame had kept images let go \"notebook view\" piece 0 band 0, \
+        "11: expected no kept image let go, but the last frame had kept images let go \"notebook view\" piece 0 band 0, \
          \"notebook view\" piece 0 band -5"
     );
 }

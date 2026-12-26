@@ -4,8 +4,9 @@
 # root draws of its own lies in no layer.
 #
 # The frames that do draw one are those in which something else changes too: the text input stops as a pan starts and
-# starts again as the finger lifts, which hands the pane's layer on to the views inside and back, a pane comes into sight
-# or leaves it, and the notes come into sight after their pane, past the margin beside them.
+# starts again as the finger lifts, which hands the pane's layer on to the views inside and back, and a pane comes into
+# sight or leaves it. The notebook view's pane holds the notes, some of which reach past the app area, so it is kept as
+# bands.
 #
 # What the middle of a pan shows fits in the four screens a renderer holds
 # (`iphone-pan-over-the-memory-limit-draws-the-notes-straight-through` shows one that does not).
@@ -25,7 +26,7 @@ finger down at 200 700
 wait 16 ms
 finger moves to 185 700
 refresh
-expect kept images drawn again "strip notebook view" piece 1
+expect kept images drawn again "strip notebook view" piece 0 band 0, "strip notebook view" piece 0 band 1, "strip notebook view" piece 0 band 2, "strip notebook view" piece 0 band 3
 wait 16 ms
 finger moves to 170 700
 refresh
@@ -125,12 +126,11 @@ expect no kept image drawn again
 wait 16 ms
 finger moves to 270 700
 refresh
-expect kept images drawn again "strip notebook view" piece 1
+expect kept images drawn again "strip notebook view" piece 0 band 0, "strip notebook view" piece 0 band 1, "strip notebook view" piece 0 band 2, "strip notebook view" piece 0 band 3
 wait 16 ms
 finger moves to 255 700
-# The notes, kept as bands, are drawn once some of their text shows, past the margin beside it.
 refresh
-expect kept images drawn again "notebook view" piece 0 band 0, "notebook view" piece 0 band 1, "notebook view" piece 0 band 2
+expect no kept image drawn again
 wait 16 ms
 finger moves to 240 700
 refresh
@@ -162,7 +162,7 @@ expect no kept image drawn again
 finger up at 150 700
 wait 40 ms
 refresh
-expect kept images drawn again "strip bottom fade" piece 0
+expect kept images drawn again "notebook view" piece 0 band 0, "notebook view" piece 0 band 1, "notebook view" piece 0 band 2, "strip bottom fade" piece 0
 wait 40 ms
 refresh
 expect no kept image drawn again

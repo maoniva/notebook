@@ -50,10 +50,13 @@ fn with_no_switch_only_the_layers_the_kit_took_off_are_off_and_the_others_are_ke
 fn a_kind_the_kit_took_off_is_turned_on_whatever_the_order_of_the_switches() {
     let layers_off = |words: &[&str]| taken_from(words).0.map(|switches| switches.layers_off);
 
-    assert_eq!(layers_off(&["--layers-on", "root"]), Ok(LayersOff::NONE));
+    assert_eq!(
+        layers_off(&["--layers-on", "root"]),
+        Ok(LayersOff::of(&[LayerKind::LeafContent]))
+    );
     for words in [
-        ["--layers-on", "root", "--layers-off", "panes"],
-        ["--layers-off", "panes", "--layers-on", "root"],
+        ["--layers-on", "root,notebook-view", "--layers-off", "panes"],
+        ["--layers-off", "panes", "--layers-on", "root,notebook-view"],
     ] {
         assert_eq!(layers_off(&words), Ok(LayersOff::of(&[LayerKind::Pane])));
     }

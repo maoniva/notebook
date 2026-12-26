@@ -14,7 +14,7 @@ click at 398 279
 click at 398 279
 refresh
 expect toolbar opacity 255
-expect kept images drawn again "notebook view" piece 0, "scrolled content" piece 0
+expect kept images drawn again "scrolled content" piece 0
 
 press keys for cancel
 refresh

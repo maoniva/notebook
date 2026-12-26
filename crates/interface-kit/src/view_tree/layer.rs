@@ -54,7 +54,7 @@ impl Default for LayersOff {
 impl LayersOff {
     /// The kinds the kit has taken off its list, since a measured scenario of frame layers was slower with them
     /// (`docs/architecture.md`, "Frame layers"). An app has these off unless it is given others.
-    pub const TAKEN_OFF: Self = Self::of(&[LayerKind::Root]);
+    pub const TAKEN_OFF: Self = Self::of(&[LayerKind::Root, LayerKind::LeafContent]);
     /// Every kind is on.
     pub const NONE: Self = Self { kinds: 0 };
     /// Every kind is off, so a frame holds no layer group.
