@@ -18,6 +18,10 @@ path = "tests/main.rs"
 [lints]
 workspace = true
 
+[features]
+# Traces of an app whose frame layers are switched on and off (docs/architecture.md, rule 31).
+layer-switches = ["host-macos/layer-switches"]
+
 [dependencies]
 drawing = { path = "../drawing" }
 geometry = { path = "../geometry" }

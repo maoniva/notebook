@@ -5,6 +5,9 @@
 //! without `AppKit`, such as how the scroll view is moving ([`ScrollerMotionTracker`]) and what the title bar
 //! covers, is built on every platform and tested on Linux, as the iOS host's is. On other platforms [`run`] returns
 //! [`RunError::NotMacos`] at once, and [`data_folder`] gives `None`.
+//!
+//! With the feature `layer-switches`, which only the builds that measure frame layers turn on (rule 31),
+//! `run_measuring_layers` runs an app with the renderer drawing layer groups as it is told.
 
 #[cfg(target_os = "macos")]
 mod application;
@@ -71,11 +74,15 @@ pub mod parts {
 use std::path::PathBuf;
 use std::time::Instant;
 
+#[cfg(not(feature = "layer-switches"))]
+use drawing_skia::FrameLayerDrawing;
 use geometry::{Insets, pixels_from_f64};
 use host_contract::{
     App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling, SpellChecker,
 };
 
+#[cfg(feature = "layer-switches")]
+pub use drawing_skia::FrameLayerDrawing;
 pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_presses::{
     KeyTaker, PlatformKey, key_code_of, key_event, modifier_flags, modifiers_of_flags,
@@ -206,13 +213,36 @@ impl std::error::Error for RunError {}
 /// Returns [`RunError::NotMacos`] on every platform but macOS, and [`RunError::GraphicsCardUnavailable`] when no
 /// graphics card can draw.
 pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), RunError> {
+    run_with_layers_drawn(app, options, FrameLayerDrawing::default())
+}
+
+/// Runs `app` as [`run`] does, with the renderer drawing its layer groups as `layer_drawing` says, for a build that
+/// measures frame layers.
+///
+/// # Errors
+///
+/// As [`run`].
+#[cfg(feature = "layer-switches")]
+pub fn run_measuring_layers<A: App + 'static>(
+    app: A,
+    options: WindowOptions,
+    layer_drawing: FrameLayerDrawing,
+) -> Result<(), RunError> {
+    run_with_layers_drawn(app, options, layer_drawing)
+}
+
+fn run_with_layers_drawn<A: App + 'static>(
+    app: A,
+    options: WindowOptions,
+    layer_drawing: FrameLayerDrawing,
+) -> Result<(), RunError> {
     #[cfg(target_os = "macos")]
     {
-        application::run(Box::new(app), options)
+        application::run(Box::new(app), options, layer_drawing)
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (app, options);
+        let _ = (app, options, layer_drawing);
         Err(RunError::NotMacos)
     }
 }

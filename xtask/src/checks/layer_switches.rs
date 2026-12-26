@@ -2,7 +2,14 @@ use crate::checks::Check;
 use crate::checks::Violation;
 use crate::workspace::Workspace;
 
-const PACKAGES_WITH_LAYER_SWITCHES: [&str; 3] = ["host-linux", "host", "notebook-desktop"];
+const PACKAGES_WITH_LAYER_SWITCHES: [&str; 6] = [
+    "host-linux",
+    "host-macos",
+    "host",
+    "host-driving",
+    "notebook-desktop",
+    "notebook-script-driver",
+];
 const LAYER_SWITCHES_FEATURE: &str = "layer-switches";
 
 pub const CHECK: Check = Check {
@@ -11,7 +18,7 @@ pub const CHECK: Check = Check {
     summary: "with no build switch on, nothing in the workspace's build, its tests included, gives the program the \
               switches of frame layers",
     limits: Some(
-        "a feature other than notebook-desktop's, host's and host-linux's layer-switches that is off by default and turns one of them on",
+        "a feature that is off by default, other than the crates' own layer-switches, that turns one of them on",
     ),
     reads_docs: false,
     run,
@@ -25,7 +32,8 @@ fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
         .map(|package| Violation {
             place: format!("{package}/{LAYER_SWITCHES_FEATURE}"),
             message: "rule 31: the workspace's build with each crate's default features gives the program the \
-                      switches of frame layers; only the build of livetree task layer-scenarios may turn them on"
+                      switches of frame layers; only the builds of livetree task layer-scenarios and \
+                      tools/layer-scenarios-mac.sh may turn them on"
                 .to_owned(),
         })
         .collect())

@@ -18,6 +18,10 @@ path = "tests/main.rs"
 [lints]
 workspace = true
 
+[features]
+# The renderer's switch of frame layers for a build that measures them (docs/architecture.md, rule 31).
+layer-switches = []
+
 [dependencies]
 drawing = { path = "../drawing" }
 drawing-skia = { path = "../drawing-skia" }

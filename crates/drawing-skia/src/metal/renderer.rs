@@ -19,7 +19,7 @@ use super::device::MetalDevice;
 use super::texture::{DrawnFrame, MetalTexture, TextureLike};
 use super::watched_command_queue::CommandWatcher;
 use crate::frame_drawing::FrameDrawing;
-use crate::{Image, ImageSize, LayerGroupDrawing};
+use crate::{BandLength, Image, ImageSize, LayerGroupDrawing};
 
 /// The longest side of a texture [`GraphicsCardRenderer::off_screen_texture`] makes, in device pixels.
 ///
@@ -141,6 +141,12 @@ impl GraphicsCardRenderer {
     pub const fn set_layer_group_drawing(&mut self, layer_group_drawing: LayerGroupDrawing) {
         self.frame_drawing
             .set_layer_group_drawing(layer_group_drawing);
+    }
+
+    /// Keeps each layer larger than the frame that is drawn from now on as bands of `band_length`, in place of the 256
+    /// points a renderer starts with. A layer kept already keeps the bands it has.
+    pub const fn set_band_length(&mut self, band_length: BandLength) {
+        self.frame_drawing.set_band_length(band_length);
     }
 
     /// What the last frame did with its kept images, over all its stretches, and the bytes kept now, for the frame log,

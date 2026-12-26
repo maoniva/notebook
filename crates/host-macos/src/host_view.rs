@@ -1,7 +1,7 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::time::Instant;
 
-use drawing_skia::GraphicsCardRenderer;
+use drawing_skia::{FrameLayerDrawing, GraphicsCardRenderer};
 use host_contract::{
     App, HostAbilities, HostTime, Lifecycle, PointerButton, PointerPhase, TimeZoneOffsets,
 };
@@ -44,6 +44,7 @@ pub struct Starting {
     pub timing: Timing,
     pub renderer: GraphicsCardRenderer,
     pub first_use: FirstUse,
+    pub layer_drawing: FrameLayerDrawing,
 }
 
 /// When the program started, and the frame log, if there is one.
@@ -273,9 +274,11 @@ impl HostContentView {
             timing,
             renderer,
             first_use,
+            layer_drawing,
         } = starting;
         let bounds = NSRect::new(NSPoint::ZERO, frame.size);
-        let (drawing_view, views) = HostViews::new(mtm, bounds, renderer);
+        let (drawing_view, mut views) = HostViews::new(mtm, bounds, renderer);
+        views.drawing.draw_layer_groups_as(layer_drawing);
         let scroll_view = views.scroll_view.clone();
         let running = Running {
             waiting_app: Some(app),

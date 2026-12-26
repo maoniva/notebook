@@ -51,7 +51,7 @@ pub use window_host::{
 pub use window_placing::WindowReport;
 
 #[cfg(feature = "layer-switches")]
-pub use window_drawing::FrameLayerDrawing;
+pub use drawing_skia::FrameLayerDrawing;
 
 /// What the host's window is made of, for a window that a program drives, which `host-driving` builds from these
 /// parts as [`run`] does.

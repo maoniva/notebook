@@ -1,5 +1,6 @@
 mod table;
 mod taking;
+mod taking_in_the_mac_app;
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -22,12 +23,14 @@ const LAYER_KINDS: [&str; 6] = [
     "overlays",
 ];
 const BAND_LENGTH: &str = "--band-length";
+const IN_THE_MAC_APP: &str = "--in-the-mac-app";
 
 struct Scenario {
     name: &'static str,
     shown_as: &'static str,
     kinds_judged: &'static str,
     run_by: RunBy,
+    mac_app_trace: Option<&'static str>,
 }
 
 const ALL: &[Scenario] = &[
@@ -36,44 +39,58 @@ const ALL: &[Scenario] = &[
         shown_as: "The strip's pan",
         kinds_judged: "panes",
         run_by: RunBy::MeasuringProgram,
+        mac_app_trace: None,
     },
     Scenario {
         name: "notebook-scroll",
         shown_as: "The notebook view's scroll",
         kinds_judged: "notebook-view",
         run_by: RunBy::Program(taking::SCROLL_THE_NOTEBOOK),
+        mac_app_trace: Some("layers-notebook-scroll"),
     },
     Scenario {
         name: "note-list-scroll",
         shown_as: "The note list's scroll",
         kinds_judged: "scrolled-content",
         run_by: RunBy::Program(taking::SCROLL_THE_NOTE_LIST),
+        mac_app_trace: Some("layers-note-list-scroll"),
     },
     Scenario {
         name: "sidebars",
         shown_as: "A sidebar sliding",
         kinds_judged: "panes,animations",
         run_by: RunBy::Program(taking::SLIDE_THE_SIDEBARS),
+        mac_app_trace: Some("layers-sidebars"),
     },
     Scenario {
         name: "toolbar-fade",
         shown_as: "The toolbar's fade",
         kinds_judged: "animations",
         run_by: RunBy::Program(taking::FADE_THE_TOOLBAR),
+        mac_app_trace: Some("layers-toolbar-fade"),
     },
     Scenario {
         name: "spinner",
         shown_as: "A spinner over a still screen",
         kinds_judged: "root",
         run_by: RunBy::MeasuringProgram,
+        mac_app_trace: None,
     },
     Scenario {
         name: "typing",
         shown_as: "Typing in a note",
         kinds_judged: "notebook-view",
         run_by: RunBy::Program(taking::TYPE_IN_A_NOTE),
+        mac_app_trace: Some("layers-typing"),
     },
 ];
+
+impl Scenario {
+    fn trace_in_the_mac_app(&self) -> Result<&'static str, String> {
+        self.mac_app_trace
+            .ok_or_else(|| format!("{} does not run in the Mac app", self.name))
+    }
+}
 
 #[derive(Clone, Copy)]
 enum Way {
@@ -102,12 +119,14 @@ fn log_path(logs_folder: &Path, scenario: &Scenario, way: Way, number: u8) -> Pa
 pub fn usage() -> String {
     let mut usage = format!(
         "usage: cargo xtask layer-scenarios [scenario...] [{LAYERS_OFF} <kind>[,<kind>...]] [{STRAIGHT_THROUGH}] \
-         [{BAND_LENGTH} <points>]\n       cargo xtask layer-scenarios [scenario...] --logs <folder>\n\n\
+         [{BAND_LENGTH} <points>]\n       cargo xtask layer-scenarios [scenario...] [{IN_THE_MAC_APP}] --logs <folder>\n\n\
          It builds the programs, runs each scenario three times with the kinds of layer it judges on and three times \
          with them off, and every other kind as the app has it, and writes a table of both ways' times beside the logs, in \
          {LOGS_FOLDERS}/<worktree>/{TABLE_FILE}.\n\
          {LAYERS_OFF} and {STRAIGHT_THROUGH} take the place of the kinds a scenario judges, \
          and {BAND_LENGTH} sets the length of a band in the runs of both ways.\n\
+         {IN_THE_MAC_APP}, which tools/layer-scenarios-mac.sh gives on the Mac, takes the runs of the scenarios the Mac \
+         app has, in the script driver's window.\n\
          With --logs, it writes the table of the runs already in <folder>.\n\nscenarios, with the kinds each judges:\n"
     );
     for scenario in ALL {
@@ -122,6 +141,7 @@ struct Arguments {
     layers_off: Option<String>,
     straight_through: bool,
     band_length: Vec<String>,
+    in_the_mac_app: bool,
     logs_folder: Option<PathBuf>,
 }
 
@@ -151,6 +171,7 @@ impl Arguments {
                 }
                 STRAIGHT_THROUGH => read.straight_through = true,
                 BAND_LENGTH => read.band_length = vec![word.clone(), points(&value()?)?],
+                IN_THE_MAC_APP => read.in_the_mac_app = true,
                 "--logs" => read.logs_folder = Some(PathBuf::from(value()?)),
                 option if option.starts_with('-') => {
                     return Err(format!("there is no option {option}"));
@@ -164,7 +185,15 @@ impl Arguments {
             return Err("--logs reports runs already taken, so it takes no switch".to_owned());
         }
         if read.selected.is_empty() {
-            read.selected = ALL.iter().collect();
+            read.selected = ALL
+                .iter()
+                .filter(|scenario| !read.in_the_mac_app || scenario.mac_app_trace.is_some())
+                .collect();
+        }
+        if read.in_the_mac_app {
+            for scenario in &read.selected {
+                scenario.trace_in_the_mac_app()?;
+            }
         }
         Ok(read)
     }

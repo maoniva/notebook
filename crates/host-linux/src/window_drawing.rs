@@ -4,9 +4,9 @@ use std::time::{Duration, Instant};
 
 use drawing::{DisplayList, FrameRenderer, FrameSize};
 use drawing_skia::{
-    BandLength, CardChoice, GraphicsCardRenderer, GraphicsCardSurface, GraphicsCardUnavailable,
-    Image, ImageSize, LayerGroupDrawing, NotPresented, ProcessorRenderer, ProgramsBuiltFromMemory,
-    RendererPreparation,
+    CardChoice, FrameLayerDrawing, GraphicsCardRenderer, GraphicsCardSurface,
+    GraphicsCardUnavailable, Image, ImageSize, NotPresented, ProcessorRenderer,
+    ProgramsBuiltFromMemory, RendererPreparation,
 };
 use geometry::Scale;
 use host_contract::Frame;
@@ -16,37 +16,6 @@ use super::RunError;
 use host_shared::{FirstUse, FrameLog, FramesDrawnBy, GraphicsCardPreparation};
 
 const KEPT_PIPELINES_FOLDER: &str = "pipelines";
-
-/// How the renderer draws the layer groups of the app's frames.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FrameLayerDrawing {
-    /// Whether the frames are drawn straight through or from kept images, as the program people run draws them.
-    pub layer_group_drawing: LayerGroupDrawing,
-    /// How long each band of a layer larger than the frame is.
-    pub band_length: BandLength,
-}
-
-#[cfg(feature = "layer-switches")]
-impl FrameLayerDrawing {
-    /// Every frame drawn straight through or not, with bands of `band_length` points, or of the renderer's own length
-    /// when it is `None`.
-    #[must_use]
-    pub fn of_switches(straight_through: bool, band_length: Option<u16>) -> Self {
-        Self {
-            layer_group_drawing: LayerGroupDrawing::from_kept_images_unless(straight_through),
-            band_length: BandLength::of_points(band_length),
-        }
-    }
-}
-
-impl Default for FrameLayerDrawing {
-    fn default() -> Self {
-        Self {
-            layer_group_drawing: LayerGroupDrawing::FromKeptImages,
-            band_length: BandLength::default(),
-        }
-    }
-}
 
 /// The app's frames drawn with Skia on the graphics card onto a swapchain of the window's, each presented when it is
 /// drawn.

@@ -129,10 +129,10 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `host-apple` | What the macOS and iOS hosts share: `ScrollerHost`, the rules for an app in a scroll view the host owns; the UTF-16 document; the key rule; child scroll views; drawing onto a Metal layer, and onto a second over the platform's selection views on iOS; the main thread's wake and the wake timer; the system's time zone, walked from 1970 to 2100, and the watch for its changes | Notebook types |
 | `host-ios` | The host for iOS, on UIKit: its scene and `UIScrollView`, the platform's text input and gestures, the pasteboard and haptics, the system's checker of spelling (`UITextChecker`) and the thread it is asked on, the scene watcher a scenario tool is told of the scene by, and the frame watcher the measuring build is told of each frame by | Notebook types |
 | `host-linux` | The host for Linux, on winit: its window, drawn with Skia on the graphics card through `drawing-skia`'s Vulkan swapchain, the window's input and input methods, and the X11 clipboard. With part timing's switch on, as in the speed measurement's build or through its own feature `part-timing` for its tests, it times its own work around the app as parts of their own: taking the app's requests after each event and frame and after text it writes through the text input document, typing a key's text over the selection, its check for a wake from a thread, and `after_events` after each window event (rule 29; what it leaves untimed is in "What part timing leaves untimed" of `docs/speed-measurements.md`). With its feature `layer-switches` it also draws frame layers as a program that measures them says (rule 31) | Notebook types |
-| `host-macos` | The host for macOS, on AppKit (ADR 0011): its window and `NSScrollView`, keys and text input, the pasteboard, the system's checker of spelling (`NSSpellChecker`) and the thread it is asked on | Notebook types |
+| `host-macos` | The host for macOS, on AppKit (ADR 0011): its window and `NSScrollView`, keys and text input, the pasteboard, the system's checker of spelling (`NSSpellChecker`) and the thread it is asked on. With its feature `layer-switches` it also draws frame layers as a program that measures them says (rule 31) | Notebook types |
 | `host-shared` | What every host shares: the frame log, what a host does for a first use (`FirstUse`: a warm-up with the app's views, which `WarmUp` schedules one a step while the app is idle, and pipelines kept in the app's cache folder), the data folder rules, where each platform keeps its emoji font and its own font, the fallback preferences, the offsets from UTC from 1970 to 2100 a compiled zone file (TZif) gives, its listed changes and then its footer rule carried on, the same offsets of a zone the platform answers one time at a time, the clipboard, haptics, key store and spell checker traits, what a platform puts in place of text just typed out of what its checker gives, with the capital at a sentence's start and the full stop for two spaces, input method events and wheel deltas, wakes from another thread, and the time a thread itself has worked, read from the thread's processor clock through `rustix`, which each host offers its interface thread for the time limit on derived values through one function of its own (`offer_thread_working_time_to_time_limit`) | A platform's libraries but the thread's processor clock, through `rustix` |
 | `host-test` | The test host | A window |
-| `host-driving` | Driving a real host's window from a program: the driven windows of the Linux and macOS hosts, built from each host's `parts`, and on macOS recording, playing and comparing scroll traces, with the platform's own `NSTextView` to compare with | Shipped code |
+| `host-driving` | Driving a real host's window from a program: the driven windows of the Linux and macOS hosts, built from each host's `parts`, and on macOS recording, playing and comparing scroll traces, with the platform's own `NSTextView` to compare with. With its feature `layer-switches` it also records a trace in which frame layers are drawn as a program that measures them says (rule 31) | Shipped code |
 | `host-ios-scenarios` | The iPhone's text input scenarios: the hooks a scenario script drives the app through, by the host's scene watcher, the recording of the scroll view, and the platform's own `UITextView` to compare with | Shipped code |
 | `notebook-measuring-build` | The measuring build of the iPhone app: a pass that drives the app itself and one by hand, the records of each frame the host draws, told by the host's frame watcher, the frame a test draw gives the host in place of the app's, and the posts to a listener | Shipped code |
 | `notebook-graphite-comparison` | The Graphite comparison off the screen: the app's real frame of a library on the test host, in a desktop window and on an iPhone's screen, drawn into a texture with the engine its feature names, Ganesh or Graphite, and timed; a program of its own, `graphite-comparison`, and a section of the measuring build. Empty without one of its features, so no build of the workspace builds it | Shipped code |
@@ -404,13 +404,16 @@ the sync engine.
     settings in effect into the values those crates are given (`docs/design/settings.md`, "How the settings reach
     the views").
 31. The program's switches of frame layers are built only behind a build switch: the workspace's build with each crate's
-    default features, its tests included, never turns on the feature `layer-switches` of `notebook-desktop`, `host` or
-    `host-linux`. Only `livetree task layer-scenarios` builds the program with it, in a cargo call of its own, and
-    `livetree task verify` runs clippy and `notebook-desktop`'s tests with it. So the program people run takes none of
-    the switches, and neither switch is a setting of the app (`docs/design/frame-layers.md`, "The two switches"). The
+    default features, its tests included, never turns on the feature `layer-switches` of `notebook-desktop`,
+    `notebook-script-driver`, `host-driving`, `host`, `host-linux` or `host-macos`. Only `livetree task layer-scenarios`,
+    which builds `notebook-desktop`, and `tools/layer-scenarios-mac.sh`, which builds the script driver that runs the
+    Mac app, build with it, each in a cargo call of its own. A person may also build
+    `notebook-desktop` with it by hand on the Mac, to try a switch, and `livetree task verify` runs clippy and the tests of
+    `notebook-desktop` and `notebook-script-driver` with it. So the program people run takes none of the switches, and neither switch is a setting of the app (`docs/design/frame-layers.md`, "The two switches"). The
     parser of the options, `FrameLayerSwitches` in `notebook-app`, is always built, since `measure-layer-scenarios` and the
     script runner's `layers off` and `layers on` share its names of the kinds; the program without the feature never calls it, which
-    `notebook-desktop`'s tests show. That no other feature turns the switches on is left to review.
+    `notebook-desktop`'s tests show. So are `FrameLayerDrawing` in `drawing-skia` and `LayerDrawing::draw_layer_groups_as` in
+    `host-apple`, which the hosts start with their default. That no other feature turns the switches on is left to review.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.
@@ -553,12 +556,13 @@ other kinds off its list, `LayersOff::TAKEN_OFF`: the root, the content of a scr
 notebook view's content, and the strip's panes with the desktop's side panels. A program turns them on only to measure
 them.
 
-**A kind must earn its place.** `livetree task layer-scenarios` runs seven scenarios with the layer and without. A kind
-stays if its scenario is faster with it, by more than the spread between runs, on at least one of Linux, the Mac app and
-the simulator, and no scenario is slower with it by more than that on any of them. One that fails is taken off in the
-kit's list, never in the app or the renderer. No scenario judges overlays. A layer for each note view in place of
-the notebook view's one failed too, so the notes are drawn in no layer (#320). The runs are in
-`docs/speed-measurements.md`, "Frame layers".
+**A kind must earn its place.** `livetree task layer-scenarios` runs seven scenarios with the layer and without. A
+kind stays if its scenario is faster with it, by more than the spread between runs, on at least one of Linux, the Mac
+app and the simulator, and no scenario is slower with it by more than that on any of them. One that fails is taken off
+in the kit's list, never in the app or the renderer. The Mac app has five of the seven, and its runs changed nothing
+in the list (#322): of the kinds taken off, only the panes are slower in none of them. No scenario judges overlays. A
+layer for each note view in place of the notebook view's one failed too, so the notes are drawn in no layer (#320).
+The runs are in `docs/speed-measurements.md`, "Frame layers".
 
 **The memory limit is four screens**: between frames a renderer holds at most four times the current frame's width
 times its height times four bytes of kept images, over every stretch it draws. While it draws a frame it may hold up to

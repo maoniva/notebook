@@ -306,12 +306,13 @@ alone gave one frame, and failures of every frame gave two and then none.
   - **Rounding** follows the layer a view is in, so a view inside an off layer may lie a device pixel away from where it
     does with the layer on, while the layer is moved by part of a device pixel.
 
-Neither is an app setting: turning either off is for the test host, the measuring build and the Linux measuring program to set. On
-Linux, `measure-layer-scenarios` and the program built with the feature `layer-switches` (`docs/architecture.md`, rule 31)
-take both on the command line, `--layers-off <kind>[,<kind>...]`, which adds to the kinds the kit has off,
+Neither is an app setting: turning either off is for the test host, the measuring build and the measuring programs to set.
+`measure-layer-scenarios`, the program built with the feature `layer-switches` on Linux and on the Mac
+(`docs/architecture.md`, rule 31), and the script driver built with it, whose scroll traces drive the Mac app, take
+both on the command line, `--layers-off <kind>[,<kind>...]`, which adds to the kinds the kit has off,
 `--layers-on <kind>[,<kind>...]`, which turns some of those on, and `--straight-through`, with `--band-length <points>` for
-the length of a band (`notebook_app::FrameLayerSwitches`), and `livetree task layer-scenarios` runs both. The
-script runner's layer checks set the renderer's switch for a drawing of their own, and a script sets either with a scene
+the length of a band (`notebook_app::FrameLayerSwitches`), and `livetree task layer-scenarios`, or
+`tools/layer-scenarios-mac.sh` on the Mac, runs both. The script runner's layer checks set the renderer's switch for a drawing of their own, and a script sets either with a scene
 line, `layers off`, `layers on` or `frames drawn from kept images` (`docs/design/scripts.md`).
 
 ## What the table reports

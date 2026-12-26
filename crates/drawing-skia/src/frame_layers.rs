@@ -1,6 +1,7 @@
 mod bands;
 mod compositor;
 mod cut_layer;
+mod frame_layer_drawing;
 mod ink_bounds;
 mod memory;
 
@@ -14,6 +15,7 @@ pub use bands::BandLength;
 use bands::{BandsLie, PiecesInBands};
 pub use compositor::compose_frame;
 use cut_layer::CutBy;
+pub use frame_layer_drawing::FrameLayerDrawing;
 use memory::BytesInFrame;
 pub use memory::MemoryLimit;
 

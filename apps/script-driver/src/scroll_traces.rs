@@ -9,7 +9,7 @@ use host_contract::Frame;
 use host_driving::scroll_trace::{
     FirstUse, FirstUseArrangement, FrameContents, MacScrollingBudgets, RunError, ScrollTrace,
     ScrollTraceError, ScrollTraceOptions, WindowOptions, compare, named_scroll,
-    note_frame_contents, trace_native_scrolling, trace_scrolling,
+    note_frame_contents, trace_native_scrolling,
 };
 use notebook_app::{DriftLog, NotebookApp, prepare_library_file, random_seed, wall_clock};
 use notebook_store_sqlite::start_storage_thread;
@@ -18,6 +18,7 @@ use notebook_test_support::{
 };
 
 use crate::NOT_RUN;
+use crate::layer_switches::{TraceLayerSwitches, trace_drawn_as, with_layers_of};
 
 const WINDOW_SIZE: Size = Size::new(1200.0, 900.0);
 const BODY_TEXT_SIZE: f64 = 13.0;
@@ -27,8 +28,8 @@ const FIRST_USE_VARIABLE: &str = "NOTEBOOK_FIRST_USE";
 
 /// What a trace is of: the app on a library file, or the native view on a generated library's text.
 pub enum Traced<'a> {
-    /// The real program on the library file.
-    App(&'a Path),
+    /// The real program on the library file, with these switches of frame layers.
+    App(&'a Path, TraceLayerSwitches),
     /// `NSTextView` showing the text of the generated library of this recipe.
     Native(&'a str),
 }
@@ -51,7 +52,7 @@ pub fn trace(scroll: &str, traced: &Traced<'_>, trace_file: &Path) -> ExitCode {
         trace_file: PathBuf::from(trace_file),
     };
     let traced_result = match *traced {
-        Traced::App(library_file) => trace_app(library_file, options),
+        Traced::App(library_file, switches) => trace_app(library_file, options, switches),
         Traced::Native(recipe_name) => trace_native(recipe_name, options),
     };
     match traced_result {
@@ -165,13 +166,20 @@ fn trace_native(recipe_name: &str, options: ScrollTraceOptions) -> Result<(), Un
     .map_err(Untraced::Trace)
 }
 
-fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), Untraced> {
+fn trace_app(
+    library_file: &Path,
+    options: ScrollTraceOptions,
+    switches: TraceLayerSwitches,
+) -> Result<(), Untraced> {
     let program_started = Instant::now();
     refuse_protected_data_folder(library_file).map_err(Untraced::Setup)?;
     let library_file = prepare_library_file(None, Some(library_file))
         .map_err(|error| Untraced::Setup(error.to_string()))?;
     let storage = start_storage_thread().map_err(|error| Untraced::Setup(error.to_string()))?;
-    let app = NotebookApp::new(storage, library_file, wall_clock(), random_seed());
+    let app = with_layers_of(
+        NotebookApp::new(storage, library_file, wall_clock(), random_seed()),
+        switches,
+    );
     let mut window = window_options("Notebook, scroll trace");
     window.frame_log = std::env::var_os(FRAME_LOG_VARIABLE).map(|_| program_started);
     if let Ok(name) = std::env::var(FIRST_USE_VARIABLE) {
@@ -187,8 +195,13 @@ fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), Unt
     } else {
         WatchedNotebook::Plain(app)
     };
-    trace_scrolling(WatchedApp::new(traced, ScrollTraceNotes), window, options)
-        .map_err(Untraced::Trace)
+    trace_drawn_as(
+        switches,
+        WatchedApp::new(traced, ScrollTraceNotes),
+        window,
+        options,
+    )
+    .map_err(Untraced::Trace)
 }
 
 fn window_options(title: &str) -> WindowOptions {

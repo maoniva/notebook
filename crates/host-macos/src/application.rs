@@ -2,7 +2,7 @@ use std::cell::{OnceCell, RefCell};
 use std::ffi::c_void;
 use std::time::Instant;
 
-use drawing_skia::RendererPreparation;
+use drawing_skia::{FrameLayerDrawing, RendererPreparation};
 use host_contract::{App, ScreenPosition};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
@@ -35,6 +35,7 @@ struct Launch {
     size: NSSize,
     renderer_preparation: RendererPreparation,
     first_use: FirstUse,
+    layer_drawing: FrameLayerDrawing,
 }
 
 pub struct AppDelegateIvars {
@@ -143,8 +144,13 @@ define_class!(
 );
 
 /// Runs `app` in one window until it closes, telling the window watcher, if there is one, when it opens. The graphics
-/// card is made ready on a thread of its own from the start, while `AppKit` launches.
-pub fn run(app: Box<dyn App>, options: WindowOptions) -> Result<(), RunError> {
+/// card is made ready on a thread of its own from the start, while `AppKit` launches, and draws the layer groups of the
+/// app's frames as `layer_drawing` says.
+pub fn run(
+    app: Box<dyn App>,
+    options: WindowOptions,
+    layer_drawing: FrameLayerDrawing,
+) -> Result<(), RunError> {
     let started = Instant::now();
     let renderer_preparation = RendererPreparation::start();
     let mtm = MainThreadMarker::new().expect("the macOS host is run on the main thread");
@@ -164,6 +170,7 @@ pub fn run(app: Box<dyn App>, options: WindowOptions) -> Result<(), RunError> {
         ),
         renderer_preparation,
         first_use: options.first_use,
+        layer_drawing,
     };
     let application = NSApplication::sharedApplication(mtm);
     application.setActivationPolicy(NSApplicationActivationPolicy::Regular);
@@ -311,6 +318,7 @@ impl AppDelegate {
                 timing: launch.timing,
                 renderer,
                 first_use: launch.first_use,
+                layer_drawing: launch.layer_drawing,
             };
             HostContentView::new(mtm, frame, starting)
         }) {

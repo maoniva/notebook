@@ -1,9 +1,12 @@
 mod comparison;
 mod frame_budgets;
 mod frame_timing;
+mod layer_scenarios;
 mod scroll_input;
 mod selection_drag_holds;
 mod trace_entries;
+
+use std::time::Instant;
 
 use host_contract::App;
 
@@ -11,6 +14,8 @@ pub use comparison::{
     MacScrollingBudgets, ScrollComparison, ScrollTraceSummary, compare, summarize,
 };
 pub use frame_budgets::{FrameBudgetReport, MacFrameBudgets, hold_to_frame_budgets};
+#[cfg(feature = "layer-switches")]
+pub use host_macos::FrameLayerDrawing;
 pub use host_macos::{FirstUse, FirstUseArrangement, RunError, ScrollEventPhase, WindowOptions};
 pub use scroll_input::{SCROLL_NAMES, ScrollInputStep, ScrollTraceOptions, named_scroll};
 pub use selection_drag_holds::{SAME_SELECTION_DRAG_WITHIN, SelectionDragHold};
@@ -51,18 +56,44 @@ pub fn trace_scrolling<A: App + 'static>(
     options: WindowOptions,
     trace: ScrollTraceOptions,
 ) -> Result<(), ScrollTraceError> {
+    trace_while(trace, options.frame_log, || host_macos::run(app, options))
+}
+
+/// Records a scroll trace as [`trace_scrolling`] does, with the renderer drawing the app's layer groups as
+/// `layer_drawing` says, for a build that measures frame layers.
+///
+/// # Errors
+///
+/// As [`trace_scrolling`].
+#[cfg(feature = "layer-switches")]
+pub fn trace_scrolling_measuring_layers<A: App + 'static>(
+    app: A,
+    options: WindowOptions,
+    trace: ScrollTraceOptions,
+    layer_drawing: FrameLayerDrawing,
+) -> Result<(), ScrollTraceError> {
+    trace_while(trace, options.frame_log, || {
+        host_macos::run_measuring_layers(app, options, layer_drawing)
+    })
+}
+
+fn trace_while(
+    trace: ScrollTraceOptions,
+    frame_log_start: Option<Instant>,
+    run: impl FnOnce() -> Result<(), RunError>,
+) -> Result<(), ScrollTraceError> {
     #[cfg(target_os = "macos")]
     {
-        host_macos::watch_windows(crate::macos::ScrollTracer::new(trace));
-        host_macos::run(app, options).map_err(ScrollTraceError::Run)?;
+        host_macos::watch_windows(crate::macos::ScrollTracer::new(trace, frame_log_start));
+        run().map_err(ScrollTraceError::Run)?;
         crate::macos::finish_trace()
             .map(|_| ())
             .map_err(ScrollTraceError::Unwritten)
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (app, options, trace);
-        Err(ScrollTraceError::Run(RunError::NotMacos))
+        drop((trace, frame_log_start));
+        run().map_err(ScrollTraceError::Run)
     }
 }
 

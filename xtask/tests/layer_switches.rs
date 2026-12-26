@@ -14,7 +14,7 @@ fn a_program_whose_host_leaves_the_switches_of_frame_layers_off_passes() {
 
     assert_eq!(
         outcome.output,
-        "layer-switches: ok\n  not checked: a feature other than notebook-desktop's, host's and host-linux's layer-switches that is off by default and turns one of them on\n"
+        "layer-switches: ok\n  not checked: a feature that is off by default, other than the crates' own layer-switches, that turns one of them on\n"
     );
     assert!(outcome.succeeded);
 }
@@ -28,10 +28,28 @@ fn a_program_built_with_the_switches_of_frame_layers_on_fails() {
     assert_eq!(
         outcome.output,
         "layer-switches | host-linux/layer-switches | rule 31: the workspace's build with each crate's default \
-         features gives the program the switches of frame layers; only the build of livetree task layer-scenarios may \
-         turn them on\nlayer-switches: 1 failure\n  not checked: a feature other than notebook-desktop's, host's and host-linux's layer-switches that is off by default and turns one of them on\n"
+         features gives the program the switches of frame layers; only the builds of livetree task layer-scenarios and \
+         tools/layer-scenarios-mac.sh may turn them on\nlayer-switches: 1 failure\n  not checked: a feature that is off by default, other than the crates' own layer-switches, that turns one of them on\n"
             .to_owned()
             + ALLOW_HINT
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_mac_host_built_with_the_switches_of_frame_layers_on_fails() {
+    let outcome = small_workspace("layer_switches_on_the_mac")
+        .member("host-macos", &[])
+        .feature("host-macos", "layer-switches")
+        .dependency("notebook-desktop", "host-macos/layer-switches")
+        .check(&["layer-switches"]);
+
+    assert!(
+        outcome
+            .output
+            .starts_with("layer-switches | host-macos/layer-switches | rule 31: "),
+        "{}",
+        outcome.output
     );
     assert!(!outcome.succeeded);
 }
