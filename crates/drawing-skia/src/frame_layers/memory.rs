@@ -93,7 +93,12 @@ impl FrameLayers {
     }
 
     pub(super) fn start_drawing(&mut self, size: ISize) {
+        self.let_go.clear();
         let stretches_declared = self.stretches_of_next_frame.take();
+        if stretches_declared.is_some() && self.stretches_to_come > 0 {
+            self.stretches_to_come = 0;
+            self.stay_within_the_limit();
+        }
         if stretches_declared.is_some() || self.stretches_to_come == 0 {
             self.frame += 1;
             self.bytes.start_frame();
@@ -103,7 +108,6 @@ impl FrameLayers {
         self.drawing_number += 1;
         self.images_shown_in_drawing = 0;
         self.drawn_ahead = None;
-        self.let_go.clear();
         self.drawn_straight_through.clear();
         self.bytes.limit = usize::from(self.memory_limit.screens) * bytes_of(size);
     }
@@ -142,16 +146,20 @@ impl FrameLayers {
         }
     }
 
-    pub(super) const fn has_room_to_show(&mut self, kept: &KeptImage) -> bool {
+    pub(super) const fn takes_in_to_show_kept(&mut self, kept: &KeptImage) -> bool {
         kept.was_shown_in(self.frame) || self.bytes.takes_in_to_show(kept.bytes)
     }
 
     pub(super) fn forget_replaced(&mut self, replaced: &KeptPieces) {
-        let shown_before = (replaced.images())
-            .filter(|(_, _, kept)| kept.was_shown_in(self.frame - 1))
-            .map(|(_, _, kept)| kept.bytes)
-            .sum();
-        self.bytes.forget_shown_before(shown_before);
+        for (_, _, image) in replaced.images() {
+            self.forget_replaced_image(image);
+        }
+    }
+
+    pub(super) const fn forget_replaced_image(&mut self, replaced: &KeptImage) {
+        if replaced.was_shown_in(self.frame - 1) {
+            self.bytes.forget_shown_before(replaced.bytes);
+        }
     }
 
     fn not_shown_in_order_of_letting_go(&self) -> Vec<(KeptImageName, usize)> {

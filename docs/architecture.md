@@ -542,8 +542,8 @@ The renderer keeps the parts of a frame that the kit declares as layers and comp
 
 **The memory limit is four screens**: between frames a renderer holds at most four times the current frame's width
 times its height times four bytes of kept images, over every stretch it draws. While it draws a frame it may hold up to
-twice as much, since it lets go of images once the frame's last stretch is drawn. Only kept images are counted; Skia's
-own caches keep their default budgets.
+twice as much, or more just after the frame got smaller, since it lets go of images once the frame's last stretch is
+drawn. Only kept images are counted; Skia's own caches keep their default budgets.
 
 ## Threads and launch
 

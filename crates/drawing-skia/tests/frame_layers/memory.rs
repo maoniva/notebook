@@ -3,8 +3,8 @@ use drawing_skia::{Image, ImageSize, MemoryLimit, ProcessorRenderer};
 use geometry::{Rect, Scale, Vector};
 
 use super::{
-    INK, PAPER, RED, ROWS, band, draw, fill, keeping_layers, layer, list, rect, scrolled_down,
-    whole,
+    INK, PAPER, RED, ROWS, band, draw, fill, keeping_layers, layer, list, rect, rows_scrolled_down,
+    scrolled_down, whole,
 };
 
 const VERY_TALL: Rect = rect(0.0, 0.0, 40.0, 2000.0);
@@ -24,9 +24,13 @@ fn scroll_to(renderer: &mut ProcessorRenderer, offsets: &[f32]) {
 }
 
 fn half_of_the_frame(key: u64, left: f32) -> DisplayItem {
+    half_with_content(1, key, left)
+}
+
+fn half_with_content(content_number: u64, key: u64, left: f32) -> DisplayItem {
     let covered = rect(0.0, 0.0, 60.0, 90.0);
     let items = [fill(covered, PAPER), fill(rect(9.0, 9.0, 20.0, 20.0), INK)];
-    let half = Group::new(list(items)).layered(layer(key, 1, covered));
+    let half = Group::new(list(items)).layered(layer(key, content_number, covered));
     DisplayItem::Group(half.moved(Vector::new(left, 0.0)))
 }
 
@@ -103,10 +107,7 @@ fn no_band_is_drawn_ahead_that_the_limit_leaves_no_room_for() {
 #[test]
 fn no_band_is_drawn_ahead_only_to_be_let_go_for_what_the_frame_shows_after_it() {
     let mut renderer = keeping_up_to(3);
-    let rows_at = |offset: f32| {
-        let rows = scrolled_down(VERY_TALL, offset);
-        rows.items()[0].clone()
-    };
+    let rows_at = |offset: f32| rows_scrolled_down(VERY_TALL, offset);
     draw(
         &mut renderer,
         &list([rows_at(100.0), half_of_the_frame(13, 30.0)]),
@@ -317,7 +318,7 @@ fn the_stretches_of_a_frame_share_one_limit_and_are_one_frame_when_letting_go() 
     assert_eq!(renderer.frame_layers().let_go(), [whole(12)]);
 }
 
-fn draw_in_stretches(renderer: &mut ProcessorRenderer, stretches: &[DisplayList; 2]) {
+fn draw_in_stretches(renderer: &mut ProcessorRenderer, stretches: &[DisplayList]) {
     renderer.start_frame_in_stretches(stretches.len());
     for stretch in stretches {
         draw(renderer, stretch);
@@ -429,9 +430,7 @@ fn what_the_limit_leaves_no_room_for_is_said_to_be_drawn_straight_through() {
 #[test]
 fn a_band_that_must_be_drawn_again_with_no_room_left_is_said_to_be_let_go() {
     let mut renderer = keeping_up_to(1);
-    let rows = |height: f32, offset: f32| {
-        scrolled_down(rect(0.0, 0.0, 40.0, height), offset).items()[0].clone()
-    };
+    let rows = |height: f32, offset: f32| rows_scrolled_down(rect(0.0, 0.0, 40.0, height), offset);
     draw(&mut renderer, &list([rows(100.0, 10.0)]));
     assert_eq!(renderer.frame_layers().drawn_again(), [band(ROWS, 0, 0)]);
 
@@ -450,17 +449,11 @@ fn a_band_that_must_be_drawn_again_with_no_room_left_is_said_to_be_let_go() {
 #[test]
 fn a_layer_drawn_again_beside_a_move_is_counted_once_against_the_room_ahead() {
     let mut renderer = keeping_up_to(3);
-    let half = |key: u64, content_number: u64, left: f32| {
-        let covered = rect(0.0, 0.0, 60.0, 90.0);
-        let half = Group::new(list([fill(covered, PAPER)]));
-        let layered = half.layered(layer(key, content_number, covered));
-        DisplayItem::Group(layered.moved(Vector::new(left, 0.0)))
-    };
     let frame = |content_number: u64, offset: f32| {
         list([
-            half(11, content_number, 0.0),
-            half(12, content_number, 60.0),
-            scrolled_down(VERY_TALL, offset).items()[0].clone(),
+            half_with_content(content_number, 11, 0.0),
+            half_with_content(content_number, 12, 60.0),
+            rows_scrolled_down(VERY_TALL, offset),
         ])
     };
     draw(&mut renderer, &frame(1, 100.0));
@@ -471,4 +464,41 @@ fn a_layer_drawn_again_beside_a_move_is_counted_once_against_the_room_ahead() {
         renderer.frame_layers().drawn_ahead(),
         Some(band(ROWS, 0, 1))
     );
+}
+
+#[test]
+fn a_band_drawn_again_longer_takes_its_new_length_from_the_room_ahead() {
+    let mut renderer = keeping_up_to(2);
+    let frame = |rows_height: f32, offset: f32| {
+        list([
+            half_of_the_frame(11, 0.0),
+            rows_scrolled_down(rect(0.0, 0.0, 40.0, rows_height), offset),
+        ])
+    };
+    draw(&mut renderer, &frame(180.0, 70.0));
+
+    draw(&mut renderer, &frame(420.0, 100.0));
+
+    assert_eq!(renderer.frame_layers().drawn_again(), [band(ROWS, 0, 0)]);
+    assert_eq!(renderer.frame_layers().drawn_ahead(), None);
+    assert_eq!(renderer.frame_layers().let_go(), []);
+}
+
+#[test]
+fn frames_given_up_before_their_last_stretch_hold_no_more_than_twice_the_limit() {
+    let mut renderer = keeping_up_to(1);
+
+    for first_key in [11, 21, 31] {
+        renderer.start_frame_in_stretches(2);
+        draw(
+            &mut renderer,
+            &list([
+                half_of_the_frame(first_key, 0.0),
+                half_of_the_frame(first_key + 1, 60.0),
+            ]),
+        );
+    }
+
+    assert_eq!(renderer.frame_layers().let_go(), [whole(12), whole(11)]);
+    assert_eq!(renderer.frame_layers().bytes_kept(), 4 * BYTES_OF_A_HALF);
 }

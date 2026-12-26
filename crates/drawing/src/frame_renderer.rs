@@ -50,6 +50,9 @@ pub trait FrameRenderer {
     /// Says that the next `stretches` display lists drawn are the stretches of one frame
     /// ([`DisplayList::split_at_slots`]), so that no image kept is let go of before the last of them is drawn, when it
     /// is known what the frame shows. Without it each display list drawn is a frame of its own.
+    ///
+    /// Said again before the last stretch is drawn, it gives up the unfinished frame and starts another, so a host that
+    /// may leave a frame unfinished says it before every frame. A frame of 0 stretches is taken as one of 1.
     fn start_frame_in_stretches(&mut self, stretches: usize);
 
     /// Lets go of kept images, giving back the memory they take. The host calls it itself, between two frames, when

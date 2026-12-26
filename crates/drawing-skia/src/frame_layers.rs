@@ -170,7 +170,8 @@ impl FrameLayers {
     }
 
     /// The layer pieces and bands the last frame drew straight through, since the memory limit left no room for them or
-    /// Skia made no image, from back to front. A piece none of whose bands was kept is named whole.
+    /// Skia made no image, from back to front. A piece none of whose bands was kept is named whole. The
+    /// pixels are the same either way, so only this tells.
     #[must_use]
     pub fn drawn_straight_through(&self) -> &[KeptImageName] {
         &self.drawn_straight_through

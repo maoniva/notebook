@@ -117,7 +117,11 @@ fn alone(group: Group) -> DisplayList {
 }
 
 fn scrolled_down(covered: Rect, offset: f32) -> DisplayList {
-    alone(rows_down(covered).moved(Vector::new(0.0, -offset)))
+    list([rows_scrolled_down(covered, offset)])
+}
+
+fn rows_scrolled_down(covered: Rect, offset: f32) -> DisplayItem {
+    DisplayItem::Group(rows_down(covered).moved(Vector::new(0.0, -offset)))
 }
 
 fn draw(renderer: &mut ProcessorRenderer, frame: &DisplayList) {

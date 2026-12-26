@@ -236,13 +236,14 @@ impl PiecesInBands {
         (self.pieces[piece].ink).and_then(|ink| self.part_of_band(number, ink))
     }
 
-    /// Keeps `image` as the band `number` of `piece`, still shown in the frame if the image it replaces was.
+    /// Keeps `image` as the band `number` of `piece`, already shown in the frame it is drawn in if the image it replaces
+    /// was.
     pub fn put(&mut self, piece: usize, number: i32, mut image: PieceImage) {
         let last_shown = (self.image(piece, number))
             .and_then(PieceImage::kept)
             .and_then(|image| image.last_shown);
         if let PieceImage::Kept(kept) = &mut image {
-            kept.last_shown = last_shown;
+            kept.last_shown = last_shown.filter(|shown| shown.frame == kept.last_wanted_in_frame);
         }
         let banded = &mut self.pieces[piece];
         let band = Band {

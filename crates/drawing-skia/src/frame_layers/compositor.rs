@@ -223,7 +223,7 @@ impl Compositor<'_> {
             return HowToDraw::NotAtAll;
         }
         let has_room = match image.kept() {
-            Some(kept) => self.frame_layers.has_room_to_show(kept),
+            Some(kept) => self.frame_layers.takes_in_to_show_kept(kept),
             None => (self.frame_layers.bytes).takes_in_to_show(bytes_inside(Some(bounds))),
         };
         if !has_room {

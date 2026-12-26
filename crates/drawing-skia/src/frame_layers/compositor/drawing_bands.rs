@@ -7,7 +7,7 @@ use crate::frame_layers::bands::{BandsLie, PiecesInBands, whole_device_pixels_ho
 use crate::frame_layers::cut_layer::{CutLayer, PlacedItem};
 use crate::frame_layers::memory::bytes_inside;
 use crate::frame_layers::{
-    FrameLayer, KeptImageName, KeptPieces, LARGEST_DISTANCE_FROM_WHOLE, PieceImage,
+    FrameLayer, KeptImage, KeptImageName, KeptPieces, LARGEST_DISTANCE_FROM_WHOLE, PieceImage,
 };
 
 const SHORTEST_MOVE: f32 = LARGEST_DISTANCE_FROM_WHOLE;
@@ -87,10 +87,9 @@ impl Compositor<'_> {
             return;
         }
         for number in numbers {
-            match bands.image(piece, number) {
-                Some(PieceImage::DrawsNothing) => {}
-                Some(PieceImage::Kept(image)) => self.compose_kept(image, u8::MAX),
-                Some(PieceImage::NoneMadeBySkia | PieceImage::NotDrawnYet(_)) | None => {
+            match bands.image(piece, number).and_then(PieceImage::kept) {
+                Some(image) => self.compose_kept(image, u8::MAX),
+                None => {
                     self.draw_straight_through_inside(bands.image_bounds(piece, number), items);
                 }
             }
@@ -125,7 +124,7 @@ impl Compositor<'_> {
         let Some(PieceImage::Kept(image)) = bands.image_mut(layer_piece.piece, number) else {
             return;
         };
-        if self.frame_layers.has_room_to_show(image) {
+        if self.frame_layers.takes_in_to_show_kept(image) {
             self.frame_layers.mark_shown(image);
             return;
         }
@@ -216,6 +215,9 @@ impl Compositor<'_> {
             .map_or(PieceImage::DrawsNothing, |bounds| {
                 self.image_of(items, bounds)
             });
+        if let Some(replaced) = bands.image(piece, number).and_then(PieceImage::kept) {
+            self.frame_layers.forget_replaced_image(replaced);
+        }
         bands.put(piece, number, image);
     }
 
@@ -227,10 +229,10 @@ impl Compositor<'_> {
         items: &[PlacedItem<'_>],
     ) -> bool {
         let bounds = (numbers.iter())
-            .filter_map(|number| match bands.image(piece, *number) {
-                Some(PieceImage::DrawsNothing) => None,
-                Some(PieceImage::Kept(kept)) => Some(kept.bounds()),
-                _ => bands.image_bounds(piece, *number),
+            .filter_map(|number| {
+                (bands.image(piece, *number).and_then(PieceImage::kept))
+                    .map(KeptImage::bounds)
+                    .or_else(|| bands.image_bounds(piece, *number))
             })
             .reduce(|bounds, band| IRect::join(&bounds, &band));
         let Some(bounds) = bounds else {
@@ -240,13 +242,12 @@ impl Compositor<'_> {
             return false;
         };
         for number in numbers {
-            match bands.image(piece, *number) {
-                Some(PieceImage::DrawsNothing) => {}
-                Some(PieceImage::Kept(band)) => {
+            match bands.image(piece, *number).and_then(PieceImage::kept) {
+                Some(band) => {
                     let place = (pixels_from_whole(band.left), pixels_from_whole(band.top));
                     surface.canvas().draw_image(&band.image, place, None);
                 }
-                _ => {
+                None => {
                     self.draw_band_onto(
                         surface.canvas(),
                         bands.image_bounds(piece, *number),

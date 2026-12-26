@@ -198,13 +198,15 @@ as the app area, so it is kept whole, and a pan of the strip that only moves the
   list's, until one does not fit. That one and all after it are drawn straight through, small ones too, so what is kept
   stays the same from one frame to the next. It goes image by image and not layer by layer: a layer may have its first
   pieces or bands kept and the rest drawn straight through. Between device pixels its bands are still joined into one
-  image, with the ones not kept drawn into it, so no seam shows.
+  image, with the ones not kept drawn into it, so no seam shows. An image that an earlier stretch of the frame showed is
+  still composed after that, since it is kept and counted already.
 - **A band drawn ahead** counts as shown in the frame it was drawn in, and in each later frame that moves towards it. One
   is drawn ahead only where there is room for it beside what the frame before showed, what this one newly shows and the
   nearer bands already held ahead. So no band is drawn ahead only to be let go before it shows.
 - **The limit holds between frames.** Letting go comes after the frame's last stretch, once it is known what the whole
   frame shows, so while a frame is drawn the images it newly draws lie beside those of earlier frames, at most twice the
-  limit.
+  limit while the frame keeps its size. Just after it got smaller, what the larger frame kept may be more. A frame given
+  up before its last stretch has its letting go done when the next one starts.
 - **The stretches of a frame are one frame here**: a host that draws more than one tells the renderer how many, through
   `FrameRenderer::start_frame_in_stretches`, before it draws the first. An image that shows in two of them counts once.
 
@@ -258,7 +260,8 @@ What a frame drew again cannot be seen in its pixels, so scripts read it, throug
 `expect kept images drawn again` names each by the view that declared the layer and the piece's number, and `expect no
 kept image drawn again` expects none, and `expect kept images drawn ahead` and `expect no kept image drawn ahead` do so
 for a band drawn ahead, and `expect kept images let go` and `expect no kept image let go` for those let go (`docs/design/scripts.md`, "Expectations"). What a frame only composed, what
-it drew straight through and the bytes kept are read by `drawing-skia`'s tests alone.
+it drew straight through and the bytes kept are read by `drawing-skia`'s tests alone, since the
+pixels are the same whichever way they were drawn.
 
 ## The two checks
 
