@@ -27,6 +27,7 @@ mod frame_layers;
 #[cfg(feature = "vulkan")]
 mod graphics_card;
 mod image;
+mod ink_bounds;
 #[cfg(feature = "metal-device")]
 mod metal;
 #[cfg(feature = "vulkan")]

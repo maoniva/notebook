@@ -9,13 +9,13 @@ use skia_safe::{
 
 use super::bands::BandsLie;
 use super::cut_layer::{CutLayer, Part, PlacedItem, enter};
-use super::ink_bounds::ink_bounds;
 use super::memory::bytes_inside;
 use super::{
     FrameLayer, FrameLayers, KeptImage, KeptImageName, KeptPieces, LARGEST_DISTANCE_FROM_WHOLE,
     PieceImage,
 };
 use crate::display_list_drawing::{KeptForDrawing, draw_item, enter_coordinates_of};
+use crate::ink_bounds::ink_bounds_of;
 
 const LARGEST_SCALE_DIFFERENCE: f32 = 1.0 / 65_536.0;
 
@@ -278,7 +278,16 @@ impl Compositor<'_> {
     }
 
     fn ink_bounds(&mut self, items: &[PlacedItem<'_>]) -> Option<IRect> {
-        ink_bounds(items, self.scale, &mut self.kept_for_drawing.typefaces)
+        ink_bounds_of(&mut self.kept_for_drawing.typefaces, |gathering| {
+            let canvas = gathering.canvas();
+            canvas.scale((self.scale.0, self.scale.0));
+            for placed in items {
+                canvas.save();
+                enter(canvas, &placed.around);
+                gathering.add_item(placed.item);
+                canvas.restore();
+            }
+        })
     }
 
     fn image_of(&mut self, items: &[PlacedItem<'_>], bounds: IRect) -> PieceImage {

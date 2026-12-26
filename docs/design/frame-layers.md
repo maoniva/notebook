@@ -87,6 +87,9 @@ the frame's target:
 - **A layer group with an opacity below 1** that is one kept image is drawn at that opacity. One that holds more is
   composed into a scratch image and faded as a whole, as drawing it straight through does, so that its parts never show
   through one another.
+- **A plain group that fades and holds no layer** is drawn by way of a texture no larger than its ink, found as a layer
+  piece's is. One of the frame's size for each such part took the Mac over its drawing budget as typing started
+  (`docs/speed-measurements.md`, "The frames drawn as typing starts").
 
 ### How close the pixels are
 

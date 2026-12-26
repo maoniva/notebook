@@ -10,6 +10,7 @@ use skia_safe::{
     RRect, TileMode,
 };
 
+use crate::ink_bounds::ink_bounds_of;
 use crate::shadow_images::ShadowImages;
 use crate::typefaces::Typefaces;
 
@@ -112,13 +113,38 @@ impl KeptForDrawing {
 }
 
 fn draw_group(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, group: &Group) {
-    if group.opacity == u8::MAX {
-        canvas.save();
-    } else {
-        canvas.save_layer_alpha(None, group.opacity.into());
-    }
+    canvas.save();
     enter_coordinates_of(canvas, group);
+    if group.opacity == u8::MAX {
+        draw_items(canvas, kept_for_drawing, &group.items);
+    } else {
+        draw_faded_by_a_texture_of_its_ink(canvas, kept_for_drawing, group);
+    }
+    canvas.restore();
+}
+
+fn draw_faded_by_a_texture_of_its_ink(
+    canvas: &Canvas,
+    kept_for_drawing: &mut KeptForDrawing,
+    group: &Group,
+) {
+    if group.opacity == 0 {
+        return;
+    }
+    let to_device = canvas.local_to_device();
+    let bounds = ink_bounds_of(&mut kept_for_drawing.typefaces, |gathering| {
+        gathering.canvas().set_matrix(&to_device);
+        gathering.add_items(&group.items);
+    });
+    let Some(bounds) = bounds else {
+        return;
+    };
+    canvas.save();
+    canvas.reset_matrix();
+    canvas.save_layer_alpha(skia_safe::Rect::from(bounds), group.opacity.into());
+    canvas.set_matrix(&to_device);
     draw_items(canvas, kept_for_drawing, &group.items);
+    canvas.restore();
     canvas.restore();
 }
 
