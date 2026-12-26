@@ -5,7 +5,8 @@ Phases 0 to 2 are built, and Phase 3 up to the component kit (#308). Phase 3's s
 (#684), with its checks on the Mac and the iPhone waiting in #747, Phase 4.1 (#185), and spelling (#685), with its open
 checks in #890 and one of the Mac's speed budgets over in some runs (#870). Phase 3.3, frame layers (#307), was built and
 measured on a branch and stays out of the app (ADR 0023). Phase 4 has six approved specs, of which the first, Phase 4.1,
-is done. Everything after that is a list of intentions, not a plan.
+is done. The current work is the three specs under "Interface changes" (#938, #939, #940), and the rest of Phase 4 comes
+after them. Everything after that is a list of intentions, not a plan.
 `docs/architecture.md` holds the crates and rules this refers to.
 
 | Phase | Result | Where it is proven |
@@ -121,6 +122,21 @@ starts once the one before it has merged.
 | Phase 4.1: Appearance settings, done | #185 | A floating panel on the Mac and a sheet on the iPhone for the text, the spacing and the note date, and the model of settings beneath it |
 | Spelling, done | #685 | Misspelled words marked and corrected by the platform's own checker |
 
+## Interface changes
+
+Goal: the sidebars, menus and settings as the owner wants them after living with the app, before transcription is built
+on them. The owner settled these three specs, in this order, on 26 December 2026. Each has its own branch off the latest
+`main`, starts once the one before it has merged, and merges once its review and checks pass.
+
+| Spec | Issue | Result |
+|---|---|---|
+| Interface fixes | #938 | The note list's place, note info headers, selection drags, the keyboard's dismissal, the panes' speed, the Mac window's bright edge, System in place of Inter, and what happens to blank notes |
+| The sidebars' new layout | #939 | One filter button above the note list and three controls at its foot, buttons at the foot of the info sidebar, ignored words, and a new note after five minutes away |
+| Native menus and sheets | #940 | The platform's own menus on iOS and macOS, and Appearance in a native sheet under the person's own notebook (ADR 0024) |
+
+The prototypes of #940 start beside #938. The specs of Phase 4 that touch the sidebars, #187 and #193, are revised for the
+new layout before they are built.
+
 ## Phase 4: settings and transcription
 
 Goal: the Swift app's settings and transcription, and three things it never had: a correction carried to the same
@@ -131,7 +147,7 @@ branch and its own pull request into `main`.
 | Sub-phase | Spec | Starts once these have merged into `main` |
 |---|---|---|
 | 4.1 Appearance settings, done | #185 | The polish spec (#684) |
-| 4.2 Model text | #181 | Phase 3 and the spelling spec (#685) |
+| 4.2 Model text | #181 | Phase 3, the spelling spec (#685) and the interface changes (#940) |
 | 4.3 Transcribing | #187 | 4.1 and 4.2 |
 | 4.4 Photos and transcriptions across devices | #188 | 4.3, and the conversion run on the Mac library |
 | 4.5 Review | #191 | 4.3 |
@@ -158,11 +174,11 @@ Not planned and not approved:
   publishing them to the platform is its own phase (`docs/design/components.md`, "What publishing them would need").
 - More platforms: Android, the web and Windows.
 - More than one window, and drag and drop between the app and other apps.
-- Native controls on iOS, such as the toolbar, which the owner may want to try.
+- Native controls on iOS beyond the menus and the sheet of #940, such as the toolbar, which the owner may want to try.
 - Tables and other blocks that hold blocks (ADR 0002), and marks on text beyond the five formats, such as a link
   or a date.
 - Custom colours for the text and the paper, in light and in dark (#200).
-- More fonts to choose from, and a setting for the type of the interface's own labels, which stay in Inter.
+- More fonts to choose from, and a setting for the type of the interface's own labels.
 - Spell checking on Linux, and grammar.
 - Undo that survives closing the app.
 - Exporting a note as Markdown to the system's Trash before it is deleted for good, and a deleted notebook's notes

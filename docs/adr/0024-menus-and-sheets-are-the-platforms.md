@@ -1,0 +1,29 @@
+---
+status: accepted, with its iOS half waiting on two prototypes (#940)
+---
+
+# Menus and sheets are the platform's on iOS and macOS
+
+Where a platform has menus and sheets of its own, the app uses them: every menu on iOS and macOS, and on the iPhone a
+sheet that holds the app's own views. The owner decided this on 26 December 2026, because menus that open, look and feel
+like the platform's matter more to them than menus that are the same everywhere. It narrows ADR 0009 and ADR 0021: the kit
+stays our own and goes on drawing every other control, and Linux's menus.
+
+- **A menu** is already described as data. The app hands that to a host that says it shows menus (ADR 0006), and hears
+  what was chosen.
+- **A sheet** is a native container for our own drawing. The host contract gains a second area with its own drawing,
+  scrollers and input. The controls inside stay the kit's, so that they are the same as on the Mac.
+
+## Considered options
+
+- **The kit's menus everywhere**, as ADR 0009 chose. They are drawn in one pass with the text and can be tested without a
+  screen. They do not open from their button as iOS's do.
+- **A sheet drawn by the kit**, which needs no second area. It is what iOS falls back to if the prototype fails.
+- **Native controls inside a native sheet.** Simpler to hold, but the settings would be built twice.
+
+## Consequences
+
+- What a menu looks like can no longer be checked in a script, only what it offers and what choosing does.
+- The least iOS version becomes 17.4, for the call that opens a menu from a press the app takes itself.
+- Later parts of the app, such as transcription's dialog and viewer, can use the sheet.
+- The menus' speed is measured against the kit's, and goes to the owner if it is noticeably worse.
