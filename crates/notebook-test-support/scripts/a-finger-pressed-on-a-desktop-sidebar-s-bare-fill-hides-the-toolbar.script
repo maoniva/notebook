@@ -1,6 +1,7 @@
 # A finger pressed where either open desktop sidebar's contents leave it bare hides the toolbar, as one pressed on the
 # notebook view's paper does. The sidebar's view, which follows the pointer, takes the press, and moves no caret.
 library small
+test host only
 host linux desktop
 app area 1200 by 800
 launched at 2026-11-22 09:00:00

@@ -20,6 +20,8 @@ refresh
 finger pans 250 pixels right at 150 400
 expect handled
 expect strip offset 238
+# The notebook view's scroller moves with the strip before the next frame, so it never lies over the note list's.
+expect scroller region notebook 238 0 162 800
 wait 50 ms
 refresh
 expect strip offset 274.86

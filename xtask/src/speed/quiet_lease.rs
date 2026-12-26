@@ -4,7 +4,12 @@ use std::process::{Child, Command, Stdio};
 use super::measuring::run_to_end;
 
 /// A `livetree` quiet lease, which keeps every agent's heavy and medium jobs off the machine while it is held, with
-/// the processor's clock held steady for as long.
+/// the processor's clock held steady for as long, so that a frame's work after an idle moment is timed at the speed of
+/// the work and not of a processor still clocking up.
+///
+/// `power-profiles-daemon` holds its `performance` profile for `powerprofilesctl launch`, which runs `cat` on a pipe
+/// from this process: when this process ends, however it ends, the pipe closes, `cat` ends and the daemon goes back to
+/// the profile chosen before.
 pub struct QuietLease {
     released: bool,
     _steady_clock: SteadyClock,
@@ -53,11 +58,6 @@ fn give_back_quiet_lease() -> Result<(), String> {
     )
 }
 
-/// The `performance` profile of `power-profiles-daemon`, held so that a frame's work after an idle moment is timed at
-/// the speed of the work and not of a processor still clocking up.
-///
-/// The daemon holds it for `powerprofilesctl launch`, which runs `cat` on a pipe from this process: when this process
-/// ends, however it ends, the pipe closes, `cat` ends and the daemon goes back to the profile chosen before.
 struct SteadyClock {
     holder: Child,
 }

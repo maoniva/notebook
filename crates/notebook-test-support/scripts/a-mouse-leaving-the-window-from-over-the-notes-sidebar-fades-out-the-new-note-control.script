@@ -6,6 +6,7 @@
 note
   body "Milk"
   body "Bread"
+test host only
 host linux desktop
 app area 1200 by 700
 launched at 2026-11-22 09:00:00

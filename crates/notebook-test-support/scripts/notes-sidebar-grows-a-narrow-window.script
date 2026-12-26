@@ -2,6 +2,7 @@
 # and the window is asked to grow on the sidebar's own side by the rest, so that the text stays where it is on the
 # screen; a host that grows only on the right is asked there.
 library small
+test host only
 host linux desktop
 app area 804 by 600
 launched at 2026-11-22 09:00:00

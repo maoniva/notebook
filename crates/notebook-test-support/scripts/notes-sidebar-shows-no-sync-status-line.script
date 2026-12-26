@@ -2,6 +2,7 @@
 # tells, each replacing the one before, and draws the foot of the sidebar as it does with none, so the notebook
 # switcher keeps the foot, even with the newer format's status, whose words took two lines.
 library notebooks
+test host only
 host linux desktop
 app area 1200 by 800
 launched at 2026-01-01 12:00:00

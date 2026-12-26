@@ -156,7 +156,7 @@ if [ "$base_named" = yes ] && [ "$paths_found" -eq 0 ]; then
     run_step "commit messages" check_commit_messages
 fi
 if [ "$paths_found" -eq 0 ] && [ "$(uname)" = Linux ] && printf '%s\n' "$paths" | scripts_change; then
-    run_step "the scripts drive does not run" sh tools/drive-linux.sh --count-not-run
+    run_step "why drive skips a script" sh tools/drive-linux.sh --check-scenes
 fi
 
 echo "precheck: the steps:$summary"

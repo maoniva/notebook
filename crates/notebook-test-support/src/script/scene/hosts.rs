@@ -1,5 +1,5 @@
 use geometry::Size;
-use host_contract::{Haptics, HostState, Scrolling, Secrets, SpellChecker};
+use host_contract::{Haptics, HostAbilities, HostState, Scrolling, Secrets, SpellChecker};
 use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
 
 use crate::script::words::Values;
@@ -88,6 +88,18 @@ const HOSTS: &[(&str, HostPlatform)] = &[
         HostPlatform::IosLeavingScrollingToTheApp,
     ),
 ];
+
+/// Whether a scene can name a host with `abilities`, whatever checker of spelling it is given.
+pub fn scripts_name_a_host_with(abilities: HostAbilities) -> bool {
+    HOSTS.iter().any(|(_, platform)| {
+        let named = platform.state(Size::new(0.0, 0.0)).abilities;
+        abilities
+            == HostAbilities {
+                spell_checker: abilities.spell_checker,
+                ..named
+            }
+    })
+}
 
 const HOST_CHOICES: &str = "linux desktop, macos desktop, macos desktop signed for the keychain, ios, ios without haptics or ios leaving scrolling to the app";
 

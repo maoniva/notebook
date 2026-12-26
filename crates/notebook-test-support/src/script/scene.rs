@@ -22,8 +22,8 @@ pub(in crate::script) mod system_font_stand_in;
 
 use device_places::{DevicePlace, check_device_places};
 use devices::read_devices;
-pub use hosts::HostKind;
 use hosts::read_hosts;
+pub use hosts::{HostKind, scripts_name_a_host_with};
 use launch_conditions::LaunchCondition;
 pub use library::SceneLibrary;
 use library::{named_or_written_library, read_library, read_page};

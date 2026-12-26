@@ -3,6 +3,7 @@
 # when they open next. The app launches at 3 AM on January 2 in Tokyo, when it is still January 1 in UTC.
 note
   body "Lunch"
+test host only
 host linux desktop
 app area 1200 by 800
 launched at 2026-01-01 18:00:00

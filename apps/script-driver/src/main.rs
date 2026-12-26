@@ -26,7 +26,8 @@
 //! `cargo xtask speed typing --logs` reports, for measuring typing where no keys can be posted to the program.
 //!
 //! `notebook-script-driver places <script>...` runs nothing, and prints a line for each script: `driven` when this
-//! host's window runs it, `not-run` when it does not, or `several-devices`, then the script.
+//! host's window runs it, `not-run` when it does not, as its scene says, or `several-devices`, then the script; and
+//! `scene-does-not-say`, the script and why, when it does not run it and the scene does not say so.
 //!
 //! It prints one line saying how the script or the trace went, and exits with 0 when it passed, 1 when it failed, 2
 //! when the arguments are wrong, 3 when it does not run: a script that runs under host abilities this host does not
@@ -108,19 +109,25 @@ fn main() -> ExitCode {
 }
 
 fn print_places(scripts: &[OsString]) -> ExitCode {
+    let mut code = ExitCode::SUCCESS;
     for script in scripts {
         let place = match driven_place_of_script_file(Path::new(script), HOST_ABILITIES) {
             Ok(DrivenPlace::DrivenWindow) => "driven",
             Ok(DrivenPlace::NotThisWindow) => "not-run",
             Ok(DrivenPlace::SeveralDevices) => "several-devices",
+            Ok(DrivenPlace::SceneDoesNotSay(why)) => {
+                println!("scene-does-not-say {}: {why}", Path::new(script).display());
+                continue;
+            }
             Err(failure) => {
                 eprintln!("notebook-script-driver: {failure}");
-                return ExitCode::FAILURE;
+                code = ExitCode::FAILURE;
+                continue;
             }
         };
         println!("{place} {}", Path::new(script).display());
     }
-    ExitCode::SUCCESS
+    code
 }
 
 fn drive(script: &Path, output_folder: &Path) -> ExitCode {

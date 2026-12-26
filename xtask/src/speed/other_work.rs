@@ -66,14 +66,11 @@ pub fn disturbance(folder: &Path) -> Option<String> {
     })
 }
 
-/// How much the machine and this run had worked by one moment.
 struct Reading {
     at: Instant,
-    /// The first line of `/proc/stat`, and the number of processors it sums.
-    machine: String,
+    machine_proc_stat: String,
     processors: f64,
-    /// The `cpu.stat` of this run's control group.
-    this_run: String,
+    own_cpu_stat: String,
 }
 
 impl Reading {
@@ -88,13 +85,14 @@ impl Reading {
         Some(Self {
             at: Instant::now(),
             processors: f64::from(u32::try_from(processors.count()).ok()?),
-            this_run: fs::read_to_string(Path::new("/sys/fs/cgroup").join(group).join("cpu.stat"))
-                .ok()?,
-            machine,
+            own_cpu_stat: fs::read_to_string(
+                Path::new("/sys/fs/cgroup").join(group).join("cpu.stat"),
+            )
+            .ok()?,
+            machine_proc_stat: machine,
         })
     }
 
-    /// The processors other work took on average between an earlier reading and this one.
     fn processors_of_others_since(&self, earlier: &Self) -> f64 {
         let (busy, all) = self.ticks();
         let (busy_before, all_before) = earlier.ticks();
@@ -106,7 +104,7 @@ impl Reading {
 
     fn ticks(&self) -> (f64, f64) {
         let fields: Vec<f64> = self
-            .machine
+            .machine_proc_stat
             .lines()
             .next()
             .unwrap_or_default()
@@ -121,7 +119,7 @@ impl Reading {
     }
 
     fn own_seconds(&self) -> f64 {
-        self.this_run
+        self.own_cpu_stat
             .lines()
             .find_map(|line| line.strip_prefix("usage_usec "))
             .and_then(|microseconds| microseconds.parse::<f64>().ok())

@@ -78,13 +78,46 @@ fn a_script_on_a_page_of_the_kits_controls_is_not_run_and_says_so() {
 }
 
 #[test]
-fn a_script_with_a_finger_step_is_not_run_as_one_only_the_test_host_takes() {
-    assert_not_run(
-        &Path::new(SCRIPTS_FOLDER)
-            .join("a-finger-pressed-on-a-desktop-sidebar-s-bare-fill-hides-the-toolbar.script"),
+fn a_linux_script_with_a_finger_step_is_not_run_as_one_only_the_test_host_takes() {
+    assert_script_written_for_linux_rather_than_a_stored_ios_one_not_run(
         "finger-step",
-        "the script's step \"finger down at 1100 780\" is one only the test host can take",
+        "finger down at 1100 780",
     );
+}
+
+#[test]
+fn places_says_why_a_scene_silent_on_it_is_not_run_after_a_script_that_cannot_be_read() {
+    let folder = new_output_folder("places");
+    std::fs::create_dir_all(&folder).expect("the scripts' folder is made");
+    let unread = folder.join("unread.script");
+    std::fs::write(&unread, "nonsense\n").expect("the script is written");
+    let silent = folder.join("silent.script");
+    std::fs::write(
+        &silent,
+        "library small\nhost linux desktop\napp area 1200 by 800\nlaunched at 2026-11-22 09:00:00\n\n\
+         finger down at 1100 780\n",
+    )
+    .expect("the script is written");
+
+    let output = run_driver(&[Path::new("places"), &unread, &silent]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        format!(
+            "scene-does-not-say {}: the script's step \"finger down at 1100 780\" is one only the test host can \
+             take\n",
+            silent.display()
+        )
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        format!(
+            "notebook-script-driver: {}:1: \"nonsense\" is not a step\n",
+            unread.display()
+        )
+    );
+    std::fs::remove_dir_all(&folder).expect("the scripts' folder is removed");
 }
 
 #[test]
