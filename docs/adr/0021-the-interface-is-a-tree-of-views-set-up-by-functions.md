@@ -10,8 +10,9 @@ prototype supported it (#309); the agents' decisions that complete it are on tha
 
 - **A framework of our own, built for this app.** The kit is generalised no further until a second app exists, and
   holds no Notebook type. It keeps ADR 0009's reasons for not taking a framework, and adds what Notebook now needs of
-  its kit: views kept between frames, so that a part can be kept as a layer (Phase 3.3); a record of what changed,
-  so that only what changed is drawn again; and work kept off the interface thread with a shape of its own.
+  its kit: views kept between frames, so that a part could be kept as a layer (ADR 0023 says why none is); a record of
+  what changed, so that only what changed is drawn again; and work kept off the interface thread with a shape of its
+  own.
 - **Frameworks read as designs, not taken.** GPUI, Floem, Xilem, Dioxus, Iced and Slint were read as designs for the
   spec (#308), and the reactive libraries, Leptos's `reactive_graph` and `sycamore-reactive` among them, as candidates
   (`docs/research/reactive-libraries.md`, on the branch `research/reactive-libraries`, and #286). A framework taken

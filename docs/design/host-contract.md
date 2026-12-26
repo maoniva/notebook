@@ -384,11 +384,11 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
   about a point, scaled about a point, both in its own coordinates, and moved by its offset into the coordinates of
   what holds it, as one picture laid over what is behind it at its opacity. Groups nest, and clips and groups nest in
   each other.
-- **Layer groups.** A group with a `Layer` is a layer group: it carries a key, the same on every frame and unique within
-  one, a content number, which changes only when its content does and stays when the items draw another part of the same
-  content, and the rectangle its items cover in its own coordinates. A renderer may keep a layer group as one image, and
-  draws it otherwise exactly as the plain group with the same items. Every renderer today draws every group straight
-  through and reads no key, content number or covered rectangle, and nothing makes a key yet
+- **Layer groups.** A group with a `Layer` is a layer group: it carries a key, the same on every frame and unique
+  within one, a content number, which changes only when its content does and stays when the items draw another part of
+  the same content, and the rectangle its items cover in its own coordinates. A renderer may keep a layer group as one
+  image, and draws it otherwise exactly as the plain group with the same items. Every renderer draws every group
+  straight through and reads no key, content number or covered rectangle (ADR 0023); the kit gives the keys
   (`docs/design/components.md`).
 
 ### Who turns a display list into pixels

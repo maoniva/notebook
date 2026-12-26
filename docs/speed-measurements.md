@@ -191,8 +191,8 @@ processor's clock speed ("What made a save slower", below).
   budget; the two after it, at a load average under 3, held it, and a fourth, on the head that moves the leaf's
   document by the scroller's fraction too, took 2.21, 2.46 and 2.46 frames in 100, the app's part at most 22.0, 21.1
   and 22.2 ms, holding it in every order. Drift was 0 pixels and paper in place of blocks 0 frames in every run. The
-  budget for the work of a keystroke is not raised: it goes to the owner with the phase, since Linux's budgets are
-  set again with frame layers (#319) and a keystroke's cost is #413's.
+  budget for the work of a keystroke is not raised: it goes to the owner with the phase, since Linux's budgets were
+  to be set again with frame layers, which stay out of the app (ADR 0023), and a keystroke's cost is #413's.
 - With a typed key's frame timed part by part (tickets #547, #548, #549 and #543), on 8 December 2026: three runs
   of `livetree task speed-typing` at one sitting on `phase-3.2-component-kit` with all three slices in, the build
   switch `part-timing` on, under the quiet lease, at a load average of 6.3 to 9.7 from work outside `livetree`.
@@ -2303,6 +2303,54 @@ runs on Linux.
 | What | Entry in `xtask/src/speed_budgets.rs` | Measured, the app and `NSTextView` |
 |---|---|---|
 | Frames late after input: frames that reached the screen at a later refresh than the first one after the earliest input they showed, a kept frame (ADR 0013) showing none | `MAC_SCROLLING_LATE_FRAMES` | a trackpad drag 1 and 1 of 60; a wheel 1 and 1 of 20; past the start 10 of 15 and 11 of 16; past the end 11 of 15 and 11 of 16; a drag of the scroll bar 36 of 42 and 21 of 44, over the budget |
+## Frame layers
+
+ADR 0023 keeps frame layers, parts of a frame kept as images and composed into later frames, out of the app. These are
+the runs that decided it, all of 26 December 2026 and of the branch `phase-3.3-frame-layers`, whose own
+`docs/speed-measurements.md` at 92c3960e9 holds every run. A cell is a frame's drawing, the main thread and the
+graphics card together, that 95 in 100 frames are within, in ms, as the middle run of three. The spread is the larger
+of the two ways' ranges, and a difference counts only past it. Each kind was turned on and off beside the kinds that
+stayed on, animations and overlays. All of them came before #923 made a fade cheaper with no layers, so the fades drawn
+with none are slower here than they are now.
+
+**On Linux** (#318): the Linux machine's Intel UHD 630, a 1200 × 900 window at a scale of 1, the large generated
+library; the strip's pan and the spinner off the screen at an iPhone's size.
+
+| Scenario | The kind | With it | Without | Spread | Result |
+|---|---|---|---|---|---|
+| The strip's pan | The panes | 7.03 | 5.35 | 1.19 | slower by 1.68 |
+| The notebook view's scroll | The notebook view's content | 9.45 | 7.31 | 0.45 | slower by 2.14 |
+| The note list's scroll | The content of scroll views and lists | 7.14 | 6.68 | 0.19 | slower by 0.46 |
+| A sidebar sliding | Animations | 6.60 | 6.63 | 0.11 | within the spread |
+| The toolbar's fade | Animations | 7.64 | 8.41 | 0.28 | faster by 0.78 |
+| A spinner over a still screen | The root | 4.25 | 2.15 | 0.03 | slower by 2.10 |
+| Typing in a note | The notebook view's content | 12.92 | 4.96 | 2.37 | slower by 7.96 |
+
+- **The kinds lean on each other.** While the panes and the content of scroll views were both on, each was faster in
+  its own scenario in some rounds. The content of scroll views was then slower in the toolbar's fade, by 0.55 of 6.12,
+  and with it off the panes were slower in the strip's pan and the note list's scroll.
+- **A layer for each note view** in place of one for the notebook view's content (#320) was slower too: 12.5 against
+  4.9 typing in a long note, and 9.5 against 7.2 scrolling.
+- **Memory.** The kept images took up to 48 MB in the strip's pan with every kind on, and 17 in the notebook view's
+  scroll with its kind on.
+
+**On the owner's M1 Mac** (#322): the Mac app in a window at a scale of 2, 60 Hz, the same library, at load averages of
+2.2 to 4.9, with no quiet lease. A frame's drawing is to the graphics card's finishing it. The strip and the spinner
+are not in the Mac app.
+
+| The kind | The notebook view's scroll | The note list's scroll | A sidebar sliding | The toolbar's fade | Typing in a note |
+|---|---|---|---|---|---|
+| Animations | 6.28, 6.30 | 7.08, 7.06 | 6.33, 6.31 | **7.51, 9.54** | 2.96, 3.01 |
+| The panes | **5.78, 6.55** | **6.42, 6.95** | **5.67, 6.43** | **6.19, 7.52** | 3.07, 2.99 |
+| The content of scroll views and lists | 6.21, 6.29 | 6.91, 7.04 | *6.65, 6.32* | *8.59, 7.65* | 2.99, 2.92 |
+| The notebook view's content | **5.95, 6.66** | **6.11, 7.18** | **4.99, 6.44** | *11.40, 7.87* | *10.02, 2.97* |
+| The root | *8.47, 6.70* | *8.47, 6.93* | *9.84, 6.39* | *8.71, 7.62* | *6.08, 3.09* |
+
+Each cell is with the kind, then without; bold where it was faster by more than the spread, and in italics where it was
+slower by more.
+
+**In the simulator** the scenarios had not been run when the owner decided (#323), and on the iPhone no kind was timed.
+
 | Frames that drew no blocks, in any scroll of the large library | `MAC_SCROLLING_FRAMES_DRAWING_NO_BLOCKS` | 0 in every scroll; 0 of 145 in a drag of the scroll bar |
 | The notes drawn with the bounce: how far a frame drew them from where the scroll view's place past an end put them | `MAC_SCROLLING_BOUNCE_DRAWN_WITHIN_POINTS` | within 0.5 points |
 
