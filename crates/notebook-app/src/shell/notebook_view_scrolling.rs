@@ -284,6 +284,10 @@ impl NotebookShell {
     }
 
     fn move_viewport_with_notebook_view_scrolling(&mut self, offset_before: f64) -> ViewportMove {
+        let scroller_offset = self.notebook_view_scrolling.kit_scroller.offset();
+        if scroller_offset.total_cmp(&offset_before).is_ne() {
+            self.drop_suggestions_awaited();
+        }
         self.follow_storage(LayingOut::OnlyBlocksLaidOut);
         let scale = self
             .host_state
@@ -296,11 +300,10 @@ impl NotebookShell {
             return ViewportMove::None;
         };
         let bounce_before = self.notebook_view_scrolling.bounce_at(offset_before, view);
-        let offset = self.notebook_view_scrolling.kit_scroller.offset();
         let scrolled_before = view.scrolled_distance();
         let paper_before = view.paper_above_first_note();
         let offset_in_whole_pixels =
-            u64::try_from(whole_pixels_at_most(pixels_from_f64(offset))).unwrap_or(0);
+            u64::try_from(whole_pixels_at_most(pixels_from_f64(scroller_offset))).unwrap_or(0);
         view.scroll_to(offset_in_whole_pixels);
         let paper_put_right = paper_before.saturating_sub(view.paper_above_first_note());
         let scrolled = view.scrolled_distance() != scrolled_before;
@@ -312,7 +315,7 @@ impl NotebookShell {
         if scrolled || bounce_before != self.notebook_view_scrolling.bounce(view) || fraction_moved
         {
             ViewportMove::NeedsFrame
-        } else if offset_before.total_cmp(&offset).is_ne() {
+        } else if offset_before.total_cmp(&scroller_offset).is_ne() {
             ViewportMove::WithinADevicePixel
         } else {
             ViewportMove::None

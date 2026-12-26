@@ -9,6 +9,20 @@ impl InterfaceModel {
         self.set_selection(Selection::of_text(selection));
     }
 
+    pub(super) fn keep_selection_at(&mut self, kept: impl Fn(TextPosition) -> TextPosition) {
+        let end_kept = |end: SelectionEnd| match end {
+            SelectionEnd::NoteDateStart(_) => end,
+            SelectionEnd::Text(position) => SelectionEnd::Text(kept(position)),
+        };
+        self.selection = self.selection.map(|held| {
+            let Selection { anchor, head } = held.selection();
+            held.kept_at(Selection {
+                anchor: end_kept(anchor),
+                head: end_kept(head),
+            })
+        });
+    }
+
     pub(super) fn set_selection_after_edit(
         &mut self,
         after: TextSelection,
@@ -108,6 +122,8 @@ impl Action {
             | Self::ShowToolbar
             | Self::HideToolbar
             | Self::Press { .. }
+            | Self::SelectMisspelledWord(_)
+            | Self::MakeReplacements { .. }
             | Self::ReleasePress
             | Self::DragSelection(_)
             | Self::MoveNoteDateEnds(_)
@@ -173,7 +189,9 @@ impl NamedAction {
             | Self::StartSearch
             | Self::ShowRecentlyDeleted
             | Self::ShowNotes
-            | Self::ToggleSettingsPane => false,
+            | Self::ToggleSettingsPane
+            | Self::ToggleCheckSpelling
+            | Self::ToggleCorrectSpelling => false,
         }
     }
 }

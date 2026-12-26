@@ -1,0 +1,21 @@
+# The underline of a misspelled word is drawn with its block, so a list item being dragged takes it along.
+
+note
+  bullet "Apples"
+  bullet "Teh bread"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+refresh
+refresh
+expect block tops 252 286
+expect misspelled words underlined "Teh" at 156,306.33 width 26.67
+press at 144 300
+move pointer to 144 304
+refresh
+expect lifted item drawn at 128 290
+expect misspelled words underlined "Teh" at 156,310.33 width 26.67
+release at 144 304
+repeat until no frame, wait 100 ms, refresh
+expect misspelled words underlined "Teh" at 156,306.33 width 26.67

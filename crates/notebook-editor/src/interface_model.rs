@@ -29,6 +29,7 @@ mod note_ends;
 mod notebooks;
 mod platform_selection_drag;
 mod read_first;
+mod replacements;
 mod search;
 mod setting_changes;
 mod settings_pane;
@@ -49,6 +50,7 @@ pub use fields::InterfaceFields;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
 pub use platform_selection_drag::PlatformSelectionDrag;
 pub use read_first::{BlockInNote, ReadFirst};
+pub use replacements::{CaretAfterReplacements, Replacement, offset_kept_in_text};
 pub use search::SearchHitPlace;
 pub use settings_pane::SettingsPaneShowing;
 pub use sidebars::{DatesRead, NoteListShows, OpenSidebars, SidebarArrangement};
@@ -124,6 +126,9 @@ pub enum Action {
         /// The button pressed.
         button: PointerButton,
     },
+    /// A right-click on an underlined misspelled word, whose spelling menu the app opens: selects the word and hides the
+    /// toolbar.
+    SelectMisspelledWord(TextSelection),
     /// The press that began selecting is released. It shows the toolbar when the selection holds characters, and is
     /// taken only then.
     ReleasePress,
@@ -153,6 +158,17 @@ pub enum Action {
         over: TextRange,
         /// The text put in its place, which may hold line breaks.
         text: String,
+    },
+    /// Puts new text in place of stretches of one block, as a suggestion chosen for a misspelled word and what the
+    /// platform makes of typed text do. Each takes the formats of the first character it replaces, and all of them are
+    /// one undo step of their own.
+    MakeReplacements {
+        /// What to replace, in order and not overlapping.
+        replacements: Vec<Replacement>,
+        /// Where the caret is left.
+        caret: CaretAfterReplacements,
+        /// Whether the platform made the change itself through its text input, so that it is not told of it.
+        known_to_text_input: bool,
     },
     /// The platform's text input opens or changes the composition: `text` is composed over `over`.
     Compose {
@@ -431,6 +447,7 @@ impl InterfaceModel {
             Action::ShowToolbar => self.set_toolbar(ToolbarShowing::Shown),
             Action::HideToolbar => self.set_toolbar(ToolbarShowing::Hidden),
             Action::Press { selection, button } => self.press(selection, button, applying),
+            Action::SelectMisspelledWord(word) => self.select_misspelled_word(word, applying),
             Action::ReleasePress => self.release_press(),
             Action::DragSelection(selection) => self.drag_selection(selection),
             Action::MoveNoteDateEnds(moved) => self.move_note_date_ends(moved, applying),
@@ -440,6 +457,11 @@ impl InterfaceModel {
             Action::PutBackListItem => self.dragged_list_item.take().is_some(),
             Action::SelectFromPlatform(selection) => self.select_from_platform(selection),
             Action::Type { over, text } => self.type_text(over, &text, applying)?,
+            Action::MakeReplacements {
+                replacements,
+                caret,
+                known_to_text_input,
+            } => self.make_replacements(&replacements, caret, known_to_text_input, applying)?,
             compose @ Action::Compose { .. } => self.compose_from_platform(compose, applying)?,
             Action::EndComposing => self.end_composition(applying)?,
             Action::FinishComposing => self.finish_composition(applying)?,

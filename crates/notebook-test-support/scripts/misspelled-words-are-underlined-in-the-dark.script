@@ -1,0 +1,17 @@
+# On the dark paper the dots under a misspelled word are the lighter red the dark theme has for them.
+
+note
+  body "Teh first line"
+  body "Did you recieve it?"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+refresh
+appearance changes to dark
+refresh
+expect misspelled words underlined "Teh" at 128,272.33 width 26.67, "recieve" at 193.83,306.33 width 54.67
+expect drawn in 128 270 2 by 6 fill paper 0 0 800 by 600, rounded rect misspelled word 128 272.33 2.67 by 2.67 radius 1.33
+expect frame like misspelled-words-are-underlined-in-the-dark
+wait 400 ms
+refresh

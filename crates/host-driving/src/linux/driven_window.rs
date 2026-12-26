@@ -6,14 +6,11 @@ use drawing_skia::Image;
 use geometry::{Rect, Scale, Size, device_pixels_covering, pixels_from_f64};
 use host_contract::{
     App, Appearance, EventOutcome, HostRequest, HostState, HostTime, InputOffset, Lifecycle,
-    Modifiers, PointerButton, ScrollPhase, WindowPlace,
+    Modifiers, PointerButton, ScrollPhase, SpellChecker, WindowPlace,
 };
-use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
-use winit::event::WindowEvent;
-use winit::event_loop::pump_events::{EventLoopExtPumpEvents, PumpStatus};
-use winit::event_loop::{ActiveEventLoop, EventLoop};
-use winit::window::{Window, WindowAttributes, WindowId};
+use winit::event_loop::EventLoop;
+use winit::window::{Window, WindowAttributes};
 
 use host_linux::parts::{
     WindowDrawing, change_window, cursor_icon, log_frame_sizes, surface_size, tell_input_method,
@@ -27,13 +24,14 @@ mod opening;
 mod placing;
 mod scroller;
 mod services;
+mod turning;
 mod typing;
 mod warming_up;
 
 use opening::Opening;
+use turning::{Turning, pump};
 
 const PLATFORM_WAIT_LIMIT: Duration = Duration::from_secs(10);
-const PLATFORM_TURN: Duration = Duration::from_millis(5);
 const WAKES_AT_ONE_TIME_LIMIT: usize = 100;
 
 /// How [`DrivenWindow::open`] opens its window.
@@ -47,6 +45,9 @@ pub struct DrivenWindowOptions {
     /// The scale the caller would have the frames drawn at, or `None` for the screen's. The Linux host draws at its
     /// screen's scale, which it reports, so a frame at another scale cannot be compared with a stored image.
     pub scale: Option<Scale>,
+    /// The checker of spelling the app is told the platform has, which the caller plays as it does every other host
+    /// service.
+    pub spell_checker: SpellChecker,
     /// Where the frame log goes: a line when the window opens and for each frame presented, with the lines the
     /// caller writes with [`DrivenWindow::write_to_frame_log`] between them.
     pub frame_log: Box<dyn Write>,
@@ -136,7 +137,8 @@ impl<A: App> DrivenWindow<A> {
         let frame_log = FrameLog::writing_to(program_started, options.frame_log);
         frame_log.window_opened();
         let time = HostTime(Duration::ZERO);
-        let mut host = WindowHost::keeping_requests(app, surface_size(&*window), time);
+        let mut host =
+            WindowHost::keeping_requests(app, surface_size(&*window), options.spell_checker, time);
         let mut drawing =
             WindowDrawing::new(preparation, &window, host.frame_size(), Some(&frame_log))?;
         drawing.keep_frames_readable();
@@ -302,8 +304,13 @@ impl<A: App> DrivenWindow<A> {
     /// window does, whose calls it shares.
     pub fn launch_again(&mut self, mut app: A) -> Result<(), RunError> {
         self.parts.window_place_at_open = app.window_place_at_open();
-        let mut host =
-            WindowHost::keeping_requests(app, surface_size(&*self.parts.window), self.parts.time);
+        let spell_checker = self.parts.host.state().abilities.spell_checker;
+        let mut host = WindowHost::keeping_requests(
+            app,
+            surface_size(&*self.parts.window),
+            spell_checker,
+            self.parts.time,
+        );
         host.set_appearance(self.parts.appearance, self.parts.time);
         Self::note_opened_place(&mut host, self.parts.window_place_at_open);
         self.parts.host = host;
@@ -418,75 +425,4 @@ impl<A: App> DrivenParts<A> {
         self.warm_up_once_presented();
         Ok(())
     }
-}
-
-fn pump(event_loop: &mut EventLoop, handler: &mut impl ApplicationHandler) -> Result<(), RunError> {
-    match event_loop.pump_app_events(Some(PLATFORM_TURN), handler) {
-        PumpStatus::Continue => Ok(()),
-        PumpStatus::Exit(code) => Err(RunError::from_platform(format!(
-            "the event loop stopped with {code}"
-        ))),
-    }
-}
-
-struct Turning<'a, A: App> {
-    parts: &'a mut DrivenParts<A>,
-    redraw_wanted: bool,
-    presented: bool,
-    error: Option<RunError>,
-}
-
-impl<'a, A: App> Turning<'a, A> {
-    const fn dropping(parts: &'a mut DrivenParts<A>) -> Self {
-        Self {
-            parts,
-            redraw_wanted: false,
-            presented: false,
-            error: None,
-        }
-    }
-
-    const fn redrawing(parts: &'a mut DrivenParts<A>) -> Self {
-        Self {
-            parts,
-            redraw_wanted: true,
-            presented: false,
-            error: None,
-        }
-    }
-}
-
-impl<A: App> ApplicationHandler for Turning<'_, A> {
-    fn can_create_surfaces(&mut self, _: &dyn ActiveEventLoop) {}
-
-    fn window_event(&mut self, _: &dyn ActiveEventLoop, _: WindowId, event: WindowEvent) {
-        if matches!(event, WindowEvent::RedrawRequested) && self.redraw_wanted {
-            self.redraw_wanted = false;
-            match self.parts.present() {
-                Ok(()) => self.presented = true,
-                Err(error) => self.error = Some(error),
-            }
-            return;
-        }
-        if let Some(kind) = dropped_event_kind(&event) {
-            self.parts
-                .frame_log
-                .write_line(&format!("platform event dropped: {kind}"));
-        }
-    }
-}
-
-const fn dropped_event_kind(event: &WindowEvent) -> Option<&'static str> {
-    Some(match event {
-        WindowEvent::RedrawRequested => "a redraw the platform asked for",
-        WindowEvent::SurfaceResized(_) | WindowEvent::ScaleFactorChanged { .. } => "a resize",
-        WindowEvent::CloseRequested => "a request to close the window",
-        WindowEvent::Focused(_) => "a change of focus",
-        WindowEvent::Occluded(_) => "a change of occlusion",
-        WindowEvent::ThemeChanged(_) => "a change of appearance",
-        WindowEvent::MouseWheel { .. } => "a turn of the wheel",
-        WindowEvent::PointerButton { .. } => "a pointer button",
-        WindowEvent::KeyboardInput { .. } => "a key",
-        _ => return None,
-    })
 }

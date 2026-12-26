@@ -12,10 +12,12 @@ use crate::opened_library::opened;
 pub const MAC: SettingsDeviceFacts = SettingsDeviceFacts {
     settings_platform: SettingsPlatform::new("macos"),
     body_text_size: 13,
+    replaces_misspelled_words: false,
 };
 pub const IPHONE: SettingsDeviceFacts = SettingsDeviceFacts {
     settings_platform: SettingsPlatform::new("ios"),
     body_text_size: 17,
+    replaces_misspelled_words: false,
 };
 
 /// Devices A and B, each with a library file of its own, both in the library A started.

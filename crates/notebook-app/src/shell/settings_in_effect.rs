@@ -8,8 +8,8 @@ use notebook_drawing::{
 use notebook_editor::Action;
 use notebook_model::{NotebookId, SettingValue};
 use notebook_settings::{
-    AppearanceMode, Font, NoteDateShown, Setting, SettingChange, SettingsDeviceFacts,
-    SettingsInEffect, SettingsPlatform,
+    AppearanceMode, Font, NoteDateShown, Setting, SettingChange, Settings, SettingsDeviceFacts,
+    SettingsInEffect, SettingsPlatform, SpellingInEffect,
 };
 use notebook_settings_pane::{SettingsPaneAction, ShownSettings};
 use notebook_view::{NoteSpacing, NoteViewMargins, ViewportAnchor};
@@ -21,6 +21,7 @@ use crate::appearance_preview::AppearancePreviewPart;
 #[derive(Clone, Debug, Default)]
 pub(super) struct ShellSettings {
     in_effect: Option<SettingsInEffect>,
+    spelling_in_effect: Option<SpellingInEffect>,
     typography_in_effect: Option<Typography>,
     in_settings_pane: Option<Arc<ShownSettings>>,
     followed_with_the_next_frame: bool,
@@ -33,6 +34,10 @@ pub(super) struct ShellSettings {
 impl ShellSettings {
     pub(super) const fn in_effect(&self) -> Option<&SettingsInEffect> {
         self.in_effect.as_ref()
+    }
+
+    pub(super) const fn spelling_in_effect(&self) -> Option<SpellingInEffect> {
+        self.spelling_in_effect
     }
 }
 
@@ -154,6 +159,13 @@ impl NotebookShell {
         self.requests.push(HostRequest::Frame);
     }
 
+    pub(crate) fn setting_in_effect(&self, setting: &Setting) -> Option<SettingValue> {
+        let in_effect = self.settings.in_effect.as_ref()?;
+        in_effect
+            .value(setting)
+            .or_else(|| Some(self.library.settings()?.value_in_effect(None, setting)))
+    }
+
     pub(crate) fn library_setting(&self, setting: &Setting) -> Option<SettingValue> {
         self.library.settings()?.library_value(setting)
     }
@@ -227,9 +239,32 @@ impl NotebookShell {
                 .settings
                 .chosen_body_text_size
                 .unwrap_or(state.preferences.body_text_size),
+            replaces_misspelled_words: state.preferences.replaces_misspelled_words,
         });
+        self.follow_spelling_settings();
         self.follow_settings_in_settings_pane();
         self.hold_settings_in_effect(self.settings_in_effect_in(None));
+    }
+
+    pub(super) fn follow_platforms_switch_for_corrected_words(&mut self, state: &HostState) {
+        self.library.follow_platform_replacing_misspelled_words(
+            state.preferences.replaces_misspelled_words,
+        );
+        self.follow_spelling_settings();
+    }
+
+    fn follow_spelling_settings(&mut self) {
+        let now = self.library.settings().map(Settings::spelling_in_effect);
+        let before = std::mem::replace(&mut self.settings.spelling_in_effect, now);
+        let (Some(before), Some(now)) = (before, now) else {
+            return;
+        };
+        if before.check_spelling && !now.check_spelling {
+            self.forget_misspelled_words();
+        }
+        if before.correct_spelling && !now.correct_spelling {
+            self.ask_again_without_corrected_words();
+        }
     }
 
     fn follow_settings_in_settings_pane(&mut self) {
@@ -304,6 +339,7 @@ impl NotebookShell {
         for change in changes {
             self.library.change_setting(change, self.wall_time(time));
         }
+        self.follow_spelling_settings();
         self.ask_for_the_save_wake();
         self.requests.push(HostRequest::Frame);
         if settled {

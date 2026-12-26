@@ -20,8 +20,8 @@ impl NamedAction {
     }
 
     /// Whether a key may name the action while another control than the notebook view has the keyboard's focus:
-    /// making a note, the sidebars, the note order, the text size and the settings pane, which act wherever the focus
-    /// is.
+    /// making a note, the sidebars, the note order, the text size, the settings pane and the two switches of spelling,
+    /// which act wherever the focus is.
     #[must_use]
     pub const fn applies_wherever_the_focus_is(self) -> bool {
         matches!(
@@ -35,6 +35,8 @@ impl NamedAction {
                 | Self::ChangeTextSize(_)
                 | Self::StartSearch
                 | Self::ToggleSettingsPane
+                | Self::ToggleCheckSpelling
+                | Self::ToggleCorrectSpelling
         )
     }
 
@@ -51,6 +53,15 @@ impl NamedAction {
     #[must_use]
     pub const fn applies_over_the_settings_pane(self) -> bool {
         matches!(self, Self::ToggleSettingsPane | Self::ChangeTextSize(_))
+    }
+
+    /// Whether the action may change a setting, as the text size and the two switches of spelling do.
+    #[must_use]
+    pub const fn may_change_settings(self) -> bool {
+        matches!(
+            self,
+            Self::ChangeTextSize(_) | Self::ToggleCheckSpelling | Self::ToggleCorrectSpelling
+        )
     }
 
     /// Whether the action edits, copies or selects in whatever has the keyboard's focus, the notebook view or a text
@@ -72,7 +83,7 @@ impl NamedAction {
 
     /// Whether the action acts on the selection, so that the blocks the selection is in are read back first when they
     /// were let go of. Moving to the notebook's ends, new note, undo, redo, the text size, the sidebars, the settings
-    /// pane, cancel and showing the edit menu do not.
+    /// pane, the two switches of spelling, cancel and showing the edit menu do not.
     #[must_use]
     pub const fn acts_on_selection(self) -> bool {
         !matches!(
@@ -85,6 +96,8 @@ impl NamedAction {
                 | Self::ShowRecentlyDeleted
                 | Self::ShowNotes
                 | Self::ToggleSettingsPane
+                | Self::ToggleCheckSpelling
+                | Self::ToggleCorrectSpelling
                 | Self::MoveToNotebookEnd(_)
                 | Self::NewNote
                 | Self::Undo
@@ -95,8 +108,8 @@ impl NamedAction {
     }
 
     /// Whether applying the action leaves the typing format as it was: formatting, showing the edit menu, the actions
-    /// of the sidebars and the settings pane, which do not touch the text, and the paste that takes the typing format
-    /// once the clipboard answers.
+    /// of the sidebars, the settings pane and the two switches of spelling, which do not touch the text, and the paste
+    /// that takes the typing format once the clipboard answers.
     #[must_use]
     pub const fn keeps_typing_format(self) -> bool {
         matches!(
@@ -111,6 +124,8 @@ impl NamedAction {
                 | Self::ShowRecentlyDeleted
                 | Self::ShowNotes
                 | Self::ToggleSettingsPane
+                | Self::ToggleCheckSpelling
+                | Self::ToggleCorrectSpelling
         )
     }
 }

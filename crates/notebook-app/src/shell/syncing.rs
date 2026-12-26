@@ -142,7 +142,9 @@ impl NotebookShell {
             remove_notes: &taken.remove_notes,
             changed_notes: &taken.changed_notes,
         };
+        let losing_a_line_break = self.blocks_losing_a_line_break(&taken.remove);
         self.lay_out_change(&laid_out, |library, _| library.apply_remote(&taken, kept));
+        self.forget_typed_text_a_remote_change_reached(&losing_a_line_break);
         if taken.writes_settings() {
             self.follow_changed_settings(self.place_to_keep());
         }
@@ -154,6 +156,7 @@ impl NotebookShell {
         self.let_go_of_note_dates_pressed_above_moved_blocks();
         let mouse_buttons_held = self.mouse_buttons_held;
         self.move_note_date_ends_to_their_notes_first_blocks(notes_of_note_date_ends, time);
+        self.select_word_carried_under_spelling_menu(time);
         self.keep_selection_within_its_blocks(time);
         self.mouse_buttons_held = mouse_buttons_held;
         self.requests.push(HostRequest::Frame);

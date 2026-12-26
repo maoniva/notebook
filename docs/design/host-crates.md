@@ -418,7 +418,9 @@ from the note:
 - **`host_macos::parts`** holds `make_window`, `stop_application`, `host_scroll_view` (which gives the host's scroll
   view as a plain `NSScrollView`), `phase_of`, `HostViews` with its fields public and the free functions
   `lay_out_pass`, `draw_frame` and `view_size_of` as they were, and the key routing with `mouse_event` beside the
-  others. Folding the three functions into methods of `HostViews` would have been a change of design, not a move.
+  others. The key routing needs no `AppKit`, so since #717 it alone of `parts` is built on every platform, and its
+  tests run on Linux. Folding the three functions into methods of `HostViews` would have been a change of design, not
+  a move.
 - **`host_linux::parts`** holds the four window helpers, which moved from `event_loop.rs` into a file of their own,
   `window_parts.rs`, to keep `event_loop.rs` under 500 lines; `RunError::from_platform` is public on `RunError`.
 - **`ScrollTracer`**, the watcher that records a trace, is a file of its own in `host-driving`, since

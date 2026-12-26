@@ -76,6 +76,12 @@ objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
 ] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
+objc2-foundation = { version = "=0.3.2", default-features = false, features = [
+    "NSError",
+    "NSLocale",
+    "NSRegularExpression",
+    "NSTextCheckingResult",
+] }
 objc2-ui-kit = { version = "=0.3.2", default-features = false, features = [
     "std",
     "objc2-core-foundation",
@@ -113,6 +119,7 @@ objc2-ui-kit = { version = "=0.3.2", default-features = false, features = [
     "UITextInput",
     "UITextInputTraits",
     "UITextInteraction",
+    "UITextChecker",
     "UITextCursorView",
     "UITextSelectionDisplayInteraction",
     "UITextView",

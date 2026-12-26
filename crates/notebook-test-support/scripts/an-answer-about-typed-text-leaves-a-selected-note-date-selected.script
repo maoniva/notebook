@@ -1,0 +1,33 @@
+# An answer about typed text that comes once a note's date is selected with the note puts its word in and leaves the
+# selection's ends where they were, so Copy still copies the date.
+
+note written 2026-12-01
+  body "a"
+host linux desktop with a spell checker
+app area 1000 by 600
+launched at 2026-12-25 09:00:00
+setting note_date_shown "written"
+
+platform replacement corrected words on
+spell checker holds answers
+window gains focus
+refresh
+spell checker answers
+press key end
+type " teh "
+press keys for select all
+press keys for copy
+clipboard answers
+expect clipboard plain text "December 1, 2026\na teh "
+
+spell checker answers
+spell checker answers
+expect note 1 blocks body "a the "
+press keys for copy
+clipboard answers
+expect clipboard plain text "December 1, 2026\na the "
+
+wait 400 ms
+refresh
+spell checker answers
+refresh

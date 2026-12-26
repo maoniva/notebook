@@ -64,6 +64,8 @@ impl NotebookShell {
         change: &ChangeToLayOut<'_>,
         apply: impl FnOnce(&mut OpenLibrary, Time),
     ) {
+        self.carry_misspelled_words_over(change.put);
+        self.note_texts_about_to_change(change);
         self.lay_out_loaded_blocks_missing_from_the_laid_out_run();
         let mut height_changes: HashMap<NoteId, i64> =
             change.changed_notes.iter().map(|note| (*note, 0)).collect();
@@ -73,6 +75,7 @@ impl NotebookShell {
         }
         let edit_time = self.wall_time(self.last_event_time);
         apply(&mut self.library, edit_time);
+        self.follow_text_under_spelling_menu();
         self.ask_for_the_save_wake();
         if let Some(state) = &self.host_state {
             let kept_layouts_height_changes = self.lay_out_loaded_blocks(

@@ -1,0 +1,48 @@
+# An answer that comes after its word was edited draws nothing under what the word has become, which is asked about by
+# itself after the pause.
+
+note
+  body "recieve"
+  body "Next"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+spell checker holds answers
+refresh
+expect spelling asked about "recieve" "Next"
+window gains focus
+press key up
+press key end
+press key left
+press key left
+type "x"
+press key down
+expect note 1 blocks body "reciexve", body "Next"
+spell checker answers
+refresh
+expect misspelled words underlined none
+wait 300 ms
+refresh
+expect spelling asked about "reciexve"
+spell checker answers
+spell checker answers
+refresh
+expect misspelled words underlined none
+
+# The word made misspelled again is asked about and underlined.
+press key up
+press key end
+press key left
+press key left
+press key backspace
+press key down
+wait 300 ms
+refresh
+expect spelling asked about "recieve"
+spell checker answers
+refresh
+expect misspelled words underlined "recieve" at 128,272.33 width 54.67
+
+wait 400 ms
+refresh

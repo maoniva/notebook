@@ -16,38 +16,21 @@ use host_driving::driven::{
 };
 use notebook_app::NotebookApp;
 use notebook_test_support::{
-    ButtonGoing, DrawnOn, InputMethodInput, LastFrameKept, MousePhase, ScriptHost, WatchedApp,
-    WatchedNotebook,
+    AnswersKeyStore, ButtonGoing, DrawnOn, InputMethodInput, LastFrameKept, MousePhase, ScriptHost,
+    WatchedApp, WatchedNotebook,
 };
 
 use crate::driven_report::DrivenReport;
 use crate::presented_frames::PresentedFrames;
 
+mod opening;
+
+pub use opening::{DrivenScript, open_driven_host};
+
 const WARM_UP_CHECK_VARIABLE: &str = "NOTEBOOK_WARM_UP_CHECK";
 
 /// The host abilities of the host this driver drives.
 pub const HOST_ABILITIES: HostAbilities = host_driving::driven::HOST_ABILITIES;
-
-/// The script a driven window runs: its file, the folder its frames, frame log and report go to, and where a step
-/// the window cannot take as the platform would is described, after which the script does not count.
-pub struct DrivenScript<'a> {
-    pub script: &'a Path,
-    pub output_folder: &'a Path,
-    pub step_not_taken: Rc<RefCell<Option<String>>>,
-    pub stored_images_skipped: Rc<Cell<usize>>,
-}
-
-/// Opens the platform's host's driven window for the scene's `state` as a script host, for `driven`.
-pub fn open_driven_host(
-    app: NotebookApp,
-    state: &HostState,
-    driven: &DrivenScript<'_>,
-) -> Result<Box<dyn ScriptHost>, String> {
-    let mut host = DrivenHost::open(app, state, driven.script, driven.output_folder)?;
-    host.step_not_taken = Rc::clone(&driven.step_not_taken);
-    host.stored_images_skipped = Rc::clone(&driven.stored_images_skipped);
-    Ok(Box::new(host))
-}
 
 const WINDOW_TITLE: &str = "Notebook, driven by a script";
 const REST_AFTER_THE_LAST_STEP: Duration = Duration::from_millis(100);
@@ -88,6 +71,7 @@ impl DrivenHost {
                 surface_size: state.area.size,
                 appearance: state.preferences.appearance,
                 scale: Some(state.area.scale),
+                spell_checker: state.abilities.spell_checker,
                 frame_log: Box::new(frame_log),
                 checks_the_warm_up: std::env::var_os(WARM_UP_CHECK_VARIABLE).is_some(),
             },
@@ -150,6 +134,8 @@ impl Drop for DrivenHost {
         }
     }
 }
+
+impl AnswersKeyStore for DrivenHost {}
 
 impl ScriptHost for DrivenHost {
     fn app(&self) -> &NotebookApp {
@@ -361,6 +347,10 @@ impl ScriptHost for DrivenHost {
                 range: (range.start.0, range.end.0),
                 text: text.clone(),
             },
+            InputMethodInput::Corrects { .. }
+            | InputMethodInput::PutsSuggestionOverSelection(_) => {
+                return Err("no platform corrects a word in a driven window".to_owned());
+            }
         };
         self.write_report(&format!(
             "  input: DrivenWindow::pass_input_method_event({event:?})"

@@ -150,5 +150,6 @@ impl NotebookShell {
     pub(super) fn close_open_menu(&mut self) {
         self.close_note_actions();
         self.forget_notes_sidebar_menus();
+        self.forget_spelling_menu();
     }
 }

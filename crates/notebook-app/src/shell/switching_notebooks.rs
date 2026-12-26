@@ -30,6 +30,7 @@ impl NotebookShell {
         self.launch_environment = Some(environment);
         self.view = None;
         self.layouts.clear();
+        self.forget_spelling();
         self.far_read_place = None;
         if let Some(note_list) = self.sidebars.note_list.as_mut() {
             note_list.follow_note_read(None, notebook_notes_sidebar::NoteListRows::Notes(&[]));

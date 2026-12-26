@@ -2051,6 +2051,79 @@ install, with the warm-up. Each run held both budgets and recorded no problem. T
   run while s25 and s26 were being written, by the frame log's `stretches` line (#344). A renderer that draws only the
   items between two slots would save no more than that, so the split stays as it is.
 
+### With the misspelled words underlined
+
+On 25 December 2026 (#712), on the Mac with its own checker and the large generated library, against the commit the
+ticket began from:
+
+| What | Before | With the checker | Budget |
+|---|---|---|---|
+| Refreshes that wanted a frame and got none, scrolling the notebook view, 18 runs each in turns at one sitting | 51 to 78 of 350 to 377, 17.7 in 100 in all, 20.7 at most, 4 runs over the budget | 48 to 77 of 347 to 376, 17.6 in 100 in all, 20.5 at most, 7 runs over the budget | At most 19 in 100 |
+| Drawing a frame, scrolling the notebook view, 7 runs each | 95 in 100 within 7.70 to 7.92 ms | 95 in 100 within 7.63 to 8.01 ms | 9 ms |
+| Drawing a frame, typing | 95 in 100 within 8.44 ms | 95 in 100 within 8.75 and 8.67 ms, 2 runs | 9 ms |
+| Handling a typed key | 95 in 100 within 2.09 ms | 95 in 100 within 1.99 and 2.04 ms, 2 runs | none |
+| Cold open on a later launch | median 224.4 ms | median 224.9 ms | 300 ms |
+
+- **The budget for refreshes was not held in every run, with the checker or without it**: 7 of 18 runs were over with
+  it and 4 of 18 without, though the averages are equal. #870 records it. In the last two runs with the checker 23 in
+  100 of the frames that no answer came during took more than 22 ms to follow the one before, against 25 in 100 before
+  the ticket, so the answers are not what makes a refresh go without a frame.
+- An earlier sitting of 7 runs each gave 16.4 in 100 before and 18.1 with the checker. The host then sent the app a wake
+  before each answer and laid the window out after it. It does neither now, unless the answer asks for a frame.
+- `trace typing` did not end by itself on either commit: its display link stopped after the last key, so its trace was
+  not written. The typing rows are read from the frame log. Those with the checker are of the code as it ended;
+  the drawing in a scroll and the cold open are from the earlier sitting.
+- On Linux a typed key beside two underlined words counts 3,456,016 instructions, against 3,355,640 without a checker,
+  and ten turns of the wheel with each block asked about, none with a misspelled word, 49,871,128 against 49,847,955.
+
+### With the text just typed replaced
+
+On 25 December 2026 (#714), on the Mac with its own checker, the large generated library and the owner's own switches,
+which have quotes, dashes, text replacements and full stops on and corrected words and capitals off. The typed text is
+"the quick brown fox jumps over the lazy dog", 200 keys, whose every space asks the checker:
+
+| What | #712's build, 3 runs in turns | With the text just typed asked about, 3 runs | Budget |
+|---|---|---|---|
+| Drawing a frame, typing | 95 in 100 within 7.83 to 8.42 ms | 95 in 100 within 7.75 to 8.09 ms | 9 ms |
+| The app's part of a frame and its drawing on the main thread, typing | 95 in 100 within 4.88 to 5.03 ms | 95 in 100 within 4.95 to 5.31 ms | none |
+| Handling a typed key | 95 in 100 within 2.15 to 2.19 ms | 95 in 100 within 2.21 to 2.25 ms | none |
+| The work for one keystroke, `notebook-script-driver type` | not measured | 95 in 100 within 2.54 to 2.56 ms | 3 ms |
+| A key press to its frame, `notebook-script-driver type` | not measured | 99 in 100 within 6.93 to 7.21 ms | 20 ms |
+
+- `trace typing` still does not end by itself, so its rows are read from the frame log, as #712's are.
+- On Linux the space that ends a misspelled word, with the checker's answer and the corrected word put in its place,
+  counts 3,403,436 instructions, and a key typed beside two misspelled words 3,462,032, against 3,461,337 before.
+
+### At the end of the spelling spec
+
+On 25 December 2026 (#717), on the Mac with its own checker and the large generated library, on the agent display.
+Checking was on in every run of `phase-spelling`.
+
+| What | Measured | Budget |
+|---|---|---|
+| The work for one keystroke, `notebook-script-driver type` | 95 in 100 within 2.59 ms | 3 ms |
+| A key press to its frame | 99 in 100 within 9.03 ms | 20 ms |
+| Saving 3 unsaved blocks | 95 in 100 within 2.69 ms | 3 ms |
+| Drawing a frame, scrolling the notebook view, 3 runs | 95 in 100 within 7.95 to 8.05 ms | 9 ms |
+| Refreshes that wanted a frame and got none, the same runs | 63 of 362, 65 of 364 and 78 of 377 | At most 19 in 100, **over in 1 run** |
+| Drawing a frame, scrolling the note list, 3 runs | 95 in 100 within 7.43 to 7.53 ms | 9 ms |
+| Cold open after an install, and later | median 465.9 and 222.4 ms | 1000 and 300 ms |
+| Drawing a frame, typing, 8 runs | 95 in 100 within 8.41 to 9.34 ms | 9 ms, **over in 2 runs** |
+| The same at `6a4b4905e`, where the spec began, 8 runs in turns with them | 95 in 100 within 8.67 to 9.25 ms | 9 ms, **over in 2 runs** |
+
+- **Two budgets are not held in every run, with the checker or without it.** #870 holds the refreshes and #889 the
+  drawing of typed frames. The two averages of 8 runs were 8.88 ms where the spec began and 8.87 ms at its end.
+- **The drawing of typed frames rose before this spec.** At `14d0fb434`, before the polish spec and the Appearance
+  settings, 8 runs gave 4.31 to 4.50 ms, an hour sooner. The frames over 7 ms are nearly all in the first 0.4 seconds of
+  typing, about 20 in a run that were not there before. The sidebar buttons and the window's own fade then, which is the
+  likely cause and was not tried.
+- `trace typing` ends by itself now. It asked the window to close by `performClose`, which did nothing once typing had
+  faded the window's buttons.
+- On Linux every instruction count was within the 1% allowed over its baseline. The three with a checker were 0.07 to
+  0.29% over theirs: a typed key beside two underlined words 3,464,820 against 3,456,016, a corrected word 3,405,843
+  against 3,403,436 and ten turns of the wheel 50,013,988 against 49,871,128.
+- The simulator was not timed with checking on.
+
 ## Scrolling on the Mac
 
 The Mac's budget for scrolling was set on 19 November 2026 by ticket #75 from the platform's own `NSTextView`, the

@@ -55,6 +55,7 @@ fn launched(folder: &ScratchFolder) -> OpenLibrary {
     library.hold_settings(SettingsDeviceFacts {
         settings_platform: SettingsPlatform::new("linux"),
         body_text_size: 17,
+        replaces_misspelled_words: false,
     });
     library
 }

@@ -1,8 +1,9 @@
+use std::ops::Range;
 use std::time::Duration;
 
 use geometry::Size;
 
-use crate::{Appearance, HostTime, Scroller, ScrollerName};
+use crate::{Appearance, HostTime, MenuBar, Scroller, ScrollerName};
 
 /// Something the app asks of the host. The host takes requests after every call it makes to the app.
 #[derive(Clone, Debug, PartialEq)]
@@ -81,103 +82,6 @@ impl AppearanceAsked {
         match self {
             Self::PlatformsOwn => platform,
             Self::Always(appearance) => appearance,
-        }
-    }
-}
-
-/// What the app holds of the menu bar: items in the platform's own application menu, and menus after it.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-pub struct MenuBar {
-    /// The items at the top of the application menu, which the platform titles with the app's name and where it keeps
-    /// its own items, such as Quit, below a separator.
-    pub application_menu: Vec<MenuBarItem>,
-    /// The menus after the application menu, in order.
-    pub menus: Vec<MenuBarMenu>,
-}
-
-impl MenuBar {
-    /// Every item, the application menu's first, without the separators.
-    pub fn items(&self) -> impl Iterator<Item = &MenuBarItem> {
-        self.application_menu
-            .iter()
-            .chain(self.menus.iter().flat_map(MenuBarMenu::items))
-    }
-}
-
-/// A menu of the menu bar: its title and what it holds, in order.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct MenuBarMenu {
-    /// The title shown in the menu bar, such as "File".
-    pub title: String,
-    /// Its items and the separators between them, from the top.
-    pub entries: Vec<MenuBarEntry>,
-}
-
-impl MenuBarMenu {
-    /// Its items, from the top, without the separators.
-    pub fn items(&self) -> impl Iterator<Item = &MenuBarItem> {
-        self.entries.iter().filter_map(|entry| match entry {
-            MenuBarEntry::Item(item) => Some(item),
-            MenuBarEntry::Separator => None,
-        })
-    }
-}
-
-/// One line of a menu of the menu bar.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum MenuBarEntry {
-    /// An item the person can choose.
-    Item(MenuBarItem),
-    /// A line between two groups of items.
-    Separator,
-}
-
-/// An item of a menu of the menu bar, which names an action of the app's.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct MenuBarItem {
-    /// What the item reads, such as "New Note".
-    pub label: String,
-    /// The key that chooses it.
-    pub key: Option<MenuBarKey>,
-    /// The action it names, which comes back when it is chosen.
-    pub action: String,
-    /// When it can be chosen.
-    pub enabled: MenuBarItemEnabled,
-}
-
-/// The key that chooses an item of the menu bar, with the platform's command modifier held, and with the others it
-/// names.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct MenuBarKey {
-    /// The character the key types alone, in lower case, such as `n` for Command-N on macOS.
-    pub character: char,
-    /// Whether Shift is held too.
-    pub shift: bool,
-    /// Whether Alt is held too, which is Option on macOS.
-    pub alt: bool,
-}
-
-/// When an item of the menu bar can be chosen. An item that cannot be is shown greyed.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum MenuBarItemEnabled {
-    /// Until the app sends the menus again.
-    Always,
-    /// Not until the app sends the menus again.
-    Never,
-    /// While the clipboard holds any of these formats. Another app can fill the clipboard without this one hearing of
-    /// it, so the host looks at which formats the clipboard holds, and not at its contents, as the menu opens and as
-    /// the item's key arrives.
-    WhileClipboardHolds(Vec<String>),
-}
-
-impl MenuBarItemEnabled {
-    /// Whether the item can be chosen now, asking `clipboard_holds` whether the clipboard holds any of some formats
-    /// when it turns on that.
-    pub fn is_enabled_now(&self, clipboard_holds: impl FnOnce(&[String]) -> bool) -> bool {
-        match self {
-            Self::Always => true,
-            Self::Never => false,
-            Self::WhileClipboardHolds(formats) => clipboard_holds(formats),
         }
     }
 }
@@ -329,6 +233,57 @@ pub enum ServiceRequest {
         /// The secret's name within the store.
         account: String,
     },
+    /// Find the misspelled words of a text, in the language the platform's checker takes the text to be in. Asked only
+    /// of a host whose [`HostAbilities::spell_checker`](crate::HostAbilities) is not
+    /// [`SpellChecker::None`](crate::SpellChecker::None). Answered with [`ServiceResult::MisspelledWordsFound`].
+    FindMisspelledWords {
+        /// The whole text of one block, which a checker needs to tell the language.
+        text: String,
+    },
+    /// Suggest spellings for one misspelled word of a text. Asked only of a host whose
+    /// [`HostAbilities::spell_checker`](crate::HostAbilities) is
+    /// [`SpellChecker::FindsAndReplaces`](crate::SpellChecker::FindsAndReplaces), as the three below are. Answered with
+    /// [`ServiceResult::SpellingsSuggested`].
+    SuggestSpellings {
+        /// The whole text of the word's block.
+        text: String,
+        /// The word, as UTF-8 byte offsets into the text on character boundaries.
+        word: Range<usize>,
+    },
+    /// Say what the platform puts in place of text just typed, by its own switches: corrected words, text
+    /// replacements, smart quotes and dashes, capitals, and a full stop for two spaces. Answered with
+    /// [`ServiceResult::TypedReplaced`].
+    ReplaceTyped {
+        /// The whole text of the block typed in, which tells the language, where words start and which way a quote
+        /// opens.
+        text: String,
+        /// The text just typed that may be replaced, as UTF-8 byte offsets into the text on character boundaries. No
+        /// other text is.
+        replaceable: Range<usize>,
+        /// Whether a misspelled word may be corrected. The platform's own switch for that is
+        /// [`Preferences::replaces_misspelled_words`](crate::Preferences), and the host does not look at it here.
+        with_corrected_words: bool,
+    },
+    /// Put a word in the person's own dictionary, so that no app finds it misspelled again. Answered with
+    /// [`ServiceResult::SpellingLearned`].
+    LearnSpelling {
+        /// The word, as it is written.
+        word: String,
+    },
+    /// Find a word misspelled no more until the app closes. Answered with [`ServiceResult::SpellingIgnored`].
+    IgnoreSpelling {
+        /// The word, as it is written.
+        word: String,
+    },
+}
+
+/// What the platform puts in place of a stretch of text just typed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PlatformReplacement {
+    /// The text replaced, as UTF-8 byte offsets on character boundaries into the text asked about. It is never empty.
+    pub range: Range<usize>,
+    /// The text put in its place, with no line break.
+    pub text: String,
 }
 
 /// The items of the host's key store a request names.
@@ -395,6 +350,19 @@ pub enum ServiceResult {
     SecretAlreadyThere(SecretBytes),
     /// The store holds no secret of that account.
     SecretDeleted,
+    /// The misspelled words of the text asked about, as UTF-8 byte offsets into it: each on character boundaries, in
+    /// order and not overlapping.
+    MisspelledWordsFound(Vec<Range<usize>>),
+    /// The spellings suggested for the word asked about, the best first, or none.
+    SpellingsSuggested(Vec<String>),
+    /// What the platform puts in place of the text just typed, each wholly in the stretch that may be replaced, in
+    /// order and not overlapping: one for each word, quote, dash and pair of spaces, never two as one.
+    TypedReplaced(Vec<PlatformReplacement>),
+    /// The word goes into the person's dictionary. Every request to find misspelled words made after the one to learn it
+    /// knows of it, though the dictionary may not hold it yet as this reply comes.
+    SpellingLearned,
+    /// The word is ignored until the app closes, by every request to find misspelled words made after this one.
+    SpellingIgnored,
     /// The service did nothing.
     Failed(ServiceFailure),
 }

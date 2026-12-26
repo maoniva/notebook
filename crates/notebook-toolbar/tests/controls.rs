@@ -1,6 +1,7 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
     EditMenu, Haptics, HostAbilities, KeyConventions, PasteControl, PointerKind, Scrolling,
+    SpellChecker,
 };
 use interface_kit::Theme;
 use notebook_editor::{NamedAction, action_named};
@@ -25,6 +26,7 @@ fn toolbar_for(pointer: PointerKind, edit_menu: EditMenu, width: f32) -> (Toolba
         covered_top: host_contract::CoveredTop::Backed,
         secrets: host_contract::Secrets::Unavailable,
         window_growth: host_contract::WindowGrowth::EitherSide,
+        spell_checker: SpellChecker::None,
         settings_platform: "linux",
     };
     let mut toolbar = Toolbar::new(&mut fonts, Theme::LIGHT, abilities);

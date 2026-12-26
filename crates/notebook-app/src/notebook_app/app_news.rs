@@ -1,0 +1,51 @@
+use host_contract::{HostEvent, HostTime, PointerEvent};
+use interface_kit::{CalendarDay, DialogAnswer, FieldEnd, SidePanelsEdgePointer};
+use notebook_editor::{NamedAction, Sidebar};
+use notebook_info_sidebar::NoteActionsItem;
+use notebook_model::NoteId;
+use notebook_notes_sidebar::{NoteRowPress, NotesSidebarMenuItem};
+use notebook_settings_pane::SettingsPaneAction;
+
+use crate::shell::{ControlUsedByKey, SpellingMenuItem};
+
+#[derive(Clone, Debug)]
+pub(super) enum AppNews {
+    Event(HostEvent),
+    ActionOffTheNotebookView(NamedAction),
+    NewNoteInHeader,
+    NoteOrderInHeader,
+    AppearanceInHeader,
+    NotebookSwitcherPressed,
+    SidebarButtonPressed(Sidebar),
+    SidebarEdgePointer(SidePanelsEdgePointer),
+    DesktopSidebarTookPointer,
+    ControlUsedByKey(ControlUsedByKey),
+    NewNoteControlPressed,
+    NoteRowPressed(NoteRowPress),
+    NotesSidebarMenuChose(NotesSidebarMenuItem),
+    NotesSidebarMenuClosed,
+    NotesSidebarDialogAnswered(DialogAnswer),
+    SpellingMenuChose(SpellingMenuItem),
+    SpellingMenuClosed,
+    SearchEdited(String),
+    SearchFinished(FieldEnd),
+    DatesPressed,
+    NoteActionsPressed(NoteId),
+    NoteActionChose(NoteActionsItem),
+    NoteActionsClosed,
+    WrittenDateCancelled,
+    WrittenDaySet(CalendarDay),
+    NoteActionsDialogAnswered(DialogAnswer),
+    ToolbarControlPressed(&'static str),
+    EditMenuAsked,
+    AnyPointer(PointerEvent, HostTime),
+    StripPanStarted(HostTime),
+    StripSettled(usize, HostTime),
+    SettingsPane(SettingsPaneAction),
+}
+
+impl From<SettingsPaneAction> for AppNews {
+    fn from(action: SettingsPaneAction) -> Self {
+        Self::SettingsPane(action)
+    }
+}

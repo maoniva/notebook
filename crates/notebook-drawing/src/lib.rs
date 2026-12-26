@@ -15,6 +15,7 @@ mod block_layout;
 mod composing;
 mod drawn_part;
 mod estimate;
+mod misspelled_underline;
 mod note_date;
 mod note_separator_look;
 mod share_of_alpha;

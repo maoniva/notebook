@@ -1,0 +1,29 @@
+# In the large generated library only the blocks in the viewport and within its height of it are asked about, from the
+# viewport outwards, each once as it comes near, and never the ones a fast scroll passes. At most 16 requests are
+# unanswered at once.
+
+library large
+host linux desktop with a spell checker
+app area 480 by 240
+launched at 2026-09-21 14:13:20
+
+refresh
+refresh
+expect spelling asked about "Rendezvous naïve while fiancée notebook through forgot façade bright walked with green." "A under notebook read smörgåsbord letter crème old green fiancée letter but late quiet vu slow." "…" "Café while quiet señor found piñata while bright started left garden evening slow planned new piñata vu quiet walked left smörgåsbord vu señor but late without wrote early left green kitchen river kitchen with small under jalapeño morning Zoë résumé façade through small train — cold read notebook."
+refresh
+expect spelling asked about none
+
+# Ten steps of a third of the viewport, and back over the same blocks, which keep their answers.
+repeat 10 times, scroll 80 pixels up, refresh
+expect spelling asked about "Vu evening smörgåsbord after kitchen Zoë letter smörgåsbord letter café train smörgåsbord train without jalapeño café river vu without but made small the the before café morning remembered read slow coöperate late old but señor river über coöperate but planned finished but coöperate señor left without smörgåsbord déjà café cold after smörgåsbord fiancée evening through." "Fiancée warm while über green under cold walked started cold the new small new." "Read after rendezvous walked walked small." "Señor green — early over a read smörgåsbord evening new résumé vu a bright read vu kitchen kitchen but forgot bright bright after coöperate but started kitchen old fiancée left garden — started river window notebook small left jalapeño before café old jalapeño the piñata crème cold jalapeño found garden forgot early planned walked through rendezvous old large smörgåsbord with large a through bright small vu over train über coöperate naïve new über brûlée señor evening found while."
+repeat 10 times, scroll 80 pixels down, refresh
+expect spelling asked about none
+
+# Past more than twenty screens in one step.
+scroll 6600 pixels up
+refresh
+refresh
+expect spelling asked about "Señor café early über fiancée without after green but bright kept planned left a vu started café kept rendezvous über planned bright crème started naïve." "Made river forgot naïve wrote señor the small found wrote Zoë coöperate naïve early green without — over." "Wrote old smörgåsbord window brûlée garden señor started while the cold morning over letter notebook train made early left bright remembered remembered evening café déjà naïve bright small cold slow green fiancée."
+
+wait 400 ms
+refresh

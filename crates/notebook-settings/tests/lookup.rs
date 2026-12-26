@@ -1,7 +1,7 @@
 use notebook_model::{DatePattern, SettingValue};
 use notebook_settings::{
     APPEARANCE_SETTINGS, AppearanceMode, BLOCK_SPACING, FONT, Font, NoteDateShown, SettingChange,
-    SettingsHolder, SettingsInEffect, TEXT_SIZE,
+    SettingsHolder, SettingsInEffect, SpellingInEffect, TEXT_SIZE,
 };
 
 use crate::support::{device, notebook, notebook_holder, number, settings_of, synced, text, time};
@@ -402,5 +402,58 @@ fn each_value_in_effect_is_found_by_its_setting_as_it_is_stored() {
             ("note_date_size", Some(number(0))),
             ("note_date_space_below", Some(number(1))),
         ]
+    );
+}
+
+#[test]
+fn correcting_spelling_follows_the_platforms_switch_until_the_library_holds_a_value() {
+    let mut never_chosen = settings_of(vec![], vec![], &[]);
+    let mut chosen = settings_of(
+        vec![],
+        vec![device(
+            SettingsHolder::Library,
+            "correct_spelling",
+            number(0),
+        )],
+        &[],
+    );
+    let correcting = |correct_spelling| SpellingInEffect {
+        check_spelling: true,
+        correct_spelling,
+    };
+    assert_eq!(never_chosen.spelling_in_effect(), correcting(false));
+
+    never_chosen.follow_platform_replacing_misspelled_words(true);
+    chosen.follow_platform_replacing_misspelled_words(true);
+
+    assert_eq!(never_chosen.spelling_in_effect(), correcting(true));
+    assert_eq!(chosen.spelling_in_effect(), correcting(false));
+}
+
+#[test]
+fn a_notebooks_value_of_a_spelling_switch_is_ignored_and_resetting_appearance_leaves_the_librarys()
+{
+    let mut settings = settings_of(
+        vec![],
+        vec![
+            device(notebook_holder(1), "correct_spelling", number(1)),
+            device(SettingsHolder::Library, "check_spelling", number(0)),
+        ],
+        &[],
+    );
+
+    let written = settings.change(SettingChange::ResetAppearance, time(1));
+
+    assert!(written.is_empty());
+    assert_eq!(
+        settings.spelling_in_effect(),
+        SpellingInEffect {
+            check_spelling: false,
+            correct_spelling: false,
+        }
+    );
+    assert_eq!(
+        settings.value_in_effect(Some(notebook(1)), &notebook_settings::CORRECT_SPELLING),
+        number(0)
     );
 }

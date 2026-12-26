@@ -98,11 +98,17 @@ fn empty_marked_text_removes_the_composition_and_unmarking_keeps_it_as_text() {
 }
 
 #[test]
-fn a_range_is_replaced_by_its_units() {
+fn a_word_is_put_in_place_of_a_range_by_its_units_as_a_step_of_its_own_and_typed_text_as_none() {
     let mut app = DocumentApp::holding(FACE_AND_ACCENT, (0, 0));
-    Utf16Document::new(&mut app).replace(units(1, 3), "");
+    let mut document = Utf16Document::new(&mut app);
+    document.replace_as_own_step(units(1, 3), "x");
+    document.insert_text("y", None);
 
-    assert_eq!((app.text.as_str(), app.selection_bytes()), ("aé b", (1, 1)));
+    assert_eq!(
+        (app.text.as_str(), app.selection_bytes()),
+        ("axyé b", (3, 3))
+    );
+    assert_eq!(app.put_in_as_own_steps, ["x"]);
 }
 
 #[test]

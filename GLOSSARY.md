@@ -185,13 +185,24 @@ _Avoid_: Diff, delta, transaction
 What one Undo reverses: one edit, or a burst of typing joined into one. Typed text joins the open undo step, and so
 does deleting by a character or a word, until something ends it: a switch between typing and deleting, Return, the
 caret moving by anything but the typing itself, a pause of half a second, or ten seconds of typing, where the step
-ends at the start of the next word. A replacement the platform makes, such as a corrected word, is an undo step of
-its own. So are starting a list by typing its list marker, making a note and deleting one, but not the removal of a
+ends at the start of the next word. A platform replacement, such as a corrected word, is an undo step of its
+own. So are starting a list by typing its list marker, making a note and deleting one, but not the removal of a
 blank note that was left. An edit that changes nothing is no undo step, and a character typed and then deleted leaves
 none; of several letters typed as steps of their own and then deleted, only the last leaves none. Undoing a step also
 restores the selection from before it.
 _Avoid_: History entry, undo group
 _Not in code_: history entry, undo group
+
+**Misspelled word**:
+A word the platform's spell checker does not know, in the language it takes the text to be in, and that the person has
+not told it to learn or ignore. It is underlined and never stored: it is no part of a note's content.
+_Avoid_: Typo, spelling error, misspelling
+_Not in code_: typo, spelling error, misspelling
+
+**Platform replacement**:
+What the platform puts in place of text just typed: a corrected word, a text replacement the person set up, smart
+quotes, a dash, a capital or a full stop for two spaces.
+_Avoid_: Correction (a person's, of generated text), autocorrection, substitution
 
 **Fragment**:
 A piece of content lifted out of a notebook: a flat run of whole blocks with part-blocks at the ends, keeping kinds,
