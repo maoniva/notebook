@@ -265,6 +265,11 @@ them may hold wrong pixels under a content number that is still right, so on the
 - **The frame log** has `frame failed: after=` with `DrawAgain` or `WaitForTheApp`, and then the line `kept images let go`
   above.
 
+`host-apple`'s tests fail commands on the Mac's graphics card and hold the rule. That each host is woken and draws again while
+the app is idle was seen by hand on 26 December 2026 (#907), in a trial build that failed commands in the Mac app, and in one
+that told the iPhone host in the simulator that they had failed: a failure alone gave one frame, and failures of every
+frame gave two and then none.
+
 ## The two switches
 
 - **The renderer's switch**, `LayerGroupDrawing`, says whether a frame is drawn straight through or from kept images. Drawn
