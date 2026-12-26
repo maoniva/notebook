@@ -136,41 +136,41 @@ pub const SCROLLING_PAPER_FRAMES: SpeedBudget<Frames> = on_linux(
     Frames(0),
 );
 
-/// 26 ms, on the owner's word (#307); `docs/speed-measurements.md` has the runs.
+/// 18 ms.
 pub const SCROLLING_APP_PART_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
     "The app's part of a frame while scrolling fast",
     "the longest app part of a frame of the scrolling run",
-    Milliseconds(26.0),
+    Milliseconds(18.0),
 );
 
-/// 95 in 100 within 8 ms.
+/// 95 in 100 within 6 ms.
 pub const STRIP_PAN: SpeedBudget<ShareWithin> = on_linux(
     "The strip's pan",
     "each frame's drawing, the main thread and the graphics card together, while the strip pans over the large \
      generated library, drawn off the screen at an iPhone's size",
-    within(95.0, 8.0),
+    within(95.0, 6.0),
 );
 
-/// 240 ms.
+/// 175 ms.
 pub const COLD_OPEN_AFTER_INSTALL_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
     "Cold open on Linux, the first launch after an install",
     "the median of 5, with the program's cache folder and the driver's shader cache emptied, from process start to the first \
      presented frame",
-    Milliseconds(240.0),
+    Milliseconds(175.0),
 );
 
-/// 150 ms.
+/// 125 ms.
 pub const COLD_OPEN_FIRST_LAUNCH_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
     "Cold open on Linux, the first launch on a library file",
     "the median of 10, from process start to the first presented frame",
-    Milliseconds(150.0),
+    Milliseconds(125.0),
 );
 
-/// 150 ms.
+/// 120 ms.
 pub const COLD_OPEN_LATER_LAUNCH_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
     "Cold open on Linux, a later launch",
     "the median of 10, from process start to the first presented frame",
-    Milliseconds(150.0),
+    Milliseconds(120.0),
 );
 
 /// 240 ms.
@@ -196,12 +196,12 @@ pub const FIRST_USE_LATER_LAUNCH_SLOWEST_FRAME_MILLISECONDS: SpeedBudget<Millise
     Milliseconds(33.3),
 );
 
-/// 95 in 100 within 4 ms.
+/// 95 in 100 within 1.3 ms.
 pub const READING: SpeedBudget<ShareWithin> = on_linux(
     "Reading one screen of blocks from storage",
     "from sending the request to the storage thread to taking in its reply, over every screen of the large \
      generated library on a first and a later launch",
-    within(95.0, 4.0),
+    within(95.0, 1.3),
 );
 
 /// 95 in 100 within 3 ms.
@@ -215,12 +215,12 @@ pub const SAVING: SpeedBudget<ShareWithin> = SpeedBudget {
     )
 };
 
-/// 95 in 100 within 8 ms.
+/// 95 in 100 within 3 ms.
 pub const SLICE_WRITING: SpeedBudget<ShareWithin> = on_linux(
     "Writing a remote change of one slice",
     "one ApplyRemoteChange of as many changed blocks as a slice holds, with the sync engine's receipt, from sending \
      the request to the storage thread to taking in its reply, 100 changes",
-    within(95.0, 8.0),
+    within(95.0, 3.0),
 );
 
 /// 95 in 100 within 3 ms.
@@ -245,19 +245,19 @@ pub const SAVING_WHILE_PULLING: SpeedBudget<ShareWithin> = SpeedBudget {
     )
 };
 
-/// 95 in 100 within 10 ms.
+/// 95 in 100 within 4 ms.
 pub const TAKING_IN_WHILE_PULLING: SpeedBudget<ShareWithin> = on_linux(
     "Taking in the sync engine's messages while a pull is applied",
     "each wake of that run that finds messages from the engine, taking them in and the frame after it",
-    within(95.0, 10.0),
+    within(95.0, 4.0),
 );
 
-/// 99 in 100 within 2 ms.
+/// 99 in 100 within 1.8 ms.
 pub const NOTE_LIST_SCROLLING: SpeedBudget<ShareWithin> = on_linux(
     "Scrolling the note list",
     "each turn of the wheel over the note list, one row at a time, and the frame after it, the app's part on the \
      test host",
-    within(99.0, 2.0),
+    within(99.0, 1.8),
 );
 
 /// 95 in 100 within 12 ms.
@@ -268,20 +268,20 @@ pub const GOING_TO_A_NOTE: SpeedBudget<ShareWithin> = on_linux(
     within(95.0, 12.0),
 );
 
-/// 95 in 100 within 55 ms.
+/// 95 in 100 within 34 ms.
 pub const SWITCHING_NOTEBOOKS: SpeedBudget<ShareWithin> = on_linux(
     "Switching notebooks",
     "a press on the other notebook in the notebook switcher's menu, with the save and the read it waits for and the \
      frame after it, the app's part on the test host",
-    within(95.0, 55.0),
+    within(95.0, 34.0),
 );
 
-/// 95 in 100 within 25 ms: the slowest of three runs took 20.54 ms (`docs/speed-measurements.md`).
+/// 95 in 100 within 19 ms.
 pub const CHANGING_A_LAYOUT_SETTING: SpeedBudget<ShareWithin> = on_linux(
     "Changing a setting the notes are laid out at",
     "each change of the font, the weight, the line height, the text width, a spacing or the first line indent in the \
      settings pane, with the frame that lays the notes out at it, the app's part on the test host",
-    within(95.0, 25.0),
+    within(95.0, 19.0),
 );
 
 /// 95 in 100 within 4 ms: the slowest of three runs took 2.91 ms (`docs/speed-measurements.md`).
@@ -292,34 +292,34 @@ pub const DRAGGING_OVER_THE_APPEARANCE_PREVIEW: SpeedBudget<ShareWithin> = on_li
     within(95.0, 4.0),
 );
 
-/// 95 in 100 within 50 ms.
+/// 95 in 100 within 37 ms.
 pub const SEARCHING: SpeedBudget<ShareWithin> = on_linux(
     "Searching",
     "each letter typed into the notes sidebar's search field, to the frame that shows the answer to its search, on \
      the test host",
-    within(95.0, 50.0),
+    within(95.0, 37.0),
 );
 
-/// 99 in 100 within 2 ms.
+/// 99 in 100 within 1.5 ms.
 pub const SIDEBARS: SpeedBudget<ShareWithin> = on_linux(
     "Opening and closing a sidebar",
     "each frame while a sidebar slides open or closed, the app's part on the test host",
-    within(99.0, 2.0),
+    within(99.0, 1.5),
 );
 
-/// 99 in 100 within 0.05 ms.
+/// 99 in 100 within 0.02 ms.
 pub const ANIMATION_FRAME: SpeedBudget<ShareWithin> = on_linux(
     "A frame with one animation running",
     "each frame while the kit's animation page moves its box on a spring, the app's part on the test host",
-    within(99.0, 0.05),
+    within(99.0, 0.02),
 );
 
-/// 99 in 100 within 0.18 ms.
+/// 99 in 100 within 0.17 ms.
 pub const UNCHANGED_FRAME: SpeedBudget<ShareWithin> = on_linux(
     "A frame in which nothing changed",
     "each frame drawn while nothing changes over the large generated library with both sidebars open, the app's part \
      on the test host",
-    within(99.0, 0.18),
+    within(99.0, 0.17),
 );
 
 /// 1 frame more than `NSTextView`'s, for every scroll.

@@ -24,7 +24,6 @@ const LAUNCHES: [(&str, &str); 2] = [
 fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), String> {
     let library = folder.join("library.sqlite");
     measuring::copy_large_library(root, &library, note_order)?;
-    let quiet = measuring::QuietLease::acquire()?;
     for (log_name, _) in LAUNCHES {
         measuring::wait_before_launch();
         let log_path = folder.join(log_name);
@@ -36,7 +35,7 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
                 .stdout(log),
         )?;
     }
-    quiet.release()
+    Ok(())
 }
 
 fn report(folder: &Path) -> Result<measuring::Verdict, String> {

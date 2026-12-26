@@ -40,7 +40,7 @@ fn first_use_logs(name: &str, arrangement: &str, slowest_ms: f64, framed_steps: 
         fixture = fixture
             .file(
                 &format!("logs/first-use/{arrangement}-after-install-{number:02}.log"),
-                &first_use_log(start, 200.0, slowest_ms + f64::from(number), framed_steps),
+                &first_use_log(start, 160.0, slowest_ms + f64::from(number), framed_steps),
             )
             .file(
                 &format!("logs/first-use/{arrangement}-later-launch-{number:02}.log"),
@@ -67,9 +67,9 @@ fn the_first_use_report_holds_the_cold_open_and_the_slowest_frame_after_the_firs
         outcome.output,
         format!(
             "{FIRST_USE_HEADER}\
-             | kept | 200.0 (200.0 to 200.0) | 21.5 (21.0 to 22.0) | 140.0 (140.0 to 140.0) | 9.0 (9.0 to 9.0) |\n\
+             | kept | 160.0 (160.0 to 160.0) | 21.5 (21.0 to 22.0) | 140.0 (140.0 to 140.0) | 9.0 (9.0 to 9.0) |\n\
              \n\
-             kept: the cold open after an install: 200.0 ms, within 240 ms\n\
+             kept: the cold open after an install: 160.0 ms, within 175 ms\n\
              kept: the slowest frame after the first, after an install: 22.0 ms, within 33.3 ms\n\
              kept: the slowest frame after the first, later launch: 9.0 ms, within 33.3 ms\n"
         )
@@ -122,7 +122,7 @@ fn the_first_use_arrangements_pass_when_one_of_them_holds_every_budget() {
                     &format!(
                         "logs/first-use-arrangements/{arrangement}-after-install-{number:02}.log"
                     ),
-                    &first_use_log(start, 200.0, slowest_ms, 4),
+                    &first_use_log(start, 160.0, slowest_ms, 4),
                 )
                 .file(
                     &format!(
@@ -135,7 +135,7 @@ fn the_first_use_arrangements_pass_when_one_of_them_holds_every_budget() {
     let outcome = fixture.speed(&["first-use-arrangements", "--logs", "logs"]);
 
     assert!(outcome.output.contains(
-        "| nothing | 200.0 (200.0 to 200.0) | 80.0 (80.0 to 80.0) | 140.0 (140.0 to 140.0) | 9.0 (9.0 to 9.0) |\n"
+        "| nothing | 160.0 (160.0 to 160.0) | 80.0 (80.0 to 80.0) | 140.0 (140.0 to 140.0) | 9.0 (9.0 to 9.0) |\n"
     ));
     assert!(outcome.output.contains(
         "nothing: the slowest frame after the first, after an install: 80.0 ms, over the budget of 33.3 ms\n"
@@ -156,7 +156,7 @@ fn the_first_use_arrangements_say_when_none_holds_every_budget() {
         fixture = fixture
             .file(
                 &format!("logs/first-use-arrangements/{arrangement}-after-install-01.log"),
-                &first_use_log(10_000.0, 200.0, 40.0, 4),
+                &first_use_log(10_000.0, 160.0, 40.0, 4),
             )
             .file(
                 &format!("logs/first-use-arrangements/{arrangement}-later-launch-01.log"),
@@ -178,7 +178,7 @@ fn a_later_launch_with_a_frame_over_two_refreshes_is_reported_over_its_budget() 
     fixture = fixture
         .file(
             "logs/first-use/kept-after-install-01.log",
-            &first_use_log(10_000.0, 200.0, 20.0, 4),
+            &first_use_log(10_000.0, 160.0, 20.0, 4),
         )
         .file(
             "logs/first-use/kept-later-launch-01.log",
@@ -202,7 +202,7 @@ fn warmed_up_log(named: bool, compiled_after: &[&str]) -> String {
         ""
     };
     let after: String = compiled_after.iter().map(|name| compiled(name)).collect();
-    first_use_log(10_000.0, 200.0, 20.0, 4).replacen(
+    first_use_log(10_000.0, 160.0, 20.0, 4).replacen(
         "first use step started",
         &format!(
             "{naming}{}warm-up ended: since_start_ms=1.000 unix_ms=1.000 \n{after}first use step started",

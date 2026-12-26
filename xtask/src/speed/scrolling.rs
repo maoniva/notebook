@@ -37,7 +37,6 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     let library = folder.join("library.sqlite");
     measuring::copy_large_library(root, &library, note_order)?;
     let mut screen = VirtualScreen::start(root, folder)?;
-    let quiet = measuring::QuietLease::acquire()?;
     let program = screen.launch(root, &library, &folder.join(LOG_FILE))?;
     program.wait_for_first_frame()?;
     thread::sleep(WAIT_AFTER_THE_FIRST_FRAME);
@@ -55,7 +54,7 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
         u8::from(reached_start)
     ))?;
     program.stop();
-    quiet.release()
+    Ok(())
 }
 
 fn turn_wheel_to_the_start(

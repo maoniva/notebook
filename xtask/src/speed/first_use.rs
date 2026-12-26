@@ -72,7 +72,6 @@ fn take_every_arrangement(
 fn take(root: &Path, folder: &Path, arrangements: &[&str]) -> Result<(), String> {
     let library = folder.join("library.sqlite");
     let mut screen = VirtualScreen::start(root, folder)?;
-    let quiet = measuring::QuietLease::acquire()?;
     for arrangement in arrangements {
         screen.set_program_environment(if *arrangement == KEPT {
             Vec::new()
@@ -92,7 +91,7 @@ fn take(root: &Path, folder: &Path, arrangements: &[&str]) -> Result<(), String>
             }
         }
     }
-    quiet.release()
+    Ok(())
 }
 
 fn use_for_the_first_time(

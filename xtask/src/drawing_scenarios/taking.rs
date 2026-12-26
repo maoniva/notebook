@@ -7,7 +7,8 @@ use std::time::Duration;
 use super::taking_in_the_mac_app;
 use super::{Arguments, RUNS, Scenario, log_path};
 use crate::speed::logs::WALL_CLOCK;
-use crate::speed::measuring::{self, QuietLease, RunningProgram, VirtualScreen};
+use crate::speed::measuring::{self, RunningProgram, VirtualScreen};
+use crate::speed::quiet_lease::QuietLease;
 use crate::speed::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
 use crate::speed::scenario_frames::{SCENARIO_STARTED, SCENARIO_STOPPED};
 
@@ -97,15 +98,18 @@ pub const TYPE_IN_A_NOTE: ProgramSteps = ProgramSteps {
     passes: 4,
 };
 
-/// Builds the programs and takes every run of the scenarios `arguments` selects, writing their logs under
-/// `logs_folder`. The runs in the Mac app hold no quiet lease, since `livetree` grants none on the Mac
+/// Builds the programs the runs of [`take_runs`] start.
+pub fn build(root: &Path, in_the_mac_app: bool) -> Result<(), String> {
+    if in_the_mac_app {
+        taking_in_the_mac_app::build_programs(root)
+    } else {
+        build_programs(root)
+    }
+}
+
+/// Takes every run of the scenarios `arguments` selects, writing their logs under `logs_folder`. The runs in the Mac app hold no quiet lease, since `livetree` grants none on the Mac
 /// (docs/machines.md); they lease the display alone, as `tools/speed-mac.sh` does.
 pub fn take_runs(root: &Path, logs_folder: &Path, arguments: &Arguments) -> Result<(), String> {
-    if arguments.in_the_mac_app {
-        taking_in_the_mac_app::build_programs(root)?;
-    } else {
-        build_programs(root)?;
-    }
     for scenario in &arguments.selected {
         measuring::empty_folder(&logs_folder.join(scenario.name))?;
     }

@@ -20,8 +20,8 @@ does not. `livetree task speed` measures them all and fails when one is over its
 speed-cold-open`, `speed-scrolling`, `speed-strip-pan`, `speed-reading`, `speed-typing`, `speed-toolbar`, `speed-saving`, `speed-slice-writing`, `speed-saving-while-pulling`,
 `speed-note-list`, `speed-notebooks`, `speed-layout-settings`, `speed-search`, `speed-sidebars`, `speed-animation` and `speed-unchanged-frame` measure one each, `speed-toolbar` holding a key's frame with the toolbar shown to the budget of a key
 press to its frame, and `speed-note-list`, `speed-notebooks`, `speed-layout-settings`, `speed-search`, `speed-sidebars`, `speed-animation` and `speed-unchanged-frame` timing the app's part on the test host, as `speed-saving` does. They run
-only when asked, when a change could affect speed, because they take about a quarter of an hour and hold a quiet lease
-that stops every other job on the machine. A budget known not to hold names the issue that holds it in its entry: the
+only when asked, when a change could affect speed, because all of them take about 14 minutes and hold a quiet lease that
+stops every other job on the machine; one alone takes from a few seconds to six minutes. A budget known not to hold names the issue that holds it in its entry: the
 command reports a miss of it with the issue and passes, fails only on a miss of a budget held, and says, without
 failing, when a budget known not to hold holds.
 
@@ -1340,6 +1340,50 @@ Six runs of `livetree task speed-layout-settings` one after the other took 3.96,
 ms, so the budget, then 8 ms, was missed in one. With the processor kept busy between the moves, one run here took 2.77
 ms. The owner decided against laying out less in a move (#926).
 
+### At a steady clock
+
+Until 26 December 2026 the processor chose its own clock while it was measured, and clocked down between frames, so a
+run timed the clock as much as the code ("What made a save slower" and "The drag's slow moves", above). Since #933
+`livetree task speed` holds the `performance` power profile (`docs/machines.md`), takes one quiet lease for the whole
+run and keeps the logs of its last ten runs. Three runs of every measurement, on the same machine and drivers as above
+that day, set the budgets below again. Each is a fifth to a half above the slowest of the three, slow moments counted,
+and tighter than it was.
+
+| Entry in `xtask/src/speed_budgets.rs` | The three runs | Budget before | Budget |
+|---|---|---|---|
+| `SCROLLING_APP_PART_MILLISECONDS`, the slowest note order of each | 8.4, 12.5 and 7.0 ms | 26 ms | 18 ms |
+| `STRIP_PAN` | 95 in 100 within 4.21, 4.23 and 4.21 ms | 8 ms | 6 ms |
+| `COLD_OPEN_AFTER_INSTALL_MILLISECONDS`, the slowest note order of each | 119.4, 98.7 and 99.5 ms | 240 ms | 175 ms |
+| `COLD_OPEN_FIRST_LAUNCH_MILLISECONDS`, the slowest note order of each | 85.4, 85.0 and 84.9 ms | 150 ms | 125 ms |
+| `COLD_OPEN_LATER_LAUNCH_MILLISECONDS`, the slowest note order of each | 83.1, 80.2 and 80.7 ms | 150 ms | 120 ms |
+| `READING` | 95 in 100 within 0.82, 0.81 and 0.89 ms | 4 ms | 1.3 ms |
+| `SLICE_WRITING` | 95 in 100 within 1.47, 1.42 and 2.06 ms | 8 ms | 3 ms |
+| `TAKING_IN_WHILE_PULLING` | 95 in 100 within 1.73, 2.96 and 1.86 ms | 10 ms | 4 ms |
+| `NOTE_LIST_SCROLLING` | 99 in 100 within 1.23, 0.82 and 0.82 ms | 2 ms | 1.8 ms |
+| `SWITCHING_NOTEBOOKS` | 95 in 100 within 19.98, 22.75 and 19.91 ms | 55 ms | 34 ms |
+| `CHANGING_A_LAYOUT_SETTING`, the slowest setting of each | 95 in 100 within 7.43, 13.02 and 7.66 ms | 25 ms | 19 ms |
+| `SEARCHING` | 95 in 100 within 21.52, 24.82 and 22.00 ms | 50 ms | 37 ms |
+| `SIDEBARS` | 99 in 100 within 1.01, 0.90 and 0.98 ms | 2 ms | 1.5 ms |
+| `ANIMATION_FRAME` | 99 in 100 within 0.014, 0.014 and 0.013 ms | 0.05 ms | 0.02 ms |
+| `UNCHANGED_FRAME` | 99 in 100 within 0.097, 0.115 and 0.103 ms | 0.18 ms | 0.17 ms |
+
+- The budgets the Mac app is held to as well, `TYPING_WORK`, `KEY_TO_FRAME` and `SAVING`, wait for runs there. On
+  Linux a keystroke's work took 0.76, 0.81 and 0.89 ms, a key to its frame 13.7, 13.9 and 13.5 ms, and a save 0.86,
+  0.74 and 0.73 ms.
+- Three budgets were missed once each and stay as they are. In the second run the drag over the appearance preview took
+  6.66 ms, over its 4, beside 2.80 and 2.79 in the others, and a keystroke during a pull 3.04 ms, over its 3, beside
+  2.07 and 2.14. In the third a cold open after the page cache was dropped took 409 ms, over its 240, in the first note
+  order and 216 ms in the second, beside 166 to 171 ms in every order of the runs before; taken again it was 167 to
+  170 ms.
+- The quiet lease does not hold back work started outside `livetree`, and that work can double a time. Taken a fourth
+  time, every layout setting took twice as long and the drag 6.98 ms, while another project's development server
+  bundled its app on every processor. Four more runs beside little other work put the drag at 3.06 to 3.36 ms, and
+  twelve busy loops started beside a run put it at 4.9 ms and the font at 11 ms, from 7. The processor was not
+  throttled for heat. What slowed the second and third runs was not recorded, so a measurement now logs the processors
+  other work takes in each second, and its report says when they were two or more.
+- A first use is held to the same limit after an install and took 111.6, 109.9 and 108.9 ms.
+- A steady clock hides what a person meets when the processor has clocked down, such as the first frame after a pause.
+
 ## Instruction counts on the test host
 
 `cargo xtask instruction-counts` counts the instructions of each user interaction on the test host under Valgrind
@@ -1902,7 +1946,7 @@ A second run with it gave 15.2 and 17.8 ms for the longest gaps and 4.84 ms for 
 on the sides in dark was 46, 14 and 0 at opacities of 1, 0.3 and 0, and the line along the top 88, 28 and 0. Not seen:
 whether the edge flickers to a person's eye.
 
-The budget of a sidebar's fade is `SIDEBARS`, 99 in 100 frames within 2 ms, which counts the app's part alone on the
+The budget of a sidebar's fade is `SIDEBARS`, 99 in 100 frames within 2 ms (1.5 ms since #933), which counts the app's part alone on the
 test host on Linux. No budget covers a fade on the Mac. In the first run the app's part held those 2 ms there too: a
 median of 0.38 ms and 99 in 100 within 1.58 ms over the 184 frames the run drew. In 92 more the app's picture had not
 changed, so nothing was drawn, but the window's chrome could still change, which is why the changes outnumber the frames

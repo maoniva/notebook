@@ -32,7 +32,6 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     measuring::copy_large_library(root, &library, note_order)?;
     measuring::save_viewport_anchor(root, &library, LONG_NOTE, BLOCK_IN_LONG_NOTE)?;
     let mut screen = measuring::VirtualScreen::start(root, folder)?;
-    let quiet = measuring::QuietLease::acquire()?;
     let program = screen.launch(root, &library, &folder.join(LOG_FILE))?;
     program.wait_for_first_frame()?;
     thread::sleep(WAIT_AFTER_THE_FIRST_FRAME);
@@ -61,7 +60,7 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
         measuring::unix_milliseconds()
     ))?;
     program.stop();
-    quiet.release()
+    Ok(())
 }
 
 fn report(folder: &Path) -> Result<measuring::Verdict, String> {

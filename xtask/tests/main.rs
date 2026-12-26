@@ -44,6 +44,7 @@ mod source_size;
 mod speed;
 mod speed_budget;
 mod speed_first_use;
+mod speed_runs;
 mod speed_strip_pan;
 mod speed_typing;
 mod speed_while_pulling;

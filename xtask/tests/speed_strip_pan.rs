@@ -19,7 +19,7 @@ fn the_strip_pan_report_holds_the_drawing_of_the_pan_s_own_frames_to_its_budget(
          |---|---|---|---|---|\n\
          | strip pan frame | 100 | 0.500 | 4.500 | 4.500 |\n\
          \n\
-         The strip's pan: 95 in 100 within 4.500 ms, within 95 in 100 within 8 ms\n"
+         The strip's pan: 95 in 100 within 4.500 ms, within 95 in 100 within 6 ms\n"
     );
     assert!(outcome.succeeded);
 }
@@ -29,7 +29,7 @@ fn a_strip_pan_over_its_budget_fails_naming_the_budget() {
     let outcome = report_of("speed_strip_pan_over", &scenario_log(&scenario_run(8.1)));
 
     assert!(outcome.output.ends_with(
-        "The strip's pan: 95 in 100 within 8.100 ms, over the budget of 95 in 100 within 8 ms\n"
+        "The strip's pan: 95 in 100 within 8.100 ms, over the budget of 95 in 100 within 6 ms\n"
     ));
     assert!(!outcome.succeeded);
 }

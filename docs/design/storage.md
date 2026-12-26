@@ -1078,7 +1078,7 @@ The storage thread answers one request at a time, so a save or a read sent durin
 is sent when the person types in the search field, when no key is being typed into the notebook view, and the one
 save that can meet it is the one 800 ms after the last edit. Ticket #136 set the budget `SEARCHING` in
 `xtask/src/speed_budgets.rs`: 95 in 100 letters typed reach the frame that shows their answer within 50 ms, measured at 25 to 35 ms
-on the large generated library (`docs/not-yet.md` has the row on a long search holding the storage thread).
+on the large generated library, and within 37 ms since the clock is held steady (#933) (`docs/not-yet.md` has the row on a long search holding the storage thread).
 
 ## Reading a note
 
@@ -1164,7 +1164,8 @@ Measured on 20 November 2026 on the Linux machine, in the middle of the 8,200-bl
 library (block 4,100, whose walk back reads 33 rows to a body block at indent 0), 200 reads of 46 blocks each, with
 other builds running: a read around the place took 0.65 ms at the median with the count and 0.47 ms without it; a
 read backward 0.37 ms with it and 0.30 ms without. At blocks 2,000 and 6,000 the count added 0.06 to 0.08 ms. The
-budget for reading one screen of blocks, 95 in 100 within 4 ms (`READING` in `xtask/src/speed_budgets.rs`), holds.
+budget for reading one screen of blocks, 95 in 100 within 4 ms (`READING` in `xtask/src/speed_budgets.rs`, 1.3 ms since the clock is held steady, #933),
+holds.
 
 The app keeps the numbering in force before its first loaded block. A read that takes the place of the loaded
 blocks, or a read backward, brings a new one. When blocks are let go of at the start, the app runs the numbering on

@@ -1,6 +1,6 @@
 use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -10,16 +10,6 @@ use crate::speed_budgets::{BudgetLimit, NotHeld, SPEED_BUDGETS_FILE, ShareWithin
 
 pub use super::virtual_screen::{RunningProgram, VirtualScreen};
 
-/// The folder under which a measurement keeps its logs when no folder is named, in a folder named after the
-/// worktree, so that runs from two worktrees never write into one folder.
-pub const LOGS_FOLDERS: &str = "/var/tmp/notebook-rust/speed";
-
-/// Where a measurement in the worktree at `root` keeps its logs when no folder is named.
-#[must_use]
-pub fn logs_folder(root: &std::path::Path) -> std::path::PathBuf {
-    let worktree = root.file_name().unwrap_or(root.as_os_str());
-    std::path::Path::new(LOGS_FOLDERS).join(worktree)
-}
 /// The program measured, as built by [`build_programs`].
 pub const DESKTOP_PROGRAM: &str = "target/release/notebook-desktop";
 /// The program that times reading on the storage thread.
@@ -124,14 +114,12 @@ pub fn build_release_programs(
     )
 }
 
-/// Runs a measuring program to its end under a quiet lease, writing what it prints to a new log at `log_path`.
+/// Runs a measuring program to its end, writing what it prints to a new log at `log_path`.
 pub fn run_into_log(command: &mut Command, log_path: &Path) -> Result<(), String> {
     let log = File::create(log_path)
         .map_err(|error| format!("cannot make {}: {error}", log_path.display()))?;
-    let quiet = QuietLease::acquire()?;
     wait_before_launch();
-    run_to_end(command.stdout(log))?;
-    quiet.release()
+    run_to_end(command.stdout(log))
 }
 
 /// Runs a command to its end, failing when it fails.
@@ -200,7 +188,8 @@ pub fn save_viewport_anchor(root: &Path, path: &Path, note: u32, block: u32) -> 
     )
 }
 
-fn large_library(root: &Path) -> Result<PathBuf, String> {
+/// The large generated library's file, made first if it is missing.
+pub fn large_library(root: &Path) -> Result<PathBuf, String> {
     let program = root.join(GENERATE_PROGRAM);
     let output = Command::new(&program)
         .args(["large", "--if-missing"])
@@ -345,43 +334,4 @@ pub fn report_shown_as<Limit: BudgetLimit>(
     Verdict {
         passes: within || budget.not_held.is_some(),
     }
-}
-
-/// A `livetree` quiet lease, which keeps every agent's heavy and medium jobs off the machine while it is held.
-pub struct QuietLease {
-    released: bool,
-}
-
-impl QuietLease {
-    /// Waits for the lease and takes it, for this process.
-    pub fn acquire() -> Result<Self, String> {
-        run_to_end(
-            Command::new("livetree")
-                .args(["quiet", "acquire", "--pid", &std::process::id().to_string()])
-                .stdout(Stdio::null()),
-        )?;
-        Ok(Self { released: false })
-    }
-
-    /// Gives the lease back.
-    pub fn release(mut self) -> Result<(), String> {
-        self.released = true;
-        give_back_quiet_lease()
-    }
-}
-
-impl Drop for QuietLease {
-    fn drop(&mut self) {
-        if !self.released {
-            give_back_quiet_lease().unwrap_or_else(|message| eprintln!("{message}"));
-        }
-    }
-}
-
-fn give_back_quiet_lease() -> Result<(), String> {
-    run_to_end(
-        Command::new("livetree")
-            .args(["quiet", "release", "--pid", &std::process::id().to_string()])
-            .stdout(Stdio::null()),
-    )
 }
