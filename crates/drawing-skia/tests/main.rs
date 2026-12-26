@@ -1,8 +1,10 @@
 //! Tests of `drawing-skia` through its public interface.
 
+mod display_lists;
 mod drawn;
 mod emoji;
 mod every_kind_of_item;
+mod faded_items;
 mod fading_rect;
 mod filled_rects;
 #[cfg(feature = "vulkan")]

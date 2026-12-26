@@ -2226,18 +2226,70 @@ Checking was on in every run of `phase-spelling`.
 | Drawing a frame, typing, 8 runs | 95 in 100 within 8.41 to 9.34 ms | 9 ms, **over in 2 runs** |
 | The same at `6a4b4905e`, where the spec began, 8 runs in turns with them | 95 in 100 within 8.67 to 9.25 ms | 9 ms, **over in 2 runs** |
 
-- **Two budgets are not held in every run, with the checker or without it.** #870 holds the refreshes and #889 the
-  drawing of typed frames. The two averages of 8 runs were 8.88 ms where the spec began and 8.87 ms at its end.
+- **Two budgets were not held in every run, with the checker or without it.** #870 holds the refreshes, and #889 was
+  the drawing of typed frames. The two averages of 8 runs were 8.88 ms where the spec began and 8.87 ms at its end.
 - **The drawing of typed frames rose before this spec.** At `14d0fb434`, before the polish spec and the Appearance
-  settings, 8 runs gave 4.31 to 4.50 ms, an hour sooner. The frames over 7 ms are nearly all in the first 0.4 seconds of
-  typing, about 20 in a run that were not there before. The sidebar buttons and the window's own fade then, which is the
-  likely cause and was not tried.
+  settings, 8 runs gave 4.31 to 4.50 ms, an hour sooner. The frames over 7 ms are nearly all in the first 0.4 seconds
+  of typing, about 20 in a run that were not there before. The sidebar buttons and the window's own fade then, and the
+  way the sidebars and their buttons faded is the cause ("The frames drawn as typing starts", below).
 - `trace typing` ends by itself now. It asked the window to close by `performClose`, which did nothing once typing had
   faded the window's buttons.
 - On Linux every instruction count was within the 1% allowed over its baseline. The three with a checker were 0.07 to
   0.29% over theirs: a typed key beside two underlined words 3,464,820 against 3,456,016, a corrected word 3,405,843
   against 3,403,436 and ten turns of the wheel 50,013,988 against 49,871,128.
 - The simulator was not timed with checking on.
+
+### The frames drawn as typing starts
+
+Measured on 26 December 2026 by #923 on the same M1 Mac, display and library, for the miss #889 recorded. The builds
+are of the branch `phase-3.3-frame-layers`, which kept an animation's and an overlay's drawing as images, and the fade is
+the same change here. A build with no kept images has not been timed on the Mac.
+
+**What made them slow is the fade of the parts of the app's chrome that `drawing-skia` draws, by the textures they were
+drawn through.** Those parts are the sidebars and their buttons; the runs switch every faded group at once, so they do
+not tell one part from another. Skia draws a faded group onto a texture of its own and lays that over the frame.
+`drawing-skia` gave it no bounds, so each part that faded took a texture as large as the window, however small the part.
+On Linux a part of 40 by 30 points fading in a frame of 1024 by 1024 took 4,194,304 bytes, all of the frame. It now
+gives the bounds of what the group draws. The window's own buttons and edge, which fade beside them, are not the cause.
+
+One build of aebd11c34 with `docs/measuring-patches/ways-to-fade-on-aebd11c34.patch`, applied there with `git apply`,
+ran `notebook-script-driver trace typing` in turns, five traces each way, at load averages of 2.9 to 4.9. The patch reads
+`MEASURED_FADE` (`frame-sized-texture`, `no-texture`, or else a texture of the part's own size) and
+`MEASURED_WINDOW_CHROME_STILL`. The first frames are those drawn within 450 ms of the first key, 28 to 30 a trace.
+
+| How a part fades | 95 in 100 of all frames drawn within, ms | The first frames' median, ms | 95 in 100 of the later frames within, ms |
+|---|---|---|---|
+| By a texture of the frame's size, as before | 8.45, 8.52, 8.03, 7.84, 8.57 | 7.30 to 7.76 | 3.31 to 3.93 |
+| The same, the window's own buttons and edge left still | 8.46, 8.82, 8.68, **9.21**, 8.43 | 7.98 to 9.07 | 3.06 to 3.79 |
+| By no texture, so not faded, the same frames drawn | 4.25, 3.96, 3.62, 3.68, 4.26 | 2.85 to 3.11 | 3.52 to 4.01 |
+| By a texture of the part's own size, as now | 5.03, 4.15, 4.27, 4.09, 3.69 | 3.53 to 3.83 | 3.17 to 3.79 |
+
+Three runs of `tools/speed-mac.sh` of aebd11c34 at one sitting, at load averages of 3.9 to 5.6, all passed:
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Three runs | Budget |
+|---|---|---|---|
+| A frame's drawing, typing, three traces a run | `MAC_FRAME_DRAWING` | 95 in 100 within 3.92, 4.29 and 4.40 ms; 4.12, 4.40 and 3.78; 4.07, 3.90 and 4.35 | 95 in 100 within 9 ms, unchanged |
+| The same, scrolling the notebook view | `MAC_FRAME_DRAWING` | 4.95, 5.31 and 5.18 ms; 5.16, 4.99 and 4.82; 4.97, 4.82 and 4.98 | the same |
+| The same, scrolling the note list | `MAC_FRAME_DRAWING` | 4.49, 4.85 and 4.52 ms; 4.95, 4.99 and 4.24; 4.51, 3.92 and 4.71 | the same |
+| Refreshes that wanted a frame and got none, scrolling the notebook view | `MAC_REFRESHES_WITHOUT_A_FRAME` | at most 18.1 in 100, 66 of 365 | At most 19 in 100, unchanged |
+| The work for one keystroke | `TYPING_WORK` | 95 in 100 within 1.95, 1.78 and 1.69 ms | 3 ms |
+| A key press to its frame | `KEY_TO_FRAME` | 99 in 100 within 7.35, 5.72 and 6.42 ms | 99 in 100 within 20 ms |
+| Saving 3 unsaved blocks | `SAVING` | 95 in 100 within 1.95, 2.29 and 2.46 ms | 3 ms |
+| Cold open, the first launch after an install, and a later launch | `MAC_COLD_OPEN_AFTER_INSTALL_MILLISECONDS`, `MAC_COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | medians of 709.7, 674.8 and 724.7 ms, and of 286.8, 292.0 and 283.1 | 1000 and 300 ms |
+
+- **`MAC_FRAME_DRAWING` holds in all nine typing traces**, by more than 4 ms. #889 is answered.
+- **The two scrolls read lower too**, by about 2.5 ms than in the runs at the end of the spelling spec. That this change
+  made them so is not shown: those runs were of another sitting, not in turns with these. The chrome rests part faded
+  during a scroll, which would make it likely.
+- **The refreshes without a frame are as near their budget as before.** #870 still holds them.
+- **The cold opens were slower than at the end of the spelling spec, and not for this change.** In turns, four medians
+  each way, at load averages of 5.3 to 7.9, a later launch took 281.8 to 301.9 ms with it and 305.1 to 322.2 without,
+  and a first launch after an install 679.0 to 743.4 and 742.4 to 768.4. So on a busier Mac a later launch can go over
+  its 300 ms.
+- After these runs the bounds of a fill that is turned, or has edges between device pixels, grew by one pixel on each
+  side, so that its smoothed edges are not cut off. The Mac was not timed again for it.
+- **No limit is changed.** By the usual rule 5.31 ms, the slowest of the 27 traces, would set the drawing's limit at 6.4
+  to 8.0 ms.
 
 ## Scrolling on the Mac
 
