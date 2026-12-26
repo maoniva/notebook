@@ -1,0 +1,41 @@
+# An answer about a list item that is being dragged asks for the frame that draws its underline, also while its home is
+# below the viewport and nothing else moves.
+
+note
+  bullet "1 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "2 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "3 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "4 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "5 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "6 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "7 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "8 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "9 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "10 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "11 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "12 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "Teh bread"
+host linux desktop with a spell checker
+app area 480 by 300
+launched at 2026-12-25 09:00:00
+
+spell checker holds answers
+refresh
+expect spelling asked about "12 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons" "Teh bread" "11 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons" "10 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons" "9 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons" "8 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+refresh
+press at 40 80
+move pointer to 40 10
+refresh
+repeat 6 times, wait 100 ms, refresh
+move pointer to 40 150
+repeat until no frame, wait 100 ms, refresh
+expect misspelled words underlined none
+spell checker answers
+refresh
+expect no frame
+spell checker answers
+refresh
+expect misspelled words underlined "Teh" at 52,156.33 width 26.67
+
+press key escape
+repeat until no frame, wait 100 ms, refresh

@@ -1,6 +1,6 @@
 use host_contract::PointerButton;
 use notebook_editing::{Edit, StepJoining, lift_list_item};
-use notebook_model::{BlockId, Indent, Kind, Selection};
+use notebook_model::{BlockId, Indent, Kind, Selection, TextSelection};
 
 use super::TextInputChange;
 use super::applying::Applying;
@@ -28,15 +28,33 @@ impl InterfaceModel {
         button: PointerButton,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> bool {
-        self.set_selection(selection);
-        self.typing_format = None;
         if button == PointerButton::Secondary {
             self.toolbar = ToolbarShowing::Shown;
         } else if selection.text().is_caret() {
             self.toolbar = ToolbarShowing::Hidden;
         }
+        self.select_by_press(selection, applying);
+        true
+    }
+
+    fn select_by_press(
+        &mut self,
+        selection: Selection,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) {
+        self.set_selection(selection);
+        self.typing_format = None;
         applying.change(ContentChange::EndUndoStep);
         applying.ask(Ask::TellTextInput(TextInputChange::Selection));
+    }
+
+    pub(super) fn select_misspelled_word(
+        &mut self,
+        word: TextSelection,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> bool {
+        self.toolbar = ToolbarShowing::Hidden;
+        self.select_by_press(Selection::of_text(word), applying);
         true
     }
 

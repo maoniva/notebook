@@ -26,6 +26,7 @@ impl ScriptRun {
         }
         .and_then(|()| self.note_frame_if_drawn());
         self.take_requests();
+        let taken = taken.and_then(|()| self.answer_spelling_unless_held());
         let app = self.host.app();
         let notes: Vec<NoteId> = app.notes().iter().map(|summary| summary.id).collect();
         app.with_loaded_run(|run| self.names.follow(&notes, run));
@@ -65,6 +66,7 @@ impl ScriptRun {
             Step::MenuBar(menu_bar_step) => self.take_menu_bar_step(menu_bar_step),
             Step::Described(described_step) => self.take_described_step(described_step),
             Step::RepeatUntilNoFrame(steps) => repeating::repeat_until_no_frame(self, steps),
+            Step::Spelling(spelling_step) => self.take_spelling_step(spelling_step),
             Step::Sync(sync_step) => self.take_sync_step(sync_step),
             Step::On { .. } => {
                 Err("the step names a device, and the scene names no devices".to_owned())

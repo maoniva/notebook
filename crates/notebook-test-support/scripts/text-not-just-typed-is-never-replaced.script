@@ -1,0 +1,49 @@
+# Only text just typed is replaced: an old and a pasted misspelled word, an old straight quote and an old space stay,
+# and so does a word whose start is old.
+
+note
+  body "an old recieve"
+  body "reci"
+  body "\"old"
+  body "word "
+  body "Next"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+platform replacement corrected words on
+platform replacement text replacements on
+platform replacement quotes on
+platform replacement dashes on
+platform replacement capitals on
+platform replacement full stops on
+clipboard holds plain text "a pasted recieve"
+window gains focus
+refresh
+press keys for move to notebook start
+press key end
+type " "
+expect note 1 blocks body "an old recieve ", body "reci", body "\"old", body "word ", body "Next"
+press key down
+press key end
+type "eve "
+press key down
+press key end
+type " so "
+press key down
+press key end
+type " "
+press key down
+press key end
+type " "
+press keys for paste
+clipboard answers
+type " "
+expect note 1 blocks body "an old recieve ", body "recieve ", body "\"old so ", body "word  ", body "Next a pasted recieve "
+press key backspace
+type " "
+expect note 1 blocks body "an old recieve ", body "recieve ", body "\"old so ", body "word  ", body "Next a pasted recieve "
+
+wait 400 ms
+refresh
+refresh

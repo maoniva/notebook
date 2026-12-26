@@ -1,0 +1,36 @@
+# While a composition is open in a block, its misspelled words keep their underlines beside the composing text, moved by
+# it, and the block is asked about again only after the composition ends and the text has rested.
+
+note
+  body "I  teh post"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+refresh
+expect spelling asked about "I  teh post"
+expect misspelled words underlined "teh" at 142.13,286.33 width 22.67
+press key home
+press key right
+press key right
+input method composes "very"
+refresh
+expect misspelled words underlined "teh" at 177.48,286.33 width 22.67
+wait 1000 ms
+refresh
+expect spelling asked about none
+input method commits "recieve"
+refresh
+expect note 1 blocks body "I recieve teh post"
+expect misspelled words underlined "teh" at 200.7,286.33 width 22.67
+wait 300 ms
+refresh
+expect spelling asked about "I recieve teh post"
+press key home
+refresh
+expect misspelled words underlined "recieve" at 137.35,286.33 width 54.67, "teh" at 200.7,286.33 width 22.67
+
+wait 400 ms
+refresh

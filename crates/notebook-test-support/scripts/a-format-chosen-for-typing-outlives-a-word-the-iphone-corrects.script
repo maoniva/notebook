@@ -1,0 +1,26 @@
+# Bold turned on or off at the end of a word is for what is typed next. The iPhone's keyboard may correct that word as a
+# space ends it: the new word keeps the old one's formats, and what follows has the format chosen.
+
+note
+  body "Did you recieve"
+  body "He recieve" bold 3 to 10
+host ios that finds misspelled words
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+refresh
+platform selects 15 to 15
+press keys for bold
+keyboard corrects 8 to 15 with "receive"
+type " it"
+expect note 1 blocks body "Did you receive it" bold 15 to 18, body "He recieve" bold 3 to 10
+
+platform selects 29 to 29
+press keys for bold
+keyboard corrects 22 to 29 with "receive"
+type " it"
+expect note 1 blocks body "Did you receive it" bold 15 to 18, body "He receive it" bold 3 to 10
+wait 400 ms
+refresh
+refresh
+expect misspelled words underlined none

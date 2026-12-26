@@ -186,6 +186,10 @@ impl App for DriftLog {
         self.app.text_input_at(now)
     }
 
+    fn takes_keys_before_text_input(&self) -> bool {
+        self.app.takes_keys_before_text_input()
+    }
+
     fn hit_kind(&self, point: Point) -> HitKind {
         self.app.hit_kind(point)
     }

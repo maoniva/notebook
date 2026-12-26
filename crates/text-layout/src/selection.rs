@@ -56,6 +56,29 @@ impl ParagraphLayout {
         rects
     }
 
+    /// The rectangles of the characters of `text`, a range of UTF-8 byte offsets into the paragraph's text, from the
+    /// paragraph's top left corner: one for each line that holds any of them, as tall as the line and as wide as they
+    /// are.
+    #[must_use]
+    pub fn text_rects(&self, text: &Range<usize>) -> Vec<Rect> {
+        self.lines()
+            .iter()
+            .enumerate()
+            .filter_map(|(index, line)| {
+                let start = text.start.max(line.text_range.start);
+                let end = text.end.min(line.text_range.end);
+                (start < end).then(|| {
+                    let left = self.x_on_line(index, start);
+                    let width = self.x_on_line(index, end) - left;
+                    Rect::new(
+                        Point::new(left, pixels_from_whole_u32(line.top)),
+                        Size::new(width, pixels_from_whole_u32(line.height)),
+                    )
+                })
+            })
+            .collect()
+    }
+
     fn x_on_line(&self, line_index: usize, text_offset: usize) -> f32 {
         let stops = &self.caret_stops[line_index];
         stops

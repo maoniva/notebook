@@ -44,7 +44,9 @@ mod scroller_steps;
 mod setting_steps;
 mod sidebar_steps;
 mod slot_steps;
+mod spelling_steps;
 mod steps;
+mod steps_on_a_page;
 mod steps_only_the_test_host_takes;
 mod sync_steps;
 mod text_input_checks;
@@ -61,13 +63,12 @@ use interface_kit::LayersOff;
 use notebook_app::NotebookApp;
 
 use crate::scratch_folder::worktree_scratch_folder;
-use crate::script::controls_run::ControlsRun;
 use crate::script::driven_place::{SceneSteps, complete_scene, passed_over_by_other_hosts};
 use crate::script::run::{RunPlace, ScriptRun};
 use crate::script::scene::{Scene, SceneLibrary, SceneLines, is_scene_line};
 use crate::script::steps::{Step, read_step};
+use crate::script::steps_on_a_page::take_steps_on_a_page;
 use crate::script::words::split_into_words;
-use host_test_apps::ControlsPage;
 use stored_images::{StoredImageUpdate, StoredImages};
 
 pub use crate::script::driven_place::{DrivenPlace, driven_place_of_script_file};
@@ -419,42 +420,6 @@ fn take_steps_on_devices(
                 kept_library,
             },
         )?;
-    }
-    Ok(())
-}
-
-fn take_steps_on_a_page(
-    scene: &Scene,
-    page: ControlsPage,
-    stored_images: &StoredImages,
-    first_line: usize,
-    steps: &[(usize, StepOrStart)],
-) -> Result<(), Failure> {
-    let several_hosts = scene.hosts.len() > 1;
-    for host in &scene.hosts {
-        let mut run = ControlsRun::start(scene, page, *host, stored_images);
-        let mut last_line = first_line;
-        let on_host = |message: String| {
-            if several_hosts {
-                format!("on {}: {message}", host.words())
-            } else {
-                message
-            }
-        };
-        for (line, step) in steps {
-            let StepOrStart::Step(step, _) = step else {
-                unreachable!("only the first entry starts the run");
-            };
-            last_line = *line;
-            caught(|| run.take(step)).map_err(|message| Failure {
-                line: *line,
-                message: on_host(message),
-            })?;
-        }
-        caught(|| run.finish()).map_err(|message| Failure {
-            line: last_line,
-            message: on_host(format!("after the last step, {message}")),
-        })?;
     }
     Ok(())
 }

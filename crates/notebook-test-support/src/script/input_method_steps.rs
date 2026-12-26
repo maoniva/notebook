@@ -36,6 +36,16 @@ pub enum InputMethodInput {
         /// The text put in its place.
         text: String,
     },
+    /// The keyboard puts a word in place of the one in a range, as an undo step of its own.
+    Corrects {
+        /// The range of the word replaced.
+        range: InputRange,
+        /// The word put in its place.
+        text: String,
+    },
+    /// A person chooses a word of the platform's menu of suggestions, which goes in place of the selected word as an
+    /// undo step of its own.
+    PutsSuggestionOverSelection(String),
 }
 
 pub fn read_composes(values: &mut Values) -> Result<Step, String> {
@@ -98,6 +108,25 @@ pub fn read_replaces(values: &mut Values) -> Result<Step, String> {
     let text = quoted(values)?;
     Ok(Step::Input(InputStep::InputMethod(
         InputMethodInput::Replaces { range, text },
+    )))
+}
+
+pub fn read_keyboard_corrects(values: &mut Values) -> Result<Step, String> {
+    let range = input_range(values)?;
+    values.exactly("with")?;
+    let text = quoted(values)?;
+    Ok(Step::Input(InputStep::InputMethod(
+        InputMethodInput::Corrects { range, text },
+    )))
+}
+
+pub fn read_platform_suggests(values: &mut Values) -> Result<Step, String> {
+    let text = quoted(values)?;
+    for word in ["for", "the", "selection"] {
+        values.exactly(word)?;
+    }
+    Ok(Step::Input(InputStep::InputMethod(
+        InputMethodInput::PutsSuggestionOverSelection(text),
     )))
 }
 

@@ -1,0 +1,47 @@
+# A remote change before a misspelled word moves its underline with it at once, and one in the word takes the underline
+# away until the checker has answered about the new text.
+
+devices A B
+note
+  body "I recieve teh post"
+  body "Next"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+on A: refresh
+on A: refresh
+on A: expect spelling asked about "I recieve teh post" "Next"
+on A: expect misspelled words underlined "recieve" at 137.35,272.33 width 54.67, "teh" at 200.7,272.33 width 22.67
+on A: spell checker holds answers
+on B: refresh
+on B: press key up
+on B: press key home
+on B: type "Now "
+on B: wait 800 ms
+sync all
+on A: refresh
+on A: expect note 1 blocks body "Now I recieve teh post", body "Next"
+on A: expect misspelled words underlined "recieve" at 178.73,272.33 width 54.67, "teh" at 242.09,272.33 width 22.67
+on A: expect spelling asked about none
+on A: wait 300 ms
+on A: refresh
+on A: expect spelling asked about "Now I recieve teh post"
+
+on B: press key end
+on B: press key left
+on B: press key left
+on B: press key left
+on B: press key left
+on B: press key left
+on B: type "x"
+on B: wait 800 ms
+sync all
+on A: refresh
+on A: expect note 1 blocks body "Now I recieve tehx post", body "Next"
+on A: expect misspelled words underlined "recieve" at 178.73,272.33 width 54.67
+
+on A: wait 400 ms
+on A: refresh
+on B: wait 400 ms
+on B: refresh

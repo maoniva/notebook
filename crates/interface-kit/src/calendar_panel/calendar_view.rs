@@ -158,6 +158,13 @@ impl<A: 'static> Leaf<A> for CalendarLeaf<A> {
         self.take(&event, context)
     }
 
+    fn takes_keys_before_text_input(&self) -> bool {
+        self.opened
+            .borrow()
+            .as_ref()
+            .is_some_and(|(_, panel)| panel.is_open())
+    }
+
     fn pointer(
         &self,
         pointer: &PointerEvent,

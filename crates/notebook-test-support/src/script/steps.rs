@@ -20,7 +20,7 @@ use crate::script::haptic_steps::HAPTIC_STEPS;
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_caret_rect_answered,
     read_expect_composing_range, read_expect_fills_drawn, read_expect_selection_rects_answered,
-    read_replaces,
+    read_keyboard_corrects, read_platform_suggests, read_replaces,
 };
 use crate::script::kept_image_steps::KEPT_IMAGE_STEPS;
 use crate::script::list_drag_steps::LIST_DRAG_STEPS;
@@ -36,6 +36,7 @@ use crate::script::scroller_steps::{SCROLLER_STEPS, ScrollerStep};
 use crate::script::setting_steps::{SETTING_STEPS, appearance_asked, light_or_dark};
 use crate::script::sidebar_steps::{SIDEBAR_STEPS, SidebarStep};
 use crate::script::slot_steps::SLOT_STEPS;
+use crate::script::spelling_steps::{SPELLING_STEPS, SpellingStep};
 use crate::script::sync_steps::{SYNC_STEPS, SyncStep};
 use crate::script::toolbar_steps::{TOOLBAR_STEPS, ToolbarStep};
 use crate::script::touch_steps::{TOUCH_STEPS, TouchStep};
@@ -67,6 +68,8 @@ pub enum Step {
     MenuBar(MenuBarStep),
     /// A step that names a control by its role and label: input or an expectation.
     Described(DescribedStep),
+    /// A step about spelling: the checker answering or an expectation.
+    Spelling(SpellingStep),
     /// Steps taken again and again until a refresh among them draws no frame.
     RepeatUntilNoFrame(Vec<Self>),
     /// A step about sync, or of a script of several devices.
@@ -261,6 +264,8 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("input method deletes", read_deletes),
     ("input method replaces", read_replaces),
+    ("keyboard corrects", read_keyboard_corrects),
+    ("platform suggests", read_platform_suggests),
     ("expect composing range", read_expect_composing_range),
     ("expect no composing range", |_| {
         Ok(Step::Expect(Expectation::ComposingRange(None)))
@@ -401,6 +406,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         SCROLLER_STEPS,
         SIDEBAR_STEPS,
         MENU_BAR_STEPS,
+        SPELLING_STEPS,
         DESCRIBED_STEPS,
     ];
     let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;

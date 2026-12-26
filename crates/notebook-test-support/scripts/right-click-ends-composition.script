@@ -1,0 +1,25 @@
+# A right-click while an input method composes ends the composition first, keeping its text in the block, and asks the
+# host to have its platform let go of it. The caret then lies in the text as the composition left it, so that typing
+# goes on from there.
+
+note
+  body "xqzvk"
+host linux desktop
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+refresh
+press keys for select all
+input method composes "é"
+expect composing range 0 to 2
+right click at 166 300
+expect handled
+expect no composing range
+expect note 1 blocks body "é"
+expect caret at note 1 block 1 offset 2
+type "i "
+expect note 1 blocks body "éi "
+
+# The toolbar finishes appearing, so that the script ends with the app at rest.
+wait 400 ms
+refresh

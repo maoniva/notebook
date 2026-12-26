@@ -103,6 +103,7 @@ impl Step {
             | Self::Sidebar(_)
             | Self::MenuBar(_)
             | Self::Described(_)
+            | Self::Spelling(_)
             | Self::Sync(_) => false,
         }
     }

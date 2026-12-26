@@ -1,0 +1,29 @@
+# The menu holds the best five of the suggestions. A checker that cannot answer opens it with no suggestions.
+
+note
+  body "Try another somethign now"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+refresh
+spell checker holds answers
+right click at 240 276
+spell checker answers
+refresh
+expect menu "somethign" holds menu item "something", menu item "some thing", menu item "somethings", menu item "seething", menu item "soothing", menu item "Learn Spelling", menu item "Ignore Spelling"
+press key escape
+refresh
+wait 400 ms
+refresh
+
+right click at 240 276
+spell checker refuses
+refresh
+expect menu "somethign" holds menu item "No Suggestions" disabled, menu item "Learn Spelling", menu item "Ignore Spelling"
+press key escape
+refresh
+wait 400 ms
+refresh

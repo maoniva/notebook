@@ -1,0 +1,79 @@
+# A block another device adds or removes elsewhere leaves the word being typed typed text, and what the checker was
+# asked about it stands. One whose removal takes out the line break at either end of the typed block forgets
+# both.
+
+devices A B
+note
+  body "a"
+  body "Next"
+  body "Last"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+on A: platform replacement corrected words on
+on A: window gains focus
+on A: refresh
+on B: refresh
+on A: press keys for move to notebook start
+on A: press key end
+on A: type " teh"
+on B: press key up
+on B: press key end
+on B: press key return
+on B: type "more"
+on B: wait 800 ms
+sync all
+on A: expect note 1 blocks body "a teh", body "Next", body "more", body "Last"
+on A: type " "
+on A: expect note 1 blocks body "a the ", body "Next", body "more", body "Last"
+
+on A: refresh
+on A: spell checker holds answers
+on A: type "recieve "
+on B: press key backspace
+on B: press key backspace
+on B: press key backspace
+on B: press key backspace
+on B: press key backspace
+on B: wait 800 ms
+sync all
+on A: expect note 1 blocks body "a the recieve ", body "Next", body "Last"
+on A: spell checker answers
+on A: expect note 1 blocks body "a the receive ", body "Next", body "Last"
+
+on A: type "teh "
+on B: press key backspace
+on B: press key backspace
+on B: press key backspace
+on B: press key backspace
+on B: press key backspace
+on B: wait 800 ms
+sync all
+on A: expect note 1 blocks body "a the receive teh ", body "Last"
+on A: spell checker answers
+on A: expect note 1 blocks body "a the receive teh ", body "Last"
+
+on B: press key end
+on B: press key return
+on B: wait 800 ms
+sync all
+on A: expect note 1 blocks body "a the receive teh ", body "", body "Last"
+on A: press keys for move to notebook end
+on A: type " teh "
+on B: press key backspace
+on B: wait 800 ms
+sync all
+on A: expect note 1 blocks body "a the receive teh ", body "Last teh "
+on A: spell checker answers
+on A: spell checker answers
+on A: expect note 1 blocks body "a the receive teh ", body "Last teh "
+
+on A: wait 400 ms
+on A: refresh
+on A: spell checker answers
+on A: refresh
+on B: wait 400 ms
+on B: refresh
+on B: refresh
+on B: refresh

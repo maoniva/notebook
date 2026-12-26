@@ -1,0 +1,34 @@
+# An answer about typed text that comes between two presses of Down leaves the caret on its way: the second press goes
+# to the column the first one started from.
+
+note
+  body "Some long lin"
+  body "to"
+  body "Some long line and more"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+platform replacement corrected words on
+spell checker holds answers
+window gains focus
+refresh
+spell checker answers
+spell checker answers
+spell checker answers
+press keys for move to notebook start
+press key end
+type "e teh "
+press key down
+expect caret at note 1 block 2 offset 2
+spell checker answers
+spell checker answers
+expect note 1 blocks body "Some long line the ", body "to", body "Some long line and more"
+expect caret at note 1 block 2 offset 2
+press key down
+expect caret at note 1 block 3 offset 18
+
+wait 400 ms
+refresh
+spell checker answers
+refresh

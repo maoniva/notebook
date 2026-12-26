@@ -471,6 +471,10 @@ impl App for ControlsApp {
         self.kit.text_input_at(now)
     }
 
+    fn takes_keys_before_text_input(&self) -> bool {
+        self.kit.takes_keys_before_text_input()
+    }
+
     fn hit_kind(&self, point: geometry::Point) -> HitKind {
         self.kit.hit_kind(point)
     }

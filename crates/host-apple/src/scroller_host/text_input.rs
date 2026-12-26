@@ -118,6 +118,11 @@ impl<A: App> ScrollerHost<A> {
         self.app.hit_kind(point)
     }
 
+    /// Whether something over the text takes a key that types before the text does.
+    pub fn takes_keys_before_text_input(&self) -> bool {
+        self.app.takes_keys_before_text_input()
+    }
+
     /// Whether only paper lies under `point`, so that a press there may move the window.
     pub fn is_bare_paper(&self, point: Point) -> bool {
         self.app.is_bare_paper(point)

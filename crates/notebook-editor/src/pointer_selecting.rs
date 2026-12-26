@@ -206,6 +206,11 @@ impl PointerSelecting {
         }
     }
 
+    /// Forgets the clicks counted, so that the next press is a single click.
+    pub const fn forget_clicks(&mut self) {
+        self.click_counting.forget();
+    }
+
     /// The press is released, and gives [`Action::ReleasePress`] when one was down that selected something.
     pub const fn release(&mut self) -> Option<Action> {
         match self.pressed.take() {
