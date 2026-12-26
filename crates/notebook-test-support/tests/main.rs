@@ -22,6 +22,7 @@ mod scratch_folders;
 mod setting_lines;
 mod small_library;
 mod stored_images;
+mod strip_pan;
 mod support;
 mod unchanged_frames;
 mod unknown_options;

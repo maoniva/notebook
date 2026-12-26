@@ -17,7 +17,7 @@ the Mac, which fits more text on a screen, and since 20 November 2026 at 17 on t
 reports in `Preferences::body_text_size` (`docs/design/host-contract.md`), and the column "At 13 px" holds one run of every measurement at it. Each budget
 leaves room above what was measured, so that a change that slows the program down fails and the noise between runs
 does not. `livetree task speed` measures them all and fails when one is over its budget; `livetree task
-speed-cold-open`, `speed-scrolling`, `speed-reading`, `speed-typing`, `speed-toolbar`, `speed-saving`, `speed-slice-writing`, `speed-saving-while-pulling`,
+speed-cold-open`, `speed-scrolling`, `speed-strip-pan`, `speed-reading`, `speed-typing`, `speed-toolbar`, `speed-saving`, `speed-slice-writing`, `speed-saving-while-pulling`,
 `speed-note-list`, `speed-notebooks`, `speed-layout-settings`, `speed-search`, `speed-sidebars`, `speed-animation` and `speed-unchanged-frame` measure one each, `speed-toolbar` holding a key's frame with the toolbar shown to the budget of a key
 press to its frame, and `speed-note-list`, `speed-notebooks`, `speed-layout-settings`, `speed-search`, `speed-sidebars`, `speed-animation` and `speed-unchanged-frame` timing the app's part on the test host, as `speed-saving` does. They run
 only when asked, when a change could affect speed, because they take about four minutes and hold a quiet lease that

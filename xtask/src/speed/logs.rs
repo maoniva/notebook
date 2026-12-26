@@ -15,12 +15,22 @@ pub struct PresentedFrame {
     pub app: f64,
     /// Drawing the display list on the graphics card and presenting it to the window.
     pub drawing: f64,
+    /// From the start of that drawing to the graphics card finishing it, where a host logs it, as the Mac's does in a
+    /// line `frame finished` for each frame presented, in order. Its `drawing` ends before the graphics card does.
+    pub drawing_to_finished: Option<f64>,
+    /// Whether the software driver drew it in place of the graphics card.
+    pub on_software_driver: bool,
 }
 
 impl PresentedFrame {
-    /// The whole time the frame took.
+    /// The whole time the frame took, to its presenting.
     pub fn whole_frame(&self) -> f64 {
         self.app + self.drawing
+    }
+
+    /// Its drawing, the main thread and the graphics card together, as far as the host logs it.
+    pub fn whole_drawing(&self) -> f64 {
+        self.drawing_to_finished.unwrap_or(self.drawing)
     }
 
     /// The wall clock when the frame started.
@@ -73,6 +83,10 @@ impl WallClockStretch {
 pub const WALL_CLOCK: &str = "unix_ms";
 /// The name of a line's moment on the program's monotonic clock, in milliseconds since it started.
 pub const SINCE_START: &str = "since_start_ms";
+/// The name of the line for a frame the graphics card finished, on a host that logs it.
+pub const FRAME_FINISHED: &str = "frame finished";
+/// The name of the line for frames whose finishing the graphics card never reported.
+pub const FRAMES_LOST: &str = "frames lost";
 const PARTS_LINE_OWN_FIELDS: [&str; 2] = [SINCE_START, WALL_CLOCK];
 
 /// One part on a parts line.
@@ -166,16 +180,24 @@ impl Log {
 
     /// Every frame presented, in order.
     pub fn presented_frames(&self) -> Result<Vec<PresentedFrame>, String> {
-        self.values_of_every_frame("presented")
+        let mut frames = self
+            .values_of_every_frame("presented")
             .map(|values| {
                 Ok(PresentedFrame {
                     presented_at: self.value_in(values, WALL_CLOCK)?,
                     presented_since_start: self.value_in(values, SINCE_START)?,
                     app: self.value_in(values, "app_ms")?,
                     drawing: self.value_in(values, "draw_ms")?,
+                    drawing_to_finished: None,
+                    on_software_driver: values.contains(" software_driver=true"),
                 })
             })
-            .collect()
+            .collect::<Result<Vec<PresentedFrame>, String>>()?;
+        let finished = self.values_of_every(FRAME_FINISHED, &["drawing_ms"])?;
+        for (frame, drawing) in frames.iter_mut().zip(finished.iter().flatten()) {
+            frame.drawing_to_finished = Some(*drawing);
+        }
+        Ok(frames)
     }
 
     /// Every `frame N parts` line, in order.

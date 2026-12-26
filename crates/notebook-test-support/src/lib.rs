@@ -52,6 +52,7 @@ mod script;
 mod search_times;
 mod sidebar_times;
 mod slice_writing_times;
+mod strip_pan;
 /// The multi-device harness, which steps several devices' sync engines with no thread.
 ///
 /// The devices share one in-memory server, each with its own library file and key, and a test decides when each
@@ -95,6 +96,7 @@ pub use search_times::{SEARCHES, time_search};
 pub use sidebar_times::time_sidebars;
 pub use slice_writing_times::{report_slice_writes, time_slice_writes};
 pub use stored_images::{DrawnOn, StoredImageUpdate};
+pub use strip_pan::{DrawFrame, SCENARIO_STARTED, SCENARIO_STOPPED, draw_strip_pans};
 pub use sync_library_report::report_sync_library;
 pub use unchanged_frame_times::{
     app_at_rest_with_both_sidebars, time_unchanged_frames, time_unchanged_frames_on,

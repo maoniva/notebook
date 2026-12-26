@@ -143,6 +143,14 @@ pub const SCROLLING_APP_PART_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
     Milliseconds(24.0),
 );
 
+/// 95 in 100 within 8 ms.
+pub const STRIP_PAN: SpeedBudget<ShareWithin> = on_linux(
+    "The strip's pan",
+    "each frame's drawing, the main thread and the graphics card together, while the strip pans over the large \
+     generated library, drawn off the screen at an iPhone's size",
+    within(95.0, 8.0),
+);
+
 /// 240 ms.
 pub const COLD_OPEN_AFTER_INSTALL_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
     "Cold open on Linux, the first launch after an install",

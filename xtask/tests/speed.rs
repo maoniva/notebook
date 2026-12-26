@@ -368,6 +368,8 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          cold-open  launches the program on the large generated library, from process start to the first frame\n  \
          scrolling  turns the wheel fast from the end of the large generated library to its start, with the info \
          sidebar open\n  \
+         strip-pan  pans the strip of the large generated library, drawn on the graphics card off the screen at an \
+         iPhone's size\n  \
          reading    reads the large generated library on the storage thread, one screen of blocks at a time\n  \
          typing     types into the 8,200-block note of the large generated library with both sidebars open, \
          then selects all of it\n  \
