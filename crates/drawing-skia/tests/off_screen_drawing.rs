@@ -8,7 +8,7 @@ use geometry::{Point, Rect, Scale, Size, Vector};
 use stored_images::{DrawnOn, compare_pixels};
 
 use crate::every_kind_of_item::{EVERY_KIND_OF_ITEM_SIZE, every_kind_of_item, fonts};
-use crate::groups::faded_items;
+use crate::faded_items::{FADED_ITEM_SIZE, assert_faded_items_draw_alike_beside_an_unseen_item};
 
 #[cfg(any(feature = "vulkan", feature = "metal"))]
 const ENGINE: &str = "Ganesh";
@@ -161,37 +161,18 @@ fn a_faded_part_takes_a_texture_of_its_own_size_and_not_of_the_frame_s() {
     assert!(
         faded <= drawn_whole + 16_384,
         "the pixels are the same whatever the texture's size, so only the bytes Skia holds show it: {drawn_whole} with \
-         a part of 40 by 30 drawn whole, and {faded} with it faded"
+         a part of 40 by 30 drawn whole, and {faded} with it faded, more than a texture of 64 by 64 at 4 bytes a \
+         pixel over it"
     );
 }
 
 #[test]
 fn a_faded_item_draws_the_same_pixels_off_screen_beside_an_unseen_item_larger_than_the_frame() {
-    const FRAME: FrameSize = FrameSize {
-        width: 64,
-        height: 64,
-    };
     let mut off_screen = off_screen_drawing();
-    let mut pixels_of = |display_list: &DisplayList| {
-        off_screen.draw(display_list, Scale(1.0), FRAME).unwrap();
+    assert_faded_items_draw_alike_beside_an_unseen_item(|display_list, scale| {
         off_screen
-            .read_back()
-            .unwrap()
-            .premultiplied_rgba()
-            .to_vec()
-    };
-    let mut unlike = Vec::new();
-    for item in faded_items() {
-        let (alone, beside_the_unseen) =
-            (pixels_of(&item.alone), pixels_of(&item.beside_the_unseen));
-        let largest_difference = alone
-            .iter()
-            .zip(&beside_the_unseen)
-            .map(|(one, other)| one.abs_diff(*other))
-            .max();
-        if largest_difference > Some(0) {
-            unlike.push((item.name, largest_difference));
-        }
-    }
-    assert_eq!(unlike, []);
+            .draw(display_list, scale, FADED_ITEM_SIZE)
+            .unwrap();
+        off_screen.read_back().unwrap()
+    });
 }

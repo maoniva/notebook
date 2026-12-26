@@ -20,3 +20,13 @@ pub fn pixel(image: &Image, x: usize, y: usize) -> [u8; 4] {
         .try_into()
         .unwrap()
 }
+
+pub fn largest_difference(first: &Image, second: &Image) -> u8 {
+    first
+        .premultiplied_rgba()
+        .iter()
+        .zip(second.premultiplied_rgba())
+        .map(|(first, second)| first.abs_diff(*second))
+        .max()
+        .unwrap()
+}

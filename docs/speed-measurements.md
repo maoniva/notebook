@@ -2218,8 +2218,8 @@ Three runs of `tools/speed-mac.sh` of aebd11c34 at one sitting, at load averages
 - **The cold opens were slower than in the runs above, and not for this change.** In turns, four medians each way,
   at load averages of 5.3 to 7.9, a later launch took 281.8 to 301.9 ms with it and 305.1 to 322.2 without, and a first
   launch after an install 679.0 to 743.4 and 742.4 to 768.4. So on a busier Mac a later launch can go over its 300 ms.
-- After these runs the bounds of a fill with edges between device pixels grew by one pixel on each side, so that its
-  smoothed edges are not cut off. The Mac was not timed again for it.
+- After these runs the bounds of a fill that is turned, or has edges between device pixels, grew by one pixel on each
+  side, so that its smoothed edges are not cut off. The Mac was not timed again for it.
 - **No limit is changed.** By the usual rule 5.31 ms, the slowest of the 27 traces, would set the drawing's limit at 6.4
   to 8.0 ms.
 

@@ -278,12 +278,13 @@ impl Compositor<'_> {
     }
 
     fn ink_bounds(&mut self, items: &[PlacedItem<'_>]) -> Option<IRect> {
-        ink_bounds_of(&mut self.kept_for_drawing.typefaces, |canvas, ink| {
+        ink_bounds_of(&mut self.kept_for_drawing.typefaces, |gathering| {
+            let canvas = gathering.canvas();
             canvas.scale((self.scale.0, self.scale.0));
             for placed in items {
                 canvas.save();
                 enter(canvas, &placed.around);
-                ink.add_item(canvas, placed.item);
+                gathering.add_item(placed.item);
                 canvas.restore();
             }
         })

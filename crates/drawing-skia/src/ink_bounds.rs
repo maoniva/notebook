@@ -16,62 +16,73 @@ const DEVICE_PIXELS_ROUND_A_FILL_BETWEEN_PIXELS: f32 = 1.0;
 
 struct Ink {
     rect: Rect,
-    device_pixels_round_it: f32,
+    margin: Margin,
 }
 
-/// Gathers the device pixels that the items added to it may draw on.
-pub struct InkGathering<'typefaces> {
-    typefaces: &'typefaces mut Typefaces,
+#[derive(Clone, Copy)]
+enum Margin {
+    DevicePixels(f32),
+    DevicePixelsUnlessOnWholePixels(f32),
+}
+
+/// Gathers the device pixels that the items added to it may draw on, each as its canvas places it then.
+pub struct InkGathering<'gathering> {
+    canvas: &'gathering Canvas,
+    typefaces: &'gathering mut Typefaces,
     bounds: Option<IRect>,
 }
 
-/// The device pixels that the items `add` adds to the gathering, each on the canvas it is given and in that canvas's
-/// coordinates, may draw on, or `None` when they draw nothing.
+/// The device pixels that the items `add` adds to the gathering may draw on, or `None` when they draw nothing.
 pub fn ink_bounds_of(
     typefaces: &mut Typefaces,
-    add: impl FnOnce(&Canvas, &mut InkGathering<'_>),
+    add: impl FnOnce(&mut InkGathering<'_>),
 ) -> Option<IRect> {
     let mut recorder = PictureRecorder::new();
     let everywhere = Rect::new(-FARTHEST_INK, -FARTHEST_INK, FARTHEST_INK, FARTHEST_INK);
-    let canvas = recorder.begin_recording(everywhere, false);
     let mut gathering = InkGathering {
+        canvas: recorder.begin_recording(everywhere, false),
         typefaces,
         bounds: None,
     };
-    add(canvas, &mut gathering);
+    add(&mut gathering);
     gathering.bounds
 }
 
-impl InkGathering<'_> {
-    /// Adds every item of `display_list`, as `canvas` places it.
-    pub fn add_items(&mut self, canvas: &Canvas, display_list: &DisplayList) {
+impl<'gathering> InkGathering<'gathering> {
+    /// The canvas that places what is added next.
+    pub const fn canvas(&self) -> &'gathering Canvas {
+        self.canvas
+    }
+
+    /// Adds every item of `display_list`.
+    pub fn add_items(&mut self, display_list: &DisplayList) {
         for item in display_list.items() {
-            self.add_item(canvas, item);
+            self.add_item(item);
         }
     }
 
-    /// Adds `item`, as `canvas` places it.
-    pub fn add_item(&mut self, canvas: &Canvas, item: &DisplayItem) {
+    /// Adds `item`.
+    pub fn add_item(&mut self, item: &DisplayItem) {
         match item {
             DisplayItem::Clip {
                 rect,
                 corner_radius,
                 items,
             } => {
-                canvas.save();
-                clip_to(canvas, *rect, *corner_radius);
-                self.add_items(canvas, items);
-                canvas.restore();
+                self.canvas.save();
+                clip_to(self.canvas, *rect, *corner_radius);
+                self.add_items(items);
+                self.canvas.restore();
             }
             DisplayItem::Group(group) => {
-                canvas.save();
-                enter_coordinates_of(canvas, group);
-                self.add_items(canvas, &group.items);
-                canvas.restore();
+                self.canvas.save();
+                enter_coordinates_of(self.canvas, group);
+                self.add_items(&group.items);
+                self.canvas.restore();
             }
             drawn => {
-                let ink = ink_of(canvas, drawn, self.typefaces)
-                    .and_then(|ink| device_pixels_of(canvas, &ink))
+                let ink = ink_of(drawn, self.typefaces)
+                    .and_then(|ink| device_pixels_of(self.canvas, &ink))
                     .filter(|ink| !ink.is_empty());
                 if let Some(ink) = ink {
                     let joined = |bounds| IRect::join(&bounds, &ink);
@@ -83,9 +94,14 @@ impl InkGathering<'_> {
 }
 
 fn device_pixels_of(canvas: &Canvas, ink: &Ink) -> Option<IRect> {
-    let (mapped, _) = canvas.local_to_device_as_3x3().map_rect(ink.rect);
-    let round_it = ink.device_pixels_round_it;
-    let device_rect = mapped.with_outset((round_it, round_it));
+    let to_device = canvas.local_to_device_as_3x3();
+    let (mapped, _) = to_device.map_rect(ink.rect);
+    let on_whole_pixels = to_device.is_scale_translate() && mapped == Rect::from(mapped.round());
+    let margin = match ink.margin {
+        Margin::DevicePixelsUnlessOnWholePixels(_) if on_whole_pixels => 0.0,
+        Margin::DevicePixels(margin) | Margin::DevicePixelsUnlessOnWholePixels(margin) => margin,
+    };
+    let device_rect = mapped.with_outset((margin, margin));
     let whole_pixels = IRect::new(
         whole_pixels_at_most(device_rect.left),
         whole_pixels_at_most(device_rect.top),
@@ -95,31 +111,22 @@ fn device_pixels_of(canvas: &Canvas, ink: &Ink) -> Option<IRect> {
     IRect::intersect(&whole_pixels, &canvas.device_clip_bounds()?)
 }
 
-fn ink_of(canvas: &Canvas, drawn: &DisplayItem, typefaces: &mut Typefaces) -> Option<Ink> {
+fn ink_of(drawn: &DisplayItem, typefaces: &mut Typefaces) -> Option<Ink> {
     match drawn {
         DisplayItem::FillRect { rect, .. }
         | DisplayItem::FillRectFadingDown { rect, .. }
         | DisplayItem::FillRectFadingUp { rect, .. }
-        | DisplayItem::FillRoundedRect { rect, .. } => Some(fill_ink(canvas, skia_rect(*rect))),
+        | DisplayItem::FillRoundedRect { rect, .. } => Some(Ink {
+            rect: skia_rect(*rect),
+            margin: Margin::DevicePixelsUnlessOnWholePixels(
+                DEVICE_PIXELS_ROUND_A_FILL_BETWEEN_PIXELS,
+            ),
+        }),
         DisplayItem::RoundedRectShadow(shadow) => Some(shadow_ink(shadow)),
         DisplayItem::GlyphRun(glyph_run) => glyph_ink(glyph_run, typefaces),
         DisplayItem::StrokePath { path, width, .. } => path_ink(path, width / 2.0),
         DisplayItem::FillPath { path, .. } => path_ink(path, 0.0),
         DisplayItem::Clip { .. } | DisplayItem::Group(_) | DisplayItem::PlatformViewSlot(_) => None,
-    }
-}
-
-fn fill_ink(canvas: &Canvas, rect: Rect) -> Ink {
-    let to_device = canvas.local_to_device_as_3x3();
-    let (mapped, _) = to_device.map_rect(rect);
-    let on_whole_pixels = to_device.is_scale_translate() && mapped == Rect::from(mapped.round());
-    Ink {
-        rect,
-        device_pixels_round_it: if on_whole_pixels {
-            0.0
-        } else {
-            DEVICE_PIXELS_ROUND_A_FILL_BETWEEN_PIXELS
-        },
     }
 }
 
@@ -129,7 +136,7 @@ fn shadow_ink(shadow: &RoundedRectShadow) -> Ink {
         rect: skia_rect(shadow.rect)
             .with_offset((0.0, shadow.drop))
             .with_outset((reach, reach)),
-        device_pixels_round_it: DEVICE_PIXELS_ROUND_A_SHADOW,
+        margin: Margin::DevicePixels(DEVICE_PIXELS_ROUND_A_SHADOW),
     }
 }
 
@@ -148,7 +155,7 @@ fn glyph_ink(glyph_run: &GlyphRun, typefaces: &mut Typefaces) -> Option<Ink> {
         .reduce(Rect::join2)?;
     Some(Ink {
         rect,
-        device_pixels_round_it: DEVICE_PIXELS_ROUND_A_GLYPH,
+        margin: Margin::DevicePixels(DEVICE_PIXELS_ROUND_A_GLYPH),
     })
 }
 
@@ -172,6 +179,6 @@ fn path_ink(path: &Path, reach: f32) -> Option<Ink> {
         })?;
     Some(Ink {
         rect: rect.with_outset((reach, reach)),
-        device_pixels_round_it: DEVICE_PIXELS_ROUND_A_PATH,
+        margin: Margin::DevicePixels(DEVICE_PIXELS_ROUND_A_PATH),
     })
 }

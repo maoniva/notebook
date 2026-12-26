@@ -132,9 +132,9 @@ fn draw_faded_by_a_texture_of_its_ink(
         return;
     }
     let to_device = canvas.local_to_device();
-    let bounds = ink_bounds_of(&mut kept_for_drawing.typefaces, |canvas, ink| {
-        canvas.set_matrix(&to_device);
-        ink.add_items(canvas, &group.items);
+    let bounds = ink_bounds_of(&mut kept_for_drawing.typefaces, |gathering| {
+        gathering.canvas().set_matrix(&to_device);
+        gathering.add_items(&group.items);
     });
     let Some(bounds) = bounds else {
         return;
