@@ -10,14 +10,13 @@ use skia_safe::{
 use super::bands::BandsLie;
 use super::cut_layer::{CutLayer, Part, PlacedItem, enter};
 use super::ink_bounds::ink_bounds;
-use super::memory::bytes_of;
+use super::memory::bytes_inside;
 use super::{
     FrameLayer, FrameLayers, KeptImage, KeptImageName, KeptPieces, LARGEST_DISTANCE_FROM_WHOLE,
     PieceImage,
 };
 use crate::display_list_drawing::{KeptForDrawing, draw_item, enter_coordinates_of};
 
-const NO_LAYER: u64 = 0;
 const LARGEST_SCALE_DIFFERENCE: f32 = 1.0 / 65_536.0;
 
 /// Draws `display_list` onto `canvas` at `scale`, with each layer group in it composed from the kept images of its
@@ -35,8 +34,6 @@ pub fn compose_frame(
     let frame_size = canvas.base_layer_size();
     frame_layers.start_drawing(frame_size);
     let cut = CutLayer::new(display_list);
-    let not_kept = cut.pieces.iter().map(|_| PieceImage::NoneMadeBySkia);
-    let mut pieces = KeptPieces::Whole(not_kept.collect());
     canvas.save();
     canvas.scale((scale.0, scale.0));
     Compositor {
@@ -46,7 +43,7 @@ pub fn compose_frame(
         scale,
         frame_size,
     }
-    .compose_parts(NO_LAYER, &cut.parts, &cut.pieces, &mut pieces);
+    .compose_parts(&cut.parts, &cut.pieces, None);
     canvas.restore();
     frame_layers.stay_within_the_limit();
 }
@@ -56,6 +53,11 @@ enum HowToDraw {
     NotAtAll,
     FromItsImage,
     StraightThrough,
+}
+
+struct LayerPieces<'layer> {
+    layer_key: u64,
+    pieces: &'layer mut KeptPieces,
 }
 
 struct Compositor<'frame> {
@@ -74,7 +76,12 @@ impl Compositor<'_> {
             Some(kept) if kept.is_still_good(layer, self.scale, bands_lie, &cut.cuts()) => {
                 self.covering_now(kept, layer, &cut)
             }
-            kept_before => self.start_again(layer, bands_lie, &cut, kept_before.as_ref()),
+            kept_before => {
+                if let Some(before) = &kept_before {
+                    self.frame_layers.forget_replaced(&before.pieces);
+                }
+                self.start_again(layer, bands_lie, &cut, kept_before.as_ref())
+            }
         };
         frame_layer.composed_in_frame = self.frame_layers.frame;
         if !self.compose_as_one_image(layer.key, group, &cut, &mut frame_layer.pieces) {
@@ -83,7 +90,11 @@ impl Compositor<'_> {
                 self.canvas.save_layer_alpha(None, group.opacity.into());
             }
             enter_coordinates_of(self.canvas, group);
-            self.compose_parts(layer.key, &cut.parts, &cut.pieces, &mut frame_layer.pieces);
+            let mut layer_pieces = LayerPieces {
+                layer_key: layer.key,
+                pieces: &mut frame_layer.pieces,
+            };
+            self.compose_parts(&cut.parts, &cut.pieces, Some(&mut layer_pieces));
             if let KeptPieces::Bands(bands) = &mut frame_layer.pieces {
                 self.draw_a_band_ahead(layer.key, bands, &cut.pieces);
             }
@@ -123,23 +134,16 @@ impl Compositor<'_> {
 
     fn compose_parts(
         &mut self,
-        layer_key: u64,
         parts: &[Part<'_>],
         items: &[Vec<PlacedItem<'_>>],
-        pieces: &mut KeptPieces,
+        mut in_layer: Option<&mut LayerPieces<'_>>,
     ) {
         let layer_to_device = self.canvas.local_to_device();
         for part in parts {
             match part {
-                Part::Piece(number) => match pieces {
-                    KeptPieces::Whole(images) => {
-                        let name = KeptImageName::whole(layer_key, *number);
-                        self.compose_whole(name, &mut images[*number], &items[*number]);
-                    }
-                    KeptPieces::Bands(bands) => {
-                        let name = KeptImageName::whole(layer_key, *number);
-                        self.compose_bands(name, bands, &items[*number]);
-                    }
+                Part::Piece(number) => match in_layer.as_deref_mut() {
+                    Some(layer) => self.compose_piece(layer, *number, &items[*number]),
+                    None => draw_piece(self.canvas, self.kept_for_drawing, &items[*number]),
                 },
                 Part::Layer {
                     around,
@@ -160,11 +164,24 @@ impl Compositor<'_> {
                     enter(self.canvas, around);
                     self.canvas.save_layer_alpha(None, (*opacity).into());
                     self.canvas.set_matrix(&layer_to_device);
-                    self.compose_parts(layer_key, parts, items, pieces);
+                    self.compose_parts(parts, items, in_layer.as_deref_mut());
                     self.canvas.restore();
                     self.canvas.restore();
                 }
             }
+        }
+    }
+
+    fn compose_piece(
+        &mut self,
+        layer: &mut LayerPieces<'_>,
+        number: usize,
+        items: &[PlacedItem<'_>],
+    ) {
+        let name = KeptImageName::whole(layer.layer_key, number);
+        match layer.pieces {
+            KeptPieces::Whole(images) => self.compose_whole(name, &mut images[number], items),
+            KeptPieces::Bands(bands) => self.compose_bands(name, bands, items),
         }
     }
 
@@ -181,7 +198,10 @@ impl Compositor<'_> {
                     self.compose_kept(kept, u8::MAX);
                 }
             }
-            HowToDraw::StraightThrough => draw_piece(self.canvas, self.kept_for_drawing, items),
+            HowToDraw::StraightThrough => {
+                self.frame_layers.drawn_straight_through.push(name);
+                draw_piece(self.canvas, self.kept_for_drawing, items);
+            }
         }
     }
 
@@ -202,10 +222,13 @@ impl Compositor<'_> {
         if !shows {
             return HowToDraw::NotAtAll;
         }
-        if !(self.frame_layers.bytes).has_room_to_show(bytes_of(bounds.size())) {
-            if image.kept().is_some() {
+        let has_room = match image.kept() {
+            Some(kept) => self.frame_layers.has_room_to_show(kept),
+            None => (self.frame_layers.bytes).takes_in_to_show(bytes_inside(Some(bounds))),
+        };
+        if !has_room {
+            if image.let_go() {
                 self.frame_layers.let_go.push(name);
-                image.let_go();
             }
             return HowToDraw::StraightThrough;
         }
@@ -269,8 +292,8 @@ impl Compositor<'_> {
             image: surface.image_snapshot(),
             left: bounds.left,
             top: bounds.top,
-            bytes: bytes_of(bounds.size()),
-            drawn_in: self.frame_layers.drawing,
+            bytes: bytes_inside(Some(bounds)),
+            drawn_in_drawing: self.frame_layers.drawing_number,
             last_wanted_in_frame: self.frame_layers.frame,
             last_shown: None,
         })

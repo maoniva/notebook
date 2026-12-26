@@ -1,53 +1,13 @@
 use drawing::{DisplayItem, DisplayList, Group, RoundedRectShadow};
-use drawing_skia::{KeptImageName, ProcessorRenderer};
+use drawing_skia::ProcessorRenderer;
 use geometry::{Point, Rect, Scaling, Turn, Vector};
 
 use super::{
-    INK, PAPER, RED, fill, frame_by, keeping_layers, largest_difference, layer, list, rect,
+    INK, PAPER, RED, ROWS, alone, band, draw, fill, frame_by, keeping_layers, largest_difference,
+    layer, list, places_down, rect, row, rows_down, scrolled_down, whole,
 };
 
-pub const ROWS: u64 = 5;
 const OTHER_ROWS: u64 = 6;
-
-pub const fn band(layer_key: u64, piece: usize, band: i32) -> KeptImageName {
-    KeptImageName {
-        layer_key,
-        piece,
-        band: Some(band),
-    }
-}
-
-pub const fn whole(layer_key: u64) -> KeptImageName {
-    KeptImageName {
-        layer_key,
-        piece: 0,
-        band: None,
-    }
-}
-
-fn row(number: u8, place: Rect) -> [DisplayItem; 2] {
-    let mark = Rect::new(
-        place
-            .origin
-            .moved_by(Vector::new(f32::from(number % 7), 3.0)),
-        geometry::Size::new(9.0, 4.0),
-    );
-    [
-        fill(place, if number.is_multiple_of(2) { PAPER } else { RED }),
-        fill(mark, INK),
-    ]
-}
-
-fn places_down(covered: Rect) -> impl Iterator<Item = (u8, Rect)> {
-    (0..100_u8)
-        .map(|number| (number, rect(0.0, f32::from(number) * 20.0, 40.0, 20.0)))
-        .filter(move |(_, place)| covered.holds(*place))
-}
-
-fn rows_down(covered: Rect) -> Group {
-    let rows = places_down(covered).flat_map(|(number, place)| row(number, place));
-    Group::new(list(rows)).layered(layer(ROWS, 1, covered))
-}
 
 fn rows_across(covered: Rect) -> Group {
     let rows = (0..100_u8)
@@ -55,20 +15,6 @@ fn rows_across(covered: Rect) -> Group {
         .filter(|(_, place)| covered.holds(*place))
         .flat_map(|(number, place)| row(number, place));
     Group::new(list(rows)).layered(layer(ROWS, 1, covered))
-}
-
-fn alone(group: Group) -> DisplayList {
-    list([DisplayItem::Group(group)])
-}
-
-pub fn scrolled_down(covered: Rect, offset: f32) -> DisplayList {
-    alone(rows_down(covered).moved(Vector::new(0.0, -offset)))
-}
-
-pub fn draw(renderer: &mut ProcessorRenderer, frame: &DisplayList) {
-    let from_layers = frame_by(renderer, frame, 1.0);
-    let straight_through = frame_by(&mut ProcessorRenderer::new(), frame, 1.0);
-    assert_eq!(largest_difference(&straight_through, &from_layers), 0);
 }
 
 const TALL: Rect = rect(0.0, 0.0, 40.0, 1000.0);

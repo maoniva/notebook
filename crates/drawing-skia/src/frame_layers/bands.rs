@@ -194,9 +194,10 @@ impl PiecesInBands {
             .max(0)
     }
 
-    /// Lets go of the band `number` of `piece`, which is then drawn again when it shows.
-    pub fn let_go(&mut self, piece: usize, number: i32) {
-        self.pieces[piece].bands.remove(&number);
+    /// Lets go of the band `number` of `piece`, which is then drawn again when it shows, and says whether it held a
+    /// kept image.
+    pub fn let_go(&mut self, piece: usize, number: i32) -> bool {
+        (self.pieces[piece].bands.remove(&number)).is_some_and(|band| band.image.kept().is_some())
     }
 
     /// The kept images that draw something in the covered part of `ahead` and need not be drawn for it, those before

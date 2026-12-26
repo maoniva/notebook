@@ -47,10 +47,10 @@ pub trait FrameRenderer {
         target: &mut Self::Target,
     ) -> Result<(), Self::NotDrawn>;
 
-    /// Says that the display list drawn next is a further stretch of the frame the last one drawn belongs to
-    /// ([`DisplayList::split_at_slots`]), so that the images kept for one stretch are not let go of for the next.
-    /// Without it each display list drawn is a frame of its own.
-    fn go_on_with_the_frame(&mut self);
+    /// Says that the next `stretches` display lists drawn are the stretches of one frame
+    /// ([`DisplayList::split_at_slots`]), so that no image kept is let go of before the last of them is drawn, when it
+    /// is known what the frame shows. Without it each display list drawn is a frame of its own.
+    fn start_frame_in_stretches(&mut self, stretches: usize);
 
     /// Lets go of kept images, giving back the memory they take. The host calls it itself, between two frames, when
     /// its platform warns that memory is short or the app leaves the screen. A later frame draws again what it shows

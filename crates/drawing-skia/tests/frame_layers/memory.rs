@@ -1,9 +1,11 @@
 use drawing::{DisplayItem, DisplayList, FrameRenderer, Group, KeptImagesToLetGo};
-use drawing_skia::{MemoryLimit, ProcessorRenderer};
-use geometry::{Rect, Vector};
+use drawing_skia::{Image, ImageSize, MemoryLimit, ProcessorRenderer};
+use geometry::{Rect, Scale, Vector};
 
-use super::bands::{ROWS, band, draw, scrolled_down, whole};
-use super::{INK, PAPER, RED, fill, keeping_layers, layer, list, rect};
+use super::{
+    INK, PAPER, RED, ROWS, band, draw, fill, keeping_layers, layer, list, rect, scrolled_down,
+    whole,
+};
 
 const VERY_TALL: Rect = rect(0.0, 0.0, 40.0, 2000.0);
 const BYTES_OF_A_BAND: usize = 40 * 256 * 4;
@@ -250,7 +252,7 @@ fn a_layer_faded_to_nothing_shows_no_image() {
 }
 
 #[test]
-fn an_image_that_a_clip_hides_is_let_go_before_one_that_shows() {
+fn an_image_that_a_clip_hides_is_let_go_on_a_memory_warning_though_the_last_frame_held_its_layer() {
     let mut renderer = keeping_up_to(1);
     let hidden = rect(0.0, 0.0, 10.0, 90.0);
     let shown = rect(0.0, 0.0, 120.0, 90.0);
@@ -303,13 +305,7 @@ fn letting_go_of_everything_draws_what_shows_again_in_the_next_frame() {
 fn the_stretches_of_a_frame_share_one_limit_and_are_one_frame_when_letting_go() {
     let mut renderer = keeping_up_to(1);
     let both_halves = list([half_of_the_frame(11, 0.0), half_of_the_frame(12, 60.0)]);
-    let draw_in_stretches = |renderer: &mut ProcessorRenderer| {
-        draw(renderer, &both_halves);
-        renderer.go_on_with_the_frame();
-        draw(renderer, &list([small_square(13)]));
-    };
-
-    draw_in_stretches(&mut renderer);
+    draw_in_stretches(&mut renderer, &[both_halves, list([small_square(13)])]);
     assert_eq!(renderer.frame_layers().drawn_again(), []);
     assert_eq!(renderer.frame_layers().let_go(), []);
 
@@ -319,4 +315,160 @@ fn the_stretches_of_a_frame_share_one_limit_and_are_one_frame_when_letting_go() 
     draw(&mut renderer, &list([small_square(13)]));
     assert_eq!(renderer.frame_layers().drawn_again(), [whole(13)]);
     assert_eq!(renderer.frame_layers().let_go(), [whole(12)]);
+}
+
+fn draw_in_stretches(renderer: &mut ProcessorRenderer, stretches: &[DisplayList; 2]) {
+    renderer.start_frame_in_stretches(stretches.len());
+    for stretch in stretches {
+        draw(renderer, stretch);
+    }
+}
+
+#[test]
+fn no_stretch_lets_go_of_what_a_later_stretch_of_the_frame_shows() {
+    let mut renderer = keeping_up_to(1);
+    let later = || list([half_of_the_frame(13, 60.0)]);
+    draw_in_stretches(
+        &mut renderer,
+        &[list([half_of_the_frame(11, 0.0)]), later()],
+    );
+
+    renderer.start_frame_in_stretches(2);
+    draw(&mut renderer, &list([half_of_the_frame(12, 0.0)]));
+    assert_eq!(renderer.frame_layers().let_go(), []);
+    draw(&mut renderer, &later());
+
+    assert_eq!(renderer.frame_layers().only_composed(), [whole(13)]);
+    assert_eq!(renderer.frame_layers().let_go(), [whole(11)]);
+}
+
+#[test]
+fn an_image_that_shows_in_two_stretches_of_a_frame_is_counted_once() {
+    let mut renderer = keeping_up_to(1);
+    let first = half_of_the_frame(11, 0.0);
+
+    draw_in_stretches(
+        &mut renderer,
+        &[
+            list([first.clone()]),
+            list([first, half_of_the_frame(12, 60.0)]),
+        ],
+    );
+
+    assert_eq!(renderer.frame_layers().only_composed(), [whole(11)]);
+    assert_eq!(renderer.frame_layers().drawn_again(), [whole(12)]);
+}
+
+#[test]
+fn a_smaller_frame_holds_fewer_bytes() {
+    let mut renderer = keeping_up_to(1);
+    draw(
+        &mut renderer,
+        &list([half_of_the_frame(11, 0.0), half_of_the_frame(12, 60.0)]),
+    );
+
+    let mut half_as_wide = Image::blank(ImageSize {
+        width: 60,
+        height: 90,
+    });
+    renderer
+        .draw_frame(
+            &list([half_of_the_frame(11, 0.0)]),
+            Scale(1.0),
+            &mut half_as_wide,
+        )
+        .unwrap();
+
+    assert_eq!(renderer.frame_layers().let_go(), [whole(12)]);
+    assert_eq!(renderer.frame_layers().bytes_kept(), BYTES_OF_A_HALF);
+}
+
+#[test]
+fn a_piece_kept_as_bands_with_none_in_sight_is_not_drawn_straight_through() {
+    let mut renderer = keeping_layers();
+    let inner = Group::new(list([fill(rect(0.0, 0.0, 8.0, 8.0), RED)]))
+        .layered(layer(12, 1, rect(0.0, 0.0, 8.0, 8.0)))
+        .moved(Vector::new(0.0, 500.0));
+    let rows = Group::new(list([
+        fill(rect(0.0, 0.0, 40.0, 60.0), PAPER),
+        DisplayItem::Group(inner),
+        fill(rect(0.0, 1500.0, 40.0, 60.0), INK),
+    ]))
+    .layered(layer(ROWS, 1, VERY_TALL));
+    let frame = list([DisplayItem::Group(rows)]);
+
+    draw(&mut renderer, &frame);
+
+    assert_eq!(renderer.frame_layers().drawn_again(), [band(ROWS, 0, 0)]);
+    assert_eq!(renderer.frame_layers().drawn_straight_through(), []);
+}
+
+#[test]
+fn what_the_limit_leaves_no_room_for_is_said_to_be_drawn_straight_through() {
+    let mut renderer = keeping_up_to(1);
+    scroll_to(&mut renderer, &[200.0]);
+    assert_eq!(
+        renderer.frame_layers().drawn_straight_through(),
+        [band(ROWS, 0, 1)]
+    );
+
+    draw(
+        &mut renderer,
+        &list([
+            half_of_the_frame(11, 0.0),
+            half_of_the_frame(12, 60.0),
+            small_square(14),
+        ]),
+    );
+    assert_eq!(
+        renderer.frame_layers().drawn_straight_through(),
+        [whole(14)]
+    );
+}
+
+#[test]
+fn a_band_that_must_be_drawn_again_with_no_room_left_is_said_to_be_let_go() {
+    let mut renderer = keeping_up_to(1);
+    let rows = |height: f32, offset: f32| {
+        scrolled_down(rect(0.0, 0.0, 40.0, height), offset).items()[0].clone()
+    };
+    draw(&mut renderer, &list([rows(100.0, 10.0)]));
+    assert_eq!(renderer.frame_layers().drawn_again(), [band(ROWS, 0, 0)]);
+
+    draw(
+        &mut renderer,
+        &list([
+            half_of_the_frame(11, 0.0),
+            half_of_the_frame(12, 60.0),
+            rows(400.0, 60.0),
+        ]),
+    );
+
+    assert_eq!(renderer.frame_layers().let_go(), [band(ROWS, 0, 0)]);
+}
+
+#[test]
+fn a_layer_drawn_again_beside_a_move_is_counted_once_against_the_room_ahead() {
+    let mut renderer = keeping_up_to(3);
+    let half = |key: u64, content_number: u64, left: f32| {
+        let covered = rect(0.0, 0.0, 60.0, 90.0);
+        let half = Group::new(list([fill(covered, PAPER)]));
+        let layered = half.layered(layer(key, content_number, covered));
+        DisplayItem::Group(layered.moved(Vector::new(left, 0.0)))
+    };
+    let frame = |content_number: u64, offset: f32| {
+        list([
+            half(11, content_number, 0.0),
+            half(12, content_number, 60.0),
+            scrolled_down(VERY_TALL, offset).items()[0].clone(),
+        ])
+    };
+    draw(&mut renderer, &frame(1, 100.0));
+
+    draw(&mut renderer, &frame(2, 110.0));
+
+    assert_eq!(
+        renderer.frame_layers().drawn_ahead(),
+        Some(band(ROWS, 0, 1))
+    );
 }

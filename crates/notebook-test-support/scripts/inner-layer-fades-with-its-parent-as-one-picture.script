@@ -2,8 +2,9 @@
 # a pane in the row fill that declares a layer of its own, and is a layer itself while it fades. The two are composed
 # into one picture and faded together, so no more of the card's ink shows through the pane, whose fill is a little
 # see-through, than in the same frame drawn straight through. The layer checks compare the two on each frame, and the pane
-# is 8400 pixels of it, far more than they let differ. The frames part way through draw no kept image again, and the card
-# faded to nothing has none drawn: as it fades in, its image is drawn in the first frame that shows some of it.
+# is 8400 pixels of it, far more than they let differ. The card faded to nothing has no image
+# drawn: as it fades in, its image is drawn in the first frame that shows some of it. The other frames part way through
+# draw no kept image again.
 controls fade
 host linux desktop
 app area 400 by 300

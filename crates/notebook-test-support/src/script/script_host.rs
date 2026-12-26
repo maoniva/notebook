@@ -245,8 +245,7 @@ pub trait ScriptHost {
     /// # Errors
     ///
     /// Returns why the host cannot, such as a real window, whose own program sets how it draws.
-    fn draw_from_kept_images(&mut self, memory_limit: MemoryLimit) -> Result<(), String> {
-        let _ = memory_limit;
+    fn draw_from_kept_images(&mut self, _memory_limit: MemoryLimit) -> Result<(), String> {
         Err("only the test host draws its frames from kept images for a script".to_owned())
     }
 

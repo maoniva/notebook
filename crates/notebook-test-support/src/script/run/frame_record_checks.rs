@@ -14,7 +14,7 @@ use crate::drawn_items::{DrawnItem, DrawnShape, SAME_PLACE_SLACK, laid_out_items
 use crate::script::drawn_blocks::{BlockCorner, DrawnBlockTexts};
 use crate::script::drawn_fills::{carets_of, fills_of, toolbars_of};
 use crate::script::drawn_in_steps::{themes, written_rect};
-use crate::script::kept_image_steps::{KeptImagesExpected, check_kept_images_drawn};
+use crate::script::kept_image_steps::{KeptImagesExpected, check_kept_images_drawn_or_let_go};
 use crate::script::sidebar_steps::hundredths;
 use crate::script::slot_steps::check_laid_slots;
 use crate::script::steps::Expectation;
@@ -33,7 +33,7 @@ impl ScriptRun {
     }
 
     pub(super) fn check_kept_images(&self, expected: &KeptImagesExpected) -> Result<(), String> {
-        check_kept_images_drawn(self.layer_checks.as_ref(), expected)
+        check_kept_images_drawn_or_let_go(self.layer_checks.as_ref(), expected)
     }
 
     pub(super) fn check_records_against_frame(&self) -> Result<(), String> {

@@ -31,8 +31,8 @@ impl FrameDrawing {
         self.frame_layers.set_memory_limit(memory_limit);
     }
 
-    pub const fn go_on_with_the_frame(&mut self) {
-        self.frame_layers.go_on_with_the_frame();
+    pub const fn start_frame_in_stretches(&mut self, stretches: usize) {
+        self.frame_layers.start_frame_in_stretches(stretches);
     }
 
     pub fn let_go_of_kept_images(&mut self, which: KeptImagesToLetGo) {

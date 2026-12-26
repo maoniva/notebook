@@ -204,8 +204,8 @@ impl FrameRenderer for GraphicsCardRenderer {
         })
     }
 
-    fn go_on_with_the_frame(&mut self) {
-        self.frame_drawing.go_on_with_the_frame();
+    fn start_frame_in_stretches(&mut self, stretches: usize) {
+        self.frame_drawing.start_frame_in_stretches(stretches);
     }
 
     fn let_go_of_kept_images(&mut self, which: KeptImagesToLetGo) {

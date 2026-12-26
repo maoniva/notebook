@@ -54,10 +54,9 @@ impl KeptImages {
             return;
         };
         let at_a_pixel_each = &mut renderers.at_a_pixel_each;
-        let whole = draw_list_with(at_a_pixel_each, frame, &frame.display_list, Scale(1.0));
-        at_a_pixel_each.go_on_with_the_frame();
+        at_a_pixel_each.start_frame_in_stretches(2);
         self.last = Some(LastImages {
-            whole,
+            whole: draw_list_with(at_a_pixel_each, frame, &frame.display_list, Scale(1.0)),
             over_selection: draw_list_with(
                 at_a_pixel_each,
                 frame,

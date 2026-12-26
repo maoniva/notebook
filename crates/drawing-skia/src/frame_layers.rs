@@ -40,6 +40,13 @@ impl KeptImageName {
             band: None,
         }
     }
+
+    const fn in_band(self, number: i32) -> Self {
+        Self {
+            band: Some(number),
+            ..self
+        }
+    }
 }
 
 impl LayerGroupDrawing {
@@ -77,11 +84,13 @@ pub struct KeptImageName {
 #[derive(Default)]
 pub struct FrameLayers {
     frame: u64,
-    drawing: u64,
-    goes_on_with_the_frame: bool,
+    drawing_number: u64,
+    stretches_of_next_frame: Option<usize>,
+    stretches_to_come: usize,
     images_shown_in_drawing: usize,
     drawn_ahead: Option<KeptImageName>,
     let_go: Vec<KeptImageName>,
+    drawn_straight_through: Vec<KeptImageName>,
     memory_limit: MemoryLimit,
     bytes: BytesInFrame,
     layers: HashMap<u64, FrameLayer>,
@@ -122,7 +131,7 @@ struct KeptImage {
     left: i32,
     top: i32,
     bytes: usize,
-    drawn_in: u64,
+    drawn_in_drawing: u64,
     last_wanted_in_frame: u64,
     last_shown: Option<LastShown>,
 }
@@ -130,7 +139,7 @@ struct KeptImage {
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct LastShown {
     frame: u64,
-    drawing: u64,
+    drawing_number: u64,
     place_in_drawing: usize,
 }
 
@@ -160,6 +169,13 @@ impl FrameLayers {
         &self.let_go
     }
 
+    /// The layer pieces and bands the last frame drew straight through, since the memory limit left no room for them or
+    /// Skia made no image, from back to front. A piece none of whose bands was kept is named whole.
+    #[must_use]
+    pub fn drawn_straight_through(&self) -> &[KeptImageName] {
+        &self.drawn_straight_through
+    }
+
     /// How many bytes the pixels of every kept image take, shown in the last frame or not.
     #[must_use]
     pub fn bytes_kept(&self) -> usize {
@@ -167,7 +183,7 @@ impl FrameLayers {
     }
 
     fn was_drawn_to_show(&self, name: KeptImageName, image: &KeptImage) -> bool {
-        image.drawn_in == self.drawing && self.drawn_ahead != Some(name)
+        image.drawn_in_drawing == self.drawing_number && self.drawn_ahead != Some(name)
     }
 
     fn shown_in_last_frame(
@@ -178,7 +194,7 @@ impl FrameLayers {
             .images()
             .filter(|(name, image)| wanted(*name, image))
             .filter_map(|(name, image)| Some((image.last_shown?, name)))
-            .filter(|(last_shown, _)| last_shown.drawing == self.drawing)
+            .filter(|(last_shown, _)| last_shown.drawing_number == self.drawing_number)
             .collect();
         shown.sort_by_key(|(last_shown, _)| *last_shown);
         shown.into_iter().map(|(_, name)| name).collect()
@@ -206,12 +222,14 @@ impl FrameLayers {
     }
 
     const fn mark_shown(&mut self, kept: &mut KeptImage) {
-        self.bytes
-            .show(kept.bytes, kept.was_shown_in(self.frame - 1));
+        if !kept.was_shown_in(self.frame) {
+            self.bytes
+                .show(kept.bytes, kept.was_shown_in(self.frame - 1));
+        }
         kept.last_wanted_in_frame = self.frame;
         kept.last_shown = Some(LastShown {
             frame: self.frame,
-            drawing: self.drawing,
+            drawing_number: self.drawing_number,
             place_in_drawing: self.images_shown_in_drawing,
         });
         self.images_shown_in_drawing += 1;

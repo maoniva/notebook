@@ -424,8 +424,8 @@ shaders, lives as long as the window.
 A renderer may keep images of a frame's layers (`docs/design/frame-layers.md`), and two methods of the seam are about
 those. The host calls each itself, whatever the app does:
 
-- **`go_on_with_the_frame()`** before it draws each further stretch of one frame, so that the images shown in the
-  first are not let go of for the next.
+- **`start_frame_in_stretches(stretches)`** before it draws the first of several stretches of one frame, so that no image
+  is let go of before the last of them is drawn and it is known what the frame shows.
 - **`let_go_of_kept_images(which)`** between two frames, with `KeptImagesToLetGo::NotShownInTheLastFrame` when the
   platform warns that memory is short, beside sending the app `MemoryWarning`, and with `KeptImagesToLetGo::All` when
   the app goes to the background. The next frame draws again only what it shows and is no longer kept.

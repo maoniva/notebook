@@ -5,7 +5,7 @@ use skia_safe::{Canvas, IPoint, IRect, Rect};
 use super::{Compositor, draw_piece};
 use crate::frame_layers::bands::{BandsLie, PiecesInBands, whole_device_pixels_holding};
 use crate::frame_layers::cut_layer::{CutLayer, PlacedItem};
-use crate::frame_layers::memory::bytes_of;
+use crate::frame_layers::memory::bytes_inside;
 use crate::frame_layers::{
     FrameLayer, KeptImageName, KeptPieces, LARGEST_DISTANCE_FROM_WHOLE, PieceImage,
 };
@@ -51,20 +51,35 @@ impl Compositor<'_> {
             return;
         };
         bands.show_part(piece, shown);
-        let numbers = bands.bands_in(piece, shown);
+        let mut numbers = bands.bands_in(piece, shown);
         for number in &numbers {
             if bands.must_be_drawn(piece, *number, shown) {
-                self.ready_new_band(bands, piece, *number, items);
+                self.ready_new_band(bands, layer_piece, *number, items);
             } else {
                 self.ready_kept_band(bands, layer_piece, *number);
             }
         }
-        let images = || (numbers.iter()).filter_map(|number| bands.image(piece, *number));
-        let any_kept = images().any(|image| image.kept().is_some());
-        if !any_kept {
+        numbers.retain(|number| {
+            !matches!(bands.image(piece, *number), Some(PieceImage::DrawsNothing))
+        });
+        if numbers.is_empty() {
+            return;
+        }
+        let not_kept: Vec<KeptImageName> = (numbers.iter())
+            .filter(|number| {
+                bands
+                    .image(piece, **number)
+                    .and_then(PieceImage::kept)
+                    .is_none()
+            })
+            .map(|number| layer_piece.in_band(*number))
+            .collect();
+        if not_kept.len() == numbers.len() {
+            self.frame_layers.drawn_straight_through.push(layer_piece);
             draw_piece(self.canvas, self.kept_for_drawing, items);
             return;
         }
+        self.frame_layers.drawn_straight_through.extend(not_kept);
         if self.is_sampled()
             && numbers.len() > 1
             && self.compose_bands_joined(bands, piece, &numbers, items)
@@ -85,13 +100,14 @@ impl Compositor<'_> {
     fn ready_new_band(
         &mut self,
         bands: &mut PiecesInBands,
-        piece: usize,
+        layer_piece: KeptImageName,
         number: i32,
         items: &[PlacedItem<'_>],
     ) {
-        let bytes = (bands.image_bounds(piece, number)).map_or(0, |bounds| bytes_of(bounds.size()));
-        if !self.frame_layers.bytes.has_room_to_show(bytes) {
-            bands.let_go(piece, number);
+        let piece = layer_piece.piece;
+        let bytes = bytes_inside(bands.image_bounds(piece, number));
+        if !self.frame_layers.bytes.takes_in_to_show(bytes) {
+            self.let_go_of_band(bands, layer_piece, number);
             return;
         }
         self.draw_band(bands, piece, number, items);
@@ -109,15 +125,22 @@ impl Compositor<'_> {
         let Some(PieceImage::Kept(image)) = bands.image_mut(layer_piece.piece, number) else {
             return;
         };
-        if self.frame_layers.bytes.has_room_to_show(image.bytes) {
+        if self.frame_layers.has_room_to_show(image) {
             self.frame_layers.mark_shown(image);
             return;
         }
-        bands.let_go(layer_piece.piece, number);
-        self.frame_layers.let_go.push(KeptImageName {
-            band: Some(number),
-            ..layer_piece
-        });
+        self.let_go_of_band(bands, layer_piece, number);
+    }
+
+    fn let_go_of_band(
+        &mut self,
+        bands: &mut PiecesInBands,
+        layer_piece: KeptImageName,
+        number: i32,
+    ) {
+        if bands.let_go(layer_piece.piece, number) {
+            self.frame_layers.let_go.push(layer_piece.in_band(number));
+        }
     }
 
     pub(super) fn draw_a_band_ahead(
@@ -179,8 +202,7 @@ impl Compositor<'_> {
     }
 
     fn has_room_ahead(&self, bounds: Option<IRect>) -> bool {
-        let bytes = bounds.map_or(0, |bounds| bytes_of(bounds.size()));
-        self.frame_layers.bytes.has_room_ahead(bytes)
+        (self.frame_layers.bytes).has_room_ahead(bytes_inside(bounds))
     }
 
     fn draw_band(

@@ -202,10 +202,11 @@ as the app area, so it is kept whole, and a pan of the strip that only moves the
 - **A band drawn ahead** counts as shown in the frame it was drawn in, and in each later frame that moves towards it. One
   is drawn ahead only where there is room for it beside what the frame before showed, what this one newly shows and the
   nearer bands already held ahead. So no band is drawn ahead only to be let go before it shows.
-- **The limit holds between frames.** Letting go comes at the end of each stretch, once it is known what that stretch
-  shows, so while one is drawn the images it newly draws lie beside those of earlier frames, at most twice the limit.
-- **The stretches of a frame are one frame here**: a host that draws more than one calls
-  `FrameRenderer::go_on_with_the_frame` before each after the first.
+- **The limit holds between frames.** Letting go comes after the frame's last stretch, once it is known what the whole
+  frame shows, so while a frame is drawn the images it newly draws lie beside those of earlier frames, at most twice the
+  limit.
+- **The stretches of a frame are one frame here**: a host that draws more than one tells the renderer how many, through
+  `FrameRenderer::start_frame_in_stretches`, before it draws the first. An image that shows in two of them counts once.
 
 On the iPhone the middle of a pan between the notes sidebar and the notebook view shows more than four screens: the
 root's paper, the sidebar, its list, what lies over that and the notebook view's pane are about a screen each. The
@@ -250,13 +251,14 @@ line, `layers off` or `frames drawn from kept images` (`docs/design/scripts.md`)
 
 For the layer checks and the scenarios, `FrameLayers` says which kept images the last frame drew again and which it only
 composed, each named by its layer's key, its piece's number and its band's, if it is one, in the order they were
-composed, which band it drew ahead, which images it let go of, in the order they went, and the bytes kept. A host that draws a frame in stretches reads it after each.
+composed, which band it drew ahead, which images it let go of, in the order they went, what it drew straight through for
+want of room or of an image, and the bytes kept. A host that draws a frame in stretches reads it after each.
 
 What a frame drew again cannot be seen in its pixels, so scripts read it, through the renderer of the layer checks:
 `expect kept images drawn again` names each by the view that declared the layer and the piece's number, and `expect no
 kept image drawn again` expects none, and `expect kept images drawn ahead` and `expect no kept image drawn ahead` do so
-for a band drawn ahead, and `expect kept images let go` and `expect no kept image let go` for those let go (`docs/design/scripts.md`, "Expectations"). What a frame only composed and the
-bytes kept are read by `drawing-skia`'s tests alone.
+for a band drawn ahead, and `expect kept images let go` and `expect no kept image let go` for those let go (`docs/design/scripts.md`, "Expectations"). What a frame only composed, what
+it drew straight through and the bytes kept are read by `drawing-skia`'s tests alone.
 
 ## The two checks
 

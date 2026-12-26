@@ -25,7 +25,7 @@ const PIXELS_DIFFERING_WITH_A_SCALED_LAYER_GROUP: usize = 2_705;
 pub struct LayerChecks {
     straight_through: StraightThrough,
     from_kept_images: ProcessorRenderer,
-    kept_images_drawn: Option<KeptImagesDrawn>,
+    kept_images_drawn_or_let_go: Option<KeptImagesDrawnOrLetGo>,
     memory_limit: MemoryLimit,
     names_of_layers: HashMap<u64, String>,
     layers_before: Vec<DrawnLayer>,
@@ -43,7 +43,7 @@ pub struct KeptImageOfLayer {
 /// The kept images a frame drew, those it drew again to show them and the bands it drew ahead of layers that moved, and
 /// those let go of in it or by a memory warning since.
 #[derive(Debug, Default)]
-pub struct KeptImagesDrawn {
+pub struct KeptImagesDrawnOrLetGo {
     pub again: Vec<KeptImageOfLayer>,
     pub ahead: Vec<KeptImageOfLayer>,
     pub let_go: Vec<KeptImageOfLayer>,
@@ -87,7 +87,7 @@ impl LayerChecks {
         Self {
             straight_through: StraightThrough::default(),
             from_kept_images,
-            kept_images_drawn: None,
+            kept_images_drawn_or_let_go: None,
             memory_limit,
             names_of_layers: HashMap::new(),
             layers_before: Vec::new(),
@@ -102,7 +102,7 @@ impl LayerChecks {
     pub(crate) fn take_memory_warning(&mut self) {
         (self.from_kept_images).let_go_of_kept_images(KeptImagesToLetGo::NotShownInTheLastFrame);
         let let_go = self.kept_images_let_go();
-        if let Some(drawn) = &mut self.kept_images_drawn {
+        if let Some(drawn) = &mut self.kept_images_drawn_or_let_go {
             drawn.let_go = let_go;
         }
     }
@@ -117,8 +117,8 @@ impl LayerChecks {
             .collect()
     }
 
-    pub(crate) const fn kept_images_drawn(&self) -> Option<&KeptImagesDrawn> {
-        self.kept_images_drawn.as_ref()
+    pub(crate) const fn kept_images_drawn_or_let_go(&self) -> Option<&KeptImagesDrawnOrLetGo> {
+        self.kept_images_drawn_or_let_go.as_ref()
     }
 
     /// Checks `frame` as [`Self::check`] does while the check switch of the reactive values is on, as it is in every
@@ -247,12 +247,10 @@ impl LayerChecks {
     }
 
     fn draw_from_kept_images(&mut self, frame: &FrameToCheck<'_>) -> Vec<Image> {
-        let mut drawn = KeptImagesDrawn::default();
+        let mut drawn = KeptImagesDrawnOrLetGo::default();
         let mut images = Vec::new();
+        (self.from_kept_images).start_frame_in_stretches(frame.stretches.len());
         for (stretch, list) in frame.stretches.iter().enumerate() {
-            if stretch > 0 {
-                self.from_kept_images.go_on_with_the_frame();
-            }
             images.push((self.from_kept_images).draw_new_image(list, frame.size, frame.scale));
             let in_stretch = self.from_kept_images.frame_layers();
             let named = |image| frame.kept_image_of_layer(image, stretch);
@@ -260,7 +258,7 @@ impl LayerChecks {
             (drawn.ahead).extend(in_stretch.drawn_ahead().map(named));
             drawn.let_go.extend(self.kept_images_let_go());
         }
-        self.kept_images_drawn = Some(drawn);
+        self.kept_images_drawn_or_let_go = Some(drawn);
         images
     }
 }

@@ -41,8 +41,8 @@ impl BytesInFrame {
         self.limit_reached = false;
     }
 
-    /// Whether the frame can keep one more image of `bytes` that shows. Once it cannot, it keeps no other after it.
-    pub const fn has_room_to_show(&mut self, bytes: usize) -> bool {
+    /// Whether the frame takes in one more image of `bytes` that shows. Once it turns one away, it takes in no other.
+    pub const fn takes_in_to_show(&mut self, bytes: usize) -> bool {
         self.limit_reached |= self.shown + bytes > self.limit;
         !self.limit_reached
     }
@@ -52,6 +52,11 @@ impl BytesInFrame {
         if !shown_in_frame_before {
             self.newly_shown += bytes;
         }
+    }
+
+    /// Takes that images of `bytes`, which the frame before showed, are gone, to be drawn again if they show.
+    pub const fn forget_shown_before(&mut self, bytes: usize) {
+        self.shown_in_frame_before = self.shown_in_frame_before.saturating_sub(bytes);
     }
 
     pub const fn hold_ahead(&mut self, bytes: usize) {
@@ -82,28 +87,30 @@ impl FrameLayers {
         self.memory_limit = memory_limit;
     }
 
-    /// Takes the next drawing as a further stretch of the frame the last one drew.
-    pub const fn go_on_with_the_frame(&mut self) {
-        self.goes_on_with_the_frame = true;
+    /// Takes the next `stretches` drawings as the stretches of one frame.
+    pub const fn start_frame_in_stretches(&mut self, stretches: usize) {
+        self.stretches_of_next_frame = Some(stretches);
     }
 
-    /// Starts drawing a frame of `size` device pixels, or a further stretch of one.
-    pub fn start_drawing(&mut self, size: ISize) {
-        if !std::mem::take(&mut self.goes_on_with_the_frame) || self.frame == 0 {
+    pub(super) fn start_drawing(&mut self, size: ISize) {
+        let stretches_declared = self.stretches_of_next_frame.take();
+        if stretches_declared.is_some() || self.stretches_to_come == 0 {
             self.frame += 1;
             self.bytes.start_frame();
+            self.stretches_to_come = stretches_declared.unwrap_or(1).max(1);
         }
-        self.drawing += 1;
+        self.stretches_to_come -= 1;
+        self.drawing_number += 1;
         self.images_shown_in_drawing = 0;
         self.drawn_ahead = None;
         self.let_go.clear();
+        self.drawn_straight_through.clear();
         self.bytes.limit = usize::from(self.memory_limit.screens) * bytes_of(size);
     }
 
-    /// Lets go of kept images until those left are within the memory limit, and of none the frame has shown.
-    pub fn stay_within_the_limit(&mut self) {
+    pub(super) fn stay_within_the_limit(&mut self) {
         let mut kept = self.bytes_kept();
-        if kept <= self.bytes.limit {
+        if self.stretches_to_come > 0 || kept <= self.bytes.limit {
             return;
         }
         for (name, bytes) in self.not_shown_in_order_of_letting_go() {
@@ -135,6 +142,18 @@ impl FrameLayers {
         }
     }
 
+    pub(super) const fn has_room_to_show(&mut self, kept: &KeptImage) -> bool {
+        kept.was_shown_in(self.frame) || self.bytes.takes_in_to_show(kept.bytes)
+    }
+
+    pub(super) fn forget_replaced(&mut self, replaced: &KeptPieces) {
+        let shown_before = (replaced.images())
+            .filter(|(_, _, kept)| kept.was_shown_in(self.frame - 1))
+            .map(|(_, _, kept)| kept.bytes)
+            .sum();
+        self.bytes.forget_shown_before(shown_before);
+    }
+
     fn not_shown_in_order_of_letting_go(&self) -> Vec<(KeptImageName, usize)> {
         let mut order: Vec<_> = (self.images())
             .filter(|(_, kept)| !kept.was_shown_in(self.frame))
@@ -162,8 +181,9 @@ impl FrameLayers {
     }
 
     fn let_go_of_image(&mut self, name: KeptImageName) {
-        if let Some(layer) = self.layers.get_mut(&name.layer_key) {
-            layer.pieces.let_go(name.piece, name.band);
+        if let Some(layer) = self.layers.get_mut(&name.layer_key)
+            && layer.pieces.let_go(name.piece, name.band)
+        {
             self.let_go.push(name);
         }
     }
@@ -184,20 +204,23 @@ impl KeptPieces {
         }
     }
 
-    fn let_go(&mut self, piece: usize, band: Option<i32>) {
+    fn let_go(&mut self, piece: usize, band: Option<i32>) -> bool {
         match (self, band) {
             (Self::Whole(images), None) => images[piece].let_go(),
             (Self::Bands(bands), Some(band)) => bands.let_go(piece, band),
-            _ => {}
+            _ => false,
         }
     }
 }
 
 impl PieceImage {
-    pub fn let_go(&mut self) {
-        if let Self::Kept(kept) = self {
-            *self = Self::NotDrawnYet(kept.bounds());
-        }
+    /// Lets go of the kept image, and says whether there was one.
+    pub fn let_go(&mut self) -> bool {
+        let Self::Kept(kept) = self else {
+            return false;
+        };
+        *self = Self::NotDrawnYet(kept.bounds());
+        true
     }
 }
 
@@ -208,8 +231,12 @@ impl KeptImage {
     }
 }
 
-/// How many bytes the pixels of an image of `size` take.
-pub fn bytes_of(size: ISize) -> usize {
+/// How many bytes the pixels of an image with these `bounds` take: none where there is nothing to draw.
+pub fn bytes_inside(bounds: Option<IRect>) -> usize {
+    bounds.map_or(0, |bounds| bytes_of(bounds.size()))
+}
+
+fn bytes_of(size: ISize) -> usize {
     let length = |length: i32| usize::try_from(length).unwrap_or(0);
     length(size.width) * length(size.height) * BYTES_IN_A_PIXEL
 }

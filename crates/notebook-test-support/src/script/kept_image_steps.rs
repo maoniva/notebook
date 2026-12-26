@@ -52,7 +52,7 @@ pub const KEPT_IMAGE_STEPS: &[(&str, ReadStep)] = &[
 ];
 
 const fn expect(became: WhatBecame, images: Vec<KeptImageOfLayer>) -> Step {
-    Step::Expect(Expectation::KeptImagesDrawn(KeptImagesExpected {
+    Step::Expect(Expectation::KeptImagesDrawnOrLetGo(KeptImagesExpected {
         became,
         images,
     }))
@@ -79,7 +79,7 @@ fn read_kept_image(values: &mut Values<'_>) -> Result<KeptImageOfLayer, String> 
     })
 }
 
-pub(in crate::script) fn check_kept_images_drawn(
+pub(in crate::script) fn check_kept_images_drawn_or_let_go(
     layer_checks: Option<&LayerChecks>,
     expected: &KeptImagesExpected,
 ) -> Result<(), String> {
@@ -95,7 +95,7 @@ pub(in crate::script) fn check_kept_images_drawn(
              script that counts instructions"
         ));
     }
-    let drawn = checks.kept_images_drawn().ok_or_else(|| {
+    let drawn = checks.kept_images_drawn_or_let_go().ok_or_else(|| {
         format!("expected {said_expected}, but no frame has been drawn from kept images")
     })?;
     let images = match expected.became {

@@ -540,9 +540,10 @@ Time and randomness are passed in from outside, so a test can run the whole path
 The renderer keeps the parts of a frame that the kit declares as layers and composes frames from them (ADR 0022,
 `docs/design/frame-layers.md`).
 
-**The memory limit is four screens**: a renderer holds at most four times the current frame's width times its height
-times four bytes of kept images, over every stretch it draws. Only kept images are counted; Skia's own caches keep
-their default budgets.
+**The memory limit is four screens**: between frames a renderer holds at most four times the current frame's width
+times its height times four bytes of kept images, over every stretch it draws. While it draws a frame it may hold up to
+twice as much, since it lets go of images once the frame's last stretch is drawn. Only kept images are counted; Skia's
+own caches keep their default budgets.
 
 ## Threads and launch
 
