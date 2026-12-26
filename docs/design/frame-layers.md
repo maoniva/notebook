@@ -144,8 +144,7 @@ uses some of it up here. On the scripts it is enough for every frame but those o
 - **One Skia context holds every stretch's surface** on the iPhone, in `host-apple`'s `LayerDrawing`. Kept images belong to the context and never
   to a swapchain or a drawable: a resized window or a new drawable keeps them, and losing the device or the context lets go of them all. On Metal
   nothing tells a lost device from another failure, so any frame Skia does not draw or hand over lets go of them all.
-  A frame that is handed over and whose commands fail on the graphics card afterwards does not yet do so
-  (`docs/not-yet.md`).
+  So does a frame whose commands fail on the graphics card after it was handed over ("Failed commands").
 
 ## Bands
 
@@ -248,6 +247,23 @@ limit.
 - Each Apple host writes `memory warning` to its frame log when it takes the warning, and `kept images let go: which=
   bytes_kept_before= bytes_kept= graphics_card_bytes_before= graphics_card_bytes=` when its renderer has let go, the last
   two being all the program holds on the graphics card, as Metal counts it.
+
+### Failed commands
+
+Metal tells that commands failed only once the graphics card has ended them, after `draw_frame` returned. An image drawn by
+them may hold wrong pixels under a content number that is still right, so on the Mac and the iPhone:
+
+- **Every command buffer is watched.** `drawing-skia` hands Skia and `host-apple` a command queue that stands for Metal's
+  and adds to each buffer it gives a handler that tells how it ended (`CommandWatcher`). Skia's need watching, since the
+  one that presents the frame completes though Skia's before it failed.
+- **The host is woken** for a layout pass by the first failure, so that an idle app is drawn again too. The pass lets go of
+  every kept image and of what Skia keeps on the graphics card, its glyphs among it, and no longer takes the frame on
+  screen for the app's, so an equal one is drawn.
+- **Redraws end.** The third frame to fail in a row, and each after it, is not drawn again at once but when the app next
+  wants a frame. A frame presented whose commands all complete starts the count again (`host_apple::FailedFrames`). An
+  iPhone app in the background draws nothing, and draws afresh once it is back.
+- **The frame log** has `frame failed: after=` with `DrawAgain` or `WaitForTheApp`, and then the line `kept images let go`
+  above.
 
 ## The two switches
 

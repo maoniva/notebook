@@ -20,7 +20,8 @@ use super::covered_by_title_bar;
 use super::scroll_view::{HostDocumentView, HostScrollView, apply, fit_width};
 use super::window_watcher::tell_watcher;
 use host_apple::{
-    FinishedFrames, LayerDrawing, ScrollViewPlace, ScrollerChange, ScrollerHost, ViewSize,
+    AfterFailedFrames, FinishedFrames, LayerDrawing, ScrollViewPlace, ScrollerChange, ScrollerHost,
+    ViewSize,
 };
 use host_shared::FrameLog;
 use host_shared::fallback_preferences;
@@ -128,6 +129,13 @@ impl HostViews {
         }
     }
 
+    fn let_go_after_failed_frames(&mut self, frame_log: Option<&FrameLog>) {
+        if let Some(after) = self.drawing.let_go_after_failed_frames(frame_log) {
+            self.last_presented = None;
+            self.frame_owed |= after == AfterFailedFrames::DrawAgain;
+        }
+    }
+
     /// How many frames were drawn and presented so far, leaving out those equal to the frame already on screen.
     #[must_use]
     pub const fn frames_drawn(&self) -> u64 {
@@ -136,6 +144,9 @@ impl HostViews {
 }
 
 /// One layout pass of the host. Gives whether a frame was presented.
+///
+/// It lets go of every kept image when the graphics card failed a frame since the last pass, and then draws the frame
+/// again unless several failed in a row.
 ///
 /// It passes on to the app the gestures across the window's scroll view's axis that it left, tells the app where the
 /// scroll view is, draws and presents a frame if the app asked for one or the last one asked for was not presented,
@@ -150,6 +161,7 @@ pub fn lay_out_pass<A: App>(
     now: HostTime,
     frame_log: Option<&mut FrameLog>,
 ) -> bool {
+    views.let_go_after_failed_frames(frame_log.as_deref());
     for scroll in views.scroll_view.take_passed_on() {
         if let Some(frame_log) = frame_log.as_deref() {
             frame_log.happening(

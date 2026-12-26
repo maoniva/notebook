@@ -13,7 +13,8 @@ use super::layout_pass_work::LayoutPassWork;
 use super::one_present_per_commit::{AfterCommit, OnePresentPerCommit};
 use geometry::Scale;
 use host_apple::{
-    LayerDrawing, ScrollerHost, WarmUpStep, note_graphics_card_ready, take_memory_warning,
+    AfterFailedFrames, LayerDrawing, MainThreadWake, ScrollerHost, WarmUpStep,
+    note_graphics_card_ready, take_memory_warning,
 };
 use host_shared::FrameLog;
 
@@ -56,12 +57,19 @@ impl FrameDrawing {
     }
 
     /// Draws with `renderer` from now on, onto a layer added over the drawing view, and the stretches after the
-    /// selection views' slot onto a second layer added over the view above the platform's selection views.
-    pub fn use_renderer(&mut self, renderer: GraphicsCardRenderer, frame_log: Option<&FrameLog>) {
+    /// selection views' slot onto a second layer added over the view above the platform's selection views. `lay_out`
+    /// is woken, for a layout pass, when the graphics card fails a frame.
+    pub fn use_renderer(
+        &mut self,
+        renderer: GraphicsCardRenderer,
+        lay_out: MainThreadWake,
+        frame_log: Option<&FrameLog>,
+    ) {
         if let Some(frame_log) = frame_log {
             note_graphics_card_ready(frame_log, &renderer);
         }
         let mut layer_drawing = LayerDrawing::new(renderer);
+        layer_drawing.wake_after_failed_frames(move || lay_out.wake());
         let over_selection = layer_drawing.add_layer_over_selection();
         self.over_selection_view.layer().addSublayer(over_selection);
         self.drawing_view.layer().addSublayer(layer_drawing.layer());
@@ -90,6 +98,18 @@ impl FrameDrawing {
         }
     }
 
+    /// Lets go of every kept image when the graphics card failed a frame since this was last asked, as
+    /// [`host_apple::LayerDrawing::let_go_after_failed_frames`] does. The frame is then owed, unless several failed in
+    /// a row, and drawn also when it equals the last one presented.
+    pub fn let_go_after_failed_frames(&mut self, frame_log: Option<&FrameLog>) {
+        let failed = (self.layer_drawing.as_mut())
+            .and_then(|layer_drawing| layer_drawing.let_go_after_failed_frames(frame_log));
+        if let Some(after) = failed {
+            self.last_presented = None;
+            self.frame_owed |= after == AfterFailedFrames::DrawAgain;
+        }
+    }
+
     /// Takes the platform's warning that memory is short, as [`host_apple::take_memory_warning`] does, with the
     /// renderer, if there is one.
     pub fn take_memory_warning<A: App>(
@@ -113,7 +133,7 @@ impl FrameDrawing {
     }
 
     /// Whether the layer shows a frame of the app's that was presented, which it does from the first frame
-    /// presented until a present fails, a frame is drawn in place of the app's or the scene is seen again.
+    /// presented until a present or the graphics card fails, a frame is drawn in place of the app's or the scene is seen again.
     pub const fn has_app_frame_on_screen(&self) -> bool {
         self.last_presented.is_some()
     }

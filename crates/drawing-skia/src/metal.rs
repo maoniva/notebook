@@ -4,6 +4,8 @@ mod linked_frameworks;
 mod renderer;
 #[cfg(feature = "metal")]
 mod texture;
+#[cfg(feature = "metal")]
+mod watched_command_queue;
 
 pub use device::MetalDevice;
 #[cfg(feature = "metal")]
@@ -13,3 +15,5 @@ pub use renderer::{
 };
 #[cfg(feature = "metal")]
 pub use texture::{DrawnFrame, MetalTexture, TextureLike};
+#[cfg(feature = "metal")]
+pub use watched_command_queue::CommandWatcher;

@@ -544,6 +544,7 @@ name = "drawing-skia"
 version = "0.0.0"
 dependencies = [
  "ash",
+ "block2",
  "drawing",
  "geometry",
  "objc2",
@@ -1965,6 +1966,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a0125f776a10d00af4152d74616409f0d4a2053a6f57fa5b7d6aa2854ac04794"
 dependencies = [
  "bitflags",
+ "block2",
  "objc2",
  "objc2-core-foundation",
  "objc2-foundation",

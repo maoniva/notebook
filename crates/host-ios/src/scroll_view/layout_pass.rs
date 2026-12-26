@@ -82,6 +82,9 @@ impl HostScrollView {
         let view = self.view_size();
         let running = &mut *running;
         self.start_or_update_host(running, view, now)?;
+        running
+            .drawing
+            .let_go_after_failed_frames(running.timing.frame_log.as_ref());
         let host = running.host.as_mut()?;
         self.report_scrollers(host, running.timing.frame_log.as_ref(), now);
         if waits_for_next_refresh(

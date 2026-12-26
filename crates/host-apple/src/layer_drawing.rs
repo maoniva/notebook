@@ -1,7 +1,9 @@
+mod failed_frames;
 mod kept_images;
 mod presenting_layer;
 
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use drawing::{DisplayList, FrameRenderer, FrameSize};
@@ -13,6 +15,7 @@ use host_contract::Frame;
 use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
 
 use crate::warm_up_thread::WarmUpThread;
+use failed_frames::WatchedFrames;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandQueue, MTLDrawable};
@@ -68,6 +71,7 @@ pub struct LayerDrawing {
     last_frame: Option<LastFrame>,
     awaiting_the_graphics_card: VecDeque<(f64, CommandBuffer)>,
     frames_lost: u32,
+    watched_frames: Arc<WatchedFrames>,
     warm_up_thread: Option<WarmUpThread>,
     warm_up_view_readying: Option<WarmUpViewReadying>,
 }
@@ -162,6 +166,7 @@ impl LayerDrawing {
         renderer.set_layer_group_drawing(LayerGroupDrawing::FromKeptImages);
         let layer = presenting_layer(&renderer);
         layer.setOpaque(true);
+        let watched_frames = WatchedFrames::watching(&renderer);
         Self {
             renderer,
             layer,
@@ -170,6 +175,7 @@ impl LayerDrawing {
             last_frame: None,
             awaiting_the_graphics_card: VecDeque::new(),
             frames_lost: 0,
+            watched_frames,
             warm_up_thread: None,
             warm_up_view_readying: None,
         }
@@ -214,7 +220,11 @@ impl LayerDrawing {
         let started_s = CACurrentMediaTime();
         CATransaction::begin();
         CATransaction::setDisableActions(true);
+        self.watched_frames.failed_frames().start_frame();
         let presented = self.draw_and_present(frame, size);
+        self.watched_frames
+            .failed_frames()
+            .end_frame(presented.is_ok());
         CATransaction::commit();
         let (command_buffer, drawn) = presented?;
         if self.awaiting_the_graphics_card.len() == FRAMES_AWAITING_THE_GRAPHICS_CARD {
@@ -228,7 +238,8 @@ impl LayerDrawing {
 
     /// The frames presented whose commands the graphics card has finished since this was last asked, in the order
     /// they were presented, and how many were lost meanwhile. Of frames the graphics card has not finished, the last
-    /// 8 are kept to be reported later, and an older one is lost, as is one the graphics card failed.
+    /// 8 are kept to be reported later, and an older one is lost, as is one the graphics card failed to present. One
+    /// whose drawing alone failed is reported as finished; [`Self::let_go_after_failed_frames`] tells of it.
     ///
     /// Every frame lost was presented before every frame finished: a frame the graphics card failed after one it
     /// finished waits for the next report, so that each drawing time can be matched to its frame by order alone.
