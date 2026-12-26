@@ -46,7 +46,9 @@ mod vulkan;
 #[cfg(any(feature = "vulkan", feature = "metal"))]
 mod warm_up;
 
-pub use frame_layers::{BandLength, FrameLayers, KeptImageName, LayerGroupDrawing, MemoryLimit};
+pub use frame_layers::{
+    BandLength, FrameLayerDrawing, FrameLayers, KeptImageName, LayerGroupDrawing, MemoryLimit,
+};
 #[cfg(feature = "vulkan")]
 pub use graphics_card::{
     Card, CardChoice, FRAMES_MADE_AGAIN_BEFORE_GIVING_UP, FRAMES_REFUSED_BEFORE_GIVING_UP,

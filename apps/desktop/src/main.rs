@@ -15,8 +15,9 @@
 //! the test key stores `com.maoniva.notebook.test-library-key` and `…test-device-key` with an address from
 //! `NOTEBOOK_SYNC_SERVER`, and through the app's own only with the one built in.
 //!
-//! Built with the feature `layer-switches`, as only `livetree task layer-scenarios` builds it, it also takes the switches
-//! of frame layers as options ([`notebook_app::FrameLayerSwitches`]).
+//! Built with the feature `layer-switches`, as `livetree task layer-scenarios` builds it on Linux and a person
+//! may build it by hand on the Mac, it also takes the switches of frame layers as options
+//! ([`notebook_app::FrameLayerSwitches`]).
 
 use std::error::Error;
 use std::ffi::OsString;

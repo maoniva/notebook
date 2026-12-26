@@ -4,8 +4,8 @@ use objc2_foundation::NSPoint;
 
 use super::scroll_playing::{
     give_pressed_view, jump, knob_middle, mouse_event, note_list_scroll_view, post_mouse,
-    press_and_release_key, selection_drag_point, selection_press_point, send_scroll_event,
-    track_point,
+    press_and_release_key, press_shift_and_right_arrow, selection_drag_point,
+    selection_press_point, send_scroll_event, track_point,
 };
 use super::scroll_tracing::{Played, TRACING, with_tracing};
 use crate::scroll_trace::{ScrollInputStep, ScrollTraceEntry};
@@ -51,6 +51,11 @@ pub(super) fn play(played: &Played) {
             turn_note_list_wheel(&window, &scroll_view, lines);
         }
         ScrollInputStep::Key { text, command } => type_key(&window, text, command),
+        ScrollInputStep::Click => click(&window, &scroll_view),
+        ScrollInputStep::SelectionExtendedByAKey => press_shift_and_right_arrow(&window),
+        ScrollInputStep::ScenarioStarted | ScrollInputStep::ScenarioStopped => {
+            write_scenario_moment(step);
+        }
         ScrollInputStep::Rest => {}
         ScrollInputStep::JumpToStart => jump(&scroll_view, false),
         ScrollInputStep::JumpToEnd => jump(&scroll_view, true),
@@ -58,11 +63,7 @@ pub(super) fn play(played: &Played) {
         ScrollInputStep::KnobDrag { track_fraction } => {
             drag_knob(&window, &scroll_view, track_fraction);
         }
-        ScrollInputStep::KnobRelease => {
-            if let Some(pointer) = pressed_pointer {
-                post_mouse(&window, NSEventType::LeftMouseUp, pointer);
-            }
-        }
+        ScrollInputStep::KnobRelease => release_knob(&window, pressed_pointer),
         ScrollInputStep::SelectionRelease => release_selection(&window, pressed_pointer),
         ScrollInputStep::SelectionPress => press_selection(&window, &scroll_view),
         ScrollInputStep::SelectionDrag { past_the_end } => {
@@ -82,6 +83,7 @@ fn close_though_its_buttons_are_faded(window: &NSWindow) {
 
 fn turn_note_list_wheel(window: &NSWindow, scroll_view: &NSScrollView, lines: i32) {
     let Some(note_list) = note_list_scroll_view(window, scroll_view) else {
+        eprintln!("input not given: the note list does not show");
         return;
     };
     let phase = ScrollEventPhase::Absent;
@@ -111,6 +113,39 @@ fn type_key(window: &NSWindow, text: &str, command: bool) {
     press_and_release_key(window, text, command);
 }
 
+fn write_scenario_moment(step: ScrollInputStep) {
+    let moment = if step == ScrollInputStep::ScenarioStarted {
+        "scenario started"
+    } else {
+        "scenario stopped"
+    };
+    with_tracing(|tracing| {
+        if let Some(frame_log) = &tracing.frame_log {
+            frame_log.happening(moment, "");
+        }
+    });
+}
+
+fn click(window: &NSWindow, scroll_view: &NSScrollView) {
+    let pointer = selection_press_point(scroll_view);
+    let Some(view) = window
+        .contentView()
+        .and_then(|content_view| content_view.hitTest(pointer))
+    else {
+        eprintln!("input not given: no view is where the click goes");
+        return;
+    };
+    let (Some(press), Some(release)) = (
+        mouse_event(window, NSEventType::LeftMouseDown, pointer),
+        mouse_event(window, NSEventType::LeftMouseUp, pointer),
+    ) else {
+        eprintln!("input not given: no mouse event was made");
+        return;
+    };
+    view.mouseDown(&press);
+    view.mouseUp(&release);
+}
+
 fn press_knob(window: &NSWindow, scroll_view: &NSScrollView) {
     let Some(scroller) = scroll_view.verticalScroller() else {
         return;
@@ -121,6 +156,12 @@ fn press_knob(window: &NSWindow, scroll_view: &NSScrollView) {
     note_knob_dragged(pointer, fraction);
     if let Some(press) = mouse_event(window, NSEventType::LeftMouseDown, pointer) {
         scroller.mouseDown(&press);
+    }
+}
+
+fn release_knob(window: &NSWindow, pointer: Option<NSPoint>) {
+    if let Some(pointer) = pointer {
+        post_mouse(window, NSEventType::LeftMouseUp, pointer);
     }
 }
 

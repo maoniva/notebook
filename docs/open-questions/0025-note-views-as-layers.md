@@ -33,9 +33,11 @@ failure, so the later steps of those 14 were not compared.
 
 ## What would bring it up again
 
-- The Mac or the simulator is faster with the notebook view's kind on (#322, #323), and typing is what holds it back.
-  That alone does not bring the look in: a kind may be slower in no scenario on any platform (`docs/architecture.md`,
-  "Frame layers"), so that rule would have to change, or the kit's list to differ by platform.
+- The simulator is faster with the notebook view's kind on (#323), and typing is what holds it back. The Mac app is
+  faster with it in three scenarios, and slower while typing, 10.0 ms against 3.0, but slower in the toolbar's fade
+  too, 11.4 against 7.9 (#322), so typing is not all that holds it back there. A gain on one platform alone does not
+  bring the look in: a kind may be slower in no scenario on any platform (`docs/architecture.md`, "Frame layers"), so
+  that rule would have to change, or the kit's list to differ by platform.
 - With no layer, a key press to its frame takes longer than its budget and drawing the notes is the reason.
 - A renderer that draws only the bands a key changed, and not every band of the layer in sight.
 - People come to use a low note spacing with many short notes in sight, where a key's note is a small part of what shows.

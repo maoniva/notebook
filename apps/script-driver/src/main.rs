@@ -17,6 +17,8 @@
 //! text. The scroll `by-hand` plays nothing and ends when the person closes the window. With `NOTEBOOK_FRAME_LOG` set,
 //! a trace of the app also writes the desktop program's frame log to standard error, and with `NOTEBOOK_FIRST_USE`
 //! naming an arrangement for a first use, as the desktop program reads it, the host follows it.
+//! Built with the feature `layer-switches`, as only `tools/layer-scenarios-mac.sh` builds it, a trace of the app also
+//! takes the switches of frame layers as options ([`notebook_app::FrameLayerSwitches`]).
 //! `notebook-script-driver compare <app-trace> <native-trace> <budget>=<limit>...` prints where two traces of one
 //! scroll differ, against the Mac's budgets for a scroll, each named as `cargo xtask speed-budget` prints it.
 //! `notebook-script-driver frames <trace-file> <budget>=<limit>...` prints how a trace's frames stand against the
@@ -37,6 +39,8 @@
 mod driven_host;
 mod driven_report;
 mod frame_budgets;
+#[cfg_attr(not(feature = "layer-switches"), path = "no_layer_switches.rs")]
+mod layer_switches;
 mod presented_frames;
 mod scroll_traces;
 mod timed_typing;
@@ -56,6 +60,7 @@ use notebook_test_support::{
 
 use crate::driven_host::{DrivenScript, HOST_ABILITIES, open_driven_host};
 use crate::frame_budgets::print_frame_budgets;
+use crate::layer_switches::TraceLayerSwitches;
 use crate::scroll_traces::{Traced, print_comparison, trace};
 use crate::timed_typing::type_into;
 
@@ -68,6 +73,16 @@ const NOT_RUN_ON_SEVERAL_DEVICES: u8 = 4;
 
 fn main() -> ExitCode {
     let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
+    #[cfg(not(feature = "layer-switches"))]
+    let switches = TraceLayerSwitches;
+    #[cfg(feature = "layer-switches")]
+    let (arguments, switches) = match TraceLayerSwitches::taken_from_arguments(arguments) {
+        Ok(taken) => taken,
+        Err(why) => {
+            eprintln!("notebook-script-driver: {why}");
+            return ExitCode::from(2);
+        }
+    };
     let typed_words = arguments
         .iter()
         .map(|word| word.to_string_lossy().into_owned());
@@ -78,7 +93,7 @@ fn main() -> ExitCode {
     match words.as_slice() {
         ["trace", scroll, "app", library_file, trace_file] => trace(
             scroll,
-            &Traced::App(Path::new(library_file)),
+            &Traced::App(Path::new(library_file), switches),
             Path::new(trace_file),
         ),
         ["trace", scroll, "native", recipe, trace_file] => {

@@ -5,7 +5,7 @@ use drawing::{
     ClippedPlace, Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize, Group,
     KeptImageCounts, KeptImagesToLetGo, Layer, PlatformViewSlot,
 };
-use drawing_skia::{Image, LayerGroupDrawing};
+use drawing_skia::{FrameLayerDrawing, Image, LayerGroupDrawing};
 use geometry::{Insets, Point, Rect, Scale, Size, Vector};
 use host_apple::{LayerDrawing, ScrollerHost, StartingState, ViewSize, take_memory_warning};
 use host_contract::{
@@ -128,6 +128,17 @@ fn a_layer_that_moves_from_under_the_selection_views_to_over_them_is_not_drawn_a
         "only the paper, whose content now ends at the selection views"
     );
     assert_eq!(still_over, counts(0, 2, BYTES_OF_BOTH));
+}
+
+#[test]
+fn a_layer_drawing_told_to_draw_straight_through_keeps_nothing() {
+    let _alone = alone_on_the_graphics_card();
+    let mut drawing = layer_drawing();
+    drawing.draw_layer_groups_as(FrameLayerDrawing::of_switches(true, None));
+
+    let kept = drawn(&mut drawing, [paper(), boxed()]);
+
+    assert_eq!(kept, counts(0, 0, 0));
 }
 
 #[test]

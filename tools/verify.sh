@@ -30,7 +30,8 @@ run_step "clippy of the Linux host with part timing switched on" cargo clippy --
 run_step "the Linux host's tests with part timing switched on" cargo nextest run --locked -p host-linux --features host-linux/part-timing
 run_step "clippy of notebook-app with part timing switched on" cargo clippy --locked -p notebook-app --all-targets --features notebook-app/part-timing -- -D warnings
 run_step "notebook-app's tests with part timing switched on" cargo nextest run --locked -p notebook-app --features notebook-app/part-timing
-run_step "clippy of the program with the switches of frame layers" cargo clippy --locked -p notebook-desktop -p host -p host-linux --all-targets --features notebook-desktop/layer-switches -- -D warnings
+run_step "clippy of the program with the switches of frame layers" cargo clippy --locked -p notebook-desktop -p host -p host-linux -p host-macos -p host-driving -p notebook-script-driver --all-targets --features notebook-desktop/layer-switches,notebook-script-driver/layer-switches -- -D warnings
 run_step "the program's tests with the switches of frame layers" cargo nextest run --locked -p notebook-desktop --features layer-switches
+run_step "the script driver's tests with the switches of frame layers" cargo nextest run --locked -p notebook-script-driver --features layer-switches
 run_step "clippy of the measuring program of frame layers" cargo clippy --locked -p notebook-test-support --all-targets --features graphics-card -- -D warnings
 echo "verify: all passed"

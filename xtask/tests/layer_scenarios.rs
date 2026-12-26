@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::path::Path;
 
 use crate::fixture::{CheckOutcome, Fixture};
@@ -127,6 +128,33 @@ fn a_scenario_named_has_the_table_s_one_row() {
 }
 
 #[test]
+fn the_table_of_the_mac_app_s_runs_holds_the_scenarios_it_has() {
+    let outcome = every_scenario("layer_scenarios_mac_app").layer_scenarios(&[
+        "--in-the-mac-app",
+        "--logs",
+        "logs",
+    ]);
+
+    let shown: Vec<&str> = outcome
+        .output
+        .lines()
+        .skip(2)
+        .filter_map(|row| row.strip_prefix("| ")?.split(" |").next())
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            "The notebook view's scroll",
+            "The note list's scroll",
+            "A sidebar sliding",
+            "The toolbar's fade",
+            "Typing in a note",
+        ]
+    );
+    assert!(outcome.succeeded);
+}
+
+#[test]
 fn a_frame_started_in_the_scenario_and_presented_after_its_stop_counts() {
     let last_frame_in_time = "unix_ms=12000.000";
     let log = scenario_log(
@@ -152,6 +180,71 @@ fn a_frame_started_in_the_scenario_and_presented_after_its_stop_counts() {
              (1.00, 1.10, 1.20) | 0.20 | slower by 2.00 | 2, 0, 0 and 0, 0, 0 | 4.3 and none |\n\nTable: \
              logs/table.md\n"
         )
+    );
+}
+
+fn with_a_finished_line_after_each_frame(log: &str, drawing_ms: f64) -> String {
+    let mut finished = String::new();
+    for line in log.lines() {
+        writeln!(finished, "{line}").unwrap();
+        if line.contains(" presented: ") {
+            writeln!(
+                finished,
+                "frame finished: since_start_ms=1.000 unix_ms=1001.000 drawing_ms={drawing_ms:.3}"
+            )
+            .unwrap();
+        }
+    }
+    finished
+}
+
+#[test]
+fn a_frame_the_graphics_card_finished_later_counts_to_when_it_finished() {
+    let log =
+        with_a_finished_line_after_each_frame(&scenario_log("", &scenario_run(3.0, None)), 7.0);
+
+    let outcome = every_scenario("layer_scenarios_finished_frames")
+        .file("logs/typing/on-1.log", &log)
+        .layer_scenarios(&["typing", "--logs", "logs"]);
+
+    assert_eq!(
+        outcome.output,
+        format!(
+            "{TABLE_HEAD}| Typing in a note | `--straight-through --band-length 128` | 3.20 (7.00, 3.10, 3.20) | 1.10 \
+             (1.00, 1.10, 1.20) | 3.90 | within the spread | 0, 0, 0 and 0, 0, 0 | 4.3 and none |\n\nTable: \
+             logs/table.md\n"
+        )
+    );
+}
+
+#[test]
+fn a_run_with_a_frame_the_graphics_card_never_reported_is_refused() {
+    let log =
+        with_a_finished_line_after_each_frame(&scenario_log("", &scenario_run(3.0, None)), 7.0)
+            + "frames lost: since_start_ms=1.000 unix_ms=1001.000 count=1\n";
+
+    let outcome = every_scenario("layer_scenarios_lost_frames")
+        .file("logs/typing/on-2.log", &log)
+        .layer_scenarios(&["typing", "--logs", "logs"]);
+
+    assert_refused(
+        &outcome,
+        "cannot measure: logs/typing/on-2.log has frames the graphics card never reported finishing\n",
+    );
+}
+
+#[test]
+fn a_run_whose_window_was_not_given_an_input_is_refused() {
+    let log = scenario_log("", &scenario_run(3.0, None))
+        + "input not given: no view is where the click goes\n";
+
+    let outcome = every_scenario("layer_scenarios_input_not_given")
+        .file("logs/typing/on-2.log", &log)
+        .layer_scenarios(&["typing", "--logs", "logs"]);
+
+    assert_refused(
+        &outcome,
+        "cannot measure: logs/typing/on-2.log has an input the window was not given\n",
     );
 }
 
@@ -224,6 +317,10 @@ fn an_unknown_scenario_or_option_and_a_switch_for_logs_already_taken_are_refused
         (
             &["--band-length", "long"],
             "--band-length takes a whole number of points from 1\n\nusage: ",
+        ),
+        (
+            &["strip-pan", "--in-the-mac-app"],
+            "strip-pan does not run in the Mac app\n\nusage: ",
         ),
         (
             &["--logs", "logs", "--band-length", "128"],

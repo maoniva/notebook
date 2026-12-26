@@ -9,7 +9,7 @@ fn check_with_no_names_runs_every_check_in_order() {
     assert_eq!(
         outcome.output,
         "layers-file: ok\nlayer-order: ok\nkit-crates: ok\nheavy-libraries: ok\ngraphite-switch: ok\npart-timing-switch: ok\n  not checked: a feature of a crate other than \
-         notebook-desktop, interface-kit, host-shared, host-linux and notebook-app that is off by default and turns part timing on\nlayer-switches: ok\n  not checked: a feature other than notebook-desktop's, host's and host-linux's layer-switches that is off by default and turns one of them on\nlayer-picture: ok\n\
+         notebook-desktop, interface-kit, host-shared, host-linux and notebook-app that is off by default and turns part timing on\nlayer-switches: ok\n  not checked: a feature that is off by default, other than the crates' own layer-switches, that turns one of them on\nlayer-picture: ok\n\
          database-queries: ok\n  not checked: queries built from pieces at run time or written in a macro, and \
          under tools/ any table of the sync engine's but sync_library, sync_records and sync_held (docs/not-yet.md)\n\
          platform-checks: ok\n  not checked: platform checks made at run time other than \

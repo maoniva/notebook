@@ -5,6 +5,7 @@ use std::process::Command;
 use std::thread;
 use std::time::Duration;
 
+use super::taking_in_the_mac_app;
 use super::{Arguments, RUNS_EACH_WAY, Scenario, Way, log_path};
 use crate::speed::logs::WALL_CLOCK;
 use crate::speed::measuring::{self, QuietLease, RunningProgram, VirtualScreen};
@@ -36,7 +37,7 @@ pub enum RunBy {
 /// before those that are.
 #[derive(Clone, Copy)]
 pub struct ProgramSteps {
-    opens_in_the_long_note: bool,
+    pub(super) opens_in_the_long_note: bool,
     make_ready: Drive,
     drive_a_pass: Drive,
     passes: usize,
@@ -103,14 +104,23 @@ pub const TYPE_IN_A_NOTE: ProgramSteps = ProgramSteps {
 };
 
 /// Builds the programs and takes every run of the scenarios `arguments` selects, a run of each way in turn, writing
-/// their logs under `logs_folder`.
+/// their logs under `logs_folder`. The runs in the Mac app hold no quiet lease, since `livetree` grants none on the Mac
+/// (docs/machines.md); they lease the display alone, as `tools/speed-mac.sh` does.
 pub fn take_runs(root: &Path, logs_folder: &Path, arguments: &Arguments) -> Result<(), String> {
-    build_programs(root)?;
+    if arguments.in_the_mac_app {
+        taking_in_the_mac_app::build_programs(root)?;
+    } else {
+        build_programs(root)?;
+    }
     for scenario in &arguments.selected {
         measuring::empty_folder(&logs_folder.join(scenario.name))?;
     }
     let mut screen = None;
-    let quiet = QuietLease::acquire()?;
+    let quiet = if arguments.in_the_mac_app {
+        None
+    } else {
+        Some(QuietLease::acquire()?)
+    };
     for scenario in &arguments.selected {
         for number in RUNS_EACH_WAY {
             for way in Way::BOTH {
@@ -122,6 +132,10 @@ pub fn take_runs(root: &Path, logs_folder: &Path, arguments: &Arguments) -> Resu
                     switches: arguments.switches(scenario, way),
                     log: log_path(logs_folder, scenario, way, number),
                 };
+                if arguments.in_the_mac_app {
+                    run.by_the_mac_app()?;
+                    continue;
+                }
                 match scenario.run_by {
                     RunBy::MeasuringProgram => run.by_the_measuring_program()?,
                     RunBy::Program(steps) => {
@@ -135,7 +149,7 @@ pub fn take_runs(root: &Path, logs_folder: &Path, arguments: &Arguments) -> Resu
             }
         }
     }
-    quiet.release()
+    quiet.map_or(Ok(()), QuietLease::release)
 }
 
 fn build_programs(root: &Path) -> Result<(), String> {
@@ -154,12 +168,12 @@ fn build_programs(root: &Path) -> Result<(), String> {
     measuring::build_layer_scenarios_program(root)
 }
 
-struct Run<'run> {
-    root: &'run Path,
-    logs_folder: &'run Path,
-    scenario: &'run Scenario,
-    switches: Vec<String>,
-    log: PathBuf,
+pub(super) struct Run<'run> {
+    pub(super) root: &'run Path,
+    pub(super) logs_folder: &'run Path,
+    pub(super) scenario: &'run Scenario,
+    pub(super) switches: Vec<String>,
+    pub(super) log: PathBuf,
 }
 
 impl Run<'_> {
@@ -167,17 +181,24 @@ impl Run<'_> {
         format!("{RUN}: {SWITCHES}=\"{}\"", self.switches.join(" "))
     }
 
-    fn fresh_library(&self) -> Result<PathBuf, String> {
+    pub(super) fn new_log(&self) -> Result<File, String> {
+        File::create(&self.log)
+            .and_then(|mut log| writeln!(log, "{}", self.header()).map(|()| log))
+            .map_err(|error| format!("cannot write {}: {error}", self.log.display()))
+    }
+
+    pub(super) fn fresh_library(&self, in_the_long_note: bool) -> Result<PathBuf, String> {
         let library = self.logs_folder.join("library.sqlite");
         measuring::copy_large_library(self.root, &library, None)?;
+        if in_the_long_note {
+            measuring::save_viewport_anchor(self.root, &library, LONG_NOTE, BLOCK_IN_LONG_NOTE)?;
+        }
         Ok(library)
     }
 
     fn by_the_measuring_program(&self) -> Result<(), String> {
-        let library = self.fresh_library()?;
-        let log = File::create(&self.log)
-            .and_then(|mut log| writeln!(log, "{}", self.header()).map(|()| log))
-            .map_err(|error| format!("cannot write {}: {error}", self.log.display()))?;
+        let library = self.fresh_library(false)?;
+        let log = self.new_log()?;
         measuring::run_to_end(
             Command::new(self.root.join(measuring::LAYER_SCENARIOS_PROGRAM))
                 .arg(self.scenario.name)
@@ -192,10 +213,7 @@ impl Run<'_> {
         screen: &mut VirtualScreen,
         steps: ProgramSteps,
     ) -> Result<(), String> {
-        let library = self.fresh_library()?;
-        if steps.opens_in_the_long_note {
-            measuring::save_viewport_anchor(self.root, &library, LONG_NOTE, BLOCK_IN_LONG_NOTE)?;
-        }
+        let library = self.fresh_library(steps.opens_in_the_long_note)?;
         measuring::wait_before_launch();
         screen.end_input();
         screen.set_program_arguments(self.switches.clone());

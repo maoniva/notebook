@@ -131,7 +131,7 @@ impl RunResult {
             whole_refreshes_taken: frames
                 .measured
                 .iter()
-                .map(|frame| (frame.whole_frame() / REFRESH_MILLISECONDS).floor())
+                .map(|frame| ((frame.app + frame.whole_drawing()) / REFRESH_MILLISECONDS).floor())
                 .sum(),
             most_bytes_kept: frames.most_bytes_kept,
         })

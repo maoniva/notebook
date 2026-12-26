@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use drawing::{DisplayList, FrameRenderer, FrameSize};
 use drawing_skia::{
-    DrawnFrame, GraphicsCardRenderer, Image, LayerGroupDrawing, MetalTexture, TextureLike,
+    DrawnFrame, FrameLayerDrawing, GraphicsCardRenderer, Image, MetalTexture, TextureLike,
 };
 use geometry::Scale;
 use host_contract::Frame;
@@ -140,12 +140,11 @@ impl LayerDrawing {
     /// its top left while its size changes. Every frame is composed from the images the renderer keeps of its layer
     /// groups, one set for both layers.
     #[must_use]
-    pub fn new(mut renderer: GraphicsCardRenderer) -> Self {
-        renderer.set_layer_group_drawing(LayerGroupDrawing::FromKeptImages);
+    pub fn new(renderer: GraphicsCardRenderer) -> Self {
         let layer = presenting_layer(&renderer);
         layer.setOpaque(true);
         let watched_frames = WatchedFrames::watching(&renderer);
-        Self {
+        let mut drawing = Self {
             renderer,
             layer,
             over_selection: None,
@@ -156,7 +155,9 @@ impl LayerDrawing {
             watched_frames,
             warm_up_thread: None,
             warm_up_view_readying: None,
-        }
+        };
+        drawing.draw_layer_groups_as(FrameLayerDrawing::default());
+        drawing
     }
 
     /// Adds a second layer, see-through, onto which the stretches of each frame's display list after its slot for the
@@ -168,6 +169,13 @@ impl LayerDrawing {
         layer.setOpaque(false);
         layer.setHidden(true);
         self.over_selection.insert(layer)
+    }
+
+    /// Draws the layer groups of the frames from now on as `layer_drawing` says, for a build that measures frame layers.
+    pub const fn draw_layer_groups_as(&mut self, layer_drawing: FrameLayerDrawing) {
+        self.renderer
+            .set_layer_group_drawing(layer_drawing.layer_group_drawing);
+        self.renderer.set_band_length(layer_drawing.band_length);
     }
 
     /// The layer frames are drawn onto, for a view to hold.

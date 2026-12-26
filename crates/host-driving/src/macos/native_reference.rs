@@ -75,7 +75,7 @@ pub fn run(
     content_view.addSubview(&scroll_view);
     window.setContentView(Some(&content_view));
     window.makeKeyAndOrderFront(None);
-    let tracer = ScrollTracer::new(trace);
+    let tracer = ScrollTracer::new(trace, None);
     watch_windows(std::rc::Rc::<ScrollTracer>::clone(&tracer));
     tracer.window_opened(&window, &scroll_view);
     application.run();
