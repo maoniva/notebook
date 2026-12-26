@@ -524,3 +524,24 @@ fn the_listener_of_the_tools_holds_a_post_whose_frames_were_lost_or_unreported_a
     );
     assert!(!held.status.success());
 }
+
+#[cfg(feature = "layer-switches")]
+#[test]
+fn a_launch_with_an_argument_that_is_no_switch_of_frame_layers_is_refused() {
+    let refusal_of = |arguments: &[&str]| {
+        notebook_measuring_build::LaunchLayerSwitches::among(
+            arguments.iter().map(Into::into).collect(),
+        )
+        .err()
+    };
+
+    assert_eq!(refusal_of(&["--layers-on", "panes"]), None);
+    assert_eq!(
+        refusal_of(&["--layers-on", "panes", "library.sqlite"]),
+        Some(format!(
+            "it takes only the switches {}, not --layers-on panes library.sqlite",
+            "[--layers-off <kind>[,<kind>...]] [--layers-on <kind>[,<kind>...]] [--straight-through] [--band-length \
+             <points>]"
+        ))
+    );
+}

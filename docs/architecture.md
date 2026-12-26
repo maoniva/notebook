@@ -411,7 +411,7 @@ the sync engine.
     `tools/share-iphone.sh --measuring`, which build the iPhone's measuring build, build with it, each in a cargo call of
     its own. A person may also build
     `notebook-desktop` with it by hand on the Mac, to try a switch, and `livetree task verify` runs clippy and the tests of
-    `notebook-desktop` and `notebook-script-driver` with it. So the program people run takes none of the switches, and neither switch is a setting of the app (`docs/design/frame-layers.md`, "The two switches"). The
+    `notebook-desktop`, `notebook-script-driver` and `notebook-measuring-build` with it. So the program people run takes none of the switches, and neither switch is a setting of the app (`docs/design/frame-layers.md`, "The two switches"). The
     parser of the options, `FrameLayerSwitches` in `notebook-app`, is always built, since `measure-layer-scenarios` and the
     script runner's `layers off` and `layers on` share its names of the kinds; the program without the feature never calls it, which
     `notebook-desktop`'s tests show. So are `FrameLayerDrawing` in `drawing-skia` and `LayerDrawing::draw_layer_groups_as` in

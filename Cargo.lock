@@ -1560,7 +1560,6 @@ dependencies = [
  "notebook-graphite-comparison",
  "notebook-measuring-build",
  "notebook-store-sqlite",
- "notebook-test-support",
 ]
 
 [[package]]
@@ -1596,6 +1595,8 @@ dependencies = [
  "host-apple",
  "host-contract",
  "host-ios",
+ "notebook-app",
+ "notebook-test-support",
  "objc2",
  "objc2-core-foundation",
  "objc2-foundation",

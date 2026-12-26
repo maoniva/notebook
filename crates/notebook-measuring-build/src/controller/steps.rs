@@ -1,13 +1,12 @@
 use std::time::{Duration, Instant};
 
 use geometry::{Point, pixels_from_f64};
-use host_apple::Utf16Range;
 use host_contract::{
     Frame, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
 };
 use objc2::rc::Retained;
 use objc2_core_foundation::{CGPoint, CGSize};
-use objc2_ui_kit::{UIScrollView, UIView};
+use objc2_ui_kit::UIScrollView;
 
 use super::super::plan::{
     LinkRates, Part, REDRAW_WORDS, Step, TypedKey, back_and_forth, kept_frame_shown, typed_keys,
@@ -120,23 +119,9 @@ impl State {
             Step::Rest(seconds) => Some(Active::Rest(
                 Instant::now() + Duration::from_secs_f64(seconds),
             )),
-            Step::Footprint(label) => {
-                self.note_footprint(label);
-                None
-            }
             Step::Pan { rates, .. } => self
                 .rest_until_fed_by(rates, step)
                 .or_else(|| self.start_pan(step, scene)),
-            Step::KeepFrame(part) => {
-                match scene.frame_on_screen() {
-                    Some(frame) => self.kept_frames.push(frame),
-                    None => self.problems.push(format!(
-                        "No frame was on screen to keep as {}.",
-                        part.words()
-                    )),
-                }
-                None
-            }
             Step::ScrollNotebookView(points_per_second) => {
                 self.rest_until_fed_by(LinkRates::Moving, step).or_else(|| {
                     let Some(view) = scene.scroll_view() else {
@@ -155,34 +140,18 @@ impl State {
                 };
                 Some(self.start_scroll(view, "the note list", points_per_second))
             }
-            Step::PlaceCaret => {
-                self.place_caret(scene);
-                None
-            }
             Step::Type(line) => Some(self.start_typing(line)),
-            Step::PutKeyboardAway => {
-                scene.unfocus();
-                None
-            }
-            Step::TapCaretInPlace => {
-                self.records.note_cause("driven tap on the caret");
-                scene.tap_caret_in_place();
-                None
-            }
             Step::TurnShape(frames) => self.start_turning_shape(frames, scene),
-            Step::BeginLayerScenario { name, kind } => {
-                self.records.begin_section(name, kind);
-                self.one_section_for_every_step = true;
-                None
-            }
-            Step::EndLayerScenario => {
-                self.one_section_for_every_step = false;
-                self.records.keep_section();
-                None
-            }
             Step::Redraw(frames) => self.start_redraw(frames),
-            Step::PostSoFar => {
-                self.post_so_far(scene);
+            Step::Footprint(_)
+            | Step::KeepFrame(_)
+            | Step::PlaceCaret
+            | Step::PutKeyboardAway
+            | Step::TapCaretInPlace
+            | Step::BeginLayerScenario { .. }
+            | Step::EndLayerScenario
+            | Step::PostSoFar => {
+                self.take_at_once(step, scene);
                 None
             }
         }
@@ -251,23 +220,6 @@ impl State {
             frames,
             drawn: 0,
         }))
-    }
-
-    fn place_caret(&mut self, scene: &AppScene) {
-        scene.focus();
-        let caret = scene
-            .scroll_view()
-            .map(|view| caret_point_in_middle(&view))
-            .and_then(|point| scene.units_at_screen_point(point));
-        match caret {
-            Some(units) => scene.select(Utf16Range {
-                start: units,
-                end: units,
-            }),
-            None => self
-                .problems
-                .push("No place for the caret was found to type at.".to_owned()),
-        }
     }
 
     fn start_typing(&self, line: &'static str) -> Active {
@@ -461,16 +413,6 @@ fn scene_size(scene: &AppScene) -> CGSize {
     scene
         .scroll_view()
         .map_or(CGSize::new(0.0, 0.0), |view| view.bounds().size)
-}
-
-fn caret_point_in_middle(view: &UIScrollView) -> CGPoint {
-    let shown: &UIView = view;
-    let bounds = shown.bounds();
-    let middle = CGPoint::new(
-        bounds.size.width.mul_add(0.5, bounds.origin.x),
-        bounds.size.height.mul_add(0.4, bounds.origin.y),
-    );
-    shown.convertPoint_toView(middle, None)
 }
 
 impl State {

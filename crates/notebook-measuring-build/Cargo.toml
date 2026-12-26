@@ -18,12 +18,18 @@ path = "tests/main.rs"
 [lints]
 workspace = true
 
+# The switches of frame layers a launch names and the pass over their scenarios (docs/architecture.md, rule 31).
+[features]
+layer-switches = ["host-ios/layer-switches", "dep:notebook-app", "dep:notebook-test-support"]
+
 [dependencies]
 drawing = { path = "../drawing" }
 geometry = { path = "../geometry" }
 host-apple = { path = "../host-apple" }
 host-contract = { path = "../host-contract" }
 host-ios = { path = "../host-ios" }
+notebook-app = { path = "../notebook-app", optional = true }
+notebook-test-support = { path = "../notebook-test-support", optional = true }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "=0.6.5"

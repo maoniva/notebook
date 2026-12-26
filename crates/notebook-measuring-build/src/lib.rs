@@ -11,6 +11,8 @@ mod controller;
 #[cfg(target_os = "ios")]
 mod device;
 mod frame_records;
+#[cfg(feature = "layer-switches")]
+mod launch_layer_switches;
 #[cfg(target_os = "ios")]
 mod plan;
 #[cfg(target_os = "ios")]
@@ -24,6 +26,8 @@ use std::time::Instant;
 use host_contract::Frame;
 
 pub use frame_records::{FrameRecords, PostFacts, PostScope};
+#[cfg(feature = "layer-switches")]
+pub use launch_layer_switches::LaunchLayerSwitches;
 pub use records::SectionKind;
 
 /// Gives the frames of a small shape turning over the frame it is handed, one at each call, or why there is none.
@@ -40,7 +44,7 @@ pub struct MeasuringOptions {
     pub starts_itself: bool,
     /// The arrangement for a first use the program was started with, by its name, for the posts to say.
     pub first_use: String,
-    /// The switches of frame layers the program was started with, for the posts to say.
+    /// The switches of frame layers the program was started with, for the posts to say; none in a build that takes none.
     pub layer_switches: String,
     /// When the program started, for the time to its first frame presented.
     pub program_started: Instant,

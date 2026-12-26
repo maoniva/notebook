@@ -17,6 +17,7 @@ use objc2_ui_kit::{
 
 mod pass;
 mod steps;
+mod steps_at_once;
 mod theme;
 
 use super::device::low_power_and_heat;

@@ -19,31 +19,29 @@
 //! with that engine, its report written to standard error. Built with `graphite-comparison` and no default
 //! features, it runs that section alone and stops, since the app draws with Ganesh and no build holds both engines.
 
-#[cfg(all(feature = "measuring", feature = "layer-switches"))]
-mod layer_switches;
-#[cfg(all(feature = "measuring", not(feature = "layer-switches")))]
-#[path = "no_layer_switches.rs"]
-mod layer_switches;
-
 #[cfg(feature = "measuring")]
 use std::error::Error;
 use std::process::ExitCode;
 #[cfg(feature = "measuring")]
 use std::time::Instant;
 
+#[cfg(all(feature = "measuring", not(feature = "layer-switches")))]
+use host_ios::run;
 #[cfg(feature = "measuring")]
 use host_ios::{
     FirstUse, FirstUseArrangement, IosOptions, NotIos, bundle_folder, data_folder, emoji_font,
     system_font_files,
 };
 #[cfg(feature = "measuring")]
-use layer_switches::{run_with, scene_watcher_with, switches_of_the_launch, words_of};
-#[cfg(feature = "measuring")]
 use notebook_app::{APP_IDENTIFIER, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME};
 #[cfg(any(feature = "ganesh-comparison", feature = "graphite-comparison"))]
 use notebook_graphite_comparison::compare_engine_on_starter_library;
+#[cfg(feature = "layer-switches")]
+use notebook_measuring_build::LaunchLayerSwitches;
 #[cfg(feature = "measuring")]
 use notebook_measuring_build::MeasuringOptions;
+#[cfg(all(feature = "measuring", not(feature = "layer-switches")))]
+use notebook_measuring_build::measuring_scene_watcher;
 #[cfg(feature = "measuring")]
 use notebook_store_sqlite::start_storage_thread;
 
@@ -85,7 +83,8 @@ const DEFAULT_LISTENER: &str = "127.0.0.1:47490";
 #[cfg(feature = "measuring")]
 fn open_measured_notebook() -> Result<NotIos, Box<dyn Error>> {
     let program_started = Instant::now();
-    let layer_switches = switches_of_the_launch()?;
+    #[cfg(feature = "layer-switches")]
+    let layer_switches = LaunchLayerSwitches::among(std::env::args_os().skip(1).collect())?;
     let data_folder = data_folder(APP_IDENTIFIER);
     let emoji_font = emoji_font();
     let system_font_files = system_font_files();
@@ -107,27 +106,31 @@ fn open_measured_notebook() -> Result<NotIos, Box<dyn Error>> {
         Err(_) => FirstUseArrangement::KEPT,
     };
     let first_use = FirstUse::arranged(first_use_arrangement);
-    let scene_watcher = scene_watcher_with(
-        &layer_switches,
-        MeasuringOptions {
-            listener: std::env::var(LISTENER_VARIABLE).unwrap_or_else(|_| {
-                option_env!("NOTEBOOK_MEASURING_LISTENER")
-                    .unwrap_or(DEFAULT_LISTENER)
-                    .to_owned()
-            }),
-            build: option_env!("NOTEBOOK_MEASURING_BUILD")
-                .unwrap_or("a build that was not named")
-                .to_owned(),
-            starts_itself: std::env::var_os(STARTS_ITSELF_VARIABLE).is_some(),
-            first_use: first_use_arrangement.name().to_owned(),
-            layer_switches: words_of(&layer_switches),
-            program_started,
-        },
-    );
+    let measuring_options = MeasuringOptions {
+        listener: std::env::var(LISTENER_VARIABLE).unwrap_or_else(|_| {
+            option_env!("NOTEBOOK_MEASURING_LISTENER")
+                .unwrap_or(DEFAULT_LISTENER)
+                .to_owned()
+        }),
+        build: option_env!("NOTEBOOK_MEASURING_BUILD")
+            .unwrap_or("a build that was not named")
+            .to_owned(),
+        starts_itself: std::env::var_os(STARTS_ITSELF_VARIABLE).is_some(),
+        first_use: first_use_arrangement.name().to_owned(),
+        layer_switches: String::new(),
+        program_started,
+    };
+    #[cfg(feature = "layer-switches")]
+    let scene_watcher = layer_switches.scene_watcher(measuring_options);
+    #[cfg(not(feature = "layer-switches"))]
+    let scene_watcher = measuring_scene_watcher(measuring_options);
     let options = IosOptions {
         frame_log: opened.frame_log,
         scene_watcher: Some(scene_watcher),
         first_use,
     };
-    Ok(run_with(&layer_switches, opened.app, options))
+    #[cfg(feature = "layer-switches")]
+    return Ok(layer_switches.run(opened.app, options));
+    #[cfg(not(feature = "layer-switches"))]
+    Ok(run(opened.app, options))
 }

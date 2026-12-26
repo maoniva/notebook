@@ -27,7 +27,7 @@ measuring = [
     "dep:notebook-store-sqlite",
 ]
 # The switches of frame layers and the pass over their scenarios (docs/architecture.md, rule 31).
-layer-switches = ["measuring", "host-ios/layer-switches", "dep:notebook-test-support"]
+layer-switches = ["measuring", "notebook-measuring-build/layer-switches"]
 ganesh-comparison = ["dep:notebook-graphite-comparison", "notebook-graphite-comparison/metal"]
 graphite-comparison = [
     "dep:notebook-graphite-comparison",
@@ -40,4 +40,3 @@ notebook-graphite-comparison = { path = "../../crates/notebook-graphite-comparis
 notebook-measuring-build = { path = "../../crates/notebook-measuring-build", optional = true }
 notebook-app = { path = "../../crates/notebook-app", optional = true }
 notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite", optional = true }
-notebook-test-support = { path = "../../crates/notebook-test-support", optional = true }
