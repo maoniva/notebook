@@ -126,12 +126,8 @@ struct RunResult {
 impl RunResult {
     fn of(log: &Log) -> Result<Self, String> {
         let stretch = WallClockStretch::between(log, SCENARIO_STARTED, SCENARIO_STOPPED)?;
-        let up_to_its_stop: Vec<PresentedFrame> = log
-            .presented_frames()?
-            .into_iter()
-            .filter(|frame| !stretch.stopped_before(frame.presented_at))
-            .collect();
-        let frames: Vec<PresentedFrame> = up_to_its_stop
+        let presented = log.presented_frames()?;
+        let frames: Vec<PresentedFrame> = presented
             .iter()
             .copied()
             .filter(|frame| stretch.holds(frame.started_at()))
@@ -153,8 +149,9 @@ impl RunResult {
                 .iter()
                 .map(|frame| (frame.whole_frame() / REFRESH_MILLISECONDS).floor())
                 .sum(),
-            most_bytes_kept: up_to_its_stop
+            most_bytes_kept: presented
                 .iter()
+                .filter(|frame| !stretch.stopped_before(frame.presented_at))
                 .filter_map(|frame| frame.bytes_kept)
                 .max_by(f64::total_cmp),
         })

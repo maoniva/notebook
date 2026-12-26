@@ -188,6 +188,22 @@ fn a_scenario_named_has_the_table_s_one_row() {
 }
 
 #[test]
+fn a_frame_started_in_the_scenario_and_presented_after_its_stop_counts() {
+    let last_frame_in_time = "unix_ms=12000.000";
+    let log = log_of("", &run(3.0, None));
+    assert!(log.contains(last_frame_in_time));
+
+    let outcome = every_scenario("layer_scenarios_straddling_frame")
+        .file(
+            "logs/typing/on-1.log",
+            &log.replace(last_frame_in_time, "unix_ms=12500.500"),
+        )
+        .layer_scenarios(&["typing", "--logs", "logs"]);
+
+    assert!(outcome.succeeded, "{}", outcome.output);
+}
+
+#[test]
 fn a_run_drawn_on_the_software_driver_is_refused() {
     let log = log_of("", &run(3.0, None)).replace("software_driver=false", "software_driver=true");
 
@@ -284,6 +300,17 @@ fn the_task_takes_the_kinds_of_layer_the_program_takes() {
         })
         .map(|(name, _)| name.replace(' ', "-"))
         .collect();
+    assert_eq!(
+        kinds,
+        [
+            "root",
+            "scrolled-content",
+            "notebook-view",
+            "panes",
+            "animations",
+            "overlays"
+        ]
+    );
 
     let outcome =
         every_scenario("layer_scenarios_kinds").layer_scenarios(&["--layers-off", "none"]);

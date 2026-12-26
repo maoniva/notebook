@@ -118,7 +118,8 @@ pub fn usage() -> String {
 #[derive(Default)]
 struct Arguments {
     selected: Vec<&'static Scenario>,
-    off_switches: Vec<String>,
+    layers_off: Option<String>,
+    straight_through: bool,
     band_length: Vec<String>,
     logs_folder: Option<PathBuf>,
 }
@@ -135,19 +136,19 @@ impl Arguments {
                     .ok_or_else(|| format!("{word} names no value"))
             };
             match word.as_str() {
-                LAYERS_OFF if read.off_switches.contains(word) => {
+                LAYERS_OFF if read.layers_off.is_some() => {
                     return Err(format!(
                         "{LAYERS_OFF} is given twice; name every kind in one list"
                     ));
                 }
-                LAYERS_OFF => read.off_switches.extend([word.clone(), kinds(value()?)?]),
-                STRAIGHT_THROUGH if read.off_switches.contains(word) => {
+                LAYERS_OFF => read.layers_off = Some(kinds(value()?)?),
+                STRAIGHT_THROUGH if read.straight_through => {
                     return Err(format!("{STRAIGHT_THROUGH} is given twice"));
                 }
                 BAND_LENGTH if !read.band_length.is_empty() => {
                     return Err(format!("{BAND_LENGTH} is given twice"));
                 }
-                STRAIGHT_THROUGH => read.off_switches.push(word.clone()),
+                STRAIGHT_THROUGH => read.straight_through = true,
                 BAND_LENGTH => read.band_length = vec![word.clone(), points(&value()?)?],
                 "--logs" => read.logs_folder = Some(PathBuf::from(value()?)),
                 option if option.starts_with('-') => {
@@ -157,7 +158,7 @@ impl Arguments {
             }
         }
         if read.logs_folder.is_some()
-            && !(read.off_switches.is_empty() && read.band_length.is_empty())
+            && !(read.off_switches().is_empty() && read.band_length.is_empty())
         {
             return Err("--logs reports runs already taken, so it takes no switch".to_owned());
         }
@@ -167,13 +168,21 @@ impl Arguments {
         Ok(read)
     }
 
+    fn off_switches(&self) -> Vec<String> {
+        let layers_off =
+            (self.layers_off.iter()).flat_map(|kinds| [LAYERS_OFF.to_owned(), kinds.clone()]);
+        let straight_through = self.straight_through.then(|| STRAIGHT_THROUGH.to_owned());
+        layers_off.chain(straight_through).collect()
+    }
+
     fn switches(&self, scenario: &Scenario, way: Way) -> Vec<String> {
+        let given = self.off_switches();
         let off = match way {
             Way::On => Vec::new(),
-            Way::Off if self.off_switches.is_empty() => {
+            Way::Off if given.is_empty() => {
                 vec![LAYERS_OFF.to_owned(), scenario.kinds_judged.to_owned()]
             }
-            Way::Off => self.off_switches.clone(),
+            Way::Off => given,
         };
         [off, self.band_length.clone()].concat()
     }
