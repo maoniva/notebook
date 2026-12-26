@@ -370,9 +370,11 @@ impl LayerDrawing {
             .map_or((&frame.display_list, None), |(under, over)| {
                 (under, Some(over))
             });
+        let nothing_over = over_selection.is_none_or(|over| over.items().is_empty());
+        let stretches = if nothing_over { 1 } else { 2 };
+        self.renderer.start_frame_in_stretches(stretches);
         self.draw_onto(under_selection, frame.scale, &mut texture)?;
         drawables.push(drawable);
-        let nothing_over = over_selection.is_none_or(|over| over.items().is_empty());
         if let Some(over) = self.over_selection.clone()
             && let Some(over_selection) = over_selection
             && !nothing_over

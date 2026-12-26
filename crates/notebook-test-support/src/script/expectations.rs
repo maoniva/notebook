@@ -92,7 +92,7 @@ pub enum Expectation {
     Haptics(Vec<PlayedHaptic>),
     DrawnAgain(Vec<String>),
     NoBlockDrawnAgain,
-    KeptImagesDrawn(super::kept_image_steps::KeptImagesExpected),
+    KeptImagesDrawnOrLetGo(super::kept_image_steps::KeptImagesExpected),
     LayerGroupsCovering(Vec<geometry::Rect>),
     ActionsApplied(Vec<String>),
 
@@ -104,7 +104,7 @@ pub enum Expectation {
 impl Expectation {
     pub(super) const fn is_about_layers(&self) -> bool {
         match self {
-            Self::LayerGroupsCovering(_) | Self::KeptImagesDrawn(_) => true,
+            Self::LayerGroupsCovering(_) | Self::KeptImagesDrawnOrLetGo(_) => true,
             Self::Frame
             | Self::NoFrame
             | Self::Outcome(_)

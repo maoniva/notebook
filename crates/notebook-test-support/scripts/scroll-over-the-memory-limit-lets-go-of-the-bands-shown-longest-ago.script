@@ -1,0 +1,49 @@
+# With room for two screens of kept images, a scroll up lets go of the bands of the notebook view that showed longest
+# ago, and of those that left sight in the same frame, of the farthest first. Scrolling back draws again only what was
+# let go. A band is 256 tall and the root's paper takes a screen, 720, so beside the three bands that show there is room
+# for one more.
+library small
+host linux desktop
+app area 480 by 720
+launched at 2026-09-21 14:13:20
+memory limit in screens 2
+
+refresh
+expect kept images drawn again "notebook" piece 0, "notebook view" piece 0 band 0, "notebook view" piece 0 band 1, "notebook" piece 4
+expect no kept image let go
+scroll 256 pixels up
+refresh
+expect kept images drawn again "notebook view" piece 0 band -1
+expect no kept image let go
+scroll 256 pixels up
+refresh
+expect kept images drawn again "notebook view" piece 0 band -2
+expect kept images let go "notebook view" piece 0 band 1
+scroll 256 pixels up
+refresh
+expect kept images drawn again "notebook view" piece 0 band -3
+expect kept images let go "notebook view" piece 0 band 0
+
+# Bands -1 and -2 leave sight in one frame, and band -1, the farther, goes first.
+scroll 512 pixels up
+refresh
+expect kept images drawn again "notebook view" piece 0 band -5, "notebook view" piece 0 band -4
+expect kept images let go "notebook view" piece 0 band -1, "notebook view" piece 0 band -2
+scroll 256 pixels up
+refresh
+expect kept images drawn again "notebook view" piece 0 band -6
+expect kept images let go "notebook view" piece 0 band -3
+
+# Back down, what was let go is drawn again and what was kept is not.
+scroll 256 pixels down
+refresh
+expect kept images drawn again "notebook view" piece 0 band -3
+expect kept images let go "notebook view" piece 0 band -6
+scroll 256 pixels down
+refresh
+expect kept images drawn again "notebook view" piece 0 band -2
+expect kept images let go "notebook view" piece 0 band -5
+scroll 256 pixels down
+refresh
+expect kept images drawn again "notebook view" piece 0 band -1
+expect kept images let go "notebook view" piece 0 band -4

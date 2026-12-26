@@ -225,3 +225,18 @@ fn the_bands_of_a_layer_larger_than_the_frame_are_named_by_their_numbers_drawn_a
         )
     );
 }
+
+#[test]
+fn other_kept_images_than_those_a_memory_warning_let_go_of_fail_the_step_which_names_those_it_did()
+{
+    let text = format!(
+        "{NOTEBOOK}refresh\nscroll 800 pixels up\nrefresh\nexpect no kept image let go\nmemory warning\n\
+         expect no kept image let go\n"
+    );
+
+    assert_eq!(
+        failure_of("let-go-on-a-memory-warning", &text),
+        "10: expected no kept image let go, but the last frame had kept images let go \"notebook view\" piece 0 band 0, \
+         \"notebook view\" piece 0 band -5"
+    );
+}

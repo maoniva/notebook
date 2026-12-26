@@ -1,0 +1,30 @@
+# When the platform warns that memory is short, the kept images the last frame did not show are let go of, a band drawn
+# ahead among them, and none that shows is. So the next frame draws nothing again, and scrolling back draws again what was
+# let go. The app does nothing on the warning.
+library small
+host linux desktop
+app area 480 by 720
+launched at 2026-09-21 14:13:20
+
+refresh
+expect kept images drawn again "notebook" piece 0, "notebook view" piece 0 band 0, "notebook view" piece 0 band 1, "notebook" piece 4
+scroll 500 pixels up
+refresh
+expect kept images drawn again "notebook view" piece 0 band -2, "notebook view" piece 0 band -1
+expect kept images drawn ahead "notebook view" piece 0 band -3
+scroll 500 pixels up
+refresh
+expect kept images drawn again "notebook view" piece 0 band -4
+expect kept images drawn ahead "notebook view" piece 0 band -5
+memory warning
+expect ignored
+expect kept images let go "notebook view" piece 0 band 1, "notebook view" piece 0 band 0, "notebook view" piece 0 band -1, "notebook view" piece 0 band -5
+refresh
+expect no frame
+force frame
+expect no kept image drawn again
+expect no kept image let go
+scroll 500 pixels down
+refresh
+expect kept images drawn again "notebook view" piece 0 band -1, "notebook view" piece 0 band 0
+expect no kept image let go

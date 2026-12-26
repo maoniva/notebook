@@ -81,6 +81,8 @@ fn a_script_that_expects_kept_images_drawn_again_or_ahead_or_none_is_passed_over
         "no kept image drawn again",
         "kept images drawn ahead \"pane\" piece 0 band 1",
         "no kept image drawn ahead",
+        "kept images let go \"pane\" piece 0",
+        "no kept image let go",
     ] {
         assert_eq!(
             run_with_every_layer_off(&format!("refresh\nexpect {expected}\n")),

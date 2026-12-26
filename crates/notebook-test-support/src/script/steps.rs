@@ -104,6 +104,7 @@ pub enum InputStep {
     Appearance(host_contract::Appearance),
     ScreenScale(geometry::Scale),
     TimeZone(host_contract::TimeZoneOffsets),
+    MemoryWarning,
     LaunchAgain(Option<SavedAnchor>),
     SystemFont(crate::script::scene::system_font_stand_in::SystemFontStep),
     PressKeysFor(&'static ActionRow),
@@ -155,6 +156,9 @@ pub type ReadStep = fn(&mut Values) -> Result<Step, String>;
 const STEPS: &[(&str, ReadStep)] = &[
     ("refresh", |_| Ok(Step::Input(InputStep::Refresh))),
     ("force frame", |_| Ok(Step::Input(InputStep::ForceFrame))),
+    ("memory warning", |_| {
+        Ok(Step::Input(InputStep::MemoryWarning))
+    }),
     ("count instructions from here", |_| {
         Ok(Step::Input(InputStep::CountInstructionsFromHere))
     }),

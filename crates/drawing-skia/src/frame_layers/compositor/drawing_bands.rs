@@ -1,12 +1,13 @@
 use drawing::Layer;
 use geometry::pixels_from_whole;
-use skia_safe::{IPoint, IRect, Rect};
+use skia_safe::{Canvas, IPoint, IRect, Rect};
 
 use super::{Compositor, draw_piece};
 use crate::frame_layers::bands::{BandsLie, PiecesInBands, whole_device_pixels_holding};
 use crate::frame_layers::cut_layer::{CutLayer, PlacedItem};
+use crate::frame_layers::memory::bytes_inside;
 use crate::frame_layers::{
-    FrameLayer, KeptImageName, KeptPieces, LARGEST_DISTANCE_FROM_WHOLE, PieceImage,
+    FrameLayer, KeptImage, KeptImageName, KeptPieces, LARGEST_DISTANCE_FROM_WHOLE, PieceImage,
 };
 
 const SHORTEST_MOVE: f32 = LARGEST_DISTANCE_FROM_WHOLE;
@@ -41,33 +42,103 @@ impl Compositor<'_> {
 
     pub(super) fn compose_bands(
         &mut self,
+        layer_piece: KeptImageName,
         bands: &mut PiecesInBands,
-        piece: usize,
         items: &[PlacedItem<'_>],
     ) {
+        let piece = layer_piece.piece;
         let Some(shown) = self.shown_in_layer() else {
             return;
         };
-        let numbers = bands.bands_in(piece, shown);
+        bands.show_part(piece, shown);
+        let mut numbers = bands.bands_in(piece, shown);
         for number in &numbers {
             if bands.must_be_drawn(piece, *number, shown) {
-                self.draw_band(bands, piece, *number, items);
+                self.ready_new_band(bands, layer_piece, *number, items);
+            } else {
+                self.ready_kept_band(bands, layer_piece, *number);
             }
         }
+        numbers.retain(|number| {
+            !matches!(bands.image(piece, *number), Some(PieceImage::DrawsNothing))
+        });
+        if numbers.is_empty() {
+            return;
+        }
+        let not_kept: Vec<KeptImageName> = (numbers.iter())
+            .filter(|number| {
+                bands
+                    .image(piece, **number)
+                    .and_then(PieceImage::kept)
+                    .is_none()
+            })
+            .map(|number| layer_piece.in_band(*number))
+            .collect();
+        if not_kept.len() == numbers.len() {
+            self.frame_layers.drawn_straight_through.push(layer_piece);
+            draw_piece(self.canvas, self.kept_for_drawing, items);
+            return;
+        }
+        self.frame_layers.drawn_straight_through.extend(not_kept);
         if self.is_sampled()
             && numbers.len() > 1
-            && self.compose_bands_joined(bands, piece, &numbers)
+            && self.compose_bands_joined(bands, piece, &numbers, items)
         {
             return;
         }
         for number in numbers {
-            match bands.image_mut(piece, number) {
-                Some(PieceImage::Kept(image)) => self.show(image, u8::MAX),
-                Some(PieceImage::NotKept) => {
+            match bands.image(piece, number).and_then(PieceImage::kept) {
+                Some(image) => self.compose_kept(image, u8::MAX),
+                None => {
                     self.draw_straight_through_inside(bands.image_bounds(piece, number), items);
                 }
-                Some(PieceImage::DrawsNothing) | None => {}
             }
+        }
+    }
+
+    fn ready_new_band(
+        &mut self,
+        bands: &mut PiecesInBands,
+        layer_piece: KeptImageName,
+        number: i32,
+        items: &[PlacedItem<'_>],
+    ) {
+        let piece = layer_piece.piece;
+        let bytes = bytes_inside(bands.image_bounds(piece, number));
+        if !self.frame_layers.bytes.takes_in_to_show(bytes) {
+            self.let_go_of_band(bands, layer_piece, number);
+            return;
+        }
+        self.draw_band(bands, piece, number, items);
+        if let Some(PieceImage::Kept(image)) = bands.image_mut(piece, number) {
+            self.frame_layers.mark_shown(image);
+        }
+    }
+
+    fn ready_kept_band(
+        &mut self,
+        bands: &mut PiecesInBands,
+        layer_piece: KeptImageName,
+        number: i32,
+    ) {
+        let Some(PieceImage::Kept(image)) = bands.image_mut(layer_piece.piece, number) else {
+            return;
+        };
+        if self.frame_layers.takes_in_to_show_kept(image) {
+            self.frame_layers.mark_shown(image);
+            return;
+        }
+        self.let_go_of_band(bands, layer_piece, number);
+    }
+
+    fn let_go_of_band(
+        &mut self,
+        bands: &mut PiecesInBands,
+        layer_piece: KeptImageName,
+        number: i32,
+    ) {
+        if bands.let_go(layer_piece.piece, number) {
+            self.frame_layers.let_go.push(layer_piece.in_band(number));
         }
     }
 
@@ -82,7 +153,7 @@ impl Compositor<'_> {
             return;
         };
         let moved = bands.move_frame_to(lie.start_of(frame));
-        if moved.abs() < SHORTEST_MOVE || self.frame_layers.drawn_ahead.is_some() {
+        if moved.abs() < SHORTEST_MOVE {
             return;
         }
         let Some(shown) = self.shown_in_layer() else {
@@ -98,7 +169,12 @@ impl Compositor<'_> {
             shown_range.start.saturating_sub(frame_length)..shown_range.start
         };
         let ahead = lie.part(&ahead, shown);
-        if let Some((piece, band)) = bands.nearest_to_draw(ahead, towards_the_end) {
+        let nearest = bands.nearest_to_draw(ahead, towards_the_end);
+        self.hold_bands_ahead(bands, ahead, towards_the_end, nearest.map(|(_, band)| band));
+        if let Some((piece, band)) = nearest
+            && self.frame_layers.drawn_ahead.is_none()
+            && self.has_room_ahead(bands.image_bounds(piece, band))
+        {
             self.draw_band(bands, piece, band, &items[piece]);
             self.frame_layers.drawn_ahead = Some(KeptImageName {
                 layer_key,
@@ -106,6 +182,26 @@ impl Compositor<'_> {
                 band: Some(band),
             });
         }
+    }
+
+    fn hold_bands_ahead(
+        &mut self,
+        bands: &mut PiecesInBands,
+        ahead: IRect,
+        towards_the_end: bool,
+        until: Option<i32>,
+    ) {
+        let frame = self.frame_layers.frame;
+        for held in bands.held_ahead(ahead, towards_the_end, until) {
+            if !held.was_shown_in(frame) {
+                held.last_wanted_in_frame = frame;
+                self.frame_layers.bytes.hold_ahead(held.bytes);
+            }
+        }
+    }
+
+    fn has_room_ahead(&self, bounds: Option<IRect>) -> bool {
+        (self.frame_layers.bytes).has_room_ahead(bytes_inside(bounds))
     }
 
     fn draw_band(
@@ -119,22 +215,25 @@ impl Compositor<'_> {
             .map_or(PieceImage::DrawsNothing, |bounds| {
                 self.image_of(items, bounds)
             });
+        if let Some(replaced) = bands.image(piece, number).and_then(PieceImage::kept) {
+            self.frame_layers.forget_replaced_image(replaced);
+        }
         bands.put(piece, number, image);
     }
 
     fn compose_bands_joined(
         &mut self,
-        bands: &mut PiecesInBands,
+        bands: &PiecesInBands,
         piece: usize,
         numbers: &[i32],
+        items: &[PlacedItem<'_>],
     ) -> bool {
-        let images = || (numbers.iter()).filter_map(|number| bands.image(piece, *number));
-        if images().any(|image| matches!(image, PieceImage::NotKept)) {
-            return false;
-        }
-        let bounds = images()
-            .filter_map(PieceImage::kept)
-            .map(|kept| IRect::from_pt_size((kept.left, kept.top), kept.image.dimensions()))
+        let bounds = (numbers.iter())
+            .filter_map(|number| {
+                (bands.image(piece, *number).and_then(PieceImage::kept))
+                    .map(KeptImage::bounds)
+                    .or_else(|| bands.image_bounds(piece, *number))
+            })
             .reduce(|bounds, band| IRect::join(&bounds, &band));
         let Some(bounds) = bounds else {
             return true;
@@ -143,15 +242,40 @@ impl Compositor<'_> {
             return false;
         };
         for number in numbers {
-            if let Some(PieceImage::Kept(band)) = bands.image_mut(piece, *number) {
-                band.last_shown = Some(self.frame_layers.next_shown());
-                let place = (pixels_from_whole(band.left), pixels_from_whole(band.top));
-                surface.canvas().draw_image(&band.image, place, None);
+            match bands.image(piece, *number).and_then(PieceImage::kept) {
+                Some(band) => {
+                    let place = (pixels_from_whole(band.left), pixels_from_whole(band.top));
+                    surface.canvas().draw_image(&band.image, place, None);
+                }
+                None => {
+                    self.draw_band_onto(
+                        surface.canvas(),
+                        bands.image_bounds(piece, *number),
+                        items,
+                    );
+                }
             }
         }
         let corner = IPoint::new(bounds.left, bounds.top);
         self.compose_image(&surface.image_snapshot(), corner, u8::MAX);
         true
+    }
+
+    fn draw_band_onto(
+        &mut self,
+        device_pixels_of_the_layer: &Canvas,
+        bounds: Option<IRect>,
+        items: &[PlacedItem<'_>],
+    ) {
+        let Some(bounds) = bounds else {
+            return;
+        };
+        let canvas = device_pixels_of_the_layer;
+        canvas.save();
+        canvas.clip_rect(Rect::from(bounds), None, Some(false));
+        canvas.scale((self.scale.0, self.scale.0));
+        draw_piece(canvas, self.kept_for_drawing, items);
+        canvas.restore();
     }
 
     fn draw_straight_through_inside(&mut self, bounds: Option<IRect>, items: &[PlacedItem<'_>]) {
@@ -183,7 +307,7 @@ impl Compositor<'_> {
         )
     }
 
-    fn shown_in_layer(&self) -> Option<IRect> {
+    pub(super) fn shown_in_layer(&self) -> Option<IRect> {
         let clip = self.canvas.device_clip_bounds()?;
         let shown = whole_device_pixels_holding(self.in_layer(Rect::from(clip))?);
         Some(if self.is_sampled() {

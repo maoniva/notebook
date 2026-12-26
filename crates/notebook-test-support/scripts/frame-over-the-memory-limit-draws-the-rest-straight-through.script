@@ -1,0 +1,28 @@
+# With room for one screen of kept images the root's paper takes it all, being the first in the display list. The notes,
+# the sidebar and what lies over them are drawn straight through in every frame, and look as they do with room for all.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-09 09:00:00
+sidebars at first launch of the app
+memory limit in screens 1
+
+refresh
+expect kept images drawn again "notebook" piece 0
+expect no kept image drawn ahead
+expect no kept image let go
+force frame
+expect no kept image drawn again
+scroll 100 pixels up
+refresh
+expect no kept image drawn again
+expect no kept image drawn ahead
+expect no kept image let go
+press keys for show or hide notes sidebar
+wait 60 ms
+refresh
+expect no kept image drawn again
+expect no kept image let go
+wait 1000 ms
+refresh
+expect no kept image drawn again

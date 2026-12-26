@@ -1,0 +1,35 @@
+# On the iPhone a pan between the notes sidebar and the notebook view shows more than the four screens of kept images a
+# renderer holds: the root's paper, the sidebar with its list and what lies over it, and the notebook view's pane are
+# about a screen each. So the bands of the notes that find no room are drawn straight through until the pan ends, and
+# are kept once the sidebar has left sight.
+library small
+host ios
+app area 390 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 390 pixels right at 5 400
+wait 2000 ms
+refresh
+expect strip offset 390
+finger down at 300 700
+wait 16 ms
+finger moves to 285 700
+refresh
+finger moves to 200 700
+# Of the notes' three bands that show, bands 1 and 2 find no room.
+refresh
+expect kept images drawn again "notebook view" piece 0 band 0
+wait 16 ms
+finger moves to 190 700
+refresh
+expect no kept image drawn again
+expect no kept image let go
+finger up at 190 700
+wait 40 ms
+refresh
+wait 2000 ms
+refresh
+expect kept images drawn again "notebook" piece 0, "notebook view" piece 0 band 1, "notebook view" piece 0 band 2, "strip bottom fade" piece 0
+force frame
+expect no kept image drawn again

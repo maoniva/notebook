@@ -1,14 +1,16 @@
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use drawing::{DisplayList, FrameRenderer, FrameSize};
+use drawing::{DisplayList, FrameRenderer, FrameSize, KeptImagesToLetGo};
 use geometry::Scale;
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{
     MTLCommandQueue, MTLDevice, MTLPixelFormat, MTLStorageMode, MTLTextureDescriptor,
     MTLTextureUsage,
 };
-use skia_safe::gpu::{self, DirectContext, SurfaceOrigin, backend_render_targets, mtl};
+use skia_safe::gpu::{
+    self, DirectContext, PurgeResourceOptions, SurfaceOrigin, backend_render_targets, mtl,
+};
 use skia_safe::image::CachingHint;
 use skia_safe::{Canvas, Color, ColorType, Surface};
 
@@ -200,6 +202,16 @@ impl FrameRenderer for GraphicsCardRenderer {
         self.draw_onto(target, |canvas, frame_drawing| {
             frame_drawing.draw(canvas, display_list, scale);
         })
+    }
+
+    fn start_frame_in_stretches(&mut self, stretches: usize) {
+        self.frame_drawing.start_frame_in_stretches(stretches);
+    }
+
+    fn let_go_of_kept_images(&mut self, which: KeptImagesToLetGo) {
+        self.frame_drawing.let_go_of_kept_images(which);
+        self.context
+            .purge_unlocked_resources(PurgeResourceOptions::ScratchResourcesOnly);
     }
 
     fn warm_up(

@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use drawing_skia::Image;
+use drawing_skia::{Image, MemoryLimit};
 use geometry::{Insets, Point, Rect, Scale, Size, Vector};
 use host_contract::{
     Appearance, EventOutcome, Frame, HostRequest, HostState, InputOffset, InputRange,
@@ -48,9 +48,14 @@ impl ScriptHost for TestHost<NotebookApp> {
         true
     }
 
-    fn draw_from_kept_images(&mut self) -> Result<(), String> {
+    fn draw_from_kept_images(&mut self, memory_limit: MemoryLimit) -> Result<(), String> {
+        Self::set_memory_limit(self, memory_limit);
         Self::draw_from_kept_images(self);
         Ok(())
+    }
+
+    fn send_memory_warning(&mut self) -> Result<EventOutcome, String> {
+        Ok(Self::send_memory_warning(self))
     }
 
     fn state(&self) -> &HostState {
@@ -328,7 +333,9 @@ impl ScriptHost for TestHost<NotebookApp> {
         let state = Self::state(self).clone();
         let key_store = self.take_key_store();
         let from_kept_images = self.draws_from_kept_images();
+        let memory_limit = self.memory_limit();
         *self = Self::new(app, state);
+        Self::set_memory_limit(self, memory_limit);
         if from_kept_images {
             Self::draw_from_kept_images(self);
         }

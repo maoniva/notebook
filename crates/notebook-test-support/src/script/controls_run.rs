@@ -82,12 +82,13 @@ impl ControlsRun {
             haptics: ScriptHaptics::default(),
             text_input_requests: ScriptTextInputRequests::default(),
             counting_instructions: scene.counting_start == CountingStart::Launch,
-            layer_checks: LayerChecks::default(),
+            layer_checks: LayerChecks::within(scene.memory_limit),
             frame_drawn_unchecked: false,
         };
         if scene.layer_group_drawing == LayerGroupDrawing::FromKeptImages {
             run.host.draw_from_kept_images();
         }
+        run.host.set_memory_limit(scene.memory_limit);
         run.host.take_requests();
         run
     }
@@ -188,6 +189,10 @@ impl ControlsRun {
                 state.preferences.appearance = *appearance;
                 self.host.set_state(state)
             }
+            InputStep::MemoryWarning => {
+                self.layer_checks.take_memory_warning();
+                self.host.send_memory_warning()
+            }
             InputStep::ScreenScale(scale) => change_screen_scale(&mut self.host, *scale),
             InputStep::Scroll { delta, at } => self.scroll(*delta, *at),
             InputStep::Pointer(pointer_step, PointerPlace::At(point)) => {
@@ -276,7 +281,7 @@ impl ControlsRun {
             }
             Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
-            Expectation::KeptImagesDrawn(expected) => self.check_kept_images(expected),
+            Expectation::KeptImagesDrawnOrLetGo(expected) => self.check_kept_images(expected),
             Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
             Expectation::ActionsApplied(expected) => self.check_actions_applied(expected),
             _ => Err(not_on_a_page()),

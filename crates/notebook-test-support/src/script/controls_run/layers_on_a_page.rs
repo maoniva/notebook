@@ -2,7 +2,7 @@ use geometry::Rect;
 
 use super::ControlsRun;
 use crate::script::frame_checks::check_layer_groups_covering;
-use crate::script::kept_image_steps::{KeptImagesExpected, check_kept_images_drawn};
+use crate::script::kept_image_steps::{KeptImagesExpected, check_kept_images_drawn_or_let_go};
 
 impl ControlsRun {
     pub(super) fn check_layers_if_drawn(&mut self) -> Result<(), String> {
@@ -15,7 +15,7 @@ impl ControlsRun {
     }
 
     pub(super) fn check_kept_images(&self, expected: &KeptImagesExpected) -> Result<(), String> {
-        check_kept_images_drawn(Some(&self.layer_checks), expected)
+        check_kept_images_drawn_or_let_go(Some(&self.layer_checks), expected)
     }
 
     pub(super) fn check_layer_groups(&self, expected: &[Rect]) -> Result<(), String> {

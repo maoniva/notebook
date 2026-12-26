@@ -395,6 +395,7 @@ const fn event_reach(event: &HostEvent) -> EventReach {
         | HostEventKind::KeyboardCaretFloatStarted
         | HostEventKind::KeyboardCaretFloatEnded
         | HostEventKind::PlatformPasteControlPressed
+        | HostEventKind::MemoryWarning
         | HostEventKind::ServiceReply { .. }
         | HostEventKind::MenuBarItemChosen { .. } => EventReach::NoScrollView,
     }

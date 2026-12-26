@@ -1,7 +1,9 @@
 mod straight_through;
 
-use drawing::{DisplayItem, DisplayList, Group, Layer};
-use drawing_skia::{Image, KeptImageName, LayerGroupDrawing, ProcessorRenderer};
+use std::collections::HashMap;
+
+use drawing::{DisplayItem, DisplayList, FrameRenderer, Group, KeptImagesToLetGo, Layer};
+use drawing_skia::{Image, KeptImageName, LayerGroupDrawing, MemoryLimit, ProcessorRenderer};
 use geometry::{Point, Rect, Scale, Scaling, Size, Turn, Vector, pixels_from_whole_usize};
 use host_contract::Frame;
 use reactive_values::{CheckSwitch, check_switch};
@@ -23,7 +25,9 @@ const PIXELS_DIFFERING_WITH_A_SCALED_LAYER_GROUP: usize = 2_705;
 pub struct LayerChecks {
     straight_through: StraightThrough,
     from_kept_images: ProcessorRenderer,
-    kept_images_drawn: Option<KeptImagesDrawn>,
+    kept_images_drawn_or_let_go: Option<KeptImagesDrawnOrLetGo>,
+    memory_limit: MemoryLimit,
+    names_of_layers: HashMap<u64, String>,
     layers_before: Vec<DrawnLayer>,
     frames_checked: usize,
 }
@@ -36,11 +40,13 @@ pub struct KeptImageOfLayer {
     pub band: Option<i32>,
 }
 
-/// The kept images a frame drew: those it drew again to show them, and the bands it drew ahead of layers that moved.
+/// The kept images a frame drew, those it drew again to show them and the bands it drew ahead of layers that moved, and
+/// those let go of in it or by a memory warning since.
 #[derive(Debug, Default)]
-pub struct KeptImagesDrawn {
+pub struct KeptImagesDrawnOrLetGo {
     pub again: Vec<KeptImageOfLayer>,
     pub ahead: Vec<KeptImageOfLayer>,
+    pub let_go: Vec<KeptImageOfLayer>,
 }
 
 #[derive(Debug)]
@@ -67,21 +73,52 @@ struct FrameToCheck<'frame> {
 
 impl Default for LayerChecks {
     fn default() -> Self {
-        let mut from_kept_images = ProcessorRenderer::new();
-        from_kept_images.set_layer_group_drawing(LayerGroupDrawing::FromKeptImages);
-        Self {
-            straight_through: StraightThrough::default(),
-            from_kept_images,
-            kept_images_drawn: None,
-            layers_before: Vec::new(),
-            frames_checked: 0,
-        }
+        Self::within(MemoryLimit::default())
     }
 }
 
 impl LayerChecks {
-    pub(crate) const fn kept_images_drawn(&self) -> Option<&KeptImagesDrawn> {
-        self.kept_images_drawn.as_ref()
+    /// Checks that keep images within `memory_limit`.
+    #[must_use]
+    pub fn within(memory_limit: MemoryLimit) -> Self {
+        let mut from_kept_images = ProcessorRenderer::new();
+        from_kept_images.set_layer_group_drawing(LayerGroupDrawing::FromKeptImages);
+        from_kept_images.set_memory_limit(memory_limit);
+        Self {
+            straight_through: StraightThrough::default(),
+            from_kept_images,
+            kept_images_drawn_or_let_go: None,
+            memory_limit,
+            names_of_layers: HashMap::new(),
+            layers_before: Vec::new(),
+            frames_checked: 0,
+        }
+    }
+
+    pub(crate) fn launched_again(&self) -> Self {
+        Self::within(self.memory_limit)
+    }
+
+    pub(crate) fn take_memory_warning(&mut self) {
+        (self.from_kept_images).let_go_of_kept_images(KeptImagesToLetGo::NotShownInTheLastFrame);
+        let let_go = self.kept_images_let_go();
+        if let Some(drawn) = &mut self.kept_images_drawn_or_let_go {
+            drawn.let_go = let_go;
+        }
+    }
+
+    fn kept_images_let_go(&self) -> Vec<KeptImageOfLayer> {
+        let named = |image: &KeptImageName| {
+            let name = self.names_of_layers.get(&image.layer_key).cloned();
+            kept_image_of_layer(*image, name)
+        };
+        (self.from_kept_images.frame_layers().let_go().iter())
+            .map(named)
+            .collect()
+    }
+
+    pub(crate) const fn kept_images_drawn_or_let_go(&self) -> Option<&KeptImagesDrawnOrLetGo> {
+        self.kept_images_drawn_or_let_go.as_ref()
     }
 
     /// Checks `frame` as [`Self::check`] does while the check switch of the reactive values is on, as it is in every
@@ -121,6 +158,11 @@ impl LayerChecks {
             name_of_layer,
         };
         let layers = frame.layers();
+        self.names_of_layers
+            .extend(layers.iter().filter_map(|drawn| {
+                let key = drawn.layer.key;
+                Some((key, frame.layer_name_in_stretch(key, drawn.stretch)?))
+            }));
         let checked = self
             .check_content_numbers(&frame, &layers)
             .and_then(|()| self.check_both_ways(&frame));
@@ -205,16 +247,18 @@ impl LayerChecks {
     }
 
     fn draw_from_kept_images(&mut self, frame: &FrameToCheck<'_>) -> Vec<Image> {
-        let mut drawn = KeptImagesDrawn::default();
+        let mut drawn = KeptImagesDrawnOrLetGo::default();
         let mut images = Vec::new();
+        (self.from_kept_images).start_frame_in_stretches(frame.stretches.len());
         for (stretch, list) in frame.stretches.iter().enumerate() {
             images.push((self.from_kept_images).draw_new_image(list, frame.size, frame.scale));
             let in_stretch = self.from_kept_images.frame_layers();
             let named = |image| frame.kept_image_of_layer(image, stretch);
             (drawn.again).extend(in_stretch.drawn_again().into_iter().map(named));
             (drawn.ahead).extend(in_stretch.drawn_ahead().map(named));
+            drawn.let_go.extend(self.kept_images_let_go());
         }
-        self.kept_images_drawn = Some(drawn);
+        self.kept_images_drawn_or_let_go = Some(drawn);
         images
     }
 }
@@ -243,13 +287,7 @@ impl FrameToCheck<'_> {
     }
 
     fn kept_image_of_layer(&self, image: KeptImageName, stretch: usize) -> KeptImageOfLayer {
-        let key = image.layer_key;
-        KeptImageOfLayer {
-            layer: (self.layer_name_in_stretch(key, stretch))
-                .unwrap_or_else(|| no_view_with_key(key)),
-            piece: image.piece,
-            band: image.band,
-        }
+        kept_image_of_layer(image, self.layer_name_in_stretch(image.layer_key, stretch))
     }
 
     fn layer_name_in_stretch(&self, key: u64, stretch: usize) -> Option<String> {
@@ -302,6 +340,14 @@ impl FrameToCheck<'_> {
                 || "no layer".to_owned(),
                 |layer| self.said_layer(layer.key, layer.stretch),
             )
+    }
+}
+
+fn kept_image_of_layer(image: KeptImageName, name_of_layer: Option<String>) -> KeptImageOfLayer {
+    KeptImageOfLayer {
+        layer: name_of_layer.unwrap_or_else(|| no_view_with_key(image.layer_key)),
+        piece: image.piece,
+        band: image.band,
     }
 }
 

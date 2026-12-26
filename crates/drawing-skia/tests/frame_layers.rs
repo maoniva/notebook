@@ -1,5 +1,6 @@
 mod bands;
 mod exact_pixels;
+mod memory;
 
 use drawing::{
     ClippedPlace, Colour, DisplayItem, DisplayList, FrameRenderer, Group, Layer, PlatformViewSlot,
@@ -13,6 +14,7 @@ const INK: Colour = Colour::opaque(30, 30, 40);
 const RED: Colour = Colour::opaque(200, 0, 0);
 const ROOT: u64 = 1;
 const SPINNER: u64 = 2;
+const ROWS: u64 = 5;
 const SIZE: ImageSize = ImageSize {
     width: 120,
     height: 90,
@@ -72,6 +74,60 @@ fn largest_difference(first: &Image, second: &Image) -> u8 {
         .map(|(first, second)| first.abs_diff(*second))
         .max()
         .unwrap()
+}
+
+const fn band(layer_key: u64, piece: usize, band: i32) -> KeptImageName {
+    KeptImageName {
+        layer_key,
+        piece,
+        band: Some(band),
+    }
+}
+
+const fn whole(layer_key: u64) -> KeptImageName {
+    piece(layer_key, 0)
+}
+
+fn row(number: u8, place: Rect) -> [DisplayItem; 2] {
+    let mark = Rect::new(
+        place
+            .origin
+            .moved_by(Vector::new(f32::from(number % 7), 3.0)),
+        geometry::Size::new(9.0, 4.0),
+    );
+    [
+        fill(place, if number.is_multiple_of(2) { PAPER } else { RED }),
+        fill(mark, INK),
+    ]
+}
+
+fn places_down(covered: Rect) -> impl Iterator<Item = (u8, Rect)> {
+    (0..100_u8)
+        .map(|number| (number, rect(0.0, f32::from(number) * 20.0, 40.0, 20.0)))
+        .filter(move |(_, place)| covered.holds(*place))
+}
+
+fn rows_down(covered: Rect) -> Group {
+    let rows = places_down(covered).flat_map(|(number, place)| row(number, place));
+    Group::new(list(rows)).layered(layer(ROWS, 1, covered))
+}
+
+fn alone(group: Group) -> DisplayList {
+    list([DisplayItem::Group(group)])
+}
+
+fn scrolled_down(covered: Rect, offset: f32) -> DisplayList {
+    list([rows_scrolled_down(covered, offset)])
+}
+
+fn rows_scrolled_down(covered: Rect, offset: f32) -> DisplayItem {
+    DisplayItem::Group(rows_down(covered).moved(Vector::new(0.0, -offset)))
+}
+
+fn draw(renderer: &mut ProcessorRenderer, frame: &DisplayList) {
+    let from_layers = frame_by(renderer, frame, 1.0);
+    let straight_through = frame_by(&mut ProcessorRenderer::new(), frame, 1.0);
+    assert_eq!(largest_difference(&straight_through, &from_layers), 0);
 }
 
 fn spinner(content_number: u64) -> Group {

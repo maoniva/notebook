@@ -217,3 +217,19 @@ fn a_host_that_owns_its_scroller_refuses_scrolling_input() {
         modifiers: Modifiers::NONE,
     });
 }
+
+#[test]
+fn a_memory_warning_reaches_the_app_at_the_host_s_time() {
+    let mut host = TestHost::new(RecordingApp::new(), linux_desktop_state(WINDOW));
+    host.advance_time(Duration::from_millis(40));
+
+    host.send_memory_warning();
+
+    assert_eq!(
+        host.app().events.last(),
+        Some(&HostEvent {
+            time: HostTime(Duration::from_millis(40)),
+            kind: HostEventKind::MemoryWarning,
+        })
+    );
+}
