@@ -1,0 +1,32 @@
+# On the iPhone too, where notes of one line lie closer than a header of the info sidebar is tall, each header gives way
+# upwards to the next note's and none covers another; the first is held 12 below the status bar.
+note
+  body "Monday 1"
+  body "Monday 2"
+  body "Monday 3"
+  body "Monday 4"
+  body "Monday 5"
+  body "Monday 6"
+  body "Monday 7"
+  body "Monday 8"
+note
+  body "Tuesday"
+note
+  body "Wednesday"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+setting text_size 10
+setting line_height 10000
+setting note_spacing 0
+covered insets 47 0 34 0
+
+refresh
+finger pans 200 pixels left at 300 400
+wait 1000 ms
+refresh
+expect viewport offset 0
+expect block tops 10 23 36 49 62 75 88 101 135 169
+expect group 1 "Note Dates" at 160 59, 240 by 44
+expect group 2 "Note Dates" at 160 125, 240 by 44
+expect group 3 "Note Dates" at 160 169, 240 by 44

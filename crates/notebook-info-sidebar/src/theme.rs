@@ -37,6 +37,10 @@ pub const NOTE_ACTIONS_GAP_TO_EDGE: f32 = 8.0;
 /// How tall a note's header is.
 pub const HEADER_HEIGHT: f32 = 44.0;
 
-/// The highest a header of a note being read rises with a mouse: below the sidebar's header band of 42, and 12
-/// more.
-pub const PIN_TOP_WITH_A_MOUSE: f32 = 54.0;
+/// The highest a header of a note being read rises where the sidebar lies beside the notebook view: below its
+/// header band of 42, and 12 more.
+pub const PIN_TOP_BESIDE_THE_NOTEBOOK_VIEW: f32 = 54.0;
+
+/// How far below the part the platform covers at the top a header of a note being read is held on a phone's strip,
+/// where the sidebar has no header band.
+pub const PIN_TOP_BELOW_COVERED_TOP: f32 = 12.0;
