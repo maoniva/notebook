@@ -229,7 +229,8 @@ fn a_trace_of_a_scroll_with_no_name_it_knows_is_refused_before_a_window_opens() 
         String::from_utf8_lossy(&output.stderr),
         "notebook-script-driver: no scroll is called a-spin; the scrolls are trackpad-drag, wheel, past-the-start, \
          past-the-end, scroll-bar-drag, selection-past-the-end, selection-past-the-start, selection-held-past-the-end, \
-         notebook-view-scroll, note-list-scroll, typing, first-use and by-hand\n"
+         notebook-view-scroll, note-list-scroll, typing, first-use, scenario-notebook-scroll, \
+         scenario-note-list-scroll, scenario-sidebars, scenario-toolbar-fade, scenario-typing and by-hand\n"
     );
 }
 

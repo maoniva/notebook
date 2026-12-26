@@ -1,4 +1,5 @@
 mod comparison;
+mod drawing_scenarios;
 mod frame_budgets;
 mod frame_timing;
 mod scroll_input;
@@ -53,7 +54,7 @@ pub fn trace_scrolling<A: App + 'static>(
 ) -> Result<(), ScrollTraceError> {
     #[cfg(target_os = "macos")]
     {
-        host_macos::watch_windows(crate::macos::ScrollTracer::new(trace));
+        host_macos::watch_windows(crate::macos::ScrollTracer::new(trace, options.frame_log));
         host_macos::run(app, options).map_err(ScrollTraceError::Run)?;
         crate::macos::finish_trace()
             .map(|_| ())

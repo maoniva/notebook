@@ -1,5 +1,4 @@
-//! Tests of `cargo xtask check`, `cargo xtask speed` and `cargo xtask touches-sync`, each run on a small fixture
-//! workspace, and of `tools/sync-library-key.py`, `tools/warm-worktree.sh`, `tools/precheck.sh`,
+//! Tests of `cargo xtask check`, `speed`, `drawing-scenarios` and `touches-sync`, each run on a small fixture workspace, and of `tools/sync-library-key.py`, `tools/warm-worktree.sh`, `tools/precheck.sh`,
 //! `tools/check-finding-commits.py` and `tools/check-commit-message.py`, run on folders under `/var/tmp`.
 
 mod app_identifiers;
@@ -8,6 +7,7 @@ mod comments;
 mod commit_message;
 mod conflict_markers;
 mod database_queries;
+mod drawing_scenarios;
 mod drawn_expectations;
 mod every_check;
 mod exceptions;
