@@ -67,10 +67,19 @@ jobs:
         id: paths
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
         run: |
+          case "$BASE_BRANCH" in
+            main | phase-* | spec-*) ;;
+            *)
+              echo "the base is not a branch whose code has passed every check: every job runs in full"
+              echo "docs-only=no" >>"$GITHUB_OUTPUT"
+              exit 0
+              ;;
+          esac
           if [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null \
             || ! changed=$(git diff --no-renames --name-only "$BASE_SHA" HEAD) || [ -z "$changed" ]; then
-            echo "not a pull request, or its changes are unknown: every job runs in full"
+            echo "what the pull request changes is unknown: every job runs in full"
             echo "docs-only=no" >>"$GITHUB_OUTPUT"
             exit 0
           fi
