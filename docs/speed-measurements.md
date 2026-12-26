@@ -2663,6 +2663,9 @@ things had changed since the runs above:
   against 174.3 to 183.4 in the other eight. The step before the first frame starts took 127.9 ms there and about 82 in
   the two other orders of that run. What slowed it was not looked into.
 - **Going to a note took 11.49 ms in the third run**, against at most 10.76 with the component kit.
+- **After #923 was merged in**, which changes how a fading part is drawn, the rows that draw a fade were run once more: a
+  key press to its frame 12.30 ms, with the toolbar shown 8.84, a sidebar's frames 1.05, and a first use's slowest frame
+  22.6 ms after an install and 26.6 on a later launch.
 
 #### The drag's slow moves
 

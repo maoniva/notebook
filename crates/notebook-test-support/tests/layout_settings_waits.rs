@@ -10,11 +10,11 @@ use crate::support::new_test_folder;
 struct SleepsAtEachDragLine(Vec<u32>);
 
 impl Write for SleepsAtEachDragLine {
-    fn write(&mut self, bytes: &[u8]) -> Result<usize> {
-        if bytes.starts_with(b"drag over appearance preview") {
+    fn write(&mut self, buf: &[u8]) -> Result<usize> {
+        if buf.starts_with(b"drag over appearance preview") {
             self.0.push(times_this_thread_slept()?);
         }
-        Ok(bytes.len())
+        Ok(buf.len())
     }
 
     fn flush(&mut self) -> Result<()> {
