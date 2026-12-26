@@ -2203,6 +2203,103 @@ with it off.
   and the toolbar's fade 7.61 against 6.64. The strip's pan, at 4.7 to 5.4 against 5.66, differs by less than its
   spread. #322 and #323 can turn both on together.
 
+### The Mac app's scenarios
+
+Measured on 26 December 2026 by #322 on the owner's M1 Mac, in the Mac app, with the large generated library, in a
+window on the display marked for agents (60 Hz, a scale of 2, leased alone), with `tools/layer-scenarios-mac.sh`. The app
+drives itself in the script driver's scroll traces, so a run holds the same input each time. The cells are those of the
+table for Linux above, and a frame's drawing is to the graphics card's finishing it (`GPUEndTime`), as in
+`MAC_FRAME_DRAWING`. All runs are of one build, 12699ced with
+`docs/measuring-patches/skia-caches-and-joined-bands-in-the-mac-app-on-12699ced.patch`, at one sitting from 8:38 to
+9:41, at load averages of 2.2 to 4.9, the owner away. No quiet lease was held (`docs/machines.md`). The strip's pan
+does not run on the Mac, whose app has no strip, nor does the spinner, which no page of the app shows yet.
+
+A row turns its kinds on beside those the kit has on, animations and overlays, and off for the other three runs.
+
+**Animations stay.** They are faster in the toolbar's fade and within the spread in the other four.
+
+| Kinds judged | Scenario | On | Off | Spread | With the layer | Refreshes, on / off | Kept, on / off |
+|---|---|---|---|---|---|---|---|
+| `animations` | The toolbar's fade | 7.51 (7.60, 7.44, 7.51) | 9.54 (9.35, 9.54, 9.78) | 0.43 | faster by 2.03 | 0, 0, 0 / 0, 0, 0 | 0.9 / 0.0 |
+| `animations` | The notebook view's scroll | 6.28 (6.14, 6.28, 6.40) | 6.30 (6.30, 6.16, 6.43) | 0.27 | within the spread | 0, 0, 0 / 0, 0, 0 | 0.0 / 0.0 |
+| `animations` | The note list's scroll | 7.08 (7.08, 7.06, 7.09) | 7.06 (7.06, 7.32, 7.03) | 0.29 | within the spread | 0, 0, 0 / 0, 0, 0 | 0.0 / 0.0 |
+| `animations` | A sidebar sliding | 6.33 (6.33, 6.28, 6.35) | 6.31 (6.47, 6.15, 6.31) | 0.32 | within the spread | 0, 1, 0 / 0, 0, 0 | 0.0 / 0.0 |
+| `animations` | Typing in a note | 2.96 (2.96, 2.91, 3.32) | 3.01 (3.16, 3.01, 2.97) | 0.41 | within the spread | 1, 0, 1 / 0, 0, 0 | 0.0 / 0.0 |
+
+As on Linux, the sidebar declares no animation layer, so its row says only that the kind costs nothing there.
+
+**The panes and scrolled content**, together and apart. The kit has both off.
+
+| Kinds judged | Scenario | On | Off | Spread | With the layer | Refreshes, on / off | Kept, on / off |
+|---|---|---|---|---|---|---|---|
+| `scrolled-content`, `panes` | The notebook view's scroll | 5.83 (5.94, 5.83, 5.67) | 6.62 (6.62, 6.43, 6.67) | 0.28 | faster by 0.79 | 0, 0, 1 / 0, 4, 0 | 18.1 / 0.0 |
+| `scrolled-content`, `panes` | The note list's scroll | 5.77 (5.79, 5.76, 5.77) | 7.05 (7.05, 6.96, 7.25) | 0.29 | faster by 1.28 | 0, 0, 1 / 0, 0, 1 | 20.1 / 0.0 |
+| `scrolled-content`, `panes` | A sidebar sliding | 5.82 (5.96, 5.68, 5.82) | 6.39 (6.37, 6.55, 6.39) | 0.28 | faster by 0.57 | 5, 0, 4 / 1, 0, 3 | 17.3 / 0.0 |
+| `scrolled-content`, `panes` | The toolbar's fade | 7.59 (7.89, 7.59, 7.57) | 7.70 (7.84, 7.69, 7.70) | 0.32 | within the spread | 0, 0, 0 / 0, 7, 0 | 15.2 / 0.9 |
+| `scrolled-content`, `panes` | Typing in a note | 3.01 (3.01, 3.04, 2.79) | 2.98 (3.04, 2.98, 2.82) | 0.24 | within the spread | 0, 0, 0 / 0, 0, 0 | 14.1 / 0.0 |
+| `panes` | The notebook view's scroll | 5.78 (5.78, 5.67, 5.85) | 6.55 (6.42, 6.64, 6.55) | 0.22 | faster by 0.77 | 0, 0, 0 / 0, 0, 0 | 6.7 / 0.0 |
+| `panes` | The note list's scroll | 6.42 (6.35, 6.60, 6.42) | 6.95 (6.95, 7.00, 6.95) | 0.25 | faster by 0.53 | 0, 2, 0 / 0, 2, 0 | 3.5 / 0.0 |
+| `panes` | A sidebar sliding | 5.67 (6.04, 5.65, 5.67) | 6.43 (6.43, 6.74, 6.30) | 0.44 | faster by 0.76 | 1, 2, 0 / 0, 6, 0 | 6.7 / 0.0 |
+| `panes` | The toolbar's fade | 6.19 (6.58, 6.19, 6.10) | 7.52 (7.35, 7.52, 7.62) | 0.48 | faster by 1.33 | 0, 0, 0 / 0, 0, 0 | 4.4 / 0.9 |
+| `panes` | Typing in a note | 3.07 (3.17, 2.99, 3.07) | 2.99 (3.21, 2.87, 2.99) | 0.34 | within the spread | 1, 0, 0 / 1, 0, 0 | 3.5 / 0.0 |
+| `scrolled-content` | The notebook view's scroll | 6.21 (6.41, 6.21, 6.12) | 6.29 (6.11, 6.30, 6.29) | 0.29 | within the spread | 0, 2, 0 / 0, 2, 0 | 7.9 / 0.0 |
+| `scrolled-content` | A sidebar sliding | 6.65 (6.72, 6.62, 6.65) | 6.32 (6.36, 6.32, 6.23) | 0.12 | slower by 0.33 | 0, 0, 6 / 0, 5, 0 | 7.2 / 0.0 |
+| `scrolled-content` | The toolbar's fade | 8.59 (8.59, 8.67, 8.58) | 7.65 (7.65, 7.79, 7.62) | 0.17 | slower by 0.94 | 1, 0, 0 / 1, 0, 0 | 8.2 / 0.9 |
+| `scrolled-content` | Typing in a note | 2.99 (2.99, 2.98, 3.10) | 2.92 (3.33, 2.92, 2.88) | 0.45 | within the spread | 0, 0, 0 / 0, 2, 0 | 7.2 / 0.0 |
+| `scrolled-content` | The note list's scroll | 6.91 (6.93, 6.91, 6.83) | 7.04 (6.91, 7.22, 7.04) | 0.30 | within the spread | 3, 0, 0 / 0, 0, 1 | 13.1 / 0.0 |
+| `panes`, `animations` | A sidebar sliding | 5.73 (5.78, 5.58, 5.73) | 6.32 (6.26, 6.38, 6.32) | 0.20 | faster by 0.58 | 0, 0, 0 / 0, 0, 0 | 6.7 / 0.0 |
+
+- **Together** they are slower in none of the five and faster in three.
+- **The panes alone** are faster in four and within the spread while typing. The Mac gives no reason to have them off:
+  the strip's pan and the note list's scroll on Linux do ("How the list was reached").
+- **Scrolled content alone** is slower in a sidebar's slide and in the toolbar's fade, so the Mac would take it off too.
+
+**The notebook view and the root.** The kit has both off.
+
+| Kinds judged | Scenario | On | Off | Spread | With the layer | Refreshes, on / off | Kept, on / off |
+|---|---|---|---|---|---|---|---|
+| `notebook-view` | The notebook view's scroll | 5.95 (6.01, 5.94, 5.95) | 6.66 (6.66, 6.65, 6.93) | 0.27 | faster by 0.71 | 0, 0, 0 / 0, 0, 0 | 64.5 / 0.0 |
+| `notebook-view` | Typing in a note | 10.02 (10.63, 9.48, 10.02) | 2.97 (2.84, 2.97, 3.01) | 1.15 | slower by 7.05 | 1, 0, 0 / 0, 0, 0 | 13.5 / 0.0 |
+| `notebook-view` | The note list's scroll | 6.11 (6.24, 6.11, 6.09) | 7.18 (7.18, 7.28, 6.98) | 0.30 | faster by 1.08 | 0, 0, 0 / 0, 0, 0 | 5.8 / 0.0 |
+| `notebook-view` | A sidebar sliding | 4.99 (5.01, 4.99, 4.87) | 6.44 (7.05, 6.44, 6.36) | 0.70 | faster by 1.45 | 0, 0, 0 / 5, 0, 0 | 5.8 / 0.0 |
+| `notebook-view` | The toolbar's fade | 11.40 (11.40, 11.17, 11.51) | 7.87 (7.44, 7.87, 7.89) | 0.46 | slower by 3.53 | 0, 0, 0 / 0, 2, 1 | 9.9 / 0.9 |
+| `root` | The notebook view's scroll | 8.47 (8.34, 8.47, 8.62) | 6.70 (6.74, 6.70, 6.45) | 0.30 | slower by 1.78 | 0, 0, 0 / 6, 2, 3 | 19.8 / 0.0 |
+| `root` | The note list's scroll | 8.47 (8.47, 8.54, 8.23) | 6.93 (6.93, 6.87, 7.11) | 0.31 | slower by 1.54 | 0, 0, 0 / 0, 4, 0 | 16.7 / 0.0 |
+| `root` | A sidebar sliding | 9.84 (9.53, 9.84, 9.95) | 6.39 (6.39, 6.34, 6.46) | 0.42 | slower by 3.46 | 4, 1, 0 / 2, 0, 3 | 20.2 / 0.0 |
+| `root` | The toolbar's fade | 8.71 (8.71, 9.09, 8.59) | 7.62 (7.62, 7.58, 8.02) | 0.50 | slower by 1.09 | 0, 0, 0 / 0, 0, 0 | 17.6 / 0.9 |
+| `root` | Typing in a note | 6.08 (6.11, 5.51, 6.08) | 3.09 (2.84, 3.09, 3.29) | 0.59 | slower by 2.98 | 1, 0, 0 / 0, 0, 0 | 17.0 / 0.0 |
+
+- **The notebook view's content** is faster in its own scroll, the note list's and a sidebar's slide, and slower while
+  typing, by 7.05 ms, and in the toolbar's fade. The Mac would take it off too.
+- **The root** is slower in all five.
+
+**So the kit's list does not change.** A kind that gains on the Mac alone does not come back without the owner's word
+(#307), and the panes are the only one the Mac has nothing against.
+
+**Bands joined between device pixels.** No frame joined any, in all 186 runs of the tables, nor in three runs each way of
+the traces `trackpad-drag`, `past-the-end` and `scroll-bar-drag` with the notebook view's kind on. AppKit rounded every
+offset the app asked for to a whole or a half point, which at a scale of 2 is a whole device pixel. A display with a scale of 1 or a
+scaled resolution was not looked at.
+
+**What Skia and the program held on the graphics card**, in the first run of each way over the measured part, from the
+patch's lines `skia caches:`. "The program" is Metal's `currentAllocatedSize`, kept images and drawables among it.
+
+| Scenario | Kinds on beside overlays | Skia's textures and buffers, MB | Of them free to let go of at the end, MB | The program on the graphics card, MB |
+|---|---|---|---|---|
+| The notebook view's scroll | animations | 83 to 84 | 78 | 136, steady |
+| The note list's scroll | animations | 85, steady | 78 | 138, steady |
+| A sidebar sliding | animations | 83, steady | 78 | 136, steady |
+| The toolbar's fade | animations | 99, steady | 80 | 152, steady |
+| Typing in a note | animations | 109, steady | 103 | 162, steady |
+| The notebook view's scroll | animations and the notebook view | 103 to 119 | 102 | 171 to 232 |
+| Typing in a note | animations and the notebook view | 122 to 167 | 150 | 176 to 224 |
+| The note list's scroll | animations, scrolled content and the panes | 61, steady | 53 | 133 to 134 |
+| The notebook view's scroll | animations and the panes | 62 to 67 | 53 | 118 to 121 |
+
+With the list that stays, both are steady in every scenario. With the notebook view's kind on they grow while the
+scroll or the typing goes on, as on Linux: most of it is free for Skia to let go of, which it does only past its
+budget of 268 MB. #905, closed while the kind is off, says so.
+
 ### How the list was reached
 
 **With every kind on**, build c0bb237e. The two scrolls are the first round of bands of 256 points below.
@@ -2374,8 +2471,8 @@ A layer kept as bands and composed between device pixels joins them into an imag
 (`docs/design/frame-layers.md`, "Bands"). No frame of any scenario on Linux did so, in the first and last run of each
 way. The five that run in the window run at a scale of 1, where bands were composed on whole pixels. The strip's pan
 and the spinner run at a scale of 3: the spinner's image is too small for bands, and why the pan joined none was not
-looked into. So the cost is not measured. It can show only where a host scrolls between device pixels, on the Mac and
-in the simulator (#322, #323).
+looked into. So the cost is not measured. The Mac app joined none either, since AppKit scrolls by whole device pixels ("The Mac
+app's scenarios"). It can still show in the simulator (#323).
 
 ### Skia's own caches
 
