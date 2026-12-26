@@ -5,7 +5,7 @@ use host_contract::{
     NamedKey, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, TextInputRequest,
 };
 use host_shared::offer_thread_working_time_to_time_limit;
-use interface_kit::{DrawContext, KitApp, KitParts, Length, Placing, Style, Theme};
+use interface_kit::{DrawContext, KitApp, KitParts, LayersOff, Length, Placing, Style, Theme};
 
 /// The props of a component that needs none.
 #[derive(Clone, Copy)]
@@ -98,7 +98,20 @@ pub fn press_key_with_text(
     ))
 }
 
+/// An app of `parts` with every kind of layer on.
 pub fn kit_app_offered_its_thread_s_working_time<
+    M,
+    V: Copy,
+    A: Clone + Send + std::fmt::Debug + 'static,
+>(
+    parts: KitParts<M, V, A>,
+) -> KitApp<M, V, A> {
+    kit_app_with_the_kit_s_own_layers(parts).with_layers_off(LayersOff::NONE)
+}
+
+/// As [`kit_app_offered_its_thread_s_working_time`], but with the kinds of layer off that the kit has taken off its list,
+/// as an app has them.
+pub fn kit_app_with_the_kit_s_own_layers<
     M,
     V: Copy,
     A: Clone + Send + std::fmt::Debug + 'static,

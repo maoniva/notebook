@@ -11,7 +11,7 @@ fn taken_from(words: &[&str]) -> (Result<FrameLayerSwitches, String>, Vec<String
 fn the_switches_are_taken_out_of_the_words_wherever_they_stand() {
     let (switches, words) = taken_from(&[
         "--layers-off",
-        "notebook-view,root",
+        "notebook-view,panes",
         "a.sqlite",
         "--straight-through",
         "--band-length",
@@ -22,7 +22,7 @@ fn the_switches_are_taken_out_of_the_words_wherever_they_stand() {
     assert_eq!(
         switches,
         Ok(FrameLayerSwitches {
-            layers_off: LayersOff::of(&[LayerKind::Root, LayerKind::LeafContent]),
+            layers_off: LayersOff::of(&[LayerKind::Root, LayerKind::LeafContent, LayerKind::Pane]),
             straight_through: true,
             band_length: Some(128),
         })
@@ -31,18 +31,32 @@ fn the_switches_are_taken_out_of_the_words_wherever_they_stand() {
 }
 
 #[test]
-fn with_no_switch_every_layer_is_on_and_kept_in_bands_of_the_renderer_s_own_length() {
+fn with_no_switch_only_the_layers_the_kit_took_off_are_off_and_the_others_are_kept_in_bands_of_the_renderer_s_own_length()
+ {
     let (switches, words) = taken_from(&["a.sqlite"]);
 
     assert_eq!(
         switches,
         Ok(FrameLayerSwitches {
-            layers_off: LayersOff::NONE,
+            layers_off: LayersOff::TAKEN_OFF,
             straight_through: false,
             band_length: None,
         })
     );
     assert_eq!(words, ["a.sqlite"]);
+}
+
+#[test]
+fn a_kind_the_kit_took_off_is_turned_on_whatever_the_order_of_the_switches() {
+    let layers_off = |words: &[&str]| taken_from(words).0.map(|switches| switches.layers_off);
+
+    assert_eq!(layers_off(&["--layers-on", "root"]), Ok(LayersOff::NONE));
+    for words in [
+        ["--layers-on", "root", "--layers-off", "panes"],
+        ["--layers-off", "panes", "--layers-on", "root"],
+    ] {
+        assert_eq!(layers_off(&words), Ok(LayersOff::of(&[LayerKind::Pane])));
+    }
 }
 
 #[test]
@@ -62,6 +76,14 @@ fn a_switch_with_a_value_it_does_not_take_is_refused() {
     assert_eq!(
         refusal(&["--layers-off", "notebook-view", "--layers-off", "root"]),
         "--layers-off is given twice; name every kind in one list"
+    );
+    assert_eq!(
+        refusal(&["--layers-on", "root", "--layers-on", "root"]),
+        "--layers-on is given twice; name every kind in one list"
+    );
+    assert_eq!(
+        refusal(&["--layers-off", "root,panes", "--layers-on", "root"]),
+        "--layers-off and --layers-on name the same kind"
     );
     assert_eq!(
         refusal(&["--straight-through", "--straight-through"]),

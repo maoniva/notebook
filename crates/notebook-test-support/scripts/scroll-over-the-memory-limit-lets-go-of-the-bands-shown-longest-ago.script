@@ -1,15 +1,15 @@
-# With room for two screens of kept images, a scroll up lets go of the bands of the notebook view that showed longest
+# With room for one screen of kept images, a scroll up lets go of the bands of the notebook view that showed longest
 # ago, and of those that left sight in the same frame, of the farthest first. Scrolling back draws again only what was
-# let go. A band is 256 tall and the root's paper takes a screen, 720, so beside the three bands that show there is room
-# for one more.
+# let go. A band is 256 tall and narrower than the screen, so beside the three bands that show there is room for one
+# more.
 library small
 host linux desktop
 app area 480 by 720
 launched at 2026-09-21 14:13:20
-memory limit in screens 2
+memory limit in screens 1
 
 refresh
-expect kept images drawn again "notebook" piece 0, "notebook view" piece 0 band 0, "notebook view" piece 0 band 1, "notebook" piece 4
+expect kept images drawn again "notebook view" piece 0 band 0, "notebook view" piece 0 band 1
 expect no kept image let go
 scroll 256 pixels up
 refresh

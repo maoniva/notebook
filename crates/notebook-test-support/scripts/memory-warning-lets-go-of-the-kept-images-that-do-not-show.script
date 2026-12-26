@@ -7,7 +7,7 @@ app area 480 by 720
 launched at 2026-09-21 14:13:20
 
 refresh
-expect kept images drawn again "notebook" piece 0, "notebook view" piece 0 band 0, "notebook view" piece 0 band 1, "notebook" piece 4
+expect kept images drawn again "notebook view" piece 0 band 0, "notebook view" piece 0 band 1
 scroll 500 pixels up
 refresh
 expect kept images drawn again "notebook view" piece 0 band -2, "notebook view" piece 0 band -1

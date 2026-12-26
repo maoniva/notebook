@@ -260,7 +260,8 @@ impl<A> View<A> {
 
     /// The view declared a layer of `kind`: its group becomes a layer group, with a key from its place in the tree and
     /// a content number that changes only when what its views draw changes. Every layer is declared here. The kit's
-    /// app declares its root view a [`LayerKind::Root`] layer, in place of any kind the root declared. Panics on a view
+    /// app declares its root view a [`LayerKind::Root`] layer, in place of any kind the root declared, which is one only
+    /// where that kind is on ([`LayersOff::TAKEN_OFF`](crate::LayersOff::TAKEN_OFF)). Panics on a view
     /// that also glides or is an animation view, whose layer comes and goes with its motion.
     #[must_use]
     pub const fn layer(self, kind: LayerKind) -> Self {

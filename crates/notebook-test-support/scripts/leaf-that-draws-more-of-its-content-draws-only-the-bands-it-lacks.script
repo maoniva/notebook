@@ -7,15 +7,15 @@ host linux desktop
 app area 400 by 300
 
 refresh
-expect layer groups covering 20 20 316 by 28, 0 0 400 by 600
-expect kept images drawn again "long leaf" piece 0 band 0, "long leaf" piece 0 band 1, "leaf page" piece 1
+expect layer groups covering 0 0 400 by 600
+expect kept images drawn again "long leaf" piece 0 band 0, "long leaf" piece 0 band 1
 expect no kept image drawn ahead
 move pointer to 70 34
 refresh
 click at 70 34
 expect handled
 refresh
-expect layer groups covering 20 20 316 by 28, 0 -100 400 by 700
+expect layer groups covering 0 -100 400 by 700
 expect drawn again long leaf
 expect no kept image drawn again
 expect kept images drawn ahead "long leaf" piece 0 band 2
@@ -23,7 +23,7 @@ move pointer to 286 34
 refresh
 click at 286 34
 refresh
-expect layer groups covering 20 20 316 by 28, 0 -100 400 by 700
+expect layer groups covering 0 -100 400 by 700
 expect drawn again long leaf
 expect kept images drawn again "long leaf" piece 0 band 0, "long leaf" piece 0 band 1
 expect no kept image drawn ahead
@@ -31,7 +31,7 @@ move pointer to 70 34
 refresh
 click at 70 34
 refresh
-expect layer groups covering 20 20 316 by 28, 0 -200 400 by 800
+expect layer groups covering 0 -200 400 by 800
 expect drawn again long leaf
 expect no kept image drawn again
 expect kept images drawn ahead "long leaf" piece 0 band 2
@@ -39,7 +39,7 @@ move pointer to 178 34
 refresh
 click at 178 34
 refresh
-expect layer groups covering 20 20 316 by 28, 0 -100 400 by 700
+expect layer groups covering 0 -100 400 by 700
 expect no kept image drawn again
 expect no kept image drawn ahead
 force frame

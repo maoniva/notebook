@@ -1,4 +1,4 @@
-use interface_kit::LayersOff;
+use interface_kit::{LayerKind, LayersOff};
 use notebook_app::LAYER_KIND_NAMES;
 
 use crate::script::words::Values;
@@ -12,6 +12,9 @@ pub(super) fn read_layers_off(values: &mut Values<'_>) -> Result<LayersOff, Stri
         }
         return Ok(LayersOff::EVERY_KIND);
     }
-    let kinds = values.list(|values| values.one_of("a kind of layer", LAYER_KIND_NAMES))?;
-    Ok(LayersOff::of(&kinds))
+    Ok(LayersOff::TAKEN_OFF.and(&read_layer_kinds(values)?))
+}
+
+pub(super) fn read_layer_kinds(values: &mut Values<'_>) -> Result<Vec<LayerKind>, String> {
+    values.list(|values| values.one_of("a kind of layer", LAYER_KIND_NAMES))
 }

@@ -19,12 +19,12 @@ launched at 2026-09-21 14:13:20
 
 #[test]
 fn other_kept_images_than_those_drawn_again_fail_the_step_which_names_those_that_were() {
-    let text = format!("{LAYER_PAGE}refresh\nexpect kept images drawn again \"pane\" piece 0\n");
+    let text = format!("{LAYER_PAGE}refresh\nexpect kept images drawn again \"card\" piece 0\n");
 
     assert_eq!(
         failure_of("other-kept-images", &text),
-        "5: expected kept images drawn again \"pane\" piece 0, but the last frame had kept images drawn again \
-         \"column\" piece 0, \"pane\" piece 0"
+        "5: expected kept images drawn again \"card\" piece 0, but the last frame had kept images drawn again \
+         \"pane\" piece 0"
     );
 }
 
@@ -35,7 +35,7 @@ fn a_kept_image_drawn_again_fails_the_expectation_of_none_which_names_it() {
     assert_eq!(
         failure_of("a-kept-image-drawn-again", &text),
         "6: expected no kept image drawn again, but the last frame had kept images drawn again \
-         \"notebook\" piece 0, \"notebook view\" piece 0 band 0, \"notebook\" piece 4"
+         \"notebook view\" piece 0 band 0"
     );
 }
 
@@ -46,6 +46,7 @@ fn a_later_stretch_s_part_of_the_root_is_named_by_its_stretch() {
 host ios
 app area 390 by 844
 launched at 2026-11-19 09:00:00
+layers on root
 
 covered insets 50 0 34 0
 refresh
@@ -55,7 +56,7 @@ expect no kept image drawn again
 
     assert_eq!(
         failure_of("kept-images-of-two-stretches", text),
-        "10: expected no kept image drawn again, but the last frame had kept images drawn again \
+        "11: expected no kept image drawn again, but the last frame had kept images drawn again \
          \"notebook\" piece 0, \"notebook view\" piece 0, \"strip bottom fade\" piece 0, \
          \"root, stretch 2\" piece 3"
     );
@@ -65,12 +66,12 @@ expect no kept image drawn again
 fn kept_images_expected_of_a_frame_that_only_composed_them_fail_the_step() {
     let text = format!(
         "{LAYER_PAGE}refresh\nforce frame\nexpect no kept image drawn again\n\
-         expect kept images drawn again \"column\" piece 0\n"
+         expect kept images drawn again \"pane\" piece 0\n"
     );
 
     assert_eq!(
         failure_of("only-composed", &text),
-        "7: expected kept images drawn again \"column\" piece 0, but the last frame had no kept image drawn again"
+        "7: expected kept images drawn again \"pane\" piece 0, but the last frame had no kept image drawn again"
     );
 }
 
@@ -134,7 +135,7 @@ fn a_page_of_controls_draws_every_kept_image_again_at_another_scale_of_the_scree
 
     assert_eq!(
         failure_of("page-at-another-scale", &text),
-        "7: expected no kept image drawn again, but the last frame had kept images drawn again \"column\" piece 0, \
+        "7: expected no kept image drawn again, but the last frame had kept images drawn again \
          \"pane\" piece 0"
     );
 }
@@ -158,7 +159,7 @@ on B: expect no kept image drawn again
     assert_eq!(
         failure_of("kept-images-of-devices", text),
         "12: on B: expected no kept image drawn again, but the last frame had kept images \
-         drawn again \"notebook\" piece 0, \"notebook view\" piece 0 band 0, \"notebook\" piece 4"
+         drawn again \"notebook view\" piece 0 band 0"
     );
 }
 

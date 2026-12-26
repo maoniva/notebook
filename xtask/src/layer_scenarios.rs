@@ -11,6 +11,7 @@ const LOGS_FOLDERS: &str = "/var/tmp/notebook-rust/layer-scenarios";
 const TABLE_FILE: &str = "table.md";
 const RUNS_EACH_WAY: [u8; 3] = [1, 2, 3];
 const LAYERS_OFF: &str = "--layers-off";
+const LAYERS_ON: &str = "--layers-on";
 const STRAIGHT_THROUGH: &str = "--straight-through";
 const LAYER_KINDS: [&str; 6] = [
     "root",
@@ -69,7 +70,7 @@ const ALL: &[Scenario] = &[
     Scenario {
         name: "typing",
         shown_as: "Typing in a note",
-        kinds_judged: "notebook-view,root",
+        kinds_judged: "notebook-view",
         run_by: RunBy::Program(taking::TYPE_IN_A_NOTE),
     },
 ];
@@ -102,10 +103,10 @@ pub fn usage() -> String {
     let mut usage = format!(
         "usage: cargo xtask layer-scenarios [scenario...] [{LAYERS_OFF} <kind>[,<kind>...]] [{STRAIGHT_THROUGH}] \
          [{BAND_LENGTH} <points>]\n       cargo xtask layer-scenarios [scenario...] --logs <folder>\n\n\
-         It builds the programs, runs each scenario three times with every kind of layer on and three times with the \
-         kinds it judges off, and writes a table of both ways' times beside the logs, in \
+         It builds the programs, runs each scenario three times with the kinds of layer it judges on and three times \
+         with them off, and every other kind as the app has it, and writes a table of both ways' times beside the logs, in \
          {LOGS_FOLDERS}/<worktree>/{TABLE_FILE}.\n\
-         {LAYERS_OFF} and {STRAIGHT_THROUGH} take the place of the kinds a scenario judges in the runs with layers off, \
+         {LAYERS_OFF} and {STRAIGHT_THROUGH} take the place of the kinds a scenario judges, \
          and {BAND_LENGTH} sets the length of a band in the runs of both ways.\n\
          With --logs, it writes the table of the runs already in <folder>.\n\nscenarios, with the kinds each judges:\n"
     );
@@ -175,10 +176,19 @@ impl Arguments {
         layers_off.chain(straight_through).collect()
     }
 
+    fn on_switches(&self, scenario: &Scenario) -> Vec<String> {
+        let judged = match &self.layers_off {
+            Some(kinds) => kinds,
+            None if self.straight_through => return Vec::new(),
+            None => scenario.kinds_judged,
+        };
+        vec![LAYERS_ON.to_owned(), judged.to_owned()]
+    }
+
     fn switches(&self, scenario: &Scenario, way: Way) -> Vec<String> {
         let given = self.off_switches();
         let off = match way {
-            Way::On => Vec::new(),
+            Way::On => self.on_switches(scenario),
             Way::Off if given.is_empty() => {
                 vec![LAYERS_OFF.to_owned(), scenario.kinds_judged.to_owned()]
             }

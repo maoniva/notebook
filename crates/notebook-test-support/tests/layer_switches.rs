@@ -19,12 +19,12 @@ fn run_with_every_layer_off(steps: &str) -> Result<RunWithEveryLayerOff, ScriptF
 #[test]
 fn a_scene_turns_every_kind_of_layer_off() {
     let text = format!(
-        "{LAYER_PAGE}layers off every kind\nrefresh\nexpect layer groups covering 0 0 1 by 1\n"
+        "{LAYER_PAGE}layers off every kind\nrefresh\nexpect no layer group\nexpect layer groups covering 0 0 1 by 1\n"
     );
 
     assert_eq!(
         failure_of("every-kind-off", &text),
-        "6: expected other layer groups, but the last frame's say: expect layer groups covering "
+        "7: expected other layer groups, but the last frame's say: expect no layer group"
     );
 }
 
@@ -37,6 +37,24 @@ fn a_scene_turns_the_kinds_of_layer_it_names_off() {
 
     assert_eq!(
         run_script(&script_path("every-kind-but-panes"), &text),
+        Ok(())
+    );
+}
+
+#[test]
+fn a_scene_turns_the_root_s_layer_on_which_the_kit_took_off() {
+    let covering = |line: &str, covered: &str| {
+        let text = format!("{LAYER_PAGE}{line}refresh\nexpect layer groups covering {covered}\n");
+        run_script(&script_path("root-on"), &text)
+    };
+
+    assert_eq!(covering("", "20 60 160 by 80"), Ok(()));
+    assert_eq!(
+        covering("layers on root\n", "20 20 100 by 28, 20 60 160 by 80"),
+        Ok(())
+    );
+    assert_eq!(
+        covering("layers off panes\nlayers on root\n", "20 20 160 by 120"),
         Ok(())
     );
 }

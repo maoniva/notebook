@@ -10,6 +10,7 @@
 controls overlay
 host ios
 app area 400 by 346
+layers on root
 
 refresh
 expect kept images drawn again "overlay page" piece 0, "scrolled content" piece 0 band 0, "scrolled content" piece 0 band 1, "overlay page" piece 1

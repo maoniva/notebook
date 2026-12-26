@@ -1,7 +1,7 @@
 use drawing_skia::{LayerGroupDrawing, MemoryLimit};
 use geometry::{Scale, Size};
 use host_contract::{HostState, TimeZoneOffsets};
-use interface_kit::LayersOff;
+use interface_kit::{LayerKind, LayersOff};
 use notebook_model::Time;
 
 use crate::script::Failure;
@@ -183,6 +183,7 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
         SceneWord::Launch(LaunchCondition::SystemFont),
     ),
     ("layers off", SceneWord::Launch(LaunchCondition::LayersOff)),
+    ("layers on", SceneWord::Launch(LaunchCondition::LayersOn)),
     (
         FRAMES_DRAWN_FROM_KEPT_IMAGES,
         SceneWord::FramesDrawnFromKeptImages,
@@ -221,6 +222,7 @@ pub struct SceneLines {
     sidebars_at_first_launch: Option<SidebarsAtFirstLaunch>,
     system_font: Option<SystemFont>,
     layers_off: Option<LayersOff>,
+    layers_on: Option<Vec<LayerKind>>,
     frames_from_kept_images: Option<()>,
     memory_limit: Option<MemoryLimit>,
     devices: Option<(Vec<String>, bool)>,
@@ -391,7 +393,10 @@ impl SceneLines {
                 .unwrap_or(BlocksLaidOutInAFrame::Every),
             sidebars_at_first_launch: self.sidebars_at_first_launch.unwrap_or_default(),
             system_font: self.system_font.unwrap_or_default(),
-            layers_off: self.layers_off.unwrap_or_default(),
+            layers_off: self
+                .layers_off
+                .unwrap_or_default()
+                .but(&self.layers_on.unwrap_or_default()),
             layer_group_drawing: layer_group_drawing(self.frames_from_kept_images),
             memory_limit: self.memory_limit.unwrap_or_default(),
             first_step_line: line,

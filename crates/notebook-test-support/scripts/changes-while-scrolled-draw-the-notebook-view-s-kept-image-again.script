@@ -108,10 +108,10 @@ expect kept images drawn again "notebook view" piece 0 band -3, "notebook view" 
 # The theme.
 appearance changes to dark
 refresh
-expect kept images drawn again "notebook" piece 0, "notebook view" piece 0 band -3, "notebook view" piece 0 band -2, "left panel" piece 0, "scrolled content" piece 0, "left panel" piece 1, "notebook" piece 4
+expect kept images drawn again "notebook view" piece 0 band -3, "notebook view" piece 0 band -2, "left panel" piece 0, "scrolled content" piece 0, "left panel" piece 1
 appearance changes to light
 refresh
-expect kept images drawn again "notebook" piece 0, "notebook view" piece 0 band -3, "notebook view" piece 0 band -2, "left panel" piece 0, "scrolled content" piece 0, "left panel" piece 1, "notebook" piece 4
+expect kept images drawn again "notebook view" piece 0 band -3, "notebook view" piece 0 band -2, "left panel" piece 0, "scrolled content" piece 0, "left panel" piece 1
 
 # A dragged list item.
 press at 344 312
