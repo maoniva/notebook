@@ -22,6 +22,7 @@ mod rebuilding;
 mod remote_change;
 mod saved_heights;
 mod search;
+mod search_index_merging;
 mod settings;
 mod settings_from_another_device;
 mod sidebars;

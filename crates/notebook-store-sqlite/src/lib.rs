@@ -45,6 +45,8 @@ pub fn start_storage_thread_with_file_parts(
     Ok((storage, part_work))
 }
 
+const PREPARED_STATEMENTS_KEPT: usize = 256;
+
 #[derive(Debug)]
 struct SqliteDatabase(Connection);
 
@@ -57,7 +59,10 @@ impl SqliteDatabase {
                 OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
             ),
         }
-        .map(Self)
+        .map(|connection| {
+            connection.set_prepared_statement_cache_capacity(PREPARED_STATEMENTS_KEPT);
+            Self(connection)
+        })
         .map_err(database_error)
     }
 }
