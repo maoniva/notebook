@@ -97,7 +97,7 @@ fn fruit() -> Vec<MenuItem<u32>> {
 
 fn open(from: MenuFrom, app_area: Size, by_key: bool) -> MenuApp {
     set_time_limit_clock(stopped_clock);
-    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+    let mut app = crate::support::kit_app_with_every_layer_on(KitParts {
         model: Model {
             open: Some(MenuShown {
                 content: MenuContent {

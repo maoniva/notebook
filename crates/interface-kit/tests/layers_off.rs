@@ -7,8 +7,8 @@ use interface_kit::{
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
 use crate::support::{
-    drawn, drawn_layers, fill_box, kit_app_offered_its_thread_s_working_time,
-    kit_app_with_the_kit_s_own_layers, mouse,
+    drawn, drawn_layers, fill_box, kit_app_with_every_layer_on, kit_app_with_the_kit_s_own_layers,
+    mouse,
 };
 use crate::view_tree::{at, frame_at, never_kept, rect, sized, state};
 
@@ -132,7 +132,7 @@ fn app_showing(
     kind: LayerKind,
 ) -> KitApp<Model, Values, Change> {
     set_check_switch(CheckSwitch::On);
-    kit_app_offered_its_thread_s_working_time(parts_showing(root, kind))
+    kit_app_with_every_layer_on(parts_showing(root, kind))
 }
 
 fn parts_showing(

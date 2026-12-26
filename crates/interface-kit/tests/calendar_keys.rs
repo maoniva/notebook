@@ -65,7 +65,7 @@ fn root(answer: &Reactive<String>) -> View<Action> {
 
 fn with_calendar_the_app_never_takes_away() -> CalendarApp {
     set_time_limit_clock(stopped_clock);
-    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+    let mut app = crate::support::kit_app_with_every_layer_on(KitParts {
         model: NO_ANSWER.to_owned(),
         make_values: |answer: &String| Reactive::new("answer", answer.clone()),
         stamp_values: |answer: &String, value: &Reactive<String>| value.set(answer.clone()),

@@ -99,17 +99,13 @@ pub fn press_key_with_text(
 }
 
 /// An app of `parts` with every kind of layer on.
-pub fn kit_app_offered_its_thread_s_working_time<
-    M,
-    V: Copy,
-    A: Clone + Send + std::fmt::Debug + 'static,
->(
+pub fn kit_app_with_every_layer_on<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static>(
     parts: KitParts<M, V, A>,
 ) -> KitApp<M, V, A> {
     kit_app_with_the_kit_s_own_layers(parts).with_layers_off(LayersOff::NONE)
 }
 
-/// As [`kit_app_offered_its_thread_s_working_time`], but with the kinds of layer off that the kit has taken off its list,
+/// As [`kit_app_with_every_layer_on`], but with the kinds of layer off that the kit has taken off its list,
 /// as an app has them.
 pub fn kit_app_with_the_kit_s_own_layers<
     M,

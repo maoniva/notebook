@@ -5,6 +5,7 @@ use std::rc::Rc;
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector, pixels_from_whole};
 use host_contract::{CoveredTop, HostState, HostTime};
+use interface_kit::LayersOff;
 use notebook_drawing::{
     DrawnNotes, DrawnPart, DrawnPartKind, DrawnStretch, NoteDateLayout, ViewportContents,
     ViewportPicture, caret_rect_where_laid_out, draw_caret, draw_composing_underlines,
@@ -27,7 +28,7 @@ const DRAW_NOTEBOOK_VIEW_WHEN_DUE: &str = "draw_notebook_view_when_due";
 pub(super) struct NotebookViewDrawing {
     pub(super) content: NotebookViewContent,
     due: bool,
-    pub(super) draws_only_what_shows: bool,
+    pub(super) layers_off: LayersOff,
     pub(super) note_dates: HashMap<NoteId, NoteDateLayout>,
 }
 

@@ -146,7 +146,7 @@ pub fn started_app_on(
 
 pub fn app_showing(root: fn(&Values) -> View<Action>) -> KitApp<Model, Values, Action> {
     set_time_limit_clock(stopped_clock);
-    crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+    crate::support::kit_app_with_every_layer_on(KitParts {
         model: Model {
             pressed: Vec::new(),
             inner_shown: true,

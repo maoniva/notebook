@@ -42,7 +42,8 @@ impl FrameLayerSwitches {
     /// # Errors
     ///
     /// Says what is wrong when an option lacks its value or is given twice, a kind of layer has another name than those
-    /// of [`LAYER_KIND_NAMES`], or a band's length is no whole number of points from 1.
+    /// of [`LAYER_KIND_NAMES`], one kind is named both to turn off and to turn on, or a band's length is no whole number
+    /// of points from 1.
     pub fn take_from(words: &mut Vec<String>) -> Result<Self, String> {
         let mut switches = Self::default();
         let mut off: Option<Vec<LayerKind>> = None;

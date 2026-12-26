@@ -60,6 +60,16 @@ fn a_scene_turns_the_root_s_layer_on_which_the_kit_took_off() {
 }
 
 #[test]
+fn a_kind_of_layer_the_kit_has_on_is_refused_in_the_kinds_turned_on() {
+    let text = format!("{LAYER_PAGE}layers on root, panes\nrefresh\n");
+
+    assert_eq!(
+        failure_of("kind-on-already", &text),
+        "4: expected a kind of layer the kit has off, root or notebook view, but found \"panes\""
+    );
+}
+
+#[test]
 fn a_kind_of_layer_there_is_none_of_is_refused() {
     let text = format!("{LAYER_PAGE}layers off sidebars\nrefresh\n");
 

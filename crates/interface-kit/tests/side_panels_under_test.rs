@@ -133,7 +133,7 @@ const fn other_events(_: &PanelsModel, _: &HostEvent) -> Option<SidePanelsEdgePo
 pub fn panels_in(open: OpenSidebars, room: SidePanelsRoom) -> PanelsUnderTest {
     let place = Rc::new(RefCell::new(None));
     let edge_news = EdgeNews::default();
-    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+    let mut app = crate::support::kit_app_with_every_layer_on(KitParts {
         model: PanelsModel {
             started: (open, room),
             place: Rc::clone(&place),

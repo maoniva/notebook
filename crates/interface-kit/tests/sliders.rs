@@ -9,7 +9,7 @@ use interface_kit::{
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
 use crate::panic_message;
-use crate::support::{drawn, finger_event_of, kit_app_offered_its_thread_s_working_time, pointer};
+use crate::support::{drawn, finger_event_of, kit_app_with_every_layer_on, pointer};
 use crate::view_tree::{at, frame_at, state};
 
 #[derive(Debug)]
@@ -86,7 +86,7 @@ impl Run {
         width: f32,
     ) -> Self {
         set_check_switch(CheckSwitch::On);
-        let mut app = kit_app_offered_its_thread_s_working_time(KitParts {
+        let mut app = kit_app_with_every_layer_on(KitParts {
             model: Model {
                 shown,
                 changes: Vec::new(),

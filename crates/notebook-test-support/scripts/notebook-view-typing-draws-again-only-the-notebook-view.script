@@ -1,5 +1,5 @@
-# The notebook view is a leaf of the view tree, whose content is a layer of its own: typing a letter draws the notebook
-# view again and nothing else, and a frame with nothing changed draws nothing again.
+# The notebook view is a leaf of the view tree: typing a letter draws the notebook view again and nothing else, and a
+# frame with nothing changed draws nothing again.
 
 note
   body "Milk"

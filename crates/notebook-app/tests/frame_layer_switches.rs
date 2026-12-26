@@ -38,7 +38,7 @@ fn with_no_switch_only_the_layers_the_kit_took_off_are_off_and_the_others_are_ke
     assert_eq!(
         switches,
         Ok(FrameLayerSwitches {
-            layers_off: LayersOff::TAKEN_OFF,
+            layers_off: LayersOff::of(&[LayerKind::Root, LayerKind::LeafContent]),
             straight_through: false,
             band_length: None,
         })

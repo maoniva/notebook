@@ -1,6 +1,6 @@
 use geometry::{Scale, Size};
 
-use super::layers_off::{read_layer_kinds, read_layers_off};
+use super::layers_off::{read_layers_off, read_layers_on};
 use super::{
     BlocksLaidOutInAFrame, DefaultTextSize, SceneLines, SidebarsAtFirstLaunch, SystemFont,
     read_launch_time, set_once,
@@ -61,7 +61,7 @@ impl SceneLines {
             ),
             LaunchCondition::LayersOn => set_once(
                 &mut self.layers_on,
-                read_layer_kinds(values)?,
+                read_layers_on(values)?,
                 "which layers are on",
             ),
             LaunchCondition::SidebarsAtFirstLaunch => set_once(

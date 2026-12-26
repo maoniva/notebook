@@ -125,7 +125,7 @@ struct DrivenApp {
 impl DrivenApp {
     fn showing(root: fn(&Values) -> View<Change>, layers_off: LayersOff) -> Self {
         set_check_switch(CheckSwitch::On);
-        let mut kit = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+        let mut kit = crate::support::kit_app_with_every_layer_on(KitParts {
             model: START,
             make_values,
             stamp_values,

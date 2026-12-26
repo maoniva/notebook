@@ -217,7 +217,7 @@ const fn opens_and_closes_by_window_focus(_: &AppModel, event: &HostEvent) -> Op
 
 fn started() -> KitApp<AppModel, AppValues, AppAction> {
     reactive_values::set_time_limit_clock(stopped_clock);
-    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+    let mut app = crate::support::kit_app_with_every_layer_on(KitParts {
         model: AppModel {
             done: Vec::new(),
             form_open: true,

@@ -190,7 +190,13 @@ fn a_scenario_named_has_the_table_s_one_row() {
 #[test]
 fn a_frame_started_in_the_scenario_and_presented_after_its_stop_counts() {
     let last_frame_in_time = "unix_ms=12000.000";
-    let log = log_of("", &run(3.0, None));
+    let log = log_of(
+        "",
+        &RunResult {
+            slowest_drawing: 40.0,
+            ..run(3.0, Some(SCREEN_BYTES))
+        },
+    );
     assert!(log.contains(last_frame_in_time));
 
     let outcome = every_scenario("layer_scenarios_straddling_frame")
@@ -200,7 +206,14 @@ fn a_frame_started_in_the_scenario_and_presented_after_its_stop_counts() {
         )
         .layer_scenarios(&["typing", "--logs", "logs"]);
 
-    assert!(outcome.succeeded, "{}", outcome.output);
+    assert_eq!(
+        outcome.output,
+        format!(
+            "{TABLE_HEAD}| Typing in a note | `--straight-through --band-length 128` | 3.10 (3.00, 3.10, 3.20) | 1.10 \
+             (1.00, 1.10, 1.20) | 0.20 | slower by 2.00 | 2, 0, 0 and 0, 0, 0 | 4.3 and none |\n\nTable: \
+             logs/table.md\n"
+        )
+    );
 }
 
 #[test]

@@ -82,7 +82,7 @@ const fn no_other_events(_: &Model, _: &HostEvent) -> Option<&'static str> {
 #[test]
 fn a_worker_value_answered_from_another_thread_wakes_the_app_through_the_hosts_wake() {
     set_time_limit_clock(stopped_clock);
-    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+    let mut app = crate::support::kit_app_with_every_layer_on(KitParts {
         model: Model { asked: 3 },
         make_values,
         stamp_values,
@@ -115,7 +115,7 @@ fn a_worker_value_answered_from_another_thread_wakes_the_app_through_the_hosts_w
 #[test]
 fn a_worker_value_answered_by_an_action_is_stamped_answered_after_the_same_event() {
     set_time_limit_clock(stopped_clock);
-    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+    let mut app = crate::support::kit_app_with_every_layer_on(KitParts {
         model: Model { asked: 3 },
         make_values,
         stamp_values,
@@ -142,7 +142,7 @@ fn a_worker_value_answered_by_an_action_is_stamped_answered_after_the_same_event
 #[test]
 fn an_answer_a_view_reads_taken_in_on_the_thread_s_wake_asks_for_a_frame() {
     set_time_limit_clock(stopped_clock);
-    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+    let mut app = crate::support::kit_app_with_every_layer_on(KitParts {
         model: Model { asked: 3 },
         make_values,
         stamp_values,
