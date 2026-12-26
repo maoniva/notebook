@@ -12,6 +12,7 @@ use drawing_skia::{
 use geometry::{Point, Rect, Scale, Scaling, Turn, Vector};
 
 use crate::display_lists::{PAPER, fill, list, rect};
+use crate::drawn::largest_difference;
 
 const INK: Colour = Colour::opaque(30, 30, 40);
 const RED: Colour = Colour::opaque(200, 0, 0);
@@ -59,16 +60,6 @@ fn frame_by(renderer: &mut ProcessorRenderer, display_list: &DisplayList, scale:
         .draw_frame(display_list, Scale(scale), &mut image)
         .unwrap();
     image
-}
-
-fn largest_difference(first: &Image, second: &Image) -> u8 {
-    first
-        .premultiplied_rgba()
-        .iter()
-        .zip(second.premultiplied_rgba())
-        .map(|(first, second)| first.abs_diff(*second))
-        .max()
-        .unwrap()
 }
 
 const fn band(layer_key: u64, piece: usize, band: i32) -> KeptImageName {

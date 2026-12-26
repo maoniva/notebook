@@ -12,6 +12,7 @@ mod layer_checks;
 mod layer_scenarios;
 mod layer_switches;
 mod layout_settings;
+mod layout_settings_waits;
 mod measuring_refusals;
 mod notebook_switching;
 mod other_hosts;

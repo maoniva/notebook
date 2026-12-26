@@ -2,7 +2,6 @@ mod bands;
 mod compositor;
 mod cut_layer;
 mod frame_layer_drawing;
-mod ink_bounds;
 mod memory;
 
 use std::collections::HashMap;

@@ -1,0 +1,56 @@
+diff --git a/crates/drawing-skia/src/display_list_drawing.rs b/crates/drawing-skia/src/display_list_drawing.rs
+index b48eea517..aaf9567be 100644
+--- a/crates/drawing-skia/src/display_list_drawing.rs
++++ b/crates/drawing-skia/src/display_list_drawing.rs
+@@ -123,11 +123,37 @@ fn draw_group(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, group: &Gr
+     canvas.restore();
+ }
+ 
++#[derive(Clone, Copy)]
++enum WayToFade {
++    OwnTexture,
++    FrameSizedTexture,
++    NoTexture,
++}
++
++fn measured_way_to_fade() -> WayToFade {
++    static WAY: std::sync::OnceLock<WayToFade> = std::sync::OnceLock::new();
++    *WAY.get_or_init(|| match std::env::var("MEASURED_FADE").as_deref() {
++        Ok("frame-sized-texture") => WayToFade::FrameSizedTexture,
++        Ok("no-texture") => WayToFade::NoTexture,
++        _ => WayToFade::OwnTexture,
++    })
++}
++
+ /// Draws the items of `group` as one picture at its opacity, by way of a texture no larger than what they draw on.
+ fn draw_faded(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, group: &Group) {
+     if group.opacity == 0 {
+         return;
+     }
++    match measured_way_to_fade() {
++        WayToFade::OwnTexture => {}
++        WayToFade::NoTexture => return draw_items(canvas, kept_for_drawing, &group.items),
++        WayToFade::FrameSizedTexture => {
++            canvas.save_layer_alpha(None, group.opacity.into());
++            draw_items(canvas, kept_for_drawing, &group.items);
++            canvas.restore();
++            return;
++        }
++    }
+     let to_device = canvas.local_to_device();
+     let typefaces = &mut kept_for_drawing.typefaces;
+     let Some(bounds) = ink_bounds_on_device(&group.items, &to_device, typefaces) else {
+diff --git a/crates/host-macos/src/host_window.rs b/crates/host-macos/src/host_window.rs
+index 918870106..8ae41e712 100644
+--- a/crates/host-macos/src/host_window.rs
++++ b/crates/host-macos/src/host_window.rs
+@@ -149,6 +149,9 @@ impl HostWindow {
+ /// Draws the own buttons and the edge of `window`, which [`make_window`](crate::parts::make_window) made, this opaque,
+ /// from 0 to 1.
+ pub fn set_window_chrome_opacity(window: &NSWindow, opacity: f32) {
++    if std::env::var_os("MEASURED_WINDOW_CHROME_STILL").is_some() {
++        return;
++    }
+     if let Some(window) = window.downcast_ref::<HostWindow>() {
+         window.set_chrome_opacity(opacity);
+     }

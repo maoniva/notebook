@@ -4,6 +4,7 @@ mod display_lists;
 mod drawn;
 mod emoji;
 mod every_kind_of_item;
+mod faded_items;
 mod fading_rect;
 mod filled_rects;
 mod frame_layers;
