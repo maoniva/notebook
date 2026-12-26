@@ -32,7 +32,7 @@ impl ScenarioFrames {
         }
         if measured.len() < FEWEST_FRAMES {
             return refused(&format!(
-                "{} frames in its scenario, fewer than {FEWEST_FRAMES}: the input did not reach the window",
+                "{} frames in its scenario, fewer than {FEWEST_FRAMES}",
                 measured.len()
             ));
         }

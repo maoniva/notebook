@@ -110,8 +110,7 @@ pub const KEY_TO_FRAME: SpeedBudget<ShareWithin> = SpeedBudget {
     )
 };
 
-/// At most 4 frames in 100 over 16.7 ms: the slowest of three runs in each note order had 2.85
-/// (`docs/speed-measurements.md`).
+/// At most 4 frames in 100 over 16.7 ms.
 pub const SCROLLING_SLOW_FRAMES: SpeedBudget<SlowFrameShare> = on_linux(
     "Scrolling fast through 200 notes",
     "frames of a fast wheel from the end of the large generated library to its start whose app part, drawing and \
@@ -144,7 +143,7 @@ pub const SCROLLING_APP_PART_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
     Milliseconds(24.0),
 );
 
-/// 95 in 100 within 8 ms: the slowest of three runs took 6.18 ms (`docs/speed-measurements.md`).
+/// 95 in 100 within 8 ms.
 pub const STRIP_PAN: SpeedBudget<ShareWithin> = on_linux(
     "The strip's pan",
     "each frame's drawing, the main thread and the graphics card together, while the strip pans over the large \

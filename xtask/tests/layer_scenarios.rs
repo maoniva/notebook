@@ -1,110 +1,49 @@
-use std::fmt::Write as _;
 use std::path::Path;
 
 use crate::fixture::{CheckOutcome, Fixture};
+use crate::scenario_log::{ScenarioRun, scenario_log, scenario_run};
 
 const SCREEN_BYTES: u64 = 4_320_000;
-
-pub struct RunResult {
-    drawing_95_in_100: f64,
-    slowest_drawing: f64,
-    bytes_kept: Option<u64>,
-    bytes_kept_before_the_measured_frames: Option<u64>,
-}
-
-pub const fn run(drawing_95_in_100: f64, bytes_kept: Option<u64>) -> RunResult {
-    RunResult {
-        drawing_95_in_100,
-        slowest_drawing: drawing_95_in_100,
-        bytes_kept,
-        bytes_kept_before_the_measured_frames: None,
-    }
-}
-
-pub fn log_of(switches: &str, result: &RunResult) -> String {
-    let mut log = format!("scenario run: switches=\"{switches}\"\n");
-    let mut frame = |number: u32, unix_ms: f64, draw_ms: f64, bytes_kept: Option<u64>| {
-        writeln!(
-            log,
-            "frame {number} presented: since_start_ms={0:.3} unix_ms={unix_ms:.3} app_ms=1.000 draw_ms={draw_ms:.3} \
-             software_driver=false",
-            unix_ms - 1000.0
-        )
-        .unwrap();
-        if let Some(bytes) = bytes_kept {
-            writeln!(
-                log,
-                "frame {number} kept images: drawn_again=0 drawn_ahead=0 only_composed=3 bytes_kept={bytes}"
-            )
-            .unwrap();
-        }
-    };
-    frame(
-        1,
-        1000.0,
-        90.0,
-        result.bytes_kept_before_the_measured_frames,
-    );
-    for number in 0..100 {
-        let draw_ms = match number {
-            0..94 => 0.5,
-            94..99 => result.drawing_95_in_100,
-            _ => result.slowest_drawing,
-        };
-        frame(
-            number + 2,
-            f64::from(number).mul_add(100.0, 2100.0),
-            draw_ms,
-            result
-                .bytes_kept
-                .map(|bytes| if number == 50 { bytes } else { 1000 }),
-        );
-    }
-    frame(102, 13_000.0, 90.0, Some(99_000_000));
-    let started = "scenario started: since_start_ms=1000.000 unix_ms=2000.000\n";
-    let stopped = "scenario stopped: since_start_ms=11500.000 unix_ms=12500.000\n";
-    log + started + stopped
-}
 
 fn with_runs(
     fixture: Fixture,
     scenario: &str,
     off_switches: &str,
-    on: &[RunResult; 3],
-    off: &[RunResult; 3],
+    on: &[ScenarioRun; 3],
+    off: &[ScenarioRun; 3],
 ) -> Fixture {
     let mut fixture = fixture;
     for (way, switches, runs) in [("on", "", on), ("off", off_switches, off)] {
         for (number, result) in (1..).zip(runs) {
             fixture = fixture.file(
                 &format!("logs/{scenario}/{way}-{number}.log"),
-                &log_of(switches, result),
+                &scenario_log(switches, result),
             );
         }
     }
     fixture
 }
 
-fn alike(drawing_95_in_100: f64) -> [RunResult; 3] {
-    [0.0, 0.1, 0.2].map(|more| run(drawing_95_in_100 + more, Some(SCREEN_BYTES)))
+fn alike(drawing_95_in_100: f64) -> [ScenarioRun; 3] {
+    [0.0, 0.1, 0.2].map(|more| scenario_run(drawing_95_in_100 + more, Some(SCREEN_BYTES)))
 }
 
 fn every_scenario(name: &str) -> Fixture {
     let strip_pan_on = [
-        run(4.0, Some(3 * SCREEN_BYTES)),
-        run(4.4, Some(4 * SCREEN_BYTES)),
-        RunResult {
+        scenario_run(4.0, Some(3 * SCREEN_BYTES)),
+        scenario_run(4.4, Some(4 * SCREEN_BYTES)),
+        ScenarioRun {
             bytes_kept_before_the_measured_frames: Some(5 * SCREEN_BYTES),
-            ..run(4.1, Some(3 * SCREEN_BYTES))
+            ..scenario_run(4.1, Some(3 * SCREEN_BYTES))
         },
     ];
     let strip_pan_off = [
-        run(9.0, Some(SCREEN_BYTES)),
-        RunResult {
+        scenario_run(9.0, Some(SCREEN_BYTES)),
+        ScenarioRun {
             slowest_drawing: 40.0,
-            ..run(8.0, Some(SCREEN_BYTES))
+            ..scenario_run(8.0, Some(SCREEN_BYTES))
         },
-        run(8.5, Some(SCREEN_BYTES)),
+        scenario_run(8.5, Some(SCREEN_BYTES)),
     ];
     let mut fixture = with_runs(
         Fixture::new(name),
@@ -132,7 +71,7 @@ fn every_scenario(name: &str) -> Fixture {
         "typing",
         "--straight-through --band-length 128",
         &alike(3.0),
-        &[1.0, 1.1, 1.2].map(|drawing| run(drawing, None)),
+        &[1.0, 1.1, 1.2].map(|drawing| scenario_run(drawing, None)),
     )
 }
 
@@ -190,11 +129,11 @@ fn a_scenario_named_has_the_table_s_one_row() {
 #[test]
 fn a_frame_started_in_the_scenario_and_presented_after_its_stop_counts() {
     let last_frame_in_time = "unix_ms=12000.000";
-    let log = log_of(
+    let log = scenario_log(
         "",
-        &RunResult {
+        &ScenarioRun {
             slowest_drawing: 40.0,
-            ..run(3.0, Some(SCREEN_BYTES))
+            ..scenario_run(3.0, Some(SCREEN_BYTES))
         },
     );
     assert!(log.contains(last_frame_in_time));
@@ -218,7 +157,8 @@ fn a_frame_started_in_the_scenario_and_presented_after_its_stop_counts() {
 
 #[test]
 fn a_run_drawn_on_the_software_driver_is_refused() {
-    let log = log_of("", &run(3.0, None)).replace("software_driver=false", "software_driver=true");
+    let log = scenario_log("", &scenario_run(3.0, None))
+        .replace("software_driver=false", "software_driver=true");
 
     let outcome = every_scenario("layer_scenarios_software_driver")
         .file("logs/typing/on-2.log", &log)
@@ -231,8 +171,8 @@ fn a_run_drawn_on_the_software_driver_is_refused() {
 }
 
 #[test]
-fn a_run_whose_input_did_not_reach_the_window_is_refused() {
-    let log = log_of("", &run(3.0, None));
+fn a_run_with_too_few_frames_is_refused() {
+    let log = scenario_log("", &scenario_run(3.0, None));
     let few_frames: String = log
         .split_inclusive('\n')
         .filter(|line| !line.starts_with("frame 5"))
@@ -244,8 +184,7 @@ fn a_run_whose_input_did_not_reach_the_window_is_refused() {
 
     assert_refused(
         &outcome,
-        "cannot measure: logs/typing/off-3.log has 89 frames in its scenario, fewer than 100: the input did not reach \
-         the window\n",
+        "cannot measure: logs/typing/off-3.log has 89 frames in its scenario, fewer than 100\n",
     );
 }
 

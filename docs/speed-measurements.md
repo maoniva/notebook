@@ -2367,24 +2367,27 @@ runs are in the column "With frame layers" of the table under "On Linux".
 
 **Rows slower than their last runs**, in the columns before, and inside their budget in these three runs: a key press to
 its frame, 13.61 to 15.33 ms against 9.62 to 14.00; dragging a slider over the appearance preview, 6.34 to 7.96 ms
-against 4.07 to 5.97; scrolling the note list in one run, 1.18 ms against 0.92; and a cold open after a reboot, at most
-177.6 ms against 176.3. Saving while a pull is applied, which is not held (#271), took 13.21 to 24.15 ms against 4.93 to
-12.11.
+against 4.07 to 5.97; scrolling the note list in one run, 1.18 ms against 0.92; changing the font in one run, 18.87 ms
+against 8.27 in its one run before, and the first line indent in two, 7.62 and 7.33 ms against 7.29; and a cold open
+after a reboot, at most 177.6 ms against 176.3. Saving while a pull is applied, which is not held (#271), took 13.21 to
+24.15 ms against 4.93 to 12.11.
 
-**Two rows go over their budget in some runs**, and frame layers are the likely cause of neither. Both were timed again
-with the programs in turn with those of 444f3174, the spelling spec's end, which has no frame layers.
+**Two rows go over their budget in some runs**, so `livetree task speed` fails in those. Both were timed again with the
+programs in turn with those of 444f3174, the spelling spec's end. That compares two builds, which differ by more than
+frame layers, and not layers on with layers off. The measurements and the budgets are left as they are.
 
 - **Saving 3 unsaved blocks**, 3.04 ms in the second run against 3, and 2.91, 2.84, 3.25, 2.72 and 2.53 ms in five
-  runs after. In six turns each, 95 in 100 took 2.54 to 3.39 ms with frame layers and 2.53 to 3.18 ms without, both over
-  the budget in some. It draws nothing, and #673 holds it.
+  runs after. In six turns each, 95 in 100 took 2.54 to 3.39 ms with 82a51218 and 2.53 to 3.18 ms with 444f3174, both
+  over the budget in some. It draws nothing, and #673 holds it.
 - **Dragging a slider over the appearance preview**, inside its 8 ms in the three runs, and 8.66, 6.83, 8.49, 5.95,
-  7.26 and 6.35 ms in six after them. In eight turns each it took 5.66 to 8.41 ms with frame layers, four of them over,
-  and 3.24 to 7.61 without, but in five more turns 3.99 to 7.41 with and 3.22 to 6.72 without. The time is in the first moves of the 20, which fall from about 12 ms to 3 over eight moves,
-  while the median is about 3 ms in both. That is likely the processor coming up to speed after the waits before the
-  drag, on the `powersave` governor: with half a second of work put before the first move, five turns each, the first
-  move took 3.83 to 4.00 ms with frame layers and 3.86 to 3.98 without, and the next 2.93 to 3.13 against 2.90 to 2.98.
-  One turn of each still had such a rise later in the drag. With 20 moves the budget rests on the second slowest. The
-  measurement and the budget are left as they are, for the owner.
+  7.26 and 6.35 ms in six after them. In thirteen turns each, 82a51218 took 3.99 to 8.41 ms and was over in four, and
+  444f3174 took 3.22 to 7.61 and was over in none, the median about 3 ms in both. What makes the slow end slower is not
+  settled. The slow moves are mostly the first of the 20, which fall from up to 14 ms to 3 over about eight moves. The
+  processor coming up to speed after the waits before the drag, on the `powersave` governor, is likely part of it: with
+  half a second of work put before the first move, five turns each, the first move took 3.83 to 4.00 ms with 82a51218
+  and 3.86 to 3.98 with 444f3174, and the next 2.93 to 3.13 against 2.90 to 2.98. But two turns of each still had a move
+  over 6 ms later in the drag, and in one of 82a51218's 95 in 100 took 7.33 ms. With 20 moves the budget rests on the
+  second slowest. #916 holds it.
 
 ### A band's length
 

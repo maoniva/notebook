@@ -139,31 +139,19 @@ pub fn take_runs(root: &Path, logs_folder: &Path, arguments: &Arguments) -> Resu
 }
 
 fn build_programs(root: &Path) -> Result<(), String> {
-    for (package, feature, programs) in [
-        (
-            "notebook-desktop",
-            "layer-switches",
-            &["notebook-desktop"][..],
-        ),
-        (
-            "notebook-test-support",
-            "graphics-card",
-            &[
-                "measure-layer-scenarios",
-                "generate-library",
-                "save-viewport-anchor",
-            ],
-        ),
-    ] {
-        measuring::run_to_end(
-            Command::new("cargo")
-                .args(["build", "--locked", "--release", "-p", package])
-                .args(["--features", feature])
-                .args(programs.iter().flat_map(|program| ["--bin", program]))
-                .current_dir(root),
-        )?;
-    }
-    Ok(())
+    measuring::build_release_programs(
+        root,
+        "notebook-desktop",
+        Some("layer-switches"),
+        &["notebook-desktop"],
+    )?;
+    measuring::build_release_programs(
+        root,
+        "notebook-test-support",
+        None,
+        &["generate-library", "save-viewport-anchor"],
+    )?;
+    measuring::build_layer_scenarios_program(root)
 }
 
 struct Run<'run> {

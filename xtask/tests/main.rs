@@ -38,6 +38,7 @@ mod program_main;
 mod protected_data_folder_guards;
 mod protected_data_folders;
 mod queued_builds;
+mod scenario_log;
 mod scratch;
 mod scroller_requests;
 mod shared_numbers;

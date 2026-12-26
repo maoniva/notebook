@@ -567,7 +567,8 @@ drawn. Only kept images are counted; Skia's own caches keep their default budget
 
 **Two budgets hold frame layers**: the strip's pan and the notebook view's scroll ("Speed budgets"). On Linux
 `livetree task speed` holds both. It draws the strip's pan off the screen at an iPhone's size, since the Linux program
-takes no touches.
+takes no touches. With the kinds the kit has on, both are drawn straight through but for an animation or an overlay, so
+they hold what a pan and a scroll cost, not a layer of their own.
 
 ## Threads and launch
 
