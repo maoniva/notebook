@@ -5,7 +5,8 @@ themselves are in `xtask/src/speed_budgets.rs`, and `docs/architecture.md`, "Spe
 table names the entry of a budget in that file, where its limit is; a run recorded here keeps the numbers it was
 measured with. A record that measures a commit other than its branch's, such as a base its branch grew from, keeps
 the timing it carried onto that commit as a patch in `docs/measuring-patches/`, named after what it times and the
-commit it applies to, and says in the record how to apply it.
+commit it applies to, and says in the record how to apply it. A patch there may also hold a change that was measured
+and not merged, so that it can be measured again.
 
 ## On Linux
 
@@ -1223,6 +1224,64 @@ Three runs each of the budgets a merge could reach, 95 in 100 within: the work f
 screen 0.85, 0.86 and 0.85 ms, inside its 4; a remote change of one slice 3.78, 4.75 and 3.67 ms, inside its 8. Saving
 while a pull is applied, which is not held (#271), took 18.74, 3.68 and 3.68 ms: about three saves in 40 meet a
 checkpoint of the log, 30 to 40 ms long, as with 59b4dba4.
+
+### The drag's slow moves
+
+Dragging a slider over the appearance preview has a budget of 8 ms for 95 in 100 of its 20 moves, and some runs go over
+it. **The processor's clock speed makes those moves slow, and not the work they do** (#918, 26 December 2026, under the
+quiet lease). 444f3174 is a commit of `main` and 59b4dba4 one of the branch `phase-3.3-frame-layers`, which grew from
+it, and the comparison looked for what the branch had made slower. The processor's counters were read around each move.
+Two sets of turns were taken: 13 of 444f3174 in turn with 59b4dba4, which the table holds, with the counters alone, and
+later 13 of 59b4dba4 as it is, in turn with a busy wait and with 100 moves.
+
+To run it again, from the root of this checkout, `git worktree add --detach <folder> 59b4dba4`, then in `<folder>`:
+
+1. `git apply <root>/docs/measuring-patches/drag-clock-speed-on-59b4dba4.patch`
+2. `livetree task --heavy -- cargo build --release -p notebook-test-support --bin measure-layout-settings --bin
+   generate-library`
+3. `target/release/generate-library large --if-missing`, which makes the large generated library when it is missing and
+   prints its path. Copy that file to `<library-file>` under `/var/tmp` before each run.
+4. `livetree task -- target/release/measure-layout-settings <library-file>`, with `SPIN=1` before it for the busy wait
+   and `MOVES=100` for the 100 moves.
+
+It writes a line of counters for every change it times to standard error. The drag's moves are the last 20 lines, or
+the last 100 with `MOVES=100`: the desktop's line height slider writes `line height:` too. For 444f3174 the patch is
+`docs/measuring-patches/drag-counters-on-444f3174.patch`, which reads the same counters and has no switches and no time
+spent on text. The table's runs of 59b4dba4 had that same change.
+
+| Thirteen turns of 20 moves each | 444f3174 | 59b4dba4 |
+|---|---|---|
+| User-mode instructions of the first move, median, millions | 31.34 | 31.31 |
+| User-mode instructions of each later move, all of them, millions | 22.63 to 22.68 | 22.59 to 22.64 |
+| Cycles of a later move, the kernel's with them, median, millions | 10.33 | 10.29 |
+| The clock speed in a later move, GHz | 1.16 to 3.61 | 1.30 to 3.61 |
+| 95 in 100 within, ms, over the turns | 2.87 to 8.71 | 2.89 to 7.58 |
+| Turns over 8 ms | 1 | 0 |
+
+- **A slow move does no more work.** A later move takes about 10 million cycles, slow or fast: 3 ms at 3.4 GHz and
+  8 ms at 1.3. Every move over 6 ms, 16 at 444f3174 and 15 at 59b4dba4, ran at 2.2 GHz or less, and the later ones
+  among them took 9.6 to 10.3 million. Five other moves took 15 to 17 million, near full clock speed, and stayed under
+  6 ms. The first move does about 40 in 100 more work, and it often meets the slowest clock speed, as low as 0.95 GHz.
+- **444f3174 against 59b4dba4**: they run the same number of instructions to within 0.5 in 100, and the same cycles to
+  within 1. So the code does not explain why an earlier sitting of thirteen turns each had 59b4dba4's crates over in
+  four and 444f3174 in none, and in these turns the older build is the one that went over.
+- **The waits between moves let the clock speed fall.** The measurement sleeps at least 1 ms at a time while the app
+  settles, and the governor is `powersave`. With that sleep turned into a busy wait of the same length (`SPIN=1`), 95
+  in 100 took 2.747 to 3.139 ms in thirteen turns, no move after the first took longer than 3.139, and the clock speed
+  stayed at 3.3 GHz or more. The same program with its sleeps, in turn with it, took 3.112 to 7.576.
+- **The first moves are the worst, and not the only ones.** Thirteen turns of 100 moves (`MOVES=100`) compare 20 timed
+  moves with 20, so that 95 in 100 is the second slowest each time. For moves 1 to 20 it was over 8 ms in three turns,
+  up to 9.098. The same 20 moves were over in none of the turns with sleeps above, where the program does the same up
+  to there: turns differ that much by the clock speed alone. For the 20 after the first move it was over in none, at
+  most 7.348, and for the 20 after the first two or the first five in none, at most 6.903. The clock speed also falls
+  later in a drag. In one turn of the table it was 1.3 GHz at the seventh move. In the turns of 100 moves, 95 in 100
+  took up to 7.354 ms for moves 41 to 60 and up to 7.444 for moves 81 to 100, and 3.113 to 7.362 over all 100.
+- **What the app spends** is 80 in 100 laying out text: 18 paragraphs a move, shaped from the start though only the line
+  height changed. It is the same in a fast move and a slow one, so it is not the cause, but less of it would leave more
+  room at a slow clock speed.
+
+Six runs of `livetree task speed-layout-settings` one after the other took 3.96, 6.27, **8.59**, 6.77, 7.08 and 7.43 ms,
+so the budget is still missed in some.
 
 ## Instruction counts on the test host
 
