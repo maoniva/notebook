@@ -31,6 +31,7 @@ mod menu_bar_steps;
 mod mouse_button_steps;
 mod mouse_leave_and_cancel_steps;
 mod mouse_phase;
+mod place_names;
 mod platform_steps;
 mod pointer_place;
 mod recorded_storage;
@@ -82,7 +83,7 @@ pub use crate::script::library_file_saves::{save_note_order, save_viewport_ancho
 pub use crate::script::mouse_leave_and_cancel_steps::MouseLeaveOrCancel;
 pub use crate::script::mouse_phase::{ButtonGoing, MousePhase};
 pub use crate::script::recorded_storage::start_storage_that_answers_at_once;
-pub use crate::script::script_host::ScriptHost;
+pub use crate::script::script_host::{AnswersKeyStore, ScriptHost};
 pub use crate::script::slot_steps::LaidSlots;
 
 /// Opens the host a script runs against, or gives `None` when the script is not run under that host here.
