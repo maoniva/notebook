@@ -9,9 +9,9 @@ use crate::support::new_test_folder;
 const MOVES_THAT_MAY_WAIT_FOR_A_LOCK_OR_A_REPLY: usize = 5;
 
 #[derive(Default)]
-struct TimesGivenUpAtEachDragLine(Vec<u32>);
+struct ProcessorYieldsAtEachDragLine(Vec<u32>);
 
-impl Write for TimesGivenUpAtEachDragLine {
+impl Write for ProcessorYieldsAtEachDragLine {
     fn write(&mut self, buf: &[u8]) -> Result<usize> {
         if buf.starts_with(b"drag over appearance preview") {
             self.0.push(times_this_thread_gave_up_the_processor()?);
@@ -42,19 +42,19 @@ fn the_drag_over_the_appearance_preview_keeps_the_processor_busy_between_moves()
     let test_folder = new_test_folder();
     let path = test_folder.path().join("small.sqlite");
     make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
-    let mut times_given_up = TimesGivenUpAtEachDragLine::default();
+    let mut yields = ProcessorYieldsAtEachDragLine::default();
 
-    time_layout_settings(path, &mut times_given_up).expect("the changes are timed");
+    time_layout_settings(path, &mut yields).expect("the changes are timed");
 
-    let TimesGivenUpAtEachDragLine(times_given_up) = times_given_up;
+    let ProcessorYieldsAtEachDragLine(yields) = yields;
     assert_eq!(
-        times_given_up.len(),
+        yields.len(),
         20,
         "the start of each drag line comes in a write of its own"
     );
-    let moves_that_gave_up_the_processor = times_given_up
+    let moves_that_gave_up_the_processor = yields
         .windows(2)
-        .filter(|times| times[1] > times[0])
+        .filter(|yields| yields[1] > yields[0])
         .count();
     assert!(moves_that_gave_up_the_processor <= MOVES_THAT_MAY_WAIT_FOR_A_LOCK_OR_A_REPLY);
 }
