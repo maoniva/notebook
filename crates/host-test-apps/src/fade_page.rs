@@ -45,7 +45,7 @@ fn shown_by(shown: f64) -> GroupNumbers {
 }
 
 /// The fade page: a button that fades a card out and in again, and the card, which is a layer while it fades and holds
-/// a pane, which is one where the kind [`LayerKind::Pane`] is turned on.
+/// a pane, which is a layer where the kind [`LayerKind::Pane`] is turned on.
 pub fn fade_page(goal: Reactive<Goal>) -> View<ControlsAction> {
     let pane = column(())
         .named("pane")

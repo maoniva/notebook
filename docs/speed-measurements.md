@@ -3,9 +3,10 @@
 The runs the speed budgets were set from, with their dates, machines and the tickets that set them. The budgets
 themselves are in `xtask/src/speed_budgets.rs`, and `docs/architecture.md`, "Speed budgets", says how one is set. Each
 table names the entry of a budget in that file, where its limit is; a run recorded here keeps the numbers it was
-measured with. A record that measures a commit other than its branch's, such as a base its branch grew from, keeps
-the timing it carried onto that commit as a patch in `docs/measuring-patches/`, named after what it times and the
-commit it applies to, and says in the record how to apply it.
+measured with. A record that measures a commit other than its branch's, such as a base its branch grew from, keeps the
+timing it carried onto that commit as a patch in `docs/measuring-patches/`, named after what it times and the commit it
+applies to, and says in the record how to apply it. A patch there may also hold a change that was measured and not
+merged, so that it can be measured again.
 
 ## On Linux
 
@@ -2307,10 +2308,10 @@ The panes failed in the strip's pan and in the note list's scroll, and were take
 
 **Typing against its budget.** With layers on, #316 measured a key to its frame at 23.7 and 26.4 ms, 99 in 100, against
 16.4 straight through, and Bold with the toolbar shown at 21.9 and 22.5 against 12.0, both with a budget of 20. Those
-are its numbers, of the list with every kind on. With the list that stays #320 found both well inside the budget ("Note
-views as layers"). Left to #319 are the two rows #314 found close to their budgets: the app's part of a frame while
-scrolling fast, 25.0 ms at the longest and 20.6 in a second run against 24, and the note list's scroll, 1.84 and 1.96
-ms, 99 in 100, against 2.
+are its numbers, of the list with every kind on. With the list that stays #320 found both inside the budget, typing at
+14.87 and 16.43 ms and Bold at 10.62 and 11.66 ("Note views as layers"). Left to #319 are the two rows #314 found close
+to their budgets: the app's part of a frame while scrolling fast, 25.0 ms at the longest and 20.6 in a second run
+against 24, and the note list's scroll, 1.84 and 1.96 ms, 99 in 100, against 2.
 
 **Frames that start or end an animation.** In both rounds of the list that stays, no frame of the toolbar's fade or of a
 sidebar sliding took more than 11.2 ms to draw, so the threshold of #313's note (`docs/design/frame-layers.md`, "A layer
@@ -2321,7 +2322,8 @@ inside a layer") is not met.
 Measured on 26 December 2026 by #320 on the same machine in the same way, with `livetree task layer-scenarios -- typing
 notebook-scroll`. The first look is `docs/measuring-patches/note-view-layers-on-63938336.patch`: a layer for each note
 view, of the kind `notebook-view`, and none for the content as a whole. To run it again, `git apply` the patch at
-63938336. The second is build 63938336 itself, whose notebook view declares one layer. "Off" is no layer in either.
+63938336. The second is build 63938336 itself, whose notebook view declares one layer. "Off" is no layer in either. The
+differences are of the times before they were rounded.
 
 | Look | Scenario | On | Off | Spread | With the layers | Refreshes, on / off | Kept, on / off |
 |---|---|---|---|---|---|---|---|
@@ -2332,10 +2334,10 @@ view, of the kind `notebook-view`, and none for the content as a whole. To run i
 | Note views, round 2 | The notebook view's scroll | 9.52 (8.62, 9.52, 9.90) | 7.22 (7.38, 7.22, 6.98) | 1.28 | slower by 2.30 | 9, 16, 16 / 14, 12, 9 | 14.1 / 0.0 |
 | One layer | The notebook view's scroll | 8.94 (9.07, 8.93, 8.94) | 7.26 (7.03, 7.26, 7.27) | 0.24 | slower by 1.69 | 15, 10, 10 / 9, 10, 12 | 17.3 / 0.0 |
 
-A layer for each note view fails the rule in both scenarios, so the kind stays off and the look was not built. It is no
-faster than one layer while typing: the scenario types into a long note, which fills the window, so every band in sight
-is its own. A note shorter than the viewport gets margins that fill it at the default note spacing, so few notes ever
-show at once. `docs/open-questions/0025-note-views-as-layers.md` says what would bring it up again.
+A layer for each note view fails the rule in both scenarios, so the kind stays off and the look is kept only as the
+patch. It is no faster than one layer while typing: the scenario types into a long note, which fills the window, so
+every band in sight is its own. Short notes were not measured. `docs/open-questions/0025-note-views-as-layers.md` says
+what would bring it up again.
 
 **Typing against its budget, with the list that stays**, build 63938336, `livetree task speed -- typing toolbar`, two
 runs. A key press to its frame, 99 in 100, with a budget of 20 ms:
