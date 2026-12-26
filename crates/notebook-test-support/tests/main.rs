@@ -9,6 +9,7 @@ mod generated_runs;
 mod generated_undo_runs;
 mod kept_images_drawn_again;
 mod layer_checks;
+mod layer_scenarios;
 mod layer_switches;
 mod layout_settings;
 mod measuring_refusals;

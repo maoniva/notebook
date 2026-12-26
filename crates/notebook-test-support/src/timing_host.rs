@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    HostState, Key, KeyEvent, KeyState, ModifierKey, Modifiers, PointerButton, PointerEvent,
+    App, HostState, Key, KeyEvent, KeyState, ModifierKey, Modifiers, PointerButton, PointerEvent,
     PointerId, PointerKind, PointerPhase,
 };
 use host_test::{TestHost, linux_desktop_state};
@@ -71,12 +71,12 @@ pub fn send_mouse(host: &mut TestHost<NotebookApp>, phase: PointerPhase, positio
     send_primary(host, PointerKind::Mouse, phase, position);
 }
 
-pub fn send_finger(host: &mut TestHost<NotebookApp>, phase: PointerPhase, position: Point) {
+pub fn send_finger<A: App>(host: &mut TestHost<A>, phase: PointerPhase, position: Point) {
     send_primary(host, PointerKind::Finger, phase, position);
 }
 
-fn send_primary(
-    host: &mut TestHost<NotebookApp>,
+fn send_primary<A: App>(
+    host: &mut TestHost<A>,
     kind: PointerKind,
     phase: PointerPhase,
     position: Point,

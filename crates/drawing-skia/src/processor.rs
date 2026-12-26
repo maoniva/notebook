@@ -3,7 +3,7 @@ use geometry::{Scale, Size, whole_pixels_covering, whole_pixels_u16};
 use skia_safe::{Canvas, Color};
 
 use crate::frame_drawing::FrameDrawing;
-use crate::{FrameLayers, Image, ImageSize, LayerGroupDrawing, MemoryLimit};
+use crate::{BandLength, FrameLayers, Image, ImageSize, LayerGroupDrawing, MemoryLimit};
 
 /// Draws display lists onto images on the processor, on the calling thread, with Skia's processor target.
 ///
@@ -43,6 +43,12 @@ impl ProcessorRenderer {
     /// with.
     pub const fn set_memory_limit(&mut self, memory_limit: MemoryLimit) {
         self.frame_drawing.set_memory_limit(memory_limit);
+    }
+
+    /// Keeps each layer larger than the frame that is drawn from now on as bands of `band_length`, in place of the 256
+    /// points a renderer starts with. A layer kept already keeps the bands it has.
+    pub const fn set_band_length(&mut self, band_length: BandLength) {
+        self.frame_drawing.set_band_length(band_length);
     }
 
     /// Draws `display_list` at `scale` into a new image, as many image pixels wide and tall as cover `size` at that

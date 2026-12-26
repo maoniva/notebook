@@ -15,7 +15,7 @@ use crate::vulkan::{
     Swapchain, SwapchainFailure, VulkanDevice, flush_for_presenting, surface_of_swapchain_image,
 };
 use crate::warm_up::CompiledProgram;
-use crate::{Image, ImageSize, LayerGroupDrawing};
+use crate::{BandLength, Image, ImageSize, LayerGroupDrawing};
 use surface::{SurfaceKind, swapchain_settings};
 use swapchain_failures::{make_again, not_presented_after};
 
@@ -81,6 +81,12 @@ impl GraphicsCardRenderer {
     pub const fn set_layer_group_drawing(&mut self, layer_group_drawing: LayerGroupDrawing) {
         self.frame_drawing
             .set_layer_group_drawing(layer_group_drawing);
+    }
+
+    /// Keeps each layer larger than the frame that is drawn from now on as bands of `band_length`, in place of the 256
+    /// points a renderer starts with. A layer kept already keeps the bands it has.
+    pub const fn set_band_length(&mut self, band_length: BandLength) {
+        self.frame_drawing.set_band_length(band_length);
     }
 
     /// What the last frame did with its kept images, over all its stretches, and the bytes kept now, for the frame log,

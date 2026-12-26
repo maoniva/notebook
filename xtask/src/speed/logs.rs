@@ -15,6 +15,10 @@ pub struct PresentedFrame {
     pub app: f64,
     /// Drawing the display list on the graphics card and presenting it to the window.
     pub drawing: f64,
+    /// The bytes the renderer keeps of its layers after the frame, or none when it keeps nothing.
+    pub bytes_kept: Option<f64>,
+    /// Whether the software driver drew it in place of the graphics card.
+    pub on_software_driver: bool,
 }
 
 impl PresentedFrame {
@@ -166,16 +170,24 @@ impl Log {
 
     /// Every frame presented, in order.
     pub fn presented_frames(&self) -> Result<Vec<PresentedFrame>, String> {
-        self.values_of_every_frame("presented")
-            .map(|values| {
-                Ok(PresentedFrame {
+        let mut frames: Vec<PresentedFrame> = Vec::new();
+        for (line_kind, values) in self.text.lines().filter_map(frame_line) {
+            match (line_kind, frames.last_mut()) {
+                ("presented", _) => frames.push(PresentedFrame {
                     presented_at: self.value_in(values, WALL_CLOCK)?,
                     presented_since_start: self.value_in(values, SINCE_START)?,
                     app: self.value_in(values, "app_ms")?,
                     drawing: self.value_in(values, "draw_ms")?,
-                })
-            })
-            .collect()
+                    bytes_kept: None,
+                    on_software_driver: values.contains(" software_driver=true"),
+                }),
+                ("kept images", Some(frame)) => {
+                    frame.bytes_kept = Some(self.value_in(values, "bytes_kept")?);
+                }
+                _ => {}
+            }
+        }
+        Ok(frames)
     }
 
     /// Every `frame N parts` line, in order.
@@ -210,14 +222,11 @@ impl Log {
         &'log self,
         line_kind: &'log str,
     ) -> impl Iterator<Item = &'log str> {
-        self.text.lines().filter_map(move |line| {
-            let (moment, values) = line.split_once(": ")?;
-            let number = moment
-                .strip_prefix("frame ")?
-                .strip_suffix(line_kind)?
-                .strip_suffix(' ')?;
-            number.parse::<u64>().ok().map(|_| values)
-        })
+        self.text
+            .lines()
+            .filter_map(frame_line)
+            .filter(move |(kind, _)| *kind == line_kind)
+            .map(|(_, values)| values)
     }
 
     fn value_in(&self, values: &str, name: &str) -> Result<f64, String> {
@@ -232,6 +241,12 @@ impl Log {
                 )
             })
     }
+}
+
+fn frame_line(line: &str) -> Option<(&str, &str)> {
+    let (moment, values) = line.split_once(": ")?;
+    let (number, line_kind) = moment.strip_prefix("frame ")?.split_once(' ')?;
+    number.parse::<u64>().ok().map(|_| (line_kind, values))
 }
 
 fn value_named<'pair>(pair: &'pair str, name: &str) -> Option<&'pair str> {

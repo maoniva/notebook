@@ -6,7 +6,25 @@ use skia_safe::{IRect, ISize};
 
 use super::{KeptImage, LARGEST_DISTANCE_FROM_WHOLE, PieceImage};
 
-const BAND_LENGTH: f32 = 256.0;
+/// How long each band of a layer larger than the frame is, along the axis the bands lie on, in the display list's
+/// pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BandLength {
+    /// The length, 256 unless a renderer is given another.
+    pub points: u16,
+}
+
+impl Default for BandLength {
+    fn default() -> Self {
+        Self { points: 256 }
+    }
+}
+
+impl BandLength {
+    fn in_device_pixels(self, scale: Scale) -> f32 {
+        f32::from(self.points) * scale.0
+    }
+}
 
 /// How the bands of a layer larger than the frame lie: along the axis the layer is larger in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +79,7 @@ impl BandsLie {
 /// covers may end between two of them.
 pub struct PiecesInBands {
     lie: BandsLie,
+    band_length: BandLength,
     scale: Scale,
     covered: skia_safe::Rect,
     frame_start_in_layer: Option<f32>,
@@ -83,6 +102,7 @@ impl PiecesInBands {
     /// The pieces with the bounds `ink` of a layer that covers `covered`, with no band drawn yet.
     pub fn new(
         lie: BandsLie,
+        band_length: BandLength,
         scale: Scale,
         covered: skia_safe::Rect,
         ink: Vec<Option<IRect>>,
@@ -96,6 +116,7 @@ impl PiecesInBands {
             .collect();
         Self {
             lie,
+            band_length,
             scale,
             covered,
             frame_start_in_layer: None,
@@ -136,7 +157,7 @@ impl PiecesInBands {
             return Vec::new();
         };
         let inked = self.lie.range_of(inked);
-        let length = BAND_LENGTH * self.scale.0;
+        let length = self.band_length.in_device_pixels(self.scale);
         let number_at = |place: i32| whole_pixels_at_most(pixels_from_whole(place) / length);
         (number_at(inked.start) - 1..=number_at(inked.end) + 1)
             .filter(|number| {
@@ -276,8 +297,9 @@ impl PiecesInBands {
     }
 
     fn range_of_band(&self, number: i32) -> Range<i32> {
+        let length = self.band_length.in_device_pixels(self.scale);
         let start_of = |number: i32| {
-            let place = pixels_from_whole(number) * BAND_LENGTH * self.scale.0;
+            let place = pixels_from_whole(number) * length;
             whole_pixels_at_most(place.round())
         };
         start_of(number)..start_of(number + 1)

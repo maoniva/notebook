@@ -15,7 +15,7 @@ use winit::window::{Theme, Window, WindowAttributes, WindowId};
 use super::file_key_store::FileKeyStore;
 use super::time_zone_files::TimeZoneFiles;
 use super::timed_parts::AFTER_EVENTS;
-use super::window_drawing::{WindowDrawing, WindowDrawingPreparation};
+use super::window_drawing::{FrameLayerDrawing, WindowDrawing, WindowDrawingPreparation};
 use super::window_host::{WheelDelta, WindowHost};
 use super::window_parts::{
     change_window, cursor_icon, log_frame_sizes, surface_size, window_attributes,
@@ -46,9 +46,33 @@ use warming_up::warm_up_step;
 /// Returns an error when the window system cannot be reached, or the window or its drawing surface cannot be made
 /// or presented to.
 pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), RunError> {
+    run_with_layers_drawn(app, options, FrameLayerDrawing::default())
+}
+
+/// Runs `app` as [`run`] does, with the renderer drawing its layer groups as `layer_drawing` says, for a build that
+/// measures frame layers.
+///
+/// # Errors
+///
+/// As [`run`].
+#[cfg(feature = "layer-switches")]
+pub fn run_measuring_layers<A: App + 'static>(
+    app: A,
+    options: WindowOptions,
+    layer_drawing: FrameLayerDrawing,
+) -> Result<(), RunError> {
+    run_with_layers_drawn(app, options, layer_drawing)
+}
+
+fn run_with_layers_drawn<A: App + 'static>(
+    app: A,
+    options: WindowOptions,
+    layer_drawing: FrameLayerDrawing,
+) -> Result<(), RunError> {
     let app_made = Instant::now();
     let preparation =
-        WindowDrawingPreparation::start(options.first_use, options.cache_folder.as_deref());
+        WindowDrawingPreparation::start(options.first_use, options.cache_folder.as_deref())
+            .drawing_layers(layer_drawing);
     let event_loop = EventLoop::new().map_err(RunError::from_platform)?;
     let started = Instant::now();
     let frame_log = options.frame_log.map(FrameLog::new);

@@ -250,7 +250,10 @@ limit.
   - **Rounding** follows the layer a view is in, so a view inside an off layer may lie a device pixel away from where it
     does with the layer on, while the layer is moved by part of a device pixel.
 
-Neither is an app setting: turning either off is for the test host, the measuring build and the Linux measuring program to set. The
+Neither is an app setting: turning either off is for the test host, the measuring build and the Linux measuring program to set. On
+Linux, `measure-layer-scenarios` and the program built with the feature `layer-switches` (`docs/architecture.md`, rule 31)
+take both on the command line, `--layers-off <kind>[,<kind>...]` and `--straight-through`, with `--band-length <points>` for
+the length of a band (`notebook_app::FrameLayerSwitches`), and `livetree task layer-scenarios` runs both. The
 script runner's layer checks set the renderer's switch for a drawing of their own, and a script sets either with a scene
 line, `layers off` or `frames drawn from kept images` (`docs/design/scripts.md`).
 
