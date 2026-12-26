@@ -101,7 +101,7 @@ fn hide_button_and_box(values: &Values) -> View<Action> {
 
 fn started_app_of(root: fn(&Values) -> View<Action>) -> KitApp<Model, Values, Action> {
     set_check_switch(CheckSwitch::On);
-    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+    let mut app = crate::support::kit_app_with_every_layer_on(KitParts {
         model: Model {
             shown: true,
             releases: 0,

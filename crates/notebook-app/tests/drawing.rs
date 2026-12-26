@@ -1,10 +1,14 @@
+use drawing::DisplayItem;
 use host_contract::{Modifiers, PointerPhase};
+use interface_kit::LayersOff;
 
-use notebook_test_support::drawn_items;
+use notebook_app::NotebookApp;
+use notebook_drawing::glyph_run_label;
+use notebook_test_support::{Recipe, drawn_items};
 
 use crate::support::{
-    WINDOW, WINDOW_SHOWING_THE_LAST_TWO_BLOCKS, mouse, open_small_library, place_in_small_library,
-    places, type_key,
+    WINDOW, WINDOW_SHOWING_THE_LAST_TWO_BLOCKS, items_in_groups, mouse, open_small_library,
+    open_small_library_with, place_in_small_library, places, type_key,
 };
 
 #[test]
@@ -30,6 +34,37 @@ fn drawing_the_same_state_twice_gives_the_same_frame_and_changes_neither_model()
     assert_eq!(drawn_items(&second), drawn_items(&shown));
     assert_eq!(host.app().interface_model(), model);
     assert_eq!(host.app().loaded_blocks(), loaded);
+}
+
+fn blocks_drawn_at_launch(change: impl FnOnce(NotebookApp) -> NotebookApp) -> Vec<usize> {
+    let (mut host, _library_folder) =
+        open_small_library_with(WINDOW_SHOWING_THE_LAST_TWO_BLOCKS, change);
+    host.refresh();
+    let labels: Vec<u128> = items_in_groups(host.force_frame())
+        .iter()
+        .filter_map(|(item, _)| match item {
+            DisplayItem::GlyphRun(run) => run.label,
+            _ => None,
+        })
+        .collect();
+    (Recipe::SMALL.content().blocks.iter())
+        .map(|note_block| note_block.block.id())
+        .filter(|block| labels.contains(&glyph_run_label(*block)))
+        .map(place_in_small_library)
+        .collect()
+}
+
+#[test]
+fn an_app_given_no_switch_draws_only_the_blocks_that_show() {
+    assert_eq!(blocks_drawn_at_launch(|app| app), [34, 35]);
+}
+
+#[test]
+fn an_app_with_the_notebook_view_s_layer_on_draws_the_blocks_past_what_shows_too() {
+    assert_eq!(
+        blocks_drawn_at_launch(|app| app.with_layers_off(LayersOff::NONE)),
+        [31, 33, 34, 35]
+    );
 }
 
 #[test]

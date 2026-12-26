@@ -84,7 +84,7 @@ fn any_press(_: &Model, event: &HostEvent) -> Option<Press> {
 
 fn started(root: fn(&Values) -> View<Press>, size: Size) -> KitApp<Model, Values, Press> {
     set_check_switch(CheckSwitch::On);
-    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+    let mut app = crate::support::kit_app_with_every_layer_on(KitParts {
         model: Model::default(),
         make_values,
         stamp_values,

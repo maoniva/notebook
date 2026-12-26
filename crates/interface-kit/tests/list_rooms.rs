@@ -123,7 +123,7 @@ fn first_row_top(items: &DisplayList, origin_y: f32) -> Option<f32> {
 
 fn started() -> KitApp<RoomModel, RoomValues, RoomAction> {
     set_time_limit_clock(stopped_clock);
-    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+    let mut app = crate::support::kit_app_with_every_layer_on(KitParts {
         model: RoomModel { room_above: 8.0 },
         make_values: room_values,
         stamp_values: stamp_rooms,

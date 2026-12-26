@@ -3,12 +3,13 @@
 controls panel
 host linux desktop
 app area 700 by 300
+layers on scrolled content
 
 refresh
 click button "Open Panel"
 wait 200 ms
 refresh
-expect kept images drawn again "panel page" piece 0, "panel page" piece 1, "page panel" piece 0, "scrolled content" piece 0 band 0
+expect kept images drawn again "page panel" piece 0, "scrolled content" piece 0 band 0
 expect no kept image drawn ahead
 scroll 60 pixels down at 500 200
 refresh

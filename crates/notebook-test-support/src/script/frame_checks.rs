@@ -21,6 +21,12 @@ pub(in crate::script) fn check_layer_groups_covering(
     if covering == expected {
         return Ok(());
     }
+    if covering.is_empty() {
+        return Err(
+            "expected other layer groups, but the last frame's say: expect no layer group"
+                .to_owned(),
+        );
+    }
     let written: Vec<String> = covering.iter().map(|rect| written_rect(*rect)).collect();
     Err(format!(
         "expected other layer groups, but the last frame's say: expect layer groups covering {}",

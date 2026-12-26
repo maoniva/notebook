@@ -122,7 +122,7 @@ fn following_app() -> KitApp<(), (), FollowAction> {
 fn app_with_root(root: fn(&()) -> View<FollowAction>) -> KitApp<(), (), FollowAction> {
     set_time_limit_clock(stopped_clock);
     SENT.with_borrow_mut(Vec::clear);
-    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+    let mut app = crate::support::kit_app_with_every_layer_on(KitParts {
         model: (),
         make_values: |()| (),
         stamp_values: |(), ()| {},

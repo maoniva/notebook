@@ -10,9 +10,7 @@ use interface_kit::{
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
-use crate::support::{
-    NoProps, finger_event_of, key, kit_app_offered_its_thread_s_working_time, mouse,
-};
+use crate::support::{NoProps, finger_event_of, key, kit_app_with_every_layer_on, mouse};
 use crate::view_tree::{at, frame_at, never_kept, sized, state};
 
 const AMOUNTS: SliderAmounts = SliderAmounts {
@@ -147,7 +145,7 @@ struct Run {
 impl Run {
     fn with_the_panel_open(host_state: HostState) -> Self {
         set_check_switch(CheckSwitch::On);
-        let mut app = kit_app_offered_its_thread_s_working_time(KitParts {
+        let mut app = kit_app_with_every_layer_on(KitParts {
             model: Model {
                 open: true,
                 asking: false,

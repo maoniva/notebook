@@ -1,0 +1,113 @@
+diff --git a/crates/drawing-skia/src/frame_layers/compositor/drawing_bands.rs b/crates/drawing-skia/src/frame_layers/compositor/drawing_bands.rs
+index 24054c5fa..cbc897e0e 100644
+--- a/crates/drawing-skia/src/frame_layers/compositor/drawing_bands.rs
++++ b/crates/drawing-skia/src/frame_layers/compositor/drawing_bands.rs
+@@ -263,6 +263,7 @@ impl Compositor<'_> {
+                 }
+             }
+         }
++        crate::joined_bands::count(bounds);
+         let corner = IPoint::new(bounds.left, bounds.top);
+         self.compose_image(&surface.image_snapshot(), corner, u8::MAX);
+         true
+diff --git a/crates/drawing-skia/src/graphics_card.rs b/crates/drawing-skia/src/graphics_card.rs
+index a072ac90a..6b27e0e90 100644
+--- a/crates/drawing-skia/src/graphics_card.rs
++++ b/crates/drawing-skia/src/graphics_card.rs
+@@ -96,6 +96,23 @@ impl GraphicsCardRenderer {
+         self.frame_drawing.kept_image_counts()
+     }
+ 
++    /// What Skia's own caches hold after the last frame, and the images its bands were joined into.
++    pub fn skia_caches(&mut self) -> String {
++        let (joined, joined_bytes) = crate::joined_bands::take();
++        let usage = self.context.context().resource_cache_usage();
++        let purgeable = self.context.context().resource_cache_purgeable_bytes();
++        let limit = self.context.context().resource_cache_limit();
++        format!(
++            "joined={joined} joined_bytes={joined_bytes} resources={} resource_bytes={} purgeable={purgeable} \
++             limit={limit} font_bytes={} fonts={} raster_bytes={}",
++            usage.resource_count,
++            usage.resource_bytes,
++            skia_safe::graphics::font_cache_used(),
++            skia_safe::graphics::font_cache_count_used(),
++            skia_safe::graphics::resource_cache_total_bytes_used(),
++        )
++    }
++
+     /// Lets go of every kept image and gives up Skia's context with all it holds on the graphics card, for a host that
+     /// draws with another renderer from now on. Each frame drawn after it is [`NotPresented::DeviceLost`].
+     pub fn give_up_the_graphics_card(&mut self) {
+diff --git a/crates/drawing-skia/src/joined_bands.rs b/crates/drawing-skia/src/joined_bands.rs
+new file mode 100644
+index 000000000..aee96e73c
+--- /dev/null
++++ b/crates/drawing-skia/src/joined_bands.rs
+@@ -0,0 +1,20 @@
++use std::sync::atomic::{AtomicUsize, Ordering};
++
++static IMAGES: AtomicUsize = AtomicUsize::new(0);
++static BYTES: AtomicUsize = AtomicUsize::new(0);
++
++pub fn count(bounds: skia_safe::IRect) {
++    IMAGES.fetch_add(1, Ordering::Relaxed);
++    let pixels = i64::from(bounds.width()) * i64::from(bounds.height());
++    BYTES.fetch_add(
++        usize::try_from(pixels * 4).unwrap_or(0),
++        Ordering::Relaxed,
++    );
++}
++
++pub fn take() -> (usize, usize) {
++    (
++        IMAGES.swap(0, Ordering::Relaxed),
++        BYTES.swap(0, Ordering::Relaxed),
++    )
++}
+diff --git a/crates/drawing-skia/src/lib.rs b/crates/drawing-skia/src/lib.rs
+index 7a2416aaa..bd20a4b7c 100644
+--- a/crates/drawing-skia/src/lib.rs
++++ b/crates/drawing-skia/src/lib.rs
+@@ -26,6 +26,7 @@ mod frame_drawing;
+ mod frame_layers;
+ #[cfg(feature = "vulkan")]
+ mod graphics_card;
++mod joined_bands;
+ mod image;
+ #[cfg(feature = "metal-device")]
+ mod metal;
+diff --git a/crates/drawing-skia/src/off_screen/ganesh.rs b/crates/drawing-skia/src/off_screen/ganesh.rs
+index 9746c4808..690720951 100644
+--- a/crates/drawing-skia/src/off_screen/ganesh.rs
++++ b/crates/drawing-skia/src/off_screen/ganesh.rs
+@@ -79,6 +79,16 @@ impl EngineContext {
+     }
+ 
+     pub fn submit_and_wait(&mut self) -> Result<(), String> {
++        let (joined, joined_bytes) = crate::joined_bands::take();
++        let usage = self.direct_context().resource_cache_usage();
++        let purgeable = self.direct_context().resource_cache_purgeable_bytes();
++        println!(
++            "skia caches: joined={joined} joined_bytes={joined_bytes} resources={} resource_bytes={} \
++             purgeable={purgeable} font_bytes={}",
++            usage.resource_count,
++            usage.resource_bytes,
++            skia_safe::graphics::font_cache_used(),
++        );
+         if self.direct_context().submit(gpu::SubmitInfo {
+             sync: gpu::SyncCpu::Yes,
+             ..gpu::SubmitInfo::default()
+diff --git a/crates/host-linux/src/window_drawing.rs b/crates/host-linux/src/window_drawing.rs
+index a9c174768..7d792f1ff 100644
+--- a/crates/host-linux/src/window_drawing.rs
++++ b/crates/host-linux/src/window_drawing.rs
+@@ -221,7 +221,8 @@ impl WindowDrawing {
+     }
+ 
+     /// Writes to `frame_log` what the frame just presented did with the renderer's kept images.
+-    pub fn log_kept_images(&self, frame_log: &FrameLog) {
++    pub fn log_kept_images(&mut self, frame_log: &FrameLog) {
++        frame_log.happening("skia caches", &self.renderer.skia_caches());
+         if let Some(counts) = self.renderer.kept_image_counts() {
+             frame_log.frame_kept_images(counts);
+         }

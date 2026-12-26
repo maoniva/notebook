@@ -74,7 +74,12 @@ fn the_program_refuses_an_unknown_option_and_makes_nothing() {
 #[cfg(not(feature = "layer-switches"))]
 #[test]
 fn the_program_people_run_has_no_switch_of_frame_layers() {
-    for switch in ["--layers-off", "--straight-through", "--band-length"] {
+    for switch in [
+        "--layers-off",
+        "--layers-on",
+        "--straight-through",
+        "--band-length",
+    ] {
         let home_folder = new_home_folder();
         let home = home_folder.path();
 
@@ -103,7 +108,7 @@ fn the_program_built_with_the_switches_of_frame_layers_reads_them() {
         String::from_utf8_lossy(&output.stderr),
         "notebook-desktop: there is no kind of layer named sidebar; the kinds are root, scrolled-content, \
          notebook-view, panes, animations, overlays; its switches are [--layers-off <kind>[,<kind>...]] \
-         [--straight-through] [--band-length <points>]\n"
+         [--layers-on <kind>[,<kind>...]] [--straight-through] [--band-length <points>]\n"
     );
     assert!(!home.join(".local").exists());
 }

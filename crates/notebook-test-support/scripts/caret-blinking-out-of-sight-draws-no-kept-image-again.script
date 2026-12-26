@@ -34,6 +34,7 @@ note
   body "Line 30"
 host linux desktop
 app area 800 by 400
+layers on notebook view
 launched at 2026-01-01 12:00:00
 
 refresh

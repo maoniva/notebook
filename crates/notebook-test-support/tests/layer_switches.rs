@@ -8,6 +8,7 @@ use notebook_test_support::{
 use crate::support::{failure_of, script_path};
 
 const LAYER_PAGE: &str = "controls layer\nhost linux desktop\napp area 400 by 300\n";
+const FADE_PAGE: &str = "controls fade\nhost linux desktop\napp area 400 by 300\nlayers on panes\n";
 
 fn run_with_every_layer_off(steps: &str) -> Result<RunWithEveryLayerOff, ScriptFailure> {
     run_script_with_every_layer_off(
@@ -19,25 +20,60 @@ fn run_with_every_layer_off(steps: &str) -> Result<RunWithEveryLayerOff, ScriptF
 #[test]
 fn a_scene_turns_every_kind_of_layer_off() {
     let text = format!(
-        "{LAYER_PAGE}layers off every kind\nrefresh\nexpect layer groups covering 0 0 1 by 1\n"
+        "{LAYER_PAGE}layers off every kind\nrefresh\nexpect no layer group\nexpect layer groups covering 0 0 1 by 1\n"
     );
 
     assert_eq!(
         failure_of("every-kind-off", &text),
-        "6: expected other layer groups, but the last frame's say: expect layer groups covering "
+        "7: expected other layer groups, but the last frame's say: expect no layer group"
     );
 }
 
 #[test]
 fn a_scene_turns_the_kinds_of_layer_it_names_off() {
-    let text = format!(
-        "{LAYER_PAGE}layers off root, scrolled content, notebook view, animations, overlays\nrefresh\n\
-         expect layer groups covering 20 60 160 by 80\n"
-    );
+    let covering_during_a_fade = |line: &str, covered: &str| {
+        let text = format!(
+            "{FADE_PAGE}{line}refresh\nclick at 70 34\nrefresh\nexpect layer groups covering {covered}\n"
+        );
+        run_script(&script_path("animations-off"), &text)
+    };
 
     assert_eq!(
-        run_script(&script_path("every-kind-but-panes"), &text),
+        covering_during_a_fade("", "20 60 160 by 80, 30 70 140 by 60"),
         Ok(())
+    );
+    assert_eq!(
+        covering_during_a_fade("layers off animations\n", "30 70 140 by 60"),
+        Ok(())
+    );
+}
+
+#[test]
+fn a_scene_turns_the_root_s_layer_on_which_the_kit_took_off() {
+    let covering = |line: &str, covered: &str| {
+        let text = format!("{LAYER_PAGE}{line}refresh\nexpect layer groups covering {covered}\n");
+        run_script(&script_path("root-on"), &text)
+    };
+
+    assert_eq!(covering("layers on panes\n", "20 60 160 by 80"), Ok(()));
+    assert_eq!(
+        covering(
+            "layers on root, panes\n",
+            "20 20 100 by 28, 20 60 160 by 80"
+        ),
+        Ok(())
+    );
+    assert_eq!(covering("layers on root\n", "20 20 160 by 120"), Ok(()));
+}
+
+#[test]
+fn a_kind_of_layer_the_kit_has_on_is_refused_in_the_kinds_turned_on() {
+    let text = format!("{LAYER_PAGE}layers on root, overlays\nrefresh\n");
+
+    assert_eq!(
+        failure_of("kind-on-already", &text),
+        "4: expected a kind of layer the kit has off, root, scrolled content, notebook view or panes, but found \
+         \"overlays\""
     );
 }
 

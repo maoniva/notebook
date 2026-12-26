@@ -1,6 +1,6 @@
 use geometry::{Point, Rect};
 use host_contract::InputSelection;
-use interface_kit::{LayerKind, LayersOff};
+use interface_kit::LayersOff;
 use notebook_editor::{ChromeRegion, InterfaceModel, OpenSidebars};
 use notebook_model::{BlockId, Selection, SettingValue};
 use notebook_settings::Setting;
@@ -18,18 +18,16 @@ impl NotebookApp {
     /// A frame shows the same either way, except that a view inside an off layer may lie a device pixel away while the
     /// layer is moved by part of a device pixel, so this is for a script and a measurement to compare the two.
     ///
-    /// With [`LayerKind::LeafContent`] off the notebook view draws only what shows of it, and not a viewport beyond.
+    /// An app that is given none has the kit's own off, [`LayersOff::TAKEN_OFF`]. With
+    /// [`LayerKind::LeafContent`](interface_kit::LayerKind::LeafContent) off the notebook view draws only what shows of
+    /// it, and not a viewport beyond.
     #[must_use]
     pub fn with_layers_off(self, layers_off: LayersOff) -> Self {
         let app = Self {
             kit: self.kit.with_layers_off(layers_off),
             ..self
         };
-        if layers_off.holds(LayerKind::LeafContent) {
-            app.changed(NotebookShell::draw_only_what_shows_of_the_notebook_view)
-        } else {
-            app
-        }
+        app.changed(|shell| shell.draw_with_layers_off(layers_off))
     }
 
     /// The name of the view that declares the layer of `key`, or `None` when no view does.

@@ -1,8 +1,8 @@
 # The info sidebar's headers follow the notebook view's scrolling without drawing again: a scroll that brings a
-# note's text into view draws only its header's views beside the notebook view, which has more blocks to draw past what
-# shows, and a scroll that only moves the headers, or slides the header being read under the header band or out of
-# view, draws no view again; a press that switches how dates read draws again only the date lines of the header that
-# shows.
+# note's text into view draws only its header's views beside the notebook view, and a scroll that only moves the
+# headers, or slides the header being read under the header band or out of view, draws no view again but the notebook
+# view, whose content is no layer of its own; a press that switches how dates read draws again only the date lines of
+# the header that shows.
 note
   body "Monday line 1"
   body "Monday line 2"
@@ -44,6 +44,7 @@ note
   body "Wednesday line 12"
 host linux desktop
 app area 900 by 600
+layers on scrolled content, panes
 launched at 2026-11-22 09:00:00
 
 press keys for show or hide info sidebar
@@ -62,14 +63,14 @@ scroll 120 pixels down at 400 300
 refresh
 expect group 2 "Note Dates" at 670 54, 230 by 17
 expect group 3 "Note Dates" at 670 428, 230 by 44
-expect nothing drawn again
+expect drawn again notebook view
 expect kept images drawn again "right panel" piece 0
 
 scroll 30 pixels down at 400 300
 refresh
 expect no group 2 "Note Dates"
 expect group 3 "Note Dates" at 670 398, 230 by 44
-expect nothing drawn again
+expect drawn again notebook view
 expect kept images drawn again "right panel" piece 0
 
 click button "Edited" in group 3 "Note Dates"

@@ -107,7 +107,7 @@ impl<A: Clone + 'static> StillViews<A> {
                 scale: self.area.scale.0,
                 host_state: HostStateSeen::default(),
                 out_of_reach: false,
-                layers_off: LayersOff::NONE,
+                layers_off: LayersOff::TAKEN_OFF,
             },
         );
     }

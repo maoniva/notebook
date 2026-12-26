@@ -52,7 +52,7 @@ fn moving_app() -> KitApp<(), (), ()> {
 fn started_with(root: fn(&()) -> View<()>) -> KitApp<(), (), ()> {
     set_time_limit_clock(stopped_clock);
     ADVANCED_TO.with_borrow_mut(Vec::clear);
-    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+    let mut app = crate::support::kit_app_with_every_layer_on(KitParts {
         model: (),
         make_values: |()| (),
         stamp_values: |(), ()| {},

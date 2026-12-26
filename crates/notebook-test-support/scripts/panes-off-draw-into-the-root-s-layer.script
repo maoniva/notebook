@@ -4,6 +4,7 @@ controls layer
 host linux desktop
 app area 400 by 300
 layers off panes
+layers on root
 
 refresh
 expect layer groups covering 20 20 160 by 120

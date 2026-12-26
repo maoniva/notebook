@@ -6,7 +6,10 @@ use interface_kit::{
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
-use crate::support::{drawn, drawn_layers, fill_box, mouse};
+use crate::support::{
+    drawn, drawn_layers, fill_box, kit_app_with_every_layer_on, kit_app_with_the_kit_s_own_layers,
+    mouse,
+};
 use crate::view_tree::{at, frame_at, never_kept, rect, sized, state};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,7 +132,14 @@ fn app_showing(
     kind: LayerKind,
 ) -> KitApp<Model, Values, Change> {
     set_check_switch(CheckSwitch::On);
-    crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+    kit_app_with_every_layer_on(parts_showing(root, kind))
+}
+
+fn parts_showing(
+    root: fn(&Values) -> View<Change>,
+    kind: LayerKind,
+) -> KitParts<Model, Values, Change> {
+    KitParts {
         model: Model {
             kind,
             shade: 100,
@@ -143,7 +153,7 @@ fn app_showing(
         apply,
         other_events: change_at_a_press,
         keeps_last_frame: never_kept,
-    })
+    }
 }
 
 fn frame_after(app: &mut KitApp<Model, Values, Change>, millis: u64, change: Change) -> Frame {
@@ -253,6 +263,53 @@ fn with_the_root_off_the_layers_inside_it_and_the_overlay_s_stay() {
     assert_eq!(
         covered_rects(&frame_after(&mut app, 10, Change::OpenTheOverlay)),
         [rect(0.0, 0.0, 40.0, 40.0), rect(50.0, 100.0, 30.0, 30.0)]
+    );
+}
+
+#[test]
+fn an_app_starts_with_the_layers_of_animations_and_overlays_alone_since_the_kit_has_taken_the_others_off()
+ {
+    for kind in KINDS_INSIDE_THE_ROOT {
+        let covered = match kind {
+            LayerKind::Animation => vec![rect(0.0, 0.0, 40.0, 40.0), rect(50.0, 100.0, 30.0, 30.0)],
+            _ => vec![rect(50.0, 100.0, 30.0, 30.0)],
+        };
+        let mut app = kit_app_with_the_kit_s_own_layers(parts_showing(boxes_in_a_layer, kind));
+        app.handle_event(started_at_height(200.0));
+        app.draw_frame(frame_at(0));
+
+        assert_eq!(
+            covered_rects(&frame_after(&mut app, 10, Change::OpenTheOverlay)),
+            covered,
+            "{kind:?}"
+        );
+    }
+}
+
+#[test]
+fn kinds_are_turned_off_and_on_beside_those_the_kit_has_taken_off() {
+    let off = LayersOff::TAKEN_OFF
+        .and(&[LayerKind::Animation, LayerKind::Overlay])
+        .but(&[LayerKind::Animation]);
+
+    assert_eq!(
+        off,
+        LayersOff::of(&[
+            LayerKind::Root,
+            LayerKind::ScrolledContent,
+            LayerKind::LeafContent,
+            LayerKind::Pane,
+            LayerKind::Overlay
+        ])
+    );
+    assert_eq!(
+        LayersOff::TAKEN_OFF.but(&[
+            LayerKind::Root,
+            LayerKind::ScrolledContent,
+            LayerKind::LeafContent,
+            LayerKind::Pane
+        ]),
+        LayersOff::NONE
     );
 }
 

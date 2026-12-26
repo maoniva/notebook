@@ -1,6 +1,7 @@
 use std::ops::Range;
 
 use geometry::{whole_pixels_i64_as_f64, whole_pixels_nearest};
+use interface_kit::{LayerKind, LayersOff};
 use notebook_view::NotebookView;
 
 use super::NotebookShell;
@@ -31,8 +32,8 @@ impl ContentPlace {
 }
 
 impl NotebookShell {
-    pub(crate) const fn draw_only_what_shows_of_the_notebook_view(&mut self) {
-        self.notebook_view_drawing.draws_only_what_shows = true;
+    pub(crate) const fn draw_with_layers_off(&mut self, layers_off: LayersOff) {
+        self.notebook_view_drawing.layers_off = layers_off;
     }
 
     pub(super) fn choose_stretch_to_draw(&mut self) -> Range<u64> {
@@ -43,7 +44,7 @@ impl NotebookShell {
         let drawing = &mut self.notebook_view_drawing;
         let laid_out = view
             .laid_out_stretch()
-            .filter(|_| !drawing.draws_only_what_shows);
+            .filter(|_| !drawing.layers_off.holds(LayerKind::LeafContent));
         let Some(laid_out) = laid_out else {
             return view.stretch_of_whole_parts();
         };

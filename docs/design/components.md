@@ -1089,8 +1089,13 @@ to give it back.
 - **Layers.** Only a view that declares a layer, through one function of the kit that names its kind, gives its group
   a key and a content number, which makes it a layer group. The key is a hash of the view's path in the tree, each step
   a child's place or a row's key. The content number is the newest stamp among the values the drawings inside the
-  layer read. In Phase 3.2 the layers are the root, the content of a scrolled list and of a scroll view, the notebook
-  view's content, each of the panes, and whatever is inside a running animation; every group is drawn straight through.
+  layer read.
+- **The components that declare a layer** with the kit's own list: the animation view, while an animation runs in it
+  (`Animation`), and an overlay (`Overlay`). Four more declare one of a kind the kit has off (`LayersOff::TAKEN_OFF`),
+  since scenarios on Linux were slower with it (#318; `docs/architecture.md`, "Frame layers"): the kit's app for the
+  root (`Root`), a scrolled list and a scroll view for their content (`ScrolledContent`), the notebook view for its
+  content (`LeafContent`), and the strip's panes and the desktop's side panels (`Pane`). What this document says of the
+  layers of those four, and of what is drawn past what shows, holds where their kind is turned on.
 - **Layers as built (#329).** `View::layer(LayerKind)` is the one function that declares a layer, of the kinds
   `Root`, `ScrolledContent`, `LeafContent` (the notebook view's), `Pane` and `Animation`, and the kit's app declares its root view a
   `Root` layer. The key is an FNV-1a hash of the view's places from the root, so it holds across frames and when a
@@ -1196,8 +1201,8 @@ to give it back.
 - **Nested layers** are each their own: the outer layer's content number and covered rectangle leave out an inner
   layer's views and group numbers, but note its size and its shown-when value, since those move the views after it. That is right only for a renderer that keeps the inner layer as its own
   image, drawn over the outer one; one that keeps the outer layer whole must draw the inner layers in it again.
-- **The switch** (#857). `KitApp::with_layers_off(LayersOff)`, asked for before a host starts the app, turns kinds of
-  layer off. A view of an off kind declares none: it and the views inside it are laid out, rounded and counted in the
+- **The switch** (#857). `KitApp::with_layers_off(LayersOff)`, asked for before a host starts the app, says which
+  kinds of layer are off, in place of the kit's own `LayersOff::TAKEN_OFF`. A view of an off kind declares none: it and the views inside it are laid out, rounded and counted in the
   layer around it, as a view that declares no layer is, and its group numbers count there too. A frame shows the same
   either way, except that a view inside an off layer may lie a device pixel away while the layer is moved by part of
   a device pixel, so a test or a measurement can compare the two (`docs/design/frame-layers.md`, "The two switches").
@@ -1249,7 +1254,8 @@ by the ticket that builds it.
   `text_field_following_marked(name, label, look, events, followed)` (#830) one that does both ("The marked text
   field"). Over its text it says the text hit kind, and the control hit kind elsewhere.
 - **The scroll view** (#332): `scroll_view(options, content)`, written in `docs/design/scroll-view.md`, "The kit's
-  scroll view". Its content declares a layer that a scroll moves by its group's offset alone.
+  scroll view". A scroll moves its content by its group's offset alone, and the content is a layer where scrolled
+  content is on ("What shows").
 - **The panes** (#336): `panes(place, panes)` lays panes side by side over the whole of its parent, each a `Pane {
   name, view }` as wide as its share of the width, holding a component of the app's in a layer of the kind `Pane`,
   and moves them all by the group offset of one animated value, the shift of `place`, a `PanesPlace` made with
@@ -1301,13 +1307,12 @@ by the ticket that builds it.
 - **The list** (#332): `list(name, rows, ListRows { key_of, props, set_up, on_press, on_menu }, ListLook { scroller,
   room_above, room_below })` is a scroll view, up and down with the platform's bar, whose wheel line is one row and
   its gap, holding rows of one height by key, from a property of a `Vec` of the rows' data.
-  - **Only the rows in and near view are set up.** Row `n` lies `n` row pitches (the theme's row height and gap) below the
-    room kept above; the rows any part of which lies in the drawn area, one viewport past each end of the
-    list's rectangle ("What shows" above), are set up and laid out, each at the
-    list's width less its side insets and at the row height, and a row that leaves is dropped. New rows are mounted
-    before the rows that left are dropped. The content's length is worked out from the count, so 24,000 rows set up,
-    lay out and draw on a scroll step what 240 do; finding a row's place by its key still reads every row
-    (`docs/not-yet.md`).
+  - **Only the rows in and near view are set up.** Row `n` lies `n` row pitches (the theme's row height and gap) below
+    the room kept above; the rows any part of which lies in the drawn area, which reaches one viewport past each end of
+    the list's rectangle only with scrolled content on ("What shows" above), are set up and laid out, each at the list's
+    width less its side insets and at the row height, and a row that leaves is dropped. New rows are mounted before the
+    rows that left are dropped. The content's length is worked out from the count, so 24,000 rows set up, lay out and
+    draw on a scroll step what 240 do; finding a row's place by its key still reads every row (`docs/not-yet.md`).
   - **A row** is set up by the plain `fn` `set_up`, given its key, a `Reactive` of its data that the list writes when
     the data changes, and `props`, in a scope named `"{list} row {key}"` that is dropped with the row, so a handle of
     the row's kept past it panics naming the list and the key. Its view is named the same, so `expect drawn again`

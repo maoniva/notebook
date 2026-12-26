@@ -9,22 +9,24 @@ use crate::support::failure_of;
 const LAYER_PAGE: &str = "controls layer
 host linux desktop
 app area 400 by 300
+layers on panes
 ";
 
 const NOTEBOOK: &str = "library small
 host linux desktop
 app area 480 by 360
+layers on notebook view
 launched at 2026-09-21 14:13:20
 ";
 
 #[test]
 fn other_kept_images_than_those_drawn_again_fail_the_step_which_names_those_that_were() {
-    let text = format!("{LAYER_PAGE}refresh\nexpect kept images drawn again \"pane\" piece 0\n");
+    let text = format!("{LAYER_PAGE}refresh\nexpect kept images drawn again \"card\" piece 0\n");
 
     assert_eq!(
         failure_of("other-kept-images", &text),
-        "5: expected kept images drawn again \"pane\" piece 0, but the last frame had kept images drawn again \
-         \"column\" piece 0, \"pane\" piece 0"
+        "6: expected kept images drawn again \"card\" piece 0, but the last frame had kept images drawn again \
+         \"pane\" piece 0"
     );
 }
 
@@ -34,8 +36,8 @@ fn a_kept_image_drawn_again_fails_the_expectation_of_none_which_names_it() {
 
     assert_eq!(
         failure_of("a-kept-image-drawn-again", &text),
-        "6: expected no kept image drawn again, but the last frame had kept images drawn again \
-         \"notebook\" piece 0, \"notebook view\" piece 0 band 0, \"notebook\" piece 4"
+        "7: expected no kept image drawn again, but the last frame had kept images drawn again \
+         \"notebook view\" piece 0 band 0"
     );
 }
 
@@ -46,6 +48,7 @@ fn a_later_stretch_s_part_of_the_root_is_named_by_its_stretch() {
 host ios
 app area 390 by 844
 launched at 2026-11-19 09:00:00
+layers on root, panes
 
 covered insets 50 0 34 0
 refresh
@@ -55,7 +58,7 @@ expect no kept image drawn again
 
     assert_eq!(
         failure_of("kept-images-of-two-stretches", text),
-        "10: expected no kept image drawn again, but the last frame had kept images drawn again \
+        "11: expected no kept image drawn again, but the last frame had kept images drawn again \
          \"notebook\" piece 0, \"notebook view\" piece 0, \"strip bottom fade\" piece 0, \
          \"root, stretch 2\" piece 3"
     );
@@ -65,12 +68,12 @@ expect no kept image drawn again
 fn kept_images_expected_of_a_frame_that_only_composed_them_fail_the_step() {
     let text = format!(
         "{LAYER_PAGE}refresh\nforce frame\nexpect no kept image drawn again\n\
-         expect kept images drawn again \"column\" piece 0\n"
+         expect kept images drawn again \"pane\" piece 0\n"
     );
 
     assert_eq!(
         failure_of("only-composed", &text),
-        "7: expected kept images drawn again \"column\" piece 0, but the last frame had no kept image drawn again"
+        "8: expected kept images drawn again \"pane\" piece 0, but the last frame had no kept image drawn again"
     );
 }
 
@@ -88,8 +91,8 @@ fn kept_images_expected_before_any_frame_is_drawn_from_them_fail_the_step() {
             failure_of("launched-again-with-no-frame", &after_a_launch),
         ],
         [
-            "4: expected no kept image drawn again, but no frame has been drawn from kept images",
-            "7: expected no kept image drawn again, but no frame has been drawn from kept images",
+            "5: expected no kept image drawn again, but no frame has been drawn from kept images",
+            "8: expected no kept image drawn again, but no frame has been drawn from kept images",
         ]
     );
 }
@@ -106,7 +109,7 @@ fn a_run_without_the_layer_checks_fails_the_step_and_says_so() {
             LayerCheckSwitch::Off
         ),
         Err(
-            "6: expected no kept image drawn again, but this run has no layer checks, which draw each \
+            "7: expected no kept image drawn again, but this run has no layer checks, which draw each \
              frame from kept images"
                 .to_owned()
         )
@@ -121,7 +124,7 @@ fn a_script_that_counts_instructions_fails_the_step_and_says_that_its_layer_chec
 
     assert_eq!(
         failure_of("counting-instructions", &text),
-        "7: expected no kept image drawn again, but the layer checks, which draw each frame from kept images, are off \
+        "8: expected no kept image drawn again, but the layer checks, which draw each frame from kept images, are off \
          in a script that counts instructions"
     );
 }
@@ -134,7 +137,7 @@ fn a_page_of_controls_draws_every_kept_image_again_at_another_scale_of_the_scree
 
     assert_eq!(
         failure_of("page-at-another-scale", &text),
-        "7: expected no kept image drawn again, but the last frame had kept images drawn again \"column\" piece 0, \
+        "8: expected no kept image drawn again, but the last frame had kept images drawn again \
          \"pane\" piece 0"
     );
 }
@@ -146,6 +149,7 @@ note
   body \"Lunch\"
 host linux desktop
 app area 480 by 360
+layers on notebook view
 launched at 2026-01-01 12:00:00
 
 on A: refresh
@@ -157,8 +161,8 @@ on B: expect no kept image drawn again
 
     assert_eq!(
         failure_of("kept-images-of-devices", text),
-        "12: on B: expected no kept image drawn again, but the last frame had kept images \
-         drawn again \"notebook\" piece 0, \"notebook view\" piece 0 band 0, \"notebook\" piece 4"
+        "13: on B: expected no kept image drawn again, but the last frame had kept images \
+         drawn again \"notebook view\" piece 0 band 0"
     );
 }
 
@@ -168,7 +172,7 @@ fn a_kept_image_s_layer_is_named_in_quotes() {
 
     assert_eq!(
         failure_of("unquoted-layer", &text),
-        "4: expected the name of a layer in quotes, such as \"pane\", but found pane"
+        "5: expected the name of a layer in quotes, such as \"pane\", but found pane"
     );
 }
 
@@ -219,7 +223,7 @@ fn the_bands_of_a_layer_larger_than_the_frame_are_named_by_their_numbers_drawn_a
     assert_eq!(
         run("expect no kept image drawn ahead\n"),
         Err(
-            "7: expected no kept image drawn ahead, but the last frame had kept images drawn ahead \
+            "8: expected no kept image drawn ahead, but the last frame had kept images drawn ahead \
              \"no view (key 7)\" piece 0 band 3"
                 .to_owned()
         )
@@ -236,7 +240,7 @@ fn other_kept_images_than_those_a_memory_warning_let_go_of_fail_the_step_which_n
 
     assert_eq!(
         failure_of("let-go-on-a-memory-warning", &text),
-        "10: expected no kept image let go, but the last frame had kept images let go \"notebook view\" piece 0 band 0, \
+        "11: expected no kept image let go, but the last frame had kept images let go \"notebook view\" piece 0 band 0, \
          \"notebook view\" piece 0 band -5"
     );
 }

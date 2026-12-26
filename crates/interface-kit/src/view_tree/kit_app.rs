@@ -223,7 +223,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             tree,
             layouts: unrounded_layouts(),
             laid_out_area: None,
-            layers_off: LayersOff::NONE,
+            layers_off: LayersOff::TAKEN_OFF,
             frame,
             now: HostTime::default(),
             host_state: HostStateSeen::default(),

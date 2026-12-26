@@ -3,6 +3,7 @@ use std::ffi::OsString;
 use interface_kit::{LayerKind, LayersOff};
 
 const LAYERS_OFF: &str = "--layers-off";
+const LAYERS_ON: &str = "--layers-on";
 const STRAIGHT_THROUGH: &str = "--straight-through";
 const BAND_LENGTH: &str = "--band-length";
 
@@ -23,7 +24,8 @@ pub const LAYER_KIND_NAMES: &[(&str, LayerKind)] = &[
 /// Only a program built for measuring takes these options; none is a setting of the app.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FrameLayerSwitches {
-    /// The kinds of layer that are off.
+    /// The kinds of layer that are off: those the kit took off its list and those `--layers-off` names, but for those
+    /// `--layers-on` names.
     pub layers_off: LayersOff,
     /// Whether every frame is drawn straight through, whatever the renderer keeps.
     pub straight_through: bool,
@@ -33,29 +35,25 @@ pub struct FrameLayerSwitches {
 
 impl FrameLayerSwitches {
     /// The options [`Self::take_from`] takes, for a program's usage.
-    pub const USAGE: &str =
-        "[--layers-off <kind>[,<kind>...]] [--straight-through] [--band-length <points>]";
+    pub const USAGE: &str = "[--layers-off <kind>[,<kind>...]] [--layers-on <kind>[,<kind>...]] [--straight-through] [--band-length <points>]";
 
     /// Takes the options out of a program's `words`, wherever they stand, and leaves the other words in order.
     ///
     /// # Errors
     ///
     /// Says what is wrong when an option lacks its value or is given twice, a kind of layer has another name than those
-    /// of [`LAYER_KIND_NAMES`], or a band's length is no whole number of points from 1.
+    /// of [`LAYER_KIND_NAMES`], one kind is named both to turn off and to turn on, or a band's length is no whole number
+    /// of points from 1.
     pub fn take_from(words: &mut Vec<String>) -> Result<Self, String> {
         let mut switches = Self::default();
+        let mut off: Option<Vec<LayerKind>> = None;
+        let mut on: Option<Vec<LayerKind>> = None;
         let mut left = Vec::new();
         let mut given = std::mem::take(words).into_iter();
         while let Some(word) = given.next() {
             match word.as_str() {
-                LAYERS_OFF if switches.layers_off != LayersOff::NONE => {
-                    return Err(format!(
-                        "{LAYERS_OFF} is given twice; name every kind in one list"
-                    ));
-                }
-                LAYERS_OFF => {
-                    switches.layers_off = layers_off_named(&value_of(LAYERS_OFF, given.next())?)?;
-                }
+                LAYERS_OFF => take_kinds_once(&mut off, LAYERS_OFF, given.next())?,
+                LAYERS_ON => take_kinds_once(&mut on, LAYERS_ON, given.next())?,
                 STRAIGHT_THROUGH if switches.straight_through => {
                     return Err(format!("{STRAIGHT_THROUGH} is given twice"));
                 }
@@ -69,6 +67,11 @@ impl FrameLayerSwitches {
                 _ => left.push(word),
             }
         }
+        let (off, on) = (off.unwrap_or_default(), on.unwrap_or_default());
+        if off.iter().any(|kind| on.contains(kind)) {
+            return Err(format!("{LAYERS_OFF} and {LAYERS_ON} name the same kind"));
+        }
+        switches.layers_off = LayersOff::TAKEN_OFF.and(&off).but(&on);
         *words = left;
         Ok(switches)
     }
@@ -102,12 +105,22 @@ fn points_of(length: &str) -> Result<u16, String> {
         .ok_or_else(|| format!("{BAND_LENGTH} takes a whole number of points from 1, not {length}"))
 }
 
-fn layers_off_named(names: &str) -> Result<LayersOff, String> {
-    let kinds = names
+fn take_kinds_once(
+    kinds: &mut Option<Vec<LayerKind>>,
+    option: &str,
+    listed: Option<String>,
+) -> Result<(), String> {
+    if kinds.is_some() {
+        return Err(format!(
+            "{option} is given twice; name every kind in one list"
+        ));
+    }
+    let named = value_of(option, listed)?
         .split(',')
         .map(kind_named)
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(LayersOff::of(&kinds))
+    *kinds = Some(named);
+    Ok(())
 }
 
 fn kind_named(word: &str) -> Result<LayerKind, String> {

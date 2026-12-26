@@ -23,8 +23,8 @@ fn scrolling_up_loads_the_blocks_above_and_lets_go_of_those_far_below() {
 
     assert_eq!(
         glyph_run_tops(host.force_frame()),
-        [212.0, 300.0, 386.0, 446.0],
-        "the blocks that show, and those up to a viewport's height below"
+        [212.0, 300.0],
+        "the blocks that show"
     );
     host.send_scroll(wheel(-1.0));
     assert_eq!(host.refresh(), None);

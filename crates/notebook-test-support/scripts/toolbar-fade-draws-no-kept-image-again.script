@@ -1,12 +1,13 @@
 # The toolbar fades by its group's opacity alone (`toolbar-fades`), so the frames that only change its opacity compose it
-# from the kept images they have and draw none again. Only the fade's two ends draw: as it starts, the toolbar's
-# animation comes to be a layer of its own, so its glass moves out of the root's images into one of its own, and once it
-# has ended the root is drawn without the toolbar. The row of controls scrolls in a layer of its own, which stays good
-# throughout, from the frame that first showed the toolbar.
+# from the kept images they have and draw none again. Only the fade's start draws one: the toolbar's animation then comes
+# to be a layer, so its glass is drawn into an image of its own, and once the fade has ended the glass lies in no layer
+# again. The row of controls scrolls in a layer of its own, which stays good throughout, from the frame that first showed
+# the toolbar.
 note
   body "Lunch with Sam on March 14 at noon."
 host linux desktop
 app area 800 by 600
+layers on scrolled content, panes
 launched at 2026-11-19 09:00:00
 
 refresh
@@ -14,13 +15,13 @@ click at 398 279
 click at 398 279
 refresh
 expect toolbar opacity 255
-expect kept images drawn again "notebook" piece 0, "notebook view" piece 0, "notebook" piece 4, "scrolled content" piece 0
+expect kept images drawn again "scrolled content" piece 0
 
 press keys for cancel
 refresh
 expect frame
 expect toolbar opacity 255
-expect kept images drawn again "notebook" piece 0, "notebook" piece 4, "toolbar animation" piece 0
+expect kept images drawn again "toolbar animation" piece 0
 wait 60 ms
 refresh
 expect frame
@@ -41,6 +42,6 @@ wait 60 ms
 refresh
 expect frame
 expect toolbar opacity 0
-expect kept images drawn again "notebook" piece 0, "notebook" piece 4
+expect no kept image drawn again
 refresh
 expect no frame

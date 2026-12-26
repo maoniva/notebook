@@ -266,7 +266,7 @@ fn started_with(root: fn(&Values) -> View<Action>) -> Run {
         may_pan: true,
         ..PanesUnderTest::default()
     }));
-    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+    let mut app = crate::support::kit_app_with_every_layer_on(KitParts {
         model: Rc::clone(&model),
         make_values,
         stamp_values,

@@ -112,7 +112,7 @@ fn measured_frames(scenario: LayerScenario, layers_off: LayersOff) -> FramesInTh
 
 #[test]
 fn a_shape_turning_over_a_still_screen_draws_no_kept_image_again_in_any_frame() {
-    let frames = measured_frames(LayerScenario::Spinner, LayersOff::NONE);
+    let frames = measured_frames(LayerScenario::Spinner, LayersOff::TAKEN_OFF);
 
     assert_eq!(frames.presented, 100);
     assert_eq!(frames.drew_again.len(), 100);
@@ -130,9 +130,13 @@ fn panning_the_strip_draws_images_again_in_fewer_frames_with_panes_as_layers_tha
 
     assert_eq!(
         [
-            frames_drawing_again(LayersOff::NONE),
-            frames_drawing_again(LayersOff::of(&[LayerKind::Pane])),
+            frames_drawing_again(LayersOff::of(&[LayerKind::Root, LayerKind::LeafContent])),
+            frames_drawing_again(LayersOff::of(&[
+                LayerKind::Root,
+                LayerKind::LeafContent,
+                LayerKind::Pane
+            ])),
         ],
-        [(56, 250), (242, 250)]
+        [(9, 250), (121, 250)]
     );
 }

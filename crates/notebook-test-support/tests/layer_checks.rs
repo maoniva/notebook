@@ -69,6 +69,7 @@ fn a_script_fails_at_the_step_that_drew_a_layer_otherwise_with_the_same_content_
     let text = "library small
 host linux desktop
 app area 480 by 360
+layers on notebook view
 launched at 2026-09-21 14:13:20
 refresh
 force frame
@@ -93,7 +94,7 @@ force frame
     assert_eq!(
         run_giving_changed_frames("red-glyphs", text, glyphs_red_in_the_second_frame, LayerCheckSwitch::On),
         Err(
-            "6: the layer `notebook view` draws other pixels in frame 2 than in the frame before, inside what it \
+            "7: the layer `notebook view` draws other pixels in frame 2 than in the frame before, inside what it \
              covers in both, and its content number did not change"
                 .to_owned()
         )

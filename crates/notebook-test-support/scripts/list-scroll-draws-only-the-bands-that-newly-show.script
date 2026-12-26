@@ -4,9 +4,10 @@
 controls list
 host linux desktop
 app area 400 by 300
+layers on scrolled content
 
 refresh
-expect kept images drawn again "list page" piece 0, "scrolled content" piece 0 band 0, "scrolled content" piece 0 band 1
+expect kept images drawn again "scrolled content" piece 0 band 0, "scrolled content" piece 0 band 1
 expect no kept image drawn ahead
 
 # Band 2, from 512 to 768, comes ahead of the scroll, with the rows up to 600 in it. At rest nothing is drawn ahead.

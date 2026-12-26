@@ -1,9 +1,10 @@
 # On a desktop a sidebar that slides open or shut moves by its group's offset alone. The frame that first shows some of
-# it draws every view of it, so the frames after that only move it draw no kept image again, neither the sidebar's as
-# more of it shows, nor the root's as the sidebar's edge comes to lie where it can be dragged.
+# it draws every view of it, so the frames after that only move it draw no kept image again, though more of the
+# sidebar shows.
 library small
 host linux desktop
 app area 1200 by 800
+layers on scrolled content, panes
 launched at 2026-11-22 09:00:00
 sidebars at first launch of the app
 

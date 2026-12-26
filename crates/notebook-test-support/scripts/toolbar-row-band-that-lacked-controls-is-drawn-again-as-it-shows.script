@@ -7,6 +7,7 @@ note
   body "Lunch with Sam on March 14 at noon."
 host ios
 app area 240 by 568
+layers on scrolled content, panes
 launched at 2026-11-19 09:00:00
 
 refresh
@@ -23,7 +24,7 @@ expect kept images drawn ahead "scrolled content" piece 0 band 1
 wait 400 ms
 refresh
 force frame
-expect layer groups covering 0 0 240 by 568, -240 0 0 by 0, 0 0 240 by 568, 0 0 0 by 0, 0 0 240 by 568, 240 0 0 by 0, 16 178 416 by 50
+expect layer groups covering -240 0 0 by 0, 0 0 240 by 568, 0 0 0 by 0, 0 0 240 by 568, 240 0 0 by 0, 16 178 416 by 50
 expect no kept image drawn again
 expect no kept image drawn ahead
 

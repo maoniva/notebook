@@ -8,21 +8,22 @@
 controls fade
 host linux desktop
 app area 400 by 300
+layers on panes
 
 refresh
-expect kept images drawn again "fade page" piece 0, "pane" piece 0
+expect kept images drawn again "pane" piece 0
 move pointer to 70 34
 refresh
 click at 70 34
 expect handled
 refresh
 expect frame
-expect layer groups covering 20 20 100 by 28, 20 60 160 by 80, 30 70 140 by 60
-expect kept images drawn again "fade page" piece 0, "fading card" piece 0
+expect layer groups covering 20 60 160 by 80, 30 70 140 by 60
+expect kept images drawn again "fading card" piece 0
 wait 60 ms
 refresh
 expect frame
-expect layer groups covering 20 20 100 by 28, 20 60 160 by 80, 30 70 140 by 60
+expect layer groups covering 20 60 160 by 80, 30 70 140 by 60
 expect no kept image drawn again
 expect drawn in 20 60 160 by 80 fill #37342cbf 20 60 160 by 80, fill #fffefcb0 30 70 140 by 60 and no others
 wait 60 ms
@@ -37,14 +38,14 @@ expect no kept image drawn again
 wait 60 ms
 refresh
 expect frame
-expect kept images drawn again "fade page" piece 0
+expect no kept image drawn again
 refresh
 expect no frame
 
 click at 70 34
 refresh
 expect frame
-expect kept images drawn again "fade page" piece 0
+expect no kept image drawn again
 wait 120 ms
 refresh
 expect frame
@@ -54,6 +55,6 @@ wait 120 ms
 refresh
 expect frame
 expect drawn in 20 60 160 by 80 fill ink 20 60 160 by 80, fill row fill 30 70 140 by 60 and no others
-expect kept images drawn again "fade page" piece 0
+expect no kept image drawn again
 refresh
 expect no frame

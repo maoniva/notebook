@@ -40,12 +40,26 @@ impl LayerKind {
 
 /// The kinds of layer that are off: a view of one draws its group with no key, into the layer around it, where what it
 /// draws counts (`docs/design/frame-layers.md`, "The two switches").
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LayersOff {
     kinds: u8,
 }
 
+impl Default for LayersOff {
+    fn default() -> Self {
+        Self::TAKEN_OFF
+    }
+}
+
 impl LayersOff {
+    /// The kinds the kit has taken off its list, since a measured scenario of frame layers was slower with them
+    /// (`docs/architecture.md`, "Frame layers"). An app has these off unless it is given others.
+    pub const TAKEN_OFF: Self = Self::of(&[
+        LayerKind::Root,
+        LayerKind::ScrolledContent,
+        LayerKind::LeafContent,
+        LayerKind::Pane,
+    ]);
     /// Every kind is on.
     pub const NONE: Self = Self { kinds: 0 };
     /// Every kind is off, so a frame holds no layer group.
@@ -61,6 +75,22 @@ impl LayersOff {
             left = rest;
         }
         Self { kinds: off }
+    }
+
+    /// These kinds off, and `kinds` too.
+    #[must_use]
+    pub const fn and(self, kinds: &[LayerKind]) -> Self {
+        Self {
+            kinds: self.kinds | Self::of(kinds).kinds,
+        }
+    }
+
+    /// These kinds off, but for `kinds`, which are on.
+    #[must_use]
+    pub const fn but(self, kinds: &[LayerKind]) -> Self {
+        Self {
+            kinds: self.kinds & !Self::of(kinds).kinds,
+        }
     }
 
     /// Whether the kind `kind` is off.
