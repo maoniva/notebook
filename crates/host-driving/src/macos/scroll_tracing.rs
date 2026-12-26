@@ -1,5 +1,4 @@
 use std::cell::RefCell;
-use std::collections::VecDeque;
 use std::ffi::c_void;
 use std::path::PathBuf;
 use std::ptr;
@@ -19,7 +18,7 @@ use super::keep_in_sight;
 use super::scroll_playing::knob_middle;
 use super::trace_steps::play;
 use crate::scroll_trace::{FrameContents, ScrollTrace, ScrollTraceEntry};
-use crate::scroll_trace::{ScrollInputStep, ScrollTraceOptions};
+use crate::scroll_trace::{RefreshPlay, ScrollInputStep, ScrollPlayback, ScrollTraceOptions};
 use host_apple::FinishedFrame;
 use host_macos::parts::phase_of;
 use host_shared::FrameLog;
@@ -33,7 +32,7 @@ pub(super) struct Tracing {
     pub(super) trace: ScrollTrace,
     pub(super) window: Retained<NSWindow>,
     pub(super) scroll_view: Retained<NSScrollView>,
-    pub(super) steps: VecDeque<ScrollInputStep>,
+    pub(super) playback: ScrollPlayback,
     pub(super) plays_a_scroll: bool,
     pub(super) closing: bool,
     pub(super) committed_scroller_offset: Option<f64>,
@@ -125,7 +124,7 @@ pub fn start(
         window: window.retain(),
         scroll_view: scroll_view.retain(),
         plays_a_scroll: !options.scroll.is_empty(),
-        steps: options.scroll.into(),
+        playback: ScrollPlayback::new(options.scroll),
         closing: false,
         committed_scroller_offset: None,
         drawn_since_commit: false,
@@ -298,7 +297,8 @@ fn refreshed(display_link: &CADisplayLink) {
             .trace
             .entries
             .push(ScrollTraceEntry::Refresh { at_ms, interval_ms });
-        tracing.next_step()
+        let called_back_after_ms = tracing.ms_now() - at_ms;
+        tracing.next_step(called_back_after_ms, interval_ms)
     });
     if let Some(step) = step {
         play(&step);
@@ -319,15 +319,15 @@ impl Tracing {
         self.ms_at(CACurrentMediaTime())
     }
 
-    fn next_step(&mut self) -> Option<Played> {
-        if let Some(step) = self.steps.pop_front() {
-            return Some(Played::Step(step));
+    fn next_step(&mut self, called_back_after_ms: f64, interval_ms: f64) -> Option<Played> {
+        match self.playback.at_refresh(called_back_after_ms, interval_ms) {
+            RefreshPlay::Step(step) => Some(Played::Step(step)),
+            RefreshPlay::Done if self.plays_a_scroll && !self.closing => {
+                self.closing = true;
+                Some(Played::Close)
+            }
+            RefreshPlay::Wait | RefreshPlay::Done => None,
         }
-        if self.plays_a_scroll && !self.closing {
-            self.closing = true;
-            return Some(Played::Close);
-        }
-        None
     }
 
     fn note_extent(&mut self, at_ms: f64) {

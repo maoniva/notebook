@@ -2,8 +2,8 @@
 
 Every frame is drawn whole, from its display list. The renderer keeps no part of a frame as an image to compose into
 later ones, a **frame layer**. That was built and measured as the spec "Frame layers" (#307) on the branch
-`phase-3.3-frame-layers`, which ends at 92c3960e9 but for what #319 and #323 still add, and the owner decided on 26
-December 2026 that it stays there (#929): switched off, it would only be code to maintain.
+`phase-3.3-frame-layers`, which ends at f8cda7dbf, and the owner decided on 26 December 2026 that it stays there (#929):
+switched off, it would only be code to maintain.
 
 - **What was expected.** Most frames are a pan, a scroll or a fade, in which nothing changes but an offset or an
   opacity, and an image kept from the last frame would save drawing every glyph again.
@@ -22,13 +22,16 @@ December 2026 that it stays there (#929): switched off, it would only be code to
   | The strip's pan, the panes kept, on Linux, off the screen | 7.03 ms | 5.35 ms |
   | The toolbar's fade, animations kept, on Linux | 7.64 ms | 8.41 ms |
   | The same, on the M1 Mac | 7.51 ms | 9.54 ms |
+  | The same, in the iPhone simulator, with #923 | 3.92 ms | 6.36 ms |
 
 - **Why they stay out.** Notebook shows text and flat fills. The likely reason, read from the times and not from a
   profile, is that Skia draws those about as fast as it composes images of them, so a kept image gains little, and
-  costs a great deal in each frame that has to draw it again, as every key does. The one gain that held on both
-  machines was a fade's, about a tenth to a fifth, and #923 has since made a fade cheaper for every frame without
-  layers. Against it stand the code, up to 48 MB of kept images in one scenario, and a wrong content number leaving a
-  stale picture on the screen.
+  costs a great deal in each frame that has to draw it again, as every key does. The one gain that every
+  machine showed was the toolbar's fade, by 0.8 ms on Linux, 2.0 on the Mac and 2.2 to 2.4 in the simulator, where the
+  frames drawn without it fit a refresh of 60 Hz all the same. #923 has since given a fading part a texture of its own
+  size. With it the gain on Linux was 0.6 ms in one round, just past the spread, and within the spread in another; in
+  the simulator it stayed, and the Mac was not timed again. Against the gain stand the code, up to 50 MB of kept images
+  with other kinds on, and a wrong content number leaving a stale picture on the screen.
 
 ## What stands
 
