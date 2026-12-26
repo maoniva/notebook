@@ -1,8 +1,13 @@
+mod kept_images;
+mod presenting_layer;
+
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use drawing::{DisplayList, FrameRenderer, FrameSize};
-use drawing_skia::{DrawnFrame, GraphicsCardRenderer, Image, MetalTexture, NotDrawn, TextureLike};
+use drawing_skia::{
+    DrawnFrame, GraphicsCardRenderer, Image, LayerGroupDrawing, MetalTexture, NotDrawn, TextureLike,
+};
 use geometry::Scale;
 use host_contract::Frame;
 use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
@@ -10,13 +15,9 @@ use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
 use crate::warm_up_thread::WarmUpThread;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
-use objc2_core_foundation::CGSize;
-use objc2_metal::{
-    MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandQueue, MTLDrawable, MTLPixelFormat,
-};
-use objc2_quartz_core::{
-    CACurrentMediaTime, CAMetalDrawable, CAMetalLayer, CATransaction, kCAGravityTopLeft,
-};
+use objc2_metal::{MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandQueue, MTLDrawable};
+use objc2_quartz_core::{CACurrentMediaTime, CAMetalDrawable, CAMetalLayer, CATransaction};
+use presenting_layer::{fit_layer, next_texture, presenting_layer};
 
 type Drawable = Retained<ProtocolObject<dyn CAMetalDrawable>>;
 type CommandBuffer = Retained<ProtocolObject<dyn MTLCommandBuffer>>;
@@ -154,9 +155,11 @@ impl std::fmt::Debug for LayerDrawing {
 
 impl LayerDrawing {
     /// Draws with `renderer` onto a new layer, opaque, presenting with the transaction, and keeping its frames at
-    /// its top left while its size changes.
+    /// its top left while its size changes. Every frame is composed from the images the renderer keeps of its layer
+    /// groups, one set for both layers.
     #[must_use]
-    pub fn new(renderer: GraphicsCardRenderer) -> Self {
+    pub fn new(mut renderer: GraphicsCardRenderer) -> Self {
+        renderer.set_layer_group_drawing(LayerGroupDrawing::FromKeptImages);
         let layer = presenting_layer(&renderer);
         layer.setOpaque(true);
         Self {
@@ -456,33 +459,6 @@ impl LayerDrawing {
 enum LastFrame {
     Unread(DrawnFrame),
     Read(Image),
-}
-
-fn next_texture(layer: &CAMetalLayer) -> Result<(Drawable, MetalTexture), NotPresented> {
-    let drawable = layer.nextDrawable().ok_or(NotPresented::NoDrawable)?;
-    let texture = MetalTexture::new(drawable.texture());
-    Ok((drawable, texture))
-}
-
-fn fit_layer(layer: &CAMetalLayer, scale: Scale, size: FrameSize) {
-    layer.setContentsScale(f64::from(scale.0));
-    layer.setDrawableSize(CGSize::new(
-        f64::from(size.width.max(1)),
-        f64::from(size.height.max(1)),
-    ));
-}
-
-fn presenting_layer(renderer: &GraphicsCardRenderer) -> Retained<CAMetalLayer> {
-    let layer = CAMetalLayer::new();
-    layer.setDevice(Some(renderer.device()));
-    layer.setPixelFormat(MTLPixelFormat::BGRA8Unorm);
-    layer.setFramebufferOnly(false);
-    layer.setContentsGravity(
-        // SAFETY: `kCAGravityTopLeft` is a constant string that Core Animation defines and never frees.
-        unsafe { kCAGravityTopLeft },
-    );
-    layer.setPresentsWithTransaction(true);
-    layer
 }
 
 /// Writes to `frame_log` that `renderer` is ready, with the time it took and whether it draws on the software driver.

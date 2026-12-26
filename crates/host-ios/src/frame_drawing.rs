@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use drawing::{DisplayList, FrameSize};
+use drawing::{DisplayList, FrameSize, KeptImagesToLetGo};
 use drawing_skia::GraphicsCardRenderer;
 use host_contract::{App, Frame, HostTime};
 use objc2::rc::Retained;
@@ -75,6 +75,17 @@ impl FrameDrawing {
             self.last_presented = None;
         }
         self.visible = visible;
+    }
+
+    /// Has the renderer, if there is one, let go of the kept images `which` says, and writes it to `frame_log`.
+    pub fn let_go_of_kept_images(
+        &mut self,
+        which: KeptImagesToLetGo,
+        frame_log: Option<&FrameLog>,
+    ) {
+        if let Some(layer_drawing) = self.layer_drawing.as_mut() {
+            layer_drawing.let_go_of_kept_images(which, frame_log);
+        }
     }
 
     /// Whether frames are held back, because the scene cannot be seen or the graphics card is not ready: a layout
@@ -184,6 +195,7 @@ impl FrameDrawing {
                 Ok(drawn) => {
                     frame_log.frame_presented(frame_started, frame_drawn);
                     frame_log.frame_stretches(drawn.stretches, drawn.splitting);
+                    layer_drawing.log_kept_images(frame_log);
                 }
                 Err(not_presented) => {
                     frame_log.happening("frame not presented", &not_presented.reason());

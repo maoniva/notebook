@@ -1,7 +1,7 @@
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use drawing::{DisplayList, FrameRenderer, FrameSize, KeptImagesToLetGo};
+use drawing::{DisplayList, FrameRenderer, FrameSize, KeptImageCounts, KeptImagesToLetGo};
 use geometry::Scale;
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{
@@ -9,7 +9,7 @@ use objc2_metal::{
     MTLTextureUsage,
 };
 use skia_safe::gpu::{
-    self, DirectContext, PurgeResourceOptions, SurfaceOrigin, backend_render_targets, mtl,
+    self, DirectContext, PurgeResourceOptions, SurfaceOrigin, SyncCpu, backend_render_targets, mtl,
 };
 use skia_safe::image::CachingHint;
 use skia_safe::{Canvas, Color, ColorType, Surface};
@@ -17,7 +17,7 @@ use skia_safe::{Canvas, Color, ColorType, Surface};
 use super::device::MetalDevice;
 use super::texture::{DrawnFrame, MetalTexture, TextureLike};
 use crate::frame_drawing::FrameDrawing;
-use crate::{Image, ImageSize};
+use crate::{Image, ImageSize, LayerGroupDrawing};
 
 /// The longest side of a texture [`GraphicsCardRenderer::off_screen_texture`] makes, in device pixels.
 ///
@@ -119,6 +119,26 @@ impl GraphicsCardRenderer {
         self.metal.command_queue()
     }
 
+    /// Draws the frames from now on straight through or from kept images. Until it is called they are drawn straight
+    /// through. What is kept stays kept either way.
+    pub const fn set_layer_group_drawing(&mut self, layer_group_drawing: LayerGroupDrawing) {
+        self.frame_drawing
+            .set_layer_group_drawing(layer_group_drawing);
+    }
+
+    /// What the last frame did with its kept images, over all its stretches, and the bytes kept now, for the frame log,
+    /// or none while frames are drawn straight through.
+    #[must_use]
+    pub fn kept_image_counts(&self) -> Option<KeptImageCounts> {
+        self.frame_drawing.kept_image_counts()
+    }
+
+    /// How many bytes Skia's context holds on the graphics card now: every kept image, and its own caches.
+    #[must_use]
+    pub fn bytes_on_the_graphics_card(&self) -> usize {
+        self.context.resource_cache_usage().resource_bytes
+    }
+
     /// How long making the graphics card ready took.
     #[must_use]
     pub const fn preparation_times(&self) -> PreparationTimes {
@@ -202,6 +222,10 @@ impl FrameRenderer for GraphicsCardRenderer {
         self.draw_onto(target, |canvas, frame_drawing| {
             frame_drawing.draw(canvas, display_list, scale);
         })
+        .inspect_err(|_| {
+            self.frame_drawing
+                .let_go_of_kept_images(KeptImagesToLetGo::All);
+        })
     }
 
     fn start_frame_in_stretches(&mut self, stretches: usize) {
@@ -210,6 +234,7 @@ impl FrameRenderer for GraphicsCardRenderer {
 
     fn let_go_of_kept_images(&mut self, which: KeptImagesToLetGo) {
         self.frame_drawing.let_go_of_kept_images(which);
+        self.wait_for_frames_that_hold_images();
         self.context
             .purge_unlocked_resources(PurgeResourceOptions::ScratchResourcesOnly);
     }
@@ -225,6 +250,10 @@ impl FrameRenderer for GraphicsCardRenderer {
 }
 
 impl GraphicsCardRenderer {
+    fn wait_for_frames_that_hold_images(&mut self) {
+        self.context.submit(SyncCpu::Yes);
+    }
+
     pub(crate) fn draw_onto(
         &mut self,
         target: &mut MetalTexture,

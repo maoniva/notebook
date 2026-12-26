@@ -21,6 +21,8 @@ mod host_window;
 mod key_presses;
 mod key_store_check;
 #[cfg(target_os = "macos")]
+mod memory_pressure;
+#[cfg(target_os = "macos")]
 mod menu_bar;
 #[cfg(target_os = "macos")]
 mod pasteboard;

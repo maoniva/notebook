@@ -543,3 +543,17 @@ const fn place(
         motion,
     }
 }
+
+#[test]
+fn a_memory_warning_reaches_the_app_each_time_the_platform_gives_one_and_wants_no_frame() {
+    let mut host = asking(|_| Vec::new());
+
+    host.warn_of_low_memory(LATER);
+    host.warn_of_low_memory(LATER);
+
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [HostEventKind::MemoryWarning, HostEventKind::MemoryWarning]
+    );
+    assert!(!host.wants_frame());
+}

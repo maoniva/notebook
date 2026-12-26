@@ -1,4 +1,4 @@
-#[cfg(feature = "vulkan")]
+#[cfg(any(feature = "vulkan", feature = "metal"))]
 use drawing::KeptImageCounts;
 use drawing::{DisplayList, KeptImagesToLetGo};
 use geometry::Scale;
@@ -47,7 +47,7 @@ impl FrameDrawing {
 
     /// What the last frame did with its kept images, and the bytes kept now, or none while frames are drawn straight
     /// through.
-    #[cfg(feature = "vulkan")]
+    #[cfg(any(feature = "vulkan", feature = "metal"))]
     pub fn kept_image_counts(&self) -> Option<KeptImageCounts> {
         match self.layer_group_drawing {
             LayerGroupDrawing::StraightThrough => None,

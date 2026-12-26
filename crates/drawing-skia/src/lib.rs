@@ -12,10 +12,10 @@
 //! textures, with glyphs by Core Text, and the crate links Foundation and CoreGraphics, which Skia's Metal code calls
 //! and skia-bindings names only for macOS. The two features name the same types, and a build turns on one of them.
 //!
-//! [`ProcessorRenderer`], and [`GraphicsCardRenderer`] on Vulkan, can keep the display list's layer groups as images and
+//! [`ProcessorRenderer`] and [`GraphicsCardRenderer`] can keep the display list's layer groups as images and
 //! compose each frame from them, which [`LayerGroupDrawing`] switches on; [`FrameLayers`] says what is kept. Until it is
-//! switched on, every layer group is drawn as the plain group with the same items. On Vulkan the kept images live in Skia's
-//! context, so a swapchain made again keeps them.
+//! switched on, every layer group is drawn as the plain group with the same items. The graphics card's kept
+//! images live in Skia's context, so a swapchain made again and a layer's next drawable keep them.
 //!
 //! With `vulkan` or `metal`, or with `graphite-vulkan` or `graphite-metal` in their place, [`OffScreenDrawing`] draws into a
 //! texture off the screen with the build's engine and times the main thread and the graphics card apart: the drawing
