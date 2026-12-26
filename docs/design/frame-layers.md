@@ -144,6 +144,8 @@ uses some of it up here. On the scripts it is enough for every frame but those o
 - **One Skia context holds every stretch's surface** on the iPhone, in `host-apple`'s `LayerDrawing`. Kept images belong to the context and never
   to a swapchain or a drawable: a resized window or a new drawable keeps them, and losing the device or the context lets go of them all. On Metal
   nothing tells a lost device from another failure, so any frame Skia does not draw or hand over lets go of them all.
+  A frame that is handed over and whose commands fail on the graphics card afterwards does not yet do so
+  (`docs/not-yet.md`).
 
 ## Bands
 
