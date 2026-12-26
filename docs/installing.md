@@ -251,6 +251,11 @@ The phone asks once for access to the local network, which the post needs. In th
 `tools/measuring-simulator.sh` runs it three times by itself and holds each run to the simulator's frame budgets
 (`docs/tasks.md`).
 
+The measuring build shared to the phone and `tools/layer-scenarios-simulator.sh`'s have the feature `layer-switches`
+(`docs/architecture.md`, rule 31): their program takes the switches of frame layers as its arguments, such as
+`--layers-on panes`, and with `NOTEBOOK_MEASURING_LAYER_SCENARIOS` set the pass that drives itself is over the scenarios
+of frame layers in place of the pass above.
+
 ## By hand
 
 - The iPhone must be paired with the Mac, with Developer Mode on, and unlocked for `devicectl` to launch the app.

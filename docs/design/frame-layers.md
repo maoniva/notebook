@@ -312,7 +312,8 @@ Neither is an app setting: turning either off is for the test host, the measurin
 both on the command line, `--layers-off <kind>[,<kind>...]`, which adds to the kinds the kit has off,
 `--layers-on <kind>[,<kind>...]`, which turns some of those on, and `--straight-through`, with `--band-length <points>` for
 the length of a band (`notebook_app::FrameLayerSwitches`), and `livetree task layer-scenarios`, or
-`tools/layer-scenarios-mac.sh` on the Mac, runs both. The script runner's layer checks set the renderer's switch for a drawing of their own, and a script sets either with a scene
+`tools/layer-scenarios-mac.sh` on the Mac, runs both. The measuring build with that feature takes the same options as
+its program's arguments, and `tools/layer-scenarios-simulator.sh` runs it both ways in the simulator. The script runner's layer checks set the renderer's switch for a drawing of their own, and a script sets either with a scene
 line, `layers off`, `layers on` or `frames drawn from kept images` (`docs/design/scripts.md`).
 
 ## What the table reports

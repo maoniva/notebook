@@ -67,6 +67,15 @@ stop() {
 }
 trap stop EXIT
 
+# Waits up to three minutes for the Mac to settle, as after the simulator's start.
+wait_for_the_mac_to_settle() {
+    waited=0
+    while [ "$waited" -lt 180 ] && sysctl -n vm.loadavg | awk '{ exit !($2 > 4) }'; do
+        sleep 10
+        waited=$((waited + 10))
+    done
+}
+
 whole_post() {
     ls "$results_folder"/posts/*-itself-whole.json 2>/dev/null | tail -n 1
 }
@@ -78,6 +87,7 @@ take_run() {
     rm -rf "$results_folder/posts"
     mkdir -p "$results_folder/posts"
     xcrun simctl install "$udid" "$results_folder/Measuring.app"
+    wait_for_the_mac_to_settle
     echo "$run_name: load average before $(sysctl -n vm.loadavg)"
     env SIMCTL_CHILD_NOTEBOOK_MEASURING_STARTS_ITSELF=1 SIMCTL_CHILD_NOTEBOOK_MEASURING_LAYER_SCENARIOS=1 \
         SIMCTL_CHILD_NOTEBOOK_FRAME_LOG=1 \
