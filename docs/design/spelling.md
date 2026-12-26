@@ -561,7 +561,7 @@ Each row comes with the ticket that leaves the thing out:
 | Keeping a text replacement made of marks alone, such as "--", from being made a dash after a second space | #714 |
 | A checker on Linux | #717 |
 | Checking the search field, dialogs and the settings pane's field | #717 |
-| A menu taking the letters, Space and Return, and a calendar taking the Space and Return, of a hardware keyboard on the iPhone | #717 |
+| A menu taking letters and digits, Space and Return, and a calendar taking the Space and Return, of a hardware keyboard on the iPhone | #717 |
 
 ## Options weighed
 

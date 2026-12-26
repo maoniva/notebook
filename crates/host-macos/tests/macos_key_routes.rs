@@ -5,10 +5,11 @@ use host_macos::{MACOS_ABILITIES, PlatformKey};
 use host_test_apps::{ControlsApp, ControlsPage, DocumentApp};
 use interface_kit::DescribesControls;
 
-use crate::macos_host::{AT_START, WINDOW, preferences};
+use crate::support::{AT_START, WINDOW, preferences};
 
 const R: PlatformKey<'static> = key(0x0F, "r");
 const RETURN: PlatformKey<'static> = key(0x24, "\r");
+const LEFT_ARROW: PlatformKey<'static> = key(0x7B, "\u{F702}");
 const FULL_STOP: PlatformKey<'static> = key(0x2F, ".");
 
 const fn key(key_code: u16, characters: &'static str) -> PlatformKey<'static> {
@@ -35,12 +36,13 @@ fn host_of<A: App>(app: A) -> ScrollerHost<A> {
 
 fn pressed<A: App>(
     host: &mut ScrollerHost<A>,
+    keys_to_app: &mut KeysToApp,
     key: PlatformKey<'_>,
     text_input_started: bool,
 ) -> KeyRoute {
     press_key(
         host,
-        &mut KeysToApp::default(),
+        keys_to_app,
         key,
         Typing {
             repeat: false,
@@ -59,9 +61,10 @@ fn routes_and_keys_given_to_app(
     keys: &[PlatformKey<'_>],
 ) -> (Vec<KeyRoute>, Vec<Key>) {
     let mut host = host_of(app);
+    let mut keys_to_app = KeysToApp::default();
     let routes = keys
         .iter()
-        .map(|key| pressed(&mut host, *key, true))
+        .map(|key| pressed(&mut host, &mut keys_to_app, *key, true))
         .collect();
     let given = host
         .app()
@@ -116,23 +119,28 @@ fn a_key_that_types_goes_on_to_the_text_input_system_when_what_is_over_the_text_
 #[test]
 fn return_in_an_open_calendar_sets_its_day_and_goes_to_the_text_again_once_it_has_closed() {
     let mut host = host_of(ControlsApp::new(ControlsPage::Calendar));
-    let shows_calendar = |host: &ScrollerHost<ControlsApp>| {
+    let mut keys_to_app = KeysToApp::default();
+    let shows = |host: &ScrollerHost<ControlsApp>, label: &str| {
         host.app()
             .control_descriptions()
             .as_slice()
             .iter()
-            .any(|control| control.label == "Day")
+            .any(|control| control.label == label)
     };
-    pressed(&mut host, RETURN, false);
+    pressed(&mut host, &mut keys_to_app, RETURN, false);
     host.frame(AT_START);
-    let opened = shows_calendar(&host);
+    let opened = shows(&host, "Day");
 
-    let route = pressed(&mut host, RETURN, true);
+    let routes = [LEFT_ARROW, RETURN].map(|key| pressed(&mut host, &mut keys_to_app, key, true));
     host.frame(AT_START);
 
     assert_eq!(
-        (opened, route, shows_calendar(&host)),
-        (true, KeyRoute::Taken, false)
+        (opened, routes, shows(&host, "Day")),
+        (true, [KeyRoute::Taken; 2], false)
     );
-    assert_eq!(pressed(&mut host, RETURN, true), KeyRoute::ToInputSystem);
+    assert!(shows(&host, "Day 9 November 2026"));
+    assert_eq!(
+        pressed(&mut host, &mut keys_to_app, RETURN, true),
+        KeyRoute::ToInputSystem
+    );
 }
