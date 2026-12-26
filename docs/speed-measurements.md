@@ -1388,7 +1388,7 @@ and tighter than it was.
 
 `cargo xtask instruction-counts` counts the instructions of each user interaction on the test host under Valgrind
 3.26.0's Callgrind, and the job `instruction-counts` of `.github/workflows/checks.yml` holds each count to its baseline
-in `crates/notebook-test-support/instruction-counts/baseline.txt` on every pull request (`docs/tasks.md`). Nothing is
+in `crates/notebook-test-support/instruction-counts/baseline.txt` on every pull request that changes more than docs (`docs/tasks.md`). Nothing is
 timed on GitHub's runners: the counts stand in for time there, and the millisecond budgets above stay on this machine.
 A count is what every thread ran inside the script's counted steps, the storage thread's SQLite work among them, and
 leaves out the library made before, the launch unless the script counts from it, its `expect` steps and the runner's

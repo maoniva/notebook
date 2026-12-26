@@ -83,7 +83,7 @@ jobs:
             esac
           done)
           if [ -z "$other" ]; then
-            echo "only docs change: drive, end-to-end and instruction-counts skip, and verify runs only what reads docs"
+            echo "only docs change: drive, end-to-end and instruction-counts skip, and verify runs formatting and the architecture's checks"
             echo "docs-only=yes" >>"$GITHUB_OUTPUT"
           else
             printf 'changed outside docs/ and the Markdown files at the root:\n%s\n' "$other"
