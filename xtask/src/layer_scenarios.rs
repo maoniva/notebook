@@ -12,6 +12,14 @@ const TABLE_FILE: &str = "table.md";
 const RUNS_EACH_WAY: [u8; 3] = [1, 2, 3];
 const LAYERS_OFF: &str = "--layers-off";
 const STRAIGHT_THROUGH: &str = "--straight-through";
+const LAYER_KINDS: [&str; 6] = [
+    "root",
+    "scrolled-content",
+    "notebook-view",
+    "panes",
+    "animations",
+    "overlays",
+];
 const BAND_LENGTH: &str = "--band-length";
 
 struct Scenario {
@@ -127,7 +135,12 @@ impl Arguments {
                     .ok_or_else(|| format!("{word} names no value"))
             };
             match word.as_str() {
-                LAYERS_OFF => read.off_switches.extend([word.clone(), value()?]),
+                LAYERS_OFF if read.off_switches.contains(word) => {
+                    return Err(format!(
+                        "{LAYERS_OFF} is given twice; name every kind in one list"
+                    ));
+                }
+                LAYERS_OFF => read.off_switches.extend([word.clone(), kinds(value()?)?]),
                 STRAIGHT_THROUGH => read.off_switches.push(word.clone()),
                 BAND_LENGTH => read.band_length = vec![word.clone(), points(&value()?)?],
                 "--logs" => read.logs_folder = Some(PathBuf::from(value()?)),
@@ -164,6 +177,16 @@ fn scenario_named(name: &str) -> Result<&'static Scenario, String> {
     ALL.iter()
         .find(|scenario| scenario.name == name)
         .ok_or_else(|| format!("there is no scenario named {name}"))
+}
+
+fn kinds(list: String) -> Result<String, String> {
+    if let Some(unknown) = list.split(',').find(|kind| !LAYER_KINDS.contains(kind)) {
+        return Err(format!(
+            "there is no kind of layer named {unknown}; the kinds are {}",
+            LAYER_KINDS.join(", ")
+        ));
+    }
+    Ok(list)
 }
 
 fn points(value: &str) -> Result<String, String> {

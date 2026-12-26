@@ -18,7 +18,7 @@ use notebook_test_support::{
     LayerScenario, LayerScenarioRenderer, LayerScenarioRun, run_layer_scenario,
 };
 
-const ROUNDS: u16 = 4;
+const PASSES: u16 = 4;
 
 fn main() -> ExitCode {
     let usage = format!(
@@ -49,7 +49,7 @@ fn main() -> ExitCode {
         scenario: *scenario,
         library_file: PathBuf::from(library_file),
         layers_off: switches.layers_off,
-        rounds: ROUNDS,
+        passes: PASSES,
     };
     match draw_on_the_graphics_card(&run, switches) {
         Ok(()) => ExitCode::SUCCESS,
@@ -65,14 +65,10 @@ fn draw_on_the_graphics_card(
     switches: FrameLayerSwitches,
 ) -> Result<(), String> {
     let mut drawing = OffScreenDrawing::new(CardChoice::GraphicsCard)?;
-    drawing.set_layer_group_drawing(if switches.straight_through {
-        LayerGroupDrawing::StraightThrough
-    } else {
-        LayerGroupDrawing::FromKeptImages
-    });
-    if let Some(points) = switches.band_length {
-        drawing.set_band_length(BandLength { points });
-    }
+    drawing.set_layer_group_drawing(LayerGroupDrawing::from_kept_images_unless(
+        switches.straight_through,
+    ));
+    drawing.set_band_length(BandLength::of_points(switches.band_length));
     let mut frame_log = FrameLog::writing_to(Instant::now(), Box::new(std::io::stdout()));
     frame_log.happening(
         "graphics card",

@@ -10,7 +10,9 @@ pub const CHECK: Check = Check {
     rule: 31,
     summary: "with no build switch on, nothing in the workspace's build, its tests included, gives the program the \
               switches of frame layers",
-    limits: None,
+    limits: Some(
+        "a feature other than notebook-desktop's, host's and host-linux's layer-switches that is off by default and turns one of them on",
+    ),
     reads_docs: false,
     run,
 };

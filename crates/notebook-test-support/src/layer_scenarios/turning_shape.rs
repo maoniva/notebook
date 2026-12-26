@@ -10,11 +10,11 @@ use reactive_values::Reactive;
 
 use crate::timing_host::send_finger;
 
-/// How many frames of the test host the shape turns through in one round, a little under the time the round takes, so
+/// How many frames of the test host the shape turns through in one turn, a little under the time the turn takes, so
 /// that it moves in each.
-pub const FRAMES_OF_A_ROUND: u16 = 100;
+pub const FRAMES_OF_A_TURN: u16 = 100;
 
-const ROUND_MILLIS: u16 = 1_700;
+const TURN_MILLIS: u16 = 1_700;
 const SHAPE_SIDE: f32 = 40.0;
 const SHAPE_CORNER: Point = Point::new(176.0, 400.0);
 const RESTS_WITHIN: f64 = 0.001;
@@ -22,30 +22,30 @@ const SHAPE_COLOUR: Colour = Colour::opaque(60, 60, 60);
 const KEY_APART_FROM_THE_NOTEBOOK_S_LAYERS: u64 = u64::MAX;
 
 /// The app of the turning shape, on a test host of its own.
-pub type TurningShapeHost = TestHost<KitApp<Rounds, Reactive<Goal>, TurnOnceMore>>;
+pub type TurningShapeHost = TestHost<KitApp<Turns, Reactive<Goal>, TurnOnceMore>>;
 
-/// How many rounds the shape was asked to turn.
+/// How many whole turns the shape was asked for.
 #[derive(Clone, Copy, Debug)]
-pub struct Rounds(u16);
+pub struct Turns(u16);
 
-/// The shape turns one round more.
+/// The shape turns once more.
 #[derive(Clone, Copy, Debug)]
 pub struct TurnOnceMore;
 
-fn goal_of(rounds: Rounds) -> Goal {
+fn goal_of(turns: Turns) -> Goal {
     Goal {
-        place: f64::from(rounds.0),
+        place: f64::from(turns.0),
         motion: Motion::Eased(Ease {
-            millis: ROUND_MILLIS,
+            millis: TURN_MILLIS,
             easing: Easing::Linear,
         }),
     }
 }
 
-fn turned_by(rounds: f64) -> GroupNumbers {
+fn turned_by(turns: f64) -> GroupNumbers {
     let middle = Point::new(SHAPE_SIDE / 2.0, SHAPE_SIDE / 2.0);
     GroupNumbers {
-        turn: Turn::new(middle, pixels_from_f64(rounds * 360.0)),
+        turn: Turn::new(middle, pixels_from_f64(turns * 360.0)),
         ..GroupNumbers::NONE
     }
 }
@@ -65,8 +65,8 @@ fn root(goal: &Reactive<Goal>) -> View<TurnOnceMore> {
             });
         });
     column((animation(
-        animated("shape's rounds", *goal, RESTS_WITHIN),
-        |rounds| turned_by(*rounds),
+        animated("shape's turns", *goal, RESTS_WITHIN),
+        |turns| turned_by(*turns),
         shape,
     )
     .style(Style {
@@ -89,11 +89,11 @@ fn turn_at_a_press(event: &HostEvent) -> Option<TurnOnceMore> {
 /// An app of the kit's animation view turning a small shape, which declares its layer as the kit makes it do.
 pub fn turning_shape_app(state: HostState, layers_off: LayersOff) -> TurningShapeHost {
     let app = KitApp::new(KitParts {
-        model: Rounds(0),
-        make_values: |rounds| Reactive::new("shape's goal", goal_of(*rounds)),
-        stamp_values: |rounds, goal| goal.set(goal_of(*rounds)),
+        model: Turns(0),
+        make_values: |turns| Reactive::new("shape's goal", goal_of(*turns)),
+        stamp_values: |turns, goal| goal.set(goal_of(*turns)),
         root,
-        apply: |rounds, TurnOnceMore| Rounds(rounds.0 + 1),
+        apply: |turns, TurnOnceMore| Turns(turns.0 + 1),
         other_events: |_, event| turn_at_a_press(event),
         keeps_last_frame: |_| false,
     })
@@ -101,7 +101,7 @@ pub fn turning_shape_app(state: HostState, layers_off: LayersOff) -> TurningShap
     TestHost::new(app, state)
 }
 
-/// Asks the shape to turn one round more.
+/// Asks the shape to turn once more.
 pub fn turn_once_more(host: &mut TurningShapeHost) {
     for phase in [PointerPhase::Down, PointerPhase::Up] {
         send_finger(host, phase, Point::new(1.0, 1.0));

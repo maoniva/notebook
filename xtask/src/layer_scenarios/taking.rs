@@ -22,13 +22,8 @@ pub const SCENARIO_STOPPED: &str = "scenario stopped";
 const MEASURING_PROGRAM: &str = "target/release/measure-layer-scenarios";
 const WAIT_AFTER_THE_FIRST_FRAME: Duration = Duration::from_secs(3);
 const WAIT_AFTER_THE_LAST_INPUT: Duration = Duration::from_millis(300);
-const TURNS_OF_THE_NOTEBOOK: usize = 15;
 const TURNS_OF_THE_NOTE_LIST_EACH_WAY: usize = 4;
-const FAST_TURN: &str = "100 4";
-const TURN_OF_A_CLICK_A_REFRESH: &str = "100 16";
-const ROUNDS_OF_THE_SIDEBARS: usize = 6;
-const ROUNDS_OF_THE_TOOLBAR: usize = 12;
-const KEYS_TYPED: usize = 200;
+const KEYS_OF_A_PASS: usize = 50;
 const TYPED_WORDS: &str = "the quick brown fox jumps over the lazy dog ";
 
 type Drive = fn(&mut VirtualScreen) -> Result<(), String>;
@@ -41,12 +36,14 @@ pub enum RunBy {
     Program(ProgramSteps),
 }
 
-/// How the program is driven through a scenario.
+/// How the program is driven through a scenario: made ready, and then a pass that is not measured, for what is done once,
+/// before those that are.
 #[derive(Clone, Copy)]
 pub struct ProgramSteps {
     opens_in_the_long_note: bool,
     make_ready: Drive,
-    drive: Drive,
+    drive_a_pass: Drive,
+    passes: usize,
 }
 
 /// Turns the wheel fast over the notebook view from the end of the notebook, with the info sidebar open.
@@ -56,7 +53,8 @@ pub const SCROLL_THE_NOTEBOOK: ProgramSteps = ProgramSteps {
         screen.point_at_the_window()?;
         screen.send_input("keys ctrl+2 sleep1")
     },
-    drive: |screen| turn_the_wheel(screen, &format!("up {FAST_TURN}"), TURNS_OF_THE_NOTEBOOK),
+    drive_a_pass: |screen| screen.send_input("wheel up 100 4"),
+    passes: 15,
 };
 
 /// Turns the wheel over the note list, about a click for each refresh, up from the note at the end of the notebook and down again.
@@ -66,63 +64,45 @@ pub const SCROLL_THE_NOTE_LIST: ProgramSteps = ProgramSteps {
         screen.point_at_the_window()?;
         screen.send_input("keys pointer480,540,1920,1080 sleep1")
     },
-    drive: |screen| {
-        turn_the_wheel(
-            screen,
-            &format!("up {TURN_OF_A_CLICK_A_REFRESH}"),
-            TURNS_OF_THE_NOTE_LIST_EACH_WAY,
-        )?;
-        turn_the_wheel(
-            screen,
-            &format!("down {TURN_OF_A_CLICK_A_REFRESH}"),
-            TURNS_OF_THE_NOTE_LIST_EACH_WAY,
-        )
+    drive_a_pass: |screen| {
+        for turn in ["wheel up 100 16", "wheel down 100 16"] {
+            for _ in 0..TURNS_OF_THE_NOTE_LIST_EACH_WAY {
+                screen.send_input(turn)?;
+            }
+        }
+        Ok(())
     },
+    passes: 1,
 };
 
 /// Slides the info sidebar open and shut and the notes sidebar shut and open.
 pub const SLIDE_THE_SIDEBARS: ProgramSteps = ProgramSteps {
     opens_in_the_long_note: false,
     make_ready: VirtualScreen::point_at_the_window,
-    drive: |screen| {
-        send_rounds(
-            screen,
-            ROUNDS_OF_THE_SIDEBARS,
-            "ctrl+2 sleep0.6 ctrl+2 sleep0.6 ctrl+1 sleep0.6 ctrl+1 sleep0.6",
-        )
+    drive_a_pass: |screen| {
+        screen.send_input("keys ctrl+2 sleep0.6 ctrl+2 sleep0.6 ctrl+1 sleep0.6 ctrl+1 sleep0.6")
     },
+    passes: 6,
 };
 
 /// Selects a word of the long note with a double click, which shows the toolbar, and hides it with a key.
 pub const FADE_THE_TOOLBAR: ProgramSteps = ProgramSteps {
     opens_in_the_long_note: true,
     make_ready: VirtualScreen::point_at_the_window,
-    drive: |screen| {
-        send_rounds(
-            screen,
-            ROUNDS_OF_THE_TOOLBAR,
-            "click click sleep0.7 shift+Right sleep0.7",
-        )
-    },
+    drive_a_pass: |screen| screen.send_input("keys click click sleep0.7 shift+Right sleep0.7"),
+    passes: 12,
 };
 
 /// Types a key every 50 ms into the long note.
 pub const TYPE_IN_A_NOTE: ProgramSteps = ProgramSteps {
     opens_in_the_long_note: true,
     make_ready: VirtualScreen::point_at_the_window,
-    drive: |screen| {
-        let text: String = TYPED_WORDS.chars().cycle().take(KEYS_TYPED).collect();
+    drive_a_pass: |screen| {
+        let text: String = TYPED_WORDS.chars().cycle().take(KEYS_OF_A_PASS).collect();
         screen.send_input(&format!("type 50 {text}"))
     },
+    passes: 4,
 };
-
-fn turn_the_wheel(screen: &mut VirtualScreen, turn: &str, turns: usize) -> Result<(), String> {
-    (0..turns).try_for_each(|_| screen.send_input(&format!("wheel {turn}")))
-}
-
-fn send_rounds(screen: &mut VirtualScreen, rounds: usize, round: &str) -> Result<(), String> {
-    (0..rounds).try_for_each(|_| screen.send_input(&format!("keys {round}")))
-}
 
 /// Builds the programs and takes every run of the scenarios `arguments` selects, a run of each way in turn, writing
 /// their logs under `logs_folder`.
@@ -240,8 +220,12 @@ impl Run<'_> {
             .map_err(|why| format!("{why}: see {}", self.log.display()))?;
         thread::sleep(WAIT_AFTER_THE_FIRST_FRAME);
         (steps.make_ready)(screen)?;
+        (steps.drive_a_pass)(screen)?;
+        thread::sleep(WAIT_AFTER_THE_LAST_INPUT);
         write_moment(&program, SCENARIO_STARTED)?;
-        (steps.drive)(screen)?;
+        for _ in 0..steps.passes {
+            (steps.drive_a_pass)(screen)?;
+        }
         thread::sleep(WAIT_AFTER_THE_LAST_INPUT);
         write_moment(&program, SCENARIO_STOPPED)?;
         program.stop();

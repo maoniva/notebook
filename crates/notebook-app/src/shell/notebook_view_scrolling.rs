@@ -324,7 +324,11 @@ impl NotebookShell {
 }
 
 fn only_leading_edge_moved(from: Rect, to: Rect) -> bool {
-    let trailing_corner =
-        |region: Rect| Point::new(region.origin.x + region.size.width, region.size.height);
-    trailing_corner(from) == trailing_corner(to)
+    let trailing_corner = |region: Rect| {
+        Point::new(
+            region.origin.x + region.size.width,
+            region.origin.y + region.size.height,
+        )
+    };
+    from.origin.y.total_cmp(&to.origin.y).is_eq() && trailing_corner(from) == trailing_corner(to)
 }

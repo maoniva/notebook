@@ -6,11 +6,10 @@ use skia_safe::{IRect, ISize};
 
 use super::{KeptImage, LARGEST_DISTANCE_FROM_WHOLE, PieceImage};
 
-/// How long each band of a layer larger than the frame is, along the axis the bands lie on, in the display list's
-/// pixels.
+/// How long each band of a layer larger than the frame is, along the axis the bands lie on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BandLength {
-    /// The length, 256 unless a renderer is given another.
+    /// The length in points, a pixel of the display list each: 256 unless a renderer is given another.
     pub points: u16,
 }
 
@@ -21,6 +20,12 @@ impl Default for BandLength {
 }
 
 impl BandLength {
+    /// A length of `points`, or the renderer's own when it is `None`.
+    #[must_use]
+    pub fn of_points(points: Option<u16>) -> Self {
+        points.map_or_else(Self::default, |points| Self { points })
+    }
+
     fn in_device_pixels(self, scale: Scale) -> f32 {
         f32::from(self.points) * scale.0
     }

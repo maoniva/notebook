@@ -51,6 +51,16 @@ impl KeptImageName {
 }
 
 impl LayerGroupDrawing {
+    /// From kept images, or straight through when a measuring program's switch says so.
+    #[must_use]
+    pub const fn from_kept_images_unless(straight_through: bool) -> Self {
+        if straight_through {
+            Self::StraightThrough
+        } else {
+            Self::FromKeptImages
+        }
+    }
+
     pub(crate) const fn composed_from(
         self,
         frame_layers: &mut FrameLayers,

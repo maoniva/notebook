@@ -407,7 +407,10 @@ the sync engine.
     default features, its tests included, never turns on the feature `layer-switches` of `notebook-desktop`, `host` or
     `host-linux`. Only `livetree task layer-scenarios` builds the program with it, in a cargo call of its own, and
     `livetree task verify` runs clippy and `notebook-desktop`'s tests with it. So the program people run takes none of
-    the switches, and neither switch is a setting of the app (`docs/design/frame-layers.md`, "The two switches").
+    the switches, and neither switch is a setting of the app (`docs/design/frame-layers.md`, "The two switches"). The
+    parser of the options, `FrameLayerSwitches` in `notebook-app`, is always built, since `measure-layer-scenarios` and the
+    script runner's `layers off` share its names of the kinds; the program without the feature never calls it, which
+    `notebook-desktop`'s tests show. That no other feature turns the switches on is left to review.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.

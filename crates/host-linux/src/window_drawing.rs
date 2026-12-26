@@ -33,13 +33,8 @@ impl FrameLayerDrawing {
     #[must_use]
     pub fn of_switches(straight_through: bool, band_length: Option<u16>) -> Self {
         Self {
-            layer_group_drawing: if straight_through {
-                LayerGroupDrawing::StraightThrough
-            } else {
-                LayerGroupDrawing::FromKeptImages
-            },
-            band_length: band_length
-                .map_or_else(BandLength::default, |points| BandLength { points }),
+            layer_group_drawing: LayerGroupDrawing::from_kept_images_unless(straight_through),
+            band_length: BandLength::of_points(band_length),
         }
     }
 }

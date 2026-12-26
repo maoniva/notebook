@@ -10,7 +10,7 @@ const REFRESH_MILLISECONDS: f64 = 1000.0 / 60.0;
 const FEWEST_FRAMES: usize = 100;
 const BYTES_IN_A_MEGABYTE: f64 = 1_000_000.0;
 const HEAD: &str = "\
-| Scenario | Switches of the runs with layers off | Drawing with layers on, 95 in 100, ms | With them off | Spread | With layers on it is | Refreshes missed, on and off | Most kept, on and off, MB |
+| Scenario | Switches of the runs with layers off | Drawing with layers on, 95 in 100, ms | With them off | Spread | With layers on it is | Whole refreshes long frames took, on and off | Most kept, on and off, MB |
 |---|---|---|---|---|---|---|---|
 ";
 
@@ -34,8 +34,8 @@ fn row(logs_folder: &Path, scenario: &Scenario) -> Result<String, String> {
         on.drawing_words(),
         off.drawing_words(),
         comparison(on.middle_drawing(), off.middle_drawing(), spread),
-        on.missed_words(),
-        off.missed_words(),
+        on.whole_refreshes_words(),
+        off.whole_refreshes_words(),
         on.most_kept_words(),
         off.most_kept_words(),
     ))
@@ -97,8 +97,8 @@ impl RunsOfOneWay {
         )
     }
 
-    fn missed_words(&self) -> String {
-        self.of_each_run(|run| format!("{:.0}", run.refreshes_missed))
+    fn whole_refreshes_words(&self) -> String {
+        self.of_each_run(|run| format!("{:.0}", run.whole_refreshes_taken))
     }
 
     fn most_kept_words(&self) -> String {
@@ -119,7 +119,7 @@ impl RunsOfOneWay {
 
 struct RunResult {
     drawing: f64,
-    refreshes_missed: f64,
+    whole_refreshes_taken: f64,
     most_bytes_kept: Option<f64>,
 }
 
@@ -144,7 +144,7 @@ impl RunResult {
         Ok(Self {
             drawing: Sorted::new(frames.iter().map(|frame| frame.drawing).collect())
                 .at_rank(SHARE_OF_FRAMES),
-            refreshes_missed: frames
+            whole_refreshes_taken: frames
                 .iter()
                 .map(|frame| (frame.whole_frame() / REFRESH_MILLISECONDS).floor())
                 .sum(),

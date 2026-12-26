@@ -12,7 +12,10 @@ fn a_program_whose_host_leaves_the_switches_of_frame_layers_off_passes() {
         .dependency("notebook-desktop", "host-linux")
         .check(&["layer-switches"]);
 
-    assert_eq!(outcome.output, "layer-switches: ok\n");
+    assert_eq!(
+        outcome.output,
+        "layer-switches: ok\n  not checked: a feature other than notebook-desktop's, host's and host-linux's layer-switches that is off by default and turns one of them on\n"
+    );
     assert!(outcome.succeeded);
 }
 
@@ -26,7 +29,7 @@ fn a_program_built_with_the_switches_of_frame_layers_on_fails() {
         outcome.output,
         "layer-switches | host-linux/layer-switches | rule 31: the workspace's build with each crate's default \
          features gives the program the switches of frame layers; only the build of livetree task layer-scenarios may \
-         turn them on\nlayer-switches: 1 failure\n"
+         turn them on\nlayer-switches: 1 failure\n  not checked: a feature other than notebook-desktop's, host's and host-linux's layer-switches that is off by default and turns one of them on\n"
             .to_owned()
             + ALLOW_HINT
     );

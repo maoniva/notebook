@@ -59,4 +59,8 @@ fn a_switch_with_a_value_it_does_not_take_is_refused() {
         refusal(&["--band-length", "0"]),
         "--band-length takes a whole number of points from 1, not 0"
     );
+    assert_eq!(
+        refusal(&["--layers-off", "notebook-view", "--layers-off", "root"]),
+        "--layers-off is given twice; name every kind in one list"
+    );
 }

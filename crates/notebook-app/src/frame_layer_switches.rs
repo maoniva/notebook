@@ -40,7 +40,7 @@ impl FrameLayerSwitches {
     ///
     /// # Errors
     ///
-    /// Says what is wrong when an option lacks its value, a kind of layer has another name than those of
+    /// Says what is wrong when an option lacks its value, the kinds of layer are given twice, a kind of layer has another name than those of
     /// [`LAYER_KIND_NAMES`], or a band's length is no whole number of points from 1.
     pub fn take_from(words: &mut Vec<String>) -> Result<Self, String> {
         let mut switches = Self::default();
@@ -48,6 +48,11 @@ impl FrameLayerSwitches {
         let mut given = std::mem::take(words).into_iter();
         while let Some(word) = given.next() {
             match word.as_str() {
+                LAYERS_OFF if switches.layers_off != LayersOff::NONE => {
+                    return Err(format!(
+                        "{LAYERS_OFF} is given twice; name every kind in one list"
+                    ));
+                }
                 LAYERS_OFF => {
                     switches.layers_off = layers_off_named(&value_of(LAYERS_OFF, given.next())?)?;
                 }

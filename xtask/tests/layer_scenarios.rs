@@ -131,7 +131,7 @@ fn assert_refused(outcome: &CheckOutcome, why: &str) {
 }
 
 const TABLE_HEAD: &str = "\
-| Scenario | Switches of the runs with layers off | Drawing with layers on, 95 in 100, ms | With them off | Spread | With layers on it is | Refreshes missed, on and off | Most kept, on and off, MB |
+| Scenario | Switches of the runs with layers off | Drawing with layers on, 95 in 100, ms | With them off | Spread | With layers on it is | Whole refreshes long frames took, on and off | Most kept, on and off, MB |
 |---|---|---|---|---|---|---|---|
 ";
 
@@ -223,6 +223,21 @@ fn an_unknown_scenario_or_option_and_a_switch_for_logs_already_taken_are_refused
             "there is no option --layer-off\n\nusage: ",
         ),
         (&["--layers-off"], "--layers-off names no value\n\nusage: "),
+        (
+            &[
+                "typing",
+                "--layers-off",
+                "notebook-view",
+                "--layers-off",
+                "root",
+            ],
+            "--layers-off is given twice; name every kind in one list\n\nusage: ",
+        ),
+        (
+            &["--layers-off", "root,sidebar"],
+            "there is no kind of layer named sidebar; the kinds are root, scrolled-content, notebook-view, panes, \
+             animations, overlays\n\nusage: ",
+        ),
         (
             &["--band-length", "long"],
             "--band-length takes a whole number of points from 1\n\nusage: ",

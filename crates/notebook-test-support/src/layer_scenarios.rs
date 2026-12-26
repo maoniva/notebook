@@ -15,7 +15,7 @@ use notebook_store_sqlite::start_storage_thread;
 use crate::generated_library::refuse_protected_data_folder;
 use crate::timing_host::{FRAME_INTERVAL, send_finger};
 use turning_shape::{
-    FRAMES_OF_A_ROUND, TurningShapeHost, drawn_over, turn_once_more, turning_shape_app,
+    FRAMES_OF_A_TURN, TurningShapeHost, drawn_over, turn_once_more, turning_shape_app,
 };
 
 const IPHONE_SCREEN: Size = Size::new(393.0, 852.0);
@@ -25,7 +25,7 @@ const IPHONE_COVERED: Insets = Insets {
     bottom: 34.0,
     ..Insets::ZERO
 };
-const RANDOM_SEED: u64 = 317;
+const NEW_IDS_SEED: u64 = 1;
 const PAN_HEIGHT: f32 = 400.0;
 const PAN_NEAR_THE_LEADING_EDGE: f32 = 59.0;
 const PAN_NEAR_THE_TRAILING_EDGE: f32 = 334.0;
@@ -80,8 +80,8 @@ pub struct LayerScenarioRun {
     pub library_file: PathBuf,
     /// The kinds of layer that are off.
     pub layers_off: LayersOff,
-    /// How many rounds are measured, after one that is not: of four pans, or of the shape's whole turn.
-    pub rounds: u16,
+    /// How many passes over the scenario are measured, after one that is not: four pans, or one whole turn of the shape.
+    pub passes: u16,
 }
 
 /// Runs a scenario on the test host as an iPhone of 393 by 852 points at a scale of 3, and draws each frame through `renderer`.
@@ -100,20 +100,20 @@ pub fn run_layer_scenario(
     frame_log: &mut FrameLog,
 ) -> Result<(), String> {
     refuse_protected_data_folder(&run.library_file)?;
-    let mut measured = MeasuredFrames {
+    let mut measured = ScenarioDrawing {
         renderer,
         frame_log,
     };
     let mut host = open_on_an_iphone(&run.library_file, run.layers_off)?;
     measured.draw_until_rest(&mut host)?;
     match run.scenario {
-        LayerScenario::StripPan => measured.in_rounds(run.rounds, |measured| {
+        LayerScenario::StripPan => measured.in_passes(run.passes, |measured| {
             pan_to_each_sidebar_and_back(measured, &mut host)
         }),
         LayerScenario::Spinner => {
             let still = host.force_frame().clone();
             let mut shape = turning_shape_app(host_state(), run.layers_off);
-            measured.in_rounds(run.rounds, |measured| {
+            measured.in_passes(run.passes, |measured| {
                 turn_once_over(measured, &still, &mut shape)
             })
         }
@@ -132,26 +132,26 @@ fn open_on_an_iphone(
     layers_off: LayersOff,
 ) -> Result<TestHost<NotebookApp>, String> {
     let storage = start_storage_thread().map_err(|error| error.to_string())?;
-    let app = NotebookApp::new(storage, library_file.to_owned(), wall_clock(), RANDOM_SEED)
+    let app = NotebookApp::new(storage, library_file.to_owned(), wall_clock(), NEW_IDS_SEED)
         .with_layers_off(layers_off);
     Ok(TestHost::new(app, host_state()))
 }
 
-struct MeasuredFrames<'run> {
+struct ScenarioDrawing<'run> {
     renderer: &'run mut dyn LayerScenarioRenderer,
     frame_log: &'run mut FrameLog,
 }
 
-impl MeasuredFrames<'_> {
-    fn in_rounds(
+impl ScenarioDrawing<'_> {
+    fn in_passes(
         &mut self,
-        rounds: u16,
-        mut round: impl FnMut(&mut Self) -> Result<(), String>,
+        passes: u16,
+        mut pass: impl FnMut(&mut Self) -> Result<(), String>,
     ) -> Result<(), String> {
-        round(self)?;
+        pass(self)?;
         self.frame_log.happening(LAYER_SCENARIO_STARTED, "");
-        for _ in 0..rounds {
-            round(self)?;
+        for _ in 0..passes {
+            pass(self)?;
         }
         self.frame_log.happening(LAYER_SCENARIO_STOPPED, "");
         Ok(())
@@ -209,7 +209,7 @@ fn device_size(frame: &Frame) -> FrameSize {
 }
 
 fn pan_to_each_sidebar_and_back(
-    measured: &mut MeasuredFrames<'_>,
+    measured: &mut ScenarioDrawing<'_>,
     host: &mut TestHost<NotebookApp>,
 ) -> Result<(), String> {
     let rightwards = Pan {
@@ -263,7 +263,7 @@ impl StripRest {
 }
 
 fn pan(
-    measured: &mut MeasuredFrames<'_>,
+    measured: &mut ScenarioDrawing<'_>,
     host: &mut TestHost<NotebookApp>,
     Pan { from, to }: Pan,
 ) -> Result<(), String> {
@@ -282,12 +282,12 @@ fn pan(
 }
 
 fn turn_once_over(
-    measured: &mut MeasuredFrames<'_>,
+    measured: &mut ScenarioDrawing<'_>,
     still: &Frame,
     shape: &mut TurningShapeHost,
 ) -> Result<(), String> {
     turn_once_more(shape);
-    for _ in 0..FRAMES_OF_A_ROUND {
+    for _ in 0..FRAMES_OF_A_TURN {
         shape.advance_time(FRAME_INTERVAL);
         let started = Instant::now();
         let turned = shape.refresh().ok_or("the shape stopped turning")?;

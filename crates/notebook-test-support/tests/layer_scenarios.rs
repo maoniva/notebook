@@ -68,12 +68,12 @@ impl Write for SharedLog {
     }
 }
 
-struct MeasuredFrames {
+struct FramesInTheLog {
     presented: usize,
     drew_again: Vec<usize>,
 }
 
-fn measured_frames(scenario: LayerScenario, layers_off: LayersOff) -> MeasuredFrames {
+fn measured_frames(scenario: LayerScenario, layers_off: LayersOff) -> FramesInTheLog {
     let folder = new_test_folder();
     let library_file = folder.path().join("small.sqlite");
     make_generated_library(&Recipe::SMALL, &library_file).expect("the small library is made");
@@ -84,7 +84,7 @@ fn measured_frames(scenario: LayerScenario, layers_off: LayersOff) -> MeasuredFr
             scenario,
             library_file,
             layers_off,
-            rounds: 1,
+            passes: 1,
         },
         &mut OnTheProcessor::drawing(LayerGroupDrawing::FromKeptImages),
         &mut FrameLog::writing_to(Instant::now(), Box::new(log.clone())),
@@ -97,7 +97,7 @@ fn measured_frames(scenario: LayerScenario, layers_off: LayersOff) -> MeasuredFr
         .skip_while(|line| !line.starts_with(LAYER_SCENARIO_STARTED))
         .take_while(|line| !line.starts_with(LAYER_SCENARIO_STOPPED))
         .collect();
-    MeasuredFrames {
+    FramesInTheLog {
         presented: measured
             .iter()
             .filter(|line| line.contains(" presented: "))
@@ -120,21 +120,19 @@ fn a_shape_turning_over_a_still_screen_draws_no_kept_image_again_in_any_frame() 
 }
 
 #[test]
-fn panning_the_strip_draws_images_again_in_few_frames_with_panes_as_layers_and_in_most_without() {
+fn panning_the_strip_draws_images_again_in_fewer_frames_with_panes_as_layers_than_without() {
     let frames_drawing_again = |layers_off| {
         let frames = measured_frames(LayerScenario::StripPan, layers_off);
-        assert!(frames.presented > 160, "{}", frames.presented);
-        assert_eq!(frames.presented, frames.drew_again.len());
+        assert_eq!(frames.drew_again.len(), frames.presented);
         let drawing_again = frames.drew_again.iter().filter(|drawn| **drawn > 0).count();
         (drawing_again, frames.presented)
     };
 
-    let (with_panes, of_with) = frames_drawing_again(LayersOff::NONE);
-    let (without_panes, of_without) = frames_drawing_again(LayersOff::of(&[LayerKind::Pane]));
-
-    assert!(with_panes * 4 < of_with, "{with_panes} of {of_with}");
-    assert!(
-        without_panes * 4 > of_without * 3,
-        "{without_panes} of {of_without}"
+    assert_eq!(
+        [
+            frames_drawing_again(LayersOff::NONE),
+            frames_drawing_again(LayersOff::of(&[LayerKind::Pane])),
+        ],
+        [(56, 250), (242, 250)]
     );
 }
