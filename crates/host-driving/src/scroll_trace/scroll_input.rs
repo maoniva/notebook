@@ -7,8 +7,9 @@ use super::drawing_scenarios::drawing_scenario;
 /// How a program records a scroll trace: the scroll it plays, if any, and where the trace goes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScrollTraceOptions {
-    /// The inputs to play, one at each refresh of the display, after which the window is closed. With none, the
-    /// person scrolls by hand and the trace ends when the window is closed.
+    /// The inputs to play, one at each refresh of the display as [`ScrollPlayback`](super::ScrollPlayback) paces
+    /// them, after which the window is closed. With none, the person scrolls by hand and the trace ends when the
+    /// window is closed.
     pub scroll: Vec<ScrollInputStep>,
     /// The file the trace is written to when the program ends.
     pub trace_file: PathBuf,
