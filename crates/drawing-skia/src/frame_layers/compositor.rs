@@ -15,7 +15,7 @@ use super::{
     PieceImage,
 };
 use crate::display_list_drawing::{KeptForDrawing, draw_item, enter_coordinates_of};
-use crate::ink_bounds::ink_bounds;
+use crate::ink_bounds::ink_bounds_of;
 
 const LARGEST_SCALE_DIFFERENCE: f32 = 1.0 / 65_536.0;
 
@@ -278,7 +278,15 @@ impl Compositor<'_> {
     }
 
     fn ink_bounds(&mut self, items: &[PlacedItem<'_>]) -> Option<IRect> {
-        ink_bounds(items, self.scale, &mut self.kept_for_drawing.typefaces)
+        ink_bounds_of(&mut self.kept_for_drawing.typefaces, |canvas, ink| {
+            canvas.scale((self.scale.0, self.scale.0));
+            for placed in items {
+                canvas.save();
+                enter(canvas, &placed.around);
+                ink.add_item(canvas, placed.item);
+                canvas.restore();
+            }
+        })
     }
 
     fn image_of(&mut self, items: &[PlacedItem<'_>], bounds: IRect) -> PieceImage {

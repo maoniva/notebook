@@ -2177,11 +2177,12 @@ frame layers, at load averages of 2.2 to 4.2, the owner away.
 
 Measured on 26 December 2026 by #923 on the same M1 Mac, display and library, for the miss #889 recorded.
 
-**What made them slow is the sidebar buttons' fade, by the texture it was drawn through.** Skia draws a faded group onto
-a texture of its own and lays that over the frame. `drawing-skia` gave it no bounds, so each part that faded took a
-texture as large as the window, however small the part. On Linux a part of 40 by 30 points fading in a frame of 1024 by
-1024 took 4,194,304 bytes, all of the frame. It now gives the bounds of what the group draws. The window's own buttons
-and edge, which fade beside them, are not the cause.
+**What made them slow is the fade of the parts of the app's chrome that `drawing-skia` draws, by the textures they were
+drawn through.** Those parts are the sidebars and their buttons; the runs switch every faded group at once, so they do
+not tell one part from another. Skia draws a faded group onto a texture of its own and lays that over the frame.
+`drawing-skia` gave it no bounds, so each part that faded took a texture as large as the window, however small the part.
+On Linux a part of 40 by 30 points fading in a frame of 1024 by 1024 took 4,194,304 bytes, all of the frame. It now
+gives the bounds of what the group draws. The window's own buttons and edge, which fade beside them, are not the cause.
 
 One build of aebd11c34 with `docs/measuring-patches/ways-to-fade-on-aebd11c34.patch`, applied there with `git apply`,
 ran `notebook-script-driver trace typing` in turns, five traces each way, at load averages of 2.9 to 4.9. The patch reads
@@ -2209,12 +2210,15 @@ Three runs of `tools/speed-mac.sh` of aebd11c34 at one sitting, at load averages
 | Cold open, the first launch after an install, and a later launch | `MAC_COLD_OPEN_AFTER_INSTALL_MILLISECONDS`, `MAC_COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | medians of 709.7, 674.8 and 724.7 ms, and of 286.8, 292.0 and 283.1 | 1000 and 300 ms |
 
 - **`MAC_FRAME_DRAWING` holds in all nine typing traces**, by more than 4 ms. #889 is answered.
-- **The two scrolls are drawn faster too**, by about 2.5 ms against the runs above, which were of another sitting and
-  not in turns with these.
+- **The two scrolls read lower too**, by about 2.5 ms than in the runs above. That this change made them so is not
+  shown: those runs were of another sitting, not in turns with these. The chrome rests part faded during a scroll, which
+  would make it likely.
 - **The refreshes without a frame are as near their budget as before.** #870 still holds them.
 - **The cold opens were slower than in the runs above, and not for this change.** In turns, four medians each way,
   at load averages of 5.3 to 7.9, a later launch took 281.8 to 301.9 ms with it and 305.1 to 322.2 without, and a first
   launch after an install 679.0 to 743.4 and 742.4 to 768.4. So on a busier Mac a later launch can go over its 300 ms.
+- After these runs the bounds of a fill with edges between device pixels grew by one pixel on each side, so that its
+  smoothed edges are not cut off. The Mac was not timed again for it.
 - **No limit is changed.** By the usual rule 5.31 ms, the slowest of the 27 traces, would set the drawing's limit at 6.4
   to 8.0 ms.
 

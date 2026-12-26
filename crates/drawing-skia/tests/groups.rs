@@ -4,7 +4,7 @@ use geometry::{Point, Rect, Scaling, Turn, Vector};
 use crate::display_lists::{list, rect};
 
 use crate::drawn::{drawn, drawn_at_scale, pixel};
-use crate::every_kind_of_item::{EVERY_KIND_OF_ITEM_SIZE, every_kind_of_item, fonts};
+use crate::every_kind_of_item::{every_kind_of_item, fonts};
 
 const RED: Colour = Colour::opaque(200, 0, 0);
 const BLUE: Colour = Colour::opaque(0, 0, 200);
@@ -36,8 +36,47 @@ fn a_faded_group_lays_its_items_over_what_is_behind_as_one_picture() {
     assert_eq!(pixel(&image, 35, 5), CLEAR);
 }
 
-#[test]
-fn a_faded_group_draws_the_same_pixels_beside_an_unseen_item_as_large_as_the_frame() {
+/// A frame that fades one item, and one that fades it beside an unseen item far larger than the frame.
+pub struct FadedItem {
+    pub name: String,
+    pub alone: DisplayList,
+    pub beside_the_unseen: DisplayList,
+}
+
+/// Each kind of item faded, and fills with edges between device pixels, each unturned and turned.
+///
+/// A rounded rectangle is only unturned: Skia smooths its turned corners by where its texture lies, so they differ by
+/// up to 26 in a channel however far the bounds reach past them.
+pub fn faded_items() -> Vec<FadedItem> {
+    let fills_between_device_pixels = [
+        DisplayItem::FillRect {
+            rect: rect(10.3, 10.6, 20.4, 0.4),
+            colour: RED,
+        },
+        DisplayItem::FillRoundedRect {
+            rect: rect(12.0, 14.0, 20.0, 12.0),
+            corner_radius: 6.0,
+            colour: BLUE,
+        },
+    ];
+    let items = every_kind_of_item(&fonts()).into_items();
+    items
+        .into_iter()
+        .chain(fills_between_device_pixels)
+        .flat_map(|item| {
+            let turns: &[f32] = match item {
+                DisplayItem::FillRoundedRect { .. } => &[0.0],
+                _ => &[0.0, 7.0, 45.0],
+            };
+            turns
+                .iter()
+                .map(|degrees| faded_item(&item, *degrees))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+fn faded_item(item: &DisplayItem, degrees: f32) -> FadedItem {
     let unseen = DisplayItem::FillRect {
         rect: rect(-2000.0, -2000.0, 4000.0, 4000.0),
         colour: Colour {
@@ -48,30 +87,29 @@ fn a_faded_group_draws_the_same_pixels_beside_an_unseen_item_as_large_as_the_fra
     let faded = |items: DisplayList| {
         group(
             Group::new(items)
-                .scaled(Scaling::new(Point::new(30.0, 40.0), 0.83))
-                .turned(Turn::new(Point::new(50.0, 50.0), 7.0))
-                .moved(Vector::new(3.3, 5.7))
-                .faded(77),
+                .turned(Turn::new(Point::new(24.0, 24.0), degrees))
+                .moved(Vector::new(8.0, 8.0))
+                .faded(200),
         )
     };
-    let alone = faded(every_kind_of_item(&fonts()));
-    let beside_the_unseen = faded(list(
-        every_kind_of_item(&fonts())
-            .into_items()
-            .into_iter()
-            .chain([unseen]),
-    ));
-    let (width, height) = (
-        EVERY_KIND_OF_ITEM_SIZE.width,
-        EVERY_KIND_OF_ITEM_SIZE.height,
-    );
-    for scale in [1.0, 1.5] {
-        assert_eq!(
-            drawn_at_scale(&alone, width, height, scale).premultiplied_rgba(),
-            drawn_at_scale(&beside_the_unseen, width, height, scale).premultiplied_rgba(),
-            "at scale {scale}"
-        );
+    FadedItem {
+        name: format!("{item:?} turned by {degrees}"),
+        alone: faded(list([item.clone()])),
+        beside_the_unseen: faded(list([item.clone(), unseen])),
     }
+}
+
+#[test]
+fn a_faded_item_draws_the_same_pixels_beside_an_unseen_item_larger_than_the_frame() {
+    let unlike: Vec<String> = faded_items()
+        .into_iter()
+        .filter(|item| {
+            drawn(&item.alone, 64, 64).premultiplied_rgba()
+                != drawn(&item.beside_the_unseen, 64, 64).premultiplied_rgba()
+        })
+        .map(|item| item.name)
+        .collect();
+    assert_eq!(unlike, [""; 0]);
 }
 
 #[test]

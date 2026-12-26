@@ -10,7 +10,7 @@ use skia_safe::{
     RRect, TileMode,
 };
 
-use crate::ink_bounds::ink_bounds_on_device;
+use crate::ink_bounds::ink_bounds_of;
 use crate::shadow_images::ShadowImages;
 use crate::typefaces::Typefaces;
 
@@ -132,8 +132,11 @@ fn draw_faded_by_a_texture_of_its_ink(
         return;
     }
     let to_device = canvas.local_to_device();
-    let typefaces = &mut kept_for_drawing.typefaces;
-    let Some(bounds) = ink_bounds_on_device(&group.items, &to_device, typefaces) else {
+    let bounds = ink_bounds_of(&mut kept_for_drawing.typefaces, |canvas, ink| {
+        canvas.set_matrix(&to_device);
+        ink.add_items(canvas, &group.items);
+    });
+    let Some(bounds) = bounds else {
         return;
     };
     canvas.save();
