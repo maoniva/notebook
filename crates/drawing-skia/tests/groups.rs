@@ -4,6 +4,7 @@ use geometry::{Point, Rect, Scaling, Turn, Vector};
 use crate::display_lists::{list, rect};
 
 use crate::drawn::{drawn, drawn_at_scale, pixel};
+use crate::every_kind_of_item::{EVERY_KIND_OF_ITEM_SIZE, every_kind_of_item, fonts};
 
 const RED: Colour = Colour::opaque(200, 0, 0);
 const BLUE: Colour = Colour::opaque(0, 0, 200);
@@ -33,6 +34,44 @@ fn a_faded_group_lays_its_items_over_what_is_behind_as_one_picture() {
     assert_eq!(pixel(&image, 15, 5), [0, 0, 100, 128]);
     assert_eq!(pixel(&image, 25, 5), [0, 0, 100, 128]);
     assert_eq!(pixel(&image, 35, 5), CLEAR);
+}
+
+#[test]
+fn a_faded_group_draws_the_same_pixels_beside_an_unseen_item_as_large_as_the_frame() {
+    let unseen = DisplayItem::FillRect {
+        rect: rect(-2000.0, -2000.0, 4000.0, 4000.0),
+        colour: Colour {
+            alpha: 0,
+            ..Colour::WHITE
+        },
+    };
+    let faded = |items: DisplayList| {
+        group(
+            Group::new(items)
+                .scaled(Scaling::new(Point::new(30.0, 40.0), 0.83))
+                .turned(Turn::new(Point::new(50.0, 50.0), 7.0))
+                .moved(Vector::new(3.3, 5.7))
+                .faded(77),
+        )
+    };
+    let alone = faded(every_kind_of_item(&fonts()));
+    let beside_the_unseen = faded(list(
+        every_kind_of_item(&fonts())
+            .into_items()
+            .into_iter()
+            .chain([unseen]),
+    ));
+    let (width, height) = (
+        EVERY_KIND_OF_ITEM_SIZE.width,
+        EVERY_KIND_OF_ITEM_SIZE.height,
+    );
+    for scale in [1.0, 1.5] {
+        assert_eq!(
+            drawn_at_scale(&alone, width, height, scale).premultiplied_rgba(),
+            drawn_at_scale(&beside_the_unseen, width, height, scale).premultiplied_rgba(),
+            "at scale {scale}"
+        );
+    }
 }
 
 #[test]

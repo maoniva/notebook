@@ -124,3 +124,43 @@ fn a_frame_drawn_off_screen_from_kept_images_counts_them_over_its_stretches() {
         })
     );
 }
+
+#[cfg(any(feature = "vulkan", feature = "metal"))]
+#[test]
+fn a_faded_part_takes_a_texture_of_its_own_size_and_not_of_the_frame_s() {
+    const FRAME: FrameSize = FrameSize {
+        width: 1024,
+        height: 1024,
+    };
+    const A_TEXTURE_OF_64_BY_64: usize = 64 * 64 * 4;
+    let button_faded_to = |opacity: u8| {
+        let mut button = DisplayList::new();
+        button.push(DisplayItem::FillRect {
+            rect: Rect::new(Point::new(0.0, 0.0), Size::new(40.0, 30.0)),
+            colour: Colour::opaque(200, 0, 0),
+        });
+        let mut list = DisplayList::new();
+        list.push(DisplayItem::Group(
+            Group::new(button)
+                .moved(Vector::new(500.0, 300.0))
+                .faded(opacity),
+        ));
+        list
+    };
+    let mut off_screen = off_screen_drawing();
+    let mut skia_holds_after = |opacity: u8| {
+        off_screen
+            .draw(&button_faded_to(opacity), Scale(1.0), FRAME)
+            .unwrap();
+        off_screen.bytes_skia_holds()
+    };
+
+    let drawn_whole = skia_holds_after(255);
+    let faded = skia_holds_after(128);
+
+    assert!(
+        faded - drawn_whole <= A_TEXTURE_OF_64_BY_64,
+        "fading a part of 40 by 30 took {} bytes",
+        faded - drawn_whole
+    );
+}

@@ -1,11 +1,11 @@
 use drawing::{DisplayItem, DisplayList, GlyphRun, Path, PathStep, RoundedRectShadow};
 use geometry::{Point, Scale, whole_pixels_at_least, whole_pixels_at_most};
-use skia_safe::{Canvas, IRect, PictureRecorder, Rect};
+use skia_safe::{Canvas, IRect, M44, PictureRecorder, Rect};
 
-use super::cut_layer::{PlacedItem, enter};
 use crate::display_list_drawing::{
     clip_to, enter_coordinates_of, font_of, glyphs_and_places, skia_rect,
 };
+use crate::frame_layers::{PlacedItem, enter};
 use crate::typefaces::Typefaces;
 
 const FARTHEST_INK: f32 = 1_048_576.0;
@@ -27,8 +27,7 @@ pub fn ink_bounds(
     typefaces: &mut Typefaces,
 ) -> Option<IRect> {
     let mut recorder = PictureRecorder::new();
-    let everywhere = Rect::new(-FARTHEST_INK, -FARTHEST_INK, FARTHEST_INK, FARTHEST_INK);
-    let canvas = recorder.begin_recording(everywhere, false);
+    let canvas = canvas_without_an_edge(&mut recorder);
     canvas.scale((scale.0, scale.0));
     let mut bounds = None;
     for placed in items {
@@ -38,6 +37,26 @@ pub fn ink_bounds(
         canvas.restore();
     }
     bounds
+}
+
+/// The device pixels that `display_list` may draw on when a canvas places it with `to_device`, or `None` when it draws
+/// nothing.
+pub fn ink_bounds_on_device(
+    display_list: &DisplayList,
+    to_device: &M44,
+    typefaces: &mut Typefaces,
+) -> Option<IRect> {
+    let mut recorder = PictureRecorder::new();
+    let canvas = canvas_without_an_edge(&mut recorder);
+    canvas.set_matrix(to_device);
+    let mut bounds = None;
+    add_items(canvas, display_list, typefaces, &mut bounds);
+    bounds
+}
+
+fn canvas_without_an_edge(recorder: &mut PictureRecorder) -> &Canvas {
+    let everywhere = Rect::new(-FARTHEST_INK, -FARTHEST_INK, FARTHEST_INK, FARTHEST_INK);
+    recorder.begin_recording(everywhere, false)
 }
 
 fn add_items(

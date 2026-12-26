@@ -70,6 +70,10 @@ impl EngineContext {
         )
     }
 
+    pub fn bytes_held(&mut self) -> usize {
+        self.direct_context().resource_cache_usage().resource_bytes
+    }
+
     /// Turns what was drawn onto `surface` into the graphics card's commands, which nothing has submitted yet.
     pub fn record(&mut self, surface: &mut Surface) -> Result<(), String> {
         self.direct_context()
