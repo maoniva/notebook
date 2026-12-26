@@ -4,6 +4,7 @@
 controls layer
 host linux desktop
 app area 400 by 300
+layers on panes
 
 refresh
 expect frame

@@ -422,10 +422,14 @@ fn shifted(shift: f64) -> GroupNumbers {
 /// The panes view: `panes` side by side over the whole of its parent.
 ///
 /// Each pane is as wide as its share of the view's width, the share of `place` in the same order, and holds its view,
-/// a component of the app's, in a layer of the kind [`LayerKind::Pane`].
+/// a component of the app's.
+///
+/// Only what shows of a pane is drawn, in the layer around the view, if any, since the kit has the kind
+/// [`LayerKind::Pane`] off ([`LayersOff::TAKEN_OFF`](crate::LayersOff::TAKEN_OFF)). With that kind on each pane is a
+/// layer of its own, drawn whole while any of it shows, so that a pan or a settle draws nothing again.
 ///
 /// Each pane is laid out at its place from the view's left edge and moved by its group's offset, the shift of `place`,
-/// so that a pan or a settle moves the panes and draws nothing again. The view knows nothing of what its panes hold.
+/// so that a pan or a settle moves the panes and lays nothing out again. The view knows nothing of what its panes hold.
 /// Their [`PanesPlace`] moves them to a pane, and the view moves them itself with a finger once it is
 /// [`View::panned_by_finger`].
 ///

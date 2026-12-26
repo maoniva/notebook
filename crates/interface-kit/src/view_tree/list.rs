@@ -287,14 +287,18 @@ pub struct ListParts<A> {
     pub swipe: Option<RowSwipeParts<A>>,
 }
 
-/// A list of rows of one height, by key, in a scroll view, of which only the rows in view and those one viewport
-/// past each end of it are set up.
+/// A list of rows of one height, by key, in a scroll view, of which only the rows in view are set up and drawn.
 ///
-/// It describes a row, and gives it presses, while any part of it shows. It lays each row out by its style at the list's width less its sides and at
-/// the theme's row height, and moves rows by its content layer's offset without drawing them again. A row's view is
-/// named after the list and its key, and is described, through [`View::describe`] in its set-up, as a part of the list
-/// with its place among all the rows. While the list has the keyboard's focus, the arrow keys, Home, End, Page Up and
-/// Page Down move a row of its own, scrolled whole into view at once and ringed, and Return or Space presses it.
+/// With the kind [`LayerKind::ScrolledContent`](crate::LayerKind::ScrolledContent) on, which the kit has off
+/// ([`LayersOff::TAKEN_OFF`](crate::LayersOff::TAKEN_OFF)), the rows one viewport past each end of what shows are set
+/// up and drawn too, in a layer of the list's content, so most scrolls set up and draw no row.
+///
+/// It describes a row, and gives it presses, while any part of it shows. It lays each row out by its style at the
+/// list's width less its sides and at the theme's row height, and moves rows by the offset of its content's group. A
+/// row's view is named after the list and its key, and is described, through [`View::describe`] in its set-up, as a
+/// part of the list with its place among all the rows. While the list has the keyboard's focus, the arrow keys, Home,
+/// End, Page Up and Page Down move a row of its own, scrolled whole into view at once and ringed, and Return or Space
+/// presses it.
 #[must_use]
 pub fn list<A, D, P>(
     name: &'static str,

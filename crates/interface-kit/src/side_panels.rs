@@ -246,15 +246,19 @@ fn edge_view<A: 'static>(
 /// The side panels view: a middle part between a left and a right panel that slide open and shut beside it, each
 /// holding its view, a component of the app's, where `place` says it lies.
 ///
-/// Each part is laid out at its size from the view's corner and moved to where it lies by its group's offset, in a
-/// layer of the kind [`LayerKind::Pane`], so that a panel sliding open or shut, or the middle part moving clear of one,
-/// draws nothing again once any of it has shown. The view knows nothing of what its parts hold.
+/// Each part is laid out at its size from the view's corner and moved to where it lies by its group's offset. The view
+/// knows nothing of what its parts hold.
+///
+/// Only what shows of a part is drawn, in the layer around the view, if any, since the kit has the kind
+/// [`LayerKind::Pane`] off ([`LayersOff::TAKEN_OFF`](crate::LayersOff::TAKEN_OFF)). With that kind on each part is a
+/// layer of its own, drawn whole while any of it shows, so that a panel sliding open or shut, or the middle part moving
+/// clear of one, draws nothing again once any of it has shown.
 ///
 /// Over the parts lies a view of each panel's inner edge, as wide as the theme's handle and the whole height: it
 /// follows the mouse, drags the panel's width by a primary press of a mouse or a pen, and sends `on_edge` of each
 /// pointer event it was given, in the order the app's other news is applied. While its panel is not open far enough
 /// for the edge to drag it lies at the same size just left of the area, where no press lands, so that it keeps its
-/// size and draws nothing again as the panel opens and closes.
+/// size as the panel opens and closes.
 #[must_use]
 pub fn side_panels<A: 'static>(
     place: SidePanelsPlace,

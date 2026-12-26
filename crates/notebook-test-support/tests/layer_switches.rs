@@ -8,6 +8,7 @@ use notebook_test_support::{
 use crate::support::{failure_of, script_path};
 
 const LAYER_PAGE: &str = "controls layer\nhost linux desktop\napp area 400 by 300\n";
+const FADE_PAGE: &str = "controls fade\nhost linux desktop\napp area 400 by 300\nlayers on panes\n";
 
 fn run_with_every_layer_off(steps: &str) -> Result<RunWithEveryLayerOff, ScriptFailure> {
     run_script_with_every_layer_off(
@@ -30,13 +31,19 @@ fn a_scene_turns_every_kind_of_layer_off() {
 
 #[test]
 fn a_scene_turns_the_kinds_of_layer_it_names_off() {
-    let text = format!(
-        "{LAYER_PAGE}layers off animations, overlays\nlayers on panes\nrefresh\n\
-         expect layer groups covering 20 60 160 by 80\n"
-    );
+    let covering_during_a_fade = |line: &str, covered: &str| {
+        let text = format!(
+            "{FADE_PAGE}{line}refresh\nclick at 70 34\nrefresh\nexpect layer groups covering {covered}\n"
+        );
+        run_script(&script_path("animations-off"), &text)
+    };
 
     assert_eq!(
-        run_script(&script_path("every-kind-but-panes"), &text),
+        covering_during_a_fade("", "20 60 160 by 80, 30 70 140 by 60"),
+        Ok(())
+    );
+    assert_eq!(
+        covering_during_a_fade("layers off animations\n", "30 70 140 by 60"),
         Ok(())
     );
 }

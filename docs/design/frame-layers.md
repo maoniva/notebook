@@ -171,9 +171,10 @@ scroll draws only the bands that newly show. `frame_layers/bands.rs` holds which
   as a shadow; the check of the content number finds one that the number does not tell of.
 - **When other inner layers cut the pieces, or a plain group around one starts or stops fading**, the bands are drawn again as they show, though the content number stays: a
   piece is then another part of the layer's items.
-- **Ahead of a scroll**, a layer that moved since it was last composed draws the nearest band it lacks, up to the frame's length
-  past what shows, on the side the move brings into sight. Nothing outside the covered rectangle is drawn ahead, and a frame,
-  or a stretch of one, draws one band ahead at most, over all its layers. A layer that did not move draws none.
+- **Ahead of a scroll**, a layer that moved since it was last composed draws the nearest band it lacks, up to the
+  frame's length past what shows, on the side the move brings into sight. Nothing outside the covered rectangle is drawn
+  ahead, and a frame, or a stretch of one, draws one band ahead at most, over all its layers. A layer that did not move
+  draws none.
 - **Between device pixels**, scaled or turned, the bands that show are first joined into one image, which is then sampled,
   so that no seam shows between two of them. That image is made in each such frame, as large as the bands that show, and
   is reported neither as drawn again nor as drawn ahead (`docs/not-yet.md`).
@@ -228,7 +229,8 @@ the panes draws none of them again
 
 On the iPhone the middle of a pan between the notes sidebar and the notebook view shows the sidebar, its list, what lies
 over that and the notebook view's pane, about a screen each, where the kinds of scrolled content, the panes and the
-notebook view are on. They fit in four screens without the root's paper. In three, the bands of the notes that find no room are drawn straight through in each frame until the pan ends
+notebook view are on. They fit in four screens without the root's paper. In three, the bands of the notes that find no
+room are drawn straight through in each frame until the pan ends
 (`iphone-pan-over-the-memory-limit-draws-the-notes-straight-through`). #323 sets the limit from every scenario.
 
 Skia's own textures and glyphs are not counted. With the kit's list the textures are steady over every scenario

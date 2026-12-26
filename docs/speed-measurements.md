@@ -2163,7 +2163,8 @@ larger of the two ways' ranges. "Refreshes" are the whole refreshes that long fr
 those missed (`docs/tasks.md`). "Kept" is the most bytes of kept images in any frame, in MB, launch included.
 
 **The list that stays** is animations and overlays, build dffc5db3, with the measuring patch of "Skia's own caches"
-below applied. A row of a kind that was taken off turns that kind on again beside those two.
+below applied; the second row of a sidebar sliding is of build 7b2e6d22, which draws the same. A row of a kind that was
+taken off turns that kind on again beside those two.
 
 | Scenario | Kinds judged | On | Off | Spread | With the layer | Refreshes, on / off | Kept, on / off | The kind |
 |---|---|---|---|---|---|---|---|---|
@@ -2171,12 +2172,14 @@ below applied. A row of a kind that was taken off turns that kind on again besid
 | The notebook view's scroll | `notebook-view` | 9.45 (9.62, 9.45, 9.18) | 7.31 (7.08, 7.49, 7.31) | 0.45 | slower by 2.14 | 10, 17, 5 / 12, 10, 14 | 17.3 / 0.0 | taken off |
 | The note list's scroll | `scrolled-content` | 7.14 (7.15, 7.12, 7.14) | 6.68 (6.65, 6.68, 6.85) | 0.19 | slower by 0.46 | 0, 0, 0 / 0, 0, 0 | 11.1 / 0.0 | taken off |
 | A sidebar sliding | `panes`, `animations` | 6.29 (6.33, 6.29, 6.27) | 6.57 (6.57, 6.65, 6.54) | 0.11 | faster by 0.28 | 2, 1, 0 / 0, 0, 1 | 1.7 / 0.0 | judged apart |
+| A sidebar sliding | `animations` | 6.60 (6.60, 6.69, 6.58) | 6.63 (6.63, 6.61, 6.67) | 0.11 | within the spread | 3, 0, 0 / 2, 2, 0 | 0.0 / 0.0 | stays |
 | The toolbar's fade | `animations` | 7.64 (7.64, 7.55, 7.83) | 8.41 (8.41, 8.45, 8.37) | 0.28 | faster by 0.78 | 0, 0, 0 / 0, 0, 0 | 0.2 / 0.0 | stays |
 | A spinner over a still screen | `root` | 4.25 (4.23, 4.26, 4.25) | 2.15 (2.17, 2.15, 2.15) | 0.03 | slower by 2.10 | 0, 0, 0 / 0, 0, 0 | 24.1 / 0.0 | taken off |
 | Typing in a note | `notebook-view` | 12.92 (12.92, 15.16, 12.79) | 4.96 (4.79, 4.97, 4.96) | 2.37 | slower by 7.96 | 2, 1, 0 / 0, 0, 0 | 2.3 / 0.0 | taken off |
 
-**Animations in every scenario they could slow**, the same list without the patch. The spinner was left out, since it
-is none.
+**Animations in every scenario they could slow**, the same list without the patch. The spinner's shape turns in the
+kit's animation view, so it is one: its image, of 14,400 bytes, is composed in each frame with the kind on and none is
+with it off.
 
 | Scenario | On | Off | Spread | With the layer |
 |---|---|---|---|---|
@@ -2186,13 +2189,15 @@ is none.
 | The notebook view's scroll | 7.31 (7.15, 7.31, 7.31) | 7.14 (7.14, 7.07, 7.30) | 0.23 | within the spread |
 | The note list's scroll | 6.66 (6.66, 6.65, 6.82) | 6.81 (6.59, 6.81, 6.86) | 0.27 | within the spread |
 | Typing in a note | 4.92 (4.94, 4.87, 4.92) | 4.91 (4.91, 4.75, 4.93) | 0.18 | within the spread |
+| A spinner over a still screen | 2.05 (1.83, 2.05, 2.13) | 2.05 (1.97, 2.05, 2.06) | 0.29 | within the spread |
 
 - **Overlays** are a kind that no scenario judges. It stays unjudged.
-- **The kinds lean on each other.** While scrolled content and the panes were both on, each was faster in its own
-  scenario. With one off, the other is slower in it. So the order kinds are judged in matters, and some scenarios are
-  slower with the short list than they were with both on: the note list's scroll 6.68 against 6.30, a sidebar sliding
-  6.68 against 5.80 and the toolbar's fade 7.61 against 6.64. The strip's pan is faster, at 4.7 to 5.4 against 5.66.
-  #322 and #323 can turn both on together.
+- **The kinds lean on each other.** While scrolled content and the panes were both on, scrolled content was faster in
+  its own scenario, and so were the panes in the second of two rounds; in the first they were within the spread. With
+  one off, the other is slower in its own. So the order kinds are judged in matters, and some scenarios are slower with
+  the short list than they were with both on: the note list's scroll 6.68 against 6.30, a sidebar sliding 6.68 against
+  5.80 and the toolbar's fade 7.61 against 6.64. The strip's pan, at 4.7 to 5.4 against 5.66, differs by less than its
+  spread. #322 and #323 can turn both on together.
 
 ### How the list was reached
 
@@ -2259,9 +2264,10 @@ spread 0.07). A sidebar sliding was judged with `panes` and `animations` off tog
 their layers as panes. With `animations` alone off and every other kind on, it was within the spread (6.20 against
 6.11, spread 2.29, build c0bb237e).
 
-**Each kind in the other scenarios.** The rule also asks that no scenario is slower with a kind. So each of the four
-kinds left was turned off alone in the scenarios it is not judged by (build 4408db0b, which draws as 830149cc does
-under these switches). The spinner was left out, since it draws none of them.
+**Each kind in the other scenarios.** The rule also asks that no scenario is slower with a kind. So each of the three
+kinds left that a scenario judges was turned off alone in the scenarios it is not judged by (build 4408db0b, which draws
+as 830149cc does under these switches); overlays are judged by none. The spinner is an animation, and was run with that
+kind off only with the list that stays, above. It draws neither of the other two.
 
 | Kind | Scenario | On | Off | Spread | With the layer |
 |---|---|---|---|---|---|
@@ -2347,6 +2353,7 @@ in each run's log.
 |---|---|---|---|---|
 | The strip's pan | animations | 394 | 36.8, steady | 0.0 |
 | The note list's scroll | animations | 114 | 45.6, steady | 0.0 |
+| A sidebar sliding | animations | 113 | 45.6, steady | 0.0 |
 | The toolbar's fade | animations | 101 | 46.2, steady | 0.2 |
 | A spinner over a still screen | animations | 214 | 16.7, steady | 0.0 |
 | The notebook view's scroll | animations | 197 to 368, as new glyphs come | 46.0, steady | 0.0 |
