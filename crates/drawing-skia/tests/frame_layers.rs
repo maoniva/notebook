@@ -3,8 +3,8 @@ mod exact_pixels;
 mod memory;
 
 use drawing::{
-    ClippedPlace, Colour, DisplayItem, DisplayList, FrameRenderer, Group, Layer, PlatformViewSlot,
-    RoundedRectShadow,
+    ClippedPlace, Colour, DisplayItem, DisplayList, FrameRenderer, Group, KeptImageCounts, Layer,
+    PlatformViewSlot, RoundedRectShadow,
 };
 use drawing_skia::{Image, ImageSize, KeptImageName, LayerGroupDrawing, ProcessorRenderer};
 use geometry::{Point, Rect, Scale, Scaling, Size, Turn, Vector};
@@ -518,4 +518,66 @@ fn a_plain_group_faded_to_nothing_with_an_inner_layer_in_it_has_no_image_drawn()
     let straight_through = frame_by(&mut ProcessorRenderer::new(), &frame, 1.0);
     assert_eq!(largest_difference(&straight_through, &from_layers), 0);
     assert_eq!(renderer.frame_layers().drawn_again(), [piece(ROOT, 0)]);
+}
+
+#[test]
+fn the_kept_images_of_a_frame_are_counted_over_all_its_stretches() {
+    let mut renderer = keeping_layers();
+    let below = fill(rect(0.0, 0.0, 60.0, 40.0), PAPER);
+    let above = fill(rect(4.0, 4.0, 10.0, 10.0), INK);
+    let stretches = |content_number: u64| {
+        stretches_of_a_root_of([
+            below.clone(),
+            DisplayItem::Group(spinner(content_number)),
+            selection_views_slot(),
+            above.clone(),
+        ])
+    };
+    let mut counts_of_frame = |content_number: u64| {
+        let stretches = stretches(content_number);
+        renderer.start_frame_in_stretches(stretches.len());
+        for stretch in &stretches {
+            frame_by(&mut renderer, stretch, 1.0);
+        }
+        renderer.frame_layers().counts()
+    };
+    let bytes_kept = 60 * 40 * 4 + 20 * 10 * 4 + 10 * 10 * 4;
+
+    assert_eq!(
+        counts_of_frame(1),
+        KeptImageCounts {
+            drawn_again: 3,
+            drawn_ahead: 0,
+            only_composed: 0,
+            bytes_kept,
+        }
+    );
+    assert_eq!(
+        counts_of_frame(2),
+        KeptImageCounts {
+            drawn_again: 1,
+            drawn_ahead: 0,
+            only_composed: 2,
+            bytes_kept,
+        }
+    );
+}
+
+#[test]
+fn a_band_drawn_ahead_is_counted_apart_from_those_drawn_to_show() {
+    let mut renderer = keeping_layers();
+    let very_tall = rect(0.0, 0.0, 40.0, 2000.0);
+    draw(&mut renderer, &scrolled_down(very_tall, 0.0));
+
+    draw(&mut renderer, &scrolled_down(very_tall, 90.0));
+
+    assert_eq!(
+        renderer.frame_layers().counts(),
+        KeptImageCounts {
+            drawn_again: 0,
+            drawn_ahead: 1,
+            only_composed: 1,
+            bytes_kept: 2 * 40 * 256 * 4,
+        }
+    );
 }

@@ -1,3 +1,5 @@
+mod kept_images;
+
 use drawing::{
     Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize, Group, Path, PathStep,
     RoundedRectShadow,

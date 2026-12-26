@@ -3,15 +3,15 @@ mod swapchain_failures;
 
 use std::sync::Arc;
 
-use drawing::{DisplayList, FrameRenderer, FrameSize, KeptImagesToLetGo};
+use drawing::{DisplayList, FrameRenderer, FrameSize, KeptImageCounts, KeptImagesToLetGo};
 use geometry::{Scale, whole_pixels_u16};
 use skia_safe::gpu::{self, Budgeted, PurgeResourceOptions, SurfaceOrigin};
 use skia_safe::{Color, Surface};
 
 use crate::frame_drawing::FrameDrawing;
 use crate::vulkan::{
-    AcquiredImage, GaneshContext, ProgramsBuiltFromMemory, ProgramsInMemory, Swapchain,
-    SwapchainFailure, SwapchainSettings, VulkanDevice, flush_for_presenting,
+    AcquiredImage, GaneshContext, PresentedOn, ProgramsBuiltFromMemory, ProgramsInMemory,
+    Swapchain, SwapchainFailure, SwapchainSettings, VulkanDevice, flush_for_presenting,
     surface_of_swapchain_image,
 };
 use crate::warm_up::CompiledProgram;
@@ -79,6 +79,20 @@ impl GraphicsCardRenderer {
     pub const fn set_layer_group_drawing(&mut self, layer_group_drawing: LayerGroupDrawing) {
         self.frame_drawing
             .set_layer_group_drawing(layer_group_drawing);
+    }
+
+    /// What the last frame did with its kept images, over all its stretches, and the bytes kept now, for the frame log,
+    /// or none while frames are drawn straight through.
+    #[must_use]
+    pub fn kept_image_counts(&self) -> Option<KeptImageCounts> {
+        self.frame_drawing.kept_image_counts()
+    }
+
+    /// Lets go of every kept image and gives up Skia's context with all it holds on the graphics card, for a host that
+    /// draws with another renderer from now on. Each frame drawn after it is [`NotPresented::DeviceLost`].
+    pub fn give_up_the_graphics_card(&mut self) {
+        self.let_go_of_all_kept_images();
+        self.context.context().release_resources_and_abandon();
     }
 
     /// Writes Vulkan's pipeline cache to the folder pipelines are kept in, when one was given and Skia has compiled
@@ -156,8 +170,16 @@ impl GraphicsCardRenderer {
         window: impl WindowHandles + 'static,
         size: FrameSize,
     ) -> Result<GraphicsCardSurface, GraphicsCardUnavailable> {
+        self.surface_presented_on(PresentedOn::Window(Box::new(window)), size)
+    }
+
+    fn surface_presented_on(
+        &self,
+        presented_on: PresentedOn,
+        size: FrameSize,
+    ) -> Result<GraphicsCardSurface, GraphicsCardUnavailable> {
         let settings = swapchain_settings(size);
-        let swapchain = Swapchain::new(Arc::clone(&self.device), Box::new(window), settings)
+        let swapchain = Swapchain::new(Arc::clone(&self.device), presented_on, settings)
             .map(Box::new)
             .map_err(unavailable)?;
         Ok(GraphicsCardSurface {
@@ -171,6 +193,19 @@ impl GraphicsCardRenderer {
             last_frame: None,
             not_presented_in_a_row: NotPresentedInARow::NONE,
         })
+    }
+
+    /// A swapchain that presents to no window, where Vulkan offers one (`VK_EXT_headless_surface`), whose images are
+    /// `size` device pixels: for a check of what a renderer keeps as a swapchain is made again, with no screen.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GraphicsCardUnavailable`] when Vulkan offers no such surface or the device cannot present to it.
+    pub fn surface_on_no_window(
+        &self,
+        size: FrameSize,
+    ) -> Result<GraphicsCardSurface, GraphicsCardUnavailable> {
+        self.surface_presented_on(PresentedOn::NoWindow, size)
     }
 
     /// A surface off the screen of `size` device pixels, whose frames are kept to be read back with
@@ -190,6 +225,23 @@ impl GraphicsCardRenderer {
         let canvas = skia_surface.canvas();
         canvas.clear(Color::TRANSPARENT);
         self.frame_drawing.draw(canvas, display_list, scale);
+    }
+
+    fn let_go_of_all_kept_images(&mut self) {
+        self.frame_drawing
+            .let_go_of_kept_images(KeptImagesToLetGo::All);
+    }
+
+    fn not_drawn(&mut self, not_drawn: NotPresented) -> NotPresented {
+        self.let_go_of_all_kept_images();
+        if self.context.context().abandoned() {
+            NotPresented::DeviceLost(format!(
+                "Skia's context is abandoned: {}",
+                not_drawn.reason()
+            ))
+        } else {
+            not_drawn
+        }
     }
 
     fn draw_off_screen(
@@ -257,14 +309,11 @@ impl GraphicsCardRenderer {
             Ok(Some(frame)) => surface.last_frame = Some(frame),
             Ok(None) => {}
             Err(not_drawn) => {
-                if self.context.context().abandoned() {
-                    *to_make_again = Some(SwapchainFailure::DeviceLost);
-                    return Err(NotPresented::DeviceLost(format!(
-                        "Skia's context is abandoned: {}",
-                        not_drawn.reason()
-                    )));
-                }
-                *to_make_again = Some(SwapchainFailure::OutOfDate);
+                let not_drawn = self.not_drawn(not_drawn);
+                *to_make_again = Some(match not_drawn {
+                    NotPresented::DeviceLost(_) => SwapchainFailure::DeviceLost,
+                    _ => SwapchainFailure::OutOfDate,
+                });
                 return Err(not_drawn);
             }
         }
@@ -316,7 +365,8 @@ impl FrameRenderer for GraphicsCardRenderer {
         target: &mut GraphicsCardSurface,
     ) -> Result<(), NotPresented> {
         if matches!(target.kind, SurfaceKind::OffScreen) {
-            target.last_frame = Some(self.draw_off_screen(display_list, scale, target.size)?);
+            let drawn = self.draw_off_screen(display_list, scale, target.size);
+            target.last_frame = Some(drawn.map_err(|not_drawn| self.not_drawn(not_drawn))?);
             return Ok(());
         }
         match self.draw_on_window(display_list, scale, target) {
@@ -325,6 +375,9 @@ impl FrameRenderer for GraphicsCardRenderer {
                 Ok(())
             }
             Err(not_presented) => {
+                if matches!(not_presented, NotPresented::DeviceLost(_)) {
+                    self.let_go_of_all_kept_images();
+                }
                 target.not_presented_in_a_row =
                     not_presented.in_a_row_after(target.not_presented_in_a_row);
                 Err(not_presented.counted(target.not_presented_in_a_row))

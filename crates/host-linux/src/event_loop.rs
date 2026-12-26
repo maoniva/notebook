@@ -375,6 +375,7 @@ fn present_frame<A: App>(
             Ok(()) => {
                 frame_log.frame_presented(frame_started, frame_drawn);
                 frame_log.frame_parts_timed();
+                open.drawing.log_kept_images(frame_log);
                 log_frame_sizes(frame_log, &frame, open.drawing.size(), &*open.window);
             }
             Err(not_presented) => {

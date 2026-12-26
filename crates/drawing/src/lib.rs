@@ -17,6 +17,6 @@ pub use display_list::{
 };
 pub use font_data::FontData;
 pub use font_variation::VariationAxisValue;
-pub use frame_renderer::{FrameRenderer, FrameSize, KeptImagesToLetGo};
+pub use frame_renderer::{FrameRenderer, FrameSize, KeptImageCounts, KeptImagesToLetGo};
 pub use platform_view_slot::{ClippedPlace, PlatformPasteControl, PlatformViewSlot, SplitAtSlots};
 pub use step_hash::{HASH_OF_NO_STEPS, hash_after_index, hash_after_row};

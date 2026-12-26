@@ -4,7 +4,7 @@ use ash::vk;
 
 use super::device::VulkanDevice;
 use super::swapchain_failure::{NotMadeAgain, SwapchainFailure};
-use super::window_surface::{WindowHandles, make_window_surface};
+use super::window_surface::{PresentedOn, make_surface_of};
 
 const FORMATS_DRAWN: [vk::Format; 2] = [vk::Format::B8G8R8A8_UNORM, vk::Format::R8G8B8A8_UNORM];
 const USAGE_SKIA_WRAPS_AND_READS_BACK: vk::ImageUsageFlags = vk::ImageUsageFlags::from_raw(
@@ -50,7 +50,7 @@ pub struct Swapchain {
     usage: vk::ImageUsageFlags,
     extent: vk::Extent2D,
     acquired: vk::Fence,
-    window: Box<dyn WindowHandles>,
+    presented_on: PresentedOn,
 }
 
 impl std::fmt::Debug for Swapchain {
@@ -64,7 +64,8 @@ impl std::fmt::Debug for Swapchain {
 }
 
 impl Swapchain {
-    /// Makes a surface of `window` and a swapchain on it, or only the surface while the window has no area.
+    /// Makes a surface of what it is `presented_on` and a swapchain on it, or only the surface while the window has
+    /// no area.
     ///
     /// # Errors
     ///
@@ -72,7 +73,7 @@ impl Swapchain {
     /// formats Skia draws, or Vulkan refuses the surface or the swapchain.
     pub fn new(
         device: Arc<VulkanDevice>,
-        window: Box<dyn WindowHandles>,
+        presented_on: PresentedOn,
         settings: SwapchainSettings,
     ) -> Result<Self, String> {
         let surface_functions = ash::khr::surface::Instance::new(device.entry(), device.instance());
@@ -95,7 +96,7 @@ impl Swapchain {
             surface_functions,
             device_functions,
             acquired,
-            window,
+            presented_on,
         };
         swapchain.make_surface()?;
         match swapchain.make_again(settings) {
@@ -115,7 +116,7 @@ impl Swapchain {
     }
 
     fn make_surface(&mut self) -> Result<(), String> {
-        let surface = make_window_surface(&self.device, &*self.window)?;
+        let surface = make_surface_of(&self.device, &self.presented_on)?;
         // SAFETY: the surface was just made on the device's instance, and the queue family is the device's.
         let supported = unsafe {
             self.surface_functions.get_physical_device_surface_support(

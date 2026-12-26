@@ -176,6 +176,7 @@ impl Compositor<'_> {
             && self.has_room_ahead(bands.image_bounds(piece, band))
         {
             self.draw_band(bands, piece, band, &items[piece]);
+            self.frame_layers.counts_of_frame.drawn_ahead += 1;
             self.frame_layers.drawn_ahead = Some(KeptImageName {
                 layer_key,
                 piece,

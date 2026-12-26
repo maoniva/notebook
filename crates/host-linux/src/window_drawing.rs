@@ -4,8 +4,9 @@ use std::time::{Duration, Instant};
 
 use drawing::{DisplayList, FrameRenderer, FrameSize};
 use drawing_skia::{
-    CardChoice, GraphicsCardRenderer, GraphicsCardSurface, Image, ImageSize, NotPresented,
-    ProcessorRenderer, ProgramsBuiltFromMemory, RendererPreparation,
+    CardChoice, GraphicsCardRenderer, GraphicsCardSurface, GraphicsCardUnavailable, Image,
+    ImageSize, LayerGroupDrawing, NotPresented, ProcessorRenderer, ProgramsBuiltFromMemory,
+    RendererPreparation,
 };
 use geometry::Scale;
 use host_contract::Frame;
@@ -22,6 +23,8 @@ const KEPT_PIPELINES_FOLDER: &str = "pipelines";
 /// Where the graphics card cannot present to the window, as on an X server with no way to share the card's memory,
 /// the frames are drawn with the software driver instead, through the same Vulkan code, and the frame log says so.
 /// So they are when the graphics card is lost while the program runs, or refuses frame after frame.
+///
+/// Each frame is composed from the renderer's kept images, which outlive the swapchain but not the renderer.
 pub struct WindowDrawing {
     surface: GraphicsCardSurface,
     renderer: GraphicsCardRenderer,
@@ -101,11 +104,11 @@ impl WindowDrawing {
         frame_log: Option<&FrameLog>,
     ) -> Result<Self, RunError> {
         let settings = preparation.preparation.settings();
-        let on_graphics_card = preparation.preparation.finish().and_then(|renderer| {
-            note_ready(frame_log, &renderer);
-            let surface = renderer.surface_on_window(Arc::clone(window), size)?;
-            Ok((renderer, surface))
-        });
+        let on_graphics_card =
+            ready_to_draw(preparation.preparation, frame_log).and_then(|renderer| {
+                let surface = renderer.surface_on_window(Arc::clone(window), size)?;
+                Ok((renderer, surface))
+            });
         let (renderer, surface) = match on_graphics_card {
             Ok(drawing) => drawing,
             Err(unavailable) => {
@@ -170,6 +173,13 @@ impl WindowDrawing {
             .draw_frame(&frame.display_list, frame.scale, &mut self.surface)?;
         self.renderer.keep_pipelines();
         Ok(())
+    }
+
+    /// Writes to `frame_log` what the frame just presented did with the renderer's kept images.
+    pub fn log_kept_images(&self, frame_log: &FrameLog) {
+        if let Some(counts) = self.renderer.kept_image_counts() {
+            frame_log.frame_kept_images(counts);
+        }
     }
 
     /// Writes to the frame log each program the graphics card compiled since this was last called, which it can tell
@@ -258,6 +268,7 @@ impl WindowDrawing {
         }
         let size = self.surface.size();
         self.surface = self.renderer.off_screen_surface(size);
+        self.renderer.give_up_the_graphics_card();
         let software_driver = self
             .renderer
             .settings()
@@ -313,12 +324,21 @@ fn on_software_driver(
     frame_log: Option<&FrameLog>,
     preparation: RendererPreparation,
 ) -> Result<(GraphicsCardRenderer, GraphicsCardSurface), RunError> {
-    let renderer = preparation.finish().map_err(RunError::from_platform)?;
-    note_ready(frame_log, &renderer);
+    let renderer = ready_to_draw(preparation, frame_log).map_err(RunError::from_platform)?;
     let surface = renderer
         .surface_on_window(Arc::clone(window), size)
         .map_err(RunError::from_platform)?;
     Ok((renderer, surface))
+}
+
+fn ready_to_draw(
+    preparation: RendererPreparation,
+    frame_log: Option<&FrameLog>,
+) -> Result<GraphicsCardRenderer, GraphicsCardUnavailable> {
+    let mut renderer = preparation.finish()?;
+    renderer.set_layer_group_drawing(LayerGroupDrawing::FromKeptImages);
+    note_ready(frame_log, &renderer);
+    Ok(renderer)
 }
 
 fn note_ready(frame_log: Option<&FrameLog>, renderer: &GraphicsCardRenderer) {

@@ -2,6 +2,8 @@ use std::cell::{Cell, RefCell};
 use std::io::Write;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use drawing::KeptImageCounts;
+
 /// What draws a host's frames: the graphics card, or the software driver that stands in for one on the processor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FramesDrawnBy {
@@ -212,6 +214,19 @@ impl FrameLog {
             "frame {} stretches: drawn={drawn} split_ms={:.3}",
             self.presented_frames,
             milliseconds(splitting)
+        ));
+    }
+
+    /// Writes what the frame last presented did with the renderer's kept images, and how many bytes it keeps, for a host
+    /// whose renderer composes its frames from them.
+    pub fn frame_kept_images(&self, counts: KeptImageCounts) {
+        self.write_line(&format!(
+            "frame {} kept images: drawn_again={} drawn_ahead={} only_composed={} bytes_kept={}",
+            self.presented_frames,
+            counts.drawn_again,
+            counts.drawn_ahead,
+            counts.only_composed,
+            counts.bytes_kept
         ));
     }
 

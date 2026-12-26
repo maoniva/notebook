@@ -36,6 +36,16 @@ and is ticket #300's for Skia (Phase 3.1); it applies ADR 0020 to the Linux host
   Skia surface, draws the display list, flushes it with the image left ready to present, waits until the graphics
   card has drawn it, and presents it. Waiting on the processor keeps the code to one fence and no semaphores; whether
   it costs a frame's time is for the speed budgets of #301 to show.
+- **Composed from kept images.** The host sets `LayerGroupDrawing::FromKeptImages` on every renderer it makes, the
+  software driver's too, so each frame is composed as `docs/design/frame-layers.md` says. Kept images are textures of
+  the one Skia context and live in it, not in the swapchain: a swapchain made again, as for a resized window, keeps
+  them, and the resize draws the root again because its covered rectangle changed. They go with the context: when the
+  graphics card is lost or given up for the software driver, the host has the renderer let go of every one and give up
+  its context (`GraphicsCardRenderer::give_up_the_graphics_card`) before it makes the next, and a frame Skia could not
+  flush lets go of them all, since their own drawing may not have run. `graphics-card-pixels` checks both, the
+  swapchain on a Vulkan surface that presents to no window, and `window-place` checks the real window's resize.
+- **What it did with them** is in the frame log, after each frame presented: `frame <n> kept images: drawn_again=
+  drawn_ahead= only_composed= bytes_kept=`, counted over all the frame's stretches (`drawing::KeptImageCounts`).
 - **The size of a frame.** The swapchain is made for the size the host asks, or the window's own where its window
   system sets it, as X11 does; it is made again before the next frame when the host asks another size. On a resize in
   steps every frame is drawn for the size the swapchain was last made at.
@@ -106,7 +116,7 @@ on the software driver, and none names a renderer of its own.
 | Task | Where | Renderer, and why |
 |---|---|---|
 | `test`, `verify` | No screen | Skia's processor target, through the test host and the tests of `drawing-skia`. `host-linux` builds Skia's graphics card target on Linux, so the tests link Skia's Vulkan files, but no test makes a device. |
-| `graphics-card-pixels` | No screen | `drawing-skia`'s graphics card target off the screen, on the Intel card and on the software driver, each held to the processor target under the counted pixel rule, which the other rows rely on |
+| `graphics-card-pixels` | No screen | `drawing-skia`'s graphics card target off the screen, on the Intel card and on the software driver, straight through and from kept images, each held to the processor target drawing straight through under the counted pixel rule, which the other rows rely on |
 | `screenshot`, `drive`, `clipboard`, `window-place`, `end-to-end` | Xvfb, X11 | The software driver, which the host falls back to because the Intel card cannot present to Xvfb. They check behaviour and frames, not speed. They are the tasks that show the app opens with no usable graphics card. |
 | `input-method` | Headless GNOME Shell on the Intel card: X11 through Xwayland, and Wayland | The Intel card. Opening, scrolling, typing and composing on the graphics card on both window systems, and the check that the frame log names the card, not the software driver; then colour emoji in the driven window (`emoji-are-whole-characters`), compared with its stored image under the counted pixel rule: Noto Color Emoji drawn by FreeType on the card in a real window |
 | `speed` | Headless GNOME Shell on the Intel card, Wayland | The Intel card, for numbers of the app as a person runs it |

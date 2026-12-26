@@ -25,10 +25,11 @@ pub struct Card {
 
 const LOWEST_API_VERSION: u32 = vk::API_VERSION_1_1;
 const HIGHEST_API_VERSION: u32 = vk::API_VERSION_1_3;
-const WINDOW_SURFACE_EXTENSIONS: [&CStr; 3] = [
+const WINDOW_SURFACE_EXTENSIONS: [&CStr; 4] = [
     ash::khr::xlib_surface::NAME,
     ash::khr::xcb_surface::NAME,
     ash::khr::wayland_surface::NAME,
+    ash::ext::headless_surface::NAME,
 ];
 
 /// A Vulkan instance and one device on it, with the one queue that draws and presents, destroyed when dropped.
@@ -54,7 +55,7 @@ impl std::fmt::Debug for VulkanDevice {
 }
 
 impl VulkanDevice {
-    /// Loads Vulkan, makes an instance with every window system's surface it offers, and a device on the card
+    /// Loads Vulkan, makes an instance with every window system's surface it offers and the one of no window, and a device on the card
     /// `choice` picks.
     ///
     /// # Errors

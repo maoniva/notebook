@@ -1,6 +1,6 @@
 use std::cmp::Reverse;
 
-use drawing::KeptImagesToLetGo;
+use drawing::{KeptImageCounts, KeptImagesToLetGo};
 use skia_safe::{IRect, ISize};
 
 use super::{FrameLayers, KeptImage, KeptImageName, KeptPieces, LastShown, PieceImage};
@@ -102,6 +102,7 @@ impl FrameLayers {
         if stretches_declared.is_some() || self.stretches_to_come == 0 {
             self.frame += 1;
             self.bytes.start_frame();
+            self.counts_of_frame = KeptImageCounts::default();
             self.stretches_to_come = stretches_declared.unwrap_or(1).max(1);
         }
         self.stretches_to_come -= 1;

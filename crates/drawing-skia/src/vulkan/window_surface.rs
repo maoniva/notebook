@@ -9,13 +9,48 @@ pub trait WindowHandles: HasWindowHandle + HasDisplayHandle + Send + Sync {}
 
 impl<T: HasWindowHandle + HasDisplayHandle + Send + Sync> WindowHandles for T {}
 
+/// What a swapchain presents its frames on.
+pub enum PresentedOn {
+    /// A window, which it keeps alive.
+    Window(Box<dyn WindowHandles>),
+    /// Nothing: Vulkan's headless surface, whose size is the one asked for.
+    NoWindow,
+}
+
+/// Makes a Vulkan surface of what a swapchain is `presented_on`, on the device's instance.
+///
+/// # Errors
+///
+/// Returns what failed when Vulkan offers no such surface or refuses it.
+pub fn make_surface_of(
+    device: &VulkanDevice,
+    presented_on: &PresentedOn,
+) -> Result<vk::SurfaceKHR, String> {
+    match presented_on {
+        PresentedOn::Window(window) => make_window_surface(device, &**window),
+        PresentedOn::NoWindow => make_headless_surface(device),
+    }
+}
+
+fn make_headless_surface(device: &VulkanDevice) -> Result<vk::SurfaceKHR, String> {
+    if !device.offers_window_surface(ash::ext::headless_surface::NAME) {
+        return Err("Vulkan offers no surface without a window".to_owned());
+    }
+    // SAFETY: the instance is alive and was made with the extension, and the surface refers to nothing else.
+    unsafe {
+        ash::ext::headless_surface::Instance::new(device.entry(), device.instance())
+            .create_headless_surface(&vk::HeadlessSurfaceCreateInfoEXT::default(), None)
+    }
+    .map_err(|error| format!("Vulkan made no surface without a window: {error}"))
+}
+
 /// Makes a Vulkan surface of `window` on the device's instance.
 ///
 /// # Errors
 ///
 /// Returns what failed when the window's handles cannot be read, its window system is one Vulkan's instance
 /// offers no surface for, or Vulkan refuses the surface.
-pub fn make_window_surface(
+fn make_window_surface(
     device: &VulkanDevice,
     window: &dyn WindowHandles,
 ) -> Result<vk::SurfaceKHR, String> {
