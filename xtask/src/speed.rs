@@ -143,8 +143,8 @@ fn measure_and_report(
     }
     measuring::build_programs(root)?;
     measuring::large_library(root)?;
-    let logs_folder = run_folders::new_run_folder(root, RUNS_OF)?;
     let quiet = quiet_lease::QuietLease::acquire()?;
+    let logs_folder = run_folders::new_run_folder(root, RUNS_OF)?;
     let within_budgets = report_each(root, selected, &logs_folder, true);
     println!("\nLogs: {}", logs_folder.display());
     quiet.release()?;

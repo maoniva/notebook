@@ -1381,6 +1381,7 @@ and tighter than it was.
   twelve busy loops started beside a run put it at 4.9 ms and the font at 11 ms, from 7. The processor was not
   throttled for heat. What slowed the second and third runs was not recorded, so a measurement now logs the processors
   other work takes in each second, and its report says when they were two or more.
+- A first use is held to the same limit after an install and took 111.6, 109.9 and 108.9 ms.
 - A steady clock hides what a person meets when the processor has clocked down, such as the first frame after a pause.
 
 ## Instruction counts on the test host
@@ -1945,7 +1946,7 @@ A second run with it gave 15.2 and 17.8 ms for the longest gaps and 4.84 ms for 
 on the sides in dark was 46, 14 and 0 at opacities of 1, 0.3 and 0, and the line along the top 88, 28 and 0. Not seen:
 whether the edge flickers to a person's eye.
 
-The budget of a sidebar's fade is `SIDEBARS`, 99 in 100 frames within 2 ms, which counts the app's part alone on the
+The budget of a sidebar's fade is `SIDEBARS`, 99 in 100 frames within 2 ms (1.5 ms since #933), which counts the app's part alone on the
 test host on Linux. No budget covers a fade on the Mac. In the first run the app's part held those 2 ms there too: a
 median of 0.38 ms and 99 in 100 within 1.58 ms over the 184 frames the run drew. In 92 more the app's picture had not
 changed, so nothing was drawn, but the window's chrome could still change, which is why the changes outnumber the frames

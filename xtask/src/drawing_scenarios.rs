@@ -161,6 +161,7 @@ fn measure_and_write_table(root: &Path, arguments: &Arguments) -> Result<(), Str
     let logs_folder = if let Some(folder) = &arguments.logs_folder {
         folder.clone()
     } else {
+        taking::build(root, arguments.in_the_mac_app)?;
         let folder = run_folders::new_run_folder(root, RUNS_OF)?;
         taking::take_runs(root, &folder, arguments)?;
         run_folders::keep_only_the_logs(&folder)?;

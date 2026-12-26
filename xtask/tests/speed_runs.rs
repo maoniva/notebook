@@ -144,6 +144,7 @@ fn a_run_that_cannot_hold_the_clock_measures_nothing_and_gives_the_lease_back() 
         stand_ins.calls(),
         "livetree quiet acquire\nlivetree quiet release\n"
     );
+    assert!(!stand_ins.worktree_folder().join("speed").exists());
     stand_ins.remove();
 }
 
