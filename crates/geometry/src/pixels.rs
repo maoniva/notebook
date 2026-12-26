@@ -6,6 +6,7 @@ pub const LARGEST_EXACT_WHOLE_PIXELS: i32 = 1 << 24;
 const F32_SIGNIFICAND_BITS: i32 = 23;
 const F64_SIGNIFICAND_BITS: u32 = 52;
 const F64_EXPONENT_BIAS: i32 = 1023;
+const F64_WHOSE_LAST_BITS_ARE_A_WHOLE_NUMBER: f64 = f64::from_bits(0x4338_0000_0000_0000);
 
 /// The length of `whole` pixels, which is exact within [`LARGEST_EXACT_WHOLE_PIXELS`] either side of zero.
 #[must_use]
@@ -181,18 +182,12 @@ fn whole_at_most(length: f64) -> i32 {
     if length.is_nan() {
         return 0;
     }
-    let mut low = -LARGEST_EXACT_WHOLE_PIXELS;
-    let mut high = LARGEST_EXACT_WHOLE_PIXELS;
+    let (low, high) = (-LARGEST_EXACT_WHOLE_PIXELS, LARGEST_EXACT_WHOLE_PIXELS);
     if !(f64::from(low)..f64::from(high)).contains(&length) {
         return if length >= f64::from(high) { high } else { low };
     }
-    while high - low > 1 {
-        let middle = low + (high - low) / 2;
-        if f64::from(middle) <= length {
-            low = middle;
-        } else {
-            high = middle;
-        }
-    }
-    low
+    let whole_as_bits = (length.floor() + F64_WHOSE_LAST_BITS_ARE_A_WHOLE_NUMBER)
+        .to_bits()
+        .wrapping_sub(F64_WHOSE_LAST_BITS_ARE_A_WHOLE_NUMBER.to_bits());
+    i32::try_from(whole_as_bits.cast_signed()).unwrap_or_default()
 }
