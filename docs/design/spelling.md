@@ -160,8 +160,8 @@ under three frames of 60 a second. Before then the answer is dropped by a press 
 command, a choice in the menu bar, the window losing the keyboard's focus, and a change to the text of the word's block.
 A scroll drops it too: input that scrolls by some distance, or a move of the notebook's scroller, whatever motion a host
 reports for it and also where the app itself glides it on. On a host with scrollers of its own, one that scrolls
-something else, such as the note list, drops nothing. Fingers resting on a trackpad scroll nothing and drop nothing. An answer that comes when the word is no longer
-laid out opens no menu.
+something else, such as the note list, drops nothing. Fingers resting on a trackpad scroll nothing and drop nothing. An
+answer that comes when the word is no longer laid out opens no menu.
 
 While the menu is open, a change of that text from another device carries the word over as "Where misspelled words are
 kept" says, and the selection with it, so the word stays selected and a suggestion goes over it. The menu closes when
@@ -398,8 +398,8 @@ never becomes a dash.
 - **A choice as an undo step.** `replace_range` does not make it one: it takes a replacement of exactly the selection
   for typing over it, and what is typed next joins it. So #716 added a call to `TextInputDocument`,
   `replace_range_as_own_step(range, text)`. The iOS host makes it for `replace:` and `replaceRange:withText:`, and goes
-  on calling `replace_range` for `insertText:`. A choice and a word the keyboard corrected are then each a step of their own and
-  keep the word's formats, as on the Mac.
+  on calling `replace_range` for `insertText:`. A choice and a word the keyboard corrected are then each a step of their
+  own and keep the word's formats, as on the Mac.
   - The shell answers it with `MakeReplacements`, `AfterNewText` and `known_to_text_input`. It does what `replace_range`
     does instead for an empty range, a range across blocks, empty text, text with a line break, and while a composition
     is open.

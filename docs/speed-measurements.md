@@ -2043,9 +2043,9 @@ ticket began from:
 | Cold open on a later launch | median 224.4 ms | median 224.9 ms | 300 ms |
 
 - **The budget for refreshes was not held in every run, with the checker or without it**: 7 of 18 runs were over with
-  it and 4 of 18 without, though the averages are equal. #870 records it. In the last two runs with the checker 23 in 100 of the frames that no answer came
-  during took more than 22 ms to follow the one before, against 25 in 100 before the ticket, so the answers are not what
-  makes a refresh go without a frame.
+  it and 4 of 18 without, though the averages are equal. #870 records it. In the last two runs with the checker 23 in
+  100 of the frames that no answer came during took more than 22 ms to follow the one before, against 25 in 100 before
+  the ticket, so the answers are not what makes a refresh go without a frame.
 - An earlier sitting of 7 runs each gave 16.4 in 100 before and 18.1 with the checker. The host then sent the app a wake
   before each answer and laid the window out after it. It does neither now, unless the answer asks for a frame.
 - `trace typing` did not end by itself on either commit: its display link stopped after the last key, so its trace was
