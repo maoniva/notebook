@@ -393,7 +393,7 @@ pub const MAC_COLD_OPEN_LATER_LAUNCH_MILLISECONDS: SpeedBudget<u32> = SpeedBudge
     not_held: None,
 };
 
-/// 95 in 100 within 6 ms: the slowest of three runs in the simulator drew 95 in 100 within 4.364 ms
+/// 95 in 100 within 5.5 ms: the slowest of three runs in the simulator drew 95 in 100 within 3.790 ms
 /// (`docs/speed-measurements.md`).
 pub const SIMULATOR_FRAME_DRAWING: SpeedBudget<ShareWithin> = SpeedBudget {
     name: "simulator-frame-drawing",
@@ -401,18 +401,18 @@ pub const SIMULATOR_FRAME_DRAWING: SpeedBudget<ShareWithin> = SpeedBudget {
                the graphics card finishing it, in the pans of the strip, scrolls of the notebook view and the note \
                list and typing of the measuring build driving itself",
     held_on: SIMULATOR,
-    limit: within(95.0, 6.0),
+    limit: within(95.0, 5.5),
     not_held: None,
 };
 
-/// At most 2 in 100: the slowest of three runs in the simulator had 33 of 2220 refreshes that wanted a frame get
-/// none, 1.49 in 100 (`docs/speed-measurements.md`).
+/// At most 1.9 in 100: the slowest of three runs in the simulator had 31 of 2366 refreshes that wanted a frame get
+/// none, 1.31 in 100 (`docs/speed-measurements.md`).
 pub const SIMULATOR_REFRESHES_WITHOUT_A_FRAME: SpeedBudget<ShareAtMost> = SpeedBudget {
     name: "simulator-refreshes-without-a-frame",
     measures: "refreshes that wanted a frame and got none, of those that wanted one, in the same sections",
     held_on: SIMULATOR,
     limit: ShareAtMost {
-        count: 2.0,
+        count: 1.9,
         out_of: 100.0,
     },
     not_held: None,
