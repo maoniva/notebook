@@ -1,14 +1,14 @@
-use std::time::Duration;
-
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect, Scale, Size};
 use host_apple::{ScrollerHost, StartingState, ViewSize};
 use host_contract::{
-    App, Appearance, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
-    Preferences, TextInputDocument,
+    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, Preferences,
+    TextInputDocument,
 };
 use host_macos::MACOS_ABILITIES;
 use host_shared::{FirstUse, WarmUp};
+
+use crate::support::{AT_START, preferences};
 
 struct ViewsApp;
 
@@ -62,17 +62,12 @@ fn host() -> ScrollerHost<ViewsApp> {
             },
             abilities: MACOS_ABILITIES,
             preferences: Preferences {
-                appearance: Appearance::Light,
-                double_click_interval: Duration::from_millis(500),
                 caret_blink_interval: None,
-                reduce_motion: false,
-                body_text_size: 13,
-                time_zone: host_contract::TimeZoneOffsets::utc(),
-                replaces_misspelled_words: false,
+                ..preferences()
             },
             window_focused: true,
         },
-        HostTime(Duration::ZERO),
+        AT_START,
     )
 }
 

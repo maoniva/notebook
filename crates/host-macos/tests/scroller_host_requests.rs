@@ -10,8 +10,8 @@ use host_apple::{ScrollerHost, StartingState, ViewSize};
 use host_contract::{
     Appearance, AppearanceAsked, ClipboardContent, ClipboardRepresentation, HostEventKind,
     HostRequest, HostTime, MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarMenu,
-    PlatformReplacement, PointerShape, Preferences, RequestId, ScreenPosition, ServiceFailure,
-    ServiceRequest, ServiceResult, WindowPlace,
+    PlatformReplacement, PointerShape, RequestId, ScreenPosition, ServiceFailure, ServiceRequest,
+    ServiceResult, WindowPlace,
 };
 use host_macos::MACOS_ABILITIES;
 use host_shared::{
@@ -21,13 +21,14 @@ use host_shared::{
 
 use host_test_apps::RecordingApp;
 
-const AT_START: HostTime = HostTime(Duration::ZERO);
+use crate::support::{AT_START, preferences};
+
 const AT_100: HostTime = HostTime(Duration::from_millis(100));
 const AT_499: HostTime = HostTime(Duration::from_millis(499));
 const AT_500: HostTime = HostTime(Duration::from_millis(500));
 const AT_900: HostTime = HostTime(Duration::from_millis(900));
 
-const WINDOW: ViewSize = ViewSize {
+const SMALL_WINDOW: ViewSize = ViewSize {
     width: 800.0,
     height: 600.0,
     scale: 2.0,
@@ -40,27 +41,15 @@ const WINDOW: ViewSize = ViewSize {
     },
 };
 
-fn fallback_preferences() -> Preferences {
-    Preferences {
-        appearance: Appearance::Light,
-        double_click_interval: Duration::from_millis(500),
-        caret_blink_interval: Some(Duration::from_millis(500)),
-        reduce_motion: false,
-        body_text_size: 13,
-        time_zone: host_contract::TimeZoneOffsets::utc(),
-        replaces_misspelled_words: false,
-    }
-}
-
 fn asking(
     requests: impl Fn(&HostEventKind) -> Vec<HostRequest> + 'static,
 ) -> ScrollerHost<RecordingApp> {
     ScrollerHost::new(
         RecordingApp::responding(requests),
         StartingState {
-            view: WINDOW,
+            view: SMALL_WINDOW,
             abilities: MACOS_ABILITIES,
-            preferences: fallback_preferences(),
+            preferences: preferences(),
             window_focused: false,
         },
         AT_START,
