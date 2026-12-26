@@ -6,7 +6,9 @@ use drawing::{
     ClippedPlace, Colour, DisplayItem, DisplayList, FrameRenderer, Group, KeptImageCounts, Layer,
     PlatformViewSlot, RoundedRectShadow,
 };
-use drawing_skia::{Image, ImageSize, KeptImageName, LayerGroupDrawing, ProcessorRenderer};
+use drawing_skia::{
+    Image, ImageSize, KeptImageName, LayerGroupDrawing, MemoryLimit, ProcessorRenderer,
+};
 use geometry::{Point, Rect, Scale, Scaling, Turn, Vector};
 
 use crate::display_lists::{PAPER, fill, list, rect};
@@ -37,7 +39,15 @@ const fn piece(layer_key: u64, piece: usize) -> KeptImageName {
     }
 }
 
+const ROOM_FOR_EVERY_BAND_THAT_SHOWS: MemoryLimit = MemoryLimit { screens: 4 };
+
 fn keeping_layers() -> ProcessorRenderer {
+    let mut renderer = keeping_layers_within_the_app_s_limit();
+    renderer.set_memory_limit(ROOM_FOR_EVERY_BAND_THAT_SHOWS);
+    renderer
+}
+
+fn keeping_layers_within_the_app_s_limit() -> ProcessorRenderer {
     let mut renderer = ProcessorRenderer::new();
     renderer.set_layer_group_drawing(LayerGroupDrawing::FromKeptImages);
     renderer

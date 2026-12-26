@@ -3,8 +3,8 @@ use drawing_skia::{Image, ImageSize, MemoryLimit, ProcessorRenderer};
 use geometry::{Rect, Scale, Vector};
 
 use super::{
-    INK, PAPER, RED, ROWS, band, draw, fill, keeping_layers, layer, list, rect, rows_scrolled_down,
-    scrolled_down, whole,
+    INK, PAPER, RED, ROWS, band, draw, fill, keeping_layers, keeping_layers_within_the_app_s_limit,
+    layer, list, rect, rows_scrolled_down, scrolled_down, whole,
 };
 
 const VERY_TALL: Rect = rect(0.0, 0.0, 40.0, 2000.0);
@@ -40,16 +40,16 @@ fn small_square(key: u64) -> DisplayItem {
 }
 
 #[test]
-fn four_screens_of_kept_images_are_held_and_no_more() {
-    let mut renderer = keeping_layers();
-    scroll_to(&mut renderer, &[0.0, 256.0, 512.0, 768.0]);
-    assert_eq!(renderer.frame_layers().bytes_kept(), 4 * BYTES_OF_A_BAND);
+fn two_screens_of_kept_images_are_held_and_no_more() {
+    let mut renderer = keeping_layers_within_the_app_s_limit();
+    scroll_to(&mut renderer, &[0.0, 256.0]);
+    assert_eq!(renderer.frame_layers().bytes_kept(), 2 * BYTES_OF_A_BAND);
     assert_eq!(renderer.frame_layers().let_go(), []);
 
-    scroll_to(&mut renderer, &[1024.0]);
+    scroll_to(&mut renderer, &[512.0]);
 
     assert_eq!(renderer.frame_layers().let_go(), [band(ROWS, 0, 0)]);
-    assert_eq!(renderer.frame_layers().bytes_kept(), 4 * BYTES_OF_A_BAND);
+    assert_eq!(renderer.frame_layers().bytes_kept(), 2 * BYTES_OF_A_BAND);
 }
 
 #[test]

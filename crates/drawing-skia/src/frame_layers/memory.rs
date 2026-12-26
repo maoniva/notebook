@@ -11,13 +11,13 @@ const BYTES_IN_A_PIXEL: usize = 4;
 /// one it draws, at four bytes a pixel, over every stretch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MemoryLimit {
-    /// How many frames as large as the current one, 4 unless a renderer is given another limit.
+    /// How many frames as large as the current one, 2 unless a renderer is given another limit.
     pub screens: u16,
 }
 
 impl Default for MemoryLimit {
     fn default() -> Self {
-        Self { screens: 4 }
+        Self { screens: 2 }
     }
 }
 

@@ -201,9 +201,9 @@ the panes draws none of them again
 
 ## Memory
 
-- **The memory limit** is four screens' worth of bytes (`docs/architecture.md`, "Frame layers"): four times the
+- **The memory limit** is two screens' worth of bytes (`docs/architecture.md`, "Frame layers"): twice the
   frame's width times its height times four, over every stretch of one renderer, counting kept images only. The
-  scenarios set it again (#318, #323). `MemoryLimit` sets another, for tests and scripts.
+  scenarios set it (#318, #323). `MemoryLimit` sets another, for tests and scripts.
 - **An image shows** when any of its pixels lands inside the frame after clips. The renderer tells it by the
   rectangles of the image and of the clips, so one that only a clip's rounded corner hides counts as showing. A layer
   faded to nothing shows none.
@@ -230,7 +230,8 @@ On the iPhone the middle of a pan between the notes sidebar and the notebook vie
 over that and the notebook view's pane, about a screen each, where the kinds of scrolled content, the panes and the
 notebook view are on. They fit in four screens without the root's paper. In three, the bands of the notes that find no
 room are drawn straight through in each frame until the pan ends
-(`iphone-pan-over-the-memory-limit-draws-the-notes-straight-through`). #323 sets the limit from every scenario.
+(`iphone-pan-over-the-memory-limit-draws-the-notes-straight-through`). The two screens a renderer holds are for the
+kit's list, which has those kinds off, so turning them on again means setting the limit from the scenarios again.
 
 Skia's own textures and glyphs are not counted. With the kit's list the textures are steady over every scenario
 (`docs/speed-measurements.md`, "Skia's own caches"); with the notebook view's kind on they grow as it scrolls (#905).

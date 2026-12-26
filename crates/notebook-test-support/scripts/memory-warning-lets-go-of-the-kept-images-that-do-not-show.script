@@ -6,6 +6,7 @@ host linux desktop
 app area 480 by 720
 layers on notebook view
 launched at 2026-09-21 14:13:20
+memory limit in screens 4
 
 refresh
 expect kept images drawn again "notebook view" piece 0 band 0, "notebook view" piece 0 band 1

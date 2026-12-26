@@ -566,8 +566,10 @@ in the list (#322): of the kinds taken off, only the panes are slower in none of
 layer for each note view in place of the notebook view's one failed too, so the notes are drawn in no layer (#320).
 The runs are in `docs/speed-measurements.md`, "Frame layers".
 
-**The memory limit is four screens**: between frames a renderer holds at most four times the current frame's width
-times its height times four bytes of kept images, over every stretch it draws. While it draws a frame it may hold up to
+**The memory limit is two screens**: between frames a renderer holds at most twice the current frame's width
+times its height times four bytes of kept images, over every stretch it draws. It is the most any scenario keeps with
+the kit's list on any machine, rounded up to a whole screen, and one screen more (#323). Should a kind come back on, it
+is set again first: the panes alone keep 2.8 screens in the simulator. While it draws a frame it may hold up to
 twice as much, or more just after the frame got smaller, since it lets go of images once the frame's last stretch is
 drawn. Only kept images are counted; Skia's own caches keep their default budgets.
 

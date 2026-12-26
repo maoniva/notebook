@@ -8,13 +8,14 @@
 # sight or leaves it. The notebook view's pane holds the notes, some of which reach past the app area, so it is kept as
 # bands.
 #
-# What the middle of a pan shows fits in the four screens a renderer holds
+# What the middle of a pan shows fits in the four screens the renderer is given here
 # (`iphone-pan-over-the-memory-limit-draws-the-notes-straight-through` shows one that does not).
 library small
 host ios
 app area 390 by 800
 layers on scrolled content, panes
 launched at 2026-11-22 09:00:00
+memory limit in screens 4
 
 refresh
 wait 100 ms
