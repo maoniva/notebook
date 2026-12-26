@@ -1,0 +1,41 @@
+# A change is held to its base's instruction counts
+
+A pull request into a spec's branch is held to the instruction counts of the commit it is built on, not to
+`baseline.txt`: each count may grow at most 0.5% past its base's count. A pull request into `main` is still held to
+`baseline.txt`, with 1% allowed, so a spec's growth over all its tickets is decided once, when the spec lands, with a
+reason line. Decided on 26 December 2026 (#932).
+
+- **What went wrong.** The job held every count to the baseline set whenever someone last wrote it. Each ticket of a
+  spec added 0.05% to 0.2%, which passed, until the one that took a count past 1% was stopped for growth it did not
+  cause, and whose fixer could find nothing in its own change to fix. Over the specs Polish, Appearance settings and
+  Spelling that stopped #704, #707 twice, #714, #839 and #895, and took four pull requests by hand to raise or win back
+  the counts (#829, #841, #898, and #707's baseline). `placing-the-caret` came into Spelling already 0.61% up, from
+  Appearance.
+- **The noise.** The same code counted 804,420 instructions for `placing-the-caret` on #894's pull request and 805,906
+  on its merge, 0.18% apart, where `docs/speed-measurements.md` gave that count a spread of 0.00%. With 1% to share,
+  a count that has drifted near the line passes or fails by chance, and the branch went red after a green pull request
+  merged.
+- **Why not count the base in every run.** It doubles the job. Each merge into a spec's branch has a push run that
+  counts that commit anyway, so the run saves what it counted and the pull requests built on it read it back. The job
+  counts the base itself only when nothing was saved, such as when the cache was cleared or the base's run has not
+  finished.
+
+## What stands
+
+- **`baseline.txt`** stays the record of each count and the reason it is what it is, and every count needs a line in
+  it, as does every script.
+- **A change that needs more** than 0.5% raises its line in `baseline.txt` to the count, with the reason. A baseline more
+  than 0.5% above the base's count lets the count grow to within 1% of it. Drift since the baseline was set only ever
+  takes the base's count above the baseline, so only a raise in a reasoned line puts the baseline there.
+- **A spec's pull request into `main`** fails when a count has grown past 1% of its baseline over the spec. Its baseline
+  is then set, from that run's counts, with the spec's reason (`cargo xtask instruction-counts --measured <file>
+  --write "<why>"`).
+
+## Consequences
+
+- A merge into a spec's branch is checked against the commit before it, so two pull requests that each passed on their
+  own and together grow a count past 0.5% turn the branch red, and say which merge did it.
+- The allowance for a change, 0.5%, sits above the noise seen so far and below the spec's 1%. If the noise grows past
+  it, counts will fail by chance again, and the allowance or the counting changes.
+- GitHub's cache keeps an entry seven days unless it is read, and drops the oldest when the repository passes 10 GB. A
+  pull request whose base was counted longer ago than that counts it again, which takes about as long as its own count.

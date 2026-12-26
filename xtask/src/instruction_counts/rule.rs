@@ -5,16 +5,37 @@ pub const GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT: u128 = 100;
 
 const HUNDREDTHS_IN_THE_WHOLE: u128 = 10_000;
 
+/// How far one change may grow a count past the count its base measured, in hundredths of a percent. Above the
+/// noise of a count on GitHub's runner, which put the same code 0.18% apart in two runs on 26 December 2026 (#932),
+/// and under [`GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT`], so a spec's changes can add up to the baseline's allowance
+/// only over several of them. `docs/adr/0024-a-change-is-held-to-its-bases-instruction-counts.md` says why.
+pub const GROWTH_ALLOWED_IN_A_CHANGE_HUNDREDTHS_OF_A_PERCENT: u128 = 50;
+
 /// Whether `count` is over `baseline` by more than [`GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT`], which fails.
 pub fn grew_past_the_allowance(baseline: u64, count: u64) -> bool {
-    count > baseline && moved_past_the_allowance(baseline, count)
+    count > baseline && moved_past(baseline, count, GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT)
+}
+
+/// Whether `count` is over the count its base measured by more than
+/// [`GROWTH_ALLOWED_IN_A_CHANGE_HUNDREDTHS_OF_A_PERCENT`].
+pub fn grew_past_a_changes_allowance(base: u64, count: u64) -> bool {
+    count > base
+        && moved_past(
+            base,
+            count,
+            GROWTH_ALLOWED_IN_A_CHANGE_HUNDREDTHS_OF_A_PERCENT,
+        )
 }
 
 /// Whether `count` is over or under `baseline` by more than [`GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT`], which
 /// `--write` sets the baseline again for.
 pub fn moved_past_the_allowance(baseline: u64, count: u64) -> bool {
-    u128::from(baseline.abs_diff(count)) * HUNDREDTHS_IN_THE_WHOLE
-        > GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT * u128::from(baseline)
+    moved_past(baseline, count, GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT)
+}
+
+fn moved_past(from: u64, count: u64, allowed_hundredths: u128) -> bool {
+    u128::from(from.abs_diff(count)) * HUNDREDTHS_IN_THE_WHOLE
+        > allowed_hundredths * u128::from(from)
 }
 
 /// The change from `baseline` to `count` as a percentage with two decimals and its sign, such as `+0.83%`.

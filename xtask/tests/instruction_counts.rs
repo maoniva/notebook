@@ -266,3 +266,213 @@ fn comparing_some_of_the_counts_still_fails_for_the_scripts_not_counted() {
     );
     assert!(!outcome.succeeded);
 }
+
+fn compared_against_base(name: &str, baseline: &str, base: &str, measured: &str) -> CheckOutcome {
+    Fixture::new(name)
+        .file(BASELINE_FILE, baseline)
+        .file("base.txt", base)
+        .file("measured.txt", measured)
+        .instruction_counts(&["--measured", "measured.txt", "--against", "base.txt"])
+}
+
+#[test]
+fn a_count_within_the_allowance_of_its_bases_count_passes_however_far_past_its_baseline() {
+    let outcome = compared_against_base(
+        "instruction_counts_against_within",
+        BASELINE,
+        "launch-to-first-frame 61000000\ntyping-a-key 1020000\n",
+        "launch-to-first-frame 61000000\ntyping-a-key 1025000\n",
+    );
+
+    assert_eq!(
+        outcome.output,
+        "launch-to-first-frame: 61000000 instructions, +0.00% on its base's 61000000, +1.67% on its baseline of 60000000\n\
+         typing-a-key: 1025000 instructions, +0.49% on its base's 1020000, +2.50% on its baseline of 1000000\n"
+    );
+    assert!(outcome.succeeded);
+}
+
+#[test]
+fn a_count_grown_past_the_allowance_of_a_change_on_its_bases_count_fails_and_names_both() {
+    let outcome = compared_against_base(
+        "instruction_counts_against_grown",
+        BASELINE,
+        "launch-to-first-frame 60000000\ntyping-a-key 1000000\n",
+        "launch-to-first-frame 60000000\ntyping-a-key 1005001\n",
+    );
+
+    assert_eq!(
+        outcome.output,
+        "launch-to-first-frame: 60000000 instructions, +0.00% on its base's 60000000, +0.00% on its baseline of 60000000\n\
+         typing-a-key: 1005001 instructions, +0.50% on its base's 1000000, +0.50% on its baseline of 1000000\n\
+         \n\
+         typing-a-key grew to 1005001 instructions, 0.50% over its base's 1000000, past the 0.50% a change may add: \
+         make it do less, or raise its baseline in crates/notebook-test-support/instruction-counts/baseline.txt \
+         to the count, with the reason it grew\n"
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_baseline_raised_above_the_bases_count_lets_a_change_grow_up_to_it() {
+    let outcome = compared_against_base(
+        "instruction_counts_against_raised",
+        "launch-to-first-frame | 60000000 | the first count\n\
+         typing-a-key | 1030000 | each key lays out the toolbar\n",
+        "launch-to-first-frame 60000000\ntyping-a-key 1000000\n",
+        "launch-to-first-frame 60000000\ntyping-a-key 1030000\n",
+    );
+
+    assert_eq!(
+        outcome.output,
+        "launch-to-first-frame: 60000000 instructions, +0.00% on its base's 60000000, +0.00% on its baseline of 60000000\n\
+         typing-a-key: 1030000 instructions, +3.00% on its base's 1000000, +0.00% on its baseline of 1030000\n"
+    );
+    assert!(outcome.succeeded);
+}
+
+#[test]
+fn a_baseline_raised_less_than_the_growth_does_not_let_it_pass() {
+    let outcome = compared_against_base(
+        "instruction_counts_against_raised_too_little",
+        "launch-to-first-frame | 60000000 | the first count\n\
+         typing-a-key | 1010000 | each key lays out the toolbar\n",
+        "launch-to-first-frame 60000000\ntyping-a-key 1000000\n",
+        "launch-to-first-frame 60000000\ntyping-a-key 1030000\n",
+    );
+
+    assert!(
+        outcome.output.ends_with(
+            "typing-a-key grew to 1030000 instructions, 3.00% over its base's 1000000, past the 0.50% a change may add: \
+             make it do less, or raise its baseline in crates/notebook-test-support/instruction-counts/baseline.txt \
+             to the count, with the reason it grew\n"
+        ),
+        "{}",
+        outcome.output
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn an_interaction_the_base_did_not_count_is_held_to_its_baseline() {
+    let outcome = compared_against_base(
+        "instruction_counts_against_new_script",
+        BASELINE,
+        "launch-to-first-frame 60000000\n",
+        "launch-to-first-frame 60000000\ntyping-a-key 1020000\n",
+    );
+
+    assert_eq!(
+        outcome.output,
+        "launch-to-first-frame: 60000000 instructions, +0.00% on its base's 60000000, +0.00% on its baseline of 60000000\n\
+         typing-a-key: 1020000 instructions, +2.00% on its baseline of 1000000\n\
+         \n\
+         typing-a-key grew to 1020000 instructions, 2.00% over its baseline of 1000000, past the 1.00% allowed: \
+         make it do less, or raise its baseline in crates/notebook-test-support/instruction-counts/baseline.txt \
+         with the reason it grew\n"
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn comparing_against_the_base_still_needs_a_baseline_for_each_count() {
+    let outcome = compared_against_base(
+        "instruction_counts_against_no_baseline",
+        BASELINE,
+        "launch-to-first-frame 60000000\nsearching 48000000\ntyping-a-key 1000000\n",
+        "launch-to-first-frame 60000000\nsearching 48000000\ntyping-a-key 1000000\n",
+    );
+
+    assert!(
+        outcome.output.ends_with(
+            "searching has no baseline: add the line \"searching | 48000000 | <why>\" to \
+             crates/notebook-test-support/instruction-counts/baseline.txt\n"
+        ),
+        "{}",
+        outcome.output
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn saved_counts_are_read_back_as_a_base_and_as_measured_counts() {
+    let fixture = Fixture::new("instruction_counts_saved")
+        .file(BASELINE_FILE, BASELINE)
+        .file(
+            "measured.txt",
+            "launch-to-first-frame: 60500000 instructions, +0.83% on its baseline of 60000000\n\
+             typing-a-key 1000000\n",
+        );
+
+    let saved = fixture.instruction_counts(&["--measured", "measured.txt", "--save", "saved.txt"]);
+    let against =
+        fixture.instruction_counts(&["--measured", "saved.txt", "--against", "saved.txt"]);
+
+    assert_eq!(
+        (
+            saved.succeeded,
+            fixture.read("saved.txt"),
+            against.succeeded
+        ),
+        (
+            true,
+            "launch-to-first-frame 60500000\ntyping-a-key 1000000\n".to_owned(),
+            true
+        )
+    );
+}
+
+#[test]
+fn counts_are_saved_even_when_they_fail() {
+    let fixture = Fixture::new("instruction_counts_saved_failing")
+        .file(BASELINE_FILE, BASELINE)
+        .file(
+            "measured.txt",
+            "launch-to-first-frame 60000000\ntyping-a-key 1200000\n",
+        );
+
+    let outcome =
+        fixture.instruction_counts(&["--measured", "measured.txt", "--save", "saved.txt"]);
+
+    assert_eq!(
+        (outcome.succeeded, fixture.read("saved.txt")),
+        (
+            false,
+            "launch-to-first-frame 60000000\ntyping-a-key 1200000\n".to_owned()
+        )
+    );
+}
+
+#[test]
+fn writing_against_the_base_sets_the_baseline_of_a_count_past_the_allowance_of_a_change() {
+    let fixture = Fixture::new("instruction_counts_written_against_base")
+        .file(BASELINE_FILE, BASELINE)
+        .file(
+            "base.txt",
+            "launch-to-first-frame 60000000\ntyping-a-key 1000000\n",
+        )
+        .file(
+            "measured.txt",
+            "launch-to-first-frame 60100000\ntyping-a-key 1007000\n",
+        );
+
+    let outcome = fixture.instruction_counts(&[
+        "--measured",
+        "measured.txt",
+        "--against",
+        "base.txt",
+        "--write",
+        "each key compares one more setting",
+    ]);
+
+    assert_eq!(
+        (outcome.succeeded, fixture.read(BASELINE_FILE)),
+        (
+            true,
+            "# interaction | instructions | why the count is what it is\n\
+             launch-to-first-frame | 60000000 | the first count\n\
+             typing-a-key | 1007000 | each key compares one more setting\n"
+                .to_owned()
+        )
+    );
+}
