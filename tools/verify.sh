@@ -3,6 +3,16 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
+docs_only=false
+case "${1:-}" in
+"") ;;
+--docs-only) docs_only=true ;;
+*)
+    echo "usage: tools/verify.sh [--docs-only]" >&2
+    exit 2
+    ;;
+esac
+
 run_step() {
     step_name=$1
     shift
@@ -16,6 +26,11 @@ run_step() {
 }
 
 run_step "formatting" cargo fmt --all --check
+if [ "$docs_only" = true ]; then
+    run_step "the architecture's checks" cargo xtask check
+    echo "verify: all passed; with only docs changed, clippy and the tests did not run"
+    exit 0
+fi
 run_step "clippy" cargo clippy --locked --workspace --all-targets -- -D warnings
 run_step "the architecture's checks" cargo xtask check
 run_step "compiling the tests" cargo nextest run --locked --workspace --no-run

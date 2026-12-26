@@ -70,7 +70,7 @@ jobs:
         run: |
           if [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null \
             || ! changed=$(git diff --no-renames --name-only "$BASE_SHA" HEAD) || [ -z "$changed" ]; then
-            echo "not a pull request, or its changes are unknown: drive and end-to-end run"
+            echo "not a pull request, or its changes are unknown: every job runs in full"
             echo "docs-only=no" >>"$GITHUB_OUTPUT"
             exit 0
           fi
@@ -83,7 +83,7 @@ jobs:
             esac
           done)
           if [ -z "$other" ]; then
-            echo "only docs change: drive and end-to-end skip"
+            echo "only docs change: drive, end-to-end and instruction-counts skip, and verify runs only what reads docs"
             echo "docs-only=yes" >>"$GITHUB_OUTPUT"
           else
             printf 'changed outside docs/ and the Markdown files at the root:\n%s\n' "$other"
@@ -92,7 +92,8 @@ jobs:
 
   verify:
     runs-on: ubuntu-latest
-    needs: image
+    needs: [image, docs-only]
+    if: ${{ !cancelled() && needs.image.result == 'success' }}
     container:
       image: ${{ needs.image.outputs.name }}
       credentials:
@@ -110,7 +111,14 @@ jobs:
           shared-key: verify
           save-if: ${{ github.event_name != 'pull_request' }}
       - name: verify
-        run: tools/verify.sh
+        env:
+          DOCS_ONLY: ${{ needs.docs-only.outputs.docs-only }}
+        run: |
+          if [ "$DOCS_ONLY" = yes ]; then
+            tools/verify.sh --docs-only
+          else
+            tools/verify.sh
+          fi
 
   drive:
     runs-on: ubuntu-latest
@@ -174,7 +182,8 @@ jobs:
 
   instruction-counts:
     runs-on: ubuntu-latest
-    needs: image
+    needs: [image, docs-only]
+    if: ${{ !cancelled() && needs.image.result == 'success' && needs.docs-only.outputs.docs-only != 'yes' }}
     container:
       image: ${{ needs.image.outputs.name }}
       credentials:
