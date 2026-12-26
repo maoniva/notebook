@@ -8,6 +8,7 @@ mod generate_library;
 mod generated_runs;
 mod generated_undo_runs;
 mod layout_settings;
+mod layout_settings_waits;
 mod measuring_refusals;
 mod notebook_switching;
 mod other_hosts;

@@ -11,7 +11,7 @@ use notebook_app::NotebookApp;
 use crate::generated_library::refuse_protected_data_folder;
 use crate::timing_host::{
     FRAME_INTERVAL, click_at, control_rect, open_app, open_app_on, press_with_command,
-    press_with_control, send_finger, send_mouse, settle,
+    press_with_control, send_finger, send_mouse, settle, settle_with_the_processor_busy,
 };
 
 const CHANGES_OF_EACH_SETTING: u32 = 20;
@@ -39,6 +39,8 @@ const SLIDERS: [(&str, &str); 5] = [
 ///
 /// It then opens the file on an iPhone's 390 by 844 app area and drags the line height with a finger, 20 changes,
 /// writing `drag over appearance preview: ms=..` for each: the frame lays out the notes and the appearance preview.
+/// While that app settles, between the moves and before and after them, it keeps the processor busy in place of
+/// sleeping, since a sleep lets the processor's clock fall and the next move then takes longer for the same work.
 ///
 /// # Errors
 ///
@@ -83,27 +85,26 @@ fn time_drag_over_appearance_preview(
     out: &mut dyn Write,
 ) -> Result<(), String> {
     let mut host = open_app_on(ios_state(PHONE), library_file, RANDOM_SEED)?;
-    settle(&mut host);
+    settle_with_the_processor_busy(&mut host);
     press_with_command(&mut host, SETTINGS_PANE_KEY);
-    settle(&mut host);
+    settle_with_the_processor_busy(&mut host);
     control_centre(&host, Role::Group, "Preview")?;
     let slider = control_rect(&host, "Line height", |description| {
         description.role == Role::Slider && description.label == "Line height"
     })?;
     let ends = [along(slider, 0.75), along(slider, 0.25)];
     send_finger(&mut host, PointerPhase::Down, ends[1]);
-    settle(&mut host);
+    settle_with_the_processor_busy(&mut host);
     for place in ends.iter().cycle().take(CHANGES_OF_EACH_SETTING as usize) {
-        time_frame_after(&mut host, "line height", |host| {
+        let milliseconds = time_frame_after(&mut host, "line height", |host| {
             send_finger(host, PointerPhase::Move, *place);
-        })
-        .and_then(|milliseconds| {
-            writeln!(out, "drag over appearance preview: ms={milliseconds:.3}")
-                .map_err(|error| error.to_string())
         })?;
+        settle_with_the_processor_busy(&mut host);
+        writeln!(out, "drag over appearance preview: ms={milliseconds:.3}")
+            .map_err(|error| error.to_string())?;
     }
     send_finger(&mut host, PointerPhase::Up, ends[1]);
-    settle(&mut host);
+    settle_with_the_processor_busy(&mut host);
     Ok(())
 }
 
@@ -114,6 +115,7 @@ fn time_change(
     change: impl FnOnce(&mut TestHost<NotebookApp>),
 ) -> Result<(), String> {
     let milliseconds = time_frame_after(host, setting, change)?;
+    settle(host);
     writeln!(out, "change layout setting {setting}: ms={milliseconds:.3}")
         .map_err(|error| error.to_string())
 }
@@ -131,7 +133,6 @@ fn time_frame_after(
     if !drew_a_frame {
         return Err(format!("a change of the {setting} drew no frame"));
     }
-    settle(host);
     Ok(milliseconds)
 }
 
