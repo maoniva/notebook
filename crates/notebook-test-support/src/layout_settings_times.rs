@@ -39,8 +39,8 @@ const SLIDERS: [(&str, &str); 5] = [
 ///
 /// It then opens the file on an iPhone's 390 by 844 app area and drags the line height with a finger, 20 changes,
 /// writing `drag over appearance preview: ms=..` for each: the frame lays out the notes and the appearance preview.
-/// Between those moves it keeps the processor busy in place of sleeping, since a sleep lets the processor's clock fall
-/// and the next move then takes longer for the same work.
+/// While that app settles, between the moves and before and after them, it keeps the processor busy in place of
+/// sleeping, since a sleep lets the processor's clock fall and the next move then takes longer for the same work.
 ///
 /// # Errors
 ///
