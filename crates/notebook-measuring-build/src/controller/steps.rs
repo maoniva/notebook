@@ -2,7 +2,9 @@ use std::time::{Duration, Instant};
 
 use geometry::{Point, pixels_from_f64};
 use host_apple::Utf16Range;
-use host_contract::{Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase};
+use host_contract::{
+    Frame, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
+};
 use objc2::rc::Retained;
 use objc2_core_foundation::{CGPoint, CGSize};
 use objc2_ui_kit::{UIScrollView, UIView};
@@ -52,6 +54,12 @@ pub(super) struct DrawRun {
     drawn: u32,
 }
 
+pub(super) struct TurningShapeRun {
+    still: Frame,
+    frames: u32,
+    drawn: u32,
+}
+
 pub(super) struct TypingRun {
     keys: Vec<TypedKey>,
     pressed: usize,
@@ -64,6 +72,7 @@ pub(super) enum Active {
     Scroll(ScrollRun),
     Draws(DrawRun),
     Typing(TypingRun),
+    TurningShape(TurningShapeRun),
 }
 
 fn finger(phase: PointerPhase, x: f64, y: f64) -> PointerEvent {
@@ -146,7 +155,31 @@ impl State {
                 };
                 Some(self.start_scroll(view, "the note list", points_per_second))
             }
-            Step::Type(line) => Some(self.start_typing(line, scene)),
+            Step::PlaceCaret => {
+                self.place_caret(scene);
+                None
+            }
+            Step::Type(line) => Some(self.start_typing(line)),
+            Step::PutKeyboardAway => {
+                scene.unfocus();
+                None
+            }
+            Step::TapCaretInPlace => {
+                self.records.note_cause("driven tap on the caret");
+                scene.tap_caret_in_place();
+                None
+            }
+            Step::TurnShape(frames) => self.start_turning_shape(frames, scene),
+            Step::BeginLayerScenario { name, kind } => {
+                self.records.begin_section(name, kind);
+                self.one_section_for_every_step = true;
+                None
+            }
+            Step::EndLayerScenario => {
+                self.one_section_for_every_step = false;
+                self.records.keep_section();
+                None
+            }
             Step::Redraw(frames) => self.start_redraw(frames),
             Step::PostSoFar => {
                 self.post_so_far(scene);
@@ -163,8 +196,7 @@ impl State {
             return None;
         }
         self.records.take_frames_not_presented();
-        self.records
-            .begin_section(REDRAW_WORDS, SectionKind::TestDraw);
+        self.begin_step_section(REDRAW_WORDS, SectionKind::TestDraw);
         self.set_banner(Some(format!("TEST MODE, not the app. {REDRAW_WORDS}")));
         Some(Active::Draws(DrawRun { frames, drawn: 0 }))
     }
@@ -190,7 +222,7 @@ impl State {
             ),
             reach,
         ));
-        self.records.begin_section(
+        self.begin_step_section(
             &format!(
                 "scrolling {what} at {points_per_second:.0} points a second, fed by {}",
                 self.rates.words()
@@ -208,7 +240,20 @@ impl State {
         })
     }
 
-    fn start_typing(&mut self, line: &'static str, scene: &AppScene) -> Active {
+    fn start_turning_shape(&mut self, frames: u32, scene: &AppScene) -> Option<Active> {
+        let Some(still) = scene.frame_on_screen() else {
+            self.problems
+                .push("No frame was on screen for the shape to turn over.".to_owned());
+            return None;
+        };
+        Some(Active::TurningShape(TurningShapeRun {
+            still,
+            frames,
+            drawn: 0,
+        }))
+    }
+
+    fn place_caret(&mut self, scene: &AppScene) {
         scene.focus();
         let caret = scene
             .scroll_view()
@@ -223,7 +268,10 @@ impl State {
                 .problems
                 .push("No place for the caret was found to type at.".to_owned()),
         }
-        self.records.begin_section(
+    }
+
+    fn start_typing(&self, line: &'static str) -> Active {
+        self.begin_step_section(
             &format!("typing a key every {REFRESHES_A_KEY} refreshes, then deleting each"),
             SectionKind::App,
         );
@@ -241,7 +289,34 @@ impl State {
             Active::Scroll(run) => self.go_on_scrolling(run),
             Active::Draws(run) => self.go_on_drawing(run, scene),
             Active::Typing(run) => self.go_on_typing(run, scene),
+            Active::TurningShape(run) => self.go_on_turning_shape(run, scene),
         }
+    }
+
+    fn go_on_turning_shape(
+        &mut self,
+        mut run: TurningShapeRun,
+        scene: &AppScene,
+    ) -> Option<Active> {
+        if run.drawn >= run.frames {
+            scene.ask_for_layout_pass();
+            return None;
+        }
+        let turned = self
+            .turning_shape
+            .as_mut()
+            .map(|turning_shape| turning_shape(&run.still))?;
+        match turned {
+            Ok(frame) => self.records.draw_in_place_of_app(frame),
+            Err(why) => {
+                self.problems
+                    .push(format!("The shape stopped turning: {why}."));
+                return None;
+            }
+        }
+        run.drawn += 1;
+        scene.ask_for_layout_pass();
+        Some(Active::TurningShape(run))
     }
 
     fn go_on_typing(&mut self, mut run: TypingRun, scene: &AppScene) -> Option<Active> {
@@ -250,8 +325,7 @@ impl State {
             return Some(Active::Typing(run));
         }
         let Some(key) = run.keys.get(run.pressed).copied() else {
-            self.keep_section();
-            scene.unfocus();
+            self.keep_step_section();
             return None;
         };
         self.records.note_cause("driven key");
@@ -265,7 +339,7 @@ impl State {
                 run.pressed,
                 run.keys.len()
             ));
-            self.keep_section();
+            self.keep_step_section();
             return None;
         }
         run.pressed += 1;
@@ -293,13 +367,13 @@ impl State {
         if !ends {
             return Some(Active::Scroll(run));
         }
-        self.keep_section();
+        self.keep_step_section();
         None
     }
 
     fn go_on_drawing(&mut self, mut run: DrawRun, scene: &AppScene) -> Option<Active> {
         if run.drawn >= run.frames {
-            self.keep_section();
+            self.keep_step_section();
             let not_presented = self.records.take_frames_not_presented();
             if not_presented > 0 {
                 self.problems.push(format!(
@@ -323,9 +397,9 @@ impl State {
     fn lift_finger(&mut self, run: &mut PanRun, x: f64, scene: &AppScene) {
         self.records.note_cause("driven finger lifted");
         self.send_finger(scene, finger(PointerPhase::Up, x, run.y));
-        self.keep_section();
+        self.keep_step_section();
         let short = (run.to_x - run.from_x).abs() < SHORT_PAN_FRACTION * scene_size(scene).width;
-        self.records.begin_section(
+        self.begin_step_section(
             &format!(
                 "settling on {} after the {}pan fed by {}",
                 run.to.words(),
@@ -362,7 +436,7 @@ impl State {
         {
             return Some(Active::Pan(run));
         }
-        self.keep_section();
+        self.keep_step_section();
         self.numbers.push((
             format!(
                 "child scroll views after settling on {} (section {})",
@@ -431,7 +505,7 @@ impl State {
             last_frame: Instant::now(),
         };
         let short = (to_fraction - from_fraction).abs() < SHORT_PAN_FRACTION;
-        self.records.begin_section(
+        self.begin_step_section(
             &format!(
                 "{}pan to {}, fed by {}",
                 short_words(short),

@@ -1,14 +1,14 @@
 use drawing::{Colour, DisplayItem, DisplayList, Layer};
 use geometry::{Point, Rect, Turn, pixels_from_f64};
-use host_contract::{HostEvent, HostEventKind, HostState, PointerPhase};
-use host_test::TestHost;
+use host_contract::{Frame, HostEvent, HostEventKind, PointerPhase};
+use host_test::{TestHost, ios_state};
 use interface_kit::{
     Ease, Easing, Goal, GroupNumbers, KitApp, KitParts, LayersOff, Length, Motion, Placing, Style,
     View, animated, animation, column,
 };
 use reactive_values::Reactive;
 
-use crate::timing_host::send_finger;
+use crate::timing_host::{FRAME_INTERVAL, send_finger};
 
 /// How many frames of the test host the shape turns through in one turn, a little under the time the turn takes, so
 /// that it moves in each.
@@ -21,16 +21,13 @@ const RESTS_WITHIN: f64 = 0.001;
 const SHAPE_COLOUR: Colour = Colour::opaque(60, 60, 60);
 const KEY_APART_FROM_THE_NOTEBOOK_S_LAYERS: u64 = u64::MAX;
 
-/// The app of the turning shape, on a test host of its own.
-pub type TurningShapeHost = TestHost<KitApp<Turns, Reactive<Goal>, TurnOnceMore>>;
+type TurningShapeHost = TestHost<KitApp<Turns, Reactive<Goal>, TurnOnceMore>>;
 
-/// How many whole turns the shape was asked for.
 #[derive(Clone, Copy, Debug)]
-pub struct Turns(u16);
+struct Turns(u16);
 
-/// The shape turns once more.
 #[derive(Clone, Copy, Debug)]
-pub struct TurnOnceMore;
+struct TurnOnceMore;
 
 fn goal_of(turns: Turns) -> Goal {
     Goal {
@@ -86,31 +83,73 @@ fn turn_at_a_press(event: &HostEvent) -> Option<TurnOnceMore> {
     }
 }
 
-/// An app of the kit's animation view turning a small shape, which declares its layer as the kit makes it do.
-pub fn turning_shape_app(state: HostState, layers_off: LayersOff) -> TurningShapeHost {
-    let app = KitApp::new(KitParts {
-        model: Turns(0),
-        make_values: |turns| Reactive::new("shape's goal", goal_of(*turns)),
-        stamp_values: |turns, goal| goal.set(goal_of(*turns)),
-        root,
-        apply: |turns, TurnOnceMore| Turns(turns.0 + 1),
-        other_events: |_, event| turn_at_a_press(event),
-        keeps_last_frame: |_| false,
-    })
-    .with_layers_off(layers_off);
-    TestHost::new(app, state)
+/// The spinner of the scenarios of frame layers, since no page of the app shows one.
+///
+/// It is a small shape an app of the kit's animation view turns over a frame that stands still, so it declares its layer
+/// as the kit makes the view do.
+pub struct TurningShape {
+    host: TurningShapeHost,
+    frames_left_of_the_turn: u16,
 }
 
-/// Asks the shape to turn once more.
-pub fn turn_once_more(host: &mut TurningShapeHost) {
-    for phase in [PointerPhase::Down, PointerPhase::Up] {
-        send_finger(host, phase, Point::new(1.0, 1.0));
+impl std::fmt::Debug for TurningShape {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TurningShape")
+            .field("frames_left_of_the_turn", &self.frames_left_of_the_turn)
+            .finish_non_exhaustive()
     }
 }
 
-/// The frame `still` with what `turning` draws inside its root in front of all that `still`'s root draws, as if the shape
-/// were the last view of the app's own tree.
-pub fn drawn_over(still: &DisplayList, turning: &DisplayList) -> Result<DisplayList, String> {
+impl TurningShape {
+    /// The shape on an iPhone's screen as large and as fine as `still`'s, with the kinds of `layers_off` off.
+    #[must_use]
+    pub fn on_a_screen_like(still: &Frame, layers_off: LayersOff) -> Self {
+        let mut state = ios_state(still.size);
+        state.area.scale = still.scale;
+        let app = KitApp::new(KitParts {
+            model: Turns(0),
+            make_values: |turns| Reactive::new("shape's goal", goal_of(*turns)),
+            stamp_values: |turns, goal| goal.set(goal_of(*turns)),
+            root,
+            apply: |turns, TurnOnceMore| Turns(turns.0 + 1),
+            other_events: |_, event| turn_at_a_press(event),
+            keeps_last_frame: |_| false,
+        })
+        .with_layers_off(layers_off);
+        Self {
+            host: TestHost::new(app, state),
+            frames_left_of_the_turn: 0,
+        }
+    }
+
+    /// The next frame: `still` with the shape, turned a little further, in front of all that its root draws, as if it
+    /// were the last view of the app's own tree.
+    ///
+    /// # Errors
+    ///
+    /// Returns why when the shape stopped turning, or `still` is not one group, its root.
+    pub fn turned_over(&mut self, still: &Frame) -> Result<Frame, String> {
+        if self.frames_left_of_the_turn == 0 {
+            self.turn_once_more();
+        }
+        self.frames_left_of_the_turn -= 1;
+        self.host.advance_time(FRAME_INTERVAL);
+        let turned = self.host.refresh().ok_or("the shape stopped turning")?;
+        Ok(Frame {
+            display_list: drawn_over(&still.display_list, &turned.display_list)?,
+            ..still.clone()
+        })
+    }
+
+    fn turn_once_more(&mut self) {
+        for phase in [PointerPhase::Down, PointerPhase::Up] {
+            send_finger(&mut self.host, phase, Point::new(1.0, 1.0));
+        }
+        self.frames_left_of_the_turn = FRAMES_OF_A_TURN;
+    }
+}
+
+fn drawn_over(still: &DisplayList, turning: &DisplayList) -> Result<DisplayList, String> {
     let ([DisplayItem::Group(still_root)], [DisplayItem::Group(turning_root)]) =
         (still.items(), turning.items())
     else {

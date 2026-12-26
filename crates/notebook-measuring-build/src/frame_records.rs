@@ -1,6 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
 
+use drawing::KeptImageCounts;
 use host_contract::Frame;
 use host_ios::{FrameCause, FrameTimes, FrameWatcher};
 
@@ -189,6 +190,10 @@ impl FrameWatcher for FrameRecords {
         }
         let now = (self.clock)();
         self.with_recorder(|recorder| recorder.note_frame(times, presented, now));
+    }
+
+    fn images_kept(&self, counts: KeptImageCounts) {
+        self.with_recorder(|recorder| recorder.note_images_kept(counts));
     }
 
     fn frames_finished(&self, drawing_times: &[Duration], lost: u32) {

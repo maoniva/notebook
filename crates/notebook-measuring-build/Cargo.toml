@@ -19,13 +19,11 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
+drawing = { path = "../drawing" }
 geometry = { path = "../geometry" }
 host-apple = { path = "../host-apple" }
 host-contract = { path = "../host-contract" }
 host-ios = { path = "../host-ios" }
-
-[dev-dependencies]
-drawing = { path = "../drawing" }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "=0.6.5"

@@ -81,7 +81,7 @@ pub use generated_runs_command::run_generated_runs;
 pub use layer_checks::LayerChecks;
 pub use layer_scenarios::{
     LAYER_SCENARIO_STARTED, LAYER_SCENARIO_STOPPED, LayerScenario, LayerScenarioRenderer,
-    LayerScenarioRun, run_layer_scenario,
+    LayerScenarioRun, TurningShape, run_layer_scenario,
 };
 pub use layout_settings_times::time_layout_settings;
 pub use library_rows::LibraryRows;

@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use drawing::KeptImageCounts;
 use host_contract::Frame;
 
 /// What asked for the next frame, as the host saw it.
@@ -45,6 +46,8 @@ pub trait FrameWatcher {
     fn frame_unchanged(&self);
     /// The host drew a frame in `times`, and presented it unless `presented` is false.
     fn frame_drawn(&self, times: FrameTimes, presented: bool);
+    /// The frame just told of as presented did `counts` with the images the renderer keeps of its layers.
+    fn images_kept(&self, counts: KeptImageCounts);
     /// The graphics card finished frames the host presented, each taking its time from the start of drawing it, in
     /// the order presented, after giving up `lost` older ones whose finishing it will never report.
     fn frames_finished(&self, drawing_times: &[Duration], lost: u32);

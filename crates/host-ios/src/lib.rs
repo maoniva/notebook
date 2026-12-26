@@ -7,6 +7,9 @@
 //! rest of the workspace; only the parts that talk to `UIKit` are built for iOS alone. That is a decision, and its
 //! cost is stand-ins on other platforms: [`run`] and [`check_key_store`] return [`NotIos`] at once, and [`data_folder`]
 //! gives `None`.
+//!
+//! With the feature `layer-switches`, which only the build that measures frame layers turns on (rule 31),
+//! `run_measuring_layers` runs an app with the renderer drawing layer groups as it is told.
 
 #[cfg(target_os = "ios")]
 mod application;
@@ -54,6 +57,8 @@ pub use caret_tap::{
     CARET_TAP_ABOVE_AND_BELOW, CARET_TAP_MOVEMENT, CARET_TAP_SIDEWAYS, CaretPlace, CaretTap,
     DOUBLE_TAP_INTERVAL, FingerPoint,
 };
+#[cfg(feature = "layer-switches")]
+pub use drawing_skia::FrameLayerDrawing;
 pub use edge_scrolling::{
     EdgeScrollRules, EdgeScrolling, FLOATING_CARET_BOTTOM_BAND, FLOATING_CARET_EDGE_RULES,
     FLOATING_CARET_TOP_BAND, HANDLE_BOTTOM_REACH, HANDLE_EDGE_RULES, HANDLE_EDGE_SCROLL_SPEEDS,
@@ -81,6 +86,8 @@ use std::path::PathBuf;
 use std::time::Instant;
 pub use typing_turn::TypingTurn;
 
+#[cfg(not(feature = "layer-switches"))]
+use drawing_skia::FrameLayerDrawing;
 use host_contract::{
     App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling, SpellChecker,
 };
@@ -150,13 +157,32 @@ impl std::error::Error for NotIos {}
 /// The app is started once the scene's scroll view is first laid out. Its frames are drawn on the graphics card in
 /// the scroll view's layout pass that follows each request for one, and presented with the platform's own commit.
 pub fn run<A: App + 'static>(app: A, options: IosOptions) -> NotIos {
+    run_with_layers_drawn(app, options, FrameLayerDrawing::default())
+}
+
+/// Runs `app` as [`run`] does, with the renderer drawing its layer groups as `layer_drawing` says, for a build that
+/// measures frame layers.
+#[cfg(feature = "layer-switches")]
+pub fn run_measuring_layers<A: App + 'static>(
+    app: A,
+    options: IosOptions,
+    layer_drawing: FrameLayerDrawing,
+) -> NotIos {
+    run_with_layers_drawn(app, options, layer_drawing)
+}
+
+fn run_with_layers_drawn<A: App + 'static>(
+    app: A,
+    options: IosOptions,
+    layer_drawing: FrameLayerDrawing,
+) -> NotIos {
     #[cfg(target_os = "ios")]
     {
-        application::run(Box::new(app), options)
+        application::run(Box::new(app), options, layer_drawing)
     }
     #[cfg(not(target_os = "ios"))]
     {
-        let _ = (app, options);
+        let _ = (app, options, layer_drawing);
         NotIos
     }
 }

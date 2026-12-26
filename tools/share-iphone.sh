@@ -274,7 +274,7 @@ if [ -z "$binary" ]; then
     elif [ -n "$measuring_listener" ]; then
         NOTEBOOK_MEASURING_LISTENER=$measuring_listener \
             NOTEBOOK_MEASURING_BUILD="branch $branch, commit $short_commit, build $build_number" \
-            livetree task --heavy -- tools/build-apple-linux.sh ios notebook-ios-measuring
+            livetree task --heavy -- tools/build-apple-linux.sh ios notebook-ios-measuring --features layer-switches
     else
         livetree task --heavy -- tools/build-apple-linux.sh $with_sync_server ios
     fi

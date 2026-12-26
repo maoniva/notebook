@@ -19,10 +19,10 @@ mod pass;
 mod steps;
 mod theme;
 
-use super::MeasuringOptions;
 use super::device::low_power_and_heat;
 use super::frame_records::FrameRecords;
 use super::plan::LinkRates;
+use super::{MeasuringOptions, TurningShape};
 use host_ios::{AppScene, SceneWatcher, moving_display_link};
 use pass::{Pass, State};
 use theme::SCREEN_THEME;
@@ -360,14 +360,21 @@ fn place_controls(mtm: MainThreadMarker, controller: &MeasuringController, butto
 /// The scene watcher that lays the measuring screen over the app when its scene shows.
 pub struct MeasuringScene {
     options: Option<MeasuringOptions>,
+    turning_shape: Option<TurningShape>,
     records: Rc<FrameRecords>,
 }
 
 impl MeasuringScene {
-    /// Lays the screen of `options` over the app once it shows, recording into `records`.
-    pub const fn new(options: MeasuringOptions, records: Rc<FrameRecords>) -> Self {
+    /// Lays the screen of `options` over the app once it shows, recording into `records`. With a `turning_shape` the
+    /// pass that drives itself is over the scenarios of frame layers.
+    pub const fn new(
+        options: MeasuringOptions,
+        turning_shape: Option<TurningShape>,
+        records: Rc<FrameRecords>,
+    ) -> Self {
         Self {
             options: Some(options),
+            turning_shape,
             records,
         }
     }
@@ -386,7 +393,8 @@ impl SceneWatcher for MeasuringScene {
         let (Some(mtm), Some(options)) = (MainThreadMarker::new(), self.options.take()) else {
             return;
         };
-        show_screen(mtm, scene, State::new(options, Rc::clone(&self.records)));
+        let state = State::new(options, self.turning_shape.take(), Rc::clone(&self.records));
+        show_screen(mtm, scene, state);
     }
 }
 

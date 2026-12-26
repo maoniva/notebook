@@ -15,9 +15,8 @@ use notebook_store_sqlite::start_storage_thread;
 
 use crate::generated_library::refuse_protected_data_folder;
 use crate::timing_host::{FRAME_INTERVAL, send_finger};
-use turning_shape::{
-    FRAMES_OF_A_TURN, TurningShapeHost, drawn_over, turn_once_more, turning_shape_app,
-};
+use turning_shape::FRAMES_OF_A_TURN;
+pub use turning_shape::TurningShape;
 
 const IPHONE_SCREEN: Size = Size::new(393.0, 852.0);
 const IPHONE_SCALE: Scale = Scale(3.0);
@@ -115,7 +114,7 @@ pub fn run_layer_scenario(
         }),
         LayerScenario::Spinner => {
             let still = host.force_frame().clone();
-            let mut shape = turning_shape_app(host_state(), run.layers_off);
+            let mut shape = TurningShape::on_a_screen_like(&still, run.layers_off);
             drawing.in_passes(run.passes, |drawing| {
                 turn_once_over(drawing, &still, &mut shape)
             })
@@ -287,17 +286,11 @@ fn pan(
 fn turn_once_over(
     drawing: &mut ScenarioDrawing<'_>,
     still: &Frame,
-    shape: &mut TurningShapeHost,
+    shape: &mut TurningShape,
 ) -> Result<(), String> {
-    turn_once_more(shape);
     for _ in 0..FRAMES_OF_A_TURN {
-        shape.advance_time(FRAME_INTERVAL);
         let started = Instant::now();
-        let turned = shape.refresh().ok_or("the shape stopped turning")?;
-        let frame = Frame {
-            display_list: drawn_over(&still.display_list, &turned.display_list)?,
-            ..still.clone()
-        };
+        let frame = shape.turned_over(still)?;
         drawing.draw(&frame, started)?;
     }
     Ok(())

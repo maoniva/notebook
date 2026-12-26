@@ -3,13 +3,13 @@ use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use super::super::MeasuringOptions;
 use super::super::device::{device_json, footprint_megabytes, low_power_and_heat};
 use super::super::frame_records::{FrameRecords, PostFacts, PostScope};
-use super::super::plan::{HandStep, LinkRates, Step, self_driving_steps};
+use super::super::plan::{HandStep, LinkRates, Step, layer_scenario_steps, self_driving_steps};
 use super::super::posting::post_json;
 use super::super::records::SectionKind;
 use super::super::summary::json_string;
+use super::super::{MeasuringOptions, TurningShape};
 use super::steps::Active;
 use host_contract::Frame;
 use host_ios::AppScene;
@@ -44,6 +44,8 @@ fn whole_post_name(run: &str, pass: Option<Pass>) -> String {
 pub(super) struct State {
     pub(super) options: MeasuringOptions,
     pub(super) records: Rc<FrameRecords>,
+    pub(super) turning_shape: Option<TurningShape>,
+    pub(super) one_section_for_every_step: bool,
     device_at_launch: String,
     device: String,
     pub(super) shortest_refresh_ms: f64,
@@ -77,13 +79,19 @@ fn device_with_power(device_at_launch: &str) -> (String, bool, isize) {
 }
 
 impl State {
-    pub(super) fn new(options: MeasuringOptions, records: Rc<FrameRecords>) -> Self {
+    pub(super) fn new(
+        options: MeasuringOptions,
+        turning_shape: Option<TurningShape>,
+        records: Rc<FrameRecords>,
+    ) -> Self {
         let (device_at_launch, shortest_refresh_ms) = device_json();
         let (device, _, _) = device_with_power(&device_at_launch);
         let (sender, results) = channel();
         Self {
             options,
             records,
+            turning_shape,
+            one_section_for_every_step: false,
             device_at_launch,
             device,
             shortest_refresh_ms,
@@ -128,6 +136,7 @@ impl State {
         self.problems.clear();
         self.kept_frames.clear();
         self.finger_refused = false;
+        self.one_section_for_every_step = false;
         self.whole = None;
         self.whole_name = None;
         self.whole_sent = None;
@@ -146,7 +155,12 @@ impl State {
         ));
         match pass {
             Pass::Itself => {
-                self.steps = self_driving_steps().into();
+                self.steps = if self.turning_shape.is_some() {
+                    layer_scenario_steps()
+                } else {
+                    self_driving_steps()
+                }
+                .into();
                 self.banner = None;
             }
             Pass::ByHand => {
@@ -178,7 +192,7 @@ impl State {
     }
 
     pub(super) fn next_hand_step(&mut self) -> bool {
-        self.keep_section();
+        self.records.keep_section();
         self.hand_step += 1;
         if self.hand_step < HandStep::ALL.len() {
             self.begin_hand_step();
@@ -218,6 +232,7 @@ impl State {
                     ("pass", json_string(pass)),
                     ("post", json_string(post)),
                     ("first_use", json_string(&self.options.first_use)),
+                    ("layer_switches", json_string(&self.options.layer_switches)),
                     ("simulator", json_string(&simulator)),
                     ("device", self.device.clone()),
                     ("problems", format!("[{}]", problems.join(","))),
@@ -272,8 +287,16 @@ impl State {
         }
     }
 
-    pub(super) fn keep_section(&self) {
-        self.records.keep_section();
+    pub(super) fn begin_step_section(&self, label: &str, kind: SectionKind) {
+        if !self.one_section_for_every_step {
+            self.records.begin_section(label, kind);
+        }
+    }
+
+    pub(super) fn keep_step_section(&self) {
+        if !self.one_section_for_every_step {
+            self.records.keep_section();
+        }
     }
 
     pub(super) fn note_footprint(&mut self, label: &str) {

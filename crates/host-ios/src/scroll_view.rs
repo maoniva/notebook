@@ -1,7 +1,7 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::time::Instant;
 
-use drawing_skia::GraphicsCardRenderer;
+use drawing_skia::{FrameLayerDrawing, GraphicsCardRenderer};
 use host_contract::{App, HostTime, Lifecycle, ScrollerMotion, ScrollerName, TimeZoneOffsets};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
@@ -253,8 +253,9 @@ impl HostScrollView {
         }
     }
 
-    /// Draws the app's frames with `renderer` from now on, on the graphics card.
-    pub fn use_renderer(&self, renderer: GraphicsCardRenderer) {
+    /// Draws the app's frames with `renderer` from now on, on the graphics card, and their layer groups as `layer_drawing`
+    /// says.
+    pub fn use_renderer(&self, renderer: GraphicsCardRenderer, layer_drawing: FrameLayerDrawing) {
         let scroll_view = Weak::new(self);
         let lay_out = MainThreadWake::new(self.mtm(), move || {
             if let Some(scroll_view) = scroll_view.load() {
@@ -266,6 +267,7 @@ impl HostScrollView {
         running
             .drawing
             .use_renderer(renderer, lay_out, running.timing.frame_log.as_ref());
+        running.drawing.draw_layer_groups_as(layer_drawing);
         self.need_layout();
     }
 

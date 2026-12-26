@@ -1,7 +1,7 @@
 use std::cell::{OnceCell, RefCell};
 use std::time::Instant;
 
-use drawing_skia::RendererPreparation;
+use drawing_skia::{FrameLayerDrawing, RendererPreparation};
 use host_contract::{App, Lifecycle};
 use objc2::rc::{Allocated, Retained};
 use objc2::runtime::AnyObject;
@@ -29,11 +29,13 @@ thread_local! {
 struct WaitingLaunch {
     launch: Launch,
     renderer_preparation: RendererPreparation,
+    layer_drawing: FrameLayerDrawing,
 }
 
 /// Runs `app` until the platform ends the process. The graphics card is made ready on a thread of its own from the
-/// start, while UIKit launches, and the scene's view draws with it once both are ready.
-pub fn run(app: Box<dyn App>, options: IosOptions) -> ! {
+/// start, while UIKit launches, and the scene's view draws with it once both are ready, its layer groups as
+/// `layer_drawing` says.
+pub fn run(app: Box<dyn App>, options: IosOptions, layer_drawing: FrameLayerDrawing) -> ! {
     let started = Instant::now();
     let renderer_preparation = RendererPreparation::start();
     let mtm = MainThreadMarker::new().expect("the iOS host is run on the main thread");
@@ -51,6 +53,7 @@ pub fn run(app: Box<dyn App>, options: IosOptions) -> ! {
                 timing: Timing { started, frame_log },
             },
             renderer_preparation,
+            layer_drawing,
         }));
     });
     let _ = (AppDelegate::class(), SceneDelegate::class());
@@ -141,7 +144,7 @@ impl SceneDelegate {
         if let Some(scroll_view) = &scroll_view {
             match waiting.renderer_preparation.finish() {
                 Ok(renderer) => {
-                    scroll_view.use_renderer(renderer);
+                    scroll_view.use_renderer(renderer, waiting.layer_drawing);
                 }
                 Err(unavailable) => scroll_view.with_frame_log(|frame_log| {
                     note_unavailable(&unavailable.to_string(), frame_log);

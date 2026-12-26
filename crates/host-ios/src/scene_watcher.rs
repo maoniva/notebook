@@ -153,6 +153,14 @@ impl AppScene {
             .with_host(|host, now| host.send_pointer(pointer, now))
     }
 
+    /// Tells the app the platform would show its edit menu after a tap on the caret in place, on which the app shows
+    /// its toolbar, or hides it when it shows.
+    pub fn tap_caret_in_place(&self) {
+        if let Some(scroll_view) = self.scroll_view.load() {
+            scroll_view.with_host(|host, now| host.send_edit_menu_wanted(true, now));
+        }
+    }
+
     /// Types `text`, as the platform's keyboard inserts it, and says whether the text input view took it.
     #[must_use]
     pub fn insert_text(&self, text: &str) -> bool {

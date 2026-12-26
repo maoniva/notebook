@@ -1560,6 +1560,7 @@ dependencies = [
  "notebook-graphite-comparison",
  "notebook-measuring-build",
  "notebook-store-sqlite",
+ "notebook-test-support",
 ]
 
 [[package]]

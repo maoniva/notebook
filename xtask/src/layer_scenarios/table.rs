@@ -1,7 +1,8 @@
 use std::path::Path;
 
+use super::posts::ScenariosPost;
 use super::taking::{RUN, SWITCHES};
-use super::{RUNS_EACH_WAY, Scenario, Way, log_path};
+use super::{RUNS_EACH_WAY, RunsTaken, Scenario, Way, log_path};
 use crate::speed::logs::Log;
 use crate::speed::scenario_frames::ScenarioFrames;
 use crate::speed::statistics::Sorted;
@@ -14,18 +15,18 @@ const HEAD: &str = "\
 |---|---|---|---|---|---|---|---|
 ";
 
-/// The table of the runs in `logs_folder`, one row for each scenario.
-pub fn of_scenarios(logs_folder: &Path, scenarios: &[&Scenario]) -> Result<String, String> {
+/// The table of the runs taken, one row for each scenario.
+pub fn of_scenarios(runs_taken: &RunsTaken, scenarios: &[&Scenario]) -> Result<String, String> {
     let rows = scenarios
         .iter()
-        .map(|scenario| row(logs_folder, scenario))
+        .map(|scenario| row(runs_taken, scenario))
         .collect::<Result<String, String>>()?;
     Ok(HEAD.to_owned() + &rows)
 }
 
-fn row(logs_folder: &Path, scenario: &Scenario) -> Result<String, String> {
-    let on = RunsOfOneWay::read(logs_folder, scenario, Way::On)?;
-    let off = RunsOfOneWay::read(logs_folder, scenario, Way::Off)?;
+fn row(runs_taken: &RunsTaken, scenario: &Scenario) -> Result<String, String> {
+    let on = RunsOfOneWay::read(runs_taken, scenario, Way::On)?;
+    let off = RunsOfOneWay::read(runs_taken, scenario, Way::Off)?;
     let spread = on.range().max(off.range());
     Ok(format!(
         "| {} | `{}` | {} | {} | {spread:.2} | {} | {} and {} | {} and {} |\n",
@@ -58,7 +59,31 @@ struct RunsOfOneWay {
 }
 
 impl RunsOfOneWay {
-    fn read(logs_folder: &Path, scenario: &Scenario, way: Way) -> Result<Self, String> {
+    fn read(runs_taken: &RunsTaken, scenario: &Scenario, way: Way) -> Result<Self, String> {
+        match runs_taken {
+            RunsTaken::Logs(folder) => Self::in_logs(folder, scenario, way),
+            RunsTaken::Posts(folder) => Self::in_posts(folder, scenario, way),
+        }
+    }
+
+    fn in_posts(posts_folder: &Path, scenario: &Scenario, way: Way) -> Result<Self, String> {
+        let posts = RUNS_EACH_WAY
+            .iter()
+            .map(|number| ScenariosPost::read(posts_folder, way, *number))
+            .collect::<Result<Vec<ScenariosPost>, String>>()?;
+        Ok(Self {
+            switches: posts
+                .first()
+                .map(ScenariosPost::switches)
+                .unwrap_or_default(),
+            runs: posts
+                .iter()
+                .map(|post| post.result_of(scenario))
+                .collect::<Result<Vec<RunResult>, String>>()?,
+        })
+    }
+
+    fn in_logs(logs_folder: &Path, scenario: &Scenario, way: Way) -> Result<Self, String> {
         let logs = RUNS_EACH_WAY
             .iter()
             .map(|number| Log::read(&log_path(logs_folder, scenario, way, *number)))
@@ -117,7 +142,8 @@ impl RunsOfOneWay {
     }
 }
 
-struct RunResult {
+/// What one run of a scenario shows.
+pub struct RunResult {
     drawing: f64,
     whole_refreshes_taken: f64,
     most_bytes_kept: Option<f64>,
@@ -126,14 +152,26 @@ struct RunResult {
 impl RunResult {
     fn of(log: &Log) -> Result<Self, String> {
         let frames = ScenarioFrames::read(log)?;
-        Ok(Self {
-            drawing: frames.drawings().at_rank(SHARE_OF_FRAMES),
+        Ok(Self::of_frames(
+            (frames.measured.iter()).map(|frame| (frame.app, frame.whole_drawing())),
+            frames.most_bytes_kept,
+        ))
+    }
+
+    /// The result of frames given as the app's part and the drawing of each, in milliseconds.
+    pub fn of_frames(
+        frames: impl Iterator<Item = (f64, f64)>,
+        most_bytes_kept: Option<f64>,
+    ) -> Self {
+        let frames: Vec<(f64, f64)> = frames.collect();
+        Self {
+            drawing: Sorted::new(frames.iter().map(|(_, drawing)| *drawing).collect())
+                .at_rank(SHARE_OF_FRAMES),
             whole_refreshes_taken: frames
-                .measured
                 .iter()
-                .map(|frame| ((frame.app + frame.whole_drawing()) / REFRESH_MILLISECONDS).floor())
+                .map(|(app, drawing)| ((app + drawing) / REFRESH_MILLISECONDS).floor())
                 .sum(),
-            most_bytes_kept: frames.most_bytes_kept,
-        })
+            most_bytes_kept,
+        }
     }
 }

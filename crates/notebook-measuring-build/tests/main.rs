@@ -8,7 +8,7 @@ use std::process::{Command, Output, Stdio};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use drawing::DisplayList;
+use drawing::{DisplayList, KeptImageCounts};
 use geometry::{Scale, Size};
 use host_contract::Frame;
 use host_ios::{FrameCause, FrameTimes, FrameWatcher};
@@ -161,6 +161,34 @@ fn a_frame_gets_its_drawing_time_once_the_graphics_card_reports_it_finished() {
     assert!(after.contains(",6.000]]"));
     assert!(after.contains(
         "\"drawing_ms\":{\"median\":6.000,\"95_in_100\":6.000,\"slowest\":6.000},\"frames_lost\":1"
+    ));
+}
+
+#[test]
+fn a_section_says_what_each_frame_did_with_the_kept_images() {
+    let clock = Clock::new();
+    let records = clock.records();
+    let kept = |drawn_again, only_composed, bytes_kept| KeptImageCounts {
+        drawn_again,
+        drawn_ahead: 0,
+        only_composed,
+        bytes_kept,
+    };
+    records.frame_drawn(drawn(1), true);
+    records.images_kept(kept(9, 9, 99));
+    records.begin_section("toolbar's fade", SectionKind::App);
+    records.frame_drawn(drawn(1), true);
+    records.images_kept(kept(2, 0, 4096));
+    records.frame_drawn(drawn(1), true);
+    records.images_kept(kept(0, 2, 1024));
+    records.frame_drawn(drawn(1), true);
+    records.keep_section();
+
+    let json = post(&records, PostScope::Whole);
+
+    assert!(json.contains(
+        "\"kept_image_columns\":[\"drawn_again\",\"drawn_ahead\",\"only_composed\",\"bytes_kept\"],\
+         \"kept_images\":[[2,0,0,4096],[0,0,2,1024],null],"
     ));
 }
 

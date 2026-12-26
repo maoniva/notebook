@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use drawing::{DisplayList, FrameSize, KeptImagesToLetGo};
-use drawing_skia::GraphicsCardRenderer;
+use drawing_skia::{FrameLayerDrawing, GraphicsCardRenderer};
 use host_contract::{App, Frame, HostTime};
 use objc2::rc::Retained;
 use objc2_core_foundation::CGRect;
@@ -72,6 +72,13 @@ impl FrameDrawing {
         self.drawing_view.layer().addSublayer(layer_drawing.layer());
         self.layer_drawing = Some(layer_drawing);
         self.on_screen.owe();
+    }
+
+    /// Has the renderer, if there is one, draw the layer groups of the frames from now on as `drawn_as` says.
+    pub const fn draw_layer_groups_as(&mut self, drawn_as: FrameLayerDrawing) {
+        if let Some(layer_drawing) = self.layer_drawing.as_mut() {
+            layer_drawing.draw_layer_groups_as(drawn_as);
+        }
     }
 
     /// Sets whether the scene can be seen. A frame is owed from the moment it can again, since what the layer
@@ -292,6 +299,9 @@ impl FrameDrawing {
     /// Tells the watcher, if there is one, of the frame drawn and of what the graphics card reported since.
     pub fn tell_watcher_of_frame(&mut self, times: FrameTimes, presented: bool) {
         tell_frame_watcher(|watcher| watcher.frame_drawn(times, presented));
+        if presented && let Some(layer_drawing) = self.layer_drawing.as_ref() {
+            tell_frame_watcher(|watcher| watcher.images_kept(layer_drawing.kept_image_counts()));
+        }
         self.tell_watcher_of_finished_frames();
     }
 

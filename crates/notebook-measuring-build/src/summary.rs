@@ -22,6 +22,8 @@ const FRAME_COLUMNS: [&str; 9] = [
     "drawing_ms",
 ];
 
+const KEPT_IMAGE_COLUMNS: [&str; 4] = ["drawn_again", "drawn_ahead", "only_composed", "bytes_kept"];
+
 /// What the app's own sections of a pass show against the two frame budgets: each frame's drawing, the main thread
 /// and the graphics card together, and the refreshes that wanted a frame and got none.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -299,6 +301,18 @@ fn json_of_frame(frame: &FrameParts) -> String {
     format!("[{}]", cells.join(","))
 }
 
+fn json_of_kept_images(frame: &FrameParts) -> String {
+    frame.kept_images.map_or_else(
+        || "null".to_owned(),
+        |counts| {
+            format!(
+                "[{},{},{},{}]",
+                counts.drawn_again, counts.drawn_ahead, counts.only_composed, counts.bytes_kept
+            )
+        },
+    )
+}
+
 fn json_of_summary(summary: &Summary) -> String {
     let parts: Vec<String> = summary
         .parts
@@ -339,6 +353,7 @@ fn json_of_summary(summary: &Summary) -> String {
 
 fn json_of_section(section: &Section, shortest_refresh_ms: f64) -> String {
     let frames: Vec<String> = section.frames.iter().map(json_of_frame).collect();
+    let kept_images: Vec<String> = section.frames.iter().map(json_of_kept_images).collect();
     let ticks: Vec<String> = section
         .ticks
         .iter()
@@ -360,7 +375,7 @@ fn json_of_section(section: &Section, shortest_refresh_ms: f64) -> String {
         .collect();
     format!(
         "{{\"label\":{},\"kind\":{},\"began_ms\":{},\"ended_ms\":{},\"summary\":{},\"frame_columns\":[{}],\
-         \"frames\":[{}],\"tick_columns\":[{}],\"ticks\":[{}],\"touches_at_ms\":[{}]}}",
+         \"frames\":[{}],\"kept_image_columns\":[{}],\"kept_images\":[{}],\"tick_columns\":[{}],\"ticks\":[{}],\"touches_at_ms\":[{}]}}",
         json_string(&section.label),
         json_string(section.kind.words()),
         json_number(section.span_ms.0),
@@ -368,6 +383,8 @@ fn json_of_section(section: &Section, shortest_refresh_ms: f64) -> String {
         json_of_summary(&summary_of(section, shortest_refresh_ms)),
         FRAME_COLUMNS.map(json_string).join(","),
         frames.join(","),
+        KEPT_IMAGE_COLUMNS.map(json_string).join(","),
+        kept_images.join(","),
         TICK_COLUMNS.map(json_string).join(","),
         ticks.join(","),
         touches.join(",")

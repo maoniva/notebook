@@ -1,6 +1,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::time::{Duration, Instant};
 
+use drawing::KeptImageCounts;
 use host_ios::FrameTimes;
 
 const NO_CAUSE: &str = "other";
@@ -14,6 +15,8 @@ pub enum SectionKind {
     ByHand,
     /// Skia's test draws in place of the app's frames.
     TestDraw,
+    /// A pass over a scenario of frame layers before those measured, for what is done once.
+    NotMeasured,
 }
 
 impl SectionKind {
@@ -24,6 +27,7 @@ impl SectionKind {
             Self::App => "app",
             Self::ByHand => "by hand",
             Self::TestDraw => "test draw",
+            Self::NotMeasured => "not measured",
         }
     }
 }
@@ -49,6 +53,8 @@ pub struct FrameParts {
     /// graphics card finishing it, once [`Recorder::fill_drawing_times`] has found it reported; infinite for a frame whose
     /// finishing the graphics card never reports.
     pub drawing_ms: Option<f64>,
+    /// What it did with the images the renderer keeps, once the host said so.
+    pub kept_images: Option<KeptImageCounts>,
     /// The frame's place among every frame presented, by which its drawing time is found.
     pub presented_number: u64,
 }
@@ -257,9 +263,17 @@ impl Recorder {
             layout_pass_ms: None,
             tick,
             drawing_ms: None,
+            kept_images: None,
             presented_number,
         });
         self.frame_in_layout_pass = true;
+    }
+
+    /// Notes what the frame just presented did with the renderer's kept images.
+    pub fn note_images_kept(&mut self, counts: KeptImageCounts) {
+        if let Some(frame) = (self.section.as_mut()).and_then(|section| section.frames.last_mut()) {
+            frame.kept_images = Some(counts);
+        }
     }
 
     /// Notes that a layout pass ended which took `spent`, for the frame drawn in it, if one was.

@@ -9,7 +9,8 @@
 # macOS, since the Mac's build sets none. For iOS it names Foundation to the linker, which Skia's Metal code calls
 # and rust-skia names only for macOS. A second argument names another program of the workspace to build for the
 # platform in place of the app, such as notebook-script-driver for macOS, at the same place under its own name; one of
-# a package's several programs is named with its package, as notebook-test-support/measure-slice-writing. Run it
+# a package's several programs is named with its package, as notebook-test-support/measure-slice-writing. What follows
+# the program goes to cargo, such as --features layer-switches. Run it
 # through livetree, as `livetree task --heavy -- <this> <platform> [program]`; outside a livetree job it refuses.
 # With --test-program it builds the test program of the package named in place of a program, and runs nothing, so
 # that a crate is shown to link for the platform; what follows the package goes to cargo, such as --features metal.
@@ -18,7 +19,7 @@
 # sync server's address from config/sync-server (tools/built-in-sync-server.sh), so the program syncs through the
 # app's own key stores; without it the build has no address built in, whatever the environment holds.
 #
-# Usage: tools/build-apple-linux.sh [--debug] [--with-sync-server] ios|macos [program]
+# Usage: tools/build-apple-linux.sh [--debug] [--with-sync-server] ios|macos [program [cargo arguments]]
 #        tools/build-apple-linux.sh [--debug] --test-program ios|macos <package> [cargo arguments]
 set -eu
 
@@ -28,7 +29,7 @@ repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/apple-linux.sh"
 . "$repository_root/tools/built-in-sync-server.sh"
 
-usage="usage: $0 [--debug] [--with-sync-server] ios|macos [program]
+usage="usage: $0 [--debug] [--with-sync-server] ios|macos [program [cargo arguments]]
        $0 [--debug] --test-program ios|macos <package> [cargo arguments]"
 profile=--release
 if [ "${1:-}" = "--debug" ]; then
@@ -48,18 +49,20 @@ if [ "${1:-}" = "--test-program" ]; then
     shift 2
     set -- test --no-run --locked $profile -p "$package" "$@"
 else
-    [ $# -eq 1 ] || [ $# -eq 2 ] || { echo "$usage" >&2; exit 2; }
+    [ $# -ge 1 ] || { echo "$usage" >&2; exit 2; }
     choose_apple_platform "$1" "$usage"
     if [ "$apple_platform" = ios ]; then
         program=${2:-notebook-ios}
     else
         program=${2:-notebook-desktop}
     fi
+    shift
+    [ $# -eq 0 ] || shift
     case "$program" in
         */*) package=${program%%/*}; program=${program#*/} ;;
         *) package=$program ;;
     esac
-    set -- build --locked $profile -p "$package" --bin "$program"
+    set -- build --locked $profile -p "$package" --bin "$program" "$@"
 fi
 [ -d "$sdk_link" ] || { echo "No $sdk_prefix SDK at $sdk_link: run tools/setup-apple-linux.sh $apple_platform" >&2; exit 1; }
 for command in clang llvm-ar; do

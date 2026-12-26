@@ -3,14 +3,15 @@ use std::io::Write;
 use std::rc::Rc;
 use std::time::Instant;
 
-use drawing::{DisplayList, FrameRenderer, FrameSize, KeptImageCounts};
+use drawing::{DisplayItem, DisplayList, FrameRenderer, FrameSize, Group, KeptImageCounts};
 use drawing_skia::{Image, ImageSize, LayerGroupDrawing, ProcessorRenderer};
-use geometry::Scale;
+use geometry::{Scale, Size};
+use host_contract::Frame;
 use host_shared::FrameLog;
 use interface_kit::{LayerKind, LayersOff};
 use notebook_test_support::{
     LAYER_SCENARIO_STARTED, LAYER_SCENARIO_STOPPED, LayerScenario, LayerScenarioRenderer,
-    LayerScenarioRun, Recipe, make_generated_library, run_layer_scenario,
+    LayerScenarioRun, Recipe, TurningShape, make_generated_library, run_layer_scenario,
 };
 
 use crate::support::new_test_folder;
@@ -139,4 +140,25 @@ fn panning_the_strip_draws_images_again_in_fewer_frames_with_panes_as_layers_tha
         ],
         [(9, 250), (121, 250)]
     );
+}
+
+#[test]
+fn the_shape_turns_over_a_still_frame_in_every_frame_past_its_first_turn() {
+    let mut root = DisplayList::new();
+    root.push(DisplayItem::Group(Group::new(DisplayList::new())));
+    let still = Frame {
+        size: Size::new(402.0, 874.0),
+        scale: Scale(3.0),
+        display_list: root,
+    };
+    let mut shape = TurningShape::on_a_screen_like(&still, LayersOff::TAKEN_OFF);
+    let mut before = still.clone();
+
+    for _ in 0..150 {
+        let turned = shape.turned_over(&still).unwrap();
+
+        assert_eq!((turned.size, turned.scale), (still.size, still.scale));
+        assert_ne!(turned.display_list, before.display_list);
+        before = turned;
+    }
 }

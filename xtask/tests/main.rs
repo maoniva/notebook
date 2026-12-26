@@ -22,6 +22,7 @@ mod instruction_counts;
 mod kit_crates;
 mod layer_order;
 mod layer_picture;
+mod layer_scenario_posts;
 mod layer_scenarios;
 mod layer_switches;
 mod layers_file;

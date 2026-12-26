@@ -28,8 +28,9 @@ fn a_program_built_with_the_switches_of_frame_layers_on_fails() {
     assert_eq!(
         outcome.output,
         "layer-switches | host-linux/layer-switches | rule 31: the workspace's build with each crate's default \
-         features gives the program the switches of frame layers; only the builds of livetree task layer-scenarios and \
-         tools/layer-scenarios-mac.sh may turn them on\nlayer-switches: 1 failure\n  not checked: a feature that is off by default, other than the crates' own layer-switches, that turns one of them on\n"
+         features gives the program the switches of frame layers; only the builds of livetree task layer-scenarios, \
+         tools/layer-scenarios-mac.sh, tools/layer-scenarios-simulator.sh and tools/share-iphone.sh --measuring may \
+         turn them on\nlayer-switches: 1 failure\n  not checked: a feature that is off by default, other than the crates' own layer-switches, that turns one of them on\n"
             .to_owned()
             + ALLOW_HINT
     );
@@ -48,6 +49,24 @@ fn a_mac_host_built_with_the_switches_of_frame_layers_on_fails() {
         outcome
             .output
             .starts_with("layer-switches | host-macos/layer-switches | rule 31: "),
+        "{}",
+        outcome.output
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_phone_s_host_built_with_the_switches_of_frame_layers_on_fails() {
+    let outcome = small_workspace("layer_switches_on_the_phone")
+        .member("host-ios", &[])
+        .feature("host-ios", "layer-switches")
+        .dependency("notebook-desktop", "host-ios/layer-switches")
+        .check(&["layer-switches"]);
+
+    assert!(
+        outcome
+            .output
+            .starts_with("layer-switches | host-ios/layer-switches | rule 31: "),
         "{}",
         outcome.output
     );
