@@ -2150,7 +2150,8 @@ frame layers, at load averages of 2.2 to 4.2, the owner away.
 | Cold open, a later launch, the median of 10 | `MAC_COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | 254.9, 255.0 and 257.3 ms | 300 ms |
 
 - **`tools/speed-mac.sh` passed in the first run and failed in the other two**, each on one trace or two of the two
-  frame budgets. Every other budget held in all three.
+  frame budgets. Every other budget it reads held in all three.
+- The three budgets of a scroll against `NSTextView` were measured too ("Scrolling against NSTextView with frame layers").
 - **Neither frame budget is set anew.** A fifth to a half above the slowest would be 11.0 to 13.8 ms and 23.8 to 29.8
   in 100, and a budget only tightens. The scroll of the notebook view alone, at most 8.19 ms, would give 9.8 to 12.3.
 - **The cold open after an install could be tightened**, since a half above its slowest median is 803 ms against 1000. It
@@ -2195,6 +2196,27 @@ runs on Linux.
   both, so what changed is the Mac or how it was loaded, not the app.
 - The bounce is compared with `NSScrollView` over a plain document view, which it equals after every input;
   `NSTextView` goes 6 to 11 points further (`docs/research/macos-scrolling.md`, "The bounce").
+
+### Scrolling against NSTextView with frame layers
+
+Measured on 26 December 2026 by #322 with `tools/compare-scrolling-mac.sh`, three runs at one sitting on the same Mac,
+display and library, with the kit's list as it stays, build 37767a89, at load averages of 1.1 to 2.7.
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Three runs, the app and `NSTextView` | Budget |
+|---|---|---|---|
+| Frames late after input, a trackpad drag | `MAC_SCROLLING_LATE_FRAMES` | 9 and 1, 16 and 1, 16 and 1 of 60 | 1 more, **over in all three** |
+| The same, a wheel | the same | 1 and 1 of 20 in each | 1 more |
+| The same, past the start | the same | 10 and 12, 11 and 12, 11 and 11 of 15 | 1 more |
+| The same, past the end | the same | 12 of 15 and 11 of 16 in each | 1 more |
+| The same, a drag of the scroll bar | the same | 29 and 21, 32 and 26, 28 and 27 | 1 more, **over in two** |
+| Frames that drew no blocks | `MAC_SCROLLING_FRAMES_DRAWING_NO_BLOCKS` | 0 in every scroll | 0 |
+| The notes drawn with the bounce | `MAC_SCROLLING_BOUNCE_DRAWN_WITHIN_POINTS` | within 0.5 points | 1 point |
+
+- **The trackpad drag missed before frame layers too.** In six turns each, 444f3174, where this spec began, had 5, 6,
+  16, 15, 2 and 9 frames late, over in five, and this ticket's build 15, 16, 5, 5, 10 and 14, over in six, against
+  `NSTextView`'s 1 to 3. The two spread alike, so six turns show no difference and do not rule out a small one. #921
+  holds it.
+- **#474 holds the scroll bar's drag.** No limit is changed: the ticket sets only the two frame budgets again.
 
 ## Frame layers
 
