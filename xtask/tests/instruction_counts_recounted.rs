@@ -172,7 +172,50 @@ fn a_count_of_several_runs_is_not_counted_again() {
 
     let (passed, printed) = counted.judged(&["--runs", "3"]);
 
-    assert!(!printed.contains("counted twice more"), "{printed}");
+    assert!(
+        printed.starts_with(
+            "saving: 3 runs from 1020000 to 1020200 instructions, a spread of 0.02%\n\
+             saving: 1020100 instructions, +2.01% on its baseline of 1000000\n"
+        ),
+        "{printed}"
+    );
     assert!(!passed);
+    counted.remove();
+}
+
+#[test]
+fn each_of_several_moved_counts_is_judged_on_its_own_runs() {
+    let counted = Counted::new("several-moved", &[1_020_000, 1_000_000, 1_000_000]);
+    counted.file(
+        &format!("{COUNTS_FOLDER}/baseline.txt"),
+        "launch | 5000000 | the first count\nsaving | 1000000 | the first count\ntyping | 300000 | the first count\n",
+    );
+    counted.file(&format!("{COUNTS_FOLDER}/launch.script"), "");
+    counted.file(&format!("{COUNTS_FOLDER}/typing.script"), "");
+    counted.file("launch.counts", "5000000\n");
+    counted.file("typing.counts", "320000\n300000\n300000\n");
+
+    let (passed, printed) = counted.judged(&["--save", "saved.txt"]);
+
+    assert!(passed, "{printed}");
+    assert_eq!(
+        fs::read_to_string(counted.root.join("saved.txt")).unwrap(),
+        "launch 5000000\nsaving 1000000\ntyping 300000\n"
+    );
+    counted.remove();
+}
+
+#[test]
+fn a_count_that_drops_from_its_bases_by_more_than_a_change_may_add_is_counted_again() {
+    let counted = Counted::new("dropped-from-its-base", &[993_000, 1_000_000, 1_000_000]);
+    counted.file("base.txt", "saving 1000000\n");
+
+    let (passed, _) = counted.judged(&["--against", "base.txt", "--save", "saved.txt"]);
+
+    assert!(passed);
+    assert_eq!(
+        fs::read_to_string(counted.root.join("saved.txt")).unwrap(),
+        "saving 1000000\n"
+    );
     counted.remove();
 }
