@@ -107,14 +107,14 @@ fn points_of(length: &str) -> Result<u16, String> {
 fn take_kinds_once(
     kinds: &mut Option<Vec<LayerKind>>,
     option: &str,
-    names: Option<String>,
+    listed: Option<String>,
 ) -> Result<(), String> {
     if kinds.is_some() {
         return Err(format!(
             "{option} is given twice; name every kind in one list"
         ));
     }
-    let named = value_of(option, names)?
+    let named = value_of(option, listed)?
         .split(',')
         .map(kind_named)
         .collect::<Result<Vec<_>, _>>()?;
