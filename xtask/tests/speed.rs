@@ -187,7 +187,7 @@ fn the_scrolling_report_counts_the_frames_over_the_budget_s_time_after_the_wheel
          Scrolling fast through 200 notes: 2.01 frames in 100 over 16.7 ms, within 4 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 3 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 3 frames, 0 pixels at most, within 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 26 ms\n"
     );
     assert!(outcome.succeeded);
 }
@@ -208,7 +208,7 @@ fn scrolling_within_the_budget_passes() {
          Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 4 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 2 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 2 frames, 0 pixels at most, within 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 26 ms\n"
     ));
     assert!(outcome.succeeded);
 }
@@ -230,7 +230,7 @@ fn scrolling_over_its_budget_fails_naming_the_budget() {
          Scrolling fast through 200 notes: 20.10 frames in 100 over 16.7 ms, over the budget of 4 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 1 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 1 frames, 0 pixels at most, within 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 26 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -248,7 +248,7 @@ fn a_block_that_drifts_while_scrolling_fails_the_drift_budget() {
         "Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 4 in 100\n\
          Drift while scrolling: 12 pixels at most, in 2 of 4 frames, over the budget of 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 4 frames, 0 pixels at most, within 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 26 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -265,7 +265,7 @@ fn a_frame_that_draws_paper_in_place_of_blocks_while_scrolling_fails_its_budget(
     assert!(outcome.output.ends_with(
         "Drift while scrolling: 0 pixels at most, in 0 of 2 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 1 of 3 frames, 120 pixels at most, over the budget of 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 26 ms\n"
     ));
     assert!(!outcome.succeeded);
 }

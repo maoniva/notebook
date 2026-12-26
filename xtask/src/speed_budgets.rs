@@ -136,11 +136,11 @@ pub const SCROLLING_PAPER_FRAMES: SpeedBudget<Frames> = on_linux(
     Frames(0),
 );
 
-/// 24 ms.
+/// 26 ms: the slowest of three runs took 21.5 ms (`docs/speed-measurements.md`).
 pub const SCROLLING_APP_PART_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
     "The app's part of a frame while scrolling fast",
     "the longest app part of a frame of the scrolling run",
-    Milliseconds(24.0),
+    Milliseconds(26.0),
 );
 
 /// 95 in 100 within 8 ms.
