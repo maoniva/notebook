@@ -1,5 +1,5 @@
 use crate::fixture::{CheckOutcome, Fixture};
-use crate::scenario_log::{scenario_log_with_no_switches, scenario_run};
+use crate::scenario_log::{scenario_frames_log, scenario_run, with_too_few_frames};
 
 fn report_of(name: &str, log: &str) -> CheckOutcome {
     Fixture::new(name)
@@ -11,7 +11,7 @@ fn report_of(name: &str, log: &str) -> CheckOutcome {
 fn the_strip_pan_report_holds_the_drawing_of_the_pan_s_own_frames_to_its_budget() {
     let outcome = report_of(
         "speed_strip_pan",
-        &scenario_log_with_no_switches(&scenario_run(4.5, None)),
+        &scenario_frames_log(&scenario_run(4.5, None)),
     );
 
     assert_eq!(
@@ -31,7 +31,7 @@ fn the_strip_pan_report_holds_the_drawing_of_the_pan_s_own_frames_to_its_budget(
 fn a_strip_pan_over_its_budget_fails_naming_the_budget() {
     let outcome = report_of(
         "speed_strip_pan_over",
-        &scenario_log_with_no_switches(&scenario_run(8.1, None)),
+        &scenario_frames_log(&scenario_run(8.1, None)),
     );
 
     assert!(outcome.output.ends_with(
@@ -42,7 +42,7 @@ fn a_strip_pan_over_its_budget_fails_naming_the_budget() {
 
 #[test]
 fn a_strip_pan_drawn_on_the_software_driver_is_not_reported() {
-    let log = scenario_log_with_no_switches(&scenario_run(4.5, None))
+    let log = scenario_frames_log(&scenario_run(4.5, None))
         .replace("software_driver=false", "software_driver=true");
 
     let outcome = report_of("speed_strip_pan_software_driver", &log);
@@ -55,10 +55,7 @@ fn a_strip_pan_drawn_on_the_software_driver_is_not_reported() {
 
 #[test]
 fn a_strip_pan_with_too_few_frames_is_not_reported() {
-    let log: String = scenario_log_with_no_switches(&scenario_run(4.5, None))
-        .split_inclusive('\n')
-        .filter(|line| !line.starts_with("frame 5"))
-        .collect();
+    let log = with_too_few_frames(&scenario_frames_log(&scenario_run(4.5, None)));
 
     let outcome = report_of("speed_strip_pan_few_frames", &log);
 

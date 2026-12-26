@@ -16,11 +16,11 @@ pub const fn scenario_run(drawing_95_in_100: f64, bytes_kept: Option<u64>) -> Sc
     }
 }
 
-pub fn scenario_log(switches: &str, result: &ScenarioRun) -> String {
-    format!("scenario run: switches=\"{switches}\"\n") + &scenario_log_with_no_switches(result)
+pub fn scenario_log(switches: &str, run: &ScenarioRun) -> String {
+    format!("scenario run: switches=\"{switches}\"\n") + &scenario_frames_log(run)
 }
 
-pub fn scenario_log_with_no_switches(result: &ScenarioRun) -> String {
+pub fn scenario_frames_log(run: &ScenarioRun) -> String {
     let mut log = String::new();
     let mut frame = |number: u32, unix_ms: f64, draw_ms: f64, bytes_kept: Option<u64>| {
         writeln!(
@@ -38,24 +38,18 @@ pub fn scenario_log_with_no_switches(result: &ScenarioRun) -> String {
             .unwrap();
         }
     };
-    frame(
-        1,
-        1000.0,
-        90.0,
-        result.bytes_kept_before_the_measured_frames,
-    );
+    frame(1, 1000.0, 90.0, run.bytes_kept_before_the_measured_frames);
     for number in 0..100 {
         let draw_ms = match number {
             0..94 => 0.5,
-            94..99 => result.drawing_95_in_100,
-            _ => result.slowest_drawing,
+            94..99 => run.drawing_95_in_100,
+            _ => run.slowest_drawing,
         };
         frame(
             number + 2,
             f64::from(number).mul_add(100.0, 2100.0),
             draw_ms,
-            result
-                .bytes_kept
+            run.bytes_kept
                 .map(|bytes| if number == 50 { bytes } else { 1000 }),
         );
     }
@@ -63,4 +57,10 @@ pub fn scenario_log_with_no_switches(result: &ScenarioRun) -> String {
     let started = "scenario started: since_start_ms=1000.000 unix_ms=2000.000\n";
     let stopped = "scenario stopped: since_start_ms=11500.000 unix_ms=12500.000\n";
     log + started + stopped
+}
+
+pub fn with_too_few_frames(log: &str) -> String {
+    log.split_inclusive('\n')
+        .filter(|line| !line.starts_with("frame 5"))
+        .collect()
 }

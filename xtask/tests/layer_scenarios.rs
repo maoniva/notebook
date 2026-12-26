@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::fixture::{CheckOutcome, Fixture};
-use crate::scenario_log::{ScenarioRun, scenario_log, scenario_run};
+use crate::scenario_log::{ScenarioRun, scenario_log, scenario_run, with_too_few_frames};
 
 const SCREEN_BYTES: u64 = 4_320_000;
 
@@ -172,11 +172,7 @@ fn a_run_drawn_on_the_software_driver_is_refused() {
 
 #[test]
 fn a_run_with_too_few_frames_is_refused() {
-    let log = scenario_log("", &scenario_run(3.0, None));
-    let few_frames: String = log
-        .split_inclusive('\n')
-        .filter(|line| !line.starts_with("frame 5"))
-        .collect();
+    let few_frames = with_too_few_frames(&scenario_log("", &scenario_run(3.0, None)));
 
     let outcome = every_scenario("layer_scenarios_few_frames")
         .file("logs/typing/off-3.log", &few_frames)
