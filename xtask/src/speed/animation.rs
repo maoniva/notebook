@@ -1,4 +1,3 @@
-use std::fs::File;
 use std::path::Path;
 use std::process::Command;
 
@@ -18,13 +17,10 @@ pub const MEASUREMENT: Measurement = Measurement {
 const LOG_FILE: &str = "animation.log";
 
 fn take(root: &Path, folder: &Path, _: Option<&str>) -> Result<(), String> {
-    let log_path = folder.join(LOG_FILE);
-    let log = File::create(&log_path)
-        .map_err(|error| format!("cannot make {}: {error}", log_path.display()))?;
-    let quiet = measuring::QuietLease::acquire()?;
-    measuring::wait_before_launch();
-    measuring::run_to_end(Command::new(root.join(measuring::ANIMATION_PROGRAM)).stdout(log))?;
-    quiet.release()
+    measuring::run_into_log(
+        &mut Command::new(root.join(measuring::ANIMATION_PROGRAM)),
+        &folder.join(LOG_FILE),
+    )
 }
 
 fn report(folder: &Path) -> Result<measuring::Verdict, String> {

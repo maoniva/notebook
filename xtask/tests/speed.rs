@@ -184,7 +184,7 @@ fn the_scrolling_report_counts_the_frames_over_the_budget_s_time_after_the_wheel
          Frames: 199, of which 4 took over 16.7 ms\n\
          Frames in which the app's part took over 1 ms: 4, with a median of 6.0 ms, and 4 of them took over 16.7 ms\n\
          \n\
-         Scrolling fast through 200 notes: 2.01 frames in 100 over 16.7 ms, within 5 in 100\n\
+         Scrolling fast through 200 notes: 2.01 frames in 100 over 16.7 ms, within 4 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 3 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 3 frames, 0 pixels at most, within 0 frames\n\
          The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
@@ -205,7 +205,7 @@ fn scrolling_within_the_budget_passes() {
         "Frames: 199, of which 0 took over 16.7 ms\n\
          Frames in which the app's part took over 1 ms: 4, with a median of 6.0 ms, and 0 of them took over 16.7 ms\n\
          \n\
-         Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 5 in 100\n\
+         Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 4 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 2 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 2 frames, 0 pixels at most, within 0 frames\n\
          The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
@@ -227,7 +227,7 @@ fn scrolling_over_its_budget_fails_naming_the_budget() {
          Frames in which the app's part took over 1 ms: 40, with a median of 6.0 ms, and 40 of them took over 16.7 \
          ms\n\
          \n\
-         Scrolling fast through 200 notes: 20.10 frames in 100 over 16.7 ms, over the budget of 5 in 100\n\
+         Scrolling fast through 200 notes: 20.10 frames in 100 over 16.7 ms, over the budget of 4 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 1 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 1 frames, 0 pixels at most, within 0 frames\n\
          The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
@@ -245,7 +245,7 @@ fn a_block_that_drifts_while_scrolling_fails_the_drift_budget() {
         .speed(&["scrolling", "--logs", "logs"]);
 
     assert!(outcome.output.ends_with(
-        "Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 5 in 100\n\
+        "Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 4 in 100\n\
          Drift while scrolling: 12 pixels at most, in 2 of 4 frames, over the budget of 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 4 frames, 0 pixels at most, within 0 frames\n\
          The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
@@ -368,6 +368,8 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          cold-open  launches the program on the large generated library, from process start to the first frame\n  \
          scrolling  turns the wheel fast from the end of the large generated library to its start, with the info \
          sidebar open\n  \
+         strip-pan  pans the strip of the large generated library, drawn on the graphics card off the screen at an \
+         iPhone's size\n  \
          reading    reads the large generated library on the storage thread, one screen of blocks at a time\n  \
          typing     types into the 8,200-block note of the large generated library with both sidebars open, \
          then selects all of it\n  \

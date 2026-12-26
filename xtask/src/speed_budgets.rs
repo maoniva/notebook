@@ -110,13 +110,13 @@ pub const KEY_TO_FRAME: SpeedBudget<ShareWithin> = SpeedBudget {
     )
 };
 
-/// At most 5 frames in 100 over 16.7 ms.
+/// At most 4 frames in 100 over 16.7 ms.
 pub const SCROLLING_SLOW_FRAMES: SpeedBudget<SlowFrameShare> = on_linux(
     "Scrolling fast through 200 notes",
     "frames of a fast wheel from the end of the large generated library to its start whose app part, drawing and \
      presenting take over the time",
     SlowFrameShare {
-        count: 5.0,
+        count: 4.0,
         out_of: 100.0,
         milliseconds: 16.7,
     },
@@ -141,6 +141,14 @@ pub const SCROLLING_APP_PART_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
     "The app's part of a frame while scrolling fast",
     "the longest app part of a frame of the scrolling run",
     Milliseconds(24.0),
+);
+
+/// 95 in 100 within 8 ms.
+pub const STRIP_PAN: SpeedBudget<ShareWithin> = on_linux(
+    "The strip's pan",
+    "each frame's drawing, the main thread and the graphics card together, while the strip pans over the large \
+     generated library, drawn off the screen at an iPhone's size",
+    within(95.0, 8.0),
 );
 
 /// 240 ms.
