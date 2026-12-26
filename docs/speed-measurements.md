@@ -2174,6 +2174,28 @@ frame layers, at load averages of 2.2 to 4.2, the owner away.
 - With the panes' kind on too, every trace was drawn faster, typing by 2 to 4 ms, and none went over the drawing budget.
   The kind is off because it is slower on Linux ("The Mac app's scenarios").
 
+### The simulator with frame layers
+
+Measured on 26 December 2026 by #323 on the same M1 Mac, in the iOS 26.5 simulator's iPhone 17 Pro, by three runs of
+`tools/measuring-simulator.sh` at build 2627b2eaf: the same pass as #344's, above, each run a first launch after an install,
+with the kit's list of layers, animations and overlays. Each run recorded no problem. The load average was 4.2 at the end.
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Three runs | Budget |
+|---|---|---|---|
+| Each frame's drawing, the main thread and the graphics card together, 95 in 100 within | `SIMULATOR_FRAME_DRAWING` | 3.683, 3.790 and 3.677 ms over 2352, 2351 and 2355 frames | 5.5 ms, was 6 |
+| Refreshes that wanted a frame and got none, of those that wanted one | `SIMULATOR_REFRESHES_WITHOUT_A_FRAME` | 29 of 2362, 30 of 2362 and 31 of 2366, at most 1.31 in 100 | 1.9 in 100, was 2 |
+| The strip's pans and settlings, 18 of each in each run | none | 1041, 1040 and 1044 frames, of which 1, 1 and none took two refreshes or more | none |
+| The notes sidebar's first opening, which held the slowest frame after the first | none | 12.7, 11.0 and 11.6 ms | none |
+| Cold open, a first launch after installing | none | 1280.5, 1085.9 and 1092.1 ms | none |
+| The warm-up's slowest step, of 28 views drawn | none | 10.9, 12.0 and 27.4 ms | none |
+
+- **Both budgets are set anew** by the usual rule, a fifth to a half above the slowest run: 5.5 of 4.5 to 5.7 ms, and 1.9 of
+  1.6 to 1.97 in 100. The simulator has no other budget.
+- As before, 28 to 30 of the refreshes without a frame in each run are in the typing.
+- **`tools/measuring-simulator.sh` passes with the new budgets**, half an hour later with the memory limit of two screens
+  (1d3082de5): 95 in 100 within 2.893, 2.902 and 2.959 ms, about #344's times, and 30 of 2364, 29 of 2360 and 30 of 2363
+  refreshes. So the two sittings differ by more than the runs of one.
+
 ## Scrolling on the Mac
 
 The Mac's budget for scrolling was set on 19 November 2026 by ticket #75 from the platform's own `NSTextView`, the
@@ -2273,7 +2295,7 @@ with it off.
   off, the other is slower in its own. So the order kinds are judged in matters, and some scenarios are slower with the
   short list than they were with both on: the note list's scroll 6.68 against 6.30, a sidebar sliding 6.68 against 5.80
   and the toolbar's fade 7.61 against 6.64. The strip's pan, at 4.7 to 5.4 against 5.66, differs by less than its
-  spread. #322 and #323 can turn both on together.
+  spread. #322 and #323 turned both on together ("The Mac app's scenarios", "The simulator's scenarios").
 
 ### The Mac app's scenarios
 
@@ -2373,6 +2395,121 @@ patch's lines `skia caches:`. "The program" is Metal's `currentAllocatedSize`, k
 With the list that stays, both are steady in every scenario. With the notebook view's kind on they grow while the
 scroll or the typing goes on, as on Linux: most of it is free for Skia to let go of, which it does only past its
 budget of 268 MB. #905, closed while the kind is off, says so.
+
+### The simulator's scenarios
+
+Measured on 26 December 2026 by #323 in the iOS 26.5 simulator's iPhone 17 Pro, 402 × 874 points at a scale of 3, on the
+same M1 Mac as the Mac app's, with the large generated library, by `tools/layer-scenarios-simulator.sh`. The measuring
+build drives itself through six of the seven scenarios in one launch: a sidebar on the iPhone slides with the strip, which
+is the strip's pan. The app shows no spinner, so the measuring build turns a shape over the still frame. A launch takes 2
+minutes and the runs of each way alternate. Load averages were 2.4 to 5.1 before and after most runs, up to 6.9 after a
+few, with the Mac's owner using it. Columns are those of the tables above; a frame's drawing is to the graphics card's
+finishing it, and a screen of kept images is 12.65 MB.
+
+The memory limit was four screens in every table but the first, which is of the build with two (1d3082de5). The others
+are of build 2627b2eaf.
+
+**Animations stay.** They are faster in the toolbar's fade and slower in none.
+
+| Kinds judged | Scenario | On | Off | Spread | With the layer | Refreshes, on / off | Kept, on / off |
+|---|---|---|---|---|---|---|---|
+| `animations` | The strip's pan | 3.82 (3.82, 4.02, 3.81) | 3.65 (3.89, 3.65, 2.90) | 1.00 | within the spread | 0, 0, 0 / 0, 0, 0 | 0.0 / 0.0 |
+| `animations` | The notebook view's scroll | 3.21 (3.24, 3.21, 3.20) | 3.15 (3.15, 3.17, 2.73) | 0.44 | within the spread | 0, 0, 0 / 0, 0, 0 | 0.0 / 0.0 |
+| `animations` | The note list's scroll | 3.14 (2.94, 3.14, 3.22) | 3.08 (3.23, 3.08, 2.61) | 0.63 | within the spread | 0, 0, 0 / 0, 0, 0 | 0.0 / 0.0 |
+| `animations` | The toolbar's fade | 3.88 (3.86, 3.99, 3.88) | 6.06 (6.02, 6.09, 6.06) | 0.13 | faster by 2.18 | 0, 0, 0 / 2, 0, 1 | 2.5 / 0.0 |
+| `animations` | A spinner over a still screen | 3.26 (3.38, 3.26, 3.26) | 3.25 (3.30, 3.25, 3.12) | 0.17 | within the spread | 0, 0, 0 / 0, 0, 0 | 0.0 / 0.0 |
+| `animations` | Typing in a note | 3.65 (3.72, 3.65, 2.95) | 3.50 (3.50, 3.56, 2.97) | 0.77 | within the spread | 0, 0, 0 / 0, 0, 0 | 2.5 / 0.0 |
+
+An earlier sitting under four screens, whose first run started at a load average of 47.8 as the simulator came up, said
+the same: faster by 1.82 in the toolbar's fade, against a spread of 0.38, and within the spread in the other five. The
+tool has waited for the Mac to settle since.
+
+**The panes and scrolled content**, together and apart. The kit has both off. Scrolled content was run at two sittings.
+
+| Kinds judged | Scenario | On | Off | Spread | With the layer | Refreshes, on / off | Kept, on / off |
+|---|---|---|---|---|---|---|---|
+| `panes` | The strip's pan | 2.59 (2.59, 2.65, 2.54) | 3.92 (3.75, 3.92, 3.94) | 0.19 | faster by 1.33 | 0, 0, 0 / 0, 0, 0 | 35.7 / 0.0 |
+| `panes` | The notebook view's scroll | 7.68 (7.74, 7.68, 7.65) | 3.11 (3.19, 3.11, 2.97) | 0.22 | slower by 4.57 | 0, 0, 0 / 0, 0, 0 | 26.5 / 0.0 |
+| `panes` | The note list's scroll | 4.68 (4.55, 4.68, 5.41) | 3.36 (3.03, 3.36, 3.40) | 0.86 | slower by 1.32 | 0, 0, 0 / 0, 0, 0 | 26.5 / 0.0 |
+| `panes` | The toolbar's fade | 4.48 (4.39, 4.48, 4.84) | 4.51 (4.51, 4.58, 4.26) | 0.44 | within the spread | 0, 0, 0 / 0, 0, 0 | 24.4 / 2.5 |
+| `panes` | A spinner over a still screen | 2.56 (2.56, 2.68, 2.12) | 3.20 (3.48, 3.12, 3.20) | 0.56 | faster by 0.64 | 0, 0, 0 / 0, 0, 0 | 21.9 / 0.0 |
+| `panes` | Typing in a note | 7.52 (7.36, 7.58, 7.52) | 3.67 (3.79, 3.64, 3.67) | 0.22 | slower by 3.85 | 0, 0, 0 / 0, 0, 0 | 24.8 / 2.5 |
+| `scrolled-content` | The strip's pan | 4.17 (5.95, 4.17, 4.11) | 3.01 (2.92, 3.32, 3.01) | 1.84 | within the spread | 0, 0, 0 / 0, 0, 0 | 13.4 / 0.0 |
+| `scrolled-content` | The notebook view's scroll | 2.60 (3.37, 2.60, 2.39) | 2.41 (2.53, 2.41, 2.31) | 0.98 | within the spread | 0, 0, 0 / 0, 0, 0 | 13.4 / 0.0 |
+| `scrolled-content` | The note list's scroll | 2.77 (3.03, 2.77, 2.74) | 2.66 (2.66, 2.64, 2.67) | 0.29 | within the spread | 0, 0, 0 / 0, 0, 0 | 50.4 / 0.0 |
+| `scrolled-content` | The toolbar's fade | 3.57 (3.57, 3.50, 3.87) | 3.87 (3.94, 3.66, 3.87) | 0.36 | within the spread | 0, 0, 0 / 0, 0, 0 | 50.2 / 2.5 |
+| `scrolled-content` | A spinner over a still screen | 3.03 (3.25, 3.03, 2.54) | 2.54 (3.17, 2.48, 2.54) | 0.71 | within the spread | 0, 0, 0 / 0, 0, 0 | 50.1 / 0.0 |
+| `scrolled-content` | Typing in a note | 2.88 (3.60, 2.80, 2.88) | 2.86 (2.75, 2.88, 2.86) | 0.80 | within the spread | 0, 0, 0 / 0, 0, 0 | 50.2 / 2.5 |
+| `scrolled-content` | The strip's pan | 5.54 (6.05, 5.54, 4.30) | 3.83 (3.88, 3.83, 3.82) | 1.75 | within the spread | 0, 0, 0 / 0, 0, 0 | 15.3 / 0.0 |
+| `scrolled-content` | The notebook view's scroll | 2.98 (2.98, 2.84, 3.13) | 2.97 (2.79, 3.08, 2.97) | 0.29 | within the spread | 0, 0, 0 / 0, 0, 0 | 13.4 / 0.0 |
+| `scrolled-content` | The note list's scroll | 3.84 (3.84, 3.96, 3.18) | 3.24 (3.39, 3.19, 3.24) | 0.79 | within the spread | 0, 0, 0 / 0, 0, 0 | 50.4 / 0.0 |
+| `scrolled-content` | The toolbar's fade | 4.07 (4.07, 4.33, 3.89) | 4.38 (4.60, 4.38, 4.12) | 0.48 | within the spread | 0, 3, 0 / 0, 0, 0 | 50.2 / 2.5 |
+| `scrolled-content` | A spinner over a still screen | 3.14 (3.14, 2.91, 3.35) | 3.22 (3.07, 3.22, 3.31) | 0.44 | within the spread | 0, 0, 0 / 0, 0, 0 | 50.1 / 0.0 |
+| `scrolled-content` | Typing in a note | 3.62 (3.64, 3.62, 3.40) | 3.48 (3.65, 3.48, 3.40) | 0.25 | within the spread | 0, 0, 0 / 0, 0, 0 | 50.2 / 2.5 |
+| `scrolled-content`, `panes` | The strip's pan | 2.25 (2.19, 2.47, 2.25) | 2.93 (2.93, 2.89, 3.03) | 0.28 | faster by 0.69 | 0, 0, 0 / 1, 0, 0 | 50.6 / 0.0 |
+| `scrolled-content`, `panes` | The notebook view's scroll | 5.81 (5.87, 5.76, 5.81) | 2.56 (2.61, 2.54, 2.56) | 0.12 | slower by 3.25 | 0, 0, 0 / 0, 0, 0 | 39.9 / 0.0 |
+| `scrolled-content`, `panes` | The note list's scroll | 2.23 (2.15, 2.32, 2.23) | 2.59 (2.57, 2.59, 2.64) | 0.17 | faster by 0.36 | 0, 0, 0 / 0, 0, 0 | 50.5 / 0.0 |
+| `scrolled-content`, `panes` | The toolbar's fade | 3.61 (2.96, 3.61, 3.62) | 3.58 (3.88, 3.58, 3.56) | 0.67 | within the spread | 0, 2, 0 / 0, 0, 0 | 26.4 / 2.5 |
+| `scrolled-content`, `panes` | A spinner over a still screen | 2.00 (2.13, 2.00, 1.79) | 3.13 (3.04, 3.13, 3.17) | 0.34 | faster by 1.13 | 0, 0, 0 / 0, 0, 0 | 23.3 / 0.0 |
+| `scrolled-content`, `panes` | Typing in a note | 5.90 (5.90, 6.07, 5.61) | 2.85 (2.85, 2.77, 3.02) | 0.46 | slower by 3.05 | 0, 0, 0 / 0, 0, 0 | 26.8 / 2.5 |
+
+- **The panes alone** are faster in the strip's pan, by 1.33 ms of 3.92, and slower in the notebook view's scroll, the
+  note list's scroll and typing. A pane's layer holds what scrolls or is typed in it, so each such frame draws again its
+  bands that show, 4 in a scroll and 3 for a key: 2,387 images in 601 frames of the notebook view's scroll.
+- **Together** the note list's scroll is faster too, since the list's content is a layer of its own inside the pane. The
+  notebook view's scroll and typing are still slower, as the notes are not.
+- **Scrolled content alone** is within the spread everywhere. In the strip's pan each of its six runs was slower than
+  each run beside it with the kind off, but its runs differ by as much.
+
+**The notebook view and the root.** The kit has both off.
+
+| Kinds judged | Scenario | On | Off | Spread | With the layer | Refreshes, on / off | Kept, on / off |
+|---|---|---|---|---|---|---|---|
+| `notebook-view` | The strip's pan | 2.80 (2.87, 2.80, 2.71) | 3.02 (3.03, 2.96, 3.02) | 0.16 | faster by 0.22 | 0, 0, 0 / 0, 0, 0 | 8.6 / 0.0 |
+| `notebook-view` | The notebook view's scroll | 2.67 (2.65, 2.68, 2.67) | 2.40 (2.41, 2.40, 2.34) | 0.07 | slower by 0.26 | 0, 0, 0 / 0, 0, 0 | 50.3 / 0.0 |
+| `notebook-view` | The note list's scroll | 2.61 (2.61, 2.66, 2.61) | 2.71 (2.71, 2.71, 2.68) | 0.05 | faster by 0.09 | 0, 0, 0 / 0, 0, 0 | 0.0 / 0.0 |
+| `notebook-view` | The toolbar's fade | 3.46 (3.58, 3.46, 3.09) | 3.72 (3.59, 3.80, 3.72) | 0.49 | within the spread | 0, 0, 0 / 0, 0, 0 | 11.1 / 2.5 |
+| `notebook-view` | A spinner over a still screen | 1.99 (2.17, 1.99, 1.86) | 2.64 (2.57, 2.69, 2.64) | 0.30 | faster by 0.66 | 0, 0, 0 / 0, 0, 0 | 8.6 / 0.0 |
+| `notebook-view` | Typing in a note | 5.01 (5.01, 5.15, 4.95) | 2.79 (2.77, 2.79, 2.88) | 0.20 | slower by 2.21 | 0, 0, 0 / 0, 0, 0 | 11.5 / 2.5 |
+| `root` | The strip's pan | 7.09 (7.24, 7.09, 6.87) | 3.13 (3.04, 3.13, 3.82) | 0.78 | slower by 3.96 | 0, 0, 0 / 0, 0, 0 | 50.2 / 0.0 |
+| `root` | The notebook view's scroll | 5.56 (5.24, 5.56, 6.80) | 2.45 (2.27, 2.45, 3.10) | 1.56 | slower by 3.11 | 1, 0, 0 / 0, 0, 0 | 27.5 / 0.0 |
+| `root` | The note list's scroll | 5.47 (5.47, 5.40, 6.44) | 2.68 (2.68, 2.66, 3.24) | 1.04 | slower by 2.79 | 0, 0, 0 / 0, 0, 0 | 15.2 / 0.0 |
+| `root` | The toolbar's fade | 5.55 (5.55, 5.25, 6.02) | 3.49 (3.46, 3.49, 3.99) | 0.77 | slower by 2.06 | 0, 0, 0 / 0, 0, 0 | 29.9 / 2.5 |
+| `root` | A spinner over a still screen | 2.09 (2.05, 2.09, 2.74) | 2.63 (2.49, 2.63, 3.33) | 0.84 | within the spread | 0, 0, 0 / 0, 0, 0 | 25.3 / 0.0 |
+| `root` | Typing in a note | 5.78 (5.78, 5.14, 6.41) | 2.98 (2.73, 2.98, 3.72) | 1.26 | slower by 2.80 | 0, 0, 0 / 0, 0, 0 | 27.8 / 2.5 |
+
+- **The notebook view's content** is slower while typing, by 2.21 ms, and by 0.26 in its own scroll, though half of that
+  scroll's frames draw within 1.2 ms against 1.8: the frames that draw a new band are the slow ones.
+- **The root** is slower in five of six. Whatever moves in it, its bands that show are drawn again.
+
+**Every kind but the root**, with the measuring patch of "Bands joined between device pixels" applied.
+
+| Kinds judged | Scenario | On | Off | Spread | With the layer | Refreshes, on / off | Kept, on / off |
+|---|---|---|---|---|---|---|---|
+| `notebook-view`, `scrolled-content`, `panes` | The strip's pan | 2.43 (2.43, 2.62, 2.40) | 3.88 (3.88, 3.93, 3.58) | 0.35 | faster by 1.45 | 0, 0, 0 / 0, 0, 0 | 50.4 / 0.0 |
+| `notebook-view`, `scrolled-content`, `panes` | The notebook view's scroll | 3.27 (3.27, 3.05, 3.67) | 2.85 (2.76, 2.85, 3.00) | 0.62 | within the spread | 0, 0, 0 / 0, 0, 0 | 50.5 / 0.0 |
+| `notebook-view`, `scrolled-content`, `panes` | The note list's scroll | 2.93 (3.12, 2.93, 2.13) | 3.48 (3.48, 3.57, 2.90) | 0.99 | within the spread | 0, 0, 0 / 0, 0, 0 | 50.5 / 0.0 |
+| `notebook-view`, `scrolled-content`, `panes` | The toolbar's fade | 4.13 (4.25, 4.13, 3.65) | 4.16 (4.16, 4.25, 3.81) | 0.60 | within the spread | 0, 3, 0 / 0, 0, 0 | 26.4 / 2.5 |
+| `notebook-view`, `scrolled-content`, `panes` | A spinner over a still screen | 2.50 (2.65, 2.50, 2.29) | 3.28 (3.29, 3.10, 3.28) | 0.36 | faster by 0.77 | 0, 0, 0 / 0, 0, 0 | 23.3 / 0.0 |
+| `notebook-view`, `scrolled-content`, `panes` | Typing in a note | 7.44 (7.49, 7.44, 7.30) | 3.58 (3.50, 3.96, 3.58) | 0.46 | slower by 3.86 | 0, 0, 0 / 0, 0, 0 | 26.8 / 2.5 |
+
+Only typing is slower. The pan is as fast as with the panes and scrolled content together.
+
+**So the kit's list does not change.** Of the kinds it has off, the panes gain most here, in the strip's pan, which draws
+95 in 100 frames within 4 ms of a refresh's 16.7 without them. Next to no frame of any scenario took a whole refresh, with
+any kind on or off.
+
+**The memory limit**, set from the most kept with the kit's list on each machine: 0.2 MB on Linux, 0.9 MB in the Mac app
+and 2.5 MB here, all in the toolbar's fade and each under one screen. Rounded up to one screen, and one more, that is two.
+The list stays far below either limit, so no image is let go of and drawn again. With the kinds that are off, the simulator kept up to 50.6 MB, all of the four
+screens it had.
+
+**A screen is 12.65 MB** on this iPhone 17 Pro and 10.96 MB on an iPhone 13 mini of 375 × 812 points, so the 11 MB #307
+reckons with holds for the smaller phone and is 15 in 100 low for this one. Two screens are 22 to 25 MB.
+
+**What Skia held on the graphics card** beside them, from the patch's lines: with the kit's list 44 to 59 MB as the pass
+went on and 66 once the toolbar had faded, steady from there. With every kind but the root on it grew from 54 MB to its
+budget of 268 MB by the end of the note list's scroll, some 220 to 250 MB of it free to let go of (#905).
 
 ### How the list was reached
 
@@ -2718,7 +2855,15 @@ A layer kept as bands and composed between device pixels joins them into an imag
 way. The five that run in the window run at a scale of 1, where bands were composed on whole pixels. The strip's pan
 and the spinner run at a scale of 3: the spinner's image is too small for bands, and why the pan joined none was not
 looked into. So the cost is not measured. The Mac app joined none either, since AppKit scrolls by whole device pixels ("The Mac
-app's scenarios"). It can still show in the simulator (#323).
+app's scenarios").
+
+**In the simulator it shows, in the toolbar's fade alone** (#323), over three runs each way with every kind but the root on
+and with them off, with `docs/measuring-patches/skia-caches-and-joined-bands-in-the-mac-app-on-12699ced.patch`, which
+applies to build 2627b2eaf too. The toolbar's row is wider than the iPhone's screen, so its layer is kept as three bands,
+which are joined in each frame it moves or grows in as it fades. With the kit's list, 300 to 302 of the 348 to 350 frames each joined one image, of up
+to 2.5 MB, which no count of kept images holds; with the other kinds on, 299 to 301 frames joined one of up to 0.6 MB. Half of the
+frames that joined one were drawn within 2.2 to 2.7 ms, and the fade is faster with the layer all the same. No scroll or pan
+joined any: `UIScrollView` moves by whole device pixels too, thirds of a point here.
 
 ### Skia's own caches
 

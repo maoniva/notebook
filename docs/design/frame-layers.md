@@ -180,8 +180,9 @@ scroll draws only the bands that newly show. `frame_layers/bands.rs` holds which
 - **A layer that comes to be larger than the frame, or no longer is**, is drawn again, since its pieces are kept the other
   way.
 
-With the kit's own list no layer is larger than the frame, since the kinds below that are kept as bands are off ("The two
-switches"). What follows holds where they are turned on.
+With the kit's own list one layer is larger than the frame: the iPhone toolbar's while it fades, whose row is wider than
+the screen (`docs/speed-measurements.md`, "Bands joined between device pixels"). The kinds below that are kept as bands
+are off ("The two switches"). What follows holds where they are turned on.
 
 The kit's scroll view and its list give their content a covered rectangle that reaches one viewport's length past each
 end of the viewport along the axis they scroll, cut at the content's ends and only as far across as the viewport, and

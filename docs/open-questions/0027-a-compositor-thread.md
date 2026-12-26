@@ -16,8 +16,8 @@ thread is still laying out or drawing something else?
 - **A thread that composes** would need the frame's layers handed over to it, and offsets of a pan or a scroll that it
   reads without the main thread. The blocks that newly show would still be drawn by the main thread, so a fast scroll
   would show blank paper where it is behind, which the app never does today.
-- **It helps only where the main thread is late.** In the simulator no frame of a pan or a scroll took a whole refresh,
-  its app part and drawing together (`docs/speed-measurements.md`, "The simulator's scenarios").
+- **It helps only where the main thread is late.** In the simulator next to no frame of a pan or a scroll took a whole
+  refresh, its app part and drawing together (`docs/speed-measurements.md`, "The simulator's scenarios").
 
 ## What would bring it up again
 
