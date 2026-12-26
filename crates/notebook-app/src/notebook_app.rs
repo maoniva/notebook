@@ -435,6 +435,10 @@ impl App for NotebookApp {
         self.kit.text_input()
     }
 
+    fn takes_keys_before_text_input(&self) -> bool {
+        self.kit.takes_keys_before_text_input()
+    }
+
     fn hit_kind(&self, point: Point) -> HitKind {
         self.kit.hit_kind(point)
     }

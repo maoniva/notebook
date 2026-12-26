@@ -1442,7 +1442,10 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
   press-and-hold see it as they would in `NSTextView`, and the text arrives through `insertText:replacementRange:`
   and the edits through `doCommandBySelector:`. Every other press, such as an arrow, Tab, Escape or a ⌘ shortcut,
   goes to the app as a `KeyEvent` first, and to the text input system when the app ignores it, or back to `AppKit`
-  while text input is stopped, so the menu's ⌘Q still quits; its release follows it to the app. This is the iOS
+  while text input is stopped, so the menu's ⌘Q still quits; its release follows it to the app. The keys that type go
+  to the app first too while it answers `takes_keys_before_text_input`, unless text is composed: the kit answers so
+  while a menu or a calendar is open, since the text under it goes on holding text input, and Return would otherwise
+  put a line break over the word selected under the menu (#717). The rest is the iOS
   host's rule (under "Settled by the iOS text input"), and the two share the text input part of `ScrollerHost` and
   `Utf16Document`. A key held with ⌘ or ⌃ has no `text`.
 - **The mouse.** The content view takes `mouseDown:`, `mouseDragged:`, `mouseUp:`, the right button's and, through
@@ -1485,6 +1488,7 @@ pub trait App {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome;
     fn draw_frame(&mut self, request: FrameRequest) -> Frame;
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument>;
+    fn takes_keys_before_text_input(&self) -> bool { false }
     fn hit_kind(&self, point: Point) -> HitKind;
     fn is_bare_paper(&self, point: Point) -> bool { .. }
     fn window_place_at_open(&mut self) -> Option<WindowPlace> { None }

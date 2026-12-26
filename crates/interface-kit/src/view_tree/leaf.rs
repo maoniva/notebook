@@ -231,6 +231,12 @@ pub trait Leaf<A>: 'static {
         None
     }
 
+    /// Whether, as the leaf of an overlay, it takes the keys that type from text under it that holds the host's text
+    /// input ([`App::takes_keys_before_text_input`](host_contract::App::takes_keys_before_text_input)).
+    fn takes_keys_before_text_input(&self) -> bool {
+        false
+    }
+
     /// What changed in its text input document since it was last asked, other than by an event or the host, such as
     /// its text following a value while it drew; the kit tells the host while the leaf has the text input.
     fn text_input_changed(&self) -> Option<InputChanges> {

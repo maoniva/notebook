@@ -14,10 +14,10 @@ use host_macos::{
 
 use host_test_apps::RecordingApp;
 
-const AT_START: HostTime = HostTime(Duration::ZERO);
+pub const AT_START: HostTime = HostTime(Duration::ZERO);
 const LATER: HostTime = HostTime(Duration::from_millis(16));
 
-const WINDOW: ViewSize = ViewSize {
+pub const WINDOW: ViewSize = ViewSize {
     width: 1200.0,
     height: 900.0,
     scale: 2.0,
@@ -30,7 +30,7 @@ const WINDOW: ViewSize = ViewSize {
     },
 };
 
-fn preferences() -> Preferences {
+pub fn preferences() -> Preferences {
     Preferences {
         appearance: Appearance::Light,
         double_click_interval: Duration::from_millis(500),

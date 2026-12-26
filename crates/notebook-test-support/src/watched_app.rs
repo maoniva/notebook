@@ -86,6 +86,10 @@ impl<W: FrameWatch> App for WatchedApp<W> {
         self.running_mut().text_input_at(now)
     }
 
+    fn takes_keys_before_text_input(&self) -> bool {
+        self.running().takes_keys_before_text_input()
+    }
+
     fn hit_kind(&self, point: Point) -> HitKind {
         self.running().hit_kind(point)
     }

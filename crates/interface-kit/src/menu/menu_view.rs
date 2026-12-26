@@ -173,6 +173,13 @@ impl<K: MenuItemKey + 'static, A: 'static> Leaf<A> for MenuLeaf<K, A> {
         self.take(&event, context)
     }
 
+    fn takes_keys_before_text_input(&self) -> bool {
+        self.opened
+            .borrow()
+            .as_ref()
+            .is_some_and(|(_, menu)| menu.is_open())
+    }
+
     fn pointer(
         &self,
         pointer: &PointerEvent,
