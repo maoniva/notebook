@@ -2439,5 +2439,9 @@ runs on Linux.
 - On 21 and 22 November 2026 the trackpad drag measured 15 to 20 frames late against `NSTextView`'s 2 on the commit
   this table was measured at, and 12 to 18 against 1 to 2 on `phase-1-fixes`, at one sitting: over the budget on
   both, so what changed is the Mac or how it was loaded, not the app.
+- Since #924 an input of a trace waits for a refresh that calls back within its first half. A window on the 60 Hz
+  display is called back on the beat of the 75 Hz main display, so one input in four came 12 to 13 ms into its refresh.
+  Neither this drag nor the refreshes without a frame (#870, #921) has been timed since, so what the change does to
+  them is not known.
 - The bounce is compared with `NSScrollView` over a plain document view, which it equals after every input;
   `NSTextView` goes 6 to 11 points further (`docs/research/macos-scrolling.md`, "The bounce").

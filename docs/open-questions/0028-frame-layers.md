@@ -1,8 +1,8 @@
 # Frame layers
 
 ADR 0023 keeps frame layers out of the app: every frame is drawn whole. The branch `phase-3.3-frame-layers`, at
-f8cda7dbf but for what #323 still adds, holds a renderer that keeps them, with its design in
-`docs/design/frame-layers.md` there.
+f8cda7dbf, holds a renderer that keeps them, with its design in `docs/design/frame-layers.md` there. The simulator's
+scenario tool and all its runs are on `t3/build-issue-323-test-first`, at 82a09a66e, which was not reviewed (#323).
 
 ## The question
 
@@ -21,7 +21,7 @@ Should the renderer keep parts of a frame as images and compose later frames fro
 - **A layer for each note view** in place of one for the notebook view's content. Typing was as slow as with one layer,
   12.5 ms against 4.9 with none, in a long note that fills the window.
 
-The other kinds' simulator runs are #323's, on that branch, and no kind was timed on an iPhone.
+The other kinds' simulator runs are #323's, on its branch, and no kind was timed on an iPhone.
 
 ## What would bring it up again
 

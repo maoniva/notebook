@@ -2,8 +2,8 @@
 
 Every frame is drawn whole, from its display list. The renderer keeps no part of a frame as an image to compose into
 later ones, a **frame layer**. That was built and measured as the spec "Frame layers" (#307) on the branch
-`phase-3.3-frame-layers`, which ends at f8cda7dbf but for what #323 still adds, and the owner decided on 26 December
-2026 that it stays there (#929): switched off, it would only be code to maintain.
+`phase-3.3-frame-layers`, which ends at f8cda7dbf, and the owner decided on 26 December 2026 that it stays there (#929):
+switched off, it would only be code to maintain.
 
 - **What was expected.** Most frames are a pan, a scroll or a fade, in which nothing changes but an offset or an
   opacity, and an image kept from the last frame would save drawing every glyph again.
