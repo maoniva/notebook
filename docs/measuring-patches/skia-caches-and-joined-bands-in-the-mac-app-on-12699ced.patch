@@ -1,0 +1,90 @@
+diff --git a/crates/drawing-skia/src/frame_layers/compositor/drawing_bands.rs b/crates/drawing-skia/src/frame_layers/compositor/drawing_bands.rs
+index 24054c5fa..cbc897e0e 100644
+--- a/crates/drawing-skia/src/frame_layers/compositor/drawing_bands.rs
++++ b/crates/drawing-skia/src/frame_layers/compositor/drawing_bands.rs
+@@ -263,6 +263,7 @@ impl Compositor<'_> {
+                 }
+             }
+         }
++        crate::joined_bands::count(bounds);
+         let corner = IPoint::new(bounds.left, bounds.top);
+         self.compose_image(&surface.image_snapshot(), corner, u8::MAX);
+         true
+diff --git a/crates/drawing-skia/src/joined_bands.rs b/crates/drawing-skia/src/joined_bands.rs
+new file mode 100644
+index 000000000..aee96e73c
+--- /dev/null
++++ b/crates/drawing-skia/src/joined_bands.rs
+@@ -0,0 +1,20 @@
++use std::sync::atomic::{AtomicUsize, Ordering};
++
++static IMAGES: AtomicUsize = AtomicUsize::new(0);
++static BYTES: AtomicUsize = AtomicUsize::new(0);
++
++pub fn count(bounds: skia_safe::IRect) {
++    IMAGES.fetch_add(1, Ordering::Relaxed);
++    let pixels = i64::from(bounds.width()) * i64::from(bounds.height());
++    BYTES.fetch_add(
++        usize::try_from(pixels * 4).unwrap_or(0),
++        Ordering::Relaxed,
++    );
++}
++
++pub fn take() -> (usize, usize) {
++    (
++        IMAGES.swap(0, Ordering::Relaxed),
++        BYTES.swap(0, Ordering::Relaxed),
++    )
++}
+diff --git a/crates/drawing-skia/src/lib.rs b/crates/drawing-skia/src/lib.rs
+index d6079537c..2a9036821 100644
+--- a/crates/drawing-skia/src/lib.rs
++++ b/crates/drawing-skia/src/lib.rs
+@@ -27,6 +27,7 @@ mod frame_layers;
+ #[cfg(feature = "vulkan")]
+ mod graphics_card;
+ mod image;
++mod joined_bands;
+ #[cfg(feature = "metal-device")]
+ mod metal;
+ #[cfg(feature = "vulkan")]
+diff --git a/crates/drawing-skia/src/metal/renderer.rs b/crates/drawing-skia/src/metal/renderer.rs
+index b5d9b3e8b..4f5b0e663 100644
+--- a/crates/drawing-skia/src/metal/renderer.rs
++++ b/crates/drawing-skia/src/metal/renderer.rs
+@@ -163,6 +163,23 @@ impl GraphicsCardRenderer {
+         self.metal.device().currentAllocatedSize()
+     }
+ 
++    /// What Skia's own caches hold after the last frame, and the images its bands were joined into.
++    #[must_use]
++    pub fn skia_caches(&self) -> String {
++        let (joined, joined_bytes) = crate::joined_bands::take();
++        let usage = self.context.resource_cache_usage();
++        format!(
++            "joined={joined} joined_bytes={joined_bytes} resources={} resource_bytes={} purgeable={} limit={} \
++             font_bytes={} on_the_card={}",
++            usage.resource_count,
++            usage.resource_bytes,
++            self.context.resource_cache_purgeable_bytes(),
++            self.context.resource_cache_limit(),
++            skia_safe::graphics::font_cache_used(),
++            self.bytes_on_the_graphics_card(),
++        )
++    }
++
+     /// How long making the graphics card ready took.
+     #[must_use]
+     pub const fn preparation_times(&self) -> PreparationTimes {
+diff --git a/crates/host-apple/src/layer_drawing/kept_images.rs b/crates/host-apple/src/layer_drawing/kept_images.rs
+index 0ebf261c8..b62a90c7d 100644
+--- a/crates/host-apple/src/layer_drawing/kept_images.rs
++++ b/crates/host-apple/src/layer_drawing/kept_images.rs
+@@ -20,6 +20,7 @@ impl LayerDrawing {
+ 
+     /// Writes to `frame_log` what the frame just presented did with the renderer's kept images.
+     pub fn log_kept_images(&self, frame_log: &FrameLog) {
++        frame_log.happening("skia caches", &self.renderer.skia_caches());
+         frame_log.frame_kept_images(self.kept_image_counts());
+     }
+ 
