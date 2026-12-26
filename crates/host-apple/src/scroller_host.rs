@@ -163,8 +163,8 @@ impl<A: App> ScrollerHost<A> {
     }
 
     /// Calls `signal`, from the waking thread, each time a thread wakes the app or the checker of spelling has
-    /// answered from now on, so that the host can wake its main thread and call [`Self::pass_thread_wakes`] there. A wake made during a call to the app is passed
-    /// on when that call returns, signal or not.
+    /// answered from now on, so that the host can wake its main thread and call [`Self::pass_thread_wakes`] there. A
+    /// wake made during a call to the app is passed on when that call returns, signal or not.
     pub fn signal_thread_wakes_with(&self, signal: impl Fn() + Send + Sync + 'static) {
         self.thread_wakes.signal_with(signal);
     }

@@ -907,8 +907,7 @@ its platform gives that moment:
   haptic that comes too late to match the gesture is no use, so the app never tries one again.
 - A simulator plays none. How a haptic feels is checked on a device.
 
-Replacing typed text will be a service of the same shape, which
-`docs/design/spelling.md` settles. So will opening a link and the primary selection on Linux, each a row in
+Opening a link and the primary selection on Linux will be services of the same shape, each a row in
 `docs/not-yet.md`.
 
 ### Requests that are not services
@@ -969,9 +968,9 @@ HostEventKind::MenuBarItemChosen { action: String }
   Show once its sidebar opens. Each request replaces the one before.
 - **An item names an action** of the action table (`notebook-editor`), by its name, such as `"show or hide notes
   sidebar"`. Choosing it, by the pointer or by its key, sends `MenuBarItemChosen` with that name, and the app runs the
-  action as a key naming it would: New Note, the sidebars' items, the Spelling submenu's and Find act wherever the keyboard's focus is, and the
-  other items of the menu bar's Edit menu act on what has the focus. The contract holds no Notebook type: the name is a
-  string the app gave.
+  action as a key naming it would: New Note, the sidebars' items, the Spelling submenu's and Find act wherever the
+  keyboard's focus is, and the other items of the menu bar's Edit menu act on what has the focus. The contract holds no
+  Notebook type: the name is a string the app gave.
 - **`key`** is the key that chooses the item with the platform's command modifier held, `n` for ⌘N, and with Shift or
   Alt (Option on the Mac) where it says so. On the Mac the menu bar takes the key before the window does, so the app
   hears the choice and not the key, and acts once; the action is the same.
@@ -983,22 +982,23 @@ HostEventKind::MenuBarItemChosen { action: String }
   the host looks at which types the clipboard holds, not at its contents, as the menu opens and as the item's key
   arrives. A clipboard that cannot tell leaves the item enabled, so no paste is refused on an older answer or a guess,
   and so does a host with no clipboard to ask, or one asked while it is still busy with another event.
-- **`Submenu`** (#715) is a line that opens a menu of its own, titled as that menu is. Choosing an item in it, and asking
-  whether one is enabled, go as for any other item.
+- **`Submenu`** (#715) is a line that opens a menu of its own, titled as that menu is. Choosing an item in it, and
+  asking whether one is enabled, go as for any other item.
 - **`checked`** (#715) puts a check mark beside an item, as for a switch that is on. The app sends the menus again when
-  it changes. Tried on the Mac on 25 December 2026, with no window: an item of the submenu sent its action, and the menus
-  sent again moved the check marks in the menus already shown.
-- **The Spelling submenu** (#715) ends the menu bar's Edit menu on a host whose `spell_checker` is `FindsAndReplaces`. It
-  holds Check Spelling While Typing and Correct Spelling Automatically, each checked while it is on. They are enabled
+  it changes. Tried on the Mac on 25 December 2026, with no window: an item of the submenu sent its action, and the
+  menus sent again moved the check marks in the menus already shown.
+- **The Spelling submenu** (#715) ends the menu bar's Edit menu on a host whose `spell_checker` is `FindsAndReplaces`.
+  It holds Check Spelling While Typing and Correct Spelling Automatically, each checked while it is on. They are enabled
   and act wherever the keyboard's focus is (`docs/design/spelling.md`, "The two switches").
 - **The menu bar's Edit menu** (#700) holds Undo, Redo, Cut, Copy, Copy as Markdown, Paste, Paste and Match Style,
-  Select All and Find, and the Spelling submenu. All but the submenu act on what has the keyboard's focus: the notebook view, or an open dialog or a text field,
-  where the app takes a choice as a press of the item's key. Undo and Redo follow `has_step_to_undo` and
-  `has_step_to_redo` of the text input document, so the menu and the iPhone's undo gestures agree. A field has no use
-  for Undo, Redo, Copy as Markdown and Paste and Match Style, as it keeps no steps and holds plain text; a dialog with
-  no field focused has none for any of the items, and Find is disabled under any dialog. The open settings pane counts as a dialog here. With the focus on another
-  control, such as the note list, Find is enabled, and so are Undo and Redo while there is a step, so that a note
-  deleted from the note list comes back from there (#693). The keys of the other items are ignored there.
+  Select All and Find, and the Spelling submenu. All but the submenu act on what has the keyboard's focus: the notebook
+  view, or an open dialog or a text field, where the app takes a choice as a press of the item's key. Undo and Redo
+  follow `has_step_to_undo` and `has_step_to_redo` of the text input document, so the menu and the iPhone's undo
+  gestures agree. A field has no use for Undo, Redo, Copy as Markdown and Paste and Match Style, as it keeps no steps
+  and holds plain text; a dialog with no field focused has none for any of the items, and Find is disabled under any
+  dialog. The open settings pane counts as a dialog here. With the focus on another control, such as the note list, Find
+  is enabled, and so are Undo and Redo while there is a step, so that a note deleted from the note list comes back from
+  there (#693). The keys of the other items are ignored there.
 - **No reply.** A host with no menu bar ignores the request, and the app's keys reach the same actions there.
 
 | | Linux desktop | macOS | iOS | Test host |

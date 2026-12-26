@@ -301,7 +301,7 @@ impl CheckedText {
         }
     }
 
-    fn correction_of(
+    fn corrected_word_for(
         &self,
         checker: &NSSpellChecker,
         document_tag: NSInteger,
@@ -350,7 +350,11 @@ fn checker_replacements(
             let is_new = made.corrected_words.iter().all(|word| word.range != range);
             let corrected = (*with_corrected_words && is_new)
                 .then(|| {
-                    looked_at.correction_of(checker, document_tag, platform_range(text, &range))
+                    looked_at.corrected_word_for(
+                        checker,
+                        document_tag,
+                        platform_range(text, &range),
+                    )
                 })
                 .flatten();
             made.corrected_words
