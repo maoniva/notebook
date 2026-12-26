@@ -25,5 +25,5 @@ splitting-a-block | 3140659 | the menu bar this first step to undo makes and sen
 switching-notebooks | 13414225 | the notebook view draws one viewport past each end of what shows (#878), counted on the Linux machine on 25 December 2026
 typing-a-key | 3376569 | the notebook view draws one viewport past each end of what shows (#878), so a key's frame draws and compares more blocks, counted on the Linux machine on 25 December 2026
 typing-a-key-in-a-long-note | 2391849 | the notebook view draws one viewport past each end of what shows (#878), so a key's frame draws and compares more blocks, counted on the Linux machine on 25 December 2026
-typing-a-key-with-a-spell-checker | 3456016 | the first count: a key typed beside two misspelled words, which are carried over the edit and underlined (#712), counted on the Linux machine
+typing-a-key-with-a-spell-checker | 3486616 | the notebook view draws one viewport past each end of what shows (#878), so a key's frame draws and compares more blocks: 0.89 points over the first count, of a key typed beside two misspelled words, which are carried over the edit and underlined (#712), counted by the job on 25 December 2026
 typing-in-an-overlay-of-views | 352927 | the overlay's scroll view works out the extent of its content it draws past what shows (#875), counted on the Linux machine on 25 December 2026

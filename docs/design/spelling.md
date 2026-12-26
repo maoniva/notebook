@@ -146,7 +146,8 @@ keeps the block's id keeps the words of its common start, and the other is a new
   of a block in the viewport or of one a list drag moves, whose home may lie elsewhere, and when 16 requests were
   unanswered, since the frame then asks about the blocks that waited.
 - Every block drawn has its underlines, also one drawn past what shows (`docs/design/frame-layers.md`). A scroll that
-  brings it into sight then changes nothing drawn, and the band it was drawn in is kept.
+  brings it into sight then changes nothing drawn, and the band it was drawn in is kept. An answer about a block out of
+  sight asks for no frame, but the next frame draws the notes' bands that show again.
 
 ## The menu on the Mac
 
