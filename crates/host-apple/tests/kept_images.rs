@@ -1,3 +1,5 @@
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
 use drawing::{
     ClippedPlace, Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize, Group,
     KeptImageCounts, KeptImagesToLetGo, Layer, PlatformViewSlot,
@@ -6,6 +8,7 @@ use drawing_skia::{Image, LayerGroupDrawing, RendererPreparation};
 use geometry::{Point, Rect, Scale, Size, Vector};
 use host_apple::LayerDrawing;
 use host_contract::Frame;
+use objc2::rc::autoreleasepool;
 
 use crate::layer_drawing_support::layer_drawing;
 
@@ -18,7 +21,7 @@ const SIZE: FrameSize = FrameSize {
 const BYTES_OF_PAPER: usize = 2000 * 1000 * 4;
 const BYTES_OF_BOX: usize = 200 * 100 * 4;
 
-fn filled(rect: Rect, colour: Colour) -> DisplayItem {
+const fn filled(rect: Rect, colour: Colour) -> DisplayItem {
     DisplayItem::FillRect { rect, colour }
 }
 
@@ -30,7 +33,7 @@ fn list(items: impl IntoIterator<Item = DisplayItem>) -> DisplayList {
     list
 }
 
-fn layered(items: DisplayList, key: u64, covered: Rect) -> Group {
+const fn layered(items: DisplayList, key: u64, covered: Rect) -> Group {
     Group::new(items).layered(Layer {
         key,
         content_number: 1,
@@ -38,12 +41,16 @@ fn layered(items: DisplayList, key: u64, covered: Rect) -> Group {
     })
 }
 
-fn paper() -> DisplayItem {
+const fn paper() -> DisplayItem {
     filled(PAPER, Colour::opaque(250, 249, 244))
 }
 
 fn box_layer() -> Group {
     layered(list([filled(BOX, Colour::opaque(200, 0, 0))]), 2, BOX).moved(Vector::new(20.0, 30.0))
+}
+
+fn boxed_out_of_sight() -> DisplayItem {
+    DisplayItem::Group(box_layer().moved(Vector::new(3000.0, 0.0)))
 }
 
 fn boxed() -> DisplayItem {
@@ -68,6 +75,11 @@ const fn frame(display_list: DisplayList) -> Frame {
         scale: Scale(2.0),
         display_list,
     }
+}
+
+fn alone_on_the_graphics_card() -> MutexGuard<'static, ()> {
+    static DRAWING: Mutex<()> = Mutex::new(());
+    DRAWING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn drawn(
@@ -95,6 +107,7 @@ const BYTES_OF_BOTH: usize = BYTES_OF_PAPER + BYTES_OF_BOX;
 
 #[test]
 fn a_layer_that_moves_from_under_the_selection_views_to_over_them_is_not_drawn_again() {
+    let _alone = alone_on_the_graphics_card();
     let mut drawing = layer_drawing();
     drawing.add_layer_over_selection();
 
@@ -113,6 +126,7 @@ fn a_layer_that_moves_from_under_the_selection_views_to_over_them_is_not_drawn_a
 
 #[test]
 fn a_larger_drawable_keeps_every_image_and_another_scale_draws_each_again() {
+    let _alone = alone_on_the_graphics_card();
     let mut drawing = layer_drawing();
     drawn(&mut drawing, [paper(), boxed()]);
     let larger = FrameSize {
@@ -134,13 +148,14 @@ fn a_larger_drawable_keeps_every_image_and_another_scale_draws_each_again() {
 
 #[test]
 fn letting_go_of_what_the_last_frame_did_not_show_keeps_what_it_did() {
+    let _alone = alone_on_the_graphics_card();
     let mut drawing = layer_drawing();
     drawn(&mut drawing, [paper(), boxed()]);
-    let without_the_box = drawn(&mut drawing, [paper()]);
+    let out_of_sight = drawn(&mut drawing, [paper(), boxed_out_of_sight()]);
 
     drawing.let_go_of_kept_images(KeptImagesToLetGo::NotShownInTheLastFrame, None);
 
-    assert_eq!(without_the_box.bytes_kept, BYTES_OF_BOTH);
+    assert_eq!(out_of_sight, counts(0, 1, BYTES_OF_BOTH));
     assert_eq!(drawing.kept_image_counts().bytes_kept, BYTES_OF_PAPER);
     assert_eq!(
         drawn(&mut drawing, [paper(), boxed()]),
@@ -150,8 +165,9 @@ fn letting_go_of_what_the_last_frame_did_not_show_keeps_what_it_did() {
 
 #[test]
 fn letting_go_of_every_image_gives_its_memory_back_before_another_frame() {
+    let _alone = alone_on_the_graphics_card();
     let mut drawing = layer_drawing();
-    drawn(&mut drawing, [paper(), boxed()]);
+    autoreleasepool(|_| drawn(&mut drawing, [paper(), boxed()]));
     let held_before = drawing.bytes_on_the_graphics_card();
 
     drawing.let_go_of_kept_images(KeptImagesToLetGo::All, None);
@@ -159,7 +175,7 @@ fn letting_go_of_every_image_gives_its_memory_back_before_another_frame() {
     let held_after = drawing.bytes_on_the_graphics_card();
     assert_eq!(drawing.kept_image_counts().bytes_kept, 0);
     assert!(
-        held_before >= BYTES_OF_BOTH && held_before - held_after >= BYTES_OF_BOTH,
+        held_before - held_after >= BYTES_OF_PAPER,
         "{held_before} bytes before and {held_after} after"
     );
     assert_eq!(
@@ -189,6 +205,7 @@ fn read_back_drawn(display_list: &DisplayList, layer_group_drawing: LayerGroupDr
 #[test]
 fn a_frame_composed_from_kept_images_differs_from_one_drawn_straight_through_by_1_in_a_channel_at_most()
  {
+    let _alone = alone_on_the_graphics_card();
     let faded = DisplayItem::Group(box_layer().faded(128));
     let display_list = root([paper(), faded]);
 

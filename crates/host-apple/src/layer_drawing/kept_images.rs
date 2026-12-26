@@ -10,7 +10,8 @@ impl LayerDrawing {
         self.renderer.kept_image_counts().unwrap_or_default()
     }
 
-    /// How many bytes the renderer holds on the graphics card now: every kept image, and Skia's own caches.
+    /// How many bytes the program holds on the graphics card now: every kept image, Skia's own caches and the layers'
+    /// drawables among them.
     #[must_use]
     pub fn bytes_on_the_graphics_card(&self) -> usize {
         self.renderer.bytes_on_the_graphics_card()
@@ -22,7 +23,7 @@ impl LayerDrawing {
     }
 
     /// Lets go of the kept images `which` says, giving their memory back at once, and writes to `frame_log` how many
-    /// bytes the images and the whole renderer held before and hold now.
+    /// bytes the images took and the program held on the graphics card before, and now.
     pub fn let_go_of_kept_images(
         &mut self,
         which: KeptImagesToLetGo,

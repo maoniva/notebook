@@ -173,7 +173,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `input method ends composing` | The input method ends the composition, keeping its text, as macOS's `unmarkText` does |
 | `input method deletes <n> bytes before and <n> bytes after` | An input method deletes text before and after the selection, measured from the composing text's ends while there is any, as Wayland's do |
 | `input method replaces <start> to <end> with "<text>"` | An input method replaces that range of the input text, in bytes, wherever the selection is, as macOS's and iOS's may |
-| `platform selects <anchor> to <head>` | The platform moves the selection to that selection anchor and head, in bytes of the input text, through the text input document, as its selection gestures do |
+| `platform selects <anchor> to <head>` | The platform moves the selection to that selection anchor and head, in bytes of the input text, through the text input document, as its selection gestures do; only the test host can |
 | `platform sends select all` | The platform sends its command to select everything: the `SelectAll` text command, as macOS does for a key it binds to `selectAll:`. `expect handled` and `expect ignored` look at it. Only the test host can. |
 | `platform asks for edit menu`, `platform asks for edit menu after a tap in place` | The platform would show its own edit menu now, as iOS does when the person selects text or taps the caret where it already is: an `EditMenuWanted` event, with `after_tap_in_place` when a short tap left the selection as it was |
 | `platform starts dragging the selection`, `platform stops dragging the selection` | A finger begins dragging the selection by a gesture of the platform's, such as a selection handle, or lifts or is taken away: a `PlatformSelectionDragStarted` or `PlatformSelectionDragEnded` event. The selection itself moves with `platform selects`. Only the test host can. |
@@ -185,7 +185,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `tap at <x> <y>` | The finger touches the point and lifts there at once; `expect handled` and `expect ignored` look at the touch |
 | `keyboard shows <n> pixels tall`, `keyboard hides` | An on-screen keyboard covers the bottom `n` pixels of the app area, across its width, or goes away |
 | `window gains focus`, `window loses focus` | The window gains or loses the keyboard's focus. A script's window has none until it gains it, and draws no caret without it: a script that expects a caret drawn gains the focus first. |
-| `memory warning` | The platform warns that memory is short: the app gets `MemoryWarning`, and the renderer of the layer checks, and the host's own with `frames drawn from kept images`, let go of the kept images the last frame did not show, as the Apple hosts will (#321); only the test host can |
+| `memory warning` | The platform warns that memory is short: the app gets `MemoryWarning`, and the renderer of the layer checks, and the host's own with `frames drawn from kept images`, let go of the kept images the last frame did not show, as the Apple hosts do; only the test host can |
 | `screen scale changes to <n>` | The app area's screen has `n` device pixels to a pixel from now on, as when the window moves to another screen; only the test host can |
 | `appearance changes to light`, `appearance changes to dark` | The platform's appearance changes, as when the person changes it in the platform's settings; only the test host can |
 | `time zone <zone>` | The platform's time zone changes to the zone, named as the scene line names it, as when the person travels or sets another: the host sends a new state with it. In a script of several devices it changes every device's zone, and fails under a device prefix. Only the test host can |
@@ -661,8 +661,10 @@ Every step means what it means on the test host, with these differences:
 - A script with `pointer leaves at` or `pointer cancelled at` is not run, as one with a step only the test host can
   take: the Linux host does not pass on winit's `CursorLeft`, and neither driven window has a call for a mouse's leave
   or cancel (`docs/not-yet.md`).
-- `platform selects`, `platform asks for edit menu`, `covered insets` and `keyboard shows` fail the step: the Linux desktop runs the selection
-  gestures itself and has no covered parts and no on-screen keyboard.
+- A script with `platform selects` is not run, as one with a step only the test host can take: neither driven window
+  can make its platform move the selection through the text input document.
+- `platform asks for edit menu`, `covered insets` and `keyboard shows` fail the step: the Linux desktop runs the
+  selection gestures itself and has no covered parts and no on-screen keyboard.
 - `expect frame like` compares the image the host presented, and fails at a scale other than 1. The driven window
   on the Mac draws at the scale the scene names, 1, in place of its screen's 2, so its frames compare with the stored
   images; the Linux host draws at its screen's.

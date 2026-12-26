@@ -7,8 +7,6 @@ use objc2_ui_kit::UIApplicationDidReceiveMemoryWarningNotification;
 use super::{HostScrollView, Running};
 
 impl Running {
-    /// Has the renderer let go of every kept image, as when the app leaves the screen, where the system ends first the
-    /// apps that hold the most memory.
     pub(super) fn let_go_of_every_kept_image(&mut self) {
         self.drawing
             .let_go_of_kept_images(KeptImagesToLetGo::All, self.timing.frame_log.as_ref());
@@ -31,8 +29,6 @@ impl HostScrollView {
         }
     }
 
-    /// Tells the app the system warned that memory is short, and has the renderer let go of the kept images the last
-    /// frame did not show.
     pub(super) fn warn_of_low_memory(&self) {
         let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
             return;

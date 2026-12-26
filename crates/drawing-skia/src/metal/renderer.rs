@@ -133,10 +133,11 @@ impl GraphicsCardRenderer {
         self.frame_drawing.kept_image_counts()
     }
 
-    /// How many bytes Skia's context holds on the graphics card now: every kept image, and its own caches.
+    /// How many bytes the program holds on the graphics card now, as Metal counts them: every kept image, Skia's own
+    /// caches and the drawables of its layers among them.
     #[must_use]
     pub fn bytes_on_the_graphics_card(&self) -> usize {
-        self.context.resource_cache_usage().resource_bytes
+        self.metal.device().currentAllocatedSize()
     }
 
     /// How long making the graphics card ready took.

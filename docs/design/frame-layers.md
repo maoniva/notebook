@@ -132,15 +132,17 @@ uses some of it up here. On the scripts it is enough for every frame but those o
 - **Where a split falls is part of the content number.** The kit does not raise the root's content number when a slot
   comes, goes or moves to between other items, since the root's own content is the same; but each stretch's part is not.
   A view or an overlay that holds a slot is the exception: it gets no layer of its own, so what it draws counts in the
-  layer around it, which may be the root's. A pane hands its layer on to the views inside it that do not hold the slot
+  layer around it, which may be the root's, and that layer's content number changes when the view comes to hold the
+  slot or no longer does. A pane hands its layer on to the views inside it that do not hold the slot
   (`docs/design/components.md`, "Slots").
   So the split works each part's content number out from the group's and from where among the items the slots before and
   after the stretch lie, counting the items that draw something. A slot that only moves on the screen changes neither,
   and a slot with nothing before it or nothing after it cuts nothing off, so it draws nothing again. An item that comes
   to lie before a slot without raising the root's content number, as an inner layer group may, draws the part after the
   slot again though that part is the same; that is accepted, since it is rare and only costs the drawing.
-- **One Skia context holds every stretch's surface** on the iPhone (#321). Kept images belong to the context and never
-  to a swapchain or a drawable: a resized window keeps them, and losing the device or the context lets go of them all.
+- **One Skia context holds every stretch's surface** on the iPhone, in `host-apple`'s `LayerDrawing`. Kept images belong to the context and never
+  to a swapchain or a drawable: a resized window or a new drawable keeps them, and losing the device or the context lets go of them all. On Metal
+  nothing tells a lost device from another failure, so any frame Skia does not draw or hand over lets go of them all.
 
 ## Bands
 
@@ -226,15 +228,25 @@ limit.
   nothing on it in this phase.
 - The host tells its own renderer, through `FrameRenderer::let_go_of_kept_images`, to let go of everything the last
   frame did not show, or of everything (`KeptImagesToLetGo`). A graphics card renderer then also has Skia free the
-  textures it would keep to use again. The iPhone host does the first on `UIApplication`'s memory warning and the second when
-  the app goes to the background; the Mac host does the first on the system's memory pressure warning (#321). The test host does the first for the script step
-  `memory warning`.
+  textures it would keep to use again. On Metal it first waits for the frames handed to the graphics card, since those
+  hold the images they show until they are drawn, and Skia would give their memory back only with a later frame.
+- **What each host lets go and when.** The test host does as the Mac does, for the script step `memory warning`.
+
+  | Host | What the last frame did not show | Everything |
+  |---|---|---|
+  | iPhone | On `UIApplication`'s memory warning | When the app goes to the background |
+  | Mac | When the system's memory pressure comes to its warning or its critical level, heard through a dispatch source | Never on its own account: hiding the app or covering its window lets go of nothing |
+  | Linux | Never | Never, but for a lost device |
+
+- Each Apple host writes `memory warning` to its frame log when it is warned, and `kept images let go: which=
+  bytes_kept_before= bytes_kept= graphics_card_bytes_before= graphics_card_bytes=` when its renderer has let go, the last
+  two being all the program holds on the graphics card, as Metal counts it.
 
 ## The two switches
 
 - **The renderer's switch**, `LayerGroupDrawing`, says whether a frame is drawn straight through or from kept images. Drawn
-  straight through, a frame neither reads the table nor changes it. It is a setting of the renderer and not of the app. The Linux
-  host sets it to draw from kept images.
+  straight through, a frame neither reads the table nor changes it. It is a setting of the renderer and not of the app. Every
+  app's host sets it to draw from kept images.
 - **The kit's switch**, `interface_kit::LayersOff`, names the kinds of layer that are off, any of `LayerKind`'s. A view
   of an off kind draws its group with no key, into its parent's layer: its stamps, what it covers and the views that came
   or went inside it count there, and a move of it raises that layer's content number. An app is given the switch before a
@@ -263,8 +275,8 @@ want of room or of an image, and the bytes kept. A host that draws a frame in st
 
 `FrameLayers::kept_image_counts` gives how many images the whole frame, over all its stretches, drew again, drew ahead and only
 composed, with the bytes kept now. A graphics card renderer hands it to its host as `drawing::KeptImageCounts`, which
-the frame log writes for each frame presented (`FrameLog::frame_kept_images`), so a run of the real program shows it. On
-Linux it does so today (`docs/not-yet.md`).
+the frame log writes for each frame presented (`FrameLog::frame_kept_images`), so a run of the real program shows it on
+every platform.
 
 What a frame drew again cannot be seen in its pixels, so scripts read it, through the renderer of the layer checks:
 `expect kept images drawn again` names each by the view that declared the layer and the piece's number, and `expect no
