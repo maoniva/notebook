@@ -105,6 +105,14 @@ impl OffScreenDrawing {
         self.frame_drawing.kept_image_counts()
     }
 
+    /// How many bytes Skia holds on the graphics card now for the frames drawn so far: the frame's own texture, kept
+    /// images, and the textures and buffers it keeps for the next frame.
+    #[cfg(any(feature = "vulkan", feature = "metal"))]
+    #[must_use]
+    pub fn bytes_skia_holds(&mut self) -> usize {
+        self.engine.bytes_held()
+    }
+
     /// Draws `display_list` at `scale` into the texture, made again when `size` differs from the last frame's, and
     /// waits until the graphics card has drawn it.
     ///

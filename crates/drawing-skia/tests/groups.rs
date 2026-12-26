@@ -4,6 +4,7 @@ use geometry::{Point, Rect, Scaling, Turn, Vector};
 use crate::display_lists::{list, rect};
 
 use crate::drawn::{drawn, drawn_at_scale, pixel};
+use crate::faded_items::{FADED_ITEM_SIZE, assert_faded_items_draw_alike_beside_an_unseen_item};
 
 const RED: Colour = Colour::opaque(200, 0, 0);
 const BLUE: Colour = Colour::opaque(0, 0, 200);
@@ -33,6 +34,18 @@ fn a_faded_group_lays_its_items_over_what_is_behind_as_one_picture() {
     assert_eq!(pixel(&image, 15, 5), [0, 0, 100, 128]);
     assert_eq!(pixel(&image, 25, 5), [0, 0, 100, 128]);
     assert_eq!(pixel(&image, 35, 5), CLEAR);
+}
+
+#[test]
+fn a_faded_item_draws_the_same_pixels_beside_an_unseen_item_larger_than_the_frame() {
+    assert_faded_items_draw_alike_beside_an_unseen_item(|display_list, scale| {
+        drawn_at_scale(
+            display_list,
+            FADED_ITEM_SIZE.width,
+            FADED_ITEM_SIZE.height,
+            scale.0,
+        )
+    });
 }
 
 #[test]
