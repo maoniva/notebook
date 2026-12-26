@@ -18,15 +18,17 @@ reason line. Decided on 26 December 2026 (#932).
 - **Why not count the base in every run.** It doubles the job. Each merge into a spec's branch has a push run that
   counts that commit anyway, so the run saves what it counted and the pull requests built on it read it back. The job
   counts the base itself only when nothing was saved, such as when the cache was cleared or the base's run has not
-  finished.
+  finished, and then counts the change first and the base after it, with the change's own xtask, so that neither
+  count runs the other's build.
 
 ## What stands
 
 - **`baseline.txt`** stays the record of each count and the reason it is what it is, and every count needs a line in
   it, as does every script.
-- **A change that needs more** than 0.5% raises its line in `baseline.txt` to the count, with the reason. A baseline more
-  than 0.5% above the base's count lets the count grow to within 1% of it. Drift since the baseline was set only ever
-  takes the base's count above the baseline, so only a raise in a reasoned line puts the baseline there.
+- **A change that needs more** than 0.5% raises its line in `baseline.txt` to the count, with the reason. Only a line
+  the change itself raised, compared with the line as the base holds it, lets the count grow past 0.5%, to within 1%
+  of the new line. A baseline left above the base's count by an earlier change that made it shrink lets nothing
+  through, so the room it leaves is not spent without a reason.
 - **A spec's pull request into `main`** fails when a count has grown past 1% of its baseline over the spec. Its baseline
   is then set, from that run's counts, with the spec's reason (`cargo xtask instruction-counts --measured <file>
   --write "<why>"`).

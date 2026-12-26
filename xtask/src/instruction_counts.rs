@@ -14,14 +14,15 @@ use rule::{
 /// The usage of `cargo xtask instruction-counts`.
 pub fn usage() -> String {
     format!(
-        "usage: cargo xtask instruction-counts [--runs <n>] [--measured <file>] [--against <file>] [--save <file>] \
-         [--write <reason>]\n  \
+        "usage: cargo xtask instruction-counts [--runs <n>] [--measured <file>] [--against <file>] \
+         [--base-baseline <file>] [--save <file>] [--write <reason>]\n  \
          counts each script of {} under Callgrind and fails when a count grows past its baseline in {BASELINE_FILE};\n  \
          --runs counts each <n> times and prints the spread, holding the middle run to the baseline;\n  \
          --measured takes the counts from a file of \"<interaction> <instructions>\" lines, or of the lines this \
          prints for each count, in place of Callgrind;\n  \
          --against holds each count to the count in a file of the base's counts, in the same lines, in place of its \
-         baseline, unless its baseline was raised above it;\n  \
+         baseline, unless this change raised its baseline above the one in the --base-baseline file, the \
+         baseline file as the base holds it, and the count is within the allowance of the raised baseline;\n  \
          --save writes the counts to a file of \"<interaction> <instructions>\" lines, whether or not they pass;\n  \
          --write sets each baseline its count moved past, up or down, to the count, with the reason\n",
         measuring::SCRIPTS_FOLDER
@@ -33,6 +34,7 @@ struct Arguments {
     runs: Option<usize>,
     measured: Option<String>,
     against: Option<String>,
+    base_baseline: Option<String>,
     save: Option<String>,
     write: Option<String>,
 }
@@ -46,6 +48,7 @@ fn read_arguments(arguments: &[String]) -> Option<Arguments> {
             "--runs" => read.runs = Some(value.parse().ok().filter(|runs| *runs > 0)?),
             "--measured" => read.measured = Some(value.clone()),
             "--against" => read.against = Some(value.clone()),
+            "--base-baseline" => read.base_baseline = Some(value.clone()),
             "--save" => read.save = Some(value.clone()),
             "--write" => read.write = Some(value.clone()),
             _ => return None,
@@ -91,8 +94,18 @@ fn counted_and_judged(root: &Path, arguments: &Arguments) -> Result<bool, String
     if let Some(reason) = &arguments.write {
         write_moved(root, &mut baselines, &counts, &base_counts, reason)?;
     }
+    let base_baselines = match &arguments.base_baseline {
+        Some(file) => Some(Baselines::read_file(&root.join(file), file)?),
+        None => None,
+    };
     let uncounted_allowed = arguments.write.is_some();
-    Ok(judged(&baselines, &counts, &base_counts, uncounted_allowed))
+    Ok(judged(
+        &baselines,
+        &counts,
+        &base_counts,
+        base_baselines.as_ref(),
+        uncounted_allowed,
+    ))
 }
 
 fn save(file: &Path, counts: &[(String, u64)]) -> Result<(), String> {
@@ -187,6 +200,7 @@ fn judged(
     baselines: &Baselines,
     counts: &[(String, u64)],
     base_counts: &[(String, u64)],
+    base_baselines: Option<&Baselines>,
     uncounted_allowed: bool,
 ) -> bool {
     let mut failures = Vec::new();
@@ -200,7 +214,20 @@ fn judged(
         };
         let failure = base_count_of(base_counts, interaction).map_or_else(
             || judged_against_baseline(interaction, *count, baseline.instructions),
-            |base| judged_against_base(interaction, *count, base, baseline.instructions),
+            |base| {
+                let raised_in_this_change = base_baselines.is_some_and(|base_baselines| {
+                    base_baselines
+                        .of(interaction)
+                        .is_none_or(|line| baseline.instructions > line.instructions)
+                });
+                judged_against_base(
+                    interaction,
+                    *count,
+                    base,
+                    baseline.instructions,
+                    raised_in_this_change,
+                )
+            },
         );
         failures.extend(failure);
     }
@@ -240,14 +267,20 @@ fn judged_against_baseline(interaction: &str, count: u64, was: u64) -> Option<St
     })
 }
 
-fn judged_against_base(interaction: &str, count: u64, base: u64, was: u64) -> Option<String> {
+fn judged_against_base(
+    interaction: &str,
+    count: u64,
+    base: u64,
+    was: u64,
+    raised_in_this_change: bool,
+) -> Option<String> {
     println!(
         "{interaction}: {count} instructions, {} on its base's {base}, {} on its baseline of {was}",
         change_words(base, count),
         change_words(was, count)
     );
-    let baseline_raised_to_cover_it = rule::grew_past_a_changes_allowance(base, was)
-        && !rule::grew_past_the_allowance(was, count);
+    let baseline_raised_to_cover_it =
+        raised_in_this_change && !rule::grew_past_the_allowance(was, count);
     (rule::grew_past_a_changes_allowance(base, count) && !baseline_raised_to_cover_it).then(|| {
         format!(
             "{interaction} grew to {count} instructions, {} over its base's {base}, past the {} a change may add: \

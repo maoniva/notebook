@@ -193,22 +193,31 @@ jobs:
           save-if: ${{ github.event_name != 'pull_request' }}
       - name: The commit this change is built on
         id: base
-        run: echo "commit=$(git rev-parse HEAD^1)" >>"$GITHUB_OUTPUT"
-      - name: The counts that commit's push run saved
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          case "$BEFORE" in
+            ""|0000000000000000000000000000000000000000) echo "commit=$(git rev-parse HEAD^1)" >>"$GITHUB_OUTPUT" ;;
+            *) echo "commit=$BEFORE" >>"$GITHUB_OUTPUT" ;;
+          esac
+      - name: The counts that commit's run saved
+        id: restore
         if: (github.base_ref || github.ref_name) != 'main'
         uses: actions/cache/restore@v4
         with:
-          path: base-counts.txt
+          path: instruction-counts-ci/saved-counts.txt
           key: instruction-counts-${{ steps.base.outputs.commit }}
       - name: instruction-counts
         env:
           BRANCH: ${{ github.base_ref || github.ref_name }}
-        run: tools/instruction-counts-ci.sh "$BRANCH"
+          BASE: ${{ steps.base.outputs.commit }}
+          RESTORED: ${{ steps.restore.outputs.cache-hit == 'true' }}
+        run: tools/instruction-counts-ci.sh "$BRANCH" "$BASE" "$RESTORED"
       - name: Save the counts for the changes built on this commit
-        if: always() && github.event_name == 'push' && hashFiles('counts.txt') != ''
+        if: always() && github.event_name != 'pull_request' && hashFiles('instruction-counts-ci/saved-counts.txt') != ''
         uses: actions/cache/save@v4
         with:
-          path: counts.txt
+          path: instruction-counts-ci/saved-counts.txt
           key: instruction-counts-${{ github.sha }}
 
   sync-worker:

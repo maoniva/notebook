@@ -271,8 +271,16 @@ fn compared_against_base(name: &str, baseline: &str, base: &str, measured: &str)
     Fixture::new(name)
         .file(BASELINE_FILE, baseline)
         .file("base.txt", base)
+        .file("base-baseline.txt", BASELINE)
         .file("measured.txt", measured)
-        .instruction_counts(&["--measured", "measured.txt", "--against", "base.txt"])
+        .instruction_counts(&[
+            "--measured",
+            "measured.txt",
+            "--against",
+            "base.txt",
+            "--base-baseline",
+            "base-baseline.txt",
+        ])
 }
 
 #[test]
@@ -447,6 +455,7 @@ fn counts_are_saved_even_when_they_fail() {
 fn writing_against_the_base_sets_the_baseline_of_a_count_past_the_allowance_of_a_change() {
     let fixture = Fixture::new("instruction_counts_written_against_base")
         .file(BASELINE_FILE, BASELINE)
+        .file("base-baseline.txt", BASELINE)
         .file(
             "base.txt",
             "launch-to-first-frame 60000000\ntyping-a-key 1000000\n",
@@ -461,6 +470,8 @@ fn writing_against_the_base_sets_the_baseline_of_a_count_past_the_allowance_of_a
         "measured.txt",
         "--against",
         "base.txt",
+        "--base-baseline",
+        "base-baseline.txt",
         "--write",
         "each key compares one more setting",
     ]);
@@ -475,4 +486,46 @@ fn writing_against_the_base_sets_the_baseline_of_a_count_past_the_allowance_of_a
                 .to_owned()
         )
     );
+}
+
+#[test]
+fn a_baseline_left_above_the_bases_count_by_an_earlier_shrink_does_not_let_a_change_grow() {
+    let outcome = compared_against_base(
+        "instruction_counts_against_old_headroom",
+        BASELINE,
+        "launch-to-first-frame 60000000\ntyping-a-key 970000\n",
+        "launch-to-first-frame 60000000\ntyping-a-key 1009000\n",
+    );
+
+    assert!(
+        outcome.output.ends_with(
+            "typing-a-key grew to 1009000 instructions, 4.02% over its base's 970000, past the 0.50% a change may add: \
+             make it do less, or raise its baseline in crates/notebook-test-support/instruction-counts/baseline.txt \
+             to the count, with the reason it grew\n"
+        ),
+        "{}",
+        outcome.output
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn without_the_bases_baselines_a_raised_baseline_lets_no_growth_through() {
+    let outcome = Fixture::new("instruction_counts_against_no_base_baselines")
+        .file(
+            BASELINE_FILE,
+            "launch-to-first-frame | 60000000 | the first count\n\
+             typing-a-key | 1030000 | each key lays out the toolbar\n",
+        )
+        .file(
+            "base.txt",
+            "launch-to-first-frame 60000000\ntyping-a-key 1000000\n",
+        )
+        .file(
+            "measured.txt",
+            "launch-to-first-frame 60000000\ntyping-a-key 1030000\n",
+        )
+        .instruction_counts(&["--measured", "measured.txt", "--against", "base.txt"]);
+
+    assert!(!outcome.succeeded, "{}", outcome.output);
 }

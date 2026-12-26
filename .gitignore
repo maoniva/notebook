@@ -5,3 +5,4 @@
 __pycache__/
 .livetree/
 /config/sync-server
+/instruction-counts-ci/
