@@ -1,5 +1,6 @@
 mod failed_frames;
 mod kept_images;
+mod not_presented;
 mod presenting_layer;
 
 use std::collections::VecDeque;
@@ -8,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use drawing::{DisplayList, FrameRenderer, FrameSize};
 use drawing_skia::{
-    DrawnFrame, GraphicsCardRenderer, Image, LayerGroupDrawing, MetalTexture, NotDrawn, TextureLike,
+    DrawnFrame, GraphicsCardRenderer, Image, LayerGroupDrawing, MetalTexture, TextureLike,
 };
 use geometry::Scale;
 use host_contract::Frame;
@@ -16,6 +17,7 @@ use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
 
 use crate::warm_up_thread::WarmUpThread;
 use failed_frames::WatchedFrames;
+pub use not_presented::NotPresented;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandQueue, MTLDrawable};
@@ -120,30 +122,6 @@ impl WarmUpStep {
         }
         if self.ended {
             frame_log.happening("warm-up ended", "");
-        }
-    }
-}
-
-/// Why a frame did not reach a layer, which keeps the last frame presented there.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum NotPresented {
-    /// The layer gave no drawable within its timeout. Its drawable size is never zero, since it is fitted to at least
-    /// one pixel each way.
-    NoDrawable,
-    /// Skia did not draw the frame.
-    NotDrawn(NotDrawn),
-    /// The command queue gave no command buffer to present after.
-    NoCommandBuffer,
-}
-
-impl NotPresented {
-    /// The reason, as the frame log writes it.
-    #[must_use]
-    pub fn reason(&self) -> String {
-        match self {
-            Self::NoDrawable => "reason=no_drawable".to_owned(),
-            Self::NotDrawn(not_drawn) => not_drawn.reason().to_owned(),
-            Self::NoCommandBuffer => "reason=no_command_buffer".to_owned(),
         }
     }
 }
@@ -374,7 +352,7 @@ impl LayerDrawing {
     ) -> Result<(CommandBuffer, DrawnInStretches), NotPresented> {
         let mut drawables = Vec::with_capacity(2);
         fit_layer(&self.layer, frame.scale, size);
-        let (drawable, mut texture) = next_texture(&self.layer)?;
+        let (drawable, mut texture) = next_texture(&self.layer).ok_or(NotPresented::NoDrawable)?;
         texture.keep_readable(self.frames_readable);
         let splitting_started = Instant::now();
         let around_selection = self.around_selection(&frame.display_list);
@@ -394,7 +372,8 @@ impl LayerDrawing {
             && !nothing_over
         {
             fit_layer(&over, frame.scale, size);
-            let (drawable, mut texture) = next_texture(&over)?;
+            let (drawable, mut texture) =
+                next_texture(&over).ok_or(NotPresented::NoDrawableOverSelection)?;
             self.draw_onto(over_selection, frame.scale, &mut texture)?;
             drawables.push(drawable);
         }

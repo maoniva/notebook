@@ -54,12 +54,12 @@ impl LayerDrawing {
     /// commands since this was last asked, since any image drawn by them may hold wrong pixels. Writes both to
     /// `frame_log`, and says whether the host draws again at once, or gives `None` when no commands failed.
     ///
-    /// The host then no longer takes the frame on screen for the app's, so that an equal one is drawn.
+    /// The host then tells its [`crate::FrameOnScreen`], so that an equal frame is drawn.
     pub fn let_go_after_failed_frames(
         &mut self,
         frame_log: Option<&FrameLog>,
     ) -> Option<AfterFailedFrames> {
-        let after = self.watched_frames.failed_frames().take()?;
+        let after = self.watched_frames.failed_frames().take_answer()?;
         if let Some(frame_log) = frame_log {
             frame_log.happening("frame failed", &format!("after={after:?}"));
         }

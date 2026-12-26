@@ -3,7 +3,7 @@ use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 use drawing::{Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize, Group, Layer};
-use drawing_skia::{CommandWatcher, GraphicsCardRenderer, RendererPreparation};
+use drawing_skia::{CommandWatcher, GraphicsCardRenderer};
 use geometry::{Point, Rect, Scale, Size};
 use host_apple::{AfterFailedFrames, LayerDrawing};
 use host_contract::Frame;
@@ -16,7 +16,7 @@ use objc2_metal::{
     MTLCommandQueue, MTLDevice, MTLResourceOptions,
 };
 
-use crate::layer_drawing_support::lines_without_times;
+use crate::layer_drawing_support::{lines_without_times, renderer};
 
 const PAPER: Rect = Rect::new(Point::new(0.0, 0.0), Size::new(100.0, 50.0));
 const SIZE: FrameSize = FrameSize {
@@ -43,12 +43,6 @@ fn paper() -> Frame {
         scale: Scale(2.0),
         display_list,
     }
-}
-
-fn renderer() -> GraphicsCardRenderer {
-    RendererPreparation::start()
-        .finish()
-        .expect("the Mac's graphics card draws")
 }
 
 struct FailingCommands {

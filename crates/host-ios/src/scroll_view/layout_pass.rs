@@ -74,17 +74,17 @@ impl HostScrollView {
 
     fn lay_out_pass(&self) -> Option<AfterLayout> {
         let mut running = self.ivars().running.try_borrow_mut().ok()?;
+        let running = &mut *running;
+        running
+            .drawing
+            .let_go_after_failed_frames(running.timing.frame_log.as_ref());
         let bounds = self.bounds();
         if bounds.size.width <= 0.0 || bounds.size.height <= 0.0 {
             return None;
         }
         let now = HostTime(running.timing.started.elapsed());
         let view = self.view_size();
-        let running = &mut *running;
         self.start_or_update_host(running, view, now)?;
-        running
-            .drawing
-            .let_go_after_failed_frames(running.timing.frame_log.as_ref());
         let host = running.host.as_mut()?;
         self.report_scrollers(host, running.timing.frame_log.as_ref(), now);
         if waits_for_next_refresh(
@@ -116,6 +116,7 @@ impl HostScrollView {
         self.cover_content_with_text_input_view();
         if let Some(paste_control) = self.ivars().paste_control.get()
             && !running.drawing.frame_owed()
+            && running.drawing.has_app_frame_on_screen()
         {
             paste_control.place(host.paste_control());
         }

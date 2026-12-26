@@ -4,18 +4,21 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use drawing::FrameSize;
-use drawing_skia::{Image, RendererPreparation};
+use drawing_skia::{GraphicsCardRenderer, Image, RendererPreparation};
 use host_apple::LayerDrawing;
 use host_contract::Frame;
 use host_shared::FrameLog;
 
+/// A renderer on the Mac's graphics card.
+pub fn renderer() -> GraphicsCardRenderer {
+    RendererPreparation::start()
+        .finish()
+        .expect("the Mac's graphics card draws")
+}
+
 /// A drawing onto a layer of its own, on the Mac's graphics card.
 pub fn layer_drawing() -> LayerDrawing {
-    LayerDrawing::new(
-        RendererPreparation::start()
-            .finish()
-            .expect("the Mac's graphics card draws"),
-    )
+    LayerDrawing::new(renderer())
 }
 
 /// The pixels of `frame` drawn at `size` on a layer.

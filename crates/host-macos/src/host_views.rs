@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use drawing_skia::GraphicsCardRenderer;
 use geometry::{Point, Rect, Size, pixels_from_f64};
 use host_contract::{
-    App, Appearance, AppearanceAsked, Frame, HostTime, Preferences, ScrollerName, TimeZoneOffsets,
+    App, Appearance, AppearanceAsked, HostTime, Preferences, ScrollerName, TimeZoneOffsets,
     WindowGrowth,
 };
 use objc2::rc::Retained;
@@ -20,7 +20,7 @@ use super::covered_by_title_bar;
 use super::scroll_view::{HostDocumentView, HostScrollView, apply, fit_width};
 use super::window_watcher::tell_watcher;
 use host_apple::{
-    AfterFailedFrames, FinishedFrames, LayerDrawing, ScrollViewPlace, ScrollerChange, ScrollerHost,
+    FinishedFrames, FrameOnScreen, LayerDrawing, ScrollViewPlace, ScrollerChange, ScrollerHost,
     ViewSize,
 };
 use host_shared::FrameLog;
@@ -31,9 +31,8 @@ use host_shared::fallback_preferences;
 pub struct HostViews {
     /// The layer the app's frames are drawn onto.
     pub drawing: LayerDrawing,
-    last_presented: Option<Frame>,
+    on_screen: FrameOnScreen,
     frames_drawn: u64,
-    frame_owed: bool,
     /// The window's scroll view, for the first scroller the app sets.
     pub scroll_view: Retained<HostScrollView>,
     /// The scroll view's document view, as long as the app says.
@@ -83,9 +82,8 @@ impl HostViews {
             drawing_view,
             Self {
                 drawing,
-                last_presented: None,
+                on_screen: FrameOnScreen::default(),
                 frames_drawn: 0,
-                frame_owed: false,
                 scroll_view,
                 document_view,
                 scroll_view_scroller: None,
@@ -131,8 +129,7 @@ impl HostViews {
 
     fn let_go_after_failed_frames(&mut self, frame_log: Option<&FrameLog>) {
         if let Some(after) = self.drawing.let_go_after_failed_frames(frame_log) {
-            self.last_presented = None;
-            self.frame_owed |= after == AfterFailedFrames::DrawAgain;
+            self.on_screen.frames_failed(after);
         }
     }
 
@@ -149,8 +146,8 @@ impl HostViews {
 /// again unless several failed in a row.
 ///
 /// It passes on to the app the gestures across the window's scroll view's axis that it left, tells the app where the
-/// scroll view is, draws and presents a frame if the app asked for one or the last one asked for was not presented,
-/// hands over the move of the scroll view the app asked for, and ends the pass.
+/// scroll view is, draws and presents a frame if the app asked for one or one is owed, hands over the move of the
+/// scroll view the app asked for, and ends the pass.
 ///
 /// A frame is not presented while the window cannot be seen, as when it is on another Space: the graphics card
 /// gives no drawable then. It is owed, and drawn at the next layout pass, such as the one that follows the window
@@ -191,9 +188,8 @@ pub fn lay_out_pass<A: App>(
     }
     views.children.report(host, now);
     let mut frame_log = frame_log;
-    let wanted = host.wants_frame() || views.frame_owed;
+    let wanted = host.wants_frame() || views.on_screen.is_owed();
     let presented = wanted && draw_frame(host, views, now, frame_log.as_deref_mut());
-    views.frame_owed = wanted && !presented;
     for change in host.take_scroller_changes() {
         views.apply(change, frame_log.as_deref());
     }
@@ -280,7 +276,7 @@ pub fn draw_frame<A: App>(
 ) -> bool {
     let frame_started = Instant::now();
     let frame = host.frame(now);
-    if views.last_presented.as_ref() == Some(&frame) {
+    if views.on_screen.shows_already(&frame) {
         if let Some(frame_log) = frame_log {
             frame_log.happening("frame already presented", "");
         }
@@ -303,7 +299,12 @@ pub fn draw_frame<A: App>(
     report_finished_frames(views.drawing.finished_frames(), frame_log.as_deref());
     let was_presented = presented.is_ok();
     views.frames_drawn += u64::from(was_presented);
-    views.last_presented = was_presented.then_some(frame);
+    views.on_screen.drawn(
+        frame,
+        presented
+            .map(drop)
+            .map_err(|not_presented| not_presented.handed_over()),
+    );
     was_presented
 }
 

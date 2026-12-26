@@ -6,12 +6,12 @@ use objc2_core_foundation::CGSize;
 use objc2_metal::MTLPixelFormat;
 use objc2_quartz_core::{CAMetalDrawable, CAMetalLayer, kCAGravityTopLeft};
 
-use super::{Drawable, NotPresented};
+use super::Drawable;
 
-pub fn next_texture(layer: &CAMetalLayer) -> Result<(Drawable, MetalTexture), NotPresented> {
-    let drawable = layer.nextDrawable().ok_or(NotPresented::NoDrawable)?;
+pub fn next_texture(layer: &CAMetalLayer) -> Option<(Drawable, MetalTexture)> {
+    let drawable = layer.nextDrawable()?;
     let texture = MetalTexture::new(drawable.texture());
-    Ok((drawable, texture))
+    Some((drawable, texture))
 }
 
 pub fn fit_layer(layer: &CAMetalLayer, scale: Scale, size: FrameSize) {

@@ -15,7 +15,7 @@ fn a_frame_whose_commands_all_completed_asks_for_nothing() {
 
     frame_with_skias_commands_ending(&mut failures, false);
 
-    assert_eq!(failures.take(), None);
+    assert_eq!(failures.take_answer(), None);
 }
 
 #[test]
@@ -24,8 +24,8 @@ fn a_frame_fails_when_skias_commands_do_though_those_that_present_it_complete() 
 
     frame_with_skias_commands_ending(&mut failures, true);
 
-    assert_eq!(failures.take(), Some(AfterFailedFrames::DrawAgain));
-    assert_eq!(failures.take(), None, "told once");
+    assert_eq!(failures.take_answer(), Some(AfterFailedFrames::DrawAgain));
+    assert_eq!(failures.take_answer(), None, "told once");
 }
 
 #[test]
@@ -38,7 +38,7 @@ fn commands_that_fail_after_the_frame_was_presented_wake_the_host_once_until_it_
 
     assert!(failures.commands_ended(Some(first), true));
     assert!(!failures.commands_ended(Some(second), true));
-    assert_eq!(failures.take(), Some(AfterFailedFrames::DrawAgain));
+    assert_eq!(failures.take_answer(), Some(AfterFailedFrames::DrawAgain));
 }
 
 #[test]
@@ -48,7 +48,7 @@ fn the_third_frame_to_fail_in_a_row_is_not_drawn_again_at_once() {
 
     for _ in 0..4 {
         frame_with_skias_commands_ending(&mut failures, true);
-        answers.push(failures.take());
+        answers.push(failures.take_answer());
     }
 
     assert_eq!(
@@ -68,12 +68,15 @@ fn a_frame_that_succeeds_starts_the_count_of_failed_frames_again() {
     for _ in 0..3 {
         frame_with_skias_commands_ending(&mut failures, true);
     }
-    assert_eq!(failures.take(), Some(AfterFailedFrames::WaitForTheApp));
+    assert_eq!(
+        failures.take_answer(),
+        Some(AfterFailedFrames::WaitForTheApp)
+    );
 
     frame_with_skias_commands_ending(&mut failures, false);
     frame_with_skias_commands_ending(&mut failures, true);
 
-    assert_eq!(failures.take(), Some(AfterFailedFrames::DrawAgain));
+    assert_eq!(failures.take_answer(), Some(AfterFailedFrames::DrawAgain));
 }
 
 #[test]
@@ -88,7 +91,10 @@ fn a_frame_not_presented_does_not_start_the_count_again() {
     failures.end_frame(false);
     let _ = failures.commands_ended(Some(commands), false);
 
-    assert_eq!(failures.take(), Some(AfterFailedFrames::WaitForTheApp));
+    assert_eq!(
+        failures.take_answer(),
+        Some(AfterFailedFrames::WaitForTheApp)
+    );
 }
 
 #[test]
@@ -99,7 +105,7 @@ fn commands_that_fail_between_two_frames_count_as_a_failed_frame() {
     let of_a_warm_up = failures.commands_made();
     let _ = failures.commands_ended(Some(of_a_warm_up), true);
 
-    assert_eq!(failures.take(), Some(AfterFailedFrames::DrawAgain));
+    assert_eq!(failures.take_answer(), Some(AfterFailedFrames::DrawAgain));
 }
 
 #[test]
@@ -113,11 +119,14 @@ fn a_frame_still_running_when_the_next_one_fails_starts_no_count_again_until_it_
     failures.end_frame(true);
 
     frame_with_skias_commands_ending(&mut failures, true);
-    assert_eq!(failures.take(), Some(AfterFailedFrames::WaitForTheApp));
+    assert_eq!(
+        failures.take_answer(),
+        Some(AfterFailedFrames::WaitForTheApp)
+    );
 
     let _ = failures.commands_ended(Some(still_running), false);
     frame_with_skias_commands_ending(&mut failures, true);
-    assert_eq!(failures.take(), Some(AfterFailedFrames::DrawAgain));
+    assert_eq!(failures.take_answer(), Some(AfterFailedFrames::DrawAgain));
 }
 
 #[test]
@@ -129,5 +138,36 @@ fn commands_made_before_the_rule_was_told_of_any_count_as_a_failed_frame() {
 
     let _ = failures.commands_ended(None, true);
 
-    assert_eq!(failures.take(), Some(AfterFailedFrames::WaitForTheApp));
+    assert_eq!(
+        failures.take_answer(),
+        Some(AfterFailedFrames::WaitForTheApp)
+    );
+}
+
+#[test]
+fn a_frame_failed_by_two_command_buffers_is_answered_once() {
+    let mut failures = FailedFrames::default();
+    failures.start_frame();
+    let skias = failures.commands_made();
+    let presenting = failures.commands_made();
+    failures.end_frame(true);
+
+    let _ = failures.commands_ended(Some(skias), true);
+    assert_eq!(failures.take_answer(), Some(AfterFailedFrames::DrawAgain));
+
+    assert!(!failures.commands_ended(Some(presenting), true));
+    assert_eq!(failures.take_answer(), None);
+}
+
+#[test]
+fn commands_that_fail_between_frames_after_others_there_were_answered_are_answered_too() {
+    let mut failures = FailedFrames::default();
+    let first = failures.commands_made();
+    let _ = failures.commands_ended(Some(first), true);
+    assert_eq!(failures.take_answer(), Some(AfterFailedFrames::DrawAgain));
+
+    let second = failures.commands_made();
+
+    assert!(failures.commands_ended(Some(second), true));
+    assert_eq!(failures.take_answer(), Some(AfterFailedFrames::DrawAgain));
 }

@@ -236,8 +236,8 @@ limit.
 
   | Host | What the last frame did not show | Everything |
   |---|---|---|
-  | iPhone | On `UIApplication`'s memory warning | When the app goes to the background |
-  | Mac | When the system's memory pressure comes to its warning or its critical level, heard through a dispatch source | Never on its own account: hiding the app or covering its window lets go of nothing by itself, and a warning that comes meanwhile is taken as any other |
+  | iPhone | On `UIApplication`'s memory warning | When the app goes to the background, and when the graphics card failed commands ("Failed commands") |
+  | Mac | When the system's memory pressure comes to its warning or its critical level, heard through a dispatch source | When the graphics card failed commands ("Failed commands"), and never otherwise: hiding the app or covering its window lets go of nothing by itself, and a warning that comes meanwhile is taken as any other |
   | Linux | Never | Never, but for a lost device |
 
 - **On the Mac the warning has not been seen to arrive yet.** Raising it needs an administrator's password (#904), so that
@@ -253,22 +253,25 @@ limit.
 Metal tells that commands failed only once the graphics card has ended them, after `draw_frame` returned. An image drawn by
 them may hold wrong pixels under a content number that is still right, so on the Mac and the iPhone:
 
-- **Every command buffer is watched.** `drawing-skia` hands Skia and `host-apple` a command queue that stands for Metal's
-  and adds to each buffer it gives a handler that tells how it ended (`CommandWatcher`). Skia's need watching, since the
-  one that presents the frame completes though Skia's before it failed.
-- **The host is woken** for a layout pass by the first failure, so that an idle app is drawn again too. The pass lets go of
-  every kept image and of what Skia keeps on the graphics card, its glyphs among it, and no longer takes the frame on
-  screen for the app's, so an equal one is drawn.
-- **Redraws end.** The third frame to fail in a row, and each after it, is not drawn again at once but when the app next
-  wants a frame. A frame presented whose commands all complete starts the count again (`host_apple::FailedFrames`). An
+- **Every command buffer of the renderer that presents is watched**, not those of the warm-up's thread. `drawing-skia`
+  hands Skia and `host-apple` a command queue that stands for Metal's and adds to each buffer it gives a handler that
+  tells how it ended (`CommandWatcher`). Skia's need watching, since the one that presents the frame completes though
+  Skia's before it failed.
+- **The host is woken** for a layout pass by the first failure, so that an idle app is drawn again too. The pass lets
+  go of every kept image and of what Skia keeps on the graphics card, its glyphs among it, and no longer takes the
+  frame on screen for the app's, so an equal one is drawn (`host_apple::FrameOnScreen`).
+- **Redraws end.** The third frame to fail in a row, and each after it, is not drawn again at once but when the app
+  next wants a frame. A frame presented whose commands all complete starts the count again
+  (`host_apple::FailedFrames`). A frame that was handed over and not presented, as when Skia tells at once that its
+  commands failed, is not drawn again after the third either. One a hidden window gave no drawable for stays owed. An
   iPhone app in the background draws nothing, and draws afresh once it is back.
-- **The frame log** has `frame failed: after=` with `DrawAgain` or `WaitForTheApp`, and then the line `kept images let go`
-  above.
+- **The frame log** has `frame failed: after=` with `DrawAgain` or `WaitForTheApp`, and then the line `kept images let
+  go` above.
 
-`host-apple`'s tests fail commands on the Mac's graphics card and hold the rule. That each host is woken and draws again while
-the app is idle was seen by hand on 26 December 2026 (#907), in a trial build that failed commands in the Mac app, and in one
-that told the iPhone host in the simulator that they had failed: a failure alone gave one frame, and failures of every
-frame gave two and then none.
+`host-apple`'s tests fail commands on the Mac's graphics card and hold the rule. That each host is woken and draws
+again while the app is idle was seen by hand on 26 December 2026 (#907), in a trial build that failed commands in the
+Mac app, and in one that told the iPhone host in the simulator, with no frame watcher, that they had failed: a failure
+alone gave one frame, and failures of every frame gave two and then none.
 
 ## The two switches
 

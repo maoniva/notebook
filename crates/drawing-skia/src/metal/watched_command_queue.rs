@@ -84,7 +84,8 @@ impl WatchedCommandQueue {
         unsafe { msg_send![super(this), init] }
     }
 
-    /// Tells `watcher` of every command buffer made from now on, and of the end of those made before. Only the first watcher given is told.
+    /// Tells `watcher` of every command buffer made from now on, and of the end of those made before. Only the first
+    /// watcher given is told.
     pub fn watch(&self, watcher: Arc<dyn CommandWatcher>) {
         let _ = self.ivars().watcher.set(watcher);
     }
@@ -93,8 +94,9 @@ impl WatchedCommandQueue {
     pub fn as_command_queue(&self) -> &ProtocolObject<dyn MTLCommandQueue> {
         let this: *const Self = self;
         // SAFETY: a `ProtocolObject` is any object that answers the protocol's messages, laid out as the object
-        // itself. This one answers those that make a command buffer and forwards every other to a real command queue.
-        // It may be used from any thread as the protocol asks: what it holds is `Send` and `Sync`.
+        // itself. This one answers those that make a command buffer, NSObject those of its own protocol, and every
+        // other message is forwarded to a real command queue. It may be used from any thread as the protocol asks:
+        // what it holds is `Send` and `Sync`.
         unsafe { &*this.cast::<ProtocolObject<dyn MTLCommandQueue>>() }
     }
 

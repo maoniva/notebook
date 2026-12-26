@@ -13,7 +13,7 @@ use super::layout_pass_work::LayoutPassWork;
 use super::one_present_per_commit::{AfterCommit, OnePresentPerCommit};
 use geometry::Scale;
 use host_apple::{
-    AfterFailedFrames, LayerDrawing, MainThreadWake, ScrollerHost, WarmUpStep,
+    FrameOnScreen, LayerDrawing, MainThreadWake, ScrollerHost, WarmUpStep,
     note_graphics_card_ready, take_memory_warning,
 };
 use host_shared::FrameLog;
@@ -30,9 +30,8 @@ pub struct FrameDrawing {
     drawing_view: Retained<UIView>,
     over_selection_view: Retained<UIView>,
     layer_drawing: Option<LayerDrawing>,
-    last_presented: Option<Frame>,
+    on_screen: FrameOnScreen,
     in_place_of_app: Option<Frame>,
-    frame_owed: bool,
     visible: bool,
     presents: OnePresentPerCommit,
 }
@@ -40,17 +39,15 @@ pub struct FrameDrawing {
 impl FrameDrawing {
     /// Draws into `drawing_view`, and what goes over the selection into `over_selection_view`, neither of which has a
     /// layer of the graphics card's until [`Self::use_renderer`].
-    pub const fn new(
-        drawing_view: Retained<UIView>,
-        over_selection_view: Retained<UIView>,
-    ) -> Self {
+    pub fn new(drawing_view: Retained<UIView>, over_selection_view: Retained<UIView>) -> Self {
+        let mut on_screen = FrameOnScreen::default();
+        on_screen.owe();
         Self {
             drawing_view,
             over_selection_view,
             layer_drawing: None,
-            last_presented: None,
+            on_screen,
             in_place_of_app: None,
-            frame_owed: true,
             visible: true,
             presents: OnePresentPerCommit::new(),
         }
@@ -74,15 +71,14 @@ impl FrameDrawing {
         self.over_selection_view.layer().addSublayer(over_selection);
         self.drawing_view.layer().addSublayer(layer_drawing.layer());
         self.layer_drawing = Some(layer_drawing);
-        self.frame_owed = true;
+        self.on_screen.owe();
     }
 
     /// Sets whether the scene can be seen. A frame is owed from the moment it can again, since what the layer
     /// shows was drawn before it went.
     pub fn set_visible(&mut self, visible: bool) {
         if visible && !self.visible {
-            self.frame_owed = true;
-            self.last_presented = None;
+            self.on_screen.owe_afresh();
         }
         self.visible = visible;
     }
@@ -105,8 +101,7 @@ impl FrameDrawing {
         let failed = (self.layer_drawing.as_mut())
             .and_then(|layer_drawing| layer_drawing.let_go_after_failed_frames(frame_log));
         if let Some(after) = failed {
-            self.last_presented = None;
-            self.frame_owed |= after == AfterFailedFrames::DrawAgain;
+            self.on_screen.frames_failed(after);
         }
     }
 
@@ -133,9 +128,10 @@ impl FrameDrawing {
     }
 
     /// Whether the layer shows a frame of the app's that was presented, which it does from the first frame
-    /// presented until a present or the graphics card fails, a frame is drawn in place of the app's or the scene is seen again.
+    /// presented until a present or the graphics card fails, a frame is drawn in place of the app's or the scene is
+    /// seen again.
     pub const fn has_app_frame_on_screen(&self) -> bool {
-        self.last_presented.is_some()
+        self.on_screen.frame().is_some()
     }
 
     /// Takes a warm-up step with the renderer, as [`host_apple::LayerDrawing::warm_up_step`] does, or `None` with no
@@ -151,9 +147,10 @@ impl FrameDrawing {
         Some(layer_drawing.warm_up_step(next_view, scale, size, readied))
     }
 
-    /// Whether the frame on screen is behind the app's: one is owed, so what the app last laid out is not yet shown.
-    pub const fn frame_owed(&self) -> bool {
-        self.frame_owed
+    /// Whether a frame is owed, so that what the app last laid out is not yet shown. None is after several failed in a
+    /// row, though the frame on screen may be behind the app's then too ([`Self::has_app_frame_on_screen`]).
+    pub fn frame_owed(&self) -> bool {
+        self.on_screen.is_owed()
     }
 
     /// Notes that Core Animation committed, and says whether a frame was held for a layout pass at the next refresh.
@@ -168,14 +165,15 @@ impl FrameDrawing {
             self.in_place_of_app =
                 tell_frame_watcher(|watcher| watcher.frame_in_place_of_app()).flatten();
         }
-        let frame_wanted = (host_wants_frame || self.frame_owed || self.in_place_of_app.is_some())
-            && !self.holds_frames_back();
+        let frame_wanted =
+            (host_wants_frame || self.on_screen.is_owed() || self.in_place_of_app.is_some())
+                && !self.holds_frames_back();
         if frame_wanted {
             tell_frame_watcher(|watcher| watcher.frame_wanted());
         }
         let work = LayoutPassWork::choose(&mut self.presents, frame_wanted);
         if work == LayoutPassWork::WaitForNextRefresh {
-            self.frame_owed = true;
+            self.on_screen.owe_held_frame();
         }
         work
     }
@@ -189,15 +187,15 @@ impl FrameDrawing {
         frame_log: Option<&mut FrameLog>,
         now: HostTime,
     ) {
-        let wanted = host.wants_frame() || self.frame_owed;
+        let wanted = host.wants_frame() || self.on_screen.is_owed();
         if !wanted {
             return;
         }
         if self.holds_frames_back() {
-            self.frame_owed = true;
+            self.on_screen.owe();
             return;
         }
-        self.frame_owed = !self.draw(host, frame_log, now);
+        self.draw(host, frame_log, now);
     }
 
     fn draw<A: App>(
@@ -205,20 +203,20 @@ impl FrameDrawing {
         host: &mut ScrollerHost<A>,
         frame_log: Option<&mut FrameLog>,
         now: HostTime,
-    ) -> bool {
+    ) {
         let bounds = self.drawing_view.bounds();
         let Some(layer_drawing) = self.layer_drawing.as_mut() else {
-            return false;
+            return;
         };
         let frame_started = Instant::now();
         let frame = host.frame(now);
-        if self.last_presented.as_ref() == Some(&frame) {
+        if self.on_screen.shows_already(&frame) {
             if let Some(frame_log) = frame_log {
                 frame_log.happening("frame already presented", "");
             }
             self.presents.note_already_on_screen();
             tell_frame_watcher(|watcher| watcher.frame_unchanged());
-            return true;
+            return;
         }
         let frame_drawn = Instant::now();
         fit_layer(layer_drawing, bounds);
@@ -246,8 +244,12 @@ impl FrameDrawing {
         if was_presented {
             self.presents.note_presented();
         }
-        self.last_presented = was_presented.then_some(frame);
-        was_presented
+        self.on_screen.drawn(
+            frame,
+            presented
+                .map(drop)
+                .map_err(|not_presented| not_presented.handed_over()),
+        );
     }
 }
 
@@ -277,15 +279,14 @@ impl FrameDrawing {
         );
         if presented {
             self.presents.note_presented();
-            self.last_presented = None;
-            self.frame_owed = true;
+            self.on_screen.owe_afresh();
         }
         true
     }
 
     /// The frame on screen, as the app last drew it.
     pub fn frame_on_screen(&self) -> Option<Frame> {
-        self.last_presented.clone()
+        self.on_screen.frame().cloned()
     }
 
     /// Tells the watcher, if there is one, of the frame drawn and of what the graphics card reported since.
