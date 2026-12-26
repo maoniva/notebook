@@ -91,6 +91,7 @@ pub fn draw_viewport<S: BuildHasher>(
     };
     let mut display_list = draw_paper(picture);
     let notes = draw_viewport_with_moved_blocks(view, layouts, picture, contents);
+    display_list.make_room_for(notes.display_list.items().len());
     for item in notes.display_list.into_items() {
         display_list.push(item);
     }
@@ -142,7 +143,8 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
     draw_separators(view, picture, &mut display_list);
     let mut places = Vec::new();
     let mut drawn_again = Vec::new();
-    let mut draw = |block: BlockId, left_top: Point, display_list: &mut DisplayList| {
+    let mut block_lists = Vec::new();
+    let mut draw = |block: BlockId, left_top: Point| {
         if let Some(layout) = layouts.get(&block) {
             let selected = selected_blocks
                 .as_ref()
@@ -162,7 +164,7 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
                 theme: picture.theme,
             };
             let (block_list, drawing) = layout.drawn_at_origin(drawn);
-            push_placed_and_labelled(&block_list, left_top, block, display_list);
+            block_lists.push((block, left_top, block_list));
             if drawing == BlockDrawing::Again {
                 drawn_again.push(block);
             }
@@ -175,12 +177,13 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
             is_moved(placed.block),
             screen_y(view, picture, placed.block_top),
         ) {
-            draw(placed.block, Point::new(text_left, y), &mut display_list);
+            draw(placed.block, Point::new(text_left, y));
         }
     }
     for (block, left_top) in moved_block_places(view, layouts, picture, contents.moved) {
-        draw(block, left_top, &mut display_list);
+        draw(block, left_top);
     }
+    push_block_lists(&block_lists, &mut display_list);
     if !contents.moved.is_empty() {
         put_in_notebook_order(view, &mut places);
     }
@@ -217,6 +220,18 @@ fn moved_block_places<S: BuildHasher>(
 #[must_use]
 pub const fn glyph_run_label(block: BlockId) -> u128 {
     u128::from_be_bytes(block.id().to_bytes())
+}
+
+fn push_block_lists(block_lists: &[(BlockId, Point, DisplayList)], display_list: &mut DisplayList) {
+    display_list.make_room_for(
+        block_lists
+            .iter()
+            .map(|(_, _, block_list)| block_list.items().len())
+            .sum(),
+    );
+    for (block, left_top, block_list) in block_lists {
+        push_placed_and_labelled(block_list, *left_top, *block, display_list);
+    }
 }
 
 fn push_placed_and_labelled(
