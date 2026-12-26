@@ -1,0 +1,136 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index b6ed881a0..510550a68 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -1751,6 +1751,7 @@ dependencies = [
+  "stored-images",
+  "sync-protocol",
+  "sync-test-server",
++ "text-layout",
+ ]
+ 
+ [[package]]
+diff --git a/crates/notebook-test-support/Cargo.toml b/crates/notebook-test-support/Cargo.toml
+index 253876eb5..e6213b821 100644
+--- a/crates/notebook-test-support/Cargo.toml
++++ b/crates/notebook-test-support/Cargo.toml
+@@ -137,6 +137,7 @@ host-shared = { path = "../host-shared" }
+ host-test = { path = "../host-test" }
+ host-test-apps = { path = "../host-test-apps" }
+ interface-kit = { path = "../interface-kit" }
++text-layout = { path = "../text-layout" }
+ notebook-app = { path = "../notebook-app" }
+ notebook-editing = { path = "../notebook-editing" }
+ notebook-editor = { path = "../notebook-editor" }
+diff --git a/crates/notebook-test-support/src/layout_settings_times.rs b/crates/notebook-test-support/src/layout_settings_times.rs
+index 47f282df2..b6c4a8791 100644
+--- a/crates/notebook-test-support/src/layout_settings_times.rs
++++ b/crates/notebook-test-support/src/layout_settings_times.rs
+@@ -93,7 +93,7 @@ fn time_drag_over_appearance_preview(
+     let ends = [along(slider, 0.75), along(slider, 0.25)];
+     send_finger(&mut host, PointerPhase::Down, ends[1]);
+     settle(&mut host);
+-    for place in ends.iter().cycle().take(CHANGES_OF_EACH_SETTING as usize) {
++    for place in ends.iter().cycle().take(std::env::var("MOVES").map_or(20, |m| m.parse().unwrap())) {
+         time_frame_after(&mut host, "line height", |host| {
+             send_finger(host, PointerPhase::Move, *place);
+         })
+@@ -123,11 +123,18 @@ fn time_frame_after(
+     setting: &str,
+     change: impl FnOnce(&mut TestHost<NotebookApp>),
+ ) -> Result<f64, String> {
++    let counters = counters();
++    let before = read_counters(counters);
++    text_layout::take_spent();
+     let started = Instant::now();
+     change(host);
++    let event_ms = started.elapsed().as_secs_f64() * 1000.0;
+     host.advance_time(FRAME_INTERVAL);
+     let drew_a_frame = host.refresh().is_some();
+     let milliseconds = started.elapsed().as_secs_f64() * 1000.0;
++    let after = read_counters(counters);
++    let d: Vec<u64> = after.iter().zip(before).map(|(a, b)| a - b).collect();
++    let (n, ns) = text_layout::take_spent(); eprintln!("{setting}: ms={milliseconds:.3} paras={n} text={:.3} event={event_ms:.3} insU={} insK={} cyc={} ref={} faults={} cs={} task_us={} GHz={:.2} ipc={:.2} cpu={}", ns as f64/1e6, d[0], d[1], d[2], d[3], d[4], d[5], d[6]/1000, d[2] as f64/d[3] as f64*2.0, (d[0]+d[1]) as f64/d[2] as f64, unsafe{sched_getcpu()});
+     if !drew_a_frame {
+         return Err(format!("a change of the {setting} drew no frame"));
+     }
+@@ -148,3 +155,29 @@ const fn along(rect: Rect, share: f32) -> Point {
+         rect.size.height.mul_add(0.5, rect.origin.y),
+     )
+ }
++
++unsafe extern "C" {
++    fn syscall(n: i64, ...) -> i64;
++    fn read(fd: i32, b: *mut u64, n: usize) -> isize;
++    fn sched_getcpu() -> i32;
++}
++fn counters() -> &'static [i32] {
++    static C: std::sync::OnceLock<Vec<i32>> = std::sync::OnceLock::new();
++    C.get_or_init(|| {
++        [(0u64, 1u64, 32u64), (0, 1, 16), (0, 0, 0), (0, 9, 0), (1, 2, 0), (1, 3, 0), (1, 1, 0)]
++            .map(|(t, c, f)| {
++                let a: [u64; 8] = [t | (64 << 32), c, 0, 0, 0, f, 0, 0];
++                let fd = unsafe { syscall(298, a.as_ptr(), 0i64, -1i64, -1i64, 0i64) };
++                assert!(fd >= 0, "perf {t} {c}");
++                fd as i32
++            })
++            .to_vec()
++    })
++}
++fn read_counters(c: &[i32]) -> [u64; 7] {
++    let mut v = [0; 7];
++    for (i, fd) in c.iter().enumerate() {
++        assert_eq!(unsafe { read(*fd, &mut v[i], 8) }, 8);
++    }
++    v
++}
+diff --git a/crates/notebook-test-support/src/timing_host.rs b/crates/notebook-test-support/src/timing_host.rs
+index 22bd37ceb..d3a3181cf 100644
+--- a/crates/notebook-test-support/src/timing_host.rs
++++ b/crates/notebook-test-support/src/timing_host.rs
+@@ -113,7 +113,7 @@ pub fn settle(host: &mut TestHost<NotebookApp>) {
+ 
+ pub fn settle_until(host: &mut TestHost<NotebookApp>, ready: impl Fn(&NotebookApp) -> bool) {
+     for _ in 0..MOST_FRAMES_TO_SETTLE {
+-        std::thread::sleep(Duration::from_millis(1));
++        if std::env::var_os("SPIN").is_some() { let t = std::time::Instant::now(); while t.elapsed() < Duration::from_millis(1) { std::hint::spin_loop(); } } else { std::thread::sleep(Duration::from_millis(1)); }
+         host.pass_thread_wakes();
+         host.advance_time(FRAME_INTERVAL);
+         if host.refresh().is_none() && ready(host.app()) {
+diff --git a/crates/text-layout/src/fonts.rs b/crates/text-layout/src/fonts.rs
+index 7d0f947c0..9bc6cdb1e 100644
+--- a/crates/text-layout/src/fonts.rs
++++ b/crates/text-layout/src/fonts.rs
+@@ -321,6 +321,13 @@ impl Fonts {
+         paragraph: Paragraph<'_>,
+         text_width: u16,
+     ) -> ParagraphLayout {
++        let t = std::time::Instant::now();
++        let laid_out = self.lay_out_paragraph_timed(paragraph, text_width);
++        SPENT.with(|s| { let (n, ns) = s.get(); s.set((n + 1, ns + t.elapsed().as_nanos() as u64)); });
++        laid_out
++    }
++
++    fn lay_out_paragraph_timed(&mut self, paragraph: Paragraph<'_>, text_width: u16) -> ParagraphLayout {
+         self.register_when_first_asked_for(paragraph.style.family);
+         let mut layout = self.parley_layout(paragraph, text_width, &[]);
+         let emoji_spacings = self.core_text_emoji_spacings(&layout);
+@@ -494,3 +501,6 @@ fn characters_asking_for_emoji_presentation(text: &str) -> impl Iterator<Item =
+             .map(|start| start..offset + EMOJI_VARIATION_SELECTOR.len_utf8())
+     })
+ }
++
++thread_local! { static SPENT: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) }; }
++pub fn take_spent() -> (u64, u64) { SPENT.with(|s| s.replace((0, 0))) }
+diff --git a/crates/text-layout/src/lib.rs b/crates/text-layout/src/lib.rs
+index 34d602444..557bdba57 100644
+--- a/crates/text-layout/src/lib.rs
++++ b/crates/text-layout/src/lib.rs
+@@ -17,6 +17,6 @@ mod words;
+ pub use caret::{CaretOffset, CaretPlace, LineAffinity};
+ pub use emoji_sizing::EmojiSizing;
+ pub use fingerprint::fingerprint_with;
+-pub use fonts::Fonts;
++pub use fonts::{Fonts, take_spent};
+ pub use paragraph::{LineLayout, ParagraphLayout};
+ pub use style::{FontFamily, Paragraph, ParagraphStyle, StyledRange, TextColours, TextStyle};

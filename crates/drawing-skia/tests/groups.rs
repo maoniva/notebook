@@ -1,23 +1,14 @@
 use drawing::{Colour, DisplayItem, DisplayList, Group, Layer, RoundedRectShadow};
-use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
+use geometry::{Point, Rect, Scaling, Turn, Vector};
+
+use crate::display_lists::{list, rect};
 
 use crate::drawn::{drawn, drawn_at_scale, pixel};
+use crate::faded_items::{FADED_ITEM_SIZE, assert_faded_items_draw_alike_beside_an_unseen_item};
 
 const RED: Colour = Colour::opaque(200, 0, 0);
 const BLUE: Colour = Colour::opaque(0, 0, 200);
 const CLEAR: [u8; 4] = [0, 0, 0, 0];
-
-const fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
-    Rect::new(Point::new(x, y), Size::new(width, height))
-}
-
-fn list(items: impl IntoIterator<Item = DisplayItem>) -> DisplayList {
-    let mut display_list = DisplayList::new();
-    for item in items {
-        display_list.push(item);
-    }
-    display_list
-}
 
 fn group(group: Group) -> DisplayList {
     list([DisplayItem::Group(group)])
@@ -43,6 +34,18 @@ fn a_faded_group_lays_its_items_over_what_is_behind_as_one_picture() {
     assert_eq!(pixel(&image, 15, 5), [0, 0, 100, 128]);
     assert_eq!(pixel(&image, 25, 5), [0, 0, 100, 128]);
     assert_eq!(pixel(&image, 35, 5), CLEAR);
+}
+
+#[test]
+fn a_faded_item_draws_the_same_pixels_beside_an_unseen_item_larger_than_the_frame() {
+    assert_faded_items_draw_alike_beside_an_unseen_item(|display_list, scale| {
+        drawn_at_scale(
+            display_list,
+            FADED_ITEM_SIZE.width,
+            FADED_ITEM_SIZE.height,
+            scale.0,
+        )
+    });
 }
 
 #[test]

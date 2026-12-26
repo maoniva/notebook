@@ -77,7 +77,8 @@ These are words for how the code is built. They are defined here and kept out of
 - **Worker value**: a value worked out off the interface thread, ready or pending with its last value.
 - **Animated value**: a derived value that moves toward a goal over the frame's time, by an eased move, a spring or a
   coast, or follows a drag while one holds it.
-- **Layer group**: a group of display items with a key, which a renderer may keep as one image.
+- **Layer group**: a group of display items with a key, which a renderer may keep as one image, though none does
+  (ADR 0023).
 - **Content number**: what a layer group carries to say its content is unchanged since the frame that had the same
   number.
 - **Group numbers**: a view's offset, scaling, turn and opacity, worked out apart from its drawing, so that moving or
@@ -144,7 +145,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-merge` | The merge rules of sync: a notebook, a note and a block merged three ways against the copy last agreed, both versions of overlapping text kept as two blocks, formats for each character, the deleted state, numbered notebook names, the order key kept by the smaller id, and the later of two synced values of a setting. Pure values, used by `notebook-sync` alone (`docs/design/sync.md`, "Merge rules"). | Storage, the network, payloads |
 | `notebook-sync` | The sync engine: records and their payloads in their canonical encoding; the rounds that pull, apply and push, as a state machine with no input or output (`SyncRounds`); its part work and the receipt of a remote change; and its file part `sync`, with the three `sync_` tables and every statement on them in one module (`docs/design/sync.md`, "Crates"). | Input or output, threads, a statement that names a table of storage's |
 | `notebook-sync-net` | The sync engine's end of the sync contract in the programs: the sync thread, which runs `notebook-sync`'s rounds against the server, with their backoff and the lifecycle, and reaches the library file by part work; the socket thread, which keeps the WebSocket and its ping; the network client behind `SyncServer`, over HTTPS through ureq and the socket through tungstenite, with TLS through rustls and ring; and where a program finds the server's address (`docs/design/sync.md`, "The sync thread") | Merge rules, queries |
-| `notebook-test-support` | Generated libraries, fixtures, the script runner, the multi-device harness, which steps each device's sync engine with no thread on one in-memory server, and `read-sync-library`, which the tools run to read what a library file holds of sync | Shipped code |
+| `notebook-test-support` | Generated libraries, fixtures, the script runner, the strip's pans the test host runs as an iPhone, which `measure-strip-pan` draws on the graphics card behind the feature `graphics-card`, the multi-device harness, which steps each device's sync engine with no thread on one in-memory server, and `read-sync-library`, which the tools run to read what a library file holds of sync | Shipped code |
 | `sync-test-server` | The sync server in memory, behind `sync-protocol`'s `SyncServer`: the Worker's rules on records, versions, tombstones, pages, cursors, quota, throttling, admission and sessions, with knobs a test turns; and the contract scenarios, which it and the real Worker pass alike (`docs/design/sync.md`, "Testing") | Shipped code |
 
 The programs in `apps/` hold a `main` that hands `notebook-app` to a host, and no logic.

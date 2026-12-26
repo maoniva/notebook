@@ -471,6 +471,9 @@ CREATE VIRTUAL TABLE block_search USING fts5 (
     content_rowid = 'block_row',
     tokenize = 'unicode61 remove_diacritics 2'
 );
+
+INSERT INTO block_search (block_search, rank) VALUES ('automerge', 0);
+INSERT INTO block_search (block_search, rank) VALUES ('usermerge', 8);
 ```
 
 The search index: SQLite's FTS5, with one entry for each block, named by the block's row number. Every value in it
@@ -489,6 +492,9 @@ is **rebuildable** from `blocks` ("Rebuilding"). "Searching" has the query.
 - **`unicode61 remove_diacritics 2`** splits text into words at whatever is not a letter or a digit, and compares
   them without regard to case or to accents, so `resume` finds `Résumé`. It is the tokenizer the Swift app used.
   It knows nothing of languages written without spaces between words (`docs/not-yet.md`).
+- **It is hardly ever merged inside a write.** The two rows after the table are FTS5's settings, which the file keeps:
+  they switch off its `automerge` and let the storage thread's merge take eight segments or more ("Merging the search
+  index").
 - **One column.** The Swift app indexed a note's title beside its text and ranked a match in the title higher. A
   note has no title, and results are not ranked ("Searching").
 
@@ -666,9 +672,9 @@ What they cost a save, measured as in "The note order": saving 3 blocks with cha
 triggers; the budget is 95 in 100 within 3 ms (`SAVING` in `xtask/src/speed_budgets.rs`). Nearly all of it is the search index, and
 it is a cost for each statement more than for each block: a block added by a statement of its own cost about
 0.07 ms more with the search trigger than without, and about 0.02 ms more with the preview trigger, where the
-8,200 blocks of a note added by one statement cost about 0.01 ms each for both. A save writes each block with a
-statement of its own. The slowest of the 300 saves took 36 ms against 16 ms before; what made either slow was not
-looked into.
+8,200 blocks of a note added by one statement cost about 0.01 ms each for both. So a save that puts
+several blocks puts them with one statement ("Merging the search index"). The slowest of the 300 saves took 36 ms
+against 16 ms before; what made either slow was not looked into.
 
 `length(CAST(text AS BLOB))` counts bytes; `length(text)` would count characters. A change to any column of a block
 clears the note's heights, because kind, indent, text and formats all change how tall a block is, and an order key
@@ -1225,6 +1231,10 @@ The steps run in this order, each for its reason:
        checkbox_checked = excluded.checkbox_checked, indent = excluded.indent, text = excluded.text, spans = excluded.spans;
    ```
 
+   A save of several blocks gathers them in `temp.gathered_blocks` and puts them with one statement, as a run of
+   remote block puts is ("Writing a remote change"), so that the search index gets one new segment and not one for
+   each block.
+
    An edit never gives a block an order key that another block of its note holds once the edit is made (see "Order
    keys"), and step 2 freed every place that changes hands, so no put conflicts with a row.
 4. **Remove notes.** After the blocks, so that a block moved out of a removed note in the same save survives.
@@ -1343,6 +1353,41 @@ Only one connection writes, so a `TRUNCATE` checkpoint never waits for a reader.
 `notebook-store-sqlite` shows the log emptied once the thread is idle, and, with the thread held by part work while
 40 saves of about 1 MiB queue behind it, the log growing past the idle limit and never far past 16 MiB.
 
+### Merging the search index
+
+Every statement that writes blocks adds a **segment** to the search index, a small sorted index of its own, and a search
+reads every segment, so they have to be merged into larger ones now and then. FTS5 does that by itself inside the write
+that adds the fourth segment of a size, so about half of all saves waited for it (#919; `docs/speed-measurements.md`,
+"What made a save slower").
+
+So the file switches that off (`automerge` 0), and the storage thread merges after it has answered a save
+that writes or removes blocks, or a remote change:
+
+- **4 pages at a time**, with `INSERT INTO block_search (block_search, rank) VALUES ('merge', 4)`, until SQLite's
+  `total_changes()` shows that a merge changed nothing more than its own row, as FTS5's documentation tells it. A
+  request that arrives meanwhile waits for one such step, 0.5 to 0.8 ms at the median and 0.8 to 2.8 for 95 in 100, and
+  for the checkpoint below when the step took the log past its limit. FTS5 counts the pages it writes and not those it
+  reads, so a step now and then takes longer, up to 12 ms as measured. Steps of 16 pages took longer for 95 in 100
+  (`docs/speed-measurements.md`, "What made a save slower").
+- **The log stays within its limit.** After each step the thread checkpoints when the log is over 16 MiB
+  (`BUSY_WRITE_AHEAD_LOG_LIMIT`), since merging eight large segments can write tens of megabytes.
+- **A merge that fails** is dropped without a word (`docs/not-yet.md`) and tried again after the next request or part
+  work.
+- **At once**, and not after the 50 ms a checkpoint waits, since a long pull never leaves the thread idle that long.
+- **From eight segments of a size** (`usermerge` 8), where FTS5 would take four, so that a segment is written again
+  less often.
+- **When requests are always waiting**, nothing is merged until 16 segments of a size are there. FTS5 then merges them
+  inside the write, which is its `crisismerge` at its own value (`docs/not-yet.md`).
+
+A program that ends before the merging is done leaves segments that the next write's merging takes in.
+`search_index_merging.rs` in `notebook-store-sqlite`'s tests shows a save's log no larger for the saves before it, one
+segment for a save of several blocks, the merging with nothing waiting, and the log within its limit while large
+segments are merged.
+
+`notebook-store-sqlite` keeps up to 256 prepared statements (`PREPARED_STATEMENTS_KEPT`), more than storage has now,
+where rusqlite keeps 16. With 16, the merge's two statements pushed out the one that puts blocks, and preparing that
+again with its triggers added about 1.4 ms to every remote change.
+
 ## Reading the settings
 
 The launch read lays out in a text layout environment, and the text size is part of it, so the app needs the saved
@@ -1460,7 +1505,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"); `15` let `blocks` hold a dash ("How a block is stored"). `16` added the settings' tables, moved the saved text size into `device_settings` and dropped `saved_text_size`, and let the change queue hold content kind 3 ("The settings' tables"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"); `15` let `blocks` hold a dash ("How a block is stored"). `16` added the settings' tables, moved the saved text size into `device_settings` and dropped `saved_text_size`, and let the change queue hold content kind 3 ("The settings' tables"). `17` switched off the search index's `automerge` ("Merging the search index"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 
@@ -1597,6 +1642,10 @@ only then makes the index and all 18 triggers on `blocks` again, so that the cop
 nothing. The search index and the saved anchors name a block by its `block_row`, so both still hold. Its saved file of
 version 14 holds a block of every kind but body, with indents, a checked checkbox, a span, saved heights and an anchor,
 and its test compares every row.
+
+The search index's settings are `from_version_16.sql` (#919), as library file version 17: the two rows that follow the
+table in `schema.sql`. FTS5 keeps them in `block_search_config` and not in `sqlite_schema`, so the two versions have one
+hash, and the test that opens every saved file compares the settings as well.
 
 **The test that guards the number.** A test in `notebook-store-sqlite`, the crate that can open a real file, creates a
 new library and reads back what SQLite holds:
@@ -1801,7 +1850,7 @@ rollback to the savepoint fails. A written item's queue row, which its own trigg
 queued. Then the receipt runs; when it fails, everything rolls back and the request fails.
 
 **A run of block puts is written by one statement** (#215). Consecutive items that put a block are gathered: each
-whose change number moved is refused at once, and the rest go, in their order, into `temp.remote_blocks`, a table of
+whose change number moved is refused at once, and the rest go, in their order, into `temp.gathered_blocks`, a table of
 the connection's own made when the file opens, and from there into `blocks` by one `INSERT ... SELECT ... ON
 CONFLICT (id) DO UPDATE`, inside one savepoint. The search index writes what it holds at the end of every statement
 with triggers, so one statement for the run instead of one for each block is most of the gain. When that statement

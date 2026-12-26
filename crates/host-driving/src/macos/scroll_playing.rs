@@ -9,9 +9,11 @@ use objc2_core_graphics::{CGEvent, CGEventField, CGScrollEventUnit};
 use objc2_foundation::{NSObjectProtocol, NSPoint, NSString};
 use objc2_quartz_core::CACurrentMediaTime;
 
-use host_macos::ScrollEventPhase;
+use host_contract::NamedKey;
+use host_macos::{ScrollEventPhase, key_code_of};
 
 const NOTE_LIST_MIDDLE_FROM_THE_LEFT: f64 = 120.0;
+const RIGHT_ARROW_CHARACTER: &str = "\u{F703}";
 
 pub fn knob_middle(scroller: &NSScroller) -> f64 {
     let proportion = scroller.knobProportion();
@@ -42,6 +44,7 @@ pub fn send_scroll_event(
     let whole_y = whole_pixels_nearest(delta_y);
     let whole_x = whole_pixels_nearest(delta_x);
     let Some(event) = CGEvent::new_scroll_wheel_event2(None, unit, 2, whole_y, whole_x, 0) else {
+        eprintln!("input not given: no scroll event was made");
         return;
     };
     let continuous = unit == CGScrollEventUnit::Pixel;
@@ -67,6 +70,8 @@ pub fn send_scroll_event(
     }
     if let Some(event) = NSEvent::eventWithCGEvent(&event) {
         scroll_view.scrollWheel(&event);
+    } else {
+        eprintln!("input not given: AppKit made no event of the scroll");
     }
 }
 
@@ -163,13 +168,34 @@ pub fn give_pressed_view(
 
 /// Gives the window's first responder a key pressed and let go: one that types `text`, or with ⌘ held, a shortcut.
 pub fn press_and_release_key(window: &NSWindow, text: &str, command: bool) {
-    let Some(responder) = window.firstResponder() else {
-        return;
-    };
     let flags = if command {
         NSEventModifierFlags::Command
     } else {
         NSEventModifierFlags::empty()
+    };
+    give_key(window, 0, text, flags);
+}
+
+/// Gives the window's first responder the right arrow key pressed and let go with Shift held.
+pub fn press_shift_and_right_arrow(window: &NSWindow) {
+    if let Some(key_code) = key_code_of(NamedKey::ArrowRight) {
+        give_key(
+            window,
+            key_code,
+            RIGHT_ARROW_CHARACTER,
+            NSEventModifierFlags::Shift
+                | NSEventModifierFlags::Function
+                | NSEventModifierFlags::NumericPad,
+        );
+    } else {
+        eprintln!("input not given: the right arrow key has no key code");
+    }
+}
+
+fn give_key(window: &NSWindow, key_code: u16, text: &str, flags: NSEventModifierFlags) {
+    let Some(responder) = window.firstResponder() else {
+        eprintln!("input not given: nothing in the window takes keys");
+        return;
     };
     let characters = NSString::from_str(text);
     for kind in [NSEventType::KeyDown, NSEventType::KeyUp] {
@@ -183,8 +209,9 @@ pub fn press_and_release_key(window: &NSWindow, text: &str, command: bool) {
             &characters,
             &characters,
             false,
-            0,
+            key_code,
         ) else {
+            eprintln!("input not given: no key event was made");
             return;
         };
         if kind == NSEventType::KeyDown {

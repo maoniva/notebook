@@ -5,6 +5,7 @@ use std::panic::Location;
 use std::rc::Rc;
 
 use crate::arena::{self, ArenaValue, DROPPED, ValueId};
+use crate::gathered_reads::{GatheredReads, LastGathering};
 use crate::graph::{self, next_stamp, record_read, refuse_write_while_running};
 use crate::read::{Mapped, Readable};
 use crate::set_up::file_and_line;
@@ -25,6 +26,7 @@ struct ReactiveNode<T> {
     name: &'static str,
     value: RefCell<T>,
     changed_at: Cell<u64>,
+    last_gathering: LastGathering,
 }
 
 impl<T: 'static> ArenaValue for ReactiveNode<T> {
@@ -36,8 +38,10 @@ impl<T: 'static> ArenaValue for ReactiveNode<T> {
         None
     }
 
-    fn gather_written_reads(self: Rc<Self>, gathered: &mut Vec<Rc<dyn ArenaValue>>) {
-        gathered.push(self);
+    fn gather_written_reads(self: Rc<Self>, gathered: &mut GatheredReads) {
+        if self.last_gathering.mark_reached_by(gathered) {
+            gathered.push(self);
+        }
     }
 
     fn mark_dropped(&self) {
@@ -94,6 +98,7 @@ impl<T: PartialEq + 'static> Reactive<T> {
             name,
             value: RefCell::new(value),
             changed_at: Cell::new(graph::revision()),
+            last_gathering: LastGathering::default(),
         });
         Self {
             id: arena::insert(name, Location::caller(), node),

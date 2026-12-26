@@ -40,9 +40,11 @@ tasks:
   sync-worker-dev:
     cmd: tools/sync-worker.sh dev
     class: light
+  drawing-scenarios: cargo xtask drawing-scenarios
   speed: tools/speed.sh
   speed-cold-open: cargo xtask speed cold-open
   speed-scrolling: cargo xtask speed scrolling
+  speed-strip-pan: cargo xtask speed strip-pan
   speed-reading: cargo xtask speed reading
   speed-typing: cargo xtask speed typing
   speed-toolbar: cargo xtask speed toolbar

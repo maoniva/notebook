@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use objc2_app_kit::{NSEvent, NSScrollView, NSWindow};
 
@@ -11,17 +11,21 @@ use super::scroll_tracing::{
 use crate::scroll_trace::ScrollTraceOptions;
 use host_apple::FinishedFrame;
 use host_macos::WindowWatcher;
+use host_shared::FrameLog;
 
 /// The window watcher that records a scroll trace of the first window that opens, as its options say.
 pub struct ScrollTracer {
     options: RefCell<Option<ScrollTraceOptions>>,
+    frame_log_start: Option<Instant>,
 }
 
 impl ScrollTracer {
-    /// A tracer that records the trace `options` asks for.
-    pub fn new(options: ScrollTraceOptions) -> Rc<Self> {
+    /// A tracer that records the trace `options` asks for. With `frame_log_start`, it writes a scenario's moments to
+    /// the frame log counted from then.
+    pub fn new(options: ScrollTraceOptions, frame_log_start: Option<Instant>) -> Rc<Self> {
         Rc::new(Self {
             options: RefCell::new(Some(options)),
+            frame_log_start,
         })
     }
 }
@@ -29,7 +33,12 @@ impl ScrollTracer {
 impl WindowWatcher for ScrollTracer {
     fn window_opened(&self, window: &NSWindow, scroll_view: &NSScrollView) {
         if let Some(options) = self.options.take() {
-            start(window, scroll_view, options);
+            start(
+                window,
+                scroll_view,
+                options,
+                self.frame_log_start.map(FrameLog::new),
+            );
         }
     }
 

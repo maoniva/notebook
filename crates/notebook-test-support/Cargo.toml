@@ -85,6 +85,13 @@ test = false
 doctest = false
 
 [[bin]]
+name = "measure-strip-pan"
+path = "src/bin/measure_strip_pan.rs"
+required-features = ["graphics-card"]
+test = false
+doctest = false
+
+[[bin]]
 name = "measure-unchanged-frames"
 path = "src/bin/measure_unchanged_frames.rs"
 test = false
@@ -117,6 +124,9 @@ doctest = false
 [[test]]
 name = "notebook-test-support"
 path = "tests/main.rs"
+
+[features]
+graphics-card = ["drawing-skia/vulkan"]
 
 [dependencies]
 drawing = { path = "../drawing" }

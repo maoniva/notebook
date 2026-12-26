@@ -1,10 +1,11 @@
 # Roadmap
 
 Phases 0 to 2 are built, and Phase 3 up to the component kit (#308). Phase 3's spec is issue #147, with its design in
-`docs/design/sync.md`. The three specs under "Before Phase 3.3" are done: the polish spec (#684), with its checks on
-the Mac and the iPhone waiting in #747, Phase 4.1 (#185), and spelling (#685), with its open checks in #890 and two of
-the Mac's speed budgets over in some runs (#870, #889). Phase 3.3 (#307) is next. Phase 4 has six approved specs, of
-which the first is Phase 4.1. Everything after that is a list of intentions, not a plan.
+`docs/design/sync.md`. The three specs under "Polish, Appearance settings and spelling" are done: the polish spec
+(#684), with its checks on the Mac and the iPhone waiting in #747, Phase 4.1 (#185), and spelling (#685), with its open
+checks in #890 and one of the Mac's speed budgets over in some runs (#870). Phase 3.3, frame layers (#307), was built and
+measured on a branch and stays out of the app (ADR 0023). Phase 4 has six approved specs, of which the first, Phase 4.1,
+is done. Everything after that is a list of intentions, not a plan.
 `docs/architecture.md` holds the crates and rules this refers to.
 
 | Phase | Result | Where it is proven |
@@ -108,11 +109,11 @@ issue #147 and the design is `docs/design/sync.md`.
 - Sync always on, with no settings sheet. The sync status was shown at the foot of the notes sidebar, and is shown
   nowhere since #511 (`docs/not-yet.md`).
 
-## Before Phase 3.3: polish, Appearance settings and spelling
+## Polish, Appearance settings and spelling
 
 Goal: the app a pleasure to write in every day, before more is built on it. The owner put these three specs, in this
-order, before frame layers (Phase 3.3, #307) and every later phase on 19 December 2026. Each has its own branch and
-its own pull request into `main`, and starts once the one before it has merged.
+order, before every later phase on 19 December 2026. Each has its own branch and its own pull request into `main`, and
+starts once the one before it has merged.
 
 | Spec | Issue | Result |
 |---|---|---|
@@ -136,7 +137,7 @@ branch and its own pull request into `main`.
 | 4.5 Review | #191 | 4.3 |
 | 4.6 The info sidebar and viewers | #193 | 4.4 and 4.5 |
 
-- The order is five steps: 4.1, which comes before Phase 3.3, then 4.2, then 4.3, then 4.4 beside 4.5, then 4.6.
+- The order is five steps: 4.1, then 4.2, then 4.3, then 4.4 beside 4.5, then 4.6.
 - A sub-phase's branch is cut from `main` and never from another phase branch. A design note may be written
   sooner, on a branch off the newest phase branch.
 - The tool that converts transcriptions imported from the Swift app (#184) is the last ticket of 4.2. The owner

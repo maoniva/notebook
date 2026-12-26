@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 
 use crate::arena::{self, ArenaValue, DROPPED, ValueId};
+use crate::gathered_reads::{GatheredReads, LastGathering};
 use crate::graph::{
     self, Sources, next_stamp, record_read, run_again_for_check, run_outside_derived_values,
     run_recording,
@@ -179,6 +180,7 @@ struct WorkerNode<T> {
     state: RefCell<WorkerState<T>>,
     changed_at: Cell<u64>,
     dropped: Cell<bool>,
+    last_gathering: LastGathering,
 }
 
 impl<T: PartialEq + 'static> WorkerNode<T> {
@@ -291,8 +293,10 @@ impl<T: PartialEq + 'static> ArenaValue for WorkerNode<T> {
             .then_some(self.name)
     }
 
-    fn gather_written_reads(self: Rc<Self>, gathered: &mut Vec<Rc<dyn ArenaValue>>) {
-        gathered.push(self);
+    fn gather_written_reads(self: Rc<Self>, gathered: &mut GatheredReads) {
+        if self.last_gathering.mark_reached_by(gathered) {
+            gathered.push(self);
+        }
     }
 
     fn mark_dropped(&self) {
@@ -465,6 +469,7 @@ where
         state: RefCell::new(WorkerState::Pending(None)),
         changed_at: Cell::new(graph::revision()),
         dropped: Cell::new(false),
+        last_gathering: LastGathering::default(),
     });
     let taking_in: Weak<dyn TakesInAnswers> = Rc::downgrade(&node) as Weak<WorkerNode<T>>;
     LIVE_WORKERS.with_borrow_mut(|workers| workers.push(taking_in));

@@ -4,6 +4,7 @@ use crate::choices::save_choices;
 use crate::database::{Database, Value};
 use crate::environments::use_environment;
 use crate::error::StoreError;
+use crate::gathered_blocks::put_blocks_in_one_statement;
 use crate::library_file::in_write_transaction;
 use crate::requests::{NoteToPut, NotebookToPut, Save, ViewportAnchorToSave};
 use crate::rows::{block_values, id_value, number_value, time_value};
@@ -26,9 +27,7 @@ pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), Store
         for note_block in &save.blocks {
             free_block_place(database, note_block)?;
         }
-        for note_block in &save.blocks {
-            database.run(PUT_BLOCK, &block_values(note_block.note, &note_block.block))?;
-        }
+        put_blocks(database, &save.blocks)?;
         for &note in &save.notes_to_remove {
             remove_note(database, note)?;
         }
@@ -67,7 +66,7 @@ pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), Store
 const FREE_BLOCK_PLACE: &str = "DELETE FROM blocks WHERE id = :id \
      AND (order_key <> :order_key OR note_row IS NOT (SELECT note_row FROM notes WHERE id = :note_id))";
 
-pub const PUT_BLOCK: &str = "INSERT INTO blocks (id, note_row, order_key, kind, checkbox_checked, indent, text, spans) \
+const PUT_BLOCK: &str = "INSERT INTO blocks (id, note_row, order_key, kind, checkbox_checked, indent, text, spans) \
      VALUES (:id, (SELECT note_row FROM notes WHERE id = :note_id), :order_key, :kind, :checkbox_checked, :indent, :text, \
      :spans) \
      ON CONFLICT (id) DO UPDATE SET \
@@ -140,6 +139,19 @@ fn free_block_place(
         ],
     )?;
     Ok(())
+}
+
+pub fn put_block(database: &mut impl Database, note_block: &NoteBlock) -> Result<(), StoreError> {
+    database.run(PUT_BLOCK, &block_values(note_block.note, &note_block.block))?;
+    Ok(())
+}
+
+fn put_blocks(database: &mut impl Database, blocks: &[NoteBlock]) -> Result<(), StoreError> {
+    match blocks {
+        [] => Ok(()),
+        [note_block] => put_block(database, note_block),
+        several => put_blocks_in_one_statement(database, several),
+    }
 }
 
 fn remove_block(database: &mut impl Database, block: BlockId) -> Result<(), StoreError> {

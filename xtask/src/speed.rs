@@ -3,22 +3,24 @@ mod cold_open;
 mod first_use;
 mod key_parts;
 mod layout_settings;
-mod logs;
-mod measuring;
+pub mod logs;
+pub mod measuring;
 mod note_list;
 mod notebook_switching;
 mod pulling;
 mod reading;
-mod saving;
+pub mod saving;
+pub mod scenario_frames;
 mod scrolling;
 mod search;
 mod sidebars;
 mod slice_writing;
-mod statistics;
+pub mod statistics;
+mod strip_pan;
 mod toolbar;
 mod typing;
 mod unchanged_frame;
-mod virtual_screen;
+pub mod virtual_screen;
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -45,6 +47,7 @@ pub struct Measurement {
 pub const ALL: &[Measurement] = &[
     cold_open::MEASUREMENT,
     scrolling::MEASUREMENT,
+    strip_pan::MEASUREMENT,
     reading::MEASUREMENT,
     typing::MEASUREMENT,
     toolbar::MEASUREMENT,

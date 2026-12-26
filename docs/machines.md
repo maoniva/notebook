@@ -180,6 +180,10 @@ none of which is on an `ssh` command's `PATH`.
 
 ### What an agent cannot do there
 
+- `livetree` there grants no quiet lease, even to a job of its own: `livetree quiet acquire` answers that the process
+  is not inside a running job (26 December 2026). `tools/speed-mac.sh` and `tools/drawing-scenarios-mac.sh` take none
+  and lease the display alone instead, so other agents' builds may start beside them: read the load average before and
+  after. `tools/graphite-comparison.sh` asks for one, so it stops there until `livetree` is mended.
 - Agent sessions lack the Accessibility and Screen Recording permissions: no synthetic scroll or key events to a
   macOS app, and no `screencapture` of another app's window. Only the owner can grant them, in System Settings.
   The app saves its own frames and takes scripted input instead (`docs/design/driving-a-host.md`).

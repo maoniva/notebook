@@ -30,4 +30,5 @@ run_step "clippy of the Linux host with part timing switched on" cargo clippy --
 run_step "the Linux host's tests with part timing switched on" cargo nextest run --locked -p host-linux --features host-linux/part-timing
 run_step "clippy of notebook-app with part timing switched on" cargo clippy --locked -p notebook-app --all-targets --features notebook-app/part-timing -- -D warnings
 run_step "notebook-app's tests with part timing switched on" cargo nextest run --locked -p notebook-app --features notebook-app/part-timing
+run_step "clippy of the program that pans the strip" cargo clippy --locked -p notebook-test-support --all-targets --features graphics-card -- -D warnings
 echo "verify: all passed"

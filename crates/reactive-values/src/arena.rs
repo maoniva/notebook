@@ -5,6 +5,7 @@ use std::marker::PhantomData;
 use std::panic::Location;
 use std::rc::Rc;
 
+use crate::gathered_reads::GatheredReads;
 use crate::graph;
 use crate::set_up::{self, file_and_line};
 
@@ -18,8 +19,9 @@ pub trait ArenaValue: Any {
     fn runs_when_derived(&self) -> Option<u64> {
         None
     }
-    /// Adds the reactive values and worker values it was last worked out from, or itself when it is one.
-    fn gather_written_reads(self: Rc<Self>, gathered: &mut Vec<Rc<dyn ArenaValue>>);
+    /// Adds the reactive values and worker values it was last worked out from, or itself when it is one, unless the
+    /// gathering reached it already.
+    fn gather_written_reads(self: Rc<Self>, gathered: &mut GatheredReads);
     fn mark_dropped(&self);
     fn as_any(&self) -> &dyn Any;
 }

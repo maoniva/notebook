@@ -5,7 +5,8 @@ themselves are in `xtask/src/speed_budgets.rs`, and `docs/architecture.md`, "Spe
 table names the entry of a budget in that file, where its limit is; a run recorded here keeps the numbers it was
 measured with. A record that measures a commit other than its branch's, such as a base its branch grew from, keeps
 the timing it carried onto that commit as a patch in `docs/measuring-patches/`, named after what it times and the
-commit it applies to, and says in the record how to apply it.
+commit it applies to, and says in the record how to apply it. A patch there may also hold a change that was measured
+and not merged, so that it can be measured again.
 
 ## On Linux
 
@@ -16,7 +17,7 @@ the Mac, which fits more text on a screen, and since 20 November 2026 at 17 on t
 reports in `Preferences::body_text_size` (`docs/design/host-contract.md`), and the column "At 13 px" holds one run of every measurement at it. Each budget
 leaves room above what was measured, so that a change that slows the program down fails and the noise between runs
 does not. `livetree task speed` measures them all and fails when one is over its budget; `livetree task
-speed-cold-open`, `speed-scrolling`, `speed-reading`, `speed-typing`, `speed-toolbar`, `speed-saving`, `speed-slice-writing`, `speed-saving-while-pulling`,
+speed-cold-open`, `speed-scrolling`, `speed-strip-pan`, `speed-reading`, `speed-typing`, `speed-toolbar`, `speed-saving`, `speed-slice-writing`, `speed-saving-while-pulling`,
 `speed-note-list`, `speed-notebooks`, `speed-layout-settings`, `speed-search`, `speed-sidebars`, `speed-animation` and `speed-unchanged-frame` measure one each, `speed-toolbar` holding a key's frame with the toolbar shown to the budget of a key
 press to its frame, and `speed-note-list`, `speed-notebooks`, `speed-layout-settings`, `speed-search`, `speed-sidebars`, `speed-animation` and `speed-unchanged-frame` timing the app's part on the test host, as `speed-saving` does. They run
 only when asked, when a change could affect speed, because they take about four minutes and hold a quiet lease that
@@ -46,7 +47,8 @@ their budgets, which already sit within that range. Saving 3 unsaved blocks, whi
 in all three runs, and is reported to the owner on #295 with its budget unchanged. Measured again at one sitting on 5
 December 2026, alternating `main` before Skia and the phase branch three times each, under the quiet lease at a load
 average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the phase branch within 1.04, 3.24 and
-3.31 ms: both are slow, so the machine changed, not the code, and the budget stays.
+3.31 ms: both are slow. That was put down to the machine; #919 found that it is the storage changes since #120, and the
+processor's clock speed ("What made a save slower", below).
 
 | What | Entry in `xtask/src/speed_budgets.rs` | Measured on the processor, under Xvfb | At 13 px, on the processor | On the graphics card, at 13 px (ticket #79) | With the glyph atlas, at 13 px (ticket #120) | With Skia, at 13 px (ticket #301) | With the component kit (ticket #343) |
 |---|---|---|---|---|---|---|---|
@@ -61,7 +63,7 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
 | Cold open on Linux, a later launch: the median of 10, from process start to the first presented frame | `COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | 41.4 ms with kinds and formats drawn; 35.8 to 37.6 ms over four runs from the skeleton | 46.8 ms | 116.7 to 118.9 ms over three runs; the shaders 10 ms from the kept pipelines | 118.0 to 122.9 ms over three runs | 93.2 to 121.3 ms over three runs in each note order; the budget stays at 150 ms | 93.3 to 118.9 ms over three runs in each note order |
 | Cold open on Linux after a reboot, with the page cache dropped: the median of 5 | `COLD_OPEN_AFTER_REBOOT_MILLISECONDS` | 65.0 ms with kinds and formats drawn; 56.1 to 56.5 ms over four runs from the skeleton | 68.8 ms | 192.3 to 194.7 ms over three runs | 192.5 to 197.8 ms over three runs | 183.4 to 190.8 ms over three runs in each note order; the budget stays at 240 ms | 171.2 to 176.3 ms over three runs in each note order |
 | Reading one screen of blocks from storage: 36 blocks at 17 px and 46 at 13 px on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | `READING` | 95 in 100 within 1.33 ms with kinds and formats drawn; 1.0 to 2.8 ms over eight runs from the skeleton, the slowest read 4.9 ms | 95 in 100 within 1.44 ms, reading 46 blocks a screen; the slowest read 4.85 ms; 2.32 ms in an earlier run | 95 in 100 within 1.65 to 3.33 ms over three runs; it draws nothing | 95 in 100 within 1.57 to 3.74 ms over three runs; it draws nothing | 95 in 100 within 0.85 to 0.92 ms over three runs; it draws nothing | 95 in 100 within 0.86, 0.96 and 1.01 ms over three runs |
-| Saving 3 unsaved blocks: the anchor's block of the 8,200-block note and the two after it, with the viewport anchor, from asking `notebook-library` for the save to taking in its answer, as the app waits for it on the interface thread, 100 saves | `SAVING` | 95 in 100 within 1.25 to 1.36 ms over five runs; the slowest 4.8 ms, the first save of a run | 95 in 100 within 1.32 ms; the slowest 4.54 ms, the first save | 95 in 100 within 1.27 to 1.31 ms over three runs; it draws nothing | 95 in 100 within 1.26 to 1.42 ms over three runs; it draws nothing | **Over the budget**: 95 in 100 within 3.31 to 3.40 ms over three runs, the first save 6.78 to 9.14 ms; it draws nothing, and is reported to the owner on #295 | **Over the budget**: 95 in 100 within 3.58, 3.33 and 3.65 ms over three runs, the median 2.03 to 2.23 ms, the first save 9.07 to 9.34 ms; over in six of nine later runs, 2.75 to 3.67 ms (#673) |
+| Saving 3 unsaved blocks: the anchor's block of the 8,200-block note and the two after it, with the viewport anchor, from asking `notebook-library` for the save to taking in its answer, as the app waits for it on the interface thread, 100 saves | `SAVING` | 95 in 100 within 1.25 to 1.36 ms over five runs; the slowest 4.8 ms, the first save of a run | 95 in 100 within 1.32 ms; the slowest 4.54 ms, the first save | 95 in 100 within 1.27 to 1.31 ms over three runs; it draws nothing | 95 in 100 within 1.26 to 1.42 ms over three runs; it draws nothing | **Over the budget**: 95 in 100 within 3.31 to 3.40 ms over three runs, the first save 6.78 to 9.14 ms; it draws nothing, and is reported to the owner on #295 | **Over the budget**: 95 in 100 within 3.58, 3.33 and 3.65 ms over three runs, the median 2.03 to 2.23 ms, the first save 9.07 to 9.34 ms; over in six of nine later runs, 2.75 to 3.67 ms (#673); within it in six runs since #919, 2.23, 2.29, 2.30, 2.07, 2.03 and 2.01 ms ("What made a save slower", below) |
 | Writing a remote change of one slice: one `ApplyRemoteChange` of as many changed blocks of the 8,200-block note as a slice holds, with the sync engine's receipt and every trigger of the library file, from sending the request to the storage thread to taking in its reply, 100 changes (`measure-slice-writing`; `docs/design/sync.md`, "Applying a slice") | `SLICE_WRITING` | At the slice size of 16, with the storage changes of #215: 95 in 100 within 2.07 to 4.75 ms over six runs under the quiet lease, and 2.65 to 3.97 ms in four of six runs on a loaded machine; the other two missed it, at 21.95 ms (before the storage thread waited 50 ms to count itself idle) and 98.72 ms (with a load average of 20 on 12 threads) (`docs/design/storage.md`, "What sync will need"; `docs/not-yet.md`); it draws nothing | not measured | not measured | not measured | 95 in 100 within 5.44 to 5.60 ms over three runs; it draws nothing | 95 in 100 within 5.22, 5.50 and 5.39 ms over three runs |
 | The work for one keystroke while a pull is applied: a letter typed every 50 ms into block 4,100 of the 8,200-block note, with the frame after it, the app's part on the test host, while its sync engine, on a thread of its own, joins another device's library of 20,152 records and pulls and applies it, until the engine's round ends (`measure-saving-while-pulling`; `docs/design/sync.md`, "Applying a slice") | `TYPING_WHILE_PULLING` | 95 in 100 within 2.02, 2.28 and 2.53 ms over three runs of 153 to 158 letters under the quiet lease, the median 1.26 to 1.58 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 2.07 to 2.10 ms over three runs; it presents nothing | 95 in 100 within 2.31, 2.78 and 2.42 ms over three runs |
 | Saving while a pull is applied: the save that comes due after every 4 letters of that typing, from the host's tick that makes it to its answer, while the engine's part work and the remote changes share the storage thread with it | `SAVING_WHILE_PULLING` | **Not held**: 95 in 100 within 42.75, 8.27 and 36.36 ms over three runs of 38 or 39 saves, the median 3.55 to 3.77 ms. A save waits for the piece of the engine's part work under way, about 2 ms at the median for a read for a merge or of the change queue, and the slowest pieces take 40 to 53 ms (`docs/not-yet.md`); it presents nothing | not measured | not measured | not measured | **Not held**: 95 in 100 within 4.46, 16.21 and 26.77 ms over three runs; it presents nothing | **Not held**: 95 in 100 within 12.11, 4.93 and 6.41 ms over three runs |
@@ -189,8 +191,8 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
   budget; the two after it, at a load average under 3, held it, and a fourth, on the head that moves the leaf's
   document by the scroller's fraction too, took 2.21, 2.46 and 2.46 frames in 100, the app's part at most 22.0, 21.1
   and 22.2 ms, holding it in every order. Drift was 0 pixels and paper in place of blocks 0 frames in every run. The
-  budget for the work of a keystroke is not raised: it goes to the owner with the phase, since Linux's budgets are
-  set again with frame layers (#319) and a keystroke's cost is #413's.
+  budget for the work of a keystroke is not raised: it goes to the owner with the phase, since Linux's budgets were
+  to be set again with frame layers, which stay out of the app (ADR 0023), and a keystroke's cost is #413's.
 - With a typed key's frame timed part by part (tickets #547, #548, #549 and #543), on 8 December 2026: three runs
   of `livetree task speed-typing` at one sitting on `phase-3.2-component-kit` with all three slices in, the build
   switch `part-timing` on, under the quiet lease, at a load average of 6.3 to 9.7 from work outside `livetree`.
@@ -1146,6 +1148,141 @@ One launch after an install with Inter, in the first round, took 1805.3 ms; ever
 499.7 to 593.3 ms with System and from 526.9 ms with Inter. With System, the program had mapped `SFNSItalic.ttf` once its first frame was presented, and with Inter
 it had not (`vmmap`); `SFNS.ttf` is mapped by AppKit in both.
 
+### What made a save slower
+
+**The search index, the change queue and the note preview, all added since #120, make a save about half as long again,
+and the search index was merged inside about half of all saves** (#919, 26 December 2026). The merging now runs between
+requests. The budget held in six runs at one sitting, and is not shown to hold at a sitting as slow as the slowest
+before. No save waits for the disk: with `synchronous = NORMAL` a commit syncs nothing, and a trace of the program's
+system calls shows none.
+
+59b4dba4 is a commit of the frame layers' branch, whose storage was `main`'s; a save draws nothing. Its program and
+#120's (a864e1233) ran in turn under the quiet lease, each on the large generated library
+its own `generate-library` makes, with the anchor where `speed-saving` puts it (note 121, block 4100). `perf stat -e
+cycles,task-clock,instructions` around `measure-saving <library-file>` gave the clock speed. The rows below the first
+two are 59b4dba4's program on copies of its library changed with `sqlite3`: FTS5's own merging off (`INSERT INTO
+block_search (block_search, rank) VALUES ('automerge', 0)`, and `'crisismerge'` at 1000), then with that also the named
+triggers on a changed block or note dropped. Five runs each, 100 saves a run, at a clock speed of 0.9 to 1.3 GHz:
+
+| Program and library | Median, ms | 95 in 100 within, ms |
+|---|---|---|
+| #120's | 1.22 to 1.37 | 1.31 to 1.49 |
+| 59b4dba4's | 1.80 to 1.96 | 2.45 to 2.58 |
+| 59b4dba4's, the index never merged | 1.73 to 1.90 | 1.97 to 2.23 |
+| and without the preview's trigger | 1.66 to 1.94 | 1.86 to 2.11 |
+| or without the change queue's triggers | 1.61 to 1.83 | 1.74 to 2.08 |
+| or without the search index's trigger | 1.37 to 1.53 | 1.45 to 1.65 |
+| or without any of the three | 1.05 to 1.17 | 1.14 to 1.25 |
+
+- **The machine did not change.** #120's program takes 1.31 to 1.49 ms for 95 in 100 here, and took 1.26 to 1.42 in
+  November.
+- **The clock speed is why runs of one build differ by three times.** A save takes about the same cycles at any speed.
+  With other work keeping the processor near 3 GHz, #120's program took 0.42 and 0.43 ms for 95 in 100 and 59b4dba4's
+  0.79 and 0.73. Left alone, the `powersave` governor lets it fall to about 1 GHz in the 20 ms between saves. Of
+  #319's runs of `speed-saving` the same day, one at 1.08 ms was a fast one, and those over 3 ms, up to 3.25, were slow
+  ones in which the merging fell badly.
+- **The merging made the slow end.** Each statement that writes blocks ends by adding a segment to the search index, and
+  a save wrote each of its blocks with a statement of its own, so it added three. FTS5 merges four segments of a size
+  into one inside the write that adds the fourth. A save wrote 16 pages of 4 KiB to the log without a merge and 20 to
+  35 with one, about half of the saves.
+
+**What changed**, in `docs/design/storage.md`, "Merging the search index": the storage thread merges between requests, a
+save writes its blocks with one statement, and the connection keeps up to 256 prepared statements, where it kept
+16 and prepared some again. Six turns of 59b4dba4's program with the new one, under the quiet lease, took 2.51 to 2.61 ms
+against 2.10 to 2.15 for 95 in 100. The median hardly moved, 1.85 to 1.94 against 1.85 to 1.92: what is left of the
+rise is the triggers' own work, which the app needs.
+
+Six runs of `livetree task speed-saving` one after the other took 2.23, 2.29, 2.30, 2.07, 2.03 and 2.01 ms, all within
+the 3 ms. The budget and the measurement are unchanged. **These runs do not show that every sitting holds.** The old
+program held too at this sitting, at 2.45 to 2.61 ms, where it took up to 3.67 at earlier ones. What is shown is about
+0.4 ms, or 17 in 100, less in the same sitting. Taken off 3.67 ms, that gives 3.27 or 3.05 ms, both over the 3 ms, so
+`livetree task speed` may still fail on `SAVING` at the slowest sittings.
+
+In turn with 59b4dba4, five runs each, a remote change of 16 blocks took 3.73 to 4.74 ms for 95 in 100 against 4.02 to
+4.49, and nine runs of searching took 21.51 to 36.59 ms against 21.80 to 31.21. Those turns merged 16 pages at a time,
+and the six runs above 4.
+
+**A request that meets a merge.** `measure-saving` waits 20 ms before each save, so its saves never do. One step of 4
+pages, timed on the storage thread in two runs of each measuring program under the quiet lease:
+
+| Program | Steps that merged | Median, ms | 95 in 100 within, ms | Slowest, ms |
+|---|---|---|---|---|
+| `measure-saving` | 59 | 0.83 | 2.09 and 2.83 | 4.06 and 4.49 |
+| `measure-slice-writing` | 145 | 0.70 and 0.74 | 1.44 and 1.73 | 3.48 and 11.72 |
+| `measure-saving-while-pulling` | 389 | 0.53 and 0.56 | 0.81 and 0.93 | 6.00 and 6.14 |
+
+Steps of 16 pages, tried first, in three runs of each:
+
+| Program | Steps that merged | Median, ms | 95 in 100 within, ms | Slowest, ms |
+|---|---|---|---|---|
+| `measure-saving` | 29 | 1.63 to 1.84 | 5.08 to 5.45 | 14.71 to 15.39 |
+| `measure-slice-writing` | 85 | 0.87 to 0.96 | 3.71 to 4.01 | 13.98 to 14.14 |
+| `measure-saving-while-pulling` | 236 | 0.33 | 1.57 to 1.62 | 2.14 to 2.42 |
+
+Three runs each of the budgets a merge could reach, 95 in 100 within: the work for one keystroke while a pull is applied
+2.09, 2.00 and 2.02 ms, inside its 3; taking in the engine's messages 1.64, 1.62 and 1.64 ms, inside its 10; reading a
+screen 0.85, 0.86 and 0.85 ms, inside its 4; a remote change of one slice 3.78, 4.75 and 3.67 ms, inside its 8. Saving
+while a pull is applied, which is not held (#271), took 18.74, 3.68 and 3.68 ms: about three saves in 40 meet a
+checkpoint of the log, 30 to 40 ms long, as with 59b4dba4.
+
+### The drag's slow moves
+
+Dragging a slider over the appearance preview has a budget of 8 ms for 95 in 100 of its 20 moves, and some runs go over
+it. **The processor's clock speed makes those moves slow, and not the work they do** (#918, 26 December 2026, under the
+quiet lease). 444f3174 is a commit of `main` and 59b4dba4 one of the branch `phase-3.3-frame-layers`, which grew from
+it, and the comparison looked for what the branch had made slower. The processor's counters were read around each move.
+Two sets of turns were taken: 13 of 444f3174 in turn with 59b4dba4, which the table holds, with the counters alone, and
+later 13 of 59b4dba4 as it is, in turn with a busy wait and with 100 moves.
+
+To run it again, from the root of this checkout, `git worktree add --detach <folder> 59b4dba4`, then in `<folder>`:
+
+1. `git apply <root>/docs/measuring-patches/drag-clock-speed-on-59b4dba4.patch`
+2. `livetree task --heavy -- cargo build --release -p notebook-test-support --bin measure-layout-settings --bin
+   generate-library`
+3. `target/release/generate-library large --if-missing`, which makes the large generated library when it is missing and
+   prints its path. Copy that file to `<library-file>` under `/var/tmp` before each run.
+4. `livetree task -- target/release/measure-layout-settings <library-file>`, with `SPIN=1` before it for the busy wait
+   and `MOVES=100` for the 100 moves.
+
+It writes a line of counters for every change it times to standard error. The drag's moves are the last 20 lines, or
+the last 100 with `MOVES=100`: the desktop's line height slider writes `line height:` too. For 444f3174 the patch is
+`docs/measuring-patches/drag-counters-on-444f3174.patch`, which reads the same counters and has no switches and no time
+spent on text. The table's runs of 59b4dba4 had that same change.
+
+| Thirteen turns of 20 moves each | 444f3174 | 59b4dba4 |
+|---|---|---|
+| User-mode instructions of the first move, median, millions | 31.34 | 31.31 |
+| User-mode instructions of each later move, all of them, millions | 22.63 to 22.68 | 22.59 to 22.64 |
+| Cycles of a later move, the kernel's with them, median, millions | 10.33 | 10.29 |
+| The clock speed in a later move, GHz | 1.16 to 3.61 | 1.30 to 3.61 |
+| 95 in 100 within, ms, over the turns | 2.87 to 8.71 | 2.89 to 7.58 |
+| Turns over 8 ms | 1 | 0 |
+
+- **A slow move does no more work.** A later move takes about 10 million cycles, slow or fast: 3 ms at 3.4 GHz and
+  8 ms at 1.3. Every move over 6 ms, 16 at 444f3174 and 15 at 59b4dba4, ran at 2.2 GHz or less, and the later ones
+  among them took 9.6 to 10.3 million. Five other moves took 15 to 17 million, near full clock speed, and stayed under
+  6 ms. The first move does about 40 in 100 more work, and it often meets the slowest clock speed, as low as 0.95 GHz.
+- **444f3174 against 59b4dba4**: they run the same number of instructions to within 0.5 in 100, and the same cycles to
+  within 1. So the code does not explain why an earlier sitting of thirteen turns each had 59b4dba4's crates over in
+  four and 444f3174 in none, and in these turns the older build is the one that went over.
+- **The waits between moves let the clock speed fall.** The measurement sleeps at least 1 ms at a time while the app
+  settles, and the governor is `powersave`. With that sleep turned into a busy wait of the same length (`SPIN=1`), 95
+  in 100 took 2.747 to 3.139 ms in thirteen turns, no move after the first took longer than 3.139, and the clock speed
+  stayed at 3.3 GHz or more. The same program with its sleeps, in turn with it, took 3.112 to 7.576.
+- **The first moves are the worst, and not the only ones.** Thirteen turns of 100 moves (`MOVES=100`) compare 20 timed
+  moves with 20, so that 95 in 100 is the second slowest each time. For moves 1 to 20 it was over 8 ms in three turns,
+  up to 9.098. The same 20 moves were over in none of the turns with sleeps above, where the program does the same up
+  to there: turns differ that much by the clock speed alone. For the 20 after the first move it was over in none, at
+  most 7.348, and for the 20 after the first two or the first five in none, at most 6.903. The clock speed also falls
+  later in a drag. In one turn of the table it was 1.3 GHz at the seventh move. In the turns of 100 moves, 95 in 100
+  took up to 7.354 ms for moves 41 to 60 and up to 7.444 for moves 81 to 100, and 3.113 to 7.362 over all 100.
+- **What the app spends** is 80 in 100 laying out text: 18 paragraphs a move, shaped from the start though only the line
+  height changed. It is the same in a fast move and a slow one, so it is not the cause, but less of it would leave more
+  room at a slow clock speed.
+
+Six runs of `livetree task speed-layout-settings` one after the other took 3.96, 6.27, **8.59**, 6.77, 7.08 and 7.43 ms,
+so the budget is still missed in some.
+
 ## Instruction counts on the test host
 
 `cargo xtask instruction-counts` counts the instructions of each user interaction on the test host under Valgrind
@@ -2089,18 +2226,70 @@ Checking was on in every run of `phase-spelling`.
 | Drawing a frame, typing, 8 runs | 95 in 100 within 8.41 to 9.34 ms | 9 ms, **over in 2 runs** |
 | The same at `6a4b4905e`, where the spec began, 8 runs in turns with them | 95 in 100 within 8.67 to 9.25 ms | 9 ms, **over in 2 runs** |
 
-- **Two budgets are not held in every run, with the checker or without it.** #870 holds the refreshes and #889 the
-  drawing of typed frames. The two averages of 8 runs were 8.88 ms where the spec began and 8.87 ms at its end.
+- **Two budgets were not held in every run, with the checker or without it.** #870 holds the refreshes, and #889 was
+  the drawing of typed frames. The two averages of 8 runs were 8.88 ms where the spec began and 8.87 ms at its end.
 - **The drawing of typed frames rose before this spec.** At `14d0fb434`, before the polish spec and the Appearance
-  settings, 8 runs gave 4.31 to 4.50 ms, an hour sooner. The frames over 7 ms are nearly all in the first 0.4 seconds of
-  typing, about 20 in a run that were not there before. The sidebar buttons and the window's own fade then, which is the
-  likely cause and was not tried.
+  settings, 8 runs gave 4.31 to 4.50 ms, an hour sooner. The frames over 7 ms are nearly all in the first 0.4 seconds
+  of typing, about 20 in a run that were not there before. The sidebar buttons and the window's own fade then, and the
+  way the sidebars and their buttons faded is the cause ("The frames drawn as typing starts", below).
 - `trace typing` ends by itself now. It asked the window to close by `performClose`, which did nothing once typing had
   faded the window's buttons.
 - On Linux every instruction count was within the 1% allowed over its baseline. The three with a checker were 0.07 to
   0.29% over theirs: a typed key beside two underlined words 3,464,820 against 3,456,016, a corrected word 3,405,843
   against 3,403,436 and ten turns of the wheel 50,013,988 against 49,871,128.
 - The simulator was not timed with checking on.
+
+### The frames drawn as typing starts
+
+Measured on 26 December 2026 by #923 on the same M1 Mac, display and library, for the miss #889 recorded. The builds
+are of the branch `phase-3.3-frame-layers`, which kept an animation's and an overlay's drawing as images, and the fade is
+the same change here. A build with no kept images has not been timed on the Mac.
+
+**What made them slow is the fade of the parts of the app's chrome that `drawing-skia` draws, by the textures they were
+drawn through.** Those parts are the sidebars and their buttons; the runs switch every faded group at once, so they do
+not tell one part from another. Skia draws a faded group onto a texture of its own and lays that over the frame.
+`drawing-skia` gave it no bounds, so each part that faded took a texture as large as the window, however small the part.
+On Linux a part of 40 by 30 points fading in a frame of 1024 by 1024 took 4,194,304 bytes, all of the frame. It now
+gives the bounds of what the group draws. The window's own buttons and edge, which fade beside them, are not the cause.
+
+One build of aebd11c34 with `docs/measuring-patches/ways-to-fade-on-aebd11c34.patch`, applied there with `git apply`,
+ran `notebook-script-driver trace typing` in turns, five traces each way, at load averages of 2.9 to 4.9. The patch reads
+`MEASURED_FADE` (`frame-sized-texture`, `no-texture`, or else a texture of the part's own size) and
+`MEASURED_WINDOW_CHROME_STILL`. The first frames are those drawn within 450 ms of the first key, 28 to 30 a trace.
+
+| How a part fades | 95 in 100 of all frames drawn within, ms | The first frames' median, ms | 95 in 100 of the later frames within, ms |
+|---|---|---|---|
+| By a texture of the frame's size, as before | 8.45, 8.52, 8.03, 7.84, 8.57 | 7.30 to 7.76 | 3.31 to 3.93 |
+| The same, the window's own buttons and edge left still | 8.46, 8.82, 8.68, **9.21**, 8.43 | 7.98 to 9.07 | 3.06 to 3.79 |
+| By no texture, so not faded, the same frames drawn | 4.25, 3.96, 3.62, 3.68, 4.26 | 2.85 to 3.11 | 3.52 to 4.01 |
+| By a texture of the part's own size, as now | 5.03, 4.15, 4.27, 4.09, 3.69 | 3.53 to 3.83 | 3.17 to 3.79 |
+
+Three runs of `tools/speed-mac.sh` of aebd11c34 at one sitting, at load averages of 3.9 to 5.6, all passed:
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Three runs | Budget |
+|---|---|---|---|
+| A frame's drawing, typing, three traces a run | `MAC_FRAME_DRAWING` | 95 in 100 within 3.92, 4.29 and 4.40 ms; 4.12, 4.40 and 3.78; 4.07, 3.90 and 4.35 | 95 in 100 within 9 ms, unchanged |
+| The same, scrolling the notebook view | `MAC_FRAME_DRAWING` | 4.95, 5.31 and 5.18 ms; 5.16, 4.99 and 4.82; 4.97, 4.82 and 4.98 | the same |
+| The same, scrolling the note list | `MAC_FRAME_DRAWING` | 4.49, 4.85 and 4.52 ms; 4.95, 4.99 and 4.24; 4.51, 3.92 and 4.71 | the same |
+| Refreshes that wanted a frame and got none, scrolling the notebook view | `MAC_REFRESHES_WITHOUT_A_FRAME` | at most 18.1 in 100, 66 of 365 | At most 19 in 100, unchanged |
+| The work for one keystroke | `TYPING_WORK` | 95 in 100 within 1.95, 1.78 and 1.69 ms | 3 ms |
+| A key press to its frame | `KEY_TO_FRAME` | 99 in 100 within 7.35, 5.72 and 6.42 ms | 99 in 100 within 20 ms |
+| Saving 3 unsaved blocks | `SAVING` | 95 in 100 within 1.95, 2.29 and 2.46 ms | 3 ms |
+| Cold open, the first launch after an install, and a later launch | `MAC_COLD_OPEN_AFTER_INSTALL_MILLISECONDS`, `MAC_COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | medians of 709.7, 674.8 and 724.7 ms, and of 286.8, 292.0 and 283.1 | 1000 and 300 ms |
+
+- **`MAC_FRAME_DRAWING` holds in all nine typing traces**, by more than 4 ms. #889 is answered.
+- **The two scrolls read lower too**, by about 2.5 ms than in the runs at the end of the spelling spec. That this change
+  made them so is not shown: those runs were of another sitting, not in turns with these. The chrome rests part faded
+  during a scroll, which would make it likely.
+- **The refreshes without a frame are as near their budget as before.** #870 still holds them.
+- **The cold opens were slower than at the end of the spelling spec, and not for this change.** In turns, four medians
+  each way, at load averages of 5.3 to 7.9, a later launch took 281.8 to 301.9 ms with it and 305.1 to 322.2 without,
+  and a first launch after an install 679.0 to 743.4 and 742.4 to 768.4. So on a busier Mac a later launch can go over
+  its 300 ms.
+- After these runs the bounds of a fill that is turned, or has edges between device pixels, grew by one pixel on each
+  side, so that its smoothed edges are not cut off. The Mac was not timed again for it.
+- **No limit is changed.** By the usual rule 5.31 ms, the slowest of the 27 traces, would set the drawing's limit at 6.4
+  to 8.0 ms.
 
 ## Scrolling on the Mac
 
@@ -2114,6 +2303,54 @@ runs on Linux.
 | What | Entry in `xtask/src/speed_budgets.rs` | Measured, the app and `NSTextView` |
 |---|---|---|
 | Frames late after input: frames that reached the screen at a later refresh than the first one after the earliest input they showed, a kept frame (ADR 0013) showing none | `MAC_SCROLLING_LATE_FRAMES` | a trackpad drag 1 and 1 of 60; a wheel 1 and 1 of 20; past the start 10 of 15 and 11 of 16; past the end 11 of 15 and 11 of 16; a drag of the scroll bar 36 of 42 and 21 of 44, over the budget |
+## Frame layers
+
+ADR 0023 keeps frame layers, parts of a frame kept as images and composed into later frames, out of the app. These are
+the runs that decided it, all of 26 December 2026 and of the branch `phase-3.3-frame-layers`, whose own
+`docs/speed-measurements.md` at 92c3960e9 holds every run. A cell is a frame's drawing, the main thread and the
+graphics card together, that 95 in 100 frames are within, in ms, as the middle run of three. The spread is the larger
+of the two ways' ranges, and a difference counts only past it. Each kind was turned on and off beside the kinds that
+stayed on, animations and overlays. All of them came before #923 made a fade cheaper with no layers, so the fades drawn
+with none are slower here than they are now.
+
+**On Linux** (#318): the Linux machine's Intel UHD 630, a 1200 × 900 window at a scale of 1, the large generated
+library; the strip's pan and the spinner off the screen at an iPhone's size.
+
+| Scenario | The kind | With it | Without | Spread | Result |
+|---|---|---|---|---|---|
+| The strip's pan | The panes | 7.03 | 5.35 | 1.19 | slower by 1.68 |
+| The notebook view's scroll | The notebook view's content | 9.45 | 7.31 | 0.45 | slower by 2.14 |
+| The note list's scroll | The content of scroll views and lists | 7.14 | 6.68 | 0.19 | slower by 0.46 |
+| A sidebar sliding | Animations | 6.60 | 6.63 | 0.11 | within the spread |
+| The toolbar's fade | Animations | 7.64 | 8.41 | 0.28 | faster by 0.78 |
+| A spinner over a still screen | The root | 4.25 | 2.15 | 0.03 | slower by 2.10 |
+| Typing in a note | The notebook view's content | 12.92 | 4.96 | 2.37 | slower by 7.96 |
+
+- **The kinds lean on each other.** While the panes and the content of scroll views were both on, each was faster in
+  its own scenario in some rounds. The content of scroll views was then slower in the toolbar's fade, by 0.55 of 6.12,
+  and with it off the panes were slower in the strip's pan and the note list's scroll.
+- **A layer for each note view** in place of one for the notebook view's content (#320) was slower too: 12.5 against
+  4.9 typing in a long note, and 9.5 against 7.2 scrolling.
+- **Memory.** The kept images took up to 48 MB in the strip's pan with every kind on, and 17 in the notebook view's
+  scroll with its kind on.
+
+**On the owner's M1 Mac** (#322): the Mac app in a window at a scale of 2, 60 Hz, the same library, at load averages of
+2.2 to 4.9, with no quiet lease. A frame's drawing is to the graphics card's finishing it. The strip and the spinner
+are not in the Mac app.
+
+| The kind | The notebook view's scroll | The note list's scroll | A sidebar sliding | The toolbar's fade | Typing in a note |
+|---|---|---|---|---|---|
+| Animations | 6.28, 6.30 | 7.08, 7.06 | 6.33, 6.31 | **7.51, 9.54** | 2.96, 3.01 |
+| The panes | **5.78, 6.55** | **6.42, 6.95** | **5.67, 6.43** | **6.19, 7.52** | 3.07, 2.99 |
+| The content of scroll views and lists | 6.21, 6.29 | 6.91, 7.04 | *6.65, 6.32* | *8.59, 7.65* | 2.99, 2.92 |
+| The notebook view's content | **5.95, 6.66** | **6.11, 7.18** | **4.99, 6.44** | *11.40, 7.87* | *10.02, 2.97* |
+| The root | *8.47, 6.70* | *8.47, 6.93* | *9.84, 6.39* | *8.71, 7.62* | *6.08, 3.09* |
+
+Each cell is with the kind, then without; bold where it was faster by more than the spread, and in italics where it was
+slower by more.
+
+**In the simulator** the scenarios had not been run when the owner decided (#323), and on the iPhone no kind was timed.
+
 | Frames that drew no blocks, in any scroll of the large library | `MAC_SCROLLING_FRAMES_DRAWING_NO_BLOCKS` | 0 in every scroll; 0 of 145 in a drag of the scroll bar |
 | The notes drawn with the bounce: how far a frame drew them from where the scroll view's place past an end put them | `MAC_SCROLLING_BOUNCE_DRAWN_WITHIN_POINTS` | within 0.5 points |
 

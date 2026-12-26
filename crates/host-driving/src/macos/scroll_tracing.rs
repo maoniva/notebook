@@ -22,6 +22,7 @@ use crate::scroll_trace::{FrameContents, ScrollTrace, ScrollTraceEntry};
 use crate::scroll_trace::{ScrollInputStep, ScrollTraceOptions};
 use host_apple::FinishedFrame;
 use host_macos::parts::phase_of;
+use host_shared::FrameLog;
 
 const FIRST: isize = 0;
 const AFTER_THE_COMMIT_OF_CORE_ANIMATION: isize = 2_000_001;
@@ -44,6 +45,7 @@ pub(super) struct Tracing {
     pub(super) display_link: Option<Retained<CADisplayLink>>,
     pub(super) commit_observers: Vec<CFRetained<CFRunLoopObserver>>,
     pub(super) turn_started_s: Option<f64>,
+    pub(super) frame_log: Option<FrameLog>,
 }
 
 thread_local! {
@@ -76,8 +78,13 @@ impl RefreshTarget {
 
 /// Starts recording a scroll trace of `scroll_view` in `window`, and playing the scroll `options` names, from the
 /// next refresh of the display. The window joins whichever Space is active, over an app in full screen too, so that
-/// it can be seen and its frames are drawn.
-pub fn start(window: &NSWindow, scroll_view: &NSScrollView, options: ScrollTraceOptions) {
+/// it can be seen and its frames are drawn. A drawing scenario's moments go to `frame_log`.
+pub fn start(
+    window: &NSWindow,
+    scroll_view: &NSScrollView,
+    options: ScrollTraceOptions,
+    frame_log: Option<FrameLog>,
+) {
     let mtm = MainThreadMarker::from(window);
     keep_in_sight(window);
     let target = RefreshTarget::new(mtm);
@@ -129,6 +136,7 @@ pub fn start(window: &NSWindow, scroll_view: &NSScrollView, options: ScrollTrace
         display_link,
         commit_observers,
         turn_started_s: None,
+        frame_log,
     };
     TRACING.with_borrow_mut(|slot| *slot = Some(tracing));
 }

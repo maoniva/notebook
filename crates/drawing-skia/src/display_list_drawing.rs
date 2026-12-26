@@ -10,6 +10,7 @@ use skia_safe::{
     RRect, TileMode,
 };
 
+use crate::ink_bounds::ink_bounds_of;
 use crate::shadow_images::ShadowImages;
 use crate::typefaces::Typefaces;
 
@@ -106,11 +107,43 @@ impl KeptForDrawing {
 }
 
 fn draw_group(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, group: &Group) {
+    canvas.save();
+    enter_coordinates_of(canvas, group);
     if group.opacity == u8::MAX {
-        canvas.save();
+        draw_items(canvas, kept_for_drawing, &group.items);
     } else {
-        canvas.save_layer_alpha(None, group.opacity.into());
+        draw_faded_by_a_texture_of_its_ink(canvas, kept_for_drawing, group);
     }
+    canvas.restore();
+}
+
+fn draw_faded_by_a_texture_of_its_ink(
+    canvas: &Canvas,
+    kept_for_drawing: &mut KeptForDrawing,
+    group: &Group,
+) {
+    if group.opacity == 0 {
+        return;
+    }
+    let to_device = canvas.local_to_device();
+    let bounds = ink_bounds_of(&mut kept_for_drawing.typefaces, |gathering| {
+        gathering.canvas().set_matrix(&to_device);
+        gathering.add_items(&group.items);
+    });
+    let Some(bounds) = bounds else {
+        return;
+    };
+    canvas.save();
+    canvas.reset_matrix();
+    canvas.save_layer_alpha(skia_safe::Rect::from(bounds), group.opacity.into());
+    canvas.set_matrix(&to_device);
+    draw_items(canvas, kept_for_drawing, &group.items);
+    canvas.restore();
+    canvas.restore();
+}
+
+/// Moves, scales and turns `canvas` so that what is drawn on it next lies in the group's own coordinates.
+pub fn enter_coordinates_of(canvas: &Canvas, group: &Group) {
     canvas.translate((group.offset.x, group.offset.y));
     let Group { scaling, turn, .. } = group;
     if !scaling.is_none() {
@@ -124,8 +157,6 @@ fn draw_group(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, group: &Gr
             Some(skia_safe::Point::new(turn.about.x, turn.about.y)),
         );
     }
-    draw_items(canvas, kept_for_drawing, &group.items);
-    canvas.restore();
 }
 
 fn fill_rect_fading(canvas: &Canvas, rect: Rect, [top, bottom]: [Colour; 2]) {
@@ -147,22 +178,10 @@ fn fill_rect_fading(canvas: &Canvas, rect: Rect, [top, bottom]: [Colour; 2]) {
 }
 
 fn fill_glyph_run(canvas: &Canvas, typefaces: &mut Typefaces, glyph_run: &GlyphRun) {
-    let Some(typeface) = typefaces.typeface(&glyph_run.font, &glyph_run.normalized_coords) else {
+    let Some(font) = font_of(typefaces, glyph_run) else {
         return;
     };
-    let mut font = Font::from_typeface(typeface, glyph_run.font_size);
-    font.set_hinting(FontHinting::None);
-    font.set_subpixel(true);
-    font.set_baseline_snap(false);
-    font.set_edging(Edging::AntiAlias);
-    let (glyph_ids, places): (Vec<u16>, Vec<skia_safe::Point>) = glyph_run
-        .glyphs
-        .iter()
-        .filter_map(|glyph| {
-            let id = u16::try_from(glyph.id).ok()?;
-            Some((id, skia_safe::Point::new(glyph.place.x, glyph.place.y)))
-        })
-        .unzip();
+    let (glyph_ids, places) = glyphs_and_places(glyph_run);
     let origin = (glyph_run.origin.x, glyph_run.origin.y);
     canvas.draw_glyphs_at(
         &glyph_ids,
@@ -171,6 +190,29 @@ fn fill_glyph_run(canvas: &Canvas, typefaces: &mut Typefaces, glyph_run: &GlyphR
         &font,
         &fill_paint(glyph_run.colour),
     );
+}
+
+/// The font `glyph_run` is drawn with, or `None` when Skia cannot read it.
+pub fn font_of(typefaces: &mut Typefaces, glyph_run: &GlyphRun) -> Option<Font> {
+    let typeface = typefaces.typeface(&glyph_run.font, &glyph_run.normalized_coords)?;
+    let mut font = Font::from_typeface(typeface, glyph_run.font_size);
+    font.set_hinting(FontHinting::None);
+    font.set_subpixel(true);
+    font.set_baseline_snap(false);
+    font.set_edging(Edging::AntiAlias);
+    Some(font)
+}
+
+/// The glyphs of `glyph_run` Skia can draw, and each one's place from the run's origin.
+pub fn glyphs_and_places(glyph_run: &GlyphRun) -> (Vec<u16>, Vec<skia_safe::Point>) {
+    glyph_run
+        .glyphs
+        .iter()
+        .filter_map(|glyph| {
+            let id = u16::try_from(glyph.id).ok()?;
+            Some((id, skia_safe::Point::new(glyph.place.x, glyph.place.y)))
+        })
+        .unzip()
 }
 
 /// Blurs `shadow` onto `canvas` as Skia's mask filter does, on whichever engine draws the canvas.
@@ -193,7 +235,8 @@ pub fn fill_shadow(canvas: &Canvas, shadow: &RoundedRectShadow) {
     canvas.restore();
 }
 
-fn clip_to(canvas: &Canvas, rect: Rect, corner_radius: f32) {
+/// Lets what is drawn on `canvas` next through only inside `rect`, with its corners rounded.
+pub fn clip_to(canvas: &Canvas, rect: Rect, corner_radius: f32) {
     if corner_radius > 0.0 {
         canvas.clip_rrect(rounded_rect(rect, corner_radius), ClipOp::Intersect, true);
     } else {
