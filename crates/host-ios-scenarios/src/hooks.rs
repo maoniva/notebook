@@ -310,8 +310,14 @@ fn record_app(scene: &AppScene, scroll_view: &UIScrollView, argument: &str) {
             .scroll_view()
             .and_then(|scroll_view| scroll_view.window())
             .map_or_else(|| "-".to_owned(), |window| caret_views_on_screen(&window));
-        let children = child_readings(&scene, 3).join(",");
-        format!("{} {carets} |{children}", text_reading(selection, shown))
+        let first_character = scene.caret_rect_on_screen(0).unwrap_or_default();
+        let mut places = child_readings(&scene, 3);
+        places.push(format!("first character={:.3}", first_character.origin.y));
+        format!(
+            "{} {carets} |{}",
+            text_reading(selection, shown),
+            places.join(",")
+        )
     };
     record(scroll_view, argument, Box::new(reading));
 }

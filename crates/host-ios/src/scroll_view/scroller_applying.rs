@@ -43,7 +43,9 @@ impl HostScrollView {
     fn apply_set(&self, scroller: Scroller, offset_moved: bool, frame_log: Option<&FrameLog>) {
         let width = self.bounds().size.width;
         let decelerating_before = self.isDecelerating();
+        let offset_before = self.contentOffset().y;
         self.setContentSize(CGSize::new(width, scroller.extent));
+        let offset_after_extent = self.contentOffset().y;
         let offset = CGPoint::new(0.0, scroller.scroller_offset);
         match (offset_moved, scroller.moved) {
             (false, _) => {}
@@ -57,6 +59,7 @@ impl HostScrollView {
                 "scroller set",
                 &format!(
                     "name={:?} moved={:?} extent={:.1} offset={:.1} offset_moved={offset_moved} \
+                     offset_before={offset_before:.1} offset_after_extent={offset_after_extent:.1} \
                      decelerating_before={} decelerating_after={}",
                     scroller.name.0,
                     scroller.moved,

@@ -103,7 +103,7 @@ fn the_viewport_anchor_keeps_its_place_as_the_note_spacing_changes() {
 #[test]
 fn a_changed_note_spacing_gives_up_every_held_margin() {
     let mut view = a_short_note_then_a_tall_one();
-    view.set_margins_held(true);
+    view.hold_margins();
     view.change_note(note(1), 1, 0);
 
     view.set_note_spacing(spaced(0));

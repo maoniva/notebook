@@ -1,5 +1,6 @@
 # While an on-screen keyboard is up, a short note's margins hold, so its text stays where it is under the person's
-# thumbs as lines are added; they are worked out again when the keyboard goes down. Without one, as with a hardware
+# thumbs as lines are added; they are worked out again when the keyboard goes down, and
+# the text eases to its new place over 250 ms (`short-note-text-eases-as-the-keyboard-goes`). Without one, as with a hardware
 # keyboard, they follow the note's size at once (`short-note-margins-follow-hardware-keyboard-on-ios`). The note is
 # edited before the keyboard rises, so the margins it holds are those of the note as it is then, not those it was
 # launched with.
@@ -35,6 +36,7 @@ expect block tops 350 384 418
 expect viewport offset 1
 
 keyboard hides
+wait 250 ms
 refresh
 expect frame
 expect block tops 336 370 404

@@ -226,6 +226,7 @@ impl NotebookShell {
             self.rest_chrome_for_scroll(event.time);
         }
         self.follow_notebook_view_scrolling(offset_before);
+        self.ask_for_a_frame_while_text_eases();
         Some(self.follow_new_note_pull(motion, event.time))
     }
 
