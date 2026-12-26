@@ -261,7 +261,7 @@ composed, each named by its layer's key, its piece's number and its band's, if i
 composed, which band it drew ahead, which images it let go of, in the order they went, what it drew straight through for
 want of room or of an image, and the bytes kept. A host that draws a frame in stretches reads it after each.
 
-`FrameLayers::counts` gives how many images the whole frame, over all its stretches, drew again, drew ahead and only
+`FrameLayers::kept_image_counts` gives how many images the whole frame, over all its stretches, drew again, drew ahead and only
 composed, with the bytes kept now. A graphics card renderer hands it to its host as `drawing::KeptImageCounts`, which
 the frame log writes for each frame presented (`FrameLog::frame_kept_images`), so a run of the real program shows it. On
 Linux it does so today (`docs/not-yet.md`).

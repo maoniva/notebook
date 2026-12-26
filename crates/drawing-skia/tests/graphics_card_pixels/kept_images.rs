@@ -4,35 +4,20 @@ use drawing::{
 };
 use drawing_skia::{
     CardChoice, GraphicsCardRenderer, GraphicsCardSurface, Image, ImageSize, LayerGroupDrawing,
-    ProcessorRenderer, RendererPreparation,
+    NotPresented, ProcessorRenderer, RendererPreparation,
 };
-use geometry::{Point, Rect, Scale, Size, Turn, Vector};
+use geometry::{Point, Rect, Scale, Turn, Vector};
+
+use crate::display_lists::{PAPER, fill, list, rect};
 use stored_images::{DrawnOn, compare_pixels};
 
 use super::{SIZE, page_with_a_paragraph};
 
-const PAPER: Colour = Colour::opaque(255, 254, 252);
 const INK: Colour = Colour::opaque(55, 52, 44);
 const ROOT: u64 = 1;
 const INNER: u64 = 2;
 const ROWS: u64 = 3;
 const PAGE: Rect = rect(0.0, 0.0, 800.0, 296.0);
-
-const fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
-    Rect::new(Point::new(x, y), Size::new(width, height))
-}
-
-const fn fill(rect: Rect, colour: Colour) -> DisplayItem {
-    DisplayItem::FillRect { rect, colour }
-}
-
-fn list(items: impl IntoIterator<Item = DisplayItem>) -> DisplayList {
-    let mut display_list = DisplayList::new();
-    for item in items {
-        display_list.push(item);
-    }
-    display_list
-}
 
 const fn layered(items: DisplayList, key: u64, covered: Rect) -> Group {
     Group::new(items).layered(Layer {
@@ -115,18 +100,38 @@ fn scroll_through_bands() -> Vec<DisplayList> {
         .into()
 }
 
-fn motions() -> [(&'static str, Vec<DisplayList>); 3] {
-    [
-        (
-            "a spinner over a still screen",
-            spinner_over_a_still_screen(),
-        ),
-        (
-            "an inner layer under a fading parent",
-            inner_layer_under_a_fading_parent(),
-        ),
-        ("a scroll through bands", scroll_through_bands()),
-    ]
+struct Motion {
+    name: &'static str,
+    frames: Vec<DisplayList>,
+    frames_not_turned: usize,
+}
+
+fn spinner_turning() -> Motion {
+    Motion {
+        name: "a spinner over a still screen",
+        frames: spinner_over_a_still_screen(),
+        frames_not_turned: 1,
+    }
+}
+
+fn parent_fading() -> Motion {
+    Motion {
+        name: "an inner layer under a fading parent",
+        frames: inner_layer_under_a_fading_parent(),
+        frames_not_turned: 4,
+    }
+}
+
+fn bands_scrolling() -> Motion {
+    Motion {
+        name: "a scroll through bands",
+        frames: scroll_through_bands(),
+        frames_not_turned: 7,
+    }
+}
+
+fn motions() -> [Motion; 3] {
+    [spinner_turning(), parent_fading(), bands_scrolling()]
 }
 
 fn renderer_on(choice: CardChoice, layer_group_drawing: LayerGroupDrawing) -> GraphicsCardRenderer {
@@ -154,7 +159,12 @@ fn drawn_by_the_processor(frame: &DisplayList, scale: Scale) -> Image {
 }
 
 fn check_both_ways(choice: CardChoice) {
-    for (motion, frames) in motions() {
+    for Motion {
+        name: motion,
+        frames,
+        ..
+    } in motions()
+    {
         for scale in [Scale(1.0), Scale(2.0)] {
             let mut each_way = [
                 ("straight through", LayerGroupDrawing::StraightThrough),
@@ -197,7 +207,12 @@ fn both_cards_draw_moving_layers_straight_through_and_from_kept_images_as_the_pr
 #[test]
 fn a_spinner_and_a_fade_draw_no_kept_image_again_on_the_graphics_card_after_their_first_frame() {
     let mut renderer = keeping_layers(CardChoice::GraphicsCard);
-    for (motion, frames) in motions().into_iter().take(2) {
+    for Motion {
+        name: motion,
+        frames,
+        ..
+    } in [spinner_turning(), parent_fading()]
+    {
         for (number, frame) in frames.iter().enumerate().skip(1) {
             drawn_by(&mut renderer, &frames[0], Scale(1.0));
             drawn_by(&mut renderer, frame, Scale(1.0));
@@ -217,15 +232,16 @@ fn at_whole_device_pixels_the_graphics_card_composes_what_it_draws_straight_thro
     let mut straight_through =
         renderer_on(CardChoice::GraphicsCard, LayerGroupDrawing::StraightThrough);
     let mut largest = 0;
+    let mut most_pixels = 0;
     for scale in [Scale(1.0), Scale(2.0)] {
         let mut from_layers = keeping_layers(CardChoice::GraphicsCard);
-        for (motion, frames) in motions() {
-            let unturned = if motion.contains("spinner") {
-                1
-            } else {
-                frames.len()
-            };
-            for (number, frame) in frames.iter().take(unturned).enumerate() {
+        for Motion {
+            name: motion,
+            frames,
+            frames_not_turned,
+        } in motions()
+        {
+            for (number, frame) in frames.iter().take(frames_not_turned).enumerate() {
                 let expected = drawn_by(&mut straight_through, frame, scale);
                 let composed = drawn_by(&mut from_layers, frame, scale);
                 let differences: Vec<u8> = (expected.premultiplied_rgba().chunks(4))
@@ -242,59 +258,101 @@ fn at_whole_device_pixels_the_graphics_card_composes_what_it_draws_straight_thro
                     differences.len()
                 );
                 largest = largest.max(most);
+                most_pixels = most_pixels.max(differences.len());
             }
         }
     }
-    assert_eq!(largest, 1);
+    assert!(largest <= 1, "a channel differs by {largest}");
+    assert!(most_pixels <= 511, "{most_pixels} pixels differ");
 }
 
-fn still_page() -> DisplayList {
-    alone(page_and(spinner_turned(0.0)))
+fn still_frame() -> DisplayList {
+    let inner = rect(0.0, 0.0, 20.0, 10.0);
+    let covered = rect(0.0, 0.0, 100.0, 50.0);
+    alone(layered(
+        list([
+            fill(covered, PAPER),
+            DisplayItem::Group(layered(list([fill(inner, INK)]), INNER, inner)),
+        ]),
+        ROOT,
+        covered,
+    ))
 }
 
 fn draw_on(
     renderer: &mut GraphicsCardRenderer,
     surface: &mut GraphicsCardSurface,
-) -> Option<KeptImageCounts> {
+) -> KeptImageCounts {
     renderer
-        .draw_frame(&still_page(), Scale(1.0), surface)
+        .draw_frame(&still_frame(), Scale(1.0), surface)
         .unwrap();
-    renderer.kept_image_counts()
+    renderer.kept_image_counts().unwrap()
+}
+
+const BYTES_OF_THE_STILL_FRAME: usize = 100 * 50 * 4 + 20 * 10 * 4;
+const DRAWN_FOR_THE_FIRST_TIME: KeptImageCounts = KeptImageCounts {
+    drawn_again: 2,
+    drawn_ahead: 0,
+    only_composed: 0,
+    bytes_kept: BYTES_OF_THE_STILL_FRAME,
+};
+
+fn swapchain_that_needs_no_screen(renderer: &GraphicsCardRenderer) -> GraphicsCardSurface {
+    renderer.surface_on_no_window(SIZE).unwrap()
 }
 
 #[test]
 fn a_swapchain_made_again_keeps_the_kept_images() {
     let mut renderer = keeping_layers(CardChoice::SoftwareDriver);
-    let mut surface = renderer.surface_on_no_window(SIZE).unwrap();
-    let first = draw_on(&mut renderer, &mut surface).unwrap();
-    assert_eq!((first.drawn_again, first.only_composed), (2, 0));
+    let mut surface = swapchain_that_needs_no_screen(&renderer);
+    assert_eq!(
+        draw_on(&mut renderer, &mut surface),
+        DRAWN_FOR_THE_FIRST_TIME
+    );
 
     let larger = FrameSize {
         width: 900,
         height: 400,
     };
     surface.set_size(larger);
-    let after = draw_on(&mut renderer, &mut surface).unwrap();
+    let after = draw_on(&mut renderer, &mut surface);
 
     assert_eq!(surface.size(), larger);
     assert_eq!((after.drawn_again, after.only_composed), (0, 2));
 }
 
 #[test]
-fn giving_up_the_skia_context_lets_go_of_every_kept_image_and_a_renderer_made_again_draws_them_again()
- {
+fn giving_up_the_graphics_card_lets_go_of_every_kept_image_and_draws_no_more() {
     let mut renderer = keeping_layers(CardChoice::SoftwareDriver);
     let mut surface = renderer.off_screen_surface(SIZE);
-    let kept = draw_on(&mut renderer, &mut surface).unwrap();
-    assert!(kept.bytes_kept > 0);
+    assert_eq!(
+        draw_on(&mut renderer, &mut surface),
+        DRAWN_FOR_THE_FIRST_TIME
+    );
 
     renderer.give_up_the_graphics_card();
 
     assert_eq!(renderer.kept_image_counts().unwrap().bytes_kept, 0);
-    let not_drawn = renderer.draw_frame(&still_page(), Scale(1.0), &mut surface);
+    let not_drawn = renderer.draw_frame(&still_frame(), Scale(1.0), &mut surface);
     assert!(not_drawn.unwrap_err().needs_another_renderer());
-    let mut made_again = keeping_layers(CardChoice::SoftwareDriver);
-    let mut surface = made_again.off_screen_surface(SIZE);
-    let after = draw_on(&mut made_again, &mut surface).unwrap();
-    assert_eq!((after.drawn_again, after.only_composed), (2, 0));
+}
+
+#[test]
+fn a_frame_skia_fails_to_draw_lets_go_of_every_kept_image_and_the_next_draws_them_again() {
+    let mut renderer = keeping_layers(CardChoice::SoftwareDriver);
+    let mut surface = renderer.off_screen_surface(SIZE);
+    draw_on(&mut renderer, &mut surface);
+    let mut larger_than_any_texture = renderer.off_screen_surface(FrameSize {
+        width: u16::MAX,
+        height: u16::MAX,
+    });
+
+    let not_drawn = renderer.draw_frame(&still_frame(), Scale(1.0), &mut larger_than_any_texture);
+
+    assert!(matches!(not_drawn, Err(NotPresented::Refused(_))));
+    assert_eq!(renderer.kept_image_counts().unwrap().bytes_kept, 0);
+    assert_eq!(
+        draw_on(&mut renderer, &mut surface),
+        DRAWN_FOR_THE_FIRST_TIME
+    );
 }

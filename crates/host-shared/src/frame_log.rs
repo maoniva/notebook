@@ -218,7 +218,8 @@ impl FrameLog {
     }
 
     /// Writes what the frame last presented did with the renderer's kept images, and how many bytes it keeps, for a host
-    /// whose renderer composes its frames from them.
+    /// whose renderer composes its frames from them. What a frame not presented drew again is in no such line, only its
+    /// `frame not presented` line, and the frame drawn in its place counts those images as only composed.
     pub fn frame_kept_images(&self, counts: KeptImageCounts) {
         self.write_line(&format!(
             "frame {} kept images: drawn_again={} drawn_ahead={} only_composed={} bytes_kept={}",

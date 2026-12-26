@@ -149,8 +149,9 @@ if [ "$frames_drawn_during_resize" -eq 0 ]; then
     exit 1
 fi
 case "$kept_images_after_last_step" in
-*" only_composed=0 "* | "")
-    echo "No kept image outlived the resize to $expected_size: its first frame drew every one again" >&2
+*" drawn_again=0 "* | *" only_composed=0 "* | "")
+    echo "The first frame of $expected_size does not show the root drawn again beside kept images that outlived the" \
+        "resize" >&2
     exit 1
     ;;
 esac

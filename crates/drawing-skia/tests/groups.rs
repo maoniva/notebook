@@ -1,23 +1,13 @@
 use drawing::{Colour, DisplayItem, DisplayList, Group, Layer, RoundedRectShadow};
-use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
+use geometry::{Point, Rect, Scaling, Turn, Vector};
+
+use crate::display_lists::{list, rect};
 
 use crate::drawn::{drawn, drawn_at_scale, pixel};
 
 const RED: Colour = Colour::opaque(200, 0, 0);
 const BLUE: Colour = Colour::opaque(0, 0, 200);
 const CLEAR: [u8; 4] = [0, 0, 0, 0];
-
-const fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
-    Rect::new(Point::new(x, y), Size::new(width, height))
-}
-
-fn list(items: impl IntoIterator<Item = DisplayItem>) -> DisplayList {
-    let mut display_list = DisplayList::new();
-    for item in items {
-        display_list.push(item);
-    }
-    display_list
-}
 
 fn group(group: Group) -> DisplayList {
     list([DisplayItem::Group(group)])

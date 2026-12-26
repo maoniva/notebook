@@ -33,7 +33,7 @@ pub fn make_surface_of(
 }
 
 fn make_headless_surface(device: &VulkanDevice) -> Result<vk::SurfaceKHR, String> {
-    if !device.offers_window_surface(ash::ext::headless_surface::NAME) {
+    if !device.offers_surface(ash::ext::headless_surface::NAME) {
         return Err("Vulkan offers no surface without a window".to_owned());
     }
     // SAFETY: the instance is alive and was made with the extension, and the surface refers to nothing else.
@@ -59,7 +59,7 @@ fn make_window_surface(
     let (entry, instance) = (device.entry(), device.instance());
     let made = match (display, window) {
         (RawDisplayHandle::Xlib(display), RawWindowHandle::Xlib(window))
-            if device.offers_window_surface(ash::khr::xlib_surface::NAME) =>
+            if device.offers_surface(ash::khr::xlib_surface::NAME) =>
         {
             let display = display
                 .display
@@ -75,7 +75,7 @@ fn make_window_surface(
             }
         }
         (RawDisplayHandle::Xcb(display), RawWindowHandle::Xcb(window))
-            if device.offers_window_surface(ash::khr::xcb_surface::NAME) =>
+            if device.offers_surface(ash::khr::xcb_surface::NAME) =>
         {
             let connection = display
                 .connection
@@ -91,7 +91,7 @@ fn make_window_surface(
             }
         }
         (RawDisplayHandle::Wayland(display), RawWindowHandle::Wayland(window))
-            if device.offers_window_surface(ash::khr::wayland_surface::NAME) =>
+            if device.offers_surface(ash::khr::wayland_surface::NAME) =>
         {
             let create_info = vk::WaylandSurfaceCreateInfoKHR::default()
                 .display(display.display.as_ptr())

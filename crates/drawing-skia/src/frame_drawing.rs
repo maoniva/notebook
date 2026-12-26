@@ -51,7 +51,7 @@ impl FrameDrawing {
     pub fn kept_image_counts(&self) -> Option<KeptImageCounts> {
         match self.layer_group_drawing {
             LayerGroupDrawing::StraightThrough => None,
-            LayerGroupDrawing::FromKeptImages => Some(self.frame_layers.counts()),
+            LayerGroupDrawing::FromKeptImages => Some(self.frame_layers.kept_image_counts()),
         }
     }
 

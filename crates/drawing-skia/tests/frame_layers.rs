@@ -7,9 +7,10 @@ use drawing::{
     PlatformViewSlot, RoundedRectShadow,
 };
 use drawing_skia::{Image, ImageSize, KeptImageName, LayerGroupDrawing, ProcessorRenderer};
-use geometry::{Point, Rect, Scale, Scaling, Size, Turn, Vector};
+use geometry::{Point, Rect, Scale, Scaling, Turn, Vector};
 
-const PAPER: Colour = Colour::opaque(255, 254, 252);
+use crate::display_lists::{PAPER, fill, list, rect};
+
 const INK: Colour = Colour::opaque(30, 30, 40);
 const RED: Colour = Colour::opaque(200, 0, 0);
 const ROOT: u64 = 1;
@@ -19,22 +20,6 @@ const SIZE: ImageSize = ImageSize {
     width: 120,
     height: 90,
 };
-
-const fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
-    Rect::new(Point::new(x, y), Size::new(width, height))
-}
-
-fn list(items: impl IntoIterator<Item = DisplayItem>) -> DisplayList {
-    let mut display_list = DisplayList::new();
-    for item in items {
-        display_list.push(item);
-    }
-    display_list
-}
-
-const fn fill(rect: Rect, colour: Colour) -> DisplayItem {
-    DisplayItem::FillRect { rect, colour }
-}
 
 const fn layer(key: u64, content_number: u64, covered: Rect) -> Layer {
     Layer {
@@ -539,7 +524,7 @@ fn the_kept_images_of_a_frame_are_counted_over_all_its_stretches() {
         for stretch in &stretches {
             frame_by(&mut renderer, stretch, 1.0);
         }
-        renderer.frame_layers().counts()
+        renderer.frame_layers().kept_image_counts()
     };
     let bytes_kept = 60 * 40 * 4 + 20 * 10 * 4 + 10 * 10 * 4;
 
@@ -572,7 +557,7 @@ fn a_band_drawn_ahead_is_counted_apart_from_those_drawn_to_show() {
     draw(&mut renderer, &scrolled_down(very_tall, 90.0));
 
     assert_eq!(
-        renderer.frame_layers().counts(),
+        renderer.frame_layers().kept_image_counts(),
         KeptImageCounts {
             drawn_again: 0,
             drawn_ahead: 1,

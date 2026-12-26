@@ -23,6 +23,9 @@ pub enum KeptImagesToLetGo {
 
 /// What a renderer that composes frames from kept images did with them in the last frame it drew, over all the frame's
 /// stretches, and what it holds now.
+///
+/// A frame drawn that did not reach the window is a frame of its own here: when it is drawn once more, the images it
+/// drew count as only composed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct KeptImageCounts {
     /// How many images the frame drew to show them, for the first time or again.

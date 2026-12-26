@@ -80,7 +80,7 @@ pub struct KeptImageName {
 /// [`MemoryLimit`].
 ///
 /// What it reports is of the last frame drawn from kept images, or of the last stretch, where a host draws each
-/// stretch between its platform view slots by itself, but for [`Self::counts`], which is of the whole frame.
+/// stretch between its platform view slots by itself, but for [`Self::kept_image_counts`], which is of the whole frame.
 #[derive(Default)]
 pub struct FrameLayers {
     frame: u64,
@@ -186,7 +186,7 @@ impl FrameLayers {
 
     /// What the last frame did with its kept images, over all its stretches, and the bytes kept now.
     #[must_use]
-    pub fn counts(&self) -> KeptImageCounts {
+    pub fn kept_image_counts(&self) -> KeptImageCounts {
         KeptImageCounts {
             bytes_kept: self.bytes_kept(),
             ..self.counts_of_frame

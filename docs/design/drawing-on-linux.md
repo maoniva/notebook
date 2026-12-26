@@ -42,10 +42,12 @@ and is ticket #300's for Skia (Phase 3.1); it applies ADR 0020 to the Linux host
   them, and the resize draws the root again because its covered rectangle changed. They go with the context: when the
   graphics card is lost or given up for the software driver, the host has the renderer let go of every one and give up
   its context (`GraphicsCardRenderer::give_up_the_graphics_card`) before it makes the next, and a frame Skia could not
-  flush lets go of them all, since their own drawing may not have run. `graphics-card-pixels` checks both, the
+  draw or flush lets go of them all, since their own drawing may not have run. `graphics-card-pixels` checks both, the
   swapchain on a Vulkan surface that presents to no window, and `window-place` checks the real window's resize.
 - **What it did with them** is in the frame log, after each frame presented: `frame <n> kept images: drawn_again=
   drawn_ahead= only_composed= bytes_kept=`, counted over all the frame's stretches (`drawing::KeptImageCounts`).
+  A frame drawn but not presented has no such line, only `frame not presented`, and the frame drawn in its place counts
+  the images the first drew as only composed.
 - **The size of a frame.** The swapchain is made for the size the host asks, or the window's own where its window
   system sets it, as X11 does; it is made again before the next frame when the host asks another size. On a resize in
   steps every frame is drawn for the size the swapchain was last made at.
@@ -99,7 +101,8 @@ and is ticket #300's for Skia (Phase 3.1); it applies ADR 0020 to the Linux host
   views to warm up with (`App::warm_up_display_list`), one a step while the app is idle (`host_shared::WarmUp`),
   and draws each with `FrameRenderer::warm_up`: off the screen, into a texture of the swapchain's colour type at the
   window's size, flushed without waiting for the graphics card. It writes how long each took, how many kept
-  pipelines were read and each program Ganesh compiled to the frame log.
+  pipelines were read and each program Ganesh compiled to the frame log. The warm-up also composes a kept image in each
+  way a frame does. The first frame is composed before any of it, so it compiles the programs it composes with itself.
 - **Which the program does** is `host_shared::FirstUse`, which `notebook-desktop` takes from `NOTEBOOK_FIRST_USE`
   (`nothing`, `warm-up`, `kept-pipelines` or `both`) and otherwise sets to `warm-up`. Measured by
   `livetree task speed -- first-use-arrangements`, the warm-up alone keeps every frame after the first within two

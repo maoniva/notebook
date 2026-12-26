@@ -25,7 +25,7 @@ pub struct Card {
 
 const LOWEST_API_VERSION: u32 = vk::API_VERSION_1_1;
 const HIGHEST_API_VERSION: u32 = vk::API_VERSION_1_3;
-const WINDOW_SURFACE_EXTENSIONS: [&CStr; 4] = [
+const SURFACE_EXTENSIONS: [&CStr; 4] = [
     ash::khr::xlib_surface::NAME,
     ash::khr::xcb_surface::NAME,
     ash::khr::wayland_surface::NAME,
@@ -42,7 +42,7 @@ pub struct VulkanDevice {
     queue_family: u32,
     api_version: u32,
     #[cfg(feature = "vulkan")]
-    window_surface_extensions: Vec<&'static CStr>,
+    surface_extensions: Vec<&'static CStr>,
     card: Card,
 }
 
@@ -68,7 +68,7 @@ impl VulkanDevice {
         let MadeInstance {
             instance,
             #[cfg(feature = "vulkan")]
-            window_surface_extensions,
+            surface_extensions,
             api_version,
         } = make_instance(&entry)?;
         match open_device(&instance, api_version, choice) {
@@ -81,7 +81,7 @@ impl VulkanDevice {
                 queue_family: opened.queue_family,
                 api_version: opened.api_version,
                 #[cfg(feature = "vulkan")]
-                window_surface_extensions,
+                surface_extensions,
                 card: opened.card,
             }),
             Err(reason) => {
@@ -126,8 +126,8 @@ impl VulkanDevice {
     }
 
     #[cfg(feature = "vulkan")]
-    pub fn offers_window_surface(&self, extension: &CStr) -> bool {
-        self.window_surface_extensions.contains(&extension)
+    pub fn offers_surface(&self, extension: &CStr) -> bool {
+        self.surface_extensions.contains(&extension)
     }
 
     /// Waits until the device has finished all the work given to it.
@@ -157,7 +157,7 @@ impl Drop for VulkanDevice {
 struct MadeInstance {
     instance: Instance,
     #[cfg(feature = "vulkan")]
-    window_surface_extensions: Vec<&'static CStr>,
+    surface_extensions: Vec<&'static CStr>,
     api_version: u32,
 }
 
@@ -173,12 +173,12 @@ fn make_instance(entry: &Entry) -> Result<MadeInstance, String> {
     if !offers(ash::khr::surface::NAME) {
         return Err("Vulkan offers no surfaces".to_owned());
     }
-    let window_surface_extensions: Vec<&'static CStr> = WINDOW_SURFACE_EXTENSIONS
+    let surface_extensions: Vec<&'static CStr> = SURFACE_EXTENSIONS
         .into_iter()
         .filter(|name| offers(name))
         .collect();
     let enabled: Vec<*const c_char> = std::iter::once(ash::khr::surface::NAME)
-        .chain(window_surface_extensions.iter().copied())
+        .chain(surface_extensions.iter().copied())
         .map(CStr::as_ptr)
         .collect();
     // SAFETY: the entry is loaded, and the call only reads the loader's version.
@@ -202,7 +202,7 @@ fn make_instance(entry: &Entry) -> Result<MadeInstance, String> {
     Ok(MadeInstance {
         instance,
         #[cfg(feature = "vulkan")]
-        window_surface_extensions,
+        surface_extensions,
         api_version,
     })
 }

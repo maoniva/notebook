@@ -38,7 +38,8 @@ pub struct AcquiredImage {
 }
 
 /// A swapchain of our own on a window's surface: the images frames are drawn into, each presented on the window
-/// when drawn. It keeps the window alive, and is made again when the window's size changes or its surface is lost.
+/// when drawn, or on a surface with no window ([`PresentedOn::NoWindow`]). It keeps the window alive, and is made again
+/// when the window's size changes or its surface is lost.
 pub struct Swapchain {
     device: Arc<VulkanDevice>,
     surface_functions: ash::khr::surface::Instance,

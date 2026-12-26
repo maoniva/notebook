@@ -49,10 +49,10 @@ const fn unavailable(reason: String) -> GraphicsCardUnavailable {
     GraphicsCardUnavailable { reason }
 }
 
-/// Draws display lists with Skia's Ganesh engine on Vulkan, onto a swapchain of our own on a window or onto a surface
-/// off the screen, on a graphics card or on the software driver with the same code.
+/// Draws display lists with Skia's Ganesh engine on Vulkan, on a graphics card or on the software driver with the
+/// same code.
 ///
-/// Each frame is drawn at the surface's size, and on a window presented when drawn.
+/// It draws onto a swapchain of our own on a window, or on none for a check, or onto a surface off the screen. Each frame is drawn at the surface's size, and on a window presented when drawn.
 pub struct GraphicsCardRenderer {
     frame_drawing: FrameDrawing,
     context: GaneshContext,
@@ -185,7 +185,7 @@ impl GraphicsCardRenderer {
             .map(Box::new)
             .map_err(unavailable)?;
         Ok(GraphicsCardSurface {
-            kind: SurfaceKind::Window {
+            kind: SurfaceKind::Swapchain {
                 swapchain,
                 made_for: settings,
                 to_make_again: None,
@@ -234,7 +234,7 @@ impl GraphicsCardRenderer {
             .let_go_of_kept_images(KeptImagesToLetGo::All);
     }
 
-    fn not_drawn(&mut self, not_drawn: NotPresented) -> NotPresented {
+    fn let_go_after_a_failed_drawing(&mut self, not_drawn: NotPresented) -> NotPresented {
         self.let_go_of_all_kept_images();
         if self.context.context().abandoned() {
             NotPresented::DeviceLost(format!(
@@ -274,7 +274,7 @@ impl GraphicsCardRenderer {
         surface: &mut GraphicsCardSurface,
     ) -> Result<(), NotPresented> {
         let settings = swapchain_settings(surface.size);
-        let SurfaceKind::Window {
+        let SurfaceKind::Swapchain {
             swapchain,
             made_for,
             to_make_again,
@@ -311,7 +311,7 @@ impl GraphicsCardRenderer {
             Ok(Some(frame)) => surface.last_frame = Some(frame),
             Ok(None) => {}
             Err(not_drawn) => {
-                let not_drawn = self.not_drawn(not_drawn);
+                let not_drawn = self.let_go_after_a_failed_drawing(not_drawn);
                 *to_make_again = Some(match not_drawn {
                     NotPresented::DeviceLost(_) => SwapchainFailure::DeviceLost,
                     _ => SwapchainFailure::OutOfDate,
@@ -368,7 +368,8 @@ impl FrameRenderer for GraphicsCardRenderer {
     ) -> Result<(), NotPresented> {
         if matches!(target.kind, SurfaceKind::OffScreen) {
             let drawn = self.draw_off_screen(display_list, scale, target.size);
-            target.last_frame = Some(drawn.map_err(|not_drawn| self.not_drawn(not_drawn))?);
+            target.last_frame =
+                Some(drawn.map_err(|not_drawn| self.let_go_after_a_failed_drawing(not_drawn))?);
             return Ok(());
         }
         match self.draw_on_window(display_list, scale, target) {
@@ -405,7 +406,7 @@ impl FrameRenderer for GraphicsCardRenderer {
         target: &GraphicsCardSurface,
     ) -> Result<(), NotPresented> {
         let format = match &target.kind {
-            SurfaceKind::Window { swapchain, .. } => swapchain.format(),
+            SurfaceKind::Swapchain { swapchain, .. } => swapchain.format(),
             SurfaceKind::OffScreen => ash::vk::Format::R8G8B8A8_UNORM,
         };
         crate::warm_up::warm_up_like_swapchain(

@@ -11,7 +11,9 @@ use drawing_skia::{
     CardChoice, CompiledProgram, GraphicsCardRenderer, ProgramsInMemory, ProgramsInMemoryBound,
     ProgramsKeptInMemory, RendererPreparation,
 };
-use geometry::{Point, Rect, Scale, Scaling, Size};
+use geometry::{Point, Rect, Scale, Scaling};
+
+use crate::display_lists::rect;
 
 use crate::every_kind_of_item::{EVERY_KIND_OF_ITEM_SIZE, every_kind_of_item, fonts};
 
@@ -102,10 +104,6 @@ const CLIPPED_FRAME_SIZE: FrameSize = FrameSize {
     width: 320,
     height: 240,
 };
-
-const fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
-    Rect::new(Point::new(x, y), Size::new(width, height))
-}
 
 fn text(font: &FontData, x: f32, y: f32) -> DisplayItem {
     DisplayItem::GlyphRun(GlyphRun {

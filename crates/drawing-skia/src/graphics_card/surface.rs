@@ -5,7 +5,7 @@ use crate::vulkan::{Swapchain, SwapchainFailure, SwapchainSettings};
 use crate::{Image, NotPresentedInARow};
 
 pub(super) enum SurfaceKind {
-    Window {
+    Swapchain {
         swapchain: Box<Swapchain>,
         made_for: SwapchainSettings,
         to_make_again: Option<SwapchainFailure>,
@@ -13,8 +13,10 @@ pub(super) enum SurfaceKind {
     OffScreen,
 }
 
-/// What frames are drawn onto on the graphics card: a swapchain on a window, which presents each frame there, or a
-/// surface off the screen, which only keeps it to be read back.
+/// What frames are drawn onto on the graphics card.
+///
+/// It is a swapchain on a window, which presents each frame there, a swapchain on no window, whose frames nobody sees,
+/// or a surface off the screen, which only keeps the frame to be read back.
 pub struct GraphicsCardSurface {
     pub(super) kind: SurfaceKind,
     pub(super) size: FrameSize,
@@ -38,7 +40,7 @@ impl GraphicsCardSurface {
     #[must_use]
     pub fn size(&self) -> FrameSize {
         match &self.kind {
-            SurfaceKind::Window { swapchain, .. } => {
+            SurfaceKind::Swapchain { swapchain, .. } => {
                 let extent = swapchain.extent();
                 FrameSize {
                     width: whole_pixels_u16(extent.width),
