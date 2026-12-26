@@ -206,6 +206,21 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         }
     }
 
+    /// Leaves the selection at `selection` once the last edit made so far is made, or made again by Redo.
+    pub fn leave_last_edit_at(&mut self, selection: TextSelection) {
+        let last = self
+            .changes
+            .iter_mut()
+            .rev()
+            .find_map(|change| match change {
+                ContentChange::Edit { planned, .. } => Some(planned),
+                _ => None,
+            });
+        if let Some(planned) = last {
+            planned.patch.selection = selection;
+        }
+    }
+
     /// Ends the open undo step before the next edit, if the action makes one.
     pub const fn start_undo_step_with_next_edit(&mut self) {
         self.next_edit_starts_a_step = true;

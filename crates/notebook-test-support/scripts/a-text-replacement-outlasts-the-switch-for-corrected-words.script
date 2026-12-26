@@ -1,0 +1,27 @@
+# As the switch for corrected words turns off, what was asked is asked again without them: a text replacement still
+# comes, and a corrected word does not.
+
+note
+  body "a "
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+platform replacement text replacements on
+platform replacement corrected words on
+spell checker holds answers
+window gains focus
+refresh
+spell checker answers
+press key end
+type "teh omw "
+platform replacement corrected words off
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+expect note 1 blocks body "a teh on my way "
+wait 400 ms
+refresh
+spell checker answers
+refresh

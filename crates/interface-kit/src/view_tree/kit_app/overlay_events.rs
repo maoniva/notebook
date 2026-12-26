@@ -51,6 +51,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         (taken || leaf.is_modal()).then_some(outcome)
     }
 
+    pub(super) fn topmost_overlay_leaf_takes_keys_before_text_input(&self) -> bool {
+        self.tree
+            .open_overlay_leaf()
+            .is_some_and(|(leaf, _)| leaf.takes_keys_before_text_input())
+    }
+
     /// The selection of the text field that takes typing, in UTF-8 bytes of its text: the topmost open overlay's when
     /// that is one leaf with a field, such as a dialog, else the focused field of an open overlay of views that no
     /// overlay of one leaf lies over, else the tree's focused field.

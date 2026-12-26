@@ -1,0 +1,17 @@
+# A corrected word keeps the formats of its first character.
+
+note
+  body "Old" bold 0 to 3
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+platform replacement corrected words on
+window gains focus
+refresh
+press key end
+type " recieve "
+expect note 1 blocks body "Old receive " bold 0 to 12
+
+wait 400 ms
+refresh

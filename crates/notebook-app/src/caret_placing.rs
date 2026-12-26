@@ -1,6 +1,7 @@
 use std::collections::HashMap;
+use std::ops::Range;
 
-use geometry::{Point, pixels_from_whole_i64, whole_pixels_at_most};
+use geometry::{Point, Rect, Vector, pixels_from_whole_i64, whole_pixels_at_most};
 use notebook_drawing::{BlockLayout, NoteDateLayout, ViewportPicture, drawn_note_date_at};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, TextOffset, TextPosition};
@@ -120,6 +121,21 @@ impl PlacingCaret<'_> {
             point.x - geometry::pixels_from_whole(self.picture.text_left),
             point.y - block_top_y,
         )
+    }
+
+    /// Where the characters of `range`, UTF-8 byte offsets into the text of `block`, are drawn in the app area: a
+    /// rectangle for each line that holds any of them, as tall as the line.
+    pub fn text_rects(&self, block: BlockId, range: &Range<usize>) -> Vec<Rect> {
+        let (Some(placed), Some(layout)) = (self.placed(block), self.layouts.get(&block)) else {
+            return Vec::new();
+        };
+        let app_area_from_block = self.point_in_block(placed, Point::new(0.0, 0.0));
+        let block_from_app_area = Vector::new(-app_area_from_block.x, -app_area_from_block.y);
+        layout
+            .text_rects(range)
+            .into_iter()
+            .map(|rect| rect.moved_by(block_from_app_area))
+            .collect()
     }
 
     fn position_in_block(&self, placed: &PlacedBlock, point: Point) -> Option<TextPosition> {

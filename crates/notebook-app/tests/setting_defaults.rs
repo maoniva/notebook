@@ -10,6 +10,7 @@ fn the_drawings_defaults_and_the_settings_defaults_are_the_same_literal_values()
         SettingsDeviceFacts {
             settings_platform: SettingsPlatform::new("linux"),
             body_text_size: 13,
+            replaces_misspelled_words: false,
         },
     )
     .defaults();

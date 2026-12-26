@@ -1,0 +1,19 @@
+# One letter typed into a note of the small generated library beside two misspelled words, with the frame that shows it
+# and their underlines.
+library small
+host linux desktop with a spell checker
+app area 1200 by 800
+launched at 2026-12-09 09:00:00
+sidebars at first launch of the app
+
+refresh
+type " recieve teh a"
+refresh
+wait 400 ms
+refresh
+refresh
+expect misspelled words underlined "recieve" at 566.91,586.33 width 54.67, "teh" at 630.27,586.33 width 22.67
+count instructions from here
+type "b"
+refresh
+expect frame

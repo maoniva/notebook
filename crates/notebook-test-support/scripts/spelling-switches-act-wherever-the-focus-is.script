@@ -1,0 +1,55 @@
+# The switches in the menu bar's Edit menu act with the search field focused, over a dialog and over the settings pane,
+# and leave the focus and what is open as they were.
+notebook "Journal"
+note
+  body "Teh"
+host macos desktop with a spell checker
+app area 1200 by 800
+launched at 2026-12-25 09:00:00
+sidebars at first launch of the app
+
+window gains focus
+refresh
+press key command "f"
+refresh
+expect text field "Search" is focused
+refresh
+expect misspelled words underlined "Teh" at 328,366.33 width 26.67
+choose menu bar item "Check Spelling While Typing"
+expect handled
+refresh
+expect menu bar items unchecked "Check Spelling While Typing"
+expect misspelled words underlined none
+expect text field "Search" is focused
+wait 600 ms
+refresh
+
+click menu button "Journal"
+refresh
+click menu item "Rename Notebook…"
+refresh
+expect text field "Name" is focused
+choose menu bar item "Check Spelling While Typing"
+expect handled
+refresh
+expect menu bar items checked "Check Spelling While Typing"
+expect text field "Name" is focused
+expect text field "Name" reads "Journal"
+refresh
+expect misspelled words underlined "Teh" at 328,366.33 width 26.67
+press key escape
+wait 600 ms
+refresh
+expect no text field "Name"
+
+choose menu bar item "Appearance…"
+wait 600 ms
+refresh
+expect dialog "Appearance" is focused
+choose menu bar item "Correct Spelling Automatically"
+expect handled
+refresh
+expect menu bar items checked "Correct Spelling Automatically"
+expect dialog "Appearance" is focused
+wait 1000 ms
+refresh

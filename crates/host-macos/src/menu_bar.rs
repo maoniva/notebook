@@ -2,7 +2,10 @@ use host_contract::{MenuBar, MenuBarEntry, MenuBarItem, MenuBarKey, MenuBarMenu}
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{MainThreadMarker, MainThreadOnly, sel};
-use objc2_app_kit::{NSApplication, NSEventModifierFlags, NSMenu, NSMenuItem};
+use objc2_app_kit::{
+    NSApplication, NSControlStateValueOff, NSControlStateValueOn, NSEventModifierFlags, NSMenu,
+    NSMenuItem,
+};
 use objc2_foundation::NSString;
 
 /// Shows the app's items at the top of the application's own menu, over a separator, and its menus after that menu, in
@@ -35,19 +38,33 @@ pub unsafe fn show_app_menu_bar(mtm: MainThreadMarker, app: &MenuBar, target: &A
         menu_bar.removeItemAtIndex(menu_bar.numberOfItems() - 1);
     }
     for menu in menus {
-        let menu_item = NSMenuItem::new(mtm);
-        let submenu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(&menu.title));
-        for entry in &menu.entries {
-            let made = match entry {
-                // SAFETY: the target answers both selectors and outlives the menus, as the caller promises.
-                MenuBarEntry::Item(item) => unsafe { new_item(mtm, item, target) },
-                MenuBarEntry::Separator => NSMenuItem::separatorItem(mtm),
-            };
-            submenu.addItem(&made);
-        }
-        menu_item.setSubmenu(Some(&submenu));
+        // SAFETY: the target answers both selectors and outlives the menus, as the caller promises.
+        let menu_item = unsafe { new_item_with_submenu(mtm, menu, target) };
         menu_bar.addItem(&menu_item);
     }
+}
+
+unsafe fn new_item_with_submenu(
+    mtm: MainThreadMarker,
+    menu: &MenuBarMenu,
+    target: &AnyObject,
+) -> Retained<NSMenuItem> {
+    let title = NSString::from_str(&menu.title);
+    let submenu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &title);
+    for entry in &menu.entries {
+        let made = match entry {
+            // SAFETY: the target answers both selectors and outlives the menus, as the caller promises.
+            MenuBarEntry::Item(item) => unsafe { new_item(mtm, item, target) },
+            // SAFETY: the target answers both selectors and outlives the menus, as the caller promises.
+            MenuBarEntry::Submenu(menu) => unsafe { new_item_with_submenu(mtm, menu, target) },
+            MenuBarEntry::Separator => NSMenuItem::separatorItem(mtm),
+        };
+        submenu.addItem(&made);
+    }
+    let menu_item = NSMenuItem::new(mtm);
+    menu_item.setTitle(&title);
+    menu_item.setSubmenu(Some(&submenu));
+    menu_item
 }
 
 unsafe fn show_in_application_menu(
@@ -75,7 +92,7 @@ unsafe fn show_in_application_menu(
             .all(|(shown_item, item)| action_of(shown_item).as_ref() == Some(&item.action));
     if holds_the_same {
         for (shown_item, item) in shown.iter().zip(items) {
-            show_label_and_key(shown_item, item);
+            show_label_key_and_check_mark(shown_item, item);
         }
         return;
     }
@@ -107,7 +124,7 @@ unsafe fn new_item(
     let action: Retained<AnyObject> = NSString::from_str(&item.action).into();
     // SAFETY: the represented object is an immutable string, which the item retains.
     unsafe { made.setRepresentedObject(Some(&action)) };
-    show_label_and_key(&made, item);
+    show_label_key_and_check_mark(&made, item);
     made
 }
 
@@ -122,14 +139,24 @@ fn change_in_place(menu_bar: &NSMenu, menus: &[MenuBarMenu]) -> bool {
             .all(|(shown, menu)| shows_the_entries_of(shown, menu));
     if holds_the_same {
         for (shown, menu) in shown.iter().zip(menus) {
-            for (shown_item, entry) in items_of(shown).iter().zip(&menu.entries) {
-                if let MenuBarEntry::Item(item) = entry {
-                    show_label_and_key(shown_item, item);
-                }
-            }
+            change_entries_in_place(shown, menu);
         }
     }
     holds_the_same
+}
+
+fn change_entries_in_place(shown: &NSMenu, menu: &MenuBarMenu) {
+    for (shown_item, entry) in items_of(shown).iter().zip(&menu.entries) {
+        match entry {
+            MenuBarEntry::Item(item) => show_label_key_and_check_mark(shown_item, item),
+            MenuBarEntry::Submenu(menu) => {
+                if let Some(submenu) = shown_item.submenu() {
+                    change_entries_in_place(&submenu, menu);
+                }
+            }
+            MenuBarEntry::Separator => {}
+        }
+    }
 }
 
 fn shows_the_entries_of(shown: &NSMenu, menu: &MenuBarMenu) -> bool {
@@ -147,6 +174,9 @@ fn shows_the_entries_of(shown: &NSMenu, menu: &MenuBarMenu) -> bool {
             .zip(&menu.entries)
             .all(|(shown_item, entry)| match entry {
                 MenuBarEntry::Item(item) => action_of(shown_item).as_ref() == Some(&item.action),
+                MenuBarEntry::Submenu(menu) => shown_item
+                    .submenu()
+                    .is_some_and(|submenu| shows_the_entries_of(&submenu, menu)),
                 MenuBarEntry::Separator => shown_item.isSeparatorItem(),
             })
 }
@@ -157,7 +187,7 @@ fn items_of(menu: &NSMenu) -> Vec<Retained<NSMenuItem>> {
         .collect()
 }
 
-fn show_label_and_key(shown: &NSMenuItem, item: &MenuBarItem) {
+fn show_label_key_and_check_mark(shown: &NSMenuItem, item: &MenuBarItem) {
     shown.setTitle(&NSString::from_str(&item.label));
     let character = item.key.map(key_equivalent_of);
     shown.setKeyEquivalent(&NSString::from_str(&character.unwrap_or_default()));
@@ -165,6 +195,11 @@ fn show_label_and_key(shown: &NSMenuItem, item: &MenuBarItem) {
         item.key
             .map_or(NSEventModifierFlags::Command, modifier_mask_of),
     );
+    shown.setState(if item.checked {
+        NSControlStateValueOn
+    } else {
+        NSControlStateValueOff
+    });
 }
 
 fn key_equivalent_of(key: MenuBarKey) -> String {

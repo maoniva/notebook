@@ -319,6 +319,12 @@ impl ControlsRun {
                 after_bytes,
             } => self.host.delete_surrounding(*before_bytes, *after_bytes),
             InputMethodInput::Replaces { range, text } => self.host.replace_text(*range, text),
+            InputMethodInput::Corrects { range, text } => {
+                self.host.replace_text_as_own_step(*range, text);
+            }
+            InputMethodInput::PutsSuggestionOverSelection(text) => {
+                self.host.replace_selection_as_own_step(text);
+            }
         }
         Ok(EventOutcome::Handled)
     }

@@ -88,6 +88,7 @@ impl DrivenHost {
                 surface_size: state.area.size,
                 appearance: state.preferences.appearance,
                 scale: Some(state.area.scale),
+                spell_checker: state.abilities.spell_checker,
                 frame_log: Box::new(frame_log),
                 checks_the_warm_up: std::env::var_os(WARM_UP_CHECK_VARIABLE).is_some(),
             },
@@ -361,6 +362,10 @@ impl ScriptHost for DrivenHost {
                 range: (range.start.0, range.end.0),
                 text: text.clone(),
             },
+            InputMethodInput::Corrects { .. }
+            | InputMethodInput::PutsSuggestionOverSelection(_) => {
+                return Err("no platform corrects a word in a driven window".to_owned());
+            }
         };
         self.write_report(&format!(
             "  input: DrivenWindow::pass_input_method_event({event:?})"

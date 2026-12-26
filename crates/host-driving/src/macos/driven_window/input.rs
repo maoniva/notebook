@@ -8,7 +8,7 @@ use host_contract::{
 
 use super::{DrivenWindow, DrivenWindowError, failure};
 use host_apple::{MarkedText, Utf16Clause, Utf16Document, Utf16Range};
-use host_macos::parts::{self as host_input, KeyRoute, Typing};
+use host_macos::parts::{self, KeyRoute, Typing};
 use host_macos::{PlatformKey, key_code_of, modifier_flags, standard_selector};
 use host_shared::InputMethodEvent;
 use objc2_foundation::NSRange;
@@ -52,7 +52,7 @@ impl<A: App> DrivenWindow<A> {
         };
         self.follow_app();
         let arrived = Instant::now();
-        let route = host_input::press_key(
+        let route = parts::press_key(
             &mut self.host,
             &mut self.taking.keys,
             platform_key,
@@ -81,7 +81,7 @@ impl<A: App> DrivenWindow<A> {
             characters_ignoring_modifiers: "",
             modifier_flags: modifier_flags(self.taking.modifiers),
         };
-        host_input::release_key(
+        parts::release_key(
             &mut self.host,
             &mut self.taking.keys,
             platform_key,
@@ -106,7 +106,7 @@ impl<A: App> DrivenWindow<A> {
     pub fn input_method_place(&mut self, offset: InputOffset) -> Option<Rect> {
         self.host.with_text_input_at(self.time, |document| {
             let unit = utf16_from_input_offset(&whole_text(document), offset);
-            host_input::first_rect(document, NSRange::new(unit, 0)).0
+            parts::first_rect(document, NSRange::new(unit, 0)).0
         })
     }
 
@@ -178,8 +178,7 @@ impl<A: App> DrivenWindow<A> {
     }
 
     fn send_mouse(&mut self, phase: PointerPhase, button: Option<PointerButton>) -> EventOutcome {
-        let mouse =
-            host_input::mouse_event(phase, button, self.taking.pointer, self.taking.modifiers);
+        let mouse = parts::mouse_event(phase, button, self.taking.pointer, self.taking.modifiers);
         let outcome = self.host.send_pointer(mouse, self.time);
         self.follow_app();
         outcome
@@ -189,7 +188,7 @@ impl<A: App> DrivenWindow<A> {
         match (named, text) {
             (Some(named), _) => standard_selector(named, self.taking.modifiers)
                 .map_or(EventOutcome::Ignored, |selector| {
-                    host_input::do_command(&mut self.host, selector, self.time)
+                    parts::do_command(&mut self.host, selector, self.time)
                 }),
             (None, Some(text)) => {
                 self.commit_text(&text);

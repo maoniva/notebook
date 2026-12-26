@@ -5,8 +5,10 @@ use host_contract::{
     TextUnit, WritingDirection,
 };
 use notebook_drawing::caret_rect_where_laid_out;
-use notebook_editor::{Action, InputText, TextRange, UnitBoundaries};
-use notebook_model::{BlockId, TextPosition, TextSelection};
+use notebook_editor::{
+    Action, CaretAfterReplacements, InputText, Replacement, TextRange, UnitBoundaries,
+};
+use notebook_model::{Block, BlockId, TextPosition, TextSelection};
 
 use super::NotebookShell;
 use crate::caret_placing::NotesShift;
@@ -361,26 +363,20 @@ impl TextInputDocument for NotebookShell {
     }
 
     fn replace_range(&mut self, range: InputRange, text: &str) {
-        self.close_open_menu();
-        let Some(text_positions_of_range) = time_part(READ_SELECTION_AND_FIND_POSITIONS, || {
-            self.input_range_after_reading_selection(range)
-                .map(|range| self.input_range_positions(range))
-        }) else {
-            return;
-        };
-        let Some(over) = text_positions_of_range else {
-            self.hide_toolbar();
-            return;
-        };
-        time_part(WAIT_FOR_STORAGE, || self.wait_for_storage());
-        time_part(APPLY_TYPED_TEXT, || {
-            self.apply_action(
-                Action::Type {
-                    over,
-                    text: text.to_owned(),
-                },
-                self.last_event_time,
-            )
+        self.replace_input(range, |over| typing(over, text));
+    }
+
+    fn replace_range_as_own_step(&mut self, range: InputRange, text: &str) {
+        let puts_in_a_word = self.model.composition().is_none()
+            && !text.is_empty()
+            && !text.contains(Block::LINE_BREAKS);
+        self.replace_input(range, |over| {
+            let over_a_word = over.start.block == over.end.block && !over.start.is_at(over.end);
+            if puts_in_a_word && over_a_word {
+                word_put_in_by_platform(over, text)
+            } else {
+                typing(over, text)
+            }
         });
     }
 
@@ -431,7 +427,43 @@ impl TextInputDocument for NotebookShell {
     }
 }
 
+fn typing(over: TextRange, text: &str) -> Action {
+    Action::Type {
+        over,
+        text: text.to_owned(),
+    }
+}
+
+fn word_put_in_by_platform(over: TextRange, text: &str) -> Action {
+    Action::MakeReplacements {
+        replacements: vec![Replacement {
+            over,
+            text: text.to_owned(),
+        }],
+        caret: CaretAfterReplacements::AfterNewText,
+        known_to_text_input: true,
+    }
+}
+
 impl NotebookShell {
+    fn replace_input(&mut self, range: InputRange, replacing: impl FnOnce(TextRange) -> Action) {
+        self.close_open_menu();
+        let Some(text_positions_of_range) = time_part(READ_SELECTION_AND_FIND_POSITIONS, || {
+            self.input_range_after_reading_selection(range)
+                .map(|range| self.input_range_positions(range))
+        }) else {
+            return;
+        };
+        let Some(over) = text_positions_of_range else {
+            self.hide_toolbar();
+            return;
+        };
+        time_part(WAIT_FOR_STORAGE, || self.wait_for_storage());
+        time_part(APPLY_TYPED_TEXT, || {
+            self.apply_action(replacing(over), self.last_event_time)
+        });
+    }
+
     pub(super) fn selection_in_input(&self) -> InputSelection {
         let input = self.input_text();
         let offset_of = |position| input.input_offset(position).unwrap_or_default();

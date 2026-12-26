@@ -129,9 +129,9 @@ fn step_patch(library: &OpenLibrary, undo_or_redo: UndoOrRedo) -> StepPatch<'_> 
 }
 
 #[derive(Debug)]
-struct Watched {
-    action: Action,
-    model: InterfaceModel,
+pub(super) struct Watched {
+    pub(super) action: Action,
+    pub(super) model: InterfaceModel,
     place_to_keep: Option<ViewportAnchor>,
 }
 
@@ -301,6 +301,7 @@ impl NotebookShell {
         }
         self.change_settings(applied.setting_changes, before.place_to_keep, time);
         self.follow_composition(before.model.composition(), &put);
+        self.follow_typed_text(before);
         self.follow_model(before, time);
         if before.action.comes_from_text_input() {
             self.follow_text_input(before, reveals, time);
@@ -361,6 +362,7 @@ impl NotebookShell {
         let action = &before.action;
         if self.model.selection() != before.model.selection() {
             self.mouse_buttons_held.follow_changed_selection();
+            self.forget_spelling_menu();
         }
         let toolbar = self.model.toolbar();
         let toolbar_before = before.model.toolbar();
@@ -440,7 +442,15 @@ impl NotebookShell {
     }
 
     fn follow_text_input(&mut self, before: &Watched, reveals: bool, time: HostTime) {
-        if matches!(before.action, Action::Type { .. } | Action::Compose { .. }) {
+        if matches!(
+            before.action,
+            Action::Type { .. }
+                | Action::Compose { .. }
+                | Action::MakeReplacements {
+                    known_to_text_input: true,
+                    ..
+                }
+        ) {
             self.keep_input_stretch_after_typing();
         }
         let selection_moved = self.model.text_selection() != before.model.text_selection();

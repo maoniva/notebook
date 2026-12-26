@@ -7,6 +7,7 @@ mod app;
 mod emoji_font;
 mod event;
 mod input;
+mod menu_bar;
 mod request;
 mod scroller;
 mod state;
@@ -25,17 +26,19 @@ pub use input::{
     Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, PointerButton, PointerEvent,
     PointerId, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase, TextCommand, can_be_typed,
 };
+pub use menu_bar::{
+    MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarKey, MenuBarMenu,
+};
 pub use request::{
     AppearanceAsked, Capitalize, ClipboardContent, ClipboardRepresentation, Haptic, HostRequest,
-    InputChanges, InputContentType, MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled,
-    MenuBarKey, MenuBarMenu, PLAIN_TEXT_FORMAT, PointerShape, RequestId, ReturnKey, Secret,
-    SecretBytes, SecretStore, ServiceFailure, ServiceRequest, ServiceResult, TextInputRequest,
-    WindowGrowthMotion,
+    InputChanges, InputContentType, PLAIN_TEXT_FORMAT, PlatformReplacement, PointerShape,
+    RequestId, ReturnKey, Secret, SecretBytes, SecretStore, ServiceFailure, ServiceRequest,
+    ServiceResult, TextInputRequest, WindowGrowthMotion,
 };
 pub use scroller::{ScrollAxis, ScrollBar, Scroller, ScrollerMove, ScrollerName};
 pub use state::{
     AppArea, Appearance, CoveredTop, EditMenu, Haptics, HostAbilities, HostState, KeyConventions,
-    PasteControl, PointerKind, Preferences, Scrolling, Secrets, WindowGrowth,
+    PasteControl, PointerKind, Preferences, Scrolling, Secrets, SpellChecker, WindowGrowth,
 };
 pub use system_font::SystemFontFiles;
 pub use text_input::{

@@ -68,6 +68,10 @@ impl TextInputDocument for OneWord {
         self.written.push_str(text);
     }
 
+    fn replace_range_as_own_step(&mut self, _: InputRange, text: &str) {
+        self.written = format!("{text}, as its own step");
+    }
+
     fn set_composing(&mut self, _: Composition) {}
 
     fn end_composing(&mut self) {}
@@ -129,6 +133,21 @@ fn a_leaf_that_holds_its_own_text_input_lends_its_document_without_the_focus_in_
     assert_eq!(
         document.caret_rect(InputOffset(0)),
         Rect::new(Point::new(5.0, 45.0), Size::new(2.0, 10.0))
+    );
+}
+
+#[test]
+fn a_word_the_platform_puts_in_reaches_the_document_of_a_leaf_as_its_own_step() {
+    HOLDS.with(|holds| holds.set(true));
+    let mut app = started_app(holder_below_a_box, Size::new(200.0, 200.0), 1.0);
+    app.draw_frame(crate::view_tree::frame_at(0));
+
+    let document = app.text_input().expect("the holder lends its document");
+    document.replace_range_as_own_step(InputRange::default(), "Milk");
+
+    assert_eq!(
+        document.text_in_range(InputRange::default()),
+        "Milk, as its own step"
     );
 }
 

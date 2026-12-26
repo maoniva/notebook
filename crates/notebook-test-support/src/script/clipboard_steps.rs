@@ -124,7 +124,12 @@ impl ScriptClipboard {
             ServiceRequest::PlayHaptic(_)
             | ServiceRequest::ReadSecrets { .. }
             | ServiceRequest::WriteSecret { .. }
-            | ServiceRequest::DeleteSecret { .. } => {
+            | ServiceRequest::DeleteSecret { .. }
+            | ServiceRequest::FindMisspelledWords { .. }
+            | ServiceRequest::SuggestSpellings { .. }
+            | ServiceRequest::ReplaceTyped { .. }
+            | ServiceRequest::LearnSpelling { .. }
+            | ServiceRequest::IgnoreSpelling { .. } => {
                 unreachable!("the clipboard keeps no request but the clipboard's")
             }
         };

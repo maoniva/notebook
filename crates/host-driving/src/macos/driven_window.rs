@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 use drawing_skia::{Image, RendererPreparation};
 use geometry::{Point, Scale, Size};
 use host_contract::{
-    App, Appearance, EventOutcome, HostRequest, HostState, HostTime, Lifecycle, Modifiers,
-    RequestId, ScrollerMotion, ServiceResult, WindowPlace,
+    App, Appearance, EventOutcome, HostAbilities, HostRequest, HostState, HostTime, Lifecycle,
+    Modifiers, RequestId, ScrollerMotion, ServiceResult, SpellChecker, WindowPlace,
 };
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
@@ -45,6 +45,9 @@ pub struct DrivenWindowOptions {
     /// of its screen's, so that they can be compared with stored images drawn at that scale, or `None` for its
     /// screen's.
     pub scale: Option<Scale>,
+    /// The checker of spelling the app is told the platform has, which the caller plays as it does every other host
+    /// service.
+    pub spell_checker: SpellChecker,
     /// Where the frame log goes: a line when the window opens and for each frame presented, with the lines the
     /// caller writes with [`DrivenWindow::write_to_frame_log`] between them.
     pub frame_log: Box<dyn Write>,
@@ -103,6 +106,7 @@ pub struct DrivenWindow<A: App> {
 #[derive(Debug)]
 struct Taking {
     appearance: Appearance,
+    spell_checker: SpellChecker,
     scale: Option<Scale>,
     keys: KeysToApp,
     modifiers: Modifiers,
@@ -158,6 +162,7 @@ impl<A: App> DrivenWindow<A> {
         let time = HostTime(Duration::ZERO);
         let taking = Taking {
             appearance: options.appearance,
+            spell_checker: options.spell_checker,
             scale: options.scale,
             keys: KeysToApp::default(),
             modifiers: Modifiers::NONE,
@@ -436,7 +441,10 @@ fn start_host<A: App>(
         app,
         StartingState {
             view: driven_view_size(content_view, taking)?,
-            abilities: MACOS_ABILITIES,
+            abilities: HostAbilities {
+                spell_checker: taking.spell_checker,
+                ..MACOS_ABILITIES
+            },
             preferences: fallback_preferences(taking.appearance),
             window_focused: false,
         },

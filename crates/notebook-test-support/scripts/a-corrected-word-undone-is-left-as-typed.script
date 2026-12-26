@@ -1,0 +1,62 @@
+# A misspelled word is corrected as a space or a line break ends it, while the switch for it is on, as an undo step of
+# its own that keeps the caret where it was. Undone, it stays as it was typed.
+
+note
+  body "a"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+press key end
+type " recieve "
+expect note 1 blocks body "a recieve "
+platform replacement corrected words on
+type "recieve "
+expect note 1 blocks body "a recieve receive "
+expect caret at note 1 block 1 offset 18
+
+press keys for undo
+expect note 1 blocks body "a recieve recieve "
+expect caret at note 1 block 1 offset 18
+type "so "
+expect note 1 blocks body "a recieve recieve so "
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+type " "
+expect note 1 blocks body "a recieve recieve "
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+type "recieve "
+expect note 1 blocks body "a recieve receive "
+
+type "teh"
+press key return
+expect note 1 blocks body "a recieve receive the", body ""
+expect caret at note 1 block 2 offset 0
+press keys for undo
+expect note 1 blocks body "a recieve receive teh", body ""
+expect caret at note 1 block 2 offset 0
+press keys for redo
+expect note 1 blocks body "a recieve receive the", body ""
+expect caret at note 1 block 2 offset 0
+
+type "recieve"
+input method commits " "
+expect note 1 blocks body "a recieve receive the", body "receive "
+platform replacement corrected words off
+type "recieve "
+expect note 1 blocks body "a recieve receive the", body "receive recieve "
+
+wait 400 ms
+refresh
+refresh

@@ -212,6 +212,12 @@ impl ScriptHost for TestHost<NotebookApp> {
                 after_bytes,
             } => self.delete_surrounding(*before_bytes, *after_bytes),
             InputMethodInput::Replaces { range, text } => self.replace_text(*range, text),
+            InputMethodInput::Corrects { range, text } => {
+                self.replace_text_as_own_step(*range, text);
+            }
+            InputMethodInput::PutsSuggestionOverSelection(text) => {
+                self.replace_selection_as_own_step(text);
+            }
         }
         Ok(EventOutcome::Handled)
     }
@@ -236,6 +242,12 @@ impl ScriptHost for TestHost<NotebookApp> {
         time_zone: &host_contract::TimeZoneOffsets,
     ) -> Result<EventOutcome, String> {
         Ok(change_time_zone(self, time_zone))
+    }
+
+    fn switch_corrected_words(&mut self, on: bool) -> Result<EventOutcome, String> {
+        let mut state = Self::state(self).clone();
+        state.preferences.replaces_misspelled_words = on;
+        Ok(self.set_state(state))
     }
 
     fn set_window_growth(

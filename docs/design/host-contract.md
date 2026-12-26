@@ -111,6 +111,7 @@ HostState
 | `reduce_motion: bool` | The person asked for less animation | The platform's accessibility setting, `false` where there is none. macOS from `NSWorkspace.accessibilityDisplayShouldReduceMotion`. |
 | `body_text_size: u16` | The size, in points, the platform sets body text at: the default of the `text_size` setting, which a library and a notebook with no text size of their own lay out at, and which the key for the default text size goes back to by clearing the value | 17 on iOS, the size of UIKit's body text at the default Dynamic Type setting, and the old app's default on the iPhone; 13 on macOS, `NSFont.systemFontSize`, and on Linux, the old app's default on the Mac (`docs/research/old-app-library.md`) |
 | `time_zone: TimeZoneOffsets` | Where the person is: the offset from UTC at the start of 1970 and each time it changes up to 2100, which turns a time into the person's local day and hour (`docs/design/settings.md`, "Dates") | The platform's zone. The Linux host reads it as the C library does (`TimeZoneFiles`): the zone file `TZ` names, by its whole path or in the folder `TZDIR` names (`/usr/share/zoneinfo` when it is not set), when `TZ` is set, or else `/etc/localtime`, turned into offsets by `host-shared`'s `zone_file`; an empty `TZ` and a zone whose file does not read are UTC. It reads the zone again each time its window gains the keyboard's focus, and sends the state again before the focus when the zone changed. The macOS and iOS hosts walk Foundation's local zone (`NSTimeZone`) from 1970 to 2100 with `host-apple`'s `system_time_zone_offsets`, which asks for each next change (`nextDaylightSavingTimeTransitionAfterDate`) and the offset there (`secondsFromGMTForDate`) and builds the list with `host-shared`'s `zone_walk`; they read it at start and again on `NSSystemTimeZoneDidChangeNotification`, after resetting the system's zone, and send the state again. A driven window, on Linux or macOS, gives UTC. The test host gives UTC unless a script's `time zone` line or step sets another. |
+| `replaces_misspelled_words: bool` | The platform's own switch for putting the right spelling in place of a misspelled word just typed | macOS from `NSSpellChecker.automaticSpellingCorrectionEnabled`, sent again on `NSSpellCheckerDidChangeAutomaticSpellingCorrectionNotification`. `false` on Linux, iOS and a driven window. The test host gives what a script's `platform replacement corrected words` step says, `false` until one. |
 
 The Linux host cannot yet read the desktop's own settings through winit, so it reports the fallbacks. That is a
 row in `docs/not-yet.md`. macOS keeps its caret blink in user defaults that AppKit does not publish as an API, so
@@ -183,7 +184,7 @@ Each host builds the waker from its platform's own way of waking the main thread
 | Host | `wake` | `WokenByThread` is delivered from |
 |---|---|---|
 | Linux desktop | sets a flag and calls winit's `EventLoopProxy::wake_up`, which merges its own calls | `ApplicationHandler::proxy_wake_up`, when the flag is set |
-| macOS, iOS | sets a flag, signals a `CFRunLoopSource` added to the main run loop, and wakes the main run loop, both of which Core Foundation allows from any thread | the source's `perform` callback, on the main thread, when the flag is set; the host then asks for its layout pass if the app asked for a frame or a move of the scroller. UIKit lays out at its next update, which the iOS 26.5 simulator ran about a refresh after a key (`docs/research/key-to-glass.md`). AppKit lays out only at its next display cycle, which is also when the next input of a drag arrives, so the macOS host runs the layout pass at once (`layoutSubtreeIfNeeded`): a reply that comes between two refreshes reaches the screen at the next one |
+| macOS, iOS | sets a flag, signals a `CFRunLoopSource` added to the main run loop, and wakes the main run loop, both of which Core Foundation allows from any thread | the source's `perform` callback, on the main thread, when the flag is set, and also with no flag set when the checker of spelling has answered; the host then asks for its layout pass if the app asked for a frame or a move of the scroller. UIKit lays out at its next update, which the iOS 26.5 simulator ran about a refresh after a key (`docs/research/key-to-glass.md`). AppKit lays out only at its next display cycle, which is also when the next input of a drag arrives, so the macOS host runs the layout pass at once (`layoutSubtreeIfNeeded`): a reply that comes between two refreshes reaches the screen at the next one |
 | Test host | sets a flag | right after the call to the app during which the flag was set, and whenever the test passes the wakes made outside a call (`TestHost::pass_thread_wakes`), so a test sees every wake at a point of its own choosing |
 
 A host that also checks the flag after each call it makes to the app, as the test host does, delivers a wake made
@@ -708,6 +709,7 @@ Queries take `&self`; changes take `&mut self`. `unit` is a `TextUnit`: `Charact
 | `writing_direction(offset) -> WritingDirection` | `LeftToRight` or `RightToLeft` at an offset. Always `LeftToRight` until right-to-left text exists (`docs/not-yet.md`). |
 | `has_step_to_undo() -> bool`, `has_step_to_redo() -> bool` | Whether `TextCommand::Undo` or `Redo` would do something for what has the focus, for a platform whose own undo asks before it offers one. The notebook view answers from the app's undo steps, where composing text is a step to undo and leaves none to redo, and a text field, which keeps none, answers no. |
 | `replace_range(range, text)` | Replaces a range with text, ends any composition, and puts the caret after the new text |
+| `replace_range_as_own_step(range, text)` | The same, for a word the platform puts in place of another, which is an undo step of its own and keeps the word's formats. By default it calls `replace_range` (`docs/design/spelling.md`, "The iPhone"). |
 | `set_composing(Composition { range, text, selection_in_text, clauses })` | Replaces a range with composing text, which becomes the composing range. `range` is the composing range if there is one, otherwise the selection, unless the platform names another. `selection_in_text` is the selection within the composing text, relative to its start. `clauses` are `ComposingClause { range, active }`, relative to its start, and may be empty. Empty text removes the composition, and doing so when there is none does nothing. |
 | `end_composing()` | Keeps the composing text as ordinary text, and there is no composition any more |
 | `set_selection(selection)` | Moves the selection |
@@ -799,7 +801,8 @@ missing. The last column is the gap, and how it is resolved.
 | `unit_boundary` | `tokenizer` (`positionFromPosition:toBoundary:inDirection:`, `rangeEnclosingPosition:withGranularity:inDirection:`, `isPosition:atBoundary:inDirection:`, `isPosition:withinTextUnit:inDirection:`), `positionFromPosition:inDirection:offset:` | Not asked: AppKit sends moves as commands | `getCursorCapsMode` (the host reads the text before the caret, as `TextUtils.getCapsMode` does), `deleteSurroundingTextInCodePoints` (by `Character`) | Not asked | Not asked | None |
 | `writing_direction` | `baseWritingDirectionForPosition:inDirection:`; `setBaseWritingDirection:forRange:` is ignored | Not asked | Not asked | Not asked | Not asked | Right-to-left text is already a row |
 | `has_step_to_undo`, `has_step_to_redo` | `canUndo` and `canRedo` of the text input view's `undoManager` | Not asked: the app's keys reach its own Undo and Redo | Not asked | Not asked | Not asked | None |
-| `replace_range` | `replaceRange:withText:`, `insertText:` (at the composing range or the selection), `insertDictationResult:` (joined into one text) | `insertText:replacementRange:` (`NSNotFound` means the composing range or the selection) | `commitText` (then `set_selection` for its `newCursorPosition`), `deleteSurroundingText`, `deleteSurroundingTextInCodePoints` (as empty replacements) | `Ime::Commit` at the composing range or the selection; `Ime::DeleteSurrounding` (Wayland only), deletion first; a key's text when no input method took it | `textupdate` (`updateRangeStart`, `updateRangeEnd`, `text`, then `set_selection` from `selectionStart`, `selectionEnd`) | X11 never deletes around the caret: the IBus row |
+| `replace_range` | `insertText:` (at the composing range or the selection), `insertDictationResult:` (joined into one text) | `insertText:replacementRange:` (`NSNotFound` means the composing range or the selection) | `commitText` (then `set_selection` for its `newCursorPosition`), `deleteSurroundingText`, `deleteSurroundingTextInCodePoints` (as empty replacements) | `Ime::Commit` at the composing range or the selection; `Ime::DeleteSurrounding` (Wayland only), deletion first; a key's text when no input method took it | `textupdate` (`updateRangeStart`, `updateRangeEnd`, `text`, then `set_selection` from `selectionStart`, `selectionEnd`) | X11 never deletes around the caret: the IBus row |
+| `replace_range_as_own_step` | `replaceRange:withText:`, and `replace:`, which iOS's menu of suggestions sends (`docs/design/spelling.md`, "The iPhone") | Not asked: the app asks for replacements itself (`docs/design/spelling.md`) | Not asked | Not asked | Not asked | None |
 | `set_composing` | `setMarkedText:selectedRange:`, `setAttributedMarkedText:selectedRange:` (clauses from its underlines) | `setMarkedText:selectedRange:replacementRange:` (a clause for each run of the marked string's `NSUnderlineStyle`, the active one underlined more heavily than single) | `setComposingText` (its caret at the start or end of the text), `setComposingRegion` (the existing text, read with `text_in_range`, becomes composing) | `Ime::Preedit(text, Some((begin, end)))`; `None` puts the selection at the end. No clauses. | `textupdate` while composing; `textformatupdate` gives the clauses, and the host calls `set_composing` again with the same text | Linux sends no clauses: the app draws one underline. X11 reports the caret inside composing text in the wrong place: covered by the row for input methods beyond plain composing. |
 | `end_composing` | `unmarkText` | `unmarkText` | `finishComposingText` | Not asked: a composition ends with a `Commit` | `compositionend` | None |
 | `set_selection` | `setSelectedTextRange:` | Not asked | `setSelection` | Not asked: text-input-v3 cannot move the selection | after `textupdate`, as above | None |
@@ -847,6 +850,11 @@ Phase 1 needs two services, the clipboard and haptics, and Phase 3 adds the key 
 | `PlayHaptic(Haptic)` | `HapticPlayed` | Sent only to a host whose `haptics` is `Played` (below). The app waits for nothing in the reply. |
 | `ReadSecrets { store }`, `WriteSecret { store, account, bytes }`, `DeleteSecret { store, account }` | `SecretsRead(Vec<Secret>)`; `SecretWritten` or `SecretAlreadyThere(bytes)`; `SecretDeleted` | The host's key store, which never overwrites a secret: `docs/design/sync.md`, "The host's key store" |
 | `CheckClipboard { formats: Vec<String> }` | `ClipboardChecked(bool)` | Whether the clipboard holds any of the formats, without reading it, so the platform does not ask the person to allow a paste. Asked for a finger's toolbar, which shows Paste only while it is `true` (`docs/design/toolbar.md`). A host that cannot tell answers `Failed(Unavailable)`. |
+| `FindMisspelledWords { text }` | `MisspelledWordsFound(Vec<Range<usize>>)` | The misspelled words of a block's text, as UTF-8 bytes of it, in order. Sent only to a host whose `spell_checker` is not `None` (`docs/design/spelling.md`). |
+| `SuggestSpellings { text, word }` | `SpellingsSuggested(Vec<String>)` | The spellings suggested for one word of a block's text, best first, or none. Sent, as the three below are, only to a host whose `spell_checker` is `FindsAndReplaces`. |
+| `ReplaceTyped { text, replaceable: Range<usize>, with_corrected_words: bool }` | `TypedReplaced(Vec<PlatformReplacement>)` | What the platform puts in place of the text just typed, `replaceable` of a block's text: each a range within it and the text put there, in order and not overlapping. A corrected word is among them only `with_corrected_words`; every other kind follows the platform's own switch, which the host reads as it answers (`docs/design/spelling.md`, "Platform replacements"). |
+| `LearnSpelling { word }` | `SpellingLearned` | The word is put in the person's own dictionary. Every `FindMisspelledWords` sent after it knows of it. |
+| `IgnoreSpelling { word }` | `SpellingIgnored` | The word is found misspelled no more until the app closes. |
 
 ```
 ClipboardContent        { representations: Vec<ClipboardRepresentation> }
@@ -899,8 +907,8 @@ its platform gives that moment:
   haptic that comes too late to match the gesture is no use, so the app never tries one again.
 - A simulator plays none. How a haptic feels is checked on a device.
 
-Spell checking, which `docs/not-yet.md` already lists, will be a service of the same shape. So will opening a link
-and the primary selection on Linux, each a row.
+Opening a link and the primary selection on Linux will be services of the same shape, each a row in
+`docs/not-yet.md`.
 
 ### Requests that are not services
 
@@ -947,8 +955,8 @@ Ticket #139 adds the platform's menu bar, which the Mac has and the other platfo
 HostRequest::SetMenuBar(MenuBar)
 MenuBar { application_menu: Vec<MenuBarItem>, menus: Vec<MenuBarMenu> }
 MenuBarMenu { title: String, entries: Vec<MenuBarEntry> }
-MenuBarEntry::Item(MenuBarItem) | Separator
-MenuBarItem { label: String, key: Option<MenuBarKey>, action: String, enabled: MenuBarItemEnabled }
+MenuBarEntry::Item(MenuBarItem) | Submenu(MenuBarMenu) | Separator
+MenuBarItem { label: String, key: Option<MenuBarKey>, action: String, enabled: MenuBarItemEnabled, checked: bool }
 MenuBarKey { character: char, shift: bool, alt: bool }
 MenuBarItemEnabled::Always | Never | WhileClipboardHolds(Vec<String>)
 HostEventKind::MenuBarItemChosen { action: String }
@@ -960,9 +968,9 @@ HostEventKind::MenuBarItemChosen { action: String }
   Show once its sidebar opens. Each request replaces the one before.
 - **An item names an action** of the action table (`notebook-editor`), by its name, such as `"show or hide notes
   sidebar"`. Choosing it, by the pointer or by its key, sends `MenuBarItemChosen` with that name, and the app runs the
-  action as a key naming it would: New Note, the sidebars' items and Find act wherever the keyboard's focus is, and the
-  other items of the menu bar's Edit menu act on what has the focus. The contract holds no Notebook type: the name is a
-  string the app gave.
+  action as a key naming it would: New Note, the sidebars' items, the Spelling submenu's and Find act wherever the
+  keyboard's focus is, and the other items of the menu bar's Edit menu act on what has the focus. The contract holds no
+  Notebook type: the name is a string the app gave.
 - **`key`** is the key that chooses the item with the platform's command modifier held, `n` for ⌘N, and with Shift or
   Alt (Option on the Mac) where it says so. On the Mac the menu bar takes the key before the window does, so the app
   hears the choice and not the key, and acts once; the action is the same.
@@ -974,19 +982,28 @@ HostEventKind::MenuBarItemChosen { action: String }
   the host looks at which types the clipboard holds, not at its contents, as the menu opens and as the item's key
   arrives. A clipboard that cannot tell leaves the item enabled, so no paste is refused on an older answer or a guess,
   and so does a host with no clipboard to ask, or one asked while it is still busy with another event.
+- **`Submenu`** (#715) is a line that opens a menu of its own, titled as that menu is. Choosing an item in it, and
+  asking whether one is enabled, go as for any other item.
+- **`checked`** (#715) puts a check mark beside an item, as for a switch that is on. The app sends the menus again when
+  it changes. Tried on the Mac on 25 December 2026, with no window: an item of the submenu sent its action, and the
+  menus sent again moved the check marks in the menus already shown.
+- **The Spelling submenu** (#715) ends the menu bar's Edit menu on a host whose `spell_checker` is `FindsAndReplaces`.
+  It holds Check Spelling While Typing and Correct Spelling Automatically, each checked while it is on. They are enabled
+  and act wherever the keyboard's focus is (`docs/design/spelling.md`, "The two switches").
 - **The menu bar's Edit menu** (#700) holds Undo, Redo, Cut, Copy, Copy as Markdown, Paste, Paste and Match Style,
-  Select All and Find. They act on what has the keyboard's focus: the notebook view, or an open dialog or a text field,
-  where the app takes a choice as a press of the item's key. Undo and Redo follow `has_step_to_undo` and
-  `has_step_to_redo` of the text input document, so the menu and the iPhone's undo gestures agree. A field has no use
-  for Undo, Redo, Copy as Markdown and Paste and Match Style, as it keeps no steps and holds plain text; a dialog with
-  no field focused has none for any of the items, and Find is disabled under any dialog. The open settings pane counts as a dialog here. With the focus on another
-  control, such as the note list, Find is enabled, and so are Undo and Redo while there is a step, so that a note
-  deleted from the note list comes back from there (#693). The keys of the other items are ignored there.
+  Select All and Find, and the Spelling submenu. All but the submenu act on what has the keyboard's focus: the notebook
+  view, or an open dialog or a text field, where the app takes a choice as a press of the item's key. Undo and Redo
+  follow `has_step_to_undo` and `has_step_to_redo` of the text input document, so the menu and the iPhone's undo
+  gestures agree. A field has no use for Undo, Redo, Copy as Markdown and Paste and Match Style, as it keeps no steps
+  and holds plain text; a dialog with no field focused has none for any of the items, and Find is disabled under any
+  dialog. The open settings pane counts as a dialog here. With the focus on another control, such as the note list, Find
+  is enabled, and so are Undo and Redo while there is a step, so that a note deleted from the note list comes back from
+  there (#693). The keys of the other items are ignored there.
 - **No reply.** A host with no menu bar ignores the request, and the app's keys reach the same actions there.
 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
-| `SetMenuBar` | ignored: the window has no menu bar (`docs/not-yet.md`) | each menu an `NSMenu` after the application menu, each item an `NSMenuItem` with the key as its key equivalent and the action's name as its represented object, sending `menuBarItemChosen:` to the content view, which answers `validateMenuItem:` with whether it is enabled. Menus that hold the same entries as those shown are changed in place, so an open menu and the items `AppKit` adds to a menu titled Edit stay. The application menu's items go at the top of the `NSMenu` that holds Quit, and are changed in place too | ignored | kept for a script to read and choose from |
+| `SetMenuBar` | ignored: the window has no menu bar (`docs/not-yet.md`) | each menu an `NSMenu` after the application menu, each item an `NSMenuItem` with the key as its key equivalent and the action's name as its represented object, sending `menuBarItemChosen:` to the content view, which answers `validateMenuItem:` with whether it is enabled, and `state` as its check mark. A submenu is the `submenu` of its line. Menus that hold the same entries as those shown are changed in place, so an open menu and the items `AppKit` adds to a menu titled Edit stay. The application menu's items go at the top of the `NSMenu` that holds Quit, and are changed in place too | ignored | kept for a script to read and choose from |
 
 ## What lies under a point
 
@@ -1046,6 +1063,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `secrets: Secrets` | `Shared`, `DeviceOnly`, `Unavailable` | `DeviceOnly`: files in the data folder | `Unavailable` until it is signed with a profile | `Shared`: iCloud Keychain | When `Unavailable`, the app starts no sync and holds no sync status (`docs/design/sync.md`, "The host's key store") |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
 | `window_growth: WindowGrowth` | `EitherSide`, `RightSide`, `Never` | `EitherSide` on X11, `RightSide` on Wayland, `Never` while maximised or full screen | `EitherSide`, `Never` in full screen | `Never` | Whether to ask for room with `GrowWindow` when a sidebar opens with none beside the text, and on which side; where none can come, the text column narrows instead (under "The window's least size and growing it") |
+| `spell_checker: SpellChecker` | `None`, `FindsWords`, `FindsAndReplaces` | `None` | `FindsAndReplaces`: the shared `NSSpellChecker` | `FindsWords`: a `UITextChecker`, asked in each of the person's languages | When not `None`, the app asks for the misspelled words of the blocks near the viewport and underlines them (`docs/design/spelling.md`) |
 | `settings_platform: &'static str` | At most 16 characters of `a-z0-9`, never empty | `linux` | `macos` | `ios` | The name a setting's value is stored and sent under when it goes only to the devices of one platform, such as the font weight. It is data: shared code compares it with stored names and never with a literal, and never branches on it (`docs/design/settings.md`, "What the host contract gains") |
 
 - The test host reports whatever mix a test asks for, so iOS's behaviour can be tested on Linux.
@@ -1424,7 +1442,10 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
   press-and-hold see it as they would in `NSTextView`, and the text arrives through `insertText:replacementRange:`
   and the edits through `doCommandBySelector:`. Every other press, such as an arrow, Tab, Escape or a ⌘ shortcut,
   goes to the app as a `KeyEvent` first, and to the text input system when the app ignores it, or back to `AppKit`
-  while text input is stopped, so the menu's ⌘Q still quits; its release follows it to the app. This is the iOS
+  while text input is stopped, so the menu's ⌘Q still quits; its release follows it to the app. The keys that type go
+  to the app first too while it answers `takes_keys_before_text_input`, unless text is composed: the kit answers so
+  while a menu or a calendar is open, since the text under it goes on holding text input, and Return would otherwise
+  put a line break over the word selected under the menu (#717). The rest is the iOS
   host's rule (under "Settled by the iOS text input"), and the two share the text input part of `ScrollerHost` and
   `Utf16Document`. A key held with ⌘ or ⌃ has no `text`.
 - **The mouse.** The content view takes `mouseDown:`, `mouseDragged:`, `mouseUp:`, the right button's and, through
@@ -1467,6 +1488,7 @@ pub trait App {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome;
     fn draw_frame(&mut self, request: FrameRequest) -> Frame;
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument>;
+    fn takes_keys_before_text_input(&self) -> bool { false }
     fn hit_kind(&self, point: Point) -> HitKind;
     fn is_bare_paper(&self, point: Point) -> bool { .. }
     fn window_place_at_open(&mut self) -> Option<WindowPlace> { None }
@@ -1492,6 +1514,7 @@ pub trait TextInputDocument {
     fn has_step_to_undo(&self) -> bool;
     fn has_step_to_redo(&self) -> bool;
     fn replace_range(&mut self, range: InputRange, text: &str);
+    fn replace_range_as_own_step(&mut self, range: InputRange, text: &str) { self.replace_range(range, text); }
     fn set_composing(&mut self, composition: Composition);
     fn end_composing(&mut self);
     fn set_selection(&mut self, selection: InputSelection);
@@ -1543,6 +1566,7 @@ pub struct HostAbilities {
     pub key_conventions: KeyConventions,        // CommandKey, ControlKey
     pub haptics: Haptics,                       // Played, NotPlayed
     pub covered_top: CoveredTop,                // Backed, TextOnly
+    pub spell_checker: SpellChecker,            // None, FindsWords, FindsAndReplaces
 }
 pub struct Preferences {
     pub appearance: Appearance,                 // Light, Dark
@@ -1551,6 +1575,7 @@ pub struct Preferences {
     pub reduce_motion: bool,
     pub body_text_size: u16,
     pub time_zone: TimeZoneOffsets,             // first_offset_seconds, changes: Arc<[TimeZoneOffsetChange]>
+    pub replaces_misspelled_words: bool,
 }
 
 pub struct WindowPlace { pub size: Size, pub position: Option<ScreenPosition>, pub maximised: bool }

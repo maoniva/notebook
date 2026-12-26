@@ -1,0 +1,94 @@
+diff --git a/crates/host-ios-scenarios/src/text_view_reference.rs b/crates/host-ios-scenarios/src/text_view_reference.rs
+index 1e4663b5..275b8014 100644
+--- a/crates/host-ios-scenarios/src/text_view_reference.rs
++++ b/crates/host-ios-scenarios/src/text_view_reference.rs
+@@ -26,6 +26,19 @@ pub fn reference_root(
+         IOS_BODY_TEXT_SIZE,
+     ))));
+     text_view.setText(Some(&NSString::from_str(text)));
++    {
++        use objc2_ui_kit::{UITextAutocorrectionType, UITextInputTraits, UITextSpellCheckingType};
++        text_view.setAutocorrectionType(match std::env::var("NOTEBOOK_TRY_CORRECT").as_deref() {
++            Ok("default") => UITextAutocorrectionType::Default,
++            Ok("no") => UITextAutocorrectionType::No,
++            _ => UITextAutocorrectionType::Yes,
++        });
++        text_view.setSpellCheckingType(match std::env::var("NOTEBOOK_TRY_SPELL").as_deref() {
++            Ok("default") => UITextSpellCheckingType::Default,
++            Ok("no") => UITextSpellCheckingType::No,
++            _ => UITextSpellCheckingType::Yes,
++        });
++    }
+     root.addSubview(&text_view);
+     if above_keyboard {
+         end_above_keyboard(&root, &text_view);
+diff --git a/crates/host-ios/src/text_input_view.rs b/crates/host-ios/src/text_input_view.rs
+index 488b028e..92e1f09c 100644
+--- a/crates/host-ios/src/text_input_view.rs
++++ b/crates/host-ios/src/text_input_view.rs
+@@ -129,6 +129,7 @@ define_class!(
+             _range: &UITextRange,
+             _suggested: &NSArray<UIMenuElement>,
+         ) -> Option<Retained<UIMenu>> {
++            eprintln!("try: editMenuForTextRange {_suggested:?}");
+             self.tell_edit_menu_wanted();
+             Some(self.menu_shown_by_itself())
+         }
+@@ -249,6 +250,7 @@ define_class!(
+         fn insert_text(&self, text: &NSString) {
+             self.note_typed();
+             let text = text.to_string();
++            eprintln!("try: insertText {text:?}");
+             self.with_document(|document| document.insert_text(&text, None));
+         }
+ 
+@@ -272,6 +274,7 @@ define_class!(
+         fn replace_range(&self, range: &UITextRange, text: &NSString) {
+             if let Some(range) = TextRange::units_of(range) {
+                 let text = text.to_string();
++                eprintln!("try: replaceRange {}..{} {text:?}", range.start, range.end);
+                 self.with_document(|document| document.replace(range, &text));
+             }
+         }
+diff --git a/crates/host-ios/src/text_input_view/answers.rs b/crates/host-ios/src/text_input_view/answers.rs
+index e61e2dba..459f8c90 100644
+--- a/crates/host-ios/src/text_input_view/answers.rs
++++ b/crates/host-ios/src/text_input_view/answers.rs
+@@ -235,6 +235,11 @@ impl TextInputView {
+     }
+ 
+     pub(super) fn autocorrection(&self) -> UITextAutocorrectionType {
++        match std::env::var("NOTEBOOK_TRY_CORRECT").as_deref() {
++            Ok("default") => return UITextAutocorrectionType::Default,
++            Ok("no") => return UITextAutocorrectionType::No,
++            _ => {}
++        }
+         if self.content_type().is_some_and(|kind| kind.autocorrect) {
+             UITextAutocorrectionType::Yes
+         } else {
+@@ -243,6 +248,12 @@ impl TextInputView {
+     }
+ 
+     pub(super) fn spell_checking(&self) -> UITextSpellCheckingType {
++        eprintln!("try: spellCheckingType asked");
++        match std::env::var("NOTEBOOK_TRY_SPELL").as_deref() {
++            Ok("default") => return UITextSpellCheckingType::Default,
++            Ok("no") => return UITextSpellCheckingType::No,
++            _ => {}
++        }
+         if self.content_type().is_some_and(|kind| kind.spellcheck) {
+             UITextSpellCheckingType::Yes
+         } else {
+@@ -308,6 +319,12 @@ impl TextInputView {
+     }
+ 
+     pub(super) fn allows_action(&self, action: Sel, sender: Option<&AnyObject>) -> bool {
++        let refused = std::env::var("NOTEBOOK_TRY_REFUSE").unwrap_or_default();
++        let name = action.name().to_string_lossy();
++        eprintln!("try: canPerformAction {name}");
++        if refused.split(',').any(|refused| refused == name) {
++            return false;
++        }
+         let selected = self
+             .with_document(|document| (document.selected_range(), document.len()))
+             .unwrap_or_default();

@@ -1,0 +1,16 @@
+# A host whose platform suggests spellings and replaces typed text by itself is still asked which words are misspelled,
+# and the app underlines them. It draws the caret and the selection itself, and says where the caret is all the same.
+
+note
+  body "Teh first line"
+  body "Did you recieve it?"
+host ios that finds misspelled words
+app area 390 by 700
+launched at 2026-12-25 09:00:00
+
+refresh
+refresh
+expect spelling asked about "Teh first line" "Did you recieve it?"
+expect misspelled words underlined "Teh" at 24,312.33 width 26.67, "recieve" at 89.83,346.33 width 54.67
+wait 400 ms
+refresh

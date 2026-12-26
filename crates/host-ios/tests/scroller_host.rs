@@ -37,6 +37,7 @@ fn fallback_preferences() -> Preferences {
         reduce_motion: false,
         body_text_size: 13,
         time_zone: host_contract::TimeZoneOffsets::utc(),
+        replaces_misspelled_words: false,
     }
 }
 
@@ -133,6 +134,7 @@ fn starts_the_app_with_the_ios_state_for_the_view() {
                 reduce_motion: false,
                 body_text_size: 13,
                 time_zone: host_contract::TimeZoneOffsets::utc(),
+                replaces_misspelled_words: false,
             },
         })]
     );

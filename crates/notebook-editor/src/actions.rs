@@ -92,6 +92,10 @@ pub enum NamedAction {
     ShowNotes,
     /// Opens the settings pane, or closes it when it is open.
     ToggleSettingsPane,
+    /// Turns the underlining of misspelled words on or off on this device.
+    ToggleCheckSpelling,
+    /// Turns the correcting of misspelled words just typed on or off on this device.
+    ToggleCorrectSpelling,
 }
 
 /// One row of the action table: an action, its name and the keys that name it under each [`KeyConventions`].

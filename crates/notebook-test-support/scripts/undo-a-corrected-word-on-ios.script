@@ -9,7 +9,7 @@ launched at 2026-11-19 09:00:00
 
 refresh
 type " adn"
-input method replaces 5 to 8 with "and"
+keyboard corrects 5 to 8 with "and"
 expect note 1 blocks body "Milk and"
 press keys for undo
 expect note 1 blocks body "Milk adn"
@@ -18,7 +18,7 @@ expect note 1 blocks body "Milk"
 expect caret at note 1 block 1 offset 4
 
 type " adn"
-input method replaces 5 to 8 with "and"
+keyboard corrects 5 to 8 with "and"
 type " jam"
 expect note 1 blocks body "Milk and jam"
 press keys for undo

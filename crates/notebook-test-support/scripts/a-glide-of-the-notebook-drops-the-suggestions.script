@@ -1,0 +1,95 @@
+# Where the app runs its own momentum, a right-click on a misspelled word while the notebook still glides selects it, and
+# the next frame, which scrolls the notebook, drops the suggestions: no menu opens over the moving text.
+
+note
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+  body "teh teh teh teh teh teh teh teh teh teh teh teh teh teh teh"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+refresh
+fingers down
+fingers move 40 pixels up
+wait 16 ms
+refresh
+fingers move 40 pixels up
+wait 16 ms
+refresh
+fingers up
+wait 16 ms
+refresh
+refresh
+spell checker holds answers
+right click at 200 300
+expect no menu "teh"
+expect viewport offset 3151
+wait 16 ms
+refresh
+expect viewport offset 3113
+spell checker answers
+refresh
+expect no menu "teh"
+expect selection from note 1 block 54 offset 8 to note 1 block 54 offset 11
+wait 3000 ms
+repeat until no frame, wait 100 ms, refresh

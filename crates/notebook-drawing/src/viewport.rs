@@ -86,6 +86,7 @@ pub fn draw_viewport<S: BuildHasher>(
     let contents = ViewportContents {
         selection,
         found_word: None,
+        misspelled: &[],
         moved: &[],
     };
     let mut display_list = draw_paper(picture);
@@ -103,6 +104,8 @@ pub struct ViewportContents<'a> {
     pub selection: Option<ViewportSelection>,
     /// The match of the search hit opened last, filled behind its text under the selection, if any.
     pub found_word: Option<FoundWordDrawn<'a>>,
+    /// The misspelled words to underline, as UTF-8 byte offsets into the text of the block each is in.
+    pub misspelled: &'a [(BlockId, Vec<Range<usize>>)],
     /// The blocks drawn away from their block tops, each with how far right and down of its place it is drawn, in
     /// whole pixels, in the order they are drawn, over every other block.
     pub moved: &'a [(BlockId, Vector)],
@@ -115,8 +118,8 @@ pub struct DrawnViewport {
     pub display_list: DisplayList,
     /// The top left corner in the area of every block drawn, in notebook order.
     pub places: Vec<(BlockId, Point)>,
-    /// The blocks whose drawing ran, in the order they are drawn: those whose layout, selection, found word or theme
-    /// is not what they were last drawn with. The others' drawing is the one their layout kept.
+    /// The blocks whose drawing ran, in the order they are drawn: those whose layout, selection, found word,
+    /// misspelled words or theme is not what they were last drawn with. The others' drawing is the one their layout kept.
     pub drawn_again: Vec<BlockId>,
 }
 
@@ -147,9 +150,15 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
             let found_word = contents
                 .found_word
                 .and_then(|marked| marked.in_block(block));
+            let misspelled = contents
+                .misspelled
+                .iter()
+                .find(|(holds_them, _)| *holds_them == block)
+                .map_or_else(Vec::new, |(_, words)| words.clone());
             let drawn = DrawnBlock {
                 selected,
                 found_word,
+                misspelled,
                 theme: picture.theme,
             };
             let (block_list, drawing) = layout.drawn_at_origin(drawn);

@@ -39,8 +39,9 @@ pub struct CaretBlock<'a> {
 
 /// The selection, with the caret goal that moving up and down keeps.
 ///
-/// The caret goal is never read or set from outside: [`SelectionWithCaretGoal::moved`] is the only way to a value
-/// with one, so the goal clears itself whenever the selection is set by anything but a move up or down.
+/// The caret goal is never read or set from outside: only a move up or down makes one, by
+/// [`SelectionWithCaretGoal::moved`], and only [`SelectionWithCaretGoal::kept_at`] carries it on, so the goal clears
+/// itself whenever the selection is set by anything else.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SelectionWithCaretGoal {
     selection: Selection,
@@ -55,6 +56,12 @@ impl SelectionWithCaretGoal {
             selection,
             caret_goal: None,
         }
+    }
+
+    /// The same selection once the text around its ends has changed and left them at `selection`, with its caret goal.
+    #[must_use]
+    pub const fn kept_at(self, selection: Selection) -> Self {
+        Self { selection, ..self }
     }
 
     /// The selection.

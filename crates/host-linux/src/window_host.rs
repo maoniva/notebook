@@ -6,11 +6,11 @@ use geometry::{
     Insets, Point, Scale, Size, Vector, pixels_from_device, pixels_from_f64, whole_pixels_u16,
 };
 use host_contract::{
-    App, AppArea, Appearance, EventOutcome, Frame, FrameRequest, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle,
-    Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, PointerShape,
-    RequestId, ScrollDelta, ScrollEvent, ScrollPhase, ServiceRequest, ServiceResult,
-    TextInputDocument, can_be_typed,
+    App, AppArea, Appearance, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent,
+    HostEventKind, HostRequest, HostState, HostTime, InputContentType, Key, KeyEvent, KeyState,
+    Lifecycle, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
+    PointerShape, RequestId, ScrollDelta, ScrollEvent, ScrollPhase, ServiceRequest, ServiceResult,
+    SpellChecker, TextInputDocument, can_be_typed,
 };
 
 use super::linux;
@@ -90,24 +90,35 @@ pub struct WindowHost<A: App> {
 impl<A: App> WindowHost<A> {
     /// Starts `app` in a window whose surface is `surface`, sending it [`HostEventKind::Started`] at `now`.
     pub fn new(app: A, surface: SurfaceSize, now: HostTime) -> Self {
-        Self::starting(app, surface, now, None)
+        Self::starting(app, surface, linux::ABILITIES, now, None)
     }
 
     /// Starts `app` as [`Self::new`] does, keeps every request it makes for [`Self::take_kept_requests`], and
-    /// answers none of its host service requests, leaving each to [`Self::answer_service`].
-    pub fn keeping_requests(app: A, surface: SurfaceSize, now: HostTime) -> Self {
-        Self::starting(app, surface, now, Some(Vec::new()))
+    /// answers none of its host service requests, leaving each to [`Self::answer_service`]. The app is told of
+    /// `spell_checker`, which the caller plays as it answers.
+    pub fn keeping_requests(
+        app: A,
+        surface: SurfaceSize,
+        spell_checker: SpellChecker,
+        now: HostTime,
+    ) -> Self {
+        let abilities = HostAbilities {
+            spell_checker,
+            ..linux::ABILITIES
+        };
+        Self::starting(app, surface, abilities, now, Some(Vec::new()))
     }
 
     fn starting(
         app: A,
         surface: SurfaceSize,
+        abilities: HostAbilities,
         now: HostTime,
         kept_requests: Option<Vec<HostRequest>>,
     ) -> Self {
         let state = HostState {
             area: app_area(surface),
-            abilities: linux::ABILITIES,
+            abilities,
             preferences: fallback_preferences(Appearance::Light),
         };
         let mut host = Self {

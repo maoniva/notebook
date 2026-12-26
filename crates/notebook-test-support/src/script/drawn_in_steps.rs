@@ -65,6 +65,7 @@ const COLOUR_NAMES_IN_THE_ORDER_A_FAILURE_PREFERS: &[(&str, ThemeColour)] = &[
     ("separator", |notebook, _| notebook.separator),
     ("selection", |notebook, _| notebook.selection),
     ("found word", |notebook, _| notebook.found_word),
+    ("misspelled word", |notebook, _| notebook.misspelled_word),
     ("row edge", |_, kit| kit.row_edge),
     ("row fill", |_, kit| kit.row_fill),
     ("row shadow", |_, kit| kit.row_shadow),
