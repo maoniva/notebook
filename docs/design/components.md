@@ -1090,12 +1090,12 @@ to give it back.
   a key and a content number, which makes it a layer group. The key is a hash of the view's path in the tree, each step
   a child's place or a row's key. The content number is the newest stamp among the values the drawings inside the
   layer read.
-- **The components that declare a layer**, by kind: a scrolled list and a scroll view, for their content
-  (`ScrolledContent`); the strip's panes and the desktop's side panels (`Pane`); the animation view, while an animation
-  runs in it (`Animation`); and an overlay (`Overlay`). The kit's app also declares one for the root (`Root`), and the
-  notebook view for its content (`LeafContent`), but the kit has both kinds off (`LayersOff::TAKEN_OFF`), since scenarios
-  on Linux were slower with them (#318; `docs/architecture.md`, "Frame layers"). What this document says of the layers of
-  those two holds where their kind is turned on.
+- **The components that declare a layer** with the kit's own list: the animation view, while an animation runs in it
+  (`Animation`), and an overlay (`Overlay`). Four more declare one of a kind the kit has off (`LayersOff::TAKEN_OFF`),
+  since scenarios on Linux were slower with it (#318; `docs/architecture.md`, "Frame layers"): the kit's app for the root
+  (`Root`), a scrolled list and a scroll view for their content (`ScrolledContent`), the notebook view for its content
+  (`LeafContent`), and the strip's panes and the desktop's side panels (`Pane`). What this document says of the layers of
+  those four, and of what is drawn past what shows, holds where their kind is turned on.
 - **Layers as built (#329).** `View::layer(LayerKind)` is the one function that declares a layer, of the kinds
   `Root`, `ScrolledContent`, `LeafContent` (the notebook view's), `Pane` and `Animation`, and the kit's app declares its root view a
   `Root` layer. The key is an FNV-1a hash of the view's places from the root, so it holds across frames and when a

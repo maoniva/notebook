@@ -548,15 +548,16 @@ Time and randomness are passed in from outside, so a test can run the whole path
 The renderer keeps the parts of a frame that the kit declares as layers and composes frames from them (ADR 0022,
 `docs/design/frame-layers.md`).
 
-**The kinds that declare a layer** are the content of a scrolled list and of a scroll view, the strip's panes and the
-desktop's side panels, whatever is inside a running animation, and an overlay. The root and the notebook view's content
-are kinds the kit has taken off its list, `LayersOff::TAKEN_OFF`: a program turns them on only to measure them.
+**The kinds that declare a layer** are whatever is inside a running animation, and an overlay. The kit has taken four
+other kinds off its list, `LayersOff::TAKEN_OFF`: the root, the content of a scrolled list and of a scroll view, the
+notebook view's content, and the strip's panes with the desktop's side panels. A program turns them on only to measure
+them.
 
 **A kind must earn its place.** `livetree task layer-scenarios` runs seven scenarios with the layer and without. A kind
 stays if its scenario is faster with it, by more than the spread between runs, on at least one of Linux, the Mac app and
 the simulator, and no scenario is slower with it by more than that on any of them. One that fails is taken off in the
-kit's list, never in the app or the renderer. One kind stays against the rule: the content of a scrolled list and of a scroll
-view, which slows the toolbar's fade on Linux (`docs/open-questions/0025-the-rule-for-a-layer-that-helps-three-scenarios-and-slows-one.md`). The runs are in `docs/speed-measurements.md`, "Frame layers".
+kit's list, never in the app or the renderer. No scenario judges overlays. The runs are in `docs/speed-measurements.md`,
+"Frame layers".
 
 **The memory limit is four screens**: between frames a renderer holds at most four times the current frame's width
 times its height times four bytes of kept images, over every stretch it draws. While it draws a frame it may hold up to

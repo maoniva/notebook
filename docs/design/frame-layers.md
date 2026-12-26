@@ -180,13 +180,16 @@ scroll draws only the bands that newly show. `frame_layers/bands.rs` holds which
 - **A layer that comes to be larger than the frame, or no longer is**, is drawn again, since its pieces are kept the other
   way.
 
+With the kit's own list no layer is larger than the frame, since the kinds below that are kept as bands are off ("The two
+switches"). What follows holds where they are turned on.
+
 The kit's scroll view and its list give their content a covered rectangle that reaches one viewport's length past each
 end of the viewport along the axis they scroll, cut at the content's ends and only as far across as the viewport, and
 move it only when the viewport comes within half its length of an end of it (`docs/design/components.md`, "What shows").
 The content number stays as it moves (#875). The notebook view covers as much of its notes by the same rule, cut where
 the laid out blocks end, so its rectangle too is larger than the frame, and is kept as bands
 (`docs/design/components.md`, "The notebook view's leaf"). A band at that cut is drawn again once the blocks past it are
-laid out (#878). That is so where the notebook view's kind is on, which it is not in the kit's own list.
+laid out (#878).
 
 The layer wider than the frame is the content of the toolbar's row on an iPhone
 (`toolbar-row-scroll-draws-only-the-bands-that-newly-show`,
@@ -224,11 +227,11 @@ the panes draws none of them again
   `FrameRenderer::start_frame_in_stretches`, before it draws the first. An image that shows in two of them counts once.
 
 On the iPhone the middle of a pan between the notes sidebar and the notebook view shows the sidebar, its list, what lies
-over that and the notebook view's pane, about a screen each. They fit in four screens since the root's paper is no kept
-image. In three, the bands of the notes that find no room are drawn straight through in each frame until the pan ends
+over that and the notebook view's pane, about a screen each, where the kinds of scrolled content, the panes and the
+notebook view are on. They fit in four screens without the root's paper. In three, the bands of the notes that find no room are drawn straight through in each frame until the pan ends
 (`iphone-pan-over-the-memory-limit-draws-the-notes-straight-through`). #323 sets the limit from every scenario.
 
-Skia's own textures and glyphs are not counted. With the kit's list they grow by at most 2.4 MB over a scenario
+Skia's own textures and glyphs are not counted. With the kit's list the textures are steady over every scenario
 (`docs/speed-measurements.md`, "Skia's own caches"); with the notebook view's kind on they grow as it scrolls (#905).
 
 ### The memory warning
@@ -262,7 +265,7 @@ Skia's own textures and glyphs are not counted. With the kit's list they grow by
   app's host sets it to draw from kept images.
 - **The kit's switch**, `interface_kit::LayersOff`, names the kinds of layer that are off, any of `LayerKind`'s. An app
   that is given none has `LayersOff::TAKEN_OFF` off, the kinds that made a scenario slower (`docs/architecture.md`,
-  "Frame layers"): the root and a leaf's content, which is the notebook view's. A view
+  "Frame layers"): the root, scrolled content, a leaf's content, which is the notebook view's, and the panes. A view
   of an off kind draws its group with no key, into its parent's layer: its stamps, what it covers and the views that came
   or went inside it count there, and a move of it raises that layer's content number. An app is given the switch before a
   host starts it (`with_layers_off`), and it does not change after.
