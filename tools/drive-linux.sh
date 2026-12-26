@@ -7,50 +7,44 @@
 # script, which holds its frames, frame log and report; the frames of a script that passes are removed. A script
 # that runs under another platform's host abilities is not run, nor one with a step only the test host takes, such as
 # input no driven window passes (a mouse's leave of the window or a finger's touch), nor one on a page of the kit's
-# controls, nor one of several devices. The run fails when more scripts are not run than most_not_run or
-# most_not_run_on_several_devices below allow, which a full run on Linux set, so a change that quietly stops scripts
-# from running on the real program fails it. Run it through `livetree task drive`, with script names after `--`.
+# controls, nor one of several devices. Each script that is not run says why in its scene, and the run fails naming any
+# that does not, so a change that quietly stops scripts from running on the real program fails it. Run it through `livetree task drive`, with script names after `--`.
 # DRIVE_SCRIPTS_AT_ONCE sets how many run at once, a third of the processors unless set. A run ends with the time each
 # script took, slowest first, in script-times.txt of its folder, and prints the slowest 20. Each generated library
 # any script names is made once, in the run's generated-libraries/, and each script runs on a copy of it.
 #
-# With --count-not-run it runs no script: it counts those a full run would not run and holds them to the two limits,
-# for tools/precheck.sh.
+# With --check-scenes it runs no script: it fails naming each that a full run would not run and whose scene does not
+# say why, for tools/precheck.sh.
 #
 # Usage: tools/drive-linux.sh [script-name ...]
-#        tools/drive-linux.sh --count-not-run
+#        tools/drive-linux.sh --check-scenes
 set -eu
-
-most_not_run=386
-most_not_run_on_several_devices=107
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 scripts_folder="$repository_root/crates/notebook-test-support/scripts"
 
-not_run_limits_held() {
-    limits_held=true
-    if [ "$1" -gt "$most_not_run" ]; then
-        echo "error: $1 scripts are not run on this host, more than the $most_not_run that tools/drive-linux.sh" \
-            "allows: raise most_not_run there when the change adds scripts Linux cannot run" >&2
-        limits_held=false
-    fi
-    if [ "$2" -gt "$most_not_run_on_several_devices" ]; then
-        echo "error: $2 scripts of several devices are not run, more than the $most_not_run_on_several_devices that" \
-            "tools/drive-linux.sh allows: raise most_not_run_on_several_devices there when the change adds them" >&2
-        limits_held=false
-    fi
-    [ "$limits_held" = true ]
+places_of() {
+    for name in "$@"; do
+        echo "$scripts_folder/$name.script"
+    done | xargs target/debug/notebook-script-driver places
 }
 
-if [ "${1:-}" = --count-not-run ]; then
+every_skipped_script_says_why() {
+    unsaid=$(printf '%s\n' "$1" | sed -n "s|^scene-does-not-say $scripts_folder/||p")
+    [ -n "$unsaid" ] || return 0
+    printf '%s\n' "$unsaid" | while IFS= read -r script_and_why; do
+        echo "error: $script_and_why. Linux does not run it, and its scene does not say so: give the scene the line" \
+            "\"test host only\" if no real window can run it, or make it run again" >&2
+    done
+    return 1
+}
+
+if [ "${1:-}" = --check-scenes ]; then
     cd "$repository_root"
     cargo build --locked -p notebook-script-driver --bin notebook-script-driver
-    places=$(target/debug/notebook-script-driver places "$scripts_folder"/*.script)
-    not_run=$(printf '%s\n' "$places" | grep -c '^not-run ' || true)
-    not_run_on_several_devices=$(printf '%s\n' "$places" | grep -c '^several-devices ' || true)
-    echo "Scripts not run on this host: $not_run," \
-        "not run because they are of several devices: $not_run_on_several_devices"
-    not_run_limits_held "$not_run" "$not_run_on_several_devices"
+    places=$(places_of $(ls "$scripts_folder" | sed -n 's/\.script$//p'))
+    echo "Scripts this host runs: $(printf '%s\n' "$places" | grep -c '^driven ' || true)"
+    every_skipped_script_says_why "$places"
     exit
 fi
 
@@ -67,6 +61,7 @@ if [ "$#" -eq 0 ]; then
     set -- $(ls "$scripts_folder" | sed -n 's/\.script$//p')
 fi
 
+places=$(places_of "$@")
 run_folder=$(new_run_folder driven)
 earlier_runs=$(ls -dt "$TASK_RUNS_ROOT"/driven/*/ 2>/dev/null | grep -vxF "$run_folder/" || true)
 last_frame_log_size() {
@@ -148,6 +143,8 @@ passed=0
 failed=0
 not_run=0
 not_run_on_several_devices=0
+every_skip_said=true
+every_skipped_script_says_why "$places" || every_skip_said=false
 for name in "$@"; do
     status=$(cat "$workers_folder/taken-$name/status" 2>/dev/null || echo "no status")
     case "$status" in
@@ -156,6 +153,11 @@ for name in "$@"; do
         4) not_run_on_several_devices=$((not_run_on_several_devices + 1)) ;;
         *) failed=$((failed + 1)) ;;
     esac
+    if { [ "$status" = 3 ] || [ "$status" = 4 ]; } &&
+        printf '%s\n' "$places" | grep -qxF "driven $scripts_folder/$name.script"; then
+        echo "error: $name.script did not run, though its scene says that Linux runs it: see the run's output" >&2
+        every_skip_said=false
+    fi
 done
 
 echo "Scripts passed: $passed, failed: $failed, not run on this host: $not_run," \
@@ -167,6 +169,4 @@ for name in "$@"; do
 done | sort -k1,1nr >"$run_folder/script-times.txt"
 echo "The slowest scripts, of all in $run_folder/script-times.txt:"
 head -n 20 "$run_folder/script-times.txt"
-limits_held=true
-not_run_limits_held "$not_run" "$not_run_on_several_devices" || limits_held=false
-[ "$failed" -eq 0 ] && [ "$passed" -gt 0 ] && [ "$limits_held" = true ]
+[ "$failed" -eq 0 ] && [ "$passed" -gt 0 ] && [ "$every_skip_said" = true ]

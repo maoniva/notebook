@@ -325,20 +325,12 @@ fn write_stand_in_drive(work: &Path, shell: &str) {
 }
 
 #[test]
-fn a_changed_script_is_held_to_the_count_of_scripts_drive_does_not_run() {
-    let folder = scratch("scripts-not-run");
+fn a_changed_script_that_drive_skips_without_its_scene_saying_so_fails_by_name() {
+    let folder = scratch("scripts-skipped");
     let work = workspace(&folder);
     let drive =
         fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../tools/drive-linux.sh"))
-            .expect("drive")
-            .lines()
-            .map(|line| match line.split_once('=') {
-                Some(("most_not_run", _)) => "most_not_run=1",
-                Some(("most_not_run_on_several_devices", _)) => "most_not_run_on_several_devices=1",
-                _ => line,
-            })
-            .collect::<Vec<&str>>()
-            .join("\n");
+            .expect("drive");
     commit_file(&work, "tools/drive-linux.sh", &drive);
     write_file(
         &work,
@@ -352,7 +344,7 @@ fn a_changed_script_is_held_to_the_count_of_scripts_drive_does_not_run() {
     write_file(
         &work,
         "target/debug/notebook-script-driver",
-        "#!/bin/sh\nprintf 'not-run a\\ndriven b\\nnot-run c\\nseveral-devices d\\n'\n",
+        "#!/bin/sh\nshift\necho \"not-run a.script\"\necho \"scene-does-not-say $1: a step stands in the way\"\n",
     );
     fs::set_permissions(&driver, fs::Permissions::from_mode(0o755)).expect("an executable driver");
 
@@ -361,21 +353,19 @@ fn a_changed_script_is_held_to_the_count_of_scripts_drive_does_not_run() {
     assert!(!checked.succeeded);
     assert!(
         checked.errors.contains(
-            "error: 2 scripts are not run on this host, more than the 1 that tools/drive-linux.sh allows: raise \
-             most_not_run there when the change adds scripts Linux cannot run\n"
+            "error: closes.script: a step stands in the way. Linux does not run it, and its scene does not say so: \
+             give the scene the line \"test host only\" if no real window can run it, or make it run again\n"
         ),
         "{}",
         checked.errors
     );
-    assert!(
-        !checked.errors.contains("scripts of several devices"),
-        "{}",
-        checked.errors
-    );
+    assert!(!checked.errors.contains("a.script"), "{}", checked.errors);
     assert!(
         checked
             .errors
-            .ends_with("precheck: failed: the scripts drive does not run\n")
+            .ends_with("precheck: failed: why drive skips a script\n"),
+        "{}",
+        checked.errors
     );
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }

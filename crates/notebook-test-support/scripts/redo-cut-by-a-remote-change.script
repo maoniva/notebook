@@ -3,6 +3,7 @@
 
 note
   body "Milk"
+test host only
 host linux desktop
 app area 800 by 600
 launched at 2026-11-23 09:00:00
