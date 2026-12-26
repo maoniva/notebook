@@ -3,27 +3,27 @@
 # the count is what it is. `cargo xtask instruction-counts` fails when a count grows past its baseline by more than
 # xtask/src/instruction_counts/rule.rs allows. A change that grows a count on purpose raises its baseline here, and
 # one that shrinks a count by much lowers it, each with the reason in one line (docs/tasks.md says how).
-applying-a-remote-change | 3022569 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
-closing-the-info-sidebar | 13214584 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
-closing-the-notes-sidebar | 13232143 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+applying-a-remote-change | 2915688 | whole pixels without a search (#910), a branch's reads gathered without sorting repeats (#868) and what earlier merges left unlowered, counted by the job on 26 December 2026
+closing-the-info-sidebar | 11665910 | whole pixels without a search (#910) and a branch's reads gathered without sorting repeats (#868): the highest of three runs on the Linux machine, as this count moves by about 1% between runs of the same code
+closing-the-notes-sidebar | 11993925 | whole pixels without a search (#910) and a branch's reads gathered without sorting repeats (#868): the highest of three runs on the Linux machine, as this count moves by about 1% between runs of the same code
 dragging-a-slider-over-the-appearance-preview | 61063115 | the first count: three moves of the line height, each laying out the notes and the appearance preview (#710), counted on the Linux machine
 ending-a-corrected-word | 3403436 | the first count: the space that ends a misspelled word, the platform's answer for the text just typed and the corrected word put in place (#714), counted on the Linux machine
-formatting-a-selection | 579887 | 0.98 points were there before #714 (579680 on phase-spelling at 41ec4926e); #714 adds 207 instructions, 0.04 points, for each change asking whether the host replaces typed text, one more preference compared, and the compiler inlining differently around them, counted on GitHub's runner
+formatting-a-selection | 561074 | whole pixels without a search (#910), a branch's reads gathered without sorting repeats (#868) and what earlier merges left unlowered, counted by the job on 26 December 2026
 going-to-a-note | 16709920 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 launch-to-first-frame | 60023011 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
 opening-an-overlay-of-views | 1672600 | the panel page's two values take the reactive values past a doubling of the list that holds them, so its one move, 29207 instructions, falls inside the counted steps (#197), counted on the Linux machine
-opening-the-info-sidebar | 14849260 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
-opening-the-notes-sidebar | 28031651 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
-placing-the-caret | 805906 | 0.61 points came from the Appearance settings (801759 on main at 6a4b4905e); the spelling spec adds 0.52 points over its eight merges, 0.05 to 0.20 each, though the script runs with no spell checker and no merge changes how a click places the caret, so it is the code laid out around the spell checker and its key routes (#717), counted on GitHub's runner
+opening-the-info-sidebar | 13238768 | whole pixels without a search (#910), a branch's reads gathered without sorting repeats (#868) and what earlier merges left unlowered, counted by the job on 26 December 2026
+opening-the-notes-sidebar | 26516562 | whole pixels without a search (#910), a branch's reads gathered without sorting repeats (#868) and what earlier merges left unlowered, counted by the job on 26 December 2026
+placing-the-caret | 700653 | whole pixels without a search (#910), a branch's reads gathered without sorting repeats (#868) and what earlier merges left unlowered, counted by the job on 26 December 2026
 saving | 3467344 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 scrolling-an-overlay-of-views | 260982 | the overlay page gains a button and two lines for its menu and dialog, and the walks for overlays look inside each open one (#760), counted on the Linux machine
-scrolling-the-note-list | 38826682 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+scrolling-the-note-list | 37032559 | whole pixels without a search (#910), a branch's reads gathered without sorting repeats (#868) and what earlier merges left unlowered, counted by the job on 26 December 2026
 scrolling-the-notebook-view | 49511559 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 scrolling-the-notebook-view-with-a-spell-checker | 49871128 | the first count: the scroll above, with each block that comes near asked about once and answered, none with a misspelled word (#712), counted on the Linux machine
 searching | 37079232 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
-splitting-a-block | 3140659 | the menu bar this first step to undo makes and sends again holds one item more, Appearance…, and the settings pane adds two reactive values and its opening to each event's and frame's walks (#199): 0.50 points of the growth, after 0.56 that was there before it, counted on the Linux machine
+splitting-a-block | 3087602 | whole pixels without a search (#910), a branch's reads gathered without sorting repeats (#868) and what earlier merges left unlowered, counted by the job on 26 December 2026
 switching-notebooks | 13268964 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 typing-a-key | 3345109 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
-typing-a-key-in-a-long-note | 2168380 | the Appearance settings, 0.92 points before #707 (the settings in effect and the panel's reactive values each event compares), and #707's custom note date format, one more reactive value compared and stamped on each event, 0.11 points (#707)
+typing-a-key-in-a-long-note | 2142015 | whole pixels without a search (#910), a branch's reads gathered without sorting repeats (#868) and what earlier merges left unlowered, counted by the job on 26 December 2026
 typing-a-key-with-a-spell-checker | 3456016 | the first count: a key typed beside two misspelled words, which are carried over the edit and underlined (#712), counted on the Linux machine
-typing-in-an-overlay-of-views | 342488 | the overlay page gains a button and two lines for its menu and dialog, and the walks for overlays look inside each open one (#760), counted on the Linux machine
+typing-in-an-overlay-of-views | 334107 | whole pixels without a search (#910), a branch's reads gathered without sorting repeats (#868) and what earlier merges left unlowered, counted by the job on 26 December 2026
