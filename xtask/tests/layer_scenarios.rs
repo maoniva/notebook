@@ -5,14 +5,14 @@ use crate::fixture::{CheckOutcome, Fixture};
 
 const SCREEN_BYTES: u64 = 4_320_000;
 
-struct RunResult {
+pub struct RunResult {
     drawing_95_in_100: f64,
     slowest_drawing: f64,
     bytes_kept: Option<u64>,
     bytes_kept_before_the_measured_frames: Option<u64>,
 }
 
-const fn run(drawing_95_in_100: f64, bytes_kept: Option<u64>) -> RunResult {
+pub const fn run(drawing_95_in_100: f64, bytes_kept: Option<u64>) -> RunResult {
     RunResult {
         drawing_95_in_100,
         slowest_drawing: drawing_95_in_100,
@@ -21,7 +21,7 @@ const fn run(drawing_95_in_100: f64, bytes_kept: Option<u64>) -> RunResult {
     }
 }
 
-fn log_of(switches: &str, result: &RunResult) -> String {
+pub fn log_of(switches: &str, result: &RunResult) -> String {
     let mut log = format!("scenario run: switches=\"{switches}\"\n");
     let mut frame = |number: u32, unix_ms: f64, draw_ms: f64, bytes_kept: Option<u64>| {
         writeln!(

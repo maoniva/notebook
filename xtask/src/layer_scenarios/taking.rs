@@ -9,17 +9,13 @@ use super::{Arguments, RUNS_EACH_WAY, Scenario, Way, log_path};
 use crate::speed::logs::WALL_CLOCK;
 use crate::speed::measuring::{self, QuietLease, RunningProgram, VirtualScreen};
 use crate::speed::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
+use crate::speed::scenario_frames::{SCENARIO_STARTED, SCENARIO_STOPPED};
 
 /// The line each run's log starts with, naming the run's switches.
 pub const RUN: &str = "scenario run";
 /// The name of the switches on the line [`RUN`].
 pub const SWITCHES: &str = "switches";
-/// The line before the frames that count, which `measure-layer-scenarios` writes too.
-pub const SCENARIO_STARTED: &str = "scenario started";
-/// The line after the frames that count, which `measure-layer-scenarios` writes too.
-pub const SCENARIO_STOPPED: &str = "scenario stopped";
 
-const MEASURING_PROGRAM: &str = "target/release/measure-layer-scenarios";
 const WAIT_AFTER_THE_FIRST_FRAME: Duration = Duration::from_secs(3);
 const WAIT_AFTER_THE_LAST_INPUT: Duration = Duration::from_millis(300);
 const TURNS_OF_THE_NOTE_LIST_EACH_WAY: usize = 4;
@@ -195,7 +191,7 @@ impl Run<'_> {
             .and_then(|mut log| writeln!(log, "{}", self.header()).map(|()| log))
             .map_err(|error| format!("cannot write {}: {error}", self.log.display()))?;
         measuring::run_to_end(
-            Command::new(self.root.join(MEASURING_PROGRAM))
+            Command::new(self.root.join(measuring::LAYER_SCENARIOS_PROGRAM))
                 .arg(self.scenario.name)
                 .arg(&library)
                 .args(&self.switches)

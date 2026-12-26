@@ -10,11 +10,13 @@ mod notebook_switching;
 mod pulling;
 mod reading;
 pub mod saving;
+pub mod scenario_frames;
 mod scrolling;
 mod search;
 mod sidebars;
 mod slice_writing;
 pub mod statistics;
+mod strip_pan;
 mod toolbar;
 mod typing;
 mod unchanged_frame;
@@ -45,6 +47,7 @@ pub struct Measurement {
 pub const ALL: &[Measurement] = &[
     cold_open::MEASUREMENT,
     scrolling::MEASUREMENT,
+    strip_pan::MEASUREMENT,
     reading::MEASUREMENT,
     typing::MEASUREMENT,
     toolbar::MEASUREMENT,
