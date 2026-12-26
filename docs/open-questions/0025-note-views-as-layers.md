@@ -33,7 +33,8 @@ failure, so the later steps of those 14 were not compared.
 
 ## What would bring it up again
 
-- The simulator is faster with the notebook view's kind on (#323), and typing is what holds it back. The Mac app is
+- The owner wants the notebook view's kind for a platform where typing is what holds it back. The simulator is not one:
+  it is slower with the kind on in its own scroll too, by 0.3 ms, and by 2.2 while typing (#323). The Mac app is
   faster with it in three scenarios, and slower while typing, 10.0 ms against 3.0, but slower in the toolbar's fade
   too, 11.4 against 7.9 (#322), so typing is not all that holds it back there. A gain on one platform alone does not
   bring the look in: a kind may be slower in no scenario on any platform (`docs/architecture.md`, "Frame layers"), so

@@ -1094,7 +1094,8 @@ to give it back.
   layer read.
 - **The components that declare a layer** with the kit's own list: the animation view, while an animation runs in it
   (`Animation`), and an overlay (`Overlay`). Four more declare one of a kind the kit has off (`LayersOff::TAKEN_OFF`),
-  since scenarios on Linux were slower with it (#318; `docs/architecture.md`, "Frame layers"): the kit's app for the
+  since scenarios on Linux were slower with it (#318), and in the simulator too for each but scrolled content (#323;
+  `docs/architecture.md`, "Frame layers"): the kit's app for the
   root (`Root`), a scrolled list and a scroll view for their content (`ScrolledContent`), the notebook view for its
   content (`LeafContent`), and the strip's panes and the desktop's side panels (`Pane`). What this document says of the
   layers of those four, and of what is drawn past what shows, holds where their kind is turned on.

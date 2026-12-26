@@ -561,8 +561,9 @@ them.
 **A kind must earn its place.** `livetree task layer-scenarios` runs seven scenarios with the layer and without. A
 kind stays if its scenario is faster with it, by more than the spread between runs, on at least one of Linux, the Mac
 app and the simulator, and no scenario is slower with it by more than that on any of them. One that fails is taken off
-in the kit's list, never in the app or the renderer. The Mac app has five of the seven, and its runs changed nothing
-in the list (#322): of the kinds taken off, only the panes are slower in none of them. No scenario judges overlays. A
+in the kit's list, never in the app or the renderer. The Mac app has five of the seven and the simulator
+six, and their runs changed nothing in the list (#322, #323): animations are faster in the toolbar's fade on all three
+and slower nowhere, and each kind taken off is slower somewhere. No scenario judges overlays. A
 layer for each note view in place of the notebook view's one failed too, so the notes are drawn in no layer (#320).
 The runs are in `docs/speed-measurements.md`, "Frame layers".
 
