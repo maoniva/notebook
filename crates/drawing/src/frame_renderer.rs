@@ -11,6 +11,16 @@ pub struct FrameSize {
     pub height: u16,
 }
 
+/// Which kept images a renderer lets go of when its host asks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeptImagesToLetGo {
+    /// Those no pixel of which the last frame showed, in any of its stretches, such as when the system warns that
+    /// memory is short. The next frame, if it is like the last, draws none again.
+    NotShownInTheLastFrame,
+    /// Every one, such as when the app leaves the screen.
+    All,
+}
+
 /// Draws a display list onto a target: the one seam every renderer stands behind, so a host draws a frame the same
 /// way whichever renderer it chose.
 ///
@@ -36,6 +46,16 @@ pub trait FrameRenderer {
         scale: Scale,
         target: &mut Self::Target,
     ) -> Result<(), Self::NotDrawn>;
+
+    /// Says that the display list drawn next is a further stretch of the frame the last one drawn belongs to
+    /// ([`DisplayList::split_at_slots`]), so that the images kept for one stretch are not let go of for the next.
+    /// Without it each display list drawn is a frame of its own.
+    fn go_on_with_the_frame(&mut self);
+
+    /// Lets go of kept images, giving back the memory they take. The host calls it itself, between two frames, when
+    /// its platform warns that memory is short or the app leaves the screen. A later frame draws again what it shows
+    /// and is no longer kept.
+    fn let_go_of_kept_images(&mut self, which: KeptImagesToLetGo);
 
     /// Warms up by drawing `display_list` off the screen, at `scale`, as it would be drawn onto `target`, so that
     /// what the renderer prepares for such a frame, such as the graphics card's pipelines, is ready before a frame

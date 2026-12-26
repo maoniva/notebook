@@ -535,6 +535,15 @@ Time and randomness are passed in from outside, so a test can run the whole path
   reads the theme and never a literal value.
 - **One place per view.** A part of the app never draws its own button.
 
+## Frame layers
+
+The renderer keeps the parts of a frame that the kit declares as layers and composes frames from them (ADR 0022,
+`docs/design/frame-layers.md`).
+
+**The memory limit is four screens**: a renderer holds at most four times the current frame's width times its height
+times four bytes of kept images, over every stretch it draws. Only kept images are counted; Skia's own caches keep
+their default budgets.
+
 ## Threads and launch
 
 Two threads, a third once a worker value is made, two more when the program syncs, and no async runtime

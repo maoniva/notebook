@@ -3,9 +3,9 @@ mod swapchain_failures;
 
 use std::sync::Arc;
 
-use drawing::{DisplayList, FrameRenderer, FrameSize};
+use drawing::{DisplayList, FrameRenderer, FrameSize, KeptImagesToLetGo};
 use geometry::{Scale, whole_pixels_u16};
-use skia_safe::gpu::{self, Budgeted, SurfaceOrigin};
+use skia_safe::gpu::{self, Budgeted, PurgeResourceOptions, SurfaceOrigin};
 use skia_safe::{Color, Surface};
 
 use crate::frame_drawing::FrameDrawing;
@@ -330,6 +330,17 @@ impl FrameRenderer for GraphicsCardRenderer {
                 Err(not_presented.counted(target.not_presented_in_a_row))
             }
         }
+    }
+
+    fn go_on_with_the_frame(&mut self) {
+        self.frame_drawing.go_on_with_the_frame();
+    }
+
+    fn let_go_of_kept_images(&mut self, which: KeptImagesToLetGo) {
+        self.frame_drawing.let_go_of_kept_images(which);
+        self.context
+            .context()
+            .purge_unlocked_resources(PurgeResourceOptions::ScratchResourcesOnly);
     }
 
     fn warm_up(

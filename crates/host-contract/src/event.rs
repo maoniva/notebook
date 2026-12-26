@@ -79,6 +79,9 @@ pub enum HostEventKind {
     /// platform lets the app read the clipboard for this paste without asking the person, as for its own paste
     /// command.
     PlatformPasteControlPressed,
+    /// The platform warned that memory is short, on a host whose platform has such a warning; another never sends it.
+    /// The host's own renderer lets go of the kept images the last frame did not show, whatever the app does.
+    MemoryWarning,
     /// The reply to a host service request.
     ServiceReply {
         /// The id the request was sent with.

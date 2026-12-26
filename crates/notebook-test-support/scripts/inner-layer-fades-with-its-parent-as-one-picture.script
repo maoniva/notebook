@@ -3,7 +3,7 @@
 # into one picture and faded together, so no more of the card's ink shows through the pane, whose fill is a little
 # see-through, than in the same frame drawn straight through. The layer checks compare the two on each frame, and the pane
 # is 8400 pixels of it, far more than they let differ. The frames part way through draw no kept image again, and the card
-# faded to nothing has none drawn.
+# faded to nothing has none drawn: as it fades in, its image is drawn in the first frame that shows some of it.
 controls fade
 host linux desktop
 app area 400 by 300
@@ -43,11 +43,11 @@ expect no frame
 click at 70 34
 refresh
 expect frame
-expect kept images drawn again "fade page" piece 0, "fading card" piece 0
+expect kept images drawn again "fade page" piece 0
 wait 120 ms
 refresh
 expect frame
-expect no kept image drawn again
+expect kept images drawn again "fading card" piece 0
 expect drawn in 20 60 160 by 80 fill #37342c80 20 60 160 by 80, fill #fffefc76 30 70 140 by 60 and no others
 wait 120 ms
 refresh

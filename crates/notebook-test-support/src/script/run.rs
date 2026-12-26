@@ -177,6 +177,12 @@ impl ScriptRun {
             InputStep::WindowFocus(focused) => Ok(self.host.set_window_focus(focused)),
             InputStep::Appearance(appearance) => self.host.change_appearance(appearance),
             InputStep::ScreenScale(scale) => self.host.change_screen_scale(scale),
+            InputStep::MemoryWarning => {
+                if let Some(layer_checks) = &mut self.layer_checks {
+                    layer_checks.take_memory_warning();
+                }
+                self.host.send_memory_warning()
+            }
             InputStep::TimeZone(ref time_zone) => self.host.change_time_zone(time_zone),
             InputStep::LaunchAgain(anchor) => return self.launch_again(anchor),
             InputStep::SystemFont(step) => return step.take(&self.library_path),

@@ -69,6 +69,7 @@ pub struct PiecesInBands {
 
 struct BandedPiece {
     ink: Option<IRect>,
+    last_showed: Range<i32>,
     bands: BTreeMap<i32, Band>,
 }
 
@@ -89,6 +90,7 @@ impl PiecesInBands {
         let pieces = (ink.into_iter())
             .map(|ink| BandedPiece {
                 ink,
+                last_showed: 0..0,
                 bands: BTreeMap::new(),
             })
             .collect();
@@ -176,6 +178,56 @@ impl PiecesInBands {
             })
             .filter(|(piece, number)| self.must_be_drawn(*piece, *number, ahead))
             .min_by_key(|(_, number)| if towards_the_end { *number } else { -*number })
+    }
+
+    /// Takes that the part `shown` of `piece` shows now.
+    pub fn show_part(&mut self, piece: usize, shown: IRect) {
+        self.pieces[piece].last_showed = self.lie.range_of(shown);
+    }
+
+    /// How far the band `number` of `piece` lies from the part of the piece that last showed, in device pixels.
+    pub fn distance_from_what_shows(&self, piece: usize, number: i32) -> i32 {
+        let band = self.range_of_band(number);
+        let showed = &self.pieces[piece].last_showed;
+        (band.start.saturating_sub(showed.end))
+            .max(showed.start.saturating_sub(band.end))
+            .max(0)
+    }
+
+    /// Lets go of the band `number` of `piece`, which is then drawn again when it shows.
+    pub fn let_go(&mut self, piece: usize, number: i32) {
+        self.pieces[piece].bands.remove(&number);
+    }
+
+    /// The kept images that draw something in the covered part of `ahead` and need not be drawn for it, those before
+    /// `until` where the bands are counted `towards_the_end` or towards the start.
+    pub fn held_ahead(
+        &mut self,
+        ahead: IRect,
+        towards_the_end: bool,
+        until: Option<i32>,
+    ) -> impl Iterator<Item = &mut KeptImage> {
+        let nearer = |number: i32| match until {
+            None => true,
+            Some(until) if towards_the_end => number < until,
+            Some(until) => number > until,
+        };
+        let ahead = IRect::intersect(&ahead, &whole_device_pixels_holding(self.covered));
+        let held: Vec<Vec<i32>> = (0..self.pieces.len())
+            .map(|piece| {
+                let mut numbers = ahead.map_or_else(Vec::new, |ahead| self.bands_in(piece, ahead));
+                numbers.retain(|number| {
+                    nearer(*number)
+                        && ahead.is_some_and(|ahead| !self.must_be_drawn(piece, *number, ahead))
+                });
+                numbers
+            })
+            .collect();
+        (self.pieces.iter_mut().zip(held)).flat_map(|(piece, held)| {
+            (piece.bands.iter_mut())
+                .filter(move |(number, _)| held.contains(number))
+                .filter_map(|(_, band)| band.image.kept_mut())
+        })
     }
 
     /// What the image of the band `number` of `piece` holds: the part of the piece's ink in it.

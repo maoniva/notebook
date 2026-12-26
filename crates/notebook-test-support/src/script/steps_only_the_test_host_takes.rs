@@ -20,7 +20,8 @@ impl Step {
     ///   and neither driven window has a call for either.
     /// - It is a finger's touch: `finger` and `second finger`, `tap at`, `tap <control>` and
     ///   `finger down on <control>`. No driven window passes a touch.
-    /// - It reads which kept images a frame drew again, which the runner draws on the test host alone.
+    /// - It is the platform's warning that memory is short, which no desktop Linux gives.
+    /// - It reads which kept images a frame drew again, or were let go, which the runner draws on the test host alone.
     ///
     /// A repeat of steps, or a step on one device, is one only the test host takes when a step inside it is.
     pub fn only_the_test_host_takes(&self) -> bool {
@@ -29,6 +30,7 @@ impl Step {
                 InputStep::Appearance(_)
                 | InputStep::ScreenScale(_)
                 | InputStep::TimeZone(_)
+                | InputStep::MemoryWarning
                 | InputStep::MouseLeaveOrCancel(..),
             )
             | Self::Sidebar(

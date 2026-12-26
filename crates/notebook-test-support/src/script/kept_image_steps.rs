@@ -4,47 +4,56 @@ use crate::layer_checks::{KeptImageOfLayer, LayerChecks};
 use crate::script::steps::{Expectation, ReadStep, Step};
 use crate::script::words::Values;
 
-/// The kept images the last frame should have drawn, and no others, for one of the reasons it draws one.
+/// The kept images the last frame should have drawn for one of the reasons it draws one, or let go of, and no others.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeptImagesExpected {
-    drawn: WhyDrawn,
+    became: WhatBecame,
     images: Vec<KeptImageOfLayer>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum WhyDrawn {
+enum WhatBecame {
     Again,
     Ahead,
+    LetGo,
 }
 
-impl WhyDrawn {
+impl WhatBecame {
     const fn said(self) -> &'static str {
         match self {
             Self::Again => "drawn again",
             Self::Ahead => "drawn ahead",
+            Self::LetGo => "let go",
         }
     }
 }
 
-/// The steps that say which kept images the last frame drew, which no pixel of it shows.
+/// The steps that say which kept images the last frame drew, or it or a memory warning since let go of, which no pixel
+/// of it shows.
 pub const KEPT_IMAGE_STEPS: &[(&str, ReadStep)] = &[
     ("expect kept images drawn again", |values| {
-        Ok(expect(WhyDrawn::Again, values.list(read_kept_image)?))
+        Ok(expect(WhatBecame::Again, values.list(read_kept_image)?))
     }),
     ("expect no kept image drawn again", |_| {
-        Ok(expect(WhyDrawn::Again, Vec::new()))
+        Ok(expect(WhatBecame::Again, Vec::new()))
     }),
     ("expect kept images drawn ahead", |values| {
-        Ok(expect(WhyDrawn::Ahead, values.list(read_kept_image)?))
+        Ok(expect(WhatBecame::Ahead, values.list(read_kept_image)?))
     }),
     ("expect no kept image drawn ahead", |_| {
-        Ok(expect(WhyDrawn::Ahead, Vec::new()))
+        Ok(expect(WhatBecame::Ahead, Vec::new()))
+    }),
+    ("expect kept images let go", |values| {
+        Ok(expect(WhatBecame::LetGo, values.list(read_kept_image)?))
+    }),
+    ("expect no kept image let go", |_| {
+        Ok(expect(WhatBecame::LetGo, Vec::new()))
     }),
 ];
 
-const fn expect(drawn: WhyDrawn, images: Vec<KeptImageOfLayer>) -> Step {
+const fn expect(became: WhatBecame, images: Vec<KeptImageOfLayer>) -> Step {
     Step::Expect(Expectation::KeptImagesDrawn(KeptImagesExpected {
-        drawn,
+        became,
         images,
     }))
 }
@@ -74,7 +83,7 @@ pub(in crate::script) fn check_kept_images_drawn(
     layer_checks: Option<&LayerChecks>,
     expected: &KeptImagesExpected,
 ) -> Result<(), String> {
-    let said_expected = said_kept_images(expected.drawn, &expected.images);
+    let said_expected = said_kept_images(expected.became, &expected.images);
     let checks = layer_checks.ok_or_else(|| {
         format!(
             "expected {said_expected}, but this run has no layer checks, which draw each frame from kept images"
@@ -89,21 +98,22 @@ pub(in crate::script) fn check_kept_images_drawn(
     let drawn = checks.kept_images_drawn().ok_or_else(|| {
         format!("expected {said_expected}, but no frame has been drawn from kept images")
     })?;
-    let images = match expected.drawn {
-        WhyDrawn::Again => &drawn.again,
-        WhyDrawn::Ahead => &drawn.ahead,
+    let images = match expected.became {
+        WhatBecame::Again => &drawn.again,
+        WhatBecame::Ahead => &drawn.ahead,
+        WhatBecame::LetGo => &drawn.let_go,
     };
     if *images == expected.images {
         return Ok(());
     }
     Err(format!(
         "expected {said_expected}, but the last frame had {}",
-        said_kept_images(expected.drawn, images)
+        said_kept_images(expected.became, images)
     ))
 }
 
-fn said_kept_images(drawn: WhyDrawn, images: &[KeptImageOfLayer]) -> String {
-    let why = drawn.said();
+fn said_kept_images(became: WhatBecame, images: &[KeptImageOfLayer]) -> String {
+    let why = became.said();
     if images.is_empty() {
         return format!("no kept image {why}");
     }

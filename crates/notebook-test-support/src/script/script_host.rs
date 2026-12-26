@@ -1,12 +1,11 @@
 use std::time::Duration;
 
-use drawing_skia::Image;
+use drawing_skia::{Image, MemoryLimit};
 use geometry::{Insets, Point, Rect, Scale, Size, Vector};
 use host_contract::{
-    Appearance, EventOutcome, Frame, HostRequest, HostState, InputOffset, InputRange,
-    InputSelection, KeyEvent, Lifecycle, Modifiers, PointerId, PointerPhase, RequestId,
-    ScrollEvent, Scroller, ScrollerMotion, ScrollerName, ServiceResult, TextInputDocument,
-    WindowPlace,
+    Appearance, EventOutcome, Frame, HostRequest, HostState, InputOffset, InputSelection, KeyEvent,
+    Lifecycle, Modifiers, PointerId, PointerPhase, RequestId, ScrollEvent, Scroller,
+    ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
 use notebook_app::NotebookApp;
 use stored_images::DrawnOn;
@@ -15,7 +14,10 @@ use crate::script::input_method_steps::InputMethodInput;
 use crate::script::mouse_leave_and_cancel_steps::MouseLeaveOrCancel;
 use crate::script::mouse_phase::MousePhase;
 
+mod selection_rects;
 mod test_host;
+
+use selection_rects::selection_rects;
 
 /// A host a script runs against: the test host, or a real host's window driven by a program.
 ///
@@ -237,13 +239,24 @@ pub trait ScriptHost {
         DrawnOn::Processor
     }
 
-    /// Draws the host's frames from kept images, as the scene line `frames drawn from kept images` asks.
+    /// Draws the host's frames from kept images, held to `memory_limit`, as the scene line `frames drawn from kept
+    /// images` asks.
     ///
     /// # Errors
     ///
     /// Returns why the host cannot, such as a real window, whose own program sets how it draws.
-    fn draw_from_kept_images(&mut self) -> Result<(), String> {
+    fn draw_from_kept_images(&mut self, memory_limit: MemoryLimit) -> Result<(), String> {
+        let _ = memory_limit;
         Err("only the test host draws its frames from kept images for a script".to_owned())
+    }
+
+    /// Warns the app that memory is short, letting go of the kept images the last frame did not show.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a real window whose platform warns by itself or never.
+    fn send_memory_warning(&mut self) -> Result<EventOutcome, String> {
+        Err("this host cannot have its platform warn that memory is short".to_owned())
     }
 
     /// Whether the runner checks the layer groups of each frame the host's app draws, drawing the frame both straight
@@ -484,17 +497,4 @@ pub trait ScriptHost {
     fn finish(&mut self) -> Result<(), String> {
         Ok(())
     }
-}
-
-fn selection_rects(document: &dyn TextInputDocument) -> Vec<Rect> {
-    let selection = document.selection();
-    let range = InputRange {
-        start: selection.anchor.min(selection.head),
-        end: selection.anchor.max(selection.head),
-    };
-    document
-        .line_rects(range)
-        .into_iter()
-        .map(|line| line.rect)
-        .collect()
 }

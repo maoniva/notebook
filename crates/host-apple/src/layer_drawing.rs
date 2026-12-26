@@ -379,6 +379,7 @@ impl LayerDrawing {
         {
             fit_layer(&over, frame.scale, size);
             let (drawable, mut texture) = next_texture(&over)?;
+            self.renderer.go_on_with_the_frame();
             self.draw_onto(over_selection, frame.scale, &mut texture)?;
             drawables.push(drawable);
         }

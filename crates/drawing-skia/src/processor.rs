@@ -1,9 +1,9 @@
-use drawing::{DisplayList, FrameRenderer};
+use drawing::{DisplayList, FrameRenderer, KeptImagesToLetGo};
 use geometry::{Scale, Size, whole_pixels_covering, whole_pixels_u16};
 use skia_safe::{Canvas, Color};
 
 use crate::frame_drawing::FrameDrawing;
-use crate::{FrameLayers, Image, ImageSize, LayerGroupDrawing};
+use crate::{FrameLayers, Image, ImageSize, LayerGroupDrawing, MemoryLimit};
 
 /// Draws display lists onto images on the processor, on the calling thread, with Skia's processor target.
 ///
@@ -37,6 +37,12 @@ impl ProcessorRenderer {
     pub const fn set_layer_group_drawing(&mut self, layer_group_drawing: LayerGroupDrawing) {
         self.frame_drawing
             .set_layer_group_drawing(layer_group_drawing);
+    }
+
+    /// Holds the kept images to `memory_limit` from the next frame on, in place of the four screens a renderer starts
+    /// with.
+    pub const fn set_memory_limit(&mut self, memory_limit: MemoryLimit) {
+        self.frame_drawing.set_memory_limit(memory_limit);
     }
 
     /// Draws `display_list` at `scale` into a new image, as many image pixels wide and tall as cover `size` at that
@@ -89,5 +95,13 @@ impl FrameRenderer for ProcessorRenderer {
         canvas.clear(Color::TRANSPARENT);
         self.frame_drawing.draw(&canvas, display_list, scale);
         Ok(())
+    }
+
+    fn go_on_with_the_frame(&mut self) {
+        self.frame_drawing.go_on_with_the_frame();
+    }
+
+    fn let_go_of_kept_images(&mut self, which: KeptImagesToLetGo) {
+        self.frame_drawing.let_go_of_kept_images(which);
     }
 }

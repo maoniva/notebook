@@ -1,9 +1,9 @@
-use drawing::DisplayList;
+use drawing::{DisplayList, KeptImagesToLetGo};
 use geometry::Scale;
 use skia_safe::Canvas;
 
 use crate::display_list_drawing::{KeptForDrawing, draw_straight_through};
-use crate::frame_layers::{FrameLayers, LayerGroupDrawing, compose_frame};
+use crate::frame_layers::{FrameLayers, LayerGroupDrawing, MemoryLimit, compose_frame};
 
 /// Draws frames for one renderer, straight through or from kept images, with all it keeps between them.
 #[derive(Debug, Default)]
@@ -25,6 +25,18 @@ impl FrameDrawing {
 
     pub const fn set_layer_group_drawing(&mut self, layer_group_drawing: LayerGroupDrawing) {
         self.layer_group_drawing = layer_group_drawing;
+    }
+
+    pub const fn set_memory_limit(&mut self, memory_limit: MemoryLimit) {
+        self.frame_layers.set_memory_limit(memory_limit);
+    }
+
+    pub const fn go_on_with_the_frame(&mut self) {
+        self.frame_layers.go_on_with_the_frame();
+    }
+
+    pub fn let_go_of_kept_images(&mut self, which: KeptImagesToLetGo) {
+        self.frame_layers.let_go_of(which);
     }
 
     pub const fn frame_layers(&self) -> &FrameLayers {

@@ -33,6 +33,9 @@ A layer is **drawn again**, every piece of it, when any of these holds:
   plain group around one that starts or stops fading,
 - it was let go, or never kept.
 
+Each piece is then drawn in the first frame in which it shows ("Memory"), so one that a clip hides, or that lies in a
+group scaled or faded to nothing, as an animation's view does in its first frame, takes no drawing and no memory yet.
+
 The same key, content number, covered rectangle and scale draw nothing of a layer kept whole. One kept as bands then
 draws only bands it does not hold, or that may hold something else than now since the covered rectangle moved, as they
 come to show and ahead of a move.
@@ -145,10 +148,10 @@ scroll draws only the bands that newly show. `frame_layers/bands.rs` holds which
   A layer larger both ways has bands along its height (`docs/not-yet.md`). Each layer piece has bands of its own, named
   by their numbers: band 0 starts at the layer's origin and band -1 ends there.
 - **What a band holds** is the piece's ink inside it, so a shadow that reaches past the covered rectangle is kept too.
-- **A band that shows is always drawn in that same frame**, so nothing is ever blank or blurred. What shows is worked
+- **A band that shows is always drawn in that same frame**, straight through where the memory limit leaves no room for it, so nothing is ever blank or blurred. What shows is worked
   out from the clips around the layer.
 - **When the covered rectangle moves and the content number stays**, every band is kept, inside the new rectangle or not,
-  until memory lets it go (#315). The content number promises the same pixels only inside what the layer covered then
+  until memory lets it go ("Memory"). The content number promises the same pixels only inside what the layer covered then
   and covers now. So a band drawn under another rectangle is drawn again when it shows ink, its own or the piece's now,
   outside either: when it lacks a part, still holds one that is gone, or holds a shadow that reaches past the edge.
   A device pixel covered only in part counts as outside. Where a piece's ink is wider than the covered rectangle, as
@@ -182,22 +185,43 @@ as the app area, so it is kept whole, and a pan of the strip that only moves the
 
 ## Memory
 
-For #315.
+- **The memory limit** is four screens' worth of bytes (`docs/architecture.md`, "Frame layers"): four times the
+  frame's width times its height times four, over every stretch of one renderer, counting kept images only. The
+  scenarios set it again (#318, #323). `MemoryLimit` sets another, for tests and scripts.
+- **An image shows** when any of its pixels lands inside the frame after clips. The renderer tells it by the
+  rectangles of the image and of the clips, so one that only a clip's rounded corner hides counts as showing. A layer
+  faded to nothing shows none.
+- **Over the limit**, what was shown longest ago goes first, and among what was last shown in the same frame the bands
+  farthest from what shows of their layer. Then images kept whole go, the last composed first. Nothing goes that the
+  frame shows.
+- **When one frame shows more than the limit**, images are kept in the order they are composed, which is the display
+  list's, until one does not fit. That one and all after it are drawn straight through, small ones too, so what is kept
+  stays the same from one frame to the next. It goes image by image and not layer by layer: a layer may have its first
+  pieces or bands kept and the rest drawn straight through. Between device pixels its bands are still joined into one
+  image, with the ones not kept drawn into it, so no seam shows.
+- **A band drawn ahead** counts as shown in the frame it was drawn in, and in each later frame that moves towards it. One
+  is drawn ahead only where there is room for it beside what the frame before showed, what this one newly shows and the
+  nearer bands already held ahead. So no band is drawn ahead only to be let go before it shows.
+- **The limit holds between frames.** Letting go comes at the end of each stretch, once it is known what that stretch
+  shows, so while one is drawn the images it newly draws lie beside those of earlier frames, at most twice the limit.
+- **The stretches of a frame are one frame here**: a host that draws more than one calls
+  `FrameRenderer::go_on_with_the_frame` before each after the first.
 
-- **The memory limit** is four screens' worth of bytes: four times the frame's width times its height times four, over
-  every stretch of one renderer, counting kept images only. The scenarios set it again (#318, #323).
-- **Over the limit**, what was shown longest ago goes first, and among those the bands farthest from the viewport.
-- **When one frame shows more than the limit**, layer groups are kept in the display list's order until it is reached,
-  and the rest are drawn straight through.
-- **An image shows** when any of its pixels lands inside the frame after clips.
+On the iPhone the middle of a pan between the notes sidebar and the notebook view shows more than four screens: the
+root's paper, the sidebar, its list, what lies over that and the notebook view's pane are about a screen each. The
+bands of the notes that find no room are then drawn straight through in each frame until the pan ends
+(`iphone-pan-over-the-memory-limit-draws-the-notes-straight-through`), which #318 and #323 weigh when they set the
+limit.
 
 ### The memory warning
 
 - `HostEventKind::MemoryWarning` tells the app; a host whose platform has no such warning never sends it. The app does
   nothing on it in this phase.
-- The host tells its own renderer, through a method on `drawing::FrameRenderer`, to let go of everything the last frame
-  did not show, or of everything. The iPhone host does the first on `UIApplication`'s memory warning and the second when
-  the app goes to the background; the Mac host does the first on the system's memory pressure warning.
+- The host tells its own renderer, through `FrameRenderer::let_go_of_kept_images`, to let go of everything the last
+  frame did not show, or of everything (`KeptImagesToLetGo`). A graphics card renderer then also has Skia free the
+  textures it would keep to use again. The iPhone host does the first on `UIApplication`'s memory warning and the second when
+  the app goes to the background; the Mac host does the first on the system's memory pressure warning (#321). The test host does the first for the script step
+  `memory warning`.
 
 ## The two switches
 
@@ -226,12 +250,12 @@ line, `layers off` or `frames drawn from kept images` (`docs/design/scripts.md`)
 
 For the layer checks and the scenarios, `FrameLayers` says which kept images the last frame drew again and which it only
 composed, each named by its layer's key, its piece's number and its band's, if it is one, in the order they were
-composed, which band it drew ahead, and the bytes kept. A host that draws a frame in stretches reads it after each.
+composed, which band it drew ahead, which images it let go of, in the order they went, and the bytes kept. A host that draws a frame in stretches reads it after each.
 
 What a frame drew again cannot be seen in its pixels, so scripts read it, through the renderer of the layer checks:
 `expect kept images drawn again` names each by the view that declared the layer and the piece's number, and `expect no
 kept image drawn again` expects none, and `expect kept images drawn ahead` and `expect no kept image drawn ahead` do so
-for a band drawn ahead (`docs/design/scripts.md`, "Expectations"). What a frame only composed and the
+for a band drawn ahead, and `expect kept images let go` and `expect no kept image let go` for those let go (`docs/design/scripts.md`, "Expectations"). What a frame only composed and the
 bytes kept are read by `drawing-skia`'s tests alone.
 
 ## The two checks

@@ -189,7 +189,7 @@ impl super::ScriptRun {
         self.last_refresh_drew = None;
         self.last_outcome = None;
         self.pointer_shape = None;
-        self.layer_checks = (self.layer_checks.take()).map(|_| LayerChecks::default());
+        self.layer_checks = self.layer_checks.as_ref().map(LayerChecks::launched_again);
         self.clipboard.forget_requests();
         self.host.launch_again(app)
     }

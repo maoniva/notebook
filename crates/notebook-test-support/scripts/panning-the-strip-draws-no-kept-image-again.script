@@ -6,10 +6,14 @@
 # The frames that do draw one are those in which something else changes too: the text input stops as a pan starts and
 # starts again as the finger lifts, which takes its platform view from the root and puts it back, a pane comes into sight
 # or leaves it, and the notes come into sight after their pane, past the margin beside them.
+#
+# The middle of a pan shows more than the four screens a renderer holds, so this one has room for six
+# (`iphone-pan-over-the-memory-limit-draws-the-notes-straight-through` shows the rest).
 library small
 host ios
 app area 390 by 800
 launched at 2026-11-22 09:00:00
+memory limit in screens 6
 
 refresh
 wait 100 ms

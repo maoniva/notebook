@@ -16,7 +16,7 @@ use crate::script::recorded_storage::RecordedStorage;
 use crate::script::scene::{HostKind, Scene, SceneLibrary};
 use crate::script::text_input_checks::ScriptTextInputRequests;
 use crate::script::written_library::written_library;
-use crate::script::{Failure, OpenScriptHost};
+use crate::script::{Failure, OpenScriptHost, ScriptHost};
 
 const LIBRARIES_AREA: &str = "scripts";
 
@@ -70,11 +70,9 @@ impl ScriptRun {
         let Some(mut host) = opened.map_err(failure)? else {
             return Ok(None);
         };
-        if scene.layer_group_drawing == LayerGroupDrawing::FromKeptImages {
-            host.draw_from_kept_images().map_err(failure)?;
-        }
+        draw_as_the_scene_says(scene, host.as_mut()).map_err(failure)?;
         let mut run = Self {
-            layer_checks: (place.checks_layers && host.checks_layers()).then(LayerChecks::default),
+            layer_checks: layer_checks_for(scene, place, host.as_ref()),
             host,
             stored_images: place.stored_images.clone(),
             last_refresh_drew: None,
@@ -105,6 +103,22 @@ impl ScriptRun {
         run.take_requests();
         Ok(Some(run))
     }
+}
+
+fn draw_as_the_scene_says(scene: &Scene, host: &mut dyn ScriptHost) -> Result<(), String> {
+    match scene.layer_group_drawing {
+        LayerGroupDrawing::StraightThrough => Ok(()),
+        LayerGroupDrawing::FromKeptImages => host.draw_from_kept_images(scene.memory_limit),
+    }
+}
+
+fn layer_checks_for(
+    scene: &Scene,
+    place: RunPlace<'_>,
+    host: &dyn ScriptHost,
+) -> Option<LayerChecks> {
+    let checks_layers = place.checks_layers && host.checks_layers();
+    checks_layers.then(|| LayerChecks::within(scene.memory_limit))
 }
 
 fn scene_library_content(scene: &Scene) -> Result<Save, Failure> {

@@ -1,5 +1,6 @@
 mod bands;
 mod exact_pixels;
+mod memory;
 
 use drawing::{
     ClippedPlace, Colour, DisplayItem, DisplayList, FrameRenderer, Group, Layer, PlatformViewSlot,

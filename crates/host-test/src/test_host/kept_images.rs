@@ -1,6 +1,7 @@
-use drawing_skia::{Image, LayerGroupDrawing, ProcessorRenderer};
+use drawing::{FrameRenderer, KeptImagesToLetGo};
+use drawing_skia::{Image, LayerGroupDrawing, MemoryLimit, ProcessorRenderer};
 use geometry::Scale;
-use host_contract::{App, Frame};
+use host_contract::{App, EventOutcome, Frame, HostEventKind};
 
 use crate::image::{draw_image, draw_list_with, over_selection};
 use crate::{TestHost, draw_device_image, draw_over_selection_image};
@@ -11,6 +12,7 @@ use crate::{TestHost, draw_device_image, draw_over_selection_image};
 pub struct KeptImages {
     renderers: Option<Box<Renderers>>,
     last: Option<LastImages>,
+    memory_limit: MemoryLimit,
 }
 
 #[derive(Debug)]
@@ -26,10 +28,24 @@ struct LastImages {
     over_selection: Image,
 }
 
-fn renderer_from_kept_images() -> ProcessorRenderer {
+fn renderer_from_kept_images(memory_limit: MemoryLimit) -> ProcessorRenderer {
     let mut renderer = ProcessorRenderer::new();
     renderer.set_layer_group_drawing(LayerGroupDrawing::FromKeptImages);
+    renderer.set_memory_limit(memory_limit);
     renderer
+}
+
+impl Renderers {
+    fn new(memory_limit: MemoryLimit) -> Self {
+        Self {
+            at_a_pixel_each: renderer_from_kept_images(memory_limit),
+            at_the_device_scale: renderer_from_kept_images(memory_limit),
+        }
+    }
+
+    const fn both(&mut self) -> [&mut ProcessorRenderer; 2] {
+        [&mut self.at_a_pixel_each, &mut self.at_the_device_scale]
+    }
 }
 
 impl KeptImages {
@@ -38,8 +54,10 @@ impl KeptImages {
             return;
         };
         let at_a_pixel_each = &mut renderers.at_a_pixel_each;
+        let whole = draw_list_with(at_a_pixel_each, frame, &frame.display_list, Scale(1.0));
+        at_a_pixel_each.go_on_with_the_frame();
         self.last = Some(LastImages {
-            whole: draw_list_with(at_a_pixel_each, frame, &frame.display_list, Scale(1.0)),
+            whole,
             over_selection: draw_list_with(
                 at_a_pixel_each,
                 frame,
@@ -61,10 +79,34 @@ impl<A: App> TestHost<A> {
     /// (`docs/design/frame-layers.md`), so that its images show what such a host's window would. Until it is called a
     /// frame is drawn straight through, when its image is asked for.
     pub fn draw_from_kept_images(&mut self) {
-        self.kept_images.renderers = Some(Box::new(Renderers {
-            at_a_pixel_each: renderer_from_kept_images(),
-            at_the_device_scale: renderer_from_kept_images(),
-        }));
+        self.kept_images.renderers = Some(Box::new(Renderers::new(self.kept_images.memory_limit)));
+    }
+
+    /// Holds the images a host that draws from kept images keeps to `memory_limit`, from the next frame on.
+    pub fn set_memory_limit(&mut self, memory_limit: MemoryLimit) {
+        self.kept_images.memory_limit = memory_limit;
+        if let Some(renderers) = &mut self.kept_images.renderers {
+            for renderer in renderers.both() {
+                renderer.set_memory_limit(memory_limit);
+            }
+        }
+    }
+
+    /// The limit [`Self::set_memory_limit`] set, or the one a renderer starts with.
+    #[must_use]
+    pub const fn memory_limit(&self) -> MemoryLimit {
+        self.kept_images.memory_limit
+    }
+
+    /// Warns the app that memory is short, and lets go of the kept images the last frame did not show, as a host
+    /// whose platform has such a warning does.
+    pub fn send_memory_warning(&mut self) -> EventOutcome {
+        if let Some(renderers) = &mut self.kept_images.renderers {
+            for renderer in renderers.both() {
+                renderer.let_go_of_kept_images(KeptImagesToLetGo::NotShownInTheLastFrame);
+            }
+        }
+        self.deliver(HostEventKind::MemoryWarning)
     }
 
     /// Whether [`Self::draw_from_kept_images`] was asked for.

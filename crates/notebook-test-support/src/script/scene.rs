@@ -1,4 +1,4 @@
-use drawing_skia::LayerGroupDrawing;
+use drawing_skia::{LayerGroupDrawing, MemoryLimit};
 use geometry::{Scale, Size};
 use host_contract::{HostState, TimeZoneOffsets};
 use interface_kit::LayersOff;
@@ -49,6 +49,7 @@ pub struct Scene {
     pub layers_off: LayersOff,
     /// How the host draws the layer groups of its frames.
     pub layer_group_drawing: LayerGroupDrawing,
+    pub memory_limit: MemoryLimit,
     pub first_step_line: usize,
     /// The devices of a script of several devices, by name, each its own app on one server; none for a script of one.
     pub devices: Vec<String>,
@@ -146,10 +147,13 @@ enum SceneWord {
     TestHostOnly,
     InstructionsCountedFromLaunch,
     FramesDrawnFromKeptImages,
+    MemoryLimit,
     Setting,
 }
 
 const FRAMES_DRAWN_FROM_KEPT_IMAGES: &str = "frames drawn from kept images";
+
+const MEMORY_LIMIT_IN_SCREENS: &str = "memory limit in screens";
 
 const SCENE_LINES: &[(&str, SceneWord)] = &[
     ("library", SceneWord::Library),
@@ -183,6 +187,7 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
         FRAMES_DRAWN_FROM_KEPT_IMAGES,
         SceneWord::FramesDrawnFromKeptImages,
     ),
+    (MEMORY_LIMIT_IN_SCREENS, SceneWord::MemoryLimit),
     ("devices", SceneWord::Devices),
     ("sync engine scripted", SceneWord::ScriptedSyncEngine),
     ("reduced motion", SceneWord::ReducedMotion),
@@ -217,6 +222,7 @@ pub struct SceneLines {
     system_font: Option<SystemFont>,
     layers_off: Option<LayersOff>,
     frames_from_kept_images: Option<()>,
+    memory_limit: Option<MemoryLimit>,
     devices: Option<(Vec<String>, bool)>,
     device_places: Vec<DevicePlace>,
     scripted_sync_engine: Option<()>,
@@ -264,6 +270,14 @@ impl SceneLines {
             SceneWord::Host => set_once(&mut self.hosts, read_hosts(&mut values)?, "its hosts")?,
             SceneWord::Launch(condition) => {
                 self.read_launch_condition(condition, &mut values)?;
+            }
+            SceneWord::MemoryLimit => {
+                let screens = values.number("how many screens")?;
+                set_once(
+                    &mut self.memory_limit,
+                    MemoryLimit { screens },
+                    "a memory limit",
+                )?;
             }
             SceneWord::Setting => self.read_setting(line, None, &mut values)?,
             SceneWord::Devices => {
@@ -340,12 +354,7 @@ impl SceneLines {
             line,
             message: format!("the scene names no {what}"),
         };
-        if let Some(note_without_blocks) = self.notes.iter().find(|note| note.blocks.is_empty()) {
-            return Err(Failure {
-                line: note_without_blocks.line,
-                message: "a note holds at least one block".to_owned(),
-            });
-        }
+        check_notes_hold_blocks(&self.notes)?;
         let written = WrittenNotebooks {
             names: self.notebooks,
             notes: self.notes,
@@ -384,12 +393,13 @@ impl SceneLines {
             system_font: self.system_font.unwrap_or_default(),
             layers_off: self.layers_off.unwrap_or_default(),
             layer_group_drawing: layer_group_drawing(self.frames_from_kept_images),
+            memory_limit: self.memory_limit.unwrap_or_default(),
             first_step_line: line,
             devices_apart,
             device_places: self.device_places,
             devices,
             settings: self.settings,
-            test_host_line: line_of_kept_images(self.frames_from_kept_images),
+            test_host_line: line_of_kept_images(self.frames_from_kept_images, self.memory_limit),
             sync_engine_scripted: self.scripted_sync_engine.is_some(),
             reduced_motion: self.reduced_motion.is_some(),
             time_zone: self.time_zone.unwrap_or_else(TimeZoneOffsets::utc),
@@ -397,6 +407,16 @@ impl SceneLines {
             counting_start: counting_start(self.instructions_counted_from_launch),
         })
     }
+}
+
+fn check_notes_hold_blocks(notes: &[WrittenNote]) -> Result<(), Failure> {
+    let without_blocks = notes.iter().find(|note| note.blocks.is_empty());
+    without_blocks.map_or(Ok(()), |note| {
+        Err(Failure {
+            line: note.line,
+            message: "a note holds at least one block".to_owned(),
+        })
+    })
 }
 
 fn read_note_dates(values: &mut Values<'_>) -> Result<WrittenNoteDates, String> {
@@ -441,8 +461,15 @@ const fn counting_start(counted_from_launch: Option<()>) -> CountingStart {
     }
 }
 
-fn line_of_kept_images(frames_from_kept_images: Option<()>) -> Option<String> {
-    frames_from_kept_images.map(|()| FRAMES_DRAWN_FROM_KEPT_IMAGES.to_owned())
+fn line_of_kept_images(
+    frames_from_kept_images: Option<()>,
+    memory_limit: Option<MemoryLimit>,
+) -> Option<String> {
+    let drawn_from_them =
+        frames_from_kept_images.map(|()| FRAMES_DRAWN_FROM_KEPT_IMAGES.to_owned());
+    drawn_from_them.or_else(|| {
+        memory_limit.map(|limit| format!("{MEMORY_LIMIT_IN_SCREENS} {}", limit.screens))
+    })
 }
 
 const fn layer_group_drawing(frames_from_kept_images: Option<()>) -> LayerGroupDrawing {
