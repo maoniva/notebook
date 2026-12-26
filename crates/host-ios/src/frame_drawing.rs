@@ -12,7 +12,9 @@ use super::frame_watcher::{FrameCause, FrameTimes, frames_watched, tell_frame_wa
 use super::layout_pass_work::LayoutPassWork;
 use super::one_present_per_commit::{AfterCommit, OnePresentPerCommit};
 use geometry::Scale;
-use host_apple::{LayerDrawing, ScrollerHost, WarmUpStep, note_graphics_card_ready};
+use host_apple::{
+    LayerDrawing, ScrollerHost, WarmUpStep, note_graphics_card_ready, take_memory_warning,
+};
 use host_shared::FrameLog;
 
 /// The app's frames drawn on the graphics card onto a `CAMetalLayer` that lies over the drawing view, presented with
@@ -86,6 +88,17 @@ impl FrameDrawing {
         if let Some(layer_drawing) = self.layer_drawing.as_mut() {
             layer_drawing.let_go_of_kept_images(which, frame_log);
         }
+    }
+
+    /// Takes the platform's warning that memory is short, as [`host_apple::take_memory_warning`] does, with the
+    /// renderer, if there is one.
+    pub fn take_memory_warning<A: App>(
+        &mut self,
+        host: Option<&mut ScrollerHost<A>>,
+        frame_log: Option<&FrameLog>,
+        now: HostTime,
+    ) {
+        take_memory_warning(host, self.layer_drawing.as_mut(), frame_log, now);
     }
 
     /// Whether frames are held back, because the scene cannot be seen or the graphics card is not ready: a layout

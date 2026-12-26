@@ -1,8 +1,8 @@
-use drawing::KeptImagesToLetGo;
+use host_apple::take_memory_warning;
 use objc2::rc::Weak;
 use objc2::{DefinedClass, MainThreadOnly};
 
-use super::{HostContentView, Running};
+use super::HostContentView;
 use crate::memory_pressure::MemoryPressureWarnings;
 
 impl HostContentView {
@@ -17,21 +17,13 @@ impl HostContentView {
     }
 
     fn warn_of_low_memory(&self) {
-        self.note_happening("memory warning", "");
         self.with_running(|running, now| {
-            let Running {
-                host,
-                views,
-                timing,
-                ..
-            } = running;
-            views.drawing.let_go_of_kept_images(
-                KeptImagesToLetGo::NotShownInTheLastFrame,
-                timing.frame_log.as_ref(),
+            take_memory_warning(
+                running.host.as_mut(),
+                Some(&mut running.views.drawing),
+                running.timing.frame_log.as_ref(),
+                now,
             );
-            if let Some(host) = host.as_mut() {
-                host.warn_of_low_memory(now);
-            }
         });
     }
 }

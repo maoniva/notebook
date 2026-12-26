@@ -5,10 +5,11 @@ use dispatch2::{
 };
 use objc2::MainThreadMarker;
 
-const WARNED_AT: [dispatch_source_memorypressure_flags_t; 2] = [
-    dispatch_source_memorypressure_flags_t::DISPATCH_MEMORYPRESSURE_WARN,
-    dispatch_source_memorypressure_flags_t::DISPATCH_MEMORYPRESSURE_CRITICAL,
-];
+const WARNED_AT: usize = usize::from_ne_bytes(
+    (dispatch_source_memorypressure_flags_t::DISPATCH_MEMORYPRESSURE_WARN.0
+        | dispatch_source_memorypressure_flags_t::DISPATCH_MEMORYPRESSURE_CRITICAL.0)
+        .to_ne_bytes(),
+);
 
 /// The system's warnings that memory is short, listened to until it is dropped.
 pub struct MemoryPressureWarnings {
@@ -18,17 +19,14 @@ pub struct MemoryPressureWarnings {
 impl MemoryPressureWarnings {
     /// Calls `warned` on the main thread each time the system's memory pressure comes to its warning or its critical
     /// level.
-    pub fn listen(mtm: MainThreadMarker, warned: impl Fn() + 'static) -> Self {
-        let _ = mtm;
-        let levels = WARNED_AT.iter().fold(0, |levels, level| levels | level.0);
-        let mask = usize::try_from(levels).unwrap_or_default();
+    pub fn listen(_mtm: MainThreadMarker, warned: impl Fn() + 'static) -> Self {
         // SAFETY: the type is a constant the system defines and never frees, which takes no handle and the memory
         // pressure levels as its mask.
         let source = unsafe {
             DispatchSource::new(
                 (&raw const _dispatch_source_type_memorypressure).cast_mut(),
                 0,
-                mask,
+                WARNED_AT,
                 Some(DispatchQueue::main()),
             )
         };

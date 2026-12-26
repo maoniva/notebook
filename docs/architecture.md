@@ -643,7 +643,8 @@ before the change, and the app treats it as another app's: any folder whose name
 | Renderer in tests | Skia's processor target, from the same drawing calls as its graphics card target, with glyphs by FreeType (ADR 0020) | `drawing-skia` |
 | Windows on Linux | winit | `host-linux` |
 | The clipboard on Linux | clipboard-rs, on X11, for representations named by any X11 target | `host-linux` |
-| Apple platforms | AppKit and UIKit through objc2, written in Rust, and libdispatch through dispatch2 for the Mac's memory pressure | `host-apple`, `host-macos`, `host-ios`, `host-driving`, `host-ios-scenarios`, `notebook-measuring-build` |
+| Apple platforms | AppKit and UIKit through objc2, written in Rust | `host-apple`, `host-macos`, `host-ios`, `host-driving`, `host-ios-scenarios`, `notebook-measuring-build` |
+| The Mac's memory pressure | libdispatch's source for it, through dispatch2 | `host-macos` |
 | Metal, for Skia's Ganesh engine on the Mac and the iPhone | objc2-metal: the device and the command queue in `drawing-skia`, which draws onto a texture its caller gives it, and presenting a layer's drawable after Skia's commands in `host-apple` | `drawing-skia`, `host-apple` |
 | The time a thread itself has worked, for the time limit on derived values | rustix's `clock_gettime` of the thread's processor clock, safe Rust over the platform's call on Linux, Android and the Apple platforms | `host-shared` |
 | Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |

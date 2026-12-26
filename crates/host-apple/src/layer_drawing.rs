@@ -13,6 +13,7 @@ use host_contract::Frame;
 use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
 
 use crate::warm_up_thread::WarmUpThread;
+pub use kept_images::take_memory_warning;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandQueue, MTLDrawable};

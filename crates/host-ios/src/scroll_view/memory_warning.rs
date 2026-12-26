@@ -1,4 +1,5 @@
 use drawing::KeptImagesToLetGo;
+use host_apple::ScrollerHost;
 use host_contract::HostTime;
 use objc2::{DefinedClass, sel};
 use objc2_foundation::NSNotificationCenter;
@@ -34,22 +35,14 @@ impl HostScrollView {
             return;
         };
         let now = HostTime(running.timing.started.elapsed());
-        let Running {
-            host,
-            timing,
-            drawing,
-            ..
-        } = &mut *running;
-        let frame_log = timing.frame_log.as_ref();
-        if let Some(frame_log) = frame_log {
-            frame_log.happening("memory warning", "");
-        }
-        drawing.let_go_of_kept_images(KeptImagesToLetGo::NotShownInTheLastFrame, frame_log);
-        if let Some(host) = host.as_mut() {
-            host.warn_of_low_memory(now);
-            if host.wants_layout() {
-                self.need_layout();
-            }
+        let running = &mut *running;
+        running.drawing.take_memory_warning(
+            running.host.as_mut(),
+            running.timing.frame_log.as_ref(),
+            now,
+        );
+        if (running.host.as_ref()).is_some_and(ScrollerHost::wants_layout) {
+            self.need_layout();
         }
     }
 }

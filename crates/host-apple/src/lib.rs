@@ -41,7 +41,7 @@ pub use keychain_signing::signed_for_keychain;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use layer_drawing::{
     DrawnInStretches, FinishedFrame, FinishedFrames, LayerDrawing, NotPresented, WarmUpStep,
-    WarmUpViewDrawn, note_graphics_card_ready,
+    WarmUpViewDrawn, note_graphics_card_ready, take_memory_warning,
 };
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use main_thread_wake::{MainThreadWake, release_arc, retain_arc};

@@ -73,8 +73,8 @@ pub trait FrameRenderer {
     fn start_frame_in_stretches(&mut self, stretches: usize);
 
     /// Lets go of kept images, giving back the memory they take. The host calls it itself, between two frames, when
-    /// its platform warns that memory is short or the app leaves the screen. A later frame draws again what it shows
-    /// and is no longer kept.
+    /// its platform warns that memory is short, or when the app goes to the background on the iPhone. A later frame
+    /// draws again what it shows and is no longer kept.
     fn let_go_of_kept_images(&mut self, which: KeptImagesToLetGo);
 
     /// Warms up by drawing `display_list` off the screen, at `scale`, as it would be drawn onto `target`, so that

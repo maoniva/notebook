@@ -236,9 +236,13 @@ limit.
   | Host | What the last frame did not show | Everything |
   |---|---|---|
   | iPhone | On `UIApplication`'s memory warning | When the app goes to the background |
-  | Mac | When the system's memory pressure comes to its warning or its critical level, heard through a dispatch source | Never on its own account: hiding the app or covering its window lets go of nothing |
+  | Mac | When the system's memory pressure comes to its warning or its critical level, heard through a dispatch source | Never on its own account: hiding the app or covering its window lets go of nothing by itself, and a warning that comes meanwhile is taken as any other |
   | Linux | Never | Never, but for a lost device |
 
+- **On the Mac the warning has not been seen to arrive yet.** Raising it needs an administrator's password (#904), so that
+  the dispatch source hears it is unconfirmed (`docs/not-yet.md`).
+- **The layer over the selection views is only hidden** while its stretch is empty. The drawables it was given stay
+  allocated then, after a warning and in the background too, and are no kept images.
 - Each Apple host writes `memory warning` to its frame log when it is warned, and `kept images let go: which=
   bytes_kept_before= bytes_kept= graphics_card_bytes_before= graphics_card_bytes=` when its renderer has let go, the last
   two being all the program holds on the graphics card, as Metal counts it.
@@ -286,8 +290,9 @@ What a frame drew again cannot be seen in its pixels, so scripts read it, throug
 `expect kept images drawn again` names each by the view that declared the layer and the piece's number, and `expect no
 kept image drawn again` expects none, and `expect kept images drawn ahead` and `expect no kept image drawn ahead` do so
 for a band drawn ahead, and `expect kept images let go` and `expect no kept image let go` for those let go (`docs/design/scripts.md`, "Expectations"). What a frame only composed, what
-it drew straight through and the bytes kept are read by `drawing-skia`'s tests alone, since the
-pixels are the same whichever way they were drawn.
+it drew straight through and the bytes kept are read by no script, since the pixels are the same whichever way they were
+drawn: `drawing-skia`'s tests read them, `host-apple`'s read what was composed and the bytes, and the frame log writes
+both.
 
 ## The two checks
 
