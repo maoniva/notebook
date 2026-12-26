@@ -21,8 +21,13 @@ pub struct Baselines {
 impl Baselines {
     /// Reads the baseline file under `root`.
     pub fn read(root: &Path) -> Result<Self, String> {
-        let text = std::fs::read_to_string(root.join(BASELINE_FILE))
-            .map_err(|error| format!("{BASELINE_FILE} cannot be read: {error}"))?;
+        Self::read_file(&root.join(BASELINE_FILE), BASELINE_FILE)
+    }
+
+    /// Reads a file of baselines, such as the baseline file as another commit holds it, naming it `named` in errors.
+    pub fn read_file(file: &Path, named: &str) -> Result<Self, String> {
+        let text = std::fs::read_to_string(file)
+            .map_err(|error| format!("{named} cannot be read: {error}"))?;
         let mut file = Self::default();
         for (line, text) in (1..).zip(text.lines()) {
             if text.starts_with('#') || text.trim().is_empty() {
@@ -31,7 +36,7 @@ impl Baselines {
             }
             let baseline = read_baseline(text).ok_or_else(|| {
                 format!(
-                    "{BASELINE_FILE}:{line}: expected \"<interaction> | <instructions> | <why>\", with a reason"
+                    "{named}:{line}: expected \"<interaction> | <instructions> | <why>\", with a reason"
                 )
             })?;
             file.baselines.push(baseline);
