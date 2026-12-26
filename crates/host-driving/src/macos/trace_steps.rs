@@ -83,6 +83,7 @@ fn close_though_its_buttons_are_faded(window: &NSWindow) {
 
 fn turn_note_list_wheel(window: &NSWindow, scroll_view: &NSScrollView, lines: i32) {
     let Some(note_list) = note_list_scroll_view(window, scroll_view) else {
+        eprintln!("input not given: the note list does not show");
         return;
     };
     let phase = ScrollEventPhase::Absent;
@@ -134,12 +135,15 @@ fn click(window: &NSWindow, scroll_view: &NSScrollView) {
         eprintln!("input not given: no view is where the click goes");
         return;
     };
-    if let Some(press) = mouse_event(window, NSEventType::LeftMouseDown, pointer) {
-        view.mouseDown(&press);
-    }
-    if let Some(release) = mouse_event(window, NSEventType::LeftMouseUp, pointer) {
-        view.mouseUp(&release);
-    }
+    let (Some(press), Some(release)) = (
+        mouse_event(window, NSEventType::LeftMouseDown, pointer),
+        mouse_event(window, NSEventType::LeftMouseUp, pointer),
+    ) else {
+        eprintln!("input not given: no mouse event was made");
+        return;
+    };
+    view.mouseDown(&press);
+    view.mouseUp(&release);
 }
 
 fn press_knob(window: &NSWindow, scroll_view: &NSScrollView) {

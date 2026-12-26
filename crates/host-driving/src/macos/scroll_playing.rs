@@ -44,6 +44,7 @@ pub fn send_scroll_event(
     let whole_y = whole_pixels_nearest(delta_y);
     let whole_x = whole_pixels_nearest(delta_x);
     let Some(event) = CGEvent::new_scroll_wheel_event2(None, unit, 2, whole_y, whole_x, 0) else {
+        eprintln!("input not given: no scroll event was made");
         return;
     };
     let continuous = unit == CGScrollEventUnit::Pixel;
@@ -69,6 +70,8 @@ pub fn send_scroll_event(
     }
     if let Some(event) = NSEvent::eventWithCGEvent(&event) {
         scroll_view.scrollWheel(&event);
+    } else {
+        eprintln!("input not given: AppKit made no event of the scroll");
     }
 }
 
@@ -191,6 +194,7 @@ pub fn press_shift_and_right_arrow(window: &NSWindow) {
 
 fn give_key(window: &NSWindow, key_code: u16, text: &str, flags: NSEventModifierFlags) {
     let Some(responder) = window.firstResponder() else {
+        eprintln!("input not given: nothing in the window takes keys");
         return;
     };
     let characters = NSString::from_str(text);
@@ -207,6 +211,7 @@ fn give_key(window: &NSWindow, key_code: u16, text: &str, flags: NSEventModifier
             false,
             key_code,
         ) else {
+            eprintln!("input not given: no key event was made");
             return;
         };
         if kind == NSEventType::KeyDown {

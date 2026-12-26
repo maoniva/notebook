@@ -234,6 +234,21 @@ fn a_run_with_a_frame_the_graphics_card_never_reported_is_refused() {
 }
 
 #[test]
+fn a_run_whose_window_was_not_given_an_input_is_refused() {
+    let log = scenario_log("", &scenario_run(3.0, None))
+        + "input not given: no view is where the click goes\n";
+
+    let outcome = every_scenario("layer_scenarios_input_not_given")
+        .file("logs/typing/on-2.log", &log)
+        .layer_scenarios(&["typing", "--logs", "logs"]);
+
+    assert_refused(
+        &outcome,
+        "cannot measure: logs/typing/on-2.log has an input the window was not given\n",
+    );
+}
+
+#[test]
 fn a_run_drawn_on_the_software_driver_is_refused() {
     let log = scenario_log("", &scenario_run(3.0, None))
         .replace("software_driver=false", "software_driver=true");

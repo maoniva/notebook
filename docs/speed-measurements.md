@@ -2151,12 +2151,12 @@ frame layers, at load averages of 2.2 to 4.2, the owner away.
 
 - **`tools/speed-mac.sh` passed in the first run and failed in the other two**, each on one trace or two of the two
   frame budgets. Every other budget it reads held in all three.
-- The three budgets of a scroll against `NSTextView` were measured too ("Scrolling against NSTextView with frame layers").
+- **Of the three budgets of a scroll against `NSTextView`, one is over too**: `MAC_SCROLLING_LATE_FRAMES`, in a trackpad
+  drag (#921) and a drag of the scroll bar (#474) ("Scrolling against NSTextView with frame layers").
 - **Neither frame budget is set anew.** A fifth to a half above the slowest would be 11.0 to 13.8 ms and 23.8 to 29.8
   in 100, and a budget only tightens. The scroll of the notebook view alone, at most 8.19 ms, would give 9.8 to 12.3.
 - **The cold open after an install could be tightened**, since a half above its slowest median is 803 ms against 1000. It
-  stays: the ticket sets only the two frame budgets again, and these medians, 491 to 535 ms, are those of one sitting,
-  where #501's were 746 to 767.
+  stays: #501's medians were 746 to 767 ms, and these, 491 to 535, are those of one sitting.
 - **The misses are not of frame layers.** 444f3174, where this spec began, was timed in turns with this build, three
   traces of each, and with it drawn straight through and with the panes' kind on:
 
@@ -2200,7 +2200,8 @@ runs on Linux.
 ### Scrolling against NSTextView with frame layers
 
 Measured on 26 December 2026 by #322 with `tools/compare-scrolling-mac.sh`, three runs at one sitting on the same Mac,
-display and library, with the kit's list as it stays, build 37767a89, at load averages of 1.1 to 2.7.
+display and library, with the kit's list as it stays, build 37767a89, at load averages of 1.1 to 2.7. The change
+to the tracer after that build touches only the lines it writes to the frame log.
 
 | What | Entry in `xtask/src/speed_budgets.rs` | Three runs, the app and `NSTextView` | Budget |
 |---|---|---|---|
@@ -2208,7 +2209,7 @@ display and library, with the kit's list as it stays, build 37767a89, at load av
 | The same, a wheel | the same | 1 and 1 of 20 in each | 1 more |
 | The same, past the start | the same | 10 and 12, 11 and 12, 11 and 11 of 15 | 1 more |
 | The same, past the end | the same | 12 of 15 and 11 of 16 in each | 1 more |
-| The same, a drag of the scroll bar | the same | 29 and 21, 32 and 26, 28 and 27 | 1 more, **over in two** |
+| The same, a drag of the scroll bar | the same | 29 of 56 and 21 of 45, 32 of 55 and 26 of 44, 28 of 55 and 27 of 47 | 1 more, **over in two** |
 | Frames that drew no blocks | `MAC_SCROLLING_FRAMES_DRAWING_NO_BLOCKS` | 0 in every scroll | 0 |
 | The notes drawn with the bounce | `MAC_SCROLLING_BOUNCE_DRAWN_WITHIN_POINTS` | within 0.5 points | 1 point |
 
@@ -2216,7 +2217,8 @@ display and library, with the kit's list as it stays, build 37767a89, at load av
   16, 15, 2 and 9 frames late, over in five, and this ticket's build 15, 16, 5, 5, 10 and 14, over in six, against
   `NSTextView`'s 1 to 3. The two spread alike, so six turns show no difference and do not rule out a small one. #921
   holds it.
-- **#474 holds the scroll bar's drag.** No limit is changed: the ticket sets only the two frame budgets again.
+- **#474 holds the scroll bar's drag.** No limit is changed: a budget only tightens, and this
+  one is already over in both drags.
 
 ## Frame layers
 

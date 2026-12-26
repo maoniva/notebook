@@ -79,12 +79,12 @@ pub fn trace_scrolling_measuring_layers<A: App + 'static>(
 
 fn trace_while(
     trace: ScrollTraceOptions,
-    program_started: Option<Instant>,
+    frame_log_start: Option<Instant>,
     run: impl FnOnce() -> Result<(), RunError>,
 ) -> Result<(), ScrollTraceError> {
     #[cfg(target_os = "macos")]
     {
-        host_macos::watch_windows(crate::macos::ScrollTracer::new(trace, program_started));
+        host_macos::watch_windows(crate::macos::ScrollTracer::new(trace, frame_log_start));
         run().map_err(ScrollTraceError::Run)?;
         crate::macos::finish_trace()
             .map(|_| ())
@@ -92,7 +92,7 @@ fn trace_while(
     }
     #[cfg(not(target_os = "macos"))]
     {
-        drop((trace, program_started));
+        drop((trace, frame_log_start));
         run().map_err(ScrollTraceError::Run)
     }
 }

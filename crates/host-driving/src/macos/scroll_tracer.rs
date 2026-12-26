@@ -16,16 +16,16 @@ use host_shared::FrameLog;
 /// The window watcher that records a scroll trace of the first window that opens, as its options say.
 pub struct ScrollTracer {
     options: RefCell<Option<ScrollTraceOptions>>,
-    program_started: Option<Instant>,
+    frame_log_start: Option<Instant>,
 }
 
 impl ScrollTracer {
-    /// A tracer that records the trace `options` asks for. With `program_started`, it writes a scenario's moments to
+    /// A tracer that records the trace `options` asks for. With `frame_log_start`, it writes a scenario's moments to
     /// the frame log counted from then.
-    pub fn new(options: ScrollTraceOptions, program_started: Option<Instant>) -> Rc<Self> {
+    pub fn new(options: ScrollTraceOptions, frame_log_start: Option<Instant>) -> Rc<Self> {
         Rc::new(Self {
             options: RefCell::new(Some(options)),
-            program_started,
+            frame_log_start,
         })
     }
 }
@@ -37,7 +37,7 @@ impl WindowWatcher for ScrollTracer {
                 window,
                 scroll_view,
                 options,
-                self.program_started.map(FrameLog::new),
+                self.frame_log_start.map(FrameLog::new),
             );
         }
     }

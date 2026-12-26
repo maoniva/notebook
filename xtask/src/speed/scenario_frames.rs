@@ -6,6 +6,7 @@ pub const SCENARIO_STARTED: &str = "scenario started";
 /// The line after a scenario's measured frames, which `measure-layer-scenarios` writes too.
 pub const SCENARIO_STOPPED: &str = "scenario stopped";
 
+const INPUT_NOT_GIVEN: &str = "input not given";
 const FEWEST_FRAMES: usize = 100;
 
 /// The frames of one run of a scenario of frame layers, all drawn on the graphics card.
@@ -17,8 +18,8 @@ pub struct ScenarioFrames {
 }
 
 impl ScenarioFrames {
-    /// Reads them from the run's log, refusing one that the software driver drew, that lost a frame or that has
-    /// too few frames.
+    /// Reads them from the run's log, refusing one that the software driver drew, that lost a frame, whose
+    /// window was not given an input or that has too few frames.
     pub fn read(log: &Log) -> Result<Self, String> {
         let stretch = WallClockStretch::between(log, SCENARIO_STARTED, SCENARIO_STOPPED)?;
         let presented = log.presented_frames()?;
@@ -35,6 +36,9 @@ impl ScenarioFrames {
             && (measured.iter()).any(|frame| frame.drawing_to_finished.is_none());
         if log.has(FRAMES_LOST) || some_never_finished {
             return refused("frames the graphics card never reported finishing");
+        }
+        if log.has(INPUT_NOT_GIVEN) {
+            return refused("an input the window was not given");
         }
         if measured.len() < FEWEST_FRAMES {
             return refused(&format!(

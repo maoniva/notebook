@@ -407,7 +407,8 @@ the sync engine.
     default features, its tests included, never turns on the feature `layer-switches` of `notebook-desktop`,
     `notebook-script-driver`, `host-driving`, `host`, `host-linux` or `host-macos`. Only `livetree task layer-scenarios`,
     which builds `notebook-desktop`, and `tools/layer-scenarios-mac.sh`, which builds the script driver that runs the
-    Mac app, build with it, each in a cargo call of its own, and `livetree task verify` runs clippy and the tests of
+    Mac app, build with it, each in a cargo call of its own. A person may also build
+    `notebook-desktop` with it by hand on the Mac, to try a switch, and `livetree task verify` runs clippy and the tests of
     `notebook-desktop` and `notebook-script-driver` with it. So the program people run takes none of the switches, and neither switch is a setting of the app (`docs/design/frame-layers.md`, "The two switches"). The
     parser of the options, `FrameLayerSwitches` in `notebook-app`, is always built, since `measure-layer-scenarios` and the
     script runner's `layers off` and `layers on` share its names of the kinds; the program without the feature never calls it, which
