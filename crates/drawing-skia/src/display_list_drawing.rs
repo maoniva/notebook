@@ -118,13 +118,16 @@ fn draw_group(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, group: &Gr
     if group.opacity == u8::MAX {
         draw_items(canvas, kept_for_drawing, &group.items);
     } else {
-        draw_faded(canvas, kept_for_drawing, group);
+        draw_faded_by_a_texture_of_its_ink(canvas, kept_for_drawing, group);
     }
     canvas.restore();
 }
 
-/// Draws the items of `group` as one picture at its opacity, by way of a texture no larger than what they draw on.
-fn draw_faded(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, group: &Group) {
+fn draw_faded_by_a_texture_of_its_ink(
+    canvas: &Canvas,
+    kept_for_drawing: &mut KeptForDrawing,
+    group: &Group,
+) {
     if group.opacity == 0 {
         return;
     }
