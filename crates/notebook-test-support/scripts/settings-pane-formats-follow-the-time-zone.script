@@ -3,6 +3,7 @@
 # the example of a custom format and its key to the codes.
 note written 2025-12-20
   body "Milk"
+test host only
 host linux desktop
 app area 1000 by 1000
 launched at 2026-12-24 21:00:00

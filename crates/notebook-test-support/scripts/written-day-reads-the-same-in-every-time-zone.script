@@ -6,6 +6,7 @@ note
   body "Alpha"
 note written 2025-12-31
   body "Bravo"
+test host only
 host linux desktop
 app area 1200 by 800
 launched at 2026-01-01 12:00:00

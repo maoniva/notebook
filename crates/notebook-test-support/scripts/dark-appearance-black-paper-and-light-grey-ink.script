@@ -1,6 +1,7 @@
 # The dark appearance draws the notebook on black paper, with its text in #E0E0E0.
 note
   body "Dark"
+test host only
 host linux desktop
 app area 300 by 300
 launched at 2026-12-05 09:00:00

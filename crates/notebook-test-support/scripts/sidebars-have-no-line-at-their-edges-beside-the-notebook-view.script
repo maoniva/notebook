@@ -4,6 +4,7 @@ note
   body "Monday"
 note
   body "Tuesday"
+test host only
 host linux desktop
 app area 1200 by 800
 launched at 2026-11-22 09:00:00

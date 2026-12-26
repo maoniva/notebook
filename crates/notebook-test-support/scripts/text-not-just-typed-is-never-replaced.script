@@ -7,6 +7,7 @@ note
   body "\"old"
   body "word "
   body "Next"
+test host only
 host linux desktop with a spell checker
 app area 800 by 600
 launched at 2026-12-25 09:00:00

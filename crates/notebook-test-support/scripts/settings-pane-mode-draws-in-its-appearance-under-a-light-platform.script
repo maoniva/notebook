@@ -2,6 +2,7 @@
 # host, whose title bar, menus and scroll bars follow. Under System the app follows the platform again as it changes.
 note
   body "Milk"
+test host only
 host linux desktop, macos desktop
 app area 700 by 600
 launched at 2026-12-24 09:00:00

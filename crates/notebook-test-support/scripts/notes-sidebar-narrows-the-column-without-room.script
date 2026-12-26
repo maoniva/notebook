@@ -2,6 +2,7 @@
 # laid out once; a drag of the edge narrows it, never under 440; and where the host gives less room than asked, the
 # sidebar covers the column's edge until it settles, and the column then narrows.
 library small
+test host only
 host linux desktop
 app area 804 by 600
 launched at 2026-11-22 09:00:00
