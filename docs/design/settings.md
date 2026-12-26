@@ -867,7 +867,7 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
   the four looks used last (`docs/open-questions/0022-saved-note-heights-when-notebooks-have-their-own-look.md`).
 - **Speed.** A budget for a change of one layout setting on the large generated library, set from three runs, in
   `xtask/src/speed_budgets.rs` with its runs in `docs/speed-measurements.md` (#201), and one for a finger's drag of a
-  slider over the appearance preview, half of a phone's frame of 16.7 ms (#710).
+  slider over the appearance preview (#710), set from three runs with the processor kept busy between the moves (#319).
 
 ## What the host contract gains
 

@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use geometry::{Point, Rect, Size};
 use host_contract::{
@@ -15,6 +15,7 @@ pub const NOTES_SIDEBAR_KEY: &str = "1";
 pub const INFO_SIDEBAR_KEY: &str = "2";
 pub const FRAME_INTERVAL: Duration = Duration::from_millis(16);
 const MOST_FRAMES_TO_SETTLE: u32 = 2000;
+const WAIT_BEFORE_A_FRAME: Duration = Duration::from_millis(1);
 
 pub fn open_app(
     library_file: std::path::PathBuf,
@@ -112,8 +113,27 @@ pub fn settle(host: &mut TestHost<NotebookApp>) {
 }
 
 pub fn settle_until(host: &mut TestHost<NotebookApp>, ready: impl Fn(&NotebookApp) -> bool) {
+    settle_waiting_with(std::thread::sleep, host, ready);
+}
+
+pub fn settle_with_the_processor_busy(host: &mut TestHost<NotebookApp>) {
+    settle_waiting_with(keep_the_processor_busy, host, |_| true);
+}
+
+fn keep_the_processor_busy(wait: Duration) {
+    let started = Instant::now();
+    while started.elapsed() < wait {
+        std::hint::spin_loop();
+    }
+}
+
+fn settle_waiting_with(
+    wait: impl Fn(Duration),
+    host: &mut TestHost<NotebookApp>,
+    ready: impl Fn(&NotebookApp) -> bool,
+) {
     for _ in 0..MOST_FRAMES_TO_SETTLE {
-        std::thread::sleep(Duration::from_millis(1));
+        wait(WAIT_BEFORE_A_FRAME);
         host.pass_thread_wakes();
         host.advance_time(FRAME_INTERVAL);
         if host.refresh().is_none() && ready(host.app()) {

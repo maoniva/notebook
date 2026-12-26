@@ -187,7 +187,7 @@ fn the_scrolling_report_counts_the_frames_over_the_budget_s_time_after_the_wheel
          Scrolling fast through 200 notes: 2.01 frames in 100 over 16.7 ms, within 4 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 3 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 3 frames, 0 pixels at most, within 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 26 ms\n"
     );
     assert!(outcome.succeeded);
 }
@@ -208,7 +208,7 @@ fn scrolling_within_the_budget_passes() {
          Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 4 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 2 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 2 frames, 0 pixels at most, within 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 26 ms\n"
     ));
     assert!(outcome.succeeded);
 }
@@ -230,7 +230,7 @@ fn scrolling_over_its_budget_fails_naming_the_budget() {
          Scrolling fast through 200 notes: 20.10 frames in 100 over 16.7 ms, over the budget of 4 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 1 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 1 frames, 0 pixels at most, within 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 26 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -248,7 +248,7 @@ fn a_block_that_drifts_while_scrolling_fails_the_drift_budget() {
         "Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 4 in 100\n\
          Drift while scrolling: 12 pixels at most, in 2 of 4 frames, over the budget of 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 4 frames, 0 pixels at most, within 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 26 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -265,7 +265,7 @@ fn a_frame_that_draws_paper_in_place_of_blocks_while_scrolling_fails_its_budget(
     assert!(outcome.output.ends_with(
         "Drift while scrolling: 0 pixels at most, in 0 of 2 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 1 of 3 frames, 120 pixels at most, over the budget of 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 26 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -594,7 +594,7 @@ fn the_layout_settings_report_holds_each_setting_to_the_budget() {
     let outcome = Fixture::new("speed_layout_settings")
         .file(
             "logs/layout-settings/layout-settings.log",
-            &layout_settings_log(7.0, 4.0),
+            &layout_settings_log(7.0, 3.0),
         )
         .speed(&["layout-settings", "--logs", "logs"]);
 
@@ -614,7 +614,7 @@ fn one_layout_setting_over_the_budget_fails() {
     let outcome = Fixture::new("speed_layout_settings_over")
         .file(
             "logs/layout-settings/layout-settings.log",
-            &layout_settings_log(2000.0, 4.0),
+            &layout_settings_log(2000.0, 3.0),
         )
         .speed(&["layout-settings", "--logs", "logs"]);
 
@@ -626,13 +626,13 @@ fn a_drag_over_the_appearance_preview_is_held_to_a_budget_of_its_own() {
     let outcome = Fixture::new("speed_drag_over_appearance_preview")
         .file(
             "logs/layout-settings/layout-settings.log",
-            &layout_settings_log(7.0, 9.0),
+            &layout_settings_log(7.0, 5.0),
         )
         .speed(&["layout-settings", "--logs", "logs"]);
 
     assert!(outcome.output.contains(
         "Dragging a slider over the appearance preview: line height, over the appearance preview 95 in 100 within \
-         9.00 ms, over the budget of 95 in 100 within 8 ms\n"
+         5.00 ms, over the budget of 95 in 100 within 4 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
