@@ -1,3 +1,5 @@
+#[cfg(feature = "vulkan")]
+use drawing::KeptImageCounts;
 use drawing::{DisplayList, KeptImagesToLetGo};
 use geometry::Scale;
 use skia_safe::Canvas;
@@ -41,6 +43,16 @@ impl FrameDrawing {
 
     pub const fn frame_layers(&self) -> &FrameLayers {
         &self.frame_layers
+    }
+
+    /// What the last frame did with its kept images, and the bytes kept now, or none while frames are drawn straight
+    /// through.
+    #[cfg(feature = "vulkan")]
+    pub fn kept_image_counts(&self) -> Option<KeptImageCounts> {
+        match self.layer_group_drawing {
+            LayerGroupDrawing::StraightThrough => None,
+            LayerGroupDrawing::FromKeptImages => Some(self.frame_layers.kept_image_counts()),
+        }
     }
 
     /// Draws `display_list` onto `canvas` at `scale`, as the renderer's switch says.

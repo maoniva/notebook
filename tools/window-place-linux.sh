@@ -3,7 +3,9 @@
 # a drag of its corner would and moves it, closes it and opens it again, and checks that it opens at that size and
 # place. It also reads the window's place from the library file, and checks from the frame log that a frame was
 # drawn during the resize, for a size the window passed through before its last, and that every frame presented
-# while resizing was drawn for the size of the window it was presented in. The screen has no window
+# while resizing was drawn for the size of the window it was presented in. The last step, once the window is still,
+# changes only its height, and its frame must show kept images as an earlier frame drew them: kept images other than
+# the root's, which a new size draws again, outlive the swapchain. The screen has no window
 # manager, so the window has no frame and its position is the position of its inside. Run it through
 # `livetree task window-place`. Each run writes to a folder of its own,
 # /var/tmp/notebook-rust/worktrees/<checkout>/window-place/<time>-<process>/, unless a folder is given.
@@ -18,7 +20,7 @@ repository_root=$(cd "$(dirname "$0")/.." && pwd)
 tools_folder=$repository_root/tools
 . "$tools_folder/protected-data-folders.sh"
 screen_size=1600x1200
-resize_steps="1150x870 1100x840 1050x810 1000x780 950x740 900x700"
+resize_steps="1150x870 1100x840 1050x810 1000x780 950x760 900x740"
 expected_size=900x700
 expected_position="150 100"
 
@@ -91,6 +93,9 @@ for size in $resize_steps; do
     DISPLAY="$display" xdotool windowsize "$window_id" "${size%x*}" "${size#*x}"
     sleep 0.05
 done
+sleep 0.5
+DISPLAY="$display" xdotool windowsize "$window_id" "${expected_size%x*}" "${expected_size#*x}"
+sleep 0.5
 DISPLAY="$display" xdotool windowmove "$window_id" $expected_position
 sleep 0.5
 geometry_before_closing=$(geometry)
@@ -109,7 +114,7 @@ ffmpeg -loglevel error -y -f x11grab -video_size "$screen_size" -i "$display" -f
 close
 
 frames_while_resizing=$(grep -c "sizes:" "$output_folder/frames.log" || true)
-sizes_passed_through=$(echo "$resize_steps" | tr ' ' '\n' | grep -vxF "$expected_size")
+sizes_passed_through=$(echo "$resize_steps" | tr ' ' '\n')
 frames_drawn_during_resize=$(grep -o "sizes: drawn_for=[0-9]*x[0-9]*" "$output_folder/frames.log" |
     sed 's/.*=//' | grep -cxF "$sizes_passed_through" || true)
 frames_of_another_size=$(grep "sizes:" "$output_folder/frames.log" "$output_folder/frames-reopened.log" |
@@ -119,6 +124,9 @@ frames_of_another_size=$(grep "sizes:" "$output_folder/frames.log" "$output_fold
                if (field[i] == "window") window = field[i + 1];
            }
            if (drawn != window) print }')
+kept_images_after_last_step=$(awk -v size="drawn_for=$expected_size" '
+    / kept images:/ { kept = $0 }
+    / sizes:/ && index($0, size " ") { print kept; exit }' "$output_folder/frames.log")
 first_frame_reopened=$(grep -m 1 "sizes:" "$output_folder/frames-reopened.log")
 
 echo "Window at the first launch (x y size): $geometry_at_first_launch"
@@ -127,6 +135,7 @@ echo "Window place in the library file (width, height, x, y, maximised): $saved_
 echo "Window after opening again: $geometry_after_reopening"
 echo "Frames presented at the first launch, with their sizes logged: $frames_while_resizing"
 echo "Frames drawn during the resize, for a size before its last: $frames_drawn_during_resize"
+echo "The first frame of the last size: $kept_images_after_last_step"
 echo "First frame after opening again: $first_frame_reopened"
 echo "Screenshot: $output_folder/after-reopening.png"
 echo "Frame logs: $output_folder/frames.log $output_folder/frames-reopened.log"
@@ -139,6 +148,13 @@ if [ "$frames_drawn_during_resize" -eq 0 ]; then
         $sizes_passed_through >&2
     exit 1
 fi
+case "$kept_images_after_last_step" in
+*" drawn_again=0 "* | *" only_composed=0 "* | "")
+    echo "The first frame of $expected_size does not show the root drawn again beside kept images that outlived the" \
+        "resize" >&2
+    exit 1
+    ;;
+esac
 if [ "$saved_place" != "(900, 700, 150, 100, 0)" ]; then
     echo "The library file does not hold the window's place" >&2
     exit 1

@@ -108,6 +108,10 @@ places and sizes for each kind of item):
   another. Straight through, the corner's smooth edge cuts each item by itself, so a little of a hidden item shows
   there. Composed, it cuts the finished image once, and nothing hidden shows. The composed corner is the truer one.
 
+On the Intel card, Skia's graphics card target composes a page of text, emoji, shadows, rounded shapes and lines within
+1 in a channel of drawing it straight through, at scales 1 and 2, whole, under a fading parent and scrolled through
+bands (#316). At most 511 of 236,800 pixels differ, and in most frames 4 or fewer.
+
 So the two ways are compared under the counted pixel rule on every frame. The rule's count, 995 pixels, is set for a
 graphics card's frame, and a frame with many lines and rounded shapes in moved layers, such as the toolbar's pictures,
 uses some of it up here. On the scripts it is enough for every frame but those of one case (#313):
@@ -229,7 +233,8 @@ limit.
 ## The two switches
 
 - **The renderer's switch**, `LayerGroupDrawing`, says whether a frame is drawn straight through or from kept images. Drawn
-  straight through, a frame neither reads the table nor changes it. It is a setting of the renderer and not of the app.
+  straight through, a frame neither reads the table nor changes it. It is a setting of the renderer and not of the app. The Linux
+  host sets it to draw from kept images.
 - **The kit's switch**, `interface_kit::LayersOff`, names the kinds of layer that are off, any of `LayerKind`'s. A view
   of an off kind draws its group with no key, into its parent's layer: its stamps, what it covers and the views that came
   or went inside it count there, and a move of it raises that layer's content number. An app is given the switch before a
@@ -245,7 +250,7 @@ limit.
   - **Rounding** follows the layer a view is in, so a view inside an off layer may lie a device pixel away from where it
     does with the layer on, while the layer is moved by part of a device pixel.
 
-Neither is an app setting: both are for the test host, the measuring build and the Linux measuring program to set. The
+Neither is an app setting: turning either off is for the test host, the measuring build and the Linux measuring program to set. The
 script runner's layer checks set the renderer's switch for a drawing of their own, and a script sets either with a scene
 line, `layers off` or `frames drawn from kept images` (`docs/design/scripts.md`).
 
@@ -255,6 +260,11 @@ For the layer checks and the scenarios, `FrameLayers` says which kept images the
 composed, each named by its layer's key, its piece's number and its band's, if it is one, in the order they were
 composed, which band it drew ahead, which images it let go of, in the order they went, what it drew straight through for
 want of room or of an image, and the bytes kept. A host that draws a frame in stretches reads it after each.
+
+`FrameLayers::kept_image_counts` gives how many images the whole frame, over all its stretches, drew again, drew ahead and only
+composed, with the bytes kept now. A graphics card renderer hands it to its host as `drawing::KeptImageCounts`, which
+the frame log writes for each frame presented (`FrameLog::frame_kept_images`), so a run of the real program shows it. On
+Linux it does so today (`docs/not-yet.md`).
 
 What a frame drew again cannot be seen in its pixels, so scripts read it, through the renderer of the layer checks:
 `expect kept images drawn again` names each by the view that declared the layer and the piece's number, and `expect no

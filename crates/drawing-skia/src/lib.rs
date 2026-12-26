@@ -14,7 +14,8 @@
 //!
 //! [`ProcessorRenderer`], and [`GraphicsCardRenderer`] on Vulkan, can keep the display list's layer groups as images and
 //! compose each frame from them, which [`LayerGroupDrawing`] switches on; [`FrameLayers`] says what is kept. Until it is
-//! switched on, every layer group is drawn as the plain group with the same items.
+//! switched on, every layer group is drawn as the plain group with the same items. On Vulkan the kept images live in Skia's
+//! context, so a swapchain made again keeps them.
 //!
 //! With `vulkan` or `metal`, or with `graphite-vulkan` or `graphite-metal` in their place, [`OffScreenDrawing`] draws into a
 //! texture off the screen with the build's engine and times the main thread and the graphics card apart: the drawing

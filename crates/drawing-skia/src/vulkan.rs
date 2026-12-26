@@ -33,4 +33,4 @@ pub use swapchain::{AcquiredImage, Swapchain, SwapchainSettings};
 #[cfg(feature = "vulkan")]
 pub use swapchain_failure::{NotMadeAgain, SwapchainFailure};
 #[cfg(feature = "vulkan")]
-pub use window_surface::WindowHandles;
+pub use window_surface::{PresentedOn, WindowHandles};

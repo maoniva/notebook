@@ -1,24 +1,26 @@
 mod preparation;
+mod surface;
 mod swapchain_failures;
 
 use std::sync::Arc;
 
-use drawing::{DisplayList, FrameRenderer, FrameSize, KeptImagesToLetGo};
+use drawing::{DisplayList, FrameRenderer, FrameSize, KeptImageCounts, KeptImagesToLetGo};
 use geometry::{Scale, whole_pixels_u16};
 use skia_safe::gpu::{self, Budgeted, PurgeResourceOptions, SurfaceOrigin};
 use skia_safe::{Color, Surface};
 
 use crate::frame_drawing::FrameDrawing;
 use crate::vulkan::{
-    AcquiredImage, GaneshContext, ProgramsBuiltFromMemory, ProgramsInMemory, Swapchain,
-    SwapchainFailure, SwapchainSettings, VulkanDevice, flush_for_presenting,
-    surface_of_swapchain_image,
+    AcquiredImage, GaneshContext, PresentedOn, ProgramsBuiltFromMemory, ProgramsInMemory,
+    Swapchain, SwapchainFailure, VulkanDevice, flush_for_presenting, surface_of_swapchain_image,
 };
 use crate::warm_up::CompiledProgram;
 use crate::{Image, ImageSize, LayerGroupDrawing};
+use surface::{SurfaceKind, swapchain_settings};
 use swapchain_failures::{make_again, not_presented_after};
 
 pub use preparation::{PreparationTimes, RendererPreparation, RendererSettings};
+pub use surface::GraphicsCardSurface;
 
 pub use crate::not_presented::{
     FRAMES_MADE_AGAIN_BEFORE_GIVING_UP, FRAMES_REFUSED_BEFORE_GIVING_UP, NotPresented,
@@ -47,10 +49,10 @@ const fn unavailable(reason: String) -> GraphicsCardUnavailable {
     GraphicsCardUnavailable { reason }
 }
 
-/// Draws display lists with Skia's Ganesh engine on Vulkan, onto a swapchain of our own on a window or onto a surface
-/// off the screen, on a graphics card or on the software driver with the same code.
+/// Draws display lists with Skia's Ganesh engine on Vulkan, on a graphics card or on the software driver with the
+/// same code.
 ///
-/// Each frame is drawn at the surface's size, and on a window presented when drawn.
+/// It draws onto a swapchain of our own on a window, or on none for a check, or onto a surface off the screen. Each frame is drawn at the surface's size, and on a window presented when drawn.
 pub struct GraphicsCardRenderer {
     frame_drawing: FrameDrawing,
     context: GaneshContext,
@@ -79,6 +81,20 @@ impl GraphicsCardRenderer {
     pub const fn set_layer_group_drawing(&mut self, layer_group_drawing: LayerGroupDrawing) {
         self.frame_drawing
             .set_layer_group_drawing(layer_group_drawing);
+    }
+
+    /// What the last frame did with its kept images, over all its stretches, and the bytes kept now, for the frame log,
+    /// or none while frames are drawn straight through.
+    #[must_use]
+    pub fn kept_image_counts(&self) -> Option<KeptImageCounts> {
+        self.frame_drawing.kept_image_counts()
+    }
+
+    /// Lets go of every kept image and gives up Skia's context with all it holds on the graphics card, for a host that
+    /// draws with another renderer from now on. Each frame drawn after it is [`NotPresented::DeviceLost`].
+    pub fn give_up_the_graphics_card(&mut self) {
+        self.let_go_of_all_kept_images();
+        self.context.context().release_resources_and_abandon();
     }
 
     /// Writes Vulkan's pipeline cache to the folder pipelines are kept in, when one was given and Skia has compiled
@@ -156,12 +172,20 @@ impl GraphicsCardRenderer {
         window: impl WindowHandles + 'static,
         size: FrameSize,
     ) -> Result<GraphicsCardSurface, GraphicsCardUnavailable> {
+        self.surface_presented_on(PresentedOn::Window(Box::new(window)), size)
+    }
+
+    fn surface_presented_on(
+        &self,
+        presented_on: PresentedOn,
+        size: FrameSize,
+    ) -> Result<GraphicsCardSurface, GraphicsCardUnavailable> {
         let settings = swapchain_settings(size);
-        let swapchain = Swapchain::new(Arc::clone(&self.device), Box::new(window), settings)
+        let swapchain = Swapchain::new(Arc::clone(&self.device), presented_on, settings)
             .map(Box::new)
             .map_err(unavailable)?;
         Ok(GraphicsCardSurface {
-            kind: SurfaceKind::Window {
+            kind: SurfaceKind::Swapchain {
                 swapchain,
                 made_for: settings,
                 to_make_again: None,
@@ -171,6 +195,19 @@ impl GraphicsCardRenderer {
             last_frame: None,
             not_presented_in_a_row: NotPresentedInARow::NONE,
         })
+    }
+
+    /// A swapchain that presents to no window, where Vulkan offers one (`VK_EXT_headless_surface`), whose images are
+    /// `size` device pixels: for a check of what a renderer keeps as a swapchain is made again, with no screen.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GraphicsCardUnavailable`] when Vulkan offers no such surface or the device cannot present to it.
+    pub fn surface_on_no_window(
+        &self,
+        size: FrameSize,
+    ) -> Result<GraphicsCardSurface, GraphicsCardUnavailable> {
+        self.surface_presented_on(PresentedOn::NoWindow, size)
     }
 
     /// A surface off the screen of `size` device pixels, whose frames are kept to be read back with
@@ -190,6 +227,23 @@ impl GraphicsCardRenderer {
         let canvas = skia_surface.canvas();
         canvas.clear(Color::TRANSPARENT);
         self.frame_drawing.draw(canvas, display_list, scale);
+    }
+
+    fn let_go_of_all_kept_images(&mut self) {
+        self.frame_drawing
+            .let_go_of_kept_images(KeptImagesToLetGo::All);
+    }
+
+    fn let_go_after_a_failed_drawing(&mut self, not_drawn: NotPresented) -> NotPresented {
+        self.let_go_of_all_kept_images();
+        if self.context.context().abandoned() {
+            NotPresented::DeviceLost(format!(
+                "Skia's context is abandoned: {}",
+                not_drawn.reason()
+            ))
+        } else {
+            not_drawn
+        }
     }
 
     fn draw_off_screen(
@@ -220,7 +274,7 @@ impl GraphicsCardRenderer {
         surface: &mut GraphicsCardSurface,
     ) -> Result<(), NotPresented> {
         let settings = swapchain_settings(surface.size);
-        let SurfaceKind::Window {
+        let SurfaceKind::Swapchain {
             swapchain,
             made_for,
             to_make_again,
@@ -257,14 +311,11 @@ impl GraphicsCardRenderer {
             Ok(Some(frame)) => surface.last_frame = Some(frame),
             Ok(None) => {}
             Err(not_drawn) => {
-                if self.context.context().abandoned() {
-                    *to_make_again = Some(SwapchainFailure::DeviceLost);
-                    return Err(NotPresented::DeviceLost(format!(
-                        "Skia's context is abandoned: {}",
-                        not_drawn.reason()
-                    )));
-                }
-                *to_make_again = Some(SwapchainFailure::OutOfDate);
+                let not_drawn = self.let_go_after_a_failed_drawing(not_drawn);
+                *to_make_again = Some(match not_drawn {
+                    NotPresented::DeviceLost(_) => SwapchainFailure::DeviceLost,
+                    _ => SwapchainFailure::OutOfDate,
+                });
                 return Err(not_drawn);
             }
         }
@@ -316,7 +367,9 @@ impl FrameRenderer for GraphicsCardRenderer {
         target: &mut GraphicsCardSurface,
     ) -> Result<(), NotPresented> {
         if matches!(target.kind, SurfaceKind::OffScreen) {
-            target.last_frame = Some(self.draw_off_screen(display_list, scale, target.size)?);
+            let drawn = self.draw_off_screen(display_list, scale, target.size);
+            target.last_frame =
+                Some(drawn.map_err(|not_drawn| self.let_go_after_a_failed_drawing(not_drawn))?);
             return Ok(());
         }
         match self.draw_on_window(display_list, scale, target) {
@@ -325,6 +378,9 @@ impl FrameRenderer for GraphicsCardRenderer {
                 Ok(())
             }
             Err(not_presented) => {
+                if matches!(not_presented, NotPresented::DeviceLost(_)) {
+                    self.let_go_of_all_kept_images();
+                }
                 target.not_presented_in_a_row =
                     not_presented.in_a_row_after(target.not_presented_in_a_row);
                 Err(not_presented.counted(target.not_presented_in_a_row))
@@ -350,7 +406,7 @@ impl FrameRenderer for GraphicsCardRenderer {
         target: &GraphicsCardSurface,
     ) -> Result<(), NotPresented> {
         let format = match &target.kind {
-            SurfaceKind::Window { swapchain, .. } => swapchain.format(),
+            SurfaceKind::Swapchain { swapchain, .. } => swapchain.format(),
             SurfaceKind::OffScreen => ash::vk::Format::R8G8B8A8_UNORM,
         };
         crate::warm_up::warm_up_like_swapchain(
@@ -364,81 +420,6 @@ impl FrameRenderer for GraphicsCardRenderer {
             },
         )
         .map_err(NotPresented::Refused)
-    }
-}
-
-enum SurfaceKind {
-    Window {
-        swapchain: Box<Swapchain>,
-        made_for: SwapchainSettings,
-        to_make_again: Option<SwapchainFailure>,
-    },
-    OffScreen,
-}
-
-/// What frames are drawn onto on the graphics card: a swapchain on a window, which presents each frame there, or a
-/// surface off the screen, which only keeps it to be read back.
-pub struct GraphicsCardSurface {
-    kind: SurfaceKind,
-    size: FrameSize,
-    readable: bool,
-    last_frame: Option<Image>,
-    not_presented_in_a_row: NotPresentedInARow,
-}
-
-impl std::fmt::Debug for GraphicsCardSurface {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("GraphicsCardSurface")
-            .field("size", &self.size)
-            .field("readable", &self.readable)
-            .finish_non_exhaustive()
-    }
-}
-
-impl GraphicsCardSurface {
-    /// The size the next frame is drawn at, in device pixels, or on a window whose window system sets its size, the
-    /// size the swapchain's images were last made at.
-    #[must_use]
-    pub fn size(&self) -> FrameSize {
-        match &self.kind {
-            SurfaceKind::Window { swapchain, .. } => {
-                let extent = swapchain.extent();
-                FrameSize {
-                    width: whole_pixels_u16(extent.width),
-                    height: whole_pixels_u16(extent.height),
-                }
-            }
-            SurfaceKind::OffScreen => self.size,
-        }
-    }
-
-    /// Draws the next frames at `size`, in device pixels.
-    pub fn set_size(&mut self, size: FrameSize) {
-        self.size = FrameSize {
-            width: size.width.max(1),
-            height: size.height.max(1),
-        };
-    }
-
-    /// Keeps a copy of each frame presented from now on, for [`Self::last_frame`]: for a driven window, which saves
-    /// the frames it presents. Each frame then costs reading it back from the graphics card.
-    pub const fn keep_frames_readable(&mut self) {
-        self.readable = true;
-    }
-
-    /// The pixels of the last frame drawn, read back from the graphics card, once frames are kept readable.
-    #[must_use]
-    pub fn last_frame(&self) -> Option<Image> {
-        self.last_frame.clone()
-    }
-}
-
-fn swapchain_settings(size: FrameSize) -> SwapchainSettings {
-    SwapchainSettings {
-        extent: ash::vk::Extent2D {
-            width: u32::from(size.width.max(1)),
-            height: u32::from(size.height.max(1)),
-        },
     }
 }
 

@@ -3,6 +3,7 @@ use std::io::Write;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use drawing::KeptImageCounts;
 use host_shared::{FrameLog, FrameLogClocks, FramesDrawnBy, GraphicsCardPreparation};
 
 #[derive(Clone, Default)]
@@ -145,6 +146,27 @@ fn a_frame_drawn_in_stretches_says_how_many_after_its_presented_line() {
             "frame 1 stretches: drawn=2 split_ms=0.125",
             "frame 2 stretches: drawn=1 split_ms=0.008"
         ]
+    );
+}
+
+#[test]
+fn a_frame_composed_from_kept_images_says_how_many_it_drew_again_and_only_composed() {
+    let written = WrittenLines::default();
+    let mut frame_log = FrameLog::writing_to(Instant::now(), Box::new(written.clone()));
+    let now = Instant::now();
+
+    frame_log.frame_presented(now, now);
+    frame_log.frame_kept_images(KeptImageCounts {
+        drawn_again: 2,
+        drawn_ahead: 1,
+        only_composed: 5,
+        bytes_kept: 4_320_000,
+    });
+
+    let log = String::from_utf8(written.0.borrow().clone()).expect("the log is text");
+    assert_eq!(
+        log.lines().last(),
+        Some("frame 1 kept images: drawn_again=2 drawn_ahead=1 only_composed=5 bytes_kept=4320000")
     );
 }
 

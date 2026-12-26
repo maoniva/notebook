@@ -6,7 +6,7 @@ mod memory;
 
 use std::collections::HashMap;
 
-use drawing::Layer;
+use drawing::{KeptImageCounts, Layer};
 use geometry::{Rect, Scale};
 use skia_safe::{IRect, Image};
 
@@ -80,7 +80,7 @@ pub struct KeptImageName {
 /// [`MemoryLimit`].
 ///
 /// What it reports is of the last frame drawn from kept images, or of the last stretch, where a host draws each
-/// stretch between its platform view slots by itself.
+/// stretch between its platform view slots by itself, but for [`Self::kept_image_counts`], which is of the whole frame.
 #[derive(Default)]
 pub struct FrameLayers {
     frame: u64,
@@ -89,6 +89,7 @@ pub struct FrameLayers {
     stretches_to_come: usize,
     images_shown_in_drawing: usize,
     drawn_ahead: Option<KeptImageName>,
+    counts_of_frame: KeptImageCounts,
     let_go: Vec<KeptImageName>,
     drawn_straight_through: Vec<KeptImageName>,
     memory_limit: MemoryLimit,
@@ -183,6 +184,15 @@ impl FrameLayers {
         self.images().map(|(_, kept)| kept.bytes).sum()
     }
 
+    /// What the last frame did with its kept images, over all its stretches, and the bytes kept now.
+    #[must_use]
+    pub fn kept_image_counts(&self) -> KeptImageCounts {
+        KeptImageCounts {
+            bytes_kept: self.bytes_kept(),
+            ..self.counts_of_frame
+        }
+    }
+
     fn was_drawn_to_show(&self, name: KeptImageName, image: &KeptImage) -> bool {
         image.drawn_in_drawing == self.drawing_number && self.drawn_ahead != Some(name)
     }
@@ -226,6 +236,11 @@ impl FrameLayers {
         if !kept.was_shown_in(self.frame) {
             self.bytes
                 .show(kept.bytes, kept.was_shown_in(self.frame - 1));
+        }
+        if kept.drawn_in_drawing == self.drawing_number {
+            self.counts_of_frame.drawn_again += 1;
+        } else {
+            self.counts_of_frame.only_composed += 1;
         }
         kept.last_wanted_in_frame = self.frame;
         kept.last_shown = Some(LastShown {

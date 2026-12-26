@@ -15,8 +15,10 @@ use super::kept_pipelines::{
 use super::swapchain::AcquiredImage;
 
 /// Skia's Ganesh context, with the pipelines it keeps between launches when it keeps them, which it is dropped
-/// before. Every Skia object made on it here is a surface that lives for one frame and is dropped inside this crate,
-/// so nothing holds the context once this is dropped.
+/// before. Every Skia object made on it here is a surface that lives for one frame or a kept image of the renderer's,
+/// which belongs to the context and to no swapchain. Both are dropped inside this crate, the kept images as the
+/// renderer lets go of them or, by the order of its fields, before this, so nothing holds the context once this is
+/// dropped.
 pub struct GaneshContext {
     context: DirectContext,
     kept_pipelines: Option<Box<KeptPipelines>>,

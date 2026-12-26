@@ -21,6 +21,23 @@ pub enum KeptImagesToLetGo {
     All,
 }
 
+/// What a renderer that composes frames from kept images did with them in the last frame it drew, over all the frame's
+/// stretches, and what it holds now.
+///
+/// A frame drawn that did not reach the window is a frame of its own here: when it is drawn once more, the images it
+/// drew count as only composed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct KeptImageCounts {
+    /// How many images the frame drew to show them, for the first time or again.
+    pub drawn_again: usize,
+    /// How many it drew ahead of a move, before they show.
+    pub drawn_ahead: usize,
+    /// How many it showed as an earlier frame drew them.
+    pub only_composed: usize,
+    /// How many bytes the pixels of every image kept now take, shown in the frame or not.
+    pub bytes_kept: usize,
+}
+
 /// Draws a display list onto a target: the one seam every renderer stands behind, so a host draws a frame the same
 /// way whichever renderer it chose.
 ///
