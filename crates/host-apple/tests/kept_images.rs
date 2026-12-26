@@ -5,7 +5,7 @@ use drawing::{
     ClippedPlace, Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize, Group,
     KeptImageCounts, KeptImagesToLetGo, Layer, PlatformViewSlot,
 };
-use drawing_skia::{Image, LayerGroupDrawing, RendererPreparation};
+use drawing_skia::{Image, LayerGroupDrawing};
 use geometry::{Insets, Point, Rect, Scale, Size, Vector};
 use host_apple::{LayerDrawing, ScrollerHost, StartingState, ViewSize, take_memory_warning};
 use host_contract::{
@@ -16,7 +16,7 @@ use host_shared::fallback_preferences;
 use host_test_apps::RecordingApp;
 use objc2::rc::autoreleasepool;
 
-use crate::layer_drawing_support::{layer_drawing, lines_without_times};
+use crate::layer_drawing_support::{layer_drawing, lines_without_times, renderer};
 
 const PAPER: Rect = Rect::new(Point::new(0.0, 0.0), Size::new(1000.0, 500.0));
 const BOX: Rect = Rect::new(Point::new(0.0, 0.0), Size::new(100.0, 50.0));
@@ -278,9 +278,7 @@ fn a_memory_warning_with_no_app_still_lets_go_of_what_the_last_frame_did_not_sho
 }
 
 fn read_back_drawn(display_list: &DisplayList, layer_group_drawing: LayerGroupDrawing) -> Image {
-    let mut renderer = RendererPreparation::start()
-        .finish()
-        .expect("the Mac's graphics card draws");
+    let mut renderer = renderer();
     renderer.set_layer_group_drawing(layer_group_drawing);
     let mut texture = renderer
         .off_screen_texture(SIZE)

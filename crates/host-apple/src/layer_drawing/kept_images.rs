@@ -1,4 +1,5 @@
 use drawing::{FrameRenderer, KeptImageCounts, KeptImagesToLetGo};
+use drawing_skia::GraphicsCardRenderer;
 use host_shared::FrameLog;
 
 use super::LayerDrawing;
@@ -29,9 +30,20 @@ impl LayerDrawing {
         which: KeptImagesToLetGo,
         frame_log: Option<&FrameLog>,
     ) {
+        self.let_go_with(which, frame_log, |renderer| {
+            renderer.let_go_of_kept_images(which);
+        });
+    }
+
+    pub(super) fn let_go_with(
+        &mut self,
+        which: KeptImagesToLetGo,
+        frame_log: Option<&FrameLog>,
+        let_go: impl FnOnce(&mut GraphicsCardRenderer),
+    ) {
         let bytes_kept_before = self.kept_image_counts().bytes_kept;
         let on_the_graphics_card_before = self.bytes_on_the_graphics_card();
-        self.renderer.let_go_of_kept_images(which);
+        let_go(&mut self.renderer);
         if let Some(frame_log) = frame_log {
             frame_log.happening(
                 "kept images let go",

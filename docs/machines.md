@@ -275,6 +275,9 @@ none of which is on an `ssh` command's `PATH`.
   `UISimulatedMemoryWarningNotification` with `notifyutil` reaches no app on iOS 26.5. The menu's own call does: a small
   Objective-C program that loads `/Library/Developer/PrivateFrameworks/CoreSimulator.framework` and calls
   `simulateMemoryWarning` on the `SimDevice`. The app gets the warning twice.
+- Commands that fail on the graphics card, as `host-apple`'s test `commands_failed` makes them on the Mac, end the
+  simulator's Metal service, and the app aborts at its next call to Metal. To try the iPhone host after a failed frame,
+  have a trial build tell `WatchedFrames` that commands failed.
 - `memory_pressure -S -l warn` simulates the Mac's memory pressure warning and needs `sudo`. Without `-S` it fills the
   memory for real.
 - `tools/ios-scenarios/drive.sh` ends the app after its last step, so what follows a scenario needs the app launched

@@ -306,14 +306,19 @@ impl HostContentView {
         content_view.follow_system_changes();
         content_view.follow_memory_pressure();
         let weak_content_view = Weak::new(&*content_view);
+        let lay_out_again = MainThreadWake::new(mtm, move || {
+            if let Some(content_view) = weak_content_view.load() {
+                content_view.setNeedsLayout(true);
+            }
+        });
+        content_view.ivars().lay_out_again.set(Some(lay_out_again));
         content_view
             .ivars()
-            .lay_out_again
-            .set(Some(MainThreadWake::new(mtm, move || {
-                if let Some(content_view) = weak_content_view.load() {
-                    content_view.setNeedsLayout(true);
-                }
-            })));
+            .running
+            .borrow()
+            .views
+            .drawing
+            .wake_after_failed_frames(move || lay_out_again.wake());
         content_view
             .ivars()
             .warm_up_step
