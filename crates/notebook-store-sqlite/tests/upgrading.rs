@@ -1,12 +1,11 @@
 use std::path::Path;
 
 use notebook_model::{
-    Block, DeviceSettingRow, Kind, NoteOrder, SettingValue, SettingWrites, SettingsHolder,
-    StoredSettings, SyncedEntry, SyncedSettingRow, Time,
+    Block, DeviceSettingRow, Kind, SettingValue, SettingWrites, SettingsHolder, StoredSettings,
+    SyncedEntry, SyncedSettingRow, Time,
 };
 use notebook_store::{
-    ChangeNumber, ContentId, NotePart, NoteRequest, Save, SearchRequest, StorageAnswer,
-    StorageRequest, StoreError,
+    ChangeNumber, ContentId, NotePart, NoteRequest, Save, StorageAnswer, StorageRequest, StoreError,
 };
 use rusqlite::Connection;
 
@@ -16,7 +15,7 @@ use crate::library_file::{
 use crate::saved_heights::saved_heights;
 use crate::support::{
     Asker, ScratchLibrary, block_id, new_library, note_blocks, note_id, notebook_id,
-    notebook_to_put, read_settings,
+    notebook_to_put, notes_found, read_settings,
 };
 
 const VERSION_4: &[u8] = include_bytes!("library-files/version-4.sqlite");
@@ -31,6 +30,7 @@ const VERSION_12: &[u8] = include_bytes!("library-files/version-12.sqlite");
 const VERSION_13: &[u8] = include_bytes!("library-files/version-13.sqlite");
 const VERSION_14: &[u8] = include_bytes!("library-files/version-14.sqlite");
 const VERSION_15: &[u8] = include_bytes!("library-files/version-15.sqlite");
+const VERSION_16: &[u8] = include_bytes!("library-files/version-16.sqlite");
 const VERSION_15_WITH_A_SAVED_TEXT_SIZE: &[u8] =
     include_bytes!("library-files/version-15-with-a-saved-text-size.sqlite");
 
@@ -55,22 +55,22 @@ fn note_texts(asker: &mut Asker, note: u32) -> Vec<String> {
     }
 }
 
-fn notes_found(asker: &mut Asker, text: &str) -> usize {
-    let request = SearchRequest {
-        text: text.to_owned(),
-        notebook: notebook_id(),
-        note_order: NoteOrder::Created,
-    };
-    match asker.ask(StorageRequest::Search(request)) {
-        Ok(StorageAnswer::SearchHits(hits)) => hits.len(),
-        other => panic!("the search answers with hits, not {other:?}"),
-    }
-}
-
 fn new_library_schema() -> String {
     let path = new_library();
     Asker::open(&path).close();
     schema_text(&path)
+}
+
+fn search_index_settings(path: &Path) -> Vec<(String, i64)> {
+    let connection = Connection::open(path).expect("the file opens");
+    let mut statement = connection
+        .prepare("SELECT k, v FROM block_search_config WHERE k <> 'version' ORDER BY k")
+        .expect("prepared");
+    statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .expect("read")
+        .collect::<Result<_, _>>()
+        .expect("rows")
 }
 
 fn previews(path: &Path) -> Vec<Option<String>> {
@@ -104,7 +104,7 @@ fn copy_beside(path: &Path, version: i64) -> std::path::PathBuf {
 fn a_saved_file_of_each_version_opens_with_its_notes_and_the_tables_of_a_new_file() {
     for saved in [
         VERSION_4, VERSION_5, VERSION_6, VERSION_7, VERSION_8, VERSION_9, VERSION_10, VERSION_11,
-        VERSION_12, VERSION_13, VERSION_14, VERSION_15,
+        VERSION_12, VERSION_13, VERSION_14, VERSION_15, VERSION_16,
     ] {
         let path = library_from(saved);
         let mut asker = Asker::open(&path);
@@ -118,8 +118,12 @@ fn a_saved_file_of_each_version_opens_with_its_notes_and_the_tables_of_a_new_fil
         );
         assert_eq!(notes_found(&mut asker, "blo 2"), 2);
         asker.close();
-        assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 16));
+        assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 17));
         assert_eq!(schema_text(&path), new_library_schema());
+        assert_eq!(
+            search_index_settings(&path),
+            [("automerge".to_owned(), 0), ("usermerge".to_owned(), 8)]
+        );
         assert_eq!(
             previews(&path),
             [
@@ -203,12 +207,12 @@ fn an_upgrade_that_fails_leaves_the_file_as_it_was_and_the_library_refused() {
 #[test]
 fn a_library_file_of_a_newer_version_is_refused_naming_both_versions() {
     let path = new_library();
-    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 17);
+    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 18);
     let refusal = open(&path);
-    assert_eq!(refusal, Err(StoreError::NewerVersion { file_version: 17 }));
+    assert_eq!(refusal, Err(StoreError::NewerVersion { file_version: 18 }));
     assert_eq!(
         refusal.unwrap_err().to_string(),
-        "the library file is version 17, newer than version 16, the newest this app reads"
+        "the library file is version 18, newer than version 17, the newest this app reads"
     );
 }
 
