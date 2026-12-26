@@ -1,11 +1,21 @@
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
-use objc2_metal::{MTLCommandQueue, MTLCreateSystemDefaultDevice, MTLDevice};
+#[cfg(not(feature = "metal"))]
+use objc2_metal::MTLCommandQueue;
+use objc2_metal::{MTLCreateSystemDefaultDevice, MTLDevice};
+
+#[cfg(feature = "metal")]
+use super::watched_command_queue::WatchedCommandQueue;
+
+#[cfg(feature = "metal")]
+type CommandQueue = WatchedCommandQueue;
+#[cfg(not(feature = "metal"))]
+type CommandQueue = ProtocolObject<dyn MTLCommandQueue>;
 
 /// The system's Metal device and a command queue of its own, from which either engine makes its context.
 pub struct MetalDevice {
     device: Retained<ProtocolObject<dyn MTLDevice>>,
-    command_queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
+    command_queue: Retained<CommandQueue>,
 }
 
 impl MetalDevice {
@@ -19,6 +29,8 @@ impl MetalDevice {
         let command_queue = device
             .newCommandQueue()
             .ok_or("the Metal device made no command queue")?;
+        #[cfg(feature = "metal")]
+        let command_queue = WatchedCommandQueue::new(command_queue);
         Ok(Self {
             device,
             command_queue,
@@ -31,9 +43,9 @@ impl MetalDevice {
         &self.device
     }
 
-    /// The command queue each frame's commands go to.
+    /// The command queue each frame's commands go to, which can be watched.
     #[cfg(feature = "metal")]
-    pub fn command_queue(&self) -> &ProtocolObject<dyn MTLCommandQueue> {
+    pub fn command_queue(&self) -> &WatchedCommandQueue {
         &self.command_queue
     }
 

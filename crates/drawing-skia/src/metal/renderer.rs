@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -16,6 +17,7 @@ use skia_safe::{Canvas, Color, ColorType, Surface};
 
 use super::device::MetalDevice;
 use super::texture::{DrawnFrame, MetalTexture, TextureLike};
+use super::watched_command_queue::CommandWatcher;
 use crate::frame_drawing::FrameDrawing;
 use crate::{Image, ImageSize, LayerGroupDrawing};
 
@@ -116,7 +118,22 @@ impl GraphicsCardRenderer {
     /// The command queue each frame's commands go to, for the caller to present a texture after them.
     #[must_use]
     pub fn command_queue(&self) -> &ProtocolObject<dyn MTLCommandQueue> {
-        self.metal.command_queue()
+        self.metal.command_queue().as_command_queue()
+    }
+
+    /// Tells `watcher` of every command buffer made on [`Self::command_queue`] from now on, by Skia or by the caller,
+    /// and how each ended, those made before too: Metal fails commands after the frame they draw was handed over, so
+    /// [`FrameRenderer::draw_frame`] cannot tell of it. Only the first watcher given is told.
+    pub fn watch_commands(&self, watcher: Arc<dyn CommandWatcher>) {
+        self.metal.command_queue().watch(watcher);
+    }
+
+    /// Lets go of everything drawn on the graphics card and kept there, for after commands failed, which may have left
+    /// any of it undrawn: every kept image, as [`FrameRenderer::let_go_of_kept_images`] does, and what Skia keeps for
+    /// itself, its glyphs among it.
+    pub fn let_go_after_failed_commands(&mut self) {
+        self.let_go_of_kept_images(KeptImagesToLetGo::All);
+        self.context.free_gpu_resources();
     }
 
     /// Draws the frames from now on straight through or from kept images. Until it is called they are drawn straight

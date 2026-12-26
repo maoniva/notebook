@@ -255,11 +255,17 @@ impl HostScrollView {
 
     /// Draws the app's frames with `renderer` from now on, on the graphics card.
     pub fn use_renderer(&self, renderer: GraphicsCardRenderer) {
+        let scroll_view = Weak::new(self);
+        let lay_out = MainThreadWake::new(self.mtm(), move || {
+            if let Some(scroll_view) = scroll_view.load() {
+                scroll_view.need_layout();
+            }
+        });
         let mut running = self.ivars().running.borrow_mut();
         let running = &mut *running;
         running
             .drawing
-            .use_renderer(renderer, running.timing.frame_log.as_ref());
+            .use_renderer(renderer, lay_out, running.timing.frame_log.as_ref());
         self.need_layout();
     }
 

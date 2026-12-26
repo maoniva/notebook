@@ -2,14 +2,16 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use drawing::{ClippedPlace, Colour, DisplayItem, DisplayList, FrameSize, PlatformViewSlot};
-use drawing_skia::{Image, RendererPreparation, TextureLike};
+use drawing_skia::{Image, NotDrawn, TextureLike};
 use geometry::{Point, Rect, Scale, Size};
-use host_apple::{FinishedFrames, LayerDrawing, NotPresented, WarmUpStep, WarmUpViewDrawn};
+use host_apple::{
+    FinishedFrames, HandedOver, LayerDrawing, NotPresented, WarmUpStep, WarmUpViewDrawn,
+};
 use host_contract::Frame;
 use objc2_metal::MTLPixelFormat;
 use text_layout::{EmojiSizing, FontFamily, Fonts, Paragraph, ParagraphStyle, TextColours};
 
-use crate::layer_drawing_support::{layer_drawing, lines_without_times, read_back};
+use crate::layer_drawing_support::{layer_drawing, lines_without_times, read_back, renderer};
 
 const APPLE_COLOR_EMOJI: &str = "/System/Library/Fonts/Apple Color Emoji.ttc";
 const SIZE: FrameSize = FrameSize {
@@ -273,9 +275,7 @@ fn every_frame_presented_is_reported_once_the_graphics_card_is_waited_for() {
 
 #[test]
 fn an_off_screen_texture_larger_than_every_apple_device_draws_is_refused() {
-    let renderer = RendererPreparation::start()
-        .finish()
-        .expect("the Mac's graphics card draws");
+    let renderer = renderer();
 
     let refused = renderer.off_screen_texture(FrameSize {
         width: 8_193,
@@ -287,9 +287,7 @@ fn an_off_screen_texture_larger_than_every_apple_device_draws_is_refused() {
 
 #[test]
 fn an_off_screen_texture_made_like_a_layer_s_drawable_takes_its_size_and_pixel_format() {
-    let renderer = RendererPreparation::start()
-        .finish()
-        .expect("the Mac's graphics card draws");
+    let renderer = renderer();
     let like = TextureLike {
         size: SIZE,
         pixel_format: MTLPixelFormat::RGBA16Float,
@@ -394,6 +392,29 @@ fn a_warm_up_step_writes_a_view_readied_first_and_the_end_of_the_warm_up() {
         [
             "warm-up drawn: number=25 reason=no_drawable",
             "warm-up ended: "
+        ]
+    );
+}
+
+#[test]
+fn a_frame_not_presented_handed_its_commands_over_unless_the_first_layer_gave_no_drawable() {
+    let handed_over = [
+        NotPresented::NoDrawable,
+        NotPresented::NoDrawableOverSelection,
+        NotPresented::NotDrawn(NotDrawn::NotSubmitted),
+        NotPresented::NotDrawn(NotDrawn::TextureNotDrawable),
+        NotPresented::NoCommandBuffer,
+    ]
+    .map(|not_presented| not_presented.handed_over());
+
+    assert_eq!(
+        handed_over,
+        [
+            HandedOver::Nothing,
+            HandedOver::Commands,
+            HandedOver::Commands,
+            HandedOver::Commands,
+            HandedOver::Commands,
         ]
     );
 }

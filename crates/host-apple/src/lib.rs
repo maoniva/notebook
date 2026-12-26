@@ -8,6 +8,8 @@
 //! Apple's libraries are built for macOS and iOS alone.
 
 mod child_scroll_views;
+mod failed_frames;
+mod frame_on_screen;
 mod key_rule;
 #[cfg(target_os = "macos")]
 mod keychain_signing;
@@ -37,6 +39,8 @@ mod warm_up_thread;
 use std::path::PathBuf;
 
 pub use child_scroll_views::{ChildScrollView, ChildScrollViews};
+pub use failed_frames::{AfterFailedFrames, FailedFrames};
+pub use frame_on_screen::{FrameOnScreen, HandedOver};
 pub use key_rule::{KeyFacts, KeyTaker};
 #[cfg(target_os = "macos")]
 pub use keychain_signing::signed_for_keychain;
