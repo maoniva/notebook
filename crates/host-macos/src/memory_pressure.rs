@@ -6,10 +6,10 @@ use dispatch2::{
 use objc2::MainThreadMarker;
 
 const WARNED_LEVELS_MASK: usize =
-    mask_bit(dispatch_source_memorypressure_flags_t::DISPATCH_MEMORYPRESSURE_WARN)
-        | mask_bit(dispatch_source_memorypressure_flags_t::DISPATCH_MEMORYPRESSURE_CRITICAL);
+    level_mask(dispatch_source_memorypressure_flags_t::DISPATCH_MEMORYPRESSURE_WARN)
+        | level_mask(dispatch_source_memorypressure_flags_t::DISPATCH_MEMORYPRESSURE_CRITICAL);
 
-const fn mask_bit(level: dispatch_source_memorypressure_flags_t) -> usize {
+const fn level_mask(level: dispatch_source_memorypressure_flags_t) -> usize {
     usize::from_ne_bytes(level.0.to_ne_bytes())
 }
 

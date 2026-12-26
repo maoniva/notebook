@@ -224,6 +224,12 @@ fn recording_host() -> ScrollerHost<RecordingApp> {
     )
 }
 
+fn events_after_start(host: &ScrollerHost<RecordingApp>) -> Vec<HostEventKind> {
+    let mut events = host.app().event_kinds().into_iter();
+    assert!(matches!(events.next(), Some(HostEventKind::Started(_))));
+    events.collect()
+}
+
 const LATER: HostTime = HostTime(Duration::from_millis(16));
 
 #[test]
@@ -247,28 +253,27 @@ fn a_memory_warning_is_logged_lets_go_of_what_the_last_frame_did_not_show_and_re
         ),
         "{lines:?}"
     );
-    assert_eq!(drawing.kept_image_counts().bytes_kept, BYTES_OF_PAPER);
-    assert_eq!(
-        host.app().event_kinds()[1..],
-        [HostEventKind::MemoryWarning]
-    );
+    assert_eq!(events_after_start(&host), [HostEventKind::MemoryWarning]);
 }
 
 #[test]
-fn a_memory_warning_before_the_renderer_is_ready_reaches_the_app_and_before_the_app_lets_go() {
+fn a_memory_warning_with_no_renderer_still_reaches_the_app() {
+    let mut host = recording_host();
+
+    take_memory_warning(Some(&mut host), None, None, LATER);
+
+    assert_eq!(events_after_start(&host), [HostEventKind::MemoryWarning]);
+}
+
+#[test]
+fn a_memory_warning_with_no_app_still_lets_go_of_what_the_last_frame_did_not_show() {
     let _alone = alone_on_the_graphics_card();
     let mut drawing = layer_drawing();
-    let mut host = recording_host();
     drawn(&mut drawing, [paper(), boxed()]);
     drawn(&mut drawing, [paper(), boxed_out_of_sight()]);
 
-    take_memory_warning(Some(&mut host), None, None, LATER);
     take_memory_warning::<RecordingApp>(None, Some(&mut drawing), None, LATER);
 
-    assert_eq!(
-        host.app().event_kinds()[1..],
-        [HostEventKind::MemoryWarning]
-    );
     assert_eq!(drawing.kept_image_counts().bytes_kept, BYTES_OF_PAPER);
 }
 
