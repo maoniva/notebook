@@ -1,16 +1,22 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use drawing::{
     ClippedPlace, Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize, Group,
     KeptImageCounts, KeptImagesToLetGo, Layer, PlatformViewSlot,
 };
 use drawing_skia::{Image, LayerGroupDrawing, RendererPreparation};
-use geometry::{Point, Rect, Scale, Size, Vector};
-use host_apple::LayerDrawing;
-use host_contract::Frame;
+use geometry::{Insets, Point, Rect, Scale, Size, Vector};
+use host_apple::{LayerDrawing, ScrollerHost, StartingState, ViewSize, take_memory_warning};
+use host_contract::{
+    Appearance, CoveredTop, EditMenu, Frame, Haptics, HostAbilities, HostEventKind, HostTime,
+    KeyConventions, PasteControl, PointerKind, Scrolling, Secrets, SpellChecker, WindowGrowth,
+};
+use host_shared::fallback_preferences;
+use host_test_apps::RecordingApp;
 use objc2::rc::autoreleasepool;
 
-use crate::layer_drawing_support::layer_drawing;
+use crate::layer_drawing_support::{layer_drawing, lines_without_times};
 
 const PAPER: Rect = Rect::new(Point::new(0.0, 0.0), Size::new(1000.0, 500.0));
 const BOX: Rect = Rect::new(Point::new(0.0, 0.0), Size::new(100.0, 50.0));
@@ -182,6 +188,88 @@ fn letting_go_of_every_image_gives_its_memory_back_before_another_frame() {
         drawn(&mut drawing, [paper(), boxed()]),
         counts(2, 0, BYTES_OF_BOTH)
     );
+}
+
+fn recording_host() -> ScrollerHost<RecordingApp> {
+    ScrollerHost::new(
+        RecordingApp::responding(|_| Vec::new()),
+        StartingState {
+            view: ViewSize {
+                width: 1000.0,
+                height: 500.0,
+                scale: 2.0,
+                window_buttons: None,
+                covered: Insets::default(),
+            },
+            abilities: HostAbilities {
+                primary_pointer: PointerKind::Mouse,
+                draws_caret: false,
+                draws_selection: false,
+                handles_selection_gestures: false,
+                scrolling: Scrolling::HostScroller,
+                key_conventions: KeyConventions::CommandKey,
+                haptics: Haptics::Played,
+                edit_menu: EditMenu::None,
+                paste_control: PasteControl::Drawn,
+                covered_top: CoveredTop::Backed,
+                secrets: Secrets::Unavailable,
+                window_growth: WindowGrowth::EitherSide,
+                spell_checker: SpellChecker::None,
+                settings_platform: "macos",
+            },
+            preferences: fallback_preferences(Appearance::Light),
+            window_focused: false,
+        },
+        HostTime(Duration::ZERO),
+    )
+}
+
+const LATER: HostTime = HostTime(Duration::from_millis(16));
+
+#[test]
+fn a_memory_warning_is_logged_lets_go_of_what_the_last_frame_did_not_show_and_reaches_the_app() {
+    let _alone = alone_on_the_graphics_card();
+    let mut drawing = layer_drawing();
+    let mut host = recording_host();
+    drawn(&mut drawing, [paper(), boxed()]);
+    drawn(&mut drawing, [paper(), boxed_out_of_sight()]);
+
+    let lines = lines_without_times(|frame_log| {
+        take_memory_warning(Some(&mut host), Some(&mut drawing), Some(frame_log), LATER);
+    });
+
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert_eq!(lines[0], "memory warning: ");
+    assert!(
+        lines[1].starts_with(
+            "kept images let go: which=NotShownInTheLastFrame bytes_kept_before=8080000 \
+             bytes_kept=8000000 "
+        ),
+        "{lines:?}"
+    );
+    assert_eq!(drawing.kept_image_counts().bytes_kept, BYTES_OF_PAPER);
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [HostEventKind::MemoryWarning]
+    );
+}
+
+#[test]
+fn a_memory_warning_before_the_renderer_is_ready_reaches_the_app_and_before_the_app_lets_go() {
+    let _alone = alone_on_the_graphics_card();
+    let mut drawing = layer_drawing();
+    let mut host = recording_host();
+    drawn(&mut drawing, [paper(), boxed()]);
+    drawn(&mut drawing, [paper(), boxed_out_of_sight()]);
+
+    take_memory_warning(Some(&mut host), None, None, LATER);
+    take_memory_warning::<RecordingApp>(None, Some(&mut drawing), None, LATER);
+
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [HostEventKind::MemoryWarning]
+    );
+    assert_eq!(drawing.kept_image_counts().bytes_kept, BYTES_OF_PAPER);
 }
 
 fn read_back_drawn(display_list: &DisplayList, layer_group_drawing: LayerGroupDrawing) -> Image {

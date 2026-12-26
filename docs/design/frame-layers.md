@@ -244,8 +244,8 @@ limit.
 - **On the Mac the warning has not been seen to arrive yet.** Raising it needs an administrator's password (#904), so that
   the dispatch source hears it is unconfirmed (`docs/not-yet.md`).
 - **The layer over the selection views is only hidden** while its stretch is empty. The drawables it was given stay
-  allocated then, after a warning and in the background too, and are no kept images.
-- Each Apple host writes `memory warning` to its frame log when it is warned, and `kept images let go: which=
+  allocated then, after a warning and in the background too, and are no kept images (`docs/not-yet.md`).
+- Each Apple host writes `memory warning` to its frame log when it takes the warning, and `kept images let go: which=
   bytes_kept_before= bytes_kept= graphics_card_bytes_before= graphics_card_bytes=` when its renderer has let go, the last
   two being all the program holds on the graphics card, as Metal counts it.
 

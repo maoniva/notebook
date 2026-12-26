@@ -17,7 +17,7 @@ pub enum KeptImagesToLetGo {
     /// Those no pixel of which the last frame showed, in any of its stretches, such as when the system warns that
     /// memory is short. The next frame, if it is like the last, draws none again.
     NotShownInTheLastFrame,
-    /// Every one, such as when the app leaves the screen.
+    /// Every one, such as when the app goes to the background on the iPhone.
     All,
 }
 

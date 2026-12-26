@@ -5,11 +5,13 @@ use dispatch2::{
 };
 use objc2::MainThreadMarker;
 
-const WARNED_AT: usize = usize::from_ne_bytes(
-    (dispatch_source_memorypressure_flags_t::DISPATCH_MEMORYPRESSURE_WARN.0
-        | dispatch_source_memorypressure_flags_t::DISPATCH_MEMORYPRESSURE_CRITICAL.0)
-        .to_ne_bytes(),
-);
+const WARNED_LEVELS_MASK: usize =
+    mask_bit(dispatch_source_memorypressure_flags_t::DISPATCH_MEMORYPRESSURE_WARN)
+        | mask_bit(dispatch_source_memorypressure_flags_t::DISPATCH_MEMORYPRESSURE_CRITICAL);
+
+const fn mask_bit(level: dispatch_source_memorypressure_flags_t) -> usize {
+    usize::from_ne_bytes(level.0.to_ne_bytes())
+}
 
 /// The system's warnings that memory is short, listened to until it is dropped.
 pub struct MemoryPressureWarnings {
@@ -26,7 +28,7 @@ impl MemoryPressureWarnings {
             DispatchSource::new(
                 (&raw const _dispatch_source_type_memorypressure).cast_mut(),
                 0,
-                WARNED_AT,
+                WARNED_LEVELS_MASK,
                 Some(DispatchQueue::main()),
             )
         };
