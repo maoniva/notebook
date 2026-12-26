@@ -286,6 +286,7 @@ fn a_block_drawn_again_with_another_selection_found_word_or_theme_shows_it() {
         let contents = ViewportContents {
             selection,
             found_word,
+            misspelled: &[],
             moved: &[],
             shown_further_up: 0.0,
         };
@@ -337,6 +338,7 @@ fn a_block_drawn_as_it_was_kept_moves_with_the_scrolling() {
         let contents = ViewportContents {
             selection: None,
             found_word: None,
+            misspelled: &[],
             moved: &[],
             shown_further_up: 0.0,
         };
@@ -371,6 +373,7 @@ fn a_block_drawn_from_an_origin_that_stays_with_the_notes_keeps_its_place_as_the
         let contents = ViewportContents {
             selection: None,
             found_word: None,
+            misspelled: &[],
             moved: &[],
             shown_further_up: 0.0,
         };

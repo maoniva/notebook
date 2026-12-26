@@ -101,6 +101,8 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("show recently deleted", &[]),
     ("show notes", &[]),
     ("appearance", &["Control+,"]),
+    ("check spelling", &[]),
+    ("correct spelling", &[]),
 ];
 
 #[test]
@@ -190,6 +192,8 @@ const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
     ("show recently deleted", &[]),
     ("show notes", &[]),
     ("appearance", &["Command+,"]),
+    ("check spelling", &[]),
+    ("correct spelling", &[]),
 ];
 
 #[test]

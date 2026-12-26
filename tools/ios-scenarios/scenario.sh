@@ -1,5 +1,6 @@
 #!/bin/bash
-# One step of a scenario against the app in the simulator: install, launch, notify, dump or shot.
+# One step of a scenario against the app in the simulator: install, launch, notify, dump or shot. With SCENARIO_LANGUAGES
+# set, such as "en-US de-DE", the app is launched as for a person who prefers those languages, in that order.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 step="$1"
@@ -25,6 +26,11 @@ case "$step" in
     xcrun simctl spawn "$SCENARIO_UDID" launchctl kill TERM system/com.apple.TextInput.kbd 2>/dev/null || true
     rm -rf "$keyboard/AutocorrectionRejections.db" "$keyboard/en-dynamic.lm" "$keyboard/mul-dynamic.lm" "$keyboard/"user_model_database.sqlite*
     xcrun simctl spawn "$SCENARIO_UDID" defaults write com.apple.keyboard.preferences HardwareKeyboardLastSeen -bool false
+    if [ -n "${SCENARIO_LANGUAGES:-}" ]; then
+      xcrun simctl spawn "$SCENARIO_UDID" defaults write "$SCENARIO_BUNDLE" AppleLanguages -array $SCENARIO_LANGUAGES
+    else
+      xcrun simctl spawn "$SCENARIO_UDID" defaults delete "$SCENARIO_BUNDLE" AppleLanguages 2>/dev/null || true
+    fi
     sleep 1
     documents="$(data)/Documents"
     mkdir -p "$documents"

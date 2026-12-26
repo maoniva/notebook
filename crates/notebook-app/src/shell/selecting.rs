@@ -49,6 +49,7 @@ impl NotebookShell {
         point: Point,
         time: HostTime,
     ) -> EventOutcome {
+        self.end_composition_for_own_change();
         let selection = self.selection();
         let mut selecting = std::mem::take(&mut self.pointer_selecting);
         let action = self
@@ -58,7 +59,6 @@ impl NotebookShell {
         let Some(action) = action else {
             return EventOutcome::Ignored;
         };
-        self.end_composition_for_own_change();
         self.apply_action(action, time);
         EventOutcome::Handled
     }

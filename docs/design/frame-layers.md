@@ -71,7 +71,8 @@ come to show and ahead of a move.
   in none between. The scripts `toolbar-fade-draws-no-kept-image-again`, `inner-layer-fades-with-its-parent-as-one-picture`
   and `iphone-keeps-the-root-once-per-stretch` show it. Drawing only the pieces that changed was weighed and put off
   (#313): it would save two frames of each animation, each at most the whole redraw that every frame is without kept
-  images. It comes up again when a measured scenario shows a refresh missed in one of them.
+  images. It comes up again when a frame that starts or ends an animation takes longer than a refresh in a
+  measured scenario.
 - **What lies at the top level of the list, in no layer group, is drawn straight through**, with the layer groups inside
   it composed.
 
@@ -262,7 +263,10 @@ limit.
   - **Rounding** follows the layer a view is in, so a view inside an off layer may lie a device pixel away from where it
     does with the layer on, while the layer is moved by part of a device pixel.
 
-Neither is an app setting: turning either off is for the test host, the measuring build and the Linux measuring program to set. The
+Neither is an app setting: turning either off is for the test host, the measuring build and the Linux measuring program to set. On
+Linux, `measure-layer-scenarios` and the program built with the feature `layer-switches` (`docs/architecture.md`, rule 31)
+take both on the command line, `--layers-off <kind>[,<kind>...]` and `--straight-through`, with `--band-length <points>` for
+the length of a band (`notebook_app::FrameLayerSwitches`), and `livetree task layer-scenarios` runs both. The
 script runner's layer checks set the renderer's switch for a drawing of their own, and a script sets either with a scene
 line, `layers off` or `frames drawn from kept images` (`docs/design/scripts.md`).
 

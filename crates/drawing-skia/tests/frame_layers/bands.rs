@@ -1,5 +1,5 @@
 use drawing::{DisplayItem, DisplayList, Group, RoundedRectShadow};
-use drawing_skia::ProcessorRenderer;
+use drawing_skia::{BandLength, ProcessorRenderer};
 use geometry::{Point, Rect, Scaling, Turn, Vector};
 
 use super::{
@@ -34,6 +34,19 @@ fn a_layer_taller_than_the_frame_is_kept_as_bands_of_256_and_draws_only_those_th
     draw(&mut renderer, &scrolled_down(TALL, 0.0));
     assert_eq!(renderer.frame_layers().drawn_again(), []);
     assert_eq!(renderer.frame_layers().only_composed(), [band(ROWS, 0, 0)]);
+}
+
+#[test]
+fn a_renderer_given_bands_of_128_keeps_a_tall_layer_as_bands_that_long() {
+    let mut renderer = keeping_layers();
+    renderer.set_band_length(BandLength { points: 128 });
+
+    draw(&mut renderer, &scrolled_down(TALL, 0.0));
+    assert_eq!(renderer.frame_layers().drawn_again(), [band(ROWS, 0, 0)]);
+    assert_eq!(renderer.frame_layers().bytes_kept(), 40 * 128 * 4);
+
+    draw(&mut renderer, &scrolled_down(TALL, 100.0));
+    assert_eq!(renderer.frame_layers().drawn_again(), [band(ROWS, 0, 1)]);
 }
 
 #[test]

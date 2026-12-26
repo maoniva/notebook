@@ -12,6 +12,7 @@ use objc2_foundation::{NSPoint, NSRect, NSRunLoop, NSRunLoopCommonModes, NSSize,
 use crate::host_views::draw_window_in;
 use crate::host_window::set_window_chrome_opacity;
 use crate::menu_bar::show_app_menu_bar;
+use crate::system_spell_checker::watch_corrected_words_switch;
 use crate::{WindowGrowing, WindowMoving};
 
 use super::HostContentView;
@@ -39,7 +40,12 @@ pub struct Following {
 const GROWTH_STEP: Duration = Duration::from_millis(8);
 
 impl HostContentView {
-    pub(super) fn follow_system_time_zone_changes(&self) {
+    pub(super) fn follow_system_changes(&self) {
+        self.follow_system_time_zone_changes();
+        self.follow_corrected_words_switch();
+    }
+
+    fn follow_system_time_zone_changes(&self) {
         let content_view = Weak::new(self);
         watch_system_time_zone(self.mtm(), move || {
             if let Some(content_view) = content_view.load() {
@@ -47,6 +53,15 @@ impl HostContentView {
                     .ivars()
                     .time_zone
                     .replace(system_time_zone_offsets());
+                content_view.setNeedsLayout(true);
+            }
+        });
+    }
+
+    fn follow_corrected_words_switch(&self) {
+        let content_view = Weak::new(self);
+        watch_corrected_words_switch(self.mtm(), move || {
+            if let Some(content_view) = content_view.load() {
                 content_view.setNeedsLayout(true);
             }
         });

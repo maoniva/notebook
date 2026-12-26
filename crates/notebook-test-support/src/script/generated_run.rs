@@ -213,7 +213,7 @@ pub(in crate::script) fn start_devices(
         StoredImageUpdate::default(),
     );
     let place = RunPlace {
-        host: HostKind::LinuxDesktop,
+        host: HostKind::LINUX_DESKTOP,
         stored_images: &stored_images,
         checks_layers: false,
     };

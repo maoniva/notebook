@@ -1,0 +1,43 @@
+# At most 16 requests about spelling are unanswered at once: the blocks further from the viewport wait, and each answer
+# lets one more be asked about.
+
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+host linux desktop with a spell checker
+app area 480 by 600
+launched at 2026-12-25 09:00:00
+
+spell checker holds answers
+refresh
+expect spelling asked about "Line 7" "Line 8" "Line 9" "Line 10" "Line 11" "Line 12" "Line 13" "Line 14" "Line 15" "Line 16" "Line 17" "Line 18" "Line 6" "Line 5" "Line 4" "Line 3"
+refresh
+expect no frame
+spell checker answers
+refresh
+expect spelling asked about "Line 2"
+spell checker answers
+refresh
+expect spelling asked about "Line 1"
+spell checker answers
+refresh
+expect spelling asked about none
+
+wait 400 ms
+refresh

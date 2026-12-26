@@ -11,6 +11,9 @@
 //! `type_over_selection` when it types a key's text over the selection, `pass_thread_wakes`' check for a wake from a
 //! thread, and `after_events` after each window event.
 //!
+//! With the feature `layer-switches`, which only the build that measures frame layers turns on (rule 31),
+//! `run_measuring_layers` runs an app with the renderer drawing layer groups as it is told.
+//!
 //! The crate holds nothing on any other platform.
 #![cfg(target_os = "linux")]
 
@@ -35,6 +38,8 @@ use host_contract::HostAbilities;
 pub use host_shared::{FirstUse, FirstUseArrangement};
 
 pub use event_loop::run;
+#[cfg(feature = "layer-switches")]
+pub use event_loop::run_measuring_layers;
 pub use file_key_store::FileKeyStore;
 pub use key_store_check::check_key_store;
 pub use linux::{cache_folder, data_folder, emoji_font, system_font_files};
@@ -44,6 +49,9 @@ pub use window_host::{
     SurfaceSize, SurroundingText, WheelDelta, WindowChange, WindowHost, surrounding_text,
 };
 pub use window_placing::WindowReport;
+
+#[cfg(feature = "layer-switches")]
+pub use window_drawing::FrameLayerDrawing;
 
 /// What the host's window is made of, for a window that a program drives, which `host-driving` builds from these
 /// parts as [`run`] does.

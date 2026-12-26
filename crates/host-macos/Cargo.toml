@@ -78,6 +78,11 @@ dispatch2 = { version = "=0.3.1", default-features = false, features = [
     "objc2",
 ] }
 objc2-foundation = { version = "=0.3.2", default-features = false, features = [
+    "NSOperation",
+    "NSOrthography",
+    "NSUserDefaults",
+    "block2",
+    "NSTextCheckingResult",
     "NSKeyValueObserving",
 ] }
 objc2-core-graphics = { version = "=0.3.2", default-features = false, features = [
@@ -88,12 +93,14 @@ objc2-core-graphics = { version = "=0.3.2", default-features = false, features =
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "std",
     "objc2-core-foundation",
+    "block2",
     "objc2-quartz-core",
     "NSAccessibility",
     "NSAppearance",
     "NSApplication",
     "NSAttributedString",
     "NSButton",
+    "NSCell",
     "NSClipView",
     "NSControl",
     "NSCursor",
@@ -110,6 +117,7 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "NSScrollView",
     "NSScreen",
     "NSScroller",
+    "NSSpellChecker",
     "NSText",
     "NSTextContainer",
     "NSTextInputClient",
@@ -125,3 +133,4 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
 
 [dev-dependencies]
 host-test-apps = { path = "../host-test-apps" }
+interface-kit = { path = "../interface-kit" }

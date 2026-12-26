@@ -1,13 +1,15 @@
 //! The checks that enforce the rules of `docs/architecture.md`, run as `cargo xtask check`, the speed
 //! measurements that hold the program to its budgets, run as `cargo xtask speed`, a budget printed for a script
 //! that measures outside `xtask`, run as `cargo xtask speed-budget`, the choice of the pull request's checks
-//! whether to run the real Worker's tests, run as `cargo xtask touches-sync`, and the instruction count of each user
-//! interaction held to its baseline, run as `cargo xtask instruction-counts`.
+//! whether to run the real Worker's tests, run as `cargo xtask touches-sync`, the instruction count of each user
+//! interaction held to its baseline, run as `cargo xtask instruction-counts`, and the scenarios of frame layers timed with
+//! layers on and off, run as `cargo xtask layer-scenarios`.
 
 mod checks;
 mod dependency_graph;
 mod exceptions;
 mod instruction_counts;
+mod layer_scenarios;
 mod layers_file;
 mod number_claims;
 mod runner;
@@ -42,6 +44,9 @@ fn main() -> ExitCode {
         Some((command, count_arguments)) if command == "instruction-counts" => {
             instruction_counts::run(&root, count_arguments)
         }
+        Some((command, scenario_arguments)) if command == "layer-scenarios" => {
+            layer_scenarios::run(&root, scenario_arguments)
+        }
         _ => {
             eprint!("{USAGE}");
             for check in checks::ALL {
@@ -53,6 +58,7 @@ fn main() -> ExitCode {
             eprint!("\n{}", speed::usage());
             eprint!("\n{}", speed_budgets::usage());
             eprint!("\n{}", instruction_counts::usage());
+            eprint!("\n{}", layer_scenarios::usage());
             eprint!(
                 "\nusage: cargo xtask touches-sync < <changed paths>\n  says yes when a push changes the sync Worker, \
                  the sync engine, the sync contract or what runs the real Worker's tests\n"

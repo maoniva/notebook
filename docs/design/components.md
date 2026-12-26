@@ -198,8 +198,10 @@ own result. It holds exactly what its view shows.
   false; it is dropped once they are still. A view may own several overlays, such as a button's menu and the dialog one
   of its items opens; of those open, the last in the order the view declares them lies on top and is offered events. The
   kit offers a one-leaf overlay's leaf, such as a menu's, a dialog's or a calendar's, pointers, keys, scrolls, text
-  commands and the platform's edit menu and paste control; any other event, such as a menu bar item chosen, a drag of
-  the platform's selection handles or the keyboard's caret floating, goes past it to what is under it
+  commands and the platform's edit menu and paste control; a menu and a calendar, which leave the host's text input
+  where it was, also answer `App::takes_keys_before_text_input`, so that the macOS host gives them the keys that type
+  (`docs/design/host-contract.md`, "Keys"). Any other event, such as a menu bar item chosen, a drag of the platform's
+  selection handles or the keyboard's caret floating, goes past it to what is under it
   (`docs/not-yet.md`). An overlay whose own view is not a leaf is an overlay of views (#757): while it is the topmost
   open one, a pointer or a scroll at a point where one of its views lies goes to its views by the rules the views of the
   tree follow, hit by place, followed for hovering, held while pressed and scrolled by its scroll views, and one
@@ -428,19 +430,19 @@ selection drag started and ended, the keyboard caret float started and ended, th
 item chosen. The leaf says whether it used each, and what it ignores goes on to `other_events`; the notebook view's leaf
 ignores every menu bar item chosen, which the app's `other_events` take, but for an item of the menu bar's Edit menu
 chosen while a dialog is open or a text field has the focus, which the app hands the kit as its key ("The notebook
-view's leaf"). Find with no dialog open is not handed over, and goes to `other_events`. The rule follows the text input
-because each of these events is about the text the host edits, and the menu bar's choices, such as Bold or Paste, act on
-it too; it skips the one-leaf overlays so that a menu bar's choice, a selection drag and the caret float go past a
-dialog, with a field or without, as `docs/not-yet.md` says. An item of the menu bar's Edit menu does not, as the app
-hands the kit its key in its place. A leaf that puts a service on the requests it drains (`drain_requests`), with an id
-of its own below the kit's, takes the reply through `reply_to_drained`; the kit keeps which leaf drained each service
-until the reply comes or the leaf is gone, and a reply the leaf ignores, or whose leaf is gone, goes on to
-`other_events`. The leaves of the tree and of every overlay, open or going, are drained and moved on to each frame
-(#759), after a look for overlays that is made only while one is mounted (`OverlaysMounted`). A leaf that neither is
-lent the text input nor would be but for an overlay gets none of these events, so a menu bar choice that must act
-whatever the focus, such as New Note, belongs in the app's `other_events`. Following the views, asking to move the focus
-and taking these events do not depend on the leaf being shown: a hidden leaf that follows the views is told and asked as
-a shown one is.
+view's leaf"). Find with no dialog open and the items of the Spelling submenu, which have no key, are not handed over,
+and go to `other_events`. The rule follows the text input because each of these events is about the text the host edits,
+and the menu bar's choices, such as Bold or Paste, act on it too; it skips the one-leaf overlays so that a menu bar's
+choice, a selection drag and the caret float go past a dialog, with a field or without, as `docs/not-yet.md` says. An
+item of the menu bar's Edit menu outside its Spelling submenu does not, as the app hands the kit its key in its place. A
+leaf that puts a service on the requests it drains (`drain_requests`), with an id of its own below the kit's, takes the
+reply through `reply_to_drained`; the kit keeps which leaf drained each service until the reply comes or the leaf is
+gone, and a reply the leaf ignores, or whose leaf is gone, goes on to `other_events`. The leaves of the tree and of
+every overlay, open or going, are drained and moved on to each frame (#759), after a look for overlays that is made only
+while one is mounted (`OverlaysMounted`). A leaf that neither is lent the text input nor would be but for an overlay
+gets none of these events, so a menu bar choice that must act whatever the focus, such as New Note, belongs in the app's
+`other_events`. Following the views, asking to move the focus and taking these events do not depend on the leaf being
+shown: a hidden leaf that follows the views is told and asked as a shown one is.
 
 A key and a text command reach a leaf inside the focused view (#575). The focused view is the one that describes the
 focused control; a leaf's own description makes its view that one, but a control described by a view around the leaf,
@@ -527,13 +529,13 @@ takes the shell's focus requests (#570). It takes the platform's editing events 
 to the services the shell drains through `reply_to_drained` (#574); a reply whose draining leaf is gone, as when the
 notebook view moves between the root and the strip's pane, goes on to the app's `other_events`, which take it for the
 shell. The menu bar's choices go to the app's `other_events` and not to the leaf, which gets none while a kit text field
-has the focus. New Note, showing or hiding each sidebar and Find act whatever the focus, and Undo and Redo unless a text
-field has it or a dialog is open (#693); the other items of the menu bar's Edit menu act on the notebook view only while
-it has the focus, and are ignored with the focus on another control, such as the note list, as their keys are. The leaf
-takes the notebook view's keys and text commands as the leaf inside the focused view (#575), so a text command with the
-focus on another control, such as the note list, no longer acts on the notebook view. A key for an action that applies
-wherever the focus is, such as New Note's, that no view took goes with the focus off the notebook view to the app's
-`other_events` too, so it acts with the focus on a sidebar or the search field.
+has the focus. New Note, showing or hiding each sidebar, Find and the Spelling submenu's items act whatever the focus,
+and Undo and Redo unless a text field has it or a dialog is open (#693); the other items of the menu bar's Edit menu act
+on the notebook view only while it has the focus, and are ignored with the focus on another control, such as the note
+list, as their keys are. The leaf takes the notebook view's keys and text commands as the leaf inside the focused view
+(#575), so a text command with the focus on another control, such as the note list, no longer acts on the notebook view.
+A key for an action that applies wherever the focus is, such as New Note's, that no view took goes with the focus off
+the notebook view to the app's `other_events` too, so it acts with the focus on a sidebar or the search field.
 It takes the notebook view's scroll through `scroll`, a scroll whose point lies in its rectangle that no view over it
 took (#571), moving the point back into the app area as it does for a hit kind. For it the shell hides the
 toolbar, rests the chrome and follows storage, and offers it to the notebook view's kit scroller; what that leaves goes to the side panels' `SidePanelsPlace` as the sideways swipe. The leaf

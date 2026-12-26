@@ -113,6 +113,7 @@ impl NotebookShell {
     fn untimed_advance_frame(&mut self, time: HostTime) {
         self.remember_selection_head_note();
         self.frame_time = time;
+        self.spelling.note_frame_advanced();
         self.advance_to(time);
         self.notebook_view_drawing.due = true;
     }
@@ -143,6 +144,7 @@ impl NotebookShell {
             };
         }
         self.notebook_view_drawing.content.take(drawn);
+        self.ask_about_spelling_near_viewport();
     }
 
     fn keep_content_origin_near(&mut self) {
@@ -216,7 +218,8 @@ impl NotebookShell {
         });
         let list_drag = &self.list_drag.frame;
         let moved = block_moves(list_drag);
-        let contents = self.viewport_contents(&moved, shift);
+        let misspelled = self.misspelled_words_to_draw(stretch);
+        let contents = self.viewport_contents(&moved, &misspelled, shift);
         let DrawnNotes {
             parts: note_parts,
             places,
@@ -319,11 +322,13 @@ impl NotebookShell {
     fn viewport_contents<'a>(
         &'a self,
         moved: &'a [(BlockId, Vector)],
+        misspelled: &'a [(BlockId, Vec<Range<usize>>)],
         shift: NotesShift,
     ) -> ViewportContents<'a> {
         ViewportContents {
             selection: self.drawn_selection(),
             found_word: self.found_word_drawn(),
+            misspelled,
             moved,
             shown_further_up: -shift.on_screen(0),
         }

@@ -1,0 +1,241 @@
+mod table;
+mod taking;
+
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use taking::RunBy;
+
+const LOGS_FOLDERS: &str = "/var/tmp/notebook-rust/layer-scenarios";
+const TABLE_FILE: &str = "table.md";
+const RUNS_EACH_WAY: [u8; 3] = [1, 2, 3];
+const LAYERS_OFF: &str = "--layers-off";
+const STRAIGHT_THROUGH: &str = "--straight-through";
+const LAYER_KINDS: [&str; 6] = [
+    "root",
+    "scrolled-content",
+    "notebook-view",
+    "panes",
+    "animations",
+    "overlays",
+];
+const BAND_LENGTH: &str = "--band-length";
+
+struct Scenario {
+    name: &'static str,
+    shown_as: &'static str,
+    kinds_judged: &'static str,
+    run_by: RunBy,
+}
+
+const ALL: &[Scenario] = &[
+    Scenario {
+        name: "strip-pan",
+        shown_as: "The strip's pan",
+        kinds_judged: "panes",
+        run_by: RunBy::MeasuringProgram,
+    },
+    Scenario {
+        name: "notebook-scroll",
+        shown_as: "The notebook view's scroll",
+        kinds_judged: "notebook-view",
+        run_by: RunBy::Program(taking::SCROLL_THE_NOTEBOOK),
+    },
+    Scenario {
+        name: "note-list-scroll",
+        shown_as: "The note list's scroll",
+        kinds_judged: "scrolled-content",
+        run_by: RunBy::Program(taking::SCROLL_THE_NOTE_LIST),
+    },
+    Scenario {
+        name: "sidebars",
+        shown_as: "A sidebar sliding",
+        kinds_judged: "panes,animations",
+        run_by: RunBy::Program(taking::SLIDE_THE_SIDEBARS),
+    },
+    Scenario {
+        name: "toolbar-fade",
+        shown_as: "The toolbar's fade",
+        kinds_judged: "animations",
+        run_by: RunBy::Program(taking::FADE_THE_TOOLBAR),
+    },
+    Scenario {
+        name: "spinner",
+        shown_as: "A spinner over a still screen",
+        kinds_judged: "root",
+        run_by: RunBy::MeasuringProgram,
+    },
+    Scenario {
+        name: "typing",
+        shown_as: "Typing in a note",
+        kinds_judged: "notebook-view,root",
+        run_by: RunBy::Program(taking::TYPE_IN_A_NOTE),
+    },
+];
+
+#[derive(Clone, Copy)]
+enum Way {
+    On,
+    Off,
+}
+
+impl Way {
+    const BOTH: [Self; 2] = [Self::On, Self::Off];
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::On => "on",
+            Self::Off => "off",
+        }
+    }
+}
+
+fn log_path(logs_folder: &Path, scenario: &Scenario, way: Way, number: u8) -> PathBuf {
+    logs_folder
+        .join(scenario.name)
+        .join(format!("{}-{number}.log", way.name()))
+}
+
+/// The usage of `cargo xtask layer-scenarios`, with the list of scenarios.
+pub fn usage() -> String {
+    let mut usage = format!(
+        "usage: cargo xtask layer-scenarios [scenario...] [{LAYERS_OFF} <kind>[,<kind>...]] [{STRAIGHT_THROUGH}] \
+         [{BAND_LENGTH} <points>]\n       cargo xtask layer-scenarios [scenario...] --logs <folder>\n\n\
+         It builds the programs, runs each scenario three times with every kind of layer on and three times with the \
+         kinds it judges off, and writes a table of both ways' times beside the logs, in \
+         {LOGS_FOLDERS}/<worktree>/{TABLE_FILE}.\n\
+         {LAYERS_OFF} and {STRAIGHT_THROUGH} take the place of the kinds a scenario judges in the runs with layers off, \
+         and {BAND_LENGTH} sets the length of a band in the runs of both ways.\n\
+         With --logs, it writes the table of the runs already in <folder>.\n\nscenarios, with the kinds each judges:\n"
+    );
+    for scenario in ALL {
+        writeln!(usage, "  {:<16} {}", scenario.name, scenario.kinds_judged).unwrap_or_default();
+    }
+    usage
+}
+
+#[derive(Default)]
+struct Arguments {
+    selected: Vec<&'static Scenario>,
+    off_switches: Vec<String>,
+    band_length: Vec<String>,
+    logs_folder: Option<PathBuf>,
+}
+
+impl Arguments {
+    fn read(words: &[String]) -> Result<Self, String> {
+        let mut read = Self::default();
+        let mut words = words.iter();
+        while let Some(word) = words.next() {
+            let mut value = || {
+                words
+                    .next()
+                    .cloned()
+                    .ok_or_else(|| format!("{word} names no value"))
+            };
+            match word.as_str() {
+                LAYERS_OFF if read.off_switches.contains(word) => {
+                    return Err(format!(
+                        "{LAYERS_OFF} is given twice; name every kind in one list"
+                    ));
+                }
+                LAYERS_OFF => read.off_switches.extend([word.clone(), kinds(value()?)?]),
+                STRAIGHT_THROUGH if read.off_switches.contains(word) => {
+                    return Err(format!("{STRAIGHT_THROUGH} is given twice"));
+                }
+                BAND_LENGTH if !read.band_length.is_empty() => {
+                    return Err(format!("{BAND_LENGTH} is given twice"));
+                }
+                STRAIGHT_THROUGH => read.off_switches.push(word.clone()),
+                BAND_LENGTH => read.band_length = vec![word.clone(), points(&value()?)?],
+                "--logs" => read.logs_folder = Some(PathBuf::from(value()?)),
+                option if option.starts_with('-') => {
+                    return Err(format!("there is no option {option}"));
+                }
+                name => read.selected.push(scenario_named(name)?),
+            }
+        }
+        if read.logs_folder.is_some()
+            && !(read.off_switches.is_empty() && read.band_length.is_empty())
+        {
+            return Err("--logs reports runs already taken, so it takes no switch".to_owned());
+        }
+        if read.selected.is_empty() {
+            read.selected = ALL.iter().collect();
+        }
+        Ok(read)
+    }
+
+    fn switches(&self, scenario: &Scenario, way: Way) -> Vec<String> {
+        let off = match way {
+            Way::On => Vec::new(),
+            Way::Off if self.off_switches.is_empty() => {
+                vec![LAYERS_OFF.to_owned(), scenario.kinds_judged.to_owned()]
+            }
+            Way::Off => self.off_switches.clone(),
+        };
+        [off, self.band_length.clone()].concat()
+    }
+}
+
+fn scenario_named(name: &str) -> Result<&'static Scenario, String> {
+    ALL.iter()
+        .find(|scenario| scenario.name == name)
+        .ok_or_else(|| format!("there is no scenario named {name}"))
+}
+
+fn kinds(list: String) -> Result<String, String> {
+    if let Some(unknown) = list.split(',').find(|kind| !LAYER_KINDS.contains(kind)) {
+        return Err(format!(
+            "there is no kind of layer named {unknown}; the kinds are {}",
+            LAYER_KINDS.join(", ")
+        ));
+    }
+    Ok(list)
+}
+
+fn points(value: &str) -> Result<String, String> {
+    value
+        .parse::<u16>()
+        .ok()
+        .filter(|points| *points > 0)
+        .map(|points| points.to_string())
+        .ok_or_else(|| format!("{BAND_LENGTH} takes a whole number of points from 1"))
+}
+
+/// Runs `cargo xtask layer-scenarios` with the arguments after its name: takes the runs, or reads those already taken,
+/// and writes their table.
+pub fn run(root: &Path, words: &[String]) -> ExitCode {
+    let arguments = match Arguments::read(words) {
+        Ok(arguments) => arguments,
+        Err(why) => {
+            eprint!("{why}\n\n{}", usage());
+            return ExitCode::from(2);
+        }
+    };
+    match measure_and_write_table(root, &arguments) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(why) => {
+            println!("cannot measure: {why}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn measure_and_write_table(root: &Path, arguments: &Arguments) -> Result<(), String> {
+    let logs_folder = if let Some(folder) = &arguments.logs_folder {
+        folder.clone()
+    } else {
+        let worktree = root.file_name().unwrap_or(root.as_os_str());
+        let folder = Path::new(LOGS_FOLDERS).join(worktree);
+        taking::take_runs(root, &folder, arguments)?;
+        folder
+    };
+    let table = table::of_scenarios(&logs_folder, &arguments.selected)?;
+    let table_file = logs_folder.join(TABLE_FILE);
+    std::fs::write(&table_file, &table)
+        .map_err(|error| format!("cannot write {}: {error}", table_file.display()))?;
+    println!("{table}\nTable: {}", table_file.display());
+    Ok(())
+}

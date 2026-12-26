@@ -11,6 +11,7 @@ mod heavy_libraries;
 mod kit_crates;
 mod layer_order;
 mod layer_picture;
+mod layer_switches;
 mod layers_file;
 mod library_versions;
 mod lint_markers;
@@ -69,6 +70,7 @@ pub const ALL: &[Check] = &[
     heavy_libraries::CHECK,
     graphite_switch::CHECK,
     part_timing_switch::CHECK,
+    layer_switches::CHECK,
     layer_picture::CHECK,
     database_queries::CHECK,
     platform_checks::CHECK,

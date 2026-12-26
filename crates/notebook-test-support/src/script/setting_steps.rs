@@ -1,6 +1,6 @@
 use host_contract::{Appearance, AppearanceAsked};
 use notebook_model::{SettingValue, SyncedEntry, Time};
-use notebook_settings::{Setting, appearance_setting_named};
+use notebook_settings::{Setting, setting_named};
 
 use crate::script::block_lines::quoted;
 use crate::script::launch_time::{utc_time, utc_words};
@@ -67,7 +67,7 @@ pub enum NamedHolder {
 
 pub fn read_setting(values: &mut Values<'_>) -> Result<&'static Setting, String> {
     let name = values.word("a setting's name, such as text_size")?;
-    appearance_setting_named(&name.text)
+    setting_named(&name.text)
         .filter(|_| !name.quoted)
         .ok_or_else(|| format!("there is no setting named \"{}\"", name.text))
 }

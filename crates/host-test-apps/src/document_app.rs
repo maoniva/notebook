@@ -28,10 +28,14 @@ pub struct DocumentApp {
     pub has_step_to_undo: bool,
     /// Whether the document has a step to redo.
     pub has_step_to_redo: bool,
+    takes_keys_before_text_input: bool,
+    event_outcome: EventOutcome,
     response: Response,
     queued: Vec<HostRequest>,
     /// The clauses of the composing text the host last set.
     pub clauses: Vec<ComposingClause>,
+    /// Each text the host put in as an undo step of its own, in order.
+    pub put_in_as_own_steps: Vec<String>,
 }
 
 impl std::fmt::Debug for DocumentApp {
@@ -58,9 +62,12 @@ impl DocumentApp {
             hit_kind: HitKind::Text,
             has_step_to_undo: false,
             has_step_to_redo: false,
+            takes_keys_before_text_input: false,
+            event_outcome: EventOutcome::Handled,
             response: Box::new(|_| Vec::new()),
             queued: Vec::new(),
             clauses: Vec::new(),
+            put_in_as_own_steps: Vec::new(),
         }
     }
 
@@ -71,6 +78,20 @@ impl DocumentApp {
         response: impl FnMut(&HostEventKind) -> Vec<HostRequest> + 'static,
     ) -> Self {
         self.response = Box::new(response);
+        self
+    }
+
+    /// The same app, with something over its text that takes the keys that type before the text input system does.
+    #[must_use]
+    pub const fn taking_keys_before_text_input(mut self) -> Self {
+        self.takes_keys_before_text_input = true;
+        self
+    }
+
+    /// The same app, ignoring every event it is sent.
+    #[must_use]
+    pub const fn ignoring_events(mut self) -> Self {
+        self.event_outcome = EventOutcome::Ignored;
         self
     }
 
@@ -115,7 +136,7 @@ impl App for DocumentApp {
         let requests = (self.response)(&event.kind);
         self.queued.extend(requests);
         self.events.push(event.kind);
-        EventOutcome::Handled
+        self.event_outcome
     }
 
     fn draw_frame(&mut self, _request: FrameRequest) -> Frame {
@@ -128,6 +149,10 @@ impl App for DocumentApp {
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
         Some(self)
+    }
+
+    fn takes_keys_before_text_input(&self) -> bool {
+        self.takes_keys_before_text_input
     }
 
     fn hit_kind(&self, _point: Point) -> HitKind {
@@ -224,6 +249,11 @@ impl TextInputDocument for DocumentApp {
             head: caret,
         };
         self.composing = None;
+    }
+
+    fn replace_range_as_own_step(&mut self, range: InputRange, text: &str) {
+        self.replace_range(range, text);
+        self.put_in_as_own_steps.push(text.to_owned());
     }
 
     fn set_composing(&mut self, composition: Composition) {

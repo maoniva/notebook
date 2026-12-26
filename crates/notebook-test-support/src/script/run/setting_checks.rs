@@ -41,6 +41,7 @@ pub fn store_setting_lines(
     let facts = SettingsDeviceFacts {
         settings_platform: SettingsPlatform::new(state.abilities.settings_platform),
         body_text_size: state.preferences.body_text_size,
+        replaces_misspelled_words: state.preferences.replaces_misspelled_words,
     };
     let mut settings = Settings::from_stored(content.settings, facts);
     let mut writes = SettingWrites::default();

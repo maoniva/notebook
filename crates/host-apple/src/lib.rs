@@ -17,6 +17,8 @@ mod layer_drawing;
 mod main_thread_wake;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod pasteboard_types;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+mod platform_ranges;
 mod scroller_host;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod synced_keychain;
@@ -45,6 +47,8 @@ pub use layer_drawing::{
 pub use main_thread_wake::{MainThreadWake, release_arc, retain_arc};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use pasteboard_types::pasteboard_type;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub use platform_ranges::{bytes_of_platform_range, platform_range};
 pub use scroller_host::{
     ScrollViewPlace, ScrollerChange, ScrollerHost, StartingState, ViewSize, WindowChange,
 };

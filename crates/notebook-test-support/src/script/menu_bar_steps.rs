@@ -20,6 +20,13 @@ pub enum MenuBarStep {
         /// Whether they can be chosen.
         enabled: bool,
     },
+    /// Whether each item that reads a label has a check mark.
+    ExpectItemsChecked {
+        /// What the items read.
+        labels: Vec<String>,
+        /// Whether they have one.
+        checked: bool,
+    },
     /// Whether the app asked for a menu bar since the last such expectation.
     ExpectAskedFor(bool),
 }
@@ -41,6 +48,12 @@ pub const MENU_BAR_STEPS: &[(&str, ReadStep)] = &[
     ("expect menu bar items disabled", |values| {
         read_expect_items(values, false)
     }),
+    ("expect menu bar items checked", |values| {
+        read_expect_items_checked(values, true)
+    }),
+    ("expect menu bar items unchecked", |values| {
+        read_expect_items_checked(values, false)
+    }),
     ("expect menu bar asked for", |_| {
         Ok(Step::MenuBar(MenuBarStep::ExpectAskedFor(true)))
     }),
@@ -54,14 +67,23 @@ fn read_expect_items(values: &mut Values, enabled: bool) -> Result<Step, String>
     Ok(Step::MenuBar(MenuBarStep::ExpectItems { labels, enabled }))
 }
 
+fn read_expect_items_checked(values: &mut Values, checked: bool) -> Result<Step, String> {
+    let labels = separated_by_commas(values, quoted)?;
+    Ok(Step::MenuBar(MenuBarStep::ExpectItemsChecked {
+        labels,
+        checked,
+    }))
+}
+
 fn read_expect_menu(values: &mut Values) -> Result<Step, String> {
+    Ok(Step::MenuBar(MenuBarStep::ExpectMenu(read_menu(values)?)))
+}
+
+fn read_menu(values: &mut Values) -> Result<MenuBarMenu, String> {
     let title = quoted(values)?;
     values.exactly("holds")?;
     let entries = separated_by_commas(values, read_entry)?;
-    Ok(Step::MenuBar(MenuBarStep::ExpectMenu(MenuBarMenu {
-        title,
-        entries,
-    })))
+    Ok(MenuBarMenu { title, entries })
 }
 
 fn separated_by_commas<T>(
@@ -81,6 +103,12 @@ fn read_entry(values: &mut Values) -> Result<MenuBarEntry, String> {
         values.exactly("separator")?;
         return Ok(MenuBarEntry::Separator);
     }
+    if values.next_is("submenu") {
+        values.exactly("submenu")?;
+        let menu = read_menu(values)?;
+        values.exactly("end")?;
+        return Ok(MenuBarEntry::Submenu(menu));
+    }
     Ok(MenuBarEntry::Item(read_item(values)?))
 }
 
@@ -91,11 +119,16 @@ fn read_item(values: &mut Values) -> Result<MenuBarItem, String> {
     values.exactly("for")?;
     let action = quoted(values)?;
     let enabled = read_enabled(values)?;
+    let checked = values.next_is("checked");
+    if checked {
+        values.exactly("checked")?;
+    }
     Ok(MenuBarItem {
         label,
         key,
         action,
         enabled,
+        checked,
     })
 }
 
@@ -161,6 +194,7 @@ pub fn items_words(items: &[MenuBarItem]) -> String {
 fn entry_words(entry: &MenuBarEntry) -> String {
     match entry {
         MenuBarEntry::Item(item) => item_words(item),
+        MenuBarEntry::Submenu(menu) => format!("submenu {} end", menu_words(menu)),
         MenuBarEntry::Separator => "separator".to_owned(),
     }
 }
@@ -185,8 +219,9 @@ fn item_words(item: &MenuBarItem) -> String {
             format!(" while clipboard holds {}", formats.join(" or "))
         }
     };
+    let checked = if item.checked { " checked" } else { "" };
     format!(
-        "\"{}\" key {key} for \"{}\"{enabled}",
+        "\"{}\" key {key} for \"{}\"{enabled}{checked}",
         item.label, item.action
     )
 }

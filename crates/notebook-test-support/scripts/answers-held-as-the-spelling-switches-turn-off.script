@@ -1,0 +1,30 @@
+# As checking is turned off in the menu bar, an answer still to come draws nothing. As correcting is, what was asked is
+# asked again without corrected words: a text replacement still comes, and a corrected word does not.
+
+note
+  body "Teh "
+host macos desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+platform replacement text replacements on
+platform replacement corrected words on
+spell checker holds answers
+window gains focus
+refresh
+expect spelling asked about "Teh "
+choose menu bar item "Check Spelling While Typing"
+spell checker answers
+refresh
+expect misspelled words underlined none
+
+press key end
+type "teh omw "
+choose menu bar item "Correct Spelling Automatically"
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+expect note 1 blocks body "Teh teh on my way "
+wait 1000 ms
+refresh

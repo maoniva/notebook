@@ -55,6 +55,15 @@ pub fn typing_formats(block: &Block, offset: TextOffset) -> Formats {
         .without(Formats::HIGHLIGHT)
 }
 
+/// The formats of the character of `block` that starts at `offset`, or none at the block's end.
+pub fn formats_of_character_at(block: &Block, offset: TextOffset) -> Formats {
+    block
+        .spans()
+        .iter()
+        .find(|span| (span.start.get()..span.end.get()).contains(&offset.get()))
+        .map_or(Formats::NONE, |span| span.formats)
+}
+
 /// The edit that deleting towards `movement` makes, over `blocks`, the loaded blocks in notebook order, where
 /// `head_kind` is the kind of the selection head's block.
 ///

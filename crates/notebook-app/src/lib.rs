@@ -25,9 +25,11 @@
 mod appearance_preview;
 mod block_layouts;
 mod caret_placing;
+mod carried_over_words;
 mod drawn_places;
 mod drift_log;
 mod environment;
+mod frame_layer_switches;
 mod interface_values;
 mod key_store_services;
 mod library_file;
@@ -47,6 +49,7 @@ mod wakes;
 
 pub use drawn_places::{DrawnPlaces, Drift};
 pub use drift_log::{DriftLog, sync_status_name};
+pub use frame_layer_switches::{FrameLayerSwitches, LAYER_KIND_NAMES};
 pub use key_store_services::{KeyStoreServices, key_store_answer};
 pub use library_file::{
     APP_IDENTIFIER, LIBRARY_FILE_NAME, LibraryFileRefused, STARTER_LIBRARY_FILE_NAME,

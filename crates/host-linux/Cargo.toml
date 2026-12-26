@@ -27,6 +27,9 @@ part-timing = { path = "../part-timing" }
 
 [features]
 part-timing = ["part-timing/on"]
+# The renderer's switch and the band's length, given by the program: only the build that measures frame layers turns it on
+# (docs/architecture.md, rule 31).
+layer-switches = []
 
 [target.'cfg(target_os = "linux")'.dependencies]
 clipboard-rs = { version = "=0.3.5", default-features = false }

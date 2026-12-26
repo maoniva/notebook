@@ -1,0 +1,47 @@
+# iOS also replaces what is no word with a word: an empty range, a range over two blocks, text with a line break, a
+# word taken out, and a word while composing text is open. Each goes in as typed text does.
+
+note
+  body "Did you recieve it?"
+  body "Milk"
+host ios that finds misspelled words
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+refresh
+refresh
+keyboard corrects 8 to 8 with "also "
+expect note 1 blocks body "Did you also recieve it?", body "Milk"
+expect caret at note 1 block 1 offset 13
+press keys for undo
+expect note 1 blocks body "Did you recieve it?", body "Milk"
+
+keyboard corrects 16 to 24 with "today"
+expect note 1 blocks body "Did you recieve today"
+expect caret at note 1 block 1 offset 21
+press keys for undo
+expect note 1 blocks body "Did you recieve it?", body "Milk"
+
+keyboard corrects 8 to 15 with "see\nget"
+expect note 1 blocks body "Did you see", body "get it?", body "Milk"
+expect caret at note 1 block 2 offset 3
+press keys for undo
+expect note 1 blocks body "Did you recieve it?", body "Milk"
+
+keyboard corrects 8 to 16 with ""
+expect note 1 blocks body "Did you it?", body "Milk"
+expect caret at note 1 block 1 offset 8
+press keys for undo
+expect note 1 blocks body "Did you recieve it?", body "Milk"
+
+platform selects 24 to 24
+input method composes "shake"
+expect composing range 24 to 29
+keyboard corrects 24 to 29 with "shape"
+expect no composing range
+expect note 1 blocks body "Did you recieve it?", body "Milkshape"
+refresh
+wait 300 ms
+refresh
+wait 400 ms
+refresh

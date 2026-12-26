@@ -10,7 +10,6 @@
 mod application;
 #[cfg(target_os = "macos")]
 mod child_scroll_views;
-#[cfg(target_os = "macos")]
 mod host_input;
 #[cfg(target_os = "macos")]
 mod host_view;
@@ -31,6 +30,8 @@ mod scroll_passing;
 #[cfg(target_os = "macos")]
 mod scroll_view;
 mod scroller_motion;
+#[cfg(target_os = "macos")]
+mod system_spell_checker;
 mod text_commands;
 #[cfg(target_os = "macos")]
 mod text_input_client;
@@ -45,18 +46,25 @@ mod window_watcher;
 
 /// What the host's window is made of, for a window that a program drives and for the platform's own text view in the
 /// same window and scroll view, both of which `host-driving` builds from these parts.
-#[cfg(target_os = "macos")]
+///
+/// Where keys go needs no `AppKit`, so it is built on every platform and tested on Linux.
 pub mod parts {
+    #[cfg(target_os = "macos")]
     pub use crate::application::{make_window, stop_application};
     pub use crate::host_input::{
         KeyRoute, KeysToApp, Typing, do_command, mouse_event, press_key, release_key,
     };
+    #[cfg(target_os = "macos")]
     pub use crate::host_views::{
         HostViews, draw_frame, lay_out_pass, named_appearance, view_size_of,
     };
+    #[cfg(target_os = "macos")]
     pub use crate::host_window::set_window_chrome_opacity;
+    #[cfg(target_os = "macos")]
     pub use crate::scroll_view::{host_scroll_view, phase_of};
+    #[cfg(target_os = "macos")]
     pub use crate::text_input_client::first_rect;
+    #[cfg(target_os = "macos")]
     pub use crate::window_chrome::WINDOW_CHROME_OPACITY_UNTIL_ASKED;
 }
 
@@ -65,7 +73,7 @@ use std::time::Instant;
 
 use geometry::{Insets, pixels_from_f64};
 use host_contract::{
-    App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling,
+    App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling, SpellChecker,
 };
 
 pub use host_shared::{FirstUse, FirstUseArrangement};
@@ -78,6 +86,8 @@ pub use pasteboard::Pasteboard;
 pub use screen_region::{ScreenRegion, WINDOW_REGION_VARIABLE};
 pub use scroll_passing::{AcrossAxisGestures, AppKitScroll};
 pub use scroller_motion::{ScrollEventPhase, ScrollerMotionTracker};
+#[cfg(target_os = "macos")]
+pub use system_spell_checker::SystemSpellChecker;
 pub use text_commands::{standard_selector, text_command_for_selector};
 #[cfg(target_os = "macos")]
 pub use trackpad_haptics::TrackpadHaptics;
@@ -105,6 +115,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     covered_top: host_contract::CoveredTop::Backed,
     secrets: host_contract::Secrets::Unavailable,
     window_growth: host_contract::WindowGrowth::EitherSide,
+    spell_checker: SpellChecker::FindsAndReplaces,
     settings_platform: "macos",
 };
 

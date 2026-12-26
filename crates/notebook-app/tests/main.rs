@@ -7,6 +7,7 @@ mod derived_values;
 mod describing;
 mod drawing;
 mod drift_log;
+mod frame_layer_switches;
 mod launch_time;
 mod library_file;
 mod loading;

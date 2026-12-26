@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 
 use drawing::{DisplayList, FrameRenderer, FrameSize};
 use drawing_skia::{
-    CardChoice, GraphicsCardRenderer, GraphicsCardSurface, GraphicsCardUnavailable, Image,
-    ImageSize, LayerGroupDrawing, NotPresented, ProcessorRenderer, ProgramsBuiltFromMemory,
+    BandLength, CardChoice, GraphicsCardRenderer, GraphicsCardSurface, GraphicsCardUnavailable,
+    Image, ImageSize, LayerGroupDrawing, NotPresented, ProcessorRenderer, ProgramsBuiltFromMemory,
     RendererPreparation,
 };
 use geometry::Scale;
@@ -16,6 +16,37 @@ use super::RunError;
 use host_shared::{FirstUse, FrameLog, FramesDrawnBy, GraphicsCardPreparation};
 
 const KEPT_PIPELINES_FOLDER: &str = "pipelines";
+
+/// How the renderer draws the layer groups of the app's frames.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrameLayerDrawing {
+    /// Whether the frames are drawn straight through or from kept images, as the program people run draws them.
+    pub layer_group_drawing: LayerGroupDrawing,
+    /// How long each band of a layer larger than the frame is.
+    pub band_length: BandLength,
+}
+
+#[cfg(feature = "layer-switches")]
+impl FrameLayerDrawing {
+    /// Every frame drawn straight through or not, with bands of `band_length` points, or of the renderer's own length
+    /// when it is `None`.
+    #[must_use]
+    pub fn of_switches(straight_through: bool, band_length: Option<u16>) -> Self {
+        Self {
+            layer_group_drawing: LayerGroupDrawing::from_kept_images_unless(straight_through),
+            band_length: BandLength::of_points(band_length),
+        }
+    }
+}
+
+impl Default for FrameLayerDrawing {
+    fn default() -> Self {
+        Self {
+            layer_group_drawing: LayerGroupDrawing::FromKeptImages,
+            band_length: BandLength::default(),
+        }
+    }
+}
 
 /// The app's frames drawn with Skia on the graphics card onto a swapchain of the window's, each presented when it is
 /// drawn.
@@ -28,6 +59,7 @@ const KEPT_PIPELINES_FOLDER: &str = "pipelines";
 pub struct WindowDrawing {
     surface: GraphicsCardSurface,
     renderer: GraphicsCardRenderer,
+    layer_drawing: FrameLayerDrawing,
     window: Arc<dyn Window>,
     processor_frames: Option<ProcessorFrames>,
     frames_readable: bool,
@@ -46,6 +78,7 @@ impl std::fmt::Debug for WindowDrawing {
 #[derive(Debug)]
 pub struct WindowDrawingPreparation {
     preparation: RendererPreparation,
+    layer_drawing: FrameLayerDrawing,
     pipelines_cache_folder: Option<PathBuf>,
 }
 
@@ -67,7 +100,17 @@ impl WindowDrawingPreparation {
             } else {
                 preparation
             },
+            layer_drawing: FrameLayerDrawing::default(),
             pipelines_cache_folder,
+        }
+    }
+
+    /// The same preparation, whose renderer draws layer groups as `layer_drawing` says.
+    #[must_use]
+    pub fn drawing_layers(self, layer_drawing: FrameLayerDrawing) -> Self {
+        Self {
+            layer_drawing,
+            ..self
         }
     }
 
@@ -104,8 +147,9 @@ impl WindowDrawing {
         frame_log: Option<&FrameLog>,
     ) -> Result<Self, RunError> {
         let settings = preparation.preparation.settings();
-        let on_graphics_card =
-            ready_to_draw(preparation.preparation, frame_log).and_then(|renderer| {
+        let layer_drawing = preparation.layer_drawing;
+        let on_graphics_card = ready_to_draw(preparation.preparation, layer_drawing, frame_log)
+            .and_then(|renderer| {
                 let surface = renderer.surface_on_window(Arc::clone(window), size)?;
                 Ok((renderer, surface))
             });
@@ -122,12 +166,13 @@ impl WindowDrawing {
                         CardChoice::SoftwareDriver,
                     ),
                 );
-                on_software_driver(window, size, frame_log, software_driver)?
+                on_software_driver(window, size, frame_log, software_driver, layer_drawing)?
             }
         };
         Ok(Self {
             surface,
             renderer,
+            layer_drawing,
             window: Arc::clone(window),
             processor_frames: None,
             frames_readable: false,
@@ -273,8 +318,13 @@ impl WindowDrawing {
             .renderer
             .settings()
             .start(CardChoice::SoftwareDriver, None);
-        let (renderer, mut surface) =
-            on_software_driver(&self.window, size, frame_log, software_driver)?;
+        let (renderer, mut surface) = on_software_driver(
+            &self.window,
+            size,
+            frame_log,
+            software_driver,
+            self.layer_drawing,
+        )?;
         if self.frames_readable {
             surface.keep_frames_readable();
         }
@@ -323,8 +373,10 @@ fn on_software_driver(
     size: FrameSize,
     frame_log: Option<&FrameLog>,
     preparation: RendererPreparation,
+    layer_drawing: FrameLayerDrawing,
 ) -> Result<(GraphicsCardRenderer, GraphicsCardSurface), RunError> {
-    let renderer = ready_to_draw(preparation, frame_log).map_err(RunError::from_platform)?;
+    let renderer =
+        ready_to_draw(preparation, layer_drawing, frame_log).map_err(RunError::from_platform)?;
     let surface = renderer
         .surface_on_window(Arc::clone(window), size)
         .map_err(RunError::from_platform)?;
@@ -333,10 +385,12 @@ fn on_software_driver(
 
 fn ready_to_draw(
     preparation: RendererPreparation,
+    layer_drawing: FrameLayerDrawing,
     frame_log: Option<&FrameLog>,
 ) -> Result<GraphicsCardRenderer, GraphicsCardUnavailable> {
     let mut renderer = preparation.finish()?;
-    renderer.set_layer_group_drawing(LayerGroupDrawing::FromKeptImages);
+    renderer.set_layer_group_drawing(layer_drawing.layer_group_drawing);
+    renderer.set_band_length(layer_drawing.band_length);
     note_ready(frame_log, &renderer);
     Ok(renderer)
 }

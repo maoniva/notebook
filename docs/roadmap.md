@@ -1,10 +1,11 @@
 # Roadmap
 
 Phases 0 to 2 are built, and Phase 3 up to the component kit (#308). Phase 3's spec is issue #147, with its design in
-`docs/design/sync.md`. The current work is the specs under "Polish, Appearance settings and spelling", of which the
-polish spec (#684) and Phase 4.1 (#185) are done, the first with its checks on the Mac and the iPhone waiting in #747,
-and spelling (#685) is next, and Phase 3.3, frame layers (#307), beside it. Phase 4 has six approved specs, of which the
-first is Phase 4.1. Everything after that is a list of intentions, not a plan.
+`docs/design/sync.md`. The three specs under "Polish, Appearance settings and spelling" are done: the polish spec
+(#684), with its checks on the Mac and the iPhone waiting in #747, Phase 4.1 (#185), and spelling (#685), with its open
+checks in #890 and two of the Mac's speed budgets over in some runs (#870, #889). The current work is Phase 3.3, frame
+layers (#307). Phase 4 has six approved specs, of which the first is Phase 4.1. Everything after that is a list of
+intentions, not a plan.
 `docs/architecture.md` holds the crates and rules this refers to.
 
 | Phase | Result | Where it is proven |
@@ -119,7 +120,7 @@ when the owner chose to start it beside them.
 |---|---|---|
 | Polish, done | #684 | Sidebars with no borders and the Mac window's larger corners, undo steps a person can trust, a dashed list and lists started by typing, Copy as Markdown, and the menu bar's Edit menu |
 | Phase 4.1: Appearance settings, done | #185 | A floating panel on the Mac and a sheet on the iPhone for the text, the spacing and the note date, and the model of settings beneath it |
-| Spelling | #685 | Misspelled words marked and corrected by the platform's own checker |
+| Spelling, done | #685 | Misspelled words marked and corrected by the platform's own checker |
 
 ## Phase 3.3: frame layers
 

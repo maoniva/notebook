@@ -10,8 +10,8 @@ use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
-    NSApplication, NSAutoresizingMaskOptions, NSEvent, NSView, NSWindow, NSWindowButton,
-    NSWindowStyleMask, NSWorkspace,
+    NSApplication, NSAutoresizingMaskOptions, NSEvent, NSSpellChecker, NSView, NSWindow,
+    NSWindowButton, NSWindowStyleMask, NSWorkspace,
 };
 use objc2_foundation::{NSArray, NSRect};
 
@@ -253,6 +253,7 @@ pub fn preferences_of(view: &NSView, time_zone: TimeZoneOffsets) -> Preferences 
         double_click_interval,
         reduce_motion: NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion(),
         time_zone,
+        replaces_misspelled_words: NSSpellChecker::isAutomaticSpellingCorrectionEnabled(),
         ..fallback_preferences(appearance)
     }
 }

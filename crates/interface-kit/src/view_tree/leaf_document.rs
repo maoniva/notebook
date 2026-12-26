@@ -104,6 +104,11 @@ impl<A: 'static> TextInputDocument for LeafDocument<A> {
         self.written = true;
     }
 
+    fn replace_range_as_own_step(&mut self, range: InputRange, text: &str) {
+        self.document().replace_range_as_own_step(range, text);
+        self.written = true;
+    }
+
     fn set_composing(&mut self, composition: Composition) {
         self.document().set_composing(composition);
         self.written = true;

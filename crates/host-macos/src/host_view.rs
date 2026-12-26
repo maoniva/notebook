@@ -17,13 +17,10 @@ use super::host_input::KeysToApp;
 use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of, window_growth_of};
 use super::macos_abilities;
 use super::memory_pressure::MemoryPressureWarnings;
-use super::pasteboard::Pasteboard;
 use super::scroll_view::HostScrollView;
 use super::text_input_client::marked_text_attributes;
-use super::trackpad_haptics::TrackpadHaptics;
 use host_apple::{
-    MainThreadWake, ScrollerHost, StartingState, SyncedKeychain, signed_for_keychain,
-    system_time_zone_offsets,
+    MainThreadWake, ScrollerHost, StartingState, signed_for_keychain, system_time_zone_offsets,
 };
 use host_shared::{FirstUse, FrameLog, WarmUp};
 
@@ -34,9 +31,11 @@ mod memory_warning;
 mod menu_bar_items;
 mod mouse;
 mod placing;
+mod platform_services;
 mod warming_up;
 
 use following::Following;
+use platform_services::use_platform_services;
 
 /// What the content view starts with: the app, waiting for the first layout pass, when the program started, and
 /// the renderer its frames are drawn with.
@@ -304,7 +303,7 @@ impl HostContentView {
         content_view.addSubview(&scroll_view);
         content_view.setNeedsLayout(true);
         content_view.track_the_mouse();
-        content_view.follow_system_time_zone_changes();
+        content_view.follow_system_changes();
         content_view.follow_memory_pressure();
         let weak_content_view = Weak::new(&*content_view);
         content_view
@@ -404,17 +403,18 @@ impl HostContentView {
     ) -> ScrollerHost<Box<dyn App>> {
         let keeps_secrets = starting.abilities.secrets == host_contract::Secrets::Shared;
         let mut host = ScrollerHost::new(app, starting, now);
-        host.use_clipboard(Box::new(Pasteboard::general()));
-        if keeps_secrets {
-            host.use_key_store(Box::new(SyncedKeychain));
-        }
-        host.use_haptics(Box::new(TrackpadHaptics::of_default_performer()));
+        use_platform_services(&mut host, keeps_secrets);
         let content_view = Weak::new(self);
         let wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(content_view) = content_view.load() {
                 content_view.note_happening("woken by a thread", "");
-                content_view.with_host(ScrollerHost::pass_thread_wakes);
-                content_view.layoutSubtreeIfNeeded();
+                let host_wants_layout = content_view.with_host(|host, now| {
+                    host.pass_thread_wakes(now);
+                    host.wants_layout()
+                });
+                if host_wants_layout.unwrap_or(true) {
+                    content_view.layoutSubtreeIfNeeded();
+                }
             }
         });
         host.signal_thread_wakes_with(move || wake.wake());

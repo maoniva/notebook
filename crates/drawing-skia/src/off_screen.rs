@@ -5,7 +5,7 @@ mod graphite;
 
 use std::time::{Duration, Instant};
 
-use drawing::{DisplayList, FrameSize};
+use drawing::{DisplayList, FrameSize, KeptImageCounts};
 use geometry::Scale;
 use skia_safe::{Color, Surface};
 
@@ -17,7 +17,7 @@ use graphite::EngineContext;
 use crate::frame_drawing::FrameDrawing;
 #[cfg(feature = "vulkan-device")]
 use crate::vulkan::CardChoice;
-use crate::{Image, ImageSize};
+use crate::{BandLength, Image, ImageSize, LayerGroupDrawing};
 
 /// Where the time of one frame drawn off the screen went.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,6 +85,26 @@ impl OffScreenDrawing {
         self.engine.device_name()
     }
 
+    /// Draws the frames from now on straight through or from kept images. Until it is called they are drawn straight
+    /// through. What is kept stays kept either way.
+    pub const fn set_layer_group_drawing(&mut self, layer_group_drawing: LayerGroupDrawing) {
+        self.frame_drawing
+            .set_layer_group_drawing(layer_group_drawing);
+    }
+
+    /// Keeps each layer larger than the frame that is drawn from now on as bands of `band_length`, in place of the 256
+    /// points a renderer starts with. A layer kept already keeps the bands it has.
+    pub const fn set_band_length(&mut self, band_length: BandLength) {
+        self.frame_drawing.set_band_length(band_length);
+    }
+
+    /// What the last frame did with its kept images, over all its stretches, and the bytes kept now, or none while
+    /// frames are drawn straight through.
+    #[must_use]
+    pub fn kept_image_counts(&self) -> Option<KeptImageCounts> {
+        self.frame_drawing.kept_image_counts()
+    }
+
     /// Draws `display_list` at `scale` into the texture, made again when `size` differs from the last frame's, and
     /// waits until the graphics card has drawn it.
     ///
@@ -94,6 +114,22 @@ impl OffScreenDrawing {
     pub fn draw(
         &mut self,
         display_list: &DisplayList,
+        scale: Scale,
+        size: FrameSize,
+    ) -> Result<OffScreenFrameTimes, String> {
+        self.draw_stretches(std::slice::from_ref(display_list), scale, size)
+    }
+
+    /// Draws one frame as [`Self::draw`] does, given as the `stretches` of its display list between its platform view
+    /// slots ([`DisplayList::split_at_slots`]), one over another into the one texture, as a host draws each onto a
+    /// surface of its own.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::draw`].
+    pub fn draw_stretches(
+        &mut self,
+        stretches: &[DisplayList],
         scale: Scale,
         size: FrameSize,
     ) -> Result<OffScreenFrameTimes, String> {
@@ -116,7 +152,10 @@ impl OffScreenDrawing {
         };
         let canvas = surface.canvas();
         canvas.clear(Color::TRANSPARENT);
-        self.frame_drawing.draw(canvas, display_list, scale);
+        self.frame_drawing.start_frame_in_stretches(stretches.len());
+        for stretch in stretches {
+            self.frame_drawing.draw(canvas, stretch, scale);
+        }
         self.engine.record(surface)?;
         let recorded = Instant::now();
         self.engine.submit_and_wait()?;
