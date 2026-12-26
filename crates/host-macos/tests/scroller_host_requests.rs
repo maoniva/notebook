@@ -28,7 +28,7 @@ const AT_499: HostTime = HostTime(Duration::from_millis(499));
 const AT_500: HostTime = HostTime(Duration::from_millis(500));
 const AT_900: HostTime = HostTime(Duration::from_millis(900));
 
-const WINDOW: ViewSize = ViewSize {
+const SMALL_WINDOW: ViewSize = ViewSize {
     width: 800.0,
     height: 600.0,
     scale: 2.0,
@@ -47,7 +47,7 @@ fn asking(
     ScrollerHost::new(
         RecordingApp::responding(requests),
         StartingState {
-            view: WINDOW,
+            view: SMALL_WINDOW,
             abilities: MACOS_ABILITIES,
             preferences: preferences(),
             window_focused: false,

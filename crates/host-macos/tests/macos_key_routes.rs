@@ -120,7 +120,7 @@ fn a_key_that_types_goes_on_to_the_text_input_system_when_what_is_over_the_text_
 fn return_in_an_open_calendar_sets_its_day_and_goes_to_the_text_again_once_it_has_closed() {
     let mut host = host_of(ControlsApp::new(ControlsPage::Calendar));
     let mut keys_to_app = KeysToApp::default();
-    let shows = |host: &ScrollerHost<ControlsApp>, label: &str| {
+    let describes = |host: &ScrollerHost<ControlsApp>, label: &str| {
         host.app()
             .control_descriptions()
             .as_slice()
@@ -129,16 +129,16 @@ fn return_in_an_open_calendar_sets_its_day_and_goes_to_the_text_again_once_it_ha
     };
     pressed(&mut host, &mut keys_to_app, RETURN, false);
     host.frame(AT_START);
-    let opened = shows(&host, "Day");
+    let opened = describes(&host, "Day");
 
     let routes = [LEFT_ARROW, RETURN].map(|key| pressed(&mut host, &mut keys_to_app, key, true));
     host.frame(AT_START);
 
     assert_eq!(
-        (opened, routes, shows(&host, "Day")),
+        (opened, routes, describes(&host, "Day")),
         (true, [KeyRoute::Taken; 2], false)
     );
-    assert!(shows(&host, "Day 9 November 2026"));
+    assert!(describes(&host, "Day 9 November 2026"));
     assert_eq!(
         pressed(&mut host, &mut keys_to_app, RETURN, true),
         KeyRoute::ToInputSystem

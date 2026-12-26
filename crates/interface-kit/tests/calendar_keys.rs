@@ -22,6 +22,8 @@ enum Action {
     Cancelled,
 }
 
+const NO_ANSWER: &str = "none";
+
 type CalendarApp = KitApp<String, Reactive<String>, Action>;
 
 fn day_calendar(chosen: CalendarDay) -> View<Action> {
@@ -64,7 +66,7 @@ fn root(answer: &Reactive<String>) -> View<Action> {
 fn with_calendar_the_app_never_takes_away() -> CalendarApp {
     set_time_limit_clock(stopped_clock);
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
-        model: "none".to_owned(),
+        model: NO_ANSWER.to_owned(),
         make_values: |answer: &String| Reactive::new("answer", answer.clone()),
         stamp_values: |answer: &String, value: &Reactive<String>| value.set(answer.clone()),
         root,
@@ -115,61 +117,65 @@ fn focused(app: &CalendarApp) -> Vec<String> {
         .collect()
 }
 
-fn answered_with(key: &Key, held: ModifierKey) -> (EventOutcome, Option<String>) {
+fn outcome_and_answer_of(key: &Key, held: ModifierKey) -> (EventOutcome, Option<String>) {
     let mut app = with_calendar_the_app_never_takes_away();
     let outcome = press(&mut app, key.clone(), Modifiers::NONE.with(held));
     (outcome, answer(&app))
 }
 
-const SHORTCUT_KEYS: [ModifierKey; 3] =
+const MODIFIERS_HELD: [ModifierKey; 3] =
     [ModifierKey::Control, ModifierKey::Alt, ModifierKey::Command];
 
 #[test]
 fn an_open_calendar_takes_the_keys_that_type_before_the_text_under_it_until_its_panel_closes() {
-    let mut app = with_calendar_the_app_never_takes_away();
-    let open = app.takes_keys_before_text_input();
+    for closing in [NamedKey::Enter, NamedKey::Escape] {
+        let mut app = with_calendar_the_app_never_takes_away();
+        let open = app.takes_keys_before_text_input();
 
-    press(&mut app, Key::Named(NamedKey::Escape), Modifiers::NONE);
+        press(&mut app, Key::Named(closing), Modifiers::NONE);
 
-    assert_eq!((open, app.takes_keys_before_text_input()), (true, false));
+        assert_eq!((open, app.takes_keys_before_text_input()), (true, false));
+    }
 }
 
 #[test]
 fn return_sets_the_day_and_escape_cancels_whatever_is_held_with_them() {
-    for held in SHORTCUT_KEYS {
+    for held in MODIFIERS_HELD {
         assert_eq!(
-            answered_with(&Key::Named(NamedKey::Enter), held),
+            outcome_and_answer_of(&Key::Named(NamedKey::Enter), held),
             (EventOutcome::Handled, Some("set 2026-11-10".to_owned()))
         );
         assert_eq!(
-            answered_with(&Key::Named(NamedKey::Escape), held),
+            outcome_and_answer_of(&Key::Named(NamedKey::Escape), held),
             (EventOutcome::Handled, Some("cancelled".to_owned()))
         );
     }
 }
 
 #[test]
-fn tab_moves_the_focus_and_space_presses_the_button_it_is_on_whatever_is_held_with_them() {
-    for held in SHORTCUT_KEYS {
-        let mut app = with_calendar_the_app_never_takes_away();
-        let modifiers = Modifiers::NONE.with(held);
+fn tab_moves_the_focus_to_cancel_which_space_and_return_press_whatever_is_held_with_them() {
+    for held in MODIFIERS_HELD {
+        for pressing in [Key::Character(" ".to_owned()), Key::Named(NamedKey::Enter)] {
+            let mut app = with_calendar_the_app_never_takes_away();
+            let modifiers = Modifiers::NONE.with(held);
 
-        let tab = press(&mut app, Key::Named(NamedKey::Tab), modifiers);
-        let after_tab = focused(&app);
-        let space = press(&mut app, Key::Character(" ".to_owned()), modifiers);
+            let tab = press(&mut app, Key::Named(NamedKey::Tab), modifiers);
+            let after_tab = focused(&app);
+            let pressed = press(&mut app, pressing, modifiers);
 
-        assert_eq!([tab, space], [EventOutcome::Handled; 2]);
-        assert_eq!(after_tab, ["Cancel"]);
-        assert_eq!(answer(&app), Some("cancelled".to_owned()));
+            assert_eq!([tab, pressed], [EventOutcome::Handled; 2]);
+            assert_eq!(after_tab, ["Cancel"]);
+            assert_eq!(answer(&app), Some("cancelled".to_owned()));
+        }
     }
 }
 
 #[test]
 fn a_calendar_passes_on_an_arrow_key_with_a_modifier_held() {
-    for held in SHORTCUT_KEYS {
+    for held in MODIFIERS_HELD {
         assert_eq!(
-            answered_with(&Key::Named(NamedKey::ArrowLeft), held),
-            (EventOutcome::Ignored, Some("none".to_owned()))
+            outcome_and_answer_of(&Key::Named(NamedKey::ArrowLeft), held),
+            (EventOutcome::Ignored, Some(NO_ANSWER.to_owned()))
         );
     }
 }
