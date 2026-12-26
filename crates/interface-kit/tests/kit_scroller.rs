@@ -5,7 +5,7 @@ use host_contract::{
     AppArea, Appearance, EditMenu, Haptics, HostAbilities, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, KeyConventions, Modifiers, PasteControl, PointerKind, PointerPhase,
     Preferences, ScrollAxis, ScrollBar, ScrollDelta, ScrollEvent, ScrollPhase, Scroller,
-    ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
+    ScrollerMotion, ScrollerMove, ScrollerName, Scrolling, SpellChecker,
 };
 use interface_kit::{KitScroller, KitScrollerPlace, KitScrollerResponse};
 
@@ -38,6 +38,7 @@ fn state(scrolling: Scrolling) -> HostState {
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::Unavailable,
             window_growth: host_contract::WindowGrowth::EitherSide,
+            spell_checker: SpellChecker::None,
             settings_platform: "linux",
         },
         preferences: Preferences {
@@ -47,6 +48,7 @@ fn state(scrolling: Scrolling) -> HostState {
             reduce_motion: false,
             body_text_size: 13,
             time_zone: host_contract::TimeZoneOffsets::utc(),
+            replaces_misspelled_words: false,
         },
     }
 }

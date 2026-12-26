@@ -7,6 +7,7 @@ mod first_use;
 mod frame_log;
 mod system_font;
 mod thread_working_time;
+mod typed_text_replacements;
 mod warm_up;
 mod zone_file;
 mod zone_walk;

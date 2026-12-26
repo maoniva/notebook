@@ -96,6 +96,7 @@ pub fn draw_viewport<S: BuildHasher>(
     let contents = ViewportContents {
         selection,
         found_word: None,
+        misspelled: &[],
         moved: &[],
         shown_further_up: 0.0,
     };
@@ -113,6 +114,8 @@ pub struct ViewportContents<'a> {
     pub selection: Option<ViewportSelection>,
     /// The match of the search hit opened last, filled behind its text under the selection, if any.
     pub found_word: Option<FoundWordDrawn<'a>>,
+    /// The misspelled words to underline, as UTF-8 byte offsets into the text of the block each is in.
+    pub misspelled: &'a [(BlockId, Vec<Range<usize>>)],
     /// The blocks drawn away from their block tops, each with how far right and down of its place it is drawn, in
     /// whole pixels, in the order they are drawn, over every other block.
     pub moved: &'a [(BlockId, Vector)],
@@ -130,8 +133,8 @@ pub struct DrawnNotes {
     /// order.
     pub places: Vec<(BlockId, Point)>,
     /// The blocks the viewport shows some of whose drawing ran, in the order they are drawn: those whose layout,
-    /// selection, found word or theme is not what they were last drawn with. The others' drawing is the one their
-    /// layout kept.
+    /// selection, found word, misspelled words or theme is not what they were last drawn with. The others' drawing is
+    /// the one their layout kept.
     pub drawn_again: Vec<BlockId>,
 }
 
@@ -173,6 +176,9 @@ pub fn draw_notes_in<S: BuildHasher>(
             let drawn = DrawnBlock {
                 selected: (selected_blocks.as_ref()).and_then(|selected| selected.in_block(block)),
                 found_word: (contents.found_word).and_then(|marked| marked.in_block(block)),
+                misspelled: (contents.misspelled.iter())
+                    .find(|(holds_them, _)| *holds_them == block)
+                    .map_or_else(Vec::new, |(_, words)| words.clone()),
                 theme: picture.theme,
             };
             let (items, drawing) = layout.drawn_at(drawn, left_top, |block_list| {

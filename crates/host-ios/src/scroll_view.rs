@@ -32,6 +32,7 @@ use super::frame_watcher::{FrameCause, tell_frame_watcher};
 use super::keyboard_following::KeyboardFollowing;
 use super::paste_control::PasteControlView;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
+use super::system_text_checker::SystemTextChecker;
 use super::text_input_view::TextInputView;
 use super::typing_turn::TypingTurn;
 use child_scroll_views::{ChildScrollViews, UiKitChildScrollViews};
@@ -296,6 +297,7 @@ impl HostScrollView {
         let mut host = ScrollerHost::new(app, starting, now);
         host.use_clipboard(Box::new(GeneralPasteboard::new()));
         host.use_key_store(Box::new(SyncedKeychain));
+        host.use_misspelled_word_finder(Box::new(SystemTextChecker::default()));
         let scroll_view = Weak::new(self);
         let wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(scroll_view) = scroll_view.load() {

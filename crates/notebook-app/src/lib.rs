@@ -25,6 +25,7 @@
 mod appearance_preview;
 mod block_layouts;
 mod caret_placing;
+mod carried_over_words;
 mod drawn_places;
 mod drift_log;
 mod environment;

@@ -955,6 +955,7 @@ dependencies = [
 name = "host-macos"
 version = "0.0.0"
 dependencies = [
+ "block2",
  "drawing",
  "drawing-skia",
  "geometry",
@@ -962,6 +963,7 @@ dependencies = [
  "host-contract",
  "host-shared",
  "host-test-apps",
+ "interface-kit",
  "objc2",
  "objc2-app-kit",
  "objc2-core-foundation",

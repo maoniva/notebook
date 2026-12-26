@@ -1,0 +1,31 @@
+# The switches chosen in the menu bar are in effect after the app is launched again, whatever the platform's say.
+
+note
+  body "Teh"
+host macos desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+choose menu bar item "Check Spelling While Typing"
+choose menu bar item "Correct Spelling Automatically"
+refresh
+close window
+expect window closes
+
+launch again
+window gains focus
+refresh
+refresh
+expect menu bar items unchecked "Check Spelling While Typing"
+expect menu bar items checked "Correct Spelling Automatically"
+expect setting check_spelling 0
+expect setting correct_spelling 1
+expect spelling asked about none
+expect misspelled words underlined none
+press key down
+type " recieve "
+expect note 1 blocks body "Teh receive "
+wait 1000 ms
+refresh

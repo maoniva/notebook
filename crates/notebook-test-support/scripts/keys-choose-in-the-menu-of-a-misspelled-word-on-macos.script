@@ -1,0 +1,31 @@
+# On the Mac the keys go to the menu open on a misspelled word and type nothing over the word it selected: a letter goes
+# to the item that starts with it, and Return chooses the item. Once the menu has gone the keys type again.
+
+note
+  body "I recieve it"
+host macos desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+refresh
+right click at 160 276
+refresh
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling"
+press key down
+press key "r"
+refresh
+expect note 1 blocks body "I recieve it"
+press key return
+refresh
+expect no menu "recieve"
+expect note 1 blocks body "I relieve it"
+wait 400 ms
+refresh
+type "d"
+expect note 1 blocks body "I relieved it"
+wait 1000 ms
+refresh
+refresh

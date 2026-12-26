@@ -385,7 +385,7 @@ impl NotebookApp {
     /// Most settings show only in how a frame is laid out and drawn, so this is how a script names the value itself.
     #[must_use]
     pub fn setting_in_effect(&self, setting: &Setting) -> Option<SettingValue> {
-        self.shell().settings_in_effect()?.value(setting)
+        self.shell().setting_in_effect(setting)
     }
 
     /// The library's own value of a setting, or `None` where it holds none.

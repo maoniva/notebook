@@ -51,8 +51,10 @@ pub enum NoteDateShown {
     Modified,
 }
 
-/// The value of every setting in one notebook on this device, each default filled in and each value read into its
-/// range. Amounts are as stored: pixels, ten-thousandths or lines, as each setting says.
+/// The value of every setting of the Appearance panel in one notebook on this device, each default filled in and each
+/// value read into its range.
+///
+/// Amounts are as stored: pixels, ten-thousandths or lines, as each setting says.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SettingsInEffect {
     /// `appearance_mode`.
@@ -89,6 +91,16 @@ pub struct SettingsInEffect {
     pub note_date_size: u32,
     /// `note_date_space_below`, in whole lines.
     pub note_date_space_below: u8,
+}
+
+/// The two switches of spelling in effect on this device, of which a notebook holds no value and the Appearance panel
+/// shows none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SpellingInEffect {
+    /// `check_spelling`.
+    pub check_spelling: bool,
+    /// `correct_spelling`.
+    pub correct_spelling: bool,
 }
 
 impl SettingsInEffect {

@@ -66,10 +66,26 @@ pub struct HostAbilities {
     /// Whether the host can widen its window when the app asks, with
     /// [`HostRequest::GrowWindow`](crate::HostRequest::GrowWindow), and on which side.
     pub window_growth: WindowGrowth,
+    /// Whether the platform has a checker that finds misspelled words, and what else the app may ask of it.
+    pub spell_checker: SpellChecker,
     /// The name of the platform that a setting's value travels under when it goes only to the devices of one platform,
     /// such as `macos`: at most 16 characters of `a-z0-9`, never empty, and the same on every device of the platform.
     /// Shared code stores it and compares it with stored names, and never with a name of its own.
     pub settings_platform: &'static str,
+}
+
+/// What the host's checker of spelling does for the app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SpellChecker {
+    /// There is no checker, and the app asks nothing: the host answers
+    /// [`ServiceRequest::FindMisspelledWords`](crate::ServiceRequest::FindMisspelledWords) with
+    /// [`ServiceFailure::Unavailable`](crate::ServiceFailure::Unavailable).
+    None,
+    /// It finds misspelled words. The platform itself suggests spellings and replaces typed text.
+    FindsWords,
+    /// It finds misspelled words, suggests spellings, learns and ignores words, and says what the platform puts in place
+    /// of text just typed. The platform does none of it in the app's text by itself.
+    FindsAndReplaces,
 }
 
 /// Whether a host keeps secrets, which it is asked for through
@@ -184,6 +200,9 @@ pub struct Preferences {
     pub body_text_size: u16,
     /// Where the person is, which turns a time into their local day and hour.
     pub time_zone: TimeZoneOffsets,
+    /// The platform's switch for correcting misspelled words as they are typed is on. False on a host that does not
+    /// answer for typed text ([`SpellChecker::FindsAndReplaces`]).
+    pub replaces_misspelled_words: bool,
 }
 
 /// Light or dark.

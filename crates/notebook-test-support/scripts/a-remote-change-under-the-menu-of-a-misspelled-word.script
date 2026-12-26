@@ -1,0 +1,91 @@
+# A remote change to the word's block before the suggestions come drops them. While the menu is open the suggestion
+# still goes over its word, which a remote change before it has moved with its selection, and one in the word closes the
+# menu.
+
+devices A B
+note
+  body "I recieve teh post"
+  body "Next"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+on A: window gains focus
+on A: refresh
+on A: refresh
+on A: spell checker holds answers
+on B: refresh
+on B: press key up
+on B: press key home
+on A: right click at 160 262
+on B: type "Now "
+on B: wait 800 ms
+sync all
+on A: refresh
+on A: expect note 1 blocks body "Now I recieve teh post", body "Next"
+on A: spell checker answers
+on A: refresh
+on A: expect no menu "recieve"
+
+on A: right click at 210 262
+on A: spell checker answers
+on A: refresh
+on A: expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling"
+on B: type "that "
+on B: wait 800 ms
+sync all
+on A: refresh
+on A: expect note 1 blocks body "Now that I recieve teh post", body "Next"
+on A: expect selection from note 1 block 1 offset 11 to note 1 block 1 offset 18
+on B: press key backspace
+on B: press key backspace
+on B: press key backspace
+on B: press key backspace
+on B: press key backspace
+on B: wait 800 ms
+sync all
+on A: refresh
+on A: expect note 1 blocks body "Now I recieve teh post", body "Next"
+on A: expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling"
+on A: expect selection from note 1 block 1 offset 6 to note 1 block 1 offset 13
+on B: type "that "
+on B: wait 800 ms
+sync all
+on A: refresh
+on A: click menu item "receive"
+on A: refresh
+on A: expect note 1 blocks body "Now that I receive teh post", body "Next"
+on A: press keys for undo
+on A: expect note 1 blocks body "Now that I recieve teh post", body "Next"
+on A: expect selection from note 1 block 1 offset 11 to note 1 block 1 offset 18
+on A: press keys for redo
+
+on A: wait 800 ms
+on A: refresh
+sync all
+on B: refresh
+on B: expect note 1 blocks body "Now that I receive teh post", body "Next"
+on A: spell checker answers
+on A: refresh
+on A: expect misspelled words underlined "teh" at 277.92,272.33 width 22.67
+on A: right click at 290 262
+on A: spell checker answers
+on A: refresh
+on A: expect menu "teh" holds menu item "the", menu item "ten", menu item "Learn Spelling", menu item "Ignore Spelling"
+on B: press key end
+on B: press key left
+on B: press key left
+on B: press key left
+on B: press key left
+on B: press key left
+on B: press key left
+on B: type "x"
+on B: wait 800 ms
+sync all
+on A: refresh
+on A: expect note 1 blocks body "Now that I receive texh post", body "Next"
+on A: expect no menu "teh"
+on A: wait 400 ms
+on A: refresh
+on B: wait 400 ms
+on B: refresh

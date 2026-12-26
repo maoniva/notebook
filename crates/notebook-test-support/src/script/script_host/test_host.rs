@@ -18,7 +18,22 @@ use crate::script::platform_steps::{
     change_appearance, change_screen_scale, change_time_zone, press_platform_paste_control,
 };
 
-use super::ScriptHost;
+use super::{AnswersKeyStore, ScriptHost};
+
+impl AnswersKeyStore for TestHost<NotebookApp> {
+    fn use_key_store(&mut self, key_store: TestKeyStore) -> Result<(), String> {
+        Self::use_key_store(self, key_store);
+        Ok(())
+    }
+
+    fn key_store(&mut self) -> Option<&mut TestKeyStore> {
+        self.key_store_mut()
+    }
+
+    fn answer_key_store_requests(&mut self) {
+        Self::answer_key_store_requests(self);
+    }
+}
 
 impl ScriptHost for TestHost<NotebookApp> {
     fn app(&self) -> &NotebookApp {
@@ -91,19 +106,6 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn pass_thread_wakes(&mut self) {
         Self::pass_thread_wakes(self);
-    }
-
-    fn use_key_store(&mut self, key_store: TestKeyStore) -> Result<(), String> {
-        Self::use_key_store(self, key_store);
-        Ok(())
-    }
-
-    fn key_store(&mut self) -> Option<&mut TestKeyStore> {
-        self.key_store_mut()
-    }
-
-    fn answer_key_store_requests(&mut self) {
-        Self::answer_key_store_requests(self);
     }
 
     fn advance_time(&mut self, duration: Duration) {
@@ -226,6 +228,12 @@ impl ScriptHost for TestHost<NotebookApp> {
                 after_bytes,
             } => self.delete_surrounding(*before_bytes, *after_bytes),
             InputMethodInput::Replaces { range, text } => self.replace_text(*range, text),
+            InputMethodInput::Corrects { range, text } => {
+                self.replace_text_as_own_step(*range, text);
+            }
+            InputMethodInput::PutsSuggestionOverSelection(text) => {
+                self.replace_selection_as_own_step(text);
+            }
         }
         Ok(EventOutcome::Handled)
     }
@@ -254,6 +262,12 @@ impl ScriptHost for TestHost<NotebookApp> {
         time_zone: &host_contract::TimeZoneOffsets,
     ) -> Result<EventOutcome, String> {
         Ok(change_time_zone(self, time_zone))
+    }
+
+    fn switch_corrected_words(&mut self, on: bool) -> Result<EventOutcome, String> {
+        let mut state = Self::state(self).clone();
+        state.preferences.replaces_misspelled_words = on;
+        Ok(self.set_state(state))
     }
 
     fn set_window_growth(

@@ -1,0 +1,35 @@
+# A right-click on a word spelled right, beside the last letter of an underlined word, or on a misspelled word that has
+# no underline yet shows the toolbar and asks for no suggestions.
+
+note
+  body "I recieve teh"
+  body "Every word is right"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+spell checker holds answers
+refresh
+refresh
+expect misspelled words underlined none
+right click at 160 262
+refresh
+expect toolbar at 12 208 326 by 36
+expect no menu "recieve"
+
+press key escape
+spell checker answers
+spell checker answers
+refresh
+expect misspelled words underlined "teh" at 200.7,272.33 width 22.67
+right click at 250 262
+refresh
+expect toolbar at 63 208 326 by 36
+expect caret at note 1 block 1 offset 13
+right click at 150 296
+refresh
+expect toolbar at 12 242 326 by 36
+expect no menu "Every"
+wait 400 ms
+refresh

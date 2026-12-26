@@ -1,0 +1,83 @@
+# Typing straight on keeps the requests the checker has not answered, and each replacement made has the later ones asked
+# again and its first answer dropped, so what comes out is what comes out when typed slowly.
+
+note
+  body "a "
+  body "a "
+  body "a "
+  body "a "
+  body ""
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+platform replacement corrected words on
+platform replacement text replacements on
+platform replacement quotes on
+platform replacement dashes on
+platform replacement capitals on
+platform replacement full stops on
+spell checker holds answers
+window gains focus
+refresh
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+press keys for move to notebook start
+press key end
+type "recieve teh "
+expect note 1 blocks body "a recieve teh ", body "a ", body "a ", body "a ", body ""
+spell checker answers
+expect note 1 blocks body "a receive teh ", body "a ", body "a ", body "a ", body ""
+expect caret at note 1 block 1 offset 14
+spell checker answers
+spell checker answers
+expect note 1 blocks body "a receive the ", body "a ", body "a ", body "a ", body ""
+
+press key down
+press key end
+type "dosen't  "
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+expect note 1 blocks body "a receive the ", body "a doesn’t. ", body "a ", body "a ", body ""
+
+press key down
+press key end
+type "foo  bar "
+spell checker answers
+spell checker answers
+expect note 1 blocks body "a receive the ", body "a doesn’t. ", body "a foo. bar ", body "a ", body ""
+spell checker answers
+spell checker answers
+expect note 1 blocks body "a receive the ", body "a doesn’t. ", body "a foo. Bar ", body "a ", body ""
+
+press key down
+press key end
+type "word  teh "
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+expect note 1 blocks body "a receive the ", body "a doesn’t. ", body "a foo. Bar ", body "a word. The ", body ""
+
+# A line break typed at the end keeps the request about the block it ended, and so does a move of the caret.
+press key down
+type "teh"
+press key return
+press key up
+spell checker answers
+expect note 1 blocks body "a receive the ", body "a doesn’t. ", body "a foo. Bar ", body "a word. The ", body "The", body ""
+
+wait 400 ms
+refresh
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+refresh

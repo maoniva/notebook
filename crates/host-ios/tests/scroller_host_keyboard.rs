@@ -36,6 +36,7 @@ fn hosting() -> ScrollerHost<RecordingApp> {
                 reduce_motion: false,
                 body_text_size: 17,
                 time_zone: host_contract::TimeZoneOffsets::utc(),
+                replaces_misspelled_words: false,
             },
             window_focused: false,
         },

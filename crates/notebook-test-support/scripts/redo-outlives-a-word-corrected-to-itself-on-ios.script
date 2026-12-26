@@ -9,7 +9,7 @@ launched at 2026-11-19 09:00:00
 refresh
 type " and jam"
 press keys for undo
-input method replaces 0 to 4 with "Milk"
+keyboard corrects 0 to 4 with "Milk"
 expect caret at note 1 block 1 offset 4
 press keys for redo
 expect handled

@@ -1,0 +1,40 @@
+# Correcting follows the platform's own switch until a person chooses in the menu bar, and then no more, also when they
+# choose what the platform says. Checking, for which no platform reports a switch, starts on.
+
+note
+  body "a"
+host macos desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+press key end
+expect menu bar items checked "Check Spelling While Typing"
+expect menu bar items unchecked "Correct Spelling Automatically"
+platform replacement corrected words on
+expect menu bar items checked "Check Spelling While Typing", "Correct Spelling Automatically"
+expect library setting correct_spelling cleared
+type " recieve "
+expect note 1 blocks body "a receive "
+platform replacement corrected words off
+expect menu bar items unchecked "Correct Spelling Automatically"
+
+choose menu bar item "Correct Spelling Automatically"
+expect menu bar items checked "Correct Spelling Automatically"
+platform replacement corrected words on
+platform replacement corrected words off
+expect menu bar items checked "Correct Spelling Automatically"
+type "recieve "
+expect note 1 blocks body "a receive receive "
+choose menu bar item "Correct Spelling Automatically"
+platform replacement corrected words on
+expect menu bar items unchecked "Correct Spelling Automatically"
+type "recieve "
+expect note 1 blocks body "a receive receive recieve "
+
+choose menu bar item "Check Spelling While Typing"
+platform replacement corrected words off
+expect menu bar items unchecked "Check Spelling While Typing"
+wait 1000 ms
+refresh

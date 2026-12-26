@@ -1,0 +1,54 @@
+# The platform puts text of its own in place of what was just typed, each kind only while its switch is on. Corrected
+# words have a script of their own.
+
+note
+  body "a"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+press key end
+type " omw \"so\" it's -- b... i am"
+press key return
+type "some words  "
+press key return
+expect note 1 blocks body "a omw \"so\" it's -- b... i am", body "some words  ", body ""
+
+platform replacement text replacements on
+type "omw, omw "
+platform replacement text replacements off
+type "omw "
+press key return
+expect note 1 blocks body "a omw \"so\" it's -- b... i am", body "some words  ", body "on my way, on my way omw ", body ""
+
+platform replacement quotes on
+type "a \"so\" it's"
+platform replacement quotes off
+type " \"so\" it's"
+press key return
+expect note 1 blocks body "a omw \"so\" it's -- b... i am", body "some words  ", body "on my way, on my way omw ", body "a “so” it’s \"so\" it's", body ""
+
+platform replacement dashes on
+type "a -- b--c d... "
+platform replacement dashes off
+type "-- e... "
+press key return
+expect note 1 blocks body "a omw \"so\" it's -- b... i am", body "some words  ", body "on my way, on my way omw ", body "a “so” it’s \"so\" it's", body "a — b—c d… -- e... ", body ""
+
+platform replacement capitals on
+type "some i know. so (well) "
+platform replacement capitals off
+type "i know. so "
+press key return
+expect note 1 blocks body "a omw \"so\" it's -- b... i am", body "some words  ", body "on my way, on my way omw ", body "a “so” it’s \"so\" it's", body "a — b—c d… -- e... ", body "Some I know. So (well) i know. so ", body ""
+
+platform replacement full stops on
+type "a  b.  "
+platform replacement full stops off
+type "c  "
+expect note 1 blocks body "a omw \"so\" it's -- b... i am", body "some words  ", body "on my way, on my way omw ", body "a “so” it’s \"so\" it's", body "a — b—c d… -- e... ", body "Some I know. So (well) i know. so ", body "a. b.  c  "
+
+wait 400 ms
+refresh

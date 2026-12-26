@@ -1,0 +1,37 @@
+# A list item dragged to the top of the viewport keeps its underline as the notebook scrolls by under it, also once its
+# home is below the viewport.
+
+note
+  bullet "1 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "2 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "3 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "4 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "5 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "6 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "7 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "8 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "9 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "10 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "11 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "12 Apples pears plums figs dates limes kiwis grapes melons mangoes cherries quinces and lemons"
+  bullet "Teh bread"
+host linux desktop with a spell checker
+app area 480 by 300
+launched at 2026-12-25 09:00:00
+
+refresh
+refresh
+expect viewport offset 1166
+expect misspelled words underlined "Teh" at 52,86.33 width 26.67
+press at 40 80
+move pointer to 40 10
+refresh
+repeat 6 times, wait 100 ms, refresh
+expect viewport offset 758
+expect misspelled words underlined "Teh" at 52,16.33 width 26.67
+
+press key escape
+repeat until no frame, wait 100 ms, refresh
+scroll 100 lines down
+repeat until no frame, wait 100 ms, refresh
+expect misspelled words underlined "Teh" at 52,86.33 width 26.67

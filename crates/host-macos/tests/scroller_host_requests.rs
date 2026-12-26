@@ -1,3 +1,5 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use geometry::{Insets, Size};
@@ -8,21 +10,25 @@ use host_apple::{ScrollerHost, StartingState, ViewSize};
 use host_contract::{
     Appearance, AppearanceAsked, ClipboardContent, ClipboardRepresentation, HostEventKind,
     HostRequest, HostTime, MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarMenu,
-    PointerShape, Preferences, RequestId, ScreenPosition, ServiceFailure, ServiceRequest,
+    PlatformReplacement, PointerShape, RequestId, ScreenPosition, ServiceFailure, ServiceRequest,
     ServiceResult, WindowPlace,
 };
 use host_macos::MACOS_ABILITIES;
-use host_shared::{PlatformClipboard, PlatformHaptics};
+use host_shared::{
+    MisspelledWordsFound, PlatformClipboard, PlatformHaptics, PlatformMisspelledWordFinder,
+    PlatformSpellChecker, SpellingsSuggested, TypedTextReplaced,
+};
 
 use host_test_apps::RecordingApp;
 
-const AT_START: HostTime = HostTime(Duration::ZERO);
+use crate::support::{AT_START, preferences};
+
 const AT_100: HostTime = HostTime(Duration::from_millis(100));
 const AT_499: HostTime = HostTime(Duration::from_millis(499));
 const AT_500: HostTime = HostTime(Duration::from_millis(500));
 const AT_900: HostTime = HostTime(Duration::from_millis(900));
 
-const WINDOW: ViewSize = ViewSize {
+const SMALL_WINDOW: ViewSize = ViewSize {
     width: 800.0,
     height: 600.0,
     scale: 2.0,
@@ -35,26 +41,15 @@ const WINDOW: ViewSize = ViewSize {
     },
 };
 
-fn fallback_preferences() -> Preferences {
-    Preferences {
-        appearance: Appearance::Light,
-        double_click_interval: Duration::from_millis(500),
-        caret_blink_interval: Some(Duration::from_millis(500)),
-        reduce_motion: false,
-        body_text_size: 13,
-        time_zone: host_contract::TimeZoneOffsets::utc(),
-    }
-}
-
 fn asking(
     requests: impl Fn(&HostEventKind) -> Vec<HostRequest> + 'static,
 ) -> ScrollerHost<RecordingApp> {
     ScrollerHost::new(
         RecordingApp::responding(requests),
         StartingState {
-            view: WINDOW,
+            view: SMALL_WINDOW,
             abilities: MACOS_ABILITIES,
-            preferences: fallback_preferences(),
+            preferences: preferences(),
             window_focused: false,
         },
         AT_START,
@@ -321,6 +316,7 @@ fn item_named(action: &str, enabled: MenuBarItemEnabled) -> MenuBarItem {
         key: None,
         action: action.to_owned(),
         enabled,
+        checked: false,
     }
 }
 
@@ -341,6 +337,13 @@ fn menu_bar_with_an_edit_menu() -> MenuBar {
                 ]),
             ),
             item_for("find", MenuBarItemEnabled::Always),
+            MenuBarEntry::Submenu(MenuBarMenu {
+                title: "Spelling".to_owned(),
+                entries: vec![
+                    item_for("check spelling", MenuBarItemEnabled::Always),
+                    item_for("learn spelling", MenuBarItemEnabled::Never),
+                ],
+            }),
         ],
     }];
     MenuBar {
@@ -395,9 +398,20 @@ fn the_menu_bar_is_handed_over_once_for_each_time_the_app_sets_it() {
     });
     assert_eq!(
         titles_and_labels,
-        Some(vec![("Edit".to_owned(), "undo, paste, find".to_owned())])
+        Some(vec![(
+            "Edit".to_owned(),
+            "undo, paste, find, check spelling, learn spelling".to_owned()
+        )])
     );
     assert_eq!(host.take_menu_bar(), None);
+}
+
+#[test]
+fn an_item_of_a_submenu_is_enabled_as_the_app_says() {
+    let mut host = host_with_an_edit_menu_in_the_menu_bar();
+
+    assert!(host.menu_bar_item_is_enabled("check spelling"));
+    assert!(!host.menu_bar_item_is_enabled("learn spelling"));
 }
 
 #[test]
@@ -405,4 +419,178 @@ fn a_paste_s_item_stays_enabled_on_a_host_with_no_clipboard() {
     let mut host = host_with_an_edit_menu_in_the_menu_bar();
 
     assert!(host.menu_bar_item_is_enabled("paste"));
+}
+
+#[derive(Debug, Default)]
+struct CheckerOnAThread {
+    answering: Rc<RefCell<Vec<std::thread::JoinHandle<()>>>>,
+    asked: Rc<RefCell<Vec<String>>>,
+}
+
+impl PlatformMisspelledWordFinder for CheckerOnAThread {
+    fn find_misspelled_words(&mut self, text: String, found: MisspelledWordsFound) {
+        let start = text.find("teh").expect("the text holds the word");
+        let answering =
+            std::thread::spawn(move || found(std::iter::once(start..start + 3).collect()));
+        self.answering.borrow_mut().push(answering);
+    }
+}
+
+impl PlatformSpellChecker for CheckerOnAThread {
+    fn suggest_spellings(
+        &mut self,
+        text: String,
+        word: std::ops::Range<usize>,
+        suggested: SpellingsSuggested,
+    ) {
+        self.asked
+            .borrow_mut()
+            .push(format!("suggest for {}", &text[word]));
+        suggested(vec!["the".to_owned(), "ten".to_owned()]);
+    }
+
+    fn replace_typed(
+        &mut self,
+        text: String,
+        replaceable: std::ops::Range<usize>,
+        with_corrected_words: bool,
+        replaced: TypedTextReplaced,
+    ) {
+        self.asked.borrow_mut().push(format!(
+            "replace in {}, corrected words {with_corrected_words}",
+            &text[replaceable.clone()]
+        ));
+        replaced(vec![PlatformReplacement {
+            range: replaceable,
+            text: "the".to_owned(),
+        }]);
+    }
+
+    fn learn_spelling(&mut self, word: String) {
+        self.asked.borrow_mut().push(format!("learn {word}"));
+    }
+
+    fn ignore_spelling(&mut self, word: String) {
+        self.asked.borrow_mut().push(format!("ignore {word}"));
+    }
+}
+
+fn service_results(host: &ScrollerHost<RecordingApp>) -> Vec<ServiceResult> {
+    let events = host.app().events.iter();
+    events
+        .filter_map(|event| match &event.kind {
+            HostEventKind::ServiceReply { result, .. } => Some(result.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn suggestions_typed_text_and_words_to_learn_and_ignore_reach_the_checker_in_order_and_are_answered()
+ {
+    let word = || "teh".to_owned();
+    let services = move || {
+        [
+            ServiceRequest::SuggestSpellings {
+                text: "é teh".to_owned(),
+                word: 3..6,
+            },
+            ServiceRequest::ReplaceTyped {
+                text: "é teh".to_owned(),
+                replaceable: 3..6,
+                with_corrected_words: true,
+            },
+            ServiceRequest::LearnSpelling { word: word() },
+            ServiceRequest::IgnoreSpelling { word: word() },
+        ]
+    };
+    let mut host = asking(move |kind| match kind {
+        HostEventKind::Started(_) => (1..)
+            .zip(services())
+            .map(|(id, service)| HostRequest::Service {
+                id: RequestId(id),
+                service,
+            })
+            .collect(),
+        _ => Vec::new(),
+    });
+    let checker = CheckerOnAThread::default();
+    let asked = Rc::clone(&checker.asked);
+    host.use_spell_checker(Box::new(checker));
+
+    host.end_layout_pass(AT_START);
+    host.pass_thread_wakes(AT_100);
+
+    assert_eq!(
+        asked.take(),
+        [
+            "suggest for teh",
+            "replace in teh, corrected words true",
+            "learn teh",
+            "ignore teh"
+        ]
+    );
+    assert_eq!(
+        service_results(&host),
+        [
+            ServiceResult::SpellingsSuggested(vec!["the".to_owned(), "ten".to_owned()]),
+            ServiceResult::TypedReplaced(vec![PlatformReplacement {
+                range: 3..6,
+                text: "the".to_owned(),
+            }]),
+            ServiceResult::SpellingLearned,
+            ServiceResult::SpellingIgnored,
+        ]
+    );
+}
+
+#[test]
+fn a_checker_s_answer_from_another_thread_signals_the_host_and_reaches_the_app_once_with_no_wake() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![HostRequest::Service {
+            id: RequestId(4),
+            service: ServiceRequest::FindMisspelledWords {
+                text: "é teh".to_owned(),
+            },
+        }],
+        _ => Vec::new(),
+    });
+    let checker = CheckerOnAThread::default();
+    let answering = Rc::clone(&checker.answering);
+    host.use_spell_checker(Box::new(checker));
+    let replies_and_wakes = |host: &ScrollerHost<RecordingApp>| -> Vec<HostEventKind> {
+        host.app()
+            .events
+            .iter()
+            .map(|event| event.kind.clone())
+            .filter(|kind| {
+                matches!(
+                    kind,
+                    HostEventKind::ServiceReply { .. } | HostEventKind::WokenByThread
+                )
+            })
+            .collect()
+    };
+
+    let signals = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&signals);
+    host.signal_thread_wakes_with(move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+    });
+
+    host.end_layout_pass(AT_START);
+    for thread in answering.take() {
+        thread.join().expect("the checker answers");
+    }
+    assert_eq!(signals.load(Ordering::SeqCst), 1);
+    host.pass_thread_wakes(AT_100);
+    host.pass_thread_wakes(AT_500);
+
+    assert_eq!(
+        replies_and_wakes(&host),
+        [HostEventKind::ServiceReply {
+            id: RequestId(4),
+            result: ServiceResult::MisspelledWordsFound(std::iter::once(3..6).collect()),
+        }]
+    );
 }

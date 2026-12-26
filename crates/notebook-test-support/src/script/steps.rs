@@ -1,4 +1,3 @@
-use std::fmt;
 use std::time::Duration;
 
 use geometry::{Point, Size, Vector};
@@ -20,7 +19,7 @@ use crate::script::haptic_steps::HAPTIC_STEPS;
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_caret_rect_answered,
     read_expect_composing_range, read_expect_fills_drawn, read_expect_selection_rects_answered,
-    read_replaces,
+    read_keyboard_corrects, read_platform_suggests, read_replaces,
 };
 use crate::script::kept_image_steps::KEPT_IMAGE_STEPS;
 use crate::script::list_drag_steps::LIST_DRAG_STEPS;
@@ -29,6 +28,7 @@ use crate::script::mouse_button_steps::MOUSE_BUTTON_STEPS;
 use crate::script::mouse_leave_and_cancel_steps::{
     MOUSE_LEAVE_AND_CANCEL_STEPS, MouseLeaveOrCancel,
 };
+use crate::script::place_names::position_name;
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
 use crate::script::repeat_steps::{read_repeat, read_repeat_rounds};
 use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
@@ -36,6 +36,7 @@ use crate::script::scroller_steps::{SCROLLER_STEPS, ScrollerStep};
 use crate::script::setting_steps::{SETTING_STEPS, appearance_asked, light_or_dark};
 use crate::script::sidebar_steps::{SIDEBAR_STEPS, SidebarStep};
 use crate::script::slot_steps::SLOT_STEPS;
+use crate::script::spelling_steps::{SPELLING_STEPS, SpellingStep};
 use crate::script::sync_steps::{SYNC_STEPS, SyncStep};
 use crate::script::toolbar_steps::{TOOLBAR_STEPS, ToolbarStep};
 use crate::script::touch_steps::{TOUCH_STEPS, TouchStep};
@@ -45,6 +46,7 @@ use crate::script::words::{Values, Word, match_phrase, point};
 pub use crate::script::expectations::{
     DrawnFill, Expectation, SavingExpectation, WindowExpectation,
 };
+pub use crate::script::place_names::{BlockName, PositionName, SavedAnchor, block_name};
 
 /// One line of a script after its scene.
 #[derive(Clone, Debug, PartialEq)]
@@ -67,6 +69,8 @@ pub enum Step {
     MenuBar(MenuBarStep),
     /// A step that names a control by its role and label: input or an expectation.
     Described(DescribedStep),
+    /// A step about spelling: the checker answering or an expectation.
+    Spelling(SpellingStep),
     /// Steps taken again and again until a refresh among them draws no frame.
     RepeatUntilNoFrame(Vec<Self>),
     /// A step about sync, or of a script of several devices.
@@ -116,39 +120,6 @@ pub enum InputStep {
     Storage(StorageStep),
     PlaceWindow(WindowPlace),
     CountInstructionsFromHere,
-}
-
-/// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BlockName {
-    pub note: usize,
-    pub block: usize,
-}
-
-impl fmt::Display for BlockName {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "note {} block {}", self.note, self.block)
-    }
-}
-
-/// A text position of the script's library: a block by its name, and a text offset in UTF-8 bytes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PositionName {
-    pub block: BlockName,
-    pub text_offset: usize,
-}
-
-impl fmt::Display for PositionName {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} offset {}", self.block, self.text_offset)
-    }
-}
-
-/// A viewport anchor saved in the library file between two launches.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SavedAnchor {
-    pub block: BlockName,
-    pub distance_below_viewport_top: i32,
 }
 
 pub type ReadStep = fn(&mut Values) -> Result<Step, String>;
@@ -261,6 +232,8 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("input method deletes", read_deletes),
     ("input method replaces", read_replaces),
+    ("keyboard corrects", read_keyboard_corrects),
+    ("platform suggests", read_platform_suggests),
     ("expect composing range", read_expect_composing_range),
     ("expect no composing range", |_| {
         Ok(Step::Expect(Expectation::ComposingRange(None)))
@@ -401,29 +374,12 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         SCROLLER_STEPS,
         SIDEBAR_STEPS,
         MENU_BAR_STEPS,
+        SPELLING_STEPS,
         DESCRIBED_STEPS,
     ];
     let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;
     let mut values = Values::new(rest);
     Some(read(&mut values).and_then(|step| values.end().map(|()| step)))
-}
-
-pub fn block_name(values: &mut Values) -> Result<BlockName, String> {
-    values.exactly("note")?;
-    let note = values.number("a note's number, from 1")?;
-    values.exactly("block")?;
-    let block = values.number("a block's number in its note, from 1")?;
-    Ok(BlockName { note, block })
-}
-
-fn position_name(values: &mut Values) -> Result<PositionName, String> {
-    let block = block_name(values)?;
-    values.exactly("offset")?;
-    let offset = values.number("a text offset in bytes")?;
-    Ok(PositionName {
-        block,
-        text_offset: offset,
-    })
 }
 
 fn read_expect_selection(values: &mut Values) -> Result<Step, String> {

@@ -9,6 +9,7 @@ pub struct Wakes {
     pub note_date_hold: Option<HostTime>,
     pub close_retry: Option<HostTime>,
     pub relative_dates: Option<HostTime>,
+    pub spelling_pause: Option<HostTime>,
     asked: Option<HostTime>,
 }
 
@@ -37,6 +38,10 @@ impl Wakes {
         take_due(&mut self.close_retry, now)
     }
 
+    pub fn spelling_pause_is_due(&mut self, now: HostTime) -> bool {
+        take_due(&mut self.spelling_pause, now)
+    }
+
     pub fn ask_for_the_earliest(&mut self, requests: &mut Vec<HostRequest>) {
         let earliest = [
             self.caret_blink,
@@ -46,6 +51,7 @@ impl Wakes {
             self.note_date_hold,
             self.close_retry,
             self.relative_dates,
+            self.spelling_pause,
         ]
         .into_iter()
         .flatten()

@@ -43,4 +43,6 @@ pub struct SettingsDeviceFacts {
     pub settings_platform: SettingsPlatform,
     /// The text size's default, in whole pixels.
     pub body_text_size: u16,
+    /// Whether the platform's own switch says to correct misspelled words, the default of `correct_spelling`.
+    pub replaces_misspelled_words: bool,
 }

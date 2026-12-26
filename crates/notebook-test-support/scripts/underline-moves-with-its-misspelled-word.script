@@ -1,0 +1,68 @@
+# An underline moves with its word at once when the text before it changes, goes as soon as the word is edited, and
+# comes back with the next answer. A change right beside the word is a change to it.
+
+note
+  body "I recieve teh post"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+refresh
+expect spelling asked about "I recieve teh post"
+expect misspelled words underlined "recieve" at 137.35,286.33 width 54.67, "teh" at 200.7,286.33 width 22.67
+
+spell checker holds answers
+press key home
+type "Now "
+refresh
+expect misspelled words underlined "recieve" at 178.73,286.33 width 54.67, "teh" at 242.09,286.33 width 22.67
+
+# After both words: neither moves.
+press key end
+type " today"
+refresh
+expect misspelled words underlined "recieve" at 178.73,286.33 width 54.67, "teh" at 242.09,286.33 width 22.67
+
+# Inside the first word: its underline goes, and the second's moves.
+press key home
+repeat 7 times, press key right
+type "x"
+press key home
+refresh
+expect note 1 blocks body "Now I rxecieve teh post today"
+expect misspelled words underlined "teh" at 251.53,286.33 width 22.67
+
+# Undo brings the word back, and the pause brings its underline back.
+press keys for undo
+refresh
+expect note 1 blocks body "Now I recieve teh post today"
+press key home
+refresh
+expect misspelled words underlined "teh" at 242.09,286.33 width 22.67
+expect spelling asked about none
+wait 300 ms
+refresh
+expect spelling asked about "Now I recieve teh post today"
+spell checker answers
+refresh
+expect misspelled words underlined "recieve" at 178.73,286.33 width 54.67, "teh" at 242.09,286.33 width 22.67
+
+# Return splits the block: the part that keeps its id keeps the words of its start, and the other is asked about.
+press key end
+press key return
+type "teh"
+press key up
+press key home
+refresh
+expect misspelled words underlined "recieve" at 178.73,272.33 width 54.67, "teh" at 242.09,272.33 width 22.67
+wait 300 ms
+refresh
+expect spelling asked about "teh"
+spell checker answers
+refresh
+expect misspelled words underlined "recieve" at 178.73,272.33 width 54.67, "teh" at 242.09,272.33 width 22.67, "teh" at 128,306.33 width 22.67
+
+wait 400 ms
+refresh

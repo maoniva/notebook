@@ -12,6 +12,7 @@ mod ios;
 mod key_store;
 mod linux_desktop;
 mod macos_desktop;
+mod spell_checker;
 mod test_host;
 
 pub use checked_document::CheckedDocument;
@@ -20,4 +21,5 @@ pub use ios::ios_state;
 pub use key_store::TestKeyStore;
 pub use linux_desktop::linux_desktop_state;
 pub use macos_desktop::macos_desktop_state;
+pub use spell_checker::{PlatformReplacementKind, TestSpellChecker};
 pub use test_host::{PLATFORM_WHEEL_LINE, TestHost, WindowGrowthAsked};

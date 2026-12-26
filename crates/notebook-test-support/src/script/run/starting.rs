@@ -14,6 +14,7 @@ use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::library_names::LibraryNames;
 use crate::script::recorded_storage::RecordedStorage;
 use crate::script::scene::{HostKind, Scene, SceneLibrary};
+use crate::script::spelling_steps::ScriptSpellChecker;
 use crate::script::text_input_checks::ScriptTextInputRequests;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost, ScriptHost};
@@ -65,7 +66,7 @@ impl ScriptRun {
             let app = launched_app(&path, app_settings, &storage, launched_sync)?;
             let state = scene.host_state(place.host);
             let words = place.host.words();
-            open_host(app, state, words, scene.test_host_line.as_deref())
+            open_host(app, state, &words, scene.test_host_line.as_deref())
         });
         let Some(mut host) = opened.map_err(failure)? else {
             return Ok(None);
@@ -87,6 +88,7 @@ impl ScriptRun {
             storage,
             haptics: ScriptHaptics::default(),
             clipboard: ScriptClipboard::default(),
+            spell_checker: ScriptSpellChecker::default(),
             text_input_requests: ScriptTextInputRequests::default(),
             window_growths: Vec::new(),
             window_chrome_opacities: Vec::new(),

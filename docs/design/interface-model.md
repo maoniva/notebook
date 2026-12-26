@@ -301,6 +301,7 @@ does, so the toolbar's own Select All keeps it shown.
 | `NewNote` | "new note" | Reads `NotebookEnd`, then `WholeNote` of the newest note when its loaded part is blank. Goes to the newest note when it is blank, or makes an `Alone` edit of `AddNote`, an undo step of its own (#692); a caret in its first block, and hides the toolbar; asks `JumpToNoteView`, `Reveal` of the caret, `TellTextInput` and `RaiseKeyboard`, so that typing goes into the note at once. The notes sidebar's New Note button names it too. |
 | `Cancel` | "cancel" | Puts the dragged list item back. With no list item dragged, hides the toolbar and keeps the selection, and is taken only when the toolbar showed (#99). |
 | `ChangeTextSize(change)` | "larger text size" and so on | Gives a `SettingChange` of `text_size`: of the current notebook's value when it holds one and of the library's otherwise, one pixel larger or smaller within 10 to 32, or cleared for the default; makes the selection's caret goal none. |
+| `ToggleCheckSpelling`, `ToggleCorrectSpelling` | "check spelling", "correct spelling" | Gives a `SettingChange` of the library's `check_spelling` or `correct_spelling` to the other of on and off (`docs/design/spelling.md`, "The two switches"). No key names them: the menu bar's Spelling submenu does, wherever the keyboard's focus is. |
 | `ShowEditMenu` | "show edit menu" | Hides the toolbar and asks `ShowEditMenu`. It is the toolbar's more menu item, named so that the toolbar names it like any control; today the menu's button sends `AppNews::EditMenuAsked`. |
 
 After every action, named or not, that moved the selection from one note into another with no edit but making a
@@ -369,7 +370,9 @@ note's first text position.
 | Action | Sent by | What applying it does |
 |---|---|---|
 | `PlaceCaretAtLaunch(TextPosition)` | The shell, once the notebook view opens with no selection | A caret there, or at the start of its note when the note is blank, with `Reveal` asked when the caret moved to that start. At a blank note that no sidebar covers on the strip it asks `FocusNotebookView`, when the notebook view lacks the keyboard's focus, and `RaiseKeyboard`. |
-| `Press { selection, button }` | A press, by the pointer selecting gesture, with the selection it makes: a caret, a word or a block, or extended from the anchor with Shift | Sets the selection, `EndUndoStep`, lets go of the typing format; asks `TellTextInput`. A primary press that leaves a caret or a note date alone hides the toolbar and one that selects characters leaves it as it was; a secondary press shows it (#99). |
+| `Press { selection, button }` | A press, by the pointer selecting gesture, with the selection it makes: a caret, a word or a block, or extended from the anchor with Shift | Sets the selection, `EndUndoStep`, lets go of the typing format; asks `TellTextInput`. A primary press that leaves a caret or a note date alone hides the toolbar and one that selects characters leaves it as it was; a secondary press shows it (#99). Where the host's spell checker also replaces, one on an underlined misspelled word is `SelectMisspelledWord` instead. |
+| `SelectMisspelledWord(selection)` | A right-click on an underlined misspelled word, with the word (`docs/design/spelling.md`, "The menu on the Mac") | Sets the selection to the word, `EndUndoStep`, lets go of the typing format and hides the toolbar; asks `TellTextInput` |
+| `MakeReplacements { replacements, caret, known_to_text_input }` | A suggestion chosen in the spelling menu, with `caret: AfterNewText`; what the platform puts in place of text just typed, with `caret: KeptInText`; and `replace_range_as_own_step`, with `caret: AfterNewText` and `known_to_text_input` true, as it is for no other | Puts each text over its range with the formats of the first character it replaces, all as one undo step of its own; asks `TellTextInput` unless `known_to_text_input`. `AfterNewText` puts the caret after the new text, hides the toolbar and asks `Reveal`, and keeps the typing format when the caret was at the end of the text replaced; `KeptInText` leaves the caret where it was in the text around the replacements, or at the end of the new text when it lay in what was replaced (`docs/design/spelling.md`, "Platform replacements") |
 | `DragSelection(Selection)` | The pointer selecting gesture, as the pointer moves, and as the step before drawing scrolls at an edge | Sets the selection; asks `TellTextInput` when it changed. Hides the toolbar when a note date alone is selected. |
 | `MoveNoteDateEnds(Selection)` | The shell, after a remote change put another block first in the note of a selection end at a note date | Sets the selection, whose ends at note dates are named by their notes' new first blocks, and lets go of the typing format; asks `TellTextInput`. The toolbar stays as it was. |
 | `SelectFromPlatform(TextSelection)` | The text input document's `set_selection`, and the platform's own selection gestures | Sets the selection, keeping the typing format only at the caret it was set at. An end at the start of a note date stays there when the platform sets it at that note's first text position, but for a caret set over a selection, which is a caret in the text. Hides the toolbar when the selection changed (#98), unless the keyboard floats the caret. |
@@ -400,6 +403,8 @@ block's start, so text with no spaces never reaches the end a step has after ten
 piece with the space before its word goes whole into the new step. Text with a line break makes `EndUndoStep` first, as
 Return does. A range that is neither the selection nor, for a deletion, beside the caret is a replacement the platform
 makes in text already typed, such as a corrected word: an undo step of its own, with `EndUndoStep` before and after it.
+iOS's replacements come by `replace_range_as_own_step` and turn into `MakeReplacements` instead
+(`docs/design/spelling.md`).
 An edit that is refused ends no step. Undoing the edit, or a composition over text already typed, puts back the
 selection from before the platform asked, not `over`. With a composition open: when `over` covers it, the composition is
 let go of and the text goes in with `EndUndoStep` before and after it, and `JoinLatestUndoSteps` after when the
@@ -430,8 +435,9 @@ view and the layouts, and changes nothing but its own gestures' state. It hands 
 |---|---|
 | A key | `NamedByKey` of the named action `action_for_key` finds under the host's key conventions, or nothing, and the key goes on to the platform |
 | A text command | `NamedByKey` of the named action `action_for_text_command` finds, or nothing |
-| A choice of a menu bar item | `NamedByKey` of the named action the item names, or nothing where that action's key is ignored; while a dialog is open or a text field has the focus, an item of the menu bar's Edit menu is taken as its key instead |
+| A choice of a menu bar item | `NamedByKey` of the named action the item names, or nothing where that action's key is ignored; while a dialog is open or a text field has the focus, an item of the menu bar's Edit menu outside its Spelling submenu is taken as its key instead |
 | `replace_range(range, text)` | `Type { over, text }`, with the range turned into text positions through `InputText` |
+| `replace_range_as_own_step(range, text)` | `MakeReplacements`, its range turned the same way, or `Type` where `docs/design/spelling.md`, "The iPhone", says so |
 | `set_composing(composition)` | `Compose`, its range turned the same way |
 | `end_composing()` | `EndComposing` |
 | `set_selection(selection)` | `SelectFromPlatform`, turned the same way |
@@ -531,6 +537,7 @@ Every call of `library.end_undo_step()`, with the `ContentChange` that replaces 
 | When the caret was last shown from | `CaretBlink` | Its phase is worked out when drawing from the time; the shell restarts it as the model's selection or focus changes |
 | Layouts, the kept frame, what the last frame drew, the far read, the frame's layout amount | The shell | Caches |
 | The input stretch, where the viewport was when the platform last heard, whether text input started | The shell's text input document | What the platform has been told, which the document keeps in step with the model |
+| The misspelled words of the blocks near the viewport, with the text each was found in, the requests about them, when each text last changed, the menu open on one of them or the suggestions it waits for, and the text just typed with the requests to replace in it | The shell's `Spelling` | Derived from the text by the platform's checker, as a layout is, and set by no action (`docs/design/spelling.md`) |
 | The note the selection head was in | The shell | A cache, for reading the selection back after its blocks are let go of |
 | Wakes, a paste or cut waiting on the clipboard, service ids, requests for the host | The shell | Pending work |
 | The host state, fonts, the launch time, the ids' seed, the platform's body text size a script chose | The shell | What the app is given |

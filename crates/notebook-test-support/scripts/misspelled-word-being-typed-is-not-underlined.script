@@ -1,0 +1,67 @@
+# The word the caret is in, or at either end of, has no underline while the notebook view has the keyboard's focus.
+# The underline comes as the caret leaves the word, with no new request, and a selection that holds characters hides none.
+
+note
+  body "One "
+  body "Next"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+expect spelling asked about "One " "Next"
+press key up
+press key end
+expect caret at note 1 block 1 offset 4
+type "teh"
+refresh
+expect spelling asked about none
+expect misspelled words underlined none
+
+# 300 ms after the last change the block is asked about whole, the word with the caret in it too.
+wait 299 ms
+refresh
+expect spelling asked about none
+type "n"
+press key backspace
+wait 299 ms
+refresh
+expect spelling asked about none
+wait 1 ms
+refresh
+expect spelling asked about "One teh"
+refresh
+expect misspelled words underlined none
+
+# The caret inside the word, and at its start.
+press key left
+refresh
+expect misspelled words underlined none
+press key left
+press key left
+expect caret at note 1 block 1 offset 4
+refresh
+expect misspelled words underlined none
+press key left
+refresh
+expect misspelled words underlined "teh" at 165.74,272.33 width 22.67
+
+# A selection hides nothing.
+press key right
+press key shift right
+refresh
+expect misspelled words underlined "teh" at 165.74,272.33 width 22.67
+
+# Neither does a caret in a window the keyboard is not in.
+press key left
+refresh
+expect misspelled words underlined none
+window loses focus
+refresh
+expect misspelled words underlined "teh" at 165.74,272.33 width 22.67
+expect spelling asked about none
+window gains focus
+
+wait 400 ms
+refresh

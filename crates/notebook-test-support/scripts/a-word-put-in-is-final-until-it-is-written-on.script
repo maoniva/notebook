@@ -1,0 +1,42 @@
+# No later answer replaces a word the platform put in: not with a capital after a text replacement, nor after its space
+# was deleted. Once letters follow it, it is typed text again.
+
+note
+  body ""
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+platform replacement corrected words on
+platform replacement text replacements on
+platform replacement quotes on
+platform replacement dashes on
+platform replacement capitals on
+platform replacement full stops on
+window gains focus
+refresh
+type "hl "
+expect note 1 blocks body "hello "
+type " "
+expect note 1 blocks body "hello. "
+press keys for undo
+expect note 1 blocks body "hello  "
+press key return
+
+type "some "
+expect note 1 blocks body "hello  ", body "Some "
+press key backspace
+type ", "
+expect note 1 blocks body "hello  ", body "Some, "
+press key return
+type "some "
+press key backspace
+type "thign "
+expect note 1 blocks body "hello  ", body "Some, ", body "Something "
+press key return
+
+type "dosen't "
+expect note 1 blocks body "hello  ", body "Some, ", body "Something ", body "Doesn’t "
+
+wait 400 ms
+refresh

@@ -7,6 +7,7 @@ use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, PointerShape,
     ScrollerMove, ThreadWaker, WindowPlace,
 };
+use interface_kit::FocusRequestWithRaise;
 use notebook_drawing::{BlockLayout, TextLayoutEnvironment};
 use notebook_editor::{CaretBlink, InterfaceModel, NoteDateHold, PointerSelecting};
 use notebook_library::OpenLibrary;
@@ -57,6 +58,7 @@ mod notebook_view_events;
 mod notebook_view_scrolling;
 mod openers_gone;
 mod placed_notes_sidebar;
+mod platform_replacements;
 mod pointer;
 mod revealing;
 mod saving;
@@ -68,6 +70,8 @@ mod sidebar_dialogs;
 mod sidebar_menus;
 mod sidebar_strip;
 mod sidebars;
+mod spelling;
+mod spelling_menu;
 mod stretch_to_draw;
 mod strip_list_fades;
 mod switching_notebooks;
@@ -99,6 +103,7 @@ pub use settings_in_effect::{note_separator_look_in, note_spacing_in, type_setti
 pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};
 use sidebars::ShownSidebars;
 pub use sidebars::{side_of, side_panels_sizes};
+pub use spelling_menu::SpellingMenuItem;
 pub use strip_list_fades::StripListFades;
 use text_input::InputStretch;
 pub use toolbar::DrawnToolbarControl;
@@ -149,7 +154,7 @@ pub struct NotebookShell {
     new_note_pull: PulledNewNoteControl,
     sidebars: ShownSidebars,
     kit_focus: Option<interface_kit::ControlId>,
-    focus_request_with_raise: interface_kit::FocusRequestWithRaise,
+    focus_request_with_raise: FocusRequestWithRaise,
     note_list_offset: Option<reactive_values::Reactive<f64>>,
     note_list_revisions: Option<note_list::NoteListRevisions>,
     placed_notes_sidebar: Option<placed_notes_sidebar::PlacedNotesSidebar>,
@@ -161,6 +166,7 @@ pub struct NotebookShell {
     wakes: Wakes,
     close_deadline: Option<HostTime>,
     clipboard: ClipboardRequests,
+    spelling: spelling::Spelling,
     menu_bar: menu_bar::ShownMenuBar,
     service_ids: ServiceIds,
     requests: Vec<HostRequest>,
@@ -220,9 +226,7 @@ impl NotebookShell {
             new_note_pull: PulledNewNoteControl::default(),
             sidebars: ShownSidebars::default(),
             kit_focus: None,
-            focus_request_with_raise: interface_kit::FocusRequestWithRaise::for_text_control(
-                NOTEBOOK_VIEW,
-            ),
+            focus_request_with_raise: FocusRequestWithRaise::for_text_control(NOTEBOOK_VIEW),
             note_list_offset: None,
             note_list_revisions: None,
             placed_notes_sidebar: None,
@@ -234,6 +238,7 @@ impl NotebookShell {
             wakes: Wakes::default(),
             close_deadline: None,
             clipboard: ClipboardRequests::default(),
+            spelling: spelling::Spelling::default(),
             menu_bar: menu_bar::ShownMenuBar::default(),
             service_ids: ServiceIds::default(),
             requests: Vec::new(),
@@ -334,6 +339,7 @@ impl NotebookShell {
         }
         self.follow_appearance(before.as_deref(), state);
         self.follow_keyboard(before.as_deref(), state);
+        self.follow_platforms_switch_for_corrected_words(state);
         self.requests.push(HostRequest::Frame);
     }
 
