@@ -7,28 +7,21 @@ use crate::speed::measuring;
 const ON_AGENT_DISPLAY: &str = "tools/run-on-mac-agent-display.sh";
 const SCRIPT_DRIVER: &str = "target/release/notebook-script-driver";
 const TRACE_FILE: &str = "trace.txt";
-const JOBS: &str = "2";
 
 /// Builds the script driver with the switches of frame layers, and the programs that make a run's library.
 pub fn build_programs(root: &Path) -> Result<(), String> {
-    for (package, arguments) in [
-        (
-            "notebook-script-driver",
-            &["--features", "layer-switches"][..],
-        ),
-        (
-            "notebook-test-support",
-            &["--bin", "generate-library", "--bin", "save-viewport-anchor"],
-        ),
-    ] {
-        measuring::run_to_end(
-            Command::new("cargo")
-                .args(["build", "--locked", "--release", "-j", JOBS, "-p", package])
-                .args(arguments)
-                .current_dir(root),
-        )?;
-    }
-    Ok(())
+    measuring::build_release_programs(
+        root,
+        "notebook-script-driver",
+        Some("layer-switches"),
+        &["notebook-script-driver"],
+    )?;
+    measuring::build_release_programs(
+        root,
+        "notebook-test-support",
+        None,
+        &["generate-library", "save-viewport-anchor"],
+    )
 }
 
 impl Run<'_> {

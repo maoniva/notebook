@@ -28,8 +28,8 @@ fn a_program_built_with_the_switches_of_frame_layers_on_fails() {
     assert_eq!(
         outcome.output,
         "layer-switches | host-linux/layer-switches | rule 31: the workspace's build with each crate's default \
-         features gives the program the switches of frame layers; only the build of livetree task layer-scenarios may \
-         turn them on\nlayer-switches: 1 failure\n  not checked: a feature that is off by default, other than the crates' own layer-switches, that turns one of them on\n"
+         features gives the program the switches of frame layers; only the builds of livetree task layer-scenarios and \
+         tools/layer-scenarios-mac.sh may turn them on\nlayer-switches: 1 failure\n  not checked: a feature that is off by default, other than the crates' own layer-switches, that turns one of them on\n"
             .to_owned()
             + ALLOW_HINT
     );

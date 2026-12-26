@@ -9,9 +9,9 @@ use notebook_test_support::{FrameWatch, WatchedApp};
 
 /// The switches of frame layers a trace of the app was given.
 #[derive(Clone, Copy, Default)]
-pub struct LayerSwitches(FrameLayerSwitches);
+pub struct TraceLayerSwitches(FrameLayerSwitches);
 
-impl LayerSwitches {
+impl TraceLayerSwitches {
     /// The arguments without the switches, and the switches, where the arguments ask for a trace of the app.
     pub fn taken_from_arguments(arguments: Vec<OsString>) -> Result<(Vec<OsString>, Self), String> {
         let word = |place: usize| arguments.get(place).and_then(|word| word.to_str());
@@ -24,13 +24,13 @@ impl LayerSwitches {
 }
 
 /// `app` with the kinds of layer off that the switches name.
-pub fn with_layers_of(app: NotebookApp, switches: LayerSwitches) -> NotebookApp {
+pub fn with_layers_of(app: NotebookApp, switches: TraceLayerSwitches) -> NotebookApp {
     app.with_layers_off(switches.0.layers_off)
 }
 
 /// Records a scroll trace of `app`, drawn as the switches say.
 pub fn trace_drawn_as<Watch: FrameWatch + 'static>(
-    LayerSwitches(switches): LayerSwitches,
+    TraceLayerSwitches(switches): TraceLayerSwitches,
     app: WatchedApp<Watch>,
     window: WindowOptions,
     options: ScrollTraceOptions,

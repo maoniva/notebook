@@ -184,6 +184,8 @@ pub fn press_shift_and_right_arrow(window: &NSWindow) {
                 | NSEventModifierFlags::Function
                 | NSEventModifierFlags::NumericPad,
         );
+    } else {
+        eprintln!("input not given: the right arrow key has no key code");
     }
 }
 

@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use objc2_app_kit::{NSEventType, NSScrollView, NSWindow, NSWindowDelegate as _};
 use objc2_core_graphics::CGScrollEventUnit;
 use objc2_foundation::NSPoint;
@@ -12,7 +10,6 @@ use super::scroll_playing::{
 use super::scroll_tracing::{Played, TRACING, with_tracing};
 use crate::scroll_trace::{ScrollInputStep, ScrollTraceEntry};
 use host_macos::ScrollEventPhase;
-use host_shared::FrameLog;
 
 pub(super) fn play(played: &Played) {
     let Some((window, scroll_view, pressed_pointer)) = TRACING.with_borrow(|slot| {
@@ -121,7 +118,11 @@ fn write_scenario_moment(step: ScrollInputStep) {
     } else {
         "scenario stopped"
     };
-    FrameLog::new(Instant::now()).happening(moment, "");
+    with_tracing(|tracing| {
+        if let Some(frame_log) = &tracing.frame_log {
+            frame_log.happening(moment, "");
+        }
+    });
 }
 
 fn click(window: &NSWindow, scroll_view: &NSScrollView) {
@@ -130,6 +131,7 @@ fn click(window: &NSWindow, scroll_view: &NSScrollView) {
         .contentView()
         .and_then(|content_view| content_view.hitTest(pointer))
     else {
+        eprintln!("input not given: no view is where the click goes");
         return;
     };
     if let Some(press) = mouse_event(window, NSEventType::LeftMouseDown, pointer) {

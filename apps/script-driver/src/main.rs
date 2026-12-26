@@ -60,7 +60,7 @@ use notebook_test_support::{
 
 use crate::driven_host::{DrivenScript, HOST_ABILITIES, open_driven_host};
 use crate::frame_budgets::print_frame_budgets;
-use crate::layer_switches::LayerSwitches;
+use crate::layer_switches::TraceLayerSwitches;
 use crate::scroll_traces::{Traced, print_comparison, trace};
 use crate::timed_typing::type_into;
 
@@ -74,9 +74,9 @@ const NOT_RUN_ON_SEVERAL_DEVICES: u8 = 4;
 fn main() -> ExitCode {
     let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
     #[cfg(not(feature = "layer-switches"))]
-    let switches = LayerSwitches;
+    let switches = TraceLayerSwitches;
     #[cfg(feature = "layer-switches")]
-    let (arguments, switches) = match LayerSwitches::taken_from_arguments(arguments) {
+    let (arguments, switches) = match TraceLayerSwitches::taken_from_arguments(arguments) {
         Ok(taken) => taken,
         Err(why) => {
             eprintln!("notebook-script-driver: {why}");

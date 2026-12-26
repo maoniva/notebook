@@ -32,7 +32,8 @@ fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
         .map(|package| Violation {
             place: format!("{package}/{LAYER_SWITCHES_FEATURE}"),
             message: "rule 31: the workspace's build with each crate's default features gives the program the \
-                      switches of frame layers; only the build of livetree task layer-scenarios may turn them on"
+                      switches of frame layers; only the builds of livetree task layer-scenarios and \
+                      tools/layer-scenarios-mac.sh may turn them on"
                 .to_owned(),
         })
         .collect())

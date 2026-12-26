@@ -18,7 +18,7 @@ use notebook_test_support::{
 };
 
 use crate::NOT_RUN;
-use crate::layer_switches::{LayerSwitches, trace_drawn_as, with_layers_of};
+use crate::layer_switches::{TraceLayerSwitches, trace_drawn_as, with_layers_of};
 
 const WINDOW_SIZE: Size = Size::new(1200.0, 900.0);
 const BODY_TEXT_SIZE: f64 = 13.0;
@@ -29,7 +29,7 @@ const FIRST_USE_VARIABLE: &str = "NOTEBOOK_FIRST_USE";
 /// What a trace is of: the app on a library file, or the native view on a generated library's text.
 pub enum Traced<'a> {
     /// The real program on the library file, with these switches of frame layers.
-    App(&'a Path, LayerSwitches),
+    App(&'a Path, TraceLayerSwitches),
     /// `NSTextView` showing the text of the generated library of this recipe.
     Native(&'a str),
 }
@@ -169,7 +169,7 @@ fn trace_native(recipe_name: &str, options: ScrollTraceOptions) -> Result<(), Un
 fn trace_app(
     library_file: &Path,
     options: ScrollTraceOptions,
-    switches: LayerSwitches,
+    switches: TraceLayerSwitches,
 ) -> Result<(), Untraced> {
     let program_started = Instant::now();
     refuse_protected_data_folder(library_file).map_err(Untraced::Setup)?;

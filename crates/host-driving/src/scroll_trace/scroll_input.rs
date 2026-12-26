@@ -47,7 +47,7 @@ pub enum ScrollInputStep {
     Click,
     /// The right arrow key pressed and let go with Shift held, which takes the selection a character further.
     SelectionExtendedByAKey,
-    /// A line `scenario started` written to standard error, among the frame log's, before the frames a scenario of frame
+    /// A line `scenario started` in the frame log, where the program writes one, before the frames a scenario of frame
     /// layers measures.
     ScenarioStarted,
     /// A line `scenario stopped` written there after those frames.

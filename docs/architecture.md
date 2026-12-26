@@ -411,7 +411,8 @@ the sync engine.
     `notebook-desktop` and `notebook-script-driver` with it. So the program people run takes none of the switches, and neither switch is a setting of the app (`docs/design/frame-layers.md`, "The two switches"). The
     parser of the options, `FrameLayerSwitches` in `notebook-app`, is always built, since `measure-layer-scenarios` and the
     script runner's `layers off` and `layers on` share its names of the kinds; the program without the feature never calls it, which
-    `notebook-desktop`'s tests show. That no other feature turns the switches on is left to review.
+    `notebook-desktop`'s tests show. So are `FrameLayerDrawing` in `drawing-skia` and `LayerDrawing::draw_layer_groups_as` in
+    `host-apple`, which the hosts start with their default. That no other feature turns the switches on is left to review.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.

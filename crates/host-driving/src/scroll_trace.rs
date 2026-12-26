@@ -6,6 +6,8 @@ mod scroll_input;
 mod selection_drag_holds;
 mod trace_entries;
 
+use std::time::Instant;
+
 use host_contract::App;
 
 pub use comparison::{
@@ -54,7 +56,7 @@ pub fn trace_scrolling<A: App + 'static>(
     options: WindowOptions,
     trace: ScrollTraceOptions,
 ) -> Result<(), ScrollTraceError> {
-    trace_while(trace, || host_macos::run(app, options))
+    trace_while(trace, options.frame_log, || host_macos::run(app, options))
 }
 
 /// Records a scroll trace as [`trace_scrolling`] does, with the renderer drawing the app's layer groups as
@@ -70,18 +72,19 @@ pub fn trace_scrolling_measuring_layers<A: App + 'static>(
     trace: ScrollTraceOptions,
     layer_drawing: FrameLayerDrawing,
 ) -> Result<(), ScrollTraceError> {
-    trace_while(trace, || {
+    trace_while(trace, options.frame_log, || {
         host_macos::run_measuring_layers(app, options, layer_drawing)
     })
 }
 
 fn trace_while(
     trace: ScrollTraceOptions,
+    program_started: Option<Instant>,
     run: impl FnOnce() -> Result<(), RunError>,
 ) -> Result<(), ScrollTraceError> {
     #[cfg(target_os = "macos")]
     {
-        host_macos::watch_windows(crate::macos::ScrollTracer::new(trace));
+        host_macos::watch_windows(crate::macos::ScrollTracer::new(trace, program_started));
         run().map_err(ScrollTraceError::Run)?;
         crate::macos::finish_trace()
             .map(|_| ())
@@ -89,7 +92,7 @@ fn trace_while(
     }
     #[cfg(not(target_os = "macos"))]
     {
-        drop(trace);
+        drop((trace, program_started));
         run().map_err(ScrollTraceError::Run)
     }
 }
