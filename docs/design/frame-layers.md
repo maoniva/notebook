@@ -224,7 +224,7 @@ over that and the notebook view's pane, about a screen each. They fit in four sc
 image. In three, the bands of the notes that find no room are drawn straight through in each frame until the pan ends
 (`iphone-pan-over-the-memory-limit-draws-the-notes-straight-through`). #323 sets the limit from every scenario.
 
-Skia's own textures and glyphs are not counted. With the kit's list they do not grow over the scenarios
+Skia's own textures and glyphs are not counted. With the kit's list they grow by at most 2.4 MB over a scenario
 (`docs/speed-measurements.md`, "Skia's own caches"); with the notebook view's kind on they grow as it scrolls (#905).
 
 ### The memory warning

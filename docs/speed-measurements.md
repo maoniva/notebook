@@ -2169,7 +2169,7 @@ taken off turn that kind alone on again.
 |---|---|---|---|---|---|---|---|---|
 | The strip's pan | `panes` | 5.66 (5.63, 5.66, 5.66) | 6.72 (5.95, 6.72, 7.18) | 1.23 | within the spread | 0, 0, 0 / 0, 0, 0 | 48.2 / 33.3 | stays |
 | The notebook view's scroll | `notebook-view` | 9.45 (9.89, 9.45, 8.79) | 6.98 (6.98, 6.97, 7.28) | 1.09 | slower by 2.47 | 22, 8, 9 / 8, 15, 17 | 17.3 / 9.5 | taken off |
-| The note list's scroll | `scrolled-content` | 6.30 (6.36, 6.30, 6.24) | 7.41 (7.41, 7.33, 7.43) | 0.12 | faster by 1.11 | 0, 0, 0 / 0, 0, 0 | 13.0 / 0.9 | stays |
+| The note list's scroll | `scrolled-content` | 6.30 (6.36, 6.30, 6.24) | 7.41 (7.41, 7.33, 7.43) | 0.12 | faster by 1.11 | 0, 0, 0 / 0, 0, 0 | 13.0 / 0.9 | stays, though slower in another (below) |
 | A sidebar sliding | `panes`, `animations` | 5.80 (5.80, 5.94, 5.76) | 6.59 (6.46, 6.59, 6.61) | 0.18 | faster by 0.79 | 1, 0, 0 / 1, 0, 0 | 10.4 / 8.2 | both stay |
 | The toolbar's fade | `animations` | 6.64 (6.93, 6.64, 6.61) | 6.79 (6.79, 6.78, 6.91) | 0.33 | within the spread | 0, 0, 0 / 0, 0, 0 | 8.2 / 8.0 | stays |
 | A spinner over a still screen | `root` | 4.04 (4.03, 4.05, 4.04) | 2.16 (2.11, 2.16, 2.18) | 0.06 | slower by 1.87 | 0, 0, 0 / 0, 0, 0 | 21.9 / 8.5 | taken off |
@@ -2187,6 +2187,43 @@ list's faster by 1.20, a sidebar faster by 0.66, the spinner slower by 1.93 and 
 - **The notebook view on an iPhone** is judged by none of these. Its pane on the strip is a layer, so with
   `notebook-view` off a scroll or a key there changes what the pane's layer holds, and draws its bands again in each
   frame (`docs/not-yet.md`). #323 runs its scroll and typing in the simulator.
+
+### Each kind in the other scenarios
+
+The rule also asks that no scenario is slower with a kind. So each kind that stays was turned off alone in the scenarios it
+is not judged by, on the same day (build 4408db0b, which draws as 830149cc does under these switches). The spinner was left out, since it
+draws none of them.
+
+| Kind | Scenario | On | Off | Spread | With the layer |
+|---|---|---|---|---|---|
+| `scrolled-content` | The strip's pan | 5.66 (5.62, 5.68, 5.66) | 6.29 (6.00, 6.42, 6.29) | 0.42 | faster by 0.63 |
+| `scrolled-content` | The notebook view's scroll | 7.16 (7.47, 6.69, 7.16) | 7.51 (7.13, 7.51, 7.52) | 0.78 | within the spread |
+| `scrolled-content` | A sidebar sliding | 5.82 (5.75, 5.91, 5.82) | 6.42 (6.44, 6.42, 6.41) | 0.15 | faster by 0.60 |
+| `scrolled-content` | The toolbar's fade | 6.68 (6.68, 6.98, 6.67) | 6.12 (6.21, 6.08, 6.12) | 0.30 | slower by 0.55 |
+| `scrolled-content` | Typing in a note | 4.89 (4.78, 4.89, 4.97) | 4.91 (4.81, 5.00, 4.91) | 0.20 | within the spread |
+| `panes` | The notebook view's scroll | 7.41 (7.41, 7.08, 7.47) | 7.25 (7.25, 7.02, 7.33) | 0.39 | within the spread |
+| `panes` | The note list's scroll | 6.24 (6.24, 6.32, 6.24) | 7.20 (7.33, 7.20, 7.12) | 0.21 | faster by 0.96 |
+| `panes` | The toolbar's fade | 6.66 (6.79, 6.64, 6.66) | 7.72 (7.72, 7.81, 7.72) | 0.15 | faster by 1.07 |
+| `panes` | Typing in a note | 4.85 (4.79, 4.87, 4.85) | 4.76 (4.51, 4.76, 4.81) | 0.30 | within the spread |
+| `animations` | The strip's pan | 5.66 (5.66, 5.67, 5.66) | 5.66 (5.67, 5.65, 5.66) | 0.02 | within the spread |
+| `animations` | The notebook view's scroll | 7.31 (7.31, 7.34, 7.06) | 7.54 (7.54, 8.00, 7.10) | 0.90 | within the spread |
+| `animations` | The note list's scroll | 6.28 (6.20, 6.30, 6.28) | 6.29 (6.32, 6.26, 6.29) | 0.10 | within the spread |
+| `animations` | Typing in a note | 4.95 (4.95, 4.92, 4.97) | 4.97 (4.97, 5.13, 4.79) | 0.34 | within the spread |
+
+**Scrolled content fails the rule in the toolbar's fade.** Three more pairs gave slower by 0.62 (6.72 against 6.10, spread
+0.22), 0.69 (6.80 against 6.11, 0.47) and 0.53 (6.70 against 6.17, 0.41). It stays all the same, as an open question
+(`docs/open-questions/0025-the-rule-for-a-layer-that-helps-three-scenarios-and-slows-one.md`), because the panes fail once it is off.
+With `scrolled-content` in the kit's `TAKEN_OFF` too:
+
+| Kinds judged | Scenario | On | Off | Spread | With the layer |
+|---|---|---|---|---|---|
+| `panes` | The strip's pan | 6.33 (6.33, 6.34, 6.12) | 5.20 (4.89, 5.87, 5.20) | 0.98 | slower by 1.13 |
+| `panes` | The note list's scroll | 7.44 (7.49, 7.44, 7.38) | 6.68 (6.68, 6.66, 6.74) | 0.11 | slower by 0.76 |
+| `panes` | The notebook view's scroll | 7.44 (7.49, 6.95, 7.44) | 7.18 (7.36, 7.03, 7.18) | 0.54 | within the spread |
+| `panes` | The toolbar's fade | 6.17 (6.14, 6.17, 6.48) | 7.71 (7.71, 7.59, 8.01) | 0.42 | faster by 1.55 |
+| `panes` | Typing in a note | 4.84 (5.02, 4.84, 4.67) | 4.90 (4.90, 4.96, 4.80) | 0.35 | within the spread |
+| `panes`, `animations` | A sidebar sliding | 6.18 (6.17, 6.18, 6.38) | 6.61 (6.62, 6.61, 6.58) | 0.22 | faster by 0.42 |
+| `animations` | The toolbar's fade | 6.28 (6.28, 6.12, 6.56) | 6.94 (6.96, 6.94, 6.77) | 0.44 | faster by 0.66 |
 
 ### How the list was reached
 
@@ -2238,7 +2275,12 @@ toolbar's fade fell from 15.29 to 6.64 and the note list's scroll from 9.74 to 6
 **Typing against its budget.** With layers on, #316 measured a key to its frame at 23.7 and 26.4 ms, 99 in 100, against
 16.4 straight through, and Bold with the toolbar shown at 21.9 and 22.5 against 12.0, both with a budget of 20. Those are
 its numbers, of the list with every kind on; #318 did not run `livetree task speed` again. #319 does, once #320 is
-done.
+done. So are left to it the two rows #314 found close to their budgets: the app's part of a frame while scrolling fast, 25.0 ms
+at the longest and 20.6 in a second run against 24, and the note list's scroll, 1.84 and 1.96 ms, 99 in 100, against 2.
+
+**Frames that start or end an animation.** In both rounds of the list that stays, no frame of the toolbar's fade or of a
+sidebar sliding took more than 12.3 ms to draw, so the threshold of #313's note (`docs/design/frame-layers.md`, "A layer
+inside a layer") is not met.
 
 ### A band's length
 
@@ -2253,7 +2295,8 @@ stays 256 points long: the smallest within the spread of the fastest.
 
 - 128 is slower than 256 in the notebook view's scroll by 1.43 against a spread of 0.98, then by 1.02 against 1.00: just
   outside it, in both rounds. With the six runs of each length taken together it would lie inside. In the note list
-  every length is within the spread.
+  it was outside the spread in round 1, slower than 512 by 5.95 against 5.02, and inside it in round 2. 256 is within the
+  spread of 512 in every column.
 - The length moves the slow end of a scroll and hardly the middle. The median lies between 4.5 and 5.3 ms in the notebook
   view and between 2.6 and 2.8 in the list at every length, while 99 in 100 fall from about 14 ms at 128 to 9.8 at 256
   and 8.6 at 512 in the list, and from 12.8 to 16.4 down to 10.9 to 12.3 in the notebook view.
@@ -2264,7 +2307,9 @@ stays 256 points long: the smallest within the spread of the fastest.
 
 A layer kept as bands and composed between device pixels joins them into an image in each such frame
 (`docs/design/frame-layers.md`, "Bands"). No frame of any scenario on Linux did so, in the first and last run of each
-way: at a scale of 1 each composed its bands on whole pixels. So its cost is not measured. It can show only where a
+way. The five that run in the window run at a scale of 1, where bands were composed on whole pixels. The strip's pan and the
+spinner run at a scale of 3: the spinner's image is too small for bands, and why the pan joined none was not looked
+into. So the cost is not measured. It can show only where a
 host scrolls between device pixels, on the Mac and in the simulator (#322, #323).
 
 ### Skia's own caches
@@ -2286,6 +2331,7 @@ each run's log.
 | The notebook view's scroll, its kind on | 225 to 410 | 62 to 133 | 17.3 |
 | Typing in a note, its kind on | 129 | 54.7 to 59.8 | 10.3 |
 
-With the list that stays, Skia's caches do not grow. With the notebook view's kind on they do in its scroll, for as long as
-it goes on: from 61 MB to 207 MB in 45 passes (build ab8d7cb8), while the kept images stayed within 17.3 MB. Most of it
+With the list that stays, Skia's textures and buffers grow by at most 2.4 MB over a scenario, a sidebar sliding, and the glyph cache by 172
+KB, in the notebook view's scroll. With the notebook view's kind on they do in its scroll, for as long as
+it goes on: the table's runs are of 15 passes, and a longer one of 45 passes went from 61 MB to 207 MB (build ab8d7cb8), while the kept images stayed within 17.3 MB. Most of it
 is free for Skia to let go of, which it does only past its budget of 268 MB. #905 holds it.

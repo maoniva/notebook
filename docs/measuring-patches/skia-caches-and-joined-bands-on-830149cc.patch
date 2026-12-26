@@ -1,16 +1,8 @@
 diff --git a/crates/drawing-skia/src/frame_layers/compositor/drawing_bands.rs b/crates/drawing-skia/src/frame_layers/compositor/drawing_bands.rs
-index 24054c5fa..d92da00c8 100644
+index 24054c5fa..cbc897e0e 100644
 --- a/crates/drawing-skia/src/frame_layers/compositor/drawing_bands.rs
 +++ b/crates/drawing-skia/src/frame_layers/compositor/drawing_bands.rs
-@@ -88,6 +88,7 @@ impl Compositor<'_> {
-         self.frame_layers.drawn_straight_through.extend(not_kept);
-         if self.is_sampled()
-             && numbers.len() > 1
-+            && !crate::joined_bands::are_drawn_apart()
-             && self.compose_bands_joined(bands, piece, &numbers, items)
-         {
-             return;
-@@ -263,6 +264,7 @@ impl Compositor<'_> {
+@@ -263,6 +263,7 @@ impl Compositor<'_> {
                  }
              }
          }
@@ -48,22 +40,14 @@ index a072ac90a..6b27e0e90 100644
      pub fn give_up_the_graphics_card(&mut self) {
 diff --git a/crates/drawing-skia/src/joined_bands.rs b/crates/drawing-skia/src/joined_bands.rs
 new file mode 100644
-index 000000000..73c8d54dc
+index 000000000..aee96e73c
 --- /dev/null
 +++ b/crates/drawing-skia/src/joined_bands.rs
-@@ -0,0 +1,28 @@
-+use std::sync::OnceLock;
+@@ -0,0 +1,20 @@
 +use std::sync::atomic::{AtomicUsize, Ordering};
-+
-+const DRAWN_APART: &str = "/var/tmp/notebook-rust/frame-layer-runs/bands-drawn-apart";
 +
 +static IMAGES: AtomicUsize = AtomicUsize::new(0);
 +static BYTES: AtomicUsize = AtomicUsize::new(0);
-+
-+pub fn are_drawn_apart() -> bool {
-+    static APART: OnceLock<bool> = OnceLock::new();
-+    *APART.get_or_init(|| std::path::Path::new(DRAWN_APART).exists())
-+}
 +
 +pub fn count(bounds: skia_safe::IRect) {
 +    IMAGES.fetch_add(1, Ordering::Relaxed);
