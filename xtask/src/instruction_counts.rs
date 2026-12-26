@@ -17,7 +17,8 @@ pub fn usage() -> String {
         "usage: cargo xtask instruction-counts [--runs <n>] [--measured <file>] [--against <file>] \
          [--base-baseline <file>] [--save <file>] [--write <reason>]\n  \
          counts each script of {} under Callgrind and fails when a count grows past its baseline in {BASELINE_FILE};\n  \
-         --runs counts each <n> times and prints the spread, holding the middle run to the baseline;\n  \
+         a count that moved past the allowance, up or down, is counted twice more, and the middle one stands;\n  \
+         --runs counts each <n> times and prints the spread, holding the middle run to the baseline, and counts none again;\n  \
          --measured takes the counts from a file of \"<interaction> <instructions>\" lines, or of the lines this \
          prints for each count, in place of Callgrind;\n  \
          --against holds each count to the count in a file of the base's counts, in the same lines, in place of its \
@@ -77,20 +78,24 @@ pub fn run(root: &Path, arguments: &[String]) -> ExitCode {
 
 fn counted_and_judged(root: &Path, arguments: &Arguments) -> Result<bool, String> {
     let mut baselines = Baselines::read(root)?;
+    let base_counts = match &arguments.against {
+        Some(file) => read_measured(&root.join(file))?,
+        None => Vec::new(),
+    };
     let counts = match (&arguments.measured, arguments.runs) {
         (Some(_), Some(_)) => {
             return Err("--runs counts under Callgrind, so it takes no --measured file".to_owned());
         }
         (Some(file), None) => read_measured(&root.join(file))?,
-        (None, runs) => measured(root, runs.unwrap_or(1))?,
+        (None, Some(runs)) => measured(root, runs)?,
+        (None, None) => {
+            let counted_once = measured(root, 1)?;
+            moved_counted_again(root, counted_once, &baselines, &base_counts)?
+        }
     };
     if let Some(file) = &arguments.save {
         save(&root.join(file), &counts)?;
     }
-    let base_counts = match &arguments.against {
-        Some(file) => read_measured(&root.join(file))?,
-        None => Vec::new(),
-    };
     if let Some(reason) = &arguments.write {
         write_moved(root, &mut baselines, &counts, &base_counts, reason)?;
     }
@@ -141,6 +146,51 @@ fn measured(root: &Path, runs: usize) -> Result<Vec<(String, u64)>, String> {
             (interaction, counts[counts.len() / 2])
         })
         .collect())
+}
+
+fn moved_counted_again(
+    root: &Path,
+    counted_once: Vec<(String, u64)>,
+    baselines: &Baselines,
+    base_counts: &[(String, u64)],
+) -> Result<Vec<(String, u64)>, String> {
+    let moved_from = |interaction: &str, count: u64| {
+        base_count_of(base_counts, interaction).map_or_else(
+            || {
+                (baselines.of(interaction))
+                    .map(|baseline| baseline.instructions)
+                    .filter(|was| rule::moved_past_the_allowance(*was, count))
+            },
+            |base| rule::moved_past_a_changes_allowance(base, count).then_some(base),
+        )
+    };
+    let moved: Vec<String> = (counted_once.iter())
+        .filter(|(interaction, count)| moved_from(interaction, *count).is_some())
+        .map(|(interaction, _)| interaction.clone())
+        .collect();
+    let mut counted_again = measuring::count_runs(root, &moved, 2)?.into_iter();
+    let mut counts = Vec::new();
+    for (interaction, first) in counted_once {
+        let Some(from) = moved_from(&interaction, first) else {
+            counts.push((interaction, first));
+            continue;
+        };
+        let (_, mut runs) = counted_again
+            .next()
+            .ok_or_else(|| format!("{interaction} was not counted again"))?;
+        runs.sort_unstable();
+        println!(
+            "{interaction} moved to {first} instructions, {} from {from}, so it was counted twice more: {} and {}; the \
+             middle one stands",
+            change_words(from, first),
+            runs[0],
+            runs[1]
+        );
+        runs.push(first);
+        runs.sort_unstable();
+        counts.push((interaction, runs[1]));
+    }
+    Ok(counts)
 }
 
 fn read_measured(file: &Path) -> Result<Vec<(String, u64)>, String> {
