@@ -1,0 +1,327 @@
+diff --git a/crates/drawing-skia/Cargo.toml b/crates/drawing-skia/Cargo.toml
+index 5a00a5855..a09fa3bb1 100644
+--- a/crates/drawing-skia/Cargo.toml
++++ b/crates/drawing-skia/Cargo.toml
+@@ -37,6 +37,7 @@ objc2 = { version = "=0.6.5", optional = true }
+ objc2-metal = { version = "=0.3.2", optional = true, default-features = false, features = [
+     "std",
+     "MTLAllocation",
++    "objc2-core-foundation",
+     "MTLCommandBuffer",
+     "MTLCommandQueue",
+     "MTLDevice",
+diff --git a/crates/drawing-skia/src/lib.rs b/crates/drawing-skia/src/lib.rs
+index 83aa5b269..7c35331ad 100644
+--- a/crates/drawing-skia/src/lib.rs
++++ b/crates/drawing-skia/src/lib.rs
+@@ -49,6 +49,8 @@ pub use graphics_card::{
+ };
+ pub use image::{Image, ImageSize};
+ #[cfg(feature = "metal")]
++pub use metal::frame_split;
++#[cfg(feature = "metal")]
+ pub use metal::{
+     Adapter, DrawnFrame, GraphicsCardRenderer, GraphicsCardUnavailable, LONGEST_TEXTURE_SIDE,
+     MetalTexture, NotDrawn, PreparationTimes, RendererPreparation, TextureLike,
+diff --git a/crates/drawing-skia/src/metal.rs b/crates/drawing-skia/src/metal.rs
+index 44a6e4599..d61d2f4d1 100644
+--- a/crates/drawing-skia/src/metal.rs
++++ b/crates/drawing-skia/src/metal.rs
+@@ -1,4 +1,6 @@
+ mod device;
++#[cfg(feature = "metal")]
++pub mod frame_split;
+ mod linked_frameworks;
+ #[cfg(feature = "metal")]
+ mod renderer;
+diff --git a/crates/drawing-skia/src/metal/frame_split.rs b/crates/drawing-skia/src/metal/frame_split.rs
+new file mode 100644
+index 000000000..550df3a5f
+--- /dev/null
++++ b/crates/drawing-skia/src/metal/frame_split.rs
+@@ -0,0 +1,148 @@
++//! A measurement of the prototype only: where each frame's time goes, on the main thread and on the graphics card.
++use std::cell::RefCell;
++use std::collections::VecDeque;
++use std::sync::atomic::{AtomicUsize, Ordering};
++use std::sync::Mutex;
++
++use objc2::rc::Retained;
++use objc2::runtime::{AnyObject, Imp, ProtocolObject, Sel};
++use objc2::sel;
++use objc2_metal::{MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandQueue};
++
++unsafe extern "C" {
++    fn clock_gettime_nsec_np(clock: i32) -> u64;
++}
++
++fn now() -> f64 {
++    const CLOCK_UPTIME_RAW: i32 = 8;
++    // SAFETY: a plain system call.
++    unsafe { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) as f64 / 1e9 }
++}
++
++struct Committed(Retained<ProtocolObject<dyn MTLCommandBuffer>>, f64);
++// SAFETY: Metal's command buffers may be read from any thread.
++unsafe impl Send for Committed {}
++
++static ORIGINAL_COMMIT: AtomicUsize = AtomicUsize::new(0);
++static COMMITTED: Mutex<Vec<Committed>> = Mutex::new(Vec::new());
++
++unsafe extern "C-unwind" fn commit_noted(this: *mut AnyObject, selector: Sel) {
++    // SAFETY: `this` is the command buffer being committed.
++    unsafe {
++        if let Some(buffer) = Retained::retain(this.cast::<ProtocolObject<dyn MTLCommandBuffer>>()) {
++            COMMITTED.lock().unwrap().push(Committed(buffer, now()));
++        }
++        let original: unsafe extern "C-unwind" fn(*mut AnyObject, Sel) =
++            std::mem::transmute(ORIGINAL_COMMIT.load(Ordering::Acquire));
++        original(this, selector);
++    }
++}
++
++/// Notes every command buffer committed from now on, whoever commits it.
++pub fn note_commits(queue: &ProtocolObject<dyn MTLCommandQueue>) {
++    if ORIGINAL_COMMIT.load(Ordering::Acquire) != 0 {
++        return;
++    }
++    let Some(buffer) = queue.commandBuffer() else { return };
++    let object: &AnyObject = buffer.as_ref();
++    let Some(method) = object.class().instance_method(sel!(commit)) else { return };
++    ORIGINAL_COMMIT.store(method.implementation() as *const () as usize, Ordering::Release);
++    // SAFETY: the replacement has the method's own signature.
++    unsafe {
++        let _original = method.set_implementation(std::mem::transmute::<
++            unsafe extern "C-unwind" fn(*mut AnyObject, Sel),
++            Imp,
++        >(commit_noted));
++    }
++}
++
++#[derive(Default)]
++struct Split {
++    number: u64,
++    started: f64,
++    last: f64,
++    parts: Vec<(&'static str, f64)>,
++    buffers: Vec<Committed>,
++}
++
++#[derive(Default)]
++struct Splits {
++    drawing: Option<Split>,
++    waiting: VecDeque<Split>,
++    number: u64,
++}
++
++thread_local! {
++    static SPLITS: RefCell<Splits> = RefCell::default();
++}
++
++/// Starts a frame's split, after writing those whose commands are finished.
++pub fn begin() {
++    SPLITS.with_borrow_mut(|splits| {
++        while splits.waiting.front().is_some_and(|split| {
++            split.buffers.iter().all(|Committed(buffer, _)| {
++                matches!(buffer.status(), MTLCommandBufferStatus::Completed | MTLCommandBufferStatus::Error)
++            })
++        }) {
++            if let Some(split) = splits.waiting.pop_front() {
++                write(&split);
++            }
++        }
++        COMMITTED.lock().unwrap().clear();
++        splits.number += 1;
++        let started = now();
++        splits.drawing = Some(Split { number: splits.number, started, last: started, ..Split::default() });
++    });
++}
++
++/// Ends the part `name` of the frame's work on the main thread, which started where the part before it ended.
++pub fn mark(name: &'static str) {
++    SPLITS.with_borrow_mut(|splits| {
++        let Some(split) = &mut splits.drawing else { return };
++        let at = now();
++        let took = at - split.last;
++        split.last = at;
++        match split.parts.iter_mut().find(|(known, _)| *known == name) {
++            Some((_, sum)) => *sum += took,
++            None => split.parts.push((name, took)),
++        }
++    });
++}
++
++/// Ends the frame, which was presented, or forgets it.
++pub fn end(presented: bool) {
++    SPLITS.with_borrow_mut(|splits| {
++        let Some(mut split) = splits.drawing.take() else { return };
++        if presented {
++            split.buffers = std::mem::take(&mut *COMMITTED.lock().unwrap());
++            splits.waiting.push_back(split);
++        }
++    });
++}
++
++fn write(split: &Split) {
++    let mut line = format!("split n={} main={:.3}", split.number, (split.last - split.started) * 1e3);
++    for (name, took) in &split.parts {
++        line += &format!(" {name}={:.3}", took * 1e3);
++    }
++    let times: Vec<(f64, f64)> = split
++        .buffers
++        .iter()
++        .map(|Committed(buffer, _)| (buffer.GPUStartTime(), buffer.GPUEndTime()))
++        .filter(|(start, end)| end > start)
++        .collect();
++    let busy: f64 = times.iter().map(|(start, end)| end - start).sum();
++    let start = times.iter().map(|(start, _)| *start).fold(f64::INFINITY, f64::min);
++    let end = times.iter().map(|(_, end)| *end).fold(0.0, f64::max);
++    let committed = split.buffers.first().map_or(split.started, |Committed(_, at)| *at);
++    if !times.is_empty() {
++        line += &format!(
++            " buffers={} gpu_busy={:.3} gpu_waited={:.3} gpu_ended={:.3}",
++            split.buffers.len(),
++            busy * 1e3,
++            (start - committed) * 1e3,
++            (end - split.started) * 1e3
++        );
++    }
++    eprintln!("{line}");
++}
+diff --git a/crates/drawing-skia/src/metal/renderer.rs b/crates/drawing-skia/src/metal/renderer.rs
+index ea1b09a10..c8b8a01e8 100644
+--- a/crates/drawing-skia/src/metal/renderer.rs
++++ b/crates/drawing-skia/src/metal/renderer.rs
+@@ -202,7 +202,9 @@ impl FrameRenderer for GraphicsCardRenderer {
+         let mut surface = self.wrapped(target)?;
+         let canvas = surface.canvas();
+         canvas.clear(Color::TRANSPARENT);
++        super::frame_split::mark("wrap");
+         draw_display_list(canvas, &mut self.kept_for_drawing, display_list, scale);
++        super::frame_split::mark("canvas");
+         let drawn_frame = target.readable().then(|| DrawnFrame {
+             copy: surface.image_snapshot(),
+             size,
+@@ -215,6 +217,7 @@ impl FrameRenderer for GraphicsCardRenderer {
+         {
+             return Err(NotDrawn::NotSubmitted);
+         }
++        super::frame_split::mark("flush");
+         Ok(())
+     }
+ 
+@@ -303,6 +306,7 @@ impl RendererPreparation {
+             .join()
+             .unwrap_or_else(|_| Err(unavailable("making the Metal device panicked")))?;
+         let started = Instant::now();
++        super::frame_split::note_commits(metal.command_queue());
+         let context = metal.ganesh_context().map_err(unavailable)?;
+         Ok(GraphicsCardRenderer {
+             context,
+diff --git a/crates/host-apple/src/layer_drawing.rs b/crates/host-apple/src/layer_drawing.rs
+index 737f0c106..8d777a057 100644
+--- a/crates/host-apple/src/layer_drawing.rs
++++ b/crates/host-apple/src/layer_drawing.rs
+@@ -2,6 +2,7 @@ use std::collections::VecDeque;
+ use std::time::{Duration, Instant};
+ 
+ use drawing::{DisplayList, FrameRenderer, FrameSize};
++use drawing_skia::frame_split;
+ use drawing_skia::{DrawnFrame, GraphicsCardRenderer, Image, MetalTexture, NotDrawn, TextureLike};
+ use geometry::Scale;
+ use host_contract::Frame;
+@@ -209,10 +210,13 @@ impl LayerDrawing {
+         size: FrameSize,
+     ) -> Result<DrawnInStretches, NotPresented> {
+         let started_s = CACurrentMediaTime();
++        frame_split::mark("compare");
+         CATransaction::begin();
+         CATransaction::setDisableActions(true);
+         let presented = self.draw_and_present(frame, size);
+         CATransaction::commit();
++        frame_split::mark("transaction");
++        frame_split::end(presented.is_ok());
+         let (command_buffer, drawn) = presented?;
+         if self.awaiting_the_graphics_card.len() == FRAMES_AWAITING_THE_GRAPHICS_CARD {
+             self.awaiting_the_graphics_card.pop_front();
+@@ -362,9 +366,11 @@ impl LayerDrawing {
+         fit_layer(&self.layer, frame.scale, size);
+         let (drawable, mut texture) = next_texture(&self.layer)?;
+         texture.keep_readable(self.frames_readable);
++        frame_split::mark("drawable");
+         let splitting_started = Instant::now();
+         let around_selection = self.around_selection(&frame.display_list);
+         let splitting = splitting_started.elapsed();
++        frame_split::mark("splitting");
+         let (under_selection, over_selection) = around_selection
+             .as_ref()
+             .map_or((&frame.display_list, None), |(under, over)| {
+@@ -379,6 +385,7 @@ impl LayerDrawing {
+         {
+             fit_layer(&over, frame.scale, size);
+             let (drawable, mut texture) = next_texture(&over)?;
++            frame_split::mark("drawable");
+             self.draw_onto(over_selection, frame.scale, &mut texture)?;
+             drawables.push(drawable);
+         }
+@@ -419,10 +426,13 @@ impl LayerDrawing {
+             .commandBuffer()
+             .ok_or(NotPresented::NoCommandBuffer)?;
+         command_buffer.commit();
++        frame_split::mark("commit");
+         command_buffer.waitUntilScheduled();
++        frame_split::mark("scheduled");
+         for drawable in drawables {
+             drawable.present();
+         }
++        frame_split::mark("present");
+         Ok(command_buffer)
+     }
+ 
+diff --git a/crates/host-ios/src/frame_drawing.rs b/crates/host-ios/src/frame_drawing.rs
+index 037315d55..9eb121b0b 100644
+--- a/crates/host-ios/src/frame_drawing.rs
++++ b/crates/host-ios/src/frame_drawing.rs
+@@ -167,7 +167,9 @@ impl FrameDrawing {
+             return false;
+         };
+         let frame_started = Instant::now();
++        drawing_skia::frame_split::begin();
+         let frame = host.frame(now);
++        drawing_skia::frame_split::mark("app");
+         if self.last_presented.as_ref() == Some(&frame) {
+             if let Some(frame_log) = frame_log {
+                 frame_log.happening("frame already presented", "");
+diff --git a/crates/host-macos/src/host_views.rs b/crates/host-macos/src/host_views.rs
+index 4dff25a53..8d74c0de6 100644
+--- a/crates/host-macos/src/host_views.rs
++++ b/crates/host-macos/src/host_views.rs
+@@ -267,7 +267,9 @@ pub fn draw_frame<A: App>(
+     mut frame_log: Option<&mut FrameLog>,
+ ) -> bool {
+     let frame_started = Instant::now();
++    drawing_skia::frame_split::begin();
+     let frame = host.frame(now);
++    drawing_skia::frame_split::mark("app");
+     if views.last_presented.as_ref() == Some(&frame) {
+         if let Some(frame_log) = frame_log {
+             frame_log.happening("frame already presented", "");
+diff --git a/crates/notebook-measuring-build/src/frame_records.rs b/crates/notebook-measuring-build/src/frame_records.rs
+index 22caf23ef..5e88442aa 100644
+--- a/crates/notebook-measuring-build/src/frame_records.rs
++++ b/crates/notebook-measuring-build/src/frame_records.rs
+@@ -88,12 +88,14 @@ impl FrameRecords {
+ 
+     /// Starts recording a section named `label`, of frames of `kind`, now.
+     pub fn begin_section(&self, label: &str, kind: SectionKind) {
++        eprintln!("split section={label}");
+         let now = (self.clock)();
+         self.with_recorder(|recorder| recorder.begin_section(label, kind, now));
+     }
+ 
+     /// Ends the section that records now and keeps it for the posts, if one records.
+     pub fn keep_section(&self) {
++        eprintln!("split section=none");
+         let now = (self.clock)();
+         if let Some(section) = self.with_recorder(|recorder| recorder.end_section(now)) {
+             self.sections.borrow_mut().push(section);

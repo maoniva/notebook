@@ -1,0 +1,60 @@
+[package]
+name = "apple-renderers-prototype"
+description = "A PROTOTYPE, never part of the app: compares ways of drawing the app's real frames on Apple silicon (docs/research/apple-renderers.md)."
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[features]
+# One engine of Skia's to a build, as no prebuilt file holds both. With neither, only the counts and the small
+# renderer are built.
+ganesh = ["drawing-skia/metal", "skia-safe/ganesh", "metal-device"]
+graphite = ["drawing-skia/graphite-metal", "skia-safe/graphite", "metal-device"]
+# Needs patches/0005, which lets the app's renderer draw over another's frame.
+mixed = ["ganesh"]
+# Needs patches/0003, whose app draws its window with Graphite. Only `piled` uses it.
+graphite-window = ["drawing-skia/metal", "skia-safe/graphite", "metal-device"]
+metal-device = ["skia-safe/metal"]
+
+[dependencies]
+drawing = { path = "../../crates/drawing" }
+drawing-skia = { path = "../../crates/drawing-skia" }
+geometry = { path = "../../crates/geometry" }
+host-contract = { path = "../../crates/host-contract" }
+host-test = { path = "../../crates/host-test" }
+notebook-app = { path = "../../crates/notebook-app" }
+notebook-model = { path = "../../crates/notebook-model" }
+notebook-store = { path = "../../crates/notebook-store" }
+notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }
+png = "=0.18.1"
+skia-safe = ">=0.157.0, <0.160"
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+objc2 = "=0.6.5"
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSString", "NSError"] }
+objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["std"] }
+objc2-metal = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "objc2-core-foundation",
+    "MTLAllocation",
+    "MTLBlitCommandEncoder",
+    "MTLBuffer",
+    "MTLCommandBuffer",
+    "MTLCommandEncoder",
+    "MTLCommandQueue",
+    "MTLDevice",
+    "MTLDrawable",
+    "MTLLibrary",
+    "MTLPixelFormat",
+    "MTLRenderCommandEncoder",
+    "MTLRenderPass",
+    "MTLRenderPipeline",
+    "MTLResource",
+    "MTLTexture",
+    "MTLTypes",
+] }
+
+[profile.release]
+debug = 1

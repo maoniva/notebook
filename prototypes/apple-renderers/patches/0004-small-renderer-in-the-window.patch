@@ -1,0 +1,145 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 0199c83d0..724de5ccd 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -545,6 +545,7 @@ dependencies = [
+  "drawing",
+  "geometry",
+  "objc2",
++ "objc2-foundation",
+  "objc2-metal",
+  "png",
+  "raw-window-handle",
+diff --git a/crates/drawing-skia/Cargo.toml b/crates/drawing-skia/Cargo.toml
+index a09fa3bb1..e20056d4d 100644
+--- a/crates/drawing-skia/Cargo.toml
++++ b/crates/drawing-skia/Cargo.toml
+@@ -26,7 +26,7 @@ vulkan = ["skia-safe/ganesh", "vulkan-device", "dep:raw-window-handle", "dep:ski
+ graphite-metal = ["skia-safe/graphite", "metal-device"]
+ graphite-vulkan = ["skia-safe/graphite", "vulkan-device"]
+ # Turned on by the features above: the device each engine draws with.
+-metal-device = ["skia-safe/metal", "dep:objc2", "dep:objc2-metal"]
++metal-device = ["skia-safe/metal", "dep:objc2", "dep:objc2-metal", "dep:objc2-foundation"]
+ vulkan-device = ["skia-safe/vulkan", "dep:ash"]
+ 
+ [dependencies]
+@@ -37,6 +37,12 @@ objc2 = { version = "=0.6.5", optional = true }
+ objc2-metal = { version = "=0.3.2", optional = true, default-features = false, features = [
+     "std",
+     "MTLAllocation",
++    "MTLBuffer",
++    "MTLCommandEncoder",
++    "MTLLibrary",
++    "MTLRenderCommandEncoder",
++    "MTLRenderPass",
++    "MTLRenderPipeline",
+     "objc2-core-foundation",
+     "MTLCommandBuffer",
+     "MTLCommandQueue",
+@@ -47,6 +53,7 @@ objc2-metal = { version = "=0.3.2", optional = true, default-features = false, f
+     "MTLTexture",
+     "MTLTypes",
+ ] }
++objc2-foundation = { version = "=0.3.2", optional = true, default-features = false, features = ["std", "NSString", "NSError"] }
+ png = "=0.18.1"
+ raw-window-handle = { version = "=0.6.2", optional = true }
+ skia-bindings = { version = "=0.159.0", default-features = false, optional = true }
+diff --git a/crates/drawing-skia/src/lib.rs b/crates/drawing-skia/src/lib.rs
+index 7c35331ad..f1b403991 100644
+--- a/crates/drawing-skia/src/lib.rs
++++ b/crates/drawing-skia/src/lib.rs
+@@ -34,6 +34,9 @@ mod not_presented;
+ mod off_screen;
+ mod processor;
+ mod shadow_images;
++#[cfg(feature = "metal")]
++#[allow(warnings, clippy::all, clippy::pedantic)]
++mod small;
+ mod typefaces;
+ #[cfg(feature = "vulkan-device")]
+ mod vulkan;
+diff --git a/crates/drawing-skia/src/metal/device.rs b/crates/drawing-skia/src/metal/device.rs
+index e10b3395e..4651276d8 100644
+--- a/crates/drawing-skia/src/metal/device.rs
++++ b/crates/drawing-skia/src/metal/device.rs
+@@ -37,6 +37,14 @@ impl MetalDevice {
+         &self.command_queue
+     }
+ 
++    pub fn kept_device(&self) -> Retained<ProtocolObject<dyn MTLDevice>> {
++        self.device.clone()
++    }
++
++    pub fn kept_queue(&self) -> Retained<ProtocolObject<dyn MTLCommandQueue>> {
++        self.command_queue.clone()
++    }
++
+     /// The device's name, as Metal gives it.
+     pub fn name(&self) -> String {
+         self.device.name().to_string()
+diff --git a/crates/drawing-skia/src/metal/renderer.rs b/crates/drawing-skia/src/metal/renderer.rs
+index c8b8a01e8..1ad939efb 100644
+--- a/crates/drawing-skia/src/metal/renderer.rs
++++ b/crates/drawing-skia/src/metal/renderer.rs
+@@ -91,6 +91,7 @@ pub struct Adapter {
+ /// the frame's commands on [`Self::command_queue`].
+ pub struct GraphicsCardRenderer {
+     context: DirectContext,
++    small: crate::small::small_renderer::SmallRenderer,
+     kept_for_drawing: KeptForDrawing,
+     metal: MetalDevice,
+     preparation_times: PreparationTimes,
+@@ -199,24 +200,10 @@ impl FrameRenderer for GraphicsCardRenderer {
+         target: &mut MetalTexture,
+     ) -> Result<(), NotDrawn> {
+         let size = target.size();
+-        let mut surface = self.wrapped(target)?;
+-        let canvas = surface.canvas();
+-        canvas.clear(Color::TRANSPARENT);
++        let texture = target.texture_kept();
+         super::frame_split::mark("wrap");
+-        draw_display_list(canvas, &mut self.kept_for_drawing, display_list, scale);
+-        super::frame_split::mark("canvas");
+-        let drawn_frame = target.readable().then(|| DrawnFrame {
+-            copy: surface.image_snapshot(),
+-            size,
+-        });
+-        target.set_drawn_frame(drawn_frame);
+-        if self
+-            .context
+-            .flush_and_submit_surface(&mut surface, None)
+-            .is_err()
+-        {
+-            return Err(NotDrawn::NotSubmitted);
+-        }
++        self.small.draw(display_list, scale, &texture, 1, false);
++        let _ = size;
+         super::frame_split::mark("flush");
+         Ok(())
+     }
+@@ -308,8 +295,10 @@ impl RendererPreparation {
+         let started = Instant::now();
+         super::frame_split::note_commits(metal.command_queue());
+         let context = metal.ganesh_context().map_err(unavailable)?;
++        let small = crate::small::small_renderer::SmallRenderer::on(metal.kept_device(), metal.kept_queue());
+         Ok(GraphicsCardRenderer {
+             context,
++            small,
+             kept_for_drawing: KeptForDrawing::of_the_platform(),
+             metal,
+             preparation_times: PreparationTimes {
+diff --git a/crates/drawing-skia/src/metal/texture.rs b/crates/drawing-skia/src/metal/texture.rs
+index dc5fcb280..b8feb308f 100644
+--- a/crates/drawing-skia/src/metal/texture.rs
++++ b/crates/drawing-skia/src/metal/texture.rs
+@@ -75,6 +75,10 @@ impl MetalTexture {
+         self.readable = readable;
+     }
+ 
++    pub(super) fn texture_kept(&self) -> Retained<ProtocolObject<dyn MTLTexture>> {
++        self.texture.clone()
++    }
++
+     pub(super) const fn readable(&self) -> bool {
+         self.readable
+     }

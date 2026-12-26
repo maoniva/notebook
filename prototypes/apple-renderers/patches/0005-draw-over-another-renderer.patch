@@ -1,0 +1,18 @@
+diff --git a/crates/drawing-skia/src/metal/renderer.rs b/crates/drawing-skia/src/metal/renderer.rs
+index c8b8a01e8..a41a231c9 100644
+--- a/crates/drawing-skia/src/metal/renderer.rs
++++ b/crates/drawing-skia/src/metal/renderer.rs
+@@ -232,6 +232,13 @@ impl FrameRenderer for GraphicsCardRenderer {
+ }
+ 
+ impl GraphicsCardRenderer {
++    /// Draws `display_list` over what `target` already holds, as one of several renderers that share a frame.
++    pub fn draw_over(&mut self, display_list: &DisplayList, scale: Scale, target: &MetalTexture) {
++        let mut surface = self.wrapped(target).expect("a target Skia draws onto");
++        draw_display_list(surface.canvas(), &mut self.kept_for_drawing, display_list, scale);
++        self.context.flush_and_submit_surface(&mut surface, None).expect("submitted");
++    }
++
+     /// Reads `drawn_frame` back to memory, waiting for the graphics card to finish drawing it, or gives `None` when
+     /// Skia cannot read it.
+     pub fn read_back(&mut self, drawn_frame: &DrawnFrame) -> Option<Image> {

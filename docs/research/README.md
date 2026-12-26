@@ -41,3 +41,4 @@ here.
 | `appearance-settings-in-text-layout.md` | Which of the Swift app's appearance settings this app's text layout and drawing can honour, and at what cost, read on 22 November 2026 |
 | `macos-window-edge-and-system-font.md` | How an empty toolbar changes a Mac window's corners and moves its buttons, how its bright edge and buttons fade, and where the system font's files are, tried on macOS 26.6 |
 | `spelling.md` | Issue #711: iOS draws no red underline in the app's text view but offers suggestions at a tap, what the Mac's and the iPhone's spell checkers answer and how fast, and which of the person's settings they report |
+| `apple-renderers.md` | Whether Graphite, or a small renderer in the manner of GPUI's, alone or mixed with Skia, would draw faster on the Mac and the iPhone, timed on both on 26 December 2026: stay with Ganesh, with what each would cost and what was not timed |

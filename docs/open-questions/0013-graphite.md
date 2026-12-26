@@ -16,8 +16,12 @@ ADR 0020 chose.
 
 **Against it:**
 
-- skia-safe 0.157 makes Graphite's context for Metal and Vulkan, but does not yet wrap its backend types: Metal's
-  and Vulkan's `TextureInfo`, precompiling and `ImageProvider` (`skia-safe/README.md`).
+- skia-safe 0.159 makes Graphite's context for Metal and Vulkan, and takes an `ImageProvider`
+  (`RecorderOptions::set_image_provider`), but does not yet wrap Metal's and Vulkan's `TextureInfo` or precompiling.
+  Four small C++ functions of our own were enough to precompile on Metal (`docs/research/apple-renderers.md`, on the
+  branch `research/apple-renderers`).
+- Without an `ImageProvider`, Graphite leaves raster images out of the picture and says nothing. The app's shadows are
+  such images, so the comparison as it stands draws none with Graphite.
 - On the Linux machine's Intel card Graphite was slower than Ganesh on every count: a whole frame of 1200 by 900 took
   5.6 ms against 3.3 ms, and one of an iPhone's 1179 by 2556 took 3.2 ms against 0.9 ms
   (`docs/research/skia-as-the-renderer.md`, on the branch `research/skia-as-the-renderer`).
@@ -104,3 +108,25 @@ In the simulator Graphite drew the later frames faster, by about a sixth to a qu
 iPhone's screen took three times as long. One run each, through the simulator's own Metal layer over the Mac's card,
 which is not the phone's: it is a reason to run the comparison on the phone if the owner wants one, not a reason to
 switch, since on the Mac itself, with the same card, Ganesh was faster.
+
+**With skia-safe 0.159.0**, 26 December 2026, an Apple M1 and an iPhone 13 mini. `docs/research/apple-renderers.md` has
+the whole account; these are the runs that bear on this question. Graphite was given an `ImageProvider`, so that it
+draws the shadows. The comparison off the screen on the Mac, three runs of each engine in turn:
+
+| | Ganesh | Graphite |
+|---|---|---|
+| Desktop window: a whole frame | 1.74, 1.56, 1.75 (2.00) | 1.96, 2.23, 2.20 (2.78) |
+| Desktop window: main thread | 0.47, 0.40, 0.44 | 0.75, 0.89, 0.89 |
+| Desktop window: graphics card | 1.27, 1.17, 1.29 | 1.20, 1.33, 1.36 |
+| iPhone's screen: a whole frame | 0.70, 0.63, 0.74 (0.78) | 0.80, 0.92, 0.93 (0.99) |
+
+- **The simulator's difference was noise.** Three runs each there gave the iPhone's screen 1.13, 1.47 and 1.67 ms with
+  Ganesh and 1.43, 1.24 and 1.80 ms with Graphite, and the desktop window 3.48 to 3.54 against 3.55 to 3.99. The
+  5 December runs, one of each, had Graphite ahead by chance.
+- **On the iPhone itself**, in the app's own window, three runs each, Graphite was no faster: scrolling the notes, a
+  frame was finished after 6.6 to 6.7 ms with Ganesh and 5.8, 20.4 and 6.9 ms with Graphite. The first frame took
+  178 to 467 ms with Ganesh and 560 to 736 ms with Graphite.
+- **Precompiling works**, and is the one thing Graphite does better: after an install the slowest of the first frames
+  on the Mac fell from 691 to 801 ms to 23 to 28 ms, against 245 to 511 ms with Ganesh.
+
+The question stays put off. What would bring Graphite back is the first use, not the speed of a frame.

@@ -1,0 +1,463 @@
+diff --git a/crates/drawing-skia/Cargo.toml b/crates/drawing-skia/Cargo.toml
+index a09fa3bb1..959cf1ae0 100644
+--- a/crates/drawing-skia/Cargo.toml
++++ b/crates/drawing-skia/Cargo.toml
+@@ -19,12 +19,12 @@ path = "tests/main.rs"
+ workspace = true
+ 
+ [features]
+-metal = ["skia-safe/ganesh", "metal-device"]
++metal = ["skia-safe/graphite", "metal-device", "dep:skia-bindings"]
+ vulkan = ["skia-safe/ganesh", "vulkan-device", "dep:raw-window-handle", "dep:skia-bindings"]
+ # The build switch of the Graphite comparison (docs/open-questions/0013-graphite.md): Graphite in place of Ganesh, off
+ # the screen only. No prebuilt file of Skia holds both engines, so a build turns on one engine.
+-graphite-metal = ["skia-safe/graphite", "metal-device"]
+-graphite-vulkan = ["skia-safe/graphite", "vulkan-device"]
++graphite-metal = ["skia-safe/graphite", "metal-device", "dep:skia-bindings"]
++graphite-vulkan = ["skia-safe/graphite", "vulkan-device", "dep:skia-bindings"]
+ # Turned on by the features above: the device each engine draws with.
+ metal-device = ["skia-safe/metal", "dep:objc2", "dep:objc2-metal"]
+ vulkan-device = ["skia-safe/vulkan", "dep:ash"]
+@@ -52,6 +52,9 @@ raw-window-handle = { version = "=0.6.2", optional = true }
+ skia-bindings = { version = "=0.159.0", default-features = false, optional = true }
+ skia-safe = "=0.159.0"
+ 
++[build-dependencies]
++cc = "1"
++
+ [dev-dependencies]
+ skia-safe = "=0.159.0"
+ stored-images = { path = "../stored-images" }
+diff --git a/crates/drawing-skia/build.rs b/crates/drawing-skia/build.rs
+new file mode 100644
+index 000000000..ab175659d
+--- /dev/null
++++ b/crates/drawing-skia/build.rs
+@@ -0,0 +1,14 @@
++fn main() {
++    let sources = std::env::var("SKIA_SOURCES").unwrap_or_else(|_| "/var/tmp/notebook-rust/apple-renderers/skia-src".to_owned());
++    println!("cargo::rerun-if-changed=shim/graphite_keys.cpp");
++    cc::Build::new()
++        .cpp(true)
++        .std("c++20")
++        .include(sources)
++        .define("NDEBUG", None)
++        .define("SK_GRAPHITE", None)
++        .define("SK_METAL", None)
++        .warnings(false)
++        .file("shim/graphite_keys.cpp")
++        .compile("graphite_keys");
++}
+diff --git a/crates/drawing-skia/shim/graphite_keys.cpp b/crates/drawing-skia/shim/graphite_keys.cpp
+new file mode 100644
+index 000000000..0ac3cdd9d
+--- /dev/null
++++ b/crates/drawing-skia/shim/graphite_keys.cpp
+@@ -0,0 +1,38 @@
++// A prototype's: what skia-safe does not wrap of Graphite's precompiling.
++#include <cstdint>
++#include <cstdio>
++#include <string>
++
++#include "include/core/SkData.h"
++#include "include/gpu/graphite/Context.h"
++#include "include/gpu/graphite/ContextOptions.h"
++#include "include/gpu/graphite/PrecompileContext.h"
++
++using namespace skgpu::graphite;
++
++extern "C" void graphite_save_key(void* folder, ContextOptions::PipelineCacheOp op, const std::string& label,
++                                  uint32_t hash, bool from_precompile, sk_sp<SkData> key) {
++    if (op != ContextOptions::PipelineCacheOp::kAddingPipeline) {
++        return;
++    }
++    fprintf(stderr, "pipeline %08x precompiled=%d key=%zu %s\n", hash, from_precompile, key ? key->size() : 0, label.c_str());
++    if (!folder || !key) {
++        return;
++    }
++    char name[16];
++    snprintf(name, sizeof name, "/%08x", hash);
++    if (FILE* file = fopen((std::string(static_cast<const char*>(folder)) + name).c_str(), "wb")) {
++        fwrite(key->data(), 1, key->size(), file);
++        fclose(file);
++    }
++}
++
++extern "C" PrecompileContext* graphite_precompile_context(Context* context) {
++    return context->makePrecompileContext().release();
++}
++
++extern "C" bool graphite_precompile(PrecompileContext* context, const void* key, size_t length) {
++    return context->precompile(SkData::MakeWithCopy(key, length));
++}
++
++extern "C" void graphite_precompile_context_drop(PrecompileContext* context) { delete context; }
+diff --git a/crates/drawing-skia/src/graphite_engine.rs b/crates/drawing-skia/src/graphite_engine.rs
+new file mode 100644
+index 000000000..afae6a3f8
+--- /dev/null
++++ b/crates/drawing-skia/src/graphite_engine.rs
+@@ -0,0 +1,122 @@
++//! A prototype's: how Graphite is set up, with its options read from the environment so that one build tries them all.
++use std::cell::RefCell;
++
++use skia_bindings as sb;
++use skia_safe::Image;
++use skia_safe::gpu::graphite::{BorrowedRecorder, ContextOptions, ImageProvider, RecorderOptions};
++use skia_safe::image::RequiredProperties;
++
++#[derive(Default)]
++struct UploadedImages(RefCell<Vec<(u32, bool, Image)>>);
++
++const IMAGES_KEPT: usize = 32;
++
++impl ImageProvider for UploadedImages {
++    fn find_or_create(
++        &self,
++        recorder: &BorrowedRecorder,
++        image: &Image,
++        required: RequiredProperties,
++    ) -> Option<Image> {
++        let known = |(id, mipmapped, _): &&(u32, bool, Image)| {
++            *id == image.unique_id() && *mipmapped == required.mipmapped
++        };
++        if let Some((_, _, uploaded)) = self.0.borrow().iter().find(known) {
++            return Some(uploaded.clone());
++        }
++        let mipmapped = required.mipmapped;
++        let uploaded = recorder.texture_from_image(image, required)?;
++        let mut kept = self.0.borrow_mut();
++        if kept.len() == IMAGES_KEPT {
++            kept.remove(0);
++        }
++        kept.push((image.unique_id(), mipmapped, uploaded.clone()));
++        Some(uploaded)
++    }
++}
++
++pub fn recorder_options() -> RecorderOptions {
++    let mut options = RecorderOptions::new();
++    options.set_image_provider(UploadedImages::default());
++    options
++}
++
++pub fn asked(option: &str) -> bool {
++    std::env::var("GRAPHITE_OPTIONS").is_ok_and(|asked| asked.split(',').any(|one| one == option))
++}
++
++pub fn context_options() -> ContextOptions {
++    let mut options = ContextOptions::new();
++    // SAFETY: a `ContextOptions` is a transparent wrapper of the binding's struct.
++    let raw = unsafe {
++        &mut *std::ptr::from_mut(&mut options).cast::<sb::skgpu_graphite_ContextOptions>()
++    };
++    if asked("ordered") {
++        raw.fRequireOrderedRecordings = true;
++    }
++    if asked("layers") {
++        raw.fUseDrawListLayer = true;
++    }
++    if asked("no-depth") {
++        raw.fAvoidDepthMode = true;
++    }
++    if asked("no-distance-fields") {
++        raw.fMinDistanceFieldFontSize = 324.0;
++    }
++    if asked("one-atlas") {
++        raw.fAllowMultipleAtlasTextures = false;
++    }
++    if asked("one-sample") {
++        raw.fInternalMultisampleCount = sb::skgpu_graphite_SampleCount::k1;
++    }
++    if asked("pipelines") || std::env::var_os("GRAPHITE_SAVE_KEYS").is_some() {
++        raw.fPipelineCachingCallback = Some(graphite_save_key);
++        if let Ok(folder) = std::env::var("GRAPHITE_SAVE_KEYS") {
++            raw.fPipelineCallbackContext = std::ffi::CString::new(folder).expect("a path").into_raw().cast();
++        }
++    }
++    options
++}
++
++unsafe extern "C" {
++    fn graphite_save_key(
++        folder: *mut std::ffi::c_void,
++        op: sb::skgpu_graphite_ContextOptions_PipelineCacheOp,
++        label: *const sb::std_string,
++        hash: u32,
++        from_precompile: bool,
++        key: sb::sk_sp<sb::SkData>,
++    );
++    fn graphite_precompile_context(context: *mut std::ffi::c_void) -> *mut std::ffi::c_void;
++    fn graphite_precompile(context: *mut std::ffi::c_void, key: *const u8, length: usize) -> bool;
++    fn graphite_precompile_context_drop(context: *mut std::ffi::c_void);
++}
++
++struct OtherThread(*mut std::ffi::c_void);
++// SAFETY: a precompile context may be used on any one thread.
++unsafe impl Send for OtherThread {}
++
++/// Compiles, on another thread, every pipeline whose key a launch before saved, when the environment asks for it.
++pub fn precompile(context: &mut skia_safe::gpu::graphite::Context) {
++    let Ok(folder) = std::env::var("GRAPHITE_PRECOMPILE") else { return };
++    let keys: Vec<Vec<u8>> = std::fs::read_dir(folder)
++        .expect("the keys")
++        .map(|entry| std::fs::read(entry.expect("a key").path()).expect("a key"))
++        .collect();
++    // SAFETY: the wrapper holds one pointer, to the context.
++    let raw = unsafe { *std::ptr::from_mut(context).cast::<*mut std::ffi::c_void>() };
++    let precompiling = OtherThread(unsafe { graphite_precompile_context(raw) });
++    let started = std::time::Instant::now();
++    let made = std::thread::spawn(move || {
++        let precompiling = precompiling;
++        let made = keys
++            .iter()
++            .filter(|key| unsafe { graphite_precompile(precompiling.0, key.as_ptr(), key.len()) })
++            .count();
++        unsafe { graphite_precompile_context_drop(precompiling.0) };
++        (made, keys.len())
++    })
++    .join()
++    .expect("precompiled");
++    eprintln!("precompiled {} of {} pipelines in {:?} on another thread", made.0, made.1, started.elapsed());
++}
+diff --git a/crates/drawing-skia/src/lib.rs b/crates/drawing-skia/src/lib.rs
+index 7c35331ad..aab7a1ce9 100644
+--- a/crates/drawing-skia/src/lib.rs
++++ b/crates/drawing-skia/src/lib.rs
+@@ -19,6 +19,12 @@
+ mod display_list_drawing;
+ #[cfg(feature = "vulkan")]
+ mod graphics_card;
++#[cfg(any(
++    feature = "metal",
++    feature = "graphite-vulkan",
++    feature = "graphite-metal"
++))]
++mod graphite_engine;
+ mod image;
+ mod ink_bounds;
+ #[cfg(feature = "metal-device")]
+@@ -27,7 +33,6 @@ mod metal;
+ mod not_presented;
+ #[cfg(any(
+     feature = "vulkan",
+-    feature = "metal",
+     feature = "graphite-vulkan",
+     feature = "graphite-metal"
+ ))]
+@@ -57,7 +62,6 @@ pub use metal::{
+ };
+ #[cfg(any(
+     feature = "vulkan",
+-    feature = "metal",
+     feature = "graphite-vulkan",
+     feature = "graphite-metal"
+ ))]
+diff --git a/crates/drawing-skia/src/metal/device.rs b/crates/drawing-skia/src/metal/device.rs
+index e10b3395e..559f4a17a 100644
+--- a/crates/drawing-skia/src/metal/device.rs
++++ b/crates/drawing-skia/src/metal/device.rs
+@@ -42,31 +42,12 @@ impl MetalDevice {
+         self.device.name().to_string()
+     }
+ 
+-    /// Skia's Ganesh context on the device and its queue.
+-    ///
+-    /// # Errors
+-    ///
+-    /// Returns what failed when Skia refuses the device.
+-    #[cfg(feature = "metal")]
+-    pub fn ganesh_context(&self) -> Result<skia_safe::gpu::DirectContext, String> {
+-        use skia_safe::gpu::{direct_contexts, mtl};
+-        // SAFETY: both pointers are to live Metal objects, which Skia's backend context retains while it lives.
+-        let backend = unsafe {
+-            mtl::BackendContext::new(
+-                Retained::as_ptr(&self.device).cast(),
+-                Retained::as_ptr(&self.command_queue).cast(),
+-            )
+-        };
+-        direct_contexts::make_metal(&backend, None)
+-            .ok_or_else(|| "Skia made no Ganesh context for the Metal device".to_owned())
+-    }
+-
+     /// Skia's Graphite context on the device and its queue.
+     ///
+     /// # Errors
+     ///
+     /// Returns what failed when Skia refuses the device.
+-    #[cfg(feature = "graphite-metal")]
++    #[cfg(any(feature = "metal", feature = "graphite-metal"))]
+     pub fn graphite_context(&self) -> Result<skia_safe::gpu::graphite::Context, String> {
+         use skia_safe::gpu::graphite::mtl::{BackendContext, context_factory};
+         // SAFETY: both pointers are to live Metal objects, which Skia's backend context retains while it lives.
+@@ -76,7 +57,9 @@ impl MetalDevice {
+                 Retained::as_ptr(&self.command_queue).cast_mut().cast(),
+             )
+         };
+-        context_factory::make_metal(&backend, None)
+-            .ok_or_else(|| "Skia made no Graphite context for the Metal device".to_owned())
++        let mut context = context_factory::make_metal(&backend, &crate::graphite_engine::context_options())
++            .ok_or_else(|| "Skia made no Graphite context for the Metal device".to_owned())?;
++        crate::graphite_engine::precompile(&mut context);
++        Ok(context)
+     }
+ }
+diff --git a/crates/drawing-skia/src/metal/renderer.rs b/crates/drawing-skia/src/metal/renderer.rs
+index c8b8a01e8..74c719dbd 100644
+--- a/crates/drawing-skia/src/metal/renderer.rs
++++ b/crates/drawing-skia/src/metal/renderer.rs
+@@ -8,15 +8,15 @@ use objc2_metal::{
+     MTLCommandQueue, MTLDevice, MTLPixelFormat, MTLStorageMode, MTLTextureDescriptor,
+     MTLTextureUsage,
+ };
+-use skia_safe::gpu::{self, DirectContext, SurfaceOrigin, backend_render_targets, mtl};
+-use skia_safe::image::CachingHint;
++use skia_safe::gpu::graphite::mtl::backend_textures;
++use skia_safe::gpu::graphite::{self, Context, InsertRecordingInfo, InsertStatus, Recorder};
+ use skia_safe::{Color, ColorType, Surface};
+ 
+ use super::device::MetalDevice;
+ use super::texture::{DrawnFrame, MetalTexture, TextureLike};
+ use crate::display_list_drawing::KeptForDrawing;
+ use crate::display_list_drawing::draw_display_list;
+-use crate::{Image, ImageSize};
++use crate::Image;
+ 
+ /// The longest side of a texture [`GraphicsCardRenderer::off_screen_texture`] makes, in device pixels.
+ ///
+@@ -90,7 +90,8 @@ pub struct Adapter {
+ /// and its commands handed to the command queue. Presenting the texture is left to the caller, which orders it after
+ /// the frame's commands on [`Self::command_queue`].
+ pub struct GraphicsCardRenderer {
+-    context: DirectContext,
++    recorder: Recorder,
++    context: Context,
+     kept_for_drawing: KeptForDrawing,
+     metal: MetalDevice,
+     preparation_times: PreparationTimes,
+@@ -210,13 +211,19 @@ impl FrameRenderer for GraphicsCardRenderer {
+             size,
+         });
+         target.set_drawn_frame(drawn_frame);
++        let mut recording = self.recorder.snap().ok_or(NotDrawn::NotSubmitted)?;
++        super::frame_split::mark("snap");
+         if self
+             .context
+-            .flush_and_submit_surface(&mut surface, None)
+-            .is_err()
++            .insert_recording(&InsertRecordingInfo::new(&mut recording))
++            != InsertStatus::Success
+         {
+             return Err(NotDrawn::NotSubmitted);
+         }
++        super::frame_split::mark("insert");
++        if !self.context.submit(None) {
++            return Err(NotDrawn::NotSubmitted);
++        }
+         super::frame_split::mark("flush");
+         Ok(())
+     }
+@@ -234,36 +241,23 @@ impl FrameRenderer for GraphicsCardRenderer {
+ impl GraphicsCardRenderer {
+     /// Reads `drawn_frame` back to memory, waiting for the graphics card to finish drawing it, or gives `None` when
+     /// Skia cannot read it.
+-    pub fn read_back(&mut self, drawn_frame: &DrawnFrame) -> Option<Image> {
+-        Image::read_back_through_engine(
+-            ImageSize::from(drawn_frame.size),
+-            |info, pixels, row_bytes| {
+-                drawn_frame.copy.read_pixels_with_context(
+-                    &mut self.context,
+-                    info,
+-                    pixels,
+-                    row_bytes,
+-                    (0, 0),
+-                    CachingHint::Disallow,
+-                )
+-            },
+-        )
++    pub fn read_back(&mut self, _drawn_frame: &DrawnFrame) -> Option<Image> {
++        None
+     }
+ 
+     fn wrapped(&mut self, target: &MetalTexture) -> Result<Surface, NotDrawn> {
+         let size = target.size();
+         let texture = std::ptr::from_ref(target.texture());
+-        // SAFETY: the pointer is to a live Metal texture, which `target` keeps for the whole frame; Skia retains it
+-        // for as long as the texture information and the surface made from it live, both dropped within the frame.
+-        let texture_info = unsafe { mtl::TextureInfo::new(texture.cast()) };
+-        let render_target = backend_render_targets::make_mtl(
+-            (i32::from(size.width), i32::from(size.height)),
+-            &texture_info,
+-        );
+-        gpu::surfaces::wrap_backend_render_target(
+-            &mut self.context,
+-            &render_target,
+-            SurfaceOrigin::TopLeft,
++        // SAFETY: the pointer is to a live Metal texture, which `target` keeps for the whole frame.
++        let backend_texture = unsafe {
++            backend_textures::make_metal(
++                (i32::from(size.width), i32::from(size.height)),
++                texture.cast_mut().cast(),
++            )
++        };
++        graphite::surfaces::wrap_backend_texture(
++            &mut self.recorder,
++            &backend_texture,
+             ColorType::BGRA8888,
+             None,
+             None,
+@@ -307,8 +301,12 @@ impl RendererPreparation {
+             .unwrap_or_else(|_| Err(unavailable("making the Metal device panicked")))?;
+         let started = Instant::now();
+         super::frame_split::note_commits(metal.command_queue());
+-        let context = metal.ganesh_context().map_err(unavailable)?;
++        let mut context = metal.graphite_context().map_err(unavailable)?;
++        let recorder = context
++            .make_recorder(Some(&crate::graphite_engine::recorder_options()))
++            .ok_or_else(|| unavailable("Skia made no Graphite recorder"))?;
+         Ok(GraphicsCardRenderer {
++            recorder,
+             context,
+             kept_for_drawing: KeptForDrawing::of_the_platform(),
+             metal,
+diff --git a/crates/drawing-skia/src/off_screen.rs b/crates/drawing-skia/src/off_screen.rs
+index 3317736b3..2759b4b93 100644
+--- a/crates/drawing-skia/src/off_screen.rs
++++ b/crates/drawing-skia/src/off_screen.rs
+@@ -1,4 +1,4 @@
+-#[cfg(any(feature = "vulkan", feature = "metal"))]
++#[cfg(feature = "vulkan")]
+ mod ganesh;
+ #[cfg(any(feature = "graphite-vulkan", feature = "graphite-metal"))]
+ mod graphite;
+@@ -9,7 +9,7 @@ use drawing::{DisplayList, FrameSize};
+ use geometry::Scale;
+ use skia_safe::{Color, Surface};
+ 
+-#[cfg(any(feature = "vulkan", feature = "metal"))]
++#[cfg(feature = "vulkan")]
+ use ganesh::EngineContext;
+ #[cfg(any(feature = "graphite-vulkan", feature = "graphite-metal"))]
+ use graphite::EngineContext;
+diff --git a/crates/drawing-skia/src/off_screen/graphite.rs b/crates/drawing-skia/src/off_screen/graphite.rs
+index acb5474ad..0a239c6e3 100644
+--- a/crates/drawing-skia/src/off_screen/graphite.rs
++++ b/crates/drawing-skia/src/off_screen/graphite.rs
+@@ -28,7 +28,7 @@ impl EngineContext {
+         let device = VulkanDevice::new(choice)?;
+         let mut context = graphite_context(&device)?;
+         let recorder = context
+-            .make_recorder(None)
++            .make_recorder(Some(&crate::graphite_engine::recorder_options()))
+             .ok_or("Skia made no Graphite recorder")?;
+         Ok(Self {
+             recorder,
+@@ -42,7 +42,7 @@ impl EngineContext {
+         let device = MetalDevice::new()?;
+         let mut context = device.graphite_context()?;
+         let recorder = context
+-            .make_recorder(None)
++            .make_recorder(Some(&crate::graphite_engine::recorder_options()))
+             .ok_or("Skia made no Graphite recorder")?;
+         Ok(Self {
+             recorder,
