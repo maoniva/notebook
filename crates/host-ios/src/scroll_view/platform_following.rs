@@ -3,11 +3,10 @@ use host_contract::{Appearance, AppearanceAsked, Frame, HostTime, Preferences, T
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadOnly, sel};
-use objc2_foundation::NSNotification;
-
+use objc2_foundation::{NSNotification, NSNotificationCenter};
 use objc2_ui_kit::{
-    UIEdgeInsets, UIScrollView, UIScrollViewDelegate, UITraitEnvironment, UIUserInterfaceStyle,
-    UIView,
+    UIEdgeInsets, UIKeyboardWillChangeFrameNotification, UIScrollView, UIScrollViewDelegate,
+    UITraitEnvironment, UIUserInterfaceStyle, UIView,
 };
 
 use super::HostScrollView;
@@ -95,6 +94,21 @@ impl HostScrollView {
     pub(super) fn start_following_keyboard(&self) {
         let target: &AnyObject = self.as_ref();
         self.ivars().keyboard.start(target, sel!(followKeyboard:));
+    }
+
+    pub(super) fn follow_announced_keyboard_moves(&self) {
+        // SAFETY: the name is a constant string that UIKit defines and never frees.
+        let name = unsafe { UIKeyboardWillChangeFrameNotification };
+        // SAFETY: the notification centre holds its observer weakly and stops calling it once it is freed, and the
+        // scroll view defines `keyboardWillChangeFrame:`, taking the notification as its one argument.
+        unsafe {
+            NSNotificationCenter::defaultCenter().addObserver_selector_name_object(
+                self,
+                sel!(keyboardWillChangeFrame:),
+                Some(name),
+                None,
+            );
+        }
     }
 
     pub(super) fn follow_announced_keyboard_move(&self, notification: &NSNotification) {

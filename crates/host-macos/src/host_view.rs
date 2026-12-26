@@ -1,4 +1,4 @@
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::time::Instant;
 
 use drawing_skia::GraphicsCardRenderer;
@@ -13,10 +13,10 @@ use objc2_foundation::{
     NSArray, NSAttributedString, NSAttributedStringKey, NSObject, NSPoint, NSRange, NSRect, NSTimer,
 };
 
-use super::application::stop_application;
 use super::host_input::KeysToApp;
 use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of, window_growth_of};
 use super::macos_abilities;
+use super::memory_pressure::MemoryPressureWarnings;
 use super::scroll_view::HostScrollView;
 use super::text_input_client::marked_text_attributes;
 use host_apple::{
@@ -24,8 +24,10 @@ use host_apple::{
 };
 use host_shared::{FirstUse, FrameLog, WarmUp};
 
+mod closing;
 mod following;
 mod input;
+mod memory_warning;
 mod menu_bar_items;
 mod mouse;
 mod placing;
@@ -67,6 +69,7 @@ pub struct ContentViewIvars {
     lay_out_again: Cell<Option<MainThreadWake>>,
     warm_up_step: Cell<Option<MainThreadWake>>,
     following: RefCell<Following>,
+    memory_pressure: OnceCell<MemoryPressureWarnings>,
     time_zone: RefCell<TimeZoneOffsets>,
 }
 
@@ -290,6 +293,7 @@ impl HostContentView {
             lay_out_again: Cell::new(None),
             warm_up_step: Cell::new(None),
             following: RefCell::new(Following::default()),
+            memory_pressure: OnceCell::new(),
             time_zone: RefCell::new(system_time_zone_offsets()),
         });
         // SAFETY: `initWithFrame:` is NSView's designated initialiser, and takes a rectangle.
@@ -300,6 +304,7 @@ impl HostContentView {
         content_view.setNeedsLayout(true);
         content_view.track_the_mouse();
         content_view.follow_system_changes();
+        content_view.follow_memory_pressure();
         let weak_content_view = Weak::new(&*content_view);
         content_view
             .ivars()
@@ -314,11 +319,6 @@ impl HostContentView {
             .warm_up_step
             .set(Some(content_view.warm_up_step_wake()));
         content_view
-    }
-
-    /// Tells the app the person asked to close the window, and closes it if the app agrees.
-    pub fn request_close(&self) {
-        self.with_host(ScrollerHost::request_close);
     }
 
     /// Tells the app the window gained or lost the keyboard's focus, or tells it when it starts if it has not yet.
@@ -470,27 +470,6 @@ impl HostContentView {
         let wants_close = host.wants_close();
         self.after_lay_out_pass(running, presented);
         wants_close
-    }
-
-    /// Whether the app agreed to close the window and the program is ending.
-    pub fn has_ended(&self) -> bool {
-        self.ivars().ended.get()
-    }
-
-    fn end_program(&self) {
-        if self.ivars().ended.replace(true) {
-            return;
-        }
-        if let Ok(mut running) = self.ivars().running.try_borrow_mut() {
-            let Running { views, timing, .. } = &mut *running;
-            views.report_frames_left(timing.frame_log.as_ref());
-        } else {
-            eprintln!("notebook: the frames left to finish went uncounted: the window was busy");
-        }
-        if let Some(window) = self.window() {
-            window.close();
-        }
-        stop_application(self.mtm());
     }
 
     /// The scroll view that takes the person's scrolling.

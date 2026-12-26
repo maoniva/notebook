@@ -7,8 +7,8 @@ use host_contract::{
     PointerPhase,
 };
 use interface_kit::{
-    GroupNumbers, KitApp, LayerKind, LayersOff, Placing, Style, View, column, component, leaf,
-    paste_control_slot,
+    DrawContext, GroupNumbers, KitApp, LayerKind, LayersOff, Leaf, Placing, Style, View, column,
+    component, leaf, paste_control_slot,
 };
 use reactive_values::Reactive;
 
@@ -423,4 +423,60 @@ fn the_selection_views_slot_stays_at_the_view_of_a_leaf_whose_content_is_moved()
             clip_corner_radius: 0.0,
         })]
     );
+}
+
+struct HolderWhileAsked;
+
+thread_local! {
+    static HOLDER_ASKED: Cell<bool> = const { Cell::new(false) };
+}
+
+impl Leaf<Action> for HolderWhileAsked {
+    fn measure(&self) -> Size {
+        Size::new(100.0, 60.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+
+    fn holds_own_text_input(&self) -> bool {
+        HOLDER_ASKED.get()
+    }
+}
+
+fn filled_layer_around_a_holder(_: &Values) -> View<Action> {
+    column((
+        filled_box(200.0, 300.0),
+        column((leaf("holder while asked", HolderWhileAsked),))
+            .style(Style {
+                placing: Placing::At(Point::new(50.0, 50.0)),
+                ..sized(100.0, 100.0)
+            })
+            .draw(fill_box)
+            .layer(LayerKind::Pane),
+    ))
+}
+
+#[test]
+fn a_filled_layer_that_comes_to_hold_the_selection_views_or_no_longer_does_raises_the_root_s_content_number()
+ {
+    HOLDER_ASKED.set(false);
+    let mut app = started_app_on(
+        filled_layer_around_a_holder,
+        iphone_like(true, PasteControl::Platform),
+    );
+    let mut root_s_number_while = |millis, holds| {
+        HOLDER_ASKED.set(holds);
+        drawn_layers(&app.draw_frame(frame_at(millis)))[0]
+            .1
+            .content_number
+    };
+
+    let apart = root_s_number_while(0, false);
+    let folded_in = root_s_number_while(10, true);
+    let still_folded_in = root_s_number_while(20, true);
+    let apart_again = root_s_number_while(30, false);
+
+    assert!(folded_in > apart, "{folded_in} after {apart}");
+    assert_eq!(still_folded_in, folded_in);
+    assert!(apart_again > folded_in, "{apart_again} after {folded_in}");
 }

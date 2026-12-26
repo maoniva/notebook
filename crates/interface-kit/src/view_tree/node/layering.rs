@@ -36,6 +36,8 @@ pub struct NodeLayering {
     place_in_content: Point,
     last_place_in_layer: Option<Point>,
     moved_at: u64,
+    drawn_in_layer_around: bool,
+    joined_or_left_layer_around_at: u64,
     in_drawn_area: bool,
     drew_in_own_rect: bool,
     leaf_content: Option<Box<LastLeafContent>>,
@@ -67,6 +69,8 @@ impl NodeLayering {
             place_in_content: Point::new(0.0, 0.0),
             last_place_in_layer: None,
             moved_at: 0,
+            drawn_in_layer_around: false,
+            joined_or_left_layer_around_at: 0,
             in_drawn_area: false,
             drew_in_own_rect: false,
             leaf_content: None,
@@ -157,6 +161,13 @@ impl NodeLayering {
     /// Whether the view declares the layer of a pane as [`Self::read_laid_out_in_layer`] last read it.
     pub fn declares_pane(&self) -> bool {
         self.declares_layer() && self.kind == Some(LayerKind::Pane)
+    }
+
+    fn note_drawn_in_layer_around(&mut self, drawn_in_layer_around: bool, draws: bool) {
+        if draws && drawn_in_layer_around != self.drawn_in_layer_around {
+            self.joined_or_left_layer_around_at = revision();
+        }
+        self.drawn_in_layer_around = drawn_in_layer_around;
     }
 
     fn has_layer(&self) -> bool {
@@ -298,6 +309,9 @@ impl<A: Clone + 'static> Node<A> {
         if moved && (covered_now_or_before || !drawn_in_layer_around) {
             self.layering.moved_at = revision();
         }
+        self.layering
+            .note_drawn_in_layer_around(drawn_in_layer_around, covered_now_or_before);
+        content.note_stamp(self.layering.joined_or_left_layer_around_at);
         if drawn_in_layer_around {
             content.note_stamp(self.layering.moved_at);
             content.take_in_layer(&own, place_in_layer);

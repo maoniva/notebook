@@ -230,6 +230,11 @@ impl<A: App> ScrollerHost<A> {
         self.platform.paste_control
     }
 
+    /// Tells the app the platform warned that memory is short. The caller lets go of its renderer's kept images itself.
+    pub fn warn_of_low_memory(&mut self, now: HostTime) -> EventOutcome {
+        self.deliver(now, HostEventKind::MemoryWarning)
+    }
+
     /// Tells the app where the window is, unless that is where it was last reported.
     pub fn report_window_place(&mut self, place: WindowPlace, now: HostTime) -> EventOutcome {
         if self.platform.window_place == Some(place) {

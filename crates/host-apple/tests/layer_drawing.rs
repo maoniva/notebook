@@ -6,11 +6,10 @@ use drawing_skia::{Image, RendererPreparation, TextureLike};
 use geometry::{Point, Rect, Scale, Size};
 use host_apple::{FinishedFrames, LayerDrawing, NotPresented, WarmUpStep, WarmUpViewDrawn};
 use host_contract::Frame;
-use host_shared::FrameLog;
 use objc2_metal::MTLPixelFormat;
 use text_layout::{EmojiSizing, FontFamily, Fonts, Paragraph, ParagraphStyle, TextColours};
 
-use crate::layer_drawing_support::{layer_drawing, read_back};
+use crate::layer_drawing_support::{layer_drawing, lines_without_times, read_back};
 
 const APPLE_COLOR_EMOJI: &str = "/System/Library/Fonts/Apple Color Emoji.ttc";
 const SIZE: FrameSize = FrameSize {
@@ -355,41 +354,8 @@ fn a_warm_up_step_draws_on_the_calling_thread_only_a_view_another_thread_readied
     assert!(drawing.last_frame().is_none());
 }
 
-#[derive(Clone, Default)]
-struct WrittenLines(std::rc::Rc<std::cell::RefCell<Vec<u8>>>);
-
-impl std::io::Write for WrittenLines {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.borrow_mut().extend_from_slice(buf);
-        Ok(buf.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
 fn written_without_times(step: &WarmUpStep) -> Vec<String> {
-    let written = WrittenLines::default();
-    step.write_to(&FrameLog::writing_to(
-        Instant::now(),
-        Box::new(written.clone()),
-    ));
-    let text = String::from_utf8(written.0.borrow().clone()).expect("the log is text");
-    text.lines()
-        .map(|line| {
-            let (happening, rest) = line
-                .split_once(": since_start_ms=")
-                .expect("the line has its times");
-            let after_times = rest
-                .split_once(" unix_ms=")
-                .and_then(|(_, after)| after.split_once(' '));
-            format!(
-                "{happening}: {}",
-                after_times.map_or("", |(_, details)| details)
-            )
-        })
-        .collect()
+    lines_without_times(|frame_log| step.write_to(frame_log))
 }
 
 #[test]

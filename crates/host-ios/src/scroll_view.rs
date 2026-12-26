@@ -7,10 +7,10 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSTimer};
+use objc2_foundation::{NSNotification, NSObject, NSObjectProtocol, NSTimer};
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
-    UIColor, UIGestureRecognizer, UIKeyboardWillChangeFrameNotification, UIResponder, UIScrollView,
+    UIColor, UIGestureRecognizer, UIResponder, UIScrollView,
     UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate,
     UIScrollViewKeyboardDismissMode, UIView, UIViewAutoresizing,
 };
@@ -18,6 +18,7 @@ use objc2_ui_kit::{
 mod child_scroll_views;
 mod held_frames;
 mod layout_pass;
+mod memory_warning;
 mod moving_refreshes;
 mod notebook_pan;
 mod platform_following;
@@ -105,6 +106,11 @@ define_class!(
         fn keyboard_will_change_frame(&self, notification: &NSNotification) {
             self.follow_announced_keyboard_move(notification);
             self.start_following_keyboard();
+        }
+
+        #[unsafe(method(memoryWarned:))]
+        fn memory_warned(&self, _notification: &NSNotification) {
+            self.warn_of_low_memory();
         }
 
         #[unsafe(method(wakeTimerFired:))]
@@ -225,13 +231,8 @@ impl HostScrollView {
         scroll_view.install_warm_up_step_wake();
         scroll_view.present_frames_held_at_commit_ends(mtm);
         scroll_view.lay_out_typing_turns_before_commit(mtm);
-        let center = NSNotificationCenter::defaultCenter();
-        let (observer, selector) = (&*scroll_view, sel!(keyboardWillChangeFrame:));
-        // SAFETY: the name is a constant string that UIKit defines and never frees.
-        let name = unsafe { UIKeyboardWillChangeFrameNotification };
-        // SAFETY: the notification centre holds its observer weakly and stops calling it once it is freed, and the
-        // scroll view defines `keyboardWillChangeFrame:`, taking the notification as its one argument.
-        unsafe { center.addObserver_selector_name_object(observer, selector, Some(name), None) };
+        scroll_view.follow_announced_keyboard_moves();
+        scroll_view.follow_memory_warnings();
         scroll_view.follow_system_time_zone_changes();
         (Retained::into_super(root), scroll_view)
     }
@@ -273,7 +274,10 @@ impl HostScrollView {
         let mut running = self.ivars().running.borrow_mut();
         let now = HostTime(running.timing.started.elapsed());
         match lifecycle {
-            Lifecycle::Background => running.drawing.set_visible(false),
+            Lifecycle::Background => {
+                running.drawing.set_visible(false);
+                running.let_go_of_every_kept_image();
+            }
             Lifecycle::Foreground => {
                 running.drawing.set_visible(true);
                 self.need_layout();

@@ -19,3 +19,7 @@ expect block reads around a place
 expect viewport offset 1353000
 expect paper in place of blocks 0 pixels
 expect block tops 1352872 1353114 1353148 1353260 1353294
+
+# The blocks drawn past what shows are laid out in the frames after.
+repeat until no frame, refresh
+expect block tops 1352872 1353114 1353148 1353260 1353294
