@@ -233,7 +233,7 @@ impl NotebookShell {
         let caret = self
             .caret_to_draw()
             .filter(|_| self.caret_blink.is_shown(time));
-        push_viewport_with_marks(display_list, drawn, &underlines, caret, picture);
+        push_viewport_underlines_and_caret(display_list, drawn, &underlines, caret, picture);
         self.last_frame = LastFrame {
             blocks,
             blocks_drawn_again: drawn_again,
@@ -282,7 +282,7 @@ impl NotebookShell {
     }
 }
 
-fn push_viewport_with_marks(
+fn push_viewport_underlines_and_caret(
     display_list: &mut DisplayList,
     drawn: DisplayList,
     underlines: &[Rect],
