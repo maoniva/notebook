@@ -109,6 +109,7 @@ fn main() -> ExitCode {
 }
 
 fn print_places(scripts: &[OsString]) -> ExitCode {
+    let mut code = ExitCode::SUCCESS;
     for script in scripts {
         let place = match driven_place_of_script_file(Path::new(script), HOST_ABILITIES) {
             Ok(DrivenPlace::DrivenWindow) => "driven",
@@ -120,12 +121,13 @@ fn print_places(scripts: &[OsString]) -> ExitCode {
             }
             Err(failure) => {
                 eprintln!("notebook-script-driver: {failure}");
-                return ExitCode::FAILURE;
+                code = ExitCode::FAILURE;
+                continue;
             }
         };
         println!("{place} {}", Path::new(script).display());
     }
-    ExitCode::SUCCESS
+    code
 }
 
 fn drive(script: &Path, output_folder: &Path) -> ExitCode {

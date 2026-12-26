@@ -42,9 +42,10 @@ every_skipped_script_says_why() {
 if [ "${1:-}" = --check-scenes ]; then
     cd "$repository_root"
     cargo build --locked -p notebook-script-driver --bin notebook-script-driver
-    places=$(places_of $(ls "$scripts_folder" | sed -n 's/\.script$//p'))
+    every_script_read=true
+    places=$(places_of $(ls "$scripts_folder" | sed -n 's/\.script$//p')) || every_script_read=false
     echo "Scripts this host runs: $(printf '%s\n' "$places" | grep -c '^driven ' || true)"
-    every_skipped_script_says_why "$places"
+    every_skipped_script_says_why "$places" && [ "$every_script_read" = true ]
     exit
 fi
 
