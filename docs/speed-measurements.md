@@ -20,8 +20,8 @@ does not. `livetree task speed` measures them all and fails when one is over its
 speed-cold-open`, `speed-scrolling`, `speed-strip-pan`, `speed-reading`, `speed-typing`, `speed-toolbar`, `speed-saving`, `speed-slice-writing`, `speed-saving-while-pulling`,
 `speed-note-list`, `speed-notebooks`, `speed-layout-settings`, `speed-search`, `speed-sidebars`, `speed-animation` and `speed-unchanged-frame` measure one each, `speed-toolbar` holding a key's frame with the toolbar shown to the budget of a key
 press to its frame, and `speed-note-list`, `speed-notebooks`, `speed-layout-settings`, `speed-search`, `speed-sidebars`, `speed-animation` and `speed-unchanged-frame` timing the app's part on the test host, as `speed-saving` does. They run
-only when asked, when a change could affect speed, because they take about four minutes and hold a quiet lease that
-stops every other job on the machine. A budget known not to hold names the issue that holds it in its entry: the
+only when asked, when a change could affect speed, because they take about a quarter of an hour and hold a quiet lease
+that stops every other job on the machine. A budget known not to hold names the issue that holds it in its entry: the
 command reports a miss of it with the issue and passes, fails only on a miss of a budget held, and says, without
 failing, when a budget known not to hold holds.
 
@@ -57,7 +57,8 @@ processor's clock speed ("What made a save slower", below).
 | Scrolling fast through 200 notes: the wheel turned about 240 clicks a second, three body lines each, 78 px at 17 px and 60 px at 13 px, from the end of the large generated library to its start, through all 240 of its notes, counting frames whose app part, drawing and presenting take over 16.7 ms | `SCROLLING_SLOW_FRAMES` | 0.28 to 0.43 in 100 over five runs of about 22,500 frames each, with kinds and formats drawn; 0.04 to 0.23 in 100 from the skeleton | 0.00 in 100, in 15,691 frames, reading ahead without waiting (ticket #77); 1.37 in 100 in 15,126 frames before it | 3.94 to 7.96 in 100 over three runs of 5,360 to 5,536 frames, which the compositor paces at 60 Hz; the median frame 8.0 to 8.3 ms | 1.05 to 1.22 in 100 over three runs of 6,292 to 6,463 frames; the median frame 4.6 to 5.6 ms | 2.62 to 3.65 in 100 over three runs in each note order, of 6,286 to 6,555 frames; the budget tightened from 12 to 5 in 100 | 2.73 to 3.33 in 100 over three runs in each note order, of 7,247 to 7,351 frames |
 | Drift while scrolling: every block drawn in two frames one after the other, while scrolling fast through 200 notes | `SCROLLING_DRIFT_PIXELS` | 0 pixels in every one of 112,271 frames over five runs | 0 pixels in every one of 15,691 frames | 0 pixels in every frame of three runs | 0 pixels in every frame of three runs | 0 pixels in every frame of three runs in each note order | 0 pixels in every frame of three runs in each note order |
 | Paper in place of blocks while scrolling fast: frames of the scrolling run that drew paper where blocks belong that storage had not sent yet or that were not laid out yet | `SCROLLING_PAPER_FRAMES` | not measured at 17 px | 0 frames in each of three runs of about 15,700 | 0 frames in each of three runs | 0 frames in each of three runs | 0 frames in each of three runs in each note order | 0 frames in each of three runs in each note order |
-| The app's part of a frame while scrolling fast: the longest of the scrolling run, taking in replies, laying out at most a frame's amount of blocks and drawing the display list | `SCROLLING_APP_PART_MILLISECONDS` | not measured at 17 px | 7.2 to 7.4 ms over three runs | 14.0 to 17.7 ms over three runs | 18.1 to 21.4 ms over three runs | 18.7 to 22.9 ms over three runs in each note order; the budget stays at 24 ms, which a fifth above 22.9 would raise | 20.2 to 23.5 ms in eight of the nine, three runs in each note order, and **over the budget** in one, 24.2 ms in the created order; taken again, 21.0 to 22.4 ms |
+| The app's part of a frame while scrolling fast: the longest of the scrolling run, taking in replies, laying out at most a frame's amount of blocks and drawing the display list | `SCROLLING_APP_PART_MILLISECONDS` | not measured at 17 px | 7.2 to 7.4 ms over three runs | 14.0 to 17.7 ms over three runs | 18.1 to 21.4 ms over three runs | 18.7 to 22.9 ms over three runs in each note order; the budget stays at 24 ms, which a fifth above 22.9 would raise | 20.2 to 23.5 ms in eight of the nine, three runs in each note order, and **over the budget** in one, 24.2 ms in the created order; taken again, 21.0 to 22.4 ms. The budget raised from 24 to 26 ms on the owner's word (#307): 24 was less than a fifth above the slowest run the layers' branch set it from, 21.5 ms, and was missed at 25.0 ms in #314's run there and at 24.2 in #343's, the one named here. On `main` since, 18.1 to 20.2 ms ("What helps without frame layers", below) |
+| The strip's pan: each frame's drawing, the main thread and the graphics card together, while the strip pans to each sidebar and back over the large generated library, drawn off the screen at an iPhone's size by `measure-strip-pan`, 1,000 frames | `STRIP_PAN` | none | none | none | none | none | On 26 December 2026, 95 in 100 within 5.80, 5.05 and 4.64 ms over three runs, the median 2.41 to 2.50 ms and the slowest frame 6.42 ms; the budget, 8 ms, is about two fifths above the slowest run |
 | Cold open on Linux, the first launch after an install: the median of 5, with the program's kept pipelines and the driver's shader cache emptied, from process start to the first presented frame | `COLD_OPEN_AFTER_INSTALL_MILLISECONDS` | not measured on the processor, which compiles nothing | not measured | 282.3 to 291.6 ms over three runs; compiling the shaders 156 ms of it | 300.8 to 309.5 ms over three runs; compiling the shaders 178 to 180 ms of it | 141.3 to 175.3 ms over three runs in each note order, and 164.8 to 181.3 ms in `first-use`; the budget tightened from 350 to 240 ms | 107.2 to 140.8 ms over three runs in each note order, and 120.7 to 143.4 ms in `first-use` |
 | Cold open on Linux, the first launch on a library file: the median of 10, from process start to the first presented frame | `COLD_OPEN_FIRST_LAUNCH_MILLISECONDS` | 53.8 ms with kinds and formats drawn; 49.2 to 50.0 ms over four runs from the skeleton | 57.2 to 57.6 ms over three runs; one earlier run measured 74.5 ms, its launches from 53.4 to 117.3 ms | 115.5 to 118.6 ms over three runs | 119.0 to 120.4 ms over three runs | 106.6 to 123.1 ms over three runs in each note order; the budget stays at 150 ms, a fifth above the slowest | 91.0 to 122.9 ms over three runs in each note order |
 | Cold open on Linux, a later launch: the median of 10, from process start to the first presented frame | `COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | 41.4 ms with kinds and formats drawn; 35.8 to 37.6 ms over four runs from the skeleton | 46.8 ms | 116.7 to 118.9 ms over three runs; the shaders 10 ms from the kept pipelines | 118.0 to 122.9 ms over three runs | 93.2 to 121.3 ms over three runs in each note order; the budget stays at 150 ms | 93.3 to 118.9 ms over three runs in each note order |
@@ -72,7 +73,7 @@ processor's clock speed ("What made a save slower", below).
 | Going to a note from the note list: a press and release on a row of the large generated library's note list every four rows down it, 60 presses, each with the read of the note's first screen it waits for and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | `GOING_TO_A_NOTE` | 95 in 100 within 7.85 to 9.03 ms over three runs, the median 4.24 to 4.33 ms, the slowest 16.9 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 8.12 to 9.97 ms over three runs; it presents nothing | 95 in 100 within 9.39, 8.79 and 10.76 ms over three runs |
 | Switching notebooks: a press on the other notebook in the notebook switcher's menu, between the large generated library's notebook and the small one written beside it, 40 times, each with the save and the read of the other notebook's first screen it waits for and the frame after it, the app's part on the test host (`measure-notebook-switching`, ticket #129) | `SWITCHING_NOTEBOOKS` | 95 in 100 within 20.20 to 36.35 ms over three runs, the median 13.58 to 16.72 ms, the slowest 39.6 ms: about 7 ms into the small notebook and 16 to 34 ms into the large one; it presents nothing | not measured | not measured | not measured | 95 in 100 within 22.36 to 44.41 ms over seven runs, the median 19.4 to 21.4 ms: about 7 ms into the small notebook and 20 ms into the large one, with some switches 14 to 27 ms slower at random, the same in `main` before Skia at one sitting (20.24 to 42.40 ms); it presents nothing. #301's 1.17 to 1.34 ms timed no switch: since the note order menu came (#131) the first menu button was its button, so the program changed the note order 40 times; it now presses the notebook switcher and fails when a switch does not land. The budget is 55 ms, about a quarter above the slowest, 44.41 ms | 95 in 100 within 21.73, 20.74 and 43.76 ms over three runs |
 | Changing a setting the notes are laid out at: in the settings pane, over the large generated library in a 1200 by 900 window, the font and the weight each chosen 20 times and the sliders of the line height, the text width, the paragraph spacing, the first line indent and the list item spacing each dragged 20 times between a quarter and three quarters of their way, each change with the frame that lays the notes out at it, the app's part on the test host (`measure-layout-settings`, tickets #201 and #202) | `CHANGING_A_LAYOUT_SETTING` | not measured | not measured | not measured | not measured | not measured | On 24 December 2026, over three runs, 95 in 100 within: the weight 7.50, 12.70 and 20.54 ms; the line height 6.50, 11.34 and 12.90 ms; the text width 7.64, 8.77 and 8.27 ms; the paragraph spacing 7.29, 6.95 and 9.91 ms; the first line indent 7.29, 7.29 and 7.19 ms; the list item spacing 7.06, 11.63 and 7.30 ms. The medians are 5.78 to 7.59 ms and the slowest change took 21.12 ms. The budget holds each setting on its own, and is about a fifth above the slowest, 20.54 ms. The font, added by #202 the same day, 8.27 ms in one run, its median 7.07 ms |
-| Dragging a slider over the appearance preview: a finger drags the line height 20 times between a quarter and three quarters of its way in the settings pane of an iPhone, 390 by 844, over the large generated library, each move with the frame that lays out the notes and the appearance preview at it, the app's part on the test host (`measure-layout-settings`, #710) | `DRAGGING_OVER_THE_APPEARANCE_PREVIEW` | not measured | not measured | not measured | not measured | not measured | On 25 December 2026, over three runs with other work on the machine, 95 in 100 within 5.97, 4.91 and 4.07 ms; the medians 3.15, 3.15 and 3.18 ms, and the slowest move 7.97 ms. The budget is about a third above the slowest, 5.97 ms, and half of a phone's frame of 16.7 ms |
+| Dragging a slider over the appearance preview: a finger drags the line height 20 times between a quarter and three quarters of its way in the settings pane of an iPhone, 390 by 844, over the large generated library, each move with the frame that lays out the notes and the appearance preview at it, the app's part on the test host (`measure-layout-settings`, #710) | `DRAGGING_OVER_THE_APPEARANCE_PREVIEW` | not measured | not measured | not measured | not measured | not measured | On 25 December 2026, over three runs with other work on the machine, 95 in 100 within 5.97, 4.91 and 4.07 ms; the medians 3.15, 3.15 and 3.18 ms, and the slowest move 7.97 ms. The budget was 8 ms, about a third above the slowest. With the processor kept busy between the moves (#319), 2.88, 2.91 and 2.76 ms over three runs on the branch `phase-3.3-frame-layers`, and the budget tightened to 4 ms; one run on `main` took 2.77 ms ("What helps without frame layers", below) |
 | Searching: each letter typed into the notes sidebar's search field, to the frame that shows the answer to its search, typing `rendezvous`, `a`, `the`, `garden kept` and `resume` a letter at a time four times over in the large generated library, 124 letters, with the search on the storage thread, which the app does not wait for, and the frames drawn while it is out, on the test host (`measure-search`, ticket #136) | `SEARCHING` | 95 in 100 within 25.40 to 34.64 ms over three runs, the median 14.25 to 14.69 ms, the slowest 53.1 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 21.83 to 23.58 ms over three runs; it presents nothing | 95 in 100 within 22.89, 23.19 and 27.49 ms over three runs |
 | Opening and closing a sidebar: Ctrl+2 and Ctrl+1 opening and closing the info sidebar and the notes sidebar over the large generated library in a 1200 by 900 window, 20 times each, each frame while a sidebar slides, 2,800 frames, the app's part on the test host (`measure-sidebars`, the Phase 2 review) | `SIDEBARS` | 99 in 100 within 0.37 to 0.39 ms over three runs, the median 0.14 ms, the slowest 5.5 to 8.4 ms; it presents nothing | not measured | not measured | not measured | 99 in 100 within 0.34 to 0.36 ms over three runs; it presents nothing | 99 in 100 within 0.92, 1.04 and 1.03 ms over three runs, the median 0.14 ms |
 | A frame with one animation running: the kit's animation page of the test app in a 400 by 360 app area, "Spring" pressed 40 times, each moving its box 200 pixels on the theme's spring until it rests, each frame of it, 1,760 frames at #345, the app's part on the test host (`measure-animation`, ticket #345) | `ANIMATION_FRAME` | not measured | not measured | not measured | not measured | 99 in 100 within 0.018, 0.032 and 0.033 ms over three runs on 5 December 2026 under the quiet lease, the median 0.010 ms, the slowest 0.049 to 0.133 ms; it presents nothing, and the budget, 0.05 ms, is half above the slowest run | Before ticket #675, **over the budget**: 99 in 100 within 0.094, 0.100 and 0.114 ms over three runs, of 1,720 frames, the median 0.021 to 0.024 ms. After it, 99 in 100 within 0.013 to 0.052 ms over thirteen runs, two of them over the budget, 0.051 and 0.052 ms, the median 0.005 to 0.006 ms, or 0.010 to 0.019 ms in a run that starts slow; 99 in 100 within 0.049 ms in #343's closing run ("A frame with one animation running within its budget again", below) |
@@ -1101,6 +1102,59 @@ docs and the form of the code alone, on the Linux machine, one run of each comma
 
 A second run of typing gave 2.58 and 16.17 ms. The Mac's own budgets were not measured, as its screen was locked.
 
+### What helps without frame layers
+
+Measured on 26 December 2026 for #929 on the Linux machine, under the quiet lease: **one full run** of `livetree task
+speed`, at f0844d30, and not the usual three. A second was stopped after its cold opens and its first scroll. Every
+budget held but the one known not to, saving while a pull is applied (#271).
+
+| Row, in milliseconds unless it says otherwise | Measured | Budget |
+|---|---|---|
+| The work for one keystroke, 95 in 100 | 1.22 | 3 |
+| A key press to its frame, 99 in 100, and with the toolbar shown | 13.46 and 9.48 | 20 |
+| Scrolling fast, frames in 100 over 16.7 ms: written, created and edited order | 1.35, 0.57, 0.44 | 5 |
+| Drift while scrolling, and paper in place of blocks | 0 pixels, 0 frames | 0 |
+| The app's part of a frame while scrolling fast, in the three orders | 20.2, 20.1, 18.1 | 26 |
+| The strip's pan, 95 in 100 | 4.19 | 8 |
+| Cold open after an install, in the three orders, and in `first-use` | 99.0, 97.5, 124.0 and 112.8 | 240 |
+| Cold open, the first launch on a library file | 81.5, 84.9, 93.1 | 150 |
+| Cold open, a later launch | 83.1, 80.7, 88.6 | 150 |
+| Cold open after a reboot | 165.5, 168.5, 174.8 | 240 |
+| Reading one screen of blocks, 95 in 100 | 0.86 | 4 |
+| Saving 3 unsaved blocks, 95 in 100 | 2.05 | 3 |
+| Writing a remote change of one slice, 95 in 100 | 4.07 | 8 |
+| The work for one keystroke while a pull is applied, 95 in 100 | 2.40 | 3 |
+| Saving while a pull is applied, 95 in 100 | **4.56** | 3, not held |
+| Taking in the sync engine's messages, 95 in 100 | 1.98 | 10 |
+| Scrolling the note list, 99 in 100 | 0.94 | 2 |
+| Going to a note from the note list, 95 in 100 | 9.49 | 12 |
+| Switching notebooks, 95 in 100 | 32.66 | 55 |
+| Changing a setting the notes are laid out at, 95 in 100, over the seven settings | 6.91 to 19.54 | 25 |
+| Dragging a slider over the appearance preview, 95 in 100 | 2.77 | 4 |
+| Searching, 95 in 100 | 29.48 | 50 |
+| Opening and closing a sidebar, 99 in 100 | 1.02 | 2 |
+| A frame with one animation running, 99 in 100 | 0.028 | 0.05 |
+| A frame in which nothing changed, 99 in 100 | 0.102 | 0.18 |
+| No stutter on a first use, and on a later launch, the slowest frame | 23.0 and 21.3 | 33.3 |
+
+- **The app's part of a scrolling frame went over once.** Nine scrolls earlier that day, of a build with no change
+  since to what a scroll runs, took 20.4 to 22.4 ms in eight and **36.4 ms** in one, in the created order, which is
+  over 26 too. What made it slow is not known, and its log was written over. None of the four scrolls since, one of
+  them the second run's, at 18.1 ms, was slow.
+- **The drag's budget of 4 ms was set on the layers' branch**, from three runs there. The one run here holds it, by 1.2
+  ms.
+
+`livetree task drawing-scenarios` ran once, on the same day and card:
+
+| Scenario | Drawing, 95 in 100 within, ms | Spread | Whole refreshes long frames took |
+|---|---|---|---|
+| The strip's pan | 5.62 (5.77, 5.62, 5.37) | 0.40 | 0, 0, 0 |
+| The notebook view's scroll | 6.23 (6.32, 6.23, 6.08) | 0.24 | 10, 6, 12 |
+| The note list's scroll | 5.17 (5.17, 5.14, 5.31) | 0.17 | 0, 0, 0 |
+| A sidebar sliding | 5.71 (5.72, 5.70, 5.71) | 0.02 | 0, 1, 0 |
+| The toolbar's fade | 6.93 (6.93, 7.24, 6.47) | 0.76 | 0, 0, 0 |
+| Typing in a note | 4.65 (4.65, 4.59, 4.79) | 0.20 | 0, 0, 0 |
+
 ### A cold open in EB Garamond
 
 Ticket #202 bundled EB Garamond, whose 486,692 bytes every launch hashes into the layout fingerprint. On 24 December
@@ -1227,12 +1281,14 @@ checkpoint of the log, 30 to 40 ms long, as with 59b4dba4.
 
 ### The drag's slow moves
 
-Dragging a slider over the appearance preview has a budget of 8 ms for 95 in 100 of its 20 moves, and some runs go over
-it. **The processor's clock speed makes those moves slow, and not the work they do** (#918, 26 December 2026, under the
-quiet lease). 444f3174 is a commit of `main` and 59b4dba4 one of the branch `phase-3.3-frame-layers`, which grew from
-it, and the comparison looked for what the branch had made slower. The processor's counters were read around each move.
-Two sets of turns were taken: 13 of 444f3174 in turn with 59b4dba4, which the table holds, with the counters alone, and
-later 13 of 59b4dba4 as it is, in turn with a busy wait and with 100 moves.
+Dragging a slider over the appearance preview had a budget of 8 ms for 95 in 100 of its 20 moves, and some runs went
+over it. Since then the measurement keeps the processor busy between the moves in place of sleeping, which the owner
+chose (#319), and the budget is 4 ms. **The processor's clock speed makes those moves slow, and not the work they do**
+(#918, 26 December 2026, under the quiet lease). 444f3174 is a commit of `main` and 59b4dba4 one of the branch
+`phase-3.3-frame-layers`, which grew from it, and the comparison looked for what the branch had made slower. The
+processor's counters were read around each move. Two sets of turns were taken: 13 of 444f3174 in turn with 59b4dba4,
+which the table holds, with the counters alone, and later 13 of 59b4dba4 as it is, in turn with a busy wait and with
+100 moves.
 
 To run it again, from the root of this checkout, `git worktree add --detach <folder> 59b4dba4`, then in `<folder>`:
 
@@ -1265,7 +1321,7 @@ spent on text. The table's runs of 59b4dba4 had that same change.
 - **444f3174 against 59b4dba4**: they run the same number of instructions to within 0.5 in 100, and the same cycles to
   within 1. So the code does not explain why an earlier sitting of thirteen turns each had 59b4dba4's crates over in
   four and 444f3174 in none, and in these turns the older build is the one that went over.
-- **The waits between moves let the clock speed fall.** The measurement sleeps at least 1 ms at a time while the app
+- **The waits between moves let the clock speed fall.** The measurement slept at least 1 ms at a time while the app
   settles, and the governor is `powersave`. With that sleep turned into a busy wait of the same length (`SPIN=1`), 95
   in 100 took 2.747 to 3.139 ms in thirteen turns, no move after the first took longer than 3.139, and the clock speed
   stayed at 3.3 GHz or more. The same program with its sleeps, in turn with it, took 3.112 to 7.576.
@@ -1280,8 +1336,9 @@ spent on text. The table's runs of 59b4dba4 had that same change.
   height changed. It is the same in a fast move and a slow one, so it is not the cause, but less of it would leave more
   room at a slow clock speed.
 
-Six runs of `livetree task speed-layout-settings` one after the other took 3.96, 6.27, **8.59**, 6.77, 7.08 and 7.43 ms,
-so the budget is still missed in some.
+Six runs of `livetree task speed-layout-settings` one after the other took 3.96, 6.27, **8.59**, 6.77, 7.08 and 7.43
+ms, so the budget, then 8 ms, was missed in one. With the processor kept busy between the moves, one run here took 2.77
+ms. The owner decided against laying out less in a move (#926).
 
 ## Instruction counts on the test host
 
@@ -1358,6 +1415,16 @@ What moves a count between runs, as each trap was looked for:
   counts still held the runner's checks: the two scripts of the most frames and sidebars spread most. One at a time on
   a quiet machine `typing-a-key` spread 0.004% over eight runs and `scrolling-the-notebook-view` 0.004% over five;
   twelve at once, 0.03% and 0.24%. Valgrind's `--fair-sched=yes` left the spread as it was.
+- **Lists that grow.** A list of drawn items that takes no room ahead grows several times as it fills, and each time
+  the allocator either makes it longer where it is or copies it, by what lies behind it, which the threads' frees move
+  as above. On the branch `phase-3.3-frame-layers`, on 25 December 2026, this alone moved `closing-the-info-sidebar`
+  between runs of the same code: 24 runs at once on the Linux machine fell on counts about 48,000 instructions apart,
+  0.8% from the least to the most, nearly all of it `memcpy` inside `realloc`, and the job counted from 12,017,456 to
+  12,459,491, 3.7% (#885). Until its list took its room at once, with `DisplayList::make_room_for`, its baseline was
+  the highest count seen; seven runs of the job then spread by 0.09% (#884). Here the notebook view's list still grows
+  item by item: three runs on the Linux machine on 26 December 2026 spread `closing-the-info-sidebar` by 0.94% and
+  `closing-the-notes-sidebar` by 0.97%, and every other interaction by at most 0.51%. So the baselines of those two are
+  the highest of the three (#929).
 - **The wall clock.** The test host's time is the script's and the app reads no clock of its own. The storage thread
   checkpoints its write-ahead log after 50 ms idle by the wall clock, which can fall in a counted step under
   Valgrind's slowdown; in sixteen runs of `scrolling-the-notebook-view` at once, `checkpoint_past` ran in no counted
@@ -1370,10 +1437,14 @@ What moves a count between runs, as each trap was looked for:
 The gate allows 1% of growth (`xtask/src/instruction_counts/rule.rs`). With each baseline the middle of its runs, no
 run measured fell more than 0.19% from its baseline (`scrolling-the-notebook-view`), so unchanged code passes. A count
 may shrink by any amount: on 10 December 2026 a shrink past 1% failed too, and the small savings of several merges,
-together past it, failed pushes of the phase branch that had grown nothing. A pull request that shrinks a count by
-much lowers its baseline, or a later growth can take the room back unseen. To set a baseline again, put the job's line
-of each count that moved from its log into a file, from the interaction's name on, and run `cargo xtask
-instruction-counts --measured <file> --write "<why>"`; a change that adds a script adds its baseline the same way.
+together past it, failed pushes of the phase branch that had grown nothing. A pull request that shrinks a count by much
+lowers its baseline, or a later growth can take the room back unseen. To set a baseline again, put the job's line of
+each count that moved from its log into a file, from the interaction's name on, and run `cargo xtask instruction-counts
+--measured <file> --write "<why>"`; a change that adds a script adds its baseline the same way. A baseline is the
+middle of several runs where the counts are steady, and the highest count seen where the same code spreads by about the
+gate's 1% or more, until what moves the count is found. When a job ran more than once, take each run's log with `gh api
+--allow-escape-sequences repos/maoniva/notebook/actions/jobs/<job>/logs`: `gh run view --job <job> --log` prints the
+latest run's log for every one of them.
 
 ## A first use on Linux
 
@@ -2291,27 +2362,15 @@ Three runs of `tools/speed-mac.sh` of aebd11c34 at one sitting, at load averages
 - **No limit is changed.** By the usual rule 5.31 ms, the slowest of the 27 traces, would set the drawing's limit at 6.4
   to 8.0 ms.
 
-## Scrolling on the Mac
-
-The Mac's budget for scrolling was set on 19 November 2026 by ticket #75 from the platform's own `NSTextView`, the
-reference a person compares the app with. `tools/compare-scrolling-mac.sh` plays each scroll on the app and on
-`NSTextView` showing the same library's text, on the large generated library at the default text size, in a 1200 × 900
-point window on the display marked for agents (the M1's built-in display, 60 Hz, a scale of 2), and prints whether the
-app is within it, reading the budgets through `cargo xtask speed-budget`. It is not part of `livetree task speed`, which
-runs on Linux.
-
-| What | Entry in `xtask/src/speed_budgets.rs` | Measured, the app and `NSTextView` |
-|---|---|---|
-| Frames late after input: frames that reached the screen at a later refresh than the first one after the earliest input they showed, a kept frame (ADR 0013) showing none | `MAC_SCROLLING_LATE_FRAMES` | a trackpad drag 1 and 1 of 60; a wheel 1 and 1 of 20; past the start 10 of 15 and 11 of 16; past the end 11 of 15 and 11 of 16; a drag of the scroll bar 36 of 42 and 21 of 44, over the budget |
 ## Frame layers
 
 ADR 0023 keeps frame layers, parts of a frame kept as images and composed into later frames, out of the app. These are
 the runs that decided it, all of 26 December 2026 and of the branch `phase-3.3-frame-layers`, whose own
-`docs/speed-measurements.md` at 92c3960e9 holds every run. A cell is a frame's drawing, the main thread and the
+`docs/speed-measurements.md` at f8cda7dbf holds every run. A cell is a frame's drawing, the main thread and the
 graphics card together, that 95 in 100 frames are within, in ms, as the middle run of three. The spread is the larger
 of the two ways' ranges, and a difference counts only past it. Each kind was turned on and off beside the kinds that
-stayed on, animations and overlays. All of them came before #923 made a fade cheaper with no layers, so the fades drawn
-with none are slower here than they are now.
+stayed on, animations and overlays. The runs on Linux and the Mac came before #923 gave a fading part a texture of its
+own size.
 
 **On Linux** (#318): the Linux machine's Intel UHD 630, a 1200 × 900 window at a scale of 1, the large generated
 library; the strip's pan and the spinner off the screen at an iPhone's size.
@@ -2349,8 +2408,28 @@ are not in the Mac app.
 Each cell is with the kind, then without; bold where it was faster by more than the spread, and in italics where it was
 slower by more.
 
-**In the simulator** the scenarios had not been run when the owner decided (#323), and on the iPhone no kind was timed.
+**In the iPhone simulator** (#323), an iPhone 17 Pro of iOS 26.5 on the same Mac, animations were faster in the
+toolbar's fade and within the spread in the other five scenarios. #923 did not make the fade cheaper there:
 
+| The toolbar's fade | With animations kept | Without | Spread | Result |
+|---|---|---|---|---|
+| Before #923 | 3.88 (3.86, 3.99, 3.88) | 6.06 (6.02, 6.09, 6.06) | 0.13 | faster by 2.18 |
+| With #923 | 3.92 (3.57, 3.92, 4.24) | 6.36 (5.47, 6.36, 6.75) | 1.28 | faster by 2.44 |
+
+The runs of the other kinds there are in the branch's own record. No kind was timed on an iPhone.
+
+## Scrolling on the Mac
+
+The Mac's budget for scrolling was set on 19 November 2026 by ticket #75 from the platform's own `NSTextView`, the
+reference a person compares the app with. `tools/compare-scrolling-mac.sh` plays each scroll on the app and on
+`NSTextView` showing the same library's text, on the large generated library at the default text size, in a 1200 × 900
+point window on the display marked for agents (the M1's built-in display, 60 Hz, a scale of 2), and prints whether the
+app is within it, reading the budgets through `cargo xtask speed-budget`. It is not part of `livetree task speed`, which
+runs on Linux.
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Measured, the app and `NSTextView` |
+|---|---|---|
+| Frames late after input: frames that reached the screen at a later refresh than the first one after the earliest input they showed, a kept frame (ADR 0013) showing none | `MAC_SCROLLING_LATE_FRAMES` | a trackpad drag 1 and 1 of 60; a wheel 1 and 1 of 20; past the start 10 of 15 and 11 of 16; past the end 11 of 15 and 11 of 16; a drag of the scroll bar 36 of 42 and 21 of 44, over the budget |
 | Frames that drew no blocks, in any scroll of the large library | `MAC_SCROLLING_FRAMES_DRAWING_NO_BLOCKS` | 0 in every scroll; 0 of 145 in a drag of the scroll bar |
 | The notes drawn with the bounce: how far a frame drew them from where the scroll view's place past an end put them | `MAC_SCROLLING_BOUNCE_DRAWN_WITHIN_POINTS` | within 0.5 points |
 
