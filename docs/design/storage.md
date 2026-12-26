@@ -1367,7 +1367,7 @@ that writes or removes blocks, or a remote change:
   `total_changes()` shows that a merge changed nothing more than its own row, as FTS5's documentation tells it. A
   request that arrives meanwhile waits for one such step, 0.5 to 0.8 ms at the median and 0.8 to 2.8 for 95 in 100, and
   for the checkpoint below when the step took the log past its limit. FTS5 counts the pages it writes and not those it
-  reads, so a step now and then takes longer, up to 12 ms as measured. Steps of 16 pages took longer at the slow end
+  reads, so a step now and then takes longer, up to 12 ms as measured. Steps of 16 pages took longer for 95 in 100
   (`docs/speed-measurements.md`, "What made a save slower").
 - **The log stays within its limit.** After each step the thread checkpoints when the log is over 16 MiB
   (`BUSY_WRITE_AHEAD_LOG_LIMIT`), since merging eight large segments can write tens of megabytes.
