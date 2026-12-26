@@ -1,0 +1,425 @@
+diff --git a/crates/notebook-app/src/notebook_app/notebook_view_leaf.rs b/crates/notebook-app/src/notebook_app/notebook_view_leaf.rs
+index 68ae71526..1bb75e066 100644
+--- a/crates/notebook-app/src/notebook_app/notebook_view_leaf.rs
++++ b/crates/notebook-app/src/notebook_app/notebook_view_leaf.rs
+@@ -8,7 +8,7 @@ use host_contract::{
+     ScrollEvent, ServiceResult, TextCommand, TextInputDocument,
+ };
+ use interface_kit::{
+-    DrawContext, DrawnContent, FocusRequest, GroupNumbers, LayerKind, Leaf, LeafContext,
++    DrawContext, DrawnContent, FocusRequest, GroupNumbers, Leaf, LeafContext,
+     LeafSharedState, Length, Role, Style, View, ViewsSeen, column, component, current_event_time,
+     leaf, shown_when,
+ };
+@@ -164,12 +164,12 @@ impl Leaf<AppNews> for NotebookViewLeaf {
+         Size::new(0.0, 0.0)
+     }
+ 
+-    fn draw(&self, _: &DrawContext, display_list: &mut DisplayList) {
++    fn draw(&self, context: &DrawContext, display_list: &mut DisplayList) {
+         self.follow_drawing();
+         self.shell
+             .borrow()
+             .notebook_view_content()
+-            .draw(display_list);
++            .draw(context.size().width, display_list);
+     }
+ 
+     fn drawn_content(&self, context: &DrawContext) -> Option<DrawnContent> {
+@@ -304,7 +304,6 @@ fn notebook_view_leaf(props: NotebookViewProps) -> View<AppNews> {
+             layout_settings,
+         },
+     )
+-    .layer(LayerKind::LeafContent)
+     .group_numbers_from(content_offset, |offset| GroupNumbers {
+         content_offset: Vector::new(0.0, *offset),
+         ..GroupNumbers::NONE
+diff --git a/crates/notebook-app/src/shell.rs b/crates/notebook-app/src/shell.rs
+index 66f28685e..8e17f1ca9 100644
+--- a/crates/notebook-app/src/shell.rs
++++ b/crates/notebook-app/src/shell.rs
+@@ -53,6 +53,7 @@ mod note_dates;
+ mod note_deleting;
+ mod note_list;
+ mod note_order;
++mod note_view_layers;
+ mod notebook_view_content;
+ mod notebook_view_events;
+ mod notebook_view_scrolling;
+diff --git a/crates/notebook-app/src/shell/drawing.rs b/crates/notebook-app/src/shell/drawing.rs
+index 6d50f1c69..30c196086 100644
+--- a/crates/notebook-app/src/shell/drawing.rs
++++ b/crates/notebook-app/src/shell/drawing.rs
+@@ -5,7 +5,7 @@ use std::rc::Rc;
+ use drawing::{Colour, DisplayItem, DisplayList};
+ use geometry::{Point, Rect, Size, Vector, pixels_from_whole};
+ use host_contract::{CoveredTop, HostState, HostTime};
+-use interface_kit::LayersOff;
++use interface_kit::{LayerKind, LayersOff};
+ use notebook_drawing::{
+     DrawnNotes, DrawnPart, DrawnPartKind, DrawnStretch, NoteDateLayout, ViewportContents,
+     ViewportPicture, caret_rect_where_laid_out, draw_caret, draw_composing_underlines,
+@@ -17,6 +17,7 @@ use notebook_view::{NotebookView, PlacedBlock};
+ 
+ use super::NotebookShell;
+ use super::list_dragging::block_moves;
++use super::note_view_layers::NotePlace;
+ use super::notebook_view_content::{NotebookViewContent, PartsOfFrame};
+ use crate::caret_placing::NotesShift;
+ use crate::environment::paper;
+@@ -267,7 +268,13 @@ impl NotebookShell {
+             lifted_item,
+         };
+         self.kept_frame.drawn(state.area);
+-        PartsOfFrame { parts, covered }
++        let note_views = (!self.notebook_view_drawing.layers_off.holds(LayerKind::LeafContent))
++            .then(|| view.map_or_else(Vec::new, |view| note_places(view, picture, stretch)));
++        PartsOfFrame {
++            parts,
++            covered,
++            note_views,
++        }
+     }
+ 
+     fn parts_over_the_text(
+@@ -388,6 +395,36 @@ impl ContentToAppArea {
+     }
+ }
+ 
++fn note_places(
++    view: &NotebookView,
++    picture: ViewportPicture,
++    stretch: &Range<u64>,
++) -> Vec<NotePlace> {
++    let separators = view.note_separators();
++    let below = |notebook_y: u64| {
++        i32::try_from(view.distance_below_viewport_top(notebook_y)).unwrap_or(i32::MAX / 2)
++            + picture.viewport_below_content_origin
++    };
++    let height = u64::from(notebook_drawing::NOTE_VIEW_MARGINS.separator_height);
++    let first = separators.partition_point(|top| top + height <= stretch.start);
++    let last = separators.partition_point(|top| *top < stretch.end);
++    (first..=last)
++        .filter_map(|index| {
++            Some(NotePlace {
++                note: view.notes().get(index)?.id,
++                stretch: DrawnStretch {
++                    top: index
++                        .checked_sub(1)
++                        .map_or(i32::MIN / 2, |above| below(separators[above] + height)),
++                    bottom: separators
++                        .get(index)
++                        .map_or(i32::MAX / 2, |top| below(top + height)),
++                },
++            })
++        })
++        .collect()
++}
++
+ fn bounce_leaves_notes_in_sight(shift: NotesShift, state: &HostState) -> bool {
+     pixels_from_whole(shift.bounce).abs() < state.area.size.height
+ }
+diff --git a/crates/notebook-app/src/shell/note_view_layers.rs b/crates/notebook-app/src/shell/note_view_layers.rs
+new file mode 100644
+index 000000000..74ab3242b
+--- /dev/null
++++ b/crates/notebook-app/src/shell/note_view_layers.rs
+@@ -0,0 +1,223 @@
++use std::collections::BTreeMap;
++use std::sync::atomic::{AtomicU64, Ordering};
++
++use drawing::{DisplayItem, DisplayList, Group, HASH_OF_NO_STEPS, Layer, hash_after_row};
++use geometry::{Point, Rect, Size, Vector, pixels_from_whole};
++use notebook_drawing::{DrawnPart, DrawnPartKind, DrawnStretch};
++use notebook_model::NoteId;
++
++use super::notebook_view_content::PartPlace;
++
++#[derive(Clone, Copy, Debug)]
++pub(super) struct NotePlace {
++    pub(super) note: NoteId,
++    pub(super) stretch: DrawnStretch,
++}
++
++#[derive(Clone, Debug)]
++struct NoteViewLayer {
++    place: NotePlace,
++    moved_down: i32,
++    covered: DrawnStretch,
++    covered_under_number: DrawnStretch,
++    content_number: u64,
++    drawn: Vec<PartPlace>,
++    held: BTreeMap<PartPlace, DrawnPart>,
++}
++
++#[derive(Clone, Debug, Default)]
++pub(super) struct NoteViewLayers {
++    layers: Vec<NoteViewLayer>,
++    moved_blocks: Vec<DrawnPart>,
++}
++
++const FARTHEST_MOVED_DOWN: u32 = 8192;
++
++static NEWEST_CONTENT_NUMBER: AtomicU64 = AtomicU64::new(0);
++
++fn new_content_number() -> u64 {
++    NEWEST_CONTENT_NUMBER.fetch_add(1, Ordering::Relaxed) + 1
++}
++
++fn moved_part(part: &DrawnPart, down: i32) -> DrawnPart {
++    let mut items = DisplayList::new();
++    for item in part.items.items() {
++        items.push(
++            item.clone()
++                .moved_by(Vector::new(0.0, pixels_from_whole(down))),
++        );
++    }
++    DrawnPart {
++        kind: part.kind,
++        stretch: moved_stretch(part.stretch, down),
++        items,
++    }
++}
++
++const fn moved_stretch(stretch: DrawnStretch, down: i32) -> DrawnStretch {
++    DrawnStretch {
++        top: stretch.top + down,
++        bottom: stretch.bottom + down,
++    }
++}
++
++impl NoteViewLayer {
++    fn starting(place: NotePlace, covered: DrawnStretch, parts: &[&DrawnPart]) -> Self {
++        Self {
++            place,
++            moved_down: 0,
++            covered,
++            covered_under_number: covered,
++            content_number: new_content_number(),
++            drawn: parts.iter().map(|part| PartPlace::of(part)).collect(),
++            held: parts
++                .iter()
++                .map(|part| (PartPlace::of(part), (*part).clone()))
++                .collect(),
++        }
++    }
++
++    fn moved(self, down: i32) -> Self {
++        Self {
++            moved_down: self.moved_down + down,
++            covered_under_number: moved_stretch(self.covered_under_number, down),
++            held: (self.held.values())
++                .map(|part| moved_part(part, down))
++                .map(|part| (PartPlace::of(&part), part))
++                .collect(),
++            ..self
++        }
++    }
++
++    fn would_draw_the_same(&self, covered: DrawnStretch, parts: &[&DrawnPart]) -> bool {
++        let before = || {
++            (parts.iter()).filter(|part| part.stretch.overlaps(self.covered_under_number))
++        };
++        covered.touches(self.covered_under_number)
++            && before().all(|part| self.held.get(&PartPlace::of(part)) == Some(*part))
++            && (self.held.values())
++                .filter(|part| part.stretch.overlaps(covered))
++                .count()
++                == before().filter(|part| part.stretch.overlaps(covered)).count()
++    }
++
++    fn going_on(mut self, place: NotePlace, covered: DrawnStretch, parts: &[&DrawnPart]) -> Self {
++        self.place = place;
++        self.covered = covered;
++        self.covered_under_number = self.covered_under_number.joined_with(covered);
++        self.drawn = parts.iter().map(|part| PartPlace::of(part)).collect();
++        for part in parts {
++            self.held
++                .entry(PartPlace::of(part))
++                .or_insert_with(|| (*part).clone());
++        }
++        self
++    }
++
++    fn after(
++        before: Option<Self>,
++        place: NotePlace,
++        covered: DrawnStretch,
++        parts: &[&DrawnPart],
++    ) -> Self {
++        let Some(before) = before else {
++            return Self::starting(place, covered, parts);
++        };
++        if before.would_draw_the_same(covered, parts) {
++            return before.going_on(place, covered, parts);
++        }
++        let moved_by = place.stretch.top - before.place.stretch.top;
++        let moved_down = before.moved_down;
++        if moved_by != 0 {
++            let moved = before.moved(moved_by);
++            if moved.moved_down.unsigned_abs() > FARTHEST_MOVED_DOWN {
++                return Self::starting(place, covered, parts);
++            }
++            if moved.would_draw_the_same(covered, parts) {
++                return moved.going_on(place, covered, parts);
++            }
++        }
++        Self {
++            moved_down,
++            ..Self::starting(place, covered, parts)
++        }
++    }
++
++    fn group(&self, width: f32) -> Group {
++        let mut items = DisplayList::new();
++        for part in self.drawn.iter().filter_map(|place| self.held.get(place)) {
++            items.push_all_of(&part.items);
++        }
++        let down = pixels_from_whole(self.moved_down);
++        let mut in_layer = DisplayList::new();
++        in_layer.push(DisplayItem::Group(
++            Group::new(items).moved(Vector::new(0.0, -down)),
++        ));
++        let bytes = self.place.note.id().to_bytes();
++        let key = bytes.chunks(8).fold(HASH_OF_NO_STEPS, |hash, half| {
++            hash_after_row(hash, half.iter().fold(0, |sum, byte| (sum << 8) | u64::from(*byte)))
++        });
++        Group::new(in_layer)
++            .layered(Layer {
++                key,
++                content_number: self.content_number,
++                covered: Rect::new(
++                    Point::new(0.0, pixels_from_whole(self.covered.top) - down),
++                    Size::new(
++                        width,
++                        pixels_from_whole(self.covered.bottom - self.covered.top),
++                    ),
++                ),
++            })
++            .moved(Vector::new(0.0, down))
++    }
++}
++
++impl NoteViewLayers {
++    pub(super) fn take(&mut self, places: &[NotePlace], covered: DrawnStretch, parts: &[DrawnPart]) {
++        let mut before: Vec<Option<NoteViewLayer>> =
++            std::mem::take(&mut self.layers).into_iter().map(Some).collect();
++        self.moved_blocks = (parts.iter())
++            .filter(|part| part.kind == DrawnPartKind::MovedBlock)
++            .cloned()
++            .collect();
++        for place in places {
++            let covered = DrawnStretch {
++                top: covered.top.max(place.stretch.top),
++                bottom: covered.bottom.min(place.stretch.bottom),
++            };
++            let of_note: Vec<&DrawnPart> = (parts.iter())
++                .filter(|part| {
++                    part.kind != DrawnPartKind::MovedBlock
++                        && place.stretch.top <= part.stretch.top
++                        && part.stretch.top < place.stretch.bottom
++                })
++                .collect();
++            if covered.bottom <= covered.top {
++                continue;
++            }
++            let last = (before.iter_mut())
++                .find(|layer| {
++                    (layer.as_ref()).is_some_and(|layer| layer.place.note == place.note)
++                })
++                .and_then(Option::take);
++            self.layers
++                .push(NoteViewLayer::after(last, *place, covered, &of_note));
++        }
++    }
++
++    pub(super) fn draw(&self, width: f32, display_list: &mut DisplayList) {
++        for layer in &self.layers {
++            display_list.push(DisplayItem::Group(layer.group(width)));
++        }
++        for part in &self.moved_blocks {
++            display_list.push_all_of(&part.items);
++        }
++    }
++
++    pub(super) fn start_again(&mut self) {
++        for layer in &mut self.layers {
++            layer.content_number = new_content_number();
++        }
++    }
++}
+diff --git a/crates/notebook-app/src/shell/notebook_view_content.rs b/crates/notebook-app/src/shell/notebook_view_content.rs
+index 14bf5273f..3a1d840a9 100644
+--- a/crates/notebook-app/src/shell/notebook_view_content.rs
++++ b/crates/notebook-app/src/shell/notebook_view_content.rs
+@@ -6,16 +6,18 @@ use geometry::{Point, Rect, Size, pixels_from_whole};
+ use interface_kit::{DrawnContent, DrawnExtent};
+ use notebook_drawing::{DrawnPart, DrawnPartKind, DrawnStretch};
+ 
++use super::note_view_layers::{NotePlace, NoteViewLayers};
++
+ const FARTHEST_SCROLLED_FROM_ORIGIN: u64 = 8192;
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+-struct PartPlace {
++pub(super) struct PartPlace {
+     top: i32,
+     kind: DrawnPartKind,
+ }
+ 
+ impl PartPlace {
+-    const fn of(part: &DrawnPart) -> Self {
++    pub(super) const fn of(part: &DrawnPart) -> Self {
+         Self {
+             top: part.stretch.top,
+             kind: part.kind,
+@@ -34,12 +36,14 @@ pub struct NotebookViewContent {
+     drawn_under_number: BTreeMap<PartPlace, DrawnPart>,
+     covered_under_number: Option<DrawnStretch>,
+     moved_blocks: Vec<DrawnPart>,
++    note_views: Option<NoteViewLayers>,
+ }
+ 
+ #[derive(Clone, Debug, Default)]
+ pub struct PartsOfFrame {
+     pub(super) parts: Vec<DrawnPart>,
+     pub(super) covered: DrawnStretch,
++    pub(super) note_views: Option<Vec<NotePlace>>,
+ }
+ 
+ impl PartsOfFrame {
+@@ -63,7 +67,11 @@ impl PartsOfFrame {
+ }
+ 
+ impl NotebookViewContent {
+-    pub(crate) fn draw(&self, display_list: &mut DisplayList) {
++    pub(crate) fn draw(&self, width: f32, display_list: &mut DisplayList) {
++        if let Some(note_views) = &self.note_views {
++            note_views.draw(width, display_list);
++            return;
++        }
+         let mut moved_blocks = self.moved_blocks.iter();
+         let parts: Vec<&DrawnPart> = (self.drawn.iter())
+             .filter_map(|place| {
+@@ -145,6 +153,11 @@ impl NotebookViewContent {
+             frame.no_two_parts_share_a_place(),
+             "two parts of one kind lie at one place, so one would be drawn in place of the other"
+         );
++        if let Some(places) = &frame.note_views {
++            self.note_views
++                .get_or_insert_default()
++                .take(places, frame.covered, &frame.parts);
++        }
+         self.drawn = frame.parts.iter().map(PartPlace::of).collect();
+         self.moved_blocks.clear();
+         for part in frame.parts {
+@@ -163,6 +176,9 @@ impl NotebookViewContent {
+                 content_number: self.content_number + 1,
+                 ..kept
+             };
++            if let Some(note_views) = &mut self.note_views {
++                note_views.start_again();
++            }
+         }
+     }
+ 

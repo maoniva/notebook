@@ -556,8 +556,9 @@ them.
 **A kind must earn its place.** `livetree task layer-scenarios` runs seven scenarios with the layer and without. A kind
 stays if its scenario is faster with it, by more than the spread between runs, on at least one of Linux, the Mac app and
 the simulator, and no scenario is slower with it by more than that on any of them. One that fails is taken off in the
-kit's list, never in the app or the renderer. No scenario judges overlays. The runs are in `docs/speed-measurements.md`,
-"Frame layers".
+kit's list, never in the app or the renderer. No scenario judges overlays. A layer for each note view in place of
+the notebook view's one failed too, so the notes are drawn in no layer (#320). The runs are in
+`docs/speed-measurements.md`, "Frame layers".
 
 **The memory limit is four screens**: between frames a renderer holds at most four times the current frame's width
 times its height times four bytes of kept images, over every stretch it draws. While it draws a frame it may hold up to

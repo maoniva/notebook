@@ -148,12 +148,13 @@ pub fn scroll_view<A>(options: ScrollViewOptions, content: View<A>) -> View<A>;
   length along the axis, never shrunk to the scroll view's, and the scroll view tells its scroller where it lies,
   how long the content is and the line length each time it is laid out.
 - **The content's group.** The content's group is moved by the scroll offset through a group number worked out apart
-  from drawing, as `group_numbers_from` does. A scroll changes nothing a view draws, so `expect drawn again` after one
-  names only the views that come into view. The content declares a layer of the kind `LayerKind::ScrolledContent`, which
-  the kit has off (`LayersOff::TAKEN_OFF`), so its views are drawn into the layer around it, if any, and only where they
-  show. With the kind on the content is a layer of its own, drawn past what shows too (`docs/design/components.md`,
-  "What shows"). The scroll view clips its children's groups to its rectangle, and the content is drawn at whole device
-  pixels, as every layer is.
+  from drawing, as `group_numbers_from` does. A scroll changes nothing a view draws. The content declares a layer of the
+  kind `LayerKind::ScrolledContent`, which the kit has off (`LayersOff::TAKEN_OFF`), so its views are drawn into the
+  layer around it, if any, and only where they show: `expect drawn again` after a scroll names only the views that come
+  into view. With the kind on the content is a layer of its own, drawn past what shows too (`docs/design/components.md`,
+  "What shows"), so a scroll names no view until it moves the drawn extent, and then views that may still be out of
+  sight. The scroll view clips its children's groups to its rectangle, and the content is drawn at whole device pixels,
+  as every layer is.
 - **Events.** The kit offers each host event to its scroll views before the views take it, the topmost first, and
   offers the host's state and its wakes to every one. With `AppMomentum` a scroll view takes the wheel's, the
   trackpad's and a finger's scrolling that start over it, under the gesture rule below; with `HostScroller` it sends

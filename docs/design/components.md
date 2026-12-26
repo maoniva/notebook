@@ -500,7 +500,9 @@ notebook it is.
   bring it into sight, with the stretch reaching over it.
 - **A caret out of sight does not blink.** While the viewport does not show the caret it is drawn as it was last, on or
   off, so its blinks change no content number. One that differs as a scroll brings it back starts a new content.
-- **With the kind `LeafContent` off** the leaf draws the parts that show alone, as nothing keeps the others.
+- **With the kind `LeafContent` off**, as the kit has it, the leaf draws the parts that show alone, as nothing keeps the
+  others. A layer for each note view in its place was tried and was slower than none (#320,
+  `docs/open-questions/0025-note-views-as-layers.md`).
 - **The content number** changes when a part drawn under it would be drawn otherwise. The shell keeps every part it drew
   since the number last changed (`shell/notebook_view_content.rs`). A frame keeps the number when each of its parts that
   lies in what was covered before is the one kept there, and it lacks none of those kept inside what it covers now. So

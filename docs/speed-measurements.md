@@ -2191,12 +2191,15 @@ with it off.
 | Typing in a note | 4.92 (4.94, 4.87, 4.92) | 4.91 (4.91, 4.75, 4.93) | 0.18 | within the spread |
 | A spinner over a still screen | 2.05 (1.83, 2.05, 2.13) | 2.05 (1.97, 2.05, 2.06) | 0.29 | within the spread |
 
+- **A sidebar sliding says nothing of animations alone.** The sidebar declares no animation layer, so its frames
+  compose no kept image and are drawn the same both ways.
 - **Overlays** are a kind that no scenario judges. It stays unjudged.
 - **The kinds lean on each other.** While scrolled content and the panes were both on, scrolled content was faster in
-  its own scenario, and so were the panes in the second of two rounds; in the first they were within the spread. With
-  one off, the other is slower in its own. So the order kinds are judged in matters, and some scenarios are slower with
-  the short list than they were with both on: the note list's scroll 6.68 against 6.30, a sidebar sliding 6.68 against
-  5.80 and the toolbar's fade 7.61 against 6.64. The strip's pan, at 4.7 to 5.4 against 5.66, differs by less than its
+  its own scenario, and so were the panes in the second of two rounds; in the first they were within the spread. That
+  was with the root and the notebook view off; with those on too, the note list's scroll was within the spread. With one
+  off, the other is slower in its own. So the order kinds are judged in matters, and some scenarios are slower with the
+  short list than they were with both on: the note list's scroll 6.68 against 6.30, a sidebar sliding 6.68 against 5.80
+  and the toolbar's fade 7.61 against 6.64. The strip's pan, at 4.7 to 5.4 against 5.66, differs by less than its
   spread. #322 and #323 can turn both on together.
 
 ### How the list was reached
@@ -2267,7 +2270,8 @@ their layers as panes. With `animations` alone off and every other kind on, it w
 **Each kind in the other scenarios.** The rule also asks that no scenario is slower with a kind. So each of the three
 kinds left that a scenario judges was turned off alone in the scenarios it is not judged by (build 4408db0b, which draws
 as 830149cc does under these switches); overlays are judged by none. The spinner is an animation, and was run with that
-kind off only with the list that stays, above. It draws neither of the other two.
+kind off only with the list that stays, above. The still screen under it holds layers of panes, 5 images of 8.5 MB with
+the root and the notebook view off, and the panes were not judged alone there; they are off for other scenarios.
 
 | Kind | Scenario | On | Off | Spread | With the layer |
 |---|---|---|---|---|---|
@@ -2303,14 +2307,43 @@ The panes failed in the strip's pan and in the note list's scroll, and were take
 
 **Typing against its budget.** With layers on, #316 measured a key to its frame at 23.7 and 26.4 ms, 99 in 100, against
 16.4 straight through, and Bold with the toolbar shown at 21.9 and 22.5 against 12.0, both with a budget of 20. Those
-are its numbers, of the list with every kind on; #318 did not run `livetree task speed` again. #319 does, once #320 is
-done. So are left to it the two rows #314 found close to their budgets: the app's part of a frame while scrolling fast,
-25.0 ms at the longest and 20.6 in a second run against 24, and the note list's scroll, 1.84 and 1.96 ms, 99 in 100,
-against 2.
+are its numbers, of the list with every kind on. With the list that stays #320 found both well inside the budget ("Note
+views as layers"). Left to #319 are the two rows #314 found close to their budgets: the app's part of a frame while
+scrolling fast, 25.0 ms at the longest and 20.6 in a second run against 24, and the note list's scroll, 1.84 and 1.96
+ms, 99 in 100, against 2.
 
 **Frames that start or end an animation.** In both rounds of the list that stays, no frame of the toolbar's fade or of a
 sidebar sliding took more than 11.2 ms to draw, so the threshold of #313's note (`docs/design/frame-layers.md`, "A layer
 inside a layer") is not met.
+
+### Note views as layers
+
+Measured on 26 December 2026 by #320 on the same machine in the same way, with `livetree task layer-scenarios -- typing
+notebook-scroll`. The first look is `docs/measuring-patches/note-view-layers-on-63938336.patch`: a layer for each note
+view, of the kind `notebook-view`, and none for the content as a whole. To run it again, `git apply` the patch at
+63938336. The second is build 63938336 itself, whose notebook view declares one layer. "Off" is no layer in either.
+
+| Look | Scenario | On | Off | Spread | With the layers | Refreshes, on / off | Kept, on / off |
+|---|---|---|---|---|---|---|---|
+| Note views, round 1 | Typing in a note | 12.47 (12.65, 12.46, 12.47) | 4.89 (4.89, 4.89, 5.00) | 0.19 | slower by 7.58 | 2, 0, 0 / 0, 0, 0 | 2.3 / 0.0 |
+| Note views, round 2 | Typing in a note | 12.63 (12.63, 12.65, 12.53) | 4.95 (4.95, 4.83, 4.95) | 0.12 | slower by 7.68 | 0, 1, 1 / 0, 0, 0 | 2.3 / 0.0 |
+| One layer | Typing in a note | 12.62 (12.76, 12.62, 12.62) | 4.91 (4.91, 5.13, 4.91) | 0.22 | slower by 7.72 | 1, 2, 1 / 0, 0, 0 | 2.3 / 0.0 |
+| Note views, round 1 | The notebook view's scroll | 9.48 (8.97, 9.51, 9.48) | 7.20 (7.29, 7.20, 6.94) | 0.54 | slower by 2.28 | 12, 22, 17 / 13, 9, 7 | 13.7 / 0.0 |
+| Note views, round 2 | The notebook view's scroll | 9.52 (8.62, 9.52, 9.90) | 7.22 (7.38, 7.22, 6.98) | 1.28 | slower by 2.30 | 9, 16, 16 / 14, 12, 9 | 14.1 / 0.0 |
+| One layer | The notebook view's scroll | 8.94 (9.07, 8.93, 8.94) | 7.26 (7.03, 7.26, 7.27) | 0.24 | slower by 1.69 | 15, 10, 10 / 9, 10, 12 | 17.3 / 0.0 |
+
+A layer for each note view fails the rule in both scenarios, so the kind stays off and the look was not built. It is no
+faster than one layer while typing: the scenario types into a long note, which fills the window, so every band in sight
+is its own. A note shorter than the viewport gets margins that fill it at the default note spacing, so few notes ever
+show at once. `docs/open-questions/0025-note-views-as-layers.md` says what would bring it up again.
+
+**Typing against its budget, with the list that stays**, build 63938336, `livetree task speed -- typing toolbar`, two
+runs. A key press to its frame, 99 in 100, with a budget of 20 ms:
+
+| Row | Run 1 | Run 2 |
+|---|---|---|
+| Typing | 14.87 | 16.43 |
+| Bold with the toolbar shown | 10.62 | 11.66 |
 
 ### A band's length
 
@@ -2331,7 +2364,7 @@ stays 256 points long: the smallest within the spread of the fastest.
   notebook view and between 2.6 and 2.8 in the list at every length, while 99 in 100 fall from about 14 ms at 128 to
   9.8 at 256 and 8.6 at 512 in the list, and from 12.8 to 16.4 down to 10.9 to 12.3 in the notebook view.
 - They were taken before both kinds were taken off, so with the list that stays neither scroll shows bands. The length
-  matters again where one is turned on, as for #320, #322 and #323.
+  matters again where one is turned on, as for #322 and #323.
 
 ### Bands joined between device pixels
 
@@ -2345,9 +2378,9 @@ in the simulator (#322, #323).
 ### Skia's own caches
 
 What Skia holds on the graphics card beside the kept images, in the first and last run of each way over the measured
-passes, build dffc5db3 with `docs/measuring-patches/skia-caches-and-joined-bands-on-830149cc.patch`, which logs it after
-each frame. To run it again, `git apply` the patch and run `livetree task layer-scenarios`; the lines `skia caches:` are
-in each run's log.
+passes, build dffc5db3, but for the sidebar's row with animations alone, which is of build 7b2e6d22, with
+`docs/measuring-patches/skia-caches-and-joined-bands-on-830149cc.patch`, which logs it after each frame. To run it
+again, `git apply` the patch and run `livetree task layer-scenarios`; the lines `skia caches:` are in each run's log.
 
 | Scenario | Kinds on beside overlays | Glyph cache, KB | All of Skia's textures and buffers, MB, start to end | Most kept, MB |
 |---|---|---|---|---|
