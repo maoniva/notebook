@@ -1,4 +1,3 @@
-use std::fs::File;
 use std::path::Path;
 use std::process::Command;
 
@@ -29,18 +28,12 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     let library = folder.join("library.sqlite");
     measuring::copy_large_library(root, &library, note_order)?;
     measuring::save_viewport_anchor(root, &library, LONG_NOTE, BLOCK_IN_LONG_NOTE)?;
-    let log_path = folder.join(LOG_FILE);
-    let log = File::create(&log_path)
-        .map_err(|error| format!("cannot make {}: {error}", log_path.display()))?;
-    let quiet = measuring::QuietLease::acquire()?;
-    measuring::wait_before_launch();
-    measuring::run_to_end(
+    measuring::run_into_log(
         Command::new(root.join(measuring::SAVING_WHILE_PULLING_PROGRAM))
             .arg(&library)
-            .arg(folder.join("other-device.sqlite"))
-            .stdout(log),
-    )?;
-    quiet.release()
+            .arg(folder.join("other-device.sqlite")),
+        &folder.join(LOG_FILE),
+    )
 }
 
 fn report(folder: &Path) -> Result<measuring::Verdict, String> {

@@ -44,6 +44,8 @@ pub const SIDEBARS_PROGRAM: &str = "target/release/measure-sidebars";
 pub const ANIMATION_PROGRAM: &str = "target/release/measure-animation";
 /// The program that times frames in which nothing changed on the test host.
 pub const UNCHANGED_FRAMES_PROGRAM: &str = "target/release/measure-unchanged-frames";
+/// The program that draws a scenario of frame layers on the graphics card, off the screen.
+pub const LAYER_SCENARIOS_PROGRAM: &str = "target/release/measure-layer-scenarios";
 /// The program that saves a viewport anchor into a generated library.
 pub const ANCHOR_PROGRAM: &str = "target/release/save-viewport-anchor";
 const NOTE_ORDER_PROGRAM: &str = "target/release/save-note-order";
@@ -63,55 +65,73 @@ const WAIT_BEFORE_LAUNCH: Duration = Duration::from_millis(1500);
 /// Builds the programs a measurement runs, in release.
 ///
 /// `notebook-desktop` is built with part timing on in a cargo call of its own, so that a crate both builds share, such
-/// as `interface-kit`, is not built with it for the test host's programs.
+/// as `interface-kit`, is not built with it for the test host's programs. `measure-layer-scenarios` is built in one of
+/// its own too, since it alone needs the graphics card's feature.
 pub fn build_programs(root: &Path) -> Result<(), String> {
-    run_to_end(
-        Command::new("cargo")
-            .args(["build", "--locked", "--release", "-p", "notebook-desktop"])
-            .args(["--features", "part-timing", "--bin", "notebook-desktop"])
-            .current_dir(root),
+    build_release_programs(
+        root,
+        "notebook-desktop",
+        Some("part-timing"),
+        &["notebook-desktop"],
     )?;
+    build_release_programs(
+        root,
+        "notebook-test-support",
+        None,
+        &[
+            "generate-library",
+            "measure-reading",
+            "measure-saving",
+            "measure-slice-writing",
+            "measure-note-list",
+            "measure-notebook-switching",
+            "measure-layout-settings",
+            "measure-search",
+            "measure-saving-while-pulling",
+            "measure-sidebars",
+            "measure-animation",
+            "measure-unchanged-frames",
+            "save-viewport-anchor",
+            "save-note-order",
+        ],
+    )?;
+    build_layer_scenarios_program(root)
+}
+
+/// Builds [`LAYER_SCENARIOS_PROGRAM`] in release, with the feature that draws on the graphics card.
+pub fn build_layer_scenarios_program(root: &Path) -> Result<(), String> {
+    build_release_programs(
+        root,
+        "notebook-test-support",
+        Some("graphics-card"),
+        &["measure-layer-scenarios"],
+    )
+}
+
+/// Builds `programs` of `package` in release, in one cargo call, with `feature` on when there is one.
+pub fn build_release_programs(
+    root: &Path,
+    package: &str,
+    feature: Option<&str>,
+    programs: &[&str],
+) -> Result<(), String> {
     run_to_end(
         Command::new("cargo")
-            .args([
-                "build",
-                "--locked",
-                "--release",
-                "-p",
-                "notebook-test-support",
-            ])
-            .args([
-                "--bin",
-                "generate-library",
-                "--bin",
-                "measure-reading",
-                "--bin",
-                "measure-saving",
-                "--bin",
-                "measure-slice-writing",
-                "--bin",
-                "measure-note-list",
-                "--bin",
-                "measure-notebook-switching",
-                "--bin",
-                "measure-layout-settings",
-                "--bin",
-                "measure-search",
-                "--bin",
-                "measure-saving-while-pulling",
-                "--bin",
-                "measure-sidebars",
-                "--bin",
-                "measure-animation",
-                "--bin",
-                "measure-unchanged-frames",
-                "--bin",
-                "save-viewport-anchor",
-                "--bin",
-                "save-note-order",
-            ])
+            .args(["build", "--locked", "--release", "-p", package])
+            .args(feature.iter().flat_map(|feature| ["--features", feature]))
+            .args(programs.iter().flat_map(|program| ["--bin", program]))
             .current_dir(root),
     )
+}
+
+/// Runs a measuring program to its end under a quiet lease, writing what it prints to a new log at `log_path`.
+pub fn run_into_log(command: &mut Command, log_path: &Path) -> Result<(), String> {
+    let log = File::create(log_path)
+        .map_err(|error| format!("cannot make {}: {error}", log_path.display()))?;
+    let quiet = QuietLease::acquire()?;
+    wait_before_launch();
+    run_to_end(command.stdout(log))?;
+    quiet.release()
 }
 
 /// Runs a command to its end, failing when it fails.
@@ -268,21 +288,26 @@ pub fn report_times_of_every(
             .flatten()
             .collect(),
     );
+    Ok(report_times(line, &times, budget))
+}
+
+/// Reports `times` of `what`, in milliseconds, as a table and against the budget for a share of them.
+pub fn report_times(what: &str, times: &Sorted, budget: &SpeedBudget<ShareWithin>) -> Verdict {
     let limit = budget.limit;
     let at_rank = times.at_rank(limit.fraction());
     println!("| What | Times | Median | Budget's share within | Slowest |");
     println!("|---|---|---|---|---|");
     println!(
-        "| {line} | {} | {:.3} | {at_rank:.3} | {:.3} |\n",
+        "| {what} | {} | {:.3} | {at_rank:.3} | {:.3} |\n",
         times.count(),
         times.median(),
         times.largest()
     );
-    Ok(report_against_budget(
+    report_against_budget(
         budget,
         &format!("{} in {} within {at_rank:.3} ms", limit.count, limit.out_of),
         (times.count() > 0).then_some(at_rank),
-    ))
+    )
 }
 
 /// Prints how a measurement, written as `measured_words`, compares with its budget, which decides whether it is

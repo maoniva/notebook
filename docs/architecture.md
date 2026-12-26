@@ -565,6 +565,11 @@ times its height times four bytes of kept images, over every stretch it draws. W
 twice as much, or more just after the frame got smaller, since it lets go of images once the frame's last stretch is
 drawn. Only kept images are counted; Skia's own caches keep their default budgets.
 
+**Frame layers are held to two budgets**: the strip's pan and the notebook view's scroll ("Speed budgets"). On Linux
+`livetree task speed` holds both. It draws the strip's pan off the screen at an iPhone's size, since the Linux program
+takes no touches. With the kinds of frame layer the kit has on, neither the strip nor the notebook view is drawn as
+one, so today the two hold what a pan and a scroll cost without a layer of their own.
+
 ## Threads and launch
 
 Two threads, a third once a worker value is made, one more on the macOS and iOS hosts once spelling is checked, two

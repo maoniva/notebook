@@ -1,13 +1,13 @@
 use std::path::Path;
 
-use super::taking::{RUN, SCENARIO_STARTED, SCENARIO_STOPPED, SWITCHES};
+use super::taking::{RUN, SWITCHES};
 use super::{RUNS_EACH_WAY, Scenario, Way, log_path};
-use crate::speed::logs::{Log, PresentedFrame, WallClockStretch};
+use crate::speed::logs::Log;
+use crate::speed::scenario_frames::ScenarioFrames;
 use crate::speed::statistics::Sorted;
 
 const SHARE_OF_FRAMES: f64 = 0.95;
 const REFRESH_MILLISECONDS: f64 = 1000.0 / 60.0;
-const FEWEST_FRAMES: usize = 100;
 const BYTES_IN_A_MEGABYTE: f64 = 1_000_000.0;
 const HEAD: &str = "\
 | Scenario | Switches of the runs with layers off | Drawing with layers on, 95 in 100, ms | With them off | Spread | With layers on it is | Whole refreshes long frames took, on and off | Most kept, on and off, MB |
@@ -125,35 +125,15 @@ struct RunResult {
 
 impl RunResult {
     fn of(log: &Log) -> Result<Self, String> {
-        let stretch = WallClockStretch::between(log, SCENARIO_STARTED, SCENARIO_STOPPED)?;
-        let presented = log.presented_frames()?;
-        let frames: Vec<PresentedFrame> = presented
-            .iter()
-            .copied()
-            .filter(|frame| stretch.holds(frame.started_at()))
-            .collect();
-        let refused = |why: &str| Err(format!("{} has {why}", log.path().display()));
-        if frames.iter().any(|frame| frame.on_software_driver) {
-            return refused("frames the software driver drew in place of the graphics card");
-        }
-        if frames.len() < FEWEST_FRAMES {
-            return refused(&format!(
-                "{} frames in its scenario, fewer than {FEWEST_FRAMES}: the input did not reach the window",
-                frames.len()
-            ));
-        }
+        let frames = ScenarioFrames::read(log)?;
         Ok(Self {
-            drawing: Sorted::new(frames.iter().map(|frame| frame.drawing).collect())
-                .at_rank(SHARE_OF_FRAMES),
+            drawing: frames.drawings().at_rank(SHARE_OF_FRAMES),
             whole_refreshes_taken: frames
+                .measured
                 .iter()
                 .map(|frame| (frame.whole_frame() / REFRESH_MILLISECONDS).floor())
                 .sum(),
-            most_bytes_kept: presented
-                .iter()
-                .filter(|frame| !stretch.stopped_before(frame.presented_at))
-                .filter_map(|frame| frame.bytes_kept)
-                .max_by(f64::total_cmp),
+            most_bytes_kept: frames.most_bytes_kept,
         })
     }
 }
