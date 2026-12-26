@@ -6,8 +6,8 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{CoveredTop, HostState, HostTime};
 use notebook_drawing::{
-    DrawnViewport, NoteDateLayout, ViewportContents, draw_caret, draw_composing_underlines,
-    draw_viewport_with_moved_blocks,
+    DrawnViewport, NoteDateLayout, ViewportContents, ViewportPicture, draw_caret,
+    draw_composing_underlines, draw_viewport_with_moved_blocks,
 };
 use notebook_editor::InterfaceModel;
 use notebook_model::{BlockId, NoteId};
@@ -214,7 +214,7 @@ impl NotebookShell {
             })
             .unwrap_or_default();
         let DrawnViewport {
-            display_list: mut drawn,
+            display_list: drawn,
             places,
             drawn_again,
         } = drawn_viewport;
@@ -230,13 +230,10 @@ impl NotebookShell {
                 .map(|(_, at)| *at)
         });
         let underlines = self.composing_underlines(picture);
-        draw_composing_underlines(&underlines, picture, &mut drawn);
         let caret = self
             .caret_to_draw()
             .filter(|_| self.caret_blink.is_shown(time));
-        if let Some(rect) = caret {
-            draw_caret(rect, picture, &mut drawn);
-        }
+        push_viewport_with_marks(display_list, drawn, &underlines, caret, picture);
         self.last_frame = LastFrame {
             blocks,
             blocks_drawn_again: drawn_again,
@@ -254,9 +251,6 @@ impl NotebookShell {
             lifted_item,
         };
         self.kept_frame.drawn(state.area);
-        for item in drawn.into_items() {
-            display_list.push(item);
-        }
     }
 
     fn viewport_contents<'a>(
@@ -285,6 +279,24 @@ impl NotebookShell {
         self.host_state
             .clone()
             .expect("a host draws a frame only after it has started the app")
+    }
+}
+
+fn push_viewport_with_marks(
+    display_list: &mut DisplayList,
+    drawn: DisplayList,
+    underlines: &[Rect],
+    caret: Option<Rect>,
+    picture: ViewportPicture,
+) {
+    display_list
+        .make_room_for(drawn.items().len() + underlines.len() + usize::from(caret.is_some()));
+    for item in drawn.into_items() {
+        display_list.push(item);
+    }
+    draw_composing_underlines(underlines, picture, display_list);
+    if let Some(rect) = caret {
+        draw_caret(rect, picture, display_list);
     }
 }
 
