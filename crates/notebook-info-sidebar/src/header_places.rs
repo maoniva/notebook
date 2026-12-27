@@ -2,13 +2,12 @@ use notebook_model::NoteId;
 
 use crate::theme::HEADER_HEIGHT;
 
-/// Where a note's text, its blocks without its margins, lies on screen, from the top of its first line to the bottom
-/// of its last.
+/// Where a note's content, its note date and its blocks without its margins, lies on screen.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct NoteTextOnScreen {
+pub struct NoteContentOnScreen {
     /// The note.
     pub note: NoteId,
-    /// The top of its first line.
+    /// The top of its note date when one shows, else of its first block.
     pub top: f32,
     /// The bottom of its last line.
     pub bottom: f32,
@@ -17,8 +16,10 @@ pub struct NoteTextOnScreen {
 /// The room the headers are placed in, on screen.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HeaderRoom {
-    /// The highest a header of a note being read rises: below the sidebar's header band.
+    /// The highest a header of a note being read rises.
     pub pin_top: f32,
+    /// Where the headers are cut at the top.
+    pub cut_top: f32,
     /// The bottom of the area.
     pub bottom: f32,
 }
@@ -32,23 +33,25 @@ pub struct HeaderPlace {
     pub top: f32,
 }
 
-/// Where the header of each note in `notes`, in notebook order, lies, for the notes whose text is in view between
-/// the room's pin top and its bottom.
+/// Where the header of each note in `notes`, in notebook order, lies, for the headers any part of which lies between
+/// the room's cut at the top and its bottom.
 ///
-/// A header sits just above its note's first line, never rises above the pin top while its note is being read, and
-/// leaves with its note, its bottom never below the note's last line nor the next note's header's top.
+/// A header's top is level with its note's. It is held at the pin top while its note is being read, until its note's
+/// last line takes it up, and gives way upwards to the next note's header where the two would overlap.
 #[must_use]
-pub fn place_headers(notes: &[NoteTextOnScreen], room: HeaderRoom) -> Vec<HeaderPlace> {
+pub fn place_headers(notes: &[NoteContentOnScreen], room: HeaderRoom) -> Vec<HeaderPlace> {
     let mut places = Vec::with_capacity(notes.len());
     let mut next_header_top = f32::INFINITY;
-    for text in notes.iter().rev() {
-        let top = (text.top - HEADER_HEIGHT)
-            .max(room.pin_top)
-            .min(text.bottom.min(next_header_top) - HEADER_HEIGHT);
+    for content in notes.iter().rev() {
+        let held_top = room.pin_top.min(content.bottom - HEADER_HEIGHT);
+        let top = content
+            .top
+            .max(held_top)
+            .min(next_header_top - HEADER_HEIGHT);
         next_header_top = top;
-        if text.bottom > room.pin_top && text.top < room.bottom {
+        if top + HEADER_HEIGHT > room.cut_top && top < room.bottom {
             places.push(HeaderPlace {
-                note: text.note,
+                note: content.note,
                 top,
             });
         }

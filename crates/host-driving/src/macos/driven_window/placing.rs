@@ -1,7 +1,7 @@
 use geometry::Size;
 use host_apple::WindowChange;
 use host_contract::{App, EventOutcome, WindowPlace};
-use host_macos::parts::{named_appearance, set_window_chrome_opacity};
+use host_macos::parts::{named_appearance, set_window_buttons_opacity, set_window_edge_opacity};
 use objc2_app_kit::NSAppearanceCustomization;
 
 use super::DrivenWindow;
@@ -38,8 +38,11 @@ impl<A: App> DrivenWindow<A> {
         for change in self.host.take_window_changes() {
             match change {
                 WindowChange::Grow { left, right, .. } => widened_by += left + right,
-                WindowChange::ChromeOpacity(opacity) => {
-                    set_window_chrome_opacity(&self.window, opacity);
+                WindowChange::ButtonsOpacity(opacity) => {
+                    set_window_buttons_opacity(&self.window, opacity);
+                }
+                WindowChange::EdgeOpacity(opacity) => {
+                    set_window_edge_opacity(&self.window, opacity);
                 }
                 WindowChange::LeastSize(_) => {}
             }

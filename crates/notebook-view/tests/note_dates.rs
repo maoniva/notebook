@@ -34,6 +34,18 @@ fn a_note_date_lies_between_the_top_margin_and_the_first_block_and_is_part_of_th
 }
 
 #[test]
+fn a_note_s_content_starts_at_its_note_date_and_overlaps_a_stretch_that_holds_only_the_date() {
+    let view = two_notes_with_dates();
+    let contents: Vec<_> = view
+        .note_contents_overlapping(390, 472)
+        .iter()
+        .map(|content| (content.note, content.top, content.bottom))
+        .collect();
+
+    assert_eq!(contents, [(note(2), 471, 1071)]);
+}
+
+#[test]
 fn a_note_date_leaves_a_short_note_that_much_less_room() {
     let mut view = NotebookView::new(vec![entry(note(1), 1, 100)], NOTE_VIEW_MARGINS, 300);
     view.set_note_date_height(NOTE_DATE_HEIGHT);

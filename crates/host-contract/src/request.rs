@@ -50,10 +50,13 @@ pub enum HostRequest {
         /// How the app would like the growth made.
         motion: WindowGrowthMotion,
     },
-    /// How opaque the window's own buttons and its edge are drawn from now on, from 0 to 1, where the platform draws
-    /// them. They are at 1 until the first, and the host may draw them at 1 whatever was asked, as for a person who
-    /// uses a screen reader. A host whose window has no buttons over the app area ignores it.
-    SetWindowChromeOpacity(f32),
+    /// How opaque the window's own buttons are drawn from now on, from 0 to 1, where the platform draws them. They are
+    /// at 1 until the first, and the host may draw them at 1 whatever was asked, as for a person who uses a screen
+    /// reader. A host whose window has no buttons over the app area ignores it.
+    SetWindowButtonsOpacity(f32),
+    /// How opaque the window's bright edge is drawn from now on, by the rules of
+    /// [`SetWindowButtonsOpacity`](Self::SetWindowButtonsOpacity). A host whose window has no such edge ignores it.
+    SetWindowEdgeOpacity(f32),
     /// What the platform draws itself over and around the app area is drawn in this appearance from now on: the title
     /// bar, the scroll bars, the edit menu and the on-screen keyboard. The app sends it as it starts and whenever the
     /// person's choice changes. The host goes on reporting the platform's own in

@@ -10,7 +10,7 @@ use objc2_app_kit::{NSCursor, NSEvent, NSTrackingArea, NSTrackingAreaOptions, NS
 use objc2_foundation::{NSPoint, NSRect, NSRunLoop, NSRunLoopCommonModes, NSSize, NSTimer};
 
 use crate::host_views::draw_window_in;
-use crate::host_window::set_window_chrome_opacity;
+use crate::host_window::{set_window_buttons_opacity, set_window_edge_opacity};
 use crate::menu_bar::show_app_menu_bar;
 use crate::system_spell_checker::watch_corrected_words_switch;
 use crate::{WindowGrowing, WindowMoving};
@@ -110,7 +110,8 @@ impl HostContentView {
                 right,
                 motion,
             } => self.grow_window(window, (left, right), motion),
-            WindowChange::ChromeOpacity(opacity) => set_window_chrome_opacity(window, opacity),
+            WindowChange::ButtonsOpacity(opacity) => set_window_buttons_opacity(window, opacity),
+            WindowChange::EdgeOpacity(opacity) => set_window_edge_opacity(window, opacity),
         }
     }
 

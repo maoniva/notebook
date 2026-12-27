@@ -5,7 +5,8 @@ use interface_kit::ControlId;
 use notebook_drawing::screen_y_anywhere;
 use notebook_editor::{Action, DatesRead, NamedAction};
 use notebook_info_sidebar::{
-    HEADER_HEIGHT, HeaderNote, InfoSidebar, InfoSidebarLook, NoteTextOnScreen, PIN_TOP_WITH_A_MOUSE,
+    HEADER_HEIGHT, HeaderNote, InfoSidebar, InfoSidebarLook, NoteContentOnScreen,
+    PIN_TOP_BELOW_COVERED_TOP, PIN_TOP_BESIDE_THE_NOTEBOOK_VIEW,
 };
 use notebook_model::NoteId;
 
@@ -29,23 +30,23 @@ impl NotebookShell {
         let picture = self.bounced_picture(state);
         let reach = u64::from(geometry::whole_pixels_covering(HEADER_HEIGHT))
             + u64::from(picture.bounce.unsigned_abs());
-        let texts = view.note_texts_overlapping(
+        let contents = view.note_contents_overlapping(
             view.viewport_offset().saturating_sub(reach),
             view.viewport_bottom() + reach,
         );
         let summaries = self.notes();
-        let notes: Vec<HeaderNote> = texts
+        let notes: Vec<HeaderNote> = contents
             .iter()
-            .filter_map(|text| {
+            .filter_map(|content| {
                 let index = summaries
                     .iter()
-                    .position(|summary| summary.id == text.note)?;
+                    .position(|summary| summary.id == content.note)?;
                 let summary = &summaries[index];
                 Some(HeaderNote {
-                    text: NoteTextOnScreen {
-                        note: text.note,
-                        top: screen_y_anywhere(view, picture, text.top)?,
-                        bottom: screen_y_anywhere(view, picture, text.bottom)?,
+                    content_on_screen: NoteContentOnScreen {
+                        note: content.note,
+                        top: screen_y_anywhere(view, picture, content.top)?,
+                        bottom: screen_y_anywhere(view, picture, content.bottom)?,
                     },
                     number: index + 1,
                     created: summary.created,
@@ -96,20 +97,26 @@ impl NotebookShell {
         time: HostTime,
         note_count: usize,
     ) -> InfoSidebarLook {
+        let on_strip = self.sidebars.laid_out_strip().is_some();
+        let (pin_top, cut_top) = if on_strip {
+            (state.area.covered.top + PIN_TOP_BELOW_COVERED_TOP, 0.0)
+        } else {
+            (
+                PIN_TOP_BESIDE_THE_NOTEBOOK_VIEW,
+                PIN_TOP_BESIDE_THE_NOTEBOOK_VIEW,
+            )
+        };
         InfoSidebarLook {
             content: place.content,
             shown: place.shown,
-            pin_top: PIN_TOP_WITH_A_MOUSE,
+            pin_top,
+            cut_top,
             now: self.wall_time(time),
             time_zone: self.sidebars.time_zone.clone(),
             dates_read: self.model.dates_read(),
             theme: theme_for(state).for_pointer(state.abilities.primary_pointer),
             opacity: self.sidebar_opacity(notebook_editor::Sidebar::Info),
-            strip_paper: self
-                .sidebars
-                .laid_out_strip()
-                .is_some()
-                .then(|| self.bounced_picture(state).theme.paper),
+            strip_paper: on_strip.then(|| self.bounced_picture(state).theme.paper),
             note_actions: None,
             note_count,
         }
@@ -132,6 +139,7 @@ impl NotebookShell {
             content,
             shown,
             pin_top,
+            cut_top,
             now,
             time_zone,
             dates_read,
@@ -146,6 +154,7 @@ impl NotebookShell {
             && *content == placed.content
             && *shown == placed.shown
             && pin_top.total_cmp(&placed.pin_top).is_eq()
+            && cut_top.total_cmp(&placed.cut_top).is_eq()
             && *now == placed.now
             && *time_zone == placed.time_zone
             && *dates_read == placed.dates_read
@@ -159,7 +168,7 @@ impl NotebookShell {
         self.info_sidebar_place().is_some_and(|place| place.shows())
     }
 
-    /// The notes whose headers the info sidebar may show, where their text lies on screen, as last placed for a frame.
+    /// The notes whose headers the info sidebar may show, where their content lies on screen, as last placed for a frame.
     #[must_use]
     pub fn info_sidebar_notes(&self) -> &[HeaderNote] {
         &self.sidebars.info_sidebar_notes

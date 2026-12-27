@@ -59,10 +59,14 @@ impl HostWindow {
         }
     }
 
-    /// Draws the window's own buttons and its edge this opaque from now on, from 0 to 1, or once `VoiceOver` no longer
-    /// runs.
-    pub fn set_chrome_opacity(&self, opacity: f32) {
-        self.change_chrome(|chrome| chrome.ask(opacity));
+    /// Draws the window's own buttons this opaque from now on, from 0 to 1, or once `VoiceOver` no longer runs.
+    pub fn set_buttons_opacity(&self, opacity: f32) {
+        self.change_chrome(|chrome| chrome.ask_buttons(opacity));
+    }
+
+    /// Draws the window's edge this opaque from now on, from 0 to 1, or once `VoiceOver` no longer runs.
+    pub fn set_edge_opacity(&self, opacity: f32) {
+        self.change_chrome(|chrome| chrome.ask_edge(opacity));
     }
 
     /// Takes up whether `VoiceOver` runs now.
@@ -85,7 +89,8 @@ impl HostWindow {
         // names to numbers, or nil.
         let parameters: Option<Retained<ShadowParameters>> =
             unsafe { msg_send![super(self), shadowParameters] };
-        parameters.map(|parameters| with_rim_at(&parameters, self.ivars().chrome.get().opacity()))
+        parameters
+            .map(|parameters| with_rim_at(&parameters, self.ivars().chrome.get().edge_opacity()))
     }
 
     fn change_chrome(&self, change: impl FnOnce(&mut WindowChrome)) {
@@ -99,7 +104,7 @@ impl HostWindow {
         self.ivars().chrome.set(chrome);
         for change in changes {
             match change {
-                WindowChromeChange::ButtonsOpacity(opacity) => self.set_buttons_opacity(opacity),
+                WindowChromeChange::ButtonsOpacity(opacity) => self.draw_buttons_at(opacity),
                 WindowChromeChange::TopLineOpacity(opacity) => {
                     if let Some(top_line) = &top_line {
                         top_line.setAlphaValue(opacity);
@@ -115,7 +120,7 @@ impl HostWindow {
         }
     }
 
-    fn set_buttons_opacity(&self, opacity: f64) {
+    fn draw_buttons_at(&self, opacity: f64) {
         for kind in [
             NSWindowButton::CloseButton,
             NSWindowButton::MiniaturizeButton,
@@ -146,11 +151,17 @@ impl HostWindow {
     }
 }
 
-/// Draws the own buttons and the edge of `window`, which [`make_window`](crate::parts::make_window) made, this opaque,
-/// from 0 to 1.
-pub fn set_window_chrome_opacity(window: &NSWindow, opacity: f32) {
+/// Draws the own buttons of `window`, which [`make_window`](crate::parts::make_window) made, this opaque, from 0 to 1.
+pub fn set_window_buttons_opacity(window: &NSWindow, opacity: f32) {
     if let Some(window) = window.downcast_ref::<HostWindow>() {
-        window.set_chrome_opacity(opacity);
+        window.set_buttons_opacity(opacity);
+    }
+}
+
+/// Draws the edge of `window`, which [`make_window`](crate::parts::make_window) made, this opaque, from 0 to 1.
+pub fn set_window_edge_opacity(window: &NSWindow, opacity: f32) {
+    if let Some(window) = window.downcast_ref::<HostWindow>() {
+        window.set_edge_opacity(opacity);
     }
 }
 
