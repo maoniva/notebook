@@ -29,7 +29,7 @@ use crate::script::text_input_checks::ScriptTextInputRequests;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
 pub use instruction_counting::CountingStart;
-pub(in crate::script) use instruction_counting::counted_step;
+pub(in crate::script) use instruction_counting::{counted_step, let_the_setup_finish};
 use launching::{AppSettings, LaunchedSync, launched_app};
 pub use launching::{DeviceSync, RunPlace};
 pub use sync_checks::DeviceStart;
@@ -254,6 +254,7 @@ impl ScriptRun {
             }
             InputStep::Storage(ref storage_step) => return self.take_storage_step(storage_step),
             InputStep::CountInstructionsFromHere => {
+                let_the_setup_finish();
                 self.counting_instructions = true;
                 return Ok(());
             }

@@ -3,7 +3,14 @@ use std::time::Duration;
 
 use reactive_values::CheckSwitch;
 
+const THE_SETUP_IS_DONE_WITHIN: Duration = Duration::from_secs(1);
 const OTHER_THREADS_FINISH_WITHIN: Duration = Duration::from_millis(100);
+
+/// Waits, asleep, for what the steps before the count left other threads to do, such as closing the library of an
+/// earlier launch, so that none of it is counted.
+pub fn let_the_setup_finish() {
+    thread::sleep(THE_SETUP_IS_DONE_WITHIN);
+}
 
 /// Where a script's instruction count starts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,7 +36,10 @@ impl CountingStart {
     /// Runs `launch`, counted when the count starts at the launch.
     pub fn launch<T>(self, launch: impl FnOnce() -> T) -> T {
         match self {
-            Self::Launch => counted_step(launch),
+            Self::Launch => {
+                let_the_setup_finish();
+                counted_step(launch)
+            }
             Self::Step | Self::Never => launch(),
         }
     }
