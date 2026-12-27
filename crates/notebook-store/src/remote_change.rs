@@ -33,11 +33,11 @@ pub struct RemoteItem {
     /// other device has, or when the other device no longer has it at all. Storage queues it even when writing it
     /// changed nothing.
     pub stays_queued: bool,
-    /// Whether it is written only together with the item after it, all or none of a run of items each written with
-    /// the next: a block kept beside an overlapping edit, before the server's text of that block, so that the
-    /// server's text never replaces this device's while this device's is refused; and a block that leaves a note,
-    /// before the empty block the note is given, so that the note is never stored without a block. Every item that
-    /// drops a starter notebook is too, so that one written in meanwhile stays whole.
+    /// Whether it is written only together with the item after it, all or none of a run of items each written with the
+    /// next: a block kept beside an overlapping edit, before the server's text of that block, so that the server's text
+    /// never replaces this device's while this device's is refused; and a block that leaves a note, before the empty
+    /// block the note is given, so that the note is never stored without a block. Every item but the last that drops a
+    /// starter notebook is too, so that a starter notebook written in meanwhile stays whole.
     pub written_with_next: bool,
 }
 
@@ -118,10 +118,10 @@ pub struct RemoteChangeWritten {
     pub notebooks: Option<Vec<NotebookSummary>>,
 }
 
-/// Writes `change` in one transaction: each item whose change number is still the one read, refusing the rest,
-/// any whose write breaks a rule of the tables, and the removal of a notebook that still holds a note, which would take
-/// the note with it; then the receipt. A change whose last item is to be written with the
-/// next is refused whole, with nothing written ([`StoreError::UnpairedRemoteItem`]).
+/// Writes `change` in one transaction: each item whose change number is still the one read, refusing the rest, any
+/// whose write breaks a rule of the tables, and the removal of a notebook that still holds a note, which would take the
+/// note with it; then the receipt. A change whose last item is to be written with the next is refused whole, with
+/// nothing written ([`StoreError::UnpairedRemoteItem`]).
 pub fn write_remote_change(
     database: &mut impl Database,
     change: RemoteChange,

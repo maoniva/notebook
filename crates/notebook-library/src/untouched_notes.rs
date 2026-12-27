@@ -46,20 +46,18 @@ impl UntouchedNotes {
         self.notes.remove(&note)
     }
 
-    fn follow_patch_and_take_touched_blocks(
-        &mut self,
-        patch: &Patch,
-        made: impl Iterator<Item = NoteId>,
-        blocks_before: &[NoteBlock],
-    ) -> Vec<NoteBlock> {
-        self.notes.extend(made);
-        let mut touched_blocks = Vec::new();
+    fn take_blocks_of_notes_given_text(&mut self, patch: &Patch) -> Vec<NoteBlock> {
+        let mut taken = Vec::new();
         for written in patch.put.iter().filter(|put| !put.block.is_blank()) {
             if self.holds(written.note) {
-                touched_blocks.extend(self.blocks_of(written.note));
+                taken.extend(self.blocks_of(written.note));
                 self.let_go_of(written.note);
             }
         }
+        taken
+    }
+
+    fn follow_patch(&mut self, patch: &Patch) {
         self.blocks.retain(|held| {
             let block = held.block.id();
             !patch.remove_notes.contains(&held.note)
@@ -68,6 +66,9 @@ impl UntouchedNotes {
         });
         let put = (patch.put.iter()).filter(|put| self.notes.contains(&put.note));
         self.blocks.extend(put.cloned());
+    }
+
+    fn mark_changed_with_another(&mut self, patch: &Patch, blocks_before: &[NoteBlock]) {
         let changed_notes: HashSet<NoteId> = (patch.put.iter().chain(blocks_before))
             .map(|note_block| note_block.note)
             .collect();
@@ -75,7 +76,6 @@ impl UntouchedNotes {
             let changed_untouched = changed_notes.intersection(&self.notes);
             self.changed_with_another.extend(changed_untouched);
         }
-        touched_blocks
     }
 }
 
@@ -105,8 +105,10 @@ impl OpenLibrary {
         let made = (patch.put_notes.iter())
             .map(|put_note| put_note.note)
             .filter(|note| !removed_notes.iter().any(|removed| removed.id == *note));
-        let touched_blocks =
-            (self.untouched_notes).follow_patch_and_take_touched_blocks(patch, made, blocks_before);
+        self.untouched_notes.notes.extend(made);
+        let touched_blocks = self.untouched_notes.take_blocks_of_notes_given_text(patch);
+        self.untouched_notes.follow_patch(patch);
+        (self.untouched_notes).mark_changed_with_another(patch, blocks_before);
         if !touched_blocks.is_empty() {
             self.saving.keep_blocks_put(&touched_blocks, time);
         }

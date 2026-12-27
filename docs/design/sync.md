@@ -1248,15 +1248,17 @@ multi-device harness run the same machine. What it settles:
 - **The starter notebook is dropped before the first pulled page that brings another notebook**, not after the whole
   pull as step 4 first said: applied first, that notebook would meet the starter notebook's name, and the merge would
   number one of them, so the person's real notebook could end up named `Notebook 2` on every device. The drop is a
-  remote change of its own that removes the starter notebook's blocks, notes and notebook, none of them staying
-  queued, and the app switches to the first notebook listed once the open one is gone. A starter notebook that the
-  server holds as a record of the library joined, or that was written in or renamed since joining, is kept. So is one
-  written in while it is being dropped: the open library saves what is unsaved before the drop, storage then refuses the
-  notebook's removal for the note the save made, or the item of a block it changed, and each item is written only with
-  the next, so the notebook stays whole. The page is applied all the same, and the notebook is numbered if its name is
-  taken (the script `starter-notebook-typed-in-as-another-library-is-joined-is-kept`).
-  The engine keeps the starter notebook in mind until a page drops it or the pull has applied every page, so a round
-  that fails before then, offline or refused, leaves it to be dropped by the next.
+  remote change of its own that removes the starter notebook's blocks, notes and notebook, none of them staying queued,
+  and the app switches to the first notebook listed once the open one is gone. A starter notebook that the server holds
+  as a record of the library joined, or that was written in or renamed since joining, is kept. So is one written in
+  while it is being dropped: the open library saves what is unsaved before the drop, storage then refuses the notebook's
+  removal for the note the save made, or the item of a block it changed, and each item but the last is written only with
+  the next, so the notebook stays whole. The drop's receipt lists every item as gone, but it records only the items
+  written, so a notebook that stays keeps what was agreed for it and is pushed. The page is applied all the same, and
+  the notebook is numbered if its name is taken (the script
+  `starter-notebook-typed-in-as-another-library-is-joined-is-kept`). The engine keeps the starter notebook in mind until
+  a page drops it or the pull has applied every page, so a round that fails before then, offline or refused, leaves it
+  to be dropped by the next.
 - **Leaving** happens at the end of a round whose push found nothing left to send: sign in to the younger library,
   `DELETE` it, delete its key, and clear `left_library_id`, so a crash leaves it to the next round.
 - **A library that is gone** is found by `notFound` on a pull or a push, or on signing in to the file's own library:
@@ -1699,11 +1701,11 @@ from a seeded source.
 - **Merge rules**, in `notebook-merge`: the generated-input tests under each rule, and literal cases ported from
   Solid's `packages/engine/test/Sync/SyncMerge.test.ts` (the cases of lines 92–147 and 270–346 that do not involve
   transcription), with times and formats as this note's rules give them.
-- **Storage**, in `notebook-store-sqlite` on real files, with no engine: every write queues what it changed; the
-  queue rule keeps a row changed after it was read; `ApplyRemoteChange` refuses an item whose change number moved or
-  whose place is held, writes the rest and runs the receipt in the same transaction; a file part's steps run at
-  `Open`, and a part of a newer number refuses the file; the version guard of `docs/design/storage.md` covers the
-  queue's tables and `file_parts`.
+- **Storage**, in `notebook-store-sqlite` on real files, with no engine: every write queues what it changed; the queue
+  rule keeps a row changed after it was read; `ApplyRemoteChange` refuses an item whose change number moved or whose
+  place is held, writes the rest and runs the receipt in the same transaction, and refuses the removal of a notebook
+  that still holds a note; a file part's steps run at `Open`, and a part of a newer number refuses the file; the version
+  guard of `docs/design/storage.md` covers the queue's tables and `file_parts`.
 - **The engine's tables**, in `notebook-sync` on real files: each piece of part work against the three `sync_`
   tables, and the part's own version guard.
 - **The sync contract**: the rules under "The sync contract", through the multi-device harness; and in the app's

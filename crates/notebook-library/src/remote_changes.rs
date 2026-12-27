@@ -108,18 +108,17 @@ impl OpenLibrary {
     }
 
     fn unsaved_meets(&self, change: &RemoteChange) -> bool {
+        let holds_setting_of = |holder| self.saving.holds_synced_setting_of(holder);
         self.saving.holds_a_notebook_change()
             || change
                 .items
                 .iter()
                 .any(|item| match (&item.id, &item.value) {
-                    (ContentId::Notebook(_), None) => self.saving.holds_unsaved_content(),
-                    (ContentId::Notebook(notebook), Some(_)) => self
-                        .saving
-                        .holds_synced_setting_of(SettingsHolder::Notebook(*notebook)),
-                    (ContentId::LibrarySettings, _) => {
-                        self.saving.holds_synced_setting_of(SettingsHolder::Library)
+                    (ContentId::Notebook(notebook), value) => {
+                        holds_setting_of(SettingsHolder::Notebook(*notebook))
+                            || (value.is_none() && self.saving.holds_unsaved_content())
                     }
+                    (ContentId::LibrarySettings, _) => holds_setting_of(SettingsHolder::Library),
                     (ContentId::Note(note), _) => self.saving.holds_note(*note),
                     (ContentId::Block(block), value) => {
                         let note_now = self.loaded_note_block(*block).map(|loaded| loaded.note);

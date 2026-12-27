@@ -150,6 +150,31 @@ fn an_unsaved_setting_of_a_notebook_is_saved_before_a_change_naming_it_which_is_
 const WORK: SettingsHolder = SettingsHolder::Notebook(NotebookId::new(Id::from_bytes([2; 16])));
 const NOW: Time = Time::from_unix_millis(11);
 
+#[test]
+fn an_unsaved_synced_setting_of_a_notebook_is_saved_before_the_removal_of_the_notebook_which_is_refused()
+ {
+    let folder =
+        ScratchFolder::new("tests/unsaved-setting-of-a-notebook-removed").expect("a folder");
+    let mut library = opened(&folder, vec![journal(), work()]);
+    let set_here = SettingChange::Set {
+        holder: WORK,
+        setting: &FONT,
+        value: SettingValue::Text("system".to_owned()),
+        settled: true,
+    };
+    library.change_setting(set_here, Time::from_unix_millis(10));
+    let id = ContentId::Notebook(work().id);
+    let removal = RemoteChange {
+        items: vec![RemoteItem::alone(id, None, Some(ChangeNumber(2)), false)],
+        receipt: Box::new(NoReceipt),
+    };
+
+    let taken = library.write_remote_change(removal, None, NOW);
+
+    assert_eq!(taken.refused, [id]);
+    assert_eq!(library.save_due(), None);
+}
+
 const fn text_size_of_work(settled: bool) -> SettingChange {
     SettingChange::Set {
         holder: WORK,
