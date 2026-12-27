@@ -3,6 +3,7 @@ use std::ops::Range;
 use notebook_model::BlockId;
 
 use crate::interface_model::{Replacement, offset_kept_in_text};
+use crate::offset_kept_over::offset_kept_over;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct LetterTakenOut {
@@ -163,9 +164,7 @@ impl CapitalsTakenOut {
 
     fn replace_remembered(&mut self, range: Range<usize>, text: &str) {
         for letter in &mut self.letters {
-            if letter.at > range.start {
-                letter.at = range.start + text.len() + letter.at.saturating_sub(range.end);
-            }
+            letter.at = offset_kept_over(letter.at, &range, text.len());
         }
         self.remembered_text.replace_range(range, text);
     }

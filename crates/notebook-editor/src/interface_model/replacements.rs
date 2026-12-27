@@ -9,6 +9,7 @@ use super::{
     ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, TextInputChange, TextRange,
     ToolbarShowing,
 };
+use crate::offset_kept_over::offset_kept_over;
 use crate::typing::formats_of_character_at;
 
 /// New text for a stretch of one block.
@@ -119,15 +120,11 @@ fn kept_in_text(
 /// around them, and at the end of the new text when it lay inside what one of them replaced.
 #[must_use]
 pub fn offset_kept_in_text(block: BlockId, byte: usize, replacements: &[Replacement]) -> usize {
-    let mut removed = 0;
-    let mut added = 0;
-    for made in replacements {
-        let (start, end) = (made.over.start, made.over.end);
-        if start.block != block || byte <= start.text_offset.get() {
-            continue;
-        }
-        removed += end.text_offset.get().min(byte) - start.text_offset.get();
-        added += made.text.len();
-    }
-    byte - removed + added
+    replacements
+        .iter()
+        .rev()
+        .filter(|made| made.over.start.block == block)
+        .fold(byte, |byte, made| {
+            offset_kept_over(byte, &made.range_in_block(), made.text.len())
+        })
 }

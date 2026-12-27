@@ -37,5 +37,13 @@ press keys for undo
 expect note 1 blocks body "Tea. İyi. "
 type "we "
 expect note 1 blocks body "Tea. İyi. We "
+press keys for undo
+expect note 1 blocks body "Tea. İyi. we "
+press keys for undo
+expect note 1 blocks body "Tea. İyi. "
+press keys for undo
+expect note 1 blocks body "Tea"
+type ". iyi. "
+expect note 1 blocks body "Tea. Iyi. "
 wait 1000 ms
 refresh
