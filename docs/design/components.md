@@ -1392,11 +1392,11 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
 
 ## A header button
 
-A header button (#135) shows a picture with no bar under it, as a sidebar's header holds: the notes sidebar's New
-Note button. It is 28 by 26 with a picture of 18 across in its middle, in the ink, filled while a press holds it or,
-in the on fill, while what it stands for is on (`HeaderButtonLook`), with corners of radius 6, the same as the buttons that open the sidebars, which draw through the same code
-(`HeaderButtonDrawing`). The sidebars' views place it as a `ShownHeaderButton`, clipped to the part of the app area that
-shows, and take its presses.
+A header button (#135) shows a picture with no bar under it, as a sidebar's header holds: the notes sidebar's New Note
+button. It is 28 by 26 with a picture of 18 across in its middle, in the ink, filled while a press holds it or, in the
+on fill, while what it stands for is on (`HeaderButtonLook`), with corners of radius 6, the same as the buttons that
+open the sidebars, which draw through the same code (`HeaderButtonDrawing`). The sidebars' views place it as a
+`ShownHeaderButton`, clipped to the part of the app area that shows, and take its presses.
 
 ## The menu
 

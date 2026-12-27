@@ -403,13 +403,13 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
   it to bring back. Deleting a note when there is no selection before or after it is no step either; no way to reach
   that is known (`docs/not-yet.md`).
 - **Recently Deleted is a mode of the note list**, the interface model's `NoteListShows`, turned on and off by the
-  tick at Recently Deleted in the note list filter menu ("The header"). Entering it saves what is unsaved and reads the
-  notebook's deleted notes, waiting for storage (`OpenLibrary::read_deleted_notes`); the open library keeps that list
-  in step with every note deleted, restored or deleted for good after it, and lets go of it when the notebook is
-  switched. Its rows are the deleted notes in the note order, each reading the date of that
-  order, with two actions that always show: Restore, an arrow turning back, and Delete Permanently, a trash can in the
-  destructive colour. A press on a row itself does nothing. Nothing is marked. An empty Recently Deleted reads "No
-  Recently Deleted Notes", and the notebook switcher's count reads "1 deleted note" or "<n> deleted notes".
+  tick at Recently Deleted in the note list filter menu ("The header"). Entering it saves what is unsaved and reads
+  the notebook's deleted notes, waiting for storage (`OpenLibrary::read_deleted_notes`); the open library keeps that
+  list in step with every note deleted, restored or deleted for good after it, and lets go of it when the notebook is
+  switched. Its rows are the deleted notes in the note order, each reading the date of that order, with two actions
+  that always show: Restore, an arrow turning back, and Delete Permanently, a trash can in the destructive colour. A
+  press on a row itself does nothing. Nothing is marked. An empty Recently Deleted reads "No Recently Deleted Notes",
+  and the notebook switcher's count reads "1 deleted note" or "<n> deleted notes".
 - **Leaving it.** Besides the tick, `SwitchNotebook`, `NewNote` and a search go back to the notes. Choosing a note order
   does not.
 - **Restoring** puts the note back among the notebook's notes where the note order places it, with its id, its blocks
@@ -654,8 +654,8 @@ control of the notes sidebar takes a finger's sizes, and so do its menus. `Notes
   size, the count fades out between 30 and 90, and paper comes in behind the band over the first 24, solid for 0.55
   of its depth and fading out to 26 below it.
 - **The note list filter button** is a floating circle 44 across, with New Note's fill and shadow, and with the on
-  fill over them while Recently Deleted shows. It lies with its trailing edge 12 in from the sidebar's, at T + 2 + 33 × scale − 22, so it
-  rises with the shrinking title.
+  fill over them while Recently Deleted shows. It lies with its trailing edge 12 in from the sidebar's, at T + 2 + 33
+  × scale − 22, so it rises with the shrinking title.
 - **The Appearance button** (#199) is 44 square, directly before the note list filter button and level with it, where the
   Swift app's Settings button stood: two sliders, 20 across. It opens the settings pane, and so do Return and Space on
   it. Only the strip has it: under a mouse the pane opens from its key or the Mac's application menu.
