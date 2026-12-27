@@ -66,7 +66,7 @@ impl NotebookShell {
         if pointer.phase == PointerPhase::Down && self.model.toolbar() == ToolbarShowing::Shown {
             self.close_more_menu();
         }
-        if self.leaves_finger_on_selection_handle_to_platform(&pointer) {
+        if self.finger_going_down_on_selection_handle_is_the_platforms(&pointer) {
             return EventOutcome::Ignored;
         }
         if let Some(outcome) = self.list_drag_takes_pointer(&pointer, time) {
@@ -194,7 +194,10 @@ impl NotebookShell {
         }
     }
 
-    fn leaves_finger_on_selection_handle_to_platform(&self, pointer: &PointerEvent) -> bool {
+    fn finger_going_down_on_selection_handle_is_the_platforms(
+        &self,
+        pointer: &PointerEvent,
+    ) -> bool {
         is_finger_press(pointer)
             && !self.list_drag.dragging.is_pressed()
             && self.platform_selection_handle_lies_at(pointer.position)

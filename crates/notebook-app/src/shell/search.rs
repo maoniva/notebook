@@ -44,7 +44,7 @@ pub struct SearchKept {
     sent: Option<WorkRequest<SearchAsked, NotesFound>>,
     asked_again: u64,
     typed: String,
-    pub(super) note_list_offset_before: Option<f64>,
+    pub(super) note_list_offset_before_search: Option<f64>,
 }
 
 impl NotebookShell {
@@ -56,7 +56,7 @@ impl NotebookShell {
             sent: None,
             asked_again: self.search.asked_again,
             typed: std::mem::take(&mut self.search.typed),
-            note_list_offset_before: self.search.note_list_offset_before,
+            note_list_offset_before_search: self.search.note_list_offset_before_search,
         };
     }
 

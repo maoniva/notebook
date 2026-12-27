@@ -102,11 +102,11 @@ impl NotebookShell {
             return;
         };
         if !note_list.is_searched() {
-            if let Some(left_at) = self.search.note_list_offset_before.take() {
+            if let Some(left_at) = self.search.note_list_offset_before_search.take() {
                 offset.set(left_at);
             }
-        } else if self.search.note_list_offset_before.is_none() {
-            self.search.note_list_offset_before = Some(offset.get());
+        } else if self.search.note_list_offset_before_search.is_none() {
+            self.search.note_list_offset_before_search = Some(offset.get());
             offset.set(0.0);
         }
     }

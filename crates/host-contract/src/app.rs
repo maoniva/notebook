@@ -155,12 +155,6 @@ impl HitKind {
     pub const fn lets_text_gestures_begin(self) -> bool {
         matches!(self, Self::Text | Self::SelectionHandle)
     }
-
-    /// Whether a finger that goes down here may move panes of the app's sideways.
-    #[must_use]
-    pub const fn lets_panes_pan(self) -> bool {
-        !matches!(self, Self::Toolbar | Self::SelectionHandle)
-    }
 }
 
 /// The host asking for a frame.

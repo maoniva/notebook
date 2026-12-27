@@ -1,5 +1,6 @@
 use host_contract::{
-    App, HostEvent, HostEventKind, HostTime, PointerEvent, PointerId, PointerKind, PointerPhase,
+    App, HitKind, HostEvent, HostEventKind, HostTime, PointerEvent, PointerId, PointerKind,
+    PointerPhase,
 };
 
 use crate::describing::moved_from_place;
@@ -64,7 +65,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .finger_pan
             .as_ref()
             .is_some_and(|finger_pan| (finger_pan.may_pan)())
-            && self.hit_kind(pointer.position).lets_panes_pan();
+            && !matches!(
+                self.hit_kind(pointer.position),
+                HitKind::Toolbar | HitKind::SelectionHandle
+            );
         let _ = self.take_panes_finger(&parts, pointer, may_pan, event.time);
     }
 

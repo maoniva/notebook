@@ -5,8 +5,9 @@
 # (docs/research/ios-selection-handles.md). Then the start's handle is taken above the note's first line and beside the
 # list marker typed there, and the caret and the loupe of a long press are dragged too. A finger on the paper away from
 # both handles still scrolls the notebook and still moves the panes. Between the two, the end's handle is dragged to the
-# keyboard's edge and held there, which scrolls the notebook though its own pan was let go of. For each drag the selection, how far the notebook is scrolled, what lies down the middle of the screen and
-# the keys on it are read before and after. The last line says whether every check is as expected.
+# keyboard's edge and held there, which scrolls the notebook though its own pan was let go of. For each drag the
+# selection, how far the notebook is scrolled, what lies down the middle of the screen and the keys on it are read
+# before and after. The last line says whether every check is as expected.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
