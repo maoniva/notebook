@@ -1,0 +1,61 @@
+# On the iPhone the info sidebar's Appearance button slides the strip to the notebook view and opens the settings pane
+# once it rests there, and closing the pane stays there. A finger that pans the strip away meanwhile keeps the pane
+# closed.
+note
+  body "Milk"
+host ios
+app area 400 by 800
+launched at 2026-12-27 09:00:00
+
+refresh
+finger pans 200 pixels left at 300 200
+wait 1000 ms
+refresh
+expect strip offset -240
+expect no button "Spell Check"
+expect button "Appearance" at 176 740, 46 by 46
+
+tap button "Appearance"
+expect handled
+refresh
+wait 50 ms
+refresh
+expect no dialog "Appearance"
+wait 1000 ms
+refresh
+wait 16 ms
+refresh
+expect strip offset 0
+expect dialog "Appearance" is focused
+tap button "Done"
+wait 1000 ms
+refresh
+expect no dialog "Appearance"
+expect strip offset 0
+
+finger pans 200 pixels left at 300 200
+wait 1000 ms
+refresh
+tap button "Appearance"
+refresh
+wait 50 ms
+refresh
+finger down at 100 200
+finger moves to 60 200
+finger moves to 20 200
+refresh
+finger up at 20 200
+wait 1000 ms
+refresh
+wait 16 ms
+refresh
+expect strip offset -240
+expect no dialog "Appearance"
+
+finger pans 200 pixels right at 200 200
+wait 1000 ms
+refresh
+wait 16 ms
+refresh
+expect strip offset 0
+expect no dialog "Appearance"

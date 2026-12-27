@@ -91,7 +91,8 @@ a record hold. The rows are in the spec's order, which is the pane's.
 | `note_date_space_below` | Space below | whole lines | 0 to 3 | 1 | every device |
 
 Two more settings are the switches of the menu bar's Edit menu (#715, `docs/design/spelling.md`, "The two switches").
-They have no row in the settings pane, and resetting Appearance leaves them as they are.
+They have no row in the settings pane, and resetting Appearance leaves them as they are. The info sidebar's Spell Check
+button is the first of them too (#958).
 
 | Name | On the menu | Stored as | Range | Default | Reach |
 |---|---|---|---|---|---|
@@ -670,7 +671,7 @@ Custom is chosen or a text is typed there. The actions:
 
 | Action | Name | Keys | What applying it does |
 |---|---|---|---|
-| `ToggleSettingsPane` | "appearance" | Cmd+, / Ctrl+, | Opens the pane, or closes it when open; opening ends an open composition, brings back hidden chrome and puts a dragged list item back. The Mac's "Appearance…" and the iPhone's button name it |
+| `ToggleSettingsPane` | "appearance" | Cmd+, / Ctrl+, | Opens the pane, or closes it when open; opening ends an open composition, brings back hidden chrome and puts a dragged list item back. The Mac's "Appearance…" and the info sidebar's button name it |
 | `CloseSettingsPane` | none | | Closes it. Sent when the panel closes |
 | `EditCustomNoteDateFormat(text)` | none | | Puts the text in the custom format's field, or ends it with none. Closing the pane ends it too |
 | `SetSetting { setting, value, settled }` | none | | Gives back a change to the library's value |
@@ -682,8 +683,8 @@ scripts send no actions (ADR 0014). `SettingChange` still holds a notebook holde
 model the spec asks for, reached today by `notebook-settings`' own tests and by the scene lines that store rows, and
 the interface for them, when it comes, adds its actions and nothing beneath them.
 
-- **The button** with a finger is a header button labelled "Appearance" in the notes sidebar's header. Under a mouse
-  there is none.
+- **The button** is one of the info sidebar controls, labelled "Appearance", with a finger and with a mouse
+  (`docs/design/sidebars.md`, "The info sidebar controls").
 - **While it shows** the chrome does not hide, no caret is drawn, and the toolbar is gone; they come back as it
   closes. The model keeps whether the toolbar shows and answers that it is hidden meanwhile, so it comes back over the
   same selection.
@@ -696,7 +697,7 @@ the interface for them, when it comes, adds its actions and nothing beneath them
 - **Its scroller** on a host that owns its scrollers lies wholly inside the notebook's and clear of the note list's
   under a mouse, and with a finger wholly inside the pane of the strip that fills the screen, as the scripts
   `settings-pane-scroller-lies-clear-of-the-sidebars-on-macos` and
-  `settings-pane-opens-from-the-notes-sidebar-with-a-finger` show.
+  `settings-pane-opens-from-the-info-sidebar-with-a-finger` show.
 - **Focus.** The notebook view's focus is `false` meanwhile, and typing into a field of the pane is not the model's
   `Type`.
 - **Escape** reaches the pane before it is an action, as it reaches a dialog (`docs/design/sidebars.md`, "The order of
@@ -992,9 +993,9 @@ pane in the real program on Linux, drags a slider and finds its value kept after
 | Story | Scripts |
 |---|---|
 | 1, opening it | `settings-pane-opens-from-the-macs-application-menu`, `settings-pane-opens-and-closes-by-its-key` |
-| 2, the iPhone's button | `settings-pane-opens-from-the-notes-sidebar-with-a-finger` |
+| 2, the iPhone's button | `settings-pane-opens-from-the-info-sidebar-with-a-finger` |
 | 3, the notebook in view and scrolling | `settings-pane-lets-the-notebook-scroll-behind-it`, `panel-floats-at-the-top-right-of-a-wide-room` |
-| 4, closing it | `settings-pane-opens-and-closes-by-its-key`, `settings-pane-opens-from-the-notes-sidebar-with-a-finger`, `settings-pane-closed-by-a-pan-from-its-header-over-the-note-list` |
+| 4, closing it | `settings-pane-opens-and-closes-by-its-key`, `settings-pane-opens-from-the-info-sidebar-with-a-finger`, `settings-pane-closed-by-a-pan-from-its-header-over-the-note-list` |
 | 5, the preview at the foot | `appearance-preview-stays-in-place-while-the-settings-scroll` |
 | 6, the part a setting changes | the scripts `appearance-preview-follows-...` |
 | 7, the notebook follows a slider | `settings-pane-font-size-and-its-keys-follow-each-other`, `settings-changed-in-the-middle-of-a-notebook-keep-the-anchor` |

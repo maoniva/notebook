@@ -38,6 +38,7 @@ mod far_places;
 mod far_viewport;
 mod following_focus;
 mod info_sidebar;
+mod info_sidebar_controls;
 mod kept_frame;
 mod keys;
 mod kinds;

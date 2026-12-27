@@ -1,7 +1,7 @@
 use host_contract::{HostEvent, HostTime, PointerEvent};
 use interface_kit::{CalendarDay, DialogAnswer, FieldEnd, SidePanelsEdgePointer};
 use notebook_editor::{NamedAction, Sidebar};
-use notebook_info_sidebar::NoteActionsItem;
+use notebook_info_sidebar::{InfoSidebarControl, NoteActionsItem};
 use notebook_model::NoteId;
 use notebook_notes_sidebar::{NoteRowPress, NotesSidebarMenuItem};
 use notebook_settings_pane::SettingsPaneAction;
@@ -14,7 +14,6 @@ pub(super) enum AppNews {
     ActionOffTheNotebookView(NamedAction),
     NewNoteInHeader,
     NoteOrderInHeader,
-    AppearanceInHeader,
     NotebookSwitcherPressed,
     SidebarButtonPressed(Sidebar),
     SidebarEdgePointer(SidePanelsEdgePointer),
@@ -30,6 +29,7 @@ pub(super) enum AppNews {
     SearchEdited(String),
     SearchFinished(FieldEnd),
     DatesPressed,
+    InfoSidebarControlPressed(InfoSidebarControl),
     NoteActionsPressed(NoteId),
     NoteActionChose(NoteActionsItem),
     NoteActionsClosed,

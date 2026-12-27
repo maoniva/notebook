@@ -25,6 +25,7 @@ impl NotebookShell {
             self.sidebars.info_sidebar_notes = Vec::new();
             self.sidebars.info_sidebar_look = InfoSidebarLook::HIDDEN;
             self.wakes.relative_dates = None;
+            self.forget_pressed_switch_label();
             return;
         };
         let picture = self.bounced_picture(state);
@@ -119,6 +120,7 @@ impl NotebookShell {
             strip_paper: on_strip.then(|| self.bounced_picture(state).theme.paper),
             note_actions: None,
             note_count,
+            controls: Some(self.info_sidebar_controls_in(state)),
         }
     }
 
@@ -149,6 +151,7 @@ impl NotebookShell {
             strip_paper,
             note_actions,
             note_count,
+            controls,
         } = look;
         let placed = &self.sidebars.info_sidebar_look;
         *note_actions == self.sidebars.note_actions
@@ -163,6 +166,7 @@ impl NotebookShell {
             && *opacity == placed.opacity
             && *strip_paper == placed.strip_paper
             && *note_count == placed.note_count
+            && *controls == placed.controls
     }
 
     pub(super) fn info_sidebar_shows(&self) -> bool {

@@ -1,0 +1,19 @@
+# On the iPhone a note info header fades out into the paper from 24 above the round buttons down, which stand above the
+# home indicator, and under the buttons themselves.
+note
+  body "Milk"
+note
+  body "Bread"
+host ios
+app area 400 by 400
+launched at 2026-12-27 09:00:00
+
+refresh
+covered insets 0 0 34 0
+finger pans 200 pixels left at 300 200
+wait 1000 ms
+refresh
+move scroller notebook to 334 settled
+refresh
+expect group 2 "Note Dates" at 160 301, 240 by 44
+expect drawn in 160 282 240 by 118 text #37342c42 176.6 310.63 44.65 by 7.47 "Inter Regular" opsz 14 wght 500 size 10 baseline 318, fill fading up paper 160 282 240 by 70, fill paper 160 352 240 by 48, rounded rect row fill 176 306 46 by 46 radius 23
