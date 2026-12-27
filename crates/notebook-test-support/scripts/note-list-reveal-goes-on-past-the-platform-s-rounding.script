@@ -1,0 +1,92 @@
+# A platform's scroll view may come to rest a fraction of a pixel beside where the app put it, and says so as a settled
+# move of its scroller. A note list row being revealed goes on into view past such a move, and a scroll by the person
+# ends the reveal where it is.
+#
+# Row 13 lies 973 from the list's start, 64 tall, and the foot leaves the rows down to 670 of the screen, so it is
+# whole in view from an offset of 367. Halfway through the reveal from 300 the list is at 358.625.
+
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+note
+  body "Note 9"
+note
+  body "Note 10"
+note
+  body "Note 11"
+note
+  body "Note 12"
+note
+  body "Note 13"
+note
+  body "Note 14"
+note
+  body "Note 15"
+note
+  body "Note 16"
+note
+  body "Note 17"
+note
+  body "Note 18"
+note
+  body "Note 19"
+note
+  body "Note 20"
+host ios
+app area 400 by 800 at scale 3
+launched at 2026-04-01 09:00:00
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+move scroller "note list" to 300 settled
+refresh
+tap at 100 690
+refresh
+wait 90 ms
+refresh
+expect scroller "note list" at 358.625 of 1657
+move scroller "note list" to 358.667 settled
+refresh
+wait 90 ms
+refresh
+expect scroller "note list" at 367 of 1657
+wait 1000 ms
+refresh
+expect strip offset 0
+
+# The person's own scroll, on row 14 from 370 on its way to 437, ends the reveal.
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+move scroller "note list" to 370 settled
+refresh
+tap at 100 690
+refresh
+wait 90 ms
+refresh
+expect scroller "note list" at 428.625 of 1657
+move scroller "note list" to 428 dragging
+refresh
+wait 90 ms
+refresh
+expect scroller "note list" at 428 of 1657
+move scroller "note list" to 428 settled
+refresh
+wait 1000 ms
+refresh

@@ -6,15 +6,18 @@ holds the app's own views. The owner decided this on 26 December 2026, because m
 platform's matter more to them than menus that are the same everywhere. It narrows ADR 0009 and ADR 0021: the kit stays
 our own and goes on drawing every other control, the toolbar and its more menu among them, and Linux's menus.
 
-None of it is built yet. Of the two prototypes the iOS half waits on (#940), the one for menus says yes
-(`docs/research/ios-native-menus.md`).
+None of it is built yet. Both prototypes the iOS half waited on are done: iOS opens its own menus from our drawn
+buttons and rows (`docs/research/ios-native-menus.md`), and the sheet's findings are in
+`docs/research/ios-native-sheet.md`.
 
 - **A menu** is already described as data. The app hands that to a host that says it shows menus (ADR 0006), and hears
   what was chosen.
 - **A sheet** is a native container for our own drawing. The host contract gains a second area with its own drawing,
   scrollers and input. The controls inside stay the kit's, so that they are the same as on the Mac.
-- **If a prototype fails**, iOS keeps the kit's menus while the Mac's still go native, or the kit draws the sheet, with
-  the same behaviour. If only typing in the sheet fails, the owner is asked first.
+  A prototype held with the keyboard down, given one rule: the sheet's own pan is refused once a finger has gone across.
+  Typing in it works, but while the keyboard is up the sheet is taller, and the notebook view behind it is dimmed and
+  does not scroll (`docs/research/ios-native-sheet.md`).
+- **If the menus' prototype fails**, iOS keeps the kit's menus while the Mac's still go native.
 
 ## Considered options
 

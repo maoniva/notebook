@@ -29,7 +29,7 @@ use crate::script::run::described_checks::{
     check_described, check_field_selection, middle_of, one_control,
 };
 use crate::script::run::repeating::{RepeatedSteps, repeat_rounds, repeat_until_no_frame};
-use crate::script::run::{CountingStart, counted_step};
+use crate::script::run::{CountingStart, counted_step, let_the_setup_finish};
 use crate::script::scene::{HostKind, Scene};
 use crate::script::steps::{Expectation, InputStep, Step};
 use crate::script::text_input_checks::{
@@ -88,6 +88,7 @@ impl ControlsRun {
             Step::RepeatUntilNoFrame(steps) => return repeat_until_no_frame(self, steps),
             Step::RepeatRounds(rounds, steps) => return repeat_rounds(self, *rounds, steps),
             Step::Input(InputStep::CountInstructionsFromHere) => {
+                let_the_setup_finish();
                 self.counting_instructions = true;
                 Ok(())
             }

@@ -119,7 +119,8 @@ impl Content {
     }
 
     /// Whether the notebook holds a blank note beside others, as Undo leaves one when it reads the note it brings back
-    /// in place of the blank one (`docs/not-yet.md`, the blank note that vanishes when the caret leaves it).
+    /// in place of the blank one (`docs/not-yet.md`, the untouched note that vanishes when the caret leaves it), or
+    /// once text was typed in the blank one.
     pub fn holds_a_blank_note_among_others(&self) -> bool {
         self.notes.len() > 1 && self.notes.iter().any(|note| note.made.is_none())
     }
@@ -182,7 +183,7 @@ pub fn selected_in(app: &NotebookApp) -> Option<Selected> {
 pub struct History {
     seen: Vec<Seen>,
     cut: bool,
-    a_blank_note_went: bool,
+    a_note_went_with_no_step: bool,
 }
 
 impl History {
@@ -211,10 +212,11 @@ impl History {
         self.cut = true;
     }
 
-    /// Takes it that a blank note went with no undo step. A step may have been made with the caret in it, and leads
-    /// back to a caret elsewhere, so what Undo and Redo select is no longer checked.
-    pub const fn blank_note_went(&mut self) {
-        self.a_blank_note_went = true;
+    /// Takes it that a note went with no undo step: untouched, deleted while blank, or taken by another device. A step
+    /// may have been made with the caret in it, and leads back to a caret elsewhere, so what Undo and Redo select is no
+    /// longer checked.
+    pub const fn note_went_with_no_step(&mut self) {
+        self.a_note_went_with_no_step = true;
     }
 
     /// Whether every undo step is still there.
@@ -230,7 +232,7 @@ impl History {
         if !self.held(&reached.content) {
             return Err("it led to a state the notebook was never in".to_owned());
         }
-        if self.a_blank_note_went {
+        if self.a_note_went_with_no_step {
             return Ok(());
         }
         let selections: Vec<_> = (self.seen.iter())

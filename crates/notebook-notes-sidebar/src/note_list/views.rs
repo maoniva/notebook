@@ -106,7 +106,7 @@ pub struct NoteListProps<A> {
     pub revealed: Reactive<Option<RowReveal>>,
     /// The row it glides into its place.
     pub glided: Reactive<Option<RowGlide>>,
-    /// Where how far it has scrolled is kept.
+    /// Where how far it has scrolled is kept, and where it opens when it shows again.
     pub offset: Reactive<f64>,
     /// The action of a press on a row.
     pub row_pressed: fn(u64) -> A,

@@ -9,7 +9,7 @@ fn the_skeletons_text_size_sets_body_text_at_17_px_on_26_px_lines() {
         typography.body,
         KindTypography {
             paragraph: ParagraphStyle {
-                family: FontFamily::Inter,
+                family: FontFamily::System,
                 font_size: 17,
                 line_height: 26,
                 weight: 400,
@@ -23,7 +23,7 @@ fn the_skeletons_text_size_sets_body_text_at_17_px_on_26_px_lines() {
         typography.large_heading,
         KindTypography {
             paragraph: ParagraphStyle {
-                family: FontFamily::Inter,
+                family: FontFamily::System,
                 font_size: 26,
                 line_height: 34,
                 weight: 650,
@@ -37,7 +37,7 @@ fn the_skeletons_text_size_sets_body_text_at_17_px_on_26_px_lines() {
         typography.small_heading,
         KindTypography {
             paragraph: ParagraphStyle {
-                family: FontFamily::Inter,
+                family: FontFamily::System,
                 font_size: 20,
                 line_height: 28,
                 weight: 600,

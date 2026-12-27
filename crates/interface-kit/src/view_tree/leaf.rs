@@ -6,7 +6,7 @@ use geometry::{Point, Scale, Size, pixels_from_whole_u32};
 use host_contract::{
     EventOutcome, HitKind, HostEvent, HostRequest, HostState, HostTime, InputChanges,
     InputContentType, KeyEvent, PlatformPasteControl, PointerEvent, RequestId, ScrollEvent,
-    ServiceResult, TextCommand, TextInputDocument,
+    ServiceResult, SystemFontFiles, TextCommand, TextInputDocument,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, TextColours};
@@ -313,7 +313,18 @@ thread_local! {
     static KIT_FONTS: RefCell<Option<Fonts>> = const { RefCell::new(None) };
 }
 
-/// Runs `work` with the kit's bundled fonts, which every leaf of this thread shares.
+/// Has every view of this thread draw its labels in the platform's own font from `files`, which a program finds
+/// through its host.
+///
+/// It lasts for the thread, until it is called again. Until it is first called, and when the files cannot be read, the
+/// labels are in Inter.
+pub fn draw_labels_in_system_font(files: &SystemFontFiles) {
+    let mut fonts = Fonts::bundled();
+    fonts.name_system_font_files(&files.upright, &files.italic);
+    KIT_FONTS.set(Some(fonts));
+}
+
+/// Runs `work` with the kit's fonts, which every leaf of this thread shares.
 pub fn with_kit_fonts<R>(work: impl FnOnce(&mut Fonts) -> R) -> R {
     KIT_FONTS.with(|fonts| work(fonts.borrow_mut().get_or_insert_with(Fonts::bundled)))
 }

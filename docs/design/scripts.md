@@ -40,17 +40,18 @@ ticket extends this one format with the steps and expectations it needs. The run
 A script `crates/notebook-test-support/instruction-counts/<interaction>.script` counts the instructions of one user
 interaction, such as `typing-a-key`, for `cargo xtask instruction-counts` (`docs/tasks.md`). It is a script of this
 format that sets up the interaction, marks where the count starts with `count instructions from here`, or with the
-scene line `instructions counted from launch`, takes the interaction, and expects what shows it was taken. The
-runner takes each counted step inside `counted_step`, whose start and end Callgrind dumps at, so a count holds what
-every thread did in those steps, the storage thread's work and the test host's own work among them, such as laying out
-a frame's slots and checking the selection a typed key replaces. It holds none of the setup before, of an `expect`
-step, of finding the control or the place a pointer step names, of making the remote change a step sends, or of the
-runner's own checks of a frame a `refresh` or `force frame` drew, which follow the count. A script that counts runs
-with the graph's check switch off from before its launch, so no frame works its derived values out again to check
-them, as the app that ships does not; every other script runs with it on. Each step after the mark is a step of its
-own there. A script on a page of the kit's controls counts the same way, from a `count instructions from here`, such as
-`opening-an-overlay-of-views`. The test program and the script driver do not run this folder; `instruction-counts` runs
-each script and fails when one does not pass.
+scene line `instructions counted from launch`, takes the interaction, and expects what shows it was taken. The count
+starts a second after the setup and each counted step ends 100 ms after its work, so that what other threads go on to
+do is always on the same side of it (ADR 0025). The runner takes each counted step inside `counted_step`, whose start
+and end Callgrind dumps at, so a count holds what every thread did in those steps, the storage thread's work and the
+test host's own work among them, such as laying out a frame's slots and checking the selection a typed key replaces. It
+holds none of the setup before, of an `expect` step, of finding the control or the place a pointer step names, of
+making the remote change a step sends, or of the runner's own checks of a frame a `refresh` or `force frame` drew,
+which follow the count. A script that counts runs with the graph's check switch off from before its launch, so no frame
+works its derived values out again to check them, as the app that ships does not; every other script runs with it on.
+Each step after the mark is a step of its own there. A script on a page of the kit's controls counts the same way, from
+a `count instructions from here`, such as `opening-an-overlay-of-views`. The test program and the script driver do not
+run this folder; `instruction-counts` runs each script and fails when one does not pass.
 
 ## The shape of a script
 
@@ -79,7 +80,7 @@ host starts the app there, at host time zero:
 | `default text size <n>`, `default text size of the app` | The platform's size of body text the settings read in place of the host's (`SettingsDeviceFacts::body_text_size`), which a library and a notebook with no text size of their own lay out at, and which the key for the default text size goes back to by clearing the value: `n` pixels, or the app's own default |
 | `blocks laid out in a frame <n>`, `blocks laid out in a frame of the app` | How many blocks that came from storage the app lays out in one frame, nearest the viewport first: `n`, or the app's own amount |
 | `sidebars at first launch of the app`, `sidebars at first launch closed` | Which sidebars open when the library file holds none the device kept: the app's own, the notes sidebar alone on the desktop, or none |
-| `system font stand-in` | The host names files of the platform's own font (`docs/design/host-contract.md`, "The platform's own font"): copies of the bundled EB Garamond's two files, in the script's own folder, which stand in for it. Without the line the host names none, as on Linux, and text in the system's font is Inter |
+| `system font stand-in` | The host names files of the platform's own font (`docs/design/host-contract.md`, "The platform's own font"): copies of the bundled EB Garamond's two files, in the script's own folder, which stand in for it. Without the line the host names none, as on Linux, and the labels and text in the system's font are Inter |
 | `devices <name> <name> ...` | Two to four devices, by name, such as `devices A B`, each its own app on the test host with a library file and key of its own, all syncing with one in-memory server (`docs/design/sync.md`, "Testing"). The devices' key stores share their library keys, as iCloud Keychain does. The first device's library is the one the scene names: before its app launches, it starts a library and pushes it there; each other device joins that library and pulls it into a new library file before its own app launches, so every device starts with the same library, synced. With `apart` after the names, as in `devices A B apart`, each device starts with the scene's library, a key store of its own and no library, and syncs nothing before its app launches, so each starts a library of its own at its first round, until `library keys reach every device`. Every step then names its device with `on`, or is a step of several devices below. The script runs on the test host only: the script driver passes it over. |
 | `host of <device> <host>`, `app area of <device> <w> by <h>` | In a scene of several devices, that device reports another host, or has another app area, than the scene's `host` and `app area` lines give the rest, such as `host of Mac macos desktop signed for the keychain`. The app area takes `at scale <s>` as the scene's does. Each is given once for a device, and one for a device the scene does not name is refused |
 | `sync engine scripted` | The app of a script of one device syncs through an engine the script plays, with no engine and no server behind it: the engine takes every message the app sends and sends only what `sync engine sends status` and `remote change puts note <n> block <m> text "<text>"` say. Without it, `devices` or a step that sends a remote change, the app holds no sync engine. Its steps run on the test host only |
@@ -192,7 +193,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `window placed <w> by <h>`, `window placed <w> by <h> at <x> <y>` | The host reports the window's place: a `WindowPlaced` with its inside `w` by `h` pixels and its frame's top left corner at `x`, `y` of the screen, or with no position, as on Wayland. The app area takes the size first, as a resize does. With `maximised` after it, the place is one the window returns to and the app area is left as it is. |
 | `app goes to background`, `app comes to foreground` | The app leaves the screen or comes back: a `Lifecycle(Background)` or `Lifecycle(Foreground)` |
 | `system font files are taken away` | The files that stand in for the system's font are removed, so that the app can open them no longer; one it opened before it still draws from. It needs the scene line `system font stand-in` |
-| `system font is updated` | The files that stand in for the system's font are replaced by longer ones that hold the same letters, as an update of the system replaces its fonts |
+| `system font is updated` | The files that stand in for the system's font are replaced by longer ones that hold the same letters, as an update of the system replaces its fonts, or such files are put back once they were taken away |
 | `close window` | The person asks to close the window: a `Lifecycle(CloseRequested)`. The test host closes it once the app asks to close, and `launch again` opens it again. |
 | `storage refuses saves`, `storage accepts saves` | From now on, storage answers every save as failed without writing it, or writes them again. Every other request is answered as before. |
 | `storage refuses reads of blocks` | From now on, storage answers every read of blocks, at launch, at an end of the loaded blocks, of a note or around a place, as failed without reading, as a library file it cannot read would. Every other request is answered as before. |
@@ -439,7 +440,7 @@ drawing every image again leaves each behaviour checked.
 | `expect strip offset <x>` | With a finger, how far right the strip of the notes sidebar, the notebook view and the info sidebar lies of where the notebook view fills the screen, to a hundredth: the width with the notes sidebar open, 0 with neither and -0.6 of the width with the info sidebar open. It fails where the sidebars lie beside the notebook view. |
 | `expect least window size <w> by <h>` | The least size of the window's inside the app last asked for (`SetMinimumWindowSize`). The test host and the script driver keep it without keeping the window to it, so a script may use any app area. |
 | `expect window growths <left> left <right> right, ...` | The growths of the window the app asked for since the last such expectation (`GrowWindow`), each how far on the left and on the right, to a hundredth; `expect window growths none` when there were none. The test host makes each at once, up to the widest app area. |
-| `expect window chrome opacities <o>, ...` | The opacities of the window's own buttons and edge the app asked the host for since the last such expectation (`SetWindowChromeOpacity`), in order, each from 0 to 1 to a hundredth; `expect window chrome opacities none` when there were none. The host draws both, so no frame shows them. |
+| `expect window buttons opacities <o>, ...`, `expect window edge opacities <o>, ...` | The opacities of the window's own buttons, or of its bright edge, the app asked the host for since the last such expectation (`SetWindowButtonsOpacity`, `SetWindowEdgeOpacity`), in order, each from 0 to 1 to a hundredth; `none` in place of the list when there were none. The host draws both, so no frame shows them. |
 | `expect opacity of <region> <o>, ...` | How opaque each chrome region named is drawn now, from 0 to 1 to a hundredth: `notes sidebar`, `info sidebar`, `notes sidebar button` or `info sidebar button` (`docs/design/sidebars.md`, "When chrome fades"). A closed sidebar reads the level it would show at. It fails on a host whose pointer is a finger, which has no sidebars yet. |
 
 ### The menu bar
@@ -463,7 +464,7 @@ The notes sidebar is described as `group "Notes Sidebar"` while any of it shows,
 value is its date, `marked` for the note being read; under it, `text "<n> notes"`, or `text "No Notes"` and the hint
 for an empty notebook. The info sidebar is described likewise as `group "Info Sidebar"` and
 `button "Show Info Sidebar"`. Inside it, each header that shows is `group <n> "Note Dates"`, numbered by its note's
-place in the notebook from 1, at the part of it below the pin top, and holds `button "Created"` and
+place in the notebook from 1, at the part of it in view, below the pin top on the desktop, and holds `button "Created"` and
 `button "Edited"`, each reading its date in words, as in
 `expect button "Edited" in group 2 "Note Dates" reads "5m ago"`. A press on either switches every date between how
 long ago and in full.
@@ -756,21 +757,22 @@ file, once the app has saved, around each Undo and Redo.
   then, and an Undo takes back no more than one step.
 - At the end, undoing everything gives the library as it was at the start, and redoing everything leads back through
   the same states to the end. Both are done twice, and select the same both times.
+- No note that once held text goes when the caret is moved out of it or New Note is pressed.
 - The caret is in a loaded block after each Undo and Redo, and at the end it takes typing, once with everything redone
   and once with everything undone. The library file holds what was typed each time, and the app shows it when it is
   launched again after the second.
 
 In the third of the seeds whose library is not loaded whole, the second check is left out (`docs/not-yet.md`). What the
 notebook holds can be read there only from the library file, after the 800 ms that bring a save, and that wait would end
-the undo step under way, so the runs do not see the states between their steps. The other checks are all made there,
-but any blank note that goes when the caret leaves it ends those that need every step, since the runs cannot see that
-no older step went with it.
+the undo step under way, so the runs do not see the states between their steps. The other checks are all made there, but
+any untouched note that goes when the caret leaves it ends those that need every step, since the runs cannot see which
+states its going leads back to.
 
-Where the rules let go of undo steps, the checks that need every step are left out for the rest of the run: after a
-change from B, after the caret leaves a blank note that takes older steps with it, and after Undo brings a deleted
-note back in place of the notebook's only blank one, which then stays (`docs/not-yet.md`). What each Undo
-and Redo selects is not checked once a blank note went, since its caret cannot come back; the end still checks that
-undoing and redoing everything twice selects the same both times. A blank note is compared by its
+Where undo steps are let go of, or lead to states the runs have not seen, the checks that need every step are left out
+for the rest of the run: after a change from B, after an untouched note goes whose notebook was never seen without it,
+and after Undo brings a deleted note back beside the notebook's only blank one, which then stays (`docs/not-yet.md`).
+What each Undo and Redo selects is not checked once a note went with no undo step, since its caret cannot come back; the
+end still checks that undoing and redoing everything twice selects the same both times. A blank note is compared by its
 blocks and not its id, since the app makes a new one each time the last note goes.
 
 **A failure** prints its seed, what is wrong and the steps of the shortest run that still fails, found by leaving out

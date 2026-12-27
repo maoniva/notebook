@@ -1,0 +1,91 @@
+# At the end of a notebook the viewport stops sooner once the on-screen keyboard and the room kept for it are gone, so
+# the text there has to move down. It eases down over 250 ms, fast at first, whether the keyboard goes in one step or
+# in several, and the scroller moves with it.
+#
+# The note is 24 blocks of 26 + 8 pixels, so without the keyboard the viewport stops at 372. With a keyboard 336 tall
+# the caret at the end of Line 23 is revealed at 531, which is 159 further. What is left of that 50, 100, 150 and
+# 200 ms into the easing is 512, 216, 64 and 8 parts in 1000 of it: 81, 34, 10 and 1 whole pixels.
+
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect scroller moves notebook 372 of 1216 for jump
+platform selects 139 to 139
+keyboard shows 336 pixels tall
+refresh
+expect viewport offset 531
+expect scroller moves notebook 531 of 1417 for animate
+
+keyboard hides
+refresh
+expect viewport offset 531
+expect scroller moves notebook 531 of 1375 for keep motion
+wait 50 ms
+refresh
+expect viewport offset 453
+expect scroller moves notebook 453 of 1297 for keep motion
+wait 50 ms
+refresh
+expect viewport offset 406
+wait 50 ms
+refresh
+expect viewport offset 382
+wait 50 ms
+refresh
+expect viewport offset 373
+wait 50 ms
+refresh
+expect viewport offset 372
+expect scroller "notebook" at 372 of 1216
+refresh
+expect no frame
+
+# A keyboard whose top goes down frame by frame takes the text along behind it. At 200 tall it leaves room for the
+# viewport to stop at 437, 94 short of 531. 50 ms later 48 of the 94 are left, and the keyboard at 100 lets the viewport
+# stop at 372, 113 short of where it is then: 58 of those are left 50 ms later.
+keyboard shows 336 pixels tall
+refresh
+expect viewport offset 531
+keyboard shows 200 pixels tall
+refresh
+expect viewport offset 531
+wait 50 ms
+refresh
+expect viewport offset 485
+keyboard shows 100 pixels tall
+refresh
+expect viewport offset 485
+wait 50 ms
+refresh
+expect viewport offset 430
+keyboard hides
+wait 250 ms
+refresh
+expect viewport offset 372

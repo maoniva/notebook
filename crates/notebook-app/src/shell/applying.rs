@@ -62,6 +62,14 @@ impl LoadedNotebook for AppNotebook<'_> {
         })
     }
 
+    fn note_is_untouched(&self, note: NoteId) -> bool {
+        self.library.note_is_untouched(note)
+    }
+
+    fn note_goes_when_left(&self, note: NoteId) -> bool {
+        self.library.note_goes_when_left(note)
+    }
+
     fn step_to_undo(&self) -> StepPatch<'_> {
         step_patch(self.library, UndoOrRedo::Undo)
     }
@@ -328,13 +336,13 @@ impl NotebookShell {
                     library.apply_edit(planned, joining, note_before, time);
                 });
             }
-            ContentChange::RemoveBlankNote(planned) => {
+            ContentChange::RemoveUntouchedNote(planned) => {
                 let caret_stayed = |note: &NoteId| self.selection_touches(*note);
                 if planned.patch.remove_notes.iter().any(caret_stayed) {
                     return;
                 }
                 self.apply_with_layout(&planned.patch, |library, time| {
-                    library.remove_blank_note(&planned, time);
+                    library.remove_untouched_note(&planned, time);
                 });
             }
             ContentChange::EndUndoStep => self.library.end_undo_step(),

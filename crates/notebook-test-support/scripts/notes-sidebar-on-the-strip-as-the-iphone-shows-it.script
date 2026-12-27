@@ -37,7 +37,7 @@ wait 1000 ms
 refresh
 expect strip offset 400
 
-# The list revealed the row of the note being read, the last, as the sidebar opened; back at its start, the title is
+# The list opened at the row of the note being read, the last; back at its start, the title is
 # drawn whole.
 move scroller "note list" to 0 settled
 refresh

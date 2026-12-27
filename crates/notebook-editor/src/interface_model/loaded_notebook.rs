@@ -15,6 +15,10 @@ pub trait LoadedNotebook {
     fn caret_blocks(&self) -> Vec<CaretBlock<'_>>;
     /// The notebook's notes in order, each with its block count.
     fn notes(&self) -> &[NoteBlockCount];
+    /// Whether `note` is a blank note made since the library was opened that never held anything but whitespace.
+    fn note_is_untouched(&self, note: NoteId) -> bool;
+    /// Whether `note` goes when the person leaves it: it is untouched, and no edit changed it together with another.
+    fn note_goes_when_left(&self, note: NoteId) -> bool;
     /// The patch Undo would apply, or why there is none.
     fn step_to_undo(&self) -> StepPatch<'_>;
     /// The patch Redo would apply, or why there is none.

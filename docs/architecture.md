@@ -134,7 +134,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-library` | The open library in memory: which blocks are loaded, with a revision that says when they changed, which edits are unsaved, and when to save. The one place a patch changes the open library (ADR 0003), through `notebook-editing`'s one applier, and where a remote change is taken in, after saving the edits it meets. | Layout, drawing, platform types, a merge rule |
 | `notebook-view` | The geometry of a notebook view: note views and their margins, note heights, the notebook height, block tops, the viewport offset and the viewport anchor. Pure arithmetic. | Text, drawing |
 | `notebook-drawing` | Blocks to display lists: text, list markers, the selection, the caret, note separators and note dates; the text layout environment and the type settings the typography is made from. A block's layout keeps what the block last drew | Input handling |
-| `notebook-editor` | What input means: the table of actions, typing, selection gestures, caret movement, edge scrolling while selecting and list drag. The interface model and the one function that applies an action to it (ADR 0014). It holds the input text that the platform's text input queries and its unit boundaries (ADR 0007); `notebook-app` answers the queries with them, since the document reads the loaded blocks, the layouts and the selection the app holds. | Storage, drawing, platform calls |
+| `notebook-editor` | What input means: the table of actions, typing, selection gestures, caret movement, edge scrolling while selecting, list drag and the easing of the text as an on-screen keyboard goes. The interface model and the one function that applies an action to it (ADR 0014). It holds the input text that the platform's text input queries and its unit boundaries (ADR 0007); `notebook-app` answers the queries with them, since the document reads the loaded blocks, the layouts and the selection the app holds. | Storage, drawing, platform calls |
 | `notebook-toolbar` | The toolbar, built from the interface kit's views, whose presses send actions | Another part's state |
 | `notebook-notes-sidebar` | What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from the interface kit's views, whose presses send actions (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
 | `notebook-info-sidebar` | What the info sidebar shows, as views: where each note's header sits beside its note, and the header's lines (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
@@ -546,7 +546,7 @@ presents it once, with the viewport where it was left.
 
 The launch path never scans the system's fonts, loads a spelling dictionary or builds anything that is not on
 screen. It opens one font file of the system's, the emoji font its host names, by path, and maps it into memory.
-With System chosen as the notes' font it opens the two files of the platform's own font in the same way.
+Where the host names the two files of the platform's own font, which the labels are then in, it opens them in the same way.
 
 ## Geometry
 

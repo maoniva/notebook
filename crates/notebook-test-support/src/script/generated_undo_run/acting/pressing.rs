@@ -44,7 +44,7 @@ impl Acting {
         self.input(press.keys())?;
         let taken = self.run.device_handled_input(DEVICE_WITH_UNDO);
         let after = self.seen()?;
-        self.notes = self.app().notes().iter().map(|note| note.id).collect();
+        self.follow_notes();
         if !taken {
             return self.check_nothing_was_left(press, &before.content, &after.content);
         }

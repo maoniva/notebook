@@ -16,6 +16,8 @@ use momentum::{MOMENTUM_REFRESH_INTERVAL, Momentum, SpeedTrack};
 /// How far a finger moves along a scroller's region before its touch becomes a drag of it.
 pub const FINGER_DRAG_DISTANCE: f32 = 10.0;
 
+const LARGEST_OFFSET_ROUNDING_IN_POINTS: f64 = 1.0;
+
 /// What the way a pointer went from where it was pressed makes of its press.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PressedMove {
@@ -73,6 +75,7 @@ pub struct KitScroller {
     motion: ScrollerMotion,
     move_asked: Option<ScrollerMove>,
     told: Option<Scroller>,
+    offset_put_unanswered: Option<f64>,
     gesture: Option<Gesture>,
     speed: Option<SpeedTrack>,
     momentum: Option<Momentum>,
@@ -121,6 +124,9 @@ pub struct KitScrollerResponse {
     pub taken: bool,
     /// Its offset moved, so what it scrolls needs drawing again.
     pub moved: bool,
+    /// The event was the host's settled answer to an offset the app put its scroller at, less than a point from there,
+    /// as a platform that rounds a scroll view's offset gives, so that the person made no scroll.
+    pub only_rounded: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -152,6 +158,7 @@ impl KitScroller {
             motion: ScrollerMotion::Settled,
             move_asked: None,
             told: None,
+            offset_put_unanswered: None,
             gesture: None,
             speed: None,
             momentum: None,
@@ -232,6 +239,7 @@ impl KitScroller {
     /// scroller; and, with [`Scrolling::AppMomentum`], scrolling input and a finger's drag that start in its region.
     pub fn handle_event(&mut self, event: &HostEvent) -> KitScrollerResponse {
         let before = self.offset;
+        let mut only_rounded = false;
         let taken = match &event.kind {
             HostEventKind::Started(state) | HostEventKind::StateChanged(state) => {
                 self.set_scrolling(state.abilities.scrolling);
@@ -244,6 +252,11 @@ impl KitScroller {
             } if *scroller == self.name && self.told.is_some() => {
                 self.offset = *scroller_offset;
                 self.motion = *motion;
+                let offset_put = self.offset_put_unanswered.take();
+                only_rounded = *motion == ScrollerMotion::Settled
+                    && offset_put.is_some_and(|put| {
+                        (put - *scroller_offset).abs() < LARGEST_OFFSET_ROUNDING_IN_POINTS
+                    });
                 if let Some(told) = self.told.as_mut() {
                     told.scroller_offset = *scroller_offset;
                 }
@@ -266,7 +279,11 @@ impl KitScroller {
             _ => false,
         };
         let moved = before.total_cmp(&self.offset).is_ne();
-        KitScrollerResponse { taken, moved }
+        KitScrollerResponse {
+            taken,
+            moved,
+            only_rounded,
+        }
     }
 
     /// Moves its own momentum on to `time`, the time of the frame about to be drawn, in whole pixels. It asks for
@@ -368,6 +385,9 @@ impl KitScroller {
         });
         if same && moved.is_none() {
             return;
+        }
+        if moved.is_some() || self.told.is_none() {
+            self.offset_put_unanswered = Some(self.offset);
         }
         self.told = Some(scroller);
         requests.push(HostRequest::SetScroller(scroller));

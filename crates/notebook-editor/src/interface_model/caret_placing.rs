@@ -3,8 +3,8 @@ use notebook_model::{NoteId, TextPosition, TextSelection};
 
 use super::applying::Applying;
 use super::{
-    Ask, InterfaceModel, LoadedNotebook, NoteBlockCount, ReadFirst, SidebarArrangement,
-    TextInputChange, ToolbarShowing,
+    Ask, InterfaceModel, LoadedNotebook, ReadFirst, SidebarArrangement, TextInputChange,
+    ToolbarShowing,
 };
 
 impl InterfaceModel {
@@ -28,7 +28,7 @@ impl InterfaceModel {
         applying.ask(Ask::TellTextInput(TextInputChange::Selection));
         if self.sidebar_arrangement == SidebarArrangement::Strip {
             self.open_sidebars.notes = false;
-            if is_blank(applying.run(), applying.notes(), note) {
+            if is_blank(applying, note) {
                 applying.ask(Ask::RaiseKeyboard);
             }
         }
@@ -46,7 +46,7 @@ impl InterfaceModel {
         let blank_note_start = applying
             .run()
             .note_of(caret.block)
-            .filter(|&note| is_blank(applying.run(), applying.notes(), note))
+            .filter(|&note| is_blank(applying, note))
             .and_then(|note| start_of_note(applying.run(), note));
         self.set_text_selection(TextSelection::caret(blank_note_start.unwrap_or(caret)));
         let Some(blank_note_start) = blank_note_start else {
@@ -84,12 +84,7 @@ fn holds_start_of(run: LoadedRun<'_>, note: NoteId) -> bool {
     }
 }
 
-fn is_blank(run: LoadedRun<'_>, notes: &[NoteBlockCount], note: NoteId) -> bool {
-    let loaded = u64::try_from(run.blocks_of(note).count()).unwrap_or(u64::MAX);
-    notes
-        .iter()
-        .any(|held| held.note == note && held.block_count == loaded)
-        && run
-            .blocks_of(note)
-            .all(|note_block| note_block.block.is_blank())
+fn is_blank(applying: &Applying<'_, impl LoadedNotebook>, note: NoteId) -> bool {
+    applying.note_is_loaded_whole(note)
+        && (applying.run().blocks_of(note)).all(|note_block| note_block.block.is_blank())
 }

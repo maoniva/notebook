@@ -1,0 +1,22 @@
+# Inter chosen later on A, as an earlier version stores it, takes the place of B's EB Garamond after a sync and is System
+# there, with no relaunch. The stored value stays as A wrote it, so that both libraries hold the same rows.
+devices A B
+note
+  body "Milk"
+host linux desktop
+app area 1000 by 600
+launched at 2026-01-01 12:00:00
+on A: setting font "inter" changed at 2025-12-30 09:00:00
+on B: setting font "eb_garamond" changed at 2025-12-30 08:00:00
+
+on A: refresh
+on B: refresh
+on B: expect setting font "eb_garamond"
+sync A
+sync B
+on B: expect setting font "system"
+on B: expect synced settings library: font "inter" at 2025-12-30 09:00:00.000
+on B: refresh
+on B: expect drawn in 220 200 200 by 100 fill paper 0 0 1000 by 600, text ink 229.49 272.23 31.19 by 12.77 "Inter Regular" size 17 baseline 285 and no others
+sync all
+expect every library holds the same rows

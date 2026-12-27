@@ -1,7 +1,8 @@
 # EB Garamond, chosen in the settings pane, sets the notes in it with the next frame, headings, bold, italic and list
 # markers among them, each line as tall as in Inter, and italic in the fonts of its own. Its segment is as wide as its
-# words need, and the others keep the width of a segment, so that the three fit beside the label. The raised fill slides
-# from Inter to it and widens on the way. The settings pane, the note list and the toolbar stay in Inter.
+# words need, and System keeps the width of a segment, so that the two fit beside the label. The raised fill slides
+# from System to it and widens on the way. The settings pane, the note list and the toolbar stay in the
+# system's font, which is Inter where the host names none.
 note
   large heading "Groceries"
   body "Milk, fresh bread and first figs" bold 6 to 11 italic 22 to 27
@@ -18,23 +19,23 @@ expect block tops 269 327 361
 press keys for appearance
 wait 400 ms
 refresh
-expect segment "Inter" in group "Font" is on
+expect segment "System" in group "Font" is on
 click segment "EB Garamond" in group "Font"
 expect handled
 refresh
 expect segment "EB Garamond" in group "Font" is on
 expect library setting font "eb_garamond"
 expect block tops 269 327 361
-expect segment "Inter" at 931 124, 72 by 28
+expect group "Font" holds segment "System", segment "EB Garamond" on
 expect segment "System" in group "Font" at 1003 124, 72 by 28
 expect segment "EB Garamond" at 1075 124, 97 by 28
-expect drawn in 880 124 300 by 28 fill paper 0 0 1200 by 700, shadow scrim 868 46 320 by 620 radius 14 drop 0 blur 10, rounded rect paper 868 46 320 by 620 radius 14, stroke row edge 868 46 320 by 620 width 1, text ink 885.23 132.81 27.69 by 10.35 "Inter Regular" opsz 14 wght 500 size 14 baseline 143, rounded rect menu highlight fill 931 124 241 by 28 radius 14, rounded rect paper 933 126 68 by 24 radius 12, text ink 954.14 133.54 26.76 by 9.61 "Inter Regular" opsz 14 wght 500 size 13 baseline 143, text ink 1016.74 133.42 44.46 by 12.29 "Inter Regular" opsz 14 wght 500 size 13 baseline 143, text ink 1082.14 133.42 82.33 by 9.75 "Inter Regular" opsz 14 wght 500 size 13 baseline 143 and no others
+expect drawn in 880 124 300 by 28 fill paper 0 0 1200 by 700, shadow scrim 868 46 320 by 620 radius 14 drop 0 blur 10, rounded rect paper 868 46 320 by 620 radius 14, stroke row edge 868 46 320 by 620 width 1, text ink 885.23 132.81 27.69 by 10.35 "Inter Regular" opsz 14 wght 500 size 14 baseline 143, rounded rect menu highlight fill 1003 124 169 by 28 radius 14, rounded rect paper 1005 126 68 by 24 radius 12, text ink 1016.74 133.42 44.46 by 12.29 "Inter Regular" opsz 14 wght 500 size 13 baseline 143, text ink 1082.14 133.42 82.33 by 9.75 "Inter Regular" opsz 14 wght 500 size 13 baseline 143 and no others
 wait 110 ms
 refresh
-expect drawn in 1077 126 93 by 1 fill paper 0 0 1200 by 700, shadow scrim 868 46 320 by 620 radius 14 drop 0 blur 10, rounded rect paper 868 46 320 by 620 radius 14, stroke row edge 868 46 320 by 620 width 1, rounded rect menu highlight fill 931 124 241 by 28 radius 14, rounded rect paper 1059 126 86.75 by 24 radius 12 and no others
+expect drawn in 1077 126 93 by 1 fill paper 0 0 1200 by 700, shadow scrim 868 46 320 by 620 radius 14 drop 0 blur 10, rounded rect paper 868 46 320 by 620 radius 14, stroke row edge 868 46 320 by 620 width 1, rounded rect menu highlight fill 1003 124 169 by 28 radius 14, rounded rect paper 1068 126 89.88 by 24 radius 12 and no others
 wait 110 ms
 refresh
-expect drawn in 1077 126 93 by 1 fill paper 0 0 1200 by 700, shadow scrim 868 46 320 by 620 radius 14 drop 0 blur 10, rounded rect paper 868 46 320 by 620 radius 14, stroke row edge 868 46 320 by 620 width 1, rounded rect menu highlight fill 931 124 241 by 28 radius 14, rounded rect paper 1077 126 93 by 24 radius 12 and no others
+expect drawn in 1077 126 93 by 1 fill paper 0 0 1200 by 700, shadow scrim 868 46 320 by 620 radius 14 drop 0 blur 10, rounded rect paper 868 46 320 by 620 radius 14, stroke row edge 868 46 320 by 620 width 1, rounded rect menu highlight fill 1003 124 169 by 28 radius 14, rounded rect paper 1077 126 93 by 24 radius 12 and no others
 
 press key escape
 wait 400 ms

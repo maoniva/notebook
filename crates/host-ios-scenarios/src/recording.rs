@@ -9,11 +9,22 @@ use objc2_foundation::{NSObject, NSObjectProtocol, NSRunLoop, NSRunLoopCommonMod
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::UIScrollView;
 
+use super::finger_recording::FingerRecording;
+
+/// Where a recording goes: the scroll view's offsets, and the fingers on its window.
+pub struct RecordingFiles {
+    /// A line for each refresh of the screen.
+    pub offsets: PathBuf,
+    /// A line for each touch.
+    pub fingers: PathBuf,
+}
+
 struct Recording {
     scroll_view: Weak<UIScrollView>,
     until_s: f64,
     lines: String,
-    file: PathBuf,
+    files: RecordingFiles,
+    fingers: Option<FingerRecording>,
     text_reading: Box<dyn Fn() -> String>,
     display_link: Retained<CADisplayLink>,
 }
@@ -39,11 +50,12 @@ define_class!(
 );
 
 /// Records where `scroll_view` is scrolled to at each refresh of the screen for `seconds`, then writes a line for
-/// each refresh, its time on the system's clock in seconds, the offset and what `text_reading` gives then, to `file`.
+/// each refresh, its time on the system's clock in seconds, the offset and what `text_reading` gives then, and one for
+/// each touch on its window, to `files`.
 pub fn record_scrolling(
     scroll_view: &UIScrollView,
     seconds: f64,
-    file: PathBuf,
+    files: RecordingFiles,
     text_reading: Box<dyn Fn() -> String>,
 ) {
     let mtm = MainThreadMarker::from(scroll_view);
@@ -62,7 +74,8 @@ pub fn record_scrolling(
         scroll_view: Weak::new(scroll_view),
         until_s: objc2_quartz_core::CACurrentMediaTime() + seconds,
         lines: String::new(),
-        file,
+        files,
+        fingers: scroll_view.window().map(FingerRecording::on),
         text_reading,
         display_link,
     };
@@ -86,6 +99,9 @@ fn refreshed(at_s: f64) {
     });
     if let Some(recording) = finished {
         recording.display_link.invalidate();
-        let _ = std::fs::write(&recording.file, recording.lines);
+        let _ = std::fs::write(&recording.files.offsets, recording.lines);
+        if let Some(fingers) = recording.fingers {
+            let _ = std::fs::write(&recording.files.fingers, fingers.take_lines());
+        }
     }
 }

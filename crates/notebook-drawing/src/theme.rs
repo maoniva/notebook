@@ -243,7 +243,7 @@ const BASE_TEXT_SIZE: u16 = 17;
 const BASE: Typography = Typography {
     body: KindTypography {
         paragraph: ParagraphStyle {
-            family: FontFamily::Inter,
+            family: FontFamily::System,
             font_size: 17,
             line_height: 26,
             weight: 400,
@@ -255,7 +255,7 @@ const BASE: Typography = Typography {
     space_between_list_items: 8,
     large_heading: KindTypography {
         paragraph: ParagraphStyle {
-            family: FontFamily::Inter,
+            family: FontFamily::System,
             font_size: 26,
             line_height: 34,
             weight: 650,
@@ -266,7 +266,7 @@ const BASE: Typography = Typography {
     },
     small_heading: KindTypography {
         paragraph: ParagraphStyle {
-            family: FontFamily::Inter,
+            family: FontFamily::System,
             font_size: 20,
             line_height: 28,
             weight: 600,
