@@ -2410,9 +2410,9 @@ Three runs of `tools/speed-mac.sh` of aebd11c34 at one sitting, at load averages
 
 ### At the end of the interface fixes
 
-On 27 December 2026 (#954), at `dca6add41` of `spec-interface-fixes`, with the large generated library. Every row held its
-budget in every run. Linux is three runs of `livetree task speed`, the Mac one of `tools/speed-mac.sh`, and the simulator
-three of `tools/measuring-simulator.sh`. Where runs differ, the worst is given.
+On 27 December 2026 (#954), at `dca6add41` of `spec-interface-fixes`, with the large generated library. Every row held
+its budget in every run. Linux is three runs of `livetree task speed`, the Mac one of `tools/speed-mac.sh`, and the
+simulator three of `tools/measuring-simulator.sh`. Where runs differ, the worst is given.
 
 | What | Linux | Budget | Mac | Budget |
 |---|---|---|---|---|
@@ -2505,7 +2505,8 @@ runs on Linux.
 
 - The budget is relative, so that it holds at another refresh rate, where both are measured on the same display: the
   scrolls play the same inputs at the same pace. One more frame leaves room for one frame the trace counts at the edge of a refresh.
-- The drag of the scroll bar missed it in the runs above: `docs/research/macos-scrolling.md` says why, and issue #474 holds it.
+- The drag of the scroll bar missed it in the runs above: `docs/research/macos-scrolling.md` says why, and issue #474
+  holds it.
 - On 21 and 22 November 2026 the trackpad drag measured 15 to 20 frames late against `NSTextView`'s 2 on the commit
   this table was measured at, and 12 to 18 against 1 to 2 on `phase-1-fixes`, at one sitting: over the budget on
   both, so what changed is the Mac or how it was loaded, not the app.
