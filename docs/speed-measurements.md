@@ -1202,6 +1202,26 @@ One launch after an install with Inter, in the first round, took 1805.3 ms; ever
 499.7 to 593.3 ms with System and from 526.9 ms with Inter. With System, the program had mapped `SFNSItalic.ttf` once its first frame was presented, and with Inter
 it had not (`vmmap`); `SFNS.ttf` is mapped by AppKit in both.
 
+### Opening at a new note
+
+Ticket #962 opens the app at a new note after a time away of five minutes. Measured on Linux on 27 December 2026 under
+the quiet lease, with the notes in the written order, on the large generated library, 20 launches of each kind, taken in
+turn, each on a fresh copy of the library whose `saved_last_in_use` was set first, by lines added to
+`xtask/src/speed/cold_open.rs` for the run. Before is `15f06317f`, whose launches were on fresh copies too. From process
+start to the first presented frame, in milliseconds, the median with the fastest and the slowest:
+
+| | First frame presented | The app's part of it, with the launch read |
+|---|---|---|
+| Before, where one was | 83.0 (76.8 to 99.5) | 14.5 |
+| After, where one was | 81.4 (77.0 to 86.2) | 14.7 |
+| After, at a new note | 78.9 (74.5 to 95.1) | 14.8 |
+
+So opening at a new note takes no longer, and each is within the first launch's budget, 125 ms. Instruction counts on
+the test host agree: `relaunching-at-a-new-note` takes 60,829,296 and `relaunching-where-one-was` 62,210,035, since a
+viewport with a blank note in it holds fewer glyphs, and `launch-to-first-frame` is 0.8% under its baseline. A
+script sees the keyboard asked for in the first frame (`phone-back-after-five-minutes-opens-at-a-new-note`). The Mac and
+the simulator are not measured yet: the commands are on #962.
+
 ### What made a save slower
 
 **The search index, the change queue and the note preview, all added since #120, make a save about half as long again,
