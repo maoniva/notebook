@@ -2408,6 +2408,29 @@ Three runs of `tools/speed-mac.sh` of aebd11c34 at one sitting, at load averages
 - **No limit is changed.** By the usual rule 5.31 ms, the slowest of the 27 traces, would set the drawing's limit at 6.4
   to 8.0 ms.
 
+### At the end of the interface fixes
+
+On 27 December 2026 (#954), at `dca6add41` of `spec-interface-fixes`, with the large generated library. Every row held its
+budget in every run. Linux is three runs of `livetree task speed`, the Mac one of `tools/speed-mac.sh`, and the simulator
+three of `tools/measuring-simulator.sh`. Where runs differ, the worst is given.
+
+| What | Linux | Budget | Mac | Budget |
+|---|---|---|---|---|
+| The work for one keystroke, 95 in 100 | 0.79 ms | 3 ms | 2.52 ms | 3 ms |
+| A key press to its frame, 99 in 100 | 13.30 ms | 20 ms | 8.57 ms | 20 ms |
+| Saving 3 unsaved blocks, 95 in 100 | 0.70 ms | 3 ms | 1.89 ms | 3 ms |
+| Scrolling the notebook view | 7.7 ms, the app's part | 18 ms | 5.71 ms, drawing | 9 ms |
+| Scrolling the note list | 0.82 ms | 1.8 ms | 4.80 ms, drawing | 9 ms |
+| Panning the strip, 95 in 100 | 4.113 ms | 6 ms | not timed | none |
+| Drawing a frame, typing | not timed apart | none | 5.37 ms | 9 ms |
+| Cold open after an install | 98.2 ms | 175 ms | median 467.8 ms | 1000 ms |
+| Cold open later | 79.7 ms | 120 ms | median 226.4 ms | 300 ms |
+
+- In the simulator, with the strip's pans, scrolls and typing together, 95 in 100 frames drew within 3.92 to 3.98 ms,
+  against 6. Of about 2,135 refreshes that wanted a frame 28 or 29 got none, against 2 in 100.
+- On Linux, saving while a pull is applied took 7.31 ms, over the 3 ms that are not held yet (#271).
+- "Scrolling on the Mac", below, has the frames late and the refreshes without a frame.
+
 ## Frame layers
 
 ADR 0023 keeps frame layers, parts of a frame kept as images and composed into later frames, out of the app. These are
@@ -2482,7 +2505,7 @@ runs on Linux.
 
 - The budget is relative, so that it holds at another refresh rate, where both are measured on the same display: the
   scrolls play the same inputs at the same pace. One more frame leaves room for one frame the trace counts at the edge of a refresh.
-- The drag of the scroll bar misses it: `docs/research/macos-scrolling.md` says why, and issue #474 holds it.
+- The drag of the scroll bar missed it in the runs above: `docs/research/macos-scrolling.md` says why, and issue #474 holds it.
 - On 21 and 22 November 2026 the trackpad drag measured 15 to 20 frames late against `NSTextView`'s 2 on the commit
   this table was measured at, and 12 to 18 against 1 to 2 on `phase-1-fixes`, at one sitting: over the budget on
   both, so what changed is the Mac or how it was loaded, not the app.
@@ -2490,7 +2513,12 @@ runs on Linux.
   display is called back on the beat of the 75 Hz main display, so one input in four came 12 to 13 ms into its refresh.
   Of the four callbacks of a beat, the one near 8.6 ms is past the first half too, so a scroll there plays on about two
   refreshes in four and is slower than before. A callback that is late because the app held the main thread makes the
-  next input wait as well, and the trace does not show it. Neither this drag nor the refreshes without a frame (#870,
-  #921) has been timed since, so what the change does to them is not known, and 19 in 100 is likely loose now.
+  next input wait as well, and the trace does not show it.
+- On 27 December 2026, at the end of the interface fixes (#938, `dca6add41`), every budget held, on the M1 Mac, in one
+  run of each tool. `tools/compare-scrolling-mac.sh` counted frames late, the app's against `NSTextView`'s: a trackpad
+  drag 1 and 1, a wheel 1 and 1, past the start 10 and 11, past the end 11 and 11, and a drag of the scroll bar 28 and
+  27, which held its budget for the first time (#474). In `tools/speed-mac.sh` the notebook view's scrolls had 1
+  refresh without a frame of 300 in each note order, so 19 in 100 is loose now. #870 and #921, which held these two
+  budgets, are closed.
 - The bounce is compared with `NSScrollView` over a plain document view, which it equals after every input;
   `NSTextView` goes 6 to 11 points further (`docs/research/macos-scrolling.md`, "The bounce").
