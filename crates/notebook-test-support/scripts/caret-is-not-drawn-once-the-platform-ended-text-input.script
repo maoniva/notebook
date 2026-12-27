@@ -1,6 +1,7 @@
 # Where the app draws the caret itself, it draws none from the platform ending the text input until the platform sets the
 # selection again, though it sets the caret where it was. The caret is there all the while: no rule places another. The
-# step `platform ends text input` is one only the test host takes, as no desktop has an on-screen keyboard to dismiss.
+# step `platform ends text input` is one only the test host takes, as a driven window cannot make the
+# platform end the text input.
 #
 # The caret's place is worked out in `caret-hidden-while-unfocused-on-macos`.
 

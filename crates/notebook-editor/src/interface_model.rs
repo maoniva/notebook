@@ -219,8 +219,8 @@ pub enum Action {
     StartKeyboardCaretFloat,
     /// The finger on the keyboard lifted, and the caret no longer floats.
     EndKeyboardCaretFloat,
-    /// The text input ended, as the person dismissed the on-screen keyboard or the app stopped it: the selection becomes a
-    /// caret at its selection head that is not drawn, keeping any composing text, and the toolbar hides.
+    /// The text input ended, as [`SelectionShowing::Ended`] says: the selection becomes a caret at its selection head
+    /// that is not drawn, keeping any composing text, and the toolbar hides.
     EndSelection,
     /// Brings back the chrome that typing hid or a scroll rested, as a pointer move does: at 0.3, and in full under
     /// the pointer.

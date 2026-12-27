@@ -20,7 +20,7 @@ it is not a change. The text size is not in it: it is a setting the open library
 | Field | Type | What it holds | Today |
 |---|---|---|---|
 | The selection | `Option<SelectionWithCaretGoal>` | The selection, with the caret goal private to it. `None` until the caret is placed at launch. | `selection`, `caret_goal` |
-| Whether the selection is drawn | `SelectionShowing` | `Drawn`, or `Ended` once it ended with the text input, which the platform ended or the app stopped, and left a caret that is not drawn, until the selection is set again. | new (#948) |
+| Whether the selection is drawn | `SelectionShowing` | `Drawn`, or `Ended` once it ended with the text input, which the platform ended, or the app stopped on a host whose platform runs the selection gestures, and left a caret that is not drawn, until the selection is set again. | new (#948) |
 | The typing format | `Option<Formats>` | The formats the next typed character takes, when a format action at a caret set them. `None` means the formats of the text before the caret. | `held_typing_format` |
 | Composing text | `Option<Composition>` | The input method's open composition (below). | `composition` |
 | The toolbar | `ToolbarShowing` | Whether the toolbar shows: `Hidden` or `Shown`. | `toolbar.offered` |

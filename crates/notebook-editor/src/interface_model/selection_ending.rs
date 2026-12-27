@@ -9,12 +9,13 @@ use crate::caret_movement::SelectionWithCaretGoal;
 pub enum SelectionShowing {
     /// It is drawn wherever a selection is, such as in a window with the keyboard's focus.
     Drawn,
-    /// It ended with the text input, which the platform ended or the app stopped, and left a caret that is not drawn.
+    /// It ended with the text input and left a caret that is not drawn: the platform ended the text input, or the app
+    /// stopped it on a host whose platform runs the selection gestures.
     Ended,
 }
 
 impl InterfaceModel {
-    /// Whether the selection has ended with the text input, which the platform ended or the app stopped: it left a caret
+    /// Whether the selection has ended with the text input, as [`SelectionShowing::Ended`] says, which leaves a caret
     /// that is not drawn until the selection is set again.
     #[must_use]
     pub const fn selection_ended(&self) -> bool {
@@ -22,10 +23,13 @@ impl InterfaceModel {
     }
 
     pub(super) const fn set_selection(&mut self, selection: Selection) {
-        self.hold_selection(Some(SelectionWithCaretGoal::new(selection)));
+        self.set_selection_with_caret_goal(Some(SelectionWithCaretGoal::new(selection)));
     }
 
-    pub(super) const fn hold_selection(&mut self, selection: Option<SelectionWithCaretGoal>) {
+    pub(super) const fn set_selection_with_caret_goal(
+        &mut self,
+        selection: Option<SelectionWithCaretGoal>,
+    ) {
         self.selection = selection;
         self.selection_showing = SelectionShowing::Drawn;
     }
