@@ -34,6 +34,10 @@ reason line. Decided on 26 December 2026 (#932).
   is then set, from that run's counts, with the spec's reason (`cargo xtask instruction-counts --measured <file>
   --write "<why>"`).
 
+- **A count that moved past its allowance, up or down, is counted twice more**, and the middle of the three stands and
+  is saved. `saving` once counted 1.28% over its baseline on a change of docs alone (#981), more than twice what a
+  change may add; the cause is not known. A growth the change made shows in every run and still fails.
+
 ## Consequences
 
 - A merge into a spec's branch is checked against the commit before it, so two pull requests that each passed on their
