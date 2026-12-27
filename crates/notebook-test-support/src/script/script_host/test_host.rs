@@ -169,6 +169,7 @@ impl ScriptHost for TestHost<NotebookApp> {
         pointer: PointerId,
         phase: PointerPhase,
         position: Point,
+        told_late_by: Duration,
     ) -> Result<EventOutcome, String> {
         let button = matches!(phase, PointerPhase::Down | PointerPhase::Up)
             .then_some(PointerButton::Primary);
@@ -179,6 +180,7 @@ impl ScriptHost for TestHost<NotebookApp> {
             position,
             button,
             modifiers: Modifiers::NONE,
+            told_late_by,
         }))
     }
 
@@ -379,5 +381,6 @@ const fn mouse_event(
         position,
         button,
         modifiers,
+        told_late_by: Duration::ZERO,
     }
 }

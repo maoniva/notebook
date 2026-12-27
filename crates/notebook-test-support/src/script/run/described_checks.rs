@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use geometry::{Point, Rect};
 use host_contract::PointerPhase;
 use interface_kit::{
@@ -53,6 +55,7 @@ impl ScriptRun {
                 finger: Finger::First,
                 phase: PointerPhase::Down,
                 at: middle(name)?,
+                told_late_by: Duration::ZERO,
             }),
             DescribedStep::Expect(_)
             | DescribedStep::ExpectFocusDrawn(_)

@@ -119,8 +119,13 @@ impl ControlsRun {
             Step::Input(input) => self.take_input(input),
             Step::Expect(expectation) => self.check(expectation),
             Step::Described(described) => self.take_described(described),
-            Step::Touch(TouchStep::Finger { finger, phase, at }) => {
-                self.use_finger(*finger, *phase, *at);
+            Step::Touch(TouchStep::Finger {
+                finger,
+                phase,
+                at,
+                told_late_by,
+            }) => {
+                self.use_finger(*finger, *phase, *at, *told_late_by);
                 Ok(())
             }
             Step::Touch(TouchStep::ExpectTextInputRequests(expected)) => {
@@ -417,6 +422,7 @@ impl ControlsRun {
                 position: at,
                 button,
                 modifiers: Modifiers::NONE,
+                told_late_by: Duration::ZERO,
             })
         };
         let primary = Some(PointerButton::Primary);
@@ -442,7 +448,13 @@ impl ControlsRun {
         }
     }
 
-    fn use_finger(&mut self, finger: Finger, phase: PointerPhase, at: Point) {
+    fn use_finger(
+        &mut self,
+        finger: Finger,
+        phase: PointerPhase,
+        at: Point,
+        told_late_by: Duration,
+    ) {
         let outcome = self.host.send_pointer(PointerEvent {
             pointer: finger.pointer(),
             kind: PointerKind::Finger,
@@ -451,6 +463,7 @@ impl ControlsRun {
             button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
                 .then_some(PointerButton::Primary),
             modifiers: Modifiers::NONE,
+            told_late_by,
         });
         self.last_outcome = Some(outcome);
     }

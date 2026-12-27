@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use geometry::{Point, Rect, Vector};
 use host_contract::{
     App, EventOutcome, HitKind, HostEventKind, Modifiers, PointerButton, PointerEvent, PointerId,
@@ -236,6 +238,7 @@ impl<A: App> TestHost<A> {
                 button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
                     .then_some(PointerButton::Primary),
                 modifiers: Modifiers::NONE,
+                told_late_by: Duration::ZERO,
             });
             if sent == EventOutcome::Handled {
                 outcome = EventOutcome::Handled;

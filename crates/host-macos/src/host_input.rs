@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use geometry::Point;
 use host_contract::{
     App, EventOutcome, KeyState, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind,
@@ -100,6 +102,7 @@ pub const fn mouse_event(
         position,
         button,
         modifiers,
+        told_late_by: Duration::ZERO,
     }
 }
 

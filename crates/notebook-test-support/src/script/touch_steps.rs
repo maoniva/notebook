@@ -1,4 +1,5 @@
 use std::fmt;
+use std::time::Duration;
 
 use geometry::{Point, Vector};
 use host_contract::{HitKind, InputChanges, PointerId, PointerPhase, TextInputRequest};
@@ -13,6 +14,7 @@ pub enum TouchStep {
         finger: Finger,
         phase: PointerPhase,
         at: Point,
+        told_late_by: Duration,
     },
     Tap(Point),
     Pan {
@@ -105,7 +107,19 @@ fn finger(values: &mut Values, finger: Finger, phase: PointerPhase) -> Result<St
         finger,
         phase,
         at: point(values)?,
+        told_late_by: read_told_late_by(values)?,
     }))
+}
+
+fn read_told_late_by(values: &mut Values) -> Result<Duration, String> {
+    if !values.next_is("told") {
+        return Ok(Duration::ZERO);
+    }
+    values.exactly("told")?;
+    let milliseconds = values.number("a whole number of milliseconds")?;
+    values.exactly("ms")?;
+    values.exactly("late")?;
+    Ok(Duration::from_millis(milliseconds))
 }
 
 fn read_finger_pans(values: &mut Values) -> Result<Step, String> {

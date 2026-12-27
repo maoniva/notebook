@@ -1,0 +1,129 @@
+# On the iPhone the platform tells the host of a finger's move when the screen refreshes, some time after the finger made
+# it, and not always as long after. The strip works out the finger's speed from when it moved, so a swipe is let go at
+# the same speed however late each of its moves is told (#989). Where it then heads for is
+# strip-swipe-chooses-its-pane-as-a-paged-scroll-view-does's: 0.4995 s times the speed further, halfway being 200.
+
+note
+  body "The only note."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+expect strip offset 0
+
+# Told as it moves: 5 every 20 ms, 250 a second, let go at 90, would come to rest at 90 + 124.88, past halfway. 50 ms
+# after the lift the settle, a critically damped spring of frequency 18, is at 400 - (310 + (18 * 310 - 250) * 0.05) *
+# exp(-0.9).
+finger down at 100 300
+wait 10 ms
+finger moves to 120 300
+wait 100 ms
+finger moves to 195 300
+wait 20 ms
+finger moves to 200 300
+wait 20 ms
+finger moves to 205 300
+wait 20 ms
+finger moves to 210 300
+wait 20 ms
+finger up at 210 300
+expect strip offset 90
+wait 50 ms
+refresh
+expect strip offset 165.61
+wait 1000 ms
+refresh
+expect strip offset 400
+
+# Back to the notebook view.
+finger down at 300 300
+wait 10 ms
+finger moves to 280 300
+wait 10 ms
+finger moves to 100 300
+finger up at 100 300
+wait 1000 ms
+refresh
+expect strip offset 0
+
+# The same swipe with its last move told 20 ms late. By when it was told, the finger went the last 5 in 40 ms, 125 a
+# second, and would come to rest at 152, short of halfway.
+finger down at 100 300
+wait 10 ms
+finger moves to 120 300
+wait 100 ms
+finger moves to 195 300
+wait 20 ms
+finger moves to 200 300
+wait 20 ms
+finger moves to 205 300
+wait 40 ms
+finger moves to 210 300 told 20 ms late
+finger up at 210 300
+expect strip offset 90
+wait 50 ms
+refresh
+expect strip offset 165.61
+wait 1000 ms
+refresh
+expect strip offset 400
+
+finger down at 300 300
+wait 10 ms
+finger moves to 280 300
+wait 10 ms
+finger moves to 100 300
+finger up at 100 300
+wait 1000 ms
+refresh
+expect strip offset 0
+
+# The same swipe with its lift told 60 ms late. By when it was told, the finger had rested too long to have any speed.
+finger down at 100 300
+wait 10 ms
+finger moves to 120 300
+wait 100 ms
+finger moves to 195 300
+wait 20 ms
+finger moves to 200 300
+wait 20 ms
+finger moves to 205 300
+wait 20 ms
+finger moves to 210 300
+wait 80 ms
+finger up at 210 300 told 60 ms late
+expect strip offset 90
+wait 50 ms
+refresh
+expect strip offset 165.61
+wait 1000 ms
+refresh
+expect strip offset 400
+
+finger down at 300 300
+wait 10 ms
+finger moves to 280 300
+wait 10 ms
+finger moves to 100 300
+finger up at 100 300
+wait 1000 ms
+refresh
+expect strip offset 0
+
+# A slower swipe, 5 every 50 ms, 100 a second, let go at 90, would come to rest at 140 and springs back. Its move before
+# the last is told 40 ms late, so by when they were told the finger went the last 5 in 10 ms, 500 a second.
+finger down at 100 300
+wait 10 ms
+finger moves to 120 300
+wait 100 ms
+finger moves to 200 300
+wait 90 ms
+finger moves to 205 300 told 40 ms late
+wait 10 ms
+finger moves to 210 300
+finger up at 210 300
+expect strip offset 90
+wait 1000 ms
+refresh
+expect strip offset 0

@@ -245,8 +245,9 @@ impl PanesPlace {
         self,
         pointer: &PointerEvent,
         may_pan: bool,
-        time: HostTime,
+        told_at: HostTime,
     ) -> PanesResponse {
+        let done_at = pointer.done_at(told_at);
         match pointer.phase {
             PointerPhase::Down if self.touch.get_untracked_for_kit().is_none() => {
                 if self.shift.is_running() {
@@ -259,8 +260,8 @@ impl PanesPlace {
                 )));
                 PanesResponse::default()
             }
-            PointerPhase::Move => self.move_finger(pointer, time),
-            PointerPhase::Up | PointerPhase::Cancel => self.lift_finger(pointer, time),
+            PointerPhase::Move => self.move_finger(pointer, done_at),
+            PointerPhase::Up | PointerPhase::Cancel => self.lift_finger(pointer, done_at),
             _ => PanesResponse::default(),
         }
     }
@@ -271,7 +272,7 @@ impl PanesPlace {
         }
     }
 
-    fn move_finger(self, pointer: &PointerEvent, time: HostTime) -> PanesResponse {
+    fn move_finger(self, pointer: &PointerEvent, done_at: HostTime) -> PanesResponse {
         let current = self.shift();
         let reach = self.reach_from(current);
         let Some(mut touch) = self.touch_of(pointer.pointer) else {
@@ -280,9 +281,9 @@ impl PanesPlace {
         let x = pointer.position.x;
         let pan_started = touch.starts_pan(pointer.position);
         if pan_started {
-            touch.pan = Some(PanesPan::new(x, current, reach, time));
+            touch.pan = Some(PanesPan::new(x, current, reach, done_at));
         }
-        let shift = touch.pan.as_mut().map(|pan| pan.follow(x, time));
+        let shift = touch.pan.as_mut().map(|pan| pan.follow(x, done_at));
         self.touch.set(Some(touch));
         let Some(shift) = shift else {
             return PanesResponse::default();
@@ -295,7 +296,7 @@ impl PanesPlace {
         }
     }
 
-    fn lift_finger(self, pointer: &PointerEvent, time: HostTime) -> PanesResponse {
+    fn lift_finger(self, pointer: &PointerEvent, done_at: HostTime) -> PanesResponse {
         let Some(touch) = self.touch_of(pointer.pointer) else {
             return PanesResponse::default();
         };
@@ -305,12 +306,12 @@ impl PanesPlace {
         };
         self.touch.set(None);
         let shift = if pointer.phase == PointerPhase::Up {
-            pan.lift(pointer.position.x, time)
+            pan.lift(pointer.position.x, done_at)
         } else {
             self.shift()
         };
         let speed = if pointer.phase == PointerPhase::Up && !pan.against_an_end {
-            pan.windowed_speed_at_lift(time)
+            pan.windowed_speed_at_lift(done_at)
         } else {
             0.0
         };

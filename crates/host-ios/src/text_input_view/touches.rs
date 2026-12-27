@@ -15,7 +15,7 @@ use super::TextInputView;
 use crate::caret_tap::CaretPlace;
 use crate::frame_watcher::{FrameCause, tell_frame_watcher};
 use crate::key_presses::key_event;
-use host_apple::KeyTaker;
+use host_apple::{KeyTaker, time_since_event};
 
 impl TextInputView {
     pub(super) fn lets_gesture_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
@@ -413,6 +413,7 @@ impl TextInputView {
             position,
             button,
             modifiers: Modifiers::NONE,
+            told_late_by: time_since_event(touch.timestamp()),
         };
         self.ivars()
             .scroll_view
