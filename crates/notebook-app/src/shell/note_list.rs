@@ -187,14 +187,7 @@ impl NotebookShell {
             self.model.note_list_shows(),
             search_found.as_ref(),
         );
-        let Some(answer) = self
-            .sidebars
-            .note_list
-            .as_ref()
-            .map(|note_list| note_list.answer(press, rows))
-        else {
-            return;
-        };
+        let answer = NoteList::answer(press, rows);
         if let Some(action) = answer.action {
             self.end_composition_for_own_change();
             self.apply_action(action, time);

@@ -19,7 +19,6 @@ impl NotebookShell {
         }
         self.library.keep_note_order(note_order);
         self.save(time);
-        self.keep_note_list_in_place(time);
         self.requests.push(HostRequest::Frame);
     }
 

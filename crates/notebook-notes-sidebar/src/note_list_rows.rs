@@ -3,6 +3,8 @@ use std::collections::HashSet;
 
 use notebook_model::{DeletedNote, NoteId, NoteSummary};
 
+use crate::note_list::row_key;
+
 /// One row the note list shows while it is searched, as the search found it: a note of the notebook that holds the
 /// words, with its note preview as it was when found and what its row shows under it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,6 +91,19 @@ impl NoteListRows<'_> {
                 notes.iter().find(|note| note.id == found.note)
             }
         }
+    }
+
+    pub(crate) fn row_with_key(&self, key: u64) -> Option<(usize, NoteId)> {
+        let row = match self {
+            Self::Notes(notes) => notes.iter().position(|note| row_key(note.id) == key),
+            Self::Deleted(deleted) => deleted
+                .iter()
+                .position(|deleted| row_key(deleted.summary.id) == key),
+            Self::Searched { .. } => self
+                .found_shown()
+                .position(|found| row_key(found.note) == key),
+        }?;
+        Some((row, self.summary(row)?.id))
     }
 
     pub(crate) fn search_hit_place(&self, row: usize) -> Option<&SearchHitPlace> {

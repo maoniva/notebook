@@ -1,8 +1,8 @@
 use geometry::Point;
 use notebook_model::NoteId;
 use notebook_notes_sidebar::{
-    NoteListAsk, NoteRowPress, NotebookSwitcher, NotesSidebarDialog, NotesSidebarDialogOpener,
-    NotesSidebarHeader, NotesSidebarMenuOpener,
+    NoteList, NoteListAsk, NoteRowPress, NotebookSwitcher, NotesSidebarDialog,
+    NotesSidebarDialogOpener, NotesSidebarHeader, NotesSidebarMenuOpener,
 };
 
 use super::NotebookShell;
@@ -74,11 +74,9 @@ impl NotebookShell {
             self.model.note_list_shows(),
             search_found.as_ref(),
         );
-        self.sidebars.note_list.as_ref().is_some_and(|note_list| {
-            matches!(
-                note_list.answer(press, rows).ask,
-                Some(NoteListAsk::Menu { note: row_note, .. }) if row_note == note
-            )
-        })
+        matches!(
+            NoteList::answer(press, rows).ask,
+            Some(NoteListAsk::Menu { note: row_note, .. }) if row_note == note
+        )
     }
 }

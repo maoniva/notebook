@@ -159,7 +159,6 @@ impl NotebookShell {
         self.select_word_carried_under_spelling_menu(time);
         self.keep_selection_within_its_blocks(time);
         self.mouse_buttons_held = mouse_buttons_held;
-        self.keep_note_list_in_place(time);
         self.requests.push(HostRequest::Frame);
         self.tell_engine(ToEngine::ChangeApplied {
             change,
