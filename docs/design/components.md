@@ -1128,7 +1128,7 @@ by the ticket that builds it.
   `panes_place(name, shares)` while the app sets up its values. The place also holds the panes' shares, their room,
   the pane they rest on and the finger on them, so that the view and the app, which starts the place in its room
   on a pane (`rest_in`), tells it a new room (`lay_out`), shows a pane (`show`), jumps to one (`jump_to`) and reads where each lies (`places`), move the same
-  value (#605): set directly while the finger pans, let go at the finger's speed on
+  value (#605): set directly while the finger pans, let go at a share of the finger's speed on
   `Motion::Settle`, and settled on the pane nearest where a scroll's momentum would bring them to rest, at most one
   from where the pan began (#513). A pan and a settle draw nothing again
   (`docs/design/sidebars.md`, "The two views").
@@ -1959,9 +1959,9 @@ a running animation declares a layer.
     to rest, so a screen that sets that as the goal gets a coast that keeps the finger's speed, and any other goal
     starts the coast at the speed that brings it there. The kit's coast is the theme's `coast`, a time constant of
     325 ms, between the platforms' scrollers' normal and fast slowing down;
-  - `Motion::Settle(SettleTimes)` (#336), a critically damped spring of a frequency a second, quickened to `-v / d`
-    when the value heads for its goal faster than that spring would carry it, so a let-go keeps the finger's speed
-    and never passes its goal: the strip's settle (`docs/design/sidebars.md`, "The iPhone: a strip of three");
+  - `Motion::Settle(SettleTimes)` (#336, #946), a spring given by its frequency a second and how damped it is, below
+    critical damping, that keeps the speed the value has and stops as it first reaches its goal, so it never passes it
+    and is there sooner the faster it sets off: the strip's settle (`docs/design/sidebars.md`, "The iPhone: a strip of three");
   - `Motion::Paced(Ease)` (#337), an eased move at a set pace: a move of a whole unit takes the ease's time, and a
     shorter one the share of it that its distance is of a unit, so a fade turned back goes back from where it was over
     its share of the time; and `Motion::SpringFromRest(Spring)` (#337), a spring that starts still from where the

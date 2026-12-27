@@ -17,6 +17,7 @@ use crate::support::pointer;
 use crate::view_tree::{at, frame_at, never_kept, state};
 
 mod fingers;
+mod flicks_faster_than_the_settle;
 mod values_worked_out;
 
 const SHARES: [f64; 3] = [1.0, 1.0, 0.6];
@@ -401,14 +402,14 @@ fn a_slow_pan_let_go_goes_to_the_nearest_resting_place_on_the_settle() {
     run.finger(PointerPhase::Move, 320.0, 300);
     let up = run.finger(PointerPhase::Up, 320.0, 300);
     assert_eq!(up.settled(), Some(MIDDLE));
-    assert_eq!(run.middle_at(350), 77.25);
+    assert_eq!(run.middle_at(350), 71.47);
     assert!(!run.is_still());
     assert_eq!(run.middle_at(1300), 0.0);
     assert!(run.is_still());
 }
 
 #[test]
-fn a_flick_goes_on_to_the_next_resting_place_at_the_fingers_speed() {
+fn a_flick_goes_on_to_the_next_resting_place_at_a_share_of_the_fingers_speed() {
     let mut run = started();
     run.finger(PointerPhase::Down, 100.0, 0);
     run.finger(PointerPhase::Move, 120.0, 10);
@@ -416,22 +417,7 @@ fn a_flick_goes_on_to_the_next_resting_place_at_the_fingers_speed() {
     run.finger(PointerPhase::Move, 230.0, 50);
     let up = run.finger(PointerPhase::Up, 230.0, 50);
     assert_eq!(up.settled(), Some(FIRST));
-    assert_eq!(run.middle_at(100), 231.88);
-}
-
-#[test]
-fn a_flick_faster_than_the_settle_would_carry_the_panes_does_not_shoot_past_its_goal() {
-    let mut run = started();
-    run.finger(PointerPhase::Down, 100.0, 0);
-    run.finger(PointerPhase::Move, 120.0, 10);
-    run.finger(PointerPhase::Move, 140.0, 20);
-    run.finger(PointerPhase::Move, 240.0, 30);
-    run.finger(PointerPhase::Up, 240.0, 30);
-    let middles: Vec<f32> = [50, 60, 90, 150, 400]
-        .into_iter()
-        .map(|millis| run.middle_at(millis))
-        .collect();
-    assert_eq!(middles, [217.6, 252.78, 322.59, 378.6, 399.9]);
+    assert_eq!(run.middle_at(100), 234.55);
 }
 
 #[test]
@@ -481,13 +467,13 @@ fn a_touch_while_the_panes_settle_holds_them_where_they_show_and_a_lift_without_
  {
     let mut run = started();
     run.ask(Asked::Show(FIRST), 0);
-    assert_eq!(run.middle_at(50), 91.01);
+    assert_eq!(run.middle_at(50), 80.32);
     let down = run.finger(PointerPhase::Down, 200.0, 50);
     assert_eq!(down.outcome, EventOutcome::Ignored);
-    assert_eq!(run.middle_at(200), 91.01);
+    assert_eq!(run.middle_at(200), 80.32);
     let up = run.finger(PointerPhase::Up, 200.0, 200);
     assert_eq!(up.settled(), None);
-    assert_eq!(run.middle_at(250), 161.31);
+    assert_eq!(run.middle_at(250), 144.51);
     assert_eq!(run.middle_at(2000), 400.0);
 }
 
@@ -523,7 +509,7 @@ fn a_touch_that_goes_up_and_down_first_is_never_a_pan() {
 fn showing_a_pane_moves_the_panes_to_its_resting_place_on_the_settle() {
     let mut run = started();
     run.ask(Asked::Show(LAST), 0);
-    assert_eq!(run.middle_at(50), -54.6);
+    assert_eq!(run.middle_at(50), -48.19);
     run.ask(Asked::Show(MIDDLE), 50);
     assert_eq!(run.middle_at(2000), 0.0);
 }
@@ -623,7 +609,7 @@ fn a_pan_moves_only_the_panes_group_offsets_keeping_their_keys_and_drawing_nothi
     assert_eq!(offsets(&before), [-400.0, 0.0, 400.0]);
     assert_eq!(offsets(&into_sight), [-300.0, 100.0, 500.0]);
     assert_eq!(offsets(&panned), [-280.0, 120.0, 520.0]);
-    assert_eq!(offsets(&settling), [-307.0, 93.0, 493.0]);
+    assert_eq!(offsets(&settling), [-314.0, 86.0, 486.0]);
     assert_eq!(drawn_into_sight, ["first pane"]);
     assert_eq!(drawn_while_panned, Vec::<String>::new());
     assert_eq!(drawn_while_settling, Vec::<String>::new());
@@ -715,7 +701,7 @@ fn a_flick_that_begins_while_the_panes_settle_goes_no_further_than_the_pane_next
     run.drag(finger_at(80.0, 10), finger_at(40.0, 30), 10);
     let first_flick = run.finger(PointerPhase::Up, 40.0, 30);
     assert_eq!(first_flick.settled(), Some(MIDDLE));
-    assert_eq!(run.middle_at(40), 338.12);
+    assert_eq!(run.middle_at(40), 333.94);
     run.finger(PointerPhase::Down, 200.0, 40);
     run.drag(finger_at(180.0, 50), finger_at(100.0, 90), 10);
     let second_flick = run.finger(PointerPhase::Up, 100.0, 90);
@@ -786,7 +772,7 @@ fn a_view_described_where_it_shows_is_described_at_the_part_that_shows_and_not_a
     run.middle_at(50);
     assert_eq!(
         described_side_panes(&run),
-        [("last described", rect(345.0, 55.0))]
+        [("last described", rect(352.0, 48.0))]
     );
     run.middle_at(2000);
     assert_eq!(

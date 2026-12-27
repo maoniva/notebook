@@ -3,9 +3,8 @@
 # view and the info sidebar. The test host passes such a pan on as a touch that goes down, moves 12 and then to the
 # pan's end, and lifts there at once, so it is let go at rest.
 #
-# A touch while the strip settles holds it where it is, and a finger lifted without a pan lets it settle on. The
-# strip settles on a critically damped spring of frequency 18: from d away and still, after t seconds it is
-# (d + 18dt)e^(-18t) away.
+# A touch while the strip settles holds it where it is, and a finger lifted without a pan lets it settle on,
+# from rest. How it settles is strip-settles-sooner-after-a-faster-swipe's.
 
 note
   body "The only note."
@@ -16,7 +15,7 @@ launched at 2026-11-22 09:00:00
 refresh
 
 # A pan of 250 to the right takes the strip to 250 - 12 = 238, nearer the notes sidebar than the notebook view, so it
-# settles on the notes sidebar: after 50 ms it is (162 + 18 × 162 × 0.05) × e^(-0.9) = 125.14 from it.
+# settles on the notes sidebar: after 50 ms it is 115.78 from it.
 finger pans 250 pixels right at 150 400
 expect handled
 expect strip offset 238
@@ -24,17 +23,17 @@ expect strip offset 238
 expect scroller region notebook 238 0 162 800
 wait 50 ms
 refresh
-expect strip offset 274.86
+expect strip offset 284.22
 
-# Held for 200 ms, it stays; let go, it sets off again from rest: (125.14 + 18 × 125.14 × 0.05) × e^(-0.9) = 96.67.
+# Held for 200 ms, it stays; let go, it sets off again from rest, and is 92.54 away 50 ms on.
 finger down at 200 300
 wait 200 ms
 refresh
-expect strip offset 274.86
+expect strip offset 284.22
 finger up at 200 300
 wait 50 ms
 refresh
-expect strip offset 303.33
+expect strip offset 307.46
 wait 1000 ms
 refresh
 expect strip offset 400

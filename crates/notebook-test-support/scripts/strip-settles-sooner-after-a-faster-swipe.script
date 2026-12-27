@@ -1,0 +1,140 @@
+# On the iPhone the panes come to rest sooner the faster the finger that let them go (#946), on the motion measured of a
+# paged scroll view (docs/research/ios-paged-scroll-view.md): a spring of frequency 16, damped 0.88 of critically, that
+# stops as it reaches the resting place, so the strip never passes it. It sets off at 0.63 of the finger's speed and 3.5
+# a second more for each pixel left: from d away at speed v it is after t seconds
+# (d cos(7.6t) + (14.08d - v) / 7.6 × sin(7.6t))e^(-14.08t) away, and it stops where that is first nothing.
+#
+# Each swipe is let go at 150, 250 from the notes sidebar, at 400.
+
+note
+  body "The only note."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+expect strip offset 0
+
+# A slow swipe, 300 a second, rests after 327 ms.
+finger down at 50 300
+wait 10 ms
+finger moves to 70 300
+wait 100 ms
+finger moves to 208 300
+wait 20 ms
+finger moves to 214 300
+wait 20 ms
+finger moves to 220 300
+finger up at 220 300
+expect strip offset 150
+wait 50 ms
+refresh
+expect strip offset 225.88
+wait 50 ms
+refresh
+expect strip offset 301.21
+wait 50 ms
+refresh
+expect strip offset 351.84
+wait 50 ms
+refresh
+expect strip offset 379.92
+wait 50 ms
+refresh
+expect strip offset 393.34
+wait 50 ms
+refresh
+expect strip offset 398.79
+wait 50 ms
+refresh
+expect strip offset 400
+
+# Back to the notebook view.
+finger down at 300 300
+wait 10 ms
+finger moves to 280 300
+wait 10 ms
+finger moves to 100 300
+finger up at 100 300
+wait 1000 ms
+refresh
+expect strip offset 0
+
+# A middling one, 1200 a second, rests after 310 ms.
+finger down at 50 300
+wait 10 ms
+finger moves to 70 300
+wait 100 ms
+finger moves to 172 300
+wait 20 ms
+finger moves to 196 300
+wait 20 ms
+finger moves to 220 300
+finger up at 220 300
+expect strip offset 150
+wait 50 ms
+refresh
+expect strip offset 239.57
+wait 50 ms
+refresh
+expect strip offset 313.78
+wait 50 ms
+refresh
+expect strip offset 360.04
+wait 50 ms
+refresh
+expect strip offset 384.38
+wait 50 ms
+refresh
+expect strip offset 395.43
+wait 50 ms
+refresh
+expect strip offset 399.62
+wait 50 ms
+refresh
+expect strip offset 400
+
+# Back to the notebook view.
+finger down at 300 300
+wait 10 ms
+finger moves to 280 300
+wait 10 ms
+finger moves to 100 300
+finger up at 100 300
+wait 1000 ms
+refresh
+expect strip offset 0
+
+# A fast one, 3000 a second, rests after 257 ms.
+finger down at 50 300
+wait 10 ms
+finger moves to 70 300
+wait 100 ms
+finger moves to 100 300
+wait 20 ms
+finger moves to 160 300
+wait 20 ms
+finger moves to 220 300
+finger up at 220 300
+expect strip offset 150
+wait 50 ms
+refresh
+expect strip offset 266.94
+wait 50 ms
+refresh
+expect strip offset 338.93
+wait 50 ms
+refresh
+expect strip offset 376.44
+wait 50 ms
+refresh
+expect strip offset 393.3
+wait 50 ms
+refresh
+expect strip offset 399.61
+wait 50 ms
+refresh
+expect strip offset 400
+wait 50 ms
+refresh
+expect strip offset 400

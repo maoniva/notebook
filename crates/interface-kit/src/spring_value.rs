@@ -99,17 +99,7 @@ pub fn spring_motion(away: f64, speed: f64, seconds: f64, times: SpringTimes) ->
         return (away, speed);
     }
     match spring_kind(times) {
-        SpringKind::Swinging { decay, swing } => {
-            let sine_part = decay.mul_add(away, speed) / swing;
-            let fading = (-decay * seconds).exp();
-            let (sine, cosine) = (swing * seconds).sin_cos();
-            let now_away = fading * away.mul_add(cosine, sine_part * sine);
-            let now_speed = decay.mul_add(
-                -now_away,
-                fading * (swing * sine_part).mul_add(cosine, -(swing * away) * sine),
-            );
-            (now_away, now_speed)
-        }
+        SpringKind::Swinging(swinging) => swinging.motion(away, speed, seconds),
         SpringKind::JustDamped { decay } => just_damped_motion(away, speed, seconds, decay),
         SpringKind::Creeping { slow, fast } => {
             let (slow_part, fast_part) = creeping_parts(away, speed, slow, fast);
@@ -128,9 +118,9 @@ pub fn spring_motion(away: f64, speed: f64, seconds: f64, times: SpringTimes) ->
 pub fn spring_bound_and_rate(away: f64, speed: f64, times: SpringTimes) -> (f64, f64) {
     let natural = spring_natural_speed(times);
     match spring_kind(times) {
-        SpringKind::Swinging { decay, swing } => (
-            away.hypot(decay.mul_add(away, speed) / swing) * natural.max(1.0),
-            decay,
+        SpringKind::Swinging(swinging) => (
+            away.hypot(swinging.sine_part(away, speed)) * natural.max(1.0),
+            swinging.decay,
         ),
         SpringKind::JustDamped { decay } => just_damped_bound_and_rate(away, speed, decay),
         SpringKind::Creeping { slow, fast } => {
@@ -142,18 +132,59 @@ pub fn spring_bound_and_rate(away: f64, speed: f64, times: SpringTimes) -> (f64,
     }
 }
 
-/// How far from its goal, and how fast, a spring damped just enough not to overshoot, whose motion fades by `decay` a
-/// second, is `seconds` after it was `away` from its goal at `speed`.
-pub fn just_damped_motion(away: f64, speed: f64, seconds: f64, decay: f64) -> (f64, f64) {
+/// A spring damped too little to stop it overshooting: how fast its motion fades, and how fast it swings, a second.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Swinging {
+    decay: f64,
+    swing: f64,
+}
+
+impl Swinging {
+    /// The spring of `frequency` a second, undamped, at `damping` of the damping that just stops it overshooting,
+    /// which is below 1.
+    pub fn new(frequency: f64, damping: f64) -> Self {
+        Self {
+            decay: damping * frequency,
+            swing: frequency * damping.mul_add(-damping, 1.0).sqrt(),
+        }
+    }
+
+    /// How far from its goal, and how fast, it is `seconds` after it was `away` from its goal at `speed`.
+    pub fn motion(self, away: f64, speed: f64, seconds: f64) -> (f64, f64) {
+        let Self { decay, swing } = self;
+        let sine_part = self.sine_part(away, speed);
+        let fading = (-decay * seconds).exp();
+        let (sine, cosine) = (swing * seconds).sin_cos();
+        let now_away = fading * away.mul_add(cosine, sine_part * sine);
+        let now_speed = decay.mul_add(
+            -now_away,
+            fading * (swing * sine_part).mul_add(cosine, -(swing * away) * sine),
+        );
+        (now_away, now_speed)
+    }
+
+    /// How many seconds after it was `away` from its goal at `speed` it first reaches its goal.
+    pub fn seconds_to_its_goal(self, away: f64, speed: f64) -> f64 {
+        if away == 0.0 {
+            return 0.0;
+        }
+        let sine_part = self.sine_part(away, speed) * away.signum();
+        away.abs().atan2(-sine_part) / self.swing
+    }
+
+    fn sine_part(self, away: f64, speed: f64) -> f64 {
+        self.decay.mul_add(away, speed) / self.swing
+    }
+}
+
+fn just_damped_motion(away: f64, speed: f64, seconds: f64, decay: f64) -> (f64, f64) {
     let growing = decay.mul_add(away, speed);
     let fading = (-decay * seconds).exp();
     let now_away = fading * growing.mul_add(seconds, away);
     (now_away, fading.mul_add(growing, -decay * now_away))
 }
 
-/// The bound and its rate, as [`spring_bound_and_rate`] gives them, of a spring damped just enough not to overshoot,
-/// whose motion fades by `decay` a second.
-pub fn just_damped_bound_and_rate(away: f64, speed: f64, decay: f64) -> (f64, f64) {
+fn just_damped_bound_and_rate(away: f64, speed: f64, decay: f64) -> (f64, f64) {
     let growing = decay.mul_add(away, speed);
     let most_of_seconds_times_fading = 2.0 / (std::f64::consts::E * decay);
     let away_bound = growing
@@ -167,7 +198,7 @@ pub fn just_damped_bound_and_rate(away: f64, speed: f64, decay: f64) -> (f64, f6
 }
 
 enum SpringKind {
-    Swinging { decay: f64, swing: f64 },
+    Swinging(Swinging),
     JustDamped { decay: f64 },
     Creeping { slow: f64, fast: f64 },
 }
@@ -176,10 +207,7 @@ fn spring_kind(times: SpringTimes) -> SpringKind {
     let natural = spring_natural_speed(times);
     let damping = f64::from(times.damping_percent) / 100.0;
     match times.damping_percent {
-        0..=99 => SpringKind::Swinging {
-            decay: damping * natural,
-            swing: natural * damping.mul_add(-damping, 1.0).sqrt(),
-        },
+        0..=99 => SpringKind::Swinging(Swinging::new(natural, damping)),
         100 => SpringKind::JustDamped { decay: natural },
         _ => {
             let spread = natural * damping.mul_add(damping, -1.0).sqrt();

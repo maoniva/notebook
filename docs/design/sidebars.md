@@ -566,13 +566,13 @@ moved sideways, and so are the rectangles the text input document gives the plat
 - **The model** has at most one sidebar open in this arrangement: opening one closes the other. The strip rests
   with the notes sidebar open at w, the info sidebar open at -0.6 × w, and neither at 0. It always starts at 0;
   what a device keeps about open sidebars belongs to the `Beside` arrangement.
-- **The spring** is not the desktop's, because it must carry on at the finger's speed. It is the kit's
-  `Motion::Settle(SettleTimes { frequency: 18 })`, which the panes' animated value moves on: a critically damped
-  spring with a frequency of 18 a second: with d the distance from the goal and v the speed, after t seconds the
-  distance is `(d + (v + 18 × d) × t) × e^(-18 × t)`. When the strip is let go moving towards its goal faster than
-  that spring would carry it, the frequency is `-v / d` when that is more than 18, so it does not shoot past. It is
-  settled when it is within 0.1 of the goal and slower than 0.1 a second, the `rests_within` of its animated value,
-  and it never leaves `-0.6 × w` to w.
+- **The spring** is not the desktop's, because it must carry on from the finger's speed and never pass its goal. It is
+  the kit's `Motion::Settle(SettleTimes { frequency: 16, damping_percent: 88 })`, which the panes' animated value moves
+  on: a spring with a frequency of 16 a second, damped 0.88 of critically, that stops as it first reaches the goal. Let
+  go by a finger's pan, it sets off towards the goal at 0.63 of the finger's speed and 3.5 a second more for each pixel
+  left. All four numbers are those of a paged `UIScrollView`'s motion (#946, from `docs/research/ios-paged-scroll-view.md`,
+  "The settle"), so the strip rests sooner the faster the swipe. Shown by a button, or let go of without a pan, it sets
+  off from rest. It never leaves `-0.6 × w` to w.
 - **The pan** is a finger's `PointerEvent`s, which the host leaves to the app when no scroller takes them (below).
   It starts once the finger has moved 12 from where it went down and has moved further sideways than up or down.
   The 12 is not played back: the strip follows the finger from where the pan started. When it starts, the app

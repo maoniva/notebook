@@ -155,6 +155,19 @@ going back to the told times: the logged speeds above did, and the strip's scrip
 Each swipe chose the same pane all three times. The tables above were taken with `idb`'s own delays, so the same names
 there are slower swipes.
 
+### The settle
+
+For #946 the probe was given nine of the swipes again, twice each and evenly timed, on 26 December 2026. `fit.py` gave the
+same motion: 0.077 of what is left and 8.26 ms at the speed given in the first refresh, then a spring of frequency 16,
+damped 0.88 of critically. A spring that starts as the finger lifts goes that far in its first refresh when it sets off
+at 0.63 of the speed given and 3.5 a second more for each point left, which is how the strip now sets off. Evenly
+timed, the steady swipes' speed given is the strip's own up to 2,400 points a second; a flick's is less, 962 of 1,527
+and 1,926 of 2,520, so after a flick the strip sets off somewhat faster than the scroll view.
+
+In the median of two, the scroll view was at rest 316 ms after steady-300, 307 after steady-600, 299 after steady-1200 and
+266 after steady-2400. Faster still, at 4,800 with 180 points left and at 6,000 with 192 or 146, it went 3 to 5 points past
+its page and crept back, resting 350 to 399 ms after the lift. The strip stops at its resting place instead.
+
 ### Method
 
 `ios-paged-scroll-view/paging.m` is the scroll view. It writes every touch with both its times, the content offset at
