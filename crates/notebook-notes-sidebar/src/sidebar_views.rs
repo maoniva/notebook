@@ -147,9 +147,7 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
             notebook_switcher,
         )
         .style(WHOLE_AREA),
-        button_circle(look, "notes sidebar note list filter circle", |look| {
-            ButtonCircle::of(look.note_list_filter_circle, look.note_list_filter)
-        }),
+        note_list_filter_circle(look),
         shown_when(
             look.map(|look| is_shown(look.appearance_button.as_ref())),
             "notes sidebar appearance shown",
@@ -166,9 +164,7 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
         )
         .style(WHOLE_AREA)
         .described_before_siblings(),
-        button_circle(look, "notes sidebar new note circle", |look| {
-            ButtonCircle::of(look.new_note_circle, look.new_note)
-        }),
+        new_note_circle(look),
         shown_when(
             look.map(|look| is_shown(look.new_note.as_ref())),
             "notes sidebar new note shown",
@@ -221,7 +217,7 @@ fn appearance_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
     header_button(
         props
             .look
-            .map(|look| PlacedButton::plain(look.appearance_button)),
+            .map(|look| PlacedButton::plain(look.appearance_button.as_ref())),
     )
     .named(APPEARANCE_BUTTON.control)
     .on_release((props.pressed)(NotesSidebarButton::Appearance))
@@ -256,15 +252,19 @@ fn note_list_filter_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> V
 }
 
 fn new_note_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
-    header_button(props.look.map(|look| PlacedButton::plain(look.new_note)))
-        .named(NEW_NOTE_BUTTON.control)
-        .on_release((props.pressed)(NotesSidebarButton::NewNote))
-        .on_keys(
-            presses_button,
-            (props.used_by_key)(NotesSidebarButton::NewNote),
-        )
-        .describe(Role::Button, NEW_NOTE_LABEL)
-        .describe_in(NOTES_SIDEBAR)
+    header_button(
+        props
+            .look
+            .map(|look| PlacedButton::plain(look.new_note.as_ref())),
+    )
+    .named(NEW_NOTE_BUTTON.control)
+    .on_release((props.pressed)(NotesSidebarButton::NewNote))
+    .on_keys(
+        presses_button,
+        (props.used_by_key)(NotesSidebarButton::NewNote),
+    )
+    .describe(Role::Button, NEW_NOTE_LABEL)
+    .describe_in(NOTES_SIDEBAR)
 }
 
 fn search_field<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
@@ -297,8 +297,11 @@ struct PlacedButton {
 }
 
 impl PlacedButton {
-    const fn plain(button: Option<ShownHeaderButton>) -> Self {
-        Self { button, on: false }
+    const fn plain(button: Option<&ShownHeaderButton>) -> Self {
+        Self {
+            button: button.copied(),
+            on: false,
+        }
     }
 }
 
@@ -362,6 +365,18 @@ fn strip_paper<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
         .fill_from(paper, |paper, _| *paper)
 }
 
+fn note_list_filter_circle<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
+    button_circle(look, "notes sidebar note list filter circle", |look| {
+        ButtonCircle::of(look.note_list_filter_circle, look.note_list_filter.as_ref())
+    })
+}
+
+fn new_note_circle<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
+    button_circle(look, "notes sidebar new note circle", |look| {
+        ButtonCircle::of(look.new_note_circle, look.new_note.as_ref())
+    })
+}
+
 fn button_circle<A: 'static>(
     look: Derived<NotesSidebarLook>,
     name: &'static str,
@@ -391,9 +406,9 @@ struct ButtonCircle {
 }
 
 impl ButtonCircle {
-    fn of(place: Option<Rect>, button: Option<ShownHeaderButton>) -> Option<Self> {
+    fn of(place: Option<Rect>, button: Option<&ShownHeaderButton>) -> Option<Self> {
         let (place, button) = (place?, button?);
-        shown_rect(&button)?;
+        shown_rect(button)?;
         Some(Self {
             place,
             theme: button.theme,

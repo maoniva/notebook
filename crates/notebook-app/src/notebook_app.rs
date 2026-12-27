@@ -24,6 +24,7 @@ use crate::interface_values::{InterfaceValues, make_interface_values};
 use crate::shell::{NotebookShell, SearchRequestWaiting, is_taken_by_the_app};
 use app_news::AppNews;
 use appearance_preview_leaf::settings_pane_with_appearance_preview;
+use notes_sidebar_values::NotesSidebarValues;
 use sidebar_chrome::{SidePanelsSources, SidebarChromeValues};
 use toolbar_values::ToolbarValues;
 pub use value_stamps::KeptValuesChangedAt;
@@ -55,7 +56,7 @@ type SharedShell = Rc<RefCell<NotebookShell>>;
 struct RootValues {
     interface: InterfaceValues,
     settings: settings_values::SettingsValues,
-    notes_sidebar: notes_sidebar_values::NotesSidebarValues,
+    notes_sidebar: NotesSidebarValues,
     note_list: note_list_values::NoteListValues,
     marked_note_row: Reactive<Option<u64>>,
     revealed_note_row: Reactive<Option<RowReveal>>,
@@ -100,12 +101,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
     RootValues {
         interface,
         settings,
-        notes_sidebar: notes_sidebar_values::NotesSidebarValues::of(
-            shell,
-            (note_list, interface.note_list_shows),
-            host,
-            strip,
-        ),
+        notes_sidebar: NotesSidebarValues::of(shell, &interface, note_list, host, strip),
         note_list,
         marked_note_row: Reactive::new("marked note row", shell.borrow().marked_note_row()),
         revealed_note_row: Reactive::new("revealed note row", shell.borrow().revealed_note_row()),

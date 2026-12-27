@@ -8,6 +8,7 @@ use super::SharedShell;
 use super::host_values::HostValues;
 use super::note_list_values::NoteListValues;
 use super::strip_values::StripValues;
+use crate::interface_values::InterfaceValues;
 use crate::shell::NotebookShell;
 
 #[derive(Clone, Copy, Debug)]
@@ -20,7 +21,8 @@ pub(super) struct NotesSidebarValues {
 impl NotesSidebarValues {
     pub(super) fn of(
         shared: &SharedShell,
-        (note_list, shows): (NoteListValues, Reactive<NoteListShows>),
+        interface: &InterfaceValues,
+        note_list: NoteListValues,
         host: HostValues,
         strip: StripValues,
     ) -> Self {
@@ -29,6 +31,7 @@ impl NotesSidebarValues {
             "notes sidebar opacity",
             shared.borrow().notes_sidebar_opacity(),
         );
+        let note_list_shows = interface.note_list_shows;
         let notes_sidebar_menu = note_list.notes_sidebar_menu;
         let menu_opener = derived("notes sidebar menu opener", move || {
             notes_sidebar_menu.with(|menu| menu.as_ref().map(|menu| menu.opener))
@@ -41,7 +44,8 @@ impl NotesSidebarValues {
                     .as_ref()
                     .map_or(NotesSidebarLook::HIDDEN, |header| NotesSidebarLook {
                         strip_paper: strip.paper.get(),
-                        shows_recently_deleted: shows.get() == NoteListShows::RecentlyDeleted,
+                        shows_recently_deleted: note_list_shows.get()
+                            == NoteListShows::RecentlyDeleted,
                         ..header.look(
                             opacity.get(),
                             placed.search_field.get(),
