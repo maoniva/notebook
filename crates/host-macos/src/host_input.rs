@@ -87,13 +87,14 @@ pub struct Typing {
     pub started: bool,
 }
 
-/// What the mouse did at `position`, a point of the app area, as the contract says it.
+/// What the mouse did at `position`, a point of the app area, `told_late_by` before now, as the contract says it.
 #[must_use]
 pub const fn mouse_event(
     phase: PointerPhase,
     button: Option<PointerButton>,
     position: Point,
     modifiers: Modifiers,
+    told_late_by: Duration,
 ) -> PointerEvent {
     PointerEvent {
         pointer: PointerId(0),
@@ -102,7 +103,7 @@ pub const fn mouse_event(
         position,
         button,
         modifiers,
-        told_late_by: Duration::ZERO,
+        told_late_by,
     }
 }
 

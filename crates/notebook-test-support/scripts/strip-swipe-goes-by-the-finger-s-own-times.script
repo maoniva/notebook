@@ -149,3 +149,32 @@ expect strip offset 172.98
 wait 1000 ms
 refresh
 expect strip offset 400
+
+finger down at 300 300
+wait 10 ms
+finger moves to 280 300
+wait 10 ms
+finger moves to 100 300
+finger up at 100 300
+wait 1000 ms
+refresh
+expect strip offset 0
+
+# The first swipe lifted 52 ms after its last move, as three refreshes of 60 a second may measure, is not at rest yet.
+finger down at 100 300
+wait 10 ms
+finger moves to 120 300
+wait 100 ms
+finger moves to 200 300
+wait 20 ms
+finger moves to 205 300
+wait 20 ms
+finger moves to 210 300
+wait 52 ms
+finger up at 210 300
+wait 50 ms
+refresh
+expect strip offset 165.61
+wait 1000 ms
+refresh
+expect strip offset 400

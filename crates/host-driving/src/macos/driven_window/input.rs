@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use geometry::{Point, Rect, pixels_from_f64};
 use host_contract::{
@@ -178,7 +178,13 @@ impl<A: App> DrivenWindow<A> {
     }
 
     fn send_mouse(&mut self, phase: PointerPhase, button: Option<PointerButton>) -> EventOutcome {
-        let mouse = parts::mouse_event(phase, button, self.taking.pointer, self.taking.modifiers);
+        let mouse = parts::mouse_event(
+            phase,
+            button,
+            self.taking.pointer,
+            self.taking.modifiers,
+            Duration::ZERO,
+        );
         let outcome = self.host.send_pointer(mouse, self.time);
         self.follow_app();
         outcome

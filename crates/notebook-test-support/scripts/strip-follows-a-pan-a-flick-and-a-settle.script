@@ -3,7 +3,7 @@
 # is 400 with the notes sidebar filling the screen, 0 on the notebook view and -240 with the info sidebar open.
 #
 # A finger's sideways pan starts once it has gone 12 from where it went down, and the strip follows it from there.
-# Its speed is measured over its places in the last 50 ms, or its last two, and is none if it rested over 50 ms
+# Its speed is measured over its places in the last 54 ms, or its last two, and is none if it rested over 54 ms
 # before lifting. Let go, the strip heads for the resting place, at most one from where the pan began, nearest where
 # a scroll's momentum would bring it to rest: 1 / (-ln 0.998 × 1000) = 0.4995 s times the speed past where it was
 # let go. It settles on a critically damped spring of frequency 18 that sets off at the finger's speed: from d away at
