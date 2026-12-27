@@ -18,9 +18,6 @@ use super::scroll_view::pan_is_across;
 use super::text_input_view::TextInputView;
 
 define_class!(
-    /// The part of the paste control that shows, with a pan of its own that takes an up-and-down one from the control
-    /// and does nothing with it: the control otherwise pastes as such a finger lifts. A sideways pan is the toolbar's
-    /// row's.
     #[unsafe(super(UIView, UIResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "HostPasteControlShownPart"]
@@ -62,8 +59,8 @@ impl ShownPart {
 /// clips its own controls, so that a control scrolled partly out of the bar shows its part inside. That view sits in
 /// one framed to the part of the control that shows, so that the clip takes no touch beside the control.
 ///
-/// A finger that pans from the control presses nothing: a sideways pan scrolls the toolbar's row under it, and an
-/// up-and-down one does nothing.
+/// The control pastes as a finger lifts, however far it moved, so a pan is taken from it: a sideways one by the
+/// toolbar's row under it, and an up-and-down one by a pan of the shown part's own, which does nothing with it.
 pub struct PasteControlView {
     shown_part: Retained<ShownPart>,
     clip: Retained<UIView>,

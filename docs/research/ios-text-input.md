@@ -248,7 +248,7 @@ and starts its first two pans on Paste.
 | Scenario | Result with the fix |
 |---|---|
 | s11, s12 and s26 | as expected |
-| s35, a tap on a short selected word closes the More menu, new with it | as expected |
+| s36, a tap on a short selected word closes the More menu, new with it | as expected |
 
 ## Versions
 

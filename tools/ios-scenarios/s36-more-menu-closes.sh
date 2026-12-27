@@ -8,10 +8,10 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
-out="$SCENARIO_RESULTS/s35-more-menu-closes"
+out="$SCENARIO_RESULTS/s36-more-menu-closes"
 more_across=361
 word_across=158
-SCENARIO_MODES=app bash "$here/run-scenario.sh" s35-more-menu-closes \
+SCENARIO_MODES=app bash "$here/run-scenario.sh" s36-more-menu-closes \
   show:start sleep:1 "at:10:tap" sleep:1.5 \
   "placeat:54:dtap" sleep:1.5 dump:word "kindsat:$word_across:word" \
   "sidewayson:Toolbar:0:-180:0.1,0.3,0.1" sleep:2 "sidewayson:Toolbar:0:-180:0.1,0.3,0.1" sleep:2 \
