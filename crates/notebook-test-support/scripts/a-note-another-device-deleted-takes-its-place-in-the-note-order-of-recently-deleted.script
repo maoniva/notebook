@@ -1,0 +1,51 @@
+# While Recently Deleted shows on B, a note A deleted later takes its place there by B's note order, Edited, not last.
+devices A B
+note modified at 2026-01-05 09:00:00
+  body "Alpha"
+note modified at 2026-01-03 09:00:00
+  body "Bravo"
+note
+  body "Charlie"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on B: right click list row "Alpha"
+on B: refresh
+on B: click menu item "Delete"
+on B: refresh
+on B: click button "Delete"
+on B: refresh
+on B: wait 800 ms
+on B: refresh
+on B: click menu button "Note List Filter"
+on B: refresh
+on B: click menu item "Recently Deleted"
+on B: refresh
+on B: expect list "Note List" holds list row "Alpha"
+on B: click menu button "Note List Filter"
+on B: refresh
+on B: click menu item "Edited"
+on B: wait 800 ms
+on B: refresh
+on A: wait 1000 ms
+on A: right click list row "Bravo"
+on A: refresh
+on A: click menu item "Delete"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: wait 800 ms
+
+sync all
+on B: refresh
+on B: expect list "Note List" holds list row "Bravo", list row "Alpha"
+
+# The chrome finishes fading, so that the script ends with both devices at rest.
+on A: wait 400 ms
+on A: refresh
+on B: wait 400 ms
+on B: refresh

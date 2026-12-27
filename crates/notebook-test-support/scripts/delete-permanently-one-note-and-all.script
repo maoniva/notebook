@@ -1,6 +1,6 @@
 # In Recently Deleted, Delete Permanently on a row asks first and cannot be undone, and its confirming button removes
-# the note for good. Delete All… in the note order menu asks the same of every deleted note. Back to Notes shows the
-# notebook's notes again, which neither touched.
+# the note for good. Delete All… in the note list filter menu asks the same of every deleted note. Turning the tick at
+# Recently Deleted off shows the notebook's notes again, which neither touched.
 note
   body "Groceries"
 note
@@ -41,11 +41,11 @@ expect list "Note List" holds list row "Call the printer" marked
 wait 300 ms
 refresh
 
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
 click menu item "Recently Deleted"
 refresh
-expect list "Note List" holds list row "Plan the launch", list row "Book the hall", list row "Groceries"
+expect list "Note List" holds list row "Groceries", list row "Plan the launch", list row "Book the hall"
 expect menu button "Notebook written in a script" reads "3 deleted notes"
 click button "Delete Permanently" in list row "Book the hall"
 expect handled
@@ -54,7 +54,7 @@ expect dialog "Permanently Delete “Book the hall”?" holds text "This cannot 
 click button "Delete Permanently"
 refresh
 expect no dialog "Permanently Delete “Book the hall”?"
-expect list "Note List" holds list row "Plan the launch", list row "Groceries"
+expect list "Note List" holds list row "Groceries", list row "Plan the launch"
 expect menu button "Notebook written in a script" reads "2 deleted notes"
 wait 300 ms
 refresh
@@ -64,9 +64,9 @@ refresh
 expect menu "Groceries" holds menu item "Restore", menu item "Delete Permanently…" destructive
 press key escape
 refresh
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
-expect menu "Note Order" holds menu item "Back to Notes", menu item "Delete All…" destructive
+expect menu "Note List Filter" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted" on, menu item "Delete All…" destructive
 click menu item "Delete All…"
 refresh
 expect dialog "Permanently Delete All?" holds text "This cannot be undone.", button "Cancel" focused, button "Delete All" destructive
@@ -77,10 +77,10 @@ expect menu button "Notebook written in a script" reads "0 deleted notes"
 wait 300 ms
 refresh
 
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
-expect menu "Note Order" holds menu item "Back to Notes"
-click menu item "Back to Notes"
+expect menu "Note List Filter" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted" on
+click menu item "Recently Deleted"
 refresh
 expect list "Note List" holds list row "Call the printer" marked
 expect note count 1
@@ -88,7 +88,7 @@ expect library notebooks "Notebook written in a script" with 1 note
 
 launch again
 refresh
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
 click menu item "Recently Deleted"
 refresh

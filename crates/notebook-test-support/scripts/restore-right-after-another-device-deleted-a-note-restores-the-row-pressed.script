@@ -1,0 +1,63 @@
+# A press on a row of Recently Deleted right after a note another device deleted took its place there, before a frame
+# shows its row, restores the note of the row pressed. The note takes its place by the Written order, not last.
+devices A B
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "Delta"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on B: right click list row "Bravo"
+on B: refresh
+on B: click menu item "Delete"
+on B: refresh
+on B: click button "Delete"
+on B: wait 800 ms
+on B: refresh
+on B: right click list row "Charlie"
+on B: refresh
+on B: click menu item "Delete"
+on B: refresh
+on B: click button "Delete"
+on B: wait 800 ms
+on B: refresh
+on B: click menu button "Note List Filter"
+on B: refresh
+on B: click menu item "Recently Deleted"
+on B: wait 800 ms
+on B: refresh
+on B: expect list "Note List" holds list row "Bravo", list row "Charlie"
+on A: right click list row "Alpha"
+on A: refresh
+on A: click menu item "Delete"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: wait 800 ms
+
+sync all
+on B: click button "Restore" in list row "Bravo"
+on B: refresh
+on B: expect list "Note List" holds list row "Bravo" marked, list row "Delta"
+on B: wait 800 ms
+on B: refresh
+on B: click menu button "Note List Filter"
+on B: refresh
+on B: click menu item "Recently Deleted"
+on B: refresh
+on B: expect list "Note List" holds list row "Alpha", list row "Charlie"
+
+# The chrome finishes fading, so that the script ends with both devices at rest.
+on A: wait 400 ms
+on A: refresh
+on B: wait 400 ms
+on B: refresh

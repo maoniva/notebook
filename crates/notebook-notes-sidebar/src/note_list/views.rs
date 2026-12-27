@@ -67,7 +67,7 @@ impl NoteListLook {
         Self { row_menu, ..self }
     }
 
-    /// The note list with `menu` open on the notebook switcher or the note order button.
+    /// The note list with `menu` open on the notebook switcher or the note list filter button.
     #[must_use]
     pub fn with_menu(self, menu: Option<NotesSidebarMenu>) -> Self {
         Self { menu, ..self }

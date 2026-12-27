@@ -13,7 +13,7 @@ pub(super) enum AppNews {
     Event(HostEvent),
     ActionOffTheNotebookView(NamedAction),
     NewNoteInHeader,
-    NoteOrderInHeader,
+    NoteListFilterInHeader,
     NotebookSwitcherPressed,
     SidebarButtonPressed(Sidebar),
     SidebarEdgePointer(SidePanelsEdgePointer),

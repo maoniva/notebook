@@ -2,7 +2,7 @@ use std::cmp::Ordering;
 
 use notebook_editing::{NotePlace, NotesGoneOrCome, Patch, PutNote, WrittenBlock};
 use notebook_model::{
-    BlockId, NoteBlock, NoteId, SettingsHolder, TextPosition, TextSelection, Time,
+    BlockId, NoteBlock, NoteId, NoteOrder, SettingsHolder, TextPosition, TextSelection, Time,
 };
 use notebook_store::{
     Content, ContentId, DeletedNote, RemoteChange, RemoteChangeWritten, StorageAnswer,
@@ -10,6 +10,7 @@ use notebook_store::{
 };
 
 use crate::awaited_answers::AwaitedAnswer;
+use crate::deleted_notes::insert_deleted_note_in_order;
 use crate::open_library::OpenLibrary;
 use crate::saving::ViewToSave;
 
@@ -294,7 +295,7 @@ impl OpenLibrary {
                 let deleted = stored
                     .as_ref()
                     .filter(|stored| stored.notebook == notebook.id);
-                follow_deleted_note(deleted_notes, *note, deleted);
+                follow_deleted_note(deleted_notes, *note, deleted, self.wanted_note_order);
             }
         }
         Some(notebook.notes.iter().map(|summary| summary.id).collect())
@@ -431,7 +432,7 @@ fn follow_note(
     notes: &mut Vec<notebook_store::NoteSummary>,
     note: NoteId,
     in_open: Option<&StoredNote>,
-    note_order: notebook_model::NoteOrder,
+    note_order: NoteOrder,
 ) {
     let held = notes.iter().position(|summary| summary.id == note);
     match (held, in_open) {
@@ -457,20 +458,18 @@ fn follow_deleted_note(
     deleted_notes: &mut Vec<DeletedNote>,
     note: NoteId,
     stored: Option<&StoredNote>,
+    note_order: NoteOrder,
 ) {
     deleted_notes.retain(|deleted| deleted.summary.id != note);
     let Some((stored, deleted)) = stored.and_then(|stored| Some((stored, stored.deleted?))) else {
         return;
     };
-    let place = deleted_notes
-        .iter()
-        .position(|other| other.deleted > deleted)
-        .unwrap_or(deleted_notes.len());
-    deleted_notes.insert(
-        place,
+    insert_deleted_note_in_order(
+        deleted_notes,
         DeletedNote {
             summary: stored.summary.clone(),
             deleted,
         },
+        note_order,
     );
 }

@@ -38,7 +38,7 @@ on B: press key tab
 on B: press key tab
 on B: press key space
 on B: refresh
-on B: expect menu "Note Order" holds menu item "Written" on focused, menu item "Created", menu item "Edited", menu item "Recently Deleted"
+on B: expect menu "Note List Filter" holds menu item "Written" on focused, menu item "Created", menu item "Edited", menu item "Recently Deleted"
 on B: release at 335 300
 on B: press key escape
 on B: press key escape

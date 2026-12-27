@@ -1,6 +1,6 @@
-# Changing the note order lets go of blocks far from the one being read. When another device then changes one of them, its
-# new text is what counts: the note is as high as it was, for a block still one line high, and shows the new text when it
-# is scrolled to.
+# Changing the note order lets go of blocks far from the one being read. When another device then changes one of them,
+# its new text is what counts: the note is as high as it was, for a block still one line high, and shows the new text
+# when it is scrolled to.
 devices A B
 note modified at 2026-01-02 09:00:00
   body "Middle 1"
@@ -145,7 +145,7 @@ on A: refresh
 on B: refresh
 
 # On A, First is read under the Edited order, with Middle beside it, and then under the Created order, far from Middle.
-on A: click menu button "Note Order"
+on A: click menu button "Note List Filter"
 on A: refresh
 on A: click menu item "Edited"
 on A: refresh
@@ -155,7 +155,7 @@ on A: click list row "First 1"
 on A: refresh
 on A: wait 1000 ms
 on A: refresh
-on A: click menu button "Note Order"
+on A: click menu button "Note List Filter"
 on A: refresh
 on A: click menu item "Created"
 on A: refresh
