@@ -750,7 +750,7 @@ Actions without a name carry what a control or a gesture made:
 
 ## When chrome fades
 
-Chrome fades only under the `Beside` arrangement. It has five regions, each drawn at one of three levels.
+Chrome fades only under the `Beside` arrangement. It has six regions, each drawn at one of three levels.
 
 | Region | What it holds |
 |---|---|
@@ -758,7 +758,8 @@ Chrome fades only under the `Beside` arrangement. It has five regions, each draw
 | The info sidebar | The sidebar |
 | The notes sidebar's button | |
 | The info sidebar's button | |
-| The window chrome | The group the platform draws over the app area, such as the Mac's three, with the window's edge |
+| The window's own buttons | The group the platform draws over the app area, such as the Mac's three |
+| The window's edge | The bright edge the platform draws around the window |
 
 | Level | Opacity | Takes the pointer's presses |
 |---|---|---|
@@ -771,27 +772,29 @@ drawn at when the level changes again part way. It starts at the event that chan
 was at rest before.
 
 The window's own buttons follow the rules of the sidebars' buttons (#689), and are under the pointer anywhere in the
-rectangle the host reports for the group. The platform draws them, so the app asks the host for their opacity at each
-frame of a fade, with `SetWindowChromeOpacity`, and the host gives the window's edge the same. Where the host reports no
-such buttons the region is full: in full screen the Mac shows its buttons only at the screen's top under the pointer.
-Going into full screen it is full at once, and coming out it fades to its level.
+rectangle the host reports for the group. The window's edge is hidden while the chrome is `hidden` and full otherwise,
+and never rests, since at 0.3 it can hardly be seen in the dark (#950). The platform draws both, so the app asks the
+host for the opacity of each at each frame of its fade, with `SetWindowButtonsOpacity` and `SetWindowEdgeOpacity`.
+Where the host reports no such buttons both regions are full: in full screen the Mac shows its buttons only at the
+screen's top under the pointer. Going into full screen they are full at once, and coming out each fades to its level.
 
 `ChromeShowing` in the model holds three things: `hidden`, `resting`, and the set of sidebars shown in full. A
 region's level is the first of these that holds:
 
 1. A sidebar in the set shown in full is **full**.
 2. While `hidden`, a region is **hidden**.
-3. While `resting`, a region is **resting**.
-4. A region under the pointer is **full**, and any other **resting**.
+3. The window's edge is **full**.
+4. While `resting`, a region is **resting**.
+5. A region under the pointer is **full**, and any other **resting**.
 
 | What happens | What it does to `ChromeShowing` | So that |
 |---|---|---|
 | A sidebar opens, by its key, its button or a swipe | The sidebar joins the set | It shows in full |
 | The key or the button of an open sidebar that is not in the set | The sidebar joins the set, and stays open | The first press brings a faded sidebar back, the second closes it |
 | Typing into the notebook view: `Type` and `Compose` | `hidden`, not `resting`, and the set is emptied | The page is calm while a person writes |
-| The pointer moves while `hidden` or `resting`: `ShowChrome` | Neither `hidden` nor `resting` | The chrome comes back at 0.3, and in full under the pointer |
+| The pointer moves while `hidden` or `resting`: `ShowChrome` | Neither `hidden` nor `resting` | The chrome comes back at 0.3, and in full under the pointer; the window's edge comes back at 1 |
 | The pointer enters a sidebar that is not in the set: `KeepSidebarInFull` | The sidebar joins the set | A sidebar a person has pointed at stays in full after the pointer leaves, until they type |
-| A scroll of the notebook view by the person: `RestChrome` | `resting`, not `hidden` | Buttons rest at 0.3, and so do sidebars that are not in the set; a scroll after typing brings the chrome back that far |
+| A scroll of the notebook view by the person: `RestChrome` | `resting`, not `hidden` | Buttons rest at 0.3, and so do sidebars that are not in the set; a scroll after typing brings the chrome back that far, but the window's edge back to 1 |
 | Escape with a sidebar open | The order below | |
 
 - **The buttons never stay in full**: they are full only under the pointer. A sidebar is something a person reads;

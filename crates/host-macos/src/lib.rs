@@ -57,7 +57,7 @@ pub mod parts {
         HostViews, draw_frame, lay_out_pass, named_appearance, view_size_of,
     };
     #[cfg(target_os = "macos")]
-    pub use crate::host_window::set_window_chrome_opacity;
+    pub use crate::host_window::{set_window_buttons_opacity, set_window_edge_opacity};
     #[cfg(target_os = "macos")]
     pub use crate::scroll_view::{host_scroll_view, phase_of};
     #[cfg(target_os = "macos")]
