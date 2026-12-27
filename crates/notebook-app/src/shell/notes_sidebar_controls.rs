@@ -9,7 +9,8 @@ use super::toolbar::theme_for;
 use crate::environment::paper;
 use crate::theme::{FOOT_FOLLOWS_KEYBOARD, SEARCH_FIELD_GROWS};
 
-/// How far the notes sidebar controls have moved towards where they go.
+/// How far the notes sidebar controls have moved towards where they go. Nothing is held while the sidebar is put away, so
+/// they are where they go when it comes back.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ControlsMoving {
     keyboard: Option<Eased>,
@@ -26,6 +27,7 @@ impl NotebookShell {
         let controls = if shows || self.model.open_sidebars().notes {
             self.notes_sidebar_controls_over(content, time)
         } else {
+            self.sidebars.controls_moving = ControlsMoving::default();
             None
         };
         self.sidebars.controls = controls;

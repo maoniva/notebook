@@ -1,8 +1,6 @@
 use drawing::Colour;
 use geometry::{Point, Rect, Size};
-use interface_kit::{
-    CONTROLS_FADE_ABOVE, ControlId, ControlsFade, FloatingControlSizes, Theme, floating_label_size,
-};
+use interface_kit::{ControlId, ControlsFade, FloatingControlSizes, Theme, floating_label_size};
 use notebook_editor::SearchMode;
 
 use crate::theme::CONTROLS_LEAST_HEIGHT;
@@ -49,7 +47,7 @@ impl NotesSidebarControls {
         let count = self
             .search_count_size()
             .map_or(0.0, |size| size.height + self.gap());
-        self.above_foot() + self.height() + CONTROLS_FADE_ABOVE.max(count)
+        self.above_foot() + self.height() + f32::from(self.sizes().fade_above).max(count)
     }
 
     /// Where the search button lies, grown towards the search field as far as it has.
@@ -121,7 +119,13 @@ impl NotesSidebarControls {
     }
 
     pub(crate) fn fade(&self) -> ControlsFade {
-        ControlsFade::under_controls(self.content, self.top(), self.height(), self.paper)
+        ControlsFade {
+            content: self.content,
+            controls_top: self.top(),
+            controls_height: self.height(),
+            above: f32::from(self.sizes().fade_above),
+            paper: self.paper,
+        }
     }
 
     fn search_count_size(&self) -> Option<Size> {

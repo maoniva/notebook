@@ -1,0 +1,59 @@
+# When another device deletes the notebook that is open while it is searched, the first notebook left opens and is
+# searched for the same words: the search field keeps them, and the note list shows the hits of the notebook opened.
+
+devices A B
+notebook "Journal"
+note
+  body "Ferry on Monday"
+note
+  body "Tuesday"
+notebook "Work"
+note
+  body "Ferry tickets"
+note
+  body "Call the printer"
+note
+  body "Book the ferry"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on B: click menu button "Journal"
+on B: click menu item "Work"
+on B: refresh
+on B: click button "Search"
+on B: refresh
+on B: type "ferry"
+on B: refresh
+on B: wait 250 ms
+on B: refresh
+on B: expect list "Note List" holds list row "Ferry tickets", list row "Book the ferry" marked
+on B: expect text "2 results" at 16 716, 78 by 30
+
+on A: click menu button "Journal"
+on A: click menu item "Work"
+on A: refresh
+on A: click menu button "Work"
+on A: click menu item "Delete Notebook…"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: wait 800 ms
+on A: expect library notebooks "Journal" with 2 notes
+sync A
+sync B
+on B: refresh
+on B: wait 800 ms
+on B: refresh
+on B: expect library notebooks "Journal" with 2 notes
+on B: expect note count 2
+on B: expect text field "Search" reads "ferry"
+on B: expect button "Close Search" at 198 754, 36 by 36
+on B: expect list "Note List" holds list row "Ferry on Monday"
+on B: expect text "1 result" at 16 716, 68 by 30
+
+on A: wait 400 ms
+on A: refresh

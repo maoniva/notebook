@@ -136,30 +136,26 @@ impl<A> Copy for NoteListProps<A> {}
 #[must_use]
 pub fn note_list<A: Clone + 'static>(props: NoteListProps<A>) -> View<A> {
     let look = props.look;
-    column(vec![
-        column((
-            column(row_lists(props)).style(whole_area()),
-            shown_when(
-                look.map(|look| !look.empty_words.is_empty()),
-                "note list empty words shown",
-                look,
-                first_empty_words,
-            )
-            .style(whole_area()),
-            shown_when(
-                look.map(|look| look.empty_words.len() > 1),
-                "note list empty hint shown",
-                look,
-                second_empty_words,
-            )
-            .style(whole_area()),
-        ))
-        .named("note list shown")
-        .style_from(look, |look| placed_at(look.shown))
-        .clips(),
-    ])
-    .named("note list views")
-    .style(whole_area())
+    column((
+        column(row_lists(props)).style(whole_area()),
+        shown_when(
+            look.map(|look| !look.empty_words.is_empty()),
+            "note list empty words shown",
+            look,
+            first_empty_words,
+        )
+        .style(whole_area()),
+        shown_when(
+            look.map(|look| look.empty_words.len() > 1),
+            "note list empty hint shown",
+            look,
+            second_empty_words,
+        )
+        .style(whole_area()),
+    ))
+    .named("note list shown")
+    .style_from(look, |look| placed_at(look.shown))
+    .clips()
 }
 
 #[derive(Clone, Debug, PartialEq)]

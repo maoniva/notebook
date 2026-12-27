@@ -2,8 +2,9 @@ use drawing::DisplayList;
 use geometry::Rect;
 use host_contract::HitKind;
 use interface_kit::{
-    DrawContext, FloatingControlDrawing, Picture, PictureStep, Role, TextFieldEvents, View, column,
-    draw_floating_label, opens_menu, presses_button, shown_when, text_field_following,
+    ControlId, DrawContext, FloatingControlDrawing, Picture, PictureStep, Role, TextFieldEvents,
+    View, column, draw_floating_label, opens_menu, presses_button, shown_when,
+    text_field_following,
 };
 use notebook_editor::SearchMode;
 use reactive_values::{Derived, Readable, derived};
@@ -17,6 +18,7 @@ use crate::sidebar_views::{
     NOTES_SIDEBAR, NotesSidebarButton, NotesSidebarLook, NotesSidebarProps, WHOLE_AREA,
     WithOverlays, placed_at,
 };
+use crate::theme::PLUS_TURNED_TO_CLOSE;
 
 const NEW_NOTE_LABEL: &str = "New Note";
 
@@ -30,8 +32,6 @@ const PLUS: Picture = Picture {
         PictureStep::LineTo(20.0, 12.0),
     ],
 };
-
-const PLUS_TURNED_TO_CLOSE: f32 = 45.0;
 
 /// The notes sidebar controls over the sidebar's foot, with the paper the note list fades into under them and, above
 /// the search field, how many notes the search found.
@@ -56,7 +56,7 @@ pub fn notes_sidebar_controls<A: Clone + 'static>(props: NotesSidebarProps<A>) -
                 switcher.draw(display_list);
             }),
         shown_when(
-            switcher.map(SwitcherLook::is_shown),
+            switcher.map(SwitcherLook::can_be_pressed),
             "notebook switcher shown",
             props,
             notebook_switcher,
@@ -115,64 +115,62 @@ fn place_of(
     look.controls.as_ref().map(place)
 }
 
-fn search_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
+fn round_control<A: Clone + 'static>(
+    props: NotesSidebarProps<A>,
+    button: NotesSidebarButton,
+    id: ControlId,
+    label: &'static str,
+) -> View<A> {
     column(())
-        .named(SEARCH_BUTTON.control)
-        .style_from(props.look, |look| {
-            placed_at(place_of(look, NotesSidebarControls::search))
-        })
-        .draw_from(props.look, |look, context, display_list| {
-            draw_control(look, MAGNIFYING_GLASS, 0.0, context, display_list);
-        })
+        .named(id.control)
         .hit_kind(HitKind::Control)
-        .on_release((props.pressed)(NotesSidebarButton::Search))
-        .on_keys(
-            presses_button,
-            (props.used_by_key)(NotesSidebarButton::Search),
-        )
-        .describe(Role::Button, SEARCH_LABEL)
+        .on_release((props.pressed)(button))
+        .on_keys(presses_button, (props.used_by_key)(button))
+        .describe(Role::Button, label)
         .described_where_shown()
         .describe_in(NOTES_SIDEBAR)
 }
 
-fn search_field<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
-    text_field_following(
-        SEARCH_FIELD.control,
+fn search_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
+    round_control(
+        props,
+        NotesSidebarButton::Search,
+        SEARCH_BUTTON,
         SEARCH_LABEL,
-        search_field_look(),
-        TextFieldEvents {
-            edited: props.search_edited,
-            finished: props.search_finished,
-        },
-        props.search_text,
     )
     .style_from(props.look, |look| {
         placed_at(place_of(look, NotesSidebarControls::search))
     })
-    .describe_in(NOTES_SIDEBAR)
+    .draw_from(props.look, |look, context, display_list| {
+        draw_control(look, MAGNIFYING_GLASS, 0.0, context, display_list);
+    })
 }
 
 fn new_note_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
-    trailing_control(props, NotesSidebarButton::NewNote)
-        .named(NEW_NOTE_BUTTON.control)
-        .describe(Role::Button, NEW_NOTE_LABEL)
-        .described_where_shown()
-        .describe_in(NOTES_SIDEBAR)
+    trailing_control(
+        props,
+        NotesSidebarButton::NewNote,
+        NEW_NOTE_BUTTON,
+        NEW_NOTE_LABEL,
+    )
 }
 
 fn close_search_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
-    trailing_control(props, NotesSidebarButton::CloseSearch)
-        .named(CLOSE_SEARCH_BUTTON.control)
-        .describe(Role::Button, CLOSE_SEARCH_LABEL)
-        .described_where_shown()
-        .describe_in(NOTES_SIDEBAR)
+    trailing_control(
+        props,
+        NotesSidebarButton::CloseSearch,
+        CLOSE_SEARCH_BUTTON,
+        CLOSE_SEARCH_LABEL,
+    )
 }
 
 fn trailing_control<A: Clone + 'static>(
     props: NotesSidebarProps<A>,
     button: NotesSidebarButton,
+    id: ControlId,
+    label: &'static str,
 ) -> View<A> {
-    column(())
+    round_control(props, button, id, label)
         .style_from(props.look, |look| {
             placed_at(place_of(look, NotesSidebarControls::new_note))
         })
@@ -186,9 +184,6 @@ fn trailing_control<A: Clone + 'static>(
                 display_list,
             );
         })
-        .hit_kind(HitKind::Control)
-        .on_release((props.pressed)(button))
-        .on_keys(presses_button, (props.used_by_key)(button))
 }
 
 fn draw_control(
@@ -208,6 +203,23 @@ fn draw_control(
         }
         .draw(&controls.theme, display_list);
     }
+}
+
+fn search_field<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
+    text_field_following(
+        SEARCH_FIELD.control,
+        SEARCH_LABEL,
+        search_field_look(),
+        TextFieldEvents {
+            edited: props.search_edited,
+            finished: props.search_finished,
+        },
+        props.search_text,
+    )
+    .style_from(props.look, |look| {
+        placed_at(place_of(look, NotesSidebarControls::search))
+    })
+    .describe_in(NOTES_SIDEBAR)
 }
 
 fn search_count(look: &NotesSidebarLook) -> Option<String> {

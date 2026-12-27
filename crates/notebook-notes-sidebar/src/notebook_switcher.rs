@@ -61,19 +61,32 @@ pub struct LibraryNotebooks<'a> {
     pub current: Option<NotebookId>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SwitcherWords {
+    name: String,
+    count: CountWords,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct CountWords {
+    whole: String,
+    short: String,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 struct Shown {
     rect: Rect,
     width_at_rest: f32,
     search_mode: SearchMode,
-    words: (String, String),
+    words: SwitcherWords,
     name: ParagraphLayout,
     count: ParagraphLayout,
 }
 
 /// The capsule over the foot of the notes sidebar that shows the current notebook's name over how many notes it holds.
 ///
-/// Its words are cut to its width, so it keeps one size whatever they say.
+/// Its words are cut to its width, so it keeps one size whatever they say. A count of deleted notes too wide for it is
+/// drawn as "12 deleted" first.
 ///
 /// It opens a menu of every notebook by name, with a check mark on the current one, then the items that make, rename
 /// and delete a notebook. Delete Notebook… is there only while there is more than one notebook.
@@ -98,12 +111,15 @@ impl NotebookSwitcher {
     /// Puts it over the foot of the notes sidebar as `place` says, laying out its words when they or the room for them
     /// changed.
     pub fn place(&mut self, place: SwitcherPlace<'_>, fonts: &mut Fonts) {
-        let words = (place.name.to_owned(), counted_words(place.counted));
+        let words = SwitcherWords {
+            name: place.name.to_owned(),
+            count: CountWords::of(place.counted),
+        };
         let laid_out = self.shown.take().filter(|shown| {
             shown.words == words && shown.width_at_rest.total_cmp(&place.width_at_rest).is_eq()
         });
         let (name, count) = laid_out.map_or_else(
-            || self.lay_out(&words.0, &words.1, place.width_at_rest, fonts),
+            || self.lay_out(&words.name, &words.count, place.width_at_rest, fonts),
             |shown| (shown.name, shown.count),
         );
         self.shown = Some(Shown {
@@ -119,16 +135,22 @@ impl NotebookSwitcher {
     fn lay_out(
         &self,
         name: &str,
-        count: &str,
+        count: &CountWords,
         width: f32,
         fonts: &mut Fonts,
     ) -> (ParagraphLayout, ParagraphLayout) {
         let room = SWITCHER_INSET.mul_add(-2.0, width) - SWITCHER_GAP - SWITCHER_CHEVRONS_SIZE;
         let room = u16::try_from(whole_pixels_at_most(room).max(1)).unwrap_or(1);
-        let sizes = &self.theme.sizes;
+        let count_style = self.theme.sizes.list_second_line;
+        let whole_width = interface_kit::width_of(fonts, &count.whole, count_style);
+        let count = if whole_width > f32::from(room) {
+            &count.short
+        } else {
+            &count.whole
+        };
         (
             interface_kit::cut_to_width(fonts, name, name_style(&self.theme), room),
-            interface_kit::cut_to_width(fonts, count, sizes.list_second_line, room),
+            interface_kit::cut_to_width(fonts, count, count_style, room),
         )
     }
 
@@ -170,7 +192,7 @@ impl NotebookSwitcher {
             shown: MenuShown {
                 content: MenuContent {
                     id: MENU,
-                    label: shown.words.0.clone(),
+                    label: shown.words.name.clone(),
                     items,
                 },
                 from: MenuFrom::Control(shown.rect),
@@ -181,7 +203,7 @@ impl NotebookSwitcher {
 
     /// Whether it is placed and can be pressed.
     #[must_use]
-    pub fn is_shown(&self) -> bool {
+    pub fn can_be_pressed(&self) -> bool {
         self.shown.as_ref().is_some_and(Shown::can_be_pressed)
     }
 
@@ -213,7 +235,7 @@ impl SwitcherLook {
 
     /// Whether it is placed and can be pressed.
     #[must_use]
-    pub fn is_shown(&self) -> bool {
+    pub fn can_be_pressed(&self) -> bool {
         self.shown.as_ref().is_some_and(Shown::can_be_pressed)
     }
 
@@ -222,7 +244,7 @@ impl SwitcherLook {
     pub fn name(&self) -> String {
         self.shown
             .as_ref()
-            .map(|shown| shown.words.0.clone())
+            .map(|shown| shown.words.name.clone())
             .unwrap_or_default()
     }
 
@@ -231,7 +253,7 @@ impl SwitcherLook {
     pub fn counted(&self) -> String {
         self.shown
             .as_ref()
-            .map(|shown| shown.words.1.clone())
+            .map(|shown| shown.words.count.whole.clone())
             .unwrap_or_default()
     }
 
@@ -249,10 +271,12 @@ impl SwitcherLook {
             return;
         };
         let Size { width, height } = shown.rect.size;
-        let left_over = (width - height) / (shown.width_at_rest - height);
-        if left_over <= 0.0 {
+        let room_at_rest = shown.width_at_rest - height;
+        let room_now = width - height;
+        if room_at_rest <= 0.0 || room_now <= 0.0 {
             return;
         }
+        let left_over = room_now / room_at_rest;
         let mut items = DisplayList::new();
         self.draw_capsule(shown, &mut items);
         let opacity = geometry::opacity_nearest(f64::from(left_over) * 255.0);
@@ -327,11 +351,24 @@ const fn name_style(theme: &Theme) -> ParagraphStyle {
     }
 }
 
-fn counted_words(counted: CountedNotes) -> String {
-    match counted {
-        CountedNotes::Notes(1) => "1 note".to_owned(),
-        CountedNotes::Notes(count) => format!("{count} notes"),
-        CountedNotes::Deleted(1) => "1 deleted note".to_owned(),
-        CountedNotes::Deleted(count) => format!("{count} deleted notes"),
+impl CountWords {
+    fn of(counted: CountedNotes) -> Self {
+        let (count, of_what) = match counted {
+            CountedNotes::Notes(1) => return Self::always("1 note".to_owned()),
+            CountedNotes::Notes(count) => return Self::always(format!("{count} notes")),
+            CountedNotes::Deleted(1) => (1, "note"),
+            CountedNotes::Deleted(count) => (count, "notes"),
+        };
+        Self {
+            whole: format!("{count} deleted {of_what}"),
+            short: format!("{count} deleted"),
+        }
+    }
+
+    fn always(words: String) -> Self {
+        Self {
+            short: words.clone(),
+            whole: words,
+        }
     }
 }

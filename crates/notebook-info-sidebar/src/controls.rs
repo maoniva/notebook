@@ -155,12 +155,14 @@ impl InfoSidebarControls {
     }
 
     pub(crate) fn fade(&self, content: Rect, theme: &Theme) -> ControlsFade {
-        ControlsFade::under_controls(
+        let sizes = theme.sizes.floating_control;
+        ControlsFade {
             content,
-            self.top(content, theme),
-            f32::from(theme.sizes.floating_control.control_size),
-            self.paper,
-        )
+            controls_top: self.top(content, theme),
+            controls_height: f32::from(sizes.control_size),
+            above: f32::from(sizes.fade_above),
+            paper: self.paper,
+        }
     }
 
     fn top(&self, content: Rect, theme: &Theme) -> f32 {

@@ -1207,7 +1207,8 @@ by the ticket that builds it.
     secondary press sends `on_menu(key, point)`. A press of the primary button or a finger on a row is held until it is
     let go, and goes to the view it went down on, the row or an action in it, only when it is let go over that view
     (#334). A finger held still on a row, within 10 of where it went down, for 500 ms sends `on_menu(key, point)` where
-    it went down, and lifting it then presses nothing.
+    it went down, and lifting it then presses nothing. A view that lies over the list and takes the pointer, such as a
+    floating control, keeps every press on it from the row under it (#956).
   - **A swipe** (#334), through `.row_swipe(RowSwipe { label, picture, action }, swipes)`, while the property `swipes`
     is true: a finger down on a row, not on an action in it, that moves 12 to the right, further sideways than up or
     down, moves the row by its place in the list, so the list draws again and the row does not. Once the row has moved
@@ -1392,13 +1393,16 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
 
 ## A floating control
 
-A floating control (#958) is a round button over a sidebar's foot, such as one of the info sidebar controls
-or, since #956, the search and New Note buttons of the notes sidebar controls.
-`FloatingControlDrawing` draws it from its view's corner: a bar's shadow, fill and hairline (`draw_glass`), the on fill
-while it is a switch that is on or the held fill while a press holds it, and its picture, turned by an
-angle where the control turns into another, as New Note's + does into an X. `FloatingControlSizes`, a
-part of the theme's sizes, holds its size, picture, gap and rooms for a finger and for a mouse. Where the controls lie
-is the sidebar's (`docs/design/sidebars.md`, "The notes sidebar controls" and "The info sidebar controls").
+A floating control (#958) is a button over a sidebar's foot, such as one of the info sidebar controls or, since #956,
+the search and New Note buttons of the notes sidebar controls. It is round, or a capsule with its picture in the round
+part at its leading end where it is wider than tall, as the search button is while it shrinks back from the field. The
+notebook switcher beside them is none: it is a capsule of two lines that draws itself with the same `draw_glass`.
+`FloatingControlDrawing` draws it from its view's corner: a bar's shadow, fill and hairline (`draw_glass`), the on
+fill while it is a switch that is on or the held fill while a press holds it, and its picture, turned by an angle
+where the control turns into another, as New Note's + does into an X. `FloatingControlSizes`, a part of the theme's
+sizes, holds its size, picture, gap and rooms, how far above it the fade begins and the padding of a label, for a
+finger and for a mouse. Where the controls lie is the sidebar's (`docs/design/sidebars.md`, "The notes sidebar
+controls" and "The info sidebar controls").
 
 `ControlsFade` is the paper what lies under the controls fades into, from clear above them to whole at their foot, and
 `draw_floating_label` a capsule of words over them, such as the count of the search hits.
