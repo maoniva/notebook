@@ -661,18 +661,21 @@ equals the stored one.
   through starts from 0 again rather than keeping a row unconfirmed past the pull that would delete it. A round
   pulls from 0 for a refusal at most once; refused again, it ends "Sync unavailable".
 - **What a pull from 0 may remove** (#1021). A record this library held, which a pull saw or for which the server
-  answered a push with a version, and with a note the library held, every block still in it that this device did not
-  change, also one that waits for its first push: a block queued only because joining queued every record keeps no note,
-  as for any pulled deletion ("Deleting"). A record the library never held is otherwise kept. A device that joined and has not pushed holds records of its own that the pull does not find because the
-  library never had them, and it may have deleted the library it left, so no other copy is there. Such a record has
-  `never_held` set and is in the change queue, where joining put it. `ReadUnconfirmed` leaves it out, and the push
-  after the pull sends it. Both signs are needed. The queue alone would also keep a record that was edited and put
-  back after the library held it, which a pull must still remove. `never_held` alone would, in a file from before
-  version 5, also keep a record whose version was forgotten, which nothing would push again. That a version is missing
-  says neither, since a pull cut off after it confirmed a record leaves one the library held without a version.
-  In two cases the device cannot tell, and keeps the record and pushes it, though the library held it and it was
-  deleted there: its first push was saved but the reply was lost, and the tombstone was pruned before the device came
-  back; and in a file from before version 5, its version was forgotten and it is queued.
+  answered a push with a version, and with a note the library held, every block still in it that this device did
+  not change, also one that waits for its first push: a block queued only because joining queued every record keeps
+  no note, as for any pulled deletion ("Deleting"). A record the library never held is otherwise kept. A device
+  that joined and has not pushed holds records of its own that the pull does not find because the library never had
+  them, and it may have deleted the library it left, so no other copy is there. Such a record has `never_held` set
+  and is in the change queue, where joining, or a tombstone answered for a record beside it, put it.
+  `ReadUnconfirmed` leaves it out, and the push after the pull sends it. Both signs are needed. The queue alone
+  would also keep a record that was edited and put back after the library held it, which a pull must still remove.
+  `never_held` alone would, in a file from before version 5, also keep a record whose version was forgotten, which
+  nothing would push again. That a version is missing says neither, since a pull cut off after it confirmed a
+  record leaves one the library held without a version. In some cases the device cannot tell, and keeps the record
+  and pushes it, though the library held it and it was deleted there: its first push was saved but the reply was
+  lost, and the tombstone was pruned before the device came back; another device brought the record to the library,
+  and it was deleted and its tombstone pruned before a pull of this device, which joined holding the same record,
+  saw it; or, in a file from before version 5, its version was forgotten and it is queued.
 - **`notFound` on the library** means the library is gone ("When a device's library is gone").
 
 ### Applying a slice

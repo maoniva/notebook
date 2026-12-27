@@ -260,7 +260,7 @@ pub fn start_pull_from_start(
     Ok(())
 }
 
-/// Marks each of `records` as seen by a pull from 0, the first after joining too: the server holds it.
+/// Marks each of `records` as seen by a pull from the start, the first after joining too: the server holds it.
 pub fn confirm_records(
     transaction: &mut PartTransaction<'_>,
     records: &[ContentId],
@@ -411,9 +411,11 @@ pub fn read_agreed_children(
         .collect()
 }
 
-/// Sets the version this device holds for `content`, keeping its base, or forgets it. A record with nothing agreed
-/// gains the version with an empty base, which no payload equals, so that it is sent against the version. A version shows
-/// that the library held the record.
+/// Sets the version this device holds for `content`, keeping its base, or forgets it.
+///
+/// A record with nothing agreed gains a row with an empty base, which no payload equals, so that it is sent against
+/// the version. A version shows that the library held the record; a row made with none, as for a record queued beside
+/// a tombstone, is marked as one the library never held.
 pub fn write_version(
     transaction: &mut PartTransaction<'_>,
     content: ContentId,

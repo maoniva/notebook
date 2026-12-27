@@ -232,6 +232,11 @@ fn a_block_never_pushed_goes_with_its_note_when_the_server_held_the_note_and_del
         library_of_notes(&[1, 2]),
         "ReadForMerge",
     );
+    let queued_on_b = {
+        let (_storage, part_work) = opened(&devices.b_library);
+        queued_records(&part_work)
+    };
+    assert!(queued_on_b.contains(&ContentId::Block(block_id(1, 1))));
     a_deletes_note_1_and_the_server_forgets_it(&mut devices, &mut server);
     start_next_generation(&mut server);
 

@@ -89,9 +89,9 @@ pub enum SyncPartWork {
         /// The block to queue after, or `None` for the first piece.
         after: Option<ContentId>,
     },
-    /// Read up to `count` records still unconfirmed after `after`, notes first, then blocks, then
-    /// the library's settings, then its ignored words, then notebooks, leaving out each that waits for its first push to this library: one
-    /// the library never held and the change queue names.
+    /// Read up to `count` records still unconfirmed after `after`, notes first, then blocks, then the library's
+    /// settings, then its ignored words, then notebooks, leaving out each that waits for its first push to this
+    /// library: one the library never held and the change queue names.
     ReadUnconfirmed {
         /// The record to read after, or `None` for the first.
         after: Option<ContentId>,
