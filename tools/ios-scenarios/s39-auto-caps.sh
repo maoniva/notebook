@@ -11,7 +11,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
-name="s38-auto-caps"
+name="s39-auto-caps"
 out="$SCENARIO_RESULTS/$name"
 rm -rf "$out"
 mkdir -p "$out"

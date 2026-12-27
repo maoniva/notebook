@@ -54,6 +54,7 @@ mod misspelled_words;
 mod new_note_pull;
 mod note_date_hold;
 mod notebook_and_note_ends;
+mod offset_kept_over;
 mod pointer_selecting;
 mod sidebar;
 mod text_commands;
