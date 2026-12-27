@@ -51,7 +51,7 @@ impl NotebookShell {
                 self.tell_engine(ToEngine::Foreground);
             }
             Lifecycle::Background => {
-                self.leave(time);
+                self.save_on_leaving(time);
                 self.tell_engine(ToEngine::Background);
             }
             Lifecycle::CloseRequested => self.save_and_close(time),

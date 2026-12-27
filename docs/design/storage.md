@@ -1000,9 +1000,10 @@ says where to open:
 SELECT last_in_use FROM saved_last_in_use WHERE only_row = 1;
 ```
 
-Every save carries the time it was sent, or once the person left the app the time they left, so that a refused save tried
-again does not move it. Leaving always sends a save, for that time alone when nothing else is unsaved. So the time is that of leaving, or, when the program ended without leaving, of the last save. The app keeps
-the time it read apart from those it saves (`OpenLibrary::last_in_use_at_open`).
+Every save carries the time it was sent, or once the person left the app the time they left, so that a refused save
+tried again does not move it. Leaving always sends a save, for that time alone when nothing else is unsaved. So the time
+is that of leaving, or, when the program ended without leaving, of the last save. The app keeps the time it read apart
+from those it saves (`OpenLibrary::last_in_use_at_open`).
 
 ## Searching
 

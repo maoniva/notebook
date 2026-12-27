@@ -4,8 +4,8 @@ use std::rc::Rc;
 
 use geometry::whole_pixels_covering;
 use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, PointerShape,
-    ScrollerMove, ThreadWaker, WindowPlace,
+    EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, PointerKind,
+    PointerShape, ScrollerMove, ThreadWaker, WindowPlace,
 };
 use interface_kit::FocusRequestWithRaise;
 use notebook_drawing::{BlockLayout, TextLayoutEnvironment};
@@ -327,6 +327,11 @@ impl NotebookShell {
         self.requests.push(HostRequest::Frame);
         self.close_engine_where_no_secrets_are_kept();
         self.tell_engine(notebook_sync_contract::ToEngine::Foreground);
+    }
+
+    fn primary_pointer_is_a_finger(&self) -> bool {
+        (self.host_state.as_ref())
+            .is_some_and(|state| state.abilities.primary_pointer == PointerKind::Finger)
     }
 
     fn change_state(&mut self, state: &HostState, time: HostTime) {

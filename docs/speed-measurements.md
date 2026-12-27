@@ -1208,9 +1208,10 @@ Ticket #962 opens the app at a new note after a time away of five minutes. Measu
 the quiet lease, with the notes in the written order, on the large generated library, 20 launches of each kind, taken in
 turn, each on a fresh copy of the library whose `saved_last_in_use` was set first, by lines added to
 `xtask/src/speed/cold_open.rs` for the run. To repeat it, copy the library before every launch and run on the copy
-`INSERT OR REPLACE INTO saved_last_in_use VALUES (1, <milliseconds since the Unix epoch>)`, with the time now for a launch
-where one was and the time ten minutes ago for one at a new note, and set `FIRST_LAUNCHES` and `LATER_LAUNCHES` to 20. Before is `15f06317f`, whose launches were on fresh copies too. From process
-start to the first presented frame, in milliseconds, the median with the fastest and the slowest:
+`INSERT OR REPLACE INTO saved_last_in_use VALUES (1, <milliseconds since the Unix epoch>)`, with the time now for a
+launch where one was and the time ten minutes ago for one at a new note, and set `FIRST_LAUNCHES` and `LATER_LAUNCHES`
+to 20. Before is `15f06317f`, whose launches were on fresh copies too. From process start to the first presented frame,
+in milliseconds, the median with the fastest and the slowest:
 
 | | First frame presented | The app's part of it, with the launch read |
 |---|---|---|

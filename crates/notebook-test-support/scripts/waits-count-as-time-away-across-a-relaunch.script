@@ -22,3 +22,4 @@ expect note count 2
 type "Eggs"
 expect note 2 created at 2026-12-24 09:09:59.999
 refresh
+expect note 2 blocks body "Eggs"

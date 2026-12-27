@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use host_contract::{HostTime, PointerKind};
+use host_contract::HostTime;
 use interface_kit::FocusCause;
 use notebook_editor::{Action, NamedAction};
 use notebook_model::Time;
@@ -13,8 +13,6 @@ const TIME_AWAY_THAT_OPENS_A_NEW_NOTE: Duration = Duration::from_mins(5);
 
 #[derive(Debug, Default)]
 pub(super) struct TimeAway {
-    pub(super) close_deadline: Option<HostTime>,
-    left_running_at: Option<Time>,
     launch_opens_at_a_new_note: bool,
 }
 
@@ -39,24 +37,12 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn leave(&mut self, time: HostTime) {
-        self.time_away.left_running_at = Some(self.wall_time(time));
-        self.save_on_leaving(time);
-    }
-
     pub(super) fn come_back(&mut self, time: HostTime) {
-        let left_at = self.time_away.left_running_at.take();
-        self.library.note_coming_back();
-        if self.has_a_finger_as_primary_pointer()
-            && was_away_long_enough(left_at, self.wall_time(time))
+        let left_at = self.library.person_came_back();
+        if self.primary_pointer_is_a_finger() && was_away_long_enough(left_at, self.wall_time(time))
         {
             self.open_at_a_new_note_on_return(time);
         }
-    }
-
-    fn has_a_finger_as_primary_pointer(&self) -> bool {
-        (self.host_state.as_ref())
-            .is_some_and(|state| state.abilities.primary_pointer == PointerKind::Finger)
     }
 
     fn open_at_a_new_note_on_return(&mut self, time: HostTime) {

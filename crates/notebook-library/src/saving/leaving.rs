@@ -21,13 +21,13 @@ impl Saving {
         self.last_in_use_at_open
     }
 
-    pub const fn note_leaving(&mut self, now: Time) {
+    pub const fn person_left(&mut self, now: Time) {
         self.leaving = Leaving::Unsaved;
         self.left_at = Some(now);
     }
 
-    pub const fn note_coming_back(&mut self) {
-        self.left_at = None;
+    pub const fn person_came_back(&mut self) -> Option<Time> {
+        self.left_at.take()
     }
 
     pub(super) fn last_in_use(&self, now: Time) -> Time {

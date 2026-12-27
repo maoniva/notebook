@@ -27,3 +27,17 @@ wait 60000 ms
 type " and ham"
 refresh
 expect note 2 created at 2026-12-25 09:05:00.000
+
+# With the clock set back before the first text, the note keeps the later time it was made, so that it stays after the
+# note before it.
+press keys for new note
+refresh
+expect note 3 created at 2026-12-25 09:06:00.000
+app goes to background
+wall clock is set back 3600000 ms
+app comes to foreground
+refresh
+type "Jam"
+refresh
+expect note 3 blocks body "Jam"
+expect note 3 created at 2026-12-25 09:06:00.000

@@ -334,8 +334,9 @@ Built by #135. Since #952 a note a person emptied stays, so that Undo can always
   it when the app closes. The open library keeps its blocks in memory and puts them among those each read gives
   (`put_blocks_not_stored_among_loaded`), so it is there when its place is read again. The first edit that puts text in
   it makes the note and each of its blocks unsaved, created at the time of that edit, since that is when the person began
-  it, however long the blank note was there, and with any written day it had. A viewport anchor
-  in an untouched note is not saved either, so the app opens again at the one saved before it.
+  it, however long the blank note was there, and with any written day it had. Until then its row and the info sidebar
+  read the time the blank note was made. A viewport anchor in an untouched note is not saved either, so the
+  app opens again at the one saved before it.
   No edit moves a block from a saved note to an untouched one: an edit across notes leaves each block in its note, and
   two notes are never joined. So a save never has to take a saved block out for an untouched note's sake.
 - **The first note of an empty library or notebook is untouched too.** The notebook is saved with no note, and gets

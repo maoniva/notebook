@@ -273,7 +273,8 @@ impl Saving {
     }
 
     /// The save of what is unsaved, to be sent as `request`, kept as sent until its answer is taken in. Every save
-    /// says when the library was last in use, which is now or when the person left, and that alone makes a save only once the person leaves the app.
+    /// says when the library was last in use: now, or when the person left. With nothing else to save, that time makes
+    /// a save only as the person leaves the app.
     pub fn save_to_send(
         &mut self,
         notebook: &OpenNotebook,

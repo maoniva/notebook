@@ -6,15 +6,16 @@ use crate::saving::ViewToSave;
 impl OpenLibrary {
     /// Saves as [`Self::save`] does as the person leaves the app at `now`, and saves that time as when the library was
     /// last in use, whether or not anything else is unsaved. Every later save says the same, until
-    /// [`Self::note_coming_back`].
+    /// [`Self::person_came_back`].
     pub fn save_on_leaving(&mut self, view: Option<ViewToSave>, now: Time) -> bool {
-        self.saving.note_leaving(now);
+        self.saving.person_left(now);
         self.save(view, now)
     }
 
-    /// Notes that the person came back to the app, so that a save says the library is in use as it is sent.
-    pub const fn note_coming_back(&mut self) {
-        self.saving.note_coming_back();
+    /// Takes it that the person came back to the app, so that a save says the library is in use as it is sent, and says
+    /// when they had left.
+    pub const fn person_came_back(&mut self) -> Option<Time> {
+        self.saving.person_came_back()
     }
 
     /// When the library was last in use before this opened it, which [`Self::open`] asked for right after opening the

@@ -60,12 +60,13 @@ The contract is a kit crate: it holds no Notebook types. Words such as block and
   holding whole numbers. They cross the contract as the host has them, fractions included. Rounding to whole pixels,
   as `docs/architecture.md` asks of heights and offsets, is `notebook-view`'s business, not the contract's.
 - **Time** is `HostTime`, a `Duration` since the host started: monotonic, never the wall clock. Every event carries
-  one, and so does every frame request. The test host starts at zero and moves only when the test says. The wall
-  clock and randomness, which the app needs for ids and for when a note was created, are handed to `notebook-app`
-  when the program constructs it. They are not the host's: nothing on the host's side would vary them in a test. The
-  host's clock may stand still while the device sleeps, so the app reads the wall clock again at `Started` and at each
-  lifecycle event (`NotebookApp::with_wall_clock`) and counts on from there with the host's. The time away is counted
-  by the wall clock alone, and one set back counts as no time away.
+  one, and so does every frame request. The test host starts at zero, or on a relaunch at the time the one before it
+  had reached, and moves only when the test says. The wall clock and randomness, which the
+  app needs for ids and for when a note was created, are handed to `notebook-app` when the program constructs it. They
+  are not the host's: nothing on the host's side would vary them in a test. The host's clock may stand still while the device
+  sleeps, so the app reads the wall clock again at `Started` and at each lifecycle event
+  (`NotebookApp::with_wall_clock`) and counts on from there with the host's. The time away is counted by the wall clock
+  alone, and one set back counts as no time away.
 
 ## What the host reports: `HostState`
 
