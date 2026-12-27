@@ -15,7 +15,7 @@ use objc2_ui_kit::{UIScrollView, UITextInput, UITextPosition, UITextRange, UITex
 
 use super::Scenario;
 use super::caret_views::caret_views_on_screen;
-use super::recording::record_scrolling;
+use super::recording::{RecordingFiles, record_scrolling};
 use host_apple::Utf16Range;
 use host_ios::AppScene;
 
@@ -297,6 +297,20 @@ fn child_readings(scene: &AppScene, decimals: usize) -> Vec<String> {
         .collect()
 }
 
+fn children_across(scene: &AppScene) -> String {
+    scene
+        .vertical_child_scroll_views()
+        .iter()
+        .map(|(scroll_view, _)| {
+            let view: &UIView = scroll_view.as_ref();
+            let frame = view.frame();
+            let left = frame.origin.x;
+            format!("across={left:.2}..{:.2}", left + frame.size.width)
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn record_app(scene: &AppScene, scroll_view: &UIScrollView, argument: &str) {
     let scene = scene.clone();
     let reading = move || {
@@ -311,7 +325,11 @@ fn record_app(scene: &AppScene, scroll_view: &UIScrollView, argument: &str) {
             .and_then(|scroll_view| scroll_view.window())
             .map_or_else(|| "-".to_owned(), |window| caret_views_on_screen(&window));
         let children = child_readings(&scene, 3).join(",");
-        format!("{} {carets} |{children}", text_reading(selection, shown))
+        let across = children_across(&scene);
+        format!(
+            "{} {carets} |{children} {across}",
+            text_reading(selection, shown)
+        )
     };
     record(scroll_view, argument, Box::new(reading));
 }
@@ -366,7 +384,10 @@ fn record(scroll_view: &UIScrollView, argument: &str, text_reading: Box<dyn Fn()
     record_scrolling(
         scroll_view,
         seconds,
-        documents().join("scrolled-recording.txt"),
+        RecordingFiles {
+            offsets: documents().join("scrolled-recording.txt"),
+            fingers: documents().join("scrolled-fingers.txt"),
+        },
         text_reading,
     );
 }

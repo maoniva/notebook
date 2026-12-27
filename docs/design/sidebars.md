@@ -560,7 +560,8 @@ moved sideways, and so are the rectangles the text input document gives the plat
 - **How far a pan may go** depends on where the strip rested when it began. From the notes sidebar it goes between
   0 and w, from the info sidebar between -0.6 × w and 0, and from the notebook view anywhere; a pan that begins
   while the strip is still settling may also go back to where the strip then is.
-- **Letting go** is a paged scroll view's (`docs/research/ios-paged-scroll-view.md`, #513). The finger's sideways
+- **Letting go** follows what Apple says of a paged scroll view (`docs/research/ios-paged-scroll-view.md`, #513); where
+  the scroll view was measured to differ (#945) is in `docs/not-yet.md`. The finger's sideways
   speed is measured over its places in the last 50 ms, or its last two when it had fewer; a lift where its last
   move left it keeps that speed, and a finger that rested over 50 ms before lifting is let go at rest. The strip
   goes to the resting place nearest where a scroll's momentum would bring it to rest, which keeps 0.998 of its

@@ -2,7 +2,8 @@
 
 Written on 7 December 2026 for issue #513: how a paged `UIScrollView` chooses the page it settles on when the finger
 lifts, for the strip of panes on the iPhone. It is read from Apple's documentation and talk and from write-ups that
-measured the scroll view; it was not measured in the simulator, which is left in `docs/not-yet.md`.
+measured the scroll view. On 26 December 2026 the scroll view was measured in the simulator for #945, beside the
+strip: "Measured", below, which corrects some of what was read.
 
 ## What the sources say
 
@@ -45,7 +46,88 @@ measured the scroll view; it was not measured in the simulator, which is left in
 So on a 400 wide strip, a slow drag changes pane only past halfway, a swipe of 240 a second from 120 changes pane
 (120 + 120 > 200), and a flick of any speed stops at the next pane.
 
-## Not checked
+## Measured
 
-Whether a paged `UIScrollView` projects with `.normal` or a rate of its own, and how its speed is windowed, would be
-measured in the iOS simulator by dragging a paged scroll view at set speeds and recording the page it settles on.
+In the iOS simulator on the Mac (iOS 26.5, iPhone 17 Pro, 402 points wide, 60 refreshes a second), 22 swipes, three
+times each, were given to a paged `UIScrollView` of three pages and to the app's strip, between the notebook view and
+the notes sidebar, on a generated library. Times are from when the program was told of the lift, good to a refresh,
+17 ms.
+
+**Verdict.**
+
+- **A paged scroll view is quicker to rest than the strip at every speed.** After a slow swipe it is 90% of the way
+  after about 190 ms and at rest after 316, where the strip takes 210 and 449: nearly all of the difference is the
+  strip's long tail. The faster the finger, the sooner it rests: 266 ms at 1,600 points a second, about 220 at 3,200.
+- **One motion fits all 66 swipes**, within 0.6 points at every refresh. It is a spring of frequency 16 a second, damped
+  0.88 of critically, that is cut off as it reaches the page, so it never passes it. At each refresh it moves 0.624 of
+  its step before and 0.057 of what is left; its first step is 0.078 of what is left and 8 ms at the speed UIKit gives
+  the delegate.
+- **It does not project.** At 302 points a second or more, by the pan recognizer's velocity, it goes to the next page
+  however little it has travelled, 32 points at the least; at 285 or less it goes to the nearer page however far short
+  of half way it is, 139 points of 201 at the most. So the rule is a speed of about 300, not
+  `DecelerationRate.normal`'s projection. It was never seen to go more than one page.
+- **Our 50 ms average does not understate a quick flick against UIKit.** Of a flick at 2,400 as it lifted, UIKit's
+  recognizer said 1,819 and gave its delegate 1,391; the strip's rule, on the touches' own times, says 2,390. Against
+  the finger's last step alone it is up to a quarter low in the fastest flicks, as UIKit's own is. A 25 ms window is
+  not steadier.
+- **What is wrong with our speed is its clock.** The strip times a move by when the host was told of it, which falls
+  on the refreshes, not by `UITouch.timestamp`. The same swipe at about 3,200 came out anywhere from 2,374 to 4,923,
+  and one at 800 from 593 to 1,202.
+- **A short, quick flick over the notes does not change pane at all.** All six flicks of 40 points asked for at 600
+  and 900 sprang back, where the scroll view turned the page each time and the strip's own rule would have gone on. The platform's `UITextMultiTapRecognizer` takes a touch that
+  short for a tap and recognises as the finger lifts, which cancels the touch in the view: a log in `touches_up` showed
+  the strip told of a cancel, not a lift, which it lets go at rest. Swipes of 90 points
+  or more went on as the rule says.
+
+### Beside the strip
+
+The median of three, in milliseconds after the lift. The speed is the pan recognizer's for the scroll view, and the
+strip's own rule on the touches' own times for the strip, in points a second.
+
+| Swipe | Scroll view: speed | 90% | At rest | Strip: speed | 90% | At rest |
+|---|---|---|---|---|---|---|
+| steady-300 | 199 | 191 | 316 | 199 | 212 | 449 |
+| steady-600 | 490 | 182 | 316 | 539 | 205 | 449 |
+| steady-1200 | 797 | 179 | 316 | 891 | 201 | 449 |
+| steady-2400 | 1,617 | 156 | 266 | 2,073 | 168 | 416 |
+| steady-4800 | 3,233 | 138 | 232 | 3,810 | 115 | 316 |
+| flick-to-1800 | 1,001 | 185 | 332 | 1,190 | 207 | 482 |
+| flick-to-3600 | 1,819 | 175 | 299 | 2,390 | 189 | 449 |
+| flick-to-6000 | 3,169 | 125 | 217 | 4,218 | 117 | 299 |
+
+"At rest" is within half a point of the page. A steady swipe goes 250 points before it lifts, and a flick 74 to 245.
+The strip is at 90% sooner than the scroll view only once the finger's speed over the distance left passes its settle's
+own frequency of 18.
+
+### Which page
+
+The swipes that lifted short of half way, by the speed each side went by. The strip's is that of its rule, on the times
+it was told.
+
+| Speed | Scroll view | Strip |
+|---|---|---|
+| Up to 240, 24 to 135 points gone | back, all 20 | on from 137 points or more in 5 of 7; back from 22 to 78 |
+| 257 to 285, 32 to 139 gone | back, all 5 | none measured |
+| 302 to 377, 32 to 144 gone | on, all 5 | 294 to 362: on from 71 points or more; back from 22 and 25 |
+| 396 and over, 39 to 97 gone | on, all 9 | on from 70 points or more; back from 20 to 30 |
+
+So a gentle swipe that has gone a third of the screen changes our pane and not UIKit's page, and a short one of 300 to
+350 a second does the reverse.
+
+### Method
+
+`ios-paged-scroll-view/paging.m` is the scroll view. It writes every touch with both its times, the content offset at
+each refresh, and what UIKit says at the lift. `run.sh` plays `swipes.sh`'s swipes into it with `idb`, and
+`tools/ios-scenarios/s34-pane-settle.sh` plays them into the app, reading the strip from the note list's right edge.
+`settle.py` makes the tables from either, and `fit.py` the motion. On the Mac, from a checkout:
+
+```sh
+docs/research/ios-paged-scroll-view/build.sh <folder>
+livetree simulator run --light --wait -- bash docs/research/ios-paged-scroll-view/run.sh <folder> 3
+python3 docs/research/ios-paged-scroll-view/settle.py probe <folder>
+python3 docs/research/ios-paged-scroll-view/fit.py <folder>
+```
+
+`idb` plays a swipe somewhat slower than asked and lets the finger rest a refresh before it lifts, so the speeds are
+those worked out from the touches. Not measured: a real finger, a phone that refreshes 120 times a second, and a
+`UIScrollView` between pages of different widths, as the info sidebar's is.
