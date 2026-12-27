@@ -67,7 +67,7 @@ pub use click_counting::{CLICK_DISTANCE, ClickCounting, SelectingBy};
 pub use drag_scrolling::{
     DragScrollSpeed, DragScrolling, LIST_DRAG_SCROLL_SPEED, SELECTION_DRAG_SCROLL_SPEED,
 };
-pub use easing_text::{EasingText, TEXT_EASING_TIME};
+pub use easing_text::EasingText;
 pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
 pub use interface_model::{

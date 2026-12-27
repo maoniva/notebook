@@ -1,0 +1,146 @@
+# On the iPhone, ending a search during which another notebook was opened shows that notebook's note list with its
+# current note's row in view, though the note list was left, before the search, where that row is out of view.
+
+notebook "Journal"
+note
+  body "Journal 1"
+note
+  body "Journal 2"
+note
+  body "Journal 3"
+note
+  body "Journal 4"
+note
+  body "Journal 5"
+note
+  body "Journal 6"
+note
+  body "Journal 7"
+note
+  body "Journal 8"
+note
+  body "Journal 9"
+note
+  body "Journal 10"
+note
+  body "Journal 11"
+note
+  body "Journal 12"
+note
+  body "Journal 13"
+note
+  body "Journal 14"
+note
+  body "Journal 15"
+note
+  body "Journal 16"
+note
+  body "Journal 17"
+note
+  body "Journal 18"
+note
+  body "Journal 19"
+note
+  body "Journal 20"
+notebook "Work"
+note
+  body "Work 1"
+note
+  body "Work 2"
+note
+  body "Work 3"
+note
+  body "Work 4"
+note
+  body "Work 5"
+note
+  body "Work 6"
+note
+  body "Work 7"
+note
+  body "Work 8"
+note
+  body "Work 9"
+note
+  body "Work 10"
+note
+  body "Work 11"
+note
+  body "Work 12"
+note
+  body "Work 13"
+note
+  body "Work 14"
+note
+  body "Work 15"
+note
+  body "Work 16"
+note
+  body "Work 17"
+note
+  body "Work 18"
+note
+  body "Work 19"
+note
+  body "Work 20"
+host ios
+app area 400 by 800 at scale 3
+launched at 2026-04-01 09:00:00
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+
+# The first note of the notebook Work is its current one.
+tap menu button "Journal"
+refresh
+wait 1000 ms
+refresh
+tap menu item "Work"
+refresh
+wait 1000 ms
+refresh
+move scroller "note list" to 0 settled
+refresh
+tap list row "Work 1"
+wait 1000 ms
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+
+# The notebook Journal's note list is scrolled to its end.
+tap menu button "Work"
+refresh
+wait 1000 ms
+refresh
+tap menu item "Journal"
+refresh
+wait 1000 ms
+refresh
+move scroller "note list" to 857 settled
+refresh
+expect scroller "note list" at 857 of 1657
+
+# The search finds the current note of each notebook.
+tap text field "Search"
+type "1"
+refresh
+wait 1000 ms
+refresh
+tap menu button "Journal"
+refresh
+wait 1000 ms
+refresh
+tap menu item "Work"
+refresh
+wait 1000 ms
+refresh
+tap text field "Search"
+press key backspace
+refresh
+wait 1000 ms
+refresh
+expect scroller "note list" at 0 of 1657

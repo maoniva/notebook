@@ -42,13 +42,13 @@ pub struct PanePlace {
 /// Each pane is as wide as its share of the view's width, from the left. The panes rest with a pane's left edge at the
 /// view's left edge, or with the last pane's right edge at the view's right edge where the panes after it are too
 /// narrow to fill the view. A finger's sideways pan moves them, one pane either way from the one they rested on, and on
-/// letting go they head, as a paged scroll view does, for the resting place nearest where a scroll's momentum would
-/// bring them at the finger's speed over its last 54 ms, at most one pane from where the pan began, and rest there
-/// sooner the faster the finger moved, on the motion measured of a paged scroll view: a spring that sets off at a
-/// share of the finger's speed and a little more for each pixel still to go, never away from the resting place, and
-/// stops as it reaches it, so that it never passes it ([`Motion::Settle`]). A touch while they settle holds them where
-/// they show. The panes keep their widths, so nothing is laid out again as they move, and their view moves them by
-/// their groups' offsets alone.
+/// letting go they head for the resting place nearest where Apple's formula for projecting a flick would bring them at
+/// the finger's speed over its last 54 ms, at most one pane from where the pan began, and rest there sooner the faster
+/// the finger moved, on the motion measured of a paged scroll view: a spring that sets off at a share of the finger's
+/// speed and a little more for each pixel still to go, never away from the resting place, and stops as it reaches it,
+/// so that it never passes it ([`Motion::Settle`]). A touch while they settle holds them where they show. The panes
+/// keep their widths, so nothing is laid out again as they move, and their view moves them by their groups' offsets
+/// alone.
 ///
 /// It holds the panes' shares, the room they have, the width they are laid out at, how far right of their laid-out
 /// place a finger or a settle has moved them, an animated value, the pane they rest on or head for, and the finger on
