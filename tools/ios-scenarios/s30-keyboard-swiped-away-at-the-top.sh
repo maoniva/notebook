@@ -8,8 +8,9 @@
 # Where the note's first character is in the notebook view, its place on screen and how far the scroll view is scrolled
 # together, is recorded at each refresh. It holds still until the finger lets go, which is when the scroll view no
 # longer goes further past its start. The last line says whether the keyboard went, whether the place held still until
-# then, whether it moved up after, and whether no step of that move was more than the easing's largest at 60 refreshes a
-# second, 19 parts in 100 of it, and a pixel for rounding.
+# then, whether it moved up after, whether no step of that move was more than the easing's largest at 60 refreshes a
+# second, 19 parts in 100 of it, and a pixel for rounding, and whether the scroll view's last 3 steps back to its start
+# were a point or less each: a change of its content's size must not end its bounce at once.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -19,8 +20,6 @@ rm -rf "$out"
 mkdir -p "$out"
 bash "$here/drive.sh" "$out" app "at:103:tap" sleep:1 "soft:\nmore" sleep:1 shot:typed \
   record:9 "drag:0.1,1.2,0.2,300,250,300,840" sleep:3 shot:let-go sleep:6 >/dev/null
-cp "$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data)/Documents/scrolled-recording.txt" \
-  "$out/app-scrolled-recording.txt"
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
 import os, re, sys
 out = sys.argv[1]
@@ -36,9 +35,11 @@ held = places[: let_go + 1]
 moved = places[0] - places[-1]
 steps = [before - after for before, after in zip(places, places[1:])]
 largest = max(steps, key=abs)
+back = [after - before for before, after in zip(offsets[let_go:], offsets[let_go + 1 :]) if after != before]
+last_step = max(back[-3:])
 print(f"pulled {-furthest:.1f} past the start; held from {min(held):.3f} to {max(held):.3f}; "
-      f"moved up {moved:.3f}; largest step {largest:.3f}")
-expected = (furthest < -20 and max(held) - min(held) < 0.5 and moved > 1
+      f"moved up {moved:.3f}; largest step {largest:.3f}; largest of the last steps back {last_step:.3f}")
+expected = (furthest < -20 and max(held) - min(held) < 0.5 and moved > 1 and offsets[-1] == 0 and last_step <= 1
             and all(-0.5 <= step <= moved * 0.19 + 1 for step in steps))
 print("ALL AS EXPECTED" if expected else "NOT AS EXPECTED")
 PY

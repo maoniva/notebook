@@ -6,6 +6,7 @@ use super::HostScrollView;
 use super::child_scroll_views::UiKitChildScrollViews;
 use host_apple::ScrollerChange;
 use host_shared::FrameLog;
+use objc2_ui_kit::UIScrollView;
 
 impl HostScrollView {
     pub(super) fn apply(&self, change: ScrollerChange, frame_log: Option<&FrameLog>) -> bool {
@@ -43,9 +44,7 @@ impl HostScrollView {
     fn apply_set(&self, scroller: Scroller, offset_moved: bool, frame_log: Option<&FrameLog>) {
         let width = self.bounds().size.width;
         let decelerating_before = self.isDecelerating();
-        let offset_before = self.contentOffset().y;
-        self.setContentSize(CGSize::new(width, scroller.extent));
-        let offset_after_extent = self.contentOffset().y;
+        set_content_size_where_scrolled(self, CGSize::new(width, scroller.extent));
         let offset = CGPoint::new(0.0, scroller.scroller_offset);
         match (offset_moved, scroller.moved) {
             (false, _) => {}
@@ -59,7 +58,6 @@ impl HostScrollView {
                 "scroller set",
                 &format!(
                     "name={:?} moved={:?} extent={:.1} offset={:.1} offset_moved={offset_moved} \
-                     offset_before={offset_before:.1} offset_after_extent={offset_after_extent:.1} \
                      decelerating_before={} decelerating_after={}",
                     scroller.name.0,
                     scroller.moved,
@@ -70,5 +68,15 @@ impl HostScrollView {
                 ),
             );
         }
+    }
+}
+
+/// Sets the size of `scroll_view`'s content and leaves it scrolled where it was. `UIKit` itself puts a scroll view that
+/// is past an end back at that end at once when its content's size changes, which cuts a bounce short.
+pub(super) fn set_content_size_where_scrolled(scroll_view: &UIScrollView, size: CGSize) {
+    let offset = scroll_view.contentOffset();
+    scroll_view.setContentSize(size);
+    if scroll_view.contentOffset() != offset {
+        scroll_view.setContentOffset(offset);
     }
 }

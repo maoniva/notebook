@@ -210,3 +210,26 @@ fn a_note_put_back_holds_no_margins_before_it_holds_its_blocks() {
     assert_eq!(tops(view.laid_out_blocks()), [117, 397, 423, 449]);
     assert_eq!(view.notebook_height(), 601);
 }
+
+#[test]
+fn a_share_of_held_margins_lies_between_those_held_and_those_that_follow_the_notes_size() {
+    let mut view = two_short_notes_grown_while_held();
+    view.keep_share_of_held_margins(5_000);
+    assert_eq!(tops(view.laid_out_blocks()), [117, 403, 429, 455]);
+    assert_eq!(view.notebook_height(), 615);
+    assert!(view.has_held_margins());
+
+    view.keep_share_of_held_margins(0);
+    assert_eq!(tops(view.laid_out_blocks()), [117, 397, 423, 449]);
+    assert_eq!(view.notebook_height(), 601);
+    assert!(!view.has_held_margins());
+}
+
+#[test]
+fn margins_held_again_partway_through_giving_them_up_stay_as_they_are() {
+    let mut view = two_short_notes_grown_while_held();
+    view.keep_share_of_held_margins(5_000);
+    view.hold_margins();
+    assert_eq!(tops(view.laid_out_blocks()), [117, 403, 429, 455]);
+    assert_eq!(view.notebook_height(), 615);
+}
