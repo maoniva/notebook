@@ -193,11 +193,11 @@ impl ScriptSpellChecker {
             ServiceRequest::ReplaceTyped {
                 text,
                 replaceable,
-                with_corrected_words,
+                corrected_words,
             } => ServiceResult::TypedReplaced(self.checker.replace_typed(
                 &text,
                 &replaceable,
-                with_corrected_words,
+                &corrected_words,
             )),
             ServiceRequest::LearnSpelling { word } => {
                 self.checker.learn(word);

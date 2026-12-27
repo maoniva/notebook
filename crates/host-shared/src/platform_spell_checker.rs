@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use host_contract::PlatformReplacement;
+use host_contract::{CorrectedWords, PlatformReplacement};
 
 /// Takes the misspelled words of a text from the platform's checker, on whichever thread it answers.
 ///
@@ -34,13 +34,13 @@ pub trait PlatformSpellChecker: PlatformMisspelledWordFinder {
     );
 
     /// Has found what the platform puts in place of the text just typed, `replaceable` of `text` as UTF-8 byte offsets
-    /// into it, a corrected word only `with_corrected_words` and every other kind by the platform's own switch for it,
+    /// into it, a corrected word only where `corrected_words` allow it and every other kind by the platform's own switch for it,
     /// and returns at once. `replaced` is called once, later or before this returns, from any thread.
     fn replace_typed(
         &mut self,
         text: String,
         replaceable: Range<usize>,
-        with_corrected_words: bool,
+        corrected_words: CorrectedWords,
         replaced: TypedTextReplaced,
     );
 

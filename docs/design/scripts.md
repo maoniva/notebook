@@ -579,6 +579,7 @@ oldest.
 | `server clock is <n> days on` | The server's clock is that many days after the scene's server time, such as `server clock is 91 days on`, so the next push forgets the deletions older than the 90 days tombstones are kept, and a pull from before them is refused with `cursorExpired` |
 | `library keys reach every device` | From now on every device's key store shares its library keys with every other's, as when each device is signed in to one account, and each device reads its key store again at its next round |
 | `expect libraries on the server <count>` | How many libraries the server holds, those deleted left out |
+| `expect every library ignores "<word>"` | Every device's library file holds the word, as it is written, among its ignored words |
 | `expect every device on the oldest library` | Every device is signed in to one library, the oldest any device was signed in to during the run |
 | `on <name>: expect library keys <count>` | How many library keys that device's key store holds |
 | `expect library writes <write>, ...` | The writes the app sent storage since the last such expectation, in order, each `save` or `remote change writing <n> refusing <m>` with how many of its items storage wrote and refused; `expect library writes none` when there were none. It needs no devices |

@@ -8,7 +8,7 @@ use notebook_test_support::NoReceipt;
 use crate::support::{Asker, library_with_a_notebook, notebook_id, queued};
 
 pub fn ignoring(words: &[&str]) -> IgnoredWords {
-    words.iter().map(|word| (*word).to_owned()).collect()
+    words.iter().collect()
 }
 
 pub fn read_ignored_words(asker: &mut Asker) -> IgnoredWords {

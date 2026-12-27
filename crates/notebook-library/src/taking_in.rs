@@ -1,6 +1,7 @@
 use notebook_model::{BlockId, NoteBlock};
 use notebook_store::{
-    BlocksRead, BlocksRequest, Direction, LaunchedNotebook, StorageAnswer, StorageReply,
+    BlocksRead, BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchedNotebook,
+    StorageAnswer, StorageReply,
 };
 
 use crate::awaited_answers::AwaitedAnswer;
@@ -76,8 +77,7 @@ impl OpenLibrary {
                     blocks_before,
                     blocks_after,
                 );
-                self.saving
-                    .take_in_launch(self.notebook.as_ref(), environment);
+                self.keep_what_the_launch_read_saved(environment);
             }
             (AwaitedAnswer::DeletedNotes, StorageAnswer::DeletedNotes(deleted)) => {
                 self.deleted_notes = Some(deleted);
@@ -105,6 +105,12 @@ impl OpenLibrary {
                 self.take_in_search_hits(search, hits);
             }
             (_, answer) => unreachable!("storage answered {answer:?} to {awaited:?}"),
+        }
+    }
+
+    fn keep_what_the_launch_read_saved(&mut self, environment: FingerprintedTextLayoutEnvironment) {
+        if let Some(notebook) = self.notebook.as_ref() {
+            self.saving.take_in_launch(notebook, Some(environment));
         }
     }
 

@@ -6,9 +6,5 @@ use notebook_model::IgnoredWords;
 /// No side takes a word back, so the merge needs no base and is the same whichever side is which.
 #[must_use]
 pub fn merge_ignored_words(local: &IgnoredWords, remote: &IgnoredWords) -> IgnoredWords {
-    local
-        .iter()
-        .chain(remote.iter())
-        .map(str::to_owned)
-        .collect()
+    local.iter().chain(remote.iter()).collect()
 }

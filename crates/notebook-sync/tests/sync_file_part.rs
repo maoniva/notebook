@@ -1,4 +1,5 @@
 use std::fmt::Write as _;
+use std::path::Path;
 
 use notebook_model::{Id, NoteId, Time};
 use notebook_store::{
@@ -179,7 +180,8 @@ fn a_file_of_the_sync_parts_version_2_keeps_what_was_agreed_and_takes_the_librar
 }
 
 #[test]
-fn a_file_of_the_sync_parts_version_3_keeps_what_was_agreed_and_takes_the_ignored_words() {
+fn a_file_of_the_sync_parts_version_3_keeps_what_was_agreed_unconfirmed_and_takes_the_ignored_words()
+ {
     const VERSION_3_SYNC_PART: FilePart = FilePart {
         name: "sync",
         steps: &[
@@ -188,12 +190,12 @@ fn a_file_of_the_sync_parts_version_3_keeps_what_was_agreed_and_takes_the_ignore
             SYNC_FILE_PART.steps[2],
         ],
     };
-    let agreed_block = [
+    let mut agreed_block = [
         Value::Integer(2),
         Value::Bytes(vec![7; 16]),
         Value::Integer(41),
         Value::Bytes(vec![1, 2, 3]),
-        Value::Integer(1),
+        Value::Integer(0),
         Value::Bytes(vec![8; 16]),
     ];
     let agreed_words = [
@@ -214,7 +216,27 @@ fn a_file_of_the_sync_parts_version_3_keeps_what_was_agreed_and_takes_the_ignore
     let mut asker = Asker::start(vec![SYNC_FILE_PART]);
     assert_eq!(asker.open(&library.path()), Ok(StorageAnswer::Opened));
     agree(&asker, &agreed_words).expect("version 4 takes the ignored words");
+    agreed_block[4] = Value::Integer(1);
     assert_eq!(agreed_rows(&asker), [agreed_block, agreed_words]);
+    asker.close();
+}
+
+/// Leaves the closed file as a build from before the ignored words would have it after passing over their record.
+pub fn leave_as_the_build_before_ignored_words(library_file: &Path) {
+    let mut asker = Asker::start(vec![SYNC_FILE_PART]);
+    assert_eq!(asker.open(library_file), Ok(StorageAnswer::Opened));
+    asker
+        .in_part_work(|transaction| {
+            for statement in [
+                "DELETE FROM ignored_words",
+                "DELETE FROM sync_records WHERE record_kind = 4",
+                "UPDATE file_parts SET version = 3 WHERE name = 'sync'",
+            ] {
+                transaction.database().run(statement, &[])?;
+            }
+            Ok(())
+        })
+        .expect("the file is changed");
     asker.close();
 }
 

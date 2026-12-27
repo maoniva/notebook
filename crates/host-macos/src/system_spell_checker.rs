@@ -5,7 +5,7 @@ use std::sync::{Mutex, PoisonError};
 
 use block2::RcBlock;
 use host_apple::{bytes_of_platform_range, platform_range};
-use host_contract::PlatformReplacement;
+use host_contract::{CorrectedWords, PlatformReplacement};
 use host_shared::{
     CheckerReplacements, MisspelledWordsFound, PlatformMisspelledWordFinder, PlatformSpellChecker,
     SpellingsSuggested, TypedTextReplaced, TypingSwitches, capital_for_i, typed_text_replacements,
@@ -63,7 +63,7 @@ enum Asked {
 struct JustTyped {
     text: String,
     replaceable: Range<usize>,
-    with_corrected_words: bool,
+    corrected_words: CorrectedWords,
 }
 
 impl Asked {
@@ -110,13 +110,13 @@ impl PlatformSpellChecker for SystemSpellChecker {
         &mut self,
         text: String,
         replaceable: Range<usize>,
-        with_corrected_words: bool,
+        corrected_words: CorrectedWords,
         replaced: TypedTextReplaced,
     ) {
         let just_typed = JustTyped {
             text,
             replaceable,
-            with_corrected_words,
+            corrected_words,
         };
         self.ask(Asked::Replacements(just_typed, replaced));
     }
@@ -323,7 +323,7 @@ fn checker_replacements(
     let JustTyped {
         text,
         replaceable,
-        with_corrected_words,
+        corrected_words,
     } = just_typed;
     let looked_at = CheckedText::check(checker, document_tag, text);
     let mut made = CheckerReplacements::default();
@@ -340,7 +340,7 @@ fn checker_replacements(
             made.capitals_for_i.push(capital);
         } else if kind == NSTextCheckingType::Spelling || kind == NSTextCheckingType::Correction {
             let is_new = made.corrected_words.iter().all(|word| word.range != range);
-            let corrected = (*with_corrected_words && is_new)
+            let corrected = (is_new && corrected_words.allow(&text[range.clone()]))
                 .then(|| {
                     looked_at.corrected_word_for(
                         checker,

@@ -2,7 +2,7 @@ use notebook_merge::merge_ignored_words;
 use notebook_model::IgnoredWords;
 
 fn ignoring(words: &[&str]) -> IgnoredWords {
-    words.iter().map(|word| (*word).to_owned()).collect()
+    words.iter().collect()
 }
 
 #[test]

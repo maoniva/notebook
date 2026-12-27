@@ -14,7 +14,7 @@ impl HeldIgnoredWords {
     }
 
     pub fn take_in(&mut self, stored: &IgnoredWords) {
-        self.held.extend(stored.iter().map(str::to_owned));
+        self.held.extend(stored.iter());
     }
 
     pub fn ignore(&mut self, word: &str, time: Time) {
@@ -36,6 +36,6 @@ impl HeldIgnoredWords {
         if self.unsaved.is_empty() && !refused.is_empty() {
             self.last_ignored = Some(sent_at);
         }
-        self.unsaved.extend(refused.iter().map(str::to_owned));
+        self.unsaved.extend(refused.iter());
     }
 }

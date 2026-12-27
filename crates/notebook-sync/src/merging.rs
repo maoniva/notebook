@@ -13,7 +13,7 @@ mod recently_deleted;
 use bringing_back::notes_deleted_for_good_here;
 use fields::{
     named_notebook, note_fields, note_to_put, notebook_fields, notebook_with_settings_merged,
-    with_library_values_merged,
+    with_synced_values_merged,
 };
 use given_blocks::give_empty_blocks;
 use recently_deleted::{
@@ -152,7 +152,7 @@ impl SliceMerge<'_> {
             && (base != Some(&copy.payload) || self.of_a_note_deleted_for_good(read.id, copy));
         let merged = match local {
             Some(local) if changed_here => merged_content(read, local, &copy.content),
-            Some(local) => Merged::Value(Some(with_library_values_merged(local, &copy.content))),
+            Some(local) => Merged::Value(Some(with_synced_values_merged(local, &copy.content))),
             None if changed_here && !brought_back => Merged::Value(None),
             None => Merged::Value(Some(copy.content.clone())),
         };
@@ -471,6 +471,6 @@ fn merged_content(read: &ReadRecord, local: &Content, remote: &Content) -> Merge
                 BlockMerge::KeptBoth { server, local } => Merged::KeptBoth { server, local },
             }
         }
-        _ => Merged::Value(Some(with_library_values_merged(local, remote))),
+        _ => Merged::Value(Some(with_synced_values_merged(local, remote))),
     }
 }

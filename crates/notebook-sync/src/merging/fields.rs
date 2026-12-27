@@ -52,7 +52,7 @@ pub fn notebook_with_settings_merged(
 
 /// The server's copy `remote`, whose synced settings or ignored words, if it holds any, are merged with those of
 /// `local`, this device's.
-pub fn with_library_values_merged(local: &Content, remote: &Content) -> Content {
+pub fn with_synced_values_merged(local: &Content, remote: &Content) -> Content {
     match (local, remote) {
         (Content::Notebook(local), Content::Notebook(remote)) => {
             Content::Notebook(notebook_with_settings_merged(local, remote))

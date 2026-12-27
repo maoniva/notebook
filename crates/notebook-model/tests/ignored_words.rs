@@ -1,7 +1,7 @@
 use notebook_model::IgnoredWords;
 
 fn ignoring(words: &[&str]) -> IgnoredWords {
-    words.iter().map(|word| (*word).to_owned()).collect()
+    words.iter().collect()
 }
 
 #[test]
@@ -34,13 +34,9 @@ fn ignoring_says_whether_the_word_is_new() {
 }
 
 #[test]
-fn a_text_holds_an_ignored_word_only_as_a_word_of_its_own() {
-    let words = ignoring(&["teh"]);
+fn the_words_written_in_a_text_are_those_whose_letters_stand_in_it() {
+    let words = ignoring(&["dosen", "recieve", "teh"]);
 
-    for text in ["teh", "teh ", "(teh)", "well-teh.", "tehs teh"] {
-        assert!(words.are_in(text), "{text:?} holds teh");
-    }
-    for text in ["", "Teh ", "tehs ", "eteh", "tehé", "t eh"] {
-        assert!(!words.are_in(text), "{text:?} does not hold teh");
-    }
+    assert_eq!(words.written_in("teh/dosen't"), ["dosen", "teh"]);
+    assert_eq!(words.written_in("Teh post"), [""; 0]);
 }

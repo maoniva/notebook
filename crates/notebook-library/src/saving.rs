@@ -115,13 +115,10 @@ pub struct Saving {
 impl Saving {
     pub fn take_in_launch(
         &mut self,
-        notebook: Option<&OpenNotebook>,
-        environment: FingerprintedTextLayoutEnvironment,
+        notebook: &OpenNotebook,
+        environment: Option<FingerprintedTextLayoutEnvironment>,
     ) {
-        let Some(notebook) = notebook else {
-            return;
-        };
-        self.heights_environment = Some(environment);
+        self.heights_environment = environment;
         self.saved_heights = notebook
             .notes
             .iter()

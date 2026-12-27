@@ -19,19 +19,14 @@ impl IgnoredWords {
         self.words.contains(word)
     }
 
-    /// Whether `text` holds an ignored word as a word of its own, with no letter or digit beside it.
+    /// The words whose letters stand in `text`, on their own or within a longer word.
     #[must_use]
-    pub fn are_in(&self, text: &str) -> bool {
-        self.words.iter().any(|word| {
-            text.match_indices(word.as_str()).any(|(start, _)| {
-                let before = text[..start].chars().next_back();
-                let after = text[start + word.len()..].chars().next();
-                ![before, after]
-                    .into_iter()
-                    .flatten()
-                    .any(char::is_alphanumeric)
-            })
-        })
+    pub fn written_in(&self, text: &str) -> Vec<String> {
+        self.words
+            .iter()
+            .filter(|word| text.contains(word.as_str()))
+            .cloned()
+            .collect()
     }
 
     /// The words, in the order of their bytes.
@@ -46,15 +41,16 @@ impl IgnoredWords {
     }
 }
 
-impl Extend<String> for IgnoredWords {
-    fn extend<T: IntoIterator<Item = String>>(&mut self, iter: T) {
-        self.words
-            .extend(iter.into_iter().filter(|word| !word.is_empty()));
+impl<W: AsRef<str>> Extend<W> for IgnoredWords {
+    fn extend<T: IntoIterator<Item = W>>(&mut self, iter: T) {
+        for word in iter {
+            self.ignore(word.as_ref());
+        }
     }
 }
 
-impl FromIterator<String> for IgnoredWords {
-    fn from_iter<T: IntoIterator<Item = String>>(iter: T) -> Self {
+impl<W: AsRef<str>> FromIterator<W> for IgnoredWords {
+    fn from_iter<T: IntoIterator<Item = W>>(iter: T) -> Self {
         let mut ignored = Self::default();
         ignored.extend(iter);
         ignored

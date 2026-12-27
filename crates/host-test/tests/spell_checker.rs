@@ -1,3 +1,4 @@
+use host_contract::CorrectedWords;
 use host_test::{PlatformReplacementKind, TestSpellChecker};
 
 #[test]
@@ -47,10 +48,14 @@ fn typed(on: &[PlatformReplacementKind], text: &str) -> String {
     for kind in on {
         checker.switch(*kind, true);
     }
-    let with_corrected_words = on.contains(&PlatformReplacementKind::CorrectedWords);
+    let corrected_words = if on.contains(&PlatformReplacementKind::CorrectedWords) {
+        CorrectedWords::AllBut(Vec::new())
+    } else {
+        CorrectedWords::None
+    };
     let mut written = text.to_owned();
     for made in checker
-        .replace_typed(text, &(0..text.len()), with_corrected_words)
+        .replace_typed(text, &(0..text.len()), &corrected_words)
         .into_iter()
         .rev()
     {
@@ -95,4 +100,25 @@ fn the_test_checker_gives_an_opening_quote_after_a_space_or_an_opening_mark_and_
 
     assert_eq!(quoted("\"a\" (\"b\") 'c' d's"), "“a” (“b”) ‘c’ d’s");
     assert_eq!(quoted("\"'a'\""), "“‘a’”");
+}
+
+#[test]
+fn the_test_checker_corrects_every_word_but_those_it_is_told_to_leave_as_they_are_written() {
+    let left = CorrectedWords::AllBut(vec!["teh".to_owned(), "dosen".to_owned()]);
+    let text = "teh/recieve Teh dosen't";
+
+    let made = TestSpellChecker::default().replace_typed(text, &(0..text.len()), &left);
+
+    let put: Vec<_> = made
+        .iter()
+        .map(|made| (&text[made.range.clone()], made.text.as_str()))
+        .collect();
+    assert_eq!(
+        put,
+        [
+            ("recieve", "receive"),
+            ("Teh", "The"),
+            ("dosen't", "doesn't")
+        ]
+    );
 }

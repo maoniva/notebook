@@ -30,10 +30,10 @@ pub use menu_bar::{
     MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarKey, MenuBarMenu,
 };
 pub use request::{
-    AppearanceAsked, Capitalize, ClipboardContent, ClipboardRepresentation, Haptic, HostRequest,
-    InputChanges, InputContentType, PLAIN_TEXT_FORMAT, PlatformReplacement, PointerShape,
-    RequestId, ReturnKey, Secret, SecretBytes, SecretStore, ServiceFailure, ServiceRequest,
-    ServiceResult, TextInputRequest, WindowGrowthMotion,
+    AppearanceAsked, Capitalize, ClipboardContent, ClipboardRepresentation, CorrectedWords, Haptic,
+    HostRequest, InputChanges, InputContentType, PLAIN_TEXT_FORMAT, PlatformReplacement,
+    PointerShape, RequestId, ReturnKey, Secret, SecretBytes, SecretStore, ServiceFailure,
+    ServiceRequest, ServiceResult, TextInputRequest, WindowGrowthMotion,
 };
 pub use scroller::{ScrollAxis, ScrollBar, Scroller, ScrollerMove, ScrollerName};
 pub use state::{

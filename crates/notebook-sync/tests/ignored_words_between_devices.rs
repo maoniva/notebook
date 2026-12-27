@@ -5,13 +5,16 @@ use notebook_store::{ContentId, Save};
 use notebook_test_support::make_library_file;
 use notebook_test_support::sync_harness::{HarnessServer, sync_library_file};
 
-use crate::another_device::{delete_from_the_server, signed_in_with_key};
-use crate::notes::library_of_notes;
-use crate::opened_library::{opened, queued_records, rows_of};
+use crate::another_device::{
+    bytes_on_the_server, delete_from_the_server, save_a_record_of_a_later_kind, signed_in_with_key,
+};
+use crate::notes::{library_of_notes, note_block};
+use crate::opened_library::{opened, queued_records, rows_of, stored_cursor};
+use crate::sync_file_part::leave_as_the_build_before_ignored_words;
 use crate::two_devices::{TwoDevices, save_to};
 
 fn ignoring(words: &[&str]) -> IgnoredWords {
-    words.iter().map(|word| (*word).to_owned()).collect()
+    words.iter().collect()
 }
 
 fn ignore(library_file: &Path, words: &[&str]) {
@@ -85,4 +88,65 @@ fn ignored_words_the_server_deleted_stay_and_are_pushed_anew() {
         rows_of(&devices.a_library).ignored_words,
         ignoring(&["teh"])
     );
+}
+
+#[test]
+fn the_server_holds_no_ignored_word_in_the_clear() {
+    let mut server = HarnessServer::default();
+    let mut devices = synced(&mut server, "tests/ignored-words-sealed");
+    ignore(&devices.a_library, &["recieve"]);
+    let (signed, _key) =
+        signed_in_with_key(&devices.a_library, &mut devices.a_keys, &mut server, 1);
+
+    let bytes = bytes_on_the_server(server.contract(), signed, ContentId::IgnoredWords);
+
+    assert!(!bytes.windows(7).any(|part| part == b"recieve"));
+}
+
+#[test]
+fn a_record_of_a_kind_this_build_cannot_name_is_passed_over_and_the_rest_is_taken_in() {
+    let mut server = HarnessServer::default();
+    let mut devices = synced(&mut server, "tests/a-record-of-a-later-kind");
+    let (signed, _key) =
+        signed_in_with_key(&devices.a_library, &mut devices.a_keys, &mut server, 1);
+    save_a_record_of_a_later_kind(server.contract(), signed);
+    let edit = Save {
+        blocks: vec![note_block(0, 0, "Edited on A")],
+        ..Save::default()
+    };
+    save_to(&devices.a_library, edit);
+    devices.a_syncs(&mut server);
+
+    devices.b_syncs(&mut server);
+
+    assert!(rows_of(&devices.b_library).live_note_holds("Edited on A"));
+    let cursor_of = |library_file: &Path| {
+        let (_storage, part_work) = opened(library_file);
+        assert_eq!(queued_records(&part_work), []);
+        stored_cursor(&part_work).expect("a cursor").seq.get()
+    };
+    let before = cursor_of(&devices.b_library);
+    devices.b_syncs(&mut server);
+    assert_eq!(cursor_of(&devices.b_library), before);
+    assert_eq!(cursor_of(&devices.a_library), before);
+}
+
+#[test]
+fn a_device_updated_after_it_passed_over_the_ignored_words_takes_them_in() {
+    let mut server = HarnessServer::default();
+    let mut devices = synced(&mut server, "tests/ignored-words-after-an-update");
+    ignore(&devices.a_library, &["recieve"]);
+    devices.a_syncs(&mut server);
+    devices.b_syncs(&mut server);
+    leave_as_the_build_before_ignored_words(&devices.b_library);
+    let before = rows_of(&devices.b_library);
+    assert_eq!(before.ignored_words, IgnoredWords::default());
+
+    devices.b_syncs(&mut server);
+
+    let after = rows_of(&devices.b_library);
+    assert_eq!(after.ignored_words, ignoring(&["recieve"]));
+    assert_eq!(after.notes, before.notes);
+    let (_storage, part_work) = opened(&devices.b_library);
+    assert_eq!(queued_records(&part_work), []);
 }

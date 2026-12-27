@@ -91,3 +91,23 @@ fn a_word_ignored_in_a_run_is_looked_for_in_every_library_at_its_end() {
     assert!(lines.contains(&"on A: click menu item \"Ignore Spelling\""));
     assert!(lines.contains(&"expect every library ignores \"teh\""));
 }
+
+#[test]
+fn a_run_ignores_words_on_two_devices_and_every_library_ends_with_both() {
+    let run = GeneratedRun {
+        seed: 6,
+        length: LENGTH,
+        last_steps: vec![
+            "expect every library holds text \"never typed\" in a live note".to_owned(),
+        ],
+    };
+
+    let failure = run.run_unshrunk().expect_err("the run fails");
+
+    assert!(failure.message.contains("never typed"));
+    let lines: Vec<&str> = failure.script.lines().collect();
+    assert!(lines.contains(&"on C: click menu item \"Ignore Spelling\""));
+    assert!(lines.contains(&"on D: click menu item \"Ignore Spelling\""));
+    assert!(lines.contains(&"expect every library ignores \"teh\""));
+    assert!(lines.contains(&"expect every library ignores \"Teh\""));
+}

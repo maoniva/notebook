@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use host_contract::PlatformReplacement;
+use host_contract::{CorrectedWords, PlatformReplacement};
 use host_shared::{
     CheckerReplacements, TypingSwitches, stretches_of_characters, typed_text_replacements,
 };
@@ -109,29 +109,31 @@ impl TestSpellChecker {
     }
 
     /// What is put in place of the text just typed, `replaceable` of `text`, by the switches: each misspelled word's
-    /// first suggestion, when `with_corrected_words` says so, "on my way" for "omw" and "hello" for "hl", smart quotes,
+    /// first suggestion, when `corrected_words` allow it, "on my way" for "omw" and "hello" for "hl", smart quotes,
     /// dashes and ellipses, "I" for "i", capitals and full stops.
     #[must_use]
     pub fn replace_typed(
         &self,
         text: &str,
         replaceable: &Range<usize>,
-        with_corrected_words: bool,
+        corrected_words: &CorrectedWords,
     ) -> Vec<PlatformReplacement> {
-        let mut from_checker = CheckerReplacements::default();
-        if with_corrected_words {
-            from_checker.corrected_words = self
-                .misspelled_words(text)
-                .into_iter()
-                .filter_map(|word| {
-                    let best = self.suggested_spellings(&text[word.clone()]);
-                    Some(PlatformReplacement {
-                        range: word,
-                        text: best.into_iter().next()?,
-                    })
+        let corrected = self
+            .misspelled_words(text)
+            .into_iter()
+            .filter(|word| corrected_words.allow(&text[word.clone()]))
+            .filter_map(|word| {
+                let best = self.suggested_spellings(&text[word.clone()]);
+                Some(PlatformReplacement {
+                    range: word,
+                    text: best.into_iter().next()?,
                 })
-                .collect();
-        }
+            })
+            .collect();
+        let mut from_checker = CheckerReplacements {
+            corrected_words: corrected,
+            ..CheckerReplacements::default()
+        };
         if self.is_on(PlatformReplacementKind::TextReplacements) {
             from_checker.text_replacements = words_replaced(text, TEXT_REPLACEMENTS);
         }

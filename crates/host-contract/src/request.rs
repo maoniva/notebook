@@ -263,9 +263,9 @@ pub enum ServiceRequest {
         /// The text just typed that may be replaced, as UTF-8 byte offsets into the text on character boundaries. No
         /// other text is.
         replaceable: Range<usize>,
-        /// Whether a misspelled word may be corrected. The platform's own switch for that is
+        /// Which misspelled words may be corrected. The platform's own switch for that is
         /// [`Preferences::replaces_misspelled_words`](crate::Preferences), and the host does not look at it here.
-        with_corrected_words: bool,
+        corrected_words: CorrectedWords,
     },
     /// Put a word in the person's own dictionary, so that no app finds it misspelled again. Answered with
     /// [`ServiceResult::SpellingLearned`].
@@ -273,6 +273,27 @@ pub enum ServiceRequest {
         /// The word, as it is written.
         word: String,
     },
+}
+
+/// Which misspelled words of text just typed the platform may correct. Every other kind of replacement comes all the
+/// same.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum CorrectedWords {
+    /// No word.
+    None,
+    /// Every word but these, each as it is written: another capital is another word.
+    AllBut(Vec<String>),
+}
+
+impl CorrectedWords {
+    /// Whether `word`, the whole of what a correction would replace, may be corrected.
+    #[must_use]
+    pub fn allow(&self, word: &str) -> bool {
+        match self {
+            Self::None => false,
+            Self::AllBut(left) => left.iter().all(|left| left != word),
+        }
+    }
 }
 
 /// What the platform puts in place of a stretch of text just typed.

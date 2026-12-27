@@ -255,7 +255,7 @@ impl NotebookShell {
             SpellingMenuItem::IgnoreSpelling => {
                 let time = self.wall_time(self.last_event_time);
                 self.library.ignore_word(&written, time);
-                self.let_go_of_ignored_words();
+                self.drop_underlines_of_ignored_words();
                 self.ask_for_the_save_wake();
             }
         }

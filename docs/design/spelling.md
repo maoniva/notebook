@@ -55,18 +55,19 @@ ServiceRequest::FindMisspelledWords { text: String }
     -> ServiceResult::MisspelledWordsFound(Vec<Range<usize>>)
 ServiceRequest::SuggestSpellings { text: String, word: Range<usize> }
     -> ServiceResult::SpellingsSuggested(Vec<String>)
-ServiceRequest::ReplaceTyped { text: String, replaceable: Range<usize>, with_corrected_words: bool }
+ServiceRequest::ReplaceTyped { text: String, replaceable: Range<usize>, corrected_words: CorrectedWords }
     -> ServiceResult::TypedReplaced(Vec<PlatformReplacement>)
 ServiceRequest::LearnSpelling { word: String }
     -> ServiceResult::SpellingLearned
 
+CorrectedWords = None | AllBut(Vec<String>)      // which misspelled words may be corrected
 PlatformReplacement { range: Range<usize>, text: String }
 ```
 
 - **The request #712 adds is `ServiceRequest::FindMisspelledWords`, and the event that answers it is
   `HostEventKind::ServiceReply` with `ServiceResult::MisspelledWordsFound`.** #713 added the suggestions and learning,
-  and #714 `ReplaceTyped` and the preference. No request names an ignored word: those are the library's ("Ignored
-  words").
+  and #714 `ReplaceTyped` and the preference. Only `ReplaceTyped` names ignored words, and only those
+  written in the text it asks about ("Ignored words").
 - **Ranges are UTF-8 bytes of the `text` sent**, on character boundaries, in order and not overlapping (ADR 0004).
   Both platforms count in UTF-16 code units, and the host converts.
 - **`text` is a whole block's.** The Mac's checker finds out the language from the text, and is lenient with a word
@@ -133,15 +134,18 @@ keeps the block's id keeps the words of its common start, and the other is a new
 ## Ignored words
 
 The words the person ignored are kept with the library and synced (#960; `docs/design/storage.md`, "`ignored_words`";
-`docs/design/sync.md`, "Ignored words: both sides' words are kept"). The app holds them, and no host is told of them, so
-they count alike on every platform.
+`docs/design/sync.md`, "Ignored words: both sides' words are kept"). The app holds them, and no host
+keeps any, so they count alike on every platform.
 
 - **They are left out of every answer** as it is taken in: a misspelled word whose text is an ignored word, byte for
   byte, is not kept. So "Teh" stays underlined after "teh" is ignored.
 - **A word ignored, here or on another device, leaves the kept words at once.** The answers stay fresh, since the rest of
   them holds, and nothing is asked again.
-- **An ignored word is not corrected as it is typed.** `ReplaceTyped` asks for no corrected word while `replaceable`
-  holds an ignored word as a word of its own. Text replacements, quotes, dashes and capitals still come.
+- **An ignored word is not corrected as it is typed.** `ReplaceTyped` carries, as `CorrectedWords::AllBut`, the
+  ignored words whose letters stand in `replaceable`, and the host leaves out a correction only when the whole of what it
+  would replace is one of them, byte for byte. The host decides it, since its checker alone knows where a word ends:
+  with "teh" ignored, "teh/recieve" becomes "teh/receive", and with "dosen" ignored, "dosen't" is still corrected. Text
+  replacements, quotes, dashes and capitals come all the same.
 - Until #960 the host's checker was told, by a service `IgnoreSpelling`, and forgot the word as the app quit.
 
 ## Drawing
@@ -335,7 +339,7 @@ never becomes a dash.
 | Replacement | Made by | Only while |
 |---|---|---|
 | Text replacement, quotes, dashes | `checkString:` over the block, with the types whose switches are on | each one's switch is on |
-| A corrected word | `correctionForWordRange:` | `with_corrected_words` is true |
+| A corrected word | `correctionForWordRange:` | `corrected_words` allow the word |
 | "i" to "I", in "i'm" too | `checkString:` with `NSTextCheckingTypeCorrection`, of whose results the host takes only this one, and not for one letter in brackets | the switch for capitals is on |
 | A capital at a sentence's start | the host, by the rule below | the switch for capitals is on |
 | A full stop for two spaces | the host: a letter, a digit, a closing quote or a closing bracket, then two spaces. A quote closes when its opening partner is still open before it, as in « so » and “But I—”. Any other closes unless a space, an opening bracket, a dash or nothing comes before it and the quotes beside it, whatever its shape, since „so“ and »so« close with marks that open elsewhere. | its switch is on |
@@ -387,9 +391,9 @@ never becomes a dash.
   nothing. At 1 the blocks near the viewport are due.
 - **A notebook holds no value of either**, as of `appearance_mode`: they say how this device behaves, not how a notebook
   looks.
-- **`correct_spelling`** is what the app sends as `with_corrected_words` in `ReplaceTyped`, and governs corrected words
+- **`correct_spelling`** is what the app sends as `corrected_words` in `ReplaceTyped`, and governs corrected words
   alone. When it turns off, the unanswered `ReplaceTyped` requests are forgotten and sent again in the same order with
-  `with_corrected_words` false, so a text replacement, a quote, a dash, a capital or a full stop they asked for still
+  `CorrectedWords::None`, so a text replacement, a quote, a dash, a capital or a full stop they asked for still
   comes.
 - The menu bar's Edit menu ends with a submenu Spelling that holds both, each checked while it is on. The contract has
   `MenuBarEntry::Submenu(MenuBarMenu)` and `MenuBarItem::checked: bool`. The app sends the submenu only to a host with

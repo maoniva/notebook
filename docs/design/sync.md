@@ -403,7 +403,7 @@ transaction as the notebooks, notes and blocks it is about. The tables have two 
 
 | Tables | Owner | What they hold |
 |---|---|---|
-| `unsynced_changes`, `unsynced_change_numbers`, and the triggers that fill them | `notebook-store` | The **change queue**: which notebooks, notes and blocks changed on this device and have not been settled, and whether the library's settings did |
+| `unsynced_changes`, `unsynced_change_numbers`, and the triggers that fill them | `notebook-store` | The **change queue**: which notebooks, notes and blocks changed on this device and have not been settled, and whether the library's settings or its ignored words did |
 | `sync_library`, `sync_records`, `sync_held` | the sync engine, `notebook-sync` | This engine's own state: its library, what it and the server agreed on, and what it could not read |
 
 Storage knows that content changed. It knows no record name, payload, version, base, cursor, library or server,
@@ -528,7 +528,9 @@ CREATE TABLE sync_held (
 
 `record_kind` has the numbers of the queue's `content_kind`. Version 3 of the part (#196) made `sync_records` again to
 allow 3, the library's settings, with every row as it was, and version 4 (#960) did the same to allow 4, its ignored
-words.
+words. Version 4 also puts the cursor back to the start and marks every row `unconfirmed`, so the next pull reads the
+whole library again: a build from before #960 passed over the record of the ignored words and moved its cursor past
+it. The pull confirms each row it finds again and queues nothing.
 
 | Table, column | Why |
 |---|---|

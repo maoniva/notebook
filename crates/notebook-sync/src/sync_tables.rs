@@ -94,7 +94,9 @@ CREATE TABLE sync_records (
 ) STRICT, WITHOUT ROWID;
 
 INSERT INTO sync_records (record_kind, id, version, base, unconfirmed, parent_id)
-SELECT record_kind, id, version, base, unconfirmed, parent_id FROM sync_records_of_version_3;
+SELECT record_kind, id, version, base, 1, parent_id FROM sync_records_of_version_3;
+
+UPDATE sync_library SET cursor_seq = 0, cursor_floor = 0;
 
 DROP TABLE sync_records_of_version_3;
 

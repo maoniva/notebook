@@ -294,11 +294,11 @@ impl<A: App> ScrollerHost<A> {
             ServiceRequest::ReplaceTyped {
                 text,
                 replaceable,
-                with_corrected_words,
+                corrected_words,
             } => spell_checker.replace_typed(
                 text.clone(),
                 replaceable.clone(),
-                *with_corrected_words,
+                corrected_words.clone(),
                 Box::new(move |replacements| answer(ServiceResult::TypedReplaced(replacements))),
             ),
             ServiceRequest::LearnSpelling { word } => {

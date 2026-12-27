@@ -8,10 +8,10 @@ use std::rc::Rc;
 
 use host_apple::{ScrollerHost, StartingState, ViewSize};
 use host_contract::{
-    Appearance, AppearanceAsked, ClipboardContent, ClipboardRepresentation, HostEventKind,
-    HostRequest, HostTime, MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarMenu,
-    PlatformReplacement, PointerShape, RequestId, ScreenPosition, ServiceFailure, ServiceRequest,
-    ServiceResult, WindowPlace,
+    Appearance, AppearanceAsked, ClipboardContent, ClipboardRepresentation, CorrectedWords,
+    HostEventKind, HostRequest, HostTime, MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled,
+    MenuBarMenu, PlatformReplacement, PointerShape, RequestId, ScreenPosition, ServiceFailure,
+    ServiceRequest, ServiceResult, WindowPlace,
 };
 use host_macos::MACOS_ABILITIES;
 use host_shared::{
@@ -453,11 +453,11 @@ impl PlatformSpellChecker for CheckerOnAThread {
         &mut self,
         text: String,
         replaceable: std::ops::Range<usize>,
-        with_corrected_words: bool,
+        corrected_words: CorrectedWords,
         replaced: TypedTextReplaced,
     ) {
         self.asked.borrow_mut().push(format!(
-            "replace in {}, corrected words {with_corrected_words}",
+            "replace in {}, corrected words {corrected_words:?}",
             &text[replaceable.clone()]
         ));
         replaced(vec![PlatformReplacement {
@@ -492,7 +492,7 @@ fn suggestions_typed_text_and_words_to_learn_reach_the_checker_in_order_and_are_
             ServiceRequest::ReplaceTyped {
                 text: "é teh".to_owned(),
                 replaceable: 3..6,
-                with_corrected_words: true,
+                corrected_words: CorrectedWords::AllBut(vec!["recieve".to_owned()]),
             },
             ServiceRequest::LearnSpelling {
                 word: "teh".to_owned(),
@@ -520,7 +520,7 @@ fn suggestions_typed_text_and_words_to_learn_reach_the_checker_in_order_and_are_
         asked.take(),
         [
             "suggest for teh",
-            "replace in teh, corrected words true",
+            "replace in teh, corrected words AllBut([\"recieve\"])",
             "learn teh"
         ]
     );
