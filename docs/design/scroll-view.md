@@ -241,6 +241,11 @@ pub struct KitScrollerResponse { pub taken: bool, pub moved: bool, pub only_roun
   A platform may round the offset the app put its scroller at, as UIKit does to a device pixel. The first report after
   such a move is `only_rounded` when it is settled and less than a point from that offset, so a user such as a list
   does not take it for a scroll by the person.
+- **A scroll view of the tree stays under the finger as its content gets shorter.** When a drag or a momentum has it
+  further than its content now reaches, as when a scroll lowers the keyboard at the end of the search hits, it leaves its
+  farthest offset where it was. Once the motion has ended the farthest offset eases to the content's own over 250 ms, and a
+  finger that catches it on its way stops it there. The notebook's kit scroller does not: the notebook eases its own
+  heights (below).
 - **With `AppMomentum`** it is the notebook view's old `ViewportScrolling`, made general and moved into the kit: it
   turns lines into pixels, moves in whole pixels and carries the fraction of a pixel to the next scroll, tracks the fingers' speed and makes the momentum after they lift,
   at frames while its next whole pixel is within a refresh and at a wake for that pixel otherwise, so that no frame

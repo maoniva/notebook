@@ -1,0 +1,128 @@
+# At the end of the search hits a finger's scroll lowers the keyboard, and the room the keyboard took goes from below the
+# last hit. The hits stay under the finger all the same: the note list keeps the room it had until the finger lifts, and
+# then eases to its own end (#1035). Away from the end the room goes at once. A
+# finger that catches the hits on their way holds them there.
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+note
+  body "Note 9"
+note
+  body "Note 10"
+note
+  body "Note 11"
+note
+  body "Note 12"
+note
+  body "Note 13"
+note
+  body "Note 14"
+note
+  body "Note 15"
+note
+  body "Note 16"
+note
+  body "Note 17"
+note
+  body "Note 18"
+note
+  body "Note 19"
+note
+  body "Note 20"
+host ios
+app area 400 by 800
+launched at 2026-04-01 09:00:00
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap button "Search"
+wait 250 ms
+refresh
+keyboard shows 300 pixels tall
+type "Note"
+refresh
+wait 1000 ms
+refresh
+expect scroller "note list" at 833 of 1897
+move scroller "note list" to 1097 settled
+refresh
+
+move scroller "note list" to 1090 dragging
+refresh
+keyboard hides
+refresh
+move scroller "note list" to 1080 dragging
+wait 125 ms
+refresh
+expect scroller "note list" at 1080 of 1897
+move scroller "note list" to 1060 dragging
+wait 500 ms
+refresh
+expect scroller "note list" at 1060 of 1897
+expect text field "Search" reads "Note"
+move scroller "note list" to 1060 settled
+refresh
+expect scroller "note list" at 1060 of 1860
+wait 125 ms
+refresh
+expect scroller "note list" at 861.375 of 1661.375
+wait 125 ms
+refresh
+expect scroller "note list" at 833 of 1633
+refresh
+expect no frame
+
+tap text field "Search"
+keyboard shows 300 pixels tall
+refresh
+wait 1000 ms
+refresh
+move scroller "note list" to 400 dragging
+refresh
+keyboard hides
+refresh
+wait 500 ms
+refresh
+expect scroller "note list" at 400 of 1633
+move scroller "note list" to 400 settled
+
+tap text field "Search"
+keyboard shows 300 pixels tall
+refresh
+wait 1000 ms
+refresh
+move scroller "note list" to 1097 dragging
+refresh
+keyboard hides
+refresh
+wait 500 ms
+refresh
+move scroller "note list" to 1097 settled
+refresh
+wait 125 ms
+refresh
+expect scroller "note list" at 866 of 1666
+move scroller "note list" to 860 dragging
+wait 500 ms
+refresh
+expect scroller "note list" at 860 of 1666
+move scroller "note list" to 700 dragging
+move scroller "note list" to 700 settled
+refresh
+expect scroller "note list" at 700 of 1633
