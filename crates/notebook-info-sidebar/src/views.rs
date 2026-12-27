@@ -40,7 +40,7 @@ const WHOLE_AREA: Style = Style {
 pub struct InfoSidebarProps<A> {
     /// How it shows.
     pub look: Reactive<InfoSidebarLook>,
-    /// The notes in notebook order whose headers may show, where their text lies on screen as the notebook view
+    /// The notes in notebook order whose headers may show, where their content lies on screen as the notebook view
     /// scrolls, with the one after the last in view when there is one.
     pub notes: Reactive<Vec<HeaderNote>>,
     /// The action of a press on a header's date line, which switches how every date reads.
@@ -66,8 +66,8 @@ impl<A> Copy for InfoSidebarProps<A> {}
 
 /// The info sidebar's headers as views over the whole of the pane or panel it lies in, in its own coordinates.
 ///
-/// They fade with the chrome: a header beside each note whose text is in view, cut to the part of the sidebar that
-/// shows below the pin top, over what backs it on a phone's strip.
+/// They fade with the chrome: a header beside each note while any of the header is in view, cut to the part of the
+/// sidebar that shows below the look's cut at the top, over what backs it on a phone's strip.
 ///
 /// Each header is described as a group of its note's place in the notebook, holding a button for each date line whose
 /// value is the date in words, and its Note Actions menu button, expanded while its menu or calendar is open, which
