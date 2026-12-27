@@ -62,10 +62,14 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn lay_out_anew(&mut self, kept: Option<ViewportAnchor>) {
+    pub(super) fn drop_notebook_view(&mut self) {
         self.view = None;
-        self.easing_text.forget_view();
+        self.easing_text.leave_nothing_to_ease();
         self.layouts.clear();
+    }
+
+    pub(super) fn lay_out_anew(&mut self, kept: Option<ViewportAnchor>) {
+        self.drop_notebook_view();
         self.bring_view_up_to_date();
         if let (Some(view), Some(kept)) = (self.view.as_mut(), kept) {
             view.set_viewport_anchor(kept);

@@ -45,7 +45,7 @@ impl EasingText {
     }
 
     /// Leaves nothing to ease, for a notebook view opened anew. The fingers that are down stay so.
-    pub fn forget_view(&mut self) {
+    pub fn leave_nothing_to_ease(&mut self) {
         self.margins = LeftToEase::default();
         self.room_past_end = LeftToEase::default();
     }

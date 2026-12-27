@@ -1291,8 +1291,8 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   start of a drag, stop that animation. The app reveals the caret only when the keyboard rises and no finger drags the
   text: a keyboard going down, or rising under a finger as it moves back up, leaves the text where the finger holds
   it, and so does a keyboard rising back over a caret that was already under it before the rise, as when a stopped
-  drag is let go. Ending a drag does not reveal the caret by itself; typing does. Once the finger
-  has let go, the text eases to where it lies without the keyboard (`docs/design/scroll-view.md`).
+  drag is let go. Ending a drag does not reveal the caret by itself; typing does. Once the last
+  finger has lifted, the text eases to where it lies without the keyboard (`docs/design/scroll-view.md`).
 - **Paste.** No `UIPasteControl`: the toolbar has no paste control (spec question 9). Paste comes only through
   UIKit's `paste:`, from the platform's edit menu, which `UITextInteraction` shows beside the caret or a selection,
   and from ⌘V on a hardware keyboard, which the host hands to UIKit rather than to the app (below). `paste:` reaches

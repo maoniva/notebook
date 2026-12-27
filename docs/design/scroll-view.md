@@ -271,9 +271,9 @@ length the notebook height with its margins. On top of it, the notebook's own:
   device pixel draws no frame.
 - **The text eases into place as the on-screen keyboard goes.** The margins short notes held while it was up are given
   up, and the room kept below the last note is taken away as far as that would move the viewport, over 250 ms
-  (`EasingText` in `notebook-editor`), each frame moving the kit scroller with `KeepMotion`. While a finger is
-  down or drags the notebook nothing eases, so that the text follows the finger alone; what is left goes on from there
-  once it lets go.
+  (`EasingText` in `notebook-editor`), each frame moving the kit scroller with `KeepMotion`. While any
+  finger is down, wherever it is and whatever takes its touch, or one drags the notebook, nothing eases, so that the
+  text follows the finger alone; what is left goes on from there once the last has lifted.
 - **Why it moves the scroller.** Keeping the anchor, revealing the caret and jumping to a place stay the notebook's
   reasons, which `notebook-app` maps onto `KeepMotion`, `Animate` and `Jump` when it calls `move_to`.
 - **Reading ahead by scroll speed** (`scroll_speed.rs`) and **a far place** (`far_viewport.rs`, ADR 0013) read the
