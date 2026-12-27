@@ -9,7 +9,7 @@ use host_contract::{
 };
 use interface_kit::FocusRequestWithRaise;
 use notebook_drawing::{BlockLayout, TextLayoutEnvironment};
-use notebook_editor::{CaretBlink, InterfaceModel, NoteDateHold, PointerSelecting};
+use notebook_editor::{CaretBlink, EasingText, InterfaceModel, NoteDateHold, PointerSelecting};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, Storage};
@@ -33,7 +33,6 @@ mod controls_by_key;
 mod custom_note_date_format;
 mod drawing;
 mod drawn_toolbar;
-mod easing_text;
 mod editing;
 mod far_places;
 mod far_viewport;
@@ -160,7 +159,7 @@ pub struct NotebookShell {
     search: search::SearchKept,
     sidebars_at_first_launch: notebook_editor::OpenSidebars,
     keyboard_room: u32,
-    easing_text: easing_text::EasingText,
+    easing_text: EasingText,
     input_viewport_place: Option<(u64, crate::caret_placing::NotesShift)>,
     text_input_owed_a_change: bool,
     wakes: Wakes,
@@ -233,7 +232,7 @@ impl NotebookShell {
             search: search::SearchKept::default(),
             sidebars_at_first_launch: notebook_editor::OpenSidebars::AT_FIRST_LAUNCH,
             keyboard_room: 0,
-            easing_text: easing_text::EasingText::default(),
+            easing_text: EasingText::default(),
             input_viewport_place: None,
             text_input_owed_a_change: false,
             wakes: Wakes::default(),

@@ -16,6 +16,4 @@ pub const FOOT_FOLLOWS_KEYBOARD: Ease = Ease {
     easing: Easing::CubicOut,
 };
 
-pub const TEXT_FOLLOWS_KEYBOARD: Ease = FOOT_FOLLOWS_KEYBOARD;
-
 pub const BOTTOM_FADE_BEYOND_COVERED: f32 = 10.0;

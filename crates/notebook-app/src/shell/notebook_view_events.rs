@@ -78,7 +78,9 @@ impl NotebookShell {
         self.follow_mouse_over_new_note_control_place(pointer, time);
         self.follow_pointer_over_the_sidebars(pointer, time);
         self.follow_pointer_with_chrome(pointer, time);
-        self.follow_finger_with_easing_text(pointer);
+        if self.easing_text.follow_finger(pointer) {
+            self.ask_for_a_frame_while_text_eases();
+        }
         self.focus_follows_pointer(pointer);
     }
 

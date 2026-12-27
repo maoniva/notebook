@@ -274,6 +274,21 @@ impl NotebookShell {
         let _ = self.move_viewport_with_notebook_view_scrolling(offset_before);
     }
 
+    pub(super) fn ease_text(&mut self, time: HostTime) {
+        let dragged = self.notebook_is_dragged();
+        if let Some(view) = self.view.as_mut()
+            && self.easing_text.advance(view, dragged, time)
+        {
+            self.requests.push(HostRequest::Frame);
+        }
+    }
+
+    pub(super) fn ask_for_a_frame_while_text_eases(&mut self) {
+        if !self.easing_text.is_over() {
+            self.requests.push(HostRequest::Frame);
+        }
+    }
+
     fn follow_notebook_view_scrolling(&mut self, offset_before: f64) {
         match self.move_viewport_with_notebook_view_scrolling(offset_before) {
             ViewportMove::NeedsFrame => self.requests.push(HostRequest::Frame),

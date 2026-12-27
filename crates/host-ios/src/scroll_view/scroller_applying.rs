@@ -44,7 +44,7 @@ impl HostScrollView {
     fn apply_set(&self, scroller: Scroller, offset_moved: bool, frame_log: Option<&FrameLog>) {
         let width = self.bounds().size.width;
         let decelerating_before = self.isDecelerating();
-        set_content_size_where_scrolled(self, CGSize::new(width, scroller.extent));
+        set_content_size_keeping_offset(self, CGSize::new(width, scroller.extent));
         let offset = CGPoint::new(0.0, scroller.scroller_offset);
         match (offset_moved, scroller.moved) {
             (false, _) => {}
@@ -71,9 +71,7 @@ impl HostScrollView {
     }
 }
 
-/// Sets the size of `scroll_view`'s content and leaves it scrolled where it was. `UIKit` itself puts a scroll view that
-/// is past an end back at that end at once when its content's size changes, which cuts a bounce short.
-pub(super) fn set_content_size_where_scrolled(scroll_view: &UIScrollView, size: CGSize) {
+pub(super) fn set_content_size_keeping_offset(scroll_view: &UIScrollView, size: CGSize) {
     let offset = scroll_view.contentOffset();
     scroll_view.setContentSize(size);
     if scroll_view.contentOffset() != offset {

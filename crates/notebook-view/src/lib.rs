@@ -12,6 +12,7 @@ mod note_texts;
 mod note_view_margins;
 mod notebook_view;
 mod placing;
+mod room_and_held_margins;
 mod view_places;
 
 pub use far_places::EstimatedPlace;

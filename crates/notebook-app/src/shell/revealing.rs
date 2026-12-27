@@ -54,11 +54,13 @@ impl NotebookShell {
         });
         self.keyboard_room = keyboard_room;
         let notebook_is_dragged = self.notebook_is_dragged();
-        self.hold_margins_while_keyboard_is_up(state.area.keyboard.is_some(), time);
-        self.change_room_below_last_note(time);
-        let Some(view) = self.view.as_ref() else {
+        let room_below_last_note = self.room_below_last_note();
+        let Some(view) = self.view.as_mut() else {
             return;
         };
+        let keyboard_up = state.area.keyboard.is_some();
+        self.easing_text
+            .follow_keyboard(view, keyboard_up, room_below_last_note, time);
         if !keyboard_rose(before, state) || notebook_is_dragged || caret_was_under_keyboard {
             return;
         }
