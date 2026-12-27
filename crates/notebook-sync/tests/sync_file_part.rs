@@ -247,33 +247,33 @@ fn a_file_of_the_sync_parts_version_3_marks_only_rows_with_a_version_unconfirmed
 
 /// Leaves the closed file as a build from before the ignored words would have it after passing over their record.
 pub fn leave_as_the_build_before_ignored_words(library_file: &Path) {
-    let mut asker = Asker::start(vec![SYNC_FILE_PART]);
-    assert_eq!(asker.open(library_file), Ok(StorageAnswer::Opened));
-    asker
-        .in_part_work(|transaction| {
-            for statement in [
-                "DELETE FROM ignored_words",
-                "DELETE FROM sync_records WHERE record_kind = 4",
-                "UPDATE file_parts SET version = 3 WHERE name = 'sync'",
-            ] {
-                transaction.database().run(statement, &[])?;
-            }
-            Ok(())
-        })
-        .expect("the file is changed");
-    asker.close();
+    change_closed_file(
+        library_file,
+        &[
+            "DELETE FROM ignored_words",
+            "DELETE FROM sync_records WHERE record_kind = 4",
+            "UPDATE file_parts SET version = 3 WHERE name = 'sync'",
+        ],
+    );
 }
 
 /// Leaves the closed file as a build of the sync part's version 4 would have it.
 pub fn leave_as_version_4_of_the_sync_part(library_file: &Path) {
+    change_closed_file(
+        library_file,
+        &[
+            "ALTER TABLE sync_records DROP COLUMN never_held",
+            "UPDATE file_parts SET version = 4 WHERE name = 'sync'",
+        ],
+    );
+}
+
+fn change_closed_file(library_file: &Path, statements: &'static [&'static str]) {
     let mut asker = Asker::start(vec![SYNC_FILE_PART]);
     assert_eq!(asker.open(library_file), Ok(StorageAnswer::Opened));
     asker
-        .in_part_work(|transaction| {
-            for statement in [
-                "ALTER TABLE sync_records DROP COLUMN never_held",
-                "UPDATE file_parts SET version = 4 WHERE name = 'sync'",
-            ] {
+        .in_part_work(move |transaction| {
+            for statement in statements {
                 transaction.database().run(statement, &[])?;
             }
             Ok(())

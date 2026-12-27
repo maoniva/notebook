@@ -90,7 +90,7 @@ pub enum SyncPartWork {
         after: Option<ContentId>,
     },
     /// Read up to `count` records still unconfirmed after `after`, notes first, then blocks, then
-    /// the library's settings, then notebooks, leaving out each that waits for its first push to this library: one
+    /// the library's settings, then its ignored words, then notebooks, leaving out each that waits for its first push to this library: one
     /// the library never held and the change queue names.
     ReadUnconfirmed {
         /// The record to read after, or `None` for the first.
@@ -230,12 +230,12 @@ pub enum PartWorkAnswer {
     },
     /// What dropping the starter notebook removes, blocks first, each with its change number; nothing to keep it.
     StarterToDrop(Vec<(ContentId, Option<ChangeNumber>)>),
-    /// The records still unconfirmed.
+    /// What was read of the records still unconfirmed.
     Unconfirmed {
         /// Those the server no longer has, in order.
         gone: Vec<ContentId>,
         /// The last record read, gone or waiting for its first push, or `None` when none was left to read.
-        last: Option<ContentId>,
+        last_read: Option<ContentId>,
     },
     /// The records queued beside a record answered `tombstone`, and the last block read when more may follow.
     QueuedBeside {

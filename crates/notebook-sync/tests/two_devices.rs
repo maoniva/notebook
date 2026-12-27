@@ -3,13 +3,14 @@ use std::path::PathBuf;
 use host_test::TestKeyStore;
 use notebook_settings::{SettingsDeviceFacts, SettingsPlatform};
 use notebook_store::Save;
+use notebook_sync::RoundEnding;
 use notebook_sync_contract::{SyncEngine, ToEngine};
 use notebook_test_support::sync_harness::{
-    AppSide, DeviceEngine, HarnessServer, RoundEnd, sync_library_file,
+    AppSide, DeviceEngine, HarnessServer, RoundDone, RoundEnd, sync_library_file,
 };
 use notebook_test_support::{ScratchFolder, make_library_file};
 
-use crate::opened_library::opened;
+use crate::opened_library::{opened, rows_of};
 
 pub const MAC: SettingsDeviceFacts = SettingsDeviceFacts {
     settings_platform: SettingsPlatform::new("macos"),
@@ -85,16 +86,29 @@ impl TwoDevices {
 
     /// Runs a round of B's that crashes before its first piece of part work of the kind `part_work`.
     pub fn b_crashes_before(&mut self, server: &mut HarnessServer, part_work: &'static str) {
-        let (storage, part_work_sender) = opened(&self.b_library);
-        let (mut engine, _app_end) = engine_in_foreground(part_work_sender, 2);
-        let done = engine
+        let done = self.b_runs_a_round(server, RoundEnd::CrashBeforePartWork(part_work));
+        assert!(done.crashed);
+        assert_eq!(done.endings, [] as [RoundEnding; 0]);
+    }
+
+    /// Runs a round of B's until `end`, and gives what it did.
+    pub fn b_runs_a_round(&mut self, server: &mut HarnessServer, end: RoundEnd) -> RoundDone {
+        let (storage, part_work) = opened(&self.b_library);
+        let (mut engine, _app_end) = engine_in_foreground(part_work, 2);
+        engine
             .run_round(
                 server.contract(),
                 &mut AppSide::Storage(&storage, &mut self.b_keys),
-                RoundEnd::CrashBeforePartWork(part_work),
+                end,
             )
-            .expect("B's round runs");
-        assert!(done.crashed);
+            .expect("B's round runs")
+    }
+
+    /// Holds that both library files have a note outside Recently Deleted with a block of `text`.
+    pub fn assert_both_hold(&self, text: &str) {
+        for library_file in [&self.a_library, &self.b_library] {
+            assert!(rows_of(library_file).live_note_holds(text), "{text}");
+        }
     }
 
     pub fn a_syncs(&mut self, server: &mut HarnessServer) {

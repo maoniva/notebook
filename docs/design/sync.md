@@ -550,7 +550,7 @@ version was forgotten, so the change queue decides ("What a pull from 0 may remo
 | `base` | The payload last agreed, as bytes: the base of every three-way merge. |
 | `parent_id` | What the base belongs to: a block's note, a note's notebook; null for a notebook and for a row with no base. Version 2 of the part (#155) added it, so that a note this device deleted can find its blocks among what was agreed once storage holds none of them ("Deleting"). Rows agreed under version 1 have none |
 | `unconfirmed` | Set on every row when a pull starts over from 0, and by version 4 of the part on every row with a version, and cleared as the pull sees each record; a row still set when the pull ends is a record the server no longer has, or one that waits for its first push. |
-| `never_held` | Set on every row when the device joins a library, and cleared once a pull sees the record or the server answers a push of it: nothing shows that this library ever held it. |
+| `never_held` | Nothing shows that the library this file belongs to ever held the record. Set on every row when the device joins a library, on a row made with no version for a record queued beside a tombstone, and by version 5 of the part on every row with no version; cleared once a pull from 0 sees the record, or the row is given a version, by a pull or by the answer to a push. |
 | `sync_held` | Records pulled and not applied ("Records that cannot be read"); `reason` 1 cannot be read, 2 newer format, 3 waits for its note or notebook; `tried` is when it was last tried. |
 
 The library key, the device key and the server's address are not in the file. Everything in these three tables is
@@ -654,20 +654,25 @@ equals the stored one.
   by name and 64 rows to a piece of part work, before the page is applied, so a record skipped because its version
   equals the stored one, or one this client cannot read, still counts as held. Once the last page is applied, the
   rows still unconfirmed are read 64 at a time, notes first, then blocks, then the library's settings and ignored words, then notebooks,
-  and applied as pulled deletions, so that a note kept for a block this device changed is no longer agreed by the time its other blocks
+  and all but those that wait for their first push (below) are applied as pulled deletions, so that a note kept for a block this device changed is no longer agreed by the time its other blocks
   are applied, which keeps them as "kept so before" however many come between (#434); only then is the cursor
   stored. **Every pull that starts from 0 does this**, a first pull after joining
   too, where no row is unconfirmed, and keeps its cursor back until the end, so a device that crashes part way
   through starts from 0 again rather than keeping a row unconfirmed past the pull that would delete it. A round
   pulls from 0 for a refusal at most once; refused again, it ends "Sync unavailable".
-- **What a pull from 0 may remove** (#1021). Only a record this library held: one a pull saw or the server answered a
-  push of. A device that joined and has not pushed holds records of its own that the pull does not find because the
+- **What a pull from 0 may remove** (#1021). A record this library held, which a pull saw or for which the server
+  answered a push with a version, and with a note the library held, every block still in it that this device did not
+  change, also one that waits for its first push: a block queued only because joining queued every record keeps no note,
+  as for any pulled deletion ("Deleting"). A record the library never held is otherwise kept. A device that joined and has not pushed holds records of its own that the pull does not find because the
   library never had them, and it may have deleted the library it left, so no other copy is there. Such a record has
   `never_held` set and is in the change queue, where joining put it. `ReadUnconfirmed` leaves it out, and the push
   after the pull sends it. Both signs are needed. The queue alone would also keep a record that was edited and put
   back after the library held it, which a pull must still remove. `never_held` alone would, in a file from before
   version 5, also keep a record whose version was forgotten, which nothing would push again. That a version is missing
   says neither, since a pull cut off after it confirmed a record leaves one the library held without a version.
+  In two cases the device cannot tell, and keeps the record and pushes it, though the library held it and it was
+  deleted there: its first push was saved but the reply was lost, and the tombstone was pruned before the device came
+  back; and in a file from before version 5, its version was forgotten and it is queued.
 - **`notFound` on the library** means the library is gone ("When a device's library is gone").
 
 ### Applying a slice

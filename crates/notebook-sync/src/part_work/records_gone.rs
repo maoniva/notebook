@@ -9,7 +9,7 @@ pub fn read_records_gone(
     count: u32,
 ) -> Result<PartWorkAnswer, StoreError> {
     let unconfirmed = read_unconfirmed(transaction, after, count)?;
-    let last = unconfirmed.last().map(|record| record.id);
+    let last_read = unconfirmed.last().map(|record| record.id);
     let mut gone = Vec::new();
     for record in unconfirmed {
         let waits_for_its_first_push =
@@ -18,5 +18,5 @@ pub fn read_records_gone(
             gone.push(record.id);
         }
     }
-    Ok(PartWorkAnswer::Unconfirmed { gone, last })
+    Ok(PartWorkAnswer::Unconfirmed { gone, last_read })
 }

@@ -166,7 +166,5 @@ fn a_device_updated_after_it_joined_and_before_it_pushed_keeps_and_pushes_its_no
     devices.b_syncs(&mut server);
     devices.a_syncs(&mut server);
 
-    for library_file in [&devices.b_library, &devices.a_library] {
-        assert!(rows_of(library_file).live_note_holds("Block 0 of note 0"));
-    }
+    devices.assert_both_hold("Block 0 of note 0");
 }

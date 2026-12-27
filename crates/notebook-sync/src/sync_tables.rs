@@ -260,7 +260,7 @@ pub fn start_pull_from_start(
     Ok(())
 }
 
-/// Marks each of `records` as seen by a pull from the start: the server holds it.
+/// Marks each of `records` as seen by a pull from 0, the first after joining too: the server holds it.
 pub fn confirm_records(
     transaction: &mut PartTransaction<'_>,
     records: &[ContentId],
@@ -332,7 +332,7 @@ pub fn read_agreed(
         .transpose()
 }
 
-/// Stores what this device and the server agreed on for `content`.
+/// Stores what this device and the server agreed on for `content`, which the library then held.
 pub fn write_agreed(
     transaction: &mut PartTransaction<'_>,
     content: ContentId,
@@ -412,7 +412,8 @@ pub fn read_agreed_children(
 }
 
 /// Sets the version this device holds for `content`, keeping its base, or forgets it. A record with nothing agreed
-/// gains the version with an empty base, which no payload equals, so that it is sent against the version.
+/// gains the version with an empty base, which no payload equals, so that it is sent against the version. A version shows
+/// that the library held the record.
 pub fn write_version(
     transaction: &mut PartTransaction<'_>,
     content: ContentId,
@@ -420,7 +421,8 @@ pub fn write_version(
 ) -> Result<(), StoreError> {
     let (kind, id) = kind_and_id(content);
     transaction.database().run(
-        "INSERT INTO sync_records (record_kind, id, version, base) VALUES (:kind, :id, :version, x'') \
+        "INSERT INTO sync_records (record_kind, id, version, base, never_held) \
+         VALUES (:kind, :id, :version, x'', :version IS NULL) \
          ON CONFLICT (record_kind, id) DO UPDATE SET version = excluded.version, \
          never_held = never_held AND excluded.version IS NULL",
         &[
@@ -436,7 +438,7 @@ pub fn write_version(
 }
 
 /// Sets the version of a tombstone the server answered for `content`, with an empty base, which no payload equals,
-/// so that the record is sent against the tombstone's version and brought back under its name.
+/// so that the record is sent against the tombstone's version and brought back under its name. The library held it.
 pub fn write_tombstone_version(
     transaction: &mut PartTransaction<'_>,
     content: ContentId,

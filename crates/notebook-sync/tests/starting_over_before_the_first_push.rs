@@ -1,25 +1,19 @@
 use notebook_model::NoteBlock;
 use notebook_store::{ContentId, Save};
 use notebook_sync::SyncPartWork;
-use notebook_test_support::sync_harness::{AppSide, HarnessServer, RoundEnd};
+use notebook_test_support::sync_harness::{HarnessServer, RoundEnd};
 use sync_protocol::Timestamp;
 
 use crate::notes::{block_id, library_of, library_of_notes, note_block, note_id, note_of_blocks};
 use crate::opened_library::{opened, queued_records, rows_of};
 use crate::support::NINETY_ONE_DAYS_AFTER_THE_HARNESS_START;
 use crate::sync_file_part::leave_as_version_4_of_the_sync_part;
-use crate::two_devices::{TwoDevices, engine_in_foreground, save_to};
+use crate::two_devices::{TwoDevices, save_to};
 
 fn start_next_generation(server: &mut HarnessServer) {
     let memory = server.memory().expect("the in-memory server");
     for library in memory.active_libraries() {
         memory.start_next_generation_by_hand(library);
-    }
-}
-
-fn assert_both_hold(devices: &TwoDevices, text: &str) {
-    for library_file in [&devices.a_library, &devices.b_library] {
-        assert!(rows_of(library_file).live_note_holds(text), "{text}");
     }
 }
 
@@ -39,7 +33,7 @@ fn a_device_that_joined_keeps_and_pushes_its_notes_when_the_next_generation_star
     devices.b_syncs(&mut server);
     devices.a_syncs(&mut server);
 
-    assert_both_hold(&devices, "Block 0 of note 0");
+    devices.assert_both_hold("Block 0 of note 0");
 }
 
 #[test]
@@ -66,16 +60,7 @@ fn a_device_that_joined_keeps_and_pushes_its_notes_when_its_cursor_expires_befor
         note_block(5, 0, "Edited"),
     );
 
-    let (storage, part_work) = opened(&devices.b_library);
-    let (mut engine, _app_end) = engine_in_foreground(part_work, 2);
-    let done = engine
-        .run_round(
-            server.contract(),
-            &mut AppSide::Storage(&storage, &mut devices.b_keys),
-            RoundEnd::AtRest,
-        )
-        .expect("B syncs");
-    drop((engine, storage));
+    let done = devices.b_runs_a_round(&mut server, RoundEnd::AtRest);
     devices.a_syncs(&mut server);
 
     assert!(done.part_work.iter().any(|work| matches!(
@@ -85,8 +70,8 @@ fn a_device_that_joined_keeps_and_pushes_its_notes_when_its_cursor_expires_befor
             ..
         }
     )));
-    assert_both_hold(&devices, "Block 0 of note 0");
-    assert_both_hold(&devices, "Edited");
+    devices.assert_both_hold("Block 0 of note 0");
+    devices.assert_both_hold("Edited");
     assert!(!rows_of(&devices.b_library).live_note_holds("Deleted on A"));
 }
 
@@ -194,7 +179,7 @@ fn a_device_updated_while_it_pulls_the_next_generation_keeps_and_pushes_the_note
     devices.b_syncs(&mut server);
     devices.a_syncs(&mut server);
 
-    assert_both_hold(&devices, "Block 0 of note 0");
+    devices.assert_both_hold("Block 0 of note 0");
 }
 
 #[test]
@@ -234,5 +219,24 @@ fn a_device_that_joined_with_70_notes_keeps_them_all_when_the_next_generation_st
     for library_file in [&devices.a_library, &devices.b_library] {
         assert_eq!(rows_of(library_file).notes.len(), 70);
     }
-    assert_both_hold(&devices, "Block 0 of note 69");
+    devices.assert_both_hold("Block 0 of note 69");
+}
+
+#[test]
+fn a_block_never_pushed_goes_with_its_note_when_the_server_held_the_note_and_deleted_it() {
+    let mut server = HarnessServer::default();
+    let mut devices = TwoDevices::with_b_crashed_after_joining(
+        &mut server,
+        "tests/never-pushed-block-of-a-deleted-note",
+        library_of_notes(&[1, 1]),
+        library_of_notes(&[1, 2]),
+        "ReadForMerge",
+    );
+    a_deletes_note_1_and_the_server_forgets_it(&mut devices, &mut server);
+    start_next_generation(&mut server);
+
+    devices.b_syncs(&mut server);
+    devices.a_syncs(&mut server);
+
+    assert_note_1_is_gone_from_both(&devices);
 }
