@@ -19,16 +19,21 @@ pub fn grew_past_the_allowance(baseline: u64, count: u64) -> bool {
 /// Whether `count` is over the count its base measured by more than
 /// [`GROWTH_ALLOWED_IN_A_CHANGE_HUNDREDTHS_OF_A_PERCENT`].
 pub fn grew_past_a_changes_allowance(base: u64, count: u64) -> bool {
-    count > base
-        && moved_past(
-            base,
-            count,
-            GROWTH_ALLOWED_IN_A_CHANGE_HUNDREDTHS_OF_A_PERCENT,
-        )
+    count > base && moved_past_a_changes_allowance(base, count)
+}
+
+/// Whether `count` is over or under the count its base measured by more than
+/// [`GROWTH_ALLOWED_IN_A_CHANGE_HUNDREDTHS_OF_A_PERCENT`].
+pub fn moved_past_a_changes_allowance(base: u64, count: u64) -> bool {
+    moved_past(
+        base,
+        count,
+        GROWTH_ALLOWED_IN_A_CHANGE_HUNDREDTHS_OF_A_PERCENT,
+    )
 }
 
 /// Whether `count` is over or under `baseline` by more than [`GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT`], which
-/// `--write` sets the baseline again for.
+/// it is counted again for, and `--write` sets the baseline again for.
 pub fn moved_past_the_allowance(baseline: u64, count: u64) -> bool {
     moved_past(baseline, count, GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT)
 }
