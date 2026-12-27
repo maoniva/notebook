@@ -295,7 +295,7 @@ fn a_host_that_finds_words_answers_which_are_misspelled_and_nothing_else_about_s
                 text: "é teh".to_owned(),
                 word: 3..6,
             },
-            ServiceRequest::IgnoreSpelling {
+            ServiceRequest::LearnSpelling {
                 word: "teh".to_owned(),
             },
         ]

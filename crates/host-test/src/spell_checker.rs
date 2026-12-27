@@ -45,30 +45,24 @@ pub enum PlatformReplacementKind {
 
 /// The test host's checker of spelling, which finds a fixed short list of words misspelled and every other word right.
 ///
-/// It keeps the words it was taught and told to ignore, for a test to read, and asks no dictionary of the system's. Every
-/// switch for what is put in place of typed text starts off.
+/// It keeps the words it was taught, for a test to read, and asks no dictionary of the system's. Every switch for what is put in place of typed text starts off.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TestSpellChecker {
     learned: Vec<String>,
-    ignored: Vec<String>,
     switched_on: Vec<PlatformReplacementKind>,
 }
 
 impl TestSpellChecker {
     /// The misspelled words of `text`, as UTF-8 byte offsets into it, in order: "recieve", "teh", "anothr",
-    /// "somethign", "dosen't" with either apostrophe, and "xqzvk", in any case of letters, but for those learned or
-    /// ignored as they are written.
+    /// "somethign", "dosen't" with either apostrophe, and "xqzvk", in any case of letters, but for those learned,
+    /// as they are written.
     #[must_use]
     pub fn misspelled_words(&self, text: &str) -> Vec<Range<usize>> {
         let mut words = stretches_of_characters(text, is_in_a_word);
         words.retain(|word| {
             let written = &text[word.clone()];
-            let let_be = self
-                .learned
-                .iter()
-                .chain(&self.ignored)
-                .any(|word| word == written);
-            !let_be && spellings_listed_for(written).is_some()
+            let learned = self.learned.iter().any(|word| word == written);
+            !learned && spellings_listed_for(written).is_some()
         });
         words
     }
@@ -161,16 +155,6 @@ impl TestSpellChecker {
     /// Finds `word`, as it is written, misspelled no more.
     pub fn learn(&mut self, word: String) {
         self.learned.push(word);
-    }
-
-    /// Finds `word`, as it is written, misspelled no more until the app closes.
-    pub fn ignore(&mut self, word: String) {
-        self.ignored.push(word);
-    }
-
-    /// Forgets the words it was told to ignore, as when the app closes.
-    pub fn forget_ignored_words(&mut self) {
-        self.ignored.clear();
     }
 
     /// The words it was taught, in order.

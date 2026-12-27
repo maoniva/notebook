@@ -58,7 +58,6 @@ enum Asked {
     },
     Replacements(JustTyped, TypedTextReplaced),
     ToLearn(String),
-    ToIgnore(String),
 }
 
 struct JustTyped {
@@ -73,7 +72,7 @@ impl Asked {
             Self::MisspelledWords { found, .. } => found(Vec::new()),
             Self::Spellings { suggested, .. } => suggested(Vec::new()),
             Self::Replacements(_, replaced) => replaced(Vec::new()),
-            Self::ToLearn(_) | Self::ToIgnore(_) => {}
+            Self::ToLearn(_) => {}
         }
     }
 }
@@ -125,10 +124,6 @@ impl PlatformSpellChecker for SystemSpellChecker {
     fn learn_spelling(&mut self, word: String) {
         self.ask(Asked::ToLearn(word));
     }
-
-    fn ignore_spelling(&mut self, word: String) {
-        self.ask(Asked::ToIgnore(word));
-    }
 }
 
 fn start_checker_thread() -> Sender<Asked> {
@@ -167,9 +162,6 @@ fn check_each(to_check: &Receiver<Asked>) {
                 ));
             }
             Asked::ToLearn(word) => checker.learnWord(&NSString::from_str(&word)),
-            Asked::ToIgnore(word) => {
-                checker.ignoreWord_inSpellDocumentWithTag(&NSString::from_str(&word), document_tag);
-            }
         });
     }
 }

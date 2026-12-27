@@ -1,4 +1,4 @@
-use notebook_model::{BlockId, Id, NoteId, NotebookId};
+use notebook_model::{BlockId, Id, NoteId};
 use notebook_store::{Content, ContentId, FilePart, PartTransaction, StoreError, Value};
 use sync_protocol::{
     Cursor, DeviceId, Generation, LibraryId, Sequence, SessionToken, Timestamp, Version,
@@ -10,7 +10,7 @@ mod library_row;
 mod stored_values;
 
 pub use library_row::{JoinedLibrary, StoredSession, SyncLibraryRow};
-use stored_values::{bad_row, integer, kind_and_id, number, stored_number};
+use stored_values::{bad_row, content_of_row, integer, kind_and_id, number, stored_number};
 
 /// The engine's file part, `sync`: its library, what it and the server agreed on, and what it could not read.
 ///
@@ -18,7 +18,7 @@ use stored_values::{bad_row, integer, kind_and_id, number, stored_number};
 /// reaches notebooks, notes, blocks and the change queue through storage's own reads in part work.
 pub const SYNC_FILE_PART: FilePart = FilePart {
     name: "sync",
-    steps: &[VERSION_1, VERSION_2, VERSION_3],
+    steps: &[VERSION_1, VERSION_2, VERSION_3, VERSION_4],
 };
 
 const VERSION_1: &str = "
@@ -76,6 +76,27 @@ INSERT INTO sync_records (record_kind, id, version, base, unconfirmed, parent_id
 SELECT record_kind, id, version, base, unconfirmed, parent_id FROM sync_records_of_version_2;
 
 DROP TABLE sync_records_of_version_2;
+
+CREATE INDEX sync_records_by_parent ON sync_records (record_kind, parent_id) WHERE parent_id IS NOT NULL;
+";
+
+const VERSION_4: &str = "
+ALTER TABLE sync_records RENAME TO sync_records_of_version_3;
+
+CREATE TABLE sync_records (
+    record_kind INTEGER NOT NULL CHECK (record_kind BETWEEN 0 AND 4),
+    id BLOB NOT NULL CHECK (length(id) = 16),
+    version INTEGER,
+    base BLOB NOT NULL,
+    unconfirmed INTEGER NOT NULL DEFAULT 0 CHECK (unconfirmed IN (0, 1)),
+    parent_id BLOB CHECK (parent_id IS NULL OR length(parent_id) = 16),
+    PRIMARY KEY (record_kind, id)
+) STRICT, WITHOUT ROWID;
+
+INSERT INTO sync_records (record_kind, id, version, base, unconfirmed, parent_id)
+SELECT record_kind, id, version, base, unconfirmed, parent_id FROM sync_records_of_version_3;
+
+DROP TABLE sync_records_of_version_3;
 
 CREATE INDEX sync_records_by_parent ON sync_records (record_kind, parent_id) WHERE parent_id IS NOT NULL;
 ";
@@ -253,7 +274,7 @@ pub fn confirm_records(
 }
 
 /// Up to `count` records still unconfirmed, after `after` in their order: notes first, then blocks, then the
-/// library's settings, then notebooks, each kind by id.
+/// library's settings, then its ignored words, then notebooks, each kind by id.
 ///
 /// A note kept from its deletion is then no longer agreed when its blocks are applied.
 pub fn read_unconfirmed(
@@ -285,25 +306,7 @@ pub fn read_unconfirmed(
 }
 
 fn place_among_unconfirmed(record_kind: &str) -> String {
-    format!("({record_kind} + 3) % 4")
-}
-
-fn content_of_row(kind: &Value, id: &Value) -> Result<ContentId, StoreError> {
-    let Value::Bytes(id) = id else {
-        return Err(bad_row("a record's id is not bytes"));
-    };
-    let id = Id::from_bytes(
-        id.as_slice()
-            .try_into()
-            .map_err(|_wrong_length| bad_row("a record's id is not 16 bytes"))?,
-    );
-    match kind {
-        Value::Integer(0) => Ok(ContentId::Notebook(NotebookId::new(id))),
-        Value::Integer(1) => Ok(ContentId::Note(NoteId::new(id))),
-        Value::Integer(2) => Ok(ContentId::Block(BlockId::new(id))),
-        Value::Integer(3) => Ok(ContentId::LibrarySettings),
-        _ => Err(bad_row("a record's kind is not 0 to 3")),
-    }
+    format!("({record_kind} + 4) % 5")
 }
 
 /// What this device and the server last agreed on for `content`, if anything.
@@ -365,7 +368,7 @@ pub fn write_agreed(
 /// The note a block belongs to, or the notebook a note does.
 pub const fn parent_of(content: &Content) -> Option<ContentId> {
     match content {
-        Content::Notebook(_) | Content::LibrarySettings(_) => None,
+        Content::Notebook(_) | Content::LibrarySettings(_) | Content::IgnoredWords(_) => None,
         Content::Note(note) => Some(ContentId::Notebook(note.notebook)),
         Content::Block(note_block) => Some(ContentId::Note(note_block.note)),
     }
@@ -382,7 +385,9 @@ pub fn read_agreed_children(
     let child: fn(Id) -> ContentId = match parent {
         ContentId::Notebook(_) => |id| ContentId::Note(NoteId::new(id)),
         ContentId::Note(_) => |id| ContentId::Block(BlockId::new(id)),
-        ContentId::Block(_) | ContentId::LibrarySettings => return Ok(Vec::new()),
+        ContentId::Block(_) | ContentId::LibrarySettings | ContentId::IgnoredWords => {
+            return Ok(Vec::new());
+        }
     };
     let (parent_kind, parent_id) = kind_and_id(parent);
     let after = after.map_or(Value::Null, |after| kind_and_id(after).1);

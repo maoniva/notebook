@@ -1,0 +1,25 @@
+# With the Mac's switch for corrected words on, an ignored word typed again stays as it is typed, while a text
+# replacement still comes, and the same word with a capital is corrected.
+
+note
+  body "We saw teh post"
+host macos desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+platform replacement corrected words on
+platform replacement text replacements on
+window gains focus
+refresh
+refresh
+expect misspelled words underlined "teh" at 195.79,286.33 width 22.67
+right click at 205 276
+refresh
+click menu item "Ignore Spelling"
+refresh
+press keys for move to note end
+type " teh omw Teh "
+refresh
+expect note 1 blocks body "We saw teh post teh on my way The "
+wait 1000 ms
+refresh

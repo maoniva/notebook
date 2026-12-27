@@ -273,11 +273,6 @@ pub enum ServiceRequest {
         /// The word, as it is written.
         word: String,
     },
-    /// Find a word misspelled no more until the app closes. Answered with [`ServiceResult::SpellingIgnored`].
-    IgnoreSpelling {
-        /// The word, as it is written.
-        word: String,
-    },
 }
 
 /// What the platform puts in place of a stretch of text just typed.
@@ -364,8 +359,6 @@ pub enum ServiceResult {
     /// The word goes into the person's dictionary. Every request to find misspelled words made after the one to learn it
     /// knows of it, though the dictionary may not hold it yet as this reply comes.
     SpellingLearned,
-    /// The word is ignored until the app closes, by every request to find misspelled words made after this one.
-    SpellingIgnored,
     /// The service did nothing.
     Failed(ServiceFailure),
 }

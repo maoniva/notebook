@@ -46,7 +46,4 @@ pub trait PlatformSpellChecker: PlatformMisspelledWordFinder {
 
     /// Puts `word` in the person's own dictionary, before any text asked about after this is checked.
     fn learn_spelling(&mut self, word: String);
-
-    /// Finds `word` misspelled no more in any text asked about after this, for as long as this checker lives.
-    fn ignore_spelling(&mut self, word: String);
 }

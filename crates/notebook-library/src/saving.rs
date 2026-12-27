@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use notebook_model::{BlockId, NoteBlock, NoteId, NotebookId, Time};
+use notebook_model::{BlockId, IgnoredWords, NoteBlock, NoteId, NotebookId, Time};
 use notebook_store::{
     FingerprintedTextLayoutEnvironment, MeasuredEnvironment, NoteHeight, NoteSummary, NoteToPut,
     NotebookToPut, RequestNumber, Save, SavedChoices, SavedSidebars, SavedWindowPlace,
@@ -12,10 +12,12 @@ use crate::open_library::OpenNotebook;
 
 mod changes;
 mod edits;
+mod ignored_words;
 mod removals;
 mod setting_rows;
 
 use changes::Changes;
+use ignored_words::HeldIgnoredWords;
 use setting_rows::SettingRows;
 
 /// How long after the last edit unsaved blocks are saved.
@@ -51,9 +53,40 @@ struct SentSave {
     viewport_anchor: Option<ViewportAnchorToSave>,
     window_place: Option<SavedWindowPlace>,
     settings: SettingRows,
+    ignored_words: IgnoredWords,
     sidebars: Option<SavedSidebars>,
     choices: Option<SavedChoices>,
     sent_at: Time,
+}
+
+impl SentSave {
+    fn holds_nothing(&self) -> bool {
+        self.changes.is_empty()
+            && self.note_heights.is_empty()
+            && self.viewport_anchor.is_none()
+            && self.settings.is_empty()
+            && self.ignored_words.is_empty()
+            && self.window_place.is_none()
+            && self.sidebars.is_none()
+            && self.choices.is_none()
+    }
+
+    fn save(&self, notebook: &OpenNotebook) -> Save {
+        Save {
+            environment: self.environment.map(|environment| MeasuredEnvironment {
+                environment,
+                used_at: self.sent_at,
+            }),
+            note_heights: self.note_heights.clone(),
+            viewport_anchor: self.viewport_anchor,
+            window_place: self.window_place,
+            settings: self.settings.clone().into_writes(),
+            ignored_words: self.ignored_words.clone(),
+            sidebars: self.sidebars,
+            choices: self.choices,
+            ..content_to_put(&self.changes, notebook)
+        }
+    }
 }
 
 /// What is unsaved, what each save sent and not answered yet carries, and when the next save is due.
@@ -71,6 +104,7 @@ pub struct Saving {
     saved_settings: SettingRows,
     unsaved_settings: SettingRows,
     last_setting_change: Option<Time>,
+    pub(crate) ignored_words: HeldIgnoredWords,
     sidebars: Option<SavedSidebars>,
     saved_sidebars: Option<SavedSidebars>,
     choices: Option<SavedChoices>,
@@ -81,10 +115,13 @@ pub struct Saving {
 impl Saving {
     pub fn take_in_launch(
         &mut self,
-        notebook: &OpenNotebook,
-        environment: Option<FingerprintedTextLayoutEnvironment>,
+        notebook: Option<&OpenNotebook>,
+        environment: FingerprintedTextLayoutEnvironment,
     ) {
-        self.heights_environment = environment;
+        let Some(notebook) = notebook else {
+            return;
+        };
+        self.heights_environment = Some(environment);
         self.saved_heights = notebook
             .notes
             .iter()
@@ -198,7 +235,8 @@ impl Saving {
         self.last_edit
     }
 
-    /// When the next save is due: a short delay after the last change of content or of a setting, and no sooner
+    /// When the next save is due: a short delay after the last change of content or of a setting or the last
+    /// word ignored, and no sooner
     /// than the retry of a save storage refused, whatever that save held. `None` when nothing waits.
     pub fn due(&self) -> Option<Time> {
         let edit = self.last_edit.filter(|_| !self.unsaved.is_empty());
@@ -207,6 +245,7 @@ impl Saving {
             .filter(|_| !self.unsaved_settings.is_empty());
         let after_last_change = edit
             .max(setting_change)
+            .max(self.ignored_words.last_unsaved())
             .map(|last_change| last_change.after(SAVE_DELAY));
         after_last_change.max(self.retry_at)
     }
@@ -285,6 +324,7 @@ impl Saving {
             .filter(|anchor| !changes.blocks.is_empty() || self.saved_anchor != Some(*anchor));
         let settings = std::mem::take(&mut self.unsaved_settings)
             .without_writes_that_change_nothing_in(&self.saved_settings_once_sent_saves_land());
+        let ignored_words = self.ignored_words.take_unsaved();
         let window_place = self.window_place_to_send();
         let sidebars = self
             .sidebars
@@ -292,44 +332,24 @@ impl Saving {
         let choices = self
             .choices
             .filter(|choices| self.saved_choices != Some(*choices));
-        if changes.is_empty()
-            && note_heights.is_empty()
-            && viewport_anchor.is_none()
-            && settings.is_empty()
-            && window_place.is_none()
-            && sidebars.is_none()
-            && choices.is_none()
-        {
+        let sent = SentSave {
+            changes,
+            environment,
+            note_heights,
+            viewport_anchor,
+            window_place,
+            settings,
+            ignored_words,
+            sidebars,
+            choices,
+            sent_at: now,
+        };
+        if sent.holds_nothing() {
             self.retry_at = None;
             return None;
         }
-        let save = Save {
-            environment: environment.map(|environment| MeasuredEnvironment {
-                environment,
-                used_at: now,
-            }),
-            note_heights: note_heights.clone(),
-            viewport_anchor,
-            window_place,
-            settings: settings.clone().into_writes(),
-            sidebars,
-            choices,
-            ..content_to_put(&changes, notebook)
-        };
-        self.sent.push((
-            number,
-            SentSave {
-                changes,
-                environment,
-                note_heights,
-                viewport_anchor,
-                window_place,
-                settings,
-                sidebars,
-                choices,
-                sent_at: now,
-            },
-        ));
+        let save = sent.save(notebook);
+        self.sent.push((number, sent));
         Some(save)
     }
 
@@ -400,9 +420,11 @@ impl Saving {
     }
 
     /// Puts the next save off until a refused save made at `now` would be tried again, for a save that cannot be
-    /// sent, while an edit or a setting's row is unsaved; with nothing unsaved, no save waits.
+    /// sent, while an edit, a setting's row or an ignored word is unsaved; with nothing unsaved, no save waits.
     pub fn put_off(&mut self, now: Time) {
-        let holds_unsaved = !self.unsaved.is_empty() || !self.unsaved_settings.is_empty();
+        let holds_unsaved = !self.unsaved.is_empty()
+            || !self.unsaved_settings.is_empty()
+            || self.ignored_words.last_unsaved().is_some();
         self.retry_at = holds_unsaved.then(|| now.after(SAVE_RETRY_DELAY));
     }
 
@@ -428,6 +450,8 @@ impl Saving {
         }
         unsaved_settings.put_under(std::mem::take(&mut self.unsaved_settings));
         self.unsaved_settings = unsaved_settings;
+        self.ignored_words
+            .keep_unsaved_again(&sent.ignored_words, sent.sent_at);
         self.retry_at = Some(sent.sent_at.after(SAVE_RETRY_DELAY));
     }
 }

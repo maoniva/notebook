@@ -305,10 +305,6 @@ impl<A: App> ScrollerHost<A> {
                 spell_checker.learn_spelling(word.clone());
                 answer(ServiceResult::SpellingLearned);
             }
-            ServiceRequest::IgnoreSpelling { word } => {
-                spell_checker.ignore_spelling(word.clone());
-                answer(ServiceResult::SpellingIgnored);
-            }
             ServiceRequest::FindMisspelledWords { .. }
             | ServiceRequest::WriteClipboard(_)
             | ServiceRequest::ReadClipboard { .. }

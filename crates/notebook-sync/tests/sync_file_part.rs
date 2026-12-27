@@ -11,10 +11,11 @@ use crate::support::{Asker, ScratchLibrary};
 const VERSION_11: &[u8] =
     include_bytes!("../../notebook-store-sqlite/tests/library-files/version-11.sqlite");
 
-const SYNC_PART_HASHES: [(i64, &str); 3] = [
+const SYNC_PART_HASHES: [(i64, &str); 4] = [
     (1, "a6b6eff114bc4598"),
     (2, "bcfe66d1ecc01cc8"),
     (3, "9c7aa51c605f4ce9"),
+    (4, "b212a71d9b0fa870"),
 ];
 
 fn note_id(number: u32) -> NoteId {
@@ -121,6 +122,7 @@ fn a_file_whose_sync_part_has_a_newer_number_is_refused() {
             SYNC_FILE_PART.steps[0],
             SYNC_FILE_PART.steps[1],
             SYNC_FILE_PART.steps[2],
+            SYNC_FILE_PART.steps[3],
             "CREATE TABLE sync_later (number INTEGER) STRICT;",
         ],
     };
@@ -133,8 +135,8 @@ fn a_file_whose_sync_part_has_a_newer_number_is_refused() {
         asker.open(&library.path()),
         Err(StoreError::NewerFilePart {
             name: "sync".to_owned(),
-            part_version: 4,
-            known_version: 3,
+            part_version: 5,
+            known_version: 4,
         })
     );
     asker.close();
@@ -172,15 +174,60 @@ fn a_file_of_the_sync_parts_version_2_keeps_what_was_agreed_and_takes_the_librar
     let mut asker = Asker::start(vec![SYNC_FILE_PART]);
     assert_eq!(asker.open(&library.path()), Ok(StorageAnswer::Opened));
     agree(&asker, &agreed_settings).expect("version 3 takes the library's settings");
-    let rows = asker.in_part_work(|transaction| {
-        Ok(transaction.database().run(
-            "SELECT record_kind, id, version, base, unconfirmed, parent_id FROM sync_records \
-             ORDER BY record_kind",
-            &[],
-        )?)
-    });
-    assert_eq!(rows.expect("read"), [agreed_note, agreed_settings]);
+    assert_eq!(agreed_rows(&asker), [agreed_note, agreed_settings]);
     asker.close();
+}
+
+#[test]
+fn a_file_of_the_sync_parts_version_3_keeps_what_was_agreed_and_takes_the_ignored_words() {
+    const VERSION_3_SYNC_PART: FilePart = FilePart {
+        name: "sync",
+        steps: &[
+            SYNC_FILE_PART.steps[0],
+            SYNC_FILE_PART.steps[1],
+            SYNC_FILE_PART.steps[2],
+        ],
+    };
+    let agreed_block = [
+        Value::Integer(2),
+        Value::Bytes(vec![7; 16]),
+        Value::Integer(41),
+        Value::Bytes(vec![1, 2, 3]),
+        Value::Integer(1),
+        Value::Bytes(vec![8; 16]),
+    ];
+    let agreed_words = [
+        Value::Integer(4),
+        Value::Bytes(vec![0; 16]),
+        Value::Null,
+        Value::Bytes(Vec::new()),
+        Value::Integer(0),
+        Value::Null,
+    ];
+    let library = ScratchLibrary::new();
+    let mut asker = Asker::start(vec![VERSION_3_SYNC_PART]);
+    assert_eq!(asker.open(&library.path()), Ok(StorageAnswer::Opened));
+    agree(&asker, &agreed_block).expect("version 3 takes a block");
+    assert!(agree(&asker, &agreed_words).is_err());
+    asker.close();
+
+    let mut asker = Asker::start(vec![SYNC_FILE_PART]);
+    assert_eq!(asker.open(&library.path()), Ok(StorageAnswer::Opened));
+    agree(&asker, &agreed_words).expect("version 4 takes the ignored words");
+    assert_eq!(agreed_rows(&asker), [agreed_block, agreed_words]);
+    asker.close();
+}
+
+fn agreed_rows(asker: &Asker) -> Vec<Vec<Value>> {
+    asker
+        .in_part_work(|transaction| {
+            Ok(transaction.database().run(
+                "SELECT record_kind, id, version, base, unconfirmed, parent_id FROM sync_records \
+                 ORDER BY record_kind",
+                &[],
+            )?)
+        })
+        .expect("read")
 }
 
 fn agree(asker: &Asker, row: &[Value; 6]) -> Result<(), StoreError> {

@@ -1,6 +1,7 @@
 use notebook_store::{SearchHit, SearchRequest, StorageRequest};
 
-use crate::open_library::{AwaitedAnswer, OpenLibrary};
+use crate::awaited_answers::AwaitedAnswer;
+use crate::open_library::OpenLibrary;
 
 /// The answer to the latest search: the search text it answers and its search hits.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

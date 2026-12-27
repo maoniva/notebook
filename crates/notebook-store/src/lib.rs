@@ -14,6 +14,7 @@ mod environments;
 mod error;
 mod file_parts;
 mod gathered_blocks;
+mod ignored_words;
 mod library_file;
 mod list_numbering_above;
 mod part_work;

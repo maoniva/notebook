@@ -13,7 +13,7 @@ mod recently_deleted;
 use bringing_back::notes_deleted_for_good_here;
 use fields::{
     named_notebook, note_fields, note_to_put, notebook_fields, notebook_with_settings_merged,
-    with_settings_merged,
+    with_library_values_merged,
 };
 use given_blocks::give_empty_blocks;
 use recently_deleted::{
@@ -51,8 +51,9 @@ use crate::sync_tables::{Agreed, parent_of as sync_parent};
 /// slice moves the block of the note's id into another note, the given block takes a new id instead.
 ///
 /// Synced settings, the library's and a notebook's, merge entry by entry with no base even where this device changed
-/// none since, so that a server that lost the newer value is sent it again. The library's settings are never deleted:
-/// a deletion the server sends of them leaves them queued.
+/// none since, so that a server that lost the newer value is sent it again, and the ignored words of both sides are
+/// kept the same way. The library's settings and its ignored words are never deleted: a deletion the server sends of
+/// them leaves them queued.
 /// `deleted_in_page` names what the server deleted in the page the slice is of.
 pub fn merged_slice(
     slice: &[PulledRecord],
@@ -151,7 +152,7 @@ impl SliceMerge<'_> {
             && (base != Some(&copy.payload) || self.of_a_note_deleted_for_good(read.id, copy));
         let merged = match local {
             Some(local) if changed_here => merged_content(read, local, &copy.content),
-            Some(local) => Merged::Value(Some(with_settings_merged(local, &copy.content))),
+            Some(local) => Merged::Value(Some(with_library_values_merged(local, &copy.content))),
             None if changed_here && !brought_back => Merged::Value(None),
             None => Merged::Value(Some(copy.content.clone())),
         };
@@ -252,7 +253,7 @@ impl SliceMerge<'_> {
             Content::Notebook(synced) => {
                 (self.reading.notebooks_holding_notes).contains(&synced.notebook.id)
             }
-            Content::LibrarySettings(_) => true,
+            Content::LibrarySettings(_) | Content::IgnoredWords(_) => true,
         }
     }
 
@@ -470,6 +471,6 @@ fn merged_content(read: &ReadRecord, local: &Content, remote: &Content) -> Merge
                 BlockMerge::KeptBoth { server, local } => Merged::KeptBoth { server, local },
             }
         }
-        _ => Merged::Value(Some(with_settings_merged(local, remote))),
+        _ => Merged::Value(Some(with_library_values_merged(local, remote))),
     }
 }

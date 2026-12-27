@@ -10,6 +10,7 @@ use crate::change_queue::{
 use crate::database::{Database, DatabaseError};
 use crate::error::StoreError;
 use crate::gathered_blocks::put_blocks_in_one_statement;
+use crate::ignored_words::write_ignored_words;
 use crate::library_file::in_write_transaction;
 use crate::part_work::PartTransaction;
 use crate::read::{NOTE_SUMMARY_COLUMNS, note_summary_from_row, notebooks_by_name};
@@ -18,13 +19,14 @@ use crate::rows::{id, id_value, optional_integer};
 use crate::save::{PUT_NOTEBOOK_WITH_CREATED, put_block, put_note, put_notebook_by};
 use crate::settings::write_synced_settings;
 
-/// One notebook, note or block, or the library's settings, that another device changed, as a remote change brings it.
+/// One notebook, note or block, or the library's settings or ignored words, that another device changed, as a remote
+/// change brings it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RemoteItem {
-    /// Which notebook, note or block, or the library's settings.
+    /// Which notebook, note or block, or the library's settings or ignored words.
     pub id: ContentId,
     /// The whole value to store, or `None` when it is removed. The synced settings it holds are written over those
-    /// stored, and none stored is removed.
+    /// stored and the ignored words beside them, and none stored is removed.
     pub value: Option<Content>,
     /// Its change number in the change queue when the change was made, or `None` when it was not queued. Storage
     /// writes the item only while the number is still this one.
@@ -199,7 +201,7 @@ fn notes_of(database: &mut impl Database, item: &RemoteItem) -> Result<Vec<NoteI
                 notes.push(NoteId::new(id(row, 0)?));
             }
         }
-        (ContentId::Notebook(_) | ContentId::LibrarySettings, _) => {}
+        (ContentId::Notebook(_) | ContentId::LibrarySettings | ContentId::IgnoredWords, _) => {}
     }
     Ok(notes)
 }
@@ -306,6 +308,7 @@ fn write_item(
         Some(Content::LibrarySettings(settings)) => {
             write_synced_settings(database, SettingsHolder::Library, settings)
         }
+        Some(Content::IgnoredWords(ignored)) => write_ignored_words(database, ignored),
         None => remove(database, item.id),
     };
     match outcome {
@@ -362,7 +365,7 @@ fn remove(database: &mut impl Database, content: ContentId) -> Result<(), StoreE
         ContentId::Notebook(_) => "notebooks",
         ContentId::Note(_) => "notes",
         ContentId::Block(_) => "blocks",
-        ContentId::LibrarySettings => return Ok(()),
+        ContentId::LibrarySettings | ContentId::IgnoredWords => return Ok(()),
     };
     let (_, id) = kind_and_id(content);
     database.run(

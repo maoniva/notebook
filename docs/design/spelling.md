@@ -478,7 +478,7 @@ never becomes a dash.
   It finds each also with a capital first letter, and its answer then has one too, as "Something" for "Somethign". An
   answer for "dosen't" keeps the apostrophe that is in the text. It corrects each to its first suggestion, holds "omw"
   as a text replacement for "on my way" and "hl" for "hello", gives "I" for "i", and makes the same punctuation,
-  capitals and full stops as the Mac through the functions of `host-shared`. It keeps the words learned and ignored for
+  capitals and full stops as the Mac through the functions of `host-shared`. It keeps the words learned for
   a script to read, and asks no dictionary of the system's.
 
 ## Speed

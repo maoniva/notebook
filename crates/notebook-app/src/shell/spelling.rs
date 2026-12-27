@@ -98,6 +98,15 @@ impl NotebookShell {
         self.spelling.unanswered.clear();
     }
 
+    pub(super) fn let_go_of_ignored_words(&mut self) {
+        let ignored = self.library.ignored_words();
+        for kept in self.spelling.kept.values_mut() {
+            let text = &kept.text;
+            kept.misspelled
+                .retain(|range| !ignored.holds(&text[range.clone()]));
+        }
+    }
+
     pub(super) fn carry_misspelled_words_over(&mut self, put: &[NoteBlock]) {
         if !self.checks_spelling() {
             return;
@@ -248,10 +257,12 @@ impl NotebookShell {
         let may_be_drawn = self.blocks_that_may_be_drawn().contains(&block);
         let mut underlines_change = false;
         if still_reads_so {
-            let misspelled = match result {
+            let mut misspelled = match result {
                 ServiceResult::MisspelledWordsFound(words) => words.clone(),
                 _ => Vec::new(),
             };
+            let ignored = self.library.ignored_words();
+            misspelled.retain(|range| !ignored.holds(&text[range.clone()]));
             let kept = KeptWords {
                 text,
                 misspelled,

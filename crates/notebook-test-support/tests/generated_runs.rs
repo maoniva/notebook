@@ -45,7 +45,7 @@ note
 note
   body \"Plan the launch\"
   body \"Book the hall\"
-host linux desktop
+host linux desktop with a spell checker
 app area 1200 by 800
 launched at 2026-11-19 09:00:00
 sidebars at first launch of the app
@@ -73,4 +73,21 @@ fn shrinking_keeps_only_the_entries_the_failure_needs() {
     let shortest = shortest_failing(&entries, |kept| kept.contains(&4) && kept.contains(&17));
 
     assert_eq!(shortest, vec![4, 17]);
+}
+
+#[test]
+fn a_word_ignored_in_a_run_is_looked_for_in_every_library_at_its_end() {
+    let run = GeneratedRun {
+        seed: 4,
+        length: LENGTH,
+        last_steps: vec![
+            "expect every library holds text \"never typed\" in a live note".to_owned(),
+        ],
+    };
+
+    let failure = run.run_unshrunk().expect_err("the run fails");
+
+    let lines: Vec<&str> = failure.script.lines().collect();
+    assert!(lines.contains(&"on A: click menu item \"Ignore Spelling\""));
+    assert!(lines.contains(&"expect every library ignores \"teh\""));
 }

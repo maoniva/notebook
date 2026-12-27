@@ -281,7 +281,8 @@ impl NotebookShell {
         let with_corrected_words = self
             .settings
             .spelling_in_effect()
-            .is_some_and(|spelling| spelling.correct_spelling);
+            .is_some_and(|spelling| spelling.correct_spelling)
+            && !self.library.ignored_words().are_in(&text[range.clone()]);
         let id = self.ask_for_service(ServiceRequest::ReplaceTyped {
             text,
             replaceable: range,
