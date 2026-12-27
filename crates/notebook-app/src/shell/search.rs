@@ -35,8 +35,8 @@ pub struct SearchAsked {
 pub type SearchRequestWaiting = Rc<RefCell<Option<WorkRequest<SearchAsked, NotesFound>>>>;
 
 /// The shell's side of the search worker value: the value, the request it is to send, the request storage is working
-/// on, how many times it asked again, the text the search field's user last edited it to, and where the note list was
-/// scrolled to before the search.
+/// on, how many times it asked again, the text the search field's user last edited it to, and where the search found
+/// the note list scrolled to, for the list to come back there when the search ends.
 #[derive(Debug, Default)]
 pub struct SearchKept {
     found: Option<Worker<NotesFound>>,

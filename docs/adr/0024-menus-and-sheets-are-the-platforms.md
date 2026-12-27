@@ -6,7 +6,9 @@ holds the app's own views. The owner decided this on 26 December 2026, because m
 platform's matter more to them than menus that are the same everywhere. It narrows ADR 0009 and ADR 0021: the kit stays
 our own and goes on drawing every other control, the toolbar and its more menu among them, and Linux's menus.
 
-None of it is built yet. The iOS menus wait on a prototype (#964); the sheet's is done.
+None of it is built yet. Both prototypes the iOS half waited on are done: iOS opens its own menus from our drawn
+buttons and rows (`docs/research/ios-native-menus.md`), and the sheet's findings are in
+`docs/research/ios-native-sheet.md`.
 
 - **A menu** is already described as data. The app hands that to a host that says it shows menus (ADR 0006), and hears
   what was chosen.
@@ -15,7 +17,10 @@ None of it is built yet. The iOS menus wait on a prototype (#964); the sheet's i
   A prototype held with the keyboard down, given one rule: the sheet's own pan is refused once a finger has gone across.
   Typing in it works, but while the keyboard is up the sheet is taller, and the notebook view behind it is dimmed and
   does not scroll (`docs/research/ios-native-sheet.md`).
-- **If the menus' prototype fails**, iOS keeps the kit's menus while the Mac's still go native.
+- **On iOS a menu opens by `performPrimaryAction`**, on an empty native button over the drawn one or over the held row,
+  so the app keeps taking its own presses and holds. `UIContextMenuInteraction`, which iOS has for held rows, is set
+  aside: it works beside the swipe and the scroll, but dims the whole screen and opens later
+  (`docs/research/ios-native-menus.md`).
 
 ## Considered options
 
@@ -27,6 +32,8 @@ None of it is built yet. The iOS menus wait on a prototype (#964); the sheet's i
 ## Consequences
 
 - What a native menu looks like cannot be checked in a script, only what it offers and what choosing does.
-- The least iOS version becomes 17.4 if menus open by the call that does so from a press the app takes itself.
+- The least iOS version becomes 17.4, the first with `performPrimaryAction`. The prototype ran on iOS 26.5 alone, so 17.4
+  itself is still to be tried.
 - Later parts of the app, such as transcription's dialog and viewer, can use the sheet.
-- The menus' speed is measured against the kit's, and goes to the owner if it is noticeably worse.
+- The menus' speed is measured against the kit's, and goes to the owner if it is noticeably worse. The prototype's menus
+  were slower than the kit's in the simulator, so the owner is asked once they are built.
