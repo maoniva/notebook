@@ -7,8 +7,9 @@ use crate::generated_library::refuse_protected_data_folder;
 use notebook_app::wall_clock;
 use notebook_model::{Block, NoteBlock};
 use notebook_store::{
-    Content, ContentId, FingerprintedTextLayoutEnvironment, LaunchRequest, PartWorkSender,
-    RemoteChange, RemoteItem, RequestNumber, Storage, StorageAnswer, StorageRequest,
+    Content, ContentId, FingerprintedTextLayoutEnvironment, LaunchPlace, LaunchRequest,
+    PartWorkSender, RemoteChange, RemoteItem, RequestNumber, Storage, StorageAnswer,
+    StorageRequest,
 };
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
 use notebook_sync::{
@@ -79,6 +80,7 @@ pub fn time_slice_writes(library_file: PathBuf, out: &mut dyn Write) -> Result<(
     };
     asker.ask(StorageRequest::Open(library_file))?;
     let launched = match asker.ask(StorageRequest::ReadAtLaunch(LaunchRequest {
+        opens_at: LaunchPlace::WhereItWas,
         notebook: None,
         note_order: None,
         environment: LAYOUT_ENVIRONMENT,

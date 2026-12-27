@@ -1,6 +1,6 @@
 # When the person asks to close the window, the app saves and asks the host to close only once storage has answered
 # the save. Storage here takes 200 ms of the wall clock over each save, so an app that asked to close before the
-# answer came would be seen asking with no save answered. With nothing to save the app closes at once.
+# answer came would be seen asking with no save answered. With nothing else unsaved it still saves when it was left.
 
 note
   body "Milk"
@@ -20,5 +20,5 @@ launch again
 refresh
 expect note 1 blocks body "Milk and bread"
 close window
-expect saves none
+expect saves saved
 expect window closes

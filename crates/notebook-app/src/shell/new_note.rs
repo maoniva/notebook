@@ -28,8 +28,11 @@ impl NotebookShell {
         let holds_no_note = self.library.notebook().is_some_and(|notebook| {
             notebook.notes.is_empty() && listed.iter().any(|listed| listed.id == notebook.id)
         });
-        if holds_no_note && self.add_note().is_some() {
-            self.start_text_input();
+        if holds_no_note {
+            self.forget_opening_at_a_new_note();
+            if self.add_note().is_some() {
+                self.start_text_input();
+            }
         }
     }
 

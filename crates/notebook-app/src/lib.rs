@@ -7,7 +7,6 @@
 //! primary press puts the caret at the nearest text position, and the caret blinks while the window has focus.
 //! Dragging, double and triple clicks and Shift with a press select with the mouse.
 //!
-//! [`DrawnPlaces`] finds drift between two frames: a block that moved on screen by other than the scroll.
 //! [`DriftLog`] runs the app and writes how far a block drifted in each frame, for measuring.
 //!
 //! [`named_library_file`] finds the library file a program's arguments name, and [`prepare_library_file`] chooses
@@ -25,7 +24,6 @@
 mod block_layouts;
 mod caret_placing;
 mod carried_over_words;
-mod drawn_places;
 mod drift_log;
 mod environment;
 mod interface_values;
@@ -44,7 +42,6 @@ mod theme;
 mod time_zone;
 mod wakes;
 
-pub use drawn_places::{DrawnPlaces, Drift};
 pub use drift_log::{DriftLog, sync_status_name};
 pub use key_store_services::{KeyStoreServices, key_store_answer};
 pub use library_file::{

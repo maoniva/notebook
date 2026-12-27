@@ -1,5 +1,5 @@
 # A new note is saved a short delay after something is typed in it, like any edit, and comes back last when the app is
-# launched again, created when it was made and modified when it was typed in.
+# launched again, created and modified when it was typed in.
 
 note
   body "The oldest note."
@@ -24,7 +24,7 @@ refresh
 expect frame
 expect note count 3
 expect note 3 blocks body "a"
-expect note 3 created at 2026-11-19 09:00:01.000
+expect note 3 created at 2026-11-19 09:00:02.000
 expect note 3 modified at 2026-11-19 09:00:02.000
 expect note 2 blocks body "Milk"
 expect caret at note 3 block 1 offset 0

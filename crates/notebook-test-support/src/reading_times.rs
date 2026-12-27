@@ -5,7 +5,7 @@ use std::time::Instant;
 use crate::generated_library::refuse_protected_data_folder;
 use notebook_app::wall_clock;
 use notebook_library::OpenLibrary;
-use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchRequest};
+use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchPlace, LaunchRequest};
 use notebook_store_sqlite::start_storage_thread;
 
 const BLOCKS_PER_SCREEN: u32 = 46;
@@ -38,6 +38,7 @@ pub fn time_reads(library_file: PathBuf, out: &mut dyn Write) -> Result<(), Stri
 
     let started = Instant::now();
     library.read_at_launch(LaunchRequest {
+        opens_at: LaunchPlace::WhereItWas,
         notebook: None,
         note_order: None,
         environment: LAYOUT_ENVIRONMENT,

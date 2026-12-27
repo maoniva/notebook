@@ -336,8 +336,10 @@ Built by #135. Since #952 a note a person emptied stays, so that Undo can always
 - **No save holds an untouched note**, so nothing of it reaches the library file or the server, and nothing is left of
   it when the app closes. The open library keeps its blocks in memory and puts them among those each read gives
   (`put_blocks_not_stored_among_loaded`), so it is there when its place is read again. The first edit that puts text in
-  it makes the note and each of its blocks unsaved, with the created time and any written day it had. A viewport anchor
-  in an untouched note is not saved either, so the app opens again at the one saved before it.
+  it makes the note and each of its blocks unsaved, created at the time of that edit, since that is when the person began
+  it, however long the blank note was there, and with any written day it had. Until then its row and the info sidebar
+  read the time the blank note was made. A viewport anchor in an untouched note is not saved either, so the app opens
+  again at the one saved before it.
   No edit moves a block from a saved note to an untouched one: an edit across notes leaves each block in its note, and
   two notes are never joined. So a save never has to take a saved block out for an untouched note's sake.
 - **The first note of an empty library or notebook is untouched too.** The notebook is saved with no note, and gets
@@ -1028,7 +1030,8 @@ views of `notebook-info-sidebar` (`info_sidebar_controls`) over the headers, whi
   fade is the kit's animated value.
 - **Appearance** toggles the settings pane as its key does. On the strip it first closes the info sidebar, and the pane
   opens once the strip rests on the notebook view, so closing it stays there. A pan that starts meanwhile, or another
-  sidebar that opens, leaves the pane closed, and so does opening the pane by its key and closing it again.
+  sidebar that opens, leaves the pane closed, and so do opening the pane by its key and closing it again, and coming
+  back to the app after a time away of five minutes or more.
 
 ## Scripts
 

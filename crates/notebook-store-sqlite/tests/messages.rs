@@ -1,11 +1,14 @@
 use notebook_model::Time;
-use notebook_store::{LaunchRequest, RequestNumber, StorageAnswer, StorageRequest, StoreError};
+use notebook_store::{
+    LaunchPlace, LaunchRequest, RequestNumber, StorageAnswer, StorageRequest, StoreError,
+};
 use notebook_store_sqlite::start_storage_thread;
 
 use crate::support::{ENVIRONMENT, new_library, notebook_save};
 
 const fn launch_request() -> LaunchRequest {
     LaunchRequest {
+        opens_at: LaunchPlace::WhereItWas,
         note_order: None,
         notebook: None,
         environment: ENVIRONMENT,
