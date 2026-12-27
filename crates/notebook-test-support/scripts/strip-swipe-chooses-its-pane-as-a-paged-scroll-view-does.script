@@ -1,6 +1,6 @@
 # On the iPhone a swipe between the panes chooses the pane as a paged scroll view does
 # (docs/research/ios-paged-scroll-view.md): the strip heads for the resting place nearest where a scroll's momentum
-# would bring it to rest, 0.4995 s times the finger's speed over its last 50 ms past where it was let go, and no
+# would bring it to rest, 0.4995 s times the finger's speed over its last 54 ms past where it was let go, and no
 # further than the pane next to the one the pan began on. The strip's offset is 400 with the notes sidebar filling
 # the screen, 0 on the notebook view and -240 with the info sidebar open, so halfway to the notes sidebar is 200.
 

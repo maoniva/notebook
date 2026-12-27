@@ -1993,7 +1993,7 @@ a running animation declares a layer.
   `DragAxis::Y`. A press of the pointer on it, a mouse's or a finger's, holds the value where it shows; while the
   pointer is down, each move sets the value directly, to where it was held plus how far the pointer moved along the
   axis, however its goal reads. On release the kit sends `release(DragRelease { place, speed })`, the speed being the
-  pointer's over the last 100 ms of its moves, from the events' own times; the app's `apply` sets the goal, such as the
+  pointer's over the last 100 ms of its moves, by when the app was told of them (`docs/not-yet.md`); the app's `apply` sets the goal, such as the
   nearest resting place with a spring or a coast's resting place, and the value carries on from the place and at the
   speed it was let go with. One route serves the strip's pan, a sheet's drag and, later, a pinch, whose scale is a
   value along no axis (`docs/not-yet.md`). A rest slows a flick only while the move before it lies within those last

@@ -75,6 +75,7 @@ fn finger(phase: PointerPhase, x: f64, y: f64) -> PointerEvent {
         button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
             .then_some(PointerButton::Primary),
         modifiers: Modifiers::NONE,
+        told_late_by: Duration::ZERO,
     }
 }
 

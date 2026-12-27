@@ -181,8 +181,9 @@ impl ScriptHost for WatchedHost {
         pointer: PointerId,
         phase: PointerPhase,
         position: Point,
+        told_late_by: Duration,
     ) -> Result<EventOutcome, String> {
-        ScriptHost::send_finger(&mut self.host, pointer, phase, position)
+        ScriptHost::send_finger(&mut self.host, pointer, phase, position, told_late_by)
     }
 
     fn send_key(&mut self, key: KeyEvent) -> EventOutcome {

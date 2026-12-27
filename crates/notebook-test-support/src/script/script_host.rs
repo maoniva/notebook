@@ -144,7 +144,7 @@ pub trait ScriptHost {
     }
 
     /// Sends a finger, the pointer `pointer`, touching down at `position`, moving there, lifting there or taken
-    /// away by the platform, as `phase` says.
+    /// away by the platform, as `phase` says, `told_late_by` before now.
     ///
     /// # Errors
     ///
@@ -154,8 +154,9 @@ pub trait ScriptHost {
         pointer: PointerId,
         phase: PointerPhase,
         position: Point,
+        told_late_by: Duration,
     ) -> Result<EventOutcome, String> {
-        let _ = (pointer, phase, position);
+        let _ = (pointer, phase, position, told_late_by);
         Err("this host passes no touches".to_owned())
     }
 

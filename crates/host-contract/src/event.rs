@@ -9,10 +9,11 @@ use crate::{
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct HostTime(pub Duration);
 
-/// One event from the host, with the time it happened.
+/// One event from the host, with the time the host tells the app of it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HostEvent {
-    /// When the event happened.
+    /// When the host tells the app of it. A pointer may have done it a little before:
+    /// [`PointerEvent::done_at`](crate::PointerEvent::done_at).
     pub time: HostTime,
     /// What happened.
     pub kind: HostEventKind,

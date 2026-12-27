@@ -35,7 +35,7 @@ use crate::script::steps::{Expectation, InputStep, Step};
 use crate::script::text_input_checks::{
     ScriptTextInputRequests, check_caret_rect_answered, check_composing_range,
 };
-use crate::script::touch_steps::{Finger, TouchStep};
+use crate::script::touch_steps::{TouchStep, finger_event};
 
 /// A script whose scene names a page of controls, run against the kit's test app on the test host.
 ///
@@ -119,8 +119,14 @@ impl ControlsRun {
             Step::Input(input) => self.take_input(input),
             Step::Expect(expectation) => self.check(expectation),
             Step::Described(described) => self.take_described(described),
-            Step::Touch(TouchStep::Finger { finger, phase, at }) => {
-                self.use_finger(*finger, *phase, *at);
+            Step::Touch(TouchStep::Finger {
+                finger,
+                phase,
+                at,
+                told_late_by,
+            }) => {
+                let event = finger_event(finger.pointer(), *phase, *at, *told_late_by);
+                self.last_outcome = Some(self.host.send_pointer(event));
                 Ok(())
             }
             Step::Touch(TouchStep::ExpectTextInputRequests(expected)) => {
@@ -417,6 +423,7 @@ impl ControlsRun {
                 position: at,
                 button,
                 modifiers: Modifiers::NONE,
+                told_late_by: Duration::ZERO,
             })
         };
         let primary = Some(PointerButton::Primary);
@@ -440,19 +447,6 @@ impl ControlsRun {
                 send(phase, button)
             }
         }
-    }
-
-    fn use_finger(&mut self, finger: Finger, phase: PointerPhase, at: Point) {
-        let outcome = self.host.send_pointer(PointerEvent {
-            pointer: finger.pointer(),
-            kind: PointerKind::Finger,
-            phase,
-            position: at,
-            button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
-                .then_some(PointerButton::Primary),
-            modifiers: Modifiers::NONE,
-        });
-        self.last_outcome = Some(outcome);
     }
 
     fn press_key(&mut self, key: &KeyEvent) -> EventOutcome {

@@ -582,8 +582,10 @@ moved sideways, and so are the rectangles the text input document gives the plat
   while the strip is still settling may also go back to where the strip then is.
 - **Letting go** takes Apple's formula for projecting a flick, from its talk on fluid interfaces (#513); a paged scroll
   view was measured not to project (`docs/research/ios-paged-scroll-view.md`, #945). The finger's sideways
-  speed is measured over its places in the last 50 ms, or its last two when it had fewer; a lift where its last
-  move left it keeps that speed, and a finger that rested over 50 ms before lifting is let go at rest. The strip
+  speed is measured over its places in the last 54 ms, between whole steps of a touch screen read 60 or 120 times a
+  second so that the same swipe is always measured over as many, or its last two when it had fewer, by when it moved and not
+  when the host was told (`PointerEvent::done_at`, #989); a lift where its last
+  move left it keeps that speed, and a finger that rested over 54 ms before lifting is let go at rest. The strip
   goes to the resting place nearest where a scroll's momentum would bring it to rest, which keeps 0.998 of its
   speed each millisecond and so carries it about 0.4995 s times the speed further, among the panes next to the one
   the pan began on and within its reach. So a slow drag changes pane only past halfway, a moderate swipe changes it

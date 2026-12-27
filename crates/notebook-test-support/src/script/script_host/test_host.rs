@@ -17,6 +17,7 @@ use crate::script::mouse_phase::MousePhase;
 use crate::script::platform_steps::{
     change_appearance, change_time_zone, press_platform_paste_control,
 };
+use crate::script::touch_steps::finger_event;
 
 use super::ScriptHost;
 
@@ -169,17 +170,9 @@ impl ScriptHost for TestHost<NotebookApp> {
         pointer: PointerId,
         phase: PointerPhase,
         position: Point,
+        told_late_by: Duration,
     ) -> Result<EventOutcome, String> {
-        let button = matches!(phase, PointerPhase::Down | PointerPhase::Up)
-            .then_some(PointerButton::Primary);
-        Ok(self.send_pointer(PointerEvent {
-            pointer,
-            kind: PointerKind::Finger,
-            phase,
-            position,
-            button,
-            modifiers: Modifiers::NONE,
-        }))
+        Ok(self.send_pointer(finger_event(pointer, phase, position, told_late_by)))
     }
 
     fn send_key(&mut self, key: KeyEvent) -> EventOutcome {
@@ -383,5 +376,6 @@ const fn mouse_event(
         position,
         button,
         modifiers,
+        told_late_by: Duration::ZERO,
     }
 }
