@@ -146,6 +146,7 @@ fn rows_list<A: Clone + 'static>(
     .describe_in(NOTES_SIDEBAR)
     .rooms_from(look.map(|look| look.rooms))
     .offset_kept_in(props.offset)
+    .opens_where_left()
     .marked_row(props.marked)
     .revealed_row(props.revealed)
     .glided_row(props.glided)

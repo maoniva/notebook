@@ -586,7 +586,8 @@ ScrollerMove { KeepMotion, Animate, Jump }
 - **A scroller is a region of the app area that scrolls along one axis**, and the host keeps one platform scroller,
   such as an `NSScrollView` or a `UIScrollView`, for each name. It lives from the first `SetScroller` that names it to
   the `RemoveScroller` that names it, and while it lives it takes the gestures that start in its region. The host
-  never invents a name, and reports moves only of a scroller that lives.
+  never invents a name, and reports moves only of a scroller that lives. When a view that keeps a scroller gives way to
+  another that keeps one of the same name, the kit asks for the removal before the new one is set.
 - **Every `SetScroller` describes the scroller whole**, so the platform scroller never shows a region, an extent or
   an offset from one layout beside another from the next. The app sends one whenever anything in it changed, which
   for a scroller that floats beside the selection is every frame, and the host changes only what differs.

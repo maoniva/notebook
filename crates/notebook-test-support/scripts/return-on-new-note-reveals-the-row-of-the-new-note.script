@@ -46,6 +46,10 @@ sidebars at first launch of the app
 refresh
 window gains focus
 refresh
+wait 200 ms
+refresh
+scroll 2000 pixels up at 120 400
+refresh
 expect list row 3 at 8 198, 234 by 52
 scroll 100 pixels down at 120 400
 refresh
