@@ -126,7 +126,6 @@ impl NotebookShell {
     }
 
     fn follow_undo(&mut self, changed: &[ChangedText]) {
-        self.forget_typed_text_in(changed);
         let [
             ChangedText {
                 block,
@@ -134,6 +133,7 @@ impl NotebookShell {
             },
         ] = changed
         else {
+            self.forget_typed_text_in(changed);
             return;
         };
         let caret = self.caret_in_text().filter(|(held, _)| held == block);
@@ -144,6 +144,8 @@ impl NotebookShell {
             self.spelling
                 .typed_text
                 .follow_undo(*block, caret, before, &text);
+        } else {
+            self.forget_typed_text_in(changed);
         }
     }
 
@@ -160,13 +162,16 @@ impl NotebookShell {
         replacements: &[Replacement],
         changed: &[ChangedText],
     ) -> Vec<ReplaceablePlace> {
-        let (Some(first), [_]) = (replacements.first(), changed) else {
+        let (Some(first), [only_changed]) = (replacements.first(), changed) else {
             self.forget_typed_text_in(changed);
             return Vec::new();
         };
-        self.spelling
-            .typed_text
-            .follow_platform_replacements(first.over.start.block, replacements)
+        let text_before = only_changed.before.as_deref().unwrap_or_default();
+        self.spelling.typed_text.follow_platform_replacements(
+            first.over.start.block,
+            text_before,
+            replacements,
+        )
     }
 
     fn follow_text_input_change(

@@ -291,13 +291,13 @@ impl NotebookShell {
         if before == now {
             return;
         }
-        let turned = before.are_on() != now.are_on();
-        if turned {
+        let capitals_turned = before.are_on() != now.are_on();
+        if capitals_turned {
             self.forget_pressed_switch_label();
         }
         if !self.asks_about_typed_text() {
             self.forget_typed_text();
-        } else if turned {
+        } else if capitals_turned {
             self.ask_again_by_the_switches_now();
         }
         self.tell_text_input_of_the_capitals_chosen();

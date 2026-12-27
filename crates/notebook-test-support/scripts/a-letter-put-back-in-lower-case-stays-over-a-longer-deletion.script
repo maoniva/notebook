@@ -1,0 +1,44 @@
+# Words deleted together with what stood before them stay in lower case when all of it is typed again, also after a slip on
+# the way.
+note
+  body "Tea"
+test host only
+host macos desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-27 09:00:00
+
+platform replacement capitals on
+window gains focus
+refresh
+press key end
+type ". Some"
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+type " some "
+expect note 1 blocks body "Tea. some "
+type "on. Me. We "
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+type "som"
+press key backspace
+type "me on. me. we "
+expect note 1 blocks body "Tea. some on. me. we "
+wait 1000 ms
+refresh

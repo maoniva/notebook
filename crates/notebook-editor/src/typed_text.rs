@@ -138,25 +138,35 @@ impl TypedText {
         Some(self.place_typed(block, range, text_to_caret))
     }
 
-    /// Follows an Undo that made `text_before` of `block` into `text`, with the caret at `caret` of it, once what was typed
-    /// in the block is forgotten: a capital it took back stays out when its word is typed again.
+    /// Follows an Undo that made `text_before` of `block` into `text`, with the caret at `caret` of it. What was typed is
+    /// forgotten, but for the capitals taken out: they, and those the Undo took back, stay out when their words are typed
+    /// again.
     pub fn follow_undo(&mut self, block: BlockId, caret: usize, text_before: &str, text: &str) {
-        let undone = CapitalsTakenOut::undone(block, caret, text_before, text);
-        self.capitals_taken_out = Some(undone).filter(|undone| !undone.is_empty());
+        let mut taken_out = self.capitals_taken_out_of(block);
+        self.forget_in(|changed| changed == block);
+        taken_out.follow_undo(caret, text_before, text);
+        self.keep_capitals_taken_out(taken_out);
+    }
+
+    fn capitals_taken_out_of(&mut self, block: BlockId) -> CapitalsTakenOut {
+        self.capitals_taken_out
+            .take()
+            .filter(|taken_out| taken_out.block() == block)
+            .unwrap_or_else(|| CapitalsTakenOut::none_in(block))
+    }
+
+    fn keep_capitals_taken_out(&mut self, taken_out: CapitalsTakenOut) {
+        self.capitals_taken_out = Some(taken_out).filter(|taken_out| !taken_out.is_empty());
     }
 
     fn follow_capitals_taken_out(&mut self, change: &TypedChange<'_>) {
-        let mut taken_out = self
-            .capitals_taken_out
-            .take()
-            .filter(|taken_out| taken_out.block() == change.block)
-            .unwrap_or_else(|| CapitalsTakenOut::none_in(change.block));
+        let mut taken_out = self.capitals_taken_out_of(change.block);
         taken_out.follow_typed(
             change.replaced.start,
             change.text_replaced,
             change.text_to_caret,
         );
-        self.capitals_taken_out = Some(taken_out).filter(|taken_out| !taken_out.is_empty());
+        self.keep_capitals_taken_out(taken_out);
     }
 
     fn place_typed(&mut self, block: BlockId, range: Range<usize>, text: &str) -> ReplaceablePlace {
@@ -164,7 +174,10 @@ impl TypedText {
             .capitals_taken_out
             .as_mut()
             .filter(|taken_out| taken_out.block() == block)
-            .is_some_and(|taken_out| taken_out.is_put_back_in(&range, text));
+            .is_some_and(|taken_out| {
+                taken_out.forget_places_taken_in(&range, text);
+                taken_out.is_put_back_in(&range, text)
+            });
         ReplaceablePlace {
             place: StretchOfBlock { block, range },
             keeps_lower_case,
@@ -313,11 +326,12 @@ impl TypedText {
             .collect()
     }
 
-    /// Follows `replacements` the platform made in `block`, and takes out the requests to make again since their text
+    /// Follows `replacements` the platform made in `block`, which read `text_before`, and takes out the requests to make again since their text
     /// has changed.
     pub fn follow_platform_replacements(
         &mut self,
         block: BlockId,
+        text_before: &str,
         replacements: &[Replacement],
     ) -> Vec<ReplaceablePlace> {
         let Some(first) = replacements.first() else {
@@ -337,8 +351,9 @@ impl TypedText {
             }
             false
         });
-        if let Some(taken_out) = &mut self.capitals_taken_out {
-            taken_out.follow_platform_replacements(replacements);
+        let taken_out = self.capitals_taken_out.as_mut();
+        if let Some(taken_out) = taken_out.filter(|taken_out| taken_out.block() == block) {
+            taken_out.follow_platform_replacements(text_before, replacements);
         }
         for stretch in self.stretch.iter_mut().chain(&mut self.final_words) {
             *stretch = stretch.kept_in_text(replacements);

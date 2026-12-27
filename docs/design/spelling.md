@@ -117,9 +117,8 @@ about again until its text changes.
 
 ## Where misspelled words are kept
 
-In `notebook-app`'s shell, by block: the block's text, the misspelled words in it as ranges, and whether the answer is
-fresh or old. They go
-when their block is let go of, when the notebook is switched, and when the app closes. They are not in the library,
+In `notebook-app`'s shell, by block, as `MisspelledWords` of `notebook-editor`: the block's text, the misspelled words in
+it as ranges, and whether the answer is fresh or old. They go when their block is let go of, when the notebook is switched, and when the app closes. They are not in the library,
 not in a patch, not in a fragment and not in the interface model, since no action sets them: they are something
 derived from the text, as a layout is. So nothing about them can be stored, synced, copied or undone.
 
@@ -446,9 +445,10 @@ whatever the platform says. No notebook holds a value of it.
 - **A letter put back in lower case stays.** `CapitalsTakenOut` of `notebook-editor` remembers where a word's first
   letter was a capital that the person took out: by Backspace, by typing over it, or by an Undo that gave the word back
   in lower case. A word that ends there, starting with the same letter in lower case, is asked about with
-  `with_capitals` false, through a corrected word and further writing in it too. No other letter of a word counts. A
-  place is forgotten when a word that starts otherwise ends there, and all are when the caret moves by anything but
-  typing or the text is changed by anything else.
+  `with_capitals` false, through a corrected word and further writing in it too. No other letter of a word counts. The
+  text before the letter has to read as it did, so another sentence typed over the place gets its capital. A place is
+  forgotten when other text took it and a word ends there. All are forgotten when the caret moves by anything but typing
+  and an Undo, or when anything but typing, a platform replacement and an Undo changes the text.
   - It goes by the letter and not by the word, nor by who put the capital in. So "Thier" deleted and typed as "their"
     stays "their", since the person has just seen the capital and typed the letter without it.
 - **Turning it either way** forgets the unanswered `ReplaceTyped` requests and sends them again by the switches as they
@@ -561,7 +561,7 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
 | `expect spelling asked about "<text>" ...` | The texts of the requests since the last look, in order |
 | `expect misspelled words underlined "<word>" at <x>,<y> width <w>, ...` | The rows of dots the frame drew, as literals |
 | `expect spelling learned "<word>"` | What the test host's checker was taught |
-| `platform replacement <kind> on`, `off` | The host's switch for one kind: `corrected words`, `text replacements`, `quotes`, `dashes`, `capitals`, `full stops`. While every one is off, a request about text just typed is answered at once, also when answers are held. |
+| `platform replacement <kind> on`, `off` | The host's switch for one kind: `corrected words`, `text replacements`, `quotes`, `dashes`, `capitals`, `full stops`. While every one is off, a request about text just typed that asks for no capitals is answered at once, also when answers are held. |
 | `platform suggests "<text>" for the selection` | A choice in iOS's menu: `replace_range_as_own_step` over the selected word |
 | `keyboard corrects <start> to <end> with "<text>"` | A word iOS's keyboard corrects: the same call over that range |
 | `expect keyboard asked to capitalize sentences`, `nothing` | What the content type sent last asks of the platform's keyboard |
@@ -600,7 +600,11 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
   the app's own capital (`auto-caps-on-the-iphone-is-the-keyboard-s-until-chosen`), put letters back in lower case
   (`a-letter-put-back-in-lower-case-stays`, `a-letter-put-back-in-lower-case-stays-through-a-corrected-word`,
   `a-capital-undone-stays-in-lower-case-when-its-word-is-typed-again`,
-  `a-capital-corrected-inside-a-word-leaves-its-sentence-s-capital`), turn capitals off and on while answers are held
+  `a-letter-put-back-in-lower-case-stays-through-an-undo`, `a-letter-put-back-in-lower-case-stays-over-a-longer-deletion`,
+  `a-letter-put-back-in-lower-case-stays-through-a-composition`,
+  `a-capital-corrected-inside-a-word-leaves-its-sentence-s-capital`,
+  `a-capital-taken-out-leaves-another-sentence-its-capital`), switch the platform's capitals
+  (`capitals-come-only-while-their-switch-is-on`), turn capitals off and on while answers are held
   (`capitals-asked-for-before-they-turn-off-do-not-come`, `capitals-turned-on-come-in-what-was-already-asked`) and sync with a
   second device (`auto-caps-stays-on-its-device`). s38 in `tools/ios-scenarios/` types with iOS's switch on and off, under each state
   of the button.
@@ -621,7 +625,7 @@ scenarios of `tools/ios-scenarios/`, in the simulator.
 | 2. The word being typed left alone | `misspelled-word-being-typed-is-not-underlined`, `misspelled-words-are-underlined-on-macos` |
 | 3. Suggestions, Learn Spelling and Ignore Spelling on a right-click | `right-click-on-a-misspelled-word-offers-suggestions`, `learn-spelling-takes-the-underline-from-every-place`, `an-ignored-word-stays-ignored-after-a-relaunch`, `keys-choose-in-the-menu-of-a-misspelled-word-on-macos`; in the program's window, but for learning and ignoring |
 | 4. The toolbar on a right-click anywhere else | `right-click-beside-a-misspelled-word-shows-the-toolbar`; in the program's window |
-| 5. Corrected words, text replacements, quotes and dashes, as System Settings say | `a-corrected-word-keeps-its-formats`, `typed-text-is-replaced-on-macos`, `typed-text-is-replaced-only-by-the-kinds-switched-on`, `capitals-come-only-while-their-switch-is-on`; in the program's window, but for text replacements, which are the person's own; `host-macos`'s `macos_spell_checker` tests |
+| 5. Corrected words, text replacements, quotes and dashes, as System Settings say | `a-corrected-word-keeps-its-formats`, `typed-text-is-replaced-on-macos`, `typed-text-is-replaced-only-by-the-kinds-switched-on`; in the program's window, but for text replacements, which are the person's own; `host-macos`'s `macos_spell_checker` tests |
 | 6. One Undo gives back what was typed | `a-corrected-word-undone-is-left-as-typed`, `a-smart-quote-undone-stays-straight`; in the program's window |
 | 7. Checking and correcting switched in the Edit menu | `spelling-is-checked-and-corrected-by-the-switches-in-the-edit-menu`, `a-spelling-switch-follows-the-platforms-until-chosen`; in the program's window |
 | 8. Underlines on the iPhone, and suggestions on a tap | `a-suggestion-of-the-iphone-replaces-the-tapped-word`; s29 |

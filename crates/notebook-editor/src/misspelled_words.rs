@@ -2,7 +2,8 @@ use std::ops::Range;
 
 use notebook_model::IgnoredWords;
 
-/// The misspelled words of one block's text, as the platform's checker last answered, and the text they lie in.
+/// The misspelled words of one block's text, and the text they lie in: the platform's checker's last answer while they
+/// are fresh, and otherwise what is left of it in the text as it is now.
 #[derive(Clone, Debug)]
 pub struct MisspelledWords {
     text: String,

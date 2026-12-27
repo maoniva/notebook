@@ -1,0 +1,41 @@
+# An Undo of a corrected word, or of the word typed in lower case, leaves the letter in lower case when the word is typed
+# again.
+note
+  body "Tea"
+test host only
+host macos desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-27 09:00:00
+
+platform replacement capitals on
+platform replacement corrected words on
+window gains focus
+refresh
+press key end
+type ". Teh"
+press key backspace
+press key backspace
+press key backspace
+type "teh "
+expect note 1 blocks body "Tea. the "
+press keys for undo
+expect note 1 blocks body "Tea. teh "
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+type "teh "
+expect note 1 blocks body "Tea. the "
+press key return
+type "So. Some"
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+type "some"
+press keys for undo
+expect note 1 blocks body "Tea. the ", body "So. "
+type "some "
+expect note 1 blocks body "Tea. the ", body "So. some "
+wait 1000 ms
+refresh

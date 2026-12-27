@@ -7,7 +7,8 @@
 //! [`draw_viewport_with_moved_blocks`] with some blocks drawn away from their places, as a list drag draws them. [`caret_rect_in_viewport`] and [`draw_caret`] place the caret over it,
 //! [`caret_rect_where_laid_out`] places it beyond the viewport too, and
 //! [`draw_composing_underlines`] underlines composing text. [`lay_out_note_date`] and [`draw_note_dates`] do the same
-//! for the note date above a note's first block, when one shows.
+//! for the note date above a note's first block, when one shows. [`NotesShift`] is how far a bounce and a fraction of a
+//! pixel draw the notes from their places.
 
 mod block_layout;
 mod composing;
