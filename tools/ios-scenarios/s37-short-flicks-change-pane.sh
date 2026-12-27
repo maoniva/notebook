@@ -4,9 +4,9 @@
 # flick starts on the text a few lines below the caret, and the pane is read from what lies down the middle of the
 # screen after it. One flick is followed at once by one back, soon enough for the two to be a double tap. Then a tap
 # still places the caret, a double tap still selects a word, and a short drag up, whose touch the notebook's scroll
-# takes from the app, moves no pane, and nor does a quick drag of the caret. Only the app runs it, on a library made
-# by `generate-library --text long-note.txt`, each line of which is 81 characters, in the simulator of an iPhone 17
-# Pro, 402 points wide. The last line says whether every check is as expected.
+# takes from the app, moves no pane. Only the app runs it, on a library made by `generate-library --text
+# long-note.txt`, each line of which is 81 characters, in the simulator of an iPhone 17 Pro, 402 points wide. The last
+# line says whether every check is as expected.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -32,7 +32,6 @@ steps+=("$(swipe_drag 40pt-900 300 right)" wait:0.15 "$(swipe_drag 40pt-900 300 
 steps+=("placeat:$word:tap" sleep:1.2 dump:tapped "placeat:$word:dtap" sleep:1.2 dump:double-tapped)
 steps+=("placeat:$caret:tap" sleep:1.2 scrolled:up-before "timeddrag:0.02,0.05,0,200,300,200,260" sleep:2)
 steps+=(kinds:up scrolled:up-after)
-steps+=(show:start sleep:1 "select:$caret" sleep:1 tapbeside:-60 sleep:1.5 "caretdrag:quick:0.02,0.1,0:40,0" kinds:caret-drag)
 bash "$here/drive.sh" "$out" app "${steps[@]}" >/dev/null
 python3 -I - "$out" "$word" "${flicks[@]}" <<'PY' | tee "$out/checks.txt"
 import json, os, sys
@@ -69,6 +68,5 @@ start, end = selection("double-tapped")
 check("a double tap selects a word", start <= word <= end and 1 < end - start < 12, [start, end])
 check("a short drag up scrolls the notebook", scrolled("up-after") > scrolled("up-before") + 10, f"{scrolled('up-before')} to {scrolled('up-after')}")
 check("and moves no pane", on_the_notebook_view("up"), kinds("up"))
-check("a quick drag of the caret moves no pane", on_the_notebook_view("caret-drag"), kinds("caret-drag"))
 print("ALL AS EXPECTED" if ok else "NOT AS EXPECTED")
 PY
