@@ -85,11 +85,11 @@ impl SyncRounds {
     }
 
     pub(super) fn take_unconfirmed(&mut self, cursor: Cursor, answer: PartWorkAnswer) {
-        let PartWorkAnswer::Unconfirmed(unconfirmed) = answer else {
+        let PartWorkAnswer::Unconfirmed { gone, last_read } = answer else {
             self.end_round(SyncStatus::Unavailable);
             return;
         };
-        let Some(last) = unconfirmed.last().copied() else {
+        let Some(last_read) = last_read else {
             self.progress.pulled_from_start = false;
             self.finish_page(Applying {
                 deleted_in_page: Vec::new(),
@@ -103,7 +103,7 @@ impl SyncRounds {
             });
             return;
         };
-        let deletions = unconfirmed
+        let deletions = gone
             .into_iter()
             .map(|id| PulledRecord { id, copy: None })
             .collect();
@@ -111,7 +111,7 @@ impl SyncRounds {
             deletions,
             None,
             AfterApplying::DeleteUnconfirmed {
-                after: Some(last),
+                after: Some(last_read),
                 cursor,
             },
         );

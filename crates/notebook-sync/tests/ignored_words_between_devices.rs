@@ -1,11 +1,9 @@
 use std::path::Path;
 
-use host_test::TestKeyStore;
 use notebook_model::IgnoredWords;
 use notebook_store::{ContentId, Save};
-use notebook_sync::RoundEnding;
-use notebook_test_support::sync_harness::{AppSide, HarnessServer, RoundEnd, sync_library_file};
-use notebook_test_support::{ScratchFolder, make_library_file};
+use notebook_test_support::make_library_file;
+use notebook_test_support::sync_harness::{HarnessServer, sync_library_file};
 
 use crate::another_device::{
     bytes_on_the_server, delete_from_the_server, save_a_record_of_a_later_kind, signed_in_with_key,
@@ -13,7 +11,7 @@ use crate::another_device::{
 use crate::notes::{library_of_notes, note_block};
 use crate::opened_library::{opened, queued_records, rows_of, stored_cursor};
 use crate::sync_file_part::leave_as_the_build_before_ignored_words;
-use crate::two_devices::{TwoDevices, engine_in_foreground, save_to};
+use crate::two_devices::{TwoDevices, save_to};
 
 fn ignoring(words: &[&str]) -> IgnoredWords {
     words.iter().collect()
@@ -156,41 +154,17 @@ fn a_device_updated_after_it_passed_over_the_ignored_words_takes_them_in() {
 #[test]
 fn a_device_updated_after_it_joined_and_before_it_pushed_keeps_and_pushes_its_notes() {
     let mut server = HarnessServer::default();
-    let folder = ScratchFolder::new("tests/updated-between-joining-and-pushing").expect("a folder");
-    let a_library = folder.path().join("a.sqlite");
-    let b_library = folder.path().join("b.sqlite");
-    make_library_file(Save::default(), &a_library).expect("A's library");
-    make_library_file(library_of_notes(&[1]), &b_library).expect("B's library");
-    let mut a_keys = TestKeyStore::default();
-    let mut b_keys = TestKeyStore::default();
-    sync_library_file(&a_library, &mut a_keys, server.contract(), 1).expect("A starts a library");
-    sync_library_file(&b_library, &mut b_keys, server.contract(), 2).expect("B starts its own");
-    b_keys.share_items_with(&a_keys);
-    join_and_crash_before_pulling(&b_library, &mut b_keys, &mut server);
-    leave_as_the_build_before_ignored_words(&b_library);
+    let mut devices = TwoDevices::with_b_crashed_after_joining(
+        &mut server,
+        "tests/updated-between-joining-and-pushing",
+        Save::default(),
+        library_of_notes(&[1]),
+        "ReadCursor",
+    );
+    leave_as_the_build_before_ignored_words(&devices.b_library);
 
-    sync_library_file(&b_library, &mut b_keys, server.contract(), 2).expect("B syncs");
-    sync_library_file(&a_library, &mut a_keys, server.contract(), 1).expect("A syncs");
+    devices.b_syncs(&mut server);
+    devices.a_syncs(&mut server);
 
-    for library_file in [&b_library, &a_library] {
-        assert!(rows_of(library_file).live_note_holds("Block 0 of note 0"));
-    }
-}
-
-fn join_and_crash_before_pulling(
-    library_file: &Path,
-    keys: &mut TestKeyStore,
-    server: &mut HarnessServer,
-) {
-    let (storage, part_work) = opened(library_file);
-    let (mut engine, _app_end) = engine_in_foreground(part_work, 2);
-    let done = engine
-        .run_round(
-            server.contract(),
-            &mut AppSide::Storage(&storage, keys),
-            RoundEnd::CrashBeforePartWork("ReadCursor"),
-        )
-        .expect("the round runs");
-    assert!(done.crashed);
-    assert_eq!(done.endings, [] as [RoundEnding; 0]);
+    devices.assert_both_hold("Block 0 of note 0");
 }

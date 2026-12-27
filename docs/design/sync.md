@@ -513,6 +513,7 @@ CREATE TABLE sync_records (
     base BLOB NOT NULL,
     unconfirmed INTEGER NOT NULL DEFAULT 0 CHECK (unconfirmed IN (0, 1)),
     parent_id BLOB CHECK (parent_id IS NULL OR length(parent_id) = 16),
+    never_held INTEGER NOT NULL DEFAULT 0 CHECK (never_held IN (0, 1)),
     PRIMARY KEY (record_kind, id)
 ) STRICT, WITHOUT ROWID;
 
@@ -532,7 +533,9 @@ ignored words. Version 4 also puts the cursor back to the start, so that the nex
 before #960 passed over the record of the ignored words and moved its cursor past it. It marks `unconfirmed` every row
 that has a version, which the server held; the pull confirms each one it finds, and applies one it does not find as
 deleted there. A row with no version keeps its mark as it was: a device that joined a library and has not pushed yet
-has such rows, unmarked, for notes the library never held, and pushes them.
+has such rows, unmarked, for notes the library never held, and pushes them. Version 5 (#1021) added `never_held`, set
+on every row with no version: an older build kept nothing that tells a record its library never held from one whose
+version was forgotten, so the change queue decides ("What a pull from 0 may remove").
 
 | Table, column | Why |
 |---|---|
@@ -546,7 +549,8 @@ has such rows, unmarked, for notes the library never held, and pushes them.
 | `version` | The server's version of that agreement. Null after joining another library: the bytes still say what was last agreed, but the version belongs to the library left. |
 | `base` | The payload last agreed, as bytes: the base of every three-way merge. |
 | `parent_id` | What the base belongs to: a block's note, a note's notebook; null for a notebook and for a row with no base. Version 2 of the part (#155) added it, so that a note this device deleted can find its blocks among what was agreed once storage holds none of them ("Deleting"). Rows agreed under version 1 have none |
-| `unconfirmed` | Set on every row when a pull starts over from 0, and by version 4 of the part on every row with a version, and cleared as the pull sees each record; a row still set when the pull ends is a record the server no longer has. |
+| `unconfirmed` | Set on every row when a pull starts over from 0, and by version 4 of the part on every row with a version, and cleared as the pull sees each record; a row still set when the pull ends is a record the server no longer has, or one that waits for its first push. |
+| `never_held` | Nothing shows that the library this file belongs to ever held the record. Set on every row when the device joins a library, on a row made with no version for a record queued beside a tombstone, and by version 5 of the part on every row with no version; cleared once a pull from 0 sees the record, or the row is given a version, by a pull or by the answer to a push. |
 | `sync_held` | Records pulled and not applied ("Records that cannot be read"); `reason` 1 cannot be read, 2 newer format, 3 waits for its note or notebook; `tried` is when it was last tried. |
 
 The library key, the device key and the server's address are not in the file. Everything in these three tables is
@@ -640,8 +644,8 @@ equals the stored one.
 - **A record whose version equals `sync_records.version`** is this device's own push coming back, or one already
   applied: skipped.
 - **`cursorExpired`** (the device was away longer than the 90 days tombstones are kept): pull from 0, with every
-  `sync_records` row set `unconfirmed`. When the pull ends, each row still unconfirmed is a record deleted on the
-  server and is treated as a pulled deletion.
+  `sync_records` row set `unconfirmed`. When the pull ends, each row still unconfirmed, but for those that wait for
+  their first push, is a record deleted on the server and is treated as a pulled deletion.
 - **`generationMismatch`**: nothing in this client resets a library, so it means the server was reset by hand; pull
   from 0 as for an expired cursor, after forgetting every version and keeping the bases, in the generation the
   refusal names. A push refused this way does the same.
@@ -650,12 +654,28 @@ equals the stored one.
   by name and 64 rows to a piece of part work, before the page is applied, so a record skipped because its version
   equals the stored one, or one this client cannot read, still counts as held. Once the last page is applied, the
   rows still unconfirmed are read 64 at a time, notes first, then blocks, then the library's settings and ignored words, then notebooks,
-  and applied as pulled deletions, so that a note kept for a block this device changed is no longer agreed by the time its other blocks
+  and all but those that wait for their first push (below) are applied as pulled deletions, so that a note kept for a block this device changed is no longer agreed by the time its other blocks
   are applied, which keeps them as "kept so before" however many come between (#434); only then is the cursor
   stored. **Every pull that starts from 0 does this**, a first pull after joining
   too, where no row is unconfirmed, and keeps its cursor back until the end, so a device that crashes part way
   through starts from 0 again rather than keeping a row unconfirmed past the pull that would delete it. A round
   pulls from 0 for a refusal at most once; refused again, it ends "Sync unavailable".
+- **What a pull from 0 may remove** (#1021). A record this library held, which a pull saw or for which the server
+  answered a push with a version, and with a note the library held, every block still in it that this device did
+  not change, also one that waits for its first push: a block queued only because joining queued every record keeps
+  no note, as for any pulled deletion ("Deleting"). A record the library never held is otherwise kept. A device
+  that joined and has not pushed holds records of its own that the pull does not find because the library never had
+  them, and it may have deleted the library it left, so no other copy is there. Such a record has `never_held` set
+  and is in the change queue, where joining, or a tombstone answered for a record beside it, put it.
+  `ReadUnconfirmed` leaves it out, and the push after the pull sends it. Both signs are needed. The queue alone
+  would also keep a record that was edited and put back after the library held it, which a pull must still remove.
+  `never_held` alone would, in a file from before version 5, also keep a record whose version was forgotten, which
+  nothing would push again. That a version is missing says neither, since a pull cut off after it confirmed a
+  record leaves one the library held without a version. In some cases the device cannot tell, and keeps the record
+  and pushes it, though the library held it and it was deleted there: its first push was saved but the reply was
+  lost, and the tombstone was pruned before the device came back; another device brought the record to the library,
+  and it was deleted and its tombstone pruned before a pull of this device, which joined holding the same record,
+  saw it; or, in a file from before version 5, its version was forgotten and it is queued.
 - **`notFound` on the library** means the library is gone ("When a device's library is gone").
 
 ### Applying a slice
@@ -1425,7 +1445,7 @@ It never writes a notebook, note or block: those go through the interface thread
 | `QueueBesideTombstone { record, version, after }` | `QueuedBeside`: the records queued beside a record answered `tombstone`, a piece at a time, and the tombstone's version once every one is |
 | `StartPullFromStart { generation, forget_versions }` | `Done`: the cursor at the start of `generation`, every record agreed unconfirmed, and every version forgotten if asked |
 | `ConfirmRecords(Vec<ContentId>)` | `Done`: the records seen by a pull from the start confirmed |
-| `ReadUnconfirmed { after, count }` | `Unconfirmed`: up to `count` records still unconfirmed, notes first, then blocks, then the library's settings and ignored words, then notebooks |
+| `ReadUnconfirmed { after, count }` | `Unconfirmed`: of up to `count` records still unconfirmed, notes first, then blocks, then the library's settings and ignored words, then notebooks, those that do not wait for their first push, and the last one read |
 | `Hold { … }`, `ReadHeld`, `Release { names }` | Not built: `sync_held` is in `docs/not-yet.md` (#276) |
 
 The key store is reached through the host, which answers on the interface thread, so its requests pass through the

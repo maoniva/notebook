@@ -11,19 +11,23 @@ mod beside_tombstone;
 mod losing_blocks;
 mod queue_reading;
 mod reading_beside;
+mod reading_places;
+mod records_gone;
 
 use beside_tombstone::queue_beside_tombstone;
 pub use losing_blocks::NoteLosingBlocks;
 use losing_blocks::read_notes_losing_blocks;
 use queue_reading::read_queued_records;
 use reading_beside::read_beside;
+use reading_places::read_place;
+use records_gone::read_records_gone;
 
 use crate::starter::{starter_notebook_to_drop, untouched_starter_notebook};
 use crate::sync_tables::{
     Agreed, JoinedLibrary, StoredSession, SyncLibraryRow, confirm_records, count_agreed,
     forget_agreed, forget_left_library, point_at_library, read_agreed, read_cursor,
-    read_sync_library, read_unconfirmed, start_pull_from_start, write_agreed, write_cursor,
-    write_session, write_tombstone_version, write_version,
+    read_sync_library, start_pull_from_start, write_agreed, write_cursor, write_session,
+    write_tombstone_version, write_version,
 };
 
 /// One read or write of the engine's on the storage thread, as plain data.
@@ -85,8 +89,9 @@ pub enum SyncPartWork {
         /// The block to queue after, or `None` for the first piece.
         after: Option<ContentId>,
     },
-    /// Read up to `count` records still unconfirmed after `after`, notes first, then blocks, then
-    /// the library's settings, then notebooks.
+    /// Read up to `count` records still unconfirmed after `after`, notes first, then blocks, then the library's
+    /// settings, then its ignored words, then notebooks, leaving out each that waits for its first push to this
+    /// library: one the library never held and the change queue names.
     ReadUnconfirmed {
         /// The record to read after, or `None` for the first.
         after: Option<ContentId>,
@@ -225,8 +230,13 @@ pub enum PartWorkAnswer {
     },
     /// What dropping the starter notebook removes, blocks first, each with its change number; nothing to keep it.
     StarterToDrop(Vec<(ContentId, Option<ChangeNumber>)>),
-    /// The records still unconfirmed, in order.
-    Unconfirmed(Vec<ContentId>),
+    /// What was read of the records still unconfirmed.
+    Unconfirmed {
+        /// Those the server no longer has, in order.
+        gone: Vec<ContentId>,
+        /// The last record read, gone or waiting for its first push, or `None` when none was left to read.
+        last_read: Option<ContentId>,
+    },
     /// The records queued beside a record answered `tombstone`, and the last block read when more may follow.
     QueuedBeside {
         /// The records queued.
@@ -302,9 +312,9 @@ impl SyncPartWork {
                 version,
                 after,
             } => queue_beside_tombstone(transaction, *record, *version, *after),
-            Self::ReadUnconfirmed { after, count } => Ok(PartWorkAnswer::Unconfirmed(
-                read_unconfirmed(transaction, *after, *count)?,
-            )),
+            Self::ReadUnconfirmed { after, count } => {
+                read_records_gone(transaction, *after, *count)
+            }
         }
     }
 }
@@ -353,28 +363,6 @@ fn read_for_merge(
     }
     reading.notes_losing_blocks = read_notes_losing_blocks(transaction, to_read, &reading.records)?;
     Ok(reading)
-}
-
-fn read_place(
-    transaction: &mut PartTransaction<'_>,
-    note: NoteId,
-    order_key: OrderKey,
-) -> Result<PlaceRead, StoreError> {
-    let holder = match transaction.read_block_at_order_key(note, &order_key)? {
-        Some(block) => {
-            let change_number = transaction
-                .read_content(ContentId::Block(block.id()))?
-                .change_number;
-            Some((block, change_number))
-        }
-        None => None,
-    };
-    Ok(PlaceRead {
-        next: transaction.read_order_key_after(note, &order_key)?,
-        note,
-        order_key,
-        holder,
-    })
 }
 
 fn store_pushed(

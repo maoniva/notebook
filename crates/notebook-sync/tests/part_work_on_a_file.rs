@@ -625,15 +625,64 @@ fn the_records_still_unconfirmed_are_read_notes_blocks_settings_ignored_words_th
 
     assert_eq!(
         first,
-        PartWorkAnswer::Unconfirmed(vec![note_0(), block_0()])
+        PartWorkAnswer::Unconfirmed {
+            gone: vec![note_0(), block_0()],
+            last_read: Some(block_0()),
+        }
     );
     assert_eq!(
         rest,
-        PartWorkAnswer::Unconfirmed(vec![block_1(), ContentId::LibrarySettings])
+        PartWorkAnswer::Unconfirmed {
+            gone: vec![block_1(), ContentId::LibrarySettings],
+            last_read: Some(ContentId::LibrarySettings),
+        }
     );
     assert_eq!(
         last,
-        PartWorkAnswer::Unconfirmed(vec![ContentId::IgnoredWords, the_notebook()])
+        PartWorkAnswer::Unconfirmed {
+            gone: vec![ContentId::IgnoredWords, the_notebook()],
+            last_read: Some(the_notebook()),
+        }
+    );
+}
+
+#[test]
+fn a_note_never_pushed_and_queued_beside_a_tombstone_is_not_gone_when_a_pull_starts_over() {
+    let (asker, _library) = opened_with_a_note_of_two_blocks();
+    run(
+        &asker,
+        SyncPartWork::RecordsPushed(vec![saved(block_0(), 3, 6, block_0_payload())]),
+    );
+    run(
+        &asker,
+        SyncPartWork::QueueBesideTombstone {
+            record: block_0(),
+            version: Version::new(9).expect("a version"),
+            after: None,
+        },
+    );
+    run(
+        &asker,
+        SyncPartWork::StartPullFromStart {
+            generation: Generation::SMALLEST,
+            forget_versions: false,
+        },
+    );
+
+    let answer = run(
+        &asker,
+        SyncPartWork::ReadUnconfirmed {
+            after: None,
+            count: 64,
+        },
+    );
+
+    assert_eq!(
+        answer,
+        PartWorkAnswer::Unconfirmed {
+            gone: vec![block_0()],
+            last_read: Some(block_0()),
+        }
     );
 }
 
