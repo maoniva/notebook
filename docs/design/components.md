@@ -345,8 +345,8 @@ has a form whose draft and step are a store in its scope, with a stepper of its 
 one action up.
 
 **The notes sidebar** keeps no store yet. Its search text, the one value of the interface model that only it edits, is
-shared by the rule above: New Note, from the notebook view's control and its key as well as the sidebar's button, and Show
-Recently Deleted empty it, the found word's mark in the notebook view goes when it changes, and the root's search
+shared by the rule above: New Note, from the notebook view's control and its key as well as the sidebar's button, Show
+Recently Deleted and a change of notebook empty it, the found word's mark in the notebook view goes when it changes, and the root's search
 reads it. Nothing else in the interface model belongs to the sidebar alone today
 (`docs/open-questions/0019-the-notes-sidebar-own-store.md`).
 

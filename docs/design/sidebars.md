@@ -535,11 +535,13 @@ their places from the sidebar's content, and the switcher takes the width the tw
   Note, Recently Deleted and a change of notebook leave it, which empties the search text and plays the same back. With
   reduced motion both are at once there. The x in the field empties it and keeps the focus in it, and opening a search
   hit or closing the sidebar leaves the mode, the text and the hits as they were (#957).
-- **Leaving search shows the current note's row** (#957), scrolled into view if it is not, wherever the list was left.
+- **Leaving search shows the current note's row** (#957), scrolled into view if it is not, wherever the list was left
+  and whichever way search was left but one, a finger's scroll.
 - **A finger's scroll of the note list lowers the keyboard** (#957), as its first drag moves the list: the focus goes from
   the search field to the notebook view, whose text input asks for no keyboard. With search text the mode and the hits
   stay. With none the scroll leaves search, and then the list stays under the finger rather than going to the current
-  note's row. A mouse or a trackpad scrolls the list and changes nothing of the search.
+  note's row. A mouse or a trackpad on the desktop scrolls the list and changes nothing of the search, and neither does
+  a scroll while a dialog or the settings pane is open.
 - **The count of the search hits** is a label in a capsule over the field, "1 result" or "<n> results", since the
   switcher, which counts the notes otherwise, is hidden then. A search that finds nothing shows none: the list says
   "No Matches", which "0 results" would only say again.
@@ -793,7 +795,7 @@ The spec's "Show or Hide Notes List" is this pair of labels.
 | `ToggleSidebar(Info)` | "show or hide info sidebar" | Cmd+2 / Ctrl+2 | The same |
 | `SetNoteOrder(order)` | "order notes by written", "order notes by created", "order notes by edited" | none | Sets the note order |
 | `ShowRecentlyDeleted`, `ShowNotes` | "show recently deleted", "show notes" | none | Sets what the note list shows; `ShowRecentlyDeleted` leaves search mode |
-| `StartSearch` | "search" | Cmd+F / Ctrl+F | Opens the notes sidebar, shown in full, turns search mode on, goes back to `Notes`, and asks for the keyboard's focus in the search field. The Swift app had no key for search; without one the field cannot be reached by the keyboard alone (user story 22). |
+| `StartSearch` | "search" | Cmd+F / Ctrl+F | Opens the notes sidebar, shown in full, turns search mode on, goes back to `Notes`, and asks for the keyboard's focus in the search field. The Swift app had no key for search; without one the field cannot be reached by the keyboard alone (user story 22). Like New Note's key, it does nothing while a dialog or the settings pane is open. |
 | `ToggleRelativeDates` | "relative or full dates" | none | Switches how dates read |
 | `ToggleSettingsPane` | "appearance" | Cmd+, / Ctrl+, | Opens the settings pane or closes it (`docs/design/settings.md`, "The settings pane"). Opening it brings back hidden chrome and puts back a dragged list item. |
 | `NewNotebook`, `RenameNotebook`, `DeleteNotebook` | "new notebook", "rename notebook", "delete notebook" | none | Asks for the dialog. `DeleteNotebook` is taken only while the library holds more than one notebook. Not built: the switcher's menu opens the dialogs itself (`docs/not-yet.md`). |

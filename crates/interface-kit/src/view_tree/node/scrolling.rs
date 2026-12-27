@@ -214,7 +214,7 @@ impl<A: Clone + 'static> Node<A> {
     /// Offers `event` to the scroll views, the topmost first: an event about the app to every one, a pointer, a scroll
     /// or a move of the host's scroller until one takes it, and any other to none. Says whether one took it, and adds
     /// what a list sends as a drag of its content begins to `sent`.
-    pub fn offer_to_scrollers(&self, event: &HostEvent, sent: &RefCell<Vec<Sent<A>>>) -> bool {
+    pub fn offer_to_scrollers(&self, event: &HostEvent, sent: &mut Vec<Sent<A>>) -> bool {
         if self.holds.only_plain_views {
             return false;
         }
@@ -241,7 +241,7 @@ impl<A: Clone + 'static> Node<A> {
         &self,
         scroller: &NodeScroller,
         event: &HostEvent,
-        sent: &RefCell<Vec<Sent<A>>>,
+        sent: &mut Vec<Sent<A>>,
     ) -> bool {
         let was_dragged = scroller.is_dragged();
         let response = scroller.take_event(event, || self.hands_on_a_pull());
@@ -261,7 +261,7 @@ impl<A: Clone + 'static> Node<A> {
                 && scroller.is_dragged()
                 && let Some(drag_begun) = &list.parts.drag_begun
             {
-                sent.borrow_mut().push(drag_begun());
+                sent.push(drag_begun());
             }
         }
         true

@@ -1,9 +1,10 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use geometry::Size;
+use geometry::{Point, Size, Vector};
 use host_contract::{
-    App, HostEvent, HostEventKind, PointerPhase, ScrollerMotion, ScrollerName, Scrolling,
+    App, HostEvent, HostEventKind, Modifiers, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase,
+    ScrollerMotion, ScrollerName, Scrolling,
 };
 use interface_kit::{ControlSizes, KitApp, KitParts, ListLook, ListRows, View, column, list};
 use reactive_values::{Reactive, set_time_limit_clock};
@@ -90,6 +91,27 @@ impl Run {
     fn after_finger(&mut self, phase: PointerPhase, y: f32) -> u32 {
         self.drags_told_after(HostEventKind::Pointer(finger_event_of(1, phase, 100.0, y)))
     }
+
+    fn after_scroll(&mut self, phase: ScrollPhase, delta: ScrollDelta) -> u32 {
+        self.drags_told_after(HostEventKind::Scroll(ScrollEvent {
+            position: Point::new(100.0, 200.0),
+            delta,
+            phase,
+            modifiers: Modifiers::NONE,
+        }))
+    }
+}
+
+#[test]
+fn a_list_the_kit_scrolls_tells_once_of_a_trackpad_s_drag_and_not_of_a_wheel_s_click() {
+    let mut run = Run::on_a_host_scrolling_by(Scrolling::AppMomentum);
+    let pixels = |y| ScrollDelta::Pixels(Vector::new(0.0, y));
+    let line = ScrollDelta::Lines(Vector::new(0.0, 1.0));
+    assert_eq!(run.after_scroll(ScrollPhase::Wheel, line), 0);
+    assert_eq!(run.after_scroll(ScrollPhase::FingerStart, pixels(0.0)), 0);
+    assert_eq!(run.after_scroll(ScrollPhase::FingerMove, pixels(20.0)), 1);
+    assert_eq!(run.after_scroll(ScrollPhase::FingerMove, pixels(20.0)), 1);
+    assert_eq!(run.after_scroll(ScrollPhase::FingerEnd, pixels(0.0)), 1);
 }
 
 #[test]

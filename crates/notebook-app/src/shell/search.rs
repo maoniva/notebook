@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use geometry::Rect;
-use host_contract::{HostRequest, PointerKind, ScrollerMove};
+use host_contract::{HostRequest, ScrollerMove};
 use interface_kit::{FieldEnd, FocusCause};
 use notebook_drawing::FoundWordDrawn;
 use notebook_editor::{Action, BlockInNote, SearchHitPlace, SearchMode};
@@ -37,8 +37,9 @@ pub struct SearchAsked {
 pub type SearchRequestWaiting = Rc<RefCell<Option<WorkRequest<SearchAsked, NotesFound>>>>;
 
 /// The shell's side of the search worker value: the value, the request it is to send, the request storage is working
-/// on, how many times it asked again, the text the search field's user last edited it to, and where the search found
-/// the note list scrolled to, for the list to come back there when the search ends.
+/// on, how many times it asked again, the text the search field's user last edited it to, where the search found the
+/// note list scrolled to, for the list to come back there when the search ends, and whether search mode is ending by a
+/// finger's drag of the list, which then stays under the finger.
 #[derive(Debug, Default)]
 pub struct SearchKept {
     found: Option<Worker<NotesFound>>,
@@ -47,6 +48,7 @@ pub struct SearchKept {
     asked_again: u64,
     typed: String,
     pub(super) note_list_offset_before_search: Option<f64>,
+    note_list_is_under_a_finger: bool,
 }
 
 impl NotebookShell {
@@ -59,6 +61,7 @@ impl NotebookShell {
             asked_again: self.search.asked_again,
             typed: std::mem::take(&mut self.search.typed),
             note_list_offset_before_search: self.search.note_list_offset_before_search,
+            note_list_is_under_a_finger: false,
         };
     }
 
@@ -117,27 +120,22 @@ impl NotebookShell {
 
     pub(super) fn leave_search(&mut self) {
         self.apply_action(Action::LeaveSearch, self.last_event_time);
-        if let Some(note_list) = self.sidebars.note_list.as_mut() {
-            note_list.reveal_marked_row();
-        }
     }
 
     /// Follows a drag of the note list that just began. A finger's during a search lowers the keyboard, as the search
     /// field gives up the focus, and leaves search mode when there is no search text, with the list left under the
     /// finger.
     pub fn follow_drag_of_note_list(&mut self) {
-        let by_finger = self
-            .host_state
-            .as_ref()
-            .is_some_and(|state| state.abilities.primary_pointer == PointerKind::Finger);
-        if !by_finger
+        if !self.primary_pointer_is_a_finger()
             || self.model.search_mode() == SearchMode::Off
             || self.dialog_or_settings_pane_shows()
         {
             return;
         }
         if self.model.search_text().is_empty() {
-            self.apply_action(Action::LeaveSearch, self.last_event_time);
+            self.search.note_list_is_under_a_finger = true;
+            self.leave_search();
+            self.search.note_list_is_under_a_finger = false;
         } else if self.focus_is_on(SEARCH_FIELD) {
             self.ask_for_focus(NOTEBOOK_VIEW, FocusCause::App);
         }
@@ -152,6 +150,12 @@ impl NotebookShell {
             self.ask_for_focus(NOTEBOOK_VIEW, FocusCause::App);
         }
         self.keep_note_list_in_place(self.last_event_time);
+        if search_mode == SearchMode::Off
+            && !self.search.note_list_is_under_a_finger
+            && let Some(note_list) = self.sidebars.note_list.as_mut()
+        {
+            note_list.reveal_marked_row();
+        }
         self.requests.push(HostRequest::Frame);
     }
 

@@ -1,4 +1,3 @@
-use std::cell::RefCell;
 use std::iter::once;
 use std::ptr;
 use std::rc::Rc;
@@ -95,9 +94,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn offer_to_scrollers(&mut self, event: &HostEvent) -> bool {
-        let sent = RefCell::new(Vec::new());
-        let taken = self.offer_to_the_scrollers_it_reaches(event, &sent);
-        for action in sent.into_inner() {
+        let mut sent = Vec::new();
+        let taken = self.offer_to_the_scrollers_it_reaches(event, &mut sent);
+        for action in sent {
             self.requests.send(action);
         }
         taken
@@ -106,7 +105,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     fn offer_to_the_scrollers_it_reaches(
         &self,
         event: &HostEvent,
-        sent: &RefCell<Vec<Sent<A>>>,
+        sent: &mut Vec<Sent<A>>,
     ) -> bool {
         match &event.kind {
             HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Down => self
@@ -139,7 +138,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         &self,
         point: Point,
         event: &HostEvent,
-        sent: &RefCell<Vec<Sent<A>>>,
+        sent: &mut Vec<Sent<A>>,
     ) -> bool {
         let at_point = self.views_at(point);
         at_point.offer_to_scrollers(event, sent)

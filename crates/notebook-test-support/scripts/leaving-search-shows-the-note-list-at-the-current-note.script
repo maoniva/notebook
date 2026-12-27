@@ -1,5 +1,7 @@
 # Leaving search shows the note list at the row of the note being read, wherever the list was scrolled to: with search
-# text, once a hit was opened and the hits were scrolled on, and with an empty field.
+# text, once a hit was opened and the hits were scrolled on, and with an empty field, also when New Note leaves it and goes
+# to the blank note already there. A wheel or a trackpad scrolls the list during a search and leaves the search, and the
+# keyboard's focus in its field, as they were.
 
 note
   body "Note 1"
@@ -78,6 +80,7 @@ refresh
 scroll 40 lines up at 100 400
 refresh
 expect no list row "Note 30"
+expect text field "Search" is focused
 press key escape
 refresh
 wait 400 ms
@@ -102,3 +105,28 @@ refresh
 wait 400 ms
 refresh
 expect list row "Note 2" is marked
+
+press keys for "new note"
+refresh
+wait 400 ms
+refresh
+expect list row "New Note" is marked
+press keys for "search"
+wait 400 ms
+refresh
+fingers down at 100 400
+fingers move 20 pixels up
+fingers move 3000 pixels up
+refresh
+expect no list row "New Note"
+expect text field "Search" is focused
+fingers up
+wait 1000 ms
+refresh
+press keys for "new note"
+refresh
+wait 400 ms
+refresh
+expect no text field "Search"
+expect note count 31
+expect list row "New Note" is marked
