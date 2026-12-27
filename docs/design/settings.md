@@ -90,16 +90,19 @@ a record hold. The rows are in the spec's order, which is the pane's.
 | `note_date_size` | Size | ten-thousandths of the way from body text to a large heading | 0 to 10000 | 0 | every device |
 | `note_date_space_below` | Space below | whole lines | 0 to 3 | 1 | every device |
 
-Two more settings are the switches of the menu bar's Edit menu (#715, `docs/design/spelling.md`, "The two switches").
-They have no row in the settings pane, and resetting Appearance leaves them as they are. The info sidebar's Spell Check
-button is the first of them too (#958).
+Three more settings are typing switches, with no row in the settings pane, and resetting Appearance leaves them as they
+are. Two are the switches of the menu bar's Edit menu (#715, `docs/design/spelling.md`, "The two switches"), the first
+of them the info sidebar's Spell Check button too (#958). The third is that sidebar's Auto-Caps button (#959, "The
+capitals switch" there).
 
 | Name | On the menu | Stored as | Range | Default | Reach |
 |---|---|---|---|---|---|
 | `check_spelling` | Check Spelling While Typing | 1 for on, 0 for off | 0, 1 | 1 | this device |
 | `correct_spelling` | Correct Spelling Automatically | 1 for on, 0 for off | 0, 1 | the host's `replaces_misspelled_words`, followed as it changes | this device |
+| `capitalize_sentences` | None | 1 for on, 0 for off | 0, 1 | the host's `capitalizes_sentences`, followed as it changes | this device |
 
-A notebook may hold a value of every setting but `appearance_mode`, `check_spelling` and `correct_spelling`.
+A notebook may hold a value of every setting but `appearance_mode`, `check_spelling`, `correct_spelling` and
+`capitalize_sentences`.
 
 - **A value is a whole number or text**, and nothing else. A choice among named things is text, so that a row in a
   library file and an entry in a record read without a key to them.
@@ -223,6 +226,7 @@ pub struct SettingsDeviceFacts {
     pub settings_platform: SettingsPlatform,
     pub body_text_size: u16,
     pub replaces_misspelled_words: bool,
+    pub capitalizes_sentences: bool,
 }
 /// The settings platform, a name such as `macos` that no shared code compares with a literal. A stored row's
 /// platform stays text, any platform's, and is compared with this device's through `is_named`, or found by this
@@ -240,6 +244,10 @@ impl Settings {
     pub fn spelling_in_effect(&self) -> SpellingInEffect;
     /// Takes in what the platform's own switch for corrected words says now.
     pub fn follow_platform_replacing_misspelled_words(&mut self, replaces: bool);
+    /// Whether sentences get a capital on this device, and whether the platform or the person says so.
+    pub fn capitals_in_effect(&self) -> CapitalsInEffect;
+    /// Takes in what the platform's own switch for capitals says now.
+    pub fn follow_platform_capitalizing_sentences(&mut self, capitalizes: bool);
     /// The library's own value, which the settings pane shows and writes.
     pub fn library_value(&self, setting: &Setting) -> Option<SettingValue>;
     /// Makes one change, and says what to write: nothing for a change that is not settled.
@@ -270,6 +278,8 @@ it stored rows and changes and read values and writes as literals, and it is the
   library to name a setting.
 - **`SpellingInEffect`** holds the two switches of spelling apart from `SettingsInEffect`, since the settings pane
   compares the library's `SettingsInEffect` with the defaults to say whether there is anything to reset.
+- **`CapitalsInEffect`** says who decides as well as what, `PlatformsOwn { on }` or `Chosen { on }`, since on the iPhone
+  the app puts in capitals of its own only once the person has chosen them.
 - **`SettingsInEffect`** is a struct of typed fields, one for each setting of the Appearance panel, which `notebook-app`
   turns into what `notebook-drawing`, `notebook-view` and the kit are made with. `notebook-drawing`, `notebook-view` and
   `interface-kit` do not depend on `notebook-settings`.

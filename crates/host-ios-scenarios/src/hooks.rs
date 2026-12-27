@@ -103,7 +103,7 @@ unsafe extern "C-unwind" fn notified(
     }
 }
 
-fn documents() -> PathBuf {
+pub fn documents() -> PathBuf {
     let home = std::env::var_os("HOME").unwrap_or_default();
     PathBuf::from(home).join("Documents")
 }

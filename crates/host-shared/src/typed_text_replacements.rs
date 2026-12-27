@@ -29,7 +29,8 @@ pub struct CheckerReplacements {
     pub capitals_for_i: Vec<PlatformReplacement>,
 }
 
-/// The switches of the platform for what no checker makes, so that the host makes it.
+/// Which replacements that no checker makes the host makes itself: capitals as the app asked for them, and full stops
+/// by the platform's own switch.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TypingSwitches {
     /// A capital for the first word of a sentence.
@@ -53,6 +54,48 @@ pub fn capital_for_i(word: &str, at: usize, corrected: &str) -> Option<PlatformR
         range: at..at + 1,
         text: "I".to_owned(),
     })
+}
+
+/// "I" for each word "i" of `text` as English writes it, alone or before an apostrophe, for a host whose checker gives
+/// none.
+#[must_use]
+pub fn capitals_for_each_i(text: &str) -> Vec<PlatformReplacement> {
+    runs_between_spaces(text)
+        .into_iter()
+        .filter_map(|run| english_capital_for_i(text, &run))
+        .collect()
+}
+
+fn english_capital_for_i(text: &str, run: &Range<usize>) -> Option<PlatformReplacement> {
+    let word = within_marks(text, run);
+    let after = text[word.clone()].strip_prefix('i')?;
+    capital_for_i(&text[word.clone()], word.start, &format!("I{after}"))
+}
+
+/// The capital at a sentence's start alone, among the text just typed, `replaceable` of `text`, for a host whose
+/// keyboard makes every other replacement. An "i" that starts a sentence gets it in any language.
+#[must_use]
+pub fn capital_at_sentence_start(
+    text: &str,
+    replaceable: &Range<usize>,
+) -> Vec<PlatformReplacement> {
+    let from_checker = CheckerReplacements {
+        capitals_for_i: runs_between_spaces(text)
+            .into_iter()
+            .filter(|run| starts_a_sentence(text, run))
+            .filter_map(|run| english_capital_for_i(text, &run))
+            .collect(),
+        ..CheckerReplacements::default()
+    };
+    let switches = TypingSwitches {
+        capitals: true,
+        full_stops: false,
+    };
+    typed_text_replacements(text, replaceable, from_checker, switches)
+}
+
+fn runs_between_spaces(text: &str) -> Vec<Range<usize>> {
+    stretches_of_characters(text, |character| !character.is_whitespace())
 }
 
 /// What the platform puts in place of the text just typed, `replaceable` of `text`, in order and not overlapping.
@@ -85,8 +128,10 @@ pub fn typed_text_replacements(
     keep_where_no_other_is(&mut kept, capitals_for_i, replaceable);
     if switches.capitals {
         kept.sort_by_key(|made| made.range.start);
-        let runs = stretches_of_characters(text, |character| !character.is_whitespace());
-        for run in runs.into_iter().filter(|run| overlap(run, replaceable)) {
+        for run in runs_between_spaces(text)
+            .into_iter()
+            .filter(|run| overlap(run, replaceable))
+        {
             if !overlaps_any(&run, &places_of_text_replacements) && starts_a_sentence(text, &run) {
                 put_capital(text, &run, replaceable, &mut kept);
             }

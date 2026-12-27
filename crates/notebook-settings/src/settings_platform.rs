@@ -45,4 +45,6 @@ pub struct SettingsDeviceFacts {
     pub body_text_size: u16,
     /// Whether the platform's own switch says to correct misspelled words, the default of `correct_spelling`.
     pub replaces_misspelled_words: bool,
+    /// Whether the platform's own switch says to give a sentence its capital, the default of `capitalize_sentences`.
+    pub capitalizes_sentences: bool,
 }

@@ -23,7 +23,6 @@
 
 mod block_layouts;
 mod caret_placing;
-mod carried_over_words;
 mod drift_log;
 mod environment;
 mod interface_values;

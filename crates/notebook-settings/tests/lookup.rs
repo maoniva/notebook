@@ -1,7 +1,7 @@
 use notebook_model::{DatePattern, SettingValue};
 use notebook_settings::{
-    APPEARANCE_SETTINGS, AppearanceMode, BLOCK_SPACING, FONT, Font, NoteDateShown, SettingChange,
-    SettingsHolder, SettingsInEffect, SpellingInEffect, TEXT_SIZE,
+    APPEARANCE_SETTINGS, AppearanceMode, BLOCK_SPACING, CapitalsInEffect, FONT, Font,
+    NoteDateShown, SettingChange, SettingsHolder, SettingsInEffect, SpellingInEffect, TEXT_SIZE,
 };
 
 use crate::support::{device, notebook, notebook_holder, number, settings_of, synced, text, time};
@@ -428,6 +428,41 @@ fn correcting_spelling_follows_the_platforms_switch_until_the_library_holds_a_va
 
     assert_eq!(never_chosen.spelling_in_effect(), correcting(true));
     assert_eq!(chosen.spelling_in_effect(), correcting(false));
+}
+
+#[test]
+fn capitals_follow_the_platforms_switch_until_the_library_holds_a_value() {
+    let mut never_chosen = settings_of(vec![], vec![], &[]);
+    let mut chosen = settings_of(
+        vec![],
+        vec![device(
+            SettingsHolder::Library,
+            "capitalize_sentences",
+            number(1),
+        )],
+        &[],
+    );
+    assert_eq!(
+        never_chosen.capitals_in_effect(),
+        CapitalsInEffect::PlatformsOwn { on: false }
+    );
+    assert_eq!(
+        chosen.capitals_in_effect(),
+        CapitalsInEffect::Chosen { on: true }
+    );
+
+    never_chosen.follow_platform_capitalizing_sentences(true);
+    chosen.follow_platform_capitalizing_sentences(true);
+    chosen.follow_platform_capitalizing_sentences(false);
+
+    assert_eq!(
+        never_chosen.capitals_in_effect(),
+        CapitalsInEffect::PlatformsOwn { on: true }
+    );
+    assert_eq!(
+        chosen.capitals_in_effect(),
+        CapitalsInEffect::Chosen { on: true }
+    );
 }
 
 #[test]

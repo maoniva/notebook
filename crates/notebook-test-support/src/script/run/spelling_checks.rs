@@ -24,13 +24,19 @@ impl ScriptRun {
             }
             SpellingStep::PlatformReplacementSwitch(kind, on) => {
                 self.spell_checker.switch(*kind, *on);
-                if *kind == PlatformReplacementKind::CorrectedWords {
-                    self.host.switch_corrected_words(*on)?;
+                if matches!(
+                    kind,
+                    PlatformReplacementKind::CorrectedWords | PlatformReplacementKind::Capitals
+                ) {
+                    self.host.turn_typing_switch(*kind, *on)?;
                 }
                 Ok(())
             }
             SpellingStep::ExpectAskedAbout(texts) => self.spell_checker.check_asked_about(texts),
             SpellingStep::ExpectLearned(words) => self.spell_checker.check_learned(words),
+            SpellingStep::ExpectKeyboardCapitalizes(capitalize) => self
+                .text_input_requests
+                .check_keyboard_capitalizes(*capitalize),
             SpellingStep::ExpectUnderlined(words) => {
                 check_underlined(self.host.last_frame(), self.appearance_drawn_in(), words)
             }

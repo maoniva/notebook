@@ -16,7 +16,7 @@ use host_contract::{
 use host_macos::MACOS_ABILITIES;
 use host_shared::{
     MisspelledWordsFound, PlatformClipboard, PlatformHaptics, PlatformMisspelledWordFinder,
-    PlatformSpellChecker, SpellingsSuggested, TypedTextReplaced,
+    PlatformSpellChecker, ReplacementsAskedFor, SpellingsSuggested, TypedTextReplaced,
 };
 
 use host_test_apps::RecordingApp;
@@ -453,12 +453,14 @@ impl PlatformSpellChecker for CheckerOnAThread {
         &mut self,
         text: String,
         replaceable: std::ops::Range<usize>,
-        corrected_words: CorrectedWords,
+        asked_for: ReplacementsAskedFor,
         replaced: TypedTextReplaced,
     ) {
         self.asked.borrow_mut().push(format!(
-            "replace in {}, corrected words {corrected_words:?}",
-            &text[replaceable.clone()]
+            "replace in {}, corrected words {:?}, capitals {}",
+            &text[replaceable.clone()],
+            asked_for.corrected_words,
+            asked_for.capitals
         ));
         replaced(vec![PlatformReplacement {
             range: replaceable,
@@ -493,6 +495,7 @@ fn suggestions_typed_text_and_words_to_learn_reach_the_checker_in_order_and_are_
                 text: "é teh".to_owned(),
                 replaceable: 3..6,
                 corrected_words: CorrectedWords::AllBut(vec!["recieve".to_owned()]),
+                with_capitals: false,
             },
             ServiceRequest::LearnSpelling {
                 word: "teh".to_owned(),
@@ -520,7 +523,7 @@ fn suggestions_typed_text_and_words_to_learn_reach_the_checker_in_order_and_are_
         asked.take(),
         [
             "suggest for teh",
-            "replace in teh, corrected words AllBut([\"recieve\"])",
+            "replace in teh, corrected words AllBut([\"recieve\"]), capitals false",
             "learn teh"
         ]
     );

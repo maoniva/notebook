@@ -163,7 +163,7 @@ pub struct NotebookShell {
     sidebars_at_first_launch: notebook_editor::OpenSidebars,
     keyboard_room: u32,
     easing_text: EasingText,
-    input_viewport_place: Option<(u64, crate::caret_placing::NotesShift)>,
+    input_viewport_place: Option<(u64, notebook_drawing::NotesShift)>,
     text_input_owed_a_change: bool,
     wakes: Wakes,
     time_away: time_away::TimeAway,
@@ -349,7 +349,7 @@ impl NotebookShell {
         }
         self.follow_appearance(before.as_deref(), state);
         self.follow_keyboard(before.as_deref(), state, time);
-        self.follow_platforms_switch_for_corrected_words(state);
+        self.follow_platforms_typing_switches(state);
         self.requests.push(HostRequest::Frame);
     }
 

@@ -1,4 +1,5 @@
 use host_contract::CorrectedWords;
+use host_shared::ReplacementsAskedFor;
 use host_test::{PlatformReplacementKind, TestSpellChecker};
 
 #[test]
@@ -53,9 +54,13 @@ fn typed(on: &[PlatformReplacementKind], text: &str) -> String {
     } else {
         CorrectedWords::NoWord
     };
+    let asked_for = ReplacementsAskedFor {
+        corrected_words,
+        capitals: on.contains(&PlatformReplacementKind::Capitals),
+    };
     let mut written = text.to_owned();
     for made in checker
-        .replace_typed(text, &(0..text.len()), &corrected_words)
+        .replace_typed(text, &(0..text.len()), &asked_for)
         .into_iter()
         .rev()
     {
@@ -104,7 +109,10 @@ fn the_test_checker_gives_an_opening_quote_after_a_space_or_an_opening_mark_and_
 
 #[test]
 fn the_test_checker_corrects_every_word_but_those_it_is_told_to_leave_as_they_are_written() {
-    let left = CorrectedWords::AllBut(vec!["teh".to_owned(), "dosen".to_owned()]);
+    let left = ReplacementsAskedFor {
+        corrected_words: CorrectedWords::AllBut(vec!["teh".to_owned(), "dosen".to_owned()]),
+        capitals: false,
+    };
     let text = "teh/recieve Teh dosen't";
 
     let made = TestSpellChecker::default().replace_typed(text, &(0..text.len()), &left);

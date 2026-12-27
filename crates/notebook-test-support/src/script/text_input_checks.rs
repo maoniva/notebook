@@ -1,5 +1,5 @@
 use geometry::Rect;
-use host_contract::{HostRequest, InputOffset, InputRange};
+use host_contract::{Capitalize, HostRequest, InputOffset, InputRange, TextInputRequest};
 
 use crate::script::touch_steps::WrittenTextInputRequest;
 
@@ -7,6 +7,7 @@ use crate::script::touch_steps::WrittenTextInputRequest;
 #[derive(Debug, Default)]
 pub struct ScriptTextInputRequests {
     made: Vec<String>,
+    capitalize: Option<Capitalize>,
 }
 
 impl ScriptTextInputRequests {
@@ -14,8 +15,30 @@ impl ScriptTextInputRequests {
     pub fn take_requests(&mut self, requests: &[HostRequest]) {
         for request in requests {
             if let HostRequest::TextInput(text_input) = request {
+                match text_input {
+                    TextInputRequest::Start { content_type, .. } => {
+                        self.capitalize = Some(content_type.capitalize);
+                    }
+                    TextInputRequest::Stop => self.capitalize = None,
+                    TextInputRequest::Changed(_)
+                    | TextInputRequest::EndComposing
+                    | TextInputRequest::RaiseKeyboard => {}
+                }
                 self.made
                     .push(WrittenTextInputRequest(text_input).to_string());
+            }
+        }
+    }
+
+    /// Checks what the text input started last asks the platform's keyboard to capitalize.
+    pub fn check_keyboard_capitalizes(&self, expected: Capitalize) -> Result<(), String> {
+        match self.capitalize {
+            Some(capitalize) if capitalize == expected => Ok(()),
+            Some(capitalize) => Err(format!(
+                "expected the keyboard asked for capitals in {expected:?}, but it is asked in {capitalize:?}"
+            )),
+            None => {
+                Err("expected the keyboard asked for capitals, but nothing takes text".to_owned())
             }
         }
     }

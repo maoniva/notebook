@@ -80,26 +80,32 @@ pub fn info_sidebar_controls<A: Clone + 'static>(
 
 fn controls_over_the_foot<A: Clone + 'static>(props: ControlsProps<A>) -> View<A> {
     let ControlsProps { look, pressed } = props;
-    let button = |control| {
-        let shows = derived("info sidebar control shows", move || {
-            look.with(|look| look.is_some_and(|look| look.controls.shows(control)))
-        });
-        shown_when(
-            shows,
-            "info sidebar control shown",
-            ControlProps {
-                look,
-                control,
-                pressed,
-            },
-            control_button,
-        )
-        .style(WHOLE_AREA)
+    let switches_show = derived("info sidebar switches show", move || {
+        look.with(|look| look.is_some_and(|look| look.controls.switches.is_some()))
+    });
+    column((
+        controls_fade(look),
+        shown_when(switches_show, "info sidebar switches", props, switches).style(WHOLE_AREA),
+        control_button(ControlProps {
+            look,
+            control: InfoSidebarControl::Appearance,
+            pressed,
+        }),
+        pressed_switch_label(look),
+    ))
+    .style(WHOLE_AREA)
+}
+
+fn switches<A: Clone + 'static>(props: ControlsProps<A>) -> View<A> {
+    let ControlsProps { look, pressed } = props;
+    let switch = |control| {
+        control_button(ControlProps {
+            look,
+            control,
+            pressed,
+        })
     };
-    let mut views = vec![controls_fade(look)];
-    views.extend(InfoSidebarControl::FROM_THE_LEADING_SIDE.map(button));
-    views.push(pressed_switch_label(look));
-    column(views).style(WHOLE_AREA)
+    column(Vec::from(InfoSidebarControl::SWITCHES.map(switch))).style(WHOLE_AREA)
 }
 
 fn controls_fade<A: 'static>(look: Derived<Option<ControlsLook>>) -> View<A> {

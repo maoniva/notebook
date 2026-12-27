@@ -1,33 +1,24 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    Capitalize, Composition, HostRequest, InputChanges, InputContentType, InputOffset, InputRange,
-    InputSelection, RangeRect, ReturnKey, TextDirection, TextInputDocument, TextInputRequest,
-    TextUnit, WritingDirection,
+    Composition, HostRequest, InputChanges, InputOffset, InputRange, InputSelection, RangeRect,
+    TextDirection, TextInputDocument, TextInputRequest, TextUnit, WritingDirection,
 };
-use notebook_drawing::caret_rect_where_laid_out;
+use notebook_drawing::{NotesShift, caret_rect_where_laid_out};
 use notebook_editor::{
     Action, CaretAfterReplacements, InputText, Replacement, TextRange, UnitBoundaries,
 };
 use notebook_model::{Block, BlockId, TextPosition, TextSelection};
 
 use super::NotebookShell;
-use crate::caret_placing::NotesShift;
 use notebook_view::{NotebookView, PlacedBlock};
 use part_timing::time_part;
 
 mod composing;
+mod content_type;
 
 const READ_SELECTION_AND_FIND_POSITIONS: &str = "read_selection_and_find_positions";
 const WAIT_FOR_STORAGE: &str = "wait_for_storage";
 const APPLY_TYPED_TEXT: &str = "apply_typed_text";
-
-const NOTE_TEXT: InputContentType = InputContentType {
-    multiline: true,
-    autocorrect: true,
-    spellcheck: true,
-    capitalize: Capitalize::Sentences,
-    return_key: ReturnKey::NewLine,
-};
 
 /// The loaded blocks the input text covers, from `first` to `last` in notebook order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,11 +35,7 @@ impl NotebookShell {
         {
             self.text_input_started = true;
             self.follow_selection_with_input_text();
-            self.requests
-                .push(HostRequest::TextInput(TextInputRequest::Start {
-                    content_type: NOTE_TEXT,
-                    scroller: Some(super::notebook_view_scrolling::NOTEBOOK_SCROLLER),
-                }));
+            self.ask_for_text_input();
         }
     }
 

@@ -1,8 +1,8 @@
 use notebook_editor::{Action, InterfaceModel, NamedAction, TextSizeChange};
 use notebook_model::{Id, NotebookId, SettingValue, Time};
 use notebook_settings::{
-    CHECK_SPELLING, CORRECT_SPELLING, FONT, Setting, SettingChange, Settings, SettingsDeviceFacts,
-    SettingsHolder, SettingsPlatform, StoredSettings, TEXT_SIZE,
+    CAPITALIZE_SENTENCES, CHECK_SPELLING, CORRECT_SPELLING, FONT, Setting, SettingChange, Settings,
+    SettingsDeviceFacts, SettingsHolder, SettingsPlatform, StoredSettings, TEXT_SIZE,
 };
 
 use crate::interface_model::FixedNotebook;
@@ -11,6 +11,7 @@ const BODY_TEXT_13: SettingsDeviceFacts = SettingsDeviceFacts {
     settings_platform: SettingsPlatform::new("any"),
     body_text_size: 13,
     replaces_misspelled_words: false,
+    capitalizes_sentences: false,
 };
 
 const fn notebook(byte: u8) -> NotebookId {
@@ -176,6 +177,25 @@ fn the_key_for_the_default_text_size_gives_no_change_where_nothing_holds_one() {
     let changes = text_size_changes_of(TextSizeChange::Default, settings_holding(&[]));
 
     assert_eq!(changes, []);
+}
+
+#[test]
+fn the_switch_of_capitals_is_set_in_the_library_to_the_other_of_on_and_off() {
+    let set = |value: i64| SettingChange::Set {
+        holder: SettingsHolder::Library,
+        setting: &CAPITALIZE_SENTENCES,
+        value: SettingValue::Number(value),
+        settled: true,
+    };
+    let capitals = Action::NamedByKey(NamedAction::ToggleCapitalizeSentences);
+    let mut turned_on = settings_holding(&[]);
+    turned_on.change(set(1), Time::from_unix_millis(1000));
+
+    assert_eq!(
+        setting_changes_of(capitals.clone(), settings_holding(&[])),
+        [set(1)]
+    );
+    assert_eq!(setting_changes_of(capitals, turned_on), [set(0)]);
 }
 
 #[test]

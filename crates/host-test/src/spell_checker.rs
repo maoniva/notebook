@@ -1,8 +1,9 @@
 use std::ops::Range;
 
-use host_contract::{CorrectedWords, PlatformReplacement};
+use host_contract::PlatformReplacement;
 use host_shared::{
-    CheckerReplacements, TypingSwitches, stretches_of_characters, typed_text_replacements,
+    CheckerReplacements, ReplacementsAskedFor, TypingSwitches, capitals_for_each_i,
+    stretches_of_characters, typed_text_replacements,
 };
 
 const MISSPELLED_WORDS: &[(&str, &[&str])] = &[
@@ -37,7 +38,7 @@ pub enum PlatformReplacementKind {
     Quotes,
     /// Dashes for hyphens, and an ellipsis for three full stops.
     Dashes,
-    /// A capital at a sentence's start, and "I".
+    /// A capital at a sentence's start, and "I". The app is told of this switch too, and says itself whether to.
     Capitals,
     /// A full stop for two spaces.
     FullStops,
@@ -109,19 +110,19 @@ impl TestSpellChecker {
     }
 
     /// What is put in place of the text just typed, `replaceable` of `text`, by the switches: each misspelled word's
-    /// first suggestion, when `corrected_words` allow it, "on my way" for "omw" and "hello" for "hl", smart quotes,
-    /// dashes and ellipses, "I" for "i", capitals and full stops.
+    /// first suggestion and capitals, "I" for "i" among them, when `asked_for`, "on my way" for "omw" and "hello" for
+    /// "hl", smart quotes, dashes and ellipses, and full stops.
     #[must_use]
     pub fn replace_typed(
         &self,
         text: &str,
         replaceable: &Range<usize>,
-        corrected_words: &CorrectedWords,
+        asked_for: &ReplacementsAskedFor,
     ) -> Vec<PlatformReplacement> {
         let corrected = self
             .misspelled_words(text)
             .into_iter()
-            .filter(|word| corrected_words.allows(&text[word.clone()]))
+            .filter(|word| asked_for.corrected_words.allows(&text[word.clone()]))
             .filter_map(|word| {
                 let best = self.suggested_spellings(&text[word.clone()]);
                 Some(PlatformReplacement {
@@ -143,12 +144,11 @@ impl TestSpellChecker {
         if self.is_on(PlatformReplacementKind::Dashes) {
             from_checker.punctuation.extend(dashes(text));
         }
-        let capitals = self.is_on(PlatformReplacementKind::Capitals);
-        if capitals {
-            from_checker.capitals_for_i = words_replaced(text, &[("i", "I")]);
+        if asked_for.capitals {
+            from_checker.capitals_for_i = capitals_for_each_i(text);
         }
         let switches = TypingSwitches {
-            capitals,
+            capitals: asked_for.capitals,
             full_stops: self.is_on(PlatformReplacementKind::FullStops),
         };
         typed_text_replacements(text, replaceable, from_checker, switches)

@@ -6,11 +6,10 @@ use host_contract::{
     ScrollDelta, ServiceRequest, ServiceResult,
 };
 use interface_kit::{ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown};
-use notebook_editor::{Action, CaretAfterReplacements, Replacement, TextRange};
+use notebook_editor::{Action, CaretAfterReplacements, Replacement, TextRange, carried_over};
 use notebook_model::{BlockId, TextOffset, TextPosition, TextSelection};
 
 use super::NotebookShell;
-use crate::carried_over_words::carried_over;
 use crate::settings::MOST_SPELLINGS_SUGGESTED;
 
 const SPELLING_MENU: ControlId = ControlId::new("spelling menu", 0);

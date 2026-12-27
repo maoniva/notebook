@@ -14,8 +14,8 @@ impl Step {
     /// Whether only the test host can take the step, so that a script with it is not run on a driven window
     /// (`docs/design/driving-a-host.md`). The step is one of these:
     ///
-    /// - It tells the app what a real platform decides itself: the platform's appearance and time zone, its switch for
-    ///   corrected words, how far the window can grow, the widest app area, the window's going into full screen and
+    /// - It tells the app what a real platform decides itself: the platform's appearance and time zone, its switches
+    ///   for corrected words and for capitals, how far the window can grow, the widest app area, the window's going into full screen and
     ///   out of it, a choice from the menu bar, a selection the platform drags, its command to select everything, and
     ///   its ending the text input. A driven window cannot make the platform decide these on a script's word.
     /// - It is a scripted sync engine's: a remote change or a status the engine sends. A driven window runs the
@@ -47,7 +47,7 @@ impl Step {
             )
             | Self::MenuBar(MenuBarStep::Choose(_))
             | Self::Spelling(SpellingStep::PlatformReplacementSwitch(
-                PlatformReplacementKind::CorrectedWords,
+                PlatformReplacementKind::CorrectedWords | PlatformReplacementKind::Capitals,
                 _,
             ))
             | Self::Toolbar(

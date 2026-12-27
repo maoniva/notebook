@@ -7,7 +7,8 @@
 //! [`draw_viewport_with_moved_blocks`] with some blocks drawn away from their places, as a list drag draws them. [`caret_rect_in_viewport`] and [`draw_caret`] place the caret over it,
 //! [`caret_rect_where_laid_out`] places it beyond the viewport too, and
 //! [`draw_composing_underlines`] underlines composing text. [`lay_out_note_date`] and [`draw_note_dates`] do the same
-//! for the note date above a note's first block, when one shows.
+//! for the note date above a note's first block, when one shows. [`NotesShift`] is how far a bounce and a fraction of a
+//! pixel draw the notes from their places.
 
 mod block_layout;
 mod composing;
@@ -15,6 +16,7 @@ mod estimate;
 mod misspelled_underline;
 mod note_date;
 mod note_separator_look;
+mod notes_shift;
 mod share_of_alpha;
 mod theme;
 mod type_settings;
@@ -30,6 +32,7 @@ pub use note_date::{
     lay_out_note_date, note_date_label,
 };
 pub use note_separator_look::NoteSeparatorLook;
+pub use notes_shift::NotesShift;
 pub use theme::{
     APPEARANCE_PREVIEW_ROOM_ABOVE, APPEARANCE_PREVIEW_SHARE_OF_HEIGHT, COMPOSING_UNDERLINES,
     ComposingUnderlineSizes, DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH, FOUND_WORD_OVERHANG,

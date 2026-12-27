@@ -4,6 +4,7 @@ use host_contract::{
     ScrollerMotion, ServiceRequest, ServiceResult,
 };
 use interface_kit::{BarMotion, Theme};
+use notebook_drawing::NotesShift;
 use notebook_editor::{Action, PasteStyle, TextUnitsAt, ToolbarShowing, formats_throughout};
 use notebook_model::{BlockId, Selection, SelectionEnd, TextPosition, TextSelection};
 use notebook_toolbar::{
@@ -18,7 +19,6 @@ mod more_menu;
 
 use super::NotebookShell;
 use super::clipboard::formats_that_allow_paste;
-use crate::caret_placing::NotesShift;
 use coming_and_going::ComingAndGoing;
 
 pub(super) fn toolbar_width(state: &HostState) -> f32 {

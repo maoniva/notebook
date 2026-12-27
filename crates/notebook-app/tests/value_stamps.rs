@@ -79,15 +79,15 @@ fn keys_that_change_none_of_the_kept_values_leave_their_stamps_and_a_change_show
         seen,
         [
             ("before typing", stamps(1, 1, 8, 70, 69)),
-            ("a key typed, dating its note anew", stamps(1, 1, 8, 91, 69)),
-            ("another key typed", stamps(1, 1, 8, 91, 69)),
-            ("composing begun", stamps(97, 1, 8, 91, 69)),
-            ("composing ended", stamps(99, 1, 8, 91, 69)),
-            ("scrolled", stamps(99, 1, 8, 104, 69)),
-            ("a new note made", stamps(99, 1, 8, 109, 108)),
-            ("a larger text size", stamps(99, 1, 116, 118, 108)),
-            ("search started", stamps(99, 1, 116, 118, 108)),
-            ("a letter searched for", stamps(99, 136, 116, 118, 108)),
+            ("a key typed, dating its note anew", stamps(1, 1, 8, 90, 69)),
+            ("another key typed", stamps(1, 1, 8, 90, 69)),
+            ("composing begun", stamps(96, 1, 8, 90, 69)),
+            ("composing ended", stamps(98, 1, 8, 90, 69)),
+            ("scrolled", stamps(98, 1, 8, 103, 69)),
+            ("a new note made", stamps(98, 1, 8, 108, 107)),
+            ("a larger text size", stamps(98, 1, 115, 117, 107)),
+            ("search started", stamps(98, 1, 115, 117, 107)),
+            ("a letter searched for", stamps(98, 135, 115, 117, 107)),
         ]
     );
 }
