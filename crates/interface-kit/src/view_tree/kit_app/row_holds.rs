@@ -10,6 +10,7 @@ use reactive_values::Reactive;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::held_presses::show_held;
 use crate::view_tree::kit_app::routing::cancelled;
+use crate::view_tree::row_swipe::RowSwiping;
 
 const FINGER_HELD_FOR_MENU: Duration = Duration::from_millis(500);
 const FINGER_STILL_DISTANCE: f32 = 10.0;
@@ -41,20 +42,18 @@ impl RowHold {
 }
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
-    pub(super) fn row_leans_into_swipe(&self, pointer: &PointerEvent) -> bool {
-        self.row_hold.is_some_and(|hold| {
-            self.tree
-                .list_of_path(hold.list)
-                .is_some_and(|list| list.swiping().finger_leans_into_swipe(pointer))
-        })
+    fn swiping_of_held_row(&self) -> Option<&RowSwiping> {
+        let hold = self.row_hold?;
+        self.tree.list_of_path(hold.list).map(|list| list.swiping())
     }
 
-    fn a_row_is_swiped(&self) -> bool {
-        self.row_hold.is_some_and(|hold| {
-            self.tree
-                .list_of_path(hold.list)
-                .is_some_and(|list| list.swiping().swipes())
-        })
+    pub(super) fn row_leans_into_swipe(&self, pointer: &PointerEvent) -> bool {
+        self.swiping_of_held_row()
+            .is_some_and(|swiping| swiping.finger_leans_into_swipe(pointer))
+    }
+
+    pub(super) fn a_finger_swipes_a_row(&self) -> bool {
+        self.swiping_of_held_row().is_some_and(RowSwiping::swipes)
     }
 
     pub(super) fn hold_row(
@@ -74,7 +73,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if !reached {
             return false;
         }
-        if self.a_row_is_swiped() {
+        if self.a_finger_swipes_a_row() {
             return true;
         }
         let on_the_row_itself = target.as_ref().is_none_or(|target| target.is_row);

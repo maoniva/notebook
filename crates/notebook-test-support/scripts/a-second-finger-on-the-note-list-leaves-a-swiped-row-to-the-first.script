@@ -1,6 +1,6 @@
 # On the iPhone a second finger that goes down on the note list while the first swipes a row is left out: the row stays
 # with the first finger, which it follows, and springs back once that finger lifts, whether the second finger went down
-# on the same row or on another, and whichever lifts first. The second finger presses no row and swipes none. Lifted
+# on the same row or on another, and whichever lifts first. The second finger presses no row, swipes none and does not pan the strip. Lifted
 # past 92 the first finger still deletes its row's note, asking first where the note has text.
 
 note
@@ -58,6 +58,23 @@ expect list row 1 at 12 86, 376 by 64
 expect list row 2 at 12 156, 376 by 64
 expect strip offset 400
 expect note count 2
+
+# Moving to the left, where the strip has room to follow a finger.
+finger down at 200 118
+finger moves to 212 118
+finger moves to 280 118
+second finger down at 200 188
+second finger moves to 188 188
+second finger moves to 100 188
+expect strip offset 400
+expect list row 1 at 80 86, 320 by 64
+second finger up at 100 188
+refresh
+finger up at 280 118
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list row 1 at 12 86, 376 by 64
 
 # Past 92 the first finger's lift asks to delete, with the second finger still down on another row.
 finger down at 200 118
