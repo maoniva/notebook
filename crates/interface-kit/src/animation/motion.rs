@@ -4,10 +4,7 @@ use host_contract::HostTime;
 
 use crate::bar_motion::Spring;
 use crate::eased::Ease;
-use crate::spring_value::{
-    SpringTimes, just_damped_bound_and_rate, just_damped_motion, spring_bound_and_rate,
-    spring_motion,
-};
+use crate::spring_value::{SpringTimes, Swinging, spring_bound_and_rate, spring_motion};
 
 const LEAST_RESTS_WITHIN: f64 = 1e-9;
 const LONGEST_MOVE_SECONDS: f64 = 60.0;
@@ -31,22 +28,37 @@ impl CoastTimes {
     }
 }
 
-/// How a settle fades: the frequency, a second, of a spring damped just enough not to overshoot its goal.
+/// The spring a settle moves on until it first reaches its goal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct SettleTimes {
-    /// How fast its motion fades, a second: from `d` away and still, after `t` seconds it is `(d + f·d·t)e^(-f·t)`
-    /// away.
-    pub frequency: u16,
+pub struct SettleSpring {
+    frequency: u16,
+    damping_percent: u8,
 }
 
-impl SettleTimes {
-    fn frequency_from(self, away: f64, speed: f64) -> f64 {
-        let own = f64::from(self.frequency);
-        if away == 0.0 {
-            own
-        } else {
-            (-speed / away).max(own)
+impl SettleSpring {
+    /// The spring of `frequency` a second undamped, the square root of its stiffness, and `damping_percent` hundredths
+    /// of the damping that would just stop it overshooting.
+    ///
+    /// # Panics
+    ///
+    /// Where `frequency` is 0 or `damping_percent` is 100 or more: such a spring may never reach its goal.
+    #[must_use]
+    pub const fn new(frequency: u16, damping_percent: u8) -> Self {
+        assert!(
+            frequency > 0 && damping_percent < 100,
+            "a settle's spring reaches its goal"
+        );
+        Self {
+            frequency,
+            damping_percent,
         }
+    }
+
+    fn swinging(self) -> Swinging {
+        Swinging::new(
+            f64::from(self.frequency),
+            f64::from(self.damping_percent) / 100.0,
+        )
     }
 }
 
@@ -59,9 +71,9 @@ pub enum Motion {
     Spring(SpringTimes),
     /// Slowing down from a starting speed, the one that brings it to rest at its goal.
     Coast(CoastTimes),
-    /// On a spring damped just enough not to overshoot, keeping the speed it has, and quickened to that speed when it
-    /// heads for its goal faster than the spring would carry it, so that it never passes its goal.
-    Settle(SettleTimes),
+    /// On a spring, keeping the speed it has toward its goal and starting still when it moved away from it, that stops
+    /// as it first reaches its goal, so that it never passes it and is there sooner the faster it sets off.
+    Settle(SettleSpring),
     /// Eased from rest at a set pace: a move of a whole unit takes the ease's time, and a shorter one the share of it
     /// that its distance is of a unit, so a fade turned back goes back from where it was over its share of the time.
     Paced(Ease),
@@ -73,11 +85,12 @@ pub enum Motion {
 }
 
 impl Motion {
-    const fn keeps_speed(self) -> bool {
-        !matches!(
-            self,
-            Self::Paced(_) | Self::SpringFromRest(_) | Self::EasedFromRest(_)
-        )
+    fn starting_speed(self, speed: f64, still_to_go: f64) -> f64 {
+        match self {
+            Self::Paced(_) | Self::SpringFromRest(_) | Self::EasedFromRest(_) => 0.0,
+            Self::Settle(_) if speed * still_to_go < 0.0 => 0.0,
+            Self::Eased(_) | Self::Spring(_) | Self::Coast(_) | Self::Settle(_) => speed,
+        }
     }
 }
 
@@ -117,15 +130,13 @@ impl AnimatedMove {
     }
 
     /// A move from `from` at `speed` a second toward `goal`, starting at `time`, that rests once it is within
-    /// `rests_within` of its goal and slower than `rests_within` a second, and a minute after `time` at the latest.
+    /// `rests_within` of its goal and slower than `rests_within` a second, and a minute after `time` at the latest. A
+    /// settle rests as it first reaches its goal, however fast it then moves, and one that starts within `rests_within`
+    /// of it and slower than `rests_within` a second rests at once.
     pub fn start(from: f64, speed: f64, goal: Goal, time: HostTime, rests_within: f64) -> Self {
         let mut animated_move = Self {
             from,
-            speed: if goal.motion.keeps_speed() {
-                speed
-            } else {
-                0.0
-            },
+            speed: goal.motion.starting_speed(speed, goal.place - from),
             goal: goal.place,
             motion: goal.motion,
             started_at: time,
@@ -163,9 +174,8 @@ impl AnimatedMove {
                 let left = away * (-seconds / constant).exp();
                 (self.goal + left, -left / constant)
             }
-            Motion::Settle(times) => {
-                let decay = times.frequency_from(away, self.speed);
-                let (away, speed) = just_damped_motion(away, self.speed, seconds, decay);
+            Motion::Settle(spring) => {
+                let (away, speed) = spring.swinging().motion(away, self.speed, seconds);
                 (self.goal + away, speed)
             }
             Motion::Paced(ease) => self.paced(ease, seconds),
@@ -242,46 +252,17 @@ impl AnimatedMove {
                 let constant = times.time_constant_seconds();
                 (away * (1.0 / constant).max(1.0), 1.0 / constant)
             }
-            Motion::Settle(times) => {
-                let away = self.from - self.goal;
-                just_damped_bound_and_rate(away, self.speed, times.frequency_from(away, self.speed))
+            Motion::Settle(spring) => {
+                let seconds = spring
+                    .swinging()
+                    .seconds_to_its_goal(self.from - self.goal, self.speed);
+                return Duration::from_secs_f64((seconds * 1000.0).floor() / 1000.0);
             }
         };
         let seconds = (bound / rests_within).ln() / rate;
         if seconds.is_nan() {
             return Duration::ZERO;
         }
-        let at_the_latest = Duration::from_secs_f64(
-            (seconds.clamp(0.0, LONGEST_MOVE_SECONDS) * 1000.0).ceil() / 1000.0,
-        );
-        match self.motion {
-            Motion::Settle(_) => self.first_millisecond_at_rest(at_the_latest, rests_within),
-            Motion::Eased(_)
-            | Motion::Spring(_)
-            | Motion::Coast(_)
-            | Motion::Paced(_)
-            | Motion::SpringFromRest(_)
-            | Motion::EasedFromRest(_) => at_the_latest,
-        }
-    }
-
-    fn first_millisecond_at_rest(&self, at_the_latest: Duration, rests_within: f64) -> Duration {
-        let at_rest = |millis: u64| {
-            let (away, speed) = self.place_and_speed_after(Duration::from_millis(millis));
-            (away - self.goal).abs() <= rests_within && speed.abs() <= rests_within
-        };
-        let mut millis = u64::try_from(at_the_latest.as_millis()).unwrap_or(u64::MAX);
-        while millis > 0 && at_rest(millis - 1) {
-            millis -= 1;
-        }
-        Duration::from_millis(millis)
-    }
-
-    fn place_and_speed_after(&self, after: Duration) -> (f64, f64) {
-        let resting = Self {
-            rests_at: HostTime(self.started_at.0 + after + Duration::from_millis(1)),
-            ..*self
-        };
-        resting.place_and_speed(HostTime(self.started_at.0 + after))
+        Duration::from_secs_f64((seconds.clamp(0.0, LONGEST_MOVE_SECONDS) * 1000.0).ceil() / 1000.0)
     }
 }

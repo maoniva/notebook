@@ -566,13 +566,16 @@ moved sideways, and so are the rectangles the text input document gives the plat
 - **The model** has at most one sidebar open in this arrangement: opening one closes the other. The strip rests
   with the notes sidebar open at w, the info sidebar open at -0.6 × w, and neither at 0. It always starts at 0;
   what a device keeps about open sidebars belongs to the `Beside` arrangement.
-- **The spring** is not the desktop's, because it must carry on at the finger's speed. It is the kit's
-  `Motion::Settle(SettleTimes { frequency: 18 })`, which the panes' animated value moves on: a critically damped
-  spring with a frequency of 18 a second: with d the distance from the goal and v the speed, after t seconds the
-  distance is `(d + (v + 18 × d) × t) × e^(-18 × t)`. When the strip is let go moving towards its goal faster than
-  that spring would carry it, the frequency is `-v / d` when that is more than 18, so it does not shoot past. It is
-  settled when it is within 0.1 of the goal and slower than 0.1 a second, the `rests_within` of its animated value,
-  and it never leaves `-0.6 × w` to w.
+- **The spring** is not the desktop's, because it must carry on from the finger's speed and never pass its goal. It is
+  the kit's `Motion::Settle(SettleSpring::new(16, 88))`, which the panes' animated value moves on: a spring with a
+  frequency of 16 a second, damped 0.88 of critically, that stops as it first reaches the goal, and that starts from
+  rest where the strip moved away from the goal. Let go by a finger's pan, it sets off towards the goal at 0.63 of the
+  finger's speed and 3.5 a second more for each pixel still to go. All four numbers are those of a paged
+  `UIScrollView`'s motion (#946, from `docs/research/ios-paged-scroll-view.md`, "The settle"), so the strip rests sooner
+  the faster the swipe. A flick is let go somewhat faster than the scroll view would be, whose own speed after a flick
+  is lower than the finger's over 54 ms; that is meant, since a faster swipe is to rest sooner. Let go of without a pan,
+  or taken from a pan by the app, the strip sets off from rest, and shown by a button at the speed it has toward the
+  goal, if any. It never leaves `-0.6 × w` to w.
 - **The pan** is a finger's `PointerEvent`s, which the host leaves to the app when no scroller takes them (below). It
   starts once the finger has moved 12 from where it went down and has moved further sideways than up or down. The 12 is
   not played back: the strip follows the finger from where the pan started. When it starts, the app drops whatever else
@@ -582,18 +585,17 @@ moved sideways, and so are the rectangles the text input document gives the plat
   0 and w, from the info sidebar between -0.6 × w and 0, and from the notebook view anywhere; a pan that begins
   while the strip is still settling may also go back to where the strip then is.
 - **Letting go** takes Apple's formula for projecting a flick, from its talk on fluid interfaces (#513); a paged scroll
-  view was measured not to project (`docs/research/ios-paged-scroll-view.md`, #945). The finger's sideways
-  speed is measured over its places in the last 54 ms, between whole steps of a touch screen read 60 or 120 times a
-  second so that the same swipe is always measured over as many, or its last two when it had fewer, by when it moved and not
-  when the host was told (`PointerEvent::done_at`, #989); a lift where its last
-  move left it keeps that speed, and a finger that rested over 54 ms before lifting is let go at rest. The strip
-  goes to the resting place nearest where a scroll's momentum would bring it to rest, which keeps 0.998 of its
-  speed each millisecond and so carries it about 0.4995 s times the speed further, among the panes next to the one
-  the pan began on and within its reach. So a slow drag changes pane only past halfway, a moderate swipe changes it
-  from well short of halfway, and a flick never goes past the next pane, even one that begins while the strip
-  settles. It sets off at the finger's speed, or still when it was let go against an end. The panes view sends
-  `on_settled` of the pane it settles on and the lift's time, which the shell hears as `AppNews::StripSettled` and
-  applies as `SettleSidebars`.
+  view was measured not to project (`docs/research/ios-paged-scroll-view.md`, #945). The finger's sideways speed is
+  measured over its places in the last 54 ms, between whole steps of a touch screen read 60 or 120 times a second so
+  that the same swipe is always measured over as many, or its last two when it had fewer, by when it moved and not when
+  the host was told (`PointerEvent::done_at`, #989); a lift where its last move left it keeps that speed, and a finger
+  that rested over 54 ms before lifting is let go at rest. The strip goes to the resting place nearest where a scroll's
+  momentum would bring it to rest, which keeps 0.998 of its speed each millisecond and so carries it about 0.4995 s
+  times the speed further, among the panes next to the one the pan began on and within its reach. So a slow drag changes
+  pane only past halfway, a moderate swipe changes it from well short of halfway, and a flick never goes past the next
+  pane, even one that begins while the strip settles. How fast it sets off is under "The spring" above; let go against
+  an end, or by a pan the host cancels, the finger's speed counts as none. The panes view sends `on_settled` of the pane
+  it settles on and the lift's time, which the shell hears as `AppNews::StripSettled` and applies as `SettleSidebars`.
 - **A pan may not start**:
   - while the notebook's kit scroller is dragged or decelerating;
   - where the finger went down on the toolbar, which is where `hit_kind` answers `Toolbar`;

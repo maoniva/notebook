@@ -54,7 +54,7 @@ fn the_strip_pans_to_each_sidebar_and_back_with_every_frame_drawn_and_logged() {
         .take_while(|line| !line.starts_with(SCENARIO_STOPPED))
         .filter(presented)
         .count();
-    assert_eq!(measured, 250);
+    assert_eq!(measured, 202);
     assert_eq!(log.lines().filter(presented).count(), frames_drawn);
 }
 
