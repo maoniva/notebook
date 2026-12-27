@@ -1117,8 +1117,8 @@ SystemFontFiles
 | `italic` | none | `/System/Library/Fonts/SFNSItalic.ttf` | `SFUIItalic.ttf` beside it |
 
 - The host looks whether both files are there and opens neither. The app opens them when text is first set in the
-  font, so a person who never chooses it has them read by no one, and draws Inter when there are none or one cannot be
-  read (`docs/design/settings.md`, "The platform's font").
+  font, which its labels always are and its notes unless EB Garamond is chosen, and draws Inter when there are none or
+  one cannot be read (`docs/design/settings.md`, "The platform's font").
 - A script's `system font stand-in` line has copies of EB Garamond's files stand in for them.
 
 ## What the iOS experiment could change

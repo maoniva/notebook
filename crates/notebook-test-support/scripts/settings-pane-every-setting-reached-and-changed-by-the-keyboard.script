@@ -18,6 +18,8 @@ press key right
 expect setting appearance_mode "light"
 press key tab
 press key right
+expect setting font "eb_garamond"
+press key left
 expect setting font "system"
 press key tab
 press key left

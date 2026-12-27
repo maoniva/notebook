@@ -546,7 +546,7 @@ presents it once, with the viewport where it was left.
 
 The launch path never scans the system's fonts, loads a spelling dictionary or builds anything that is not on
 screen. It opens one font file of the system's, the emoji font its host names, by path, and maps it into memory.
-With System chosen as the notes' font it opens the two files of the platform's own font in the same way.
+It opens the two files of the platform's own font, which its labels are in, in the same way.
 
 ## Geometry
 

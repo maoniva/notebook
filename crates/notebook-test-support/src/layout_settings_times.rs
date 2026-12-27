@@ -5,7 +5,7 @@ use std::time::Instant;
 use geometry::{Point, Rect, Size};
 use host_contract::PointerPhase;
 use host_test::{TestHost, ios_state};
-use interface_kit::Role;
+use interface_kit::{DescribesControls, Role};
 use notebook_app::NotebookApp;
 
 use crate::generated_library::refuse_protected_data_folder;
@@ -18,9 +18,9 @@ const CHANGES_OF_EACH_SETTING: u32 = 20;
 const SETTINGS_PANE_KEY: &str = ",";
 const PHONE: Size = Size::new(390.0, 844.0);
 const RANDOM_SEED: u64 = 201;
-const CHOICES: [(&str, [&str; 2]); 2] = [
-    ("font", ["EB Garamond", "Inter"]),
-    ("weight", ["Semilight", "Regular"]),
+const CHOICES: [(&str, &str, [&str; 2]); 2] = [
+    ("font", "Font", ["EB Garamond", "System"]),
+    ("weight", "Weight", ["Semilight", "Regular"]),
 ];
 const SLIDERS: [(&str, &str); 5] = [
     ("line height", "Line height"),
@@ -33,7 +33,7 @@ const SLIDERS: [(&str, &str); 5] = [
 /// Times a change of each setting the notes are laid out at but the text size, as `measure-layout-settings` does.
 ///
 /// It opens the library file at `library_file` in a 1200 by 900 window of the test host with the settings pane open.
-/// It presses EB Garamond and Inter in turn, and Semilight and Regular, then drags each slider back and forth between
+/// It presses EB Garamond and System in turn, and Semilight and Regular, then drags each slider back and forth between
 /// a quarter and three quarters of its way, 20 changes of each setting, writing `change layout setting <setting>:
 /// ms=..` for each: the app's part of the pointer's event and the frame after it, in milliseconds.
 ///
@@ -52,10 +52,10 @@ pub fn time_layout_settings(library_file: PathBuf, out: &mut dyn Write) -> Resul
     settle(&mut host);
     press_with_control(&mut host, SETTINGS_PANE_KEY);
     settle(&mut host);
-    for (setting, segments) in CHOICES {
+    for (setting, group, segments) in CHOICES {
         let places = [
-            control_centre(&host, Role::Segment, segments[0])?,
-            control_centre(&host, Role::Segment, segments[1])?,
+            segment_centre(&host, group, segments[0])?,
+            segment_centre(&host, group, segments[1])?,
         ];
         for place in places.iter().cycle().take(CHANGES_OF_EACH_SETTING as usize) {
             time_change(&mut host, setting, out, |host| click_at(host, *place))?;
@@ -134,6 +134,22 @@ fn time_frame_after(
         return Err(format!("a change of the {setting} drew no frame"));
     }
     Ok(milliseconds)
+}
+
+fn segment_centre(host: &TestHost<NotebookApp>, group: &str, label: &str) -> Result<Point, String> {
+    let descriptions = host.app().control_descriptions();
+    let group = descriptions
+        .as_slice()
+        .iter()
+        .find(|description| description.role == Role::Group && description.label == group)
+        .map(|description| description.id);
+    control_rect(host, label, |description| {
+        description.role == Role::Segment
+            && description.label == label
+            && group.is_some()
+            && description.parent == group
+    })
+    .map(|rect| along(rect, 0.5))
 }
 
 fn control_centre(host: &TestHost<NotebookApp>, role: Role, label: &str) -> Result<Point, String> {
