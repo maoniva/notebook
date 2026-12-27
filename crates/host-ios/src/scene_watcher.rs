@@ -48,7 +48,7 @@ pub struct AppScene {
 }
 
 #[cfg(target_os = "ios")]
-type HitKindsDownTheMiddle = (f64, Vec<(HitKind, f64, f64)>);
+type HitKindsDown = (f64, Vec<(HitKind, f64, f64)>);
 
 #[cfg(target_os = "ios")]
 impl AppScene {
@@ -106,12 +106,12 @@ impl AppScene {
         }
     }
 
-    /// What the app says each point down the middle of the window is: the middle's x, and each run of one kind with
-    /// its top and bottom, in the window's points.
+    /// What the app says each point down the window is, `across` from its left or down its middle: how far across that
+    /// is, and each run of one kind with its top and bottom, in the window's points.
     #[must_use]
-    pub fn hit_kinds_down_the_middle(&self) -> Option<HitKindsDownTheMiddle> {
+    pub fn hit_kinds_down(&self, across: Option<f64>) -> Option<HitKindsDown> {
         let scroll_view = self.scroll_view.load()?;
-        Some(scroll_view.text_input_view()?.hit_kinds_down_the_middle())
+        Some(scroll_view.text_input_view()?.hit_kinds_down(across))
     }
 
     /// Each child scroll view's scroller, with how far it is moved from its start.

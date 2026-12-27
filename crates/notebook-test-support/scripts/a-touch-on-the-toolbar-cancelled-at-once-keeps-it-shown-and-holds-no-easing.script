@@ -1,0 +1,53 @@
+# The iPhone host sends the app each finger that goes down on the toolbar, and where the app did not take it, a cancel
+# at once, with no move or lift after it, as the platform has the touch from there. The toolbar stays shown, with its
+# selection, also while the platform's own pan then scrolls the row. The text easing into place as the keyboard goes
+# waits for no such finger.
+#
+# The easing is the one of `short-note-text-eases-as-the-keyboard-goes`: 14 pixels in 250 ms, from 349 to 336.
+
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for split block
+type "Eggs"
+refresh
+keyboard shows 336 pixels tall
+refresh
+press keys for split block
+type "Bread"
+refresh
+platform selects 0 to 4
+platform asks for edit menu
+refresh
+wait 300 ms
+refresh
+expect blocks drawn at 349 383 417
+expect toolbar at 16 284 358 by 50
+expect hit kind at 200 309 toolbar
+
+finger down at 200 309
+finger cancelled at 200 309
+move scroller "toolbar row" to 120 dragging
+move scroller "toolbar row" to 220 settled
+refresh
+expect scroller "toolbar row" at 220 of 817
+expect toolbar at 16 284 358 by 50
+expect toolbar opacity 255
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 4
+
+keyboard hides
+refresh
+finger down at 200 309
+finger cancelled at 200 309
+refresh
+wait 100 ms
+refresh
+expect blocks drawn at 338 372 406
+wait 200 ms
+refresh
+expect blocks drawn at 336 370 404
+expect toolbar opacity 255

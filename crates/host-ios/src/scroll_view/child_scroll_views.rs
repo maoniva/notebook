@@ -45,6 +45,25 @@ define_class!(
                 && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
         }
 
+        #[unsafe(method(gestureRecognizer:shouldReceiveTouch:))]
+        fn gesture_recognizer_should_receive_touch(
+            &self,
+            recognizer: &UIGestureRecognizer,
+            touch: &UITouch,
+        ) -> bool {
+            let own_pan: &UIGestureRecognizer = &self.panGestureRecognizer();
+            // SAFETY: `gestureRecognizer:shouldReceiveTouch:` takes a gesture recognizer and a touch and returns a
+            // `BOOL`, on UIScrollView as here, which is its pan's delegate, and is called with the arguments UIKit
+            // passed.
+            (!std::ptr::eq(own_pan, recognizer) || self.pan_may_follow(touch))
+                && unsafe { msg_send![super(self), gestureRecognizer: recognizer, shouldReceiveTouch: touch] }
+        }
+
+        #[unsafe(method(touchesShouldCancelInContentView:))]
+        fn touches_should_cancel(&self, _touched: &UIView) -> bool {
+            true
+        }
+
         #[unsafe(method(touchesBegan:withEvent:))]
         fn touches_began(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
             if let Some(view) = self.ivars().text_input_view.load() {
@@ -75,10 +94,24 @@ define_class!(
     }
 );
 
+impl HostChildScrollView {
+    fn pan_may_follow(&self, touch: &UITouch) -> bool {
+        let view: &UIView = self.as_ref();
+        let within = view.pointInside_withEvent(touch.locationInView(Some(view)), None);
+        let on_own_or_covering_view = touch.view().is_some_and(|touched| {
+            touched.isDescendantOfView(view)
+                || (view.superview()).is_some_and(|parent| !touched.isDescendantOfView(&parent))
+        });
+        within && on_own_or_covering_view
+    }
+}
+
 /// The scroll views of the scrollers inside the window's first scroll view, one for each child scroller the app sets: a
 /// subview of the parent, put at its region plus the parent's offset in each layout pass, so that UIKit gives the
 /// parent a pan across the child's axis. A touch on one reaches the app as a touch on the text input view does, and
-/// its pan, once it begins, cancels it.
+/// its pan, once it begins, cancels it. The pan of one that scrolls sideways follows a finger that goes down on a view
+/// laid over every scroll view too, as the platform's paste control is over the toolbar's row. Its pan begins on a
+/// `UIControl` as on any other view.
 pub type ChildScrollViews = host_apple::ChildScrollViews<UiKitChild>;
 
 /// The `UIScrollView` of one child scroller, with the axis it scrolls along.
@@ -107,6 +140,10 @@ impl ChildScrollView for UiKitChild {
     }
 
     fn take_away(&self) {
+        let pan = self.view.panGestureRecognizer();
+        if let Some(view) = pan.view() {
+            view.removeGestureRecognizer(&pan);
+        }
         self.view.removeFromSuperview();
     }
 }
@@ -207,5 +244,10 @@ fn make_child(parent: &HostScrollView, scroller: Scroller) -> Retained<HostChild
     // which holds the child as a subview.
     unsafe { view.setDelegate(Some(delegate)) };
     parent.addSubview(&view);
+    if scroller.axis == ScrollAxis::Horizontal
+        && let Some(root) = parent.root()
+    {
+        root.addGestureRecognizer(&view.panGestureRecognizer());
+    }
     view
 }

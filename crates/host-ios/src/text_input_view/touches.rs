@@ -297,19 +297,21 @@ impl TextInputView {
         }
     }
 
-    /// The window's middle and what lies under each point down it, as runs of one kind from top to bottom in the
-    /// window's points, for a scenario to aim a drag at blank paper.
-    pub fn hit_kinds_down_the_middle(&self) -> (f64, Vec<(HitKind, f64, f64)>) {
+    /// How far across the window `across` is, its middle with none, and what lies under each point down it there, as
+    /// runs of one kind from top to bottom in the window's points, for a scenario to aim a drag at blank paper or to
+    /// see whether a menu is open.
+    pub fn hit_kinds_down(&self, across: Option<f64>) -> (f64, Vec<(HitKind, f64, f64)>) {
         let Some(window) = self.window() else {
             return (0.0, Vec::new());
         };
         let size = window.bounds().size;
+        let across = across.unwrap_or(size.width / 2.0);
         let mut runs: Vec<(HitKind, f64, f64)> = Vec::new();
         let rows = (0..u32::MAX)
             .map(f64::from)
             .take_while(|y| *y < size.height);
         for y in rows {
-            let place = self.convertPoint_fromView(CGPoint::new(size.width / 2.0, y), None);
+            let place = self.convertPoint_fromView(CGPoint::new(across, y), None);
             let kind = self
                 .app_point_of(place)
                 .and_then(|point| self.hit_kind_at(point));
@@ -319,7 +321,7 @@ impl TextInputView {
                 (_, Some(kind)) => runs.push((kind, y, y)),
             }
         }
-        (size.width / 2.0, runs)
+        (across, runs)
     }
 
     fn hit_kind_at(&self, point: geometry::Point) -> Option<HitKind> {

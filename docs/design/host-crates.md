@@ -42,7 +42,7 @@ Read from the source on 21 November 2026 (head `9b75b13`):
   move of the scroll view, each frame drawn), and the native reference builds its window from the host's window and
   scroll view.
 - The iPhone's scenario hooks reach into the host's two Objective-C classes, `HostScrollView` and `TextInputView`,
-  through eleven methods, four of which (`show_start`, `show_content_at`, `hit_kinds_down_the_middle`,
+  through eleven methods, four of which (`show_start`, `show_content_at`, `hit_kinds_down`,
   `child_offsets`) exist only for them.
 - `apps/desktop` uses `host::window`; `apps/ios` uses `host::ios`; `apps/script-driver` uses `host::driven` and
   `host::macos`'s tracing. `crates/host-test` and `crates/notebook-test-support` do not depend on `host` at all.

@@ -496,7 +496,8 @@ bar and pressable.
   26.5, on 21 November 2026). A press on the drawn Paste control, which only a finger's tap beside the platform's
   control takes, scrolls the row back to its leading end, where the platform's control lies wholly in the bar.
 - A finger's pan that starts on the toolbar scrolls the notebook nothing, whatever its direction, which the owner
-  set on 21 November 2026: a sideways one on the row scrolls the row, and the toolbar stays shown. The app answers
+  set on 21 November 2026: a sideways one on the row scrolls the row, and the toolbar stays shown, also when it starts
+  on the platform's paste control, which then pastes nothing (#1000). The app answers
   `HitKind::Toolbar` over the bar and its menu. On iOS the host delivers touches to its content at once
   (`delaysContentTouches` off), the notebook's scroll view lets its pan begin nowhere over `Toolbar`, on the row's
   scroll view as elsewhere on the bar, and the host reports no drag of the notebook's scroller while a touch on the

@@ -236,6 +236,20 @@ keyboard, is new with it.
   kind and no letter's case: that the paragraph is a list item, and that the keyboard goes on with a capital and its
   suggestions, was seen in its pictures, `dash.png` and `numbered.png`.
 
+## A pan that starts on Paste, 26 December 2026
+
+#1000 found s12 failing where the clipboard held text. Paste is then in the toolbar's row, down the middle of the
+screen, where s12's pans start. `main` at `968d804c8` and `spec-interface-fixes` at `174c2e4cc` and `aaa5fe63f` all
+passed s12 with no text on the clipboard. With a word the app itself had copied, `main` pasted it as the sideways pan
+lifted, which hid the toolbar; with text from another program, `main` and `174c2e4cc` asked "Notebook would like to
+paste". The earlier runs here passed because their clipboards held nothing to paste. s12 now puts text on the clipboard
+and starts its first two pans on Paste.
+
+| Scenario | Result with the fix |
+|---|---|
+| s11, s12 and s26 | as expected |
+| s35, a tap on a short selected word closes the More menu, new with it | as expected |
+
 ## Versions
 
 | Part | Version |

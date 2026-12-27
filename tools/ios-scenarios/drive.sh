@@ -147,6 +147,11 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
       IFS=: read -r kind index dy timing <<<"$argument"
       start="$(place_of_kind "$kind" "$index")"
       pending+=("drag:$timing,$start,$(shifted "$start" "$dy")") ;;
+    tapacross)
+      flush
+      IFS=: read -r kind index across <<<"$argument"
+      start="$(place_of_kind "$kind" "$index")"
+      pending+=("tap:$across,${start#*,}") ;;
     sidewayson)
       flush
       IFS=: read -r kind index dx timing <<<"$argument"
@@ -161,6 +166,10 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
       IFS=, read -r delay name <<<"$argument"
       (sleep "$delay"; bash "$scenario" notify scrolled "$name") & ;;
     kinds) flush; bash "$scenario" notify kinds; sleep 0.6; cp "$data/Documents/kinds.txt" "$out/$mode-kinds-$argument.txt" ;;
+    kindsat)
+      flush
+      IFS=: read -r across name <<<"$argument"
+      bash "$scenario" notify kinds "$across"; sleep 0.6; cp "$data/Documents/kinds.txt" "$out/$mode-kinds-$name.txt" ;;
     shot) flush; sleep 0.4; bash "$scenario" shot "$out/$mode-$argument.png" ;;
     dump) flush; bash "$scenario" dump "$out/$mode-$argument" ;;
     *) pending+=("${step//\{mode\}/$mode}") ;;

@@ -213,9 +213,11 @@ fn act_on_app_scrolling(scene: &AppScene, scroll_view: &UIScrollView, verb: &str
         }
         "kinds" => {
             let mut kinds = String::new();
-            let (middle, runs) = scene.hit_kinds_down_the_middle().unwrap_or_default();
+            let (across, runs) = scene
+                .hit_kinds_down(argument.parse().ok())
+                .unwrap_or_default();
             for (kind, top, bottom) in runs {
-                let _ = writeln!(kinds, "{kind:?},{middle:.1},{top:.1},{bottom:.1}");
+                let _ = writeln!(kinds, "{kind:?},{across:.1},{top:.1},{bottom:.1}");
             }
             let _ = std::fs::write(documents().join("kinds.txt"), kinds);
         }
