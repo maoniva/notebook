@@ -78,7 +78,12 @@ pub struct TestHost<A: App> {
 impl<A: App> TestHost<A> {
     /// Asks `app` where to open its window, as a desktop host does before it makes the window, and starts it with
     /// `state`, at time zero.
-    pub fn new(mut app: A, state: HostState) -> Self {
+    pub fn new(app: A, state: HostState) -> Self {
+        Self::launched_at(HostTime(Duration::ZERO), app, state)
+    }
+
+    /// Does as [`Self::new`] does, with the host's clock at `time`, as when an app is launched again.
+    pub fn launched_at(time: HostTime, mut app: A, state: HostState) -> Self {
         offer_thread_working_time_to_time_limit();
         let window_place_at_open = app.window_place_at_open();
         let woken_by_thread = Arc::new(AtomicBool::new(false));
@@ -88,7 +93,7 @@ impl<A: App> TestHost<A> {
         }));
         let mut host = Self {
             app,
-            time: HostTime(Duration::ZERO),
+            time,
             state: state.clone(),
             requests: Vec::new(),
             frame_wanted: false,

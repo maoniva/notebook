@@ -1,0 +1,24 @@
+# The wall clock and the host's clock run on across a relaunch, so a wait before one counts to the time away, as sleep
+# does.
+note
+  body "Milk"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+
+refresh
+app goes to background
+wait 299999 ms
+launch again
+refresh
+expect note count 1
+
+app goes to background
+wait 200000 ms
+device sleeps for 100000 ms
+launch again
+refresh
+expect note count 2
+type "Eggs"
+expect note 2 created at 2026-12-24 09:09:59.999
+refresh
