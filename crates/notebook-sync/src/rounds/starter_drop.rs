@@ -61,9 +61,12 @@ impl SyncRounds {
             .iter()
             .map(|(id, _)| (*id, ReceiptRecord::Gone))
             .collect();
-        let items = removed
-            .into_iter()
-            .map(|(id, read_change_number)| RemoteItem::alone(id, None, read_change_number, false))
+        let last = removed.len() - 1;
+        let items = (removed.into_iter().enumerate())
+            .map(|(place, (id, read_change_number))| RemoteItem {
+                written_with_next: place < last,
+                ..RemoteItem::alone(id, None, read_change_number, false)
+            })
             .collect();
         let change = RemoteChangeNumber(self.next_change);
         self.next_change += 1;

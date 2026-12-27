@@ -916,8 +916,8 @@ def notebook_made_and_switched(session, places):
     session.type(NEW_NOTEBOOK)
     session.keys("Return")
     session.expect(
-        "the new notebook is saved with its blank note",
-        [(FIRST_NOTEBOOK, 6), (NEW_NOTEBOOK, 1)],
+        "the new notebook is saved without its blank note, which nothing was typed in",
+        [(FIRST_NOTEBOOK, 6), (NEW_NOTEBOOK, 0)],
         lambda: read_notebooks(session.library),
     )
     # Only under IBus here, making the notebook leaves the chrome hidden as typing does; a pointer move shows it.

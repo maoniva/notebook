@@ -1,0 +1,55 @@
+# A note made by the notes sidebar's New Note button or by the control at the notebook's end is not saved until
+# something is typed in it, as one made by the keys is not.
+
+note
+  body "Eggs"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+click button "New Note"
+expect note count 2
+wait 1000 ms
+refresh
+expect library notebooks "Notebook written in a script" with 1 note
+launch again
+refresh
+expect note count 1
+click button "New Note"
+type "a"
+wait 1000 ms
+launch again
+refresh
+expect note count 2
+expect note 2 blocks body "a"
+
+window gains focus
+move pointer to 720 775
+refresh
+wait 150 ms
+refresh
+click control for new note
+expect note count 3
+wait 1000 ms
+refresh
+expect library notebooks "Notebook written in a script" with 2 notes
+launch again
+refresh
+expect note count 2
+move pointer to 720 775
+refresh
+wait 150 ms
+refresh
+click control for new note
+type "b"
+wait 1000 ms
+launch again
+refresh
+expect note count 3
+expect note 3 blocks body "b"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

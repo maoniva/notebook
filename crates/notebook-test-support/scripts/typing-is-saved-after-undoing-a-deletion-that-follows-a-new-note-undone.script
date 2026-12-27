@@ -1,6 +1,6 @@
-# A new note left blank goes from the end of a long notebook, and the blocks before it are read again before the save
-# that removes it. After that save, deleting the only note and undoing it reads on from a block storage still holds,
-# so what is typed next is saved.
+# A new note saved with a letter goes from the end of a long notebook as its steps are undone, and the blocks before it
+# are read again before the save that removes it. After that save, deleting the only note and undoing it reads on from a
+# block storage still holds, so what is typed next is saved.
 
 note
   body "Line 1"
@@ -71,9 +71,13 @@ sidebars at first launch of the app
 refresh
 wait 800 ms
 press keys for new note
+type "a"
 refresh
 wait 800 ms
 refresh
+press keys for undo
+press keys for undo
+expect note count 1
 repeat 45 times, press keys for move up
 refresh
 repeat 45 times, press keys for move down

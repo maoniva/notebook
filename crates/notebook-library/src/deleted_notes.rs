@@ -42,7 +42,7 @@ impl OpenLibrary {
             return false;
         };
         if summary.preview.is_none() {
-            self.saving.keep_note_removed(note, time);
+            self.keep_blank_note_removed(note, time);
             self.forget_note(note);
             return true;
         }
@@ -183,6 +183,12 @@ impl OpenLibrary {
         let (first, last) = (place == 0, place == notebook.notes.len());
         self.let_go_of_note_blocks(note, first, last);
         Some(summary)
+    }
+
+    fn keep_blank_note_removed(&mut self, note: NoteId, time: Time) {
+        if !self.untouched_notes.let_go_of(note) {
+            self.saving.keep_note_removed(note, time);
+        }
     }
 
     pub(crate) fn forget_note(&mut self, note: NoteId) {

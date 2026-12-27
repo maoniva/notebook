@@ -1,5 +1,5 @@
-# Deleting the only note leaves a blank one, which goes again when Undo brings the note back. Blocks read before the
-# blank note's removal is saved leave it out, so Redo leaves one new blank note, and what is typed in it is saved.
+# Deleting the only note leaves a blank one, which goes again when Undo brings the note back. Blocks read after
+# that leave the blank note out, so Redo leaves one new blank note, which is saved once something is typed in it.
 
 note
   body "Milk"

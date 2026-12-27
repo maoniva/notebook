@@ -5,7 +5,7 @@ use notebook_model::{NoteId, NotebookId, SettingsHolder, Time};
 
 use crate::change_queue::{
     ChangeNumber, Content, ContentId, SyncedNotebook, change_number_of, forget_change, kind_and_id,
-    queue_change,
+    notebook_holds_notes, queue_change,
 };
 use crate::database::{Database, DatabaseError};
 use crate::error::StoreError;
@@ -33,10 +33,11 @@ pub struct RemoteItem {
     /// other device has, or when the other device no longer has it at all. Storage queues it even when writing it
     /// changed nothing.
     pub stays_queued: bool,
-    /// Whether it is written only together with the item after it, all or none of a run of items each written with
-    /// the next: a block kept beside an overlapping edit, before the server's text of that block, so that the
-    /// server's text never replaces this device's while this device's is refused; and a block that leaves a note,
-    /// before the empty block the note is given, so that the note is never stored without a block.
+    /// Whether it is written only together with the item after it, all or none of a run of items each written with the
+    /// next: a block kept beside an overlapping edit, before the server's text of that block, so that the server's text
+    /// never replaces this device's while this device's is refused; and a block that leaves a note, before the empty
+    /// block the note is given, so that the note is never stored without a block. Every item but the last that drops a
+    /// starter notebook is too, so that a starter notebook written in meanwhile stays whole.
     pub written_with_next: bool,
 }
 
@@ -107,7 +108,8 @@ pub struct StoredNote {
 pub struct RemoteChangeWritten {
     /// The items written, in order.
     pub written: Vec<RemoteItem>,
-    /// The items refused, because their change number moved or their write would break a rule of the tables.
+    /// The items refused, because their change number moved, because their write would break a rule of the tables, or
+    /// because they remove a notebook that still holds a note.
     pub refused: Vec<ContentId>,
     /// Every note a written item names, or holds or held a block of, as stored now; `None` for one the library no
     /// longer holds.
@@ -116,9 +118,10 @@ pub struct RemoteChangeWritten {
     pub notebooks: Option<Vec<NotebookSummary>>,
 }
 
-/// Writes `change` in one transaction: each item whose change number is still the one read, refusing the rest and
-/// any whose write breaks a rule of the tables; then the receipt. A change whose last item is to be written with the
-/// next is refused whole, with nothing written ([`StoreError::UnpairedRemoteItem`]).
+/// Writes `change` in one transaction: each item whose change number is still the one read, refusing the rest, any
+/// whose write breaks a rule of the tables, and the removal of a notebook that still holds a note, which would take the
+/// note with it; then the receipt. A change whose last item is to be written with the next is refused whole, with
+/// nothing written ([`StoreError::UnpairedRemoteItem`]).
 pub fn write_remote_change(
     database: &mut impl Database,
     change: RemoteChange,
@@ -287,7 +290,11 @@ fn write_item(
     written: &mut Vec<RemoteItem>,
     refused: &mut Vec<ContentId>,
 ) -> Result<Option<DatabaseError>, StoreError> {
-    if change_number_of(database, item.id)? != item.read_change_number {
+    let takes_notes_with_it = match (item.id, &item.value) {
+        (ContentId::Notebook(notebook), None) => notebook_holds_notes(database, notebook)?,
+        _ => false,
+    };
+    if takes_notes_with_it || change_number_of(database, item.id)? != item.read_change_number {
         refused.push(item.id);
         return Ok(None);
     }

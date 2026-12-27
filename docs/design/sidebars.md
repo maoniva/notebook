@@ -322,26 +322,35 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
 
 ### Blank notes
 
-Built by #135. Since #952 a note a person emptied stays, so that Undo can always bring its text back (#742):
+Built by #135. Since #952 a note a person emptied stays, so that Undo can always bring its text back (#742), and since
+#953 an untouched note is neither saved nor synced:
 
 - **An untouched note is a blank note that never held anything but whitespace.** The open library keeps which notes
   are untouched, in memory (`OpenLibrary::note_is_untouched`): each blank note New Note makes, and the one a notebook
-  with no note gets, until any change puts text in it, whether typed, pasted or from another device. Deleting that text
-  or undoing it does not make the note untouched again. A blank note read from the library file is not untouched, since
-  the file does not say whether text was ever in it.
+  with no note gets, until an edit puts text in it, whether typed or pasted. Deleting that text or undoing it does not
+  make the note untouched again. A blank note read from the library file is not untouched: it held text once, or was
+  saved before #953, so it stays.
+- **No save holds an untouched note**, so nothing of it reaches the library file or the server, and nothing is left of
+  it when the app closes. The open library keeps its blocks in memory and puts them among those each read gives
+  (`put_blocks_not_stored_among_loaded`), so it is there when its place is read again. The first edit that puts text in
+  it makes the note and each of its blocks unsaved, with the created time and any written day it had. A viewport anchor
+  in an untouched note is not saved either, so the app opens again at the one saved before it.
+  No edit moves a block from a saved note to an untouched one: an edit across notes leaves each block in its note, and two
+  notes are never joined. So a save never has to take a saved block out for an untouched note's sake.
+- **The first note of an empty library or notebook is untouched too.** The notebook is saved with no note, and gets
+  another blank one each time it is opened until text is put in it.
 - **New Note goes to an untouched note the notebook already ends with** in place of making another. After a last note
   the person emptied, it makes a new one. The New Note button and the keys are one path.
 - **An untouched note vanishes when the person leaves it.** After any action that moves the selection out of a note into
   another with no edit but making a note, such as a press, a key that moves the caret, `GoToNote`, or a Redo that brings
   a note back, the interface model looks at the note it left. When that note is untouched, no edit changed it together
   with another note and its blocks are all loaded, it gives back `ContentChange::RemoveUntouchedNote` with an edit that
-  removes the note. The note goes for good: from the note list, the notebook view and, at the next save, the library
-  file, never through Recently Deleted (`docs/design/storage.md`, "Deleted notes"), and with no undo step. A note stays
-  when the move out of it reads blocks in place of the loaded ones, since its own are no longer loaded once the caret
-  has left (`docs/not-yet.md`). Removing it there means planning the removal before the read, when the caret has no
-  place to go to yet, and telling the undo steps after the read where it went. A note also stays when the selection is
-  back in it by the time it would go, as when the same Undo puts the caret there again, since the caret would be left in
-  a note that is gone (#694).
+  removes the note. The note goes for good from the note list and the notebook view, never through Recently Deleted
+  (`docs/design/storage.md`, "Deleted notes"), and with no undo step. A note stays when the move out of it reads blocks
+  in place of the loaded ones, since its own are no longer loaded once the caret has left (`docs/not-yet.md`). Removing
+  it there means planning the removal before the read, when the caret has no place to go to yet, and telling the undo
+  steps after the read where it went. A note also stays when the selection is back in it by the time it would go, as
+  when the same Undo puts the caret there again, since the caret would be left in a note that is gone (#694).
 - **A note a person emptied stays** until they delete it, is saved as any note is, and keeps its undo steps.
 - **A notebook's only note stays** while untouched, since the selection has no other note to go to.
 - **The undo steps of an untouched note go with it** (`UndoSteps::leave_untouched_note`, #692), the step that made it
@@ -349,7 +358,12 @@ Built by #135. Since #952 a note a person emptied stays, so that Undo can always
 - **An edit across an untouched note and another keeps the note when it is left** (`OpenLibrary::note_goes_when_left`),
   such as one that makes list items of both or deletes from one into the other. Were the note to go when it is left,
   that edit's undo step would go with it, with each older step that meets it, and text of the other note could not be
-  brought back (#952). It is still untouched, so New Note goes to it when it is the last.
+  brought back (#952). It is still untouched, so New Note goes to it when it is the last, no save holds it, and it goes
+  when the app closes. What the edit did to the other note is saved without it, and so is what Undo and Redo of the
+  edit do: Undo gives the other note its blocks back in the library file, and changes the untouched one in memory alone.
+- **Leaving the notebook, moving and copying.** Opening another notebook lets the untouched notes go. Move to Notebook
+  lets one go for good, as leaving it does, since the notebook it would go to is kept in the library file alone.
+  Duplicate and Copy to Notebook make nothing of one, though the note's menu still offers all three (`docs/not-yet.md`).
 - **Redo stays.** When something was undone in the note, such as spaces typed in it, one Redo brings the note back with
   the first step undone there. A note made and left with nothing typed in it leaves no step, and what could be redone
   before it was made can be redone again.

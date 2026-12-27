@@ -1,0 +1,49 @@
+# No push names a note while nothing but whitespace was typed in it: the other device never gets it, nor does
+# leaving it send a deletion. Once a letter is typed in it the note reaches the other device, in the note order
+# from when it was made: before a note the other device made later.
+
+devices A B
+note
+  body "Eggs"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on A: press keys for new note
+on A: type " "
+on A: wait 1000 ms
+on A: expect saves none
+sync all
+on B: expect library writes none
+on B: expect note count 1
+on B: expect library notebooks "Notebook written in a script" with 1 note
+on B: wait 3000 ms
+on B: press keys for new note
+on B: type "Bread"
+on B: wait 1000 ms
+sync all
+on A: expect note count 3
+on A: expect note 2 blocks body " "
+on A: expect note 3 blocks body "Bread"
+on A: type "a"
+on A: wait 1000 ms
+sync all
+on B: expect note count 3
+on B: expect note 1 blocks body "Eggs"
+on B: expect note 2 blocks body " a"
+on B: expect note 3 blocks body "Bread"
+on A: press keys for new note
+on A: wait 1000 ms
+on A: click list row 1
+on A: expect note count 3
+on A: wait 1000 ms
+sync all
+on B: expect note count 3
+
+# The chrome finishes fading, so that the script ends with both devices at rest.
+on A: wait 400 ms
+on A: refresh
+on B: refresh

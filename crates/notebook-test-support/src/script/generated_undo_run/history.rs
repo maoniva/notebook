@@ -1,5 +1,5 @@
 use notebook_app::NotebookApp;
-use notebook_model::{Block, BlockId, NoteId, TextPosition, Time};
+use notebook_model::{Block, BlockId, NoteId, NoteSummary, TextPosition, Time};
 
 use crate::LibraryRows;
 use crate::script::block_lines::{BlockLine, SpanLine};
@@ -77,26 +77,53 @@ impl Content {
         })
     }
 
-    /// What the library file holds of the notes `app` shows, once `app` has saved everything.
+    /// What the library file holds of the notes `app` shows, once `app` has saved everything, and beside them the
+    /// notes the file does not hold, as the app shows them. Only an untouched note may be missing from the file, since
+    /// no save holds one.
     pub fn saved_by(app: &NotebookApp, rows: &LibraryRows) -> Result<Self, String> {
         let live = (rows.notes.iter()).filter(|(note, _)| note.deleted.is_none());
-        let (shown, saved) = (app.notes().len(), live.count());
-        if shown != saved {
-            return Err(format!(
-                "the app shows {shown} notes, but its library file holds {saved}"
-            ));
-        }
+        let mut saved = 0;
         let mut block_order = Vec::new();
         let notes = (app.notes().iter())
             .map(|shown| {
-                let (note, blocks) = (rows.notes.iter())
-                    .find(|(note, _)| note.id == shown.id && note.deleted.is_none())
-                    .ok_or("the app shows a note its library file does not hold")?;
+                if let Some((note, blocks)) = live.clone().find(|(note, _)| note.id == shown.id) {
+                    saved += 1;
+                    block_order.extend(blocks.iter().map(Block::id));
+                    return Ok(NoteHeld::new(note.id, note.created, blocks.iter()));
+                }
+                let blocks = untouched_blocks_loaded_in(app, shown)?;
                 block_order.extend(blocks.iter().map(Block::id));
-                Ok(NoteHeld::new(note.id, note.created, blocks.iter()))
+                Ok(NoteHeld::new(shown.id, shown.created, blocks.iter()))
             })
             .collect::<Result<_, String>>()?;
+        let in_file = live.count();
+        if saved != in_file {
+            return Err(format!(
+                "the app shows {saved} of the notes its library file holds, but the file holds {in_file}"
+            ));
+        }
         Ok(Self { notes, block_order })
+    }
+
+    /// The notes of `app` the library file holds, which are those there when it is opened again.
+    pub fn in_library_file(app: &NotebookApp, rows: &LibraryRows) -> Self {
+        let shown = app.notes();
+        let in_file = (shown.iter()).filter_map(|shown| {
+            (rows.notes.iter()).find(|(note, _)| note.id == shown.id && note.deleted.is_none())
+        });
+        Self {
+            notes: (in_file.clone())
+                .map(|(note, blocks)| NoteHeld::new(note.id, note.created, blocks.iter()))
+                .collect(),
+            block_order: in_file
+                .flat_map(|(_, blocks)| blocks.iter().map(Block::id))
+                .collect(),
+        }
+    }
+
+    /// Whether the notebook holds no note.
+    pub const fn is_empty(&self) -> bool {
+        self.notes.is_empty()
     }
 
     /// Whether this and `other` read the same but for their blank notes, which come and go with no undo step.
@@ -154,6 +181,23 @@ impl Content {
             },
         )
     }
+}
+
+fn untouched_blocks_loaded_in(app: &NotebookApp, note: &NoteSummary) -> Result<Vec<Block>, String> {
+    if !app.note_is_untouched(note.id) {
+        return Err(
+            "the app shows a note its library file does not hold, and it is not untouched"
+                .to_owned(),
+        );
+    }
+    let loaded: Vec<Block> = app.with_loaded_run(|run| {
+        let blocks = run.blocks_of(note.id).map(|held| held.block.clone());
+        blocks.collect()
+    });
+    if note.preview.is_some() || !loaded.iter().all(Block::is_blank) {
+        return Err("the app shows a note with text its library file does not hold".to_owned());
+    }
+    Ok(loaded)
 }
 
 /// What is selected in `app`.

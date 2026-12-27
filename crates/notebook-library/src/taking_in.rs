@@ -86,6 +86,13 @@ impl OpenLibrary {
             (AwaitedAnswer::Blocks(request), StorageAnswer::Blocks(read)) => {
                 self.take_in_blocks(request, read);
             }
+            (AwaitedAnswer::Blocks(request), StorageAnswer::BlocksAround(around)) => {
+                let read = BlocksRead {
+                    blocks: around.blocks,
+                    list_numbering: Some(around.list_numbering),
+                };
+                self.take_in_blocks(request, read);
+            }
             (AwaitedAnswer::LoadedNote(request), StorageAnswer::Blocks(read)) => {
                 self.take_in_loaded_note(request, read);
             }
@@ -212,5 +219,6 @@ impl OpenLibrary {
                 self.stored_past_start = past(self.loaded_blocks.first());
             }
         }
+        self.put_blocks_not_stored_among_loaded();
     }
 }
