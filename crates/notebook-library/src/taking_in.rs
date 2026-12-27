@@ -49,14 +49,6 @@ impl OpenLibrary {
         match (awaited, answer) {
             (AwaitedAnswer::Opened, StorageAnswer::Opened) => {}
             (
-                awaited @ (AwaitedAnswer::WindowPlace
-                | AwaitedAnswer::Settings
-                | AwaitedAnswer::Sidebars
-                | AwaitedAnswer::Choices
-                | AwaitedAnswer::LastInUse),
-                answer,
-            ) => self.take_in_read_at_open(awaited, answer),
-            (
                 AwaitedAnswer::Launch {
                     blocks_before,
                     blocks_after,
@@ -98,7 +90,7 @@ impl OpenLibrary {
             (AwaitedAnswer::Search(search), StorageAnswer::SearchHits(hits)) => {
                 self.take_in_search_hits(search, hits);
             }
-            (_, answer) => unreachable!("storage answered {answer:?} to {awaited:?}"),
+            (awaited, answer) => self.take_in_read_at_open(awaited, answer),
         }
     }
 

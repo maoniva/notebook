@@ -3,7 +3,7 @@ use notebook_store::{Save, StorageAnswer, StorageRequest};
 
 use crate::support::{Asker, new_library};
 
-fn read_last_in_use(asker: &mut Asker) -> Option<Time> {
+pub fn read_last_in_use(asker: &mut Asker) -> Option<Time> {
     match asker.ask(StorageRequest::ReadLastInUse) {
         Ok(StorageAnswer::LastInUse(last_in_use)) => last_in_use,
         other => panic!("storage answers when the app was last in use, not {other:?}"),

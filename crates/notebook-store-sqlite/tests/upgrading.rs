@@ -9,6 +9,7 @@ use notebook_store::{
 };
 use rusqlite::Connection;
 
+use crate::last_in_use::read_last_in_use;
 use crate::library_file::{
     NOTEBOOK_RUST_APPLICATION_ID, header_numbers, open, schema_text, sqlite_file,
 };
@@ -118,6 +119,7 @@ fn a_saved_file_of_each_version_opens_with_its_notes_and_the_tables_of_a_new_fil
             ["note 1 block 0", "note 1 block 1", "note 1 block 2"]
         );
         assert_eq!(notes_found(&mut asker, "blo 2"), 2);
+        assert_eq!(read_last_in_use(&mut asker), None);
         asker.close();
         assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 18));
         assert_eq!(schema_text(&path), new_library_schema());
