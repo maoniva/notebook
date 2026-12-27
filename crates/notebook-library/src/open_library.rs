@@ -1,6 +1,4 @@
 use std::collections::HashSet;
-use std::error::Error;
-use std::fmt;
 use std::path::PathBuf;
 
 use notebook_editing::{LoadedRun, Patch, UndoSteps};
@@ -10,43 +8,17 @@ use notebook_model::{
 use notebook_settings::Settings;
 use notebook_store::{
     BlocksRequest, Direction, LaunchAnchor, LaunchRequest, NoteSummary, ReplyWake, RequestNumber,
-    Storage, StorageRequest, StoreError,
+    Storage, StorageRequest,
 };
 
 use crate::awaited_answers::AwaitedAnswer;
+use crate::library_error::LibraryError;
 use crate::loaded_blocks::LoadedBlocks;
 use crate::saving::{SaveRequest, Saving, ViewToSave};
 use crate::search::Searching;
 use crate::summaries::{AppliedPatch, change_summaries, follow_previews, mark_modified};
 use crate::taking_in::StoredPast;
 use crate::untouched_notes::UntouchedNotes;
-
-/// Why the open library stopped reading.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum LibraryError {
-    /// Storage refused a request.
-    Store(StoreError),
-    /// The storage thread ended.
-    StorageEnded,
-}
-
-impl fmt::Display for LibraryError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Store(error) => write!(f, "storage refused a request: {error}"),
-            Self::StorageEnded => f.write_str("the storage thread ended"),
-        }
-    }
-}
-
-impl Error for LibraryError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        match self {
-            Self::Store(error) => Some(error),
-            Self::StorageEnded => None,
-        }
-    }
-}
 
 /// The notebook the library opened at launch, apart from its blocks.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -95,7 +67,8 @@ pub struct OpenLibrary {
 
 impl OpenLibrary {
     /// Asks the storage thread at the end of `storage` to open the library file at `path` and read the window's place,
-    /// the settings, the ignored words, the sidebars and the person's choices in them, without waiting.
+    /// the settings, the ignored words, the sidebars, the person's choices in them and when the library was last in
+    /// use, without waiting.
     #[must_use]
     pub fn open(storage: Storage, path: PathBuf) -> Self {
         let mut library = Self {
@@ -136,6 +109,7 @@ impl OpenLibrary {
         );
         library.send(StorageRequest::ReadSidebars, AwaitedAnswer::Sidebars);
         library.send(StorageRequest::ReadChoices, AwaitedAnswer::Choices);
+        library.send(StorageRequest::ReadLastInUse, AwaitedAnswer::LastInUse);
         library
     }
 

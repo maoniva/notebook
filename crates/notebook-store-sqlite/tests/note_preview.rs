@@ -1,5 +1,5 @@
 use notebook_model::{NoteId, OrderKey, Time};
-use notebook_store::{LaunchRequest, NoteBlock, Save, StorageAnswer, StorageRequest};
+use notebook_store::{LaunchPlace, LaunchRequest, NoteBlock, Save, StorageAnswer, StorageRequest};
 use rusqlite::Connection;
 
 use crate::support::{
@@ -9,6 +9,7 @@ use crate::support::{
 
 fn previews(asker: &mut Asker) -> Vec<(NoteId, Option<String>)> {
     let request = LaunchRequest {
+        opens_at: LaunchPlace::WhereItWas,
         note_order: None,
         notebook: None,
         environment: ENVIRONMENT,

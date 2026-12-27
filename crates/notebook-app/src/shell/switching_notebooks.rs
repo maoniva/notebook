@@ -1,6 +1,6 @@
 use host_contract::{HostRequest, ScrollerMove};
 use notebook_model::NotebookId;
-use notebook_store::LaunchRequest;
+use notebook_store::{LaunchPlace, LaunchRequest};
 
 use super::NotebookShell;
 
@@ -15,6 +15,7 @@ impl NotebookShell {
         let environment = self.text_layout_environment(&state);
         let blocks_per_screen = self.blocks_per_screen();
         let request = LaunchRequest {
+            opens_at: LaunchPlace::WhereItWas,
             notebook: Some(notebook),
             note_order: Some(self.library.note_order()),
             environment: self.storage_environment(environment),

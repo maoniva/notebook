@@ -4,8 +4,8 @@ use std::rc::Rc;
 
 use geometry::whole_pixels_covering;
 use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, PointerShape,
-    ScrollerMove, ThreadWaker, WindowPlace,
+    EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, PointerKind,
+    PointerShape, ScrollerMove, ThreadWaker, WindowPlace,
 };
 use interface_kit::FocusRequestWithRaise;
 use notebook_drawing::{BlockLayout, TextLayoutEnvironment};
@@ -78,6 +78,7 @@ mod switching_notebooks;
 mod syncing;
 mod text_input;
 mod text_size;
+mod time_away;
 mod toolbar;
 mod undoing;
 mod view;
@@ -165,7 +166,7 @@ pub struct NotebookShell {
     input_viewport_place: Option<(u64, crate::caret_placing::NotesShift)>,
     text_input_owed_a_change: bool,
     wakes: Wakes,
-    close_deadline: Option<HostTime>,
+    time_away: time_away::TimeAway,
     clipboard: ClipboardRequests,
     spelling: spelling::Spelling,
     menu_bar: menu_bar::ShownMenuBar,
@@ -238,7 +239,7 @@ impl NotebookShell {
             input_viewport_place: None,
             text_input_owed_a_change: false,
             wakes: Wakes::default(),
-            close_deadline: None,
+            time_away: time_away::TimeAway::default(),
             clipboard: ClipboardRequests::default(),
             spelling: spelling::Spelling::default(),
             menu_bar: menu_bar::ShownMenuBar::default(),
@@ -313,17 +314,24 @@ impl NotebookShell {
         self.open_new_note_control(state);
         self.open_new_note_pull(state);
         let blocks_per_screen = self.blocks_per_screen();
+        let now = self.wall_time(self.last_event_time);
+        let opens_at = self.choose_launch_place(now);
         self.library.read_at_launch(LaunchRequest {
+            opens_at,
             notebook: None,
             note_order: None,
             environment: self.storage_environment(environment),
             blocks_before: blocks_per_screen,
             blocks_after: blocks_per_screen,
-            now: self.wall_clock.launch_time,
+            now,
         });
         self.requests.push(HostRequest::Frame);
         self.close_engine_where_no_secrets_are_kept();
         self.tell_engine(notebook_sync_contract::ToEngine::Foreground);
+    }
+
+    fn primary_pointer_is_a_finger(&self) -> bool {
+        self.primary_pointer() == PointerKind::Finger
     }
 
     fn change_state(&mut self, state: &HostState, time: HostTime) {
@@ -361,6 +369,12 @@ impl NotebookShell {
 impl NotebookShell {
     pub(crate) fn take_app_event(&mut self, event: &HostEvent) -> EventOutcome {
         self.last_event_time = event.time;
+        if matches!(
+            event.kind,
+            HostEventKind::Started(_) | HostEventKind::Lifecycle(_)
+        ) {
+            self.read_wall_clock(event.time);
+        }
         let outcome = self.take_with_own_outcome(event).unwrap_or_else(|| {
             match event.kind {
                 HostEventKind::Lifecycle(lifecycle) => self.follow_lifecycle(lifecycle, event.time),

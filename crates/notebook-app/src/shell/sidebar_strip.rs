@@ -5,7 +5,6 @@ use interface_kit::{OpenSidebars, PanesPlace, PanesRoom, SidebarPlace, SidebarPl
 use notebook_editor::{Action, SidebarArrangement};
 
 use super::NotebookShell;
-use super::info_sidebar_controls::SettingsPaneAfterSlide;
 use crate::environment::paper;
 use crate::theme::BOTTOM_FADE_BEYOND_COVERED;
 
@@ -141,7 +140,7 @@ impl NotebookShell {
     /// the toolbar hides, out of the person's reach at once, and text input stops, which ends the selection where the
     /// platform runs the selection gestures.
     pub fn start_strip_pan(&mut self, time: HostTime) {
-        self.sidebars.settings_pane_after_slide = SettingsPaneAfterSlide::NotAsked;
+        self.forget_settings_pane_after_slide();
         self.apply_action(Action::HideToolbar, time);
         self.put_toolbar_out_of_reach();
         self.stop_text_input();

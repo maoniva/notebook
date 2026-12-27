@@ -11,6 +11,7 @@ pub enum AwaitedAnswer {
     IgnoredWords,
     Sidebars,
     Choices,
+    LastInUse,
     Launch {
         blocks_before: u32,
         blocks_after: u32,
@@ -43,6 +44,7 @@ impl AwaitedAnswer {
             | Self::IgnoredWords
             | Self::Sidebars
             | Self::Choices
+            | Self::LastInUse
             | Self::Search(_)
             | Self::Saved
             | Self::DeletedNotes

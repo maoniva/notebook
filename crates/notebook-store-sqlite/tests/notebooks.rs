@@ -1,7 +1,7 @@
 use notebook_model::{NotebookId, Time};
 use notebook_store::{
-    Content, ContentId, LaunchRequest, LaunchedNotebook, NotebookSummary, NotebookToPut, Save,
-    SavedChoices, StorageAnswer, StorageRequest, StoreError,
+    Content, ContentId, LaunchPlace, LaunchRequest, LaunchedNotebook, NotebookSummary,
+    NotebookToPut, Save, SavedChoices, StorageAnswer, StorageRequest, StoreError,
 };
 
 use crate::support::{
@@ -15,6 +15,7 @@ fn other_notebook(number: u32) -> NotebookId {
 
 const fn launch_request(notebook: Option<NotebookId>) -> LaunchRequest {
     LaunchRequest {
+        opens_at: LaunchPlace::WhereItWas,
         note_order: None,
         notebook,
         environment: ENVIRONMENT,

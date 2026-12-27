@@ -237,7 +237,7 @@ _Not in code_: ui model, view model
 
 **Time away**:
 How long it is since the person left the app: on the iPhone since it left the screen, on the Mac since it was quit.
-After five minutes the app opens to a new note, and before that where it was.
+After five minutes the app opens at a new note, and before that where it was.
 _Avoid_: Idle time, timeout, cold open (for this)
 
 ### On screen

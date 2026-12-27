@@ -1,5 +1,6 @@
 # The app saves what is unsaved when it leaves the screen, at once, since a host may stop it after that without
-# another event. Leaving the screen with nothing unsaved and the viewport anchor where it was saved makes no save.
+# another event. Leaving the screen with nothing else unsaved still saves when the app was left, and a save of that
+# alone which storage refuses is tried again.
 
 note
   body "Milk"
@@ -19,6 +20,18 @@ expect saves none
 
 app comes to foreground
 app goes to background
+expect saves saved
+
+app comes to foreground
+storage refuses saves
+app goes to background
+expect saves refused
+storage accepts saves
+wait 4999 ms
+expect saves none
+wait 1 ms
+expect saves saved
+wait 10000 ms
 expect saves none
 
 launch again

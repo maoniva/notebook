@@ -5,7 +5,8 @@ use notebook_store::{
 };
 
 use crate::awaited_answers::AwaitedAnswer;
-use crate::open_library::{LibraryError, OpenLibrary, OpenNotebook, count_as_usize};
+use crate::library_error::LibraryError;
+use crate::open_library::{OpenLibrary, OpenNotebook, count_as_usize};
 
 /// The last block storage gave a read at one end of the loaded blocks, which may be past that end when the read's
 /// blocks were left out, each removed and not saved yet or loaded already: a read on from `edge` starts at `stored`.
@@ -49,21 +50,6 @@ impl OpenLibrary {
     fn take_in(&mut self, awaited: AwaitedAnswer, answer: StorageAnswer) {
         match (awaited, answer) {
             (AwaitedAnswer::Opened, StorageAnswer::Opened) => {}
-            (AwaitedAnswer::WindowPlace, StorageAnswer::WindowPlace(place)) => {
-                self.saving.take_in_window_place(place);
-            }
-            (AwaitedAnswer::Settings, StorageAnswer::Settings(stored)) => {
-                self.take_in_stored_settings(stored);
-            }
-            (AwaitedAnswer::IgnoredWords, StorageAnswer::IgnoredWords(stored)) => {
-                self.saving.ignored_words.take_in(&stored);
-            }
-            (AwaitedAnswer::Sidebars, StorageAnswer::Sidebars(sidebars)) => {
-                self.saving.take_in_sidebars(sidebars);
-            }
-            (AwaitedAnswer::Choices, StorageAnswer::Choices(choices)) => {
-                self.saving.take_in_choices(choices);
-            }
             (
                 AwaitedAnswer::Launch {
                     blocks_before,
@@ -104,6 +90,30 @@ impl OpenLibrary {
             }
             (AwaitedAnswer::Search(search), StorageAnswer::SearchHits(hits)) => {
                 self.take_in_search_hits(search, hits);
+            }
+            (awaited, answer) => self.take_in_read_at_open(awaited, answer),
+        }
+    }
+
+    fn take_in_read_at_open(&mut self, awaited: AwaitedAnswer, answer: StorageAnswer) {
+        match (awaited, answer) {
+            (AwaitedAnswer::WindowPlace, StorageAnswer::WindowPlace(place)) => {
+                self.saving.take_in_window_place(place);
+            }
+            (AwaitedAnswer::Settings, StorageAnswer::Settings(stored)) => {
+                self.take_in_stored_settings(stored);
+            }
+            (AwaitedAnswer::IgnoredWords, StorageAnswer::IgnoredWords(stored)) => {
+                self.saving.ignored_words.take_in(&stored);
+            }
+            (AwaitedAnswer::Sidebars, StorageAnswer::Sidebars(sidebars)) => {
+                self.saving.take_in_sidebars(sidebars);
+            }
+            (AwaitedAnswer::Choices, StorageAnswer::Choices(choices)) => {
+                self.saving.take_in_choices(choices);
+            }
+            (AwaitedAnswer::LastInUse, StorageAnswer::LastInUse(last_in_use)) => {
+                self.saving.take_in_last_in_use(last_in_use);
             }
             (_, answer) => unreachable!("storage answered {answer:?} to {awaited:?}"),
         }

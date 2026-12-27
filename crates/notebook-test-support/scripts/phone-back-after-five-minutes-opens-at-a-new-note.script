@@ -1,0 +1,49 @@
+# On the iPhone, coming back five minutes or more after leaving opens the current notebook at a new note with the
+# keyboard up. The time counts by the wall clock, since the device sleeps meanwhile. A last note nothing was typed in
+# is used again, and one left untouched is never saved. It is the same when iOS had closed the app: the first frame
+# then shows the new note, and the keyboard is asked for in its layout pass.
+note
+  body "Milk"
+note
+  body "Bread"
+host ios
+app area 400 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+app goes to background
+device sleeps for 300000 ms
+app comes to foreground
+refresh
+expect note count 3
+expect caret at note 3 block 1 offset 0
+expect text input requests start, changed geometry, changed text and selection, raise keyboard, changed text and selection and geometry
+expect library notebooks "Notebook written in a script" with 2 notes
+
+# Nothing was typed, so the same note is used again.
+app goes to background
+device sleeps for 300000 ms
+app comes to foreground
+refresh
+expect note count 3
+expect caret at note 3 block 1 offset 0
+expect text input requests changed selection, raise keyboard
+
+type "Eggs"
+refresh
+app goes to background
+device sleeps for 300000 ms
+launch again
+refresh
+expect frame
+expect note count 4
+expect note 3 blocks body "Eggs"
+expect caret at note 4 block 1 offset 0
+expect text input requests start, changed text and selection, raise keyboard, changed geometry
+
+app goes to background
+expect library notebooks "Notebook written in a script" with 3 notes
+device sleeps for 299999 ms
+launch again
+refresh
+expect note count 3

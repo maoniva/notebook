@@ -1,6 +1,7 @@
 use notebook_model::{Kind, Time};
 use notebook_store::{
-    FingerprintedTextLayoutEnvironment, LaunchRequest, RequestNumber, StorageAnswer, StorageRequest,
+    FingerprintedTextLayoutEnvironment, LaunchPlace, LaunchRequest, RequestNumber, StorageAnswer,
+    StorageRequest,
 };
 use notebook_store_sqlite::start_storage_thread;
 use notebook_test_support::{GeneratedLibraryError, Recipe, make_generated_library};
@@ -9,6 +10,7 @@ use crate::support::new_test_folder;
 
 const fn launch_request() -> LaunchRequest {
     LaunchRequest {
+        opens_at: LaunchPlace::WhereItWas,
         notebook: None,
         note_order: None,
         environment: FingerprintedTextLayoutEnvironment {
@@ -140,13 +142,13 @@ fn a_library_goes_under_var_tmp_in_a_folder_for_its_library_file_version_and_tab
     assert_eq!(
         Recipe::SMALL.default_path(),
         std::path::Path::new(
-            "/var/tmp/notebook-rust/generated-libraries/version-18-631616ef/small.sqlite"
+            "/var/tmp/notebook-rust/generated-libraries/version-19-2df09cdc/small.sqlite"
         )
     );
     assert_eq!(
         Recipe::LARGE.default_path(),
         std::path::Path::new(
-            "/var/tmp/notebook-rust/generated-libraries/version-18-631616ef/large.sqlite"
+            "/var/tmp/notebook-rust/generated-libraries/version-19-2df09cdc/large.sqlite"
         )
     );
 }

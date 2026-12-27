@@ -1,6 +1,6 @@
 use notebook_model::{Block, NoteOrder, OrderKey, Time};
 use notebook_store::{
-    LaunchRequest, LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight, Save,
+    LaunchPlace, LaunchRequest, LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight, Save,
     StorageAnswer, StorageRequest, ViewportAnchorToSave,
 };
 
@@ -24,6 +24,7 @@ fn launch(asker: &mut Asker) -> LaunchedNotebook {
 
 fn launch_in(asker: &mut Asker, note_order: Option<NoteOrder>) -> LaunchedNotebook {
     let request = LaunchRequest {
+        opens_at: LaunchPlace::WhereItWas,
         note_order,
         notebook: None,
         environment: ENVIRONMENT,

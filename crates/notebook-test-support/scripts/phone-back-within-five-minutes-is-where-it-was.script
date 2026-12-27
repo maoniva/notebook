@@ -1,0 +1,94 @@
+# On the iPhone, coming back less than five minutes after leaving finds the app where it was, here with the notes
+# sidebar open over the strip and a search in it, whether the app was only off the screen or iOS had closed it. Launched
+# again, it opens at the viewport anchor saved, with no keyboard asked for.
+note
+  body "Milk 1"
+  body "Milk 2"
+  body "Milk 3"
+  body "Milk 4"
+  body "Milk 5"
+  body "Milk 6"
+  body "Milk 7"
+  body "Milk 8"
+  body "Milk 9"
+  body "Milk 10"
+  body "Milk 11"
+  body "Milk 12"
+  body "Milk 13"
+  body "Milk 14"
+  body "Milk 15"
+  body "Milk 16"
+  body "Milk 17"
+  body "Milk 18"
+  body "Milk 19"
+  body "Milk 20"
+  body "Milk 21"
+  body "Milk 22"
+  body "Milk 23"
+  body "Milk 24"
+  body "Milk 25"
+  body "Milk 26"
+  body "Milk 27"
+  body "Milk 28"
+  body "Milk 29"
+  body "Milk 30"
+  body "Milk 31"
+  body "Milk 32"
+  body "Milk 33"
+  body "Milk 34"
+  body "Milk 35"
+  body "Milk 36"
+  body "Milk 37"
+  body "Milk 38"
+  body "Milk 39"
+  body "Milk 40"
+  body "Milk 41"
+  body "Milk 42"
+  body "Milk 43"
+  body "Milk 44"
+  body "Milk 45"
+  body "Milk 46"
+  body "Milk 47"
+  body "Milk 48"
+  body "Milk 49"
+  body "Milk 50"
+  body "Milk 51"
+  body "Milk 52"
+  body "Milk 53"
+  body "Milk 54"
+  body "Milk 55"
+  body "Milk 56"
+  body "Milk 57"
+  body "Milk 58"
+  body "Milk 59"
+  body "Milk 60"
+note
+  body "Bread"
+host ios
+app area 400 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap text field "Search"
+type "bread"
+refresh
+expect text field "Search" reads "bread"
+app goes to background
+device sleeps for 299999 ms
+app comes to foreground
+refresh
+expect strip offset 400
+expect text field "Search" reads "bread"
+expect note count 2
+expect text input requests start, changed geometry, stop, start, changed geometry, start, raise keyboard, changed selection and geometry
+
+app goes to background
+device sleeps for 299999 ms
+launch again
+refresh
+expect strip offset 0
+expect note count 2
+expect text input requests start, changed geometry

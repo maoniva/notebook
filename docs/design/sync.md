@@ -935,8 +935,8 @@ of that format's bit at that character. Then the spans are put in canonical form
 
 ### A note's created and modified
 
-**Created** is a plain field. A note's created never changes after it is made, so the rule is only there for a copy
-that is wrong.
+**Created** is a plain field. A note's created never changes once it is first saved, so the rule is only there for a
+copy that is wrong. An untouched note is in no save (`docs/design/sidebars.md`, "Blank notes").
 
 A notebook's created is a plain field by the same rule, and it is stored as merged: a remote change writes a
 notebook's name and created both, so the base its receipt records is what the file holds.
