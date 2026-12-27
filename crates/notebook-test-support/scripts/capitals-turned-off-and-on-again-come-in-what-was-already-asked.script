@@ -17,6 +17,7 @@ platform replacement capitals off
 refresh
 platform replacement capitals on
 refresh
+expect note 1 blocks body "Tea. some. so "
 spell checker answers
 spell checker answers
 spell checker answers

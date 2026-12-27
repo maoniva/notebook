@@ -1,4 +1,3 @@
-use std::cmp::Reverse;
 use std::ops::Range;
 
 use notebook_model::BlockId;
@@ -20,7 +19,8 @@ impl LetterTakenOut {
 
 /// The capitals a person took out of one block at the start of a word, by deleting them, typing over them or an Undo,
 /// each with its place in the remembered text: the block's text as it read when the last one was taken out, and after it
-/// what had been deleted there before.
+/// what had been deleted there before. The capitals an Undo has given back since, and the platform's replacements, are
+/// written into it.
 ///
 /// A word typed in that place with the same letter in lower case, after the text that stood before it, gets no capital.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,15 +72,7 @@ impl CapitalsTakenOut {
     /// the capitals it put back in lower case, and forgets those it gave back.
     pub fn follow_undo(&mut self, caret: usize, before: &str, after: &str) {
         self.caret = caret;
-        let (mut given_back, still_out): (Vec<_>, Vec<_>) = self
-            .letters
-            .iter()
-            .partition(|letter| self.stands_in_its_place(letter.capital, letter.at, after));
-        self.letters = still_out;
-        given_back.sort_by_key(|letter| Reverse(letter.at));
-        for letter in given_back {
-            self.change_remembered_letter(letter.at, letter.in_lower_case(), letter.capital);
-        }
+        self.forget_given_back(after);
         let letters_before: Vec<_> = letters_starting_words(before).collect();
         let letters_after: Vec<_> = letters_starting_words(after).collect();
         if letters_before.len() != letters_after.len() {
@@ -106,17 +98,11 @@ impl CapitalsTakenOut {
     ) {
         self.caret = offset_kept_in_text(self.block, self.caret, replacements);
         let length_as_remembered = self.length_reading_as_remembered(text_before);
-        let in_remembered_text: Vec<Replacement> = replacements
+        let in_remembered_text = replacements
             .iter()
-            .filter(|made| made.range_in_block().end <= length_as_remembered)
-            .cloned()
-            .collect();
-        for letter in &mut self.letters {
-            letter.at = offset_kept_in_text(self.block, letter.at, &in_remembered_text);
-        }
-        for made in in_remembered_text.iter().rev() {
-            self.remembered_text
-                .replace_range(made.range_in_block(), &made.text);
+            .filter(|made| made.range_in_block().end <= length_as_remembered);
+        for made in in_remembered_text.rev() {
+            self.replace_remembered(made.range_in_block(), &made.text);
         }
     }
 
@@ -154,16 +140,34 @@ impl CapitalsTakenOut {
             )
     }
 
-    fn change_remembered_letter(&mut self, at: usize, from: char, to: char) {
+    fn forget_given_back(&mut self, text: &str) {
+        self.letters.sort_by_key(|letter| letter.at);
+        let mut index = 0;
+        while let Some(&letter) = self.letters.get(index) {
+            if self.stands_in_its_place(letter.capital, letter.at, text) {
+                self.letters.remove(index);
+                self.change_remembered_letter(letter.at, letter.in_lower_case(), letter.capital);
+            } else {
+                index += 1;
+            }
+        }
+    }
+
+    fn change_remembered_letter(&mut self, at: usize, letter_before: char, letter_after: char) {
         let from_place = self.remembered_text.get(at..);
-        if !from_place.is_some_and(|from_place| from_place.starts_with(from)) {
-            return;
+        if from_place.is_some_and(|from_place| from_place.starts_with(letter_before)) {
+            let range = at..at + letter_before.len_utf8();
+            self.replace_remembered(range, letter_after.encode_utf8(&mut [0; 4]));
         }
-        self.remembered_text
-            .replace_range(at..at + from.len_utf8(), to.encode_utf8(&mut [0; 4]));
-        for letter in self.letters.iter_mut().filter(|letter| letter.at > at) {
-            letter.at = letter.at - from.len_utf8() + to.len_utf8();
+    }
+
+    fn replace_remembered(&mut self, range: Range<usize>, text: &str) {
+        for letter in &mut self.letters {
+            if letter.at > range.start {
+                letter.at = range.start + text.len() + letter.at.saturating_sub(range.end);
+            }
         }
+        self.remembered_text.replace_range(range, text);
     }
 
     fn take_out(&mut self, taken_out: Vec<LetterTakenOut>, text: String) {

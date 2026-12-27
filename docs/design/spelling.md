@@ -447,9 +447,9 @@ whatever the platform says. No notebook holds a value of it.
   letter was a capital that the person took out: by Backspace, by typing over it, or by an Undo that gave the word back
   in lower case. A word that ends there, starting with the same letter in lower case, is asked about with
   `with_capitals` false, through a corrected word and further writing in it too. No other letter of a word counts. The
-  text before the letter has to read as it did, so another sentence typed over the place gets its capital. That is
-  judged each time the request is made, so a word typed before the answer about an earlier one came is judged again once
-  the earlier one is corrected.
+  text before the letter has to read as it did, so another sentence typed over the place gets its capital. A capital
+  that an Undo took out of that text or gave back to it counts as no difference. That is judged each time the request is
+  made, so a word typed before the answer about an earlier one came is judged again once the earlier one is corrected.
   - A place is forgotten when an Undo gives the capital back, when another capital is taken out in the same place, or
     when one is taken out after text that reads otherwise before the place. All are forgotten when the caret moves by
     anything but typing, a platform replacement and an Undo, or when anything but those three changes the text. A
@@ -611,7 +611,7 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
   `a-capital-given-back-by-an-undo-comes-again`,
   `a-capital-undone-stays-out-once-an-undo-gives-another-back`,
   `a-capital-undone-stays-out-once-an-undo-gives-a-turkish-one-back`,
-  `two-capitals-undone-one-after-the-other-both-stay-out`,
+  `two-capitals-undone-one-after-the-other-both-stay-out`, `two-capitals-given-back-by-one-undo-both-come-again`,
   `a-capital-corrected-inside-a-word-leaves-its-sentence-s-capital`,
   `a-capital-taken-out-leaves-another-sentence-its-capital`), switch the platform's capitals
   (`capitals-come-only-while-their-switch-is-on`), turn capitals off and on while answers are held

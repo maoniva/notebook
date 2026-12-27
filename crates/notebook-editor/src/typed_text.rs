@@ -142,7 +142,7 @@ impl TypedText {
     }
 
     /// Follows an Undo that made `text_before` of `block` into `text`, with the caret at `caret` of it. What was typed is
-    /// forgotten, but for the capitals taken out: they, and those the Undo took back, stay out when their words are typed
+    /// forgotten, but for the capitals taken out: they, and those the Undo took out, stay out when their words are typed
     /// again, except those the Undo gave back, which are forgotten too.
     pub fn follow_undo(&mut self, block: BlockId, caret: usize, text_before: &str, text: &str) {
         let mut taken_out = self.capitals_taken_out_of(block);
