@@ -29,11 +29,7 @@ impl ScriptRun {
                 HostRequest::GrowWindow { left, right, .. } => Some((*left, *right)),
                 _ => None,
             }));
-        self.window_chrome_opacities
-            .extend(requests.iter().filter_map(|request| match request {
-                HostRequest::SetWindowChromeOpacity(opacity) => Some(*opacity),
-                _ => None,
-            }));
+        self.window_chrome_opacities.take_requests(&requests);
         self.requests.extend(requests);
     }
 }

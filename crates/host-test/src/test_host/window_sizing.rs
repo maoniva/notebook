@@ -23,7 +23,7 @@ pub struct WindowGrowthAsked {
 pub(super) fn check_window_chrome_opacity(opacity: f32) {
     assert!(
         (0.0..=1.0).contains(&opacity),
-        "the app asked for the window's own buttons at an opacity of {opacity}, outside 0 to 1"
+        "the app asked for the window's own buttons or its edge at an opacity of {opacity}, outside 0 to 1"
     );
 }
 

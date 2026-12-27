@@ -40,17 +40,18 @@ ticket extends this one format with the steps and expectations it needs. The run
 A script `crates/notebook-test-support/instruction-counts/<interaction>.script` counts the instructions of one user
 interaction, such as `typing-a-key`, for `cargo xtask instruction-counts` (`docs/tasks.md`). It is a script of this
 format that sets up the interaction, marks where the count starts with `count instructions from here`, or with the
-scene line `instructions counted from launch`, takes the interaction, and expects what shows it was taken. The
-runner takes each counted step inside `counted_step`, whose start and end Callgrind dumps at, so a count holds what
-every thread did in those steps, the storage thread's work and the test host's own work among them, such as laying out
-a frame's slots and checking the selection a typed key replaces. It holds none of the setup before, of an `expect`
-step, of finding the control or the place a pointer step names, of making the remote change a step sends, or of the
-runner's own checks of a frame a `refresh` or `force frame` drew, which follow the count. A script that counts runs
-with the graph's check switch off from before its launch, so no frame works its derived values out again to check
-them, as the app that ships does not; every other script runs with it on. Each step after the mark is a step of its
-own there. A script on a page of the kit's controls counts the same way, from a `count instructions from here`, such as
-`opening-an-overlay-of-views`. The test program and the script driver do not run this folder; `instruction-counts` runs
-each script and fails when one does not pass.
+scene line `instructions counted from launch`, takes the interaction, and expects what shows it was taken. The count
+starts a second after the setup and each counted step ends 100 ms after its work, so that what other threads go on to
+do is always on the same side of it (ADR 0025). The runner takes each counted step inside `counted_step`, whose start
+and end Callgrind dumps at, so a count holds what every thread did in those steps, the storage thread's work and the
+test host's own work among them, such as laying out a frame's slots and checking the selection a typed key replaces. It
+holds none of the setup before, of an `expect` step, of finding the control or the place a pointer step names, of
+making the remote change a step sends, or of the runner's own checks of a frame a `refresh` or `force frame` drew,
+which follow the count. A script that counts runs with the graph's check switch off from before its launch, so no frame
+works its derived values out again to check them, as the app that ships does not; every other script runs with it on.
+Each step after the mark is a step of its own there. A script on a page of the kit's controls counts the same way, from
+a `count instructions from here`, such as `opening-an-overlay-of-views`. The test program and the script driver do not
+run this folder; `instruction-counts` runs each script and fails when one does not pass.
 
 ## The shape of a script
 
@@ -439,7 +440,7 @@ drawing every image again leaves each behaviour checked.
 | `expect strip offset <x>` | With a finger, how far right the strip of the notes sidebar, the notebook view and the info sidebar lies of where the notebook view fills the screen, to a hundredth: the width with the notes sidebar open, 0 with neither and -0.6 of the width with the info sidebar open. It fails where the sidebars lie beside the notebook view. |
 | `expect least window size <w> by <h>` | The least size of the window's inside the app last asked for (`SetMinimumWindowSize`). The test host and the script driver keep it without keeping the window to it, so a script may use any app area. |
 | `expect window growths <left> left <right> right, ...` | The growths of the window the app asked for since the last such expectation (`GrowWindow`), each how far on the left and on the right, to a hundredth; `expect window growths none` when there were none. The test host makes each at once, up to the widest app area. |
-| `expect window chrome opacities <o>, ...` | The opacities of the window's own buttons and edge the app asked the host for since the last such expectation (`SetWindowChromeOpacity`), in order, each from 0 to 1 to a hundredth; `expect window chrome opacities none` when there were none. The host draws both, so no frame shows them. |
+| `expect window buttons opacities <o>, ...`, `expect window edge opacities <o>, ...` | The opacities of the window's own buttons, or of its bright edge, the app asked the host for since the last such expectation (`SetWindowButtonsOpacity`, `SetWindowEdgeOpacity`), in order, each from 0 to 1 to a hundredth; `none` in place of the list when there were none. The host draws both, so no frame shows them. |
 | `expect opacity of <region> <o>, ...` | How opaque each chrome region named is drawn now, from 0 to 1 to a hundredth: `notes sidebar`, `info sidebar`, `notes sidebar button` or `info sidebar button` (`docs/design/sidebars.md`, "When chrome fades"). A closed sidebar reads the level it would show at. It fails on a host whose pointer is a finger, which has no sidebars yet. |
 
 ### The menu bar
@@ -463,7 +464,7 @@ The notes sidebar is described as `group "Notes Sidebar"` while any of it shows,
 value is its date, `marked` for the note being read; under it, `text "<n> notes"`, or `text "No Notes"` and the hint
 for an empty notebook. The info sidebar is described likewise as `group "Info Sidebar"` and
 `button "Show Info Sidebar"`. Inside it, each header that shows is `group <n> "Note Dates"`, numbered by its note's
-place in the notebook from 1, at the part of it below the pin top, and holds `button "Created"` and
+place in the notebook from 1, at the part of it in view, below the pin top on the desktop, and holds `button "Created"` and
 `button "Edited"`, each reading its date in words, as in
 `expect button "Edited" in group 2 "Note Dates" reads "5m ago"`. A press on either switches every date between how
 long ago and in full.

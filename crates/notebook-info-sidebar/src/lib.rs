@@ -15,7 +15,7 @@ mod theme;
 mod views;
 
 pub use dates::date_words;
-pub use header_places::{HeaderPlace, HeaderRoom, NoteTextOnScreen, place_headers};
+pub use header_places::{HeaderPlace, HeaderRoom, NoteContentOnScreen, place_headers};
 pub use headers::{HeaderNote, InfoSidebarLook};
 pub use info_sidebar::InfoSidebar;
 pub use note_actions::{
@@ -23,5 +23,5 @@ pub use note_actions::{
     WRITTEN_DATE_CANCEL, WRITTEN_DATE_SET, written_date_calendar,
 };
 pub use note_actions_views::NoteActionsEvents;
-pub use theme::{HEADER_HEIGHT, PIN_TOP_WITH_A_MOUSE};
+pub use theme::{HEADER_HEIGHT, PIN_TOP_BELOW_COVERED_TOP, PIN_TOP_BESIDE_THE_NOTEBOOK_VIEW};
 pub use views::{InfoSidebarProps, info_sidebar};

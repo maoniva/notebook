@@ -36,14 +36,14 @@ move pointer to 600 400
 release at 600 400
 refresh
 
-expect menu button "Note Actions" at 1164 311, 28 by 26
+expect menu button "Note Actions" at 1164 355, 28 by 26
 move pointer to menu button "Note Actions"
 refresh
 expect no frame
-expect drawn in 1164 311 28 by 26 fill paper 0 0 1200 by 800, fill paper 970 0 230 by 800, rounded rect ink 1171.93 322.8 2.4 by 2.4 radius 1.2, rounded rect ink 1176.8 322.8 2.4 by 2.4 radius 1.2, rounded rect ink 1181.68 322.8 2.4 by 2.4 radius 1.2 and no others
+expect drawn in 1164 355 28 by 26 fill paper 0 0 1200 by 800, fill paper 970 0 230 by 800, rounded rect ink 1171.93 366.8 2.4 by 2.4 radius 1.2, rounded rect ink 1176.8 366.8 2.4 by 2.4 radius 1.2, rounded rect ink 1181.68 366.8 2.4 by 2.4 radius 1.2 and no others
 press menu button "Note Actions"
 refresh
-expect drawn in 1164 311 28 by 26 rounded rect held fill 1164 311 28 by 26 radius 6
+expect drawn in 1164 355 28 by 26 rounded rect held fill 1164 355 28 by 26 radius 6
 move pointer to 600 400
 release at 600 400
 
