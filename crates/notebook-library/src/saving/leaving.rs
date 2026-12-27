@@ -21,8 +21,17 @@ impl Saving {
         self.last_in_use_at_open
     }
 
-    pub const fn note_leaving(&mut self) {
+    pub const fn note_leaving(&mut self, now: Time) {
         self.leaving = Leaving::Unsaved;
+        self.left_at = Some(now);
+    }
+
+    pub const fn note_coming_back(&mut self) {
+        self.left_at = None;
+    }
+
+    pub(super) fn last_in_use(&self, now: Time) -> Time {
+        self.left_at.unwrap_or(now)
     }
 
     pub(super) fn keep_leaving_unsaved_again(&mut self, sent: Leaving) {

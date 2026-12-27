@@ -165,7 +165,7 @@ pub struct NotebookShell {
     input_viewport_place: Option<(u64, crate::caret_placing::NotesShift)>,
     text_input_owed_a_change: bool,
     wakes: Wakes,
-    leaving: time_away::Leaving,
+    time_away: time_away::TimeAway,
     clipboard: ClipboardRequests,
     spelling: spelling::Spelling,
     menu_bar: menu_bar::ShownMenuBar,
@@ -238,7 +238,7 @@ impl NotebookShell {
             input_viewport_place: None,
             text_input_owed_a_change: false,
             wakes: Wakes::default(),
-            leaving: time_away::Leaving::default(),
+            time_away: time_away::TimeAway::default(),
             clipboard: ClipboardRequests::default(),
             spelling: spelling::Spelling::default(),
             menu_bar: menu_bar::ShownMenuBar::default(),
@@ -314,7 +314,7 @@ impl NotebookShell {
         self.open_new_note_pull(state);
         let blocks_per_screen = self.blocks_per_screen();
         let now = self.wall_time(self.last_event_time);
-        let opens_at = self.place_opened_at_launch(now);
+        let opens_at = self.choose_launch_place(now);
         self.library.read_at_launch(LaunchRequest {
             opens_at,
             notebook: None,

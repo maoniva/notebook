@@ -1000,8 +1000,8 @@ says where to open:
 SELECT last_in_use FROM saved_last_in_use WHERE only_row = 1;
 ```
 
-Every save carries the time it was sent, and leaving the app always sends a save, for that time alone when nothing else
-is unsaved. So the time is that of leaving, or, when the program ended without leaving, of the last save. The app keeps
+Every save carries the time it was sent, or once the person left the app the time they left, so that a refused save tried
+again does not move it. Leaving always sends a save, for that time alone when nothing else is unsaved. So the time is that of leaving, or, when the program ended without leaving, of the last save. The app keeps
 the time it read apart from those it saves (`OpenLibrary::last_in_use_at_open`).
 
 ## Searching
@@ -1236,7 +1236,7 @@ saved, as values named by id:
 - the window's place, if it changed since the last save;
 - the choices (the note order, the current notebook's id, whether dates read as relative), if one changed;
 - a sidebar's width and whether it is open, for each sidebar that changed;
-- when the library was last in use, which is when the save was sent.
+- when the library was last in use: when the save was sent, or when the person left, once they have.
 
 The steps run in this order, each for its reason:
 

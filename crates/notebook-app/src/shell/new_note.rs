@@ -29,7 +29,7 @@ impl NotebookShell {
             notebook.notes.is_empty() && listed.iter().any(|listed| listed.id == notebook.id)
         });
         if holds_no_note {
-            self.open_where_the_first_note_is();
+            self.forget_opening_at_a_new_note();
             if self.add_note().is_some() {
                 self.start_text_input();
             }

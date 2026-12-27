@@ -80,6 +80,7 @@ pub struct Saving {
     saved_choices: Option<SavedChoices>,
     last_in_use_at_open: Option<Time>,
     leaving: Leaving,
+    left_at: Option<Time>,
     save_written: bool,
 }
 
@@ -272,7 +273,7 @@ impl Saving {
     }
 
     /// The save of what is unsaved, to be sent as `request`, kept as sent until its answer is taken in. Every save
-    /// says the library was in use as it was sent, and that alone makes a save only once the person leaves the app.
+    /// says when the library was last in use, which is now or when the person left, and that alone makes a save only once the person leaves the app.
     pub fn save_to_send(
         &mut self,
         notebook: &OpenNotebook,
@@ -318,7 +319,7 @@ impl Saving {
             settings: settings.clone().into_writes(),
             sidebars,
             choices,
-            last_in_use: Some(sent_at),
+            last_in_use: Some(self.last_in_use(sent_at)),
             ..content_to_put(&changes, notebook)
         };
         self.sent.push((

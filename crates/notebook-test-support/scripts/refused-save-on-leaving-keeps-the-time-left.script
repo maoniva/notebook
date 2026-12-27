@@ -1,0 +1,19 @@
+# A save storage refuses as the person leaves is tried again later, still with the time they left.
+note
+  body "Milk"
+host ios
+app area 400 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+storage refuses saves
+app goes to background
+expect saves refused
+wait 4000 ms
+storage accepts saves
+wait 1000 ms
+expect saves saved
+device sleeps for 295000 ms
+launch again
+refresh
+expect note count 2
