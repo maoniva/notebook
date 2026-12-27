@@ -47,7 +47,7 @@ impl NotesSidebarControls {
         let count = self
             .search_count_size()
             .map_or(0.0, |size| size.height + self.gap());
-        self.above_foot() + self.height() + f32::from(self.sizes().fade_above).max(count)
+        self.above_foot() + self.height() + FloatingControlSizes::FADE_ABOVE.max(count)
     }
 
     /// Where the search button lies, grown towards the search field as far as it has.
@@ -123,7 +123,6 @@ impl NotesSidebarControls {
             content: self.content,
             controls_top: self.top(),
             controls_height: self.height(),
-            above: f32::from(self.sizes().fade_above),
             paper: self.paper,
         }
     }

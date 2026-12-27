@@ -187,7 +187,6 @@ impl InfoSidebarControls {
             content,
             controls_top: self.top(content, theme),
             controls_height: f32::from(sizes.control_size),
-            above: f32::from(sizes.fade_above),
             paper: self.paper,
         }
     }

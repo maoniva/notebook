@@ -18,12 +18,6 @@ pub struct FloatingControlSizes {
     pub side_room: u16,
     /// The room between the controls and the sidebar's foot, or what the platform covers of it.
     pub foot_room: u16,
-    /// How far above the controls what scrolls under them begins to fade out into the paper.
-    pub fade_above: u16,
-    /// The room at each side of the words of a label that floats above the controls.
-    pub label_padding_horizontal: u16,
-    /// The room above and below the words of a label that floats above the controls.
-    pub label_padding_vertical: u16,
 }
 
 /// A control that floats over what is under it, as its view draws it from its top left corner.
@@ -89,8 +83,6 @@ pub struct ControlsFade {
     pub controls_top: f32,
     /// How tall the controls are.
     pub controls_height: f32,
-    /// How far above the controls it begins.
-    pub above: f32,
     /// The colour it fades into.
     pub paper: Colour,
 }
@@ -100,7 +92,7 @@ impl ControlsFade {
     #[must_use]
     pub fn place(&self) -> Rect {
         let content = self.content;
-        let top = self.controls_top - self.above;
+        let top = self.controls_top - FloatingControlSizes::FADE_ABOVE;
         Rect::new(
             Point::new(content.origin.x, top),
             Size::new(
@@ -113,7 +105,7 @@ impl ControlsFade {
     /// Adds it to a display list, from its own top left corner.
     pub fn draw(self, display_list: &mut DisplayList) {
         let Size { width, height } = self.place().size;
-        let depth = self.above + self.controls_height;
+        let depth = FloatingControlSizes::FADE_ABOVE + self.controls_height;
         display_list.push(DisplayItem::FillRectFadingUp {
             rect: Rect::new(Point::new(0.0, 0.0), Size::new(width, depth)),
             colour: self.paper,
@@ -128,7 +120,7 @@ impl ControlsFade {
 /// How much room a label of `words` that floats over a sidebar's foot takes in `theme`.
 #[must_use]
 pub fn floating_label_size(words: &str, theme: &Theme) -> Size {
-    let padding = label_padding(theme);
+    let padding = FloatingControlSizes::LABEL_PADDING;
     Size::new(
         padding
             .width
@@ -147,7 +139,7 @@ pub fn draw_floating_label(words: &str, theme: &Theme, display_list: &mut Displa
         Rect::new(Point::new(0.0, 0.0), floating_label_size(words, theme)),
         display_list,
     );
-    let padding = label_padding(theme);
+    let padding = FloatingControlSizes::LABEL_PADDING;
     label_layout(words, theme).draw(
         Point::new(padding.width, padding.height),
         TextColours {
@@ -156,14 +148,6 @@ pub fn draw_floating_label(words: &str, theme: &Theme, display_list: &mut Displa
         },
         display_list,
     );
-}
-
-fn label_padding(theme: &Theme) -> Size {
-    let sizes = theme.sizes.floating_control;
-    Size::new(
-        f32::from(sizes.label_padding_horizontal),
-        f32::from(sizes.label_padding_vertical),
-    )
 }
 
 fn label_layout(words: &str, theme: &Theme) -> ParagraphLayout {
