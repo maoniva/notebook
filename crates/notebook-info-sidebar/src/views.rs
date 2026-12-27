@@ -10,6 +10,8 @@ use notebook_model::NoteId;
 use reactive_values::{Reactive, Readable, derived};
 use text_layout::{Paragraph, ParagraphStyle, TextColours};
 
+use crate::controls::InfoSidebarControl;
+use crate::controls_views::info_sidebar_controls;
 use crate::headers::{HeaderLine, HeaderNote, InfoSidebarLook, ShownHeader, shown_headers};
 use crate::note_actions_views::{NoteActionsEvents, with_note_actions};
 use crate::theme::{
@@ -27,7 +29,7 @@ const THREE_DOTS: Picture = Picture {
 const HEADER_LABEL: &str = "Note Dates";
 const NOTE_ACTIONS: &str = "Note Actions";
 
-const WHOLE_AREA: Style = Style {
+pub const WHOLE_AREA: Style = Style {
     width: Length::Fill,
     height: Length::Fill,
     placing: Placing::At(Point::new(0.0, 0.0)),
@@ -54,6 +56,9 @@ pub struct InfoSidebarProps<A> {
     pub described_in: ControlId,
     /// The actions of what opens over a header's Note Actions button.
     pub note_actions: NoteActionsEvents<A>,
+    /// The action of a press on one of the controls over its foot, and of Return or Space while the control has the
+    /// keyboard's focus.
+    pub control_pressed: fn(InfoSidebarControl) -> A,
 }
 
 impl<A> Clone for InfoSidebarProps<A> {
@@ -64,7 +69,7 @@ impl<A> Clone for InfoSidebarProps<A> {
 
 impl<A> Copy for InfoSidebarProps<A> {}
 
-/// The info sidebar's headers as views over the whole of the pane or panel it lies in, in its own coordinates.
+/// The info sidebar's headers and the controls over its foot as views over the whole of the pane or panel it lies in, in its own coordinates.
 ///
 /// They fade with the chrome: a header beside each note while any of the header is in view, cut to the part of the
 /// sidebar that shows below the look's cut at the top, over what backs it on a phone's strip.
@@ -104,6 +109,7 @@ pub fn info_sidebar<A: Clone + 'static>(props: InfoSidebarProps<A>) -> View<A> {
         .named("info sidebar shown part")
         .style_from(look, |look| placed_at(look.clip()))
         .clips(),
+        info_sidebar_controls(look, props.control_pressed),
     ))
     .named("info sidebar views")
     .style(WHOLE_AREA)
@@ -282,7 +288,7 @@ fn share_of(ink: Colour, percent: u16) -> Colour {
     }
 }
 
-const fn placed_at(rect: Rect) -> Style {
+pub const fn placed_at(rect: Rect) -> Style {
     Style {
         width: Length::Fixed(rect.size.width),
         height: Length::Fixed(rect.size.height),

@@ -12,7 +12,7 @@ refresh
 finger pans 300 pixels right at 100 200
 wait 1000 ms
 refresh
-tap button "Appearance"
+press keys for appearance
 wait 1000 ms
 refresh
 expect dialog "Appearance" is focused

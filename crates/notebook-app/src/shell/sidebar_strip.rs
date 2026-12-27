@@ -5,6 +5,7 @@ use interface_kit::{OpenSidebars, PanesPlace, PanesRoom, SidebarPlace, SidebarPl
 use notebook_editor::{Action, SidebarArrangement};
 
 use super::NotebookShell;
+use super::info_sidebar_controls::SettingsPaneAfterSlide;
 use crate::environment::paper;
 use crate::theme::BOTTOM_FADE_BEYOND_COVERED;
 
@@ -61,6 +62,13 @@ impl NotebookShell {
     pub fn strip_offset(&self) -> Option<f32> {
         let strip = self.sidebars.laid_out_strip()?;
         Some(strip.places()[STRIP_NOTEBOOK_VIEW].content.origin.x)
+    }
+
+    pub(super) fn strip_rests_on_the_notebook_view(&self) -> bool {
+        self.sidebars
+            .laid_out_strip()
+            .is_some_and(PanesPlace::is_still)
+            && self.strip_offset().is_some_and(|offset| offset.abs() < 0.5)
     }
 
     /// Keeps `place`, the strip's panes' place, made with the root's values, for the strip to move once the host says
@@ -133,6 +141,7 @@ impl NotebookShell {
     /// the toolbar hides, out of the person's reach at once, and text input stops, which ends the selection where the
     /// platform runs the selection gestures.
     pub fn start_strip_pan(&mut self, time: HostTime) {
+        self.sidebars.settings_pane_after_slide = SettingsPaneAfterSlide::NotAsked;
         self.apply_action(Action::HideToolbar, time);
         self.put_toolbar_out_of_reach();
         self.stop_text_input();

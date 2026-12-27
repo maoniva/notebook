@@ -98,7 +98,9 @@ impl NotebookShell {
         let dates = self.relative_dates_are_due(time);
         let note_date = self.wakes.note_date_hold_is_due(time) && self.select_held_note_date(time);
         let spelling = self.wakes.spelling_pause_is_due(time);
-        if lifted || note_date || blink || scrolled || dates || spelling {
+        let label = self.fade_pressed_switch_label_if_due(time);
+        let pane = self.open_settings_pane_if_due(time);
+        if lifted || note_date || blink || scrolled || dates || spelling || label || pane {
             self.requests.push(HostRequest::Frame);
             EventOutcome::Handled
         } else {
