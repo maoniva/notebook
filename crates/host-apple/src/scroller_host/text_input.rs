@@ -93,6 +93,11 @@ impl<A: App> ScrollerHost<A> {
         self.deliver(now, kind)
     }
 
+    /// Tells the app the platform ended the text input it started, as when the person dismisses the on-screen keyboard.
+    pub fn send_text_input_ended(&mut self, now: HostTime) -> EventOutcome {
+        self.deliver(now, HostEventKind::TextInputEnded)
+    }
+
     /// Tells the app the platform would show its own edit menu now, after a short tap that left the selection as it
     /// was when `after_tap_in_place`.
     pub fn send_edit_menu_wanted(

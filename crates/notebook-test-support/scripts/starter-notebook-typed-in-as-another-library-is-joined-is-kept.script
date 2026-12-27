@@ -1,0 +1,40 @@
+# Two devices start apart with no library key. A writes in its starter notebook. B types the first letters in its own
+# untouched note while it joins A's older library, before they are saved. B's starter notebook then holds text, so it is
+# kept, numbered since A's has its name, and every later save of B's is written.
+
+devices A B apart
+library empty
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on A: window gains focus
+on A: type "Written on A"
+on A: wait 1000 ms
+on B: refresh
+on B: window gains focus
+on B: wait 1000 ms
+
+sync A
+sync B
+library keys reach every device
+on B: type "Typed on B"
+sync all
+on B: refresh
+on B: wait 9000 ms
+on B: expect saves saved, saved
+on B: expect note 1 blocks body "Typed on B"
+on B: type " and on"
+on B: wait 1000 ms
+sync all
+expect libraries on the server 1
+expect every device on the oldest library
+on A: expect library notebooks "Notebook" with 1 note, "Notebook 2" with 1 note
+on B: expect library notebooks "Notebook" with 1 note, "Notebook 2" with 1 note
+on B: expect note 1 blocks body "Typed on B and on"
+on B: expect saves saved
+on B: expect sync status up to date
+on A: refresh
+on B: refresh

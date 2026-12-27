@@ -1,7 +1,7 @@
 use geometry::{Point, Rect};
 use host_contract::InputSelection;
 use notebook_editor::{ChromeRegion, InterfaceModel, OpenSidebars};
-use notebook_model::{BlockId, Selection, SettingValue};
+use notebook_model::{BlockId, NoteId, Selection, SettingValue};
 use notebook_settings::Setting;
 use notebook_store::NoteSummary;
 use notebook_sync_contract::{SyncEngine, SyncStatus};
@@ -449,5 +449,14 @@ impl NotebookApp {
     /// indents, texts and ids.
     pub fn with_loaded_run<R>(&self, read: impl FnOnce(notebook_editing::LoadedRun<'_>) -> R) -> R {
         read(self.shell().loaded_run())
+    }
+
+    /// Whether `note` is one no save holds, since nothing but whitespace was ever typed in it.
+    ///
+    /// A host sees no difference between such a note and a blank one that is saved, so this is how a script tells them
+    /// apart.
+    #[must_use]
+    pub fn note_is_untouched(&self, note: NoteId) -> bool {
+        self.shell().note_is_untouched(note)
     }
 }

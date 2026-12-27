@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::sync::Arc;
+use std::time::Duration;
 
 use drawing::{DisplayList, FrameSize};
 use geometry::{
@@ -318,6 +319,7 @@ impl<A: App> WindowHost<A> {
             position: self.pointer_position,
             button,
             modifiers: self.modifiers,
+            told_late_by: Duration::ZERO,
         };
         self.deliver(now, HostEventKind::Pointer(pointer))
     }

@@ -1,6 +1,6 @@
-# An untouched note that vanishes when the caret leaves it goes for good and never into Recently Deleted, even one the
-# library file saved with the spaces typed in it: Recently Deleted stays empty, and the notebook switcher counts no
-# deleted note.
+# An untouched note that vanishes when the caret leaves it goes for good and never into Recently Deleted, though
+# spaces were typed in it: no save holds it, Recently Deleted stays empty, and the notebook switcher counts no deleted
+# note.
 
 note
   body "Eggs"
@@ -15,15 +15,15 @@ refresh
 press keys for new note
 type "  "
 wait 1000 ms
-expect saves saved
-expect library notebooks "Notebook written in a script" with 3 notes
+expect saves none
+expect library notebooks "Notebook written in a script" with 2 notes
 expect note 3 blocks body "  "
 refresh
 
 click list row 1
 expect note count 2
 wait 1000 ms
-expect saves saved
+expect saves none
 expect library notebooks "Notebook written in a script" with 2 notes
 refresh
 

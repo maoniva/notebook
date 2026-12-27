@@ -119,6 +119,6 @@ tap menu item "Delete Notebook…"
 refresh
 tap button "Delete"
 refresh
-expect library notebooks "Journal" with 3 notes, "Travel Plans" with 1 note
+expect library notebooks "Journal" with 3 notes, "Travel Plans" with 0 notes
 wait 1000 ms
 refresh

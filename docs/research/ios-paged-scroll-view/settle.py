@@ -14,12 +14,13 @@ from pathlib import Path
 WIDTH = 402.0
 PAN_STARTS_AFTER = 12.0
 SWIPES_AT_Y = 500.0
-WINDOW = 0.050
+WINDOW = 0.054
 
 
 def windowed(places, lifted_at, window=WINDOW):
     """The speed the app's `PanesPan` gives: over the places of the last `window`, or the last two, and none once the
-    finger has rested that long."""
+    finger has rested that long. The app goes by the touches' own times, and went by when it was told of them until
+    #989, which "ours by told time" still gives."""
     down_x = places[0][1]
     started = next((i for i, (_, x) in enumerate(places) if abs(x - down_x) >= PAN_STARTS_AFTER), None)
     if started is None:
@@ -63,9 +64,9 @@ def described(fingers, track, pan=None, given=None):
         at_rest = t - lifted
     return {
         "last step": steps[-1] if steps else 0.0,
-        "ours": abs(windowed(told, up[2])),
-        "ours by finger time": abs(windowed(done, up[1])),
-        "ours over 25 ms": abs(windowed(told, up[2], 0.025)),
+        "ours": abs(windowed(done, up[1])),
+        "ours by told time": abs(windowed(told, up[2])),
+        "ours over 25 ms": abs(windowed(done, up[1], 0.025)),
         "UIKit": abs(pan) if pan is not None else None,
         "given": abs(given) * 1000 if given is not None else None,
         "left at lift": abs(distance),
@@ -144,7 +145,7 @@ else:
     for run in sorted(folder.glob("s34-pane-settle-*")):
         for name, row in app(run):
             rows.setdefault(name, []).append(row)
-keys = ["last step", "ours", "ours by finger time", "ours over 25 ms", "UIKit", "given", "left at lift", "90%", "rest"]
+keys = ["last step", "ours", "ours by told time", "ours over 25 ms", "UIKit", "given", "left at lift", "90%", "rest"]
 print("| Swipe | " + " | ".join(keys) + " | changed |")
 print("|---|" + "---|" * (len(keys) + 1))
 for name, runs in rows.items():

@@ -26,6 +26,7 @@ impl ScriptRun {
             ToolbarStep::KeyboardFloatsCaret { started } => {
                 self.host.float_caret_by_keyboard(started)?
             }
+            ToolbarStep::PlatformEndsTextInput => self.host.end_text_input_by_platform()?,
             ToolbarStep::ExpectToolbar(expected) => return self.check_toolbar(expected),
             ToolbarStep::ExpectChosenHeading(_)
             | ToolbarStep::ExpectToolbarOpacity(_)

@@ -1,6 +1,8 @@
+use std::time::Duration;
+
 use geometry::{Point, Vector};
 
-use crate::{PointerKind, TextDirection, TextUnit};
+use crate::{HostTime, PointerKind, TextDirection, TextUnit};
 
 /// A mouse, a finger or a pen doing something.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -17,6 +19,17 @@ pub struct PointerEvent {
     pub button: Option<PointerButton>,
     /// The modifier keys held down.
     pub modifiers: Modifiers,
+    /// How long before the event's time the pointer did this, by the platform's own time for it. A platform may keep a
+    /// touch until the screen refreshes before it tells the host. Zero where the platform gives no time of its own.
+    pub told_late_by: Duration,
+}
+
+impl PointerEvent {
+    /// When the pointer did this, told in an event of the time `told_at`: the time to work out a pointer's speed by.
+    #[must_use]
+    pub const fn done_at(&self, told_at: HostTime) -> HostTime {
+        HostTime(told_at.0.saturating_sub(self.told_late_by))
+    }
 }
 
 /// Which pointer an event is about. A mouse is always `PointerId(0)`; each touch gets its own number.

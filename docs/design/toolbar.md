@@ -105,6 +105,9 @@ platform runs the selection gestures sends `HostEventKind::PlatformSelectionDrag
 - With a mouse nothing changes: the app runs the selection gestures there and the host sends neither event, which
   the app ignores on such a host.
 
+**Once the platform's text input ended**, as when the person dismisses the on-screen keyboard, the toolbar hides, and
+the platform wanting its edit menu shows nothing until the selection is set again (#948).
+
 **While the keyboard floats the caret**, as the person holds its space bar and drags, the toolbar stays as it was:
 shown where it was, or hidden. iOS leaves its edit menu so, shown at the place it had, through the drag and after the
 finger lifts (`docs/research/ios-space-bar-caret.md`). It is not a drag of the selection by the rules above, though

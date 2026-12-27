@@ -16,8 +16,8 @@ impl Step {
     ///
     /// - It tells the app what a real platform decides itself: the platform's appearance and time zone, its switch for
     ///   corrected words, how far the window can grow, the widest app area, the window's going into full screen and
-    ///   out of it, a choice from the menu bar, a selection the platform drags, and its command to select everything.
-    ///   A driven window cannot make the platform decide these on a script's word.
+    ///   out of it, a choice from the menu bar, a selection the platform drags, its command to select everything, and
+    ///   its ending the text input. A driven window cannot make the platform decide these on a script's word.
     /// - It is a scripted sync engine's: a remote change or a status the engine sends. A driven window runs the
     ///   app's own engine.
     /// - It is a mouse's leave of the window or its cancel. The Linux host does not pass on winit's `CursorLeft`,
@@ -51,7 +51,9 @@ impl Step {
                 _,
             ))
             | Self::Toolbar(
-                ToolbarStep::PlatformDragsSelection { .. } | ToolbarStep::PlatformSendsSelectAll,
+                ToolbarStep::PlatformDragsSelection { .. }
+                | ToolbarStep::PlatformSendsSelectAll
+                | ToolbarStep::PlatformEndsTextInput,
             )
             | Self::Sync(SyncStep::RemoteChangePutsText { .. } | SyncStep::EngineSendsStatus(_)) => {
                 true

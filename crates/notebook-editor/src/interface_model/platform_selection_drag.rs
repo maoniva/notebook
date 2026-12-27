@@ -38,7 +38,9 @@ impl InterfaceModel {
         let holds_characters = self
             .selection()
             .is_some_and(|selection| !selection.is_caret());
-        if (drag.toolbar_shown_at_start && holds_characters) || drag.edit_menu_wanted {
+        let wants_toolbar =
+            (drag.toolbar_shown_at_start && holds_characters) || drag.edit_menu_wanted;
+        if wants_toolbar && !self.selection_ended() {
             self.toolbar = ToolbarShowing::Shown;
         }
         true
@@ -53,6 +55,9 @@ impl InterfaceModel {
     }
 
     fn edit_menu_wanted(&mut self, after_tap_in_place: bool) -> bool {
+        if self.selection_ended() {
+            return false;
+        }
         if self.note_edit_menu_wanted_during_drag() {
             return true;
         }

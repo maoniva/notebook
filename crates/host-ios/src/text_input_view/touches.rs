@@ -15,7 +15,7 @@ use super::TextInputView;
 use crate::caret_tap::CaretPlace;
 use crate::frame_watcher::{FrameCause, tell_frame_watcher};
 use crate::key_presses::key_event;
-use host_apple::KeyTaker;
+use host_apple::{KeyTaker, time_since_event};
 
 impl TextInputView {
     pub(super) fn lets_gesture_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
@@ -415,6 +415,7 @@ impl TextInputView {
             position,
             button,
             modifiers: Modifiers::NONE,
+            told_late_by: time_since_event(touch.timestamp()),
         };
         self.ivars()
             .scroll_view
@@ -452,8 +453,11 @@ fn touch_id(touch: &UITouch) -> usize {
 
 impl TextInputView {
     /// Where the caret stands on the screen, for a finger at `finger_in_window` that may tap it: `None` unless the
-    /// finger is on the text and the selection is a caret.
+    /// finger is on the text and the selection is a caret that is drawn, as it is while the view takes text input.
     pub fn caret_for_tap_at(&self, finger_in_window: CGPoint) -> Option<CaretPlace> {
+        if !self.isFirstResponder() {
+            return None;
+        }
         let in_view = self.convertPoint_fromView(finger_in_window, None);
         let kind = self
             .app_point_of(in_view)

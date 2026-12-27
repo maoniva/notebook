@@ -20,6 +20,7 @@ it is not a change. The text size is not in it: it is a setting the open library
 | Field | Type | What it holds | Today |
 |---|---|---|---|
 | The selection | `Option<SelectionWithCaretGoal>` | The selection, with the caret goal private to it. `None` until the caret is placed at launch. | `selection`, `caret_goal` |
+| Whether the selection is drawn | `SelectionShowing` | `Drawn`, or `Ended` once it ended with the text input, which the platform ended, or the app stopped on a host whose platform runs the selection gestures, and left a caret that is not drawn, until the selection is set again. | new (#948) |
 | The typing format | `Option<Formats>` | The formats the next typed character takes, when a format action at a caret set them. `None` means the formats of the text before the caret. | `held_typing_format` |
 | Composing text | `Option<Composition>` | The input method's open composition (below). | `composition` |
 | The toolbar | `ToolbarShowing` | Whether the toolbar shows: `Hidden` or `Shown`. | `toolbar.offered` |
@@ -394,6 +395,7 @@ note's first text position.
 | `StartPlatformSelectionDrag` | The host's `PlatformSelectionDragStarted`, on a host whose platform runs the selection gestures | Starts the platform's selection drag, noting whether the toolbar showed, and hides the toolbar. |
 | `EndPlatformSelectionDrag` | The host's `PlatformSelectionDragEnded`, when the finger lifts or the platform takes it | Ends the platform's selection drag, and shows the toolbar when it showed as the drag started and the selection holds characters, or when the platform wanted its edit menu during the drag; taken only during a drag (`docs/design/toolbar.md`). |
 | `StartKeyboardCaretFloat`, `EndKeyboardCaretFloat` | The host's `KeyboardCaretFloatStarted` and `KeyboardCaretFloatEnded`, on a host whose platform runs the selection gestures | Starts or ends the keyboard's caret float. While it lasts, `SelectFromPlatform` leaves the toolbar as it is, and the toolbar keeps its place (`docs/design/toolbar.md`). |
+| `EndSelection` | The host's `TextInputEnded`, and the shell as it stops text input on a host whose platform runs the selection gestures, as for a pan to a sidebar | Finishes the composition, hides the toolbar, and makes the selection a caret at its selection head that is not drawn. Until the selection is set again `EditMenuWanted` shows nothing. With no selection it places none, and is not taken. |
 
 **`Type { over, text }`** replaces `over` with `text`. With no composition open, it selects `over` first, the way
 `select_from_to` does today; a range that is exactly one line break between two blocks is an edit of
@@ -465,6 +467,7 @@ view and the layouts, and changes nothing but its own gestures' state. It hands 
 | The host's `EditMenuWanted` | `EditMenuWanted` |
 | The host's `PlatformSelectionDragStarted` and `PlatformSelectionDragEnded`, where the platform runs the selection gestures | `StartPlatformSelectionDrag`, `EndPlatformSelectionDrag` |
 | The host's `KeyboardCaretFloatStarted` and `KeyboardCaretFloatEnded`, where the platform runs the selection gestures | `StartKeyboardCaretFloat`, `EndKeyboardCaretFloat` |
+| The host's `TextInputEnded` | `EndSelection` |
 | A finger touching down anywhere but the toolbar and, where the platform runs the selection gestures, the text | `HideToolbar`, and the touch goes on to whatever takes it |
 | Window focus gained or lost | `FocusWindow` |
 | The notebook view opening with no selection | `PlaceCaretAtLaunch`, at the caret `caret_at_launch` finds, by the rule below |

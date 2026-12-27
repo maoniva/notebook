@@ -22,7 +22,7 @@ impl InterfaceModel {
         }
     }
 
-    fn let_go_of_typing_format_unless(&mut self, selection: TextSelection) {
+    pub(super) fn let_go_of_typing_format_unless(&mut self, selection: TextSelection) {
         if self
             .typing_format
             .is_some_and(|held| held.caret != selection)

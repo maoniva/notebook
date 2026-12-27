@@ -43,7 +43,7 @@ impl InterfaceModel {
         applying.read(ReadFirst::Notebook(notebook))?;
         self.current_notebook = Some(notebook);
         self.note_list_shows = super::NoteListShows::Notes;
-        self.selection = None;
+        self.set_selection_with_caret_goal(None);
         self.typing_format = None;
         self.composition = None;
         self.dragged_list_item = None;

@@ -48,6 +48,7 @@ const fn toolbar_step_is_expectation(step: &ToolbarStep) -> bool {
         | ToolbarStep::PlatformAsksForEditMenu { .. }
         | ToolbarStep::PlatformDragsSelection { .. }
         | ToolbarStep::KeyboardFloatsCaret { .. }
+        | ToolbarStep::PlatformEndsTextInput
         | ToolbarStep::PressPlatformPasteControl => false,
     }
 }

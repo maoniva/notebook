@@ -283,6 +283,11 @@ impl<A: App> TestHost<A> {
         })
     }
 
+    /// Tells the app the platform ended the text input it started, as when the person dismisses the on-screen keyboard.
+    pub fn send_text_input_ended(&mut self) -> EventOutcome {
+        self.deliver(HostEventKind::TextInputEnded)
+    }
+
     /// The host service requests the app made that have no reply yet, oldest first.
     pub fn unanswered_services(&self) -> &[RequestId] {
         &self.unanswered_request_ids

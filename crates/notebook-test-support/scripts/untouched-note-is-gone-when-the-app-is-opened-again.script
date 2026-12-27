@@ -1,0 +1,49 @@
+# A new note is not saved while it holds nothing but whitespace: no save is sent for it, and nothing is left of it when
+# the app is opened again. It shows in the note list meanwhile. Once a letter is typed in it, the note is saved with
+# the spaces typed before, and is there, last in the note order, when the app is opened again.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+wait 1000 ms
+press keys for new note
+type " "
+press key return
+expect note count 3
+refresh
+expect list "Note List" counts 3 rows
+expect list "Note List" holds list row "Eggs", list row "Milk", list row "New Note" marked
+wait 1000 ms
+expect saves none
+close window
+expect library notebooks "Notebook written in a script" with 2 notes
+
+launch again
+refresh
+expect note count 2
+expect note 1 blocks body "Eggs"
+expect note 2 blocks body "Milk"
+
+press keys for new note
+type " "
+press key return
+type "a"
+wait 1000 ms
+expect library notebooks "Notebook written in a script" with 3 notes
+
+launch again
+refresh
+expect note count 3
+expect note 2 blocks body "Milk"
+expect note 3 blocks body " ", body "a"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

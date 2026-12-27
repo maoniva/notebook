@@ -170,6 +170,7 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
       flush
       IFS=: read -r across name <<<"$argument"
       bash "$scenario" notify kinds "$across"; sleep 0.6; cp "$data/Documents/kinds.txt" "$out/$mode-kinds-$name.txt" ;;
+    keyson) flush; bash "$here/hid.sh" keys > "$out/$mode-keys-$argument.txt" ;;
     shot) flush; sleep 0.4; bash "$scenario" shot "$out/$mode-$argument.png" ;;
     dump) flush; bash "$scenario" dump "$out/$mode-$argument" ;;
     *) pending+=("${step//\{mode\}/$mode}") ;;

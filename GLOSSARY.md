@@ -223,7 +223,8 @@ input; the interface turns input into actions.
 _Avoid_: Command, shortcut
 
 **Interface model**:
-What the app holds about what the person is doing that is not content: the selection, the typing format, composing text,
+What the app holds about what the person is doing that is not content: the selection, whether it ended with the
+text input and is not drawn, the typing format, composing text,
 whether the toolbar shows, a list item being dragged, a drag of the selection by the platform, whether the keyboard is
 floating the caret, whether the window has the keyboard's focus, whether the notebook view has it, which sidebars are
 open and whether they lie beside the notebook view or on a phone's strip with it, whether the info sidebar's dates read

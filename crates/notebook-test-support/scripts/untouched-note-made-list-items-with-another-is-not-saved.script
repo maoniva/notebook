@@ -1,0 +1,46 @@
+# List items made of a note and an untouched one at once are saved in the first and not in the second, which holds
+# no text still. Undo gives the first note back its kind, which is saved, and Redo makes both list items again. The
+# untouched note is gone when the app is opened again, and what the edit did to the other note stays.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+wait 1000 ms
+press keys for new note
+press keys for extend selection up
+press keys for bullet
+press keys for move right
+click list row 1
+expect note count 3
+expect note 2 blocks bullet "Milk"
+expect note 3 blocks bullet ""
+wait 1000 ms
+expect saves saved
+expect library notebooks "Notebook written in a script" with 2 notes
+press keys for undo
+expect note 2 blocks body "Milk"
+expect note 3 blocks body ""
+wait 1000 ms
+expect saves saved
+press keys for redo
+expect note 2 blocks bullet "Milk"
+expect note 3 blocks bullet ""
+wait 1000 ms
+expect saves saved
+
+launch again
+refresh
+expect note count 2
+expect note 1 blocks body "Eggs"
+expect note 2 blocks bullet "Milk"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

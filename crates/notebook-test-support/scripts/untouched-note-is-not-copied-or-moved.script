@@ -1,0 +1,85 @@
+# An untouched note holds nothing to copy, so Duplicate and Copy to Notebook make no note of it. Move to Notebook and
+# Delete let it go for good, as leaving it does, and no save holds it in either notebook. A written day set on it is
+# kept, and saved with it once a letter is typed.
+
+notebook "Journal"
+note
+  body "Monday"
+note
+  body "Tuesday"
+notebook "Work"
+note
+  body "Plan the launch"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+refresh
+wait 1000 ms
+press keys for new note
+refresh
+wait 400 ms
+refresh
+right click list row "New Note"
+refresh
+click menu item "Duplicate"
+expect note count 3
+refresh
+right click list row "New Note"
+refresh
+move pointer to menu item "Copy to Notebook"
+wait 200 ms
+refresh
+click menu item "Work"
+refresh
+expect note count 3
+expect library notebooks "Journal" with 2 notes, "Work" with 1 note
+
+right click list row "New Note"
+refresh
+move pointer to menu item "Move to Notebook"
+wait 200 ms
+refresh
+click menu item "Work"
+refresh
+expect note count 2
+expect library notebooks "Journal" with 2 notes, "Work" with 1 note
+
+press keys for new note
+refresh
+wait 400 ms
+refresh
+right click list row "New Note"
+refresh
+click menu item "Delete"
+refresh
+expect note count 2
+wait 1000 ms
+expect library notebooks "Journal" with 2 notes, "Work" with 1 note
+
+press keys for new note
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+click menu button "Note Actions" in group "Note Dates"
+refresh
+click menu item "Set Written Date"
+refresh
+click day "1 January 2026"
+click button "Set"
+refresh
+wait 1000 ms
+expect library notebooks "Journal" with 2 notes, "Work" with 1 note
+type "a"
+wait 1000 ms
+expect library notebooks "Journal" with 3 notes, "Work" with 1 note
+
+launch again
+wait 1000 ms
+refresh
+expect list row "a" reads "Jan 1"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

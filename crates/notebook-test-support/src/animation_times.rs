@@ -1,5 +1,5 @@
 use std::io::Write;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use geometry::{Point, Size};
 use host_contract::{Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase};
@@ -39,6 +39,7 @@ pub fn time_animation(out: &mut dyn Write) -> Result<(), String> {
                 position: SPRING_BUTTON,
                 button: Some(PointerButton::Primary),
                 modifiers: Modifiers::NONE,
+                told_late_by: Duration::ZERO,
             });
         }
         let mut rested = false;

@@ -1,3 +1,4 @@
+use host_apple::time_since_event;
 use host_contract::{PointerButton, PointerPhase};
 use objc2::{DefinedClass, Message};
 use objc2_app_kit::{NSEvent, NSWindowStyleMask};
@@ -97,7 +98,8 @@ impl HostContentView {
     ) {
         let position = app_point_from_window(self, event.locationInWindow());
         let modifiers = modifiers_of_flags(event.modifierFlags().bits());
-        let mouse = host_input::mouse_event(phase, button, position, modifiers);
+        let told_late_by = time_since_event(event.timestamp());
+        let mouse = host_input::mouse_event(phase, button, position, modifiers, told_late_by);
         let _ = self.with_host(|host, now| host.send_pointer(mouse, now));
     }
 }

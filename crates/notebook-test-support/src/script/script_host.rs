@@ -144,7 +144,7 @@ pub trait ScriptHost {
     }
 
     /// Sends a finger, the pointer `pointer`, touching down at `position`, moving there, lifting there or taken
-    /// away by the platform, as `phase` says.
+    /// away by the platform, as `phase` says, `told_late_by` before now.
     ///
     /// # Errors
     ///
@@ -154,8 +154,9 @@ pub trait ScriptHost {
         pointer: PointerId,
         phase: PointerPhase,
         position: Point,
+        told_late_by: Duration,
     ) -> Result<EventOutcome, String> {
-        let _ = (pointer, phase, position);
+        let _ = (pointer, phase, position, told_late_by);
         Err("this host passes no touches".to_owned())
     }
 
@@ -394,6 +395,15 @@ pub trait ScriptHost {
     fn float_caret_by_keyboard(&mut self, started: bool) -> Result<EventOutcome, String> {
         let _ = started;
         Err("this host's keyboard floats no caret".to_owned())
+    }
+
+    /// The platform ends the text input the app started, as when the person dismisses the on-screen keyboard.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a platform with no on-screen keyboard.
+    fn end_text_input_by_platform(&mut self) -> Result<EventOutcome, String> {
+        Err("this host's platform ends no text input by itself".to_owned())
     }
 
     /// The platform view slots of the last frame, each in the app area, and how many surfaces the host draws it onto,
