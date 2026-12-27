@@ -1453,12 +1453,14 @@ container.
 
 What moves a count between runs, as each trap was looked for:
 
-- **Threads.** The storage thread's work in a counted step comes in whole, since the script's storage link waits for
-  every reply, but how its frees interleave with the main thread's moves `malloc`'s free lists, and with them `memcpy`
-  in a reallocation and the cost of `malloc` itself, by up to about 0.5% of a count in a busy run, measured while the
-  counts still held the runner's checks: the two scripts of the most frames and sidebars spread most. One at a time on
-  a quiet machine `typing-a-key` spread 0.004% over eight runs and `scrolling-the-notebook-view` 0.004% over five;
-  twelve at once, 0.03% and 0.24%. Valgrind's `--fair-sched=yes` left the spread as it was.
+- **Threads.** The storage thread's work in a counted step comes in whole: the script's storage link waits for every
+  reply, and each counted step ends 100 ms after its work, since the thread merges the search index after it has
+  answered a save (#981). Until 26 December 2026 that merge fell in the count of `saving` or after it by chance, 1.4%
+  apart. How its frees interleave with the main thread's moves `malloc`'s free lists, and with them `memcpy` in a
+  reallocation and the cost of `malloc` itself, by up to about 0.5% of a count in a busy run, measured while the counts
+  still held the runner's checks: the two scripts of the most frames and sidebars spread most. One at a time on a quiet
+  machine `typing-a-key` spread 0.004% over eight runs and `scrolling-the-notebook-view` 0.004% over five; twelve at
+  once, 0.03% and 0.24%. Valgrind's `--fair-sched=yes` left the spread as it was.
 - **Lists that grow.** A list of drawn items that takes no room ahead grows several times as it fills, and each time
   the allocator either makes it longer where it is or copies it, by what lies behind it, which the threads' frees move
   as above. On the branch `phase-3.3-frame-layers`, on 25 December 2026, this alone moved `closing-the-info-sidebar`
@@ -1470,9 +1472,9 @@ What moves a count between runs, as each trap was looked for:
   `closing-the-notes-sidebar` by 0.97%, and every other interaction by at most 0.51%. So the baselines of those two are
   the highest of the three (#929).
 - **The wall clock.** The test host's time is the script's and the app reads no clock of its own. The storage thread
-  checkpoints its write-ahead log after 50 ms idle by the wall clock, which can fall in a counted step under
-  Valgrind's slowdown; in sixteen runs of `scrolling-the-notebook-view` at once, `checkpoint_past` ran in no counted
-  step.
+  looks whether to checkpoint its write-ahead log after 50 ms idle by the wall clock, which the 100 ms at the end of a
+  counted step brings into each step that sent it a request. The look costs one reading of the log's size, and the log
+  is checkpointed there only once it is over 4 MB.
 - **HashMap's random seed.** The maps of `std`'s `RandomState` hash differently each run; the difference between two
   runs' maps came to under a hundred instructions.
 - **The machine.** The runner's counts are within 0.4% of this machine's, by glibc's choice of `memcpy` for each
