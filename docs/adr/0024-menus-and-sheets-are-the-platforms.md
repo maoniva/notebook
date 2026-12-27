@@ -17,7 +17,10 @@ buttons and rows (`docs/research/ios-native-menus.md`), and the sheet's findings
   A prototype held with the keyboard down, given one rule: the sheet's own pan is refused once a finger has gone across.
   Typing in it works, but while the keyboard is up the sheet is taller, and the notebook view behind it is dimmed and
   does not scroll (`docs/research/ios-native-sheet.md`).
-- **If the menus' prototype fails**, iOS keeps the kit's menus while the Mac's still go native.
+- **On iOS a menu opens by `performPrimaryAction`**, on an empty native button over the drawn one or over the held row,
+  so the app keeps taking its own presses and holds. `UIContextMenuInteraction`, which iOS has for held rows, is set
+  aside: it works beside the swipe and the scroll, but dims the whole screen and opens later
+  (`docs/research/ios-native-menus.md`).
 
 ## Considered options
 
@@ -29,6 +32,8 @@ buttons and rows (`docs/research/ios-native-menus.md`), and the sheet's findings
 ## Consequences
 
 - What a native menu looks like cannot be checked in a script, only what it offers and what choosing does.
-- The least iOS version becomes 17.4 if menus open by the call that does so from a press the app takes itself.
+- The least iOS version becomes 17.4, the first with `performPrimaryAction`. The prototype ran on iOS 26.5 alone, so 17.4
+  itself is still to be tried.
 - Later parts of the app, such as transcription's dialog and viewer, can use the sheet.
-- The menus' speed is measured against the kit's, and goes to the owner if it is noticeably worse.
+- The menus' speed is measured against the kit's, and goes to the owner if it is noticeably worse. The prototype's menus
+  were slower than the kit's in the simulator, so the owner is asked once they are built.
