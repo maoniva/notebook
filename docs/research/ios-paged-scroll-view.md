@@ -73,11 +73,11 @@ the notes sidebar, on a generated library. Times are from when the program was t
 - **What is wrong with our speed is its clock.** The strip times a move by when the host was told of it, which falls
   on the refreshes, not by `UITouch.timestamp`. The same swipe at about 3,200 came out anywhere from 2,374 to 4,923,
   and one at 800 from 593 to 1,202.
-- **A short, quick flick over the notes does not change pane at all.** All six flicks of 40 points asked for at 600
-  and 900 sprang back, where the scroll view turned the page each time and the strip's own rule would have gone on. The platform's `UITextMultiTapRecognizer` takes a touch that
-  short for a tap and recognises as the finger lifts, which cancels the touch in the view: a log in `touches_up` showed
-  the strip told of a cancel, not a lift, which it lets go at rest. Swipes of 90 points
-  or more went on as the rule says.
+- **A short, quick flick over the notes does not change pane at all.** All six flicks of 40 points asked for at 600 and
+  900 sprang back, where the scroll view turned the page each time and the strip's own rule would have gone on. The
+  platform's `UITextMultiTapRecognizer` takes a touch that short for a tap and recognises as the finger lifts, which
+  cancels the touch in the view: a log in `touches_up` showed the strip told of a cancel, not a lift, which it lets go
+  at rest. Swipes of 90 points or more went on as the rule says.
 
 ### Beside the strip
 

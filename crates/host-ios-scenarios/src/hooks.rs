@@ -15,6 +15,7 @@ use objc2_ui_kit::{UIScrollView, UITextInput, UITextPosition, UITextRange, UITex
 
 use super::Scenario;
 use super::caret_views::caret_views_on_screen;
+use super::child_readings::{child_readings, children_across};
 use super::recording::{RecordingFiles, record_scrolling};
 use host_apple::Utf16Range;
 use host_ios::AppScene;
@@ -287,28 +288,6 @@ fn write_scrolled(scroll_view: &UIScrollView, name: &str, children: &str) {
         CACurrentMediaTime()
     );
     let _ = std::fs::write(documents().join(format!("scrolled-{name}.txt")), scrolled);
-}
-
-fn child_readings(scene: &AppScene, decimals: usize) -> Vec<String> {
-    scene
-        .child_offsets()
-        .iter()
-        .map(|(name, offset)| format!("{}={offset:.decimals$}", name.0))
-        .collect()
-}
-
-fn children_across(scene: &AppScene) -> String {
-    scene
-        .vertical_child_scroll_views()
-        .iter()
-        .map(|(scroll_view, _)| {
-            let view: &UIView = scroll_view.as_ref();
-            let frame = view.frame();
-            let left = frame.origin.x;
-            format!("across={left:.2}..{:.2}", left + frame.size.width)
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 
 fn record_app(scene: &AppScene, scroll_view: &UIScrollView, argument: &str) {
