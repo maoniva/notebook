@@ -150,11 +150,12 @@ impl NotebookShell {
     }
 
     fn corrects_text_just_typed(&self, replacements: &[Replacement]) -> bool {
-        let [Replacement { over, .. }] = replacements else {
+        let [made] = replacements else {
             return false;
         };
-        let range = over.start.text_offset.get()..over.end.text_offset.get();
-        self.spelling.typed_text.ends_with(over.start.block, &range)
+        self.spelling
+            .typed_text
+            .ends_with(made.over.start.block, &made.range_in_block())
     }
 
     fn follow_platform_replacements(
@@ -162,16 +163,19 @@ impl NotebookShell {
         replacements: &[Replacement],
         changed: &[ChangedText],
     ) -> Vec<ReplaceablePlace> {
-        let (Some(first), [only_changed]) = (replacements.first(), changed) else {
+        let [
+            ChangedText {
+                block,
+                before: Some(text_before),
+            },
+        ] = changed
+        else {
             self.forget_typed_text_in(changed);
             return Vec::new();
         };
-        let text_before = only_changed.before.as_deref().unwrap_or_default();
-        self.spelling.typed_text.follow_platform_replacements(
-            first.over.start.block,
-            text_before,
-            replacements,
-        )
+        self.spelling
+            .typed_text
+            .follow_platform_replacements(*block, text_before, replacements)
     }
 
     fn follow_text_input_change(
@@ -347,7 +351,7 @@ impl NotebookShell {
         } else {
             CorrectedWords::NoWord
         };
-        let with_capitals = self.capitalizes_sentences() && !place.keeps_lower_case();
+        let with_capitals = self.capitalizes_sentences() && !place.keeps_lower_case(&text);
         let id = self.ask_for_service(ServiceRequest::ReplaceTyped {
             text,
             replaceable: range,

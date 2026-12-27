@@ -38,7 +38,7 @@ impl StretchOfBlock {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReplaceablePlace {
     place: StretchOfBlock,
-    keeps_lower_case: bool,
+    capitals_taken_out: Option<CapitalsTakenOut>,
     caret_moved: bool,
 }
 
@@ -49,10 +49,13 @@ impl ReplaceablePlace {
         &self.place
     }
 
-    /// Whether its word starts with a letter the person put back in lower case, so that no capital goes there.
+    /// Whether its word in `text`, the block's text now, starts with a letter the person put back in lower case, so that
+    /// no capital goes there.
     #[must_use]
-    pub const fn keeps_lower_case(&self) -> bool {
-        self.keeps_lower_case
+    pub fn keeps_lower_case(&self, text: &str) -> bool {
+        self.capitals_taken_out
+            .as_ref()
+            .is_some_and(|taken_out| taken_out.is_put_back_in(&self.place.range, text))
     }
 }
 
@@ -135,7 +138,7 @@ impl TypedText {
             return None;
         }
         let range = replaceable_once_typed(text_to_caret, start)?;
-        Some(self.place_typed(block, range, text_to_caret))
+        Some(self.place_typed(block, range))
     }
 
     /// Follows an Undo that made `text_before` of `block` into `text`, with the caret at `caret` of it. What was typed is
@@ -169,18 +172,13 @@ impl TypedText {
         self.keep_capitals_taken_out(taken_out);
     }
 
-    fn place_typed(&mut self, block: BlockId, range: Range<usize>, text: &str) -> ReplaceablePlace {
-        let keeps_lower_case = self
-            .capitals_taken_out
-            .as_mut()
-            .filter(|taken_out| taken_out.block() == block)
-            .is_some_and(|taken_out| {
-                taken_out.forget_places_taken_in(&range, text);
-                taken_out.is_put_back_in(&range, text)
-            });
+    fn place_typed(&self, block: BlockId, range: Range<usize>) -> ReplaceablePlace {
+        let taken_out = self.capitals_taken_out.as_ref();
         ReplaceablePlace {
             place: StretchOfBlock { block, range },
-            keeps_lower_case,
+            capitals_taken_out: taken_out
+                .filter(|taken_out| taken_out.block() == block)
+                .cloned(),
             caret_moved: false,
         }
     }
@@ -217,7 +215,7 @@ impl TypedText {
             range: 0..0,
         });
         let range = replaceable_at_end(text, ended?.range.start);
-        (!range.is_empty()).then(|| self.place_typed(block, range, text))
+        (!range.is_empty()).then(|| self.place_typed(block, range))
     }
 
     /// Forgets what was typed and asked in the blocks that `changed` names, whose text something other than typing
@@ -326,8 +324,8 @@ impl TypedText {
             .collect()
     }
 
-    /// Follows `replacements` the platform made in `block`, which read `text_before`, and takes out the requests to make again since their text
-    /// has changed.
+    /// Follows `replacements` the platform made in `block`, whose text was `text_before` until then, and takes out the
+    /// requests to make again since their text has changed.
     pub fn follow_platform_replacements(
         &mut self,
         block: BlockId,
@@ -337,8 +335,10 @@ impl TypedText {
         let Some(first) = replacements.first() else {
             return Vec::new();
         };
-        let first_end = first.over.end.text_offset.get();
-        let first_start = first.over.start.text_offset.get();
+        let Range {
+            start: first_start,
+            end: first_end,
+        } = first.range_in_block();
         let mut to_ask_again = Vec::new();
         self.unanswered.retain_mut(|request| {
             let place = &mut request.asked.place;
@@ -347,6 +347,9 @@ impl TypedText {
             }
             if place.range.end >= first_end {
                 *place = place.kept_in_text(replacements);
+                if let Some(taken_out) = &mut request.asked.capitals_taken_out {
+                    taken_out.follow_platform_replacements(text_before, replacements);
+                }
                 to_ask_again.push(request.asked.clone());
             }
             false

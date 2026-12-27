@@ -118,9 +118,10 @@ about again until its text changes.
 ## Where misspelled words are kept
 
 In `notebook-app`'s shell, by block, as `MisspelledWords` of `notebook-editor`: the block's text, the misspelled words in
-it as ranges, and whether the answer is fresh or old. They go when their block is let go of, when the notebook is switched, and when the app closes. They are not in the library,
-not in a patch, not in a fragment and not in the interface model, since no action sets them: they are something
-derived from the text, as a layout is. So nothing about them can be stored, synced, copied or undone.
+it as ranges, and whether the answer is fresh or old. They go when their block is let go of, when the notebook is
+switched, and when the app closes. They are not in the library, not in a patch, not in a fragment and not in the
+interface model, since no action sets them: they are something derived from the text, as a layout is. So nothing about
+them can be stored, synced, copied or undone.
 
 **When a kept block's text changes**, by an edit, an Undo or a remote change, the kept words are carried over at once
 and the answer is old from then on. The old and the new text have a common start and a common end, and what lies between
@@ -331,9 +332,9 @@ them as edits joined in one undo step, that:
 - asks `TellTextInput` unless `known_to_text_input` is true, which it is only on the iPhone ("The iPhone"): there the
   change came through the text input document, as with `Type`.
 
-**Undone, a replacement stays undone**, with nothing kept for it but where a capital was. Undo empties the typed
-stretch, so what it gave back lies before every later `replaceable`, where nothing is replaced. Type `"`, which becomes `“`; Undo; type "hello" and a
-space: `replaceable` is "hello " and the straight quote stays. After Undo of a corrected word, a space typed again after
+**Undone, a replacement stays undone**, with nothing kept for it but where a capital was and the text around it. Undo
+empties the typed stretch, so what it gave back lies before every later `replaceable`, where nothing is replaced. Type
+`"`, which becomes `“`; Undo; type "hello" and a space: `replaceable` is "hello " and the straight quote stays. After Undo of a corrected word, a space typed again after
 it asks about that space alone, and changes nothing. A word deleted and typed anew is new text, and is asked about, but
 gets no capital the person took out ("The capitals switch").
 
@@ -446,9 +447,13 @@ whatever the platform says. No notebook holds a value of it.
   letter was a capital that the person took out: by Backspace, by typing over it, or by an Undo that gave the word back
   in lower case. A word that ends there, starting with the same letter in lower case, is asked about with
   `with_capitals` false, through a corrected word and further writing in it too. No other letter of a word counts. The
-  text before the letter has to read as it did, so another sentence typed over the place gets its capital. A place is
-  forgotten when other text took it and a word ends there. All are forgotten when the caret moves by anything but typing
-  and an Undo, or when anything but typing, a platform replacement and an Undo changes the text.
+  text before the letter has to read as it did, so another sentence typed over the place gets its capital. That is
+  judged each time the request is made, so a word typed before the answer about an earlier one came is judged again once
+  the earlier one is corrected.
+  - A place is forgotten when an Undo gives the capital back, when another capital is taken out in the same place, or
+    when one is taken out after text that reads otherwise before the place. All are forgotten when the caret moves by
+    anything but typing, a platform replacement and an Undo, or when anything but those three changes the text. A
+    request already made keeps what was remembered when its word was typed.
   - It goes by the letter and not by the word, nor by who put the capital in. So "Thier" deleted and typed as "their"
     stays "their", since the person has just seen the capital and typed the letter without it.
 - **Turning it either way** forgets the unanswered `ReplaceTyped` requests and sends them again by the switches as they
@@ -602,6 +607,8 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
   `a-capital-undone-stays-in-lower-case-when-its-word-is-typed-again`,
   `a-letter-put-back-in-lower-case-stays-through-an-undo`, `a-letter-put-back-in-lower-case-stays-over-a-longer-deletion`,
   `a-letter-put-back-in-lower-case-stays-through-a-composition`,
+  `a-letter-put-back-in-lower-case-stays-through-a-late-answer`, `a-turkish-capital-put-back-in-lower-case-stays`,
+  `a-capital-given-back-by-an-undo-comes-again`,
   `a-capital-corrected-inside-a-word-leaves-its-sentence-s-capital`,
   `a-capital-taken-out-leaves-another-sentence-its-capital`), switch the platform's capitals
   (`capitals-come-only-while-their-switch-is-on`), turn capitals off and on while answers are held

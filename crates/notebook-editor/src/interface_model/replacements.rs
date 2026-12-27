@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use notebook_editing::StepJoining;
 use notebook_model::{BlockId, NoteBlock, TextOffset, TextPosition};
 
@@ -16,6 +18,14 @@ pub struct Replacement {
     pub over: TextRange,
     /// The text put in its place, which holds no line break.
     pub text: String,
+}
+
+impl Replacement {
+    /// The bytes of the block's text that are replaced.
+    #[must_use]
+    pub const fn range_in_block(&self) -> Range<usize> {
+        self.over.start.text_offset.get()..self.over.end.text_offset.get()
+    }
 }
 
 /// Where [`Action::MakeReplacements`](super::Action::MakeReplacements) leaves the caret.

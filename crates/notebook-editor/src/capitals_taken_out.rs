@@ -4,21 +4,29 @@ use notebook_model::BlockId;
 
 use crate::interface_model::{Replacement, offset_kept_in_text};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct LetterTakenOut {
     at: usize,
-    in_lower_case: String,
+    capital: char,
+}
+
+impl LetterTakenOut {
+    fn in_lower_case(self) -> char {
+        let mut lower_case = self.capital.to_lowercase();
+        lower_case.next().unwrap_or(self.capital)
+    }
 }
 
 /// The capitals a person took out of one block at the start of a word, by deleting them, typing over them or an Undo,
-/// each with its place in the block's text as it was.
+/// each with its place in the remembered text: the block's text as it read when the last one was taken out, and after it
+/// what had been deleted there before.
 ///
 /// A word typed in that place with the same letter in lower case, after the text that stood before it, gets no capital.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CapitalsTakenOut {
     block: BlockId,
     caret: usize,
-    text_as_it_was: String,
+    remembered_text: String,
     letters: Vec<LetterTakenOut>,
 }
 
@@ -27,7 +35,7 @@ impl CapitalsTakenOut {
         Self {
             block,
             caret: 0,
-            text_as_it_was: String::new(),
+            remembered_text: String::new(),
             letters: Vec::new(),
         }
     }
@@ -51,26 +59,33 @@ impl CapitalsTakenOut {
         if !text_replaced.contains(char::is_uppercase) {
             return;
         }
-        let as_it_was = format!("{}{text_replaced}", &text_to_caret[..from]);
-        let taken_out: Vec<(usize, char)> = letters_starting_words(&as_it_was)
+        let text_deleted_from = format!("{}{text_replaced}", &text_to_caret[..from]);
+        let taken_out: Vec<LetterTakenOut> = letters_starting_words(&text_deleted_from)
             .filter(|(at, letter)| *at >= from && letter.is_uppercase())
+            .map(|(at, capital)| LetterTakenOut { at, capital })
             .collect();
-        self.take_out(taken_out, as_it_was);
+        self.take_out(taken_out, text_deleted_from);
     }
 
-    /// Follows an Undo that made `before` of the block's text into `after`, with the caret at `caret` of it, and takes out
-    /// the capitals it put back in lower case.
+    /// Follows an Undo that made `before` of the block's text into `after`, with the caret at `caret` of it. Takes out
+    /// the capitals it put back in lower case, and forgets those it gave back.
     pub fn follow_undo(&mut self, caret: usize, before: &str, after: &str) {
         self.caret = caret;
+        let still_out = self
+            .letters
+            .iter()
+            .filter(|letter| !self.stands_in_its_place(letter.capital, letter.at, after));
+        self.letters = still_out.copied().collect();
         let letters_before: Vec<_> = letters_starting_words(before).collect();
         let letters_after: Vec<_> = letters_starting_words(after).collect();
         if letters_before.len() != letters_after.len() {
             return;
         }
         let undone = letters_before.into_iter().zip(letters_after);
-        let taken_out: Vec<(usize, char)> = undone
-            .filter(|((_, was), (_, is))| was.is_uppercase() && was.to_lowercase().eq([*is]))
-            .map(|((_, was), (at, _))| (at, was))
+        let taken_out: Vec<LetterTakenOut> = undone
+            .map(|((_, capital), (at, is))| (LetterTakenOut { at, capital }, is))
+            .filter(|(letter, is)| letter.capital.is_uppercase() && letter.in_lower_case() == *is)
+            .map(|(letter, _)| letter)
             .collect();
         self.take_out(taken_out, after.to_owned());
     }
@@ -82,50 +97,42 @@ impl CapitalsTakenOut {
         replacements: &[Replacement],
     ) {
         self.caret = offset_kept_in_text(self.block, self.caret, replacements);
-        let agreed = self.length_reading_as_it_was(text_before);
-        let within_agreed: Vec<Replacement> = replacements
+        let length_as_remembered = self.length_reading_as_remembered(text_before);
+        let in_remembered_text: Vec<Replacement> = replacements
             .iter()
-            .filter(|made| made.over.end.text_offset.get() <= agreed)
+            .filter(|made| made.range_in_block().end <= length_as_remembered)
             .cloned()
             .collect();
         for letter in &mut self.letters {
-            letter.at = offset_kept_in_text(self.block, letter.at, &within_agreed);
+            letter.at = offset_kept_in_text(self.block, letter.at, &in_remembered_text);
         }
-        for made in within_agreed.iter().rev() {
-            let replaced = made.over.start.text_offset.get()..made.over.end.text_offset.get();
-            self.text_as_it_was.replace_range(replaced, &made.text);
+        for made in in_remembered_text.iter().rev() {
+            self.remembered_text
+                .replace_range(made.range_in_block(), &made.text);
         }
     }
 
-    /// Whether the word that ended in `range` of `text` starts with a letter taken out as a capital and put back in lower
-    /// case.
+    /// Whether the first word in `range` of `text` starts with a letter taken out as a capital and put back in lower
+    /// case, after the text that stood before it.
     pub fn is_put_back_in(&self, range: &Range<usize>, text: &str) -> bool {
         let first = letters_starting_words(&text[range.clone()]).next();
         first.is_some_and(|(first, _)| {
-            self.letters
-                .iter()
-                .any(|letter| letter.at == range.start + first && self.stands_in(letter, text))
+            let at = range.start + first;
+            self.letters.iter().any(|letter| {
+                letter.at == at && self.stands_in_its_place(letter.in_lower_case(), at, text)
+            })
         })
     }
 
-    /// Forgets each letter whose place in `range` of `text` other text took.
-    pub fn forget_places_taken_in(&mut self, range: &Range<usize>, text: &str) {
-        let kept = self
-            .letters
-            .iter()
-            .filter(|letter| !range.contains(&letter.at) || self.stands_in(letter, text));
-        self.letters = kept.cloned().collect();
+    fn stands_in_its_place(&self, character: char, at: usize, text: &str) -> bool {
+        text.get(at..)
+            .is_some_and(|from_place| from_place.starts_with(character))
+            && self.length_reading_as_remembered(&text[..at]) == at
     }
 
-    fn stands_in(&self, letter: &LetterTakenOut, text: &str) -> bool {
-        text.get(letter.at..)
-            .is_some_and(|from_letter| from_letter.starts_with(&letter.in_lower_case))
-            && self.length_reading_as_it_was(&text[..letter.at]) == letter.at
-    }
-
-    fn length_reading_as_it_was(&self, text: &str) -> usize {
+    fn length_reading_as_remembered(&self, text: &str) -> usize {
         let was_taken_out = |at| self.letters.iter().any(|letter| letter.at == at);
-        self.text_as_it_was
+        self.remembered_text
             .char_indices()
             .zip(text.chars())
             .find(|((at, was), is)| {
@@ -134,30 +141,32 @@ impl CapitalsTakenOut {
                 was != is && !(same_letter && was_taken_out(*at))
             })
             .map_or_else(
-                || self.text_as_it_was.len().min(text.len()),
+                || self.remembered_text.len().min(text.len()),
                 |((at, _), _)| at,
             )
     }
 
-    fn take_out(&mut self, taken_out: Vec<(usize, char)>, as_it_was: String) {
+    fn take_out(&mut self, taken_out: Vec<LetterTakenOut>, text: String) {
         if taken_out.is_empty() {
             return;
         }
-        let agreed = self.length_reading_as_it_was(&as_it_was);
-        let text_deleted_before = if agreed == as_it_was.len() {
-            self.text_as_it_was.split_off(agreed)
+        self.remember_text(text);
+        for letter in taken_out {
+            self.letters.retain(|before| before.at != letter.at);
+            self.letters.push(letter);
+        }
+    }
+
+    fn remember_text(&mut self, text: String) {
+        let length_as_remembered = self.length_reading_as_remembered(&text);
+        let deleted_after_it = if length_as_remembered == text.len() {
+            self.remembered_text.split_off(length_as_remembered)
         } else {
-            self.letters.retain(|letter| letter.at <= agreed);
+            self.letters
+                .retain(|letter| letter.at <= length_as_remembered);
             String::new()
         };
-        self.text_as_it_was = as_it_was + &text_deleted_before;
-        for (at, letter) in taken_out {
-            self.letters.retain(|before| before.at != at);
-            self.letters.push(LetterTakenOut {
-                at,
-                in_lower_case: letter.to_lowercase().collect(),
-            });
-        }
+        self.remembered_text = text + &deleted_after_it;
     }
 }
 
