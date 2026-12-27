@@ -1,0 +1,219 @@
+01-open.txt refreshes 227 missed all 13 longest 12
+   sheet moves 0.88-1.38s missed=13/42 nbframes=0 sheetframes=2 layouts=4 top 0.0 874.43 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+02-slider.txt refreshes 299 missed all 1 longest 2
+   sheet moves 1.10-3.23s missed=0/129 nbframes=0 sheetframes=0 layouts=0 top 508.84 510.73 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+11-slider-across.txt refreshes 237 missed all 3 longest 3
+   sheet moves 0.78-2.92s missed=0/129 nbframes=0 sheetframes=38 layouts=38 top 508.81 510.73 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+12-slider-diagonal.txt refreshes 241 missed all 0 longest 1
+   sheet moves 0.67-2.85s missed=0/132 nbframes=0 sheetframes=0 layouts=0 top 508.86 510.73 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+13-slider-down.txt refreshes 240 missed all 0 longest 1
+   sheet moves 0.65-2.38s missed=0/105 nbframes=0 sheetframes=0 layouts=0 top 508.86 510.85 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+14-scroll-up.txt refreshes 241 missed all 0 longest 1
+   sheet moves 0.70-1.68s missed=0/60 nbframes=0 sheetframes=45 layouts=45 top 507.86 511.0 end [510.73, 355.27, 340.33]
+   notebook none 4150.0 4150.0 | content 0.77-3.10s missed=0/141 nbframes=0 sheetframes=125 layouts=125 0.0 340.33 340.33
+15-scroll-back-past-top.txt refreshes 300 missed all 0 longest 1
+   sheet moves 0.68-3.83s missed=0/190 nbframes=0 sheetframes=-165 layouts=-167 top 0.0 880.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content 3.83-3.83s missed=0/1 nbframes=0 sheetframes=-165 layouts=-254 340.33 340.33 0.0
+16-notebook-scroll.txt refreshes 300 missed all 0 longest 1
+   sheet moves none top 510.73 510.73 end [510.73, 355.27, 0.0]
+   notebook 0.68-3.13s missed=0/148 nbframes=128 sheetframes=0 layouts=0 4150.0 3780.0 | content none 0.0 0.0 0.0
+17-drag-closes.txt refreshes 240 missed all 0 longest 1
+   sheet moves 0.70-2.05s missed=0/82 nbframes=0 sheetframes=-1 layouts=-1 top 0.0 880.73 end [0.0, 0.0, 0.0]
+   notebook none 3780.0 3780.0 | content none 0.0 0.0 0.0
+18-flick-closes.txt refreshes 239 missed all 0 longest 1
+   sheet moves 0.67-1.38s missed=0/44 nbframes=0 sheetframes=10 layouts=13 top 510.43 635.24 end [510.73, 355.27, 0.0]
+   notebook none 3780.0 3780.0 | content none 0.0 0.0 0.0
+20-ours-slow-back-from-600.txt refreshes 301 missed all 0 longest 1
+   sheet moves 0.67-3.90s missed=0/195 nbframes=0 sheetframes=-128 layouts=-132 top 0.0 880.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content 0.02-3.90s missed=0/234 nbframes=0 sheetframes=-126 layouts=-129 350.0 350.67 0.0
+20-plain-slow-back-from-600.txt refreshes 300 missed all 0 longest 1
+   sheet moves 0.65-3.67s missed=0/182 nbframes=0 sheetframes=0 layouts=0 top 508.86 510.85 end [510.73, 355.27, 203.67]
+   notebook none 4150.0 4150.0 | content 0.73-2.75s missed=0/122 nbframes=0 sheetframes=0 layouts=0 464.0 464.0 203.67
+21-ours-quick-back-from-600.txt refreshes 241 missed all 0 longest 1
+   sheet moves 0.70-2.08s missed=0/84 nbframes=0 sheetframes=-123 layouts=-124 top 0.0 880.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content 0.02-2.08s missed=0/125 nbframes=0 sheetframes=-122 layouts=-123 327.0 327.33 0.0
+21-plain-quick-back-from-600.txt refreshes 240 missed all 0 longest 1
+   sheet moves 0.63-1.77s missed=0/69 nbframes=0 sheetframes=0 layouts=0 top 508.9 510.85 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content 0.67-2.77s missed=0/127 nbframes=0 sheetframes=0 layouts=0 464.0 464.0 0.0
+22-ours-slow-back-from-700.txt refreshes 301 missed all 0 longest 1
+   sheet moves 0.68-3.83s missed=0/190 nbframes=0 sheetframes=0 layouts=85 top 508.86 660.44 end [510.73, 355.27, 379.0]
+   notebook none 4150.0 4150.0 | content 0.02-0.13s missed=0/8 nbframes=0 sheetframes=5 layouts=5 377.33 379.0 379.0
+22-plain-slow-back-from-700.txt refreshes 300 missed all 0 longest 1
+   sheet moves 0.67-3.55s missed=0/174 nbframes=0 sheetframes=0 layouts=0 top 508.86 510.86 end [510.73, 355.27, 307.67]
+   notebook none 4150.0 4150.0 | content 0.78-2.67s missed=0/114 nbframes=0 sheetframes=0 layouts=0 464.0 464.0 307.67
+23-ours-back-wide.txt refreshes 301 missed all 0 longest 1
+   sheet moves 0.70-3.20s missed=0/151 nbframes=0 sheetframes=-127 layouts=-128 top 0.0 880.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content 0.03-3.20s missed=0/191 nbframes=0 sheetframes=-125 layouts=-126 342.67 343.33 0.0
+23-plain-back-wide.txt refreshes 300 missed all 0 longest 1
+   sheet moves 0.65-2.98s missed=0/141 nbframes=0 sheetframes=0 layouts=0 top 508.86 510.85 end [510.73, 355.27, 245.33]
+   notebook none 4150.0 4150.0 | content 0.72-2.05s missed=0/81 nbframes=0 sheetframes=0 layouts=0 464.0 464.0 245.33
+24-ours-flick.txt refreshes 180 missed all 0 longest 1
+   sheet moves 0.70-1.43s missed=0/45 nbframes=0 sheetframes=-1 layouts=-1 top 0.0 880.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+24-plain-flick.txt refreshes 180 missed all 0 longest 1
+   sheet moves 0.65-1.12s missed=0/29 nbframes=0 sheetframes=0 layouts=0 top 508.96 510.89 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content 0.67-1.63s missed=0/59 nbframes=0 sheetframes=0 layouts=0 300.0 300.0 0.0
+30-back.txt refreshes 241 missed all 0 longest 1
+   sheet moves 0.62-3.85s missed=0/195 nbframes=0 sheetframes=-126 layouts=-129 top 0.0 880.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content 0.03-3.85s missed=0/230 nbframes=0 sheetframes=-124 layouts=-127 336.0 336.67 0.0
+31-back-from-700.txt refreshes 240 missed all 0 longest 1
+   sheet moves 0.67-2.87s missed=0/133 nbframes=0 sheetframes=0 layouts=45 top 509.02 657.34 end [510.73, 355.27, 333.0]
+   notebook none 4150.0 4150.0 | content none 333.0 333.0 333.0
+32-focus.txt refreshes 213 missed all 27 longest 28
+   sheet moves 1.08-1.45s missed=27/50 nbframes=16 sheetframes=23 layouts=28 top 214.99 510.73 end [214.99, 651.01, 0.0]
+   notebook 1.15-1.43s missed=0/18 nbframes=16 sheetframes=18 layouts=18 4150.0 4317.0 | content none 0.0 0.0 0.0
+33-typing.txt refreshes 477 missed all 3 longest 4
+   sheet moves none top 214.99 214.99 end [214.99, 651.01, 0.0]
+   notebook none 4317.0 4317.0 | content none 0.0 0.0 0.0
+34-keyboard-goes.txt refreshes 239 missed all 0 longest 1
+   sheet moves none top 214.99 214.99 end [214.99, 651.01, 0.0]
+   notebook none 4317.0 4317.0 | content none 0.0 0.0 0.0
+40-scroll-up.txt refreshes 180 missed all 0 longest 1
+   sheet moves 0.70-2.05s missed=0/82 nbframes=0 sheetframes=44 layouts=45 top 507.77 511.0 end [510.73, 355.27, 326.67]
+   notebook none 4150.0 4150.0 | content 0.73-2.98s missed=0/136 nbframes=0 sheetframes=100 layouts=101 0.0 326.67 326.67
+41-back-slow-600.txt refreshes 300 missed all 0 longest 1
+   sheet moves 0.68-3.68s missed=0/181 nbframes=0 sheetframes=87 layouts=88 top 508.86 510.85 end [510.73, 355.27, 74.67]
+   notebook none 4150.0 4150.0 | content 0.75-2.73s missed=0/120 nbframes=0 sheetframes=86 layouts=86 335.0 335.0 74.67
+42-back-quick.txt refreshes 241 missed all 0 longest 1
+   sheet moves 0.65-1.80s missed=0/70 nbframes=0 sheetframes=38 layouts=39 top 508.9 510.85 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content 0.68-2.25s missed=0/95 nbframes=0 sheetframes=60 layouts=61 327.0 327.0 0.0
+43-drag-from-top-closes.txt refreshes 180 missed all 0 longest 1
+   sheet moves 0.72-2.05s missed=0/81 nbframes=0 sheetframes=-2 layouts=-4 top 0.0 880.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+44-flick-from-top.txt refreshes 180 missed all 0 longest 1
+   sheet moves 0.70-1.42s missed=0/44 nbframes=0 sheetframes=-2 layouts=-4 top 0.0 880.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+45-slider-across.txt refreshes 180 missed all 0 longest 1
+   sheet moves 0.62-2.83s missed=0/134 nbframes=0 sheetframes=27 layouts=27 top 508.85 510.73 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+46-slider-across-then-down.txt refreshes 240 missed all 0 longest 1
+   sheet moves 0.65-3.62s missed=0/179 nbframes=0 sheetframes=-29 layouts=-31 top 0.0 880.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+47-slider-across-then-up.txt refreshes 240 missed all 0 longest 1
+   sheet moves none top 0.0 0.0 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+48-slider-scrolls-up.txt refreshes 240 missed all 0 longest 1
+   sheet moves none top 0.0 0.0 end [0.0, 0.0, 0.0]
+   notebook 0.80-2.25s missed=0/88 nbframes=50 sheetframes=0 layouts=0 4150.0 4150.0 | content none 0.0 0.0 0.0
+49-slider-down-closes.txt refreshes 240 missed all 0 longest 1
+   sheet moves 0.67-2.02s missed=0/82 nbframes=0 sheetframes=-2 layouts=-3 top 0.0 880.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+50-both-focus.txt refreshes 236 missed all 4 longest 3
+   sheet moves 0.73-1.12s missed=2/26 nbframes=16 sheetframes=24 layouts=26 top 62.0 510.73 end [62.0, 812.0, 0.0]
+   notebook 0.82-1.08s missed=0/17 nbframes=16 sheetframes=17 layouts=17 4150.0 4317.0 | content none 0.0 0.0 0.0
+50-large-focus.txt refreshes 235 missed all 5 longest 4
+   sheet moves 0.76-1.13s missed=3/26 nbframes=15 sheetframes=23 layouts=25 top 214.99 510.73 end [214.99, 651.01, 0.0]
+   notebook 0.85-1.10s missed=0/16 nbframes=15 sheetframes=16 layouts=16 4150.0 4317.0 | content none 0.0 0.0 0.0
+50-ours-focus.txt refreshes 205 missed all 35 longest 34
+   sheet moves 1.26-1.63s missed=34/57 nbframes=16 sheetframes=23 layouts=29 top 214.99 510.73 end [214.99, 651.01, 0.0]
+   notebook 1.33-1.60s missed=0/17 nbframes=16 sheetframes=17 layouts=17 4150.0 4317.0 | content none 0.0 0.0 0.0
+51-both-type.txt refreshes 360 missed all 0 longest 1
+   sheet moves none top 62.0 62.0 end [62.0, 812.0, 0.0]
+   notebook none 4317.0 4317.0 | content none 0.0 0.0 0.0
+51-large-type.txt refreshes 360 missed all 0 longest 1
+   sheet moves none top 214.99 214.99 end [214.99, 651.01, 0.0]
+   notebook none 4317.0 4317.0 | content none 0.0 0.0 0.0
+51-ours-type.txt refreshes 358 missed all 2 longest 3
+   sheet moves none top 214.99 214.99 end [214.99, 651.01, 0.0]
+   notebook none 4317.0 4317.0 | content none 0.0 0.0 0.0
+52-both-notebook.txt refreshes 179 missed all 1 longest 2
+   sheet moves 0.95-2.03s missed=1/67 nbframes=0 sheetframes=65 layouts=97 top 62.0 146.11 end [62.0, 812.0, 0.0]
+   notebook none 4317.0 4317.0 | content none 0.0 0.0 0.0
+52-large-notebook.txt refreshes 180 missed all 0 longest 1
+   sheet moves none top 214.99 214.99 end [214.99, 651.01, 0.0]
+   notebook none 4317.0 4317.0 | content none 0.0 0.0 0.0
+52-ours-notebook.txt refreshes 180 missed all 0 longest 1
+   sheet moves none top 214.99 214.99 end [214.99, 651.01, 0.0]
+   notebook none 4317.0 4317.0 | content none 0.0 0.0 0.0
+53-both-content.txt refreshes 180 missed all 0 longest 1
+   sheet moves none top 62.0 62.0 end [62.0, 812.0, 0.0]
+   notebook none 4317.0 4317.0 | content 1.12-2.67s missed=0/94 nbframes=0 sheetframes=60 layouts=61 0.0 83.0 0.0
+53-large-content.txt refreshes 180 missed all 0 longest 1
+   sheet moves 0.77-2.05s missed=0/78 nbframes=0 sheetframes=45 layouts=46 top 211.09 215.31 end [214.99, 651.01, 76.0]
+   notebook none 4317.0 4317.0 | content 0.82-2.33s missed=0/92 nbframes=0 sheetframes=58 layouts=59 0.0 126.33 76.0
+53-ours-content.txt refreshes 179 missed all 0 longest 1
+   sheet moves 0.77-2.08s missed=0/80 nbframes=0 sheetframes=46 layouts=47 top 211.1 215.31 end [214.99, 651.01, 76.0]
+   notebook none 4317.0 4317.0 | content 0.80-2.37s missed=0/95 nbframes=0 sheetframes=59 layouts=60 0.0 127.33 76.0
+54-open-1.txt refreshes 178 missed all 2 longest 3
+   sheet moves 0.28-0.78s missed=2/33 nbframes=0 sheetframes=2 layouts=3 top 0.0 869.86 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+54-open-2.txt refreshes 178 missed all 2 longest 3
+   sheet moves 0.44-0.95s missed=2/33 nbframes=0 sheetframes=2 layouts=3 top 0.0 871.11 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+54-open-3.txt refreshes 178 missed all 2 longest 3
+   sheet moves 0.45-0.95s missed=2/33 nbframes=0 sheetframes=2 layouts=3 top 0.0 872.31 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+54-open-4.txt refreshes 178 missed all 2 longest 3
+   sheet moves 0.32-0.82s missed=2/33 nbframes=0 sheetframes=2 layouts=3 top 0.0 873.82 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+54-open-5.txt refreshes 178 missed all 2 longest 2
+   sheet moves 0.26-0.77s missed=2/33 nbframes=0 sheetframes=2 layouts=3 top 0.0 867.38 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+55-close-1.txt refreshes 180 missed all 0 longest 1
+   sheet moves 0.30-0.30s missed=0/1 nbframes=0 sheetframes=-2 layouts=-3 top 0.0 510.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+55-close-2.txt refreshes 180 missed all 0 longest 1
+   sheet moves 0.40-0.40s missed=0/1 nbframes=0 sheetframes=-2 layouts=-3 top 0.0 510.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+55-close-3.txt refreshes 180 missed all 0 longest 1
+   sheet moves 0.13-0.13s missed=0/1 nbframes=0 sheetframes=-2 layouts=-3 top 0.0 510.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+55-close-4.txt refreshes 180 missed all 0 longest 1
+   sheet moves 0.30-0.30s missed=0/1 nbframes=0 sheetframes=-2 layouts=-3 top 0.0 510.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+55-close-5.txt refreshes 180 missed all 0 longest 1
+   sheet moves 0.40-0.40s missed=0/1 nbframes=0 sheetframes=-2 layouts=-3 top 0.0 510.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+56-tap-notebook.txt refreshes 152 missed all 28 longest 24
+   sheet moves none top 510.73 510.73 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+60-slider-across-then-down.txt refreshes 238 missed all 2 longest 2
+   sheet moves 1.18-3.85s missed=0/161 nbframes=0 sheetframes=35 layouts=35 top 508.88 510.82 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+61-slider-across-then-up.txt refreshes 240 missed all 0 longest 1
+   sheet moves 1.03-3.82s missed=0/168 nbframes=0 sheetframes=30 layouts=30 top 503.81 511.36 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+62-slider-slanting-down.txt refreshes 240 missed all 0 longest 1
+   sheet moves 1.05-3.22s missed=0/131 nbframes=0 sheetframes=33 layouts=33 top 508.85 510.73 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+63-slider-scrolls-up.txt refreshes 240 missed all 0 longest 1
+   sheet moves 1.07-2.35s missed=0/78 nbframes=0 sheetframes=25 layouts=26 top 508.61 510.73 end [510.73, 355.27, 52.0]
+   notebook none 4150.0 4150.0 | content 1.20-1.75s missed=0/34 nbframes=0 sheetframes=24 layouts=24 0.0 52.0 52.0
+64-back-to-top.txt refreshes 240 missed all 0 longest 1
+   sheet moves 0.97-2.37s missed=0/85 nbframes=0 sheetframes=42 layouts=43 top 508.86 510.87 end [510.73, 355.27, 0.0]
+   notebook none 4150.0 4150.0 | content 1.05-2.62s missed=0/95 nbframes=0 sheetframes=52 layouts=53 52.0 52.0 0.0
+65-drag-from-top-closes.txt refreshes 179 missed all 1 longest 2
+   sheet moves 1.02-2.37s missed=1/82 nbframes=0 sheetframes=-177 layouts=-182 top 0.0 880.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+66-slider-down-closes.txt refreshes 180 missed all 0 longest 1
+   sheet moves 0.70-2.07s missed=0/83 nbframes=0 sheetframes=-2 layouts=-4 top 0.0 880.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+67-slanting-close.txt refreshes 180 missed all 0 longest 1
+   sheet moves 0.72-2.12s missed=0/85 nbframes=0 sheetframes=-2 layouts=-4 top 0.0 880.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+68-return.txt refreshes 177 missed all 3 longest 3
+   sheet moves none top 214.99 214.99 end [214.99, 651.01, 0.0]
+   notebook none 4317.0 4317.0 | content none 0.0 0.0 0.0
+69-keyboard-drag-closes.txt refreshes 238 missed all 2 longest 3
+   sheet moves 0.80-2.12s missed=2/80 nbframes=4 sheetframes=65 layouts=112 top 213.47 510.73 end [510.73, 355.27, 0.0]
+   notebook 1.68-1.73s missed=0/4 nbframes=4 sheetframes=4 layouts=4 4317.0 4150.0 | content none 0.0 0.0 0.0
+70-drag-close-1.txt refreshes 180 missed all 0 longest 1
+   sheet moves 1.05-2.40s missed=0/82 nbframes=0 sheetframes=-2 layouts=-4 top 0.0 880.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+70-drag-close-2.txt refreshes 180 missed all 0 longest 1
+   sheet moves 0.95-2.30s missed=0/82 nbframes=0 sheetframes=-2 layouts=-3 top 0.0 880.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+70-drag-close-3.txt refreshes 180 missed all 0 longest 1
+   sheet moves 1.08-2.47s missed=0/84 nbframes=0 sheetframes=-2 layouts=-4 top 0.0 880.73 end [0.0, 0.0, 0.0]
+   notebook none 4150.0 4150.0 | content none 0.0 0.0 0.0
+71-notebook-alone.txt refreshes 240 missed all 0 longest 1
+   sheet moves none top 0.0 0.0 end [0.0, 0.0, 0.0]
+   notebook 1.30-3.77s missed=0/149 nbframes=128 sheetframes=0 layouts=0 4150.0 3779.67 | content none 0.0 0.0 0.0
+72-notebook-behind.txt refreshes 240 missed all 0 longest 1
+   sheet moves none top 510.73 510.73 end [510.73, 355.27, 0.0]
+   notebook 0.98-3.43s missed=0/148 nbframes=127 sheetframes=0 layouts=0 3779.67 3414.33 | content none 0.0 0.0 0.0
