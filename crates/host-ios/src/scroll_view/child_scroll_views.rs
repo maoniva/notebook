@@ -194,9 +194,7 @@ impl UiKitChildScrollViews for ChildScrollViews {
                 ),
                 CGSize::new(f64::from(region.size.width), f64::from(region.size.height)),
             );
-            if child.view.frame() != frame {
-                child.view.setFrame(frame);
-            }
+            move_keeping_drag(&child.view, frame);
         }
     }
 
@@ -216,6 +214,21 @@ impl UiKitChildScrollViews for ChildScrollViews {
                 )
             })
             .collect()
+    }
+}
+
+fn move_keeping_drag(view: &HostChildScrollView, frame: CGRect) {
+    let now = view.frame();
+    if now == frame {
+        return;
+    }
+    if now.size == frame.size {
+        view.setCenter(CGPoint::new(
+            frame.origin.x + frame.size.width / 2.0,
+            frame.origin.y + frame.size.height / 2.0,
+        ));
+    } else {
+        view.setFrame(frame);
     }
 }
 
