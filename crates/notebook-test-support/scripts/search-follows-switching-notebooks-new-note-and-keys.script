@@ -55,7 +55,7 @@ expect text area "Notebook" is focused
 press key control "f"
 type "plum"
 refresh
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
 click menu item "Recently Deleted"
 refresh

@@ -1,8 +1,9 @@
 use notebook_editing::{NoteDeletion, SelectionsOfDeletion, UndoOrRedo};
-use notebook_model::{BlockId, ListNumbering, NoteId, Time};
+use notebook_model::{BlockId, ListNumbering, NoteId, NoteOrder, Time};
 use notebook_store::{DeletedNote, NoteSummary, NoteToPut, StorageRequest};
 
 use crate::awaited_answers::AwaitedAnswer;
+use crate::note_order::index_in_order;
 use crate::open_library::OpenLibrary;
 
 impl OpenLibrary {
@@ -20,7 +21,7 @@ impl OpenLibrary {
         self.wait_for_replies();
     }
 
-    /// The open notebook's notes in Recently Deleted, the one deleted longest ago first, once
+    /// The open notebook's notes in Recently Deleted, in the note order the person chose last, once
     /// [`Self::read_deleted_notes`] has read them; empty before.
     #[must_use]
     pub fn deleted_notes(&self) -> &[DeletedNote] {
@@ -123,10 +124,21 @@ impl OpenLibrary {
             time,
         );
         if let Some(deleted) = self.deleted_notes.as_mut() {
-            deleted.push(DeletedNote {
-                summary: summary.clone(),
-                deleted: time,
-            });
+            insert_deleted_note_in_order(
+                deleted,
+                DeletedNote {
+                    summary: summary.clone(),
+                    deleted: time,
+                },
+                self.wanted_note_order,
+            );
+        }
+    }
+
+    pub(crate) fn put_deleted_notes_in_order(&mut self) {
+        let note_order = self.wanted_note_order;
+        if let Some(deleted) = self.deleted_notes.as_mut() {
+            deleted.sort_by(|a, b| note_order.compare(&a.summary.dates(), &b.summary.dates()));
         }
     }
 
@@ -218,4 +230,18 @@ impl OpenLibrary {
         }
         self.loaded_blocks.drain(start..end);
     }
+}
+
+pub fn insert_deleted_note_in_order(
+    deleted_notes: &mut Vec<DeletedNote>,
+    note: DeletedNote,
+    note_order: NoteOrder,
+) {
+    let place = index_in_order(
+        deleted_notes,
+        |held| held.summary.dates(),
+        &note.summary.dates(),
+        note_order,
+    );
+    deleted_notes.insert(place, note);
 }

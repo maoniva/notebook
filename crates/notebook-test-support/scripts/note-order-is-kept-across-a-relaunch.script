@@ -1,5 +1,5 @@
 # The note order is one for the library, kept on the device: the app launched again on the same library file shows
-# the notes in the order chosen before, with its check mark in the note order menu.
+# the notes in the order chosen before, with its check mark in the note list filter menu.
 note modified at 2026-01-05 09:00:00
   body "Alpha"
 note
@@ -11,7 +11,7 @@ sidebars at first launch of the app
 
 refresh
 expect list "Note List" holds list row "Alpha", list row "Bravo" marked
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
 click menu item "Edited"
 refresh
@@ -29,9 +29,9 @@ refresh
 expect list "Note List" holds list row "Bravo" marked, list row "Alpha"
 expect note 1 blocks body "Bravo"
 expect note 2 blocks body "Alpha"
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
-expect menu "Note Order" holds menu item "Written", menu item "Created", menu item "Edited" on, menu item "Recently Deleted"
+expect menu "Note List Filter" holds menu item "Written", menu item "Created", menu item "Edited" on, menu item "Recently Deleted"
 press key escape
 refresh
 

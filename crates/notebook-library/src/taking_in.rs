@@ -67,6 +67,7 @@ impl OpenLibrary {
             }
             (AwaitedAnswer::DeletedNotes, StorageAnswer::DeletedNotes(deleted)) => {
                 self.deleted_notes = Some(deleted);
+                self.put_deleted_notes_in_order();
             }
             (AwaitedAnswer::WholeNote, StorageAnswer::Blocks(read)) => {
                 self.whole_note = Some(read.blocks);

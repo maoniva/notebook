@@ -187,14 +187,7 @@ impl NotebookShell {
             self.model.note_list_shows(),
             search_found.as_ref(),
         );
-        let Some(answer) = self
-            .sidebars
-            .note_list
-            .as_ref()
-            .map(|note_list| note_list.answer(press, rows))
-        else {
-            return;
-        };
+        let answer = NoteList::answer(press, rows);
         if let Some(action) = answer.action {
             self.end_composition_for_own_change();
             self.apply_action(action, time);
@@ -303,9 +296,10 @@ impl NotebookShell {
         self.keep_note_list_in_place(time);
     }
 
-    /// Opens the note order menu, as a press of its button in the notes sidebar's header, which its views sent, does.
-    pub fn press_note_order_in_header(&mut self) {
-        self.open_note_order_menu(false);
+    /// Opens the note list filter menu, as a press of its button in the notes sidebar's header, which its views sent,
+    /// does.
+    pub fn press_note_list_filter_in_header(&mut self) {
+        self.open_note_list_filter_menu(false);
     }
 
     /// Opens the notebook switcher's menu, as a press on it, which the notes sidebar's views sent, does.

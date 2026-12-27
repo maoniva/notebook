@@ -1,4 +1,4 @@
-use interface_kit::{ControlDescription, DescribesControls, Role};
+use interface_kit::{ControlDescription, ControlState, DescribesControls, Role};
 use notebook_app::NotebookApp;
 
 use crate::script::devices_run::DevicesRun;
@@ -88,6 +88,14 @@ impl Acting {
         self.described(device)
             .iter()
             .any(|control| control.role == role && control.label == label)
+    }
+
+    fn is_on(&self, device: usize, role: Role, label: &str) -> bool {
+        self.described(device).iter().any(|control| {
+            control.role == role
+                && control.label == label
+                && control.states.contains(ControlState::On)
+        })
     }
 
     fn seen(&self, device: usize, seen: Seen) -> Result<String, String> {
@@ -259,7 +267,7 @@ impl Acting {
     ) -> Result<(), String> {
         self.on(device, "wait 800 ms")?;
         self.removing(device, Seen::EveryRow, |acting| {
-            acting.input(device, "click menu button \"Note Order\"")?;
+            acting.input(device, "click menu button \"Note List Filter\"")?;
             acting.input(device, "click menu item \"Recently Deleted\"")?;
             let rows = acting
                 .described(device)
@@ -278,9 +286,9 @@ impl Acting {
                     acting.input(device, &format!("click button \"{confirm}\""))?;
                 }
             }
-            acting.input(device, "click menu button \"Note Order\"")?;
-            if acting.describes(device, Role::MenuItem, "Back to Notes") {
-                acting.input(device, "click menu item \"Back to Notes\"")?;
+            acting.input(device, "click menu button \"Note List Filter\"")?;
+            if acting.is_on(device, Role::MenuItem, "Recently Deleted") {
+                acting.input(device, "click menu item \"Recently Deleted\"")?;
             } else {
                 acting.input(device, "press key escape")?;
             }

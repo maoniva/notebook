@@ -41,7 +41,7 @@ expect focus on button "Show Notes Sidebar" drawn
 press key tab
 expect button "Show Info Sidebar" is focused
 press key tab
-expect menu button "Note Order" is focused
+expect menu button "Note List Filter" is focused
 press key tab
 expect button "New Note" in group "Notes Sidebar" is focused
 press key tab

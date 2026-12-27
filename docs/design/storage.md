@@ -224,7 +224,7 @@ restores it or deletes it for good; nothing removes it by its age.
 - **A column, not a table of deleted notes.** A restored note must come back with its id, its blocks and their
   ids, so that sync sees one record whose deleted state changed (`docs/design/sync.md`, "A note's deleted state"),
   and moving 8,200 blocks to another table and back would cost what the column gives for nothing.
-- **The time, not a flag,** because Recently Deleted lists notes by when they were deleted, and sync carries it.
+- **The time, not a flag,** because sync carries it and joins two devices' changes by it.
 - **Deleting a note for good** removes its row, and its blocks and saved heights with it, as a save's "notes to
   remove" always did. An untouched note is in no save, so it never passes through Recently Deleted.
 
@@ -251,8 +251,8 @@ WHERE notebook_row = :notebook_row AND deleted IS NOT NULL
 ORDER BY deleted, id;
 ```
 
-`deleted_notes` gives that order with no sort, the note deleted longest ago first, as every list in the app is
-earliest first. Recently Deleted is the current notebook's: a note is restored into the notebook it was deleted
+`deleted_notes` gives that order with no sort, the note deleted longest ago first. The open library then puts the notes
+in the note order, which is how the note list shows them (#955), and keeps them so. Recently Deleted is the current notebook's: a note is restored into the notebook it was deleted
 from, and deleting a notebook removes its deleted notes with it.
 
 #### The note preview

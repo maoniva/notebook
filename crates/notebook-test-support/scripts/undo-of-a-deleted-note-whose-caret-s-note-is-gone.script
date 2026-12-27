@@ -1,6 +1,6 @@
-# Undo of a deletion whose caret was in a note since deleted permanently puts the caret at the start of the note it brings
-# back. The blank note the notebook got meanwhile vanishes as the caret leaves it, and typing goes into the note that
-# is there.
+# Undo of a deletion whose caret was in a note since deleted permanently puts the caret at the start of the note it
+# brings back. The blank note the notebook got meanwhile vanishes as the caret leaves it, and typing goes into the
+# note that is there.
 
 note
   body "Eggs"
@@ -29,7 +29,7 @@ click button "Delete"
 refresh
 wait 300 ms
 refresh
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
 click menu item "Recently Deleted"
 refresh

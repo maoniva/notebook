@@ -117,7 +117,7 @@ scroll 1400 pixels up
 refresh
 expect viewport anchor at note 4 block 1, 239 pixels below the viewport top
 
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
 click menu item "Edited"
 expect handled

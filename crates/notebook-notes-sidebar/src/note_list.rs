@@ -314,9 +314,10 @@ impl NoteList {
     }
 
     /// Names the action a press on a row of the notebook's notes makes, going to its note or opening its search hit,
-    /// or what a row's action, its swipe or its menu asks, among `rows`, the rows it was given.
+    /// or what a row's action, its swipe or its menu asks, among `rows`, the notes there are now, which may have moved
+    /// since its rows were given.
     #[must_use]
-    pub fn answer(&self, press: NoteRowPress, rows: NoteListRows<'_>) -> NoteListAnswer {
+    pub fn answer(press: NoteRowPress, rows: NoteListRows<'_>) -> NoteListAnswer {
         let key = match press {
             NoteRowPress::Row(row)
             | NoteRowPress::Swiped(row)
@@ -324,16 +325,7 @@ impl NoteList {
             | NoteRowPress::Menu { row, .. } => row,
         };
         let mut answer = NoteListAnswer::default();
-        let row = if rows.is_searched() {
-            rows.found_shown()
-                .position(|found| row_key(found.note) == key)
-        } else {
-            self.rows.iter().position(|row| row.row.key == key)
-        };
-        let Some(row) = row else {
-            return answer;
-        };
-        let Some(note) = rows.summary(row).map(|summary| summary.id) else {
+        let Some((row, note)) = rows.row_with_key(key) else {
             return answer;
         };
         match press {

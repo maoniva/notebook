@@ -35,7 +35,7 @@ refresh
 expect note count 2
 expect note 2 blocks body "Milk"
 
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
 click menu item "Recently Deleted"
 refresh

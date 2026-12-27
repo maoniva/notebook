@@ -32,7 +32,7 @@ expect note 1 blocks body "Eggs"
 expect library notebooks "Notebook written in a script" with 2 notes
 wait 1000 ms
 refresh
-tap menu button "Note Order"
+tap menu button "Note List Filter"
 refresh
 tap menu item "Recently Deleted"
 refresh

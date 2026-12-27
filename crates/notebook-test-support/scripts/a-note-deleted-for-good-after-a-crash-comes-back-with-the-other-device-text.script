@@ -36,7 +36,7 @@ on C: click button "Delete"
 on C: refresh
 on C: wait 800 ms
 on C: wait 800 ms
-on C: click menu button "Note Order"
+on C: click menu button "Note List Filter"
 on C: refresh
 on C: click menu item "Recently Deleted"
 on C: refresh
@@ -44,9 +44,9 @@ on C: click button "Delete Permanently" in list row 1
 on C: refresh
 on C: click button "Delete Permanently"
 on C: refresh
-on C: click menu button "Note Order"
+on C: click menu button "Note List Filter"
 on C: refresh
-on C: click menu item "Back to Notes"
+on C: click menu item "Recently Deleted"
 on C: refresh
 on C: wait 800 ms
 on A: wait 800 ms
