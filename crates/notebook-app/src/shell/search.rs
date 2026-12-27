@@ -35,7 +35,8 @@ pub struct SearchAsked {
 pub type SearchRequestWaiting = Rc<RefCell<Option<WorkRequest<SearchAsked, NotesFound>>>>;
 
 /// The shell's side of the search worker value: the value, the request it is to send, the request storage is working
-/// on, how many times it asked again, and the text the search field's user last edited it to.
+/// on, how many times it asked again, the text the search field's user last edited it to, and where the search found
+/// the note list scrolled to, for the list to come back there when the search ends.
 #[derive(Debug, Default)]
 pub struct SearchKept {
     found: Option<Worker<NotesFound>>,
@@ -43,6 +44,7 @@ pub struct SearchKept {
     sent: Option<WorkRequest<SearchAsked, NotesFound>>,
     asked_again: u64,
     typed: String,
+    pub(super) note_list_offset_before: Option<f64>,
 }
 
 impl NotebookShell {
@@ -54,6 +56,7 @@ impl NotebookShell {
             sent: None,
             asked_again: self.search.asked_again,
             typed: std::mem::take(&mut self.search.typed),
+            note_list_offset_before: self.search.note_list_offset_before,
         };
     }
 
