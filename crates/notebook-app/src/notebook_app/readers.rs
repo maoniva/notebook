@@ -321,9 +321,9 @@ impl NotebookApp {
         self.changed(|shell| shell.with_emoji_font(emoji_font))
     }
 
-    /// The same app, setting text in the system's own font from `files`, which a program finds through its host. They
-    /// are opened when a paragraph is first set in it. Without them, and when they cannot be read, such text is set in
-    /// Inter.
+    /// The same app, setting the notes and the labels in the system's own font from `files`, which a program finds
+    /// through its host. They are opened when text is first set in it. Without them, and when they cannot be read,
+    /// such text is set in Inter. The labels of every app on this thread are set in it from then on.
     #[must_use]
     pub fn with_system_font_files(self, files: &host_contract::SystemFontFiles) -> Self {
         self.changed(|shell| shell.with_system_font_files(files))

@@ -71,10 +71,24 @@ fn text_a_setting_does_not_know_or_a_value_of_the_wrong_kind_reads_as_the_defaul
         &[],
     );
     let in_effect = settings.in_effect(notebook(1));
-    assert_eq!(in_effect.font, Font::Inter);
+    assert_eq!(in_effect.font, Font::System);
     assert_eq!(in_effect.note_date_shown, NoteDateShown::None);
     assert_eq!(in_effect.line_height, 15294);
     assert_eq!(in_effect.appearance_mode, AppearanceMode::System);
+}
+
+#[test]
+fn inter_which_an_earlier_version_stored_reads_as_system_and_not_as_the_librarys_font() {
+    let settings = settings_of(
+        vec![
+            synced(SettingsHolder::Library, "font", "", text("eb_garamond"), 1),
+            synced(notebook_holder(1), "font", "", text("inter"), 1),
+        ],
+        vec![],
+        &[],
+    );
+    assert_eq!(settings.in_effect(notebook(1)).font, Font::System);
+    assert_eq!(settings.in_effect(notebook(2)).font, Font::EbGaramond);
 }
 
 #[test]

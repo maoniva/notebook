@@ -178,7 +178,8 @@ Not planned and not approved:
 - Tables and other blocks that hold blocks (ADR 0002), and marks on text beyond the five formats, such as a link
   or a date.
 - Custom colours for the text and the paper, in light and in dark (#200).
-- More fonts to choose from, and a setting for the type of the interface's own labels.
+- More fonts to choose from, and a setting for the type of the interface's own labels, which are in
+  the system's font.
 - Spell checking on Linux, and grammar.
 - Undo that survives closing the app.
 - Exporting a note as Markdown to the system's Trash before it is deleted for good, and a deleted notebook's notes
