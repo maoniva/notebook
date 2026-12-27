@@ -44,7 +44,8 @@ impl RowHold {
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     fn swiping_of_held_row(&self) -> Option<&RowSwiping> {
         let hold = self.row_hold?;
-        self.tree.list_of_path(hold.list).map(|list| list.swiping())
+        let list = self.tree.list_of_path(hold.list)?;
+        Some(list.swiping())
     }
 
     pub(super) fn row_leans_into_swipe(&self, pointer: &PointerEvent) -> bool {
