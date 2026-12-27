@@ -345,9 +345,9 @@ has a form whose draft and step are a store in its scope, with a stepper of its 
 one action up.
 
 **The notes sidebar** keeps no store yet. Its search text, the one value of the interface model that only it edits, is
-shared by the rule above: New Note, from the notebook view's control and its key as well as the sidebar's button, and Show
-Recently Deleted empty it, the found word's mark in the notebook view goes when it changes, and the root's search
-reads it. Nothing else in the interface model belongs to the sidebar alone today
+shared by the rule above: New Note, from the notebook view's control and its key as well as the sidebar's button, Show
+Recently Deleted and a change of notebook empty it, the found word's mark in the notebook view goes when it
+changes, and the root's search reads it. Nothing else in the interface model belongs to the sidebar alone today
 (`docs/open-questions/0019-the-notes-sidebar-own-store.md`).
 
 ## Leaves
@@ -1194,6 +1194,9 @@ by the ticket that builds it.
     rows and the list has been laid out; asking again for the same row counts up `asked`. A scroll by the person
     ends a reveal where it is. A list set up again, as under `shown_when`, takes the value it is given as newly asked
     for, so it opens eased to that row, unless it opens where it was left, below.
+  - **A drag of its content**, through `.on_drag_begun(action)` (#957): the person beginning to drag the rows, with a
+    finger or on a trackpad, sends `action` once, whether the host's scroller or the kit's own scrolling follows the drag.
+    Momentum, a wheel that clicks and the app's own moves send nothing.
   - **Opening where it was left**, through `.opens_where_left()` on a list whose offset is kept in a value of the app's
     with `.offset_kept_in(value)`: a list set up again starts at the offset in that value, in its first frame. When
     that leaves its marked row not wholly in view, it starts with the row in the middle between its rooms instead. A

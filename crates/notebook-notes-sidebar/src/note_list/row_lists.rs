@@ -150,6 +150,7 @@ fn rows_list<A: Clone + 'static>(
     .marked_row(props.marked)
     .revealed_row(props.revealed)
     .glided_row(props.glided)
+    .on_drag_begun((props.drag_begun)())
     .row_swipe(
         RowSwipe {
             label: DELETE_NOTE,

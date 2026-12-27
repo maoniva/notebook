@@ -1,4 +1,4 @@
-use notebook_editor::{Action, InterfaceModel, NamedAction, SearchMode};
+use notebook_editor::{Action, InterfaceModel, NamedAction, NoteListShows, SearchMode};
 
 use crate::interface_model::{FixedNotebook, apply};
 
@@ -48,4 +48,15 @@ fn a_new_note_and_recently_deleted_leave_search_mode() {
             .expect("the notebook is loaded whole");
         assert_eq!(mode_and_text(&model), (SearchMode::Off, ""));
     }
+}
+
+#[test]
+fn starting_a_search_goes_back_from_recently_deleted_to_the_notes_with_no_search_text() {
+    let mut model = InterfaceModel::new();
+    for action in [NamedAction::ShowRecentlyDeleted, NamedAction::StartSearch] {
+        apply(&mut model, action, &mut FixedNotebook::of(&[]))
+            .expect("the note list's own actions read nothing");
+    }
+    assert_eq!(model.note_list_shows(), NoteListShows::Notes);
+    assert_eq!(mode_and_text(&model), (SearchMode::On, ""));
 }

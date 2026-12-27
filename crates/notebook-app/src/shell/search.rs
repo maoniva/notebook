@@ -37,8 +37,9 @@ pub struct SearchAsked {
 pub type SearchRequestWaiting = Rc<RefCell<Option<WorkRequest<SearchAsked, NotesFound>>>>;
 
 /// The shell's side of the search worker value: the value, the request it is to send, the request storage is working
-/// on, how many times it asked again, the text the search field's user last edited it to, and where the search found
-/// the note list scrolled to, for the list to come back there when the search ends.
+/// on, how many times it asked again, the text the search field's user last edited it to, where the search found the
+/// note list scrolled to, for the list to come back there when the search ends, and whether search mode is ending by a
+/// finger's drag of the list, which then stays under the finger.
 #[derive(Debug, Default)]
 pub struct SearchKept {
     found: Option<Worker<NotesFound>>,
@@ -47,6 +48,7 @@ pub struct SearchKept {
     asked_again: u64,
     typed: String,
     pub(super) note_list_offset_before_search: Option<f64>,
+    leaving_search_keeps_note_list_in_place: bool,
 }
 
 impl NotebookShell {
@@ -59,6 +61,7 @@ impl NotebookShell {
             asked_again: self.search.asked_again,
             typed: std::mem::take(&mut self.search.typed),
             note_list_offset_before_search: self.search.note_list_offset_before_search,
+            leaving_search_keeps_note_list_in_place: false,
         };
     }
 
@@ -119,6 +122,25 @@ impl NotebookShell {
         self.apply_action(Action::LeaveSearch, self.last_event_time);
     }
 
+    /// Follows a drag of the note list that just began. A finger's during a search lowers the keyboard, as the search
+    /// field gives up the focus, and leaves search mode when there is no search text, with the list left under the
+    /// finger.
+    pub fn follow_drag_of_note_list(&mut self) {
+        if !self.primary_pointer_is_a_finger()
+            || self.model.search_mode() == SearchMode::Off
+            || self.dialog_or_settings_pane_shows()
+        {
+            return;
+        }
+        if self.model.search_text().is_empty() {
+            self.search.leaving_search_keeps_note_list_in_place = true;
+            self.leave_search();
+            self.search.leaving_search_keeps_note_list_in_place = false;
+        } else if self.focus_is_on(SEARCH_FIELD) {
+            self.ask_for_focus(NOTEBOOK_VIEW, FocusCause::App);
+        }
+    }
+
     pub(super) fn follow_search_mode(&mut self, before: SearchMode) {
         let search_mode = self.model.search_mode();
         if search_mode == before {
@@ -128,6 +150,12 @@ impl NotebookShell {
             self.ask_for_focus(NOTEBOOK_VIEW, FocusCause::App);
         }
         self.keep_note_list_in_place(self.last_event_time);
+        if search_mode == SearchMode::Off
+            && !self.search.leaving_search_keeps_note_list_in_place
+            && let Some(note_list) = self.sidebars.note_list.as_mut()
+        {
+            note_list.reveal_marked_row();
+        }
         self.requests.push(HostRequest::Frame);
     }
 

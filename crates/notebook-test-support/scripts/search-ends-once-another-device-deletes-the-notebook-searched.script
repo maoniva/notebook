@@ -1,5 +1,6 @@
-# When another device deletes the notebook that is open while it is searched, the first notebook left opens and is
-# searched for the same words: the search field keeps them, and the note list shows the hits of the notebook opened.
+# When another device deletes the notebook that is open while it is searched, the first notebook left opens and the
+# search ends: the notebook switcher shows in place of the search field, and the note list shows all the notes of the
+# notebook opened.
 
 devices A B
 notebook "Journal"
@@ -50,10 +51,9 @@ on B: wait 800 ms
 on B: refresh
 on B: expect library notebooks "Journal" with 2 notes
 on B: expect note count 2
-on B: expect text field "Search" reads "ferry"
-on B: expect button "Close Search" at 198 754, 36 by 36
-on B: expect list "Note List" holds list row "Ferry on Monday"
-on B: expect text "1 result" at 16 716, 68 by 30
+on B: expect no text field "Search"
+on B: expect menu button "Journal" reads "2 notes"
+on B: expect list "Note List" holds list row "Ferry on Monday", list row "Tuesday" marked
 
 on A: wait 400 ms
 on A: refresh

@@ -1,7 +1,7 @@
 # Ctrl+F grows the search button into the search field and gives it the keyboard's focus, from the notebook view or
 # with the notes sidebar closed, which it opens. Escape in the field empties it, and a second Escape ends the search
-# and gives the focus back to the notebook view. Showing Recently Deleted ends the search, and typing a search goes
-# back to the notebook's notes. Making a note ends the search and the note list comes back as it was.
+# and gives the focus back to the notebook view. Showing Recently Deleted ends the search, and starting a
+# search goes back to the notebook's notes, before anything is typed. Making a note ends the search and the note list comes back as it was.
 note
   body "Plumber on Monday"
 note
@@ -49,6 +49,8 @@ expect no text field "Search"
 expect list "Note List" counts 0 rows
 expect menu button "Notebook written in a script" reads "0 deleted notes"
 press key control "f"
+refresh
+expect list "Note List" counts 3 rows
 type "invoice"
 refresh
 expect list "Note List" holds list row "Invoices"

@@ -285,6 +285,7 @@ pub struct ListParts<A> {
     pub revealed: Option<Box<dyn Fn() -> Option<RowReveal>>>,
     pub swiping: Rc<RowSwiping>,
     pub swipe: Option<RowSwipeParts<A>>,
+    pub drag_begun: Option<Box<dyn Fn() -> Sent<A>>>,
 }
 
 /// A list of rows of one height, by key, in a scroll view, of which only the rows in view are set up.
@@ -340,6 +341,7 @@ where
         revealed: None,
         swiping,
         swipe: None,
+        drag_begun: None,
     });
     view
 }
@@ -372,6 +374,25 @@ impl<A: 'static> View<A> {
             .sizes
             .rooms
             .borrow_mut() = Some(Box::new(move || rooms.read_with(|rooms| *rooms)));
+        self
+    }
+
+    /// The person beginning to drag the list's content, with a finger or on a trackpad, sends `action`, once for each
+    /// drag and after the content has moved, whoever does the scrolling, the host or the kit. Momentum, a wheel that
+    /// clicks and the app's own moves send nothing.
+    ///
+    /// # Panics
+    ///
+    /// On a view that is not a list.
+    #[must_use]
+    pub fn on_drag_begun(mut self, action: A) -> Self
+    where
+        A: Clone,
+    {
+        self.list
+            .as_mut()
+            .expect("only a list tells of a drag of its content")
+            .drag_begun = Some(Box::new(move || Sent::Action(action.clone())));
         self
     }
 

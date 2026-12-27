@@ -1,0 +1,157 @@
+# Cmd+F, or Ctrl+F, opens search and puts the keyboard's focus in its field from the notebook view, from each control of
+# the notes sidebar, from the info sidebar, and from Close Search while search is on, which keeps the search text.
+# Escape in the field empties it first and leaves search next.
+
+note
+  body "Ferry on Monday"
+note
+  body "Invoices"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-04-01 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+expect text area "Notebook" is focused
+press keys for "search"
+refresh
+expect text field "Search" is focused
+type "ferry"
+refresh
+press key tab
+refresh
+expect focus on button "Close Search"
+press keys for "search"
+refresh
+expect text field "Search" is focused
+expect text field "Search" reads "ferry"
+press key escape
+refresh
+expect text field "Search" reads ""
+expect text field "Search" is focused
+press key escape
+wait 400 ms
+refresh
+expect no text field "Search"
+expect text area "Notebook" is focused
+
+press key control tab
+refresh
+expect focus on button "Show Notes Sidebar"
+press keys for "search"
+refresh
+expect text field "Search" is focused
+press key escape
+wait 400 ms
+refresh
+expect no text field "Search"
+
+press key control tab
+press key tab
+refresh
+expect focus on button "Show Info Sidebar"
+press keys for "search"
+refresh
+expect text field "Search" is focused
+press key escape
+wait 400 ms
+refresh
+expect no text field "Search"
+
+press key control tab
+press key tab
+press key tab
+refresh
+expect focus on menu button "Note List Filter"
+press keys for "search"
+refresh
+expect text field "Search" is focused
+press key escape
+wait 400 ms
+refresh
+expect no text field "Search"
+
+press key control tab
+press key tab
+press key tab
+press key tab
+refresh
+expect focus on list "Note List"
+press keys for "search"
+refresh
+expect text field "Search" is focused
+press key escape
+wait 400 ms
+refresh
+expect no text field "Search"
+
+press key control tab
+press key tab
+press key tab
+press key tab
+press key tab
+refresh
+expect focus on button "Search"
+press keys for "search"
+refresh
+expect text field "Search" is focused
+press key escape
+wait 400 ms
+refresh
+expect no text field "Search"
+
+press key control tab
+press key tab
+press key tab
+press key tab
+press key tab
+press key tab
+refresh
+expect focus on menu button "Notebook written in a script"
+press keys for "search"
+refresh
+expect text field "Search" is focused
+press key escape
+wait 400 ms
+refresh
+expect no text field "Search"
+
+press key control tab
+press key tab
+press key tab
+press key tab
+press key tab
+press key tab
+press key tab
+refresh
+expect focus on button "New Note"
+press keys for "search"
+refresh
+expect text field "Search" is focused
+press key escape
+wait 400 ms
+refresh
+expect no text field "Search"
+
+press keys for "show or hide info sidebar"
+wait 1000 ms
+refresh
+press key control tab
+press key tab
+press key tab
+press key tab
+press key tab
+press key tab
+press key tab
+press key tab
+refresh
+expect focus on group "Note Dates"
+press keys for "search"
+refresh
+expect text field "Search" is focused
+press key escape
+wait 400 ms
+refresh
+expect no text field "Search"

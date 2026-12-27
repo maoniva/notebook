@@ -294,13 +294,18 @@ impl NoteList {
             return false;
         }
         self.marked = marked;
-        if let Some(key) = marked {
+        self.reveal_marked_row();
+        true
+    }
+
+    /// Asks its views to reveal the marked row, if there is one, wherever the list is scrolled to.
+    pub fn reveal_marked_row(&mut self) {
+        if let Some(key) = self.marked {
             self.revealed = Some(RowReveal {
                 key,
                 asked: self.revealed.map_or(1, |revealed| revealed.asked + 1),
             });
         }
-        true
     }
 
     /// Names the action a press on a row of the notebook's notes makes, going to its note or opening its search hit,

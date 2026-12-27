@@ -110,6 +110,8 @@ pub struct NoteListProps<A> {
     pub row_pressed: fn(u64) -> A,
     /// The action of a secondary press on a row, at a point of the app area.
     pub row_menu_wanted: fn(u64, Point) -> A,
+    /// The action of the person beginning to drag the rows, with a finger or on a trackpad.
+    pub drag_begun: fn() -> A,
     /// The action of an item chosen in a menu of the notes sidebar: a row's, the notebook switcher's or the note
     /// order menu.
     pub menu_chosen: fn(NotesSidebarMenuItem) -> A,

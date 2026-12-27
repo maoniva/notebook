@@ -1,0 +1,129 @@
+# On the iPhone a finger's scroll of the note list during a search lowers the keyboard. With search text the search goes
+# on, with its text and its hits, and a tap on the field raises the keyboard again. With an empty field the scroll leaves
+# search, and the note list stays under the finger. The keyboard goes at the text input's stop: the start after it is the
+# notebook view's, which has the focus then, and asks for no keyboard. A scroll under an open dialog leaves the search as
+# it is.
+
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+note
+  body "Note 9"
+note
+  body "Note 10"
+note
+  body "Note 11"
+note
+  body "Note 12"
+note
+  body "Note 13"
+note
+  body "Note 14"
+note
+  body "Note 15"
+note
+  body "Note 16"
+note
+  body "Note 17"
+note
+  body "Note 18"
+note
+  body "Note 19"
+note
+  body "Note 20"
+host ios
+app area 400 by 800
+launched at 2026-04-01 09:00:00
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap button "Search"
+wait 250 ms
+refresh
+keyboard shows 300 pixels tall
+type "Note"
+refresh
+wait 1000 ms
+refresh
+expect text "20 results" is plain
+expect focus on text field "Search"
+move scroller "note list" to 700 settled
+refresh
+expect focus on text field "Search"
+expect text input requests start, changed geometry, stop, start, changed geometry, start, raise keyboard, changed geometry
+
+move scroller "note list" to 720 dragging
+refresh
+expect text input requests stop, start
+expect text field "Search" reads "Note"
+expect text "20 results" is plain
+keyboard hides
+move scroller "note list" to 760 dragging
+refresh
+expect text input requests none
+move scroller "note list" to 780 decelerating
+move scroller "note list" to 800 settled
+wait 1000 ms
+refresh
+expect text field "Search" reads "Note"
+expect scroller "note list" at 800 of 1633
+
+tap text field "Search"
+refresh
+expect focus on text field "Search"
+expect text input requests start, raise keyboard, changed selection and geometry
+keyboard shows 300 pixels tall
+wait 1000 ms
+refresh
+tap button "Clear" in text field "Search"
+refresh
+expect focus on text field "Search"
+expect text field "Search" reads ""
+wait 1000 ms
+refresh
+expect text input requests changed text and selection and geometry, changed geometry
+move scroller "note list" to 400 dragging
+refresh
+expect no text field "Search"
+expect button "Search" is plain
+expect text input requests stop, start
+keyboard hides
+refresh
+move scroller "note list" to 380 settled
+wait 1000 ms
+refresh
+expect scroller "note list" at 380 of 1613
+expect strip offset 400
+
+tap button "Search"
+wait 250 ms
+refresh
+finger down at 100 400
+finger moves to 112 400
+finger moves to 230 400
+finger up at 230 400
+refresh
+expect button "Delete" is destructive
+move scroller "note list" to 400 dragging
+move scroller "note list" to 400 settled
+refresh
+tap button "Cancel"
+wait 1000 ms
+refresh
+expect text field "Search" reads ""

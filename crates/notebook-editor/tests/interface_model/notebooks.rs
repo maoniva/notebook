@@ -1,5 +1,5 @@
 use notebook_editor::{
-    Action, InterfaceModel, NamedAction, NoteListShows, ReadFirst, ToolbarShowing,
+    Action, InterfaceModel, NamedAction, NoteListShows, ReadFirst, SearchMode, ToolbarShowing,
 };
 use notebook_model::{Id, NotebookId, Time};
 
@@ -98,4 +98,27 @@ fn switching_notebooks_and_a_new_note_go_back_to_the_notes() {
         .apply(Action::Named(NamedAction::NewNote), &mut fixed)
         .expect("a new note reads nothing here");
     assert_eq!(model.note_list_shows(), NoteListShows::Notes);
+}
+
+#[test]
+fn switching_notebooks_leaves_search_mode_with_search_text_and_without() {
+    for text in ["", "ferry"] {
+        let mut fixed = FixedNotebook::of(&[(1, "Ferry")]);
+        let mut model = model_with(caret(1, "Ferry", 1)).with_current_notebook(notebook(1));
+        for action in [
+            Action::Named(NamedAction::StartSearch),
+            Action::Search(text.to_owned()),
+        ] {
+            model
+                .apply(action, &mut fixed)
+                .expect("a search reads nothing");
+        }
+        assert_eq!(model.search_mode(), SearchMode::On);
+        fixed.reads_made.push(ReadFirst::Notebook(notebook(2)));
+        model
+            .apply(Action::SwitchNotebook(notebook(2)), &mut fixed)
+            .expect("the other notebook was read");
+        assert_eq!(model.search_mode(), SearchMode::Off);
+        assert_eq!(model.search_text(), "");
+    }
 }
