@@ -536,7 +536,7 @@ their places from the sidebar's content, and the switcher takes the width the tw
   reduced motion both are at once there. The x in the field empties it and keeps the focus in it, and opening a search
   hit or closing the sidebar leaves the mode, the text and the hits as they were (#957).
 - **Leaving search shows the current note's row** (#957), scrolled into view if it is not, wherever the list was left
-  and whichever way search was left but one, a finger's scroll.
+  and whichever way search was left but two: a finger's scroll, and Recently Deleted, whose list marks no row.
 - **A finger's scroll of the note list lowers the keyboard** (#957), as its first drag moves the list: the focus goes from
   the search field to the notebook view, whose text input asks for no keyboard. With search text the mode and the hits
   stay. With none the scroll leaves search, and then the list stays under the finger rather than going to the current

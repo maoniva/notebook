@@ -1,5 +1,5 @@
-# On the iPhone Close Search shows the note list at the row of the note being read, once a hit was opened and the hits were
-# scrolled on.
+# On the iPhone Close Search shows the note list at the row of the note being read, once a hit was opened and the
+# hits were scrolled on.
 
 note
   body "Note 1"

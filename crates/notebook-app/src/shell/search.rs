@@ -48,7 +48,7 @@ pub struct SearchKept {
     asked_again: u64,
     typed: String,
     pub(super) note_list_offset_before_search: Option<f64>,
-    note_list_is_under_a_finger: bool,
+    leaving_search_keeps_note_list_in_place: bool,
 }
 
 impl NotebookShell {
@@ -61,7 +61,7 @@ impl NotebookShell {
             asked_again: self.search.asked_again,
             typed: std::mem::take(&mut self.search.typed),
             note_list_offset_before_search: self.search.note_list_offset_before_search,
-            note_list_is_under_a_finger: false,
+            leaving_search_keeps_note_list_in_place: false,
         };
     }
 
@@ -133,9 +133,9 @@ impl NotebookShell {
             return;
         }
         if self.model.search_text().is_empty() {
-            self.search.note_list_is_under_a_finger = true;
+            self.search.leaving_search_keeps_note_list_in_place = true;
             self.leave_search();
-            self.search.note_list_is_under_a_finger = false;
+            self.search.leaving_search_keeps_note_list_in_place = false;
         } else if self.focus_is_on(SEARCH_FIELD) {
             self.ask_for_focus(NOTEBOOK_VIEW, FocusCause::App);
         }
@@ -151,7 +151,7 @@ impl NotebookShell {
         }
         self.keep_note_list_in_place(self.last_event_time);
         if search_mode == SearchMode::Off
-            && !self.search.note_list_is_under_a_finger
+            && !self.search.leaving_search_keeps_note_list_in_place
             && let Some(note_list) = self.sidebars.note_list.as_mut()
         {
             note_list.reveal_marked_row();

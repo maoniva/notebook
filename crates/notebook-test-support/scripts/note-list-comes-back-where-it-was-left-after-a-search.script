@@ -1,6 +1,6 @@
 # On the iPhone the notes a search finds have a scrolled place of their own. A search opens at its first hit, or with the
-# current note's row in the middle when that is out of view; emptying the field puts the note list back where it was left; and a
-# notes sidebar left during a search comes back to the hits where they were left.
+# current note's row in the middle when that is out of view; emptying the field puts the note list back where it was
+# left; and a notes sidebar left during a search comes back to the hits where they were left.
 
 note
   body "Note 1"
