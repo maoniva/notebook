@@ -339,7 +339,7 @@ impl ScriptHost for TestHost<NotebookApp> {
     fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {
         let state = Self::state(self).clone();
         let key_store = self.take_key_store();
-        *self = Self::new(app, state);
+        *self = Self::launched_at(self.time(), app, state);
         if let Some(key_store) = key_store {
             Self::use_key_store(self, key_store);
         }

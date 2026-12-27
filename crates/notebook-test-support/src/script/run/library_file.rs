@@ -3,8 +3,8 @@ use std::path::Path;
 use notebook_model::{NotebookSummary, Time};
 use notebook_settings::StoredSettings;
 use notebook_store::{
-    FingerprintedTextLayoutEnvironment, LaunchRequest, RequestNumber, SavedWindowPlace,
-    StorageAnswer, StorageRequest,
+    FingerprintedTextLayoutEnvironment, LaunchPlace, LaunchRequest, RequestNumber,
+    SavedWindowPlace, StorageAnswer, StorageRequest,
 };
 use notebook_store_sqlite::start_storage_thread;
 
@@ -24,6 +24,7 @@ pub fn read_library_file(path: &Path) -> Result<LibraryFileContent, String> {
     let storage = start_storage_thread()
         .map_err(|error| format!("the storage thread cannot start: {error}"))?;
     let launch = LaunchRequest {
+        opens_at: LaunchPlace::WhereItWas,
         notebook: None,
         note_order: None,
         environment: FingerprintedTextLayoutEnvironment {

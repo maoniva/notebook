@@ -1,7 +1,7 @@
 use notebook_model::{NoteId, NoteOrder, Time};
 use notebook_store::{
-    BlocksRequest, DeletedNote, Direction, LaunchRequest, LaunchedNotebook, NotePart, NoteRequest,
-    NoteSummary, PlaceRequest, Save, StorageAnswer, StorageRequest, StoreError,
+    BlocksRequest, DeletedNote, Direction, LaunchPlace, LaunchRequest, LaunchedNotebook, NotePart,
+    NoteRequest, NoteSummary, PlaceRequest, Save, StorageAnswer, StorageRequest, StoreError,
 };
 
 use crate::support::{
@@ -26,6 +26,7 @@ fn deleted_at(note: u32, millis: i64) -> Save {
 
 fn launch(asker: &mut Asker) -> LaunchedNotebook {
     let request = LaunchRequest {
+        opens_at: LaunchPlace::WhereItWas,
         notebook: None,
         note_order: None,
         environment: ENVIRONMENT,

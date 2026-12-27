@@ -64,6 +64,7 @@ mod sync_checks;
 mod taking;
 mod toolbar_checks;
 mod touch_checks;
+mod wall_clock;
 mod window_checks;
 
 const LIBRARIES_AREA: &str = "scripts";
@@ -146,7 +147,7 @@ impl ScriptRun {
         let state = scene.host_state(host);
         let spell_checker = ScriptSpellChecker::of_host(state.abilities.spell_checker);
         let opened = scene.counting_start.launch(|| {
-            let app = launched_app(&path, app_settings, &storage, launched_sync)?;
+            let app = launched_app(&path, &app_settings, &storage, launched_sync)?;
             open_host(app, state, &host.words(), scene.test_host_step.as_deref())
         });
         let Some(host) = opened.map_err(failure)? else {
@@ -249,6 +250,10 @@ impl ScriptRun {
             InputStep::InputMethod(ref input) => self.host.use_input_method(input),
             InputStep::Lifecycle(lifecycle) => {
                 self.host.send_lifecycle(lifecycle);
+                return Ok(());
+            }
+            InputStep::WallClock(step) => {
+                self.app_settings.wall_clock.take(step);
                 return Ok(());
             }
             InputStep::Storage(ref storage_step) => return self.take_storage_step(storage_step),

@@ -1,3 +1,4 @@
+use std::fmt;
 use std::time::Duration;
 
 use host_contract::{HostRequest, HostTime};
@@ -48,11 +49,25 @@ impl NotebookShell {
         self.wall_clock.stands_still
     }
 
+    /// Reads the wall clock's time at a time of the host's clock with `read` as the app starts and at each lifecycle
+    /// event, since the host's clock stands still while the device sleeps. Without it the wall clock runs on from
+    /// the launch time with the host's.
+    pub fn with_wall_clock(&mut self, read: impl Fn(HostTime) -> Time + 'static) {
+        self.wall_clock.read = Some(ReadWallClock(Box::new(read)));
+    }
+
     pub(super) fn wall_time(&self, time: HostTime) -> Time {
-        if self.wall_clock.stands_still {
-            self.wall_clock.launch_time
-        } else {
-            self.wall_clock.launch_time.after(time.0)
+        self.wall_clock.time_at(time)
+    }
+
+    pub(super) fn read_wall_clock(&mut self, time: HostTime) {
+        let before = self.wall_time(time);
+        self.wall_clock.read_at(time);
+        let now = self.wall_time(time);
+        if now < before && self.library.save_due().is_some() {
+            self.save(time);
+        } else if now != before {
+            self.ask_for_the_save_wake();
         }
     }
 
@@ -74,6 +89,10 @@ impl NotebookShell {
     pub(super) fn save(&mut self, time: HostTime) {
         let view = self.view_to_save();
         self.library.save(view, self.wall_time(time));
+        self.follow_save_sent();
+    }
+
+    fn follow_save_sent(&mut self) {
         self.follow_written_save();
         self.ask_for_the_save_wake();
         self.follow_moved_notes();
@@ -88,20 +107,22 @@ impl NotebookShell {
 
     pub(super) fn save_on_leaving(&mut self, time: HostTime) {
         self.end_composition_for_own_change();
-        self.save(time);
+        let view = self.view_to_save();
+        self.library.save_on_leaving(view, self.wall_time(time));
+        self.follow_save_sent();
     }
 
     pub(super) fn save_and_close(&mut self, time: HostTime) {
-        self.end_composition_for_own_change();
-        self.save(time);
+        self.save_on_leaving(time);
         let deadline = *self
-            .close_deadline
+            .wakes
+            .close_retry_until
             .get_or_insert(HostTime(time.0 + CLOSE_SAVE_RETRY_LIMIT));
         self.close_once_saved(time, deadline);
     }
 
     pub(super) fn retry_closing_if_due(&mut self, time: HostTime) {
-        let Some(deadline) = self.close_deadline else {
+        let Some(deadline) = self.wakes.close_retry_until else {
             return;
         };
         if self.wakes.close_retry_is_due(time) {
@@ -112,7 +133,7 @@ impl NotebookShell {
 
     fn close_once_saved(&mut self, time: HostTime, deadline: HostTime) {
         if self.library.save_due().is_none() || time >= deadline {
-            self.close_deadline = None;
+            self.wakes.close_retry_until = None;
             self.wakes.close_retry = None;
             self.requests.push(HostRequest::Close);
             self.tell_engine(notebook_sync_contract::ToEngine::Close);
@@ -180,17 +201,45 @@ impl NotebookShell {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+struct ReadWallClock(Box<dyn Fn(HostTime) -> Time>);
+
+impl fmt::Debug for ReadWallClock {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ReadWallClock")
+    }
+}
+
+#[derive(Debug)]
 pub(super) struct WallClock {
-    pub(super) launch_time: Time,
-    pub(super) stands_still: bool,
+    launch_time: Time,
+    at_host_time_zero: Time,
+    stands_still: bool,
+    read: Option<ReadWallClock>,
 }
 
 impl WallClock {
     pub(super) const fn running_from(launch_time: Time) -> Self {
         Self {
             launch_time,
+            at_host_time_zero: launch_time,
             stands_still: false,
+            read: None,
+        }
+    }
+
+    fn time_at(&self, time: HostTime) -> Time {
+        if self.stands_still {
+            self.launch_time
+        } else {
+            self.at_host_time_zero.after(time.0)
+        }
+    }
+
+    fn read_at(&mut self, time: HostTime) {
+        if let Some(ReadWallClock(read)) = &self.read {
+            let since_zero = i64::try_from(time.0.as_millis()).unwrap_or(i64::MAX);
+            let zero = read(time).unix_millis().saturating_sub(since_zero);
+            self.at_host_time_zero = Time::from_unix_millis(zero);
         }
     }
 }

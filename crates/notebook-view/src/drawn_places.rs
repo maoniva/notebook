@@ -1,6 +1,6 @@
 use notebook_model::BlockId;
 
-use crate::NotebookApp;
+use crate::PlacedBlock;
 
 /// Where the blocks of one drawn frame were on screen, and how far scrolling had moved the viewport, for finding
 /// drift: a block that moved on screen between two frames by other than the scroll.
@@ -30,20 +30,19 @@ impl Drift {
 }
 
 impl DrawnPlaces {
-    /// The places of the blocks the last frame of `app` drew.
+    /// The places of the blocks `drawn` in a frame at `viewport_offset`, once scrolling had moved the viewport by
+    /// `scrolled_distance`, as [`NotebookView::scrolled_distance`](crate::NotebookView::scrolled_distance) counts it.
     #[must_use]
-    pub fn of(app: &NotebookApp) -> Self {
-        let viewport_offset = app.viewport_offset().unwrap_or(0);
+    pub fn of(drawn: &[PlacedBlock], viewport_offset: u64, scrolled_distance: i64) -> Self {
         Self {
-            places_on_screen: app
-                .drawn_blocks()
+            places_on_screen: drawn
                 .iter()
                 .map(|placed| {
                     let place = i128::from(placed.block_top) - i128::from(viewport_offset);
                     (placed.block, i64::try_from(place).unwrap_or(i64::MAX))
                 })
                 .collect(),
-            scrolled_distance: app.drawn_scrolled_distance(),
+            scrolled_distance,
         }
     }
 

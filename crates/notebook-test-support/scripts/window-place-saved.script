@@ -1,5 +1,6 @@
 # The window's place the host reports is kept until the next save, which writes it into the library file, and a save
-# writes it again only once it has changed. While the window is maximised, the place saved is the one it returns to.
+# writes it again only once it has changed. Leaving the app always makes a save, which says when it was left. While
+# the window is maximised, the place saved is the one it returns to.
 
 note
   body "Milk"
@@ -22,7 +23,7 @@ expect saved window place 900 by 700 at 120 80
 app comes to foreground
 refresh
 app goes to background
-expect saves none
+expect saves saved
 
 app comes to foreground
 app area 1920 by 1080

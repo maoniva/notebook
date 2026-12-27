@@ -54,6 +54,9 @@ impl NotebookShell {
             }
         }
         if self.model.text_selection().is_none() {
+            self.open_at_a_new_note_after_launch();
+        }
+        if self.model.text_selection().is_none() {
             let caret = self
                 .placing_caret()
                 .and_then(|placing| placing.caret_at_launch());

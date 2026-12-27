@@ -11,7 +11,9 @@ use interface_kit::DescribesControls;
 
 use notebook_sync_contract::SyncStatus;
 
-use crate::{DrawnPlaces, Drift, NotebookApp};
+use notebook_view::{DrawnPlaces, Drift};
+
+use crate::NotebookApp;
 
 /// A [`NotebookApp`] that writes how far a block drifted in each frame it draws.
 ///
@@ -143,7 +145,11 @@ impl App for DriftLog {
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
         let frame = self.app.draw_frame(request);
-        let places = DrawnPlaces::of(&self.app);
+        let places = DrawnPlaces::of(
+            &self.app.drawn_blocks(),
+            self.app.viewport_offset().unwrap_or(0),
+            self.app.drawn_scrolled_distance(),
+        );
         if let Some(before) = &self.last_places {
             let pixels = places
                 .drift_since(before)

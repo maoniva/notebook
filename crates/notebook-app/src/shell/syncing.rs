@@ -45,6 +45,7 @@ impl NotebookShell {
     pub(super) fn follow_lifecycle(&mut self, lifecycle: Lifecycle, time: HostTime) {
         match lifecycle {
             Lifecycle::Foreground => {
+                self.come_back(time);
                 self.come_to_foreground();
                 self.close_engine_where_no_secrets_are_kept();
                 self.tell_engine(ToEngine::Foreground);

@@ -4,7 +4,10 @@
 //! [`NotebookView`] is pure arithmetic in whole pixels. It knows every note's height, exactly or as an estimate,
 //! and the heights of one run of laid out blocks, and places them. What is on screen is placed from the viewport
 //! anchor, so a height that changes above the viewport moves the viewport offset and never what is on screen.
+//!
+//! [`DrawnPlaces`] finds drift between two frames: a block that moved on screen by other than the scroll.
 
+mod drawn_places;
 mod far_places;
 mod note_contents_overlapping;
 mod note_dates;
@@ -15,6 +18,7 @@ mod placing;
 mod room_and_held_margins;
 mod view_places;
 
+pub use drawn_places::{DrawnPlaces, Drift};
 pub use far_places::EstimatedPlace;
 pub use note_contents_overlapping::NoteContentPlace;
 pub use note_view_margins::{NoteSpacing, NoteViewMargins};

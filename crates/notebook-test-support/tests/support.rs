@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use notebook_library::OpenLibrary;
 use notebook_model::Time;
-use notebook_store::{FingerprintedTextLayoutEnvironment, LaunchRequest, Save};
+use notebook_store::{FingerprintedTextLayoutEnvironment, LaunchPlace, LaunchRequest, Save};
 use notebook_store_sqlite::start_storage_thread;
 use notebook_test_support::{ScratchFolder, ScriptFailure, make_library_file, run_script};
 
@@ -22,6 +22,7 @@ pub fn library_opened_again(folder: &ScratchFolder, now: Time) -> OpenLibrary {
     let storage = start_storage_thread().expect("storage");
     let mut library = OpenLibrary::open(storage, library_path(folder));
     library.read_at_launch(LaunchRequest {
+        opens_at: LaunchPlace::WhereItWas,
         notebook: None,
         note_order: None,
         environment: FingerprintedTextLayoutEnvironment {

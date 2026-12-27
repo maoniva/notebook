@@ -1,11 +1,10 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use notebook_model::{BlockId, IgnoredWords, NoteBlock, NoteId, NotebookId, Time};
+use notebook_model::{BlockId, NoteBlock, NoteId, NotebookId, Time};
 use notebook_store::{
-    FingerprintedTextLayoutEnvironment, MeasuredEnvironment, NoteHeight, NoteSummary, NoteToPut,
-    NotebookToPut, RequestNumber, Save, SavedChoices, SavedSidebars, SavedWindowPlace,
-    StorageAnswer, StoreError, ViewportAnchorToSave,
+    FingerprintedTextLayoutEnvironment, NoteHeight, NoteToPut, NotebookToPut, RequestNumber, Save,
+    SavedChoices, SavedSidebars, SavedWindowPlace, StorageAnswer, StoreError, ViewportAnchorToSave,
 };
 
 use crate::open_library::OpenNotebook;
@@ -13,11 +12,15 @@ use crate::open_library::OpenNotebook;
 mod changes;
 mod edits;
 mod ignored_words;
+mod leaving;
 mod removals;
+mod sent_save;
 mod setting_rows;
 
 use changes::Changes;
 use ignored_words::HeldIgnoredWords;
+use leaving::Leaving;
+use sent_save::SentSave;
 use setting_rows::SettingRows;
 
 /// How long after the last edit unsaved blocks are saved.
@@ -45,50 +48,6 @@ pub struct SaveRequest {
     pub sent_at: Time,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct SentSave {
-    changes: Changes,
-    environment: Option<FingerprintedTextLayoutEnvironment>,
-    note_heights: Vec<NoteHeight>,
-    viewport_anchor: Option<ViewportAnchorToSave>,
-    window_place: Option<SavedWindowPlace>,
-    settings: SettingRows,
-    ignored_words: IgnoredWords,
-    sidebars: Option<SavedSidebars>,
-    choices: Option<SavedChoices>,
-    sent_at: Time,
-}
-
-impl SentSave {
-    fn holds_nothing(&self) -> bool {
-        self.changes.is_empty()
-            && self.note_heights.is_empty()
-            && self.viewport_anchor.is_none()
-            && self.settings.is_empty()
-            && self.ignored_words.is_empty()
-            && self.window_place.is_none()
-            && self.sidebars.is_none()
-            && self.choices.is_none()
-    }
-
-    fn save(&self, notebook: &OpenNotebook) -> Save {
-        Save {
-            environment: self.environment.map(|environment| MeasuredEnvironment {
-                environment,
-                used_at: self.sent_at,
-            }),
-            note_heights: self.note_heights.clone(),
-            viewport_anchor: self.viewport_anchor,
-            window_place: self.window_place,
-            settings: self.settings.clone().into_writes(),
-            ignored_words: self.ignored_words.clone(),
-            sidebars: self.sidebars,
-            choices: self.choices,
-            ..content_to_put(&self.changes, notebook)
-        }
-    }
-}
-
 /// What is unsaved, what each save sent and not answered yet carries, and when the next save is due.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Saving {
@@ -109,6 +68,9 @@ pub struct Saving {
     saved_sidebars: Option<SavedSidebars>,
     choices: Option<SavedChoices>,
     saved_choices: Option<SavedChoices>,
+    last_in_use_at_open: Option<Time>,
+    leaving: Leaving,
+    left_at: Option<Time>,
     save_written: bool,
 }
 
@@ -302,17 +264,16 @@ impl Saving {
         });
     }
 
-    /// The save of what is unsaved, to be sent as `request`, kept as sent until its answer is taken in.
+    /// The save of what is unsaved, to be sent as `request`, kept as sent until its answer is taken in. Every save
+    /// says when the library was last in use: now, or when the person left. With nothing else to save, that time makes
+    /// a save only as the person leaves the app.
     pub fn save_to_send(
         &mut self,
         notebook: &OpenNotebook,
         view: Option<ViewToSave>,
         request: SaveRequest,
     ) -> Option<Save> {
-        let SaveRequest {
-            number,
-            sent_at: now,
-        } = request;
+        let SaveRequest { number, sent_at } = request;
         let changes = std::mem::take(&mut self.unsaved);
         let environment = view.as_ref().map(|view| view.environment);
         let note_heights = self.note_heights_to_send(view.as_ref());
@@ -339,7 +300,9 @@ impl Saving {
             ignored_words,
             sidebars,
             choices,
-            sent_at: now,
+            leaving: std::mem::take(&mut self.leaving),
+            last_in_use: self.last_in_use(sent_at),
+            sent_at,
         };
         if sent.holds_nothing() {
             self.retry_at = None;
@@ -449,44 +412,7 @@ impl Saving {
         self.unsaved_settings = unsaved_settings;
         self.ignored_words
             .keep_unsaved_again(&sent.ignored_words, sent.sent_at);
+        self.keep_leaving_unsaved_again(sent.leaving);
         self.retry_at = Some(sent.sent_at.after(SAVE_RETRY_DELAY));
     }
-}
-
-fn content_to_put(changes: &Changes, notebook: &OpenNotebook) -> Save {
-    Save {
-        notebooks: changes.notebooks.clone(),
-        notebooks_to_remove: changes.notebooks_to_remove.clone(),
-        notes: changes
-            .notes
-            .iter()
-            .filter_map(|note| note_to_put(notebook, *note))
-            .chain(changes.notes_outside.iter().copied())
-            .collect(),
-        blocks: changes
-            .blocks
-            .iter()
-            .filter_map(|(_, put)| put.clone())
-            .collect(),
-        blocks_to_remove: changes
-            .blocks
-            .iter()
-            .filter(|(_, put)| put.is_none())
-            .map(|(block, _)| *block)
-            .collect(),
-        notes_to_remove: changes.notes_to_remove.clone(),
-        ..Save::default()
-    }
-}
-
-fn note_to_put(notebook: &OpenNotebook, note: NoteId) -> Option<NoteToPut> {
-    let summary: &NoteSummary = notebook.notes.iter().find(|summary| summary.id == note)?;
-    Some(NoteToPut {
-        id: summary.id,
-        notebook: notebook.id,
-        created: summary.created,
-        modified: summary.modified,
-        written: summary.written,
-        deleted: None,
-    })
 }

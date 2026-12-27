@@ -1,7 +1,7 @@
 use notebook_model::{BlockId, NoteId, NoteOrder, Time};
 use notebook_store::{
-    BlocksAround, BlocksRequest, Direction, LaunchRequest, LaunchedNotebook, PlaceRequest, Save,
-    SavedChoices, StorageAnswer, StorageRequest,
+    BlocksAround, BlocksRequest, Direction, LaunchPlace, LaunchRequest, LaunchedNotebook,
+    PlaceRequest, Save, SavedChoices, StorageAnswer, StorageRequest,
 };
 
 use crate::support::{Asker, CREATED, ENVIRONMENT, block_id, new_library, note_id, notebook_save};
@@ -30,6 +30,7 @@ fn asker_with_notes_in_three_orders() -> Asker {
 
 fn launch(asker: &mut Asker, note_order: Option<NoteOrder>) -> LaunchedNotebook {
     let request = LaunchRequest {
+        opens_at: LaunchPlace::WhereItWas,
         notebook: None,
         note_order,
         environment: ENVIRONMENT,

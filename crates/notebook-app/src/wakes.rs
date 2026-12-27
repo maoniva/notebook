@@ -8,6 +8,7 @@ pub struct Wakes {
     pub list_drag_hold: Option<HostTime>,
     pub note_date_hold: Option<HostTime>,
     pub close_retry: Option<HostTime>,
+    pub close_retry_until: Option<HostTime>,
     pub relative_dates: Option<HostTime>,
     pub spelling_pause: Option<HostTime>,
     pub pressed_switch_label: Option<HostTime>,

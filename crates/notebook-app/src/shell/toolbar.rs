@@ -74,11 +74,7 @@ impl NotebookShell {
     }
 
     fn check_clipboard_for_toolbar(&mut self) {
-        let finger = self
-            .host_state
-            .as_ref()
-            .is_some_and(|state| state.abilities.primary_pointer == PointerKind::Finger);
-        if !finger || self.toolbar.clipboard_check.is_some() {
+        if !self.primary_pointer_is_a_finger() || self.toolbar.clipboard_check.is_some() {
             return;
         }
         let id = self.service_ids.next_id();

@@ -22,6 +22,12 @@ pub const SAVING_STEPS: &[(&str, ReadStep)] = &[
     ("app comes to foreground", |_| {
         Ok(Step::Input(InputStep::Lifecycle(Lifecycle::Foreground)))
     }),
+    ("device sleeps for", |values| {
+        read_wall_clock_step(values, WallClockStep::RunsOnAsleep)
+    }),
+    ("wall clock is set back", |values| {
+        read_wall_clock_step(values, WallClockStep::IsSetBack)
+    }),
     ("close window", |_| {
         Ok(Step::Input(InputStep::Lifecycle(Lifecycle::CloseRequested)))
     }),
@@ -75,6 +81,26 @@ pub const SAVING_STEPS: &[(&str, ReadStep)] = &[
     }),
     ("expect library notebooks", read_expect_library_notebooks),
 ];
+
+/// How the wall clock moves apart from the host's clock.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WallClockStep {
+    /// The device sleeps this long: the wall clock runs on while the host's clock stands still.
+    RunsOnAsleep(Duration),
+    /// The person or the network sets it back this far.
+    IsSetBack(Duration),
+}
+
+fn read_wall_clock_step(
+    values: &mut Values,
+    step: fn(Duration) -> WallClockStep,
+) -> Result<Step, String> {
+    let millis = values.number("a whole number of milliseconds")?;
+    values.exactly("ms")?;
+    Ok(Step::Input(InputStep::WallClock(step(
+        Duration::from_millis(millis),
+    ))))
+}
 
 fn read_expect_library_notebooks(values: &mut Values) -> Result<Step, String> {
     let mut notebooks = Vec::new();

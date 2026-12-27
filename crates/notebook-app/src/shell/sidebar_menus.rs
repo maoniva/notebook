@@ -154,4 +154,11 @@ impl NotebookShell {
         self.forget_notes_sidebar_menus();
         self.forget_spelling_menu();
     }
+
+    pub(super) fn close_menus_and_dialogs_of_sidebars(&mut self) {
+        self.close_open_menu();
+        self.sidebars.notes_sidebar_dialog = None;
+        self.sidebars.note_actions = None;
+        self.sidebars.note_actions_asks = None;
+    }
 }

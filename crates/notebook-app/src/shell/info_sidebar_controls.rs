@@ -85,6 +85,10 @@ impl NotebookShell {
         self.wakes.pressed_switch_label = None;
     }
 
+    pub(super) const fn forget_settings_pane_after_slide(&mut self) {
+        self.sidebars.settings_pane_after_slide = SettingsPaneAfterSlide::NotAsked;
+    }
+
     pub(super) fn fade_pressed_switch_label_if_due(&mut self, time: HostTime) -> bool {
         let due = self.wakes.pressed_switch_label_is_due(time);
         if let Some(label) = self.sidebars.pressed_switch_label.as_mut().filter(|_| due) {
@@ -98,7 +102,7 @@ impl NotebookShell {
             return;
         }
         if self.model.open_sidebars() != NO_SIDEBAR_OPEN {
-            self.sidebars.settings_pane_after_slide = SettingsPaneAfterSlide::NotAsked;
+            self.forget_settings_pane_after_slide();
         } else if self.strip_rests_on_the_notebook_view() {
             self.wakes.settings_pane_after_slide = Some(time);
         }

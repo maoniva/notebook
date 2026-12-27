@@ -7,7 +7,9 @@ use notebook_app::wall_clock;
 use notebook_editing::Patch;
 use notebook_library::{OpenLibrary, ViewToSave};
 use notebook_model::{Block, NoteBlock, TextOffset, TextPosition, TextSelection};
-use notebook_store::{FingerprintedTextLayoutEnvironment, LaunchRequest, ViewportAnchorToSave};
+use notebook_store::{
+    FingerprintedTextLayoutEnvironment, LaunchPlace, LaunchRequest, ViewportAnchorToSave,
+};
 use notebook_store_sqlite::start_storage_thread;
 
 const BLOCKS_PER_SCREEN: u32 = 36;
@@ -32,6 +34,7 @@ pub fn time_saves(library_file: PathBuf, out: &mut dyn Write) -> Result<(), Stri
     let storage = start_storage_thread().map_err(|error| error.to_string())?;
     let mut library = OpenLibrary::open(storage, library_file);
     library.read_at_launch(LaunchRequest {
+        opens_at: LaunchPlace::WhereItWas,
         notebook: None,
         note_order: None,
         environment: LAYOUT_ENVIRONMENT,

@@ -6,7 +6,8 @@
 #
 # kinds:<name>[:<across>] saves what lies under each point down a line of the window: its middle, or <across> points from
 # its left, or with @<offset> through the text offset's place. labels:<name> saves the accessibility labels and frames
-# of what is on the upper part of the screen, as hid.sh's menu prints them.
+# of what is on the upper part of the screen, as hid.sh's menu prints them. away:<seconds> puts Safari in front of the
+# app that long, then brings the app, still running, back.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -71,6 +72,12 @@ for step in "$@"; do
     undo | redo) flush; bash "$scenario" notify "$verb"; sleep 0.6 ;;
     shake) flush; xcrun simctl spawn "$SCENARIO_UDID" notifyutil -p com.apple.UIKit.SimulatorShake; sleep 1 ;;
     sleep) flush; sleep "$argument" ;;
+    away)
+      flush
+      xcrun simctl launch "$SCENARIO_UDID" com.apple.mobilesafari >/dev/null
+      sleep "$argument"
+      xcrun simctl launch "$SCENARIO_UDID" "$SCENARIO_BUNDLE" >/dev/null
+      sleep 1.5 ;;
     at)
       flush
       IFS=: read -r offset gesture extra <<<"$argument"
