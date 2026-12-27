@@ -60,10 +60,9 @@ the notes sidebar, on a generated library. Times are from when the program was t
   the difference is the strip's long tail. Its time to rest is flat, 316 to 332 ms, up to about 1,000 points a second,
   and shortens from somewhere between there and 1,600: 266 ms at 1,600, about 220 at 3,200.
 - **One motion fits all 66 swipes**, within 0.6 points at every refresh. It is a spring of frequency 16 a second, damped
-  0.88 of critically, that is cut off as it reaches the page. Only faster swipes, measured
-  for #946 ("The settle", below), go past the page and creep back. At each refresh it moves 0.624 of
-  its step before and 0.057 of what is left; its first step is 0.078 of what is left and 8 ms at the speed UIKit gives
-  the delegate.
+  0.88 of critically, that is cut off as it reaches the page. Only faster swipes, measured for #946 ("The settle",
+  below), go past the page and creep back. At each refresh it moves 0.624 of its step before and 0.057 of what is left;
+  its first step is 0.078 of what is left and 8 ms at the speed UIKit gives the delegate.
 - **It does not project.** At 302 points a second or more, by the pan recognizer's velocity, it goes to the next page
   however little it has travelled, 32 points at the least; at 285 or less it goes to the nearer page however far short
   of half way it is, 139 points of 201 at the most. So the rule is a speed of about 300, not
@@ -158,17 +157,18 @@ there are slower swipes.
 
 ### The settle
 
-For #946 the probe was given nine of the swipes again, twice each and evenly timed, on 26 December 2026. `fit.py` gave the
-same motion: 0.077 of what is left and 8.26 ms at the speed given in the first refresh, then a spring of frequency 16,
-damped 0.88 of critically. A spring that starts as the finger lifts goes that far in its first refresh when it sets off
-at 0.63 of the speed given and 3.5 a second more for each point left, which is how the strip now sets off. Evenly
+For #946 the probe was given nine of the swipes again, twice each and evenly timed, on 26 December 2026. `fit.py` gave
+the same motion: 0.077 of what is left and 8.26 ms at the speed given in the first refresh, then a spring of frequency
+16, damped 0.88 of critically. A spring that starts as the finger lifts goes that far in its first refresh when it sets
+off at 0.63 of the speed given and 3.5 a second more for each point left, which is how the strip now sets off. Evenly
 timed, the steady swipes' speed given is the strip's own up to 2,400 points a second; a flick's is less, 962 of 1,527
 and 1,926 of 2,520, so after a flick the strip sets off somewhat faster than the scroll view.
 
-In the median of two, the scroll view was at rest 316 ms after steady-300, 307 after steady-600, 299 after steady-1200 and
-266 after steady-2400. Faster still, one of the two runs of steady-4800, with 180 points left, and both of
+In the median of two, the scroll view was at rest 316 ms after steady-300, 307 after steady-600, 299 after steady-1200
+and 266 after steady-2400. Faster still, one of the two runs of steady-4800, with 180 points left, and both of
 flick-to-6000, with 192 and 146, went 3 to 5 points past the page and crept back, resting 350 to 399 ms after the lift.
-The other run of steady-4800, with 257 left, went past nothing and rested after 216. The strip stops at its resting place instead.
+The other run of steady-4800, with 257 left, went past nothing and rested after 216. The strip stops at its resting
+place instead.
 
 `s34-pane-settle.sh` then gave the app the same swipes, twice each, in the same simulator on a stand-in library. In
 milliseconds after the lift, the median of two; the tables above are of the strip as it was before.

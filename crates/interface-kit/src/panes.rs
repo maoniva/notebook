@@ -402,10 +402,7 @@ fn goal_after_pan(shift: f64, speed: f64, pan: &PanesPan, resting: &[f64]) -> f6
 }
 
 fn settle_speed(finger_speed: f64, still_to_go: f64) -> f64 {
-    let speed = SHARE_OF_THE_FINGERS_SPEED_KEPT
-        .mul_add(finger_speed, SPEED_FOR_EACH_PIXEL_TO_GO * still_to_go);
-    let heads_away_from_the_goal = speed * still_to_go < 0.0;
-    if heads_away_from_the_goal { 0.0 } else { speed }
+    SHARE_OF_THE_FINGERS_SPEED_KEPT.mul_add(finger_speed, SPEED_FOR_EACH_PIXEL_TO_GO * still_to_go)
 }
 
 fn same_place(one: f64, other: f64) -> bool {

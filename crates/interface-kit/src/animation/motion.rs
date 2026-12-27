@@ -71,8 +71,8 @@ pub enum Motion {
     Spring(SpringTimes),
     /// Slowing down from a starting speed, the one that brings it to rest at its goal.
     Coast(CoastTimes),
-    /// On a spring, keeping the speed it has, that stops as it first reaches its goal, so that it never passes it and
-    /// is there sooner the faster it sets off.
+    /// On a spring, keeping the speed it has toward its goal and starting still when it moved away from it, that stops
+    /// as it first reaches its goal, so that it never passes it and is there sooner the faster it sets off.
     Settle(SettleSpring),
     /// Eased from rest at a set pace: a move of a whole unit takes the ease's time, and a shorter one the share of it
     /// that its distance is of a unit, so a fade turned back goes back from where it was over its share of the time.
@@ -85,11 +85,12 @@ pub enum Motion {
 }
 
 impl Motion {
-    const fn keeps_speed(self) -> bool {
-        !matches!(
-            self,
-            Self::Paced(_) | Self::SpringFromRest(_) | Self::EasedFromRest(_)
-        )
+    fn starting_speed(self, speed: f64, still_to_go: f64) -> f64 {
+        match self {
+            Self::Paced(_) | Self::SpringFromRest(_) | Self::EasedFromRest(_) => 0.0,
+            Self::Settle(_) if speed * still_to_go < 0.0 => 0.0,
+            Self::Eased(_) | Self::Spring(_) | Self::Coast(_) | Self::Settle(_) => speed,
+        }
     }
 }
 
@@ -131,15 +132,11 @@ impl AnimatedMove {
     /// A move from `from` at `speed` a second toward `goal`, starting at `time`, that rests once it is within
     /// `rests_within` of its goal and slower than `rests_within` a second, and a minute after `time` at the latest. A
     /// settle rests as it first reaches its goal, however fast it then moves, and one that starts within `rests_within`
-    /// and slower than it rests at once.
+    /// of it and slower than `rests_within` a second rests at once.
     pub fn start(from: f64, speed: f64, goal: Goal, time: HostTime, rests_within: f64) -> Self {
         let mut animated_move = Self {
             from,
-            speed: if goal.motion.keeps_speed() {
-                speed
-            } else {
-                0.0
-            },
+            speed: goal.motion.starting_speed(speed, goal.place - from),
             goal: goal.place,
             motion: goal.motion,
             started_at: time,

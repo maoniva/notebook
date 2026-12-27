@@ -50,3 +50,15 @@ fn a_fast_flick_away_from_the_pane_the_panes_head_for_never_carries_them_past_th
     assert_eq!(furthest, 393.05);
     assert_eq!(run.middle_at(600), 0.0);
 }
+
+#[test]
+fn the_middle_pane_shown_while_a_fast_flick_nears_the_first_turns_the_panes_back_at_once() {
+    let mut run = flicked_from_120_at_6000_a_second_at_30_ms();
+    assert_eq!(run.middle_at(150), 384.06);
+    run.ask(Asked::Show(MIDDLE), 150);
+    let furthest = (150..=600)
+        .map(|millis| run.middle_at(millis))
+        .fold(0.0, f32::max);
+    assert_eq!(furthest, 384.06);
+    assert_eq!(run.middle_at(600), 0.0);
+}
