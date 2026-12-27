@@ -1393,10 +1393,10 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
 ## A floating control
 
 A floating control (#958) is a round button over a sidebar's foot, such as one of the info sidebar controls.
-`FloatingControlDrawing` draws it from its view's corner: a bar's shadow, fill and hairline (`draw_glass`), the
-on fill while it is a switch that is on or the held fill while a press holds it, and its picture.
-`FloatingControlSizes`, a part of the theme's sizes, holds its size, picture, gap and rooms for a finger and for a mouse. Where the controls lie is the sidebar's
-(`docs/design/sidebars.md`, "The info sidebar controls").
+`FloatingControlDrawing` draws it from its view's corner: a bar's shadow, fill and hairline (`draw_glass`), the on fill
+while it is a switch that is on or the held fill while a press holds it, and its picture. `FloatingControlSizes`, a
+part of the theme's sizes, holds its size, picture, gap and rooms for a finger and for a mouse. Where the controls lie
+is the sidebar's (`docs/design/sidebars.md`, "The info sidebar controls").
 
 ## A header button
 

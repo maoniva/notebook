@@ -19,7 +19,7 @@ pub enum SettingsPaneAfterSlide {
     /// It does not.
     #[default]
     NotAsked,
-    /// It does, unless the strip goes elsewhere first.
+    /// It does, unless the strip goes elsewhere, or the pane opens or closes, first.
     Asked,
 }
 

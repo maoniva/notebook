@@ -1,6 +1,7 @@
 # On the iPhone the round Spell Check button over the info sidebar's foot is filled while spelling is checked, as it is
 # until it is pressed. A press takes the underlines away and says so above the buttons for two seconds, after which the
-# label, which came over 120 ms, fades out over 300 ms. A press while the label shows puts the new words in it and starts its two seconds again.
+# label, which came over 120 ms, fades out over 300 ms. A press while the label shows puts the new words in it and
+# starts its two seconds again.
 note
   body "Did you recieve it?"
 host ios that finds misspelled words
