@@ -1,5 +1,6 @@
 # Ignore Spelling takes the word's underlines away wherever it is drawn and teaches the platform nothing. The word is
-# ignored where it is typed later too, and is misspelled again once the app has closed.
+# ignored where it is typed later too, and once the app has closed and is open again. A word is ignored as it is
+# written, so it is misspelled with a capital.
 
 note
   body "I recieve teh post"
@@ -32,6 +33,14 @@ refresh
 launch again
 refresh
 refresh
-expect misspelled words underlined "recieve" at 137.35,272.33 width 54.67, "teh" at 200.7,272.33 width 22.67, "recieve" at 172.94,306.33 width 54.67, "teh" at 236.29,306.33 width 22.67, "recieve" at 297,306.33 width 54.67
-wait 400 ms
+expect misspelled words underlined "teh" at 200.7,272.33 width 22.67, "teh" at 236.29,306.33 width 22.67
+window gains focus
+refresh
+press keys for move to notebook end
+type " Recieve "
+wait 300 ms
+refresh
+refresh
+expect misspelled words underlined "teh" at 200.7,272.33 width 22.67, "teh" at 236.29,306.33 width 22.67, "Recieve" at 365.13,306.33 width 62.67
+wait 800 ms
 refresh

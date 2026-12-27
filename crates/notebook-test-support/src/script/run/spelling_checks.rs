@@ -3,7 +3,9 @@ use host_contract::{RequestId, ServiceResult};
 use host_test::PlatformReplacementKind;
 
 use super::ScriptRun;
-use crate::script::spelling_steps::{SpellingStep, check_underlined};
+use crate::script::spelling_steps::{
+    SpellingStep, UnderlinedWord, check_underlined, underlined_words,
+};
 
 impl ScriptRun {
     pub(super) fn take_spelling_step(&mut self, step: &SpellingStep) -> Result<(), String> {
@@ -33,6 +35,13 @@ impl ScriptRun {
                 check_underlined(self.host.last_frame(), self.appearance_drawn_in(), words)
             }
         }
+    }
+
+    /// The misspelled words the last frame underlined, in drawing order.
+    pub fn underlined_words(&self) -> Vec<UnderlinedWord> {
+        self.host.last_frame().map_or_else(Vec::new, |frame| {
+            underlined_words(frame, self.appearance_drawn_in())
+        })
     }
 
     fn pass_spelling_answer(&mut self, id: RequestId, result: ServiceResult) -> Result<(), String> {

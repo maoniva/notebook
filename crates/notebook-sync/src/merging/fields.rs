@@ -1,4 +1,6 @@
-use notebook_merge::{NamedNotebook, NoteFields, NotebookFields, merge_synced_settings};
+use notebook_merge::{
+    NamedNotebook, NoteFields, NotebookFields, merge_ignored_words, merge_synced_settings,
+};
 use notebook_store::{Content, NoteToPut, NotebookToPut, SyncedNotebook};
 
 pub fn named_notebook(notebook: &NotebookToPut) -> NamedNotebook {
@@ -48,15 +50,18 @@ pub fn notebook_with_settings_merged(
     }
 }
 
-/// The server's copy `remote`, whose synced settings, if it holds any, are merged with those of `local`, this
-/// device's.
-pub fn with_settings_merged(local: &Content, remote: &Content) -> Content {
+/// The server's copy `remote`, whose synced settings or ignored words, if it holds any, are merged with those of
+/// `local`, this device's.
+pub fn with_synced_values_merged(local: &Content, remote: &Content) -> Content {
     match (local, remote) {
         (Content::Notebook(local), Content::Notebook(remote)) => {
             Content::Notebook(notebook_with_settings_merged(local, remote))
         }
         (Content::LibrarySettings(local), Content::LibrarySettings(remote)) => {
             Content::LibrarySettings(merge_synced_settings(local, remote))
+        }
+        (Content::IgnoredWords(local), Content::IgnoredWords(remote)) => {
+            Content::IgnoredWords(merge_ignored_words(local, remote))
         }
         _ => remote.clone(),
     }

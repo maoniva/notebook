@@ -8,7 +8,6 @@ use notebook_notes_sidebar::{
 };
 
 use super::NotebookShell;
-use super::info_sidebar_controls::SettingsPaneAfterSlide;
 
 impl NotebookShell {
     pub(super) fn make_notebook_switcher(&mut self) {
@@ -159,6 +158,5 @@ impl NotebookShell {
         self.sidebars.notes_sidebar_dialog = None;
         self.sidebars.note_actions = None;
         self.sidebars.note_actions_asks = None;
-        self.sidebars.settings_pane_after_slide = SettingsPaneAfterSlide::NotAsked;
     }
 }

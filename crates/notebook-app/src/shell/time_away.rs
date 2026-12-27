@@ -38,7 +38,7 @@ impl NotebookShell {
     }
 
     pub(super) fn come_back(&mut self, time: HostTime) {
-        let left_at = self.library.person_came_back();
+        let left_at = self.library.take_time_left();
         if self.primary_pointer_is_a_finger() && was_away_long_enough(left_at, self.wall_time(time))
         {
             self.open_at_a_new_note_on_return(time);
@@ -47,6 +47,7 @@ impl NotebookShell {
 
     fn open_at_a_new_note_on_return(&mut self, time: HostTime) {
         self.close_menus_and_dialogs_of_sidebars();
+        self.forget_settings_pane_after_slide();
         self.apply_action(Action::CloseSettingsPane, time);
         self.ask_for_focus(NOTEBOOK_VIEW, FocusCause::App);
         self.apply_action(Action::Named(NamedAction::NewNote), time);

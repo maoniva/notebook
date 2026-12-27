@@ -6,7 +6,7 @@ use notebook_store::{
 };
 
 use crate::OpenLibrary;
-use crate::open_library::AwaitedAnswer;
+use crate::awaited_answers::AwaitedAnswer;
 
 const PAST_THE_LAST_BLOCK: u64 = u64::MAX;
 

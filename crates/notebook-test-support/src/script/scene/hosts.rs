@@ -46,11 +46,6 @@ pub struct HostKind {
 }
 
 impl HostKind {
-    pub const LINUX_DESKTOP: Self = Self {
-        platform: HostPlatform::LinuxDesktop,
-        spell_checker: SpellChecker::None,
-    };
-
     pub fn state(self, size: Size) -> HostState {
         let mut state = self.platform.state(size);
         state.abilities.spell_checker = self.spell_checker;

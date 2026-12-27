@@ -11,6 +11,7 @@ use crate::deleted_notes::read_deleted_notes;
 use crate::error::StoreError;
 use crate::file_parts::{FilePart, check_file_parts_to_read, open_file_parts};
 use crate::gathered_blocks::make_gathered_blocks_table;
+use crate::ignored_words::read_ignored_words;
 use crate::last_in_use::read_last_in_use;
 use crate::library_file::{
     BUSY_WRITE_AHEAD_LOG_LIMIT, IDLE_WRITE_AHEAD_LOG_LIMIT, check_library_file_to_read,
@@ -349,11 +350,8 @@ fn answer<D: Database>(
     match request {
         StorageRequest::Open(path) => {
             *library = None;
-            let mut database = open_database(&path, FileAccess::ReadAndWrite)?;
-            open_library_file(&mut database, &path)?;
-            open_file_parts(&mut database, file_parts)?;
-            make_gathered_blocks_table(&mut database)?;
-            *library = Some(database);
+            let database = open_database(&path, FileAccess::ReadAndWrite)?;
+            *library = Some(ready_to_write(database, &path, file_parts)?);
             Ok(StorageAnswer::Opened)
         }
         StorageRequest::OpenToRead(path) => {
@@ -372,6 +370,9 @@ fn answer<D: Database>(
             Ok(StorageAnswer::Closed)
         }
         StorageRequest::ReadSettings => Ok(StorageAnswer::Settings(read_settings(open(library)?)?)),
+        StorageRequest::ReadIgnoredWords => Ok(StorageAnswer::IgnoredWords(read_ignored_words(
+            open(library)?,
+        )?)),
         StorageRequest::ReadSidebars => Ok(StorageAnswer::Sidebars(read_sidebars(open(library)?)?)),
         StorageRequest::ReadChoices => Ok(StorageAnswer::Choices(read_choices(open(library)?)?)),
         StorageRequest::ReadLastInUse => {
@@ -405,6 +406,17 @@ fn answer<D: Database>(
             Box::new(write_remote_change(open(library)?, *change)?),
         )),
     }
+}
+
+fn ready_to_write<D: Database>(
+    mut database: D,
+    path: &Path,
+    file_parts: &[FilePart],
+) -> Result<D, StoreError> {
+    open_library_file(&mut database, path)?;
+    open_file_parts(&mut database, file_parts)?;
+    make_gathered_blocks_table(&mut database)?;
+    Ok(database)
 }
 
 fn open<D>(library: &mut Option<D>) -> Result<&mut D, StoreError> {

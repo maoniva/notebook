@@ -1,0 +1,27 @@
+# A save that storage refuses keeps the word ignored unsaved, and the save tried again five seconds later writes it, so
+# the word is still ignored once the app has closed and is open again.
+
+note
+  body "I recieve teh post"
+host linux desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+refresh
+wait 1000 ms
+storage refuses saves
+right click at 160 276
+refresh
+click menu item "Ignore Spelling"
+refresh
+wait 800 ms
+expect saves refused
+storage accepts saves
+wait 5000 ms
+expect saves saved
+launch again
+refresh
+refresh
+expect misspelled words underlined "teh" at 200.7,286.33 width 22.67

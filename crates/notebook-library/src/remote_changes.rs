@@ -9,7 +9,8 @@ use notebook_store::{
     StorageRequest, StoreError, StoredNote,
 };
 
-use crate::open_library::{AwaitedAnswer, OpenLibrary};
+use crate::awaited_answers::AwaitedAnswer;
+use crate::open_library::OpenLibrary;
 use crate::saving::ViewToSave;
 
 /// What storage wrote of a remote change, and the patch that brings the open library in step with it.
@@ -60,7 +61,7 @@ impl OpenLibrary {
     /// storage answers a change it writes with every notebook as stored and names are unique across notebooks, or when
     /// it removes a notebook while a block or note is unsaved, which may be the notebook's, it first saves every
     /// unsaved edit, as an ordinary save with what `view` holds, so that the two never meet; a change that meets none
-    /// saves nothing. It then sends storage the change and waits for its answer; and gives what storage wrote and
+    /// saves nothing. An unsaved ignored word meets none, since no change takes a word away. It then sends storage the change and waits for its answer; and gives what storage wrote and
     /// refused, with the patch [`OpenLibrary::apply_remote`] applies.
     ///
     /// When storage refuses that save, the change still meets an unsaved edit: it is not sent, and every item is
@@ -119,6 +120,7 @@ impl OpenLibrary {
                             || (value.is_none() && self.saving.holds_unsaved_content())
                     }
                     (ContentId::LibrarySettings, _) => holds_setting_of(SettingsHolder::Library),
+                    (ContentId::IgnoredWords, _) => false,
                     (ContentId::Note(note), _) => self.saving.holds_note(*note),
                     (ContentId::Block(block), value) => {
                         let note_now = self.loaded_note_block(*block).map(|loaded| loaded.note);
@@ -195,7 +197,7 @@ impl OpenLibrary {
     }
 
     /// Applies to the open library what storage wrote of a remote change, as [`OpenLibrary::write_remote_change`]
-    /// gave it: the synced settings of the library and of each notebook it names, the notebooks, the summaries of its
+    /// gave it: the synced settings of the library and of each notebook it names, the words ignored, the notebooks, the summaries of its
     /// notes, and the blocks it puts and removes among the loaded blocks, where the loaded blocks reach. A loaded
     /// block the change puts is always replaced or removed: replaced where it is when it keeps its note and its order
     /// key, and removed when its new place is not one the loaded blocks reach, so no loaded block holds what storage
@@ -212,13 +214,17 @@ impl OpenLibrary {
             return;
         };
         self.follow_remote_settings(written);
+        self.follow_remote_ignored_words(written);
         let written_blocks: Vec<WrittenBlock<'_>> = (written.written.iter())
             .filter_map(|item| match item.id {
                 ContentId::Block(block) => Some(match &item.value {
                     Some(Content::Block(note_block)) => WrittenBlock::Put(note_block),
                     _ => WrittenBlock::Removed(block),
                 }),
-                ContentId::Notebook(_) | ContentId::Note(_) | ContentId::LibrarySettings => None,
+                ContentId::Notebook(_)
+                | ContentId::Note(_)
+                | ContentId::LibrarySettings
+                | ContentId::IgnoredWords => None,
             })
             .collect();
         let mut gone = taken.remove_notes.clone();
@@ -239,35 +245,6 @@ impl OpenLibrary {
         self.apply_remote_blocks(taken, &notes);
         if !taken.put_notes.is_empty() {
             self.keep_run_after_notes_moved(kept);
-        }
-    }
-
-    fn follow_remote_settings(&mut self, written: &RemoteChangeWritten) {
-        for item in &written.written {
-            let (holder, stored) = match (&item.id, &item.value) {
-                (ContentId::LibrarySettings, Some(Content::LibrarySettings(settings))) => {
-                    (SettingsHolder::Library, settings.clone())
-                }
-                (ContentId::Notebook(notebook), Some(Content::Notebook(synced))) => {
-                    (SettingsHolder::Notebook(*notebook), synced.settings.clone())
-                }
-                (ContentId::Notebook(notebook), None) => {
-                    self.drop_settings_of(SettingsHolder::Notebook(*notebook));
-                    continue;
-                }
-                _ => continue,
-            };
-            self.saving.take_in_remote_settings(holder, &stored);
-            if let Some(settings) = self.settings.as_mut() {
-                settings.take_remote(holder, stored);
-            }
-        }
-    }
-
-    pub(crate) fn drop_settings_of(&mut self, holder: SettingsHolder) {
-        self.saving.drop_settings_of(holder);
-        if let Some(settings) = self.settings.as_mut() {
-            settings.drop_values_of(holder);
         }
     }
 

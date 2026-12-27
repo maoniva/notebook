@@ -3,6 +3,7 @@
 
 mod blocks;
 mod generated;
+mod ignored_words;
 mod notes_and_notebooks;
 mod support;
 mod synced_settings;

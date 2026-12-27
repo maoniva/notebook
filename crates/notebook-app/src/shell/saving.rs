@@ -116,13 +116,13 @@ impl NotebookShell {
         self.save_on_leaving(time);
         let deadline = *self
             .wakes
-            .close_deadline
+            .close_retry_until
             .get_or_insert(HostTime(time.0 + CLOSE_SAVE_RETRY_LIMIT));
         self.close_once_saved(time, deadline);
     }
 
     pub(super) fn retry_closing_if_due(&mut self, time: HostTime) {
-        let Some(deadline) = self.wakes.close_deadline else {
+        let Some(deadline) = self.wakes.close_retry_until else {
             return;
         };
         if self.wakes.close_retry_is_due(time) {
@@ -133,7 +133,7 @@ impl NotebookShell {
 
     fn close_once_saved(&mut self, time: HostTime, deadline: HostTime) {
         if self.library.save_due().is_none() || time >= deadline {
-            self.wakes.close_deadline = None;
+            self.wakes.close_retry_until = None;
             self.wakes.close_retry = None;
             self.requests.push(HostRequest::Close);
             self.tell_engine(notebook_sync_contract::ToEngine::Close);

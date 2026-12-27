@@ -1,10 +1,12 @@
 use notebook_model::{BlockId, NoteBlock};
 use notebook_store::{
-    BlocksRead, BlocksRequest, Direction, LaunchedNotebook, StorageAnswer, StorageReply,
+    BlocksRead, BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchedNotebook,
+    StorageAnswer, StorageReply,
 };
 
+use crate::awaited_answers::AwaitedAnswer;
 use crate::library_error::LibraryError;
-use crate::open_library::{AwaitedAnswer, OpenLibrary, OpenNotebook, count_as_usize};
+use crate::open_library::{OpenLibrary, OpenNotebook, count_as_usize};
 
 /// The last block storage gave a read at one end of the loaded blocks, which may be past that end when the read's
 /// blocks were left out, each removed and not saved yet or loaded already: a read on from `edge` starts at `stored`.
@@ -61,9 +63,7 @@ impl OpenLibrary {
                     blocks_before,
                     blocks_after,
                 );
-                if let Some(notebook) = self.notebook.as_ref() {
-                    self.saving.take_in_launch(notebook, Some(environment));
-                }
+                self.keep_what_the_launch_read_saved(environment);
             }
             (AwaitedAnswer::DeletedNotes, StorageAnswer::DeletedNotes(deleted)) => {
                 self.deleted_notes = Some(deleted);
@@ -100,8 +100,10 @@ impl OpenLibrary {
                 self.saving.take_in_window_place(place);
             }
             (AwaitedAnswer::Settings, StorageAnswer::Settings(stored)) => {
-                self.saving.take_in_saved_settings(&stored);
-                self.stored_settings = Some(stored);
+                self.take_in_stored_settings(stored);
+            }
+            (AwaitedAnswer::IgnoredWords, StorageAnswer::IgnoredWords(stored)) => {
+                self.saving.ignored_words.take_in(&stored);
             }
             (AwaitedAnswer::Sidebars, StorageAnswer::Sidebars(sidebars)) => {
                 self.saving.take_in_sidebars(sidebars);
@@ -113,6 +115,12 @@ impl OpenLibrary {
                 self.saving.take_in_last_in_use(last_in_use);
             }
             (_, answer) => unreachable!("storage answered {answer:?} to {awaited:?}"),
+        }
+    }
+
+    fn keep_what_the_launch_read_saved(&mut self, environment: FingerprintedTextLayoutEnvironment) {
+        if let Some(notebook) = self.notebook.as_ref() {
+            self.saving.take_in_launch(notebook, Some(environment));
         }
     }
 

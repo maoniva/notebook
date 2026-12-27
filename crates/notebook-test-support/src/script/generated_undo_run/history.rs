@@ -21,13 +21,11 @@ struct NoteHeld {
 
 impl NoteHeld {
     fn new<'a>(note: NoteId, created: Time, blocks: impl Iterator<Item = &'a Block>) -> Self {
-        let (lines, blanks): (Vec<BlockLine>, Vec<bool>) = blocks
-            .map(|block| (line_of(block), block.is_blank()))
-            .unzip();
-        let blank = blanks.into_iter().all(|blank| blank);
+        let blocks: Vec<&Block> = blocks.collect();
+        let blank = blocks.iter().all(|block| block.is_blank());
         Self {
             made: (!blank).then_some((note, created)),
-            lines,
+            lines: blocks.into_iter().map(line_of).collect(),
         }
     }
 }

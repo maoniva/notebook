@@ -331,8 +331,7 @@ impl NotebookShell {
     }
 
     fn primary_pointer_is_a_finger(&self) -> bool {
-        (self.host_state.as_ref())
-            .is_some_and(|state| state.abilities.primary_pointer == PointerKind::Finger)
+        self.primary_pointer() == PointerKind::Finger
     }
 
     fn change_state(&mut self, state: &HostState, time: HostTime) {

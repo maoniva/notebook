@@ -26,7 +26,7 @@ impl Saving {
         self.left_at = Some(now);
     }
 
-    pub const fn person_came_back(&mut self) -> Option<Time> {
+    pub const fn take_time_left(&mut self) -> Option<Time> {
         self.left_at.take()
     }
 
