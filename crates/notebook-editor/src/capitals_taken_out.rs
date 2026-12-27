@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::ops::Range;
 
 use notebook_model::BlockId;
@@ -71,22 +72,29 @@ impl CapitalsTakenOut {
     /// the capitals it put back in lower case, and forgets those it gave back.
     pub fn follow_undo(&mut self, caret: usize, before: &str, after: &str) {
         self.caret = caret;
-        let still_out = self
+        let (mut given_back, still_out): (Vec<_>, Vec<_>) = self
             .letters
             .iter()
-            .filter(|letter| !self.stands_in_its_place(letter.capital, letter.at, after));
-        self.letters = still_out.copied().collect();
+            .partition(|letter| self.stands_in_its_place(letter.capital, letter.at, after));
+        self.letters = still_out;
+        given_back.sort_by_key(|letter| Reverse(letter.at));
+        for letter in given_back {
+            self.change_remembered_letter(letter.at, letter.in_lower_case(), letter.capital);
+        }
         let letters_before: Vec<_> = letters_starting_words(before).collect();
         let letters_after: Vec<_> = letters_starting_words(after).collect();
         if letters_before.len() != letters_after.len() {
             return;
         }
-        let undone = letters_before.into_iter().zip(letters_after);
-        let taken_out: Vec<LetterTakenOut> = undone
-            .map(|((_, capital), (at, is))| (LetterTakenOut { at, capital }, is))
-            .filter(|(letter, is)| letter.capital.is_uppercase() && letter.in_lower_case() == *is)
-            .map(|(letter, _)| letter)
-            .collect();
+        let mut taken_out = Vec::new();
+        for ((at_before, capital), (at, is)) in letters_before.into_iter().zip(letters_after).rev()
+        {
+            let letter = LetterTakenOut { at, capital };
+            if capital.is_uppercase() && letter.in_lower_case() == is {
+                self.change_remembered_letter(at_before, capital, is);
+                taken_out.push(letter);
+            }
+        }
         self.take_out(taken_out, after.to_owned());
     }
 
@@ -144,6 +152,18 @@ impl CapitalsTakenOut {
                 || self.remembered_text.len().min(text.len()),
                 |((at, _), _)| at,
             )
+    }
+
+    fn change_remembered_letter(&mut self, at: usize, from: char, to: char) {
+        let from_place = self.remembered_text.get(at..);
+        if !from_place.is_some_and(|from_place| from_place.starts_with(from)) {
+            return;
+        }
+        self.remembered_text
+            .replace_range(at..at + from.len_utf8(), to.encode_utf8(&mut [0; 4]));
+        for letter in self.letters.iter_mut().filter(|letter| letter.at > at) {
+            letter.at = letter.at - from.len_utf8() + to.len_utf8();
+        }
     }
 
     fn take_out(&mut self, taken_out: Vec<LetterTakenOut>, text: String) {
