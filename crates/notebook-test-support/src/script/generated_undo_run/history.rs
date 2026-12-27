@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use notebook_app::NotebookApp;
 use notebook_model::{Block, BlockId, NoteId, NoteSummary, TextPosition, Time};
 
@@ -79,8 +81,12 @@ impl Content {
 
     /// What the library file holds of the notes `app` shows, once `app` has saved everything, and beside them the
     /// notes the file does not hold, as the app shows them. Only an untouched note may be missing from the file, since
-    /// no save holds one.
-    pub fn saved_by(app: &NotebookApp, rows: &LibraryRows) -> Result<Self, String> {
+    /// no save holds one, so none of `once_written_in`, the notes the run saw text in, may be.
+    pub fn saved_by(
+        app: &NotebookApp,
+        rows: &LibraryRows,
+        once_written_in: &HashSet<NoteId>,
+    ) -> Result<Self, String> {
         let live = (rows.notes.iter()).filter(|(note, _)| note.deleted.is_none());
         let mut saved = 0;
         let mut block_order = Vec::new();
@@ -91,7 +97,12 @@ impl Content {
                     block_order.extend(blocks.iter().map(Block::id));
                     return Ok(NoteHeld::new(note.id, note.created, blocks.iter()));
                 }
-                let blocks = untouched_blocks_loaded_in(app, shown)?;
+                if once_written_in.contains(&shown.id) {
+                    return Err(
+                        "the library file does not hold a note that once held text".to_owned()
+                    );
+                }
+                let blocks = blank_blocks_loaded_in(app, shown)?;
                 block_order.extend(blocks.iter().map(Block::id));
                 Ok(NoteHeld::new(shown.id, shown.created, blocks.iter()))
             })
@@ -183,13 +194,7 @@ impl Content {
     }
 }
 
-fn untouched_blocks_loaded_in(app: &NotebookApp, note: &NoteSummary) -> Result<Vec<Block>, String> {
-    if !app.note_is_untouched(note.id) {
-        return Err(
-            "the app shows a note its library file does not hold, and it is not untouched"
-                .to_owned(),
-        );
-    }
+fn blank_blocks_loaded_in(app: &NotebookApp, note: &NoteSummary) -> Result<Vec<Block>, String> {
     let loaded: Vec<Block> = app.with_loaded_run(|run| {
         let blocks = run.blocks_of(note.id).map(|held| held.block.clone());
         blocks.collect()

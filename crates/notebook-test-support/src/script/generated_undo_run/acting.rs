@@ -169,7 +169,12 @@ impl Acting {
             return Ok(loaded);
         }
         self.wait(WAIT_FOR_A_SAVE_MS)?;
-        Content::saved_by(self.app(), &self.run.device_rows(DEVICE_WITH_UNDO)?)
+        self.saved_content()
+    }
+
+    fn saved_content(&self) -> Result<Content, String> {
+        let rows = self.run.device_rows(DEVICE_WITH_UNDO)?;
+        Content::saved_by(self.app(), &rows, &self.notes_once_written_in)
     }
 
     fn wait(&mut self, milliseconds: u32) -> Result<(), String> {

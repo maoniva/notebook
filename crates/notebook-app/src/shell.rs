@@ -11,7 +11,7 @@ use interface_kit::FocusRequestWithRaise;
 use notebook_drawing::{BlockLayout, TextLayoutEnvironment};
 use notebook_editor::{CaretBlink, EasingText, InterfaceModel, NoteDateHold, PointerSelecting};
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, NoteId, Time};
+use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, Storage};
 use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
 use text_layout::Fonts;
@@ -258,10 +258,6 @@ impl NotebookShell {
             .iter()
             .map(|note_block| note_block.block.id())
             .collect()
-    }
-
-    pub fn note_is_untouched(&self, note: NoteId) -> bool {
-        self.library.note_is_untouched(note)
     }
 
     /// The loaded blocks, in notebook order, with whether they reach either end of the notebook.
