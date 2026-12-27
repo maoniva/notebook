@@ -641,7 +641,11 @@ ScrollerMove { KeepMotion, Animate, Jump }
     `gestureRecognizerShouldBegin:` refuses its pan when the finger's travel so far is further across the axis
     than along it, the notebook's as each child's, and the notebook's also where it starts outside the region the
     app gave it. A touch on the text or the paper goes to the platform and to the app both; the first move the app
-    answers `Handled` makes it the app's, and the platform is told it was cancelled (#140).
+    answers `Handled` makes it the app's, and the platform is told it was cancelled (#140). The host also ends
+    each of the platform's gestures over the text that the touch is in, for every finger it follows, by turning it
+    off and on: the tap recognizer would take a touch that goes some 40 points for a tap and cancel it as the finger
+    lifts, so that the app heard `Cancel` and not `Up` (#988). So it is for any move the app takes, a finger's in one
+    of the kit's text fields too, and no drag of the selection begins with a finger the app has taken.
   - The app answers `EventOutcome` as for any event, and an ignored one goes nowhere else.
   - The test host plays this rule with the nesting rule: scrolling input and a finger's pan that no scroller of
     its own takes are passed to the app.

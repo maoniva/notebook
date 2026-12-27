@@ -19,6 +19,8 @@ mod floating_caret;
 mod frame_drawing;
 mod frame_watcher;
 #[cfg(target_os = "ios")]
+mod gesture_ending;
+#[cfg(target_os = "ios")]
 mod key_presses;
 mod key_store_check;
 #[cfg(target_os = "ios")]

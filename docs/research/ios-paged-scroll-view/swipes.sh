@@ -1,9 +1,9 @@
-# The swipes both sides are given, or those SWIPE_NAMES lists, sourced by run.sh and by
-# tools/ios-scenarios/s34-pane-settle.sh. Each is a name and the finger's x at each sixtieth of a second for a swipe to
-# the left; it lifts a sixtieth after it has reached the last. The steady ones keep one speed; a flick starts slowly and
-# is fastest as it lifts, as a thumb's does; those named for a travel, such as 90pt-300, go that far at one speed, less
-# than half the screen, so that the page they pick rests on their speed. The speeds named are those asked for;
-# settle.py works out each swipe's own from its touches.
+# The swipes both sides are given, or those SWIPE_NAMES lists, sourced by run.sh and by s34-pane-settle.sh and
+# s37-short-flicks-change-pane.sh in tools/ios-scenarios/. Each is a name and the finger's x at each sixtieth of a
+# second for a swipe to the left; it lifts a sixtieth after it has reached the last. The steady ones keep one speed; a
+# flick starts slowly and is fastest as it lifts, as a thumb's does; those named for a travel, such as 90pt-300, go
+# that far at one speed, less than half the screen, so that the page they pick rests on their speed. The speeds named
+# are those asked for; settle.py works out each swipe's own from its touches.
 swipe_names="${SWIPE_NAMES:-steady-300 steady-600 steady-1200 steady-2400 steady-4800 flick-to-1800 flick-to-3600 flick-to-6000 slowing-to-300 40pt-300 40pt-450 40pt-600 40pt-900 90pt-150 90pt-240 90pt-300 90pt-360 90pt-600 150pt-150 150pt-240 150pt-300 150pt-360}"
 swipe_places() {
   python3 -I - "$1" "${2:-left}" <<'PY'

@@ -1,0 +1,83 @@
+# On the iPhone a flick of 40 over a note's text changes pane, as a paged scroll view's page does, and places no caret
+# (#988). The platform's own tap takes a touch that short for a tap. So once the panes take the finger the iOS host has
+# the platform's gestures over the text let go of it, and the app is told of the finger's lift and not that the platform
+# took the touch. `tools/ios-scenarios/s37-short-flicks-change-pane.sh` shows that in the simulator.
+#
+# Each flick goes 10 every 20 ms, 500 a second. The pan starts 20 along, so at the lift the strip has gone 20 and would
+# come to rest at 20 + 249.75, past halfway to the notes sidebar, at 400.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+note
+  body "The second note."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+expect strip offset 0
+platform selects 10 to 10
+expect caret at note 2 block 1 offset 10
+
+# Lifted, the flick goes on to the notes sidebar.
+finger down at 40 20
+wait 20 ms
+finger moves to 50 20
+wait 20 ms
+finger moves to 60 20
+wait 20 ms
+finger moves to 70 20
+wait 20 ms
+finger moves to 80 20
+wait 20 ms
+finger up at 80 20
+expect strip offset 20
+expect caret at note 2 block 1 offset 10
+wait 1000 ms
+refresh
+expect strip offset 400
+expect notes sidebar shown 0 0 400 by 800 progress 1
+expect caret at note 2 block 1 offset 10
+
+# Back to the notebook view.
+finger down at 300 300
+wait 10 ms
+finger moves to 280 300
+wait 10 ms
+finger moves to 100 300
+finger up at 100 300
+wait 1000 ms
+refresh
+expect strip offset 0
+
+# The same flick goes back to the notebook view when the platform takes its touch away at the end.
+finger down at 40 20
+wait 20 ms
+finger moves to 50 20
+wait 20 ms
+finger moves to 60 20
+wait 20 ms
+finger moves to 70 20
+wait 20 ms
+finger moves to 80 20
+expect strip offset 20
+finger cancelled at 80 20
+wait 1000 ms
+refresh
+expect strip offset 0
+expect caret at note 2 block 1 offset 10
+
+# So does one the platform takes away part way.
+finger down at 40 20
+wait 20 ms
+finger moves to 50 20
+wait 20 ms
+finger moves to 60 20
+wait 20 ms
+finger moves to 70 20
+expect strip offset 10
+finger cancelled at 70 20
+wait 1000 ms
+refresh
+expect strip offset 0
+expect caret at note 2 block 1 offset 10

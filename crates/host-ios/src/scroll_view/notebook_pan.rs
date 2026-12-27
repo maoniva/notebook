@@ -4,6 +4,7 @@ use objc2::runtime::AnyObject;
 use objc2_ui_kit::{UIGestureRecognizer, UIPanGestureRecognizer, UIView};
 
 use super::HostScrollView;
+use crate::gesture_ending::end_gesture;
 
 const TRAVEL_TOO_SHORT_TO_TELL: f64 = 1.0;
 
@@ -34,9 +35,7 @@ impl HostScrollView {
     /// Takes the finger from the scroll view's pan if it has it, and leaves the scroll view where it is.
     pub fn let_go_of_finger(&self) {
         if self.isDragging() {
-            let pan = self.panGestureRecognizer();
-            pan.setEnabled(false);
-            pan.setEnabled(true);
+            end_gesture(&self.panGestureRecognizer());
         }
     }
 }

@@ -12,18 +12,16 @@ use objc2_ui_kit::{
 };
 
 use super::TextInputView;
+use super::tap_watch::TapWatch;
 use crate::caret_tap::CaretPlace;
 use crate::frame_watcher::{FrameCause, tell_frame_watcher};
+use crate::gesture_ending::end_gesture;
 use crate::key_presses::key_event;
 use host_apple::{KeyTaker, time_since_event};
 
 impl TextInputView {
     pub(super) fn lets_gesture_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
-        let view: &UIView = self.as_ref();
-        let is_text_gesture = recognizer
-            .view()
-            .is_some_and(|recognizer_view| std::ptr::eq(&raw const *recognizer_view, view));
-        let allowed = if is_text_gesture {
+        let allowed = if self.is_text_gesture(recognizer) {
             self.kind_where_text_gesture_started(recognizer)
                 .is_some_and(HitKind::lets_text_gestures_begin)
         } else {
@@ -33,6 +31,13 @@ impl TextInputView {
         // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on the superclass as
         // here, and is called with the arguments UIKit passed.
         allowed && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
+    }
+
+    fn is_text_gesture(&self, recognizer: &UIGestureRecognizer) -> bool {
+        let view: &UIView = self.as_ref();
+        recognizer
+            .view()
+            .is_some_and(|recognizer_view| std::ptr::eq(&raw const *recognizer_view, view))
     }
 
     /// Whether `recognizer` is `notebook_pan`, the notebook scroll view's pan, starting where the app answers
@@ -177,8 +182,8 @@ impl TextInputView {
     }
 
     /// Passes the app the moves of the touches it took, and the rest on to the platform. A watched touch whose move the
-    /// app takes, as the start of its own pan, becomes the app's: the platform is told it was cancelled. The app hears
-    /// first of a drag of the selection the platform began with the same move.
+    /// app takes, as the start of its own pan, becomes the app's: the platform is told it was cancelled, and its gestures
+    /// over the text let go of it. The app hears first of a drag of the selection the platform began with the same move.
     pub fn touches_moved_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         tell_watcher_of_touch(event);
         if let Some(watch) = self.ivars().tap_watch.get() {
@@ -345,6 +350,7 @@ impl TextInputView {
                     .borrow_mut()
                     .retain(|kept| *kept != id);
                 self.ivars().app_touches.borrow_mut().push(id);
+                self.end_text_gestures_of(&touch);
                 taken.push(touch);
             } else {
                 rest.push(touch);
@@ -358,6 +364,17 @@ impl TextInputView {
             let () = unsafe { msg_send![super(self), touchesCancelled: &*taken, withEvent: event] };
         }
         rest
+    }
+
+    fn end_text_gestures_of(&self, touch: &UITouch) {
+        let recognizers = touch.gestureRecognizers();
+        for recognizer in recognizers.iter().flat_map(|all| all.iter()) {
+            let object: &AnyObject = recognizer.as_ref();
+            let is_tap_watch = object.downcast_ref::<TapWatch>().is_some();
+            if self.is_text_gesture(&recognizer) && !is_tap_watch && recognizer.isEnabled() {
+                end_gesture(&recognizer);
+            }
+        }
     }
 
     fn send_watched_touch_ends(&self, touches: &NSSet<UITouch>, phase: PointerPhase) {

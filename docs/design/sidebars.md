@@ -594,8 +594,10 @@ moved sideways, and so are the rectangles the text input document gives the plat
   times the speed further, among the panes next to the one the pan began on and within its reach. So a slow drag changes
   pane only past halfway, a moderate swipe changes it from well short of halfway, and a flick never goes past the next
   pane, even one that begins while the strip settles. How fast it sets off is under "The spring" above; let go against
-  an end, or by a pan the host cancels, the finger's speed counts as none. The panes view sends `on_settled` of the pane
-  it settles on and the lift's time, which the shell hears as `AppNews::StripSettled` and applies as `SettleSidebars`.
+  an end, or by a pan the host cancels, the finger's speed counts as none. A flick too short for the platform to tell
+  from a tap is no such pan: the iOS host ends the platform's tap once the strip has the finger, so the lift arrives as
+  one (#988). The panes view sends `on_settled` of the pane it settles on and the lift's time, which the shell hears as
+  `AppNews::StripSettled` and applies as `SettleSidebars`.
 - **A pan may not start**:
   - while the notebook's kit scroller is dragged or decelerating;
   - where the finger went down on the toolbar, which is where `hit_kind` answers `Toolbar`;
