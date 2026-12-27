@@ -1,3 +1,4 @@
+use geometry::share_of_the_way;
 use notebook_model::{BlockId, NoteId};
 
 use crate::note_view_margins::NoteViewMargins;
@@ -117,6 +118,16 @@ pub struct HeldMargins {
     pub bottom_margin: u64,
 }
 
+impl HeldMargins {
+    fn share_of_the_way_to(self, held: Self, share: u32) -> Self {
+        Self {
+            note: self.note,
+            top_margin: share_of_the_way(self.top_margin, held.top_margin, share),
+            bottom_margin: share_of_the_way(self.bottom_margin, held.bottom_margin, share),
+        }
+    }
+}
+
 /// How far down its note the first laid out block sits when the run starts inside a note, so that blocks read or let
 /// go of above it leave it where it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,10 +141,12 @@ pub struct Placing<'view> {
     pub run: &'view LaidOutRun,
     pub run_place: Option<RunPlace>,
     pub held: &'view [HeldMargins],
+    pub share_of_held_kept: u32,
     pub margins: NoteViewMargins,
     pub note_date_height: u32,
     pub viewport_height: u32,
     pub room_below_last_note: u32,
+    pub room_past_end: u32,
 }
 
 impl Placing<'_> {
@@ -178,7 +191,7 @@ impl Placing<'_> {
         }
         let room_added = u64::from(self.room_below_last_note).saturating_sub(last_bottom_margin);
         placed.last_note_view_bottom = note_view_top;
-        placed.notebook_height = note_view_top + room_added;
+        placed.notebook_height = note_view_top + room_added + u64::from(self.room_past_end);
         placed
     }
 
@@ -207,27 +220,30 @@ impl Placing<'_> {
             .map_or((known_height, 0, false), |group| {
                 heights_around(note, group, known_height, run_place)
             });
-        if let Some(held) = self.held.iter().find(|held| held.note == note.id) {
-            return NoteViewHeights {
-                top_margin: held.top_margin,
-                blocks_height,
-                bottom_margin: held.bottom_margin,
-                above_laid_out_blocks,
-                found_exact,
-            };
-        }
         let top_margin = u64::from(self.margins.top_margin);
         let bottom_margin = u64::from(self.margins.bottom_margin);
         let room_left = u64::from(self.viewport_height)
             .saturating_sub(top_margin + note_date_height + blocks_height + bottom_margin);
         let more_above = room_left * u64::from(self.margins.room_above_short_note_percent) / 100;
-        NoteViewHeights {
+        let margins = HeldMargins {
+            note: note.id,
             top_margin: self.margins.spacing.margin(top_margin + more_above),
-            blocks_height,
             bottom_margin: self
                 .margins
                 .spacing
                 .margin(bottom_margin + room_left - more_above),
+        };
+        let margins = self
+            .held
+            .iter()
+            .find(|held| held.note == note.id)
+            .map_or(margins, |held| {
+                margins.share_of_the_way_to(*held, self.share_of_held_kept)
+            });
+        NoteViewHeights {
+            top_margin: margins.top_margin,
+            blocks_height,
+            bottom_margin: margins.bottom_margin,
             above_laid_out_blocks,
             found_exact,
         }

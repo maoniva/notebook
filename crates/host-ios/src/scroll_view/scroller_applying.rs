@@ -6,6 +6,7 @@ use super::HostScrollView;
 use super::child_scroll_views::UiKitChildScrollViews;
 use host_apple::ScrollerChange;
 use host_shared::FrameLog;
+use objc2_ui_kit::UIScrollView;
 
 impl HostScrollView {
     pub(super) fn apply(&self, change: ScrollerChange, frame_log: Option<&FrameLog>) -> bool {
@@ -43,7 +44,7 @@ impl HostScrollView {
     fn apply_set(&self, scroller: Scroller, offset_moved: bool, frame_log: Option<&FrameLog>) {
         let width = self.bounds().size.width;
         let decelerating_before = self.isDecelerating();
-        self.setContentSize(CGSize::new(width, scroller.extent));
+        set_content_size_keeping_offset(self, CGSize::new(width, scroller.extent));
         let offset = CGPoint::new(0.0, scroller.scroller_offset);
         match (offset_moved, scroller.moved) {
             (false, _) => {}
@@ -67,5 +68,13 @@ impl HostScrollView {
                 ),
             );
         }
+    }
+}
+
+pub(super) fn set_content_size_keeping_offset(scroll_view: &UIScrollView, size: CGSize) {
+    let offset = scroll_view.contentOffset();
+    scroll_view.setContentSize(size);
+    if scroll_view.contentOffset() != offset {
+        scroll_view.setContentOffset(offset);
     }
 }

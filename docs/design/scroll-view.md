@@ -91,6 +91,11 @@ What the prototype ran is in `docs/research/scroll-view-prototype.md`. Each poin
   on a sideways child to the parent: in the prototype, pans straight up and slanted up that started on the row scrolled
   the notebook, with no code of ours, and sideways pans scrolled the row. A scroller laid beside the notebook's,
   not inside it, swallowed every up-and-down pan that started on it.
+- **A new `contentSize` leaves the scroll view where it is.** `setContentSize:` puts a `UIScrollView` that is past an
+  end back at that end at once, even while it decelerates, which cut the bounce at the top of a notebook short by its
+  last 10 points as the margins of a short note were given up (#949). The host sets the offset again after the size, for
+  the notebook's scroll view and its children, and the bounce then goes on to its end;
+  `s30-keyboard-swiped-away-at-the-top` in `tools/ios-scenarios/` shows it.
 - **The notebook's pan never begins on the toolbar.** The notebook's scroll view's `gestureRecognizerShouldBegin:`
   refuses its own pan where `hit_kind` answers `Toolbar` at the place the finger went down, on the row's scroll view
   as on the rest of the bar and its menu, as the prototype's `nested-refuse` did: the up pan on the row then moved
@@ -264,6 +269,11 @@ length the notebook height with its margins. On top of it, the notebook's own:
   a refresh moves the text a device pixel a refresh, as `UITextView`'s does, and at rest the text lies on device
   pixels, where the platform's scroller settles (`docs/research/iphone-scroll-smoothness.md`). A move within a
   device pixel draws no frame.
+- **The text eases into place as the on-screen keyboard goes.** The margins short notes held while it was up are given
+  up, and the room kept below the last note is taken away as far as that would move the viewport, over 250 ms
+  (`EasingText` in `notebook-editor`), each frame moving the kit scroller with `KeepMotion`. While any
+  finger is down, wherever it is and whatever takes its touch, or one drags the notebook, nothing eases, so that the
+  text follows the finger alone; what is left goes on from there once the last has lifted.
 - **Why it moves the scroller.** Keeping the anchor, revealing the caret and jumping to a place stay the notebook's
   reasons, which `notebook-app` maps onto `KeepMotion`, `Animate` and `Jump` when it calls `move_to`.
 - **Reading ahead by scroll speed** (`scroll_speed.rs`) and **a far place** (`far_viewport.rs`, ADR 0013) read the

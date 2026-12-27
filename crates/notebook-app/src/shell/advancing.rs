@@ -13,6 +13,7 @@ impl NotebookShell {
         self.advance_chrome(time);
         self.ask_for_window_chrome_opacity();
         self.advance_notebook_view_scrolling(time);
+        self.ease_text(time);
         self.scroll_while_selecting(time);
         part_timing::time_step(LOAD_AROUND_VIEWPORT, || self.load_around_viewport(time));
         let _ = self.follow_pointer_with_selection_head(time);

@@ -1,5 +1,5 @@
 use geometry::{whole_pixels_at_most, whole_pixels_at_most_from_zero, whole_pixels_covering};
-use host_contract::{HostState, ScrollerMove};
+use host_contract::{HostState, HostTime, ScrollerMove};
 use notebook_model::TextPosition;
 
 use super::NotebookShell;
@@ -38,7 +38,12 @@ impl NotebookShell {
             .map_or(0, |state| whole_pixels_covering(state.area.covered.top))
     }
 
-    pub(super) fn follow_keyboard(&mut self, before: Option<&HostState>, state: &HostState) {
+    pub(super) fn follow_keyboard(
+        &mut self,
+        before: Option<&HostState>,
+        state: &HostState,
+        time: HostTime,
+    ) {
         if before.map(|before| before.area.keyboard) == Some(state.area.keyboard) {
             return;
         }
@@ -53,8 +58,9 @@ impl NotebookShell {
         let Some(view) = self.view.as_mut() else {
             return;
         };
-        view.set_margins_held(state.area.keyboard.is_some());
-        view.set_room_below_last_note(room_below_last_note);
+        let keyboard_up = state.area.keyboard.is_some();
+        self.easing_text
+            .follow_keyboard(view, keyboard_up, room_below_last_note, time);
         if !keyboard_rose(before, state) || notebook_is_dragged || caret_was_under_keyboard {
             return;
         }

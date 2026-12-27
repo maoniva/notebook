@@ -1,0 +1,67 @@
+# Text that eases down as the on-screen keyboard goes stays where it is while any finger is down: a second finger that
+# touches and lifts leaves it under the first. What is left eases once the last finger has lifted.
+#
+# The viewport is 159 further than it can be without the keyboard, as `text-at-the-end-eases-as-the-keyboard-goes` works
+# out. 50 ms into the easing 81 are left, and 50 ms after the fingers have lifted 512 parts in 1000 of those: 42.
+
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+platform selects 139 to 139
+keyboard shows 336 pixels tall
+refresh
+keyboard hides
+refresh
+wait 50 ms
+refresh
+expect viewport offset 453
+
+finger down at 200 400
+wait 50 ms
+refresh
+expect viewport offset 453
+second finger down at 100 300
+wait 50 ms
+refresh
+expect viewport offset 453
+second finger up at 100 300
+refresh
+wait 50 ms
+refresh
+expect viewport offset 453
+
+finger up at 200 400
+refresh
+wait 50 ms
+refresh
+expect viewport offset 414
+wait 200 ms
+refresh
+expect viewport offset 372
