@@ -4,7 +4,7 @@ use crate::script::pointer_place::PointerPlace;
 use crate::script::steps::{InputStep, Step};
 use crate::script::sync_steps::SyncStep;
 
-use super::{ScriptRun, counted_step, repeating};
+use super::{ScriptRun, counted_step, let_the_setup_finish, repeating};
 
 impl ScriptRun {
     pub(super) fn take_one(&mut self, step: &Step) -> Result<(), String> {
@@ -16,6 +16,7 @@ impl ScriptRun {
                 return repeating::repeat_rounds(self, *rounds, steps);
             }
             Step::Input(InputStep::CountInstructionsFromHere) => {
+                let_the_setup_finish();
                 self.counting_instructions = true;
                 Ok(())
             }
