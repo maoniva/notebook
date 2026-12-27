@@ -15,6 +15,7 @@ mod estimate;
 mod misspelled_underline;
 mod note_date;
 mod note_separator_look;
+mod notes_shift;
 mod share_of_alpha;
 mod theme;
 mod type_settings;
@@ -30,6 +31,7 @@ pub use note_date::{
     lay_out_note_date, note_date_label,
 };
 pub use note_separator_look::NoteSeparatorLook;
+pub use notes_shift::NotesShift;
 pub use theme::{
     APPEARANCE_PREVIEW_ROOM_ABOVE, APPEARANCE_PREVIEW_SHARE_OF_HEIGHT, COMPOSING_UNDERLINES,
     ComposingUnderlineSizes, DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH, FOUND_WORD_OVERHANG,

@@ -3,14 +3,13 @@ use host_contract::{
     Composition, HostRequest, InputChanges, InputOffset, InputRange, InputSelection, RangeRect,
     TextDirection, TextInputDocument, TextInputRequest, TextUnit, WritingDirection,
 };
-use notebook_drawing::caret_rect_where_laid_out;
+use notebook_drawing::{NotesShift, caret_rect_where_laid_out};
 use notebook_editor::{
     Action, CaretAfterReplacements, InputText, Replacement, TextRange, UnitBoundaries,
 };
 use notebook_model::{Block, BlockId, TextPosition, TextSelection};
 
 use super::NotebookShell;
-use crate::caret_placing::NotesShift;
 use notebook_view::{NotebookView, PlacedBlock};
 use part_timing::time_part;
 

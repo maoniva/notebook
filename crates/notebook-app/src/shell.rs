@@ -163,7 +163,7 @@ pub struct NotebookShell {
     sidebars_at_first_launch: notebook_editor::OpenSidebars,
     keyboard_room: u32,
     easing_text: EasingText,
-    input_viewport_place: Option<(u64, crate::caret_placing::NotesShift)>,
+    input_viewport_place: Option<(u64, notebook_drawing::NotesShift)>,
     text_input_owed_a_change: bool,
     wakes: Wakes,
     time_away: time_away::TimeAway,

@@ -47,6 +47,7 @@ mod list_drag_scene;
 mod list_drag_slides;
 mod list_dragging;
 mod list_marker_reach;
+mod misspelled_words;
 mod new_note_pull;
 mod note_date_hold;
 mod notebook_and_note_ends;
@@ -89,6 +90,7 @@ pub use list_dragging::{
     LIST_DRAG_SCROLL_EDGE, LIST_DRAG_SLIDE, LIST_DRAG_THRESHOLD, LIST_MARKER_REACH, ListDragging,
 };
 pub use list_marker_reach::{LIST_MARKER_REACH_FOR_FINGER, list_marker_hit_area};
+pub use misspelled_words::{MisspelledWords, carried_over};
 pub use new_note_pull::{NewNotePull, PullChange};
 pub use note_date_hold::{NOTE_DATE_HOLD, NOTE_DATE_HOLD_SLOP, NoteDateHold};
 pub use pointer_selecting::{PointerSelecting, SelectingPress, TextUnitsAt};
