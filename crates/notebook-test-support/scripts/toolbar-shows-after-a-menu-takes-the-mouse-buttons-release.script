@@ -10,10 +10,10 @@ launched at 2026-12-24 09:00:00
 sidebars at first launch of the app
 
 refresh
-right press at 150 170
+right press at 150 134
 refresh
 expect menu "Bread" holds menu item "Duplicate", menu item "Delete" destructive
-right release at 150 170
+right release at 150 134
 press key escape
 wait 1000 ms
 refresh

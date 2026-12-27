@@ -1,6 +1,6 @@
 # On the iPhone, with a finger alone: a note is deleted by a swipe, brought back from Recently Deleted through the note
 # order menu, found by the search field at the foot, and the notebooks are made, renamed, switched and deleted through
-# the menu of the notebook's title.
+# the notebook switcher's menu.
 
 notebook "Journal"
 note
@@ -24,11 +24,11 @@ refresh
 expect strip offset 400
 expect list "Note List" holds list row "Groceries", list row "Plan the launch", list row "Call the printer" marked
 
-# Deleting by a swipe of the second row, whose middle is at 47 + 86 + 70 + 32 = 235.
-finger down at 200 235
-finger moves to 212 235
-finger moves to 330 235
-finger up at 330 235
+# Deleting by a swipe of the second row, whose middle is at 47 + 54 + 70 + 32 = 203.
+finger down at 200 203
+finger moves to 212 203
+finger moves to 330 203
+finger up at 330 203
 refresh
 tap button "Delete"
 refresh
@@ -58,12 +58,14 @@ expect list "Note List" holds list row "Groceries", list row "Plan the launch" m
 expect menu button "Journal" reads "3 notes"
 
 # Searching from the foot.
-tap text field "Search"
+tap button "Search"
+wait 250 ms
+refresh
 keyboard shows 300 pixels tall
 type "print"
 refresh
 expect list "Note List" holds list row "Call the printer"
-expect menu button "Journal" reads "1 result"
+expect text "1 result" is plain
 tap list row "Call the printer"
 keyboard hides
 wait 1000 ms
@@ -77,9 +79,12 @@ expect text field "Search" reads "print"
 tap button "Clear" in text field "Search"
 refresh
 expect text field "Search" reads ""
+tap button "Close Search"
+wait 250 ms
+refresh
 expect menu button "Journal" reads "3 notes"
 
-# Making, renaming, switching and deleting notebooks from the title's menu.
+# Making, renaming, switching and deleting notebooks from the switcher's menu.
 tap menu button "Journal"
 refresh
 tap menu item "New Notebook…"

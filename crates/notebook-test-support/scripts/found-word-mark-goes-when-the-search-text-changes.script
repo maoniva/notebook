@@ -50,7 +50,9 @@ sidebars at first launch of the app
 
 refresh
 window gains focus
-click text field "Search"
+click button "Search"
+wait 250 ms
+refresh
 type "ferry"
 refresh
 click list row "Trip"
@@ -64,6 +66,11 @@ expect found word drawn 402.92725 266 40.590332 by 26
 expect no selection drawn
 
 click text field "Search"
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
 type "tent"
 refresh
 expect text field "Search" reads "tent"

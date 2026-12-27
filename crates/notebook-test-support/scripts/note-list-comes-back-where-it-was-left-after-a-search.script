@@ -59,15 +59,17 @@ refresh
 finger pans 300 pixels right at 50 400
 wait 1000 ms
 refresh
-expect scroller "note list" at 300 of 1657
+expect scroller "note list" at 300 of 1613
 
-tap text field "Search"
+tap button "Search"
+wait 250 ms
+refresh
 type "Note"
 refresh
 wait 1000 ms
 refresh
-expect menu button "Notebook written in a script" reads "20 results"
-expect list row "Note 9" at 12 369, 376 by 64
+expect text "20 results" is plain
+expect list row "Note 9" at 12 349, 376 by 64
 move scroller "note list" to 200 settled
 refresh
 finger pans 300 pixels left at 350 400
@@ -75,7 +77,7 @@ wait 1000 ms
 refresh
 finger pans 300 pixels right at 50 400
 refresh
-expect scroller "note list" at 200 of 1657
+expect scroller "note list" at 200 of 1633
 wait 1000 ms
 refresh
 tap text field "Search"
@@ -86,4 +88,4 @@ press key backspace
 refresh
 wait 1000 ms
 refresh
-expect scroller "note list" at 300 of 1657
+expect scroller "note list" at 300 of 1613

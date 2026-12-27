@@ -15,6 +15,7 @@ mod calendar_keys;
 #[cfg(feature = "part-timing")]
 mod checked_frames;
 mod continuous_corners;
+mod covered_rows;
 mod cut_text;
 mod described_controls;
 mod describing;

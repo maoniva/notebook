@@ -1,0 +1,39 @@
+# Search and New Note over the foot of the notes sidebar draw the same under the mouse as without it, and lie on the held
+# fill while a press holds them.
+notebook "Journal"
+note
+  body "Milk"
+note
+  body "Bread"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+move pointer to 5 772
+wait 1000 ms
+refresh
+move pointer to button "Search"
+refresh
+expect no frame
+expect drawn in 16 754 36 by 36 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, fill fading up paper 0 730 250 by 60, shadow row shadow 16 754 36 by 36 radius 18 drop 6 blur 16, rounded rect row fill 16 754 36 by 36 radius 18, stroke row edge 16 754 36 by 36 width 1, stroke ink 28.08 766.08 11.83 by 11.83 width 1.17 and no others
+press button "Search"
+refresh
+expect drawn in 16 754 36 by 36 rounded rect held fill 16 754 36 by 36 radius 18
+move pointer to 5 772
+release at 5 772
+refresh
+expect no text field "Search"
+
+move pointer to button "New Note" in group "Notes Sidebar"
+refresh
+expect no frame
+expect drawn in 198 754 36 by 36 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, fill fading up paper 0 730 250 by 60, shadow row shadow 198 754 36 by 36 radius 18 drop 6 blur 16, rounded rect row fill 198 754 36 by 36 radius 18, stroke row edge 198 754 36 by 36 width 1, stroke ink 210.08 766.08 11.83 by 11.83 width 1.17 and no others
+press button "New Note" in group "Notes Sidebar"
+refresh
+expect drawn in 198 754 36 by 36 rounded rect held fill 198 754 36 by 36 radius 18
+move pointer to 5 772
+release at 5 772
+refresh
+expect note count 2

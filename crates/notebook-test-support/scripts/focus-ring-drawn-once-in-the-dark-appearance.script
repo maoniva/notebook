@@ -23,7 +23,6 @@ press key tab
 press key tab
 press key tab
 press key tab
-press key tab
 expect menu button "Journal" is focused
 refresh
 expect focus on menu button "Journal" drawn

@@ -124,7 +124,7 @@ impl InterfaceModel {
             NamedAction::SetNoteOrder(note_order) => self.note_order = note_order,
             NamedAction::ShowRecentlyDeleted => {
                 self.note_list_shows = super::NoteListShows::RecentlyDeleted;
-                self.search_text.clear();
+                let _ = self.leave_search();
             }
             NamedAction::ShowNotes => self.note_list_shows = super::NoteListShows::Notes,
             _ => return false,

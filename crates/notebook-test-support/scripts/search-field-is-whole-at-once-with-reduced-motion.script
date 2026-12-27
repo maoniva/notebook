@@ -1,0 +1,23 @@
+# When the platform asks for less motion, the search field shows at its whole width in the first frame after a press on
+# search, and the search button and the notebook switcher in the first after a press on Close Search.
+notebook "Journal"
+note
+  body "Milk"
+note
+  body "Bread"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+reduced motion
+
+refresh
+click button "Search"
+refresh
+expect text field "Search" at 16 754, 174 by 36
+expect button "Close Search" at 198 754, 36 by 36
+
+click button "Close Search"
+refresh
+expect button "Search" at 16 754, 36 by 36
+expect menu button "Journal" at 60 754, 130 by 36

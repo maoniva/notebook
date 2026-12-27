@@ -239,21 +239,20 @@ ring, the menus and the dialogs over it. The sections below say what each part s
 
 - **What it holds**, in the order it draws: the paper that backs it on a phone's strip; the note list, which is the
   kit's list of rows by key with four lists of which one shows, the notebook's notes or the notes found, each for a
-  mouse or a finger; the notebook switcher; the Appearance button, on the strip alone; the Note List Filter button and
-  New Note, each drawing its own circle under it on the strip; and the search field. The whole fades with the chrome
-  through its group numbers.
+  mouse or a finger; the notes sidebar controls, over the paper the list fades into; and the Note List Filter button,
+  which draws its own circle under it on the strip. The whole fades with the chrome through its group numbers.
 - **Its props**, `NotesSidebarProps`: reactive values that `notebook-app` stamps after each action, event and frame's
-  advance; the derived values it makes from such values, which are the looks (`NotesSidebarLook`, with the header's
-  buttons, whether New Note and the note list filter button sit in circles, whether the note list shows Recently
-  Deleted, whether the note list filter menu is open, the search field's place, the opacity and the strip's paper;
+  advance; the derived values it makes from such values, which are the looks (`NotesSidebarLook`, with the note list
+  filter button, whether it sits in a circle, whether the note list shows Recently Deleted, whether the note list
+  filter menu is open, the notes sidebar controls, the opacity and the strip's paper;
   `SwitcherLook`; `NoteListLook`) and the note list's rows; its marked, revealed and gliding rows, its scrolled place
   and the search text; the search's worker value; and plain functions that make the actions its presses, row actions
   and edits send.
 - **The search field** is the kit's text field following the interface model's search text
   (`text_field_following`), with the magnifying glass, the placeholder "Search" and a clear button while it holds
-  text, clipped to what shows of the sidebar. Each edit sends the field's text, which the shell applies as `Search`.
-  Escape empties the search, or gives the focus back to the notebook view while it is empty. When an action empties
-  the search text, as New Note does, the field follows the value and the focus leaves it for the notebook view.
+  text. It is there only in search mode ("The notes sidebar controls"). Each edit sends the field's text, which the
+  shell applies as `Search`. Escape empties the search, or leaves search mode while it is empty. When an action leaves
+  search mode, as New Note does, the focus goes from the field or its Close Search button to the notebook view.
 - **The search** is a worker value, made by `notebook-app` in the root's scope with `worker_on`, whose inputs are the
   search text, the current notebook, the note order, and a count the shell raises when the notes may have changed
   under the search, such as after a save. Its request waits until the shell, after the next stamp, sends the
@@ -263,9 +262,9 @@ ring, the menus and the dialogs over it. The sections below say what each part s
   rows it held, so typing never waits for the search and the list keeps its last rows until the answer comes. An
   answer to a request a newer one overtook is dropped. An empty search text is answered at once with no search, and
   the list shows the notebook's notes.
-- **Described** inside the group "Notes Sidebar", which the shell describes with the sidebar. The header's buttons
-  and the search field are described before the note list, though they draw over its rows on the strip, so the focus
-  goes from the header's buttons to the search field, the note list and the notebook switcher, as before. The kit's
+- **Described** inside the group "Notes Sidebar", which the shell describes with the sidebar. The focus goes
+  from the note list filter button to the note list and then to the controls from the leading side: the search button,
+  or the search field in its place, the notebook switcher and New Note, or Close Search in its place. The kit's
   keyboard focus finds its stops and their order in what the views describe (#529), and the shell keeps no focus of
   its own: it follows the kit's through `ViewsSeen::focus`, such as after a press on the search field (#526).
 - **Text input.** The search field holds its own text input document, which the kit lends the host while the field
@@ -273,26 +272,25 @@ ring, the menus and the dialogs over it. The sections below say what each part s
   focus goes from the notebook view to the search field the shell sends no stop, since the field's start, which goes
   first, replaces the session. A dialog is a kit overlay: while one with a field shows, the
   shell hands the text input to the dialog's field, and while one without a field shows, it stops the text input.
-- **What stays the shell's.** Where each part lies, the note list's rows and the keys of the header's buttons, and
-  which menu or dialog is open. The menus the header's button, a row and the notebook switcher open, and the notebook
+- **What stays the shell's.** Where each part lies, the note list's rows, the easing of the controls and which
+  menu or dialog is open. The menus the note list filter button, a row and the notebook switcher open, and the notebook
   and note dialogs, are kit overlays of their openers (#339), so each closes when its opener goes. The views lay out
   at whole pixels, so each part lies at the whole pixel nearest the place the shell gives it.
 
 ### The header
 
 Built by #135 in `notebook-notes-sidebar` as `NotesSidebarHeader`, in the header band at the top of the notes
-sidebar. Since #334 `NotesSidebarHeader` places the buttons and holds the note list filter menu, and each button is a view
-that draws the kit's header button, takes its press and describes it:
+sidebar. Since #334 `NotesSidebarHeader` places its button and holds the note list filter menu, and the button is a view
+that draws the kit's header button, takes its press and describes it. Since #956 it is alone there, but for the
+platform's and the sidebars' own buttons:
 
-- **A New Note button** at its trailing end, 8 in from the sidebar's inner edge, at the same height as the button
-  that opens the sidebar, so 12 from the top, or level with the window's own buttons where the platform draws
-  them. It is drawn as the kit's header button (`HeaderButtonDrawing`, `docs/design/components.md`, "A header button"), 28 by 26, showing a square
-  with a pencil, labelled "New Note", a part of the group "Notes Sidebar". It is part of the sidebar's content, so
-  it slides in and out with it and takes presses only where it shows. A press sends `NewNote`, as Cmd+N / Ctrl+N
-  does. The Swift app put Settings and Sort beside it; Settings is out of this phase.
-- **A Note List Filter button** before it, 4 to its leading side (#131, #955): the same kind of button, showing three
-  lines each shorter than the one above, described as `menu button "Note List Filter"`, expanded while its menu is
-  open, and filled with the on fill and described as on while the note list shows Recently Deleted.
+- **A Note List Filter button** at its trailing end (#131, #955), 8 in from the sidebar's inner edge, at the same height
+  as the button that opens the sidebar, so 12 from the top, or level with the window's own buttons where the platform
+  draws them. It is drawn as the kit's header button (`HeaderButtonDrawing`, `docs/design/components.md`, "A header
+  button"), 28 by 26, showing three lines each shorter than the one above, described as `menu button "Note List
+  Filter"`, expanded while its menu is open, and filled with the on fill and described as on while the note list shows
+  Recently Deleted. It is part of the sidebar's content, so it slides in and out with it and takes presses only where
+  it shows.
 - **The note list filter menu**, labelled "Note List Filter", opens below that button by a press, or by Return, Space,
   Down or Up while it has the keyboard's focus. It reads the same whatever the note list shows: Written, Created and
   Edited with a tick at the note order in use, a section line, then Recently Deleted, ticked while it shows.
@@ -305,12 +303,12 @@ that draws the kit's header button, takes its press and describes it:
 Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`docs/design/components.md`, "The list"). Since
 #334 `NoteList` works out the rows and the places, and the views of `note_list` draw them and take their presses:
 
-- **Where it lies.** From the foot of the header band, 42 below the sidebar's top, to 30 above its foot, at the
-  sidebar's whole width, with 4 kept clear above the first row and 8 below the last. The count line sits in the
-  30 at the foot, in the second line's type and the secondary ink, 18 in from the sidebar's left edge: "1 note" or
-  "<n> notes". An empty notebook shows "No Notes" over "Press ⌘N to create one" (Ctrl+N under `ControlKey`), centred
-  in the sidebar, in place of the count line. A search that finds nothing shows "No Matches" in the same place, in
-  the first line's type, as the Swift app did.
+- **Where it lies.** From the foot of the header band, 42 below the sidebar's top, to the sidebar's foot, at the
+  sidebar's whole width, with 4 kept clear above the first row. It runs under the notes sidebar controls and fades
+  there, and its last row can be scrolled to end 24 above them, or at the top of the label that counts the search hits
+  while that shows. An empty notebook shows "No Notes" over "Press ⌘N to create one" (Ctrl+N under `ControlKey`),
+  centred in the sidebar. A search that finds nothing shows "No Matches" in the same place, in the first line's type, as
+  the Swift app did.
 - **A row** reads the note preview, or "New Note" for a blank note, over the date of the note order: the created
   time under Written and Created, and the modified time under Edited, each as the time if it is today, "Nov 22" if
   it is this year, and "Nov 22, 2025" otherwise, counted in the person's time zone (`docs/design/settings.md`,
@@ -476,19 +474,21 @@ Built by #137, as the Swift app did (`docs/research/old-app-library.md`, "Openin
 
 Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user of the kit's menu:
 
-- **Where it lies.** At the foot of the notes sidebar, 12 in from its sides and 10 above its foot, 28 tall, in a band
-  of 48 that the note list ends above; it takes the place of the count line, whose words it shows. It has the
-  toolbar's look: the row's see-through fill, hairline and shadow, as the spec asks.
-- **What it shows.** The current notebook's name, at 12 on 16, weight 600, cut with an ellipsis to its room; the
-  count, "1 note" or "<n> notes", in the secondary ink, 6 after it; and two chevrons at its trailing end. The Swift
-  app showed a book before the name, which is left out: the name says which notebook it is.
+- **Where it lies.** In the middle of the notes sidebar controls (below), which give its place. It keeps one size
+  whatever it says, and has their look.
+- **What it shows.** The current notebook's name over the count, both from 14 in, and two chevrons at its trailing
+  end. The name is 13 on the desktop and 15 on the phone, weight 600, cut with an ellipsis to its room; the count, "1
+  note" or "<n> notes", or "1 deleted note" or "<n> deleted notes" while the note list shows Recently Deleted, is 11
+  and 13 in the secondary ink. Where the count of deleted notes is wider than that room, it is drawn as "<n> deleted"
+  and still described in full. The Swift app showed a book before the name, which is left out: the name says which
+  notebook it is.
 - **Described** as a `MenuButton` labelled with the name, the count its value, `Expanded` while its menu is open,
-  inside the group "Notes sidebar".
-- **Its menu** opens from it, above it since there is no room below, labelled with the name, and lists every
-  notebook by name without regard to case, each a `MenuItem` labelled with its name, the current one checked. A
-  press on it opens the menu, as do Return, Space, Down and Up while it has the keyboard's focus. Choosing another
-  notebook sends `SwitchNotebook`. A section line follows the notebooks, then New Notebook…, Rename Notebook… and,
-  while there is more than one notebook, Delete Notebook…, each opening its dialog (#130, below).
+  inside the group "Notes Sidebar". It is there only outside search mode.
+- **Its menu** opens from it, above it since there is no room below, labelled with the name, and lists every notebook by
+  name without regard to case, each a `MenuItem` labelled with its name, the current one checked. A press of a mouse on
+  it, or a finger lifted from it, opens the menu, as do Return, Space, Down and Up while it has the keyboard's focus.
+  Choosing another notebook sends `SwitchNotebook`. A section line follows the notebooks, then New Notebook…, Rename
+  Notebook… and, while there is more than one notebook, Delete Notebook…, each opening its dialog (#130, below).
 - **The notebook dialogs** (#130) are the kit's dialog, shown as an overlay of the notebook switcher from the
   `NotesSidebarDialog` of `notebook-notes-sidebar` that the shell keeps while one is open (#339). New Notebook… and
   Rename Notebook… hold a field labelled "Name", Rename's starting with the current name selected; Create or Rename is
@@ -504,6 +504,42 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
   notebook view on it before the next frame, with the caret placed as at launch and the note list's marked row
   revealed at once. The undo steps of the notebook left are let go of. The current notebook is a field of the
   interface model, `Option<NotebookId>` until the read at launch names it, and is kept in `saved_choices`.
+
+### The notes sidebar controls
+
+Built by #956 (spec #939). Three controls float over the notes sidebar's foot, views of `notebook-notes-sidebar`
+(`notes_sidebar_controls`) over the note list, which fade with the sidebar's chrome: the round search button at the
+leading side, the notebook switcher and the round New Note button at the trailing side. `NotesSidebarControls` works out
+their places from the sidebar's content, and the switcher takes the width the two buttons leave:
+
+| What | With a finger | With a mouse or a pen |
+|---|---|---|
+| Their height, and the width of a round button | 46 | 36 |
+| Between two controls | 12 | 8 |
+| From the sidebar's sides | 16 | 16 |
+| Above the foot, or what the platform covers of it | 14 | 10 |
+| Above an on-screen keyboard | 12 | none shows |
+
+- **Why 36 on the desktop**, where the info sidebar's are 28: the switcher holds two lines, the notebook's name over its
+  count, which 28 has no room for, and the three are one height.
+- **They look alike**, each with the shadow, see-through fill and hairline of a bar (`draw_glass`). The search button,
+  New Note and Close Search are the kit's floating controls (`FloatingControlDrawing`), with the held fill while
+  pressed. The notebook switcher is a capsule that draws itself (`SwitcherLook`), with the on fill while its menu is
+  open, and the grown search field is the kit's text field, in a capsule.
+- **They take every press on them**, a right click too, so a note row under one opens no menu through it.
+- **The note list fades under them**: the paper is drawn over it from clear 24 above the controls to whole at their
+  foot, and whole below it.
+- **Search mode.** A press on the search button, or `StartSearch`, turns it on. The button grows into the search field
+  over 250 ms, easing out as a cubic, until it ends where the switcher ended. The switcher is squeezed and fades out in
+  front of it, and New Note's + turns by 45° into the X of Close Search. Close Search, Escape in an empty field, New
+  Note and Recently Deleted leave it, which empties the search text and plays the same back. With reduced motion both
+  are at once there.
+- **The count of the search hits** is a label in a capsule over the field, "1 result" or "<n> results", since the
+  switcher, which counts the notes otherwise, is hidden then. A search that finds nothing shows none: the list says
+  "No Matches", which "0 results" would only say again. Search turned on while Recently Deleted shows lists the deleted
+  notes with no count until a letter is typed; #957 has opening search leave Recently Deleted.
+- **While the sidebar is put away** nothing of them moves, so it comes back with them where they go.
+- **They rise with the keyboard** over its own 250 ms, easing out, and sink as it goes.
 
 ## The motion
 
@@ -616,9 +652,10 @@ moved sideways, and so are the rectangles the text input document gives the plat
     where a selection owns the drag. A platform's selection drag that starts once the finger is down takes the finger
     from the strip, which goes back to the pane it showed if the finger had moved it (#947);
   - while a menu, a dialog or the calendar of the kit shows;
-  - where the finger went down on a view's press that took it, such as the notes sidebar's notebook switcher button,
-    which sends its action as the touch goes down (#567). New Note, note order and the info sidebar's buttons send
-    theirs on the lift, so a pan may start on them.
+  - where the finger went down on a view's press that took it, which sends its action as the touch goes
+    down (#567). New Note, the note list filter button and the info sidebar's buttons send
+    theirs on the lift, so a pan may start on them, and since #956 so does the switcher with a finger, as it fills most
+    of the sidebar's foot.
 
   As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fifth. For the fourth, the
   strip's panes view lets go of the finger before it becomes a pan once the list's `finger_leans_into_swipe` says the
@@ -644,25 +681,19 @@ moved sideways, and so are the rectangles the text input document gives the plat
 
 Built by #141 from the Swift app's iPhone sidebar (`NoteListPane/iOS/PhoneSidebarView.swift`), with T and B the
 covered top and bottom of the app area and K how far up an on-screen keyboard reaches, 0 while none shows. Every
-control of the notes sidebar takes a finger's sizes, and so do its menus. `NotesSidebarOnStrip` in
-`notebook-notes-sidebar` places them:
+control of the notes sidebar takes a finger's sizes, and so do its menus. Rewritten by #956, which took away the
+notebook's name in large type at the top:
 
 - **The note list** fills the sidebar, with its rows 12 in from each side, so the marked row's fill is as far from the
   right of the screen as from the left. A gutter of 9 on its trailing side went with the line it was kept for (#686).
-  Its first row starts T + 86 down and its last ends B + 96 + K up, and its rows scroll under the title and the foot.
-- **The title** is the notebook switcher (`NotebookSwitcher::place_as_title`): the notebook's name, 32 on 38 bold,
-  starting 24 in and T + 16 down, a chevron 15 across 4 after it, and the count, 13 on 16 in the secondary ink, 1
-  below it. A name too long is cut so that the chevron ends before the note list filter button starts. It is described as
-  before, `menu button "<name>"` reading the count, and a press opens the notebooks' menu below it. As the list
-  scrolls s from its start, all of it shrinks from its top left corner, at T + 2, to `max(0.62, 1 - s / 220)` of its
-  size, the count fades out between 30 and 90, and paper comes in behind the band over the first 24, solid for 0.55
-  of its depth and fading out to 26 below it.
+  Its first row starts T + 54 down, 8 below the note list filter button, and its last ends B + 84 up, or K + 82 while
+  the keyboard shows. Its rows scroll under the button and the controls, and fade behind the status bar under the fade
+  the notebook view has below the covered top.
 - **The note list filter button** is a floating circle 44 across, with New Note's fill and shadow, and with the on
-  fill over them while Recently Deleted shows. It lies with its trailing edge 12 in from the sidebar's, at T + 2 + 33
-  × scale − 22, so it rises with the shrinking title.
-- **The foot** holds the search field, 46 tall from 16 in, and New Note, a circle 46 across 16 in from the trailing
-  edge, 12 apart, their foot B + 14 above the sidebar's, or K + 12 while the keyboard shows. New Note is the header's
-  button, placed there; a header button on the strip takes its size from where it is placed.
+  fill over them while Recently Deleted shows. It lies with its trailing edge 12 in from the sidebar's, at T + 2, and
+  stays there as the list scrolls.
+- **The foot** holds the notes sidebar controls, their foot B + 14 above the sidebar's, or K + 12 while the keyboard
+  shows.
 
 Scrolling up and down in the info sidebar is under "The info sidebar follows the notebook view" below.
 
@@ -707,7 +738,8 @@ field adds it to the glossary's **Interface model**.
 | The sidebar arrangement | `SidebarArrangement` | `Beside` or `Strip`, so that `apply` knows whether one sidebar closes the other | Nothing: it is set as the model is made at `Started`, from `primary_pointer`, with both sidebars closed under `Strip` | starting its `SidePanelsPlace` or laying out its `PanesPlace` |
 | The current notebook | `NotebookId` | Which notebook the notebook view and the note list show | `SwitchNotebook`, and the actions that make and delete a notebook | reading that notebook in place of the loaded one, and saving it |
 | The note order | `NoteOrder`: `Written`, `Created`, `Modified` | The chosen note order | `SetNoteOrder` | saving what is unsaved and the choice, then sorting the notes it holds into the new order with no read, keeping the viewport anchor's block on screen (`docs/design/storage.md`, "The note order in every read") |
-| The search text | `String` | What the note list is searched for; empty when it is not | `Search`; `NewNote` and `ShowRecentlyDeleted` empty it. `SwitchNotebook` keeps it, so the notebook switched to is searched for it, as ticket #136 asks, where the Swift app emptied it | asking storage for the hits after saving what is unsaved, searching again after each save and switch, and dropping an answer to an older text |
+| Search mode | `SearchMode`: `Off`, `On` | Whether the search field shows in place of the search button and the notebook switcher | `StartSearch` and a `Search` for any text turn it on; `LeaveSearch`, `NewNote` and `ShowRecentlyDeleted` turn it off | easing the notes sidebar controls, and moving the keyboard's focus from the search field or Close Search to the notebook view |
+| The search text | `String` | What the note list is searched for; empty when it is not | `Search`; `LeaveSearch`, `NewNote` and `ShowRecentlyDeleted` empty it. `SwitchNotebook` keeps it, so the notebook switched to is searched for it, as ticket #136 asks, where the Swift app emptied it. With the switcher hidden in search mode, only another device deleting the open notebook switches during a search. #957 has a change of notebook leave search | asking storage for the hits after saving what is unsaved, searching again after each save and switch, and dropping an answer to an older text |
 | What the note list shows | `NoteListShows`: `Notes`, `RecentlyDeleted` | Whether the note list shows the notebook's notes or its deleted ones | `ShowRecentlyDeleted`, `ShowNotes`; `SwitchNotebook` goes back to `Notes` | reading the rows |
 | How dates read | `DatesRead`: `Full`, `Relative` | Whether the info sidebar's dates read as "3 days ago" | `ToggleRelativeDates` | saving it |
 | The notebook view's focus | `bool` | Whether the notebook view has the keyboard's focus, beside window focus; `true` at launch. The kit's `KeyboardFocus` decides it, and the shell follows it through `ViewsSeen::focus` (`docs/design/components.md`, "The keyboard's focus") | `FocusNotebookView(bool)`, which the shell sends when the focus moves onto the notebook view or off it (#129) | nothing: drawing leaves out the caret while it is `false`, as for an unfocused window |
@@ -755,12 +787,12 @@ The spec's "Show or Hide Notes List" is this pair of labels.
 | `ToggleSidebar(Notes)` | "show or hide notes sidebar" | Cmd+1 / Ctrl+1 | Opens the sidebar or closes it. Under `Beside`, an open sidebar that is not shown in full is shown in full instead, and stays open. Under `Strip`, opening one closes the other. |
 | `ToggleSidebar(Info)` | "show or hide info sidebar" | Cmd+2 / Ctrl+2 | The same |
 | `SetNoteOrder(order)` | "order notes by written", "order notes by created", "order notes by edited" | none | Sets the note order |
-| `ShowRecentlyDeleted`, `ShowNotes` | "show recently deleted", "show notes" | none | Sets what the note list shows; `ShowRecentlyDeleted` empties the search text |
-| `StartSearch` | "search" | Cmd+F / Ctrl+F | Opens the notes sidebar, shown in full, and asks for the keyboard's focus in the search field. The Swift app had no key for search; without one the field cannot be reached by the keyboard alone (user story 22). |
+| `ShowRecentlyDeleted`, `ShowNotes` | "show recently deleted", "show notes" | none | Sets what the note list shows; `ShowRecentlyDeleted` leaves search mode |
+| `StartSearch` | "search" | Cmd+F / Ctrl+F | Opens the notes sidebar, shown in full, turns search mode on, and asks for the keyboard's focus in the search field. The Swift app had no key for search; without one the field cannot be reached by the keyboard alone (user story 22). |
 | `ToggleRelativeDates` | "relative or full dates" | none | Switches how dates read |
 | `ToggleSettingsPane` | "appearance" | Cmd+, / Ctrl+, | Opens the settings pane or closes it (`docs/design/settings.md`, "The settings pane"). Opening it brings back hidden chrome and puts back a dragged list item. |
 | `NewNotebook`, `RenameNotebook`, `DeleteNotebook` | "new notebook", "rename notebook", "delete notebook" | none | Asks for the dialog. `DeleteNotebook` is taken only while the library holds more than one notebook. Not built: the switcher's menu opens the dialogs itself (`docs/not-yet.md`). |
-| `NewNote` | "new note" | Cmd+N / Ctrl+N, as now, and the New Note button | As now, and empties the search text and goes back to `Notes`, and the keyboard's focus leaves the search field for the notebook view; under `Strip` it goes to the notebook view |
+| `NewNote` | "new note" | Cmd+N / Ctrl+N, as now, and the New Note button | As now, and leaves search mode and goes back to `Notes`, and the keyboard's focus leaves the search field for the notebook view; under `Strip` it goes to the notebook view |
 | `Cancel` | "cancel" | Escape, as now | The order below |
 
 Actions without a name carry what a control or a gesture made:
@@ -769,11 +801,12 @@ Actions without a name carry what a control or a gesture made:
 |---|---|---|
 | `SettleSidebars(OpenSidebars)` | The shell, when `SidePanelsPlace` gives `settled_open` | Sets the open sidebars |
 | `ShowChrome`, `RestChrome`, `KeepSidebarInFull(sidebar)` | The shell, for a pointer move, a scroll by the person and the pointer entering a sidebar, each only when it would change the model | "When chrome fades" |
-| `SwitchNotebook(NotebookId)` | The notebook switcher's menu | Reads that notebook first. Sets the current notebook, lets go of the selection, the typing format and a dragged list item, hides the toolbar, goes back to `Notes` and keeps the search text (#136); a caret is placed as at launch. Under `Strip` it opens the notes sidebar unless the info sidebar is open. |
+| `SwitchNotebook(NotebookId)` | The notebook switcher's menu, and a sync that brings the open notebook's deletion by another device | Reads that notebook first. Sets the current notebook, lets go of the selection, the typing format and a dragged list item, hides the toolbar, goes back to `Notes` and keeps the search text (#136); a caret is placed as at launch. Under `Strip` it opens the notes sidebar unless the info sidebar is open. |
 | `MakeNotebook { name }`, `RenameCurrentNotebook { name }`, `DeleteCurrentNotebook` | A dialog's confirming button | Makes the change as an edit with no undo step, and `MakeNotebook` and `DeleteCurrentNotebook` then switch as `SwitchNotebook` does. A name that is not allowed never becomes an action: the dialog says what is wrong with it. As built (#130), these are not actions of the interface model: the loaded run holds no notebook for a patch to change, so the app makes each change on `OpenLibrary` (`make_notebook`, `rename_current_notebook`, `remove_notebook`), saved as an edit is, and then applies `SwitchNotebook` for a new notebook, with the keyboard's focus on the notebook view and the caret in its blank note, and for a deleted one, to the first other notebook by name. |
 | `GoToNote(NoteId)` | A press on a note list row, Return on the row the keyboard is on | Reads the note's first screen first, when the loaded blocks do not hold its start (`ReadFirst::NoteStart`). A caret at the start of its first block, the toolbar hidden; asks `JumpToNoteView`. Under `Strip` it closes the notes sidebar, and for a blank note asks `RaiseKeyboard`. |
 | `OpenSearchHit(SearchHitPlace)` | A press on a row while searching, Return on it | Reads around the block first when it is not loaded (`ReadFirst::AroundBlock`). Selects the found word, hides the toolbar and asks `ShowSearchHit`, which puts the block's top a third of the way down the viewport and marks the match (#137, "Opening a search hit"). Under `Strip` it closes the notes sidebar. |
-| `Search(String)` | The search field, as its text changes | Sets the search text, and goes back to `Notes` |
+| `Search(String)` | The search field, as its text changes | Sets the search text, turning search mode on when there is any, and goes back to `Notes` |
+| `LeaveSearch` | Close Search, and Escape in an empty search field | Turns search mode off and empties the search text |
 | `DeleteNote(NoteId)`, `RestoreNote(NoteId)`, `DeleteNotePermanently(NoteId)`, `DeleteEveryDeletedNote` | A row's menu, its hover action, its swipe, its buttons in Recently Deleted, and the dialogs that ask first | `DeleteNote` is an undo step, and the others are edits with none. `RestoreNote` then goes to the note as `GoToNote` does. As built (#133), these are not actions of the interface model, for the reason the notebook's are not: a deleted note need not be loaded, so no patch of the loaded run can carry it. The note list answers a `NoteListAsk`, and the app makes the change on `OpenLibrary` (`delete_note`, `restore_note`, `delete_notes_for_good`), moving the selection first with `GoToNote` ("Deleting and Recently Deleted"). |
 | `MoveNote { note, to }`, `CopyNote { note, to }`, `DuplicateNote(NoteId)` | A row's menu | Each an edit with no undo step. `DuplicateNote` goes to the copy. As built (#134), these are not actions of the interface model, as #130's are not: the row's menu asks `NoteListAsk::Move`, `Copy` or `Duplicate` of the app, which makes the change on `OpenLibrary` (`move_note`, `copy_note`) and saves at once ("Moving, copying and duplicating"). |
 | `SetWrittenDay { note, day }` | The calendar's Set, and Clear Written Date, with no day | An edit with no undo step that changes no block and keeps the note's modified time |

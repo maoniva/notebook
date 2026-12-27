@@ -3,7 +3,7 @@ use interface_kit::{CalendarDay, DialogAnswer, FieldEnd, SidePanelsEdgePointer};
 use notebook_editor::{NamedAction, Sidebar};
 use notebook_info_sidebar::{InfoSidebarControl, NoteActionsItem};
 use notebook_model::NoteId;
-use notebook_notes_sidebar::{NoteRowPress, NotesSidebarMenuItem};
+use notebook_notes_sidebar::{NoteRowPress, NotesSidebarButton, NotesSidebarMenuItem};
 use notebook_settings_pane::SettingsPaneAction;
 
 use crate::shell::{ControlUsedByKey, SpellingMenuItem};
@@ -12,9 +12,7 @@ use crate::shell::{ControlUsedByKey, SpellingMenuItem};
 pub(super) enum AppNews {
     Event(HostEvent),
     ActionOffTheNotebookView(NamedAction),
-    NewNoteInHeader,
-    NoteListFilterInHeader,
-    NotebookSwitcherPressed,
+    NotesSidebarButtonPressed(NotesSidebarButton),
     SidebarButtonPressed(Sidebar),
     SidebarEdgePointer(SidePanelsEdgePointer),
     DesktopSidebarTookPointer,

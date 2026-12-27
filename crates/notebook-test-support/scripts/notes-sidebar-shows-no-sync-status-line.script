@@ -11,14 +11,14 @@ sync engine scripted
 
 refresh
 expect sync status none
-expect menu button "Journal" at 12 762, 226 by 28
+expect menu button "Journal" at 60 754, 130 by 36
 
 sync engine sends status up to date
 refresh
 expect sync status up to date
 expect no text "Sync Status"
-expect menu button "Journal" at 12 762, 226 by 28
-expect drawn in 18 740 232 by 60 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, shadow row shadow 12 762 226 by 28 radius 14 drop 6 blur 16, rounded rect row fill 12 762 226 by 28 radius 14, stroke row edge 12 762 226 by 28 width 1, text ink 24.59 771.27 42.12 by 8.88 "Inter Regular" opsz 14 wght 600 size 12 baseline 780, text secondary ink 74.6 771.15 40.88 by 8.99 "Inter Regular" size 12 baseline 780, stroke secondary ink 217.06 771.81 5.88 by 8.38 width 0.88 and no others
+expect menu button "Journal" at 60 754, 130 by 36
+expect drawn in 18 740 232 by 60 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, fill fading up paper 0 730 250 by 60, fill paper 0 790 250 by 10, shadow row shadow 16 754 36 by 36 radius 18 drop 6 blur 16, rounded rect row fill 16 754 36 by 36 radius 18, stroke row edge 16 754 36 by 36 width 1, stroke ink 28.08 766.08 11.83 by 11.83 width 1.17, shadow row shadow 60 754 130 by 36 radius 18 drop 6 blur 16, rounded rect row fill 60 754 130 by 36 radius 18, stroke row edge 60 754 130 by 36 width 1, text ink 74.63 760.54 45.63 by 9.62 "Inter Regular" opsz 14 wght 600 size 13 baseline 770, text secondary ink 74.67 776.89 37.47 by 8.24 "Inter Regular" size 11 baseline 785, stroke secondary ink 167.06 767.81 5.88 by 8.38 width 0.88, shadow row shadow 198 754 36 by 36 radius 18 drop 6 blur 16, rounded rect row fill 198 754 36 by 36 radius 18, stroke row edge 198 754 36 by 36 width 1, stroke ink 210.08 766.08 11.83 by 11.83 width 1.17 and no others
 
 sync engine sends status syncing
 expect sync status syncing
@@ -33,8 +33,8 @@ sync engine sends status newer format
 refresh
 expect sync status newer format
 expect no text "Sync Status"
-expect menu button "Journal" at 12 762, 226 by 28
-expect drawn in 18 740 232 by 60 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, shadow row shadow 12 762 226 by 28 radius 14 drop 6 blur 16, rounded rect row fill 12 762 226 by 28 radius 14, stroke row edge 12 762 226 by 28 width 1, text ink 24.59 771.27 42.12 by 8.88 "Inter Regular" opsz 14 wght 600 size 12 baseline 780, text secondary ink 74.6 771.15 40.88 by 8.99 "Inter Regular" size 12 baseline 780, stroke secondary ink 217.06 771.81 5.88 by 8.38 width 0.88 and no others
+expect menu button "Journal" at 60 754, 130 by 36
+expect drawn in 18 740 232 by 60 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, fill fading up paper 0 730 250 by 60, fill paper 0 790 250 by 10, shadow row shadow 16 754 36 by 36 radius 18 drop 6 blur 16, rounded rect row fill 16 754 36 by 36 radius 18, stroke row edge 16 754 36 by 36 width 1, stroke ink 28.08 766.08 11.83 by 11.83 width 1.17, shadow row shadow 60 754 130 by 36 radius 18 drop 6 blur 16, rounded rect row fill 60 754 130 by 36 radius 18, stroke row edge 60 754 130 by 36 width 1, text ink 74.63 760.54 45.63 by 9.62 "Inter Regular" opsz 14 wght 600 size 13 baseline 770, text secondary ink 74.67 776.89 37.47 by 8.24 "Inter Regular" size 11 baseline 785, stroke secondary ink 167.06 767.81 5.88 by 8.38 width 0.88, shadow row shadow 198 754 36 by 36 radius 18 drop 6 blur 16, rounded rect row fill 198 754 36 by 36 radius 18, stroke row edge 198 754 36 by 36 width 1, stroke ink 210.08 766.08 11.83 by 11.83 width 1.17 and no others
 
 sync engine sends status up to date
 expect sync status up to date

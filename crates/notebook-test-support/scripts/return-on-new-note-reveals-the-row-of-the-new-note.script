@@ -1,6 +1,7 @@
 # Return on the notes sidebar's New Note, reached by the keyboard, does what a press on it does: it makes a new note
 # at the notebook's end, and the note list, scrolled away from the end, eases over 180 ms to reveal the new note's
 # marked row. The focus stays on New Note.
+# The mouse goes off the rows before the Tabs, since the Delete Note of the row under it is a Tab stop too.
 # The scroll rests the chrome, which still fades after the list has eased, so the script ends once the fade is over.
 note
   body "Mon"
@@ -50,11 +51,16 @@ wait 200 ms
 refresh
 scroll 2000 pixels up at 120 400
 refresh
-expect list row 3 at 8 198, 234 by 52
+expect list row 3 at 8 162, 234 by 52
 scroll 100 pixels down at 120 400
 refresh
-expect list row 3 at 8 98, 234 by 52
+expect list row 3 at 8 62, 234 by 52
+move pointer to 100 25
+refresh
 press key control tab
+press key tab
+press key tab
+press key tab
 press key tab
 press key tab
 press key tab
@@ -67,9 +73,9 @@ expect caret at note 19 block 1 offset 0
 refresh
 expect button "New Note" in group "Notes Sidebar" is focused
 expect list "Note List" counts 19 rows
-expect list row 3 at 8 98, 234 by 52
+expect list row 3 at 8 62, 234 by 52
 wait 200 ms
 refresh
-expect list row 19 at 8 692, 234 by 52
+expect list row 19 at 8 678, 234 by 52
 expect list row 19 is marked
 repeat until no frame, wait 100 ms, refresh

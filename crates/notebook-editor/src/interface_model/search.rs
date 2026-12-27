@@ -21,6 +21,17 @@ pub struct SearchHitPlace {
     pub found_word: Range<TextOffset>,
 }
 
+/// Whether the notes sidebar shows its search field in place of the search button and the notebook switcher, from a
+/// press of the button until the person leaves it, with or without search text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SearchMode {
+    /// The search button and the notebook switcher show.
+    #[default]
+    Off,
+    /// The search field shows.
+    On,
+}
+
 impl SearchHitPlace {
     /// The search hit's note.
     #[must_use]
@@ -36,10 +47,24 @@ impl InterfaceModel {
         &self.search_text
     }
 
+    /// Whether the notes sidebar shows its search field.
+    #[must_use]
+    pub const fn search_mode(&self) -> SearchMode {
+        self.search_mode
+    }
+
+    pub(super) fn leave_search(&mut self) -> bool {
+        let changed = self.search_mode == SearchMode::On || !self.search_text.is_empty();
+        self.search_mode = SearchMode::Off;
+        self.search_text.clear();
+        changed
+    }
+
     pub(super) fn search(&mut self, text: String) -> bool {
         let changed = self.search_text != text;
         if !text.is_empty() {
             self.note_list_shows = super::NoteListShows::Notes;
+            self.search_mode = SearchMode::On;
         }
         self.search_text = text;
         changed
@@ -103,6 +128,7 @@ impl InterfaceModel {
         };
         let _ = self.set_open_sidebars(open);
         self.chrome.keep_in_full(Sidebar::Notes);
+        self.search_mode = SearchMode::On;
         applying.ask(Ask::FocusSearchField);
         true
     }

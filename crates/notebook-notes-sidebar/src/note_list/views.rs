@@ -22,8 +22,8 @@ use crate::sidebar_menus::NotesSidebarMenuItem;
 use crate::sidebar_views::NOTES_SIDEBAR;
 use crate::sidebar_words::SidebarWords;
 
-/// How the note list shows, as its views draw it: where it lies inside the part of the sidebar that shows, what it says
-/// in place of rows, and what is drawn over it.
+/// How the note list shows, as its views draw it: where it lies inside the part of the sidebar that shows, and what it says
+/// in place of rows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NoteListLook {
     pub(super) shown: Rect,
@@ -34,14 +34,13 @@ pub struct NoteListLook {
     pub(super) searched: bool,
     pub(super) found_gone: Vec<NoteId>,
     pub(super) empty_words: Vec<(SidebarWords, Rect)>,
-    pub(super) over_list: DisplayList,
     pub(crate) row_menu: Option<NoteRowMenu>,
     pub(crate) menu: Option<NotesSidebarMenu>,
     pub(crate) dialog: Option<NotesSidebarDialog>,
 }
 
 impl NoteListLook {
-    pub(super) const fn hidden(theme: &Theme, over_list: DisplayList) -> Self {
+    pub(super) const fn hidden(theme: &Theme) -> Self {
         Self {
             shown: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
             region: None,
@@ -54,7 +53,6 @@ impl NoteListLook {
             searched: false,
             found_gone: Vec::new(),
             empty_words: Vec::new(),
-            over_list,
             row_menu: None,
             menu: None,
             dialog: None,
@@ -82,7 +80,7 @@ impl NoteListLook {
     /// A note list that shows nothing, before the app has started.
     #[must_use]
     pub const fn not_started() -> Self {
-        Self::hidden(&Theme::LIGHT, DisplayList::new())
+        Self::hidden(&Theme::LIGHT)
     }
 
     pub(super) fn is_finger_sized(&self) -> bool {
@@ -134,42 +132,30 @@ impl<A> Clone for NoteListProps<A> {
 impl<A> Copy for NoteListProps<A> {}
 
 /// The note list as views: its rows in the kit's list, sized for a finger or a mouse, and what an empty list says,
-/// cut to the part of the sidebar that shows, under what is drawn over it.
+/// cut to the part of the sidebar that shows.
 #[must_use]
 pub fn note_list<A: Clone + 'static>(props: NoteListProps<A>) -> View<A> {
     let look = props.look;
     column((
-        column((
-            column(row_lists(props)).style(whole_area()),
-            shown_when(
-                look.map(|look| !look.empty_words.is_empty()),
-                "note list empty words shown",
-                look,
-                first_empty_words,
-            )
-            .style(whole_area()),
-            shown_when(
-                look.map(|look| look.empty_words.len() > 1),
-                "note list empty hint shown",
-                look,
-                second_empty_words,
-            )
-            .style(whole_area()),
-        ))
-        .named("note list shown")
-        .style_from(look, |look| placed_at(look.shown))
-        .clips(),
-        column(())
-            .named("note list over")
-            .style(whole_area())
-            .draw_from(look, |look, _, display_list| {
-                for item in look.over_list.items() {
-                    display_list.push(item.clone());
-                }
-            }),
+        column(row_lists(props)).style(whole_area()),
+        shown_when(
+            look.map(|look| !look.empty_words.is_empty()),
+            "note list empty words shown",
+            look,
+            first_empty_words,
+        )
+        .style(whole_area()),
+        shown_when(
+            look.map(|look| look.empty_words.len() > 1),
+            "note list empty hint shown",
+            look,
+            second_empty_words,
+        )
+        .style(whole_area()),
     ))
-    .named("note list views")
-    .style(whole_area())
+    .named("note list shown")
+    .style_from(look, |look| placed_at(look.shown))
+    .clips()
 }
 
 #[derive(Clone, Debug, PartialEq)]

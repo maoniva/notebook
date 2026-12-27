@@ -72,7 +72,9 @@ refresh
 finger pans 300 pixels right at 50 400
 wait 1000 ms
 refresh
-tap text field "Search"
+tap button "Search"
+wait 250 ms
+refresh
 type "bread"
 refresh
 expect text field "Search" reads "bread"
@@ -83,7 +85,7 @@ refresh
 expect strip offset 400
 expect text field "Search" reads "bread"
 expect note count 2
-expect text input requests start, changed geometry, stop, start, changed geometry, start, raise keyboard, changed selection and geometry
+expect text input requests start, changed geometry, stop, start, changed geometry, start, raise keyboard
 
 app goes to background
 device sleeps for 299999 ms

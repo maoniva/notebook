@@ -2,7 +2,7 @@
 # and leave the focus and what is open as they were.
 notebook "Journal"
 note
-  body "Teh"
+  body "Teh plum"
 host macos desktop with a spell checker
 app area 1200 by 800
 launched at 2026-12-25 09:00:00
@@ -21,6 +21,7 @@ refresh
 expect menu bar items unchecked "Check Spelling While Typing"
 expect misspelled words underlined none
 expect text field "Search" is focused
+press key escape
 wait 600 ms
 refresh
 

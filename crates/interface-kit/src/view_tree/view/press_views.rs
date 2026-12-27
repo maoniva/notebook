@@ -103,6 +103,16 @@ impl<A> View<A> {
         self
     }
 
+    /// The view sending `action` when a mouse presses it, or when a finger's press on it is let go over it, so that a
+    /// pan that starts on it sends nothing.
+    #[must_use]
+    pub fn on_press_or_finger_release(self, action: A) -> Self
+    where
+        A: Clone,
+    {
+        self.on_press_or_finger_release_sent(Sent::Action(action.clone()), Sent::Action(action))
+    }
+
     #[must_use]
     pub(crate) fn on_press_or_finger_release_sent(
         mut self,

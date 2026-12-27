@@ -23,7 +23,6 @@ expect bare paper at 1100 15
 expect hit kind at 150 15 control
 expect bare paper at 150 15
 expect no bare paper at 101 26
-expect no bare paper at 196 26
 expect no bare paper at 228 26
 expect no bare paper at 250 15
 expect no bare paper at 1167 26

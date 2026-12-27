@@ -1,6 +1,7 @@
 # On the iPhone's strip New Note makes a note when a finger lifts from it. A touch the platform takes away, or one
 # that lifts beside the button, makes none. A finger that goes down on it and moves sideways pans the strip, 48 for
-# the 60 it moves after a pan starts at 12, and makes none either.
+# the 60 it moves after a pan starts at 12, and makes none either. A pan that starts on the notebook
+# switcher moves the strip too and opens no menu.
 
 note
   body "Eggs"
@@ -35,6 +36,20 @@ refresh
 expect strip offset 352
 finger up at 292 763
 expect note count 2
+wait 1000 ms
+refresh
+expect strip offset 400
+
+expect menu button "Notebook written in a script" at 74 740, 252 by 46
+finger down at 200 763
+expect no menu "Notebook written in a script"
+finger moves to 188 763
+finger moves to 140 763
+refresh
+expect strip offset 352
+finger up at 140 763
+refresh
+expect no menu "Notebook written in a script"
 wait 1000 ms
 refresh
 expect strip offset 400

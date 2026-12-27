@@ -20,7 +20,7 @@ expect menu bar items enabled "Undo", "Cut", "Copy", "Copy as Markdown", "Paste"
 
 choose menu bar item "Find"
 refresh
-press key tab
+press key shift tab
 refresh
 expect list "Note List" is focused
 expect menu bar items disabled "Redo", "Cut", "Copy", "Copy as Markdown", "Paste", "Paste and Match Style", "Select All"

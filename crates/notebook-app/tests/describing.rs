@@ -45,10 +45,10 @@ fn the_screen_beside_the_sidebars_is_described_in_tree_order_with_each_control_o
             "info sidebar button",
             "notes sidebar",
             "notes sidebar note list filter",
-            "notes sidebar new note",
-            "search field",
             "note list",
+            "notes sidebar search",
             "notebook switcher",
+            "notes sidebar new note",
             "info sidebar",
             "note header",
             "note header first line",
@@ -90,10 +90,10 @@ fn the_strip_describes_the_notebook_view_plain_at_its_pane_after_the_notes_sideb
         vec![
             "notes sidebar",
             "notes sidebar note list filter",
-            "notes sidebar new note",
-            "search field",
             "note list",
+            "notes sidebar search",
             "notebook switcher",
+            "notes sidebar new note",
             "notebook view",
         ]
     );

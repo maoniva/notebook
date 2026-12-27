@@ -1,20 +1,17 @@
 use crate::sidebar_menus::{NotesSidebarMenu, NotesSidebarMenuItem, NotesSidebarMenuOpener};
 use crate::theme::{
-    SWITCHER_CHEVRONS_SIZE, SWITCHER_COUNT, SWITCHER_GAP, SWITCHER_HEIGHT, SWITCHER_INSET,
-    SWITCHER_NAME, SWITCHER_ROOM_BELOW, SWITCHER_SIDE_ROOM,
+    SWITCHER_CHEVRONS_SIZE, SWITCHER_GAP, SWITCHER_INSET, SWITCHER_NAME_BOLD_WEIGHT,
+    SWITCHER_NAME_WEIGHT,
 };
-use drawing::{DisplayItem, DisplayList, RoundedRectShadow};
+use drawing::{DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect, Size, whole_pixels_at_most};
 use interface_kit::{
     ControlId, ControlState, ControlStates, MenuContent, MenuFrom, MenuItem, MenuOpenedBy,
-    MenuShown, Picture, PictureStep, Theme,
+    MenuShown, Picture, PictureStep, Theme, draw_glass,
 };
+use notebook_editor::SearchMode;
 use notebook_model::{NotebookId, NotebookSummary};
-use text_layout::{Fonts, Paragraph, ParagraphLayout, TextColours};
-
-mod title;
-
-pub use title::{TitlePlace, title_scale};
+use text_layout::{Fonts, ParagraphLayout, ParagraphStyle, TextColours};
 
 /// The notebook switcher's id, which its menu's items are parts of.
 pub const NOTEBOOK_SWITCHER: ControlId = ControlId::new("notebook switcher", 0);
@@ -31,33 +28,28 @@ const CHEVRONS: Picture = Picture {
     ],
 };
 
-/// The room the notebook switcher keeps at the foot of the notes sidebar, below the note list.
-pub const NOTEBOOK_SWITCHER_BAND: f32 = SWITCHER_HEIGHT + SWITCHER_ROOM_BELOW * 2.0;
-
 /// Where the notebook switcher lies and what it shows.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SwitcherPlace<'a> {
-    /// Where the notes sidebar's content is laid out, at its whole width.
-    pub content: Rect,
-    /// The part of the app area the sidebar covers now.
-    pub shown: Rect,
-    /// The room a menu stays inside: the app area.
-    pub within: Rect,
+    /// Where it lies now.
+    pub rect: Rect,
+    /// How wide it is while the search button has not grown, which its words are cut to.
+    pub width_at_rest: f32,
+    /// Whether search mode is on, in which it gives way to the search field and takes no press.
+    pub search_mode: SearchMode,
     /// The current notebook's name.
     pub name: &'a str,
     /// How many notes the note list shows.
     pub counted: CountedNotes,
 }
 
-/// How many notes the note list shows, which the notebook switcher reads beside the notebook's name.
+/// How many notes the note list shows, which the notebook switcher reads under the notebook's name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CountedNotes {
     /// The notebook's notes, as "1 note" or "3 notes".
     Notes(usize),
     /// Its notes in Recently Deleted, as "1 deleted note" or "3 deleted notes".
     Deleted(usize),
-    /// The search hits among its notes, as "1 result", "3 results" or "No Matches".
-    SearchHits(usize),
 }
 
 /// Every notebook of the library, by name without regard to case, and the current one.
@@ -69,18 +61,32 @@ pub struct LibraryNotebooks<'a> {
     pub current: Option<NotebookId>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SwitcherWords {
+    name: String,
+    count: CountWords,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct CountWords {
+    whole: String,
+    short: String,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 struct Shown {
     rect: Rect,
-    visible: Rect,
-    within: Rect,
-    words: (String, String),
+    width_at_rest: f32,
+    search_mode: SearchMode,
+    words: SwitcherWords,
     name: ParagraphLayout,
     count: ParagraphLayout,
-    title: Option<title::TitleLook>,
 }
 
-/// The capsule at the foot of the notes sidebar that shows the current notebook's name and how many notes it holds.
+/// The capsule over the foot of the notes sidebar that shows the current notebook's name over how many notes it holds.
+///
+/// Its words are cut to its width, so it keeps one size whatever they say. A count of deleted notes too wide for it is
+/// drawn as "12 deleted" first.
 ///
 /// It opens a menu of every notebook by name, with a check mark on the current one, then the items that make, rename
 /// and delete a notebook. Delete Notebook… is there only while there is more than one notebook.
@@ -102,50 +108,50 @@ impl NotebookSwitcher {
         self.theme = theme;
     }
 
-    /// Puts it at the foot of the notes sidebar as `place` says, laying out its words when they changed.
+    /// Puts it over the foot of the notes sidebar as `place` says, laying out its words when they or the room for them
+    /// changed.
     pub fn place(&mut self, place: SwitcherPlace<'_>, fonts: &mut Fonts) {
-        let content = place.content;
-        let rect = Rect::new(
-            Point::new(
-                content.origin.x + SWITCHER_SIDE_ROOM,
-                content.origin.y + content.size.height - SWITCHER_ROOM_BELOW - SWITCHER_HEIGHT,
-            ),
-            Size::new(
-                SWITCHER_SIDE_ROOM
-                    .mul_add(-2.0, content.size.width)
-                    .max(0.0),
-                SWITCHER_HEIGHT,
-            ),
-        );
-        let counted = counted_words(place.counted);
-        let words = (place.name.to_owned(), counted);
-        let same = self.shown.as_ref().is_some_and(|shown| {
-            shown.words == words && shown.rect.size == rect.size && shown.title.is_none()
+        let words = SwitcherWords {
+            name: place.name.to_owned(),
+            count: CountWords::of(place.counted),
+        };
+        let laid_out = self.shown.take().filter(|shown| {
+            shown.words == words && shown.width_at_rest.total_cmp(&place.width_at_rest).is_eq()
         });
-        if same {
-            if let Some(shown) = self.shown.as_mut() {
-                shown.rect = rect;
-                shown.visible = place.shown;
-                shown.within = place.within;
-            }
-            return;
-        }
-        let count = fonts.lay_out_paragraph(Paragraph::plain(&words.1, SWITCHER_COUNT), u16::MAX);
-        let name_room = SWITCHER_GAP.mul_add(
-            -2.0,
-            SWITCHER_INSET.mul_add(-2.0, rect.size.width) - count.width(),
-        ) - SWITCHER_CHEVRONS_SIZE;
-        let name_width = u16::try_from(whole_pixels_at_most(name_room).max(1)).unwrap_or(1);
-        let name = interface_kit::cut_to_width(fonts, &words.0, SWITCHER_NAME, name_width);
+        let (name, count) = laid_out.map_or_else(
+            || self.lay_out(&words.name, &words.count, place.width_at_rest, fonts),
+            |shown| (shown.name, shown.count),
+        );
         self.shown = Some(Shown {
-            rect,
-            visible: place.shown,
-            within: place.within,
+            rect: place.rect,
+            width_at_rest: place.width_at_rest,
+            search_mode: place.search_mode,
             words,
             name,
             count,
-            title: None,
         });
+    }
+
+    fn lay_out(
+        &self,
+        name: &str,
+        count: &CountWords,
+        width: f32,
+        fonts: &mut Fonts,
+    ) -> (ParagraphLayout, ParagraphLayout) {
+        let room = SWITCHER_INSET.mul_add(-2.0, width) - SWITCHER_GAP - SWITCHER_CHEVRONS_SIZE;
+        let room = u16::try_from(whole_pixels_at_most(room).max(1)).unwrap_or(1);
+        let count_style = self.theme.sizes.list_second_line;
+        let whole_width = interface_kit::width_of(fonts, &count.whole, count_style);
+        let count = if whole_width > f32::from(room) {
+            &count.short
+        } else {
+            &count.whole
+        };
+        (
+            interface_kit::cut_to_width(fonts, name, name_style(&self.theme), room),
+            interface_kit::cut_to_width(fonts, count, count_style, room),
+        )
     }
 
     /// It stops showing and taking input, as the sidebar closes, which drops its menu with its view.
@@ -186,7 +192,7 @@ impl NotebookSwitcher {
             shown: MenuShown {
                 content: MenuContent {
                     id: MENU,
-                    label: shown.words.0.clone(),
+                    label: shown.words.name.clone(),
                     items,
                 },
                 from: MenuFrom::Control(shown.rect),
@@ -195,20 +201,19 @@ impl NotebookSwitcher {
         })
     }
 
-    /// Whether it is placed.
+    /// Whether it is placed and can be pressed.
     #[must_use]
-    pub const fn is_shown(&self) -> bool {
-        self.shown.is_some()
+    pub fn can_be_pressed(&self) -> bool {
+        self.shown.as_ref().is_some_and(Shown::can_be_pressed)
     }
 
-    /// How it shows, drawn on `paper`, its menu open or not, for the notes sidebar's views.
+    /// How it shows, its menu open or not, for the notes sidebar's views.
     #[must_use]
-    pub fn look(&self, paper: drawing::Colour, menu_open: bool) -> SwitcherLook {
+    pub fn look(&self, menu_open: bool) -> SwitcherLook {
         SwitcherLook {
             shown: self.shown.clone(),
             theme: self.theme,
             menu_open,
-            paper,
         }
     }
 }
@@ -219,33 +224,19 @@ pub struct SwitcherLook {
     shown: Option<Shown>,
     theme: Theme,
     menu_open: bool,
-    paper: drawing::Colour,
 }
 
 impl SwitcherLook {
-    /// The part of the app area a press on it opens its menu from: where it lies, inside what shows of the sidebar.
+    /// Where it lies, while it is placed.
     #[must_use]
-    pub fn pressed_at(&self) -> Option<Rect> {
-        let shown = self.shown.as_ref()?;
-        shown.rect.overlap(shown.visible)
+    pub fn rect(&self) -> Option<Rect> {
+        Some(self.shown.as_ref()?.rect)
     }
 
-    /// Where it is described: what shows of it, or nothing at its corner while none of it shows.
+    /// Whether it is placed and can be pressed.
     #[must_use]
-    pub fn described_at(&self) -> Option<Rect> {
-        let shown = self.shown.as_ref()?;
-        Some(
-            shown
-                .rect
-                .overlap(shown.visible)
-                .unwrap_or_else(|| Rect::new(shown.rect.origin, Size::new(0.0, 0.0))),
-        )
-    }
-
-    /// Whether it is placed.
-    #[must_use]
-    pub const fn is_shown(&self) -> bool {
-        self.shown.is_some()
+    pub fn can_be_pressed(&self) -> bool {
+        self.shown.as_ref().is_some_and(Shown::can_be_pressed)
     }
 
     /// The notebook's name, its label.
@@ -253,7 +244,7 @@ impl SwitcherLook {
     pub fn name(&self) -> String {
         self.shown
             .as_ref()
-            .map(|shown| shown.words.0.clone())
+            .map(|shown| shown.words.name.clone())
             .unwrap_or_default()
     }
 
@@ -262,7 +253,7 @@ impl SwitcherLook {
     pub fn counted(&self) -> String {
         self.shown
             .as_ref()
-            .map(|shown| shown.words.1.clone())
+            .map(|shown| shown.words.count.whole.clone())
             .unwrap_or_default()
     }
 
@@ -272,98 +263,112 @@ impl SwitcherLook {
         ControlStates::NONE.with_if(ControlState::Expanded, self.menu_open)
     }
 
-    /// Adds the capsule to a display list, clipped to what shows of the sidebar: the toolbar's look, the name, the
-    /// note count in the secondary ink and the chevrons.
+    /// Adds the capsule to a display list: the controls' shadow, fill and
+    /// hairline, the name over the note count in the secondary ink, and the chevrons. As the search field grows over
+    /// its room its words are cut off and it fades, and it is gone once no more than a circle is left of it.
     pub fn draw(&self, display_list: &mut DisplayList) {
         let Some(shown) = self.shown.as_ref() else {
             return;
         };
-        let theme = &self.theme;
-        let rect = shown.rect;
-        let mut items = DisplayList::new();
-        if let Some(look) = shown.title {
-            self.draw_title(shown, look, &mut items);
-            display_list.push(DisplayItem::Clip {
-                rect: shown.visible,
-                corner_radius: 0.0,
-                items,
-            });
+        let Size { width, height } = shown.rect.size;
+        let room_at_rest = shown.width_at_rest - height;
+        let room_now = width - height;
+        if room_at_rest <= 0.0 || room_now <= 0.0 {
             return;
         }
-        self.draw_capsule(rect, &mut items);
-        let top = rect.origin.y + (SWITCHER_HEIGHT - f32::from(SWITCHER_NAME.line_height)) / 2.0;
-        let ink = TextColours {
-            ink: theme.ink,
+        let left_over = room_now / room_at_rest;
+        let mut items = DisplayList::new();
+        self.draw_capsule(shown, &mut items);
+        let opacity = geometry::opacity_nearest(f64::from(left_over) * 255.0);
+        if opacity == u8::MAX {
+            display_list.push_all_of(&items);
+        } else {
+            display_list.push(DisplayItem::Group(Group::new(items).faded(opacity)));
+        }
+    }
+
+    fn draw_capsule(&self, shown: &Shown, items: &mut DisplayList) {
+        let theme = &self.theme;
+        let rect = shown.rect;
+        draw_glass(theme, rect, items);
+        if self.menu_open {
+            items.push(DisplayItem::FillRoundedRect {
+                rect,
+                corner_radius: rect.size.height / 2.0,
+                colour: theme.on_fill,
+            });
+        }
+        let mut words = DisplayList::new();
+        self.draw_words(shown, &mut words);
+        items.push(DisplayItem::Clip {
+            rect,
+            corner_radius: rect.size.height / 2.0,
+            items: words,
+        });
+    }
+
+    fn draw_words(&self, shown: &Shown, items: &mut DisplayList) {
+        let theme = &self.theme;
+        let rect = shown.rect;
+        let ink = |ink| TextColours {
+            ink,
             highlight: theme.label_highlight,
         };
-        let secondary = TextColours {
-            ink: theme.secondary_ink,
-            highlight: theme.label_highlight,
-        };
-        let name_left = rect.origin.x + SWITCHER_INSET;
+        let name_height = f32::from(name_style(theme).line_height);
+        let count_height = f32::from(theme.sizes.list_second_line.line_height);
+        let left = rect.origin.x + SWITCHER_INSET;
+        let top = rect.origin.y + ((rect.size.height - name_height - count_height) / 2.0).round();
         shown
             .name
-            .draw(Point::new(name_left, top.round()), ink, &mut items);
-        let count_left = name_left + shown.name.width() + SWITCHER_GAP;
-        shown
-            .count
-            .draw(Point::new(count_left, top.round()), secondary, &mut items);
+            .draw(Point::new(left, top), ink(theme.ink), items);
+        shown.count.draw(
+            Point::new(left, top + name_height),
+            ink(theme.secondary_ink),
+            items,
+        );
         let chevrons = Rect::new(
             Point::new(
                 rect.origin.x + rect.size.width - SWITCHER_INSET - SWITCHER_CHEVRONS_SIZE,
-                rect.origin.y + (SWITCHER_HEIGHT - SWITCHER_CHEVRONS_SIZE) / 2.0,
+                rect.origin.y + (rect.size.height - SWITCHER_CHEVRONS_SIZE) / 2.0,
             ),
             Size::new(SWITCHER_CHEVRONS_SIZE, SWITCHER_CHEVRONS_SIZE),
         );
-        CHEVRONS.draw(chevrons, theme.secondary_ink, &mut items);
-        display_list.push(DisplayItem::Clip {
-            rect: shown.visible,
-            corner_radius: 0.0,
-            items,
-        });
-    }
-
-    fn draw_capsule(&self, rect: Rect, items: &mut DisplayList) {
-        let theme = &self.theme;
-        let radius = SWITCHER_HEIGHT / 2.0;
-        items.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
-            rect,
-            corner_radius: radius,
-            drop: f32::from(theme.sizes.row_shadow_drop),
-            blur_deviation: f32::from(theme.sizes.row_shadow_blur_deviation),
-            colour: theme.row_shadow,
-        }));
-        let fill = if self.menu_open {
-            theme.on_fill
-        } else {
-            theme.row_fill
-        };
-        items.push(DisplayItem::FillRoundedRect {
-            rect,
-            corner_radius: radius,
-            colour: fill,
-        });
-        let edge = f32::from(theme.sizes.row_edge_width);
-        let inset = Rect::new(
-            Point::new(rect.origin.x + edge / 2.0, rect.origin.y + edge / 2.0),
-            Size::new(rect.size.width - edge, rect.size.height - edge),
-        );
-        items.push(DisplayItem::StrokePath {
-            path: interface_kit::rounded_path(inset, radius - edge / 2.0),
-            width: edge,
-            colour: theme.row_edge,
-        });
+        CHEVRONS.draw(chevrons, theme.secondary_ink, items);
     }
 }
 
-fn counted_words(counted: CountedNotes) -> String {
-    match counted {
-        CountedNotes::Notes(1) => "1 note".to_owned(),
-        CountedNotes::Notes(count) => format!("{count} notes"),
-        CountedNotes::Deleted(1) => "1 deleted note".to_owned(),
-        CountedNotes::Deleted(count) => format!("{count} deleted notes"),
-        CountedNotes::SearchHits(0) => "No Matches".to_owned(),
-        CountedNotes::SearchHits(1) => "1 result".to_owned(),
-        CountedNotes::SearchHits(count) => format!("{count} results"),
+impl Shown {
+    fn can_be_pressed(&self) -> bool {
+        self.search_mode == SearchMode::Off
+    }
+}
+
+const fn name_style(theme: &Theme) -> ParagraphStyle {
+    ParagraphStyle {
+        weight: SWITCHER_NAME_WEIGHT,
+        bold_weight: SWITCHER_NAME_BOLD_WEIGHT,
+        ..theme.sizes.list_first_line
+    }
+}
+
+impl CountWords {
+    fn of(counted: CountedNotes) -> Self {
+        let (count, of_what) = match counted {
+            CountedNotes::Notes(1) => return Self::always("1 note".to_owned()),
+            CountedNotes::Notes(count) => return Self::always(format!("{count} notes")),
+            CountedNotes::Deleted(1) => (1, "note"),
+            CountedNotes::Deleted(count) => (count, "notes"),
+        };
+        Self {
+            whole: format!("{count} deleted {of_what}"),
+            short: format!("{count} deleted"),
+        }
+    }
+
+    fn always(words: String) -> Self {
+        Self {
+            short: words.clone(),
+            whole: words,
+        }
     }
 }

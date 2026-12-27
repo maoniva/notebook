@@ -97,11 +97,11 @@ fn make_values(shell: &SharedShell) -> RootValues {
     let strip = strip_values::StripValues::of(&shell.borrow(), strip_place, host);
     let sidebars_beside = Reactive::new("sidebars beside", shell.borrow().sidebars_beside());
     let toolbar = ToolbarValues::of(shell, host);
-    let note_list = note_list_values::NoteListValues::of(shell, interface.search_text, host, strip);
+    let note_list = note_list_values::NoteListValues::of(shell, interface.search_text, host);
     RootValues {
         interface,
         settings,
-        notes_sidebar: NotesSidebarValues::of(shell, &interface, note_list, host, strip),
+        notes_sidebar: NotesSidebarValues::of(shell, &interface, note_list, strip),
         note_list,
         marked_note_row: Reactive::new("marked note row", shell.borrow().marked_note_row()),
         revealed_note_row: Reactive::new("revealed note row", shell.borrow().revealed_note_row()),
@@ -148,9 +148,11 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::ActionOffTheNotebookView(action) => shell
             .borrow_mut()
             .run_action_off_the_notebook_view(action, current_event_time()),
-        AppNews::NewNoteInHeader => shell.borrow_mut().press_new_note_in_header(),
-        AppNews::NoteListFilterInHeader => shell.borrow_mut().press_note_list_filter_in_header(),
-        AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
+        AppNews::NotesSidebarButtonPressed(button) => {
+            shell
+                .borrow_mut()
+                .press_button_of_notes_sidebar(button, false);
+        }
         AppNews::SidebarButtonPressed(sidebar) => shell.borrow_mut().press_sidebar_button(sidebar),
         AppNews::SidebarEdgePointer(edge) => shell.borrow_mut().follow_sidebar_edge_pointer(&edge),
         AppNews::DesktopSidebarTookPointer => {}

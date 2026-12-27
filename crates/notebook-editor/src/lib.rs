@@ -80,7 +80,7 @@ pub use interface_model::{
     Action, Applied, Ask, BlockInNote, CaretAfterReplacements, ChromeLevel, ChromeRegion,
     ChromeRegionSight, ChromeShowing, Composition, ContentChange, DatesRead, InterfaceFields,
     InterfaceModel, LoadedNotebook, NamedActionReads, NoteBlockCount, NoteListShows, OpenSidebars,
-    PasteStyle, Pasted, PlatformSelectionDrag, ReadFirst, Replacement, SearchHitPlace,
+    PasteStyle, Pasted, PlatformSelectionDrag, ReadFirst, Replacement, SearchHitPlace, SearchMode,
     SelectionShowing, SettingsPaneShowing, SidebarArrangement, StepPatch, TextInputChange,
     TextRange, ToolbarShowing, TypingFormat, WindowFocus, offset_kept_in_text,
 };

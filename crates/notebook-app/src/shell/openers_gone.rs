@@ -47,7 +47,7 @@ impl NotebookShell {
     }
 
     fn notebook_switcher_shows(&self) -> bool {
-        (self.sidebars.notebook_switcher.as_ref()).is_some_and(NotebookSwitcher::is_shown)
+        (self.sidebars.notebook_switcher.as_ref()).is_some_and(NotebookSwitcher::can_be_pressed)
     }
 
     fn note_list_filter_button_shows(&self) -> bool {

@@ -108,6 +108,12 @@ impl Composition {
 }
 
 impl InterfaceModel {
+    /// The input method's open composition.
+    #[must_use]
+    pub const fn composition(&self) -> Option<&Composition> {
+        self.composition.as_ref()
+    }
+
     pub(super) fn compose_from_platform(
         &mut self,
         compose: Action,

@@ -145,6 +145,7 @@ impl Action {
             | Self::FocusNotebookView(_)
             | Self::SettleSidebars(_)
             | Self::Search(_)
+            | Self::LeaveSearch
             | Self::OpenSearchHit(_)
             | Self::SetWrittenDay { .. }
             | Self::CloseSettingsPane

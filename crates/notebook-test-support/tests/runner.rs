@@ -725,7 +725,8 @@ launched at 2026-01-01 12:00:00
 sidebars at first launch of the app
 
 refresh
-click text field \"Search\"
+click button \"Search\"
+refresh
 storage holds replies back
 type \"ap\"
 storage lets replies through to the search for \"pear\"
@@ -733,6 +734,6 @@ storage lets replies through to the search for \"pear\"
 
     assert_eq!(
         failure_of("search-not-held", text),
-        "12: no reply to a search for \"pear\" is held back; the searches held back are for \"a\", \"ap\""
+        "13: no reply to a search for \"pear\" is held back; the searches held back are for \"a\", \"ap\""
     );
 }

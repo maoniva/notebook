@@ -8,4 +8,4 @@ sidebars at first launch of the app
 
 refresh
 expect sync status none
-expect menu button "Journal" at 12 762, 226 by 28
+expect menu button "Journal" at 60 754, 130 by 36

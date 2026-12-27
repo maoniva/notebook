@@ -1,5 +1,5 @@
 # On the iPhone the strip shows no sync status line for now (docs/not-yet.md): with a status told, nothing lies above
-# the strip's foot, and the search field and New Note keep their places.
+# the strip's foot, and the search button and New Note keep their places.
 
 notebook "Journal"
 note
@@ -21,6 +21,6 @@ sync engine sends status newer format
 refresh
 expect sync status newer format
 expect no text "Sync Status"
-expect text field "Search" at 16 706, 310 by 46
+expect button "Search" at 16 706, 46 by 46
 expect button "New Note" at 338 706, 46 by 46
-expect drawn in 16 666 342 by 32 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800 and no others
+expect drawn in 16 666 342 by 32 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, fill fading up paper 0 682 400 by 70 and no others

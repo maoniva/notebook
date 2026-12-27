@@ -1,0 +1,102 @@
+# A note row that lies under the controls at the foot of the notes sidebar gets no press through them. A right click on
+# search, the notebook switcher or New Note opens no menu of the row's, and nor does one on the X during a search. A
+# press on the switcher opens its menu at once, so that one press can go on to a menu item and choose it by its release.
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+note
+  body "Note 9"
+note
+  body "Note 10"
+note
+  body "Note 11"
+note
+  body "Note 12"
+note
+  body "Note 13"
+note
+  body "Note 14"
+note
+  body "Note 15"
+note
+  body "Note 16"
+note
+  body "Note 17"
+note
+  body "Note 18"
+note
+  body "Note 19"
+note
+  body "Note 20"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+wait 400 ms
+refresh
+scroll 470 pixels up at 100 400
+refresh
+expect button "Search" at 16 754, 36 by 36
+expect button "New Note" in group "Notes Sidebar" at 198 754, 36 by 36
+expect list row 13 at 8 742, 234 by 52
+
+right click at 34 772
+refresh
+expect no menu "Note 13"
+right click at 125 772
+refresh
+expect no menu "Note 13"
+right click at 216 772
+refresh
+expect no menu "Note 13"
+expect note count 20
+
+press at 125 772
+refresh
+expect menu "Notebook written in a script" holds menu item "Notebook written in a script" on, menu item "New Notebook…", menu item "Rename Notebook…"
+move pointer to 125 716
+refresh
+release at 125 716
+refresh
+expect dialog "New Notebook" is modal
+press key escape
+wait 400 ms
+refresh
+expect no dialog "New Notebook"
+
+right click at 125 748
+refresh
+expect menu "Note 13" holds menu item "Duplicate", menu item "Delete" destructive
+press key escape
+wait 400 ms
+refresh
+
+click button "Search"
+wait 250 ms
+refresh
+expect button "Close Search" at 198 754, 36 by 36
+type "Note"
+refresh
+scroll 484 pixels up at 100 400
+refresh
+expect list row 13 at 8 742, 234 by 52
+right click at 216 772
+refresh
+expect no menu "Note 13"
+expect text field "Search" is focused
+expect text field "Search" reads "Note"

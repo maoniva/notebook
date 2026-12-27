@@ -52,7 +52,7 @@ pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
 pub use platform_selection_drag::PlatformSelectionDrag;
 pub use read_first::{BlockInNote, ReadFirst};
 pub use replacements::{CaretAfterReplacements, Replacement, offset_kept_in_text};
-pub use search::SearchHitPlace;
+pub use search::{SearchHitPlace, SearchMode};
 pub use selection_ending::SelectionShowing;
 pub use settings_pane::SettingsPaneShowing;
 pub use sidebars::{DatesRead, NoteListShows, OpenSidebars, SidebarArrangement};
@@ -83,6 +83,7 @@ pub struct InterfaceModel {
     note_order: NoteOrder,
     note_list_shows: NoteListShows,
     chrome: ChromeShowing,
+    search_mode: SearchMode,
     search_text: String,
     settings_pane: SettingsPaneShowing,
     custom_note_date_format: Option<String>,
@@ -232,6 +233,8 @@ pub enum Action {
     KeepSidebarInFull(Sidebar),
     /// Sets what the note list is searched for, as the search field's text changes; empty when it is not searched.
     Search(String),
+    /// Leaves search mode, emptying the search text, as the button beside the search field does.
+    LeaveSearch,
     /// Opens a search hit, as a press on its row does: selects its match and asks for its block a third down.
     OpenSearchHit(SearchHitPlace),
     /// Sets the day a person says the note was written, or clears it with no day, as the calendar's Set and Clear
@@ -330,6 +333,7 @@ impl InterfaceModel {
             note_order: NoteOrder::Written,
             note_list_shows: NoteListShows::Notes,
             chrome: ChromeShowing::with_open(OpenSidebars::AT_FIRST_LAUNCH),
+            search_mode: SearchMode::Off,
             search_text: String::new(),
             settings_pane: SettingsPaneShowing::Closed,
             custom_note_date_format: None,
@@ -361,12 +365,6 @@ impl InterfaceModel {
             Some(held) if held.caret == selection => held.formats,
             _ => typing_formats(block, start),
         }
-    }
-
-    /// The input method's open composition.
-    #[must_use]
-    pub const fn composition(&self) -> Option<&Composition> {
-        self.composition.as_ref()
     }
 
     /// The list item a list drag lifted, until it drops or goes back.
@@ -484,6 +482,7 @@ impl InterfaceModel {
             Action::SwitchNotebook(notebook) => self.switch_notebook(notebook, applying)?,
             Action::FocusNotebookView(focused) => self.focus_notebook_view(focused),
             Action::Search(text) => self.search(text),
+            Action::LeaveSearch => self.leave_search(),
             Action::OpenSearchHit(found) => self.open_search_hit(found, applying)?,
             Action::SetWrittenDay { note, day } => written_day::set(note, day, applying),
             Action::CloseSettingsPane => self.close_settings_pane(),

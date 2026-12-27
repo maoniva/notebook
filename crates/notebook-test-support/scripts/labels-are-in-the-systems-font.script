@@ -9,7 +9,7 @@ sidebars at first launch of the app
 system font stand-in
 
 refresh
-expect drawn in 8 82 234 by 52 fill paper 0 0 1200 by 700, fill paper 0 0 250 by 700, filled path marked row fill 8 82 234 by 52, text ink 18.25 94.83 24.52 by 9.31 "EB Garamond Regular" wght 500 size 13 baseline 104, text secondary ink 17.24 114.82 21.49 by 9.38 "EB Garamond Regular" size 11 baseline 122 and no others
+expect drawn in 8 46 234 by 52 fill paper 0 0 1200 by 700, fill paper 0 0 250 by 700, filled path marked row fill 8 46 234 by 52, text ink 18.25 58.83 24.52 by 9.31 "EB Garamond Regular" wght 500 size 13 baseline 68, text secondary ink 17.24 78.82 21.49 by 9.38 "EB Garamond Regular" size 11 baseline 86 and no others
 press keys for appearance
 wait 400 ms
 refresh

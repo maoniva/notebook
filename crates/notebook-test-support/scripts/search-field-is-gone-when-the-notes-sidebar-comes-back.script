@@ -1,0 +1,39 @@
+# Search mode that ended while the notes sidebar was put away leaves nothing moving: from the first frame of the sidebar
+# panned back, search is a button and the notebook switcher has its whole width.
+notebook "Journal"
+note
+  body "Milk"
+note
+  body "Bread"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap button "Search"
+wait 250 ms
+refresh
+type "milk"
+refresh
+tap list row "Milk"
+refresh
+wait 1000 ms
+refresh
+expect strip offset 0
+app goes to background
+device sleeps for 300000 ms
+app comes to foreground
+refresh
+wait 1000 ms
+refresh
+finger pans 300 pixels right at 50 400
+refresh
+expect no text field "Search"
+wait 100 ms
+refresh
+expect button "Search" at 0 706, 16 by 46
+expect menu button "Journal" at 28 706, 252 by 46

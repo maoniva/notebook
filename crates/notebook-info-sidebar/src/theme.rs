@@ -47,13 +47,6 @@ pub const PIN_TOP_BESIDE_THE_NOTEBOOK_VIEW: f32 = 54.0;
 /// where the sidebar has no header band.
 pub const PIN_TOP_BELOW_COVERED_TOP: f32 = 12.0;
 
-/// How far above the info sidebar controls the headers begin to fade out into the paper.
-pub const CONTROLS_FADE_ABOVE: f32 = 24.0;
-
-pub const PRESSED_SWITCH_LABEL_SIDE_PADDING: f32 = 12.0;
-
-pub const PRESSED_SWITCH_LABEL_VERTICAL_PADDING: f32 = 6.0;
-
 pub const PRESSED_SWITCH_LABEL_FADE_IN_MILLIS: u16 = 120;
 
 pub const PRESSED_SWITCH_LABEL_FADE_OUT_MILLIS: u16 = 300;

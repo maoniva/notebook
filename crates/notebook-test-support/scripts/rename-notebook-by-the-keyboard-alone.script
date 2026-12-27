@@ -22,7 +22,6 @@ press key tab
 press key tab
 press key tab
 press key tab
-press key tab
 refresh
 expect menu button "Journal" is focused
 press key return

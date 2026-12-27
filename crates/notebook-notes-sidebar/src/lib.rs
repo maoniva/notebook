@@ -1,14 +1,17 @@
 //! What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from the
 //! interface kit's views, whose presses send actions.
 //!
-//! `docs/design/sidebars.md` holds the design. The [`NotesSidebarHeader`] holds the New Note button. The
+//! `docs/design/sidebars.md` holds the design. The [`NotesSidebarHeader`] holds the note list filter button. The
 //! [`NoteList`] is the kit's list with a row for each note of the notebook, its note preview over a date; a press on
-//! a row names the action that goes to its note. The [`NotebookSwitcher`] at the sidebar's foot shows the current
-//! notebook's name and note count and opens a menu of every notebook, with the items that make, rename and delete
-//! one, each through a [`NotesSidebarDialog`]. The search field below the header searches the note list, whose rows
-//! are then the notes found, each over a [`search_snippet`]. Where the sidebar lies and how it moves is the interface
+//! a row names the action that goes to its note. The [`NotesSidebarControls`] lay out the search button, the
+//! [`NotebookSwitcher`] and the new note button over the sidebar's foot, under which the list fades. The switcher
+//! shows the current notebook's name over its note count and opens a menu of every notebook, with the items that make,
+//! rename and delete one, each through a [`NotesSidebarDialog`]. The search button grows into the search field, which
+//! searches the note list, whose rows are then the notes found, each over a [`search_snippet`]. Where the sidebar lies and how it moves is the interface
 //! kit's panes on a phone's strip and its side panels beside the notebook view.
 
+mod controls;
+mod controls_views;
 mod dialog_buttons;
 mod header;
 mod note_dialogs;
@@ -25,12 +28,12 @@ mod sidebar_dialogs;
 mod sidebar_menus;
 mod sidebar_views;
 mod sidebar_words;
-mod strip_layout;
 mod theme;
 
+pub use controls::{CLOSE_SEARCH_BUTTON, NEW_NOTE_BUTTON, NotesSidebarControls};
 pub use header::{
-    NEW_NOTE_BUTTON, NOTE_LIST_FILTER_BUTTON, NoteListFilterMenuOffers, NotesSidebarHeader,
-    NotesSidebarHeaderPlace,
+    NOTE_LIST_FILTER_BUTTON, NoteListFilterMenuOffers, NotesSidebarHeader, NotesSidebarHeaderPlace,
+    strip_room_above_rows,
 };
 pub use note_dialogs::{NOTE_DIALOG, NoteDialogAsks};
 pub use note_list::{
@@ -42,14 +45,14 @@ pub use notebook_dialogs::{
     NOTEBOOK_DIALOG, NotebookDialogAnswer, NotebookDialogKind, NotebookDialogScene,
 };
 pub use notebook_switcher::{
-    CountedNotes, LibraryNotebooks, NOTEBOOK_SWITCHER, NOTEBOOK_SWITCHER_BAND, NotebookSwitcher,
-    SwitcherLook, SwitcherPlace, TitlePlace, title_scale,
+    CountedNotes, LibraryNotebooks, NOTEBOOK_SWITCHER, NotebookSwitcher, SwitcherLook,
+    SwitcherPlace,
 };
 pub use row_date::row_date_in_order;
 pub use row_menu::{
     NoteRowMenu, NoteRowMenuItem, NoteRowMenuOffers, NoteRowMenuProps, note_row_menu,
 };
-pub use search_field::{SEARCH_FIELD, SearchFieldPlace, search_band};
+pub use search_field::SEARCH_FIELD;
 pub use search_snippet::search_snippet;
 pub use sidebar_dialogs::{
     NotesSidebarDialog, NotesSidebarDialogAnswer, NotesSidebarDialogAsks, NotesSidebarDialogOpener,
@@ -62,4 +65,3 @@ pub use sidebar_menus::{
 pub use sidebar_views::{
     NOTES_SIDEBAR, NotesSidebarButton, NotesSidebarLook, NotesSidebarProps, notes_sidebar,
 };
-pub use strip_layout::NotesSidebarOnStrip;

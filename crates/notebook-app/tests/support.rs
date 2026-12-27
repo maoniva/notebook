@@ -49,14 +49,14 @@ pub fn type_key(host: &mut TestHost<NotebookApp>, character: &str, modifiers: Mo
     host.refresh();
 }
 
-/// Presses and releases `key` with no modifier held, and draws the frame after it.
-pub fn tap_named_key(host: &mut TestHost<NotebookApp>, key: NamedKey) {
+/// Presses and releases `key` with `modifiers` held, and draws the frame after it.
+pub fn tap_named_key_with(host: &mut TestHost<NotebookApp>, key: NamedKey, modifiers: Modifiers) {
     for state in [KeyState::Pressed, KeyState::Released] {
         host.send_key(KeyEvent {
             key: Key::Named(key),
             state,
             repeat: false,
-            modifiers: Modifiers::NONE,
+            modifiers,
             text: None,
         });
     }

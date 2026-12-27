@@ -1,0 +1,68 @@
+# On the phone three controls float over the foot of the notes sidebar, 14 above the home indicator: the search button,
+# a circle 46 across 16 in from the leading edge, the notebook switcher, and New Note, the same circle 16 in from the
+# trailing edge. The switcher takes the room between them, 12 from each, whatever the notebook's name and its count
+# beneath say. A press on search grows the button into the search field over 250 ms, easing out, up to 12 before New
+# Note, whose + turns into the X that closes it. The switcher gives way to the field at the field's own pace.
+
+notebook "Journal"
+note
+  body "Monday"
+note
+  body "Tuesday"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+
+expect button "Search" at 16 706, 46 by 46
+expect menu button "Journal" at 74 706, 252 by 46
+expect menu button "Journal" reads "2 notes"
+expect button "New Note" at 338 706, 46 by 46
+expect menu button "Note List Filter" at 344 49, 44 by 44
+expect list row 1 at 12 101, 376 by 64
+expect frame like notes-sidebar-controls-on-the-phone
+
+tap button "Search"
+refresh
+expect focus on text field "Search"
+expect text field "Search" at 16 706, 46 by 46
+expect button "Close Search" at 338 706, 46 by 46
+expect group "Notes Sidebar" holds menu button "Note List Filter", list "Note List", text field "Search" focused, button "Close Search"
+
+# Halfway through its time the field has grown 0.875 of the way: 46 + 264 × 0.875 = 277.
+wait 125 ms
+refresh
+expect text field "Search" at 16 706, 277 by 46
+
+wait 125 ms
+refresh
+expect text field "Search" at 16 706, 310 by 46
+expect frame like search-field-on-the-phone
+
+type "Mon"
+refresh
+expect list "Note List" holds list row "Monday"
+expect text "1 result" at 16 662, 75 by 32
+
+# The X empties the field and shrinks it back into the button at the same pace.
+tap button "Close Search"
+refresh
+expect button "Search" at 16 706, 310 by 46
+expect button "New Note" at 338 706, 46 by 46
+expect list "Note List" counts 2 rows
+wait 125 ms
+refresh
+expect button "Search" at 16 706, 79 by 46
+expect menu button "Journal" at 107 706, 219 by 46
+wait 125 ms
+refresh
+expect button "Search" at 16 706, 46 by 46
+expect menu button "Journal" at 74 706, 252 by 46
+wait 400 ms
+refresh

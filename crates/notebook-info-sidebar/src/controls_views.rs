@@ -2,18 +2,14 @@ use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
     Animated, ControlState, ControlStates, Ease, Easing, FloatingControlDrawing, Goal,
-    GroupNumbers, Motion, Role, Theme, View, animated, animation, column, draw_glass,
+    GroupNumbers, Motion, Role, Theme, View, animated, animation, column, draw_floating_label,
     presses_button, shown_when,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
-use text_layout::TextColours;
 
-use crate::controls::{InfoSidebarControl, InfoSidebarControls, label_layout};
+use crate::controls::{InfoSidebarControl, InfoSidebarControls};
 use crate::headers::InfoSidebarLook;
-use crate::theme::{
-    PRESSED_SWITCH_LABEL_FADE_IN_MILLIS, PRESSED_SWITCH_LABEL_FADE_OUT_MILLIS,
-    PRESSED_SWITCH_LABEL_SIDE_PADDING, PRESSED_SWITCH_LABEL_VERTICAL_PADDING,
-};
+use crate::theme::{PRESSED_SWITCH_LABEL_FADE_IN_MILLIS, PRESSED_SWITCH_LABEL_FADE_OUT_MILLIS};
 use crate::views::{WHOLE_AREA, placed_at};
 
 const LABEL_RESTS_WITHIN: f64 = 1e-3;
@@ -115,7 +111,7 @@ fn controls_fade<A: 'static>(look: Derived<Option<ControlsLook>>) -> View<A> {
     column(())
         .named("info sidebar controls fade")
         .style_from(fade, |fade| {
-            placed_at(fade.map_or(NOWHERE, |fade| fade.place))
+            placed_at(fade.map_or(NOWHERE, |fade| fade.place()))
         })
         .draw_from(fade, |fade, _, display_list| {
             if let Some(fade) = fade {
@@ -159,7 +155,9 @@ fn control_button<A: Clone + 'static>(props: ControlProps<A>) -> View<A> {
         .draw_from(shown, |shown, context, display_list| {
             if let Some(shown) = shown {
                 FloatingControlDrawing {
+                    size: context.size(),
                     picture: shown.control.picture(),
+                    picture_turned: 0.0,
                     on: shown.on,
                     held: context.held(),
                 }
@@ -257,23 +255,7 @@ fn label_words<A: 'static>(props: LabelProps) -> View<A> {
                 let Some(shown) = shown else {
                     return;
                 };
-                let theme = &shown.theme;
-                draw_glass(
-                    theme,
-                    Rect::new(Point::new(0.0, 0.0), shown.place.size),
-                    display_list,
-                );
-                label_layout(shown.words, theme).draw(
-                    Point::new(
-                        PRESSED_SWITCH_LABEL_SIDE_PADDING,
-                        PRESSED_SWITCH_LABEL_VERTICAL_PADDING,
-                    ),
-                    TextColours {
-                        ink: theme.ink,
-                        highlight: theme.label_highlight,
-                    },
-                    display_list,
-                );
+                draw_floating_label(shown.words, &shown.theme, display_list);
             })
             .describe(Role::Text, words)
             .described_where_shown(),
