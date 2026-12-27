@@ -85,8 +85,8 @@ define_class!(
             let was_first = self.isFirstResponder();
             // SAFETY: `resignFirstResponder` takes no arguments and returns whether the view gave up first responder.
             let resigned: bool = unsafe { msg_send![super(self), resignFirstResponder] };
-            if was_first && resigned {
-                self.tell_text_input_ended_unless_app_stopped_it();
+            if was_first && resigned && !self.app_stopped_text_input() {
+                self.tell_text_input_ended();
             }
             resigned
         }

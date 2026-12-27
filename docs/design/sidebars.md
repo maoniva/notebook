@@ -576,7 +576,8 @@ moved sideways, and so are the rectangles the text input document gives the plat
 - **The pan** is a finger's `PointerEvent`s, which the host leaves to the app when no scroller takes them (below).
   It starts once the finger has moved 12 from where it went down and has moved further sideways than up or down.
   The 12 is not played back: the strip follows the finger from where the pan started. When it starts, the app
-  drops whatever else the press had begun, and stops text input, which lowers the on-screen keyboard.
+  drops whatever else the press had begun, and stops text input, which lowers the on-screen keyboard and, where the platform runs the selection gestures, ends
+  the selection (#948), also when the pan then springs back.
 - **How far a pan may go** depends on where the strip rested when it began. From the notes sidebar it goes between
   0 and w, from the info sidebar between -0.6 × w and 0, and from the notebook view anywhere; a pan that begins
   while the strip is still settling may also go back to where the strip then is.

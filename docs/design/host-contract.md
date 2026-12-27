@@ -766,8 +766,9 @@ InputChanges     { text: bool, selection: bool, geometry: bool }
   already takes the keys once text input is started, and does nothing.
 - **`TextInputEnded`** is the other way round: the platform ended text input the app has not stopped, as when the
   person dismisses the on-screen keyboard wholly (#948). The selection then ends: it becomes a caret at its selection
-  head that nothing draws, the toolbar hides, and composing text stays as text. The app does the same as it sends
-  `Stop` to a host whose platform runs the selection gestures, which sends no `TextInputEnded` for it. A host never
+  head that nothing draws, the toolbar hides, and composing text stays as text. The app does the same at
+  every `Stop` it sends to a host whose platform runs the selection gestures, as for a pan to a sidebar or a dialog
+  without a field, and that host sends no `TextInputEnded` for it. A host never
   takes the end from the keyboard's height, since a hardware keyboard leaves no height too. The caret is drawn again
   once the selection is set, also where it was, so a host whose text input is taken up again with a caret sets that
   caret anew.
@@ -1249,7 +1250,9 @@ code units with the platforms' way of placing inserted and marked text, and the 
 - **When the text input ends.** `resignFirstResponder` tells the app `TextInputEnded`, unless `Stop` made the view give
   it up. A drag of the text that takes the keyboard off the screen ends so, and one part way and back does not
   (`docs/research/ios-keyboard-dismissal-selection.md`). `UITextView` keeps its range undrawn there where the app's
-  becomes a caret, and brings back an edit menu that showed, over nothing, where the app's toolbar stays hidden. While
+  becomes a caret, and brings back an edit menu that showed, over nothing, where the app's toolbar stays hidden. After a
+  drag part way and back `UITextView`'s menu comes back too, where the app's toolbar stays hidden, as after any scroll
+  by the person (`docs/design/toolbar.md`). While
   the view is not first responder a tap near the caret is no tap on it, as the caret is not drawn: UIKit places the
   caret and raises the keyboard (`tools/ios-scenarios/s35-dismissed-keyboard-ends-the-selection.sh`).
 - **Hardware keys.** The text input view sees each press first. While text is composed, and for a key that types or

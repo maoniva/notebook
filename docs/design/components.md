@@ -404,8 +404,8 @@ input (`holds_own_text_input`), as "Text input" says, even while a one-leaf over
 open one-leaf overlay is offered the edit menu wanted and the paste control pressed first, and a dialog settles them;
 the focused leaf of an open overlay of views that holds a text input document is offered every kind first (#796). Every
 kind an overlay did not settle goes to the leaf outside through `platform_event`: the edit menu wanted, the platform's
-selection drag started and ended, the keyboard caret float started and ended, the paste control pressed and a menu bar
-item chosen. The leaf says whether it used each, and what it ignores goes on to `other_events`; the notebook view's leaf
+selection drag started and ended, the keyboard caret float started and ended, the text input ended, the paste control
+pressed and a menu bar item chosen. The leaf says whether it used each, and what it ignores goes on to `other_events`; the notebook view's leaf
 ignores every menu bar item chosen, which the app's `other_events` take, but for an item of the menu bar's Edit menu
 chosen while a dialog is open or a text field has the focus, which the app hands the kit as its key ("The notebook
 view's leaf"). Find with no dialog open and the items of the Spelling submenu, which have no key, are not handed over,

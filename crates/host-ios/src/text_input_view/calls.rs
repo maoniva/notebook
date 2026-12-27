@@ -109,10 +109,11 @@ impl TextInputView {
         self.select_and_tell(range);
     }
 
-    pub(super) fn tell_text_input_ended_unless_app_stopped_it(&self) {
-        if self.ivars().content_type.get().is_none() {
-            return;
-        }
+    pub(super) fn app_stopped_text_input(&self) -> bool {
+        self.ivars().content_type.get().is_none()
+    }
+
+    pub(super) fn tell_text_input_ended(&self) {
         if let Some(scroll_view) = self.ivars().scroll_view.load() {
             scroll_view.note_happening("text input ended", "");
             scroll_view.with_host(ScrollerHost::send_text_input_ended);
