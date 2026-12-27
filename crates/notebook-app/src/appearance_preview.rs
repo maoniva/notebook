@@ -14,6 +14,7 @@ use notebook_settings::{
     NOTE_SEPARATOR_OPACITY, NOTE_SEPARATOR_WIDTH, NOTE_SPACING, Setting, SettingsInEffect,
     TEXT_SIZE,
 };
+use notebook_settings_pane::{SAMPLE_WRITTEN_DAY, SampleNotes};
 use notebook_view::{
     LaidOutBlock, LaidOutRun, NoteEntry, NoteSpacing, NoteViewMargins, NotebookView,
 };
@@ -21,9 +22,6 @@ use text_layout::Fonts;
 
 use crate::environment::TextColumn;
 use crate::shell::{note_separator_look_in, note_spacing_in, type_settings_in};
-use sample_notes::{SAMPLE_WRITTEN_DAY, SampleNotes};
-
-mod sample_notes;
 
 const MORE_THAN_ANY_APPEARANCE_PREVIEW_IS_TALL: u32 = 100_000;
 

@@ -1,6 +1,4 @@
 use std::collections::HashSet;
-use std::error::Error;
-use std::fmt;
 use std::path::PathBuf;
 
 use notebook_editing::{LoadedRun, Patch, UndoSteps};
@@ -11,42 +9,15 @@ use notebook_settings::Settings;
 use notebook_store::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
     NoteRequest, NoteSummary, PlaceRequest, ReplyWake, RequestNumber, Storage, StorageRequest,
-    StoreError,
 };
 
+use crate::library_error::LibraryError;
 use crate::loaded_blocks::LoadedBlocks;
 use crate::saving::{SaveRequest, Saving, ViewToSave};
 use crate::search::Searching;
 use crate::summaries::{AppliedPatch, change_summaries, follow_previews, mark_modified};
 use crate::taking_in::StoredPast;
 use crate::untouched_notes::UntouchedNotes;
-
-/// Why the open library stopped reading.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum LibraryError {
-    /// Storage refused a request.
-    Store(StoreError),
-    /// The storage thread ended.
-    StorageEnded,
-}
-
-impl fmt::Display for LibraryError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Store(error) => write!(f, "storage refused a request: {error}"),
-            Self::StorageEnded => f.write_str("the storage thread ended"),
-        }
-    }
-}
-
-impl Error for LibraryError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        match self {
-            Self::Store(error) => Some(error),
-            Self::StorageEnded => None,
-        }
-    }
-}
 
 /// The notebook the library opened at launch, apart from its blocks.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -439,20 +410,6 @@ impl OpenLibrary {
         }
         self.wait_for_replies();
         true
-    }
-
-    /// Saves as [`Self::save`] does as the person leaves the app at `now`, and saves that time as when the library was
-    /// last in use, whether or not anything else is unsaved. A save storage refuses is tried again with the time then.
-    pub fn save_on_leaving(&mut self, view: Option<ViewToSave>, now: Time) -> bool {
-        self.saving.note_leaving();
-        self.save(view, now)
-    }
-
-    /// When the library was last in use before this opened it, which [`Self::open`] asked for right after opening the
-    /// file, waiting for storage to answer; `None` when no save has said so or storage failed.
-    pub fn last_in_use_at_open(&mut self) -> Option<Time> {
-        self.wait_for_replies();
-        self.saving.last_in_use_at_open()
     }
 
     pub(crate) fn send_save(&mut self, view: Option<ViewToSave>, now: Time) -> bool {

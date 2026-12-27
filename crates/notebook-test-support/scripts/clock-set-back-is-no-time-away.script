@@ -1,5 +1,6 @@
 # A wall clock set back while the person was away counts as no time away, on a launch as on a return. Time counts on from
-# the clock as it was set.
+# the clock as it was set, and a save storage refused is tried again on the return, not once the clock is back where it
+# was.
 note
   body "Milk"
 host ios
@@ -22,3 +23,14 @@ device sleeps for 300000 ms
 app comes to foreground
 refresh
 expect note count 2
+
+type "Eggs"
+expect saves saved, saved, saved
+storage refuses saves
+app goes to background
+expect saves refused
+storage accepts saves
+wall clock is set back 3600000 ms
+app comes to foreground
+expect saves saved
+refresh

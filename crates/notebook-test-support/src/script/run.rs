@@ -35,7 +35,6 @@ pub use launching::{DeviceSync, RunPlace};
 use sidebar_checks::WindowChromeOpacities;
 pub use sync_checks::DeviceStart;
 use sync_checks::made_library;
-use wall_clock::ScriptWallClock;
 
 mod app_requests;
 mod appearance_checks;
@@ -84,7 +83,6 @@ pub struct ScriptRun {
     library_folder: ScratchFolder,
     library_path: PathBuf,
     app_settings: AppSettings,
-    wall_clock: ScriptWallClock,
     pointer_shape: Option<PointerShape>,
     storage: RecordedStorage,
     haptics: ScriptHaptics,
@@ -143,7 +141,6 @@ impl ScriptRun {
         let mut sync = made_library(scene, save, &path, host, device)?;
         let storage = RecordedStorage::default();
         let app_settings = AppSettings::beside(&path, scene).map_err(failure)?;
-        let wall_clock = ScriptWallClock::running_from(scene.launched_at);
         let mut scripted_sync = None;
         let launched_sync = LaunchedSync::chosen(
             sync.as_mut(),
@@ -151,7 +148,7 @@ impl ScriptRun {
             &mut scripted_sync,
         );
         let opened = scene.counting_start.launch(|| {
-            let app = launched_app(&path, app_settings, &wall_clock, &storage, launched_sync)?;
+            let app = launched_app(&path, &app_settings, &storage, launched_sync)?;
             let state = scene.host_state(host);
             open_host(app, state, &host.words(), scene.test_host_step.as_deref())
         });
@@ -169,7 +166,6 @@ impl ScriptRun {
             library_folder,
             library_path: path,
             app_settings,
-            wall_clock,
             pointer_shape: None,
             storage,
             haptics: ScriptHaptics::default(),
@@ -259,7 +255,7 @@ impl ScriptRun {
                 return Ok(());
             }
             InputStep::WallClock(step) => {
-                self.wall_clock.take(step);
+                self.app_settings.wall_clock.take(step);
                 return Ok(());
             }
             InputStep::Storage(ref storage_step) => return self.take_storage_step(storage_step),

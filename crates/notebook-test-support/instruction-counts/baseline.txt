@@ -15,6 +15,8 @@ opening-an-overlay-of-views | 1672600 | the panel page's two values take the rea
 opening-the-info-sidebar | 12715178 | the notebook view's display list sized once a frame, not grown item by item (#937): this pull request's job
 opening-the-notes-sidebar | 26160284 | the notebook view's display list sized once a frame, not grown item by item (#937): this pull request's job
 placing-the-caret | 680955 | the notebook view's display list sized once a frame, not grown item by item (#937): this pull request's job
+relaunching-at-a-new-note | 60829296 | the first count: a launch five minutes after quitting, which opens at a new note (#962), counted on the Linux machine
+relaunching-where-one-was | 62210035 | the first count: a launch sooner after quitting, which opens where it was (#962), counted on the Linux machine
 saving | 3445701 | the merge of the search index after the save always counted, where it fell in or out by chance (#981): the middle of sixteen counts on eight runners
 scrolling-an-overlay-of-views | 260982 | the overlay page gains a button and two lines for its menu and dialog, and the walks for overlays look inside each open one (#760), counted on the Linux machine
 scrolling-the-note-list | 37032559 | whole pixels without a search (#910), a branch's reads gathered without sorting repeats (#868) and what earlier merges left unlowered, counted by the job on 26 December 2026

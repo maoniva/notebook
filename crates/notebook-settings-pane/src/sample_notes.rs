@@ -42,7 +42,19 @@ pub struct SampleNotes {
     blocks: Vec<NoteBlock>,
 }
 
+impl Default for SampleNotes {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl SampleNotes {
+    /// Makes the sample notes.
+    ///
+    /// # Panics
+    ///
+    /// Never: every sample text is one line with no format.
+    #[must_use]
     pub fn new() -> Self {
         let blocks = BLOCKS
             .iter()
@@ -63,34 +75,50 @@ impl SampleNotes {
         Self { blocks }
     }
 
+    /// The note whose end shows above the other.
+    #[must_use]
     pub fn note_above(&self) -> NoteId {
         self.blocks[0].note
     }
 
+    /// The note shown whole.
+    #[must_use]
     pub fn note_shown_whole(&self) -> NoteId {
         self.blocks[HEADING].note
     }
 
+    /// Their blocks, in order.
+    #[must_use]
     pub fn blocks(&self) -> &[NoteBlock] {
         &self.blocks
     }
 
+    /// The place of each block in its list.
+    #[must_use]
     pub fn list_places(&self) -> Vec<ListPlace> {
         list_places(&self.blocks, ListNumbering::default(), true)
     }
 
+    /// The heading of the note shown whole.
+    #[must_use]
     pub fn heading(&self) -> BlockId {
         self.blocks[HEADING].block.id()
     }
 
+    /// The second body block of the note shown whole.
+    #[must_use]
     pub fn second_body_block(&self) -> BlockId {
         self.blocks[SECOND_BODY_BLOCK].block.id()
     }
 
+    /// The first item of its list.
+    #[must_use]
     pub fn first_item(&self) -> BlockId {
         self.blocks[FIRST_ITEM].block.id()
     }
 
+    /// The last item of its list.
+    #[must_use]
     pub fn last_item(&self) -> BlockId {
         self.blocks[LAST_ITEM].block.id()
     }

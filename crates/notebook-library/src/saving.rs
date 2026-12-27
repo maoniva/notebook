@@ -12,10 +12,12 @@ use crate::open_library::OpenNotebook;
 
 mod changes;
 mod edits;
+mod leaving;
 mod removals;
 mod setting_rows;
 
 use changes::Changes;
+use leaving::Leaving;
 use setting_rows::SettingRows;
 
 /// How long after the last edit unsaved blocks are saved.
@@ -55,14 +57,6 @@ struct SentSave {
     choices: Option<SavedChoices>,
     leaving: Leaving,
     sent_at: Time,
-}
-
-/// Whether the person left the app since the last save, so that a save is due for the time alone.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Leaving {
-    #[default]
-    No,
-    Unsaved,
 }
 
 /// What is unsaved, what each save sent and not answered yet carries, and when the next save is due.
@@ -145,18 +139,6 @@ impl Saving {
 
     pub const fn saved_choices(&self) -> Option<SavedChoices> {
         self.saved_choices
-    }
-
-    pub const fn take_in_last_in_use(&mut self, last_in_use: Option<Time>) {
-        self.last_in_use_at_open = last_in_use;
-    }
-
-    pub const fn last_in_use_at_open(&self) -> Option<Time> {
-        self.last_in_use_at_open
-    }
-
-    pub const fn note_leaving(&mut self) {
-        self.leaving = Leaving::Unsaved;
     }
 
     pub const fn choices_to_keep(&self) -> SavedChoices {
@@ -297,10 +279,7 @@ impl Saving {
         view: Option<ViewToSave>,
         request: SaveRequest,
     ) -> Option<Save> {
-        let SaveRequest {
-            number,
-            sent_at: now,
-        } = request;
+        let SaveRequest { number, sent_at } = request;
         let changes = std::mem::take(&mut self.unsaved);
         let environment = view.as_ref().map(|view| view.environment);
         let note_heights = self.note_heights_to_send(view.as_ref());
@@ -331,7 +310,7 @@ impl Saving {
         let save = Save {
             environment: environment.map(|environment| MeasuredEnvironment {
                 environment,
-                used_at: now,
+                used_at: sent_at,
             }),
             note_heights: note_heights.clone(),
             viewport_anchor,
@@ -339,7 +318,7 @@ impl Saving {
             settings: settings.clone().into_writes(),
             sidebars,
             choices,
-            last_in_use: Some(now),
+            last_in_use: Some(sent_at),
             ..content_to_put(&changes, notebook)
         };
         self.sent.push((
@@ -354,7 +333,7 @@ impl Saving {
                 sidebars,
                 choices,
                 leaving: std::mem::take(&mut self.leaving),
-                sent_at: now,
+                sent_at,
             },
         ));
         Some(save)
@@ -455,9 +434,7 @@ impl Saving {
         }
         unsaved_settings.put_under(std::mem::take(&mut self.unsaved_settings));
         self.unsaved_settings = unsaved_settings;
-        if sent.leaving == Leaving::Unsaved {
-            self.leaving = Leaving::Unsaved;
-        }
+        self.keep_leaving_unsaved_again(sent.leaving);
         self.retry_at = Some(sent.sent_at.after(SAVE_RETRY_DELAY));
     }
 }

@@ -6,8 +6,6 @@ use notebook_model::Time;
 
 use crate::script::saving_steps::WallClockStep;
 
-/// The wall clock of a script's device: it runs with the host's clock from the script's launch time, over every
-/// launch of the script, but for what the script's steps move it by.
 #[derive(Clone, Debug)]
 pub(super) struct ScriptWallClock {
     at_host_time_zero: Rc<Cell<Time>>,

@@ -35,9 +35,10 @@ const SUBSET_OF_LINUX_EMOJI_FONT: &str = concat!(
     "/../../assets/fonts/test/NotoColorEmoji-Subset.ttf"
 );
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub(super) struct AppSettings {
     pub launched_at: Time,
+    pub wall_clock: ScriptWallClock,
     pub default_text_size: DefaultTextSize,
     pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
     pub sidebars_at_first_launch: SidebarsAtFirstLaunch,
@@ -52,6 +53,7 @@ impl AppSettings {
         }
         Ok(Self {
             launched_at: scene.launched_at,
+            wall_clock: ScriptWallClock::running_from(scene.launched_at),
             default_text_size: scene.default_text_size,
             blocks_laid_out_in_a_frame: scene.blocks_laid_out_in_a_frame,
             sidebars_at_first_launch: scene.sidebars_at_first_launch,
@@ -83,8 +85,7 @@ impl<'a> LaunchedSync<'a> {
 
 pub(super) fn launched_app(
     library_path: &Path,
-    settings: AppSettings,
-    wall_clock: &ScriptWallClock,
+    settings: &AppSettings,
     recorded: &RecordedStorage,
     sync: LaunchedSync<'_>,
 ) -> Result<NotebookApp, String> {
@@ -117,7 +118,7 @@ pub(super) fn launched_app(
         settings.launched_at,
         random_seed,
     )
-    .with_wall_clock(wall_clock.reader())
+    .with_wall_clock(settings.wall_clock.reader())
     .with_emoji_font(&EmojiFont {
         file: PathBuf::from(SUBSET_OF_LINUX_EMOJI_FONT),
         sizing: EmojiFontSizing::TextSize,
@@ -183,13 +184,7 @@ impl super::ScriptRun {
         let scripted_wanted = self.scripted_sync.is_some();
         let sync =
             LaunchedSync::chosen(self.sync.as_mut(), scripted_wanted, &mut self.scripted_sync);
-        let app = launched_app(
-            &self.library_path,
-            self.app_settings,
-            &self.wall_clock,
-            &self.storage,
-            sync,
-        )?;
+        let app = launched_app(&self.library_path, &self.app_settings, &self.storage, sync)?;
         self.requests.clear();
         self.last_refresh_drew = None;
         self.last_outcome = None;
