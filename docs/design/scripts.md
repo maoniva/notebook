@@ -761,8 +761,8 @@ file, once the app has saved, around each Undo and Redo.
 - No note that once held text goes when the caret is moved out of it or New Note is pressed.
 - The caret is in a loaded block after each Undo and Redo, and at the end it takes typing, once with everything redone
   and once with everything undone. The library file holds what was typed each time, and the app shows it when it is
-  launched again after the second. Only an untouched note may be missing from the file, since no save holds one, and one
-  missing is gone after that launch.
+  launched again after the second. Only an untouched note may be missing from the file, since no save holds one: one
+  that is blank and that the run, by its own record, never saw text in. One missing is gone after that launch.
 
 In the third of the seeds whose library is not loaded whole, the second check is left out (`docs/not-yet.md`). What the
 notebook holds can be read there only from the library file, after the 800 ms that bring a save, and that wait would end

@@ -229,7 +229,7 @@ impl Acting {
     fn check_library_file_holds_the_same(&mut self) -> Result<(), String> {
         let held = self.content()?;
         self.wait(WAIT_FOR_A_SAVE_MS)?;
-        let saved = Content::saved_by(self.app(), &self.run.device_rows(DEVICE_WITH_UNDO)?)?;
+        let saved = self.saved_content()?;
         if held != saved {
             let difference = held.difference_from(&saved);
             return Err(format!(
