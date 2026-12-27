@@ -254,7 +254,6 @@ impl ScriptRun {
             }
             InputStep::Storage(ref storage_step) => return self.take_storage_step(storage_step),
             InputStep::CountInstructionsFromHere => {
-                let_the_setup_finish();
                 self.counting_instructions = true;
                 return Ok(());
             }
