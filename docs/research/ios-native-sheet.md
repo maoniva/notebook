@@ -68,9 +68,9 @@ A tap on the field placed the caret, raised the keyboard and typed "hello", whic
 
 ## Drawing and frames
 
-- **The app draws nothing while the platform moves the sheet.** In one drag that closed it
-  (`43-drag-from-top-closes`) the sheet changed place on 75 of the 81 refreshes, and neither app drew a frame. UIKit changes the sheet's height by a few points under the finger, so the host's layout pass
-  ran 34 times and found nothing to draw.
+- **The app draws nothing while the platform moves the sheet.** In one drag that closed it (`43-drag-from-top-closes`)
+  the sheet changed place on 75 of the 81 refreshes, and neither app drew a frame. UIKit changes the sheet's height by
+  a few points under the finger, so the host's layout pass ran 34 times and found nothing to draw.
 - **The keyboard is the exception**: it resizes the sheet, and the sheet's app drew 23 or 24 frames as it rose.
   A drag down with the keyboard up resizes the sheet all the way, so there the app does draw while a finger moves the
   sheet: 65 frames over 80 refreshes, and the app behind it drew 4.
