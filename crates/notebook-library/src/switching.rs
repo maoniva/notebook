@@ -3,6 +3,7 @@ use notebook_model::NotebookId;
 use notebook_store::{LaunchRequest, NotebookSummary, SavedChoices};
 
 use crate::OpenLibrary;
+use crate::untouched_notes::UntouchedNotes;
 
 impl OpenLibrary {
     /// Every notebook of the library by name, as the read that opened the current one found them, with the current
@@ -20,7 +21,7 @@ impl OpenLibrary {
 
     /// Reads the notebook `request` names in place of the open one, waiting for storage: its notes, its viewport
     /// anchor and one screen of blocks around it, which become the loaded blocks. The undo steps of the notebook left
-    /// are let go of. Does nothing and says so while anything is unsaved, since an unsaved note belongs to the open
+    /// are let go of, and so are its untouched notes, which no save held. Does nothing and says so while anything is unsaved, since an unsaved note belongs to the open
     /// notebook; its caller saves first.
     pub fn open_other_notebook(&mut self, request: LaunchRequest) -> bool {
         if self.saving.due().is_some() || request.notebook.is_none() {
@@ -30,6 +31,7 @@ impl OpenLibrary {
         self.wait_for_replies();
         self.undo_steps = UndoSteps::default();
         self.removed_notes.clear();
+        self.untouched_notes = UntouchedNotes::default();
         self.deleted_notes = None;
         self.notes_deleted_by_steps.clear();
         self.block_at_place = None;

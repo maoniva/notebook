@@ -1,5 +1,5 @@
-# An untouched note left for another note before its save vanishes as one that was saved does: from the note list and
-# the notebook view at once, and from the library file, which never holds it, nor Recently Deleted after a relaunch.
+# An untouched note left for another note at once vanishes from the note list and the notebook view. The library file
+# never holds it, and Recently Deleted lists nothing after a relaunch.
 
 note
   body "Eggs"
@@ -27,7 +27,7 @@ refresh
 expect list "Note List" counts 2 rows
 expect notebook height 1601
 wait 1000 ms
-expect saves saved
+expect saves none
 expect library notebooks "Notebook written in a script" with 2 notes
 
 launch again

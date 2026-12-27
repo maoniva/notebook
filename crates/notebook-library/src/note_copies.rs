@@ -20,14 +20,19 @@ impl OpenLibrary {
     /// Moves `note` out of the open notebook into the notebook `to` at `time`, with its blocks, its created, modified
     /// and written times and its saved heights as they are. It leaves the notes and the loaded blocks, and the undo
     /// steps that can no longer be made go, as [`notebook_editing::UndoSteps::forget_note`] lets them go. It is unsaved
-    /// until a save is answered. Says whether the note was in the notebook.
+    /// until a save is answered. An untouched note goes for good instead, as one the person leaves does, since `to` is
+    /// kept in the library file alone. Says whether the note was in the notebook.
     pub fn move_note(&mut self, note: NoteId, to: NotebookId, time: Time) -> bool {
         let Some(summary) = self.take_note_out(note) else {
             return false;
         };
-        self.saving
-            .keep_note_put_outside(note_to_put(&summary, to), time);
-        self.count_note_in(to);
+        if self.note_is_untouched(note) {
+            self.untouched_notes.let_go_of_blocks(note);
+        } else {
+            self.saving
+                .keep_note_put_outside(note_to_put(&summary, to), time);
+            self.count_note_in(to);
+        }
         self.forget_note(note);
         true
     }
@@ -36,6 +41,8 @@ impl OpenLibrary {
     /// with its order key, kind, checked state, indent, text and spans as they are. The copy keeps `of`'s created and
     /// written times, is modified at `time` and has no saved height. In the open notebook it joins the notes where
     /// the note order places it, and the loaded blocks stay one run beside `kept`.
+    ///
+    /// It makes none of an untouched note, which holds nothing to copy.
     ///
     /// It reads the whole note, waiting for storage, so it does nothing while anything is unsaved: its caller saves
     /// first. The copy is unsaved until a save is answered. Says whether it was made.
@@ -46,7 +53,7 @@ impl OpenLibrary {
         time: Time,
     ) -> bool {
         let NoteCopy { of, to, copy, kept } = note_copy;
-        if self.saving.holds_unsaved_content() {
+        if self.saving.holds_unsaved_content() || self.note_is_untouched(of) {
             return false;
         }
         let Some(original) = self.notebook.as_ref().and_then(|notebook| {
@@ -74,7 +81,7 @@ impl OpenLibrary {
             height: None,
             ..original
         };
-        self.saving.keep_blocks_copied(&copied, time);
+        self.saving.keep_blocks_put(&copied, time);
         if self.notebook.as_ref().is_some_and(|open| open.id == to) {
             self.put_note_in_order(summary);
             self.saving.keep_note_restored(copy, time);

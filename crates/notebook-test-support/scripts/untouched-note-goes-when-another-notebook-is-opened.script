@@ -1,0 +1,40 @@
+# Opening another notebook leaves an untouched note, so it is gone when its notebook is opened again. A notebook whose
+# only note is untouched is saved with no note, and gets another blank one when it is opened again.
+
+notebook "Empty"
+notebook "Journal"
+note
+  body "Monday"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+refresh
+expect note count 1
+click menu button "Empty"
+refresh
+click menu item "Journal"
+refresh
+press keys for new note
+expect note count 2
+refresh
+click menu button "Journal"
+refresh
+click menu item "Empty"
+refresh
+expect note count 1
+expect note 1 blocks body ""
+expect library notebooks "Empty" with 0 notes, "Journal" with 1 note
+click menu button "Empty"
+refresh
+click menu item "Journal"
+refresh
+expect note count 1
+expect note 1 blocks body "Monday"
+wait 1000 ms
+expect library notebooks "Empty" with 0 notes, "Journal" with 1 note
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
