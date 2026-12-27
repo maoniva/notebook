@@ -1,6 +1,5 @@
-# The text easing into place as the keyboard goes waits for no finger cancelled on the toolbar. The app takes every
-# finger there, and the cancel follows the finger's down at once, as in
-# `a-finger-cancelled-on-the-toolbar-keeps-it-shown`.
+# The text easing into place as the keyboard goes waits for no finger cancelled on the toolbar. The app takes this
+# finger, and the cancel follows its down at once, as in `a-finger-cancelled-on-the-toolbar-keeps-it-shown`.
 #
 # The easing is the one of `short-note-text-eases-as-the-keyboard-goes`, from 349 to 336 in 250 ms.
 

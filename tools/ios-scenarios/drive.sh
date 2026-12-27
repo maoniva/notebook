@@ -3,6 +3,10 @@
 # dump and screenshot to <out>/<mode>-<name>. After launching, it taps the top of the screen, which focuses the text,
 # and dismisses the keyboard's first-use sheet if one shows; with SCENARIO_KEYBOARD_DOWN set it leaves out the tap, so
 # the scenario starts with the keyboard down, as a person finds it at launch.
+#
+# kinds:<name>[:<across>] saves what lies under each point down a line of the window: its middle, or <across> points from
+# its left, or with @<offset> through the text offset's place. labels:<name> saves the accessibility labels and frames
+# of what is on the upper part of the screen, as hid.sh's menu prints them.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -169,7 +173,9 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
       flush
       IFS=: read -r name across <<<"$argument"
       case "$across" in @*) across="$(placed "${across#@}" | cut -d, -f1)" ;; esac
-      bash "$scenario" notify kinds "$across"; sleep 0.6; cp "$data/Documents/kinds.txt" "$out/$mode-kinds-$name.txt" ;;
+      bash "$scenario" notify kinds "$across"; sleep 0.6
+      [ -e "$data/Documents/kinds.txt" ] || { echo "the app wrote no kinds.txt for step $step" >&2; exit 1; }
+      cp "$data/Documents/kinds.txt" "$out/$mode-kinds-$name.txt" ;;
     labels) flush; bash "$here/hid.sh" menu: > "$out/$mode-labels-$argument.txt" ;;
     keyson) flush; bash "$here/hid.sh" keys > "$out/$mode-keys-$argument.txt" ;;
     shot) flush; sleep 0.4; bash "$scenario" shot "$out/$mode-$argument.png" ;;

@@ -1,10 +1,11 @@
 #!/bin/bash
 # A tap on a short selected word closes the toolbar's More menu. The reach of the word's two handles covers all of it,
-# so the finger goes down on a selection handle, whose touch the host sends the app as well as the platform. The menu is
-# opened with a tap on More, at the end of the row, which sideways pans bring into the bar. Whether the menu is open is
-# read down a line near the screen's right edge, where an open menu is a run of the toolbar's kind besides the bar, or
-# makes the bar's longer. Only the app runs it, on a library made by `generate-library --text short-note.txt`, whose
-# second line holds "few" at 53, in the simulator of an iPhone 17 Pro, 402 points wide, where More lies 361 across. The last line says whether every check is as expected; the pictures are for looking at.
+# so the finger goes down on a selection handle, whose touch the host sends the app as well as the platform. The menu
+# is opened with a tap on More, at the end of the row, which sideways pans bring into the bar. Whether the menu is open
+# is read down a line near the screen's right edge, where an open menu is a run of the toolbar's kind besides the bar,
+# or makes the bar's longer. Only the app runs it, on a library made by `generate-library --text short-note.txt`, whose
+# second line holds "few" at 53, in the simulator of an iPhone 17 Pro, 402 points wide, where More lies 361 across. The
+# last line says whether every check is as expected; the pictures are for looking at.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -25,8 +26,11 @@ def toolbar_points(name):
     runs = [line.split(",") for line in open(os.path.join(out, f"app-kinds-{name}.txt")).read().split()]
     return sum(float(bottom) - float(top) + 1 for kind, _, top, bottom in runs if kind == "Toolbar")
 def kind_under_the_tap():
-    points = dict(line.split(": ") for line in open(os.path.join(out, "app-points.txt")).read().splitlines())
-    down = float(points["54"].split(",")[1])
+    points = [line.split(": ") for line in open(os.path.join(out, "app-points.txt")).read().splitlines()]
+    places = {place for offset, place in points if offset == "54"}
+    if len(places) != 1:
+        return ["the word moved", *sorted(places)]
+    down = float(places.pop().split(",")[1])
     runs = [line.split(",") for line in open(os.path.join(out, "app-kinds-word.txt")).read().split()]
     return [kind for kind, _, top, bottom in runs if float(top) <= down < float(bottom) + 1]
 def selection(name):

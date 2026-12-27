@@ -107,15 +107,15 @@ What the prototype ran is in `docs/research/scroll-view-prototype.md`. Each poin
   do now, and its pan, once it begins, cancels them (`Cancel`), so a tap on a control of the row presses it and a
   sideways drag that starts on one scrolls instead.
 - **The text input view** stays a subview of the scroller `TextInputRequest::Start` names.
-- **The platform's paste control** keeps following the slot for it in the frame's display list, which the frame
-  drawn in the same layout pass places, so it moves with the row in the same commit. It lies over every scroll view,
-  on the root view, so a finger on it reaches no scroll view's pan, and it pastes when the finger lifts, however far it
-  moved (#1000). So the pan of a scroller that scrolls sideways is attached to the root view: it takes a finger within
-  the scroller's region, on its scroll view or on a view over them all. The scroll view answers yes to
-  `touchesShouldCancelInContentView:`, since `UIScrollView` lets no pan begin on a `UIControl`, which a
-  `UIPasteControl` is. The pan of a scroller that scrolls up and down stays on its own scroll view: the paste control
-  is the one view the host lays over the scroll views that takes touches, and only the toolbar's row holds it. An up-and-down pan from the control does nothing: a pan of the control's own takes it.
-  `s12-toolbar-row-pan` in `tools/ios-scenarios/` shows both.
+- **The platform's paste control** keeps following the slot for it in the frame's display list, which the frame drawn in
+  the same layout pass places, so it moves with the row in the same commit. It lies over every scroll view, on the root
+  view, so a finger on it reaches no scroll view's pan, and it pastes when the finger lifts, however far it moved
+  (#1000). So the pan of a scroller that scrolls sideways is attached to the root view: it takes a finger within the
+  scroller's region, on its scroll view or on a view over them all. The scroll view answers yes to
+  `touchesShouldCancelInContentView:`, since `UIScrollView` lets no pan begin on a `UIControl`, which a `UIPasteControl`
+  is. The pan of a scroller that scrolls up and down stays on its own scroll view: the paste control is the one view the
+  host lays over the scroll views that takes touches, and only the toolbar's row holds it. An up-and-down pan from the
+  control does nothing: a pan of the control's own takes it. `s12-toolbar-row-pan` in `tools/ios-scenarios/` shows both.
 
 ### macOS
 

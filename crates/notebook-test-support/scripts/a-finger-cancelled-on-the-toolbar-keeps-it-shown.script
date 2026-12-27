@@ -1,8 +1,7 @@
 # A finger cancelled on the toolbar keeps it shown, with its selection, also while the platform's own pan scrolls
-# the row. The shown toolbar takes every finger that goes down on it, its fill and dividers as its controls, so no
-# script can reach a touch there that the app leaves to the platform. The iPhone host cancels such a touch as soon
-# as it went down, if one ever comes, so the cancel here follows its finger's down at once, though the app took the
-# finger.
+# the row. The app takes this finger, as it took one at every point of the bar tried (listed on #1000), so the
+# script cannot show a touch the app leaves to the platform. `touches_down` in `host-ios` cancels such a touch as
+# soon as it went down, and the cancel here follows as closely.
 
 note
   body "Lunch with Sam on March 14 at noon."

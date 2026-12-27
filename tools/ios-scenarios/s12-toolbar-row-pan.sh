@@ -1,13 +1,14 @@
 #!/bin/bash
 # A real pan on the toolbar goes where the platform sends it: a sideways one scrolls the toolbar's row in its own
 # scroll view and leaves the notebook view where it was, and an up-and-down one that starts on the bar scrolls nothing:
-# not the notebook view, though the row's scroll view lies inside it, and not the row. The toolbar is shown with
-# a double tap on a word, and found down the middle of the screen, where a shown toolbar is a run of its own. Text is
-# put on the simulator's clipboard with `simctl pbcopy`, so that Paste is in the row, and the first two pans start on the
-# platform's paste control, which lies there over the row: they paste nothing.
-# Each reading holds the notebook's offset and height and then "toolbar row=" and the row's offset. Only the app runs
-# it, on a library made by `generate-library --text note.txt`, long enough to scroll; the last line says whether every
-# check is as expected.
+# not the notebook view, though the row's scroll view lies inside it, and not the row. The toolbar is shown with a
+# double tap on a word, and found down the middle of the screen, where a shown toolbar is a run of its own. Text is put
+# on the simulator's clipboard with `simctl pbcopy`, so that Paste is in the row, and the first two pans start on the
+# platform's paste control, which lies there over the row: they paste nothing. Each reading holds the notebook's offset
+# and height and then "toolbar row=" and the row's offset. Only the app runs it, on a library made by `generate-library
+# --text note.txt`, long enough to scroll; the last line says whether every check is as expected. That Paste lies where
+# those two start is read from the accessibility labels, in points of an iPhone 17 Pro's simulator, whose toolbar is in the
+# upper 470 points.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
