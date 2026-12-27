@@ -1,0 +1,26 @@
+# A first letter typed again in lower case stays so when the platform corrects its word and the person then writes in the
+# word again.
+note
+  body "Tea"
+test host only
+host macos desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-27 09:00:00
+
+platform replacement capitals on
+platform replacement corrected words on
+window gains focus
+refresh
+press key end
+type ". Teh"
+press key backspace
+press key backspace
+press key backspace
+type "teh "
+expect note 1 blocks body "Tea. the "
+press key backspace
+press key backspace
+type "e "
+expect note 1 blocks body "Tea. the "
+wait 1000 ms
+refresh

@@ -15,9 +15,14 @@ const fn note_text(capitalize: Capitalize) -> InputContentType {
 
 impl NotebookShell {
     pub(super) fn ask_for_text_input(&mut self) {
-        let capitalize = match self.settings.capitals_in_effect() {
-            Some(CapitalsInEffect::Chosen { on: false }) => Capitalize::None,
-            _ => Capitalize::Sentences,
+        let chose_off = self
+            .settings
+            .capitals_in_effect()
+            .is_some_and(CapitalsInEffect::person_chose_off);
+        let capitalize = if chose_off {
+            Capitalize::None
+        } else {
+            Capitalize::Sentences
         };
         self.requests
             .push(HostRequest::TextInput(TextInputRequest::Start {

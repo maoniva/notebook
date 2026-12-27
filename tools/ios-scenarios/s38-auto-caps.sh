@@ -79,7 +79,10 @@ run() {
     steps+=(shot:pressed "$to_notebook" sleep:1.5)
   fi
   bash "$here/drive.sh" "$out/$moment" app "${steps[@]}" "$@" >/dev/null
-  echo "$moment: $(tr '\n' ';' <"$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data)/Documents/capitals-switch.txt")" >>"$out/readings.txt"
+  local reading
+  reading="$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data)/Documents/capitals-switch.txt"
+  [ -s "$reading" ] || { echo "the app wrote down nothing of iOS's switch at $moment" >&2; exit 1; }
+  echo "$moment: $(tr '\n' ';' <"$reading")" >>"$out/readings.txt"
 }
 trap 'set_ios_switch 1' EXIT
 set_ios_switch 1

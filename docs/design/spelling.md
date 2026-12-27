@@ -309,8 +309,9 @@ Typed faster than the checker answers, with every switch on:
 The Mac answers in a few milliseconds, so a person seldom gets there first.
 
 The app asks nothing about typed text while a composition is open, and drops an answer that comes during one, so none
-interrupts it. Only the switch for corrected words turning off sends the unanswered requests again during one ("The two
-switches"). A request the checker fails to answer is forgotten, and its word stays as typed.
+interrupts it. Only corrected words turning off and capitals turning on or off send the unanswered requests again during
+one ("The two switches", "The capitals switch"). A request the checker fails to answer is forgotten, and its word stays
+as typed.
 
 **The selection stays where it is in the text**, wherever it was put before the answer came: an end at a note date
 stays there, and the caret goal that moving up and down keeps is kept.
@@ -331,8 +332,8 @@ them as edits joined in one undo step, that:
 - asks `TellTextInput` unless `known_to_text_input` is true, which it is only on the iPhone ("The iPhone"): there the
   change came through the text input document, as with `Type`.
 
-**Undone, a replacement stays undone**, with nothing kept for it. Undo empties the typed stretch, so what it gave back
-lies before every later `replaceable`, where nothing is replaced. Type `"`, which becomes `“`; Undo; type "hello" and a
+**Undone, a replacement stays undone**, with nothing kept for it but where a capital was. Undo empties the typed
+stretch, so what it gave back lies before every later `replaceable`, where nothing is replaced. Type `"`, which becomes `“`; Undo; type "hello" and a
 space: `replaceable` is "hello " and the straight quote stays. After Undo of a corrected word, a space typed again after
 it asks about that space alone, and changes nothing. A word deleted and typed anew is new text, and is asked about, but
 gets no capital the person took out ("The capitals switch").
@@ -442,13 +443,18 @@ whatever the platform says. No notebook holds a value of it.
   `capitalizes_sentences` as `true` and the button shows on until it is pressed. The scenario s38 tries it: it writes
   down what the app reads of `KeyboardAutocapitalization` while the switch is on and off. It waits for the Mac, as a row
   in `docs/not-yet.md`.
-- **A letter put back in lower case stays.** By Undo it does because a replacement undone stays undone, as above. Typed
-  again it does because the typed stretch remembers a capital letter that was deleted, by Backspace or by typing over
-  it: when what is typed in its place starts with the same letter in lower case, that word is asked about with
-  `with_capitals` false. It is kept no longer than the typed stretch, so a word of the next sentence gets its capital.
+- **A letter put back in lower case stays.** `CapitalsTakenOut` of `notebook-editor` remembers where a word's first
+  letter was a capital that the person took out: by Backspace, by typing over it, or by an Undo that gave the word back
+  in lower case. A word that ends there, starting with the same letter in lower case, is asked about with
+  `with_capitals` false, through a corrected word and further writing in it too. No other letter of a word counts. A
+  place is forgotten when a word that starts otherwise ends there, and all are when the caret moves by anything but
+  typing or the text is changed by anything else.
+  - It goes by the letter and not by the word, nor by who put the capital in. So "Thier" deleted and typed as "their"
+    stays "their", since the person has just seen the capital and typed the letter without it.
 - **Turning it either way** forgets the unanswered `ReplaceTyped` requests and sends them again by the switches as they
-  are now, as turning `correct_spelling` off does, so a capital asked for before does not come after the button says off,
-  and the rest of what was asked for still does.
+  are now, as turning `correct_spelling` off does. So a capital asked for before does not come after the button says off,
+  one comes for a word typed just before it says on, and the rest of what was asked for comes either way. On the iPhone,
+  where nothing is asked until the person chooses on, turning it off forgets the requests.
 
 ## The iPhone
 
@@ -592,9 +598,11 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
 - #959's scripts press the Auto-Caps button both ways against the Mac's switch
   (`info-sidebar-auto-caps-button-holds-against-the-mac-s-switch`), read what the iPhone's keyboard is asked for and undo
   the app's own capital (`auto-caps-on-the-iphone-is-the-keyboard-s-until-chosen`), put letters back in lower case
-  (`a-letter-put-back-in-lower-case-stays`), turn capitals off while answers are held
-  (`capitals-asked-for-before-they-turn-off-do-not-come`) and sync with a second device
-  (`auto-caps-stays-on-its-device`). s38 in `tools/ios-scenarios/` types with iOS's switch on and off, under each state
+  (`a-letter-put-back-in-lower-case-stays`, `a-letter-put-back-in-lower-case-stays-through-a-corrected-word`,
+  `a-capital-undone-stays-in-lower-case-when-its-word-is-typed-again`,
+  `a-capital-corrected-inside-a-word-leaves-its-sentence-s-capital`), turn capitals off and on while answers are held
+  (`capitals-asked-for-before-they-turn-off-do-not-come`, `capitals-turned-on-come-in-what-was-already-asked`) and sync with a
+  second device (`auto-caps-stays-on-its-device`). s38 in `tools/ios-scenarios/` types with iOS's switch on and off, under each state
   of the button.
 - `host-shared`'s capital and full stop are tested in its own test program against literal texts.
 - **On the Mac and in the simulator** the checks run on stand-in libraries. No test learns a word or changes a setting
@@ -613,7 +621,7 @@ scenarios of `tools/ios-scenarios/`, in the simulator.
 | 2. The word being typed left alone | `misspelled-word-being-typed-is-not-underlined`, `misspelled-words-are-underlined-on-macos` |
 | 3. Suggestions, Learn Spelling and Ignore Spelling on a right-click | `right-click-on-a-misspelled-word-offers-suggestions`, `learn-spelling-takes-the-underline-from-every-place`, `an-ignored-word-stays-ignored-after-a-relaunch`, `keys-choose-in-the-menu-of-a-misspelled-word-on-macos`; in the program's window, but for learning and ignoring |
 | 4. The toolbar on a right-click anywhere else | `right-click-beside-a-misspelled-word-shows-the-toolbar`; in the program's window |
-| 5. Corrected words, text replacements, quotes and dashes, as System Settings say | `a-corrected-word-keeps-its-formats`, `typed-text-is-replaced-on-macos`, `typed-text-is-replaced-only-by-the-kinds-switched-on`; in the program's window, but for text replacements, which are the person's own; `host-macos`'s `macos_spell_checker` tests |
+| 5. Corrected words, text replacements, quotes and dashes, as System Settings say | `a-corrected-word-keeps-its-formats`, `typed-text-is-replaced-on-macos`, `typed-text-is-replaced-only-by-the-kinds-switched-on`, `capitals-come-only-while-their-switch-is-on`; in the program's window, but for text replacements, which are the person's own; `host-macos`'s `macos_spell_checker` tests |
 | 6. One Undo gives back what was typed | `a-corrected-word-undone-is-left-as-typed`, `a-smart-quote-undone-stays-straight`; in the program's window |
 | 7. Checking and correcting switched in the Edit menu | `spelling-is-checked-and-corrected-by-the-switches-in-the-edit-menu`, `a-spelling-switch-follows-the-platforms-until-chosen`; in the program's window |
 | 8. Underlines on the iPhone, and suggestions on a tap | `a-suggestion-of-the-iphone-replaces-the-tapped-word`; s29 |

@@ -20,8 +20,8 @@ impl NamedAction {
     }
 
     /// Whether a key may name the action while another control than the notebook view has the keyboard's focus:
-    /// making a note, the sidebars, the note order, the text size, the settings pane and the two switches of spelling,
-    /// which act wherever the focus is.
+    /// making a note, the sidebars, the note order, the text size, the settings pane and the switches of spelling and
+    /// capitals, which act wherever the focus is.
     #[must_use]
     pub const fn applies_wherever_the_focus_is(self) -> bool {
         matches!(

@@ -195,6 +195,10 @@ fn capitals_are_as_the_app_asks_for_them_whatever_the_systems_switch_says() {
             "We saw that i "
         );
         assert_eq!(
+            last_word_typed("It rains. teh ", without_capitals()),
+            "It rains. the "
+        );
+        assert_eq!(
             last_word_typed("It rains. We saw teh ", without_capitals()),
             "It rains. We saw the "
         );

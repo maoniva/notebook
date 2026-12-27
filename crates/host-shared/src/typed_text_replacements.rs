@@ -29,7 +29,8 @@ pub struct CheckerReplacements {
     pub capitals_for_i: Vec<PlatformReplacement>,
 }
 
-/// The switches of the platform for what no checker makes, so that the host makes it.
+/// Which replacements that no checker makes the host makes itself: capitals as the app asked for them, and full stops
+/// by the platform's own switch.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TypingSwitches {
     /// A capital for the first word of a sentence.

@@ -94,8 +94,10 @@ impl NotebookShell {
     pub(super) fn asks_about_typed_text(&self) -> bool {
         self.checker_finds_and_replaces()
             || (self.has_spell_checker()
-                && self.settings.capitals_in_effect()
-                    == Some(CapitalsInEffect::Chosen { on: true }))
+                && self
+                    .settings
+                    .capitals_in_effect()
+                    .is_some_and(CapitalsInEffect::person_chose_on))
     }
 
     pub(super) fn forget_typed_text(&mut self) {

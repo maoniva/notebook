@@ -3,6 +3,7 @@ use std::ops::Range;
 use host_contract::{PlatformReplacement, RequestId};
 use notebook_model::{Block, BlockId};
 
+use crate::capitals_taken_out::CapitalsTakenOut;
 use crate::interface_model::{Replacement, offset_kept_in_text};
 
 const APOSTROPHES: &[char] = &['\'', '\u{2019}'];
@@ -48,7 +49,7 @@ impl ReplaceablePlace {
         &self.place
     }
 
-    /// Whether it holds a letter the person typed in lower case in place of a capital, so that no capital goes there.
+    /// Whether its word starts with a letter the person put back in lower case, so that no capital goes there.
     #[must_use]
     pub const fn keeps_lower_case(&self) -> bool {
         self.keeps_lower_case
@@ -74,24 +75,16 @@ pub struct TypedChange<'a> {
     pub text_to_caret: &'a str,
 }
 
-#[derive(Clone, Debug)]
-struct DeletedCapital {
-    block: BlockId,
-    at: usize,
-    in_lower_case: String,
-}
-
 /// What a person has typed at the caret and what the platform was asked to put in its place.
 ///
 /// The typed stretch is the text that text input has put in one block, in one piece, ending at the caret. A word the
-/// platform put in is final, so that no later answer replaces it, until the person goes on writing it. A letter typed in
-/// lower case where the person has just taken out its capital stays so.
+/// platform put in is final, so that no later answer replaces it, until the person goes on writing it. A word typed
+/// in lower case where the person has just taken out its capital stays so.
 #[derive(Clone, Debug, Default)]
 pub struct TypedText {
     stretch: Option<StretchOfBlock>,
     final_words: Vec<StretchOfBlock>,
-    lower_case_kept: Option<StretchOfBlock>,
-    capital_deleted: Option<DeletedCapital>,
+    capitals_taken_out: Option<CapitalsTakenOut>,
     unanswered: Vec<UnansweredRequest>,
 }
 
@@ -105,7 +98,7 @@ impl TypedText {
             ..
         } = change;
         let block = *block;
-        self.follow_letter_put_back(change);
+        self.follow_capitals_taken_out(change);
         let end = text_to_caret.len();
         let stretch = self
             .stretch
@@ -142,53 +135,36 @@ impl TypedText {
             return None;
         }
         let range = replaceable_once_typed(text_to_caret, start)?;
-        Some(self.place_typed(block, range))
+        Some(self.place_typed(block, range, text_to_caret))
     }
 
-    fn follow_letter_put_back(&mut self, change: &TypedChange<'_>) {
-        let TypedChange {
-            block,
-            replaced,
-            text_replaced,
-            text_to_caret,
-        } = change;
-        let kept = self
-            .lower_case_kept
-            .take_if(|kept| kept.block != *block || kept.overlaps(replaced))
-            .filter(|kept| kept.block == *block && kept.range.start == replaced.start);
-        let deleted_now = text_replaced
-            .chars()
-            .next()
-            .filter(|letter| letter.is_uppercase() || kept.is_some())
-            .map(|letter| DeletedCapital {
-                block: *block,
-                at: replaced.start,
-                in_lower_case: letter.to_lowercase().collect(),
-            });
-        let deleted_before = self
-            .capital_deleted
+    /// Follows an Undo that made `text_before` of `block` into `text`, with the caret at `caret` of it, once what was typed
+    /// in the block is forgotten: a capital it took back stays out when its word is typed again.
+    pub fn follow_undo(&mut self, block: BlockId, caret: usize, text_before: &str, text: &str) {
+        let undone = CapitalsTakenOut::undone(block, caret, text_before, text);
+        self.capitals_taken_out = Some(undone).filter(|undone| !undone.is_empty());
+    }
+
+    fn follow_capitals_taken_out(&mut self, change: &TypedChange<'_>) {
+        let mut taken_out = self
+            .capitals_taken_out
             .take()
-            .filter(|deleted| deleted.block == *block && deleted.at == replaced.start);
-        let deleted = deleted_now.or(deleted_before);
-        let put = &text_to_caret[replaced.start..];
-        if put.is_empty() {
-            self.capital_deleted = deleted;
-        } else if let Some(letter) = deleted
-            .map(|deleted| deleted.in_lower_case)
-            .filter(|letter| put.starts_with(letter.as_str()))
-        {
-            self.lower_case_kept = Some(StretchOfBlock {
-                block: *block,
-                range: replaced.start..replaced.start + letter.len(),
-            });
-        }
+            .filter(|taken_out| taken_out.block() == change.block)
+            .unwrap_or_else(|| CapitalsTakenOut::none_in(change.block));
+        taken_out.follow_typed(
+            change.replaced.start,
+            change.text_replaced,
+            change.text_to_caret,
+        );
+        self.capitals_taken_out = Some(taken_out).filter(|taken_out| !taken_out.is_empty());
     }
 
-    fn place_typed(&self, block: BlockId, range: Range<usize>) -> ReplaceablePlace {
+    fn place_typed(&mut self, block: BlockId, range: Range<usize>, text: &str) -> ReplaceablePlace {
         let keeps_lower_case = self
-            .lower_case_kept
-            .as_ref()
-            .is_some_and(|kept| kept.block == block && kept.overlaps(&range));
+            .capitals_taken_out
+            .as_mut()
+            .filter(|taken_out| taken_out.block() == block)
+            .is_some_and(|taken_out| taken_out.is_put_back_in(&range, text));
         ReplaceablePlace {
             place: StretchOfBlock { block, range },
             keeps_lower_case,
@@ -228,7 +204,7 @@ impl TypedText {
             range: 0..0,
         });
         let range = replaceable_at_end(text, ended?.range.start);
-        (!range.is_empty()).then(|| self.place_typed(block, range))
+        (!range.is_empty()).then(|| self.place_typed(block, range, text))
     }
 
     /// Forgets what was typed and asked in the blocks that `changed` names, whose text something other than typing
@@ -237,9 +213,8 @@ impl TypedText {
         self.unanswered
             .retain(|request| !changed(request.asked.place.block));
         self.final_words.retain(|word| !changed(word.block));
-        self.lower_case_kept.take_if(|kept| changed(kept.block));
-        self.capital_deleted
-            .take_if(|deleted| changed(deleted.block));
+        self.capitals_taken_out
+            .take_if(|taken_out| changed(taken_out.block()));
         if self
             .stretch
             .as_ref()
@@ -252,15 +227,14 @@ impl TypedText {
 
     /// Lets go of the typed stretch unless `caret`, the caret's block and place in it, is still at its end.
     pub fn follow_caret(&mut self, caret: Option<(BlockId, usize)>) {
-        self.capital_deleted
-            .take_if(|deleted| caret != Some((deleted.block, deleted.at)));
+        self.capitals_taken_out
+            .take_if(|taken_out| !taken_out.caret_is_at(caret));
         let at_end = self
             .stretch
             .as_ref()
             .is_some_and(|stretch| caret == Some((stretch.block, stretch.range.end)));
         if !at_end {
             self.stretch = None;
-            self.lower_case_kept = None;
             self.note_caret_moved();
             self.let_go_of_final_words_not_held();
         }
@@ -363,8 +337,10 @@ impl TypedText {
             }
             false
         });
-        let stretches = self.stretch.iter_mut().chain(&mut self.lower_case_kept);
-        for stretch in stretches.chain(&mut self.final_words) {
+        if let Some(taken_out) = &mut self.capitals_taken_out {
+            taken_out.follow_platform_replacements(replacements);
+        }
+        for stretch in self.stretch.iter_mut().chain(&mut self.final_words) {
             *stretch = stretch.kept_in_text(replacements);
         }
         self.final_words

@@ -245,7 +245,7 @@ pub enum ServiceRequest {
     },
     /// Suggest spellings for one misspelled word of a text. Asked only of a host whose
     /// [`HostAbilities::spell_checker`](crate::HostAbilities) is
-    /// [`SpellChecker::FindsAndReplaces`](crate::SpellChecker::FindsAndReplaces), as learning and ignoring are. Answered with
+    /// [`SpellChecker::FindsAndReplaces`](crate::SpellChecker::FindsAndReplaces), as learning is. Answered with
     /// [`ServiceResult::SpellingsSuggested`].
     SuggestSpellings {
         /// The whole text of the word's block.

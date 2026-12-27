@@ -104,6 +104,10 @@ impl NotebookShell {
                 caret: CaretAfterReplacements::KeptInText,
                 ..
             } => self.follow_platform_replacements(replacements, &changed),
+            action if action.named() == Some(NamedAction::Undo) => {
+                self.follow_undo(&changed);
+                Vec::new()
+            }
             action if writes_or_deletes(action) && !composing => {
                 self.follow_text_input_change(before, &changed)
             }
@@ -118,6 +122,28 @@ impl NotebookShell {
         }
         for place in to_ask {
             self.ask_to_replace_typed(place);
+        }
+    }
+
+    fn follow_undo(&mut self, changed: &[ChangedText]) {
+        self.forget_typed_text_in(changed);
+        let [
+            ChangedText {
+                block,
+                before: Some(before),
+            },
+        ] = changed
+        else {
+            return;
+        };
+        let caret = self.caret_in_text().filter(|(held, _)| held == block);
+        let text = self
+            .loaded_block(*block)
+            .map(|loaded| loaded.text().to_owned());
+        if let (Some((_, caret)), Some(text)) = (caret, text) {
+            self.spelling
+                .typed_text
+                .follow_undo(*block, caret, before, &text);
         }
     }
 

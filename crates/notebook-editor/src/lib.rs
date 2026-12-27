@@ -29,6 +29,7 @@
 
 mod action_table;
 mod actions;
+mod capitals_taken_out;
 mod caret_blink;
 mod caret_movement;
 mod click_counting;

@@ -125,6 +125,18 @@ impl CapitalsInEffect {
             Self::PlatformsOwn { on } | Self::Chosen { on } => on,
         }
     }
+
+    /// Whether the person turned them on, whatever the platform says.
+    #[must_use]
+    pub const fn person_chose_on(self) -> bool {
+        matches!(self, Self::Chosen { on: true })
+    }
+
+    /// Whether the person turned them off, whatever the platform says.
+    #[must_use]
+    pub const fn person_chose_off(self) -> bool {
+        matches!(self, Self::Chosen { on: false })
+    }
 }
 
 impl SettingsInEffect {

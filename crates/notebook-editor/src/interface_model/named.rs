@@ -3,8 +3,10 @@ use notebook_model::{
     BlockId, Formats, NoteBlock, Selection, SelectionEnd, TextPosition, TextSelection,
 };
 
+use notebook_settings::{CAPITALIZE_SENTENCES, CHECK_SPELLING, CORRECT_SPELLING};
+
 use super::applying::Applying;
-use super::setting_changes::toggle_typing_switch;
+use super::setting_changes::toggle_setting;
 use super::{
     Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, NamedActionReads, PasteStyle,
     ReadFirst, StepPatch, TextInputChange, ToolbarShowing, TypingFormat,
@@ -27,11 +29,11 @@ impl InterfaceModel {
         }
     }
 
-    pub(super) fn apply_named(
-        &mut self,
+    fn read_before_named(
+        &self,
         action: NamedAction,
-        applying: &mut Applying<'_, impl LoadedNotebook>,
-    ) -> Result<bool, ReadFirst> {
+        applying: &Applying<'_, impl LoadedNotebook>,
+    ) -> Result<(), ReadFirst> {
         let reads = self.reads_before_named(action, applying.run());
         if reads.selection_back {
             applying.read(ReadFirst::Selection)?;
@@ -39,6 +41,15 @@ impl InterfaceModel {
         if let Some(selection) = reads.beside_selection {
             applying.read_beside(selection)?;
         }
+        Ok(())
+    }
+
+    pub(super) fn apply_named(
+        &mut self,
+        action: NamedAction,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        self.read_before_named(action, applying)?;
         if !action.keeps_typing_format() {
             self.typing_format = None;
         }
@@ -80,9 +91,11 @@ impl InterfaceModel {
                 .unwrap_or_else(|| self.hide_toolbar_on_cancel())),
             NamedAction::ChangeTextSize(change) => Ok(self.change_text_size(change, applying)),
             NamedAction::ToggleSettingsPane => Ok(self.toggle_settings_pane()),
-            NamedAction::ToggleCheckSpelling
-            | NamedAction::ToggleCorrectSpelling
-            | NamedAction::ToggleCapitalizeSentences => Ok(toggle_typing_switch(action, applying)),
+            NamedAction::ToggleCheckSpelling => Ok(toggle_setting(&CHECK_SPELLING, applying)),
+            NamedAction::ToggleCorrectSpelling => Ok(toggle_setting(&CORRECT_SPELLING, applying)),
+            NamedAction::ToggleCapitalizeSentences => {
+                Ok(toggle_setting(&CAPITALIZE_SENTENCES, applying))
+            }
             NamedAction::ShowEditMenu => Ok(self.show_edit_menu(applying)),
             NamedAction::ToggleSidebar(_)
             | NamedAction::ToggleRelativeDates

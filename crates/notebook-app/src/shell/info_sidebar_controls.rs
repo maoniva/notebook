@@ -46,27 +46,25 @@ impl NotebookShell {
     /// names on or off and says so above the controls for a moment, and Appearance opens the settings pane.
     pub fn press_info_sidebar_control(&mut self, control: InfoSidebarControl) {
         match control {
-            InfoSidebarControl::SpellCheck => self.press_spell_check(),
-            InfoSidebarControl::Capitals => self.press_capitals(),
+            InfoSidebarControl::SpellCheck => {
+                self.press_switch(NamedAction::ToggleCheckSpelling, |shell| {
+                    spell_check_words(shell.checks_spelling())
+                });
+            }
+            InfoSidebarControl::Capitals => {
+                self.press_switch(NamedAction::ToggleCapitalizeSentences, |shell| {
+                    capitals_words(shell.capitalizes_sentences())
+                });
+            }
             InfoSidebarControl::Appearance => self.press_appearance(),
         }
         self.requests.push(HostRequest::Frame);
     }
 
-    fn press_spell_check(&mut self) {
+    fn press_switch(&mut self, toggles: NamedAction, words_now: fn(&Self) -> &'static str) {
         let time = self.last_event_time;
-        let _ = self.run_action(NamedAction::ToggleCheckSpelling, time);
-        self.show_pressed_switch_label(spell_check_words(self.checks_spelling()));
-    }
-
-    fn press_capitals(&mut self) {
-        let time = self.last_event_time;
-        let _ = self.run_action(NamedAction::ToggleCapitalizeSentences, time);
-        self.show_pressed_switch_label(capitals_words(self.capitalizes_sentences()));
-    }
-
-    fn show_pressed_switch_label(&mut self, words: &'static str) {
-        let time = self.last_event_time;
+        let _ = self.run_action(toggles, time);
+        let words = words_now(self);
         self.sidebars.pressed_switch_label = Some(PressedSwitchLabel { words, shown: true });
         self.wakes.pressed_switch_label = Some(HostTime(time.0 + PRESSED_SWITCH_LABEL_SHOWS_FOR));
     }

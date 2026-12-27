@@ -1,12 +1,9 @@
 use notebook_model::SettingValue;
-use notebook_settings::{
-    CAPITALIZE_SENTENCES, CHECK_SPELLING, CORRECT_SPELLING, SettingChange, SettingsHolder,
-    TEXT_SIZE,
-};
+use notebook_settings::{Setting, SettingChange, SettingsHolder, TEXT_SIZE};
 
 use super::applying::Applying;
 use super::{Action, InterfaceModel, LoadedNotebook};
-use crate::actions::{NamedAction, TextSizeChange};
+use crate::actions::TextSizeChange;
 use crate::caret_movement::SelectionWithCaretGoal;
 
 /// Gives back the change to the settings `action` names, as `SetSetting` and `ResetAppearance` do, and says whether it
@@ -35,16 +32,10 @@ pub fn give_setting_change(
 
 /// Puts on `applying` the change that turns `setting`, whose value is 1 or 0, on where it is off and off where it is on,
 /// as the library's own value, or no change while no settings are held. Says that the action was taken, as it always is.
-pub fn toggle_typing_switch(
-    action: NamedAction,
+pub fn toggle_setting(
+    setting: &'static Setting,
     applying: &mut Applying<'_, impl LoadedNotebook>,
 ) -> bool {
-    let setting = match action {
-        NamedAction::ToggleCheckSpelling => &CHECK_SPELLING,
-        NamedAction::ToggleCorrectSpelling => &CORRECT_SPELLING,
-        NamedAction::ToggleCapitalizeSentences => &CAPITALIZE_SENTENCES,
-        _ => return false,
-    };
     if let Some(settings) = applying.settings() {
         let is_on = settings.setting_is_on(setting);
         applying.change_setting(SettingChange::Set {
