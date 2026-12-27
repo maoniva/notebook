@@ -53,10 +53,15 @@ impl NotebookShell {
     }
 
     pub(super) fn stop_text_input(&mut self) {
-        if std::mem::take(&mut self.text_input_started) {
-            self.requests
-                .push(HostRequest::TextInput(TextInputRequest::Stop));
+        if !self.text_input_started {
+            return;
         }
+        if self.platform_runs_selection_gestures() {
+            self.apply_action(Action::EndSelection, self.last_event_time);
+        }
+        self.text_input_started = false;
+        self.requests
+            .push(HostRequest::TextInput(TextInputRequest::Stop));
     }
 
     pub(super) fn end_composition_and_stop_text_input(&mut self) {

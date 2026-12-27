@@ -8,7 +8,7 @@ use super::applying::Applying;
 use super::setting_changes::toggle_setting;
 use super::{
     Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, NamedActionReads, PasteStyle,
-    ReadFirst, StepPatch, TextInputChange, ToolbarShowing, TypingFormat,
+    ReadFirst, SelectionShowing, StepPatch, TextInputChange, ToolbarShowing, TypingFormat,
 };
 use crate::actions::{CaretMovement, NamedAction, NotebookEnd};
 use crate::formatting::format_toggled;
@@ -170,6 +170,7 @@ impl InterfaceModel {
             return false;
         };
         self.selection = Some(moved);
+        self.selection_showing = SelectionShowing::Drawn;
         applying.show_selection(moved.selection().text(), TextInputChange::Selection);
         true
     }

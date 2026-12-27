@@ -18,6 +18,8 @@ pub struct DocumentApp {
     pub text: String,
     /// The selection in the text.
     pub selection: InputSelection,
+    /// Each selection the host set, in order, one that changed nothing too.
+    pub selections_set: Vec<InputSelection>,
     /// The range being composed, if there is one.
     pub composing: Option<InputRange>,
     /// Every event the host sent, in order.
@@ -57,6 +59,7 @@ impl DocumentApp {
                 anchor: InputOffset(selection.0),
                 head: InputOffset(selection.1),
             },
+            selections_set: Vec::new(),
             composing: None,
             events: Vec::new(),
             hit_kind: HitKind::Text,
@@ -278,5 +281,6 @@ impl TextInputDocument for DocumentApp {
 
     fn set_selection(&mut self, selection: InputSelection) {
         self.selection = selection;
+        self.selections_set.push(selection);
     }
 }

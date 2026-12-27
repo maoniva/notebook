@@ -15,7 +15,7 @@ use super::{TextInputIvars, TextInputView};
 use crate::line_tokenizer::LineTokenizer;
 use crate::scroll_view::HostScrollView;
 use crate::text_positions::TextRange;
-use host_apple::{Utf16Document, Utf16Range};
+use host_apple::{ScrollerHost, Utf16Document, Utf16Range};
 
 impl TextInputView {
     /// A view for the text in `scroll_view`'s content, with `UITextInteraction` on it.
@@ -107,6 +107,16 @@ impl TextInputView {
         self.note_selection_set(range);
         self.note_selection_changed_unless(range);
         self.select_and_tell(range);
+    }
+
+    pub(super) fn tell_text_input_ended_unless_app_stopped_it(&self) {
+        if self.ivars().content_type.get().is_none() {
+            return;
+        }
+        if let Some(scroll_view) = self.ivars().scroll_view.load() {
+            scroll_view.note_happening("text input ended", "");
+            scroll_view.with_host(ScrollerHost::send_text_input_ended);
+        }
     }
 
     fn note_selection_set(&self, range: Utf16Range) {

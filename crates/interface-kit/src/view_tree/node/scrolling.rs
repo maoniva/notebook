@@ -357,6 +357,7 @@ const fn event_reach(event: &HostEvent) -> EventReach {
         | HostEventKind::PlatformSelectionDragEnded
         | HostEventKind::KeyboardCaretFloatStarted
         | HostEventKind::KeyboardCaretFloatEnded
+        | HostEventKind::TextInputEnded
         | HostEventKind::PlatformPasteControlPressed
         | HostEventKind::ServiceReply { .. }
         | HostEventKind::MenuBarItemChosen { .. } => EventReach::NoScrollView,

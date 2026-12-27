@@ -121,6 +121,7 @@ pub fn platform_events() -> Vec<HostEventKind> {
         HostEventKind::PlatformSelectionDragEnded,
         HostEventKind::KeyboardCaretFloatStarted,
         HostEventKind::KeyboardCaretFloatEnded,
+        HostEventKind::TextInputEnded,
         HostEventKind::PlatformPasteControlPressed,
         HostEventKind::MenuBarItemChosen {
             action: "bold".to_owned(),
@@ -139,7 +140,7 @@ fn the_leaf_that_holds_its_own_text_input_takes_the_platform_s_editing_events_an
         .map(|(place, kind)| app.handle_event(at(10 + place as u64, kind)))
         .collect();
 
-    assert_eq!(outcomes, vec![EventOutcome::Handled; 7]);
+    assert_eq!(outcomes, vec![EventOutcome::Handled; 8]);
     assert_eq!(TAKEN.with_borrow(Clone::clone), platform_events());
 }
 

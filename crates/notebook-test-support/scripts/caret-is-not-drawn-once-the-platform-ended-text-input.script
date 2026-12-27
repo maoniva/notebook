@@ -1,0 +1,32 @@
+# Where the app draws the caret itself, it draws none from the platform ending the text input until the platform sets the
+# selection again, though it sets the caret where it was. The caret is there all the while: no rule places another. The
+# step `platform ends text input` is one only the test host takes, as no desktop has an on-screen keyboard to dismiss.
+#
+# The caret's place is worked out in `caret-hidden-while-unfocused-on-macos`.
+
+note
+  body "A caret that blinks."
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+window gains focus
+refresh
+expect caret drawn at 277 266
+
+platform ends text input
+expect handled
+expect caret at note 1 block 1 offset 20
+refresh
+expect frame
+expect no caret drawn
+wait 2000 ms
+refresh
+expect no frame
+expect caret at note 1 block 1 offset 20
+
+platform selects 20 to 20
+refresh
+expect frame
+expect caret drawn at 277 266

@@ -305,6 +305,10 @@ impl ScriptHost for TestHost<NotebookApp> {
         Ok(self.send_keyboard_caret_float(started))
     }
 
+    fn end_text_input_by_platform(&mut self) -> Result<EventOutcome, String> {
+        Ok(self.send_text_input_ended())
+    }
+
     fn slots_laid(&self) -> Result<crate::script::LaidSlots, String> {
         if self.last_frame().is_none() {
             return Err("no frame has been drawn".to_owned());

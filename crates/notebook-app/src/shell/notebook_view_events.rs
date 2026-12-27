@@ -3,7 +3,7 @@ use host_contract::{
     ScrollEvent, ServiceResult, TextCommand,
 };
 use interface_kit::is_host_scroller_move;
-use notebook_editor::NamedAction;
+use notebook_editor::{Action, NamedAction};
 
 use super::NotebookShell;
 use super::menu_bar::chosen_menu_bar_action;
@@ -40,6 +40,7 @@ enum PlatformEdit {
     EditMenuWanted { after_tap_in_place: bool },
     SelectionDrag { started: bool },
     CaretFloat { started: bool },
+    TextInputEnded,
     PasteControlPressed,
 }
 
@@ -53,6 +54,7 @@ impl PlatformEdit {
             HostEventKind::PlatformSelectionDragEnded => Self::SelectionDrag { started: false },
             HostEventKind::KeyboardCaretFloatStarted => Self::CaretFloat { started: true },
             HostEventKind::KeyboardCaretFloatEnded => Self::CaretFloat { started: false },
+            HostEventKind::TextInputEnded => Self::TextInputEnded,
             HostEventKind::PlatformPasteControlPressed => Self::PasteControlPressed,
             _ => return None,
         })
@@ -145,6 +147,7 @@ impl NotebookShell {
                 self.take_platform_selection_drag(started, time)
             }
             PlatformEdit::CaretFloat { started } => self.take_keyboard_caret_float(started, time),
+            PlatformEdit::TextInputEnded => self.apply_action(Action::EndSelection, time),
             PlatformEdit::PasteControlPressed => self.run_action(NamedAction::Paste, time),
         };
         self.remember_selection_head_note();

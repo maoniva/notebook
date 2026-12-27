@@ -2,7 +2,8 @@ use notebook_model::NotebookId;
 
 use super::applying::Applying;
 use super::{
-    InterfaceModel, LoadedNotebook, OpenSidebars, ReadFirst, SidebarArrangement, ToolbarShowing,
+    InterfaceModel, LoadedNotebook, OpenSidebars, ReadFirst, SelectionShowing, SidebarArrangement,
+    ToolbarShowing,
 };
 
 impl InterfaceModel {
@@ -44,6 +45,7 @@ impl InterfaceModel {
         self.current_notebook = Some(notebook);
         self.note_list_shows = super::NoteListShows::Notes;
         self.selection = None;
+        self.selection_showing = SelectionShowing::Drawn;
         self.typing_format = None;
         self.composition = None;
         self.dragged_list_item = None;
