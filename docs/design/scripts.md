@@ -464,7 +464,7 @@ The notes sidebar is described as `group "Notes Sidebar"` while any of it shows,
 value is its date, `marked` for the note being read; under it, `text "<n> notes"`, or `text "No Notes"` and the hint
 for an empty notebook. The info sidebar is described likewise as `group "Info Sidebar"` and
 `button "Show Info Sidebar"`. Inside it, each header that shows is `group <n> "Note Dates"`, numbered by its note's
-place in the notebook from 1, at the part of it below the pin top, and holds `button "Created"` and
+place in the notebook from 1, at the part of it in view, below the pin top on the desktop, and holds `button "Created"` and
 `button "Edited"`, each reading its date in words, as in
 `expect button "Edited" in group 2 "Note Dates" reads "5m ago"`. A press on either switches every date between how
 long ago and in full.
