@@ -1,8 +1,8 @@
 # On the iPhone the notes sidebar is a pane of its own. Its note list runs from the top of the screen to its foot, and
 # fades behind the status bar as the notebook view does and under the controls at its foot. The note list filter button,
-# a floating circle 44 across, is alone at the top, 12 in from the trailing edge. The rows start 54 below the status bar,
-# 12 in from each side of the list, and scroll under the button and the controls. The controls rise with the on-screen
-# keyboard, to 12 above it.
+# a floating circle 44 across, is alone at the top, 12 in from the trailing edge. The rows start 54 below the status
+# bar, 12 in from each side of the list, and scroll under the button and the controls. The controls rise with the
+# on-screen keyboard, to 12 above it.
 
 notebook "Journal"
 note

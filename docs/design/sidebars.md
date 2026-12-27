@@ -305,10 +305,10 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
 
 - **Where it lies.** From the foot of the header band, 42 below the sidebar's top, to the sidebar's foot, at the
   sidebar's whole width, with 4 kept clear above the first row. It runs under the notes sidebar controls and fades
-  there, and its last row can be scrolled to end 24 above them, or at the top of the label that counts the search
-  hits while that shows. An empty notebook shows "No Notes" over "Press ⌘N to create one" (Ctrl+N under `ControlKey`), centred in
-  the sidebar. A search that finds nothing shows "No Matches" in the same place, in the first line's type, as the Swift
-  app did.
+  there, and its last row can be scrolled to end 24 above them, or at the top of the label that counts the search hits
+  while that shows. An empty notebook shows "No Notes" over "Press ⌘N to create one" (Ctrl+N under `ControlKey`),
+  centred in the sidebar. A search that finds nothing shows "No Matches" in the same place, in the first line's type, as
+  the Swift app did.
 - **A row** reads the note preview, or "New Note" for a blank note, over the date of the note order: the created
   time under Written and Created, and the modified time under Edited, each as the time if it is today, "Nov 22" if
   it is this year, and "Nov 22, 2025" otherwise, counted in the person's time zone (`docs/design/settings.md`,
@@ -482,11 +482,11 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
   the secondary ink. The Swift app showed a book before the name, which is left out: the name says which notebook it is.
 - **Described** as a `MenuButton` labelled with the name, the count its value, `Expanded` while its menu is open,
   inside the group "Notes Sidebar". It is there only outside search mode.
-- **Its menu** opens from it, above it since there is no room below, labelled with the name, and lists every
-  notebook by name without regard to case, each a `MenuItem` labelled with its name, the current one checked. A
-  press of a mouse on it, or a finger lifted from it, opens the menu, as do Return, Space, Down and Up while it has the keyboard's focus. Choosing another
-  notebook sends `SwitchNotebook`. A section line follows the notebooks, then New Notebook…, Rename Notebook… and,
-  while there is more than one notebook, Delete Notebook…, each opening its dialog (#130, below).
+- **Its menu** opens from it, above it since there is no room below, labelled with the name, and lists every notebook by
+  name without regard to case, each a `MenuItem` labelled with its name, the current one checked. A press of a mouse on
+  it, or a finger lifted from it, opens the menu, as do Return, Space, Down and Up while it has the keyboard's focus.
+  Choosing another notebook sends `SwitchNotebook`. A section line follows the notebooks, then New Notebook…, Rename
+  Notebook… and, while there is more than one notebook, Delete Notebook…, each opening its dialog (#130, below).
 - **The notebook dialogs** (#130) are the kit's dialog, shown as an overlay of the notebook switcher from the
   `NotesSidebarDialog` of `notebook-notes-sidebar` that the shell keeps while one is open (#339). New Notebook… and
   Rename Notebook… hold a field labelled "Name", Rename's starting with the current name selected; Create or Rename is

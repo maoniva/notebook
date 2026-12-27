@@ -1,8 +1,8 @@
 # On the iPhone the note list shows the row of the note being read whenever the notes sidebar comes back, in the first
 # frame that shows any of it and with no scroll from the top, whichever order the notes are in. A list left with that
-# row whole in view, between the filter button and the controls, is where the person left it; otherwise the row is in the middle
-# between them. The notes were edited in the order opposite to the one they were created in, and the first is written
-# on a day after the others, so it is last in the written order.
+# row whole in view, between the filter button and the controls, is where the person left it; otherwise the row is in
+# the middle between them. The notes were edited in the order opposite to the one they were created in, and the first is
+# written on a day after the others, so it is last in the written order.
 #
 # Row n lies 101 + 70 (n - 1) from the list's start, 64 tall, and the filter button and the controls leave the rows from
 # 101 to 682 of the screen, whose middle is 391.5. Of 20 rows the list's end is at 813.

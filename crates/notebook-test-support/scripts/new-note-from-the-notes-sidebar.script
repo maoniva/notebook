@@ -1,5 +1,5 @@
-# The notes sidebar's foot holds a New Note button at its trailing end, which slides with the sidebar. Pressed twice it makes one blank note: the second press goes to the blank note
-# the notebook already ends with.
+# The notes sidebar's foot holds a New Note button at its trailing end, which slides with the sidebar. Pressed twice it
+# makes one blank note: the second press goes to the blank note the notebook already ends with.
 
 note
   body "Eggs"

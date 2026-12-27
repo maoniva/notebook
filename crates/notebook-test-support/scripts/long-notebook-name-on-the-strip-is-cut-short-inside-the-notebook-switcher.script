@@ -1,5 +1,5 @@
-# On the iPhone's strip a notebook's name too long for the notes sidebar is cut short inside the notebook switcher, which
-# keeps its one size between the search button and New Note, and lies under neither.
+# On the iPhone's strip a notebook's name too long for the notes sidebar is cut short inside the notebook switcher,
+# which keeps its one size between the search button and New Note, and lies under neither.
 notebook "Notebook of a text that runs on and on"
 note
   body "Monday"
