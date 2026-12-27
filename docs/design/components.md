@@ -1142,17 +1142,16 @@ by the ticket that builds it.
     view's press that takes the touch are what refuse a pan.
   - A touch going down on it may become a pan where the property `may_pan`, a value the app writes, says so and the
     hit kind at the point is neither `Toolbar` nor `SelectionHandle`, unless the views give the touch to a view's press,
-    which sends its action as the touch goes down and stays held until the finger lifts: the panes then let go of the touch (#567). A row of a
-    list, or a view that sends its action on the release, is held, not pressed, as the touch goes down, so a pan may
-    start from it. A touch while the panes settle
-    holds them, and a touch a press takes holds them only until the panes let go of it. A pan starts once the finger
-    has gone 12 from where it went down, further sideways than up or down. A finger that leans into a list row's swipe
-    before the pan starts is the row's: the panes let go of its touch. So is a finger held still on a row until the
-    row's menu opens: the panes let go of its touch as the menu's action is sent, and its later moves pan nothing
-    (#564). Panes that were settling when the touch went down settle on under the menu, as after a lift without a pan.
-    Once the host says the platform drags the selection (`PlatformSelectionDragStarted`), the panes let go of the
-    finger, whichever way it has moved: panes it had panned go back to the pane they showed, sending `on_settled` of
-    it, and its later moves pan nothing (#947).
+    which sends its action as the touch goes down and stays held until the finger lifts: the panes then let go of the
+    touch (#567). A row of a list, or a view that sends its action on the release, is held, not pressed, as the touch
+    goes down, so a pan may start from it. A touch while the panes settle holds them, and a touch a press takes holds
+    them only until the panes let go of it. A pan starts once the finger has gone 12 from where it went down, further
+    sideways than up or down. A finger that leans into a list row's swipe before the pan starts is the row's: the panes
+    let go of its touch. So is a finger held still on a row until the row's menu opens: the panes let go of its touch as
+    the menu's action is sent, and its later moves pan nothing (#564). Panes that were settling when the touch went down
+    settle on under the menu, as after a lift without a pan. Once the host says the platform drags the selection
+    (`PlatformSelectionDragStarted`), the panes let go of the finger, whichever way it has moved: panes it had panned go
+    back to the pane they showed, sending `on_settled` of it, and its later moves pan nothing (#947).
   - From a pan's start the view takes the finger's events, and the kit cancels the finger for everything under it: a
     pointer a view holds or follows, a row held or swiped, and the finger of every scroll view in
     the tree, under the panes or not. Since the panes move under every finger on them, a leaf holding
@@ -1997,15 +1996,16 @@ a running animation declares a layer.
   `DragAxis::Y`. A press of the pointer on it, a mouse's or a finger's, holds the value where it shows; while the
   pointer is down, each move sets the value directly, to where it was held plus how far the pointer moved along the
   axis, however its goal reads. On release the kit sends `release(DragRelease { place, speed })`, the speed being the
-  pointer's over the last 100 ms of its moves, by when the app was told of them (`docs/not-yet.md`); the app's `apply` sets the goal, such as the
-  nearest resting place with a spring or a coast's resting place, and the value carries on from the place and at the
-  speed it was let go with. One route serves the strip's pan, a sheet's drag and, later, a pinch, whose scale is a
-  value along no axis (`docs/not-yet.md`). A rest slows a flick only while the move before it lies within those last
-  100 ms. When the first and the last move of the last 100 ms lie less than 12 ms, or less than a pixel along the axis,
-  from each other, the speed is measured from the last move before them, a rest included, so that a pixel's shift as a
-  finger lifts is no flick, and a pointer that made a single move has a speed. When the whole drag lies within the last
-  100 ms, neither limit applies, and the speed is measured from its beginning. A value held when its handle goes away,
-  or when its pointer lifts under a modal overlay, is let go still, toward its goal, and nothing is sent.
+  pointer's over the last 100 ms of its moves, by when the app was told of them (`docs/not-yet.md`); the app's `apply`
+  sets the goal, such as the nearest resting place with a spring or a coast's resting place, and the value carries on
+  from the place and at the speed it was let go with. One route serves the strip's pan, a sheet's drag and, later, a
+  pinch, whose scale is a value along no axis (`docs/not-yet.md`). A rest slows a flick only while the move before it
+  lies within those last 100 ms. When the first and the last move of the last 100 ms lie less than 12 ms, or less than a
+  pixel along the axis, from each other, the speed is measured from the last move before them, a rest included, so that
+  a pixel's shift as a finger lifts is no flick, and a pointer that made a single move has a speed. When the whole drag
+  lies within the last 100 ms, neither limit applies, and the speed is measured from its beginning. A value held when
+  its handle goes away, or when its pointer lifts under a modal overlay, is let go still, toward its goal, and nothing
+  is sent.
 - **A handle that waits** (#811), `drag_once_moved` inside the kit, leaves a press to the views under the pointer until
   it has moved `FINGER_DRAG_DISTANCE`, 10: more along the axis than across, the drag cancels what the press began and
   holds the value; otherwise it is given up until the next press. It takes the value no lower than a least place, and
@@ -2102,7 +2102,8 @@ closed form from the time of the frame about to be drawn, for what holds no anim
 ## The theme
 
 Every label's type is in the platform's own font, `FontFamily::System`, which is Inter on Linux and wherever the host
-names no font (`docs/design/settings.md`, "The platform's font"): `draw_labels_in_system_font` names its files to the kit.
+names no font (`docs/design/settings.md`, "The platform's font"): `draw_labels_in_system_font` names its files to the
+kit.
 
 Every size, colour and time above is a field of `Theme` or of its `ControlSizes`, with the rest of the kit's
 (`crates/interface-kit/src/theme.rs`), but for the distances and times of gestures, such as a row's swipe, which sit
