@@ -1,5 +1,5 @@
-# Redo puts the caret in the note it changes when the block the caret was left in went with a blank note since, and
-# wherever the caret was before Redo.
+# Redo puts the caret in the note it changes when the block the caret was left in can no longer be brought back, as
+# the step that removed it went with a note deleted permanently since, and wherever the caret was before Redo.
 
 note
   body "Eggs"
@@ -31,10 +31,29 @@ press keys for extend selection down
 press keys for extend selection to line start
 expect selection from note 2 block 1 offset 1 to note 3 block 2 offset 0
 press keys for delete backward
-press key backspace
-expect note 2 blocks body ""
+expect note 2 blocks body "M"
 expect note 3 blocks body "Honey"
-press keys for move down
+refresh
+right click list row "M"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+wait 300 ms
+refresh
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+click button "Delete Permanently" in list row "M"
+refresh
+click button "Delete Permanently"
+refresh
+click menu button "Note Order"
+refresh
+click menu item "Back to Notes"
+refresh
 expect note count 2
 expect note 2 blocks body "Honey"
 wait 600 ms

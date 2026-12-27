@@ -12,13 +12,26 @@ refresh
 press keys for new note
 type "x"
 refresh
-click list row 1
-press keys for extend selection to line end
-press keys for delete backward
-expect note 1 blocks body ""
-wait 400 ms
+right click list row "Milk"
 refresh
-click list row "x"
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+wait 300 ms
+refresh
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+click button "Delete Permanently" in list row "Milk"
+refresh
+click button "Delete Permanently"
+refresh
+click menu button "Note Order"
+refresh
+click menu item "Back to Notes"
+refresh
 expect note count 1
 expect note 1 blocks body "x"
 

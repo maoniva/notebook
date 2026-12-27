@@ -101,8 +101,8 @@ neighbours without changing theirs.
 _Avoid_: Position, index, rank
 
 **Blank note**:
-A note whose blocks hold nothing but whitespace. One that never held anything else is neither saved nor synced, and goes
-when the person leaves it or the app closes. One the person emptied is kept until they delete it.
+A note whose blocks hold nothing but whitespace. One that never held anything else is untouched: it is neither saved nor
+synced, and goes when the person leaves it or the app closes. One the person emptied is kept until they delete it.
 _Avoid_: Empty note
 _Not in code_: empty note
 
@@ -183,14 +183,14 @@ afterwards. Every patch has an inverse.
 _Avoid_: Diff, delta, transaction
 
 **Undo step**:
-What one Undo reverses: one edit, or a burst of typing joined into one. Typed text joins the open undo step, and so
-does deleting by a character or a word, until something ends it: a switch between typing and deleting, Return, the
-caret moving by anything but the typing itself, a pause of half a second, or ten seconds of typing, where the step
-ends at the start of the next word. A platform replacement, such as a corrected word, is an undo step of its
-own. So are starting a list by typing its list marker, making a note and deleting one, but not the removal of a
-blank note that was left. An edit that changes nothing is no undo step, and a character typed and then deleted leaves
-none; of several letters typed as steps of their own and then deleted, only the last leaves none. Undoing a step also
-restores the selection from before it.
+What one Undo reverses: one edit, or a burst of typing joined into one. Typed text joins the open undo step, and so does
+deleting by a character or a word, until something ends it: a switch between typing and deleting, Return, the caret
+moving by anything but the typing itself, a pause of half a second, or ten seconds of typing, where the step ends at the
+start of the next word. A platform replacement, such as a corrected word, is an undo step of its own. So are starting a
+list by typing its list marker, making a note and deleting one, but not the removal of an untouched blank note that was
+left. An edit that changes nothing is no undo step, and a character typed and then deleted leaves none; of several
+letters typed as steps of their own and then deleted, only the last leaves none. Undoing a step also restores the
+selection from before it.
 _Avoid_: History entry, undo group
 _Not in code_: history entry, undo group
 

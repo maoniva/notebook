@@ -1,0 +1,67 @@
+# A note is emptied, and list items are then made of it and of a new note at once. Leaving the new note takes no step
+# away, since the one that made the list items changed another note too: the new note stays, and Undo goes back through
+# every step to the emptied note's text and an older step in a third note, and Redo makes them all again. Nothing was
+# typed in the new note, so New Note goes to it.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+click list row 1
+press keys for move to line end
+type " and ham"
+click list row 2
+press keys for move to notebook end
+press keys for extend selection to note start
+press keys for delete backward
+expect note 2 blocks body ""
+press keys for new note
+press keys for extend selection up
+press keys for bullet
+press keys for move right
+expect caret at note 3 block 1 offset 0
+press keys for move left
+expect caret at note 2 block 1 offset 0
+expect note count 3
+expect note 2 blocks bullet ""
+press keys for new note
+expect note count 3
+expect caret at note 3 block 1 offset 0
+
+press keys for undo
+expect note 2 blocks body ""
+expect note 3 blocks body ""
+press keys for new note
+expect note count 3
+expect caret at note 3 block 1 offset 0
+press keys for undo
+expect note count 2
+press keys for undo
+expect handled
+expect note 2 blocks body "Milk"
+press keys for undo
+expect note 1 blocks body "Eggs"
+press keys for undo
+expect ignored
+press keys for redo
+expect note 1 blocks body "Eggs and ham"
+press keys for redo
+expect note 2 blocks body ""
+press keys for redo
+expect note count 3
+press keys for redo
+expect note 2 blocks bullet ""
+expect note 3 blocks bullet ""
+press keys for redo
+expect ignored
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

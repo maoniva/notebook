@@ -1,6 +1,6 @@
-# A blank note vanishes once the caret leaves it for another note: from the note list, from the notebook view, whose
-# height goes back to what it was before the note, and from the library file, which held it. It goes for good, as the
-# Swift app's did, and never into Recently Deleted, which lists nothing after a relaunch.
+# An untouched note vanishes once the caret leaves it for another note: from the note list, from the notebook view,
+# whose height goes back to what it was before the note, and from the library file, which held it. It goes for good, as
+# the Swift app's did, and never into Recently Deleted, which lists nothing after a relaunch.
 
 note
   body "Eggs"

@@ -30,6 +30,7 @@ mod summaries;
 mod switching;
 mod taking_in;
 mod undoing;
+mod untouched_notes;
 mod window_place;
 
 pub use note_copies::NoteCopy;

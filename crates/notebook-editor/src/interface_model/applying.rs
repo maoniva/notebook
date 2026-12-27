@@ -129,6 +129,22 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         self.notebook.notes()
     }
 
+    /// Whether every block of `note` is loaded.
+    pub fn note_is_loaded_whole(&self, note: NoteId) -> bool {
+        let loaded = u64::try_from(self.run().blocks_of(note).count()).unwrap_or(u64::MAX);
+        (self.notes().iter()).any(|held| held.note == note && held.block_count == loaded)
+    }
+
+    /// Whether `note` is a blank note that never held anything but whitespace.
+    pub fn note_is_untouched(&self, note: NoteId) -> bool {
+        self.notebook.note_is_untouched(note)
+    }
+
+    /// Whether `note` goes when the person leaves it: it is untouched, and no edit changed it together with another.
+    pub fn note_goes_when_left(&self, note: NoteId) -> bool {
+        self.notebook.note_goes_when_left(note)
+    }
+
     pub fn step(&self, undo_or_redo: UndoOrRedo) -> StepPatch<'_> {
         match undo_or_redo {
             UndoOrRedo::Undo => self.notebook.step_to_undo(),
