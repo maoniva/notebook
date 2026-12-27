@@ -24,3 +24,11 @@ pub fn uncovered_room(area: &AppArea) -> Rect {
         ),
     )
 }
+
+/// The part of the app area above the on-screen keyboard, or all of it where none shows.
+pub fn room_above_keyboard(area: &AppArea) -> Rect {
+    let height = area.keyboard.map_or(area.size.height, |keyboard| {
+        keyboard.origin.y.clamp(0.0, area.size.height)
+    });
+    Rect::new(Point::new(0.0, 0.0), Size::new(area.size.width, height))
+}

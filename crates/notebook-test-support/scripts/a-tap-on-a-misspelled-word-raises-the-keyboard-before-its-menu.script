@@ -1,0 +1,105 @@
+# A tap on a misspelled word on the iPhone while the keyboard is down raises the keyboard, as a tap on any text does. The
+# menu of its spellings waits until the keyboard stands still, 100 ms after its last move, so that it opens beside the
+# word where the word has come to and clear of the keyboard. Where no keyboard comes, as with a hardware one, it opens
+# 400 ms after the tap.
+
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Did you recieve it?"
+host ios that finds misspelled words
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+refresh
+refresh
+wait 400 ms
+refresh
+expect viewport offset 270
+expect misspelled words underlined "recieve" at 89.83,630.33 width 54.67
+tap at 115 620
+expect selection from note 1 block 21 offset 8 to note 1 block 21 offset 15
+wait 300 ms
+refresh
+expect no menu "recieve"
+keyboard shows 200 pixels tall
+refresh
+wait 90 ms
+keyboard shows 336 pixels tall
+refresh
+wait 90 ms
+refresh
+expect no menu "recieve"
+wait 10 ms
+refresh
+expect misspelled words underlined "recieve" at 89.83,437.33 width 54.67
+expect menu "recieve" at 89.825195 258, 220 by 155
+press key escape
+refresh
+
+keyboard hides
+refresh
+wait 400 ms
+refresh
+platform selects 0 to 0
+refresh
+expect misspelled words underlined "recieve" at 89.83,630.33 width 54.67
+tap at 115 620
+wait 390 ms
+refresh
+expect no menu "recieve"
+wait 10 ms
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+
+# A keyboard that first moves only after the menu has opened takes the menu along with the word.
+keyboard shows 336 pixels tall
+refresh
+wait 200 ms
+refresh
+expect misspelled words underlined "recieve" at 89.83,437.33 width 54.67
+expect menu "recieve" at 89.825195 258, 220 by 155
+press key escape
+refresh
+
+# The same where the spellings come while that keyboard rises.
+keyboard hides
+refresh
+wait 400 ms
+refresh
+platform selects 0 to 0
+refresh
+spell checker holds answers
+tap at 115 620
+wait 400 ms
+refresh
+keyboard shows 200 pixels tall
+refresh
+wait 50 ms
+spell checker answers
+refresh
+expect no menu "recieve"
+keyboard shows 336 pixels tall
+refresh
+wait 100 ms
+refresh
+expect misspelled words underlined "recieve" at 89.83,437.33 width 54.67
+expect menu "recieve" at 89.825195 258, 220 by 155

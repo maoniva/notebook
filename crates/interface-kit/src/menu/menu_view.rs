@@ -10,6 +10,7 @@ use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 use super::{Menu, MenuContent, MenuFrom, MenuItemKey, MenuOpenedBy, MenuOpening, MenuResponse};
 use crate::animation::current_event_time;
 use crate::describing::ControlDescriptions;
+use crate::room::room_above_keyboard;
 use crate::theme::Theme;
 use crate::view_tree::{DrawContext, Leaf, LeafContext, Property, View, leaf, with_kit_fonts};
 
@@ -205,7 +206,7 @@ impl<K: MenuItemKey + 'static, A: 'static> Leaf<A> for MenuLeaf<K, A> {
 
     fn follow_host(&self, state: &HostState) {
         let theme = Theme::for_host(state);
-        let within = Rect::new(Point::new(0.0, 0.0), state.area.size);
+        let within = room_above_keyboard(&state.area);
         self.host.set(Some((theme, within)));
         drop(self.opened_menu());
     }

@@ -1,4 +1,4 @@
-# A host whose platform suggests spellings and replaces typed text by itself is still asked which words are misspelled,
+# A host whose platform's keyboard replaces typed text by itself is still asked which words are misspelled,
 # and the app underlines them. It draws the caret and the selection itself, and says where the caret is all the same.
 
 note

@@ -12,6 +12,7 @@ use notebook_view::{NotebookView, PlacedBlock};
 use super::NotebookShell;
 use super::platform_replacements::ChangedText;
 use super::spelling_menu::SpellingMenu;
+use super::tap_on_misspelled_word::FingerOnMisspelledWord;
 use crate::settings::{MOST_SPELLING_REQUESTS_UNANSWERED, SPELLING_PAUSE};
 
 #[derive(Clone, Debug, Default)]
@@ -22,6 +23,7 @@ pub(super) struct Spelling {
     loaded_blocks_revision: Option<u64>,
     frame_advanced: bool,
     pub(super) menu: Option<SpellingMenu>,
+    pub(super) finger_on_word: Option<FingerOnMisspelledWord>,
     pub(super) typed_text: TypedText,
     pub(super) changed_texts: Vec<ChangedText>,
 }
@@ -77,6 +79,13 @@ impl NotebookShell {
             .is_some_and(|state| state.abilities.spell_checker == SpellChecker::FindsAndReplaces)
     }
 
+    pub(super) fn taps_open_spelling_menu(&self) -> bool {
+        self.platform_runs_selection_gestures()
+            && self.host_state.as_ref().is_some_and(|state| {
+                state.abilities.spell_checker == SpellChecker::FindsAndSuggests
+            })
+    }
+
     pub(super) fn capitalizes_sentences(&self) -> bool {
         self.has_spell_checker()
             && self
@@ -104,6 +113,13 @@ impl NotebookShell {
             .kept
             .get(&block)
             .map_or_else(Vec::new, |kept| self.words_in_shown_text(block, kept))
+    }
+
+    pub(super) fn misspelled_words_of(&self, block: BlockId) -> Vec<Range<usize>> {
+        self.spelling
+            .kept
+            .get(&block)
+            .map_or_else(Vec::new, |kept| kept.ranges().to_vec())
     }
 
     pub(super) fn let_go_of_misspelled(&mut self, word: &str) {

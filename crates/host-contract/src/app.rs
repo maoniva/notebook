@@ -132,6 +132,10 @@ pub enum EventOutcome {
 pub enum HitKind {
     /// Text, which the platform's selection gestures may take.
     Text,
+    /// Text whose tap the app answers itself, such as a misspelled word it offers spellings for. The platform's gesture
+    /// for a single tap does not begin there, so the platform shows no menu of its own, and its other gestures over the
+    /// text may take a finger there as on [`HitKind::Text`]. The app is sent the touch as it is one there.
+    TextTakingTaps,
     /// A selection handle of the platform's, or near one, wherever it lies: over the text, the paper or a list marker.
     /// The platform's selection gestures may take a finger there, and nothing else does: no scroller's pan begins there.
     /// The app is still sent the touch, as it is one on [`HitKind::Text`], so that what a press elsewhere closes closes.
@@ -150,10 +154,14 @@ pub enum HitKind {
 }
 
 impl HitKind {
-    /// Whether the platform's own gestures over the text may take a finger that goes down here.
+    /// Whether the platform's own gestures over the text may take a finger that goes down here, but for its gesture for
+    /// a single tap on [`Self::TextTakingTaps`].
     #[must_use]
     pub const fn lets_text_gestures_begin(self) -> bool {
-        matches!(self, Self::Text | Self::SelectionHandle)
+        matches!(
+            self,
+            Self::Text | Self::TextTakingTaps | Self::SelectionHandle
+        )
     }
 }
 

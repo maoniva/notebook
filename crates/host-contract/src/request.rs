@@ -244,9 +244,8 @@ pub enum ServiceRequest {
         text: String,
     },
     /// Suggest spellings for one misspelled word of a text. Asked only of a host whose
-    /// [`HostAbilities::spell_checker`](crate::HostAbilities) is
-    /// [`SpellChecker::FindsAndReplaces`](crate::SpellChecker::FindsAndReplaces), as learning is. Answered with
-    /// [`ServiceResult::SpellingsSuggested`].
+    /// [`HostAbilities::spell_checker`](crate::HostAbilities) is not
+    /// [`SpellChecker::None`](crate::SpellChecker::None). Answered with [`ServiceResult::SpellingsSuggested`].
     SuggestSpellings {
         /// The whole text of the word's block.
         text: String,
@@ -255,7 +254,7 @@ pub enum ServiceRequest {
     },
     /// Say what the platform puts in place of text just typed: corrected words and capitals, as the request says, and
     /// text replacements, smart quotes and dashes and a full stop for two spaces, by the platform's own switches. A
-    /// host whose checker only [finds words](crate::SpellChecker::FindsWords) leaves all but the capital at a
+    /// host whose checker only [finds and suggests](crate::SpellChecker::FindsAndSuggests) leaves all but the capital at a
     /// sentence's start to its keyboard. Answered with [`ServiceResult::TypedReplaced`].
     ReplaceTyped {
         /// The whole text of the block typed in, which tells the language, where words start and which way a quote
@@ -271,7 +270,9 @@ pub enum ServiceRequest {
         /// [`Preferences::capitalizes_sentences`](crate::Preferences), and the host does not look at it here.
         with_capitals: bool,
     },
-    /// Put a word in the person's own dictionary, so that no app finds it misspelled again. Answered with
+    /// Put a word in the person's own dictionary, so that no app finds it misspelled again. Asked only of a host whose
+    /// [`HostAbilities::spell_checker`](crate::HostAbilities) is
+    /// [`SpellChecker::FindsAndReplaces`](crate::SpellChecker::FindsAndReplaces). Answered with
     /// [`ServiceResult::SpellingLearned`].
     LearnSpelling {
         /// The word, as it is written.

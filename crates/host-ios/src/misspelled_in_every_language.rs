@@ -49,6 +49,22 @@ pub fn misspelled_in_every_language(
         .collect()
 }
 
+/// The spellings suggested for one word in several languages, `suggested` having those of each, the best first.
+///
+/// They are the best of each language in the languages' order, then the second of each, and so on, each spelling once.
+#[must_use]
+pub fn spellings_in_turn(suggested: &[Vec<String>]) -> Vec<String> {
+    let most = suggested.iter().map(Vec::len).max().unwrap_or(0);
+    let mut spellings: Vec<String> = Vec::new();
+    for spelling in (0..most).flat_map(|place| suggested.iter().filter_map(move |of| of.get(place)))
+    {
+        if !spellings.contains(spelling) {
+            spellings.push(spelling.clone());
+        }
+    }
+    spellings
+}
+
 fn touches_any(word: &Range<usize>, ranges: &[Range<usize>]) -> bool {
     ranges
         .iter()

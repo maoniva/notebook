@@ -76,6 +76,7 @@ mod spelling;
 mod spelling_menu;
 mod switching_notebooks;
 mod syncing;
+mod tap_on_misspelled_word;
 mod text_input;
 mod text_size;
 mod time_away;

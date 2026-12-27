@@ -16,6 +16,8 @@ impl TextInputView {
     /// taps the text and `UITextInteraction` makes the view first responder, not at `Start`, or when the app asks
     /// with `RaiseKeyboard`, as for a note just made, a launch to a blank note or a tap on the paper beside a note. `Stop` lets the keyboard go. A change the app made is told to UIKit after it, as `textWillChange:` and `textDidChange:` together, and
     /// `selectionWillChange:` and `selectionDidChange:` together, and the caret and selection are drawn again.
+    /// Told that the selection will change, the keyboard may accept a correction it holds and collapse the selection,
+    /// which is the app's new one by then, so what the platform selects during that call is left out.
     pub fn follow(&self, requests: Vec<TextInputRequest>) {
         for request in requests {
             match request {
@@ -84,13 +86,20 @@ impl TextInputView {
                 &format!("refused start={} end={}", refused.start, refused.end),
             );
         }
-        let delegate = self.input_delegate();
+        self.tell_selection_as_it_is();
+        self.redraw_selection();
+    }
+
+    pub(super) fn let_keyboard_correct_before_the_app_selects(&self) {
+        self.tell_selection_as_it_is();
+    }
+
+    fn tell_selection_as_it_is(&self) {
         let me: Option<&ProtocolObject<dyn UITextInput>> = Some(ProtocolObject::from_ref(self));
-        if let Some(delegate) = &delegate {
+        if let Some(delegate) = self.input_delegate() {
             delegate.selectionWillChange(me);
             delegate.selectionDidChange(me);
         }
-        self.redraw_selection();
     }
 
     /// Undoes or redoes the app's latest change, as the app's undo command does.
@@ -137,7 +146,9 @@ impl TextInputView {
                 delegate.textWillChange(me);
             }
             if changes.text || changes.selection {
+                self.ivars().telling_of_app_selection.set(true);
                 delegate.selectionWillChange(me);
+                self.ivars().telling_of_app_selection.set(false);
                 delegate.selectionDidChange(me);
             }
             if changes.text {

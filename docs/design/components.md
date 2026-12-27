@@ -1493,6 +1493,9 @@ enum of its choices, so that no two items can share a key by arithmetic.
 - **Described** as a `Menu` with its items as `MenuItem`s. The menu names no parent; the kit puts it under the control
   whose view shows it as an overlay.
 
+- **Above the on-screen keyboard.** A menu's room ends where the keyboard begins, so a menu open near it goes above what
+  it opened from.
+
 The toolbar's more menu is not this menu but a bar of one button (`docs/not-yet.md`, "The more menu on the kit's menu
 view"). An open menu answers the hit kind `Control` where it lies. On a host that draws the selection, a menu, a dialog
 and its scrim lie over the platform's selection views.

@@ -406,7 +406,9 @@ impl App for NotebookApp {
                     .choice_in_place_of_key_over_settings_pane(&event)
             })
             .unwrap_or(event);
-        self.shell.borrow_mut().drop_suggestions_awaited_at(&event);
+        self.shell
+            .borrow_mut()
+            .drop_spelling_menu_awaited_at(&event);
         self.shell
             .borrow_mut()
             .follow_finger_with_easing_text(&event);
