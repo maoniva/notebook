@@ -978,7 +978,7 @@ views of `notebook-info-sidebar` (`info_sidebar_controls`) over the headers, whi
 | From the sidebar's leading side | 16 | 16 |
 | Above the foot, or what the platform covers of it | 14 | 10 |
 
-- **They are the kit's floating controls** (`FloatingControlSizes`, `FloatingControlDrawing`): the shadow, see-through
+- **They are the kit's floating controls** (`FloatingControlDrawing`, with the theme's `FloatingControlSizes`): the shadow, see-through
   fill and hairline of a bar, filled with the on fill while a switch is on and with the held fill while pressed.
 - **The headers fade under them**: the paper is drawn over the headers from clear 24 above the buttons to whole at the
   buttons' foot, and whole below it.
@@ -988,11 +988,12 @@ views of `notebook-info-sidebar` (`info_sidebar_controls`) over the headers, whi
   (`docs/design/spelling.md`, "The two switches").
 - **The label.** A press on a switch shows its new state, "Spell check on" or "Spell check off", in a capsule above the
   buttons, fading in over 120 ms. Two seconds after the press it fades out over 300 ms. Another press puts its words in
-  and starts the two seconds again. A choice in the menu bar shows none, and the label goes with the sidebar. The shell
+  and starts the two seconds again. A choice in the menu bar shows none, and takes
+  away one that shows, since its words no longer hold; the label goes with the sidebar too. The shell
   keeps what it says and wakes to start its fade; the fade is the kit's animated value.
 - **Appearance** toggles the settings pane as its key does. On the strip it first closes the info sidebar, and the pane
   opens once the strip rests on the notebook view, so closing it stays there. A pan that starts meanwhile, or another
-  sidebar that opens, leaves the pane closed.
+  sidebar that opens, leaves the pane closed, and so does opening the pane by its key and closing it again.
 
 ## Scripts
 

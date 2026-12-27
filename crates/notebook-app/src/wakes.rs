@@ -11,7 +11,7 @@ pub struct Wakes {
     pub relative_dates: Option<HostTime>,
     pub spelling_pause: Option<HostTime>,
     pub pressed_switch_label: Option<HostTime>,
-    pub settings_pane: Option<HostTime>,
+    pub settings_pane_after_slide: Option<HostTime>,
     asked: Option<HostTime>,
 }
 
@@ -48,8 +48,8 @@ impl Wakes {
         take_due(&mut self.pressed_switch_label, now)
     }
 
-    pub fn settings_pane_is_due(&mut self, now: HostTime) -> bool {
-        take_due(&mut self.settings_pane, now)
+    pub fn settings_pane_after_slide_is_due(&mut self, now: HostTime) -> bool {
+        take_due(&mut self.settings_pane_after_slide, now)
     }
 
     pub fn ask_for_the_earliest(&mut self, requests: &mut Vec<HostRequest>) {
@@ -63,7 +63,7 @@ impl Wakes {
             self.relative_dates,
             self.spelling_pause,
             self.pressed_switch_label,
-            self.settings_pane,
+            self.settings_pane_after_slide,
         ]
         .into_iter()
         .flatten()

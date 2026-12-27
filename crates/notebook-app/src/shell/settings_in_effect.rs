@@ -258,6 +258,9 @@ impl NotebookShell {
         let (Some(before), Some(now)) = (before, now) else {
             return;
         };
+        if before.check_spelling != now.check_spelling {
+            self.forget_pressed_switch_label();
+        }
         if before.check_spelling && !now.check_spelling {
             self.forget_misspelled_words();
         }

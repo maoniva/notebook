@@ -1,6 +1,6 @@
 # On the iPhone the round Spell Check button over the info sidebar's foot is filled while spelling is checked, as it is
 # until it is pressed. A press takes the underlines away and says so above the buttons for two seconds, after which the
-# label fades out over 300 ms. A press while the label shows puts the new words in it and starts its two seconds again.
+# label, which came over 120 ms, fades out over 300 ms. A press while the label shows puts the new words in it and starts its two seconds again.
 note
   body "Did you recieve it?"
 host ios that finds misspelled words
@@ -28,8 +28,14 @@ refresh
 expect button "Spell Check" is plain
 expect text "Spell check off" at 176 662, 131 by 32
 expect setting check_spelling 0
+wait 60 ms
+refresh
+expect drawn in 180 676 100 by 2 rounded rect #fffefc76 176 662 131 by 32 radius 16
+wait 60 ms
+refresh
+expect drawn in 180 676 100 by 2 rounded rect row fill 176 662 131 by 32 radius 16
 
-wait 1900 ms
+wait 1780 ms
 refresh
 expect text "Spell check off" at 176 662, 131 by 32
 tap button "Spell Check"

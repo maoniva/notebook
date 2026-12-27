@@ -17,7 +17,8 @@ mod theme;
 mod views;
 
 pub use controls::{
-    InfoSidebarControl, InfoSidebarControls, PressedSwitchLabel, spell_check_words,
+    InfoSidebarControl, InfoSidebarControls, PressedSwitchLabel, SpellCheckSwitch,
+    spell_check_words,
 };
 pub use dates::date_words;
 pub use header_places::{HeaderPlace, HeaderRoom, NoteContentOnScreen, place_headers};
@@ -28,5 +29,8 @@ pub use note_actions::{
     WRITTEN_DATE_CANCEL, WRITTEN_DATE_SET, written_date_calendar,
 };
 pub use note_actions_views::NoteActionsEvents;
-pub use theme::{HEADER_HEIGHT, PIN_TOP_BELOW_COVERED_TOP, PIN_TOP_BESIDE_THE_NOTEBOOK_VIEW};
+pub use theme::{
+    HEADER_HEIGHT, PIN_TOP_BELOW_COVERED_TOP, PIN_TOP_BESIDE_THE_NOTEBOOK_VIEW,
+    PRESSED_SWITCH_LABEL_SHOWS_FOR,
+};
 pub use views::{InfoSidebarProps, info_sidebar};

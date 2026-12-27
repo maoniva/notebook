@@ -15,6 +15,7 @@ use notebook_store::NotePart;
 use notebook_view::ViewportAnchor;
 
 use super::NotebookShell;
+use super::info_sidebar_controls::SettingsPaneAfterSlide;
 use super::note_dates::NoteDateWording;
 use crate::new_ids::NewIds;
 
@@ -303,6 +304,9 @@ impl NotebookShell {
         let reveals = applied.asks.iter().any(|ask| matches!(ask, Ask::Reveal(_)));
         for change in applied.changes {
             self.make_change(change, before, time);
+        }
+        if self.model.settings_pane_open() != before.model.settings_pane_open() {
+            self.sidebars.settings_pane_after_slide = SettingsPaneAfterSlide::NotAsked;
         }
         if self.model.settings_pane_open() && !before.model.settings_pane_open() {
             self.show_first_part_in_appearance_preview();

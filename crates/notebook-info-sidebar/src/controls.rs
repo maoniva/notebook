@@ -1,9 +1,11 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
-use interface_kit::{FloatingControlSizes, Picture, PictureStep, Theme, with_kit_fonts};
+use interface_kit::{Picture, PictureStep, Theme, with_kit_fonts};
 use text_layout::Paragraph;
 
-use crate::theme::{CONTROLS_FADE_ABOVE, LABEL_SIDE_PADDING, LABEL_VERTICAL_PADDING};
+use crate::theme::{
+    CONTROLS_FADE_ABOVE, PRESSED_SWITCH_LABEL_SIDE_PADDING, PRESSED_SWITCH_LABEL_VERTICAL_PADDING,
+};
 
 const LETTER_WITH_A_CHECK_MARK: Picture = Picture {
     steps: &[
@@ -41,6 +43,8 @@ pub enum InfoSidebarControl {
 }
 
 impl InfoSidebarControl {
+    pub(crate) const FROM_THE_LEADING_SIDE: [Self; 2] = [Self::SpellCheck, Self::Appearance];
+
     pub(crate) const fn name(self) -> &'static str {
         match self {
             Self::SpellCheck => "info sidebar spell check",
@@ -83,17 +87,26 @@ pub const fn spell_check_words(on: bool) -> &'static str {
     }
 }
 
+/// How the spell check switch stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SpellCheckSwitch {
+    /// The host has no checker of spelling, and the switch does not show.
+    NoChecker,
+    /// Spelling is not checked.
+    Off,
+    /// Spelling is checked.
+    On,
+}
+
 /// How the info sidebar controls show over the sidebar's foot.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct InfoSidebarControls {
-    /// Their sizes, for the pointer that presses them.
-    pub sizes: FloatingControlSizes,
     /// How far up the platform covers the app area at the bottom, as the home indicator does.
     pub covered_bottom: f32,
     /// The paper the note info headers fade into under them.
     pub paper: Colour,
-    /// Whether spelling is checked, or nothing on a host with no checker, where the switch does not show.
-    pub spell_check: Option<bool>,
+    /// How the spell check switch stands.
+    pub spell_check: SpellCheckSwitch,
     /// The label of the switch pressed last.
     pub label: Option<PressedSwitchLabel>,
 }
@@ -101,51 +114,59 @@ pub struct InfoSidebarControls {
 impl InfoSidebarControls {
     pub(crate) const fn shows(&self, control: InfoSidebarControl) -> bool {
         match control {
-            InfoSidebarControl::SpellCheck => self.spell_check.is_some(),
+            InfoSidebarControl::SpellCheck => {
+                !matches!(self.spell_check, SpellCheckSwitch::NoChecker)
+            }
             InfoSidebarControl::Appearance => true,
         }
     }
 
     pub(crate) fn is_on(&self, control: InfoSidebarControl) -> bool {
-        control == InfoSidebarControl::SpellCheck && self.spell_check == Some(true)
+        control == InfoSidebarControl::SpellCheck && self.spell_check == SpellCheckSwitch::On
     }
 
-    pub(crate) fn place_of(&self, control: InfoSidebarControl, content: Rect) -> Rect {
-        let size = f32::from(self.sizes.control_size);
-        let before = [
-            InfoSidebarControl::SpellCheck,
-            InfoSidebarControl::Appearance,
-        ]
-        .into_iter()
-        .take_while(|other| *other != control)
-        .filter(|other| self.shows(*other))
-        .fold(0.0, |before, _| before + size + f32::from(self.sizes.gap));
+    pub(crate) fn place_of(
+        &self,
+        control: InfoSidebarControl,
+        content: Rect,
+        theme: &Theme,
+    ) -> Rect {
+        let sizes = theme.sizes.floating_control;
+        let size = f32::from(sizes.control_size);
+        let before = InfoSidebarControl::FROM_THE_LEADING_SIDE
+            .into_iter()
+            .take_while(|other| *other != control)
+            .filter(|other| self.shows(*other))
+            .fold(0.0, |before, _| before + size + f32::from(sizes.gap));
         Rect::new(
             Point::new(
-                content.origin.x + f32::from(self.sizes.side_room) + before,
-                self.top(content),
+                content.origin.x + f32::from(sizes.side_room) + before,
+                self.top(content, theme),
             ),
             Size::new(size, size),
         )
     }
 
     pub(crate) fn label_place(&self, content: Rect, theme: &Theme) -> Rect {
+        let sizes = theme.sizes.floating_control;
         let words = self.label.map_or("", |label| label.words);
         let size = Size::new(
-            LABEL_SIDE_PADDING.mul_add(2.0, laid_out(words, theme).width().ceil()),
-            LABEL_VERTICAL_PADDING.mul_add(2.0, f32::from(theme.sizes.words.line_height)),
+            PRESSED_SWITCH_LABEL_SIDE_PADDING
+                .mul_add(2.0, label_layout(words, theme).width().ceil()),
+            PRESSED_SWITCH_LABEL_VERTICAL_PADDING
+                .mul_add(2.0, f32::from(theme.sizes.words.line_height)),
         );
         Rect::new(
             Point::new(
-                content.origin.x + f32::from(self.sizes.side_room),
-                self.top(content) - f32::from(self.sizes.gap) - size.height,
+                content.origin.x + f32::from(sizes.side_room),
+                self.top(content, theme) - f32::from(sizes.gap) - size.height,
             ),
             size,
         )
     }
 
-    pub(crate) fn fade(&self, content: Rect) -> ControlsFade {
-        let top = self.top(content) - CONTROLS_FADE_ABOVE;
+    pub(crate) fn fade(&self, content: Rect, theme: &Theme) -> ControlsFade {
+        let top = self.top(content, theme) - CONTROLS_FADE_ABOVE;
         ControlsFade {
             place: Rect::new(
                 Point::new(content.origin.x, top),
@@ -154,20 +175,21 @@ impl InfoSidebarControls {
                     content.origin.y + content.size.height - top,
                 ),
             ),
-            depth: CONTROLS_FADE_ABOVE + f32::from(self.sizes.control_size),
+            depth: CONTROLS_FADE_ABOVE + f32::from(theme.sizes.floating_control.control_size),
             paper: self.paper,
         }
     }
 
-    fn top(&self, content: Rect) -> f32 {
+    fn top(&self, content: Rect, theme: &Theme) -> f32 {
+        let sizes = theme.sizes.floating_control;
         content.origin.y + content.size.height
             - self.covered_bottom
-            - f32::from(self.sizes.foot_room)
-            - f32::from(self.sizes.control_size)
+            - f32::from(sizes.foot_room)
+            - f32::from(sizes.control_size)
     }
 }
 
-pub fn laid_out(words: &str, theme: &Theme) -> text_layout::ParagraphLayout {
+pub fn label_layout(words: &str, theme: &Theme) -> text_layout::ParagraphLayout {
     with_kit_fonts(|fonts| {
         fonts.lay_out_paragraph(Paragraph::plain(words, theme.sizes.words), u16::MAX)
     })

@@ -1,6 +1,6 @@
 # On the iPhone the info sidebar's Appearance button slides the strip to the notebook view and opens the settings pane
 # once it rests there, and closing the pane stays there. A finger that pans the strip away meanwhile keeps the pane
-# closed.
+# closed, and so do two presses of Cmd+, on a keyboard while it slides, which open the pane and close it.
 note
   body "Milk"
 host ios
@@ -53,6 +53,24 @@ expect strip offset -240
 expect no dialog "Appearance"
 
 finger pans 200 pixels right at 200 200
+wait 1000 ms
+refresh
+wait 16 ms
+refresh
+expect strip offset 0
+expect no dialog "Appearance"
+
+finger pans 200 pixels left at 300 200
+wait 1000 ms
+refresh
+tap button "Appearance"
+refresh
+wait 50 ms
+refresh
+press key command ","
+refresh
+press key command ","
+refresh
 wait 1000 ms
 refresh
 wait 16 ms

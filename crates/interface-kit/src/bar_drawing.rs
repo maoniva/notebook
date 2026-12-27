@@ -66,7 +66,7 @@ pub fn draw_raised_fill(theme: &Theme, rect: Rect, display_list: &mut DisplayLis
     );
 }
 
-/// Adds a bar's glass to a display list: its shadow, see-through fill and hairline edge, rounded to a capsule.
+/// Adds to a display list the glass behind a bar, or behind a control or words that float over a sidebar's foot: its shadow, see-through fill and hairline edge, rounded to a capsule.
 pub fn draw_glass(theme: &Theme, rect: Rect, display_list: &mut DisplayList) {
     let radius = rect.size.height / 2.0;
     display_list.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {

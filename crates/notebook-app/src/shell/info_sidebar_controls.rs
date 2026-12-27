@@ -1,16 +1,12 @@
-use std::time::Duration;
-
 use host_contract::{HostRequest, HostState, HostTime};
-use interface_kit::FloatingControlSizes;
 use notebook_editor::{Action, NamedAction, OpenSidebars};
 use notebook_info_sidebar::{
-    InfoSidebarControl, InfoSidebarControls, PressedSwitchLabel, spell_check_words,
+    InfoSidebarControl, InfoSidebarControls, PRESSED_SWITCH_LABEL_SHOWS_FOR, PressedSwitchLabel,
+    SpellCheckSwitch, spell_check_words,
 };
 
 use super::NotebookShell;
 use crate::environment::paper;
-
-const PRESSED_SWITCH_LABEL_SHOWS_FOR: Duration = Duration::from_secs(2);
 
 const NO_SIDEBAR_OPEN: OpenSidebars = OpenSidebars {
     notes: false,
@@ -30,10 +26,13 @@ pub enum SettingsPaneAfterSlide {
 impl NotebookShell {
     pub(super) fn info_sidebar_controls_in(&self, state: &HostState) -> InfoSidebarControls {
         InfoSidebarControls {
-            sizes: FloatingControlSizes::for_pointer(state.abilities.primary_pointer),
             covered_bottom: state.area.covered.bottom,
             paper: paper(state),
-            spell_check: self.has_spell_checker().then(|| self.checks_spelling()),
+            spell_check: match (self.has_spell_checker(), self.checks_spelling()) {
+                (false, _) => SpellCheckSwitch::NoChecker,
+                (true, false) => SpellCheckSwitch::Off,
+                (true, true) => SpellCheckSwitch::On,
+            },
             label: self.sidebars.pressed_switch_label,
         }
     }
@@ -89,12 +88,12 @@ impl NotebookShell {
         if self.model.open_sidebars() != NO_SIDEBAR_OPEN {
             self.sidebars.settings_pane_after_slide = SettingsPaneAfterSlide::NotAsked;
         } else if self.strip_rests_on_the_notebook_view() {
-            self.wakes.settings_pane = Some(time);
+            self.wakes.settings_pane_after_slide = Some(time);
         }
     }
 
     pub(super) fn open_settings_pane_if_due(&mut self, time: HostTime) -> bool {
-        let opens = self.wakes.settings_pane_is_due(time)
+        let opens = self.wakes.settings_pane_after_slide_is_due(time)
             && std::mem::take(&mut self.sidebars.settings_pane_after_slide)
                 == SettingsPaneAfterSlide::Asked
             && !self.model.settings_pane_open();

@@ -1,17 +1,18 @@
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
-    Animated, ControlState, ControlStates, Ease, Easing, FloatingControlDrawing,
-    FloatingControlSizes, Goal, GroupNumbers, Motion, Role, Theme, View, animated, animation,
-    column, draw_floating_fill, presses_button, shown_when,
+    Animated, ControlState, ControlStates, Ease, Easing, FloatingControlDrawing, Goal,
+    GroupNumbers, Motion, Role, Theme, View, animated, animation, column, draw_glass,
+    presses_button, shown_when,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 use text_layout::TextColours;
 
-use crate::controls::{InfoSidebarControl, laid_out};
+use crate::controls::{InfoSidebarControl, label_layout};
 use crate::headers::InfoSidebarLook;
 use crate::theme::{
-    LABEL_FADE_IN_MILLIS, LABEL_FADE_OUT_MILLIS, LABEL_SIDE_PADDING, LABEL_VERTICAL_PADDING,
+    PRESSED_SWITCH_LABEL_FADE_IN_MILLIS, PRESSED_SWITCH_LABEL_FADE_OUT_MILLIS,
+    PRESSED_SWITCH_LABEL_SIDE_PADDING, PRESSED_SWITCH_LABEL_VERTICAL_PADDING,
 };
 use crate::views::{WHOLE_AREA, placed_at};
 
@@ -56,19 +57,17 @@ pub fn info_sidebar_controls<A: Clone + 'static>(
         )
         .style(WHOLE_AREA)
     };
-    column((
-        controls_fade(look),
-        button(InfoSidebarControl::SpellCheck),
-        button(InfoSidebarControl::Appearance),
-        pressed_switch_label(look),
-    ))
-    .named("info sidebar controls")
-    .style(WHOLE_AREA)
+    let mut views = vec![controls_fade(look)];
+    views.extend(InfoSidebarControl::FROM_THE_LEADING_SIDE.map(button));
+    views.push(pressed_switch_label(look));
+    column(views)
+        .named("info sidebar controls")
+        .style(WHOLE_AREA)
 }
 
 fn controls_fade<A: 'static>(look: Reactive<InfoSidebarLook>) -> View<A> {
     let fade = derived("info sidebar controls fade", move || {
-        look.with(|look| Some(look.controls?.fade(look.content)))
+        look.with(|look| Some(look.controls?.fade(look.content, &look.theme)))
     });
     column(())
         .named("info sidebar controls fade")
@@ -85,7 +84,6 @@ fn controls_fade<A: 'static>(look: Reactive<InfoSidebarLook>) -> View<A> {
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct ControlShown {
     control: InfoSidebarControl,
-    sizes: FloatingControlSizes,
     on: bool,
     theme: Theme,
 }
@@ -98,14 +96,15 @@ fn control_button<A: Clone + 'static>(props: ControlProps<A>) -> View<A> {
     } = props;
     let place = derived("info sidebar control place", move || {
         look.with(|look| {
-            (look.controls).map_or(NOWHERE, |controls| controls.place_of(control, look.content))
+            (look.controls).map_or(NOWHERE, |controls| {
+                controls.place_of(control, look.content, &look.theme)
+            })
         })
     });
     let shown = derived("info sidebar control look", move || {
         look.with(|look| {
             look.controls.map(|controls| ControlShown {
                 control,
-                sizes: controls.sizes,
                 on: controls.is_on(control),
                 theme: look.theme,
             })
@@ -117,7 +116,6 @@ fn control_button<A: Clone + 'static>(props: ControlProps<A>) -> View<A> {
         .draw_from(shown, |shown, context, display_list| {
             if let Some(shown) = shown {
                 FloatingControlDrawing {
-                    sizes: shown.sizes,
                     picture: shown.control.picture(),
                     on: shown.on,
                     held: context.held(),
@@ -166,9 +164,9 @@ fn pressed_switch_label<A: 'static>(look: Reactive<InfoSidebarLook>) -> View<A> 
 
 const fn label_goal(shown: bool) -> Goal {
     let (place, millis) = if shown {
-        (1.0, LABEL_FADE_IN_MILLIS)
+        (1.0, PRESSED_SWITCH_LABEL_FADE_IN_MILLIS)
     } else {
-        (0.0, LABEL_FADE_OUT_MILLIS)
+        (0.0, PRESSED_SWITCH_LABEL_FADE_OUT_MILLIS)
     };
     Goal {
         place,
@@ -217,13 +215,16 @@ fn label_words<A: 'static>(props: LabelProps) -> View<A> {
                     return;
                 };
                 let theme = &shown.theme;
-                draw_floating_fill(
-                    Rect::new(Point::new(0.0, 0.0), shown.place.size),
+                draw_glass(
                     theme,
+                    Rect::new(Point::new(0.0, 0.0), shown.place.size),
                     display_list,
                 );
-                laid_out(shown.words, theme).draw(
-                    Point::new(LABEL_SIDE_PADDING, LABEL_VERTICAL_PADDING),
+                label_layout(shown.words, theme).draw(
+                    Point::new(
+                        PRESSED_SWITCH_LABEL_SIDE_PADDING,
+                        PRESSED_SWITCH_LABEL_VERTICAL_PADDING,
+                    ),
                     TextColours {
                         ink: theme.ink,
                         highlight: theme.label_highlight,

@@ -74,6 +74,7 @@ pub use animation::{
 };
 pub use bar_button_content::{BarButtonContent, Letters};
 pub use bar_coming::{BarComing, bar_coming, bar_group_numbers, bar_look};
+pub use bar_drawing::draw_glass;
 pub use bar_items::{BarItemSized, BarItems, bar_items_by_key, bar_size};
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
 pub use bar_segments::{BarSegment, bar_segmented_control};
@@ -93,7 +94,7 @@ pub use dialog::{
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
-pub use floating_control::{FloatingControlDrawing, FloatingControlSizes, draw_floating_fill};
+pub use floating_control::{FloatingControlDrawing, FloatingControlSizes};
 pub use form::{
     FormWordsKind, form, form_button, form_group, form_lines, form_row, form_row_across, form_words,
 };

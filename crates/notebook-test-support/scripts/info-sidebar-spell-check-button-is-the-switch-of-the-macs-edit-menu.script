@@ -1,6 +1,6 @@
 # On the Mac the info sidebar's Spell Check button and the Edit menu's switch are one setting: each follows the other,
-# and correcting is left alone. Only the button shows the label. The
-# choice is kept on this device.
+# and correcting is left alone. Only the button shows the label, and a choice in the menu while it shows takes it away
+# at once, since its words no longer hold. The choice is kept on this device.
 note
   body "Monday"
   body "Teh first line"
@@ -35,6 +35,21 @@ expect no text "Spell check off"
 choose menu bar item "Check Spelling While Typing"
 refresh
 expect button "Spell Check" is on
+expect no text "Spell check on"
+
+click button "Spell Check"
+refresh
+wait 500 ms
+refresh
+expect text "Spell check off" at 890 724, 117 by 30
+choose menu bar item "Check Spelling While Typing"
+refresh
+expect button "Spell Check" is on
+expect no text "Spell check off"
+expect no text "Spell check on"
+wait 500 ms
+refresh
+expect no text "Spell check off"
 expect no text "Spell check on"
 wait 1000 ms
 

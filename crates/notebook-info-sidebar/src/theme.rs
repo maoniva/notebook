@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use text_layout::{FontFamily, ParagraphStyle};
 
 pub const HEADER_LEFT_PADDING: f32 = 16.0;
@@ -48,10 +50,13 @@ pub const PIN_TOP_BELOW_COVERED_TOP: f32 = 12.0;
 /// How far above the info sidebar controls the headers begin to fade out into the paper.
 pub const CONTROLS_FADE_ABOVE: f32 = 24.0;
 
-pub const LABEL_SIDE_PADDING: f32 = 12.0;
+pub const PRESSED_SWITCH_LABEL_SIDE_PADDING: f32 = 12.0;
 
-pub const LABEL_VERTICAL_PADDING: f32 = 6.0;
+pub const PRESSED_SWITCH_LABEL_VERTICAL_PADDING: f32 = 6.0;
 
-pub const LABEL_FADE_IN_MILLIS: u16 = 120;
+pub const PRESSED_SWITCH_LABEL_FADE_IN_MILLIS: u16 = 120;
 
-pub const LABEL_FADE_OUT_MILLIS: u16 = 300;
+pub const PRESSED_SWITCH_LABEL_FADE_OUT_MILLIS: u16 = 300;
+
+/// How long the label of a pressed switch shows before it fades out.
+pub const PRESSED_SWITCH_LABEL_SHOWS_FOR: Duration = Duration::from_secs(2);
