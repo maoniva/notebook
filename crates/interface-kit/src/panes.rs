@@ -43,7 +43,7 @@ pub struct PanePlace {
 /// view's left edge, or with the last pane's right edge at the view's right edge where the panes after it are too
 /// narrow to fill the view. A finger's sideways pan moves them, one pane either way from the one they rested on, and on
 /// letting go they head, as a paged scroll view does, for the resting place nearest where a scroll's momentum would
-/// bring them at the finger's speed over its last 50 ms, at most one pane from where the pan began, on a spring of
+/// bring them at the finger's speed over its last 54 ms, at most one pane from where the pan began, on a spring of
 /// frequency 18 damped just enough not to overshoot, which carries on at the finger's speed ([`Motion::Settle`]). A
 /// touch while they settle holds them where they show. The panes keep their widths, so nothing is laid out again as
 /// they move, and their view moves them by their groups' offsets alone.

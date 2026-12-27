@@ -7,7 +7,7 @@ use host_contract::{HostTime, PointerId};
 use crate::kit_scroller::momentum::FINGERS_STILL_BEFORE_LIFT;
 
 const PAN_STARTS_AFTER: f32 = 12.0;
-const SPEED_MEASURED_OVER: Duration = FINGERS_STILL_BEFORE_LIFT;
+const SPEED_MEASURED_OVER: Duration = Duration::from_millis(54);
 
 /// The finger on the panes: where it went down, whether it may still become a pan, and the pan once it is one.
 #[derive(Clone, Debug, PartialEq)]
@@ -19,7 +19,7 @@ pub struct PaneTouch {
 }
 
 /// A pan under way: where the finger and the panes were as it started, how far they may go, and the finger's
-/// places over the last 50 ms, or its last two, for its speed.
+/// places over the last 54 ms, or its last two, for its speed.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PanesPan {
     finger_from: f32,
@@ -130,8 +130,9 @@ impl PanesPan {
     }
 
     /// How fast the finger moved sideways as it lifted at `time`, in pixels a second, to the right when positive: over
-    /// its places in the last 50 ms, or its last two places when it had fewer, and at rest if it last moved over 50 ms
-    /// before.
+    /// its places in the last 54 ms, or its last two places when it had fewer, and at rest if it last moved over 50 ms
+    /// before. 54 lies between whole steps of a touch screen read 60 or 120 times a second, so the same swipe is always
+    /// measured over as many steps.
     pub fn windowed_speed_at_lift(&self, time: HostTime) -> f64 {
         let (Some(first), Some(last)) = (self.finger_samples.front(), self.finger_samples.back())
         else {

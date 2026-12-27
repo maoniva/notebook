@@ -14,7 +14,8 @@ from pathlib import Path
 WIDTH = 402.0
 PAN_STARTS_AFTER = 12.0
 SWIPES_AT_Y = 500.0
-WINDOW = 0.050
+WINDOW = 0.054
+RESTS_AFTER = 0.050
 
 
 def windowed(places, lifted_at, window=WINDOW):
@@ -31,7 +32,7 @@ def windowed(places, lifted_at, window=WINDOW):
     if len(inside) < 2:
         inside = kept[-2:]
     seconds = inside[-1][0] - inside[0][0]
-    if seconds <= 0 or lifted_at - last[0] > window:
+    if seconds <= 0 or lifted_at - last[0] > min(window, RESTS_AFTER):
         return 0.0
     return (inside[-1][1] - inside[0][1]) / seconds
 

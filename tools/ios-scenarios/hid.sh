@@ -94,6 +94,20 @@ def glide(argument):
     return events
 
 
+async def on_time(events):
+    """`events` with each delay waited out here, by one clock from the first event, so that a late event makes no later
+    one late. idb's companion waits up to half as long again as it is asked, by a different amount each time."""
+    due = time.perf_counter()
+    for event in events:
+        if not isinstance(event, HIDDelay):
+            yield event
+            continue
+        due += event.duration
+        await asyncio.sleep(max(0.0, due - time.perf_counter() - 0.012))
+        while time.perf_counter() < due:
+            await asyncio.sleep(0)
+
+
 def later_shot(argument):
     delay, _, path = argument.partition(",")
     subprocess.Popen(["bash", "-c", f"sleep {delay}; xcrun simctl io {UDID} screenshot {path} >/dev/null 2>&1"])
@@ -188,6 +202,8 @@ async def main(udid, steps):
                 await client.send_events([touch(x, y, HIDDirection.DOWN), HIDDelay(duration=seconds), touch(x, y, HIDDirection.UP)])
             elif verb == "drag":
                 await client.send_events(drag(argument))
+            elif verb == "timeddrag":
+                await client.hid(on_time(drag(argument)))
             elif verb == "spacedrag":
                 keys = await stable_keymap(client)
                 space = keys.get(" ")

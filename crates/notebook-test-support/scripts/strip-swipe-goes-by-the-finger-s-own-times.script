@@ -127,3 +127,25 @@ expect strip offset 90
 wait 1000 ms
 refresh
 expect strip offset 0
+
+# A quickening flick at 60 places a second, its place three before the last 51 ms old and not 50, as a real clock's may
+# be, still counts that place: 70 in 51 ms, 1372.55 a second. Over the last two steps alone it would be 1764.71, so the
+# same flick would now and then be let go over a quarter faster. The settle after 50 ms is at 400 - (330 + (18 * 330 -
+# 1372.55) * 0.05) * exp(-0.9).
+finger down at 100 300
+wait 10 ms
+finger moves to 120 300
+wait 17 ms
+finger moves to 130 300
+wait 17 ms
+finger moves to 150 300
+wait 17 ms
+finger moves to 190 300
+finger up at 190 300
+expect strip offset 70
+wait 50 ms
+refresh
+expect strip offset 172.98
+wait 1000 ms
+refresh
+expect strip offset 400
