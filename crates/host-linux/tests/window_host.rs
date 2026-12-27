@@ -444,6 +444,7 @@ const fn mouse(
         position,
         button,
         modifiers: Modifiers::NONE,
+        told_late_by: Duration::ZERO,
     })
 }
 

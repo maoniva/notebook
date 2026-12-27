@@ -466,9 +466,16 @@ PointerEvent {
     position:  Point,
     button:    Option<PointerButton>,   // Primary, Secondary, Middle, Back, Forward; on Down and Up only
     modifiers: Modifiers,
+    told_late_by: Duration,      // how long before the event's time the pointer did this
 }
 ```
 
+- **An event's time is when the host tells the app of it, and `told_late_by` says how long before that the pointer did
+  it**, by the platform's own time (#989). iOS tells the host of a touch's moves when the screen refreshes, so the gaps
+  between their events are not those between the moves: worked out by them, the same swipe's speed came out from 39%
+  less to 51% more than it was (`docs/research/ios-paged-scroll-view.md`). Work out a pointer's speed by
+  `PointerEvent::done_at`, and start animations at the event's time, which never goes back. iOS gives
+  `UITouch.timestamp` and macOS `NSEvent.timestamp`; winit gives no time, so Linux says zero.
 - Every event names its own `PointerKind`, so a mouse and a finger can be used side by side. `HostAbilities::
   primary_pointer` says which one the interface should be sized for.
 - **The app counts clicks**, with `Preferences::double_click_interval`. Linux gives no click count, so the app counts

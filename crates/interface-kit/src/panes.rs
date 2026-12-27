@@ -43,7 +43,7 @@ pub struct PanePlace {
 /// view's left edge, or with the last pane's right edge at the view's right edge where the panes after it are too
 /// narrow to fill the view. A finger's sideways pan moves them, one pane either way from the one they rested on, and on
 /// letting go they head, as a paged scroll view does, for the resting place nearest where a scroll's momentum would
-/// bring them at the finger's speed over its last 50 ms, at most one pane from where the pan began, on a spring of
+/// bring them at the finger's speed over its last 54 ms, at most one pane from where the pan began, on a spring of
 /// frequency 18 damped just enough not to overshoot, which carries on at the finger's speed ([`Motion::Settle`]). A
 /// touch while they settle holds them where they show. The panes keep their widths, so nothing is laid out again as
 /// they move, and their view moves them by their groups' offsets alone.
@@ -245,8 +245,9 @@ impl PanesPlace {
         self,
         pointer: &PointerEvent,
         may_pan: bool,
-        time: HostTime,
+        told_at: HostTime,
     ) -> PanesResponse {
+        let done_at = pointer.done_at(told_at);
         match pointer.phase {
             PointerPhase::Down if self.touch.get_untracked_for_kit().is_none() => {
                 if self.shift.is_running() {
@@ -259,8 +260,8 @@ impl PanesPlace {
                 )));
                 PanesResponse::default()
             }
-            PointerPhase::Move => self.move_finger(pointer, time),
-            PointerPhase::Up | PointerPhase::Cancel => self.lift_finger(pointer, time),
+            PointerPhase::Move => self.move_finger(pointer, done_at),
+            PointerPhase::Up | PointerPhase::Cancel => self.lift_finger(pointer, done_at),
             _ => PanesResponse::default(),
         }
     }
@@ -271,7 +272,7 @@ impl PanesPlace {
         }
     }
 
-    fn move_finger(self, pointer: &PointerEvent, time: HostTime) -> PanesResponse {
+    fn move_finger(self, pointer: &PointerEvent, done_at: HostTime) -> PanesResponse {
         let current = self.shift();
         let reach = self.reach_from(current);
         let Some(mut touch) = self.touch_of(pointer.pointer) else {
@@ -280,9 +281,9 @@ impl PanesPlace {
         let x = pointer.position.x;
         let pan_started = touch.starts_pan(pointer.position);
         if pan_started {
-            touch.pan = Some(PanesPan::new(x, current, reach, time));
+            touch.pan = Some(PanesPan::new(x, current, reach, done_at));
         }
-        let shift = touch.pan.as_mut().map(|pan| pan.follow(x, time));
+        let shift = touch.pan.as_mut().map(|pan| pan.follow(x, done_at));
         self.touch.set(Some(touch));
         let Some(shift) = shift else {
             return PanesResponse::default();
@@ -295,7 +296,7 @@ impl PanesPlace {
         }
     }
 
-    fn lift_finger(self, pointer: &PointerEvent, time: HostTime) -> PanesResponse {
+    fn lift_finger(self, pointer: &PointerEvent, done_at: HostTime) -> PanesResponse {
         let Some(touch) = self.touch_of(pointer.pointer) else {
             return PanesResponse::default();
         };
@@ -305,12 +306,12 @@ impl PanesPlace {
         };
         self.touch.set(None);
         let shift = if pointer.phase == PointerPhase::Up {
-            pan.lift(pointer.position.x, time)
+            pan.lift(pointer.position.x, done_at)
         } else {
             self.shift()
         };
         let speed = if pointer.phase == PointerPhase::Up && !pan.against_an_end {
-            pan.windowed_speed_at_lift(time)
+            pan.windowed_speed_at_lift(done_at)
         } else {
             0.0
         };

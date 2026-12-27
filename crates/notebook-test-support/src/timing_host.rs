@@ -89,6 +89,7 @@ fn send_primary(
         position,
         button: (phase != PointerPhase::Move).then_some(PointerButton::Primary),
         modifiers: Modifiers::NONE,
+        told_late_by: Duration::ZERO,
     });
 }
 

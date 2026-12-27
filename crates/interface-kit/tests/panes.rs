@@ -655,11 +655,11 @@ fn a_swipe_lifted_where_its_last_move_left_the_finger_keeps_the_swipes_speed() {
 }
 
 #[test]
-fn a_finger_resting_more_than_50_ms_before_it_lifts_lets_go_at_rest() {
+fn a_finger_resting_more_than_54_ms_before_it_lifts_lets_go_at_rest() {
     let mut run = started();
     run.finger(PointerPhase::Down, 100.0, 0);
     run.drag(finger_at(120.0, 10), finger_at(200.0, 90), 10);
-    let up = run.finger(PointerPhase::Up, 200.0, 141);
+    let up = run.finger(PointerPhase::Up, 200.0, 145);
     assert_eq!(up.settled(), Some(MIDDLE));
     assert_eq!(run.middle_at(5000), 0.0);
 }
@@ -746,11 +746,11 @@ fn a_fast_flick_from_the_narrower_pane_never_skips_the_middle_one() {
 }
 
 #[test]
-fn a_finger_resting_50_ms_before_it_lifts_keeps_its_speed() {
+fn a_finger_resting_54_ms_before_it_lifts_keeps_its_speed() {
     let mut run = started();
     run.finger(PointerPhase::Down, 100.0, 0);
     run.drag(finger_at(120.0, 10), finger_at(200.0, 90), 10);
-    let up = run.finger(PointerPhase::Up, 200.0, 140);
+    let up = run.finger(PointerPhase::Up, 200.0, 144);
     assert_eq!(up.settled(), Some(FIRST));
     assert_eq!(run.middle_at(3000), 400.0);
 }

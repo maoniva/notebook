@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use drawing::{DisplayItem, DisplayList, Group, PathStep};
 use geometry::{Point, Rect, Size};
 use host_contract::{
@@ -27,6 +29,7 @@ pub fn pointer(kind: PointerKind, phase: PointerPhase, x: f32, y: f32) -> Pointe
         button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
             .then_some(PointerButton::Primary),
         modifiers: Modifiers::NONE,
+        told_late_by: Duration::ZERO,
     }
 }
 

@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use geometry::{Point, Size, Vector};
 use host_contract::{
     Frame, HostRequest, HostState, Key, KeyEvent, KeyState, Modifiers, NamedKey, PointerButton,
@@ -189,6 +191,7 @@ pub const fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
             None
         },
         modifiers: Modifiers::NONE,
+        told_late_by: Duration::ZERO,
     }
 }
 

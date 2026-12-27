@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use geometry::{Point, Size};
 use host_contract::{Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase};
 use host_test::{TestHost, linux_desktop_state};
@@ -19,6 +21,7 @@ fn a_press_and_its_frame_on_the_animation_page_leave_the_list_pages_rows_out() {
             position: Point::new(124.0, 34.0),
             button: Some(PointerButton::Primary),
             modifiers: Modifiers::NONE,
+            told_late_by: Duration::ZERO,
         });
     }
 
