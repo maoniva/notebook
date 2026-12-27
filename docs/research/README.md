@@ -42,3 +42,4 @@ here.
 | `appearance-settings-in-text-layout.md` | Which of the Swift app's appearance settings this app's text layout and drawing can honour, and at what cost, read on 22 November 2026 |
 | `macos-window-edge-and-system-font.md` | How an empty toolbar changes a Mac window's corners and moves its buttons, how its bright edge and buttons fade, and where the system font's files are, tried on macOS 26.6 |
 | `spelling.md` | Issue #711: iOS draws no red underline in the app's text view but offers suggestions at a tap, what the Mac's and the iPhone's spell checkers answer and how fast, and which of the person's settings they report |
+| `ios-native-sheet.md` | Ticket #965: yes, a native sheet on iOS holds the app's own drawing, scroller, slider and text field with the notebook view scrolling behind it, if the host refuses the sheet's own pan once a finger has gone across; and how the keyboard makes it taller and dims what is behind |
