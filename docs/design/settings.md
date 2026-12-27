@@ -617,7 +617,7 @@ The stepper, the switch and the swatch of the November note are not built; the p
 - **Which row is which control.** Mode and Show are choices. Font is a choice of System and EB Garamond on every
   host (#951): where the host names no font of its own, System is offered and drawn as Inter ("The
   platform's font"). The two fit beside the label in the panel's 320, and on an iPhone 375 wide, since a choice's
-  segment is only as wide as its own words need: EB Garamond's is 97 under a mouse and 110 with a finger, and the
+  segment is only as wide as its own words need: EB Garamond's is 97 under a mouse and 110 with a finger, and
   System's keeps 72 and 84 (#709, `docs/design/components.md`, "The choice"). Weight is a choice, shown while
   the chosen font has all three weights. Format is a menu row (#832) of the seven formats, each written as today's date
   in the person's time zone, which the app hands the pane and which follows a change of the zone and, with the next
@@ -1000,7 +1000,7 @@ pane in the real program on Linux, drags a slider and finds its value kept after
 | 9, scrolling past sliders | `slider-passes-a-finger-s-upward-drag-to-the-scroll-view` |
 | 10, the keyboard | `settings-pane-every-setting-reached-and-changed-by-the-keyboard` |
 | 11, Light, Dark or the system's | `settings-pane-mode-draws-in-its-appearance-under-a-light-platform` |
-| 12, font and weight | `eb-garamond-draws-the-notes-and-leaves-the-toolbar-and-the-note-list-in-inter`, `system-font-is-opened-once`, `labels-are-in-the-systems-font`, `inter-stored-by-an-earlier-version-is-system`, `weight-light-semilight-and-regular` |
+| 12, font and weight | `eb-garamond-draws-the-notes-and-leaves-the-toolbar-and-the-note-list-in-the-systems-font`, `system-font-is-opened-once`, `labels-are-in-the-systems-font`, `inter-stored-by-an-earlier-version-is-system`, `weight-light-semilight-and-regular` |
 | 13, font size and line height | `settings-pane-font-size-and-its-keys-follow-each-other`, `line-height-at-its-ends-and-between` |
 | 14, note width | `note-width-at-its-ends-and-between` |
 | 15, paragraphs and lists | `paragraph-spacing-at-its-ends-and-between`, `first-line-indent-at-its-ends-and-between`, `list-item-spacing-at-its-ends-and-between` |

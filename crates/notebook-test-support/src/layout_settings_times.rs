@@ -5,7 +5,7 @@ use std::time::Instant;
 use geometry::{Point, Rect, Size};
 use host_contract::PointerPhase;
 use host_test::{TestHost, ios_state};
-use interface_kit::{DescribesControls, Role};
+use interface_kit::{ControlId, DescribesControls, Role};
 use notebook_app::NotebookApp;
 
 use crate::generated_library::refuse_protected_data_folder;
@@ -18,9 +18,17 @@ const CHANGES_OF_EACH_SETTING: u32 = 20;
 const SETTINGS_PANE_KEY: &str = ",";
 const PHONE: Size = Size::new(390.0, 844.0);
 const RANDOM_SEED: u64 = 201;
-const CHOICES: [(&str, &str, [&str; 2]); 2] = [
-    ("font", "Font", ["EB Garamond", "System"]),
-    ("weight", "Weight", ["Semilight", "Regular"]),
+const CHOICES: [TimedChoice; 2] = [
+    TimedChoice {
+        setting: "font",
+        group: "Font",
+        segments: ["EB Garamond", "System"],
+    },
+    TimedChoice {
+        setting: "weight",
+        group: "Weight",
+        segments: ["Semilight", "Regular"],
+    },
 ];
 const SLIDERS: [(&str, &str); 5] = [
     ("line height", "Line height"),
@@ -29,6 +37,12 @@ const SLIDERS: [(&str, &str); 5] = [
     ("first line indent", "First line indent"),
     ("list item spacing", "List item spacing"),
 ];
+
+struct TimedChoice {
+    setting: &'static str,
+    group: &'static str,
+    segments: [&'static str; 2],
+}
 
 /// Times a change of each setting the notes are laid out at but the text size, as `measure-layout-settings` does.
 ///
@@ -52,13 +66,15 @@ pub fn time_layout_settings(library_file: PathBuf, out: &mut dyn Write) -> Resul
     settle(&mut host);
     press_with_control(&mut host, SETTINGS_PANE_KEY);
     settle(&mut host);
-    for (setting, group, segments) in CHOICES {
+    for choice in CHOICES {
         let places = [
-            segment_centre(&host, group, segments[0])?,
-            segment_centre(&host, group, segments[1])?,
+            segment_centre(&host, choice.group, choice.segments[0])?,
+            segment_centre(&host, choice.group, choice.segments[1])?,
         ];
         for place in places.iter().cycle().take(CHANGES_OF_EACH_SETTING as usize) {
-            time_change(&mut host, setting, out, |host| click_at(host, *place))?;
+            time_change(&mut host, choice.setting, out, |host| {
+                click_at(host, *place);
+            })?;
         }
     }
     for (setting, label) in SLIDERS {
@@ -88,7 +104,7 @@ fn time_drag_over_appearance_preview(
     settle_with_the_processor_busy(&mut host);
     press_with_command(&mut host, SETTINGS_PANE_KEY);
     settle_with_the_processor_busy(&mut host);
-    control_centre(&host, Role::Group, "Preview")?;
+    group_id(&host, "Preview")?;
     let slider = control_rect(&host, "Line height", |description| {
         description.role == Role::Slider && description.label == "Line height"
     })?;
@@ -136,25 +152,22 @@ fn time_frame_after(
     Ok(milliseconds)
 }
 
-fn segment_centre(host: &TestHost<NotebookApp>, group: &str, label: &str) -> Result<Point, String> {
-    let descriptions = host.app().control_descriptions();
-    let group = descriptions
+fn group_id(host: &TestHost<NotebookApp>, label: &str) -> Result<ControlId, String> {
+    host.app()
+        .control_descriptions()
         .as_slice()
         .iter()
-        .find(|description| description.role == Role::Group && description.label == group)
-        .map(|description| description.id);
+        .find(|description| description.role == Role::Group && description.label == label)
+        .map(|description| description.id)
+        .ok_or_else(|| format!("no group {label} shows"))
+}
+
+fn segment_centre(host: &TestHost<NotebookApp>, group: &str, label: &str) -> Result<Point, String> {
+    let group = group_id(host, group)?;
     control_rect(host, label, |description| {
         description.role == Role::Segment
             && description.label == label
-            && group.is_some()
-            && description.parent == group
-    })
-    .map(|rect| along(rect, 0.5))
-}
-
-fn control_centre(host: &TestHost<NotebookApp>, role: Role, label: &str) -> Result<Point, String> {
-    control_rect(host, label, |description| {
-        description.role == role && description.label == label
+            && description.parent == Some(group)
     })
     .map(|rect| along(rect, 0.5))
 }

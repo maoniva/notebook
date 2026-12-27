@@ -313,8 +313,11 @@ thread_local! {
     static KIT_FONTS: RefCell<Option<Fonts>> = const { RefCell::new(None) };
 }
 
-/// Has the views of this thread draw their labels in the platform's own font from `files`, which a program finds through
-/// its host. Until then, and when the files cannot be read, the labels are in Inter.
+/// Has every view of this thread draw its labels in the platform's own font from `files`, which a program finds
+/// through its host.
+///
+/// It lasts for the thread, until it is called again. Until it is first called, and when the files cannot be read, the
+/// labels are in Inter.
 pub fn draw_labels_in_system_font(files: &SystemFontFiles) {
     let mut fonts = Fonts::bundled();
     fonts.name_system_font_files(&files.upright, &files.italic);
