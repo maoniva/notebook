@@ -331,24 +331,25 @@ Built by #135. Since #952 a note a person emptied stays, so that Undo can always
   the file does not say whether text was ever in it.
 - **New Note goes to an untouched note the notebook already ends with** in place of making another. After a last note
   the person emptied, it makes a new one. The New Note button and the keys are one path.
-- **An untouched note vanishes when the person leaves it.** After any action that moves the selection out of a note
-  into another with no edit but making a note, such as a press, a key that moves the caret, `GoToNote`, or a Redo that
-  brings a note back, the interface model looks at the note it left. When that note is untouched and its blocks are all
-  loaded, it gives back `ContentChange::RemoveUntouchedNote` with an edit that removes the note. The note goes for good:
-  from the note list, the notebook view and, at the next save, the library file, never through Recently Deleted
-  (`docs/design/storage.md`, "Deleted notes"), and with no undo step. A note stays when the move out of
-  it reads blocks in place of the loaded ones, since its own are no longer loaded once the caret has left
-  (`docs/not-yet.md`). Removing it there means planning the removal before the read, when the caret has no place to
-  go to yet, and telling the undo steps after the read where it went. A note also stays when the selection is back in
-  it by the time it would go, as when the same Undo puts the caret there again, since the caret would be left in a
-  note that is gone (#694).
+- **An untouched note vanishes when the person leaves it.** After any action that moves the selection out of a note into
+  another with no edit but making a note, such as a press, a key that moves the caret, `GoToNote`, or a Redo that brings
+  a note back, the interface model looks at the note it left. When that note is untouched, no edit changed it together
+  with another note and its blocks are all loaded, it gives back `ContentChange::RemoveUntouchedNote` with an edit that
+  removes the note. The note goes for good: from the note list, the notebook view and, at the next save, the library
+  file, never through Recently Deleted (`docs/design/storage.md`, "Deleted notes"), and with no undo step. A note stays
+  when the move out of it reads blocks in place of the loaded ones, since its own are no longer loaded once the caret
+  has left (`docs/not-yet.md`). Removing it there means planning the removal before the read, when the caret has no
+  place to go to yet, and telling the undo steps after the read where it went. A note also stays when the selection is
+  back in it by the time it would go, as when the same Undo puts the caret there again, since the caret would be left in
+  a note that is gone (#694).
 - **A note a person emptied stays** until they delete it, is saved as any note is, and keeps its undo steps.
 - **A notebook's only note stays** while untouched, since the selection has no other note to go to.
 - **The undo steps of an untouched note go with it** (`UndoSteps::leave_untouched_note`, #692), the step that made it
   among them. Every other step stays, so Undo after an untouched note vanishes goes on to the step before them.
-- **An edit across an untouched note and another ends its being untouched**, such as one that makes list items of both
-  or deletes from one into the other. Were the note to go when it is left, that edit's undo step would go with it, with
-  each older step that meets it, and text of the other note could not be brought back (#952). So the note stays.
+- **An edit across an untouched note and another keeps the note when it is left** (`OpenLibrary::note_goes_when_left`),
+  such as one that makes list items of both or deletes from one into the other. Were the note to go when it is left,
+  that edit's undo step would go with it, with each older step that meets it, and text of the other note could not be
+  brought back (#952). It is still untouched, so New Note goes to it when it is the last.
 - **Redo stays.** When something was undone in the note, such as spaces typed in it, one Redo brings the note back with
   the first step undone there. A note made and left with nothing typed in it leaves no step, and what could be redone
   before it was made can be redone again.
@@ -378,12 +379,12 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
   Recently Deleted, back to where the note order places it, with its id, its blocks, its dates and the selection from
   before, and Redo deletes it again. The undo steps of the note's text stay, since its blocks come back as they were, so
   a second Undo goes on to them. The open library keeps the note's summary for Undo (`OpenLibrary::undo_note_deletion`).
-  The note list goes on showing what it showed. Undo works with the keyboard's focus on the note list too
-  ("Undo and Redo off the notebook view" in `docs/design/interface-model.md`). The blank note a notebook got in place of
-  its only note vanishes, while untouched, when Undo brings that note back, and Redo gives it another. Deleting a blank note is no step,
-  and its undo steps go as those of an untouched note that is left do, since there is nothing in it to bring back. Deleting a
-  note when there is no selection before or after it is no step either; no way to reach that is known
-  (`docs/not-yet.md`).
+  The note list goes on showing what it showed. Undo works with the keyboard's focus on the note list too ("Undo and
+  Redo off the notebook view" in `docs/design/interface-model.md`). The blank note a notebook got in place of its only
+  note vanishes, while untouched, when Undo brings that note back, and Redo gives it another. Deleting a blank note is
+  no step, and the undo steps that need it go as when a note is deleted permanently (below), since there is nothing in
+  it to bring back. Deleting a note when there is no selection before or after it is no step either; no way to reach
+  that is known (`docs/not-yet.md`).
 - **Recently Deleted is a mode of the note list**, the interface model's `NoteListShows`, entered from the note order
   menu's Recently Deleted, below its note orders and a section line. Entering it saves what is unsaved and reads the
   notebook's deleted notes, waiting for storage (`OpenLibrary::read_deleted_notes`); the open library keeps that list
@@ -404,8 +405,7 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
   heights at the next save, which is at once. The undo steps that need the note go, its deletion among them, with each
   that meets a step let go of: both changed the same block, one puts a block where the other left one, or one added or
   removed a note the other changed. A step whose Undo would leave a note with no block goes too
-  (`UndoSteps::forget_note`); every other stays. Neither
-  restoring nor deleting permanently is an undo step.
+  (`UndoSteps::forget_note`); every other stays. Neither restoring nor deleting permanently is an undo step.
 
 
 ### Moving, copying and duplicating

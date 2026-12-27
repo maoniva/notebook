@@ -302,7 +302,7 @@ impl UndoSteps {
 
     /// Lets go of the steps that could no longer be undone once `note`, an untouched blank note, is removed by
     /// `removal` with no undo step, as it is when the caret leaves it for `went_to`. The steps done go as
-    /// [`UndoSteps::forget_note`] lets them go.
+    /// [`UndoSteps::forget_note`] lets them go: only the note's own when no step changed it together with another note.
     ///
     /// Every step to redo stays but one: the first that changes the note now also brings it back, so one Redo gives
     /// back the note with what was undone in it. A note made by the latest step with nothing to redo in it leaves no

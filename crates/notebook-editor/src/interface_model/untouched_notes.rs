@@ -36,7 +36,7 @@ impl InterfaceModel {
         let still_in = [after.anchor.block, after.head.block]
             .iter()
             .any(|block| run.note_of(*block) == Some(left));
-        if still_in || !applying.note_is_untouched(left) || !applying.note_is_loaded_whole(left) {
+        if still_in || !applying.note_goes_when_left(left) || !applying.note_is_loaded_whole(left) {
             return;
         }
         let Some(planned) = applying.plan(&Edit::RemoveNote { note: left }, after) else {

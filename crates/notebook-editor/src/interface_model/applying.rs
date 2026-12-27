@@ -140,6 +140,11 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         self.notebook.note_is_untouched(note)
     }
 
+    /// Whether `note` goes when the person leaves it: it is untouched, and no edit changed it together with another.
+    pub fn note_goes_when_left(&self, note: NoteId) -> bool {
+        self.notebook.note_goes_when_left(note)
+    }
+
     pub fn step(&self, undo_or_redo: UndoOrRedo) -> StepPatch<'_> {
         match undo_or_redo {
             UndoOrRedo::Undo => self.notebook.step_to_undo(),

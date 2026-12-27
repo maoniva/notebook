@@ -764,15 +764,15 @@ file, once the app has saved, around each Undo and Redo.
 
 In the third of the seeds whose library is not loaded whole, the second check is left out (`docs/not-yet.md`). What the
 notebook holds can be read there only from the library file, after the 800 ms that bring a save, and that wait would end
-the undo step under way, so the runs do not see the states between their steps. The other checks are all made there,
-but any untouched note that goes when the caret leaves it ends those that need every step, since the runs cannot see that
-no older step went with it.
+the undo step under way, so the runs do not see the states between their steps. The other checks are all made there, but
+any untouched note that goes when the caret leaves it ends those that need every step, since the runs cannot see which
+states its going leads back to.
 
-Where the rules let go of undo steps, the checks that need every step are left out for the rest of the run: after a
-change from B, after the caret leaves an untouched note that takes older steps with it, and after Undo brings a deleted
-note back beside the notebook's only blank one, which then stays (`docs/not-yet.md`). What each Undo
-and Redo selects is not checked once a note went with no undo step, since its caret cannot come back; the end still checks that
-undoing and redoing everything twice selects the same both times. A blank note is compared by its
+Where undo steps are let go of, or lead to states the runs have not seen, the checks that need every step are left out
+for the rest of the run: after a change from B, after an untouched note goes whose notebook was never seen without it,
+and after Undo brings a deleted note back beside the notebook's only blank one, which then stays (`docs/not-yet.md`).
+What each Undo and Redo selects is not checked once a note went with no undo step, since its caret cannot come back; the
+end still checks that undoing and redoing everything twice selects the same both times. A blank note is compared by its
 blocks and not its id, since the app makes a new one each time the last note goes.
 
 **A failure** prints its seed, what is wrong and the steps of the shortest run that still fails, found by leaving out

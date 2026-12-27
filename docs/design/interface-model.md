@@ -304,9 +304,10 @@ does, so the toolbar's own Select All keeps it shown.
 | `ToggleCheckSpelling`, `ToggleCorrectSpelling` | "check spelling", "correct spelling" | Gives a `SettingChange` of the library's `check_spelling` or `correct_spelling` to the other of on and off (`docs/design/spelling.md`, "The two switches"). No key names them: the menu bar's Spelling submenu does, wherever the keyboard's focus is. |
 | `ShowEditMenu` | "show edit menu" | Hides the toolbar and asks `ShowEditMenu`. It is the toolbar's more menu item, named so that the toolbar names it like any control; today the menu's button sends `AppNews::EditMenuAsked`. |
 
-After every action, named or not, that moved the selection from one note into another with no edit but making a
-note, or by a Redo that brings a note back, `apply` removes the note it left when that note is untouched and wholly loaded,
-with a `ContentChange::RemoveUntouchedNote` after the action's own changes (#135, `docs/design/sidebars.md`, "Blank notes").
+After every action, named or not, that moved the selection from one note into another with no edit but making a note, or
+by a Redo that brings a note back, `apply` removes the note it left when that note is untouched, no edit changed it
+together with another note and it is wholly loaded, with a `ContentChange::RemoveUntouchedNote` after the action's own
+changes (#135, `docs/design/sidebars.md`, "Blank notes").
 
 An edit that leaves every block as it is, as replacing a word with itself does, is no `ContentChange`: it records no
 undo step and keeps Redo, and the selection still goes where the edit puts it. The undo steps drop a step whose edits

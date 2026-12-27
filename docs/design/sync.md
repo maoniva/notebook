@@ -1146,8 +1146,8 @@ kind, indent, text and formats.
 
 A step left by the cut goes too when making it would leave a note with no block, as when the other device removed the
 blocks beside the one the step added. Each step that would be made after it and meets it goes with it, as when a note
-goes ("Deleting and Recently Deleted" in `docs/design/sidebars.md`), and every other step stays. This goes by how many blocks each note
-holds once the change is applied.
+goes ("Deleting and Recently Deleted" in `docs/design/sidebars.md`), and every other step stays. This goes by how many
+blocks each note holds once the change is applied.
 
 An edit after an Undo leaves nothing to redo, but the steps that could be redone before it come back if its step is
 cancelled, as when it typed a character that is then deleted ("Every action" in `docs/design/interface-model.md`). While

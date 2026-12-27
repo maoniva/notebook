@@ -66,6 +66,10 @@ impl LoadedNotebook for AppNotebook<'_> {
         self.library.note_is_untouched(note)
     }
 
+    fn note_goes_when_left(&self, note: NoteId) -> bool {
+        self.library.note_goes_when_left(note)
+    }
+
     fn step_to_undo(&self) -> StepPatch<'_> {
         step_patch(self.library, UndoOrRedo::Undo)
     }

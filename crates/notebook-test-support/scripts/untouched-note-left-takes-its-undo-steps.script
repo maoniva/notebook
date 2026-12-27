@@ -1,6 +1,6 @@
-# An untouched note that vanishes takes with it the undo steps that made it and that typed its spaces, so Undo goes on to
-# the step before them, in another note, and the note stays gone. The Redo of spaces undone in such a note stays, and
-# brings the note back with them.
+# An untouched note that vanishes takes with it the undo steps that made it and that typed its spaces, so Undo goes on
+# to the step before them, in another note, and the note stays gone. The Redo of spaces undone in such a note stays,
+# and brings the note back with them.
 
 note
   body "Eggs"

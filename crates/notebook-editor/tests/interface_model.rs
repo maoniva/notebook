@@ -197,6 +197,10 @@ impl LoadedNotebook for FixedNotebook {
         false
     }
 
+    fn note_goes_when_left(&self, _: NoteId) -> bool {
+        false
+    }
+
     fn step_to_undo(&self) -> StepPatch<'_> {
         match &self.undo {
             UndoStep::NoStep => StepPatch::NoStep,
