@@ -40,7 +40,8 @@ ticket extends this one format with the steps and expectations it needs. The run
 A script `crates/notebook-test-support/instruction-counts/<interaction>.script` counts the instructions of one user
 interaction, such as `typing-a-key`, for `cargo xtask instruction-counts` (`docs/tasks.md`). It is a script of this
 format that sets up the interaction, marks where the count starts with `count instructions from here`, or with the
-scene line `instructions counted from launch`, takes the interaction, and expects what shows it was taken. The
+scene line `instructions counted from launch`, takes the interaction, and expects what shows it was taken. Each counted
+step ends 100 ms after its work, so that what the storage thread goes on to do is always in the count (ADR 0025). The
 runner takes each counted step inside `counted_step`, whose start and end Callgrind dumps at, so a count holds what
 every thread did in those steps, the storage thread's work and the test host's own work among them, such as laying out
 a frame's slots and checking the selection a typed key replaces. It holds none of the setup before, of an `expect`

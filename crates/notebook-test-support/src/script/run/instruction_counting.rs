@@ -1,4 +1,9 @@
+use std::thread;
+use std::time::Duration;
+
 use reactive_values::CheckSwitch;
+
+const OTHER_THREADS_FINISH_WITHIN: Duration = Duration::from_millis(100);
 
 /// Where a script's instruction count starts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +39,10 @@ impl CountingStart {
 /// does for the step and none of the run around it, such as the library made before the launch or the checks of an
 /// `expect` step.
 ///
+/// The storage thread goes on once it has answered, merging the search index after a save, so the step waits, asleep,
+/// for what it started to be done. Without that the merge fell in the count or after it by how the threads took
+/// turns, which put the same save 1.4% apart between two of GitHub's runners (#981).
+///
 /// `cargo xtask instruction-counts` has Callgrind write what every thread did so far as this function starts, and
 /// again as [`counted_work`] ends: the second of the two holds the step alone. Callgrind takes one such trigger on a
 /// function, so the two are two functions, and neither is inlined.
@@ -44,5 +53,7 @@ pub fn counted_step<T>(work: impl FnOnce() -> T) -> T {
 
 #[inline(never)]
 fn counted_work<T>(work: impl FnOnce() -> T) -> T {
-    work()
+    let done = work();
+    thread::sleep(OTHER_THREADS_FINISH_WITHIN);
+    done
 }
