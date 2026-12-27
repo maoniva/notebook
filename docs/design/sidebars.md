@@ -650,7 +650,7 @@ control of the notes sidebar takes a finger's sizes, and so do its menus. `Notes
   Its first row starts T + 86 down and its last ends B + 96 + K up, and its rows scroll under the title and the foot.
 - **The title** is the notebook switcher (`NotebookSwitcher::place_as_title`): the notebook's name, 32 on 38 bold,
   starting 24 in and T + 16 down, a chevron 15 across 4 after it, and the count, 13 on 16 in the secondary ink, 1
-  below it. A name too long is cut so that the chevron ends before the Appearance button starts (#199). It is described as
+  below it. A name too long is cut so that the chevron ends before the note list filter button starts. It is described as
   before, `menu button "<name>"` reading the count, and a press opens the notebooks' menu below it. As the list
   scrolls s from its start, all of it shrinks from its top left corner, at T + 2, to `max(0.62, 1 - s / 220)` of its
   size, the count fades out between 30 and 90, and paper comes in behind the band over the first 24, solid for 0.55
@@ -658,9 +658,6 @@ control of the notes sidebar takes a finger's sizes, and so do its menus. `Notes
 - **The note list filter button** is a floating circle 44 across, with New Note's fill and shadow, and with the on
   fill over them while Recently Deleted shows. It lies with its trailing edge 12 in from the sidebar's, at T + 2 + 33
   × scale − 22, so it rises with the shrinking title.
-- **The Appearance button** (#199) is 44 square, directly before the note list filter button and level with it, where the
-  Swift app's Settings button stood: two sliders, 20 across. It opens the settings pane, and so do Return and Space on
-  it. Only the strip has it: under a mouse the pane opens from its key or the Mac's application menu.
 - **The foot** holds the search field, 46 tall from 16 in, and New Note, a circle 46 across 16 in from the trailing
   edge, 12 apart, their foot B + 14 above the sidebar's, or K + 12 while the keyboard shows. New Note is the header's
   button, placed there; a header button on the strip takes its size from where it is placed.
@@ -889,7 +886,8 @@ notes sidebar's views and under the toolbar, the keyboard's focus, the menus and
 
 - **Its props**, `InfoSidebarProps`: two reactive values that `notebook-app` stamps after each action, event and
   frame's advance, `InfoSidebarLook` (where the content is laid out, what of the sidebar shows, the pin top, the cut
-  top, the wall clock's time now, how dates read, the theme and the opacity the chrome fades it to) and the notes whose
+  top, the wall clock's time now, how dates read, the theme, the opacity the chrome fades it to and how the controls
+  over its foot show) and the notes whose
   headers may show, each where its content lies on screen, its place in the notebook and its dates; and the plain functions that make
   the actions a press on a date line and on a Note Actions button send.
 - **The headers are a derived value** of the look and the notes, `shown_headers`: where each header lies, by the rule
@@ -973,6 +971,38 @@ button, where Return, Space or Down opens the menu with its first item highlight
   note list or to nothing. With the notes sidebar filling the screen the region is empty, and the scroller is kept
   with nothing to take (#140), so that its offset survives and nothing is set again when the strip comes back. The
   iOS host refuses the notebook's pan where it starts outside that region.
+
+### The info sidebar controls
+
+Built by #958 (spec #939). Round buttons float over the info sidebar's foot, in the order Spell Check and Appearance,
+views of `notebook-info-sidebar` (`info_sidebar_controls`) over the headers, which fade with the sidebar's chrome:
+
+| What | With a finger | With a mouse or a pen |
+|---|---|---|
+| A button | 46 across, its picture 20 | 28 across, its picture 16 |
+| Between two buttons, and from the buttons up to the label | 12 | 8 |
+| From the sidebar's leading side | 16 | 16 |
+| Above the foot, or what the platform covers of it | 14 | 10 |
+
+- **They are mounted only while the sidebar shows**, so that a closed one adds one view to a frame's walks and not one
+  for each control.
+- **They are the kit's floating controls** (`FloatingControlDrawing`, with the theme's `FloatingControlSizes`): the
+  shadow, see-through fill and hairline of a bar, filled with the on fill while a switch is on and with the held fill
+  while pressed.
+- **The headers fade under them**: the paper is drawn over the headers from clear 24 above the buttons to whole at the
+  buttons' foot, and whole below it.
+- **Spell Check** shows on a host with a checker of spelling (`HostAbilities::spell_checker`), so Linux shows Appearance
+  alone. It is a button whose state is on while spelling is checked, and names the menu bar's action, `"check
+  spelling"`, so the button and the Edit menu's item are one setting, `check_spelling`
+  (`docs/design/spelling.md`, "The two switches").
+- **The label.** A press on a switch shows its new state, "Spell check on" or "Spell check off", in a capsule above the
+  buttons, fading in over 120 ms. Two seconds after the press it fades out over 300 ms. Another press puts its words in
+  and starts the two seconds again. A choice in the menu bar shows none, and takes away one that shows, since its words
+  no longer hold; the label goes with the sidebar too. The shell keeps what it says and wakes to start its fade; the
+  fade is the kit's animated value.
+- **Appearance** toggles the settings pane as its key does. On the strip it first closes the info sidebar, and the pane
+  opens once the strip rests on the notebook view, so closing it stays there. A pan that starts meanwhile, or another
+  sidebar that opens, leaves the pane closed, and so does opening the pane by its key and closing it again.
 
 ## Scripts
 

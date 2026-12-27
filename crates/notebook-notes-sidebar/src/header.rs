@@ -20,12 +20,9 @@ pub const NOTE_LIST_FILTER_BUTTON: ControlId = ControlId::new("notes sidebar not
 
 /// The New Note button's id, which its view is named after.
 pub const NEW_NOTE_BUTTON: ControlId = ControlId::new("notes sidebar new note", 0);
-/// The Appearance button's id, which its view is named after.
-pub const APPEARANCE_BUTTON: ControlId = ControlId::new("notes sidebar appearance", 0);
 const NOTE_LIST_FILTER_MENU: ControlId = ControlId::new("note list filter menu", 0);
 pub const NOTE_LIST_FILTER_LABEL: &str = "Note List Filter";
 pub const NEW_NOTE_LABEL: &str = "New Note";
-pub const APPEARANCE_LABEL: &str = "Appearance";
 const NOTE_ORDERS: [(NoteOrder, &str); 3] = [
     (NoteOrder::Written, "Written"),
     (NoteOrder::Created, "Created"),
@@ -59,19 +56,6 @@ const LINES_GETTING_SHORTER: Picture = Picture {
     ],
 };
 
-const TWO_SLIDERS: Picture = Picture {
-    steps: &[
-        PictureStep::MoveTo(4.0, 8.0),
-        PictureStep::LineTo(20.0, 8.0),
-        PictureStep::MoveTo(15.0, 5.0),
-        PictureStep::LineTo(15.0, 11.0),
-        PictureStep::MoveTo(4.0, 16.0),
-        PictureStep::LineTo(20.0, 16.0),
-        PictureStep::MoveTo(9.0, 13.0),
-        PictureStep::LineTo(9.0, 19.0),
-    ],
-};
-
 /// Where the notes sidebar's header lies: the sidebar's content at its whole width, the part of it that shows, and
 /// the top of the button that opens the sidebar, which the header's buttons line up with.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -98,14 +82,13 @@ pub struct NoteListFilterMenuOffers {
 
 /// The band at the top of the notes sidebar: the places its views draw its buttons at, and the note list filter menu.
 ///
-/// It holds the New Note button, the note list filter button before it and, on a phone's strip, the Appearance button
-/// before that. The buttons are level with the button that opens the sidebar, and slide with the sidebar. The note list
-/// filter button opens a menu of the three note orders and Recently Deleted, with a tick at each in use.
+/// It holds the New Note button and the note list filter button before it. The buttons are level with the button that
+/// opens the sidebar, and slide with the sidebar. The note list filter button opens a menu of the three note orders and
+/// Recently Deleted, with a tick at each in use.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NotesSidebarHeader {
     new_note: Option<ShownHeaderButton>,
     note_list_filter: Option<ShownHeaderButton>,
-    appearance_button: Option<ShownHeaderButton>,
     theme: Theme,
     buttons_in_circles: bool,
 }
@@ -117,7 +100,6 @@ impl NotesSidebarHeader {
         Self {
             new_note: None,
             note_list_filter: None,
-            appearance_button: None,
             theme,
             buttons_in_circles: false,
         }
@@ -149,27 +131,14 @@ impl NotesSidebarHeader {
             LINES_GETTING_SHORTER,
             &self.theme,
         ));
-        self.appearance_button = None;
     }
 
     /// Puts its buttons where a phone's strip shows them: the note list filter button as a circle 44 across at the
-    /// trailing end of the notebook's title, the Appearance button, as large but with no circle, before it, and New
-    /// Note as a circle 46 across at the trailing end of the foot, beside the search field, where `room` places them
-    /// while the note list has scrolled `scrolled`.
+    /// trailing end of the notebook's title, and New Note as a circle 46 across at the trailing end of the foot, beside
+    /// the search field, where `room` places them while the note list has scrolled `scrolled`.
     pub fn place_on_strip(&mut self, room: NotesSidebarOnStrip, shown: Rect, scrolled: f64) {
         let title_scale = crate::title_scale(scrolled);
         let note_list_filter = room.note_list_filter(title_scale);
-        let appearance_button = room.appearance_button(title_scale);
-        self.appearance_button = Some(shown_button(
-            appearance_button.origin,
-            shown,
-            TWO_SLIDERS,
-            &sized(
-                &self.theme,
-                appearance_button.size,
-                STRIP_HEADER_BUTTON_PICTURE,
-            ),
-        ));
         let new_note = room.new_note();
         self.note_list_filter = Some(shown_button(
             note_list_filter.origin,
@@ -195,7 +164,6 @@ impl NotesSidebarHeader {
         self.buttons_in_circles = false;
         self.new_note = None;
         self.note_list_filter = None;
-        self.appearance_button = None;
     }
 
     /// The note list filter menu below its button, with what `offers` says, as a press on the button or a key opens it,
@@ -256,7 +224,6 @@ impl NotesSidebarHeader {
         note_list_shows: NoteListShows,
     ) -> NotesSidebarLook {
         NotesSidebarLook {
-            appearance_button: self.appearance_button,
             note_list_filter: self.note_list_filter,
             new_note: self.new_note,
             buttons_in_circles: self.buttons_in_circles,

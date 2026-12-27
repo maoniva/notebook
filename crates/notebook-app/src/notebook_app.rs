@@ -149,7 +149,6 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
             .borrow_mut()
             .run_action_off_the_notebook_view(action, current_event_time()),
         AppNews::NewNoteInHeader => shell.borrow_mut().press_new_note_in_header(),
-        AppNews::AppearanceInHeader => shell.borrow_mut().press_appearance_in_header(),
         AppNews::NoteListFilterInHeader => shell.borrow_mut().press_note_list_filter_in_header(),
         AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
         AppNews::SidebarButtonPressed(sidebar) => shell.borrow_mut().press_sidebar_button(sidebar),
@@ -170,6 +169,9 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::SearchEdited(text) => shell.borrow_mut().edit_search(text),
         AppNews::SearchFinished(end) => shell.borrow_mut().finish_search(end),
         AppNews::DatesPressed => shell.borrow_mut().press_dates(),
+        AppNews::InfoSidebarControlPressed(control) => {
+            shell.borrow_mut().press_info_sidebar_control(control);
+        }
         AppNews::NoteActionsPressed(note) => shell.borrow_mut().press_note_actions(note),
         AppNews::NoteActionChose(item) => shell.borrow_mut().choose_note_action(item),
         AppNews::NoteActionsClosed => shell.borrow_mut().close_note_actions_menu(),

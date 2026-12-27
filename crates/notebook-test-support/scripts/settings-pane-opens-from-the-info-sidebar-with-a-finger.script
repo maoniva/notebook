@@ -1,5 +1,5 @@
-# With a finger the settings pane opens from the Appearance button in the notes sidebar's header, before the note order
-# button, as a sheet that Done closes, and a drag down from its header.
+# With a finger the settings pane opens from the Appearance button at the foot of the info sidebar, as a sheet that Done
+# closes, and a drag down from its header. The notes sidebar has no such button.
 note
   body "Milk"
 host ios
@@ -10,25 +10,40 @@ refresh
 finger pans 300 pixels right at 100 400
 wait 1000 ms
 refresh
-expect button "Appearance" at 300 13, 44 by 44
 expect menu button "Note List Filter" at 344 13, 44 by 44
+expect no button "Appearance"
+finger pans 300 pixels left at 350 400
+wait 1000 ms
+refresh
+finger pans 200 pixels left at 300 200
+wait 1000 ms
+refresh
+expect button "Appearance" at 176 740, 46 by 46
 
 tap button "Appearance"
 expect handled
 wait 1000 ms
 refresh
+wait 16 ms
+wait 1000 ms
+refresh
 expect dialog "Appearance" is focused
 expect slider "Font size" reads "17"
 expect scroller region "settings pane" 0 52 400 481
-expect scroller region "note list" 0 0 400 800
-expect scroller region notebook 400 0 0 800
+expect scroller region notebook 0 0 400 800
 
 tap button "Done"
 wait 1000 ms
 refresh
 expect no dialog "Appearance"
 
+finger pans 200 pixels left at 300 200
+wait 1000 ms
+refresh
 tap button "Appearance"
+wait 1000 ms
+refresh
+wait 16 ms
 wait 1000 ms
 refresh
 expect dialog "Appearance" is focused

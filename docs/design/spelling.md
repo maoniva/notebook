@@ -382,6 +382,8 @@ never becomes a dash.
   `FindsAndReplaces`. Each item names an action of the action table, `"check spelling"` or `"correct spelling"`, with no
   key, and acts wherever the keyboard's focus is. The action stores the other of on and off as the library's value, so
   a person who chooses twice has chosen what they see, and follows System Settings no more.
+- The info sidebar's Spell Check button (#958) runs `"check spelling"` too, on every host with a checker, the iPhone
+  among them. No platform tells an app whether to check, so checking is on until the button or the menu is used.
 
 ## The iPhone
 
