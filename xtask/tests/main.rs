@@ -19,6 +19,7 @@ mod graphite_switch;
 mod handle_escapes;
 mod heavy_libraries;
 mod instruction_counts;
+mod instruction_counts_recounted;
 mod kit_crates;
 mod layer_order;
 mod layer_picture;
