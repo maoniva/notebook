@@ -59,18 +59,14 @@ impl ScriptRun {
             }
             SidebarStep::ExpectLeastWindowSize(expected) => self.check_least_window_size(*expected),
             SidebarStep::ExpectChromeOpacities(expected) => self.check_chrome_opacities(expected),
-            SidebarStep::ExpectWindowChromeOpacities(expected) => {
-                self.check_window_chrome_opacities(expected)
+            SidebarStep::ExpectWindowButtonsOpacities(expected) => {
+                self.window_chrome_opacities.check_buttons(expected)
+            }
+            SidebarStep::ExpectWindowEdgeOpacities(expected) => {
+                self.window_chrome_opacities.check_edge(expected)
             }
             SidebarStep::ExpectWindowGrowths(expected) => self.check_window_growths(expected),
         }
-    }
-
-    fn check_window_chrome_opacities(&mut self, expected: &[f32]) -> Result<(), String> {
-        let asked = std::mem::take(&mut self.window_chrome_opacities);
-        check_asked("window chrome opacities", expected, &asked, |opacity| {
-            hundredths(*opacity)
-        })
     }
 
     fn check_window_growths(&mut self, expected: &[(f32, f32)]) -> Result<(), String> {
@@ -151,6 +147,38 @@ impl ScriptRun {
             said(asked)
         ))
     }
+}
+
+#[derive(Debug, Default)]
+pub(super) struct WindowChromeOpacities {
+    buttons: Vec<f32>,
+    edge: Vec<f32>,
+}
+
+impl WindowChromeOpacities {
+    pub(super) fn take_requests(&mut self, requests: &[HostRequest]) {
+        for request in requests {
+            match request {
+                HostRequest::SetWindowButtonsOpacity(opacity) => self.buttons.push(*opacity),
+                HostRequest::SetWindowEdgeOpacity(opacity) => self.edge.push(*opacity),
+                _ => {}
+            }
+        }
+    }
+
+    fn check_buttons(&mut self, expected: &[f32]) -> Result<(), String> {
+        let asked = std::mem::take(&mut self.buttons);
+        check_opacities_asked("window buttons opacities", expected, &asked)
+    }
+
+    fn check_edge(&mut self, expected: &[f32]) -> Result<(), String> {
+        let asked = std::mem::take(&mut self.edge);
+        check_opacities_asked("window edge opacities", expected, &asked)
+    }
+}
+
+fn check_opacities_asked(name: &str, expected: &[f32], asked: &[f32]) -> Result<(), String> {
+    check_asked(name, expected, asked, |opacity| hundredths(*opacity))
 }
 
 fn check_asked<T>(

@@ -918,7 +918,7 @@ Opening a link and the primary selection on Linux will be services of the same s
 | `WakeAt(HostTime)` | One `Wake` event at or after that time |
 | `PointerShape(PointerShape)` | `Arrow`, `Text`, `Hand`, `Grab`, `Grabbing` or, since ticket #126, `ResizeSideways`, the shape over an edge that drags left and right: winit's `EwResize`, AppKit's `resizeLeftRightCursor`. Hosts without a pointer to shape ignore it. |
 | `SetMinimumWindowSize(Size)`, `GrowWindow { left, right, motion }` | As under "The window's least size and growing it" |
-| `SetWindowChromeOpacity(f32)` | How opaque the window's own buttons, where `AppArea::window_buttons` says, and the window's edge are drawn from now on, from 0 to 1. They are at 1 until the first. The app asks for each opacity of a fade, at most one a frame however many events come between, and for none once it has ended (`docs/design/sidebars.md`, "When chrome fades"). The host may draw them at 1 whatever was asked. Only the macOS host carries it out; every other ignores it. |
+| `SetWindowButtonsOpacity(f32)`, `SetWindowEdgeOpacity(f32)` | How opaque the window's own buttons, where `AppArea::window_buttons` says, and the window's bright edge are drawn from now on, each from 0 to 1. Both are at 1 until the first. The app asks for each opacity of a fade, at most one of each a frame however many events come between, and for none once it has ended (`docs/design/sidebars.md`, "When chrome fades"). The host may draw them at 1 whatever was asked. Only the macOS host carries them out; every other ignores them. |
 | `TextInput(TextInputRequest)` | As under "Text input" |
 | `SetScroller(Scroller)`, `RemoveScroller(ScrollerName)` | As under "Scrolling" |
 | `Close` | Close the window, after `CloseRequested` |
@@ -1353,9 +1353,10 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
   full screen, so no strip of it shows there, and gives it back once the window is out, or could not go in: given
   back while the window is still leaving, AppKit lays the title bar out as if there were none. The app draws no fade
   under the band, as before.
-- **The window's own buttons and its edge** (#689) are drawn as opaque as `SetWindowChromeOpacity` last asked, and at
-  full strength while VoiceOver runs, which the host watches for itself. `HostWindow`, the host's `NSWindow`, has three
-  parts to change, found by trying them (`docs/research/macos-window-edge-and-system-font.md`):
+- **The window's own buttons and its edge** (#689) are drawn as opaque as `SetWindowButtonsOpacity` and
+  `SetWindowEdgeOpacity` last asked, and both at full strength while VoiceOver runs, which the host watches for
+  itself. `HostWindow`, the host's `NSWindow`, has three parts to change, found by trying them
+  (`docs/research/macos-window-edge-and-system-font.md`):
   - the buttons, by the `alphaValue` of the three `standardWindowButton`s;
   - the edge on the window's four sides, the rim in its shadow: `HostWindow` overrides the private method
     `shadowParameters` and scales each parameter whose name holds `RimDensity`, so the soft shadow stays, and turns the
@@ -1640,8 +1641,9 @@ against the same promises a real host keeps:
 - **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a unit
   boundary lies strictly on the side asked for, a `Frame`'s size and scale match the state last sent, a service request
   id is never used twice, `Close` comes only after `CloseRequested`, a change made through the document is never
-  reported back with `TextInputRequest::Changed`, and a `SetWindowChromeOpacity` lies from 0 to 1. A broken promise
-  panics, which fails the test. The test reads the document through `TestHost::text_input`, which checks each answer.
+  reported back with `TextInputRequest::Changed`, and a `SetWindowButtonsOpacity` or `SetWindowEdgeOpacity` lies
+  from 0 to 1. A broken promise panics, which fails the test. The test reads the document through
+  `TestHost::text_input`, which checks each answer.
 - **Misuse by the test panics too:** answering a service twice, scrolling input to a host that owns its scroller, or
   input system changes while text input is stopped.
 

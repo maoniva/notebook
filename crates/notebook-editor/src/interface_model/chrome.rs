@@ -18,8 +18,10 @@ pub enum ChromeRegion {
     Sidebar(Sidebar),
     /// The button that opens and closes a sidebar.
     SidebarButton(Sidebar),
-    /// The window's own buttons over the app area, as a group, with the window's edge, which the platform draws.
-    WindowChrome,
+    /// The window's own buttons over the app area, as a group, which the platform draws.
+    WindowButtons,
+    /// The window's bright edge, which the platform draws and which shows where the window's own buttons do.
+    WindowEdge,
 }
 
 /// Whether a chrome region shows in the app area, and whether the pointer is over it.
@@ -77,11 +79,13 @@ impl ChromeShowing {
     }
 
     /// The level `region` is drawn at. The window chrome is full where the app area does not show it, since the
-    /// platform then shows it only when the person reaches for it.
+    /// platform then shows it only when the person reaches for it. The window's edge never rests.
     #[must_use]
     pub const fn level(self, region: ChromeRegion, sight: ChromeRegionSight) -> ChromeLevel {
-        if matches!(region, ChromeRegion::WindowChrome)
-            && matches!(sight, ChromeRegionSight::Unseen)
+        if matches!(
+            region,
+            ChromeRegion::WindowButtons | ChromeRegion::WindowEdge
+        ) && matches!(sight, ChromeRegionSight::Unseen)
         {
             return ChromeLevel::Full;
         }
@@ -92,6 +96,8 @@ impl ChromeShowing {
         }
         if self.hidden {
             ChromeLevel::Hidden
+        } else if matches!(region, ChromeRegion::WindowEdge) {
+            ChromeLevel::Full
         } else if self.resting {
             ChromeLevel::Resting
         } else if matches!(sight, ChromeRegionSight::UnderPointer) {

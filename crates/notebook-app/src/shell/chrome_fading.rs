@@ -7,12 +7,13 @@ use super::NotebookShell;
 use super::sidebars::side_of;
 use crate::theme::{CHROME_FADE, RESTING_OPACITY};
 
-const CHROME_REGIONS: [ChromeRegion; 5] = [
+const CHROME_REGIONS: [ChromeRegion; 6] = [
     ChromeRegion::Sidebar(Sidebar::Notes),
     ChromeRegion::Sidebar(Sidebar::Info),
     ChromeRegion::SidebarButton(Sidebar::Notes),
     ChromeRegion::SidebarButton(Sidebar::Info),
-    ChromeRegion::WindowChrome,
+    ChromeRegion::WindowButtons,
+    ChromeRegion::WindowEdge,
 ];
 
 const WINDOW_CHROME_OPACITY_UNTIL_ASKED: f32 = 1.0;
@@ -20,10 +21,11 @@ const WINDOW_CHROME_OPACITY_UNTIL_ASKED: f32 = 1.0;
 /// The opacity each chrome region is drawn at as it fades between levels, and where the mouse is.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChromeFading {
-    opacities: Option<[Eased; 5]>,
+    opacities: Option<[Eased; 6]>,
     pointer_at: Option<Point>,
     now: HostTime,
-    window_chrome_opacity_asked: Option<f32>,
+    window_buttons_opacity_asked: Option<f32>,
+    window_edge_opacity_asked: Option<f32>,
 }
 
 impl ChromeFading {
@@ -85,12 +87,9 @@ impl NotebookShell {
         });
         let mut changed = false;
         for (opacity, (level, taken_at_once)) in opacities.iter_mut().zip(levels) {
-            if opacity.goal().total_cmp(&level).is_eq() {
-                continue;
-            }
             if taken_at_once {
                 *opacity = Eased::still_easing(level, CHROME_FADE);
-            } else {
+            } else if opacity.goal().total_cmp(&level).is_ne() {
                 opacity.head_for(level, now);
                 changed = true;
             }
@@ -102,14 +101,14 @@ impl NotebookShell {
 
     pub(super) fn ask_for_window_chrome_opacity(&mut self) {
         let chrome = &mut self.sidebars.chrome;
-        let opacity = geometry::pixels_from_f64(chrome.opacity(ChromeRegion::WindowChrome));
-        let asked = chrome
-            .window_chrome_opacity_asked
-            .unwrap_or(WINDOW_CHROME_OPACITY_UNTIL_ASKED);
-        if asked.total_cmp(&opacity).is_ne() {
-            chrome.window_chrome_opacity_asked = Some(opacity);
+        let buttons = geometry::pixels_from_f64(chrome.opacity(ChromeRegion::WindowButtons));
+        let edge = geometry::pixels_from_f64(chrome.opacity(ChromeRegion::WindowEdge));
+        if keep_if_new(&mut chrome.window_buttons_opacity_asked, buttons) {
             self.requests
-                .push(HostRequest::SetWindowChromeOpacity(opacity));
+                .push(HostRequest::SetWindowButtonsOpacity(buttons));
+        }
+        if keep_if_new(&mut chrome.window_edge_opacity_asked, edge) {
+            self.requests.push(HostRequest::SetWindowEdgeOpacity(edge));
         }
     }
 
@@ -175,16 +174,29 @@ impl NotebookShell {
 
     fn chrome_region_rect(&self, region: ChromeRegion) -> Option<Rect> {
         let panels = self.sidebars.started_side_panels()?;
-        let places = panels.places();
         match region {
-            ChromeRegion::Sidebar(sidebar) => Some(match side_of(sidebar) {
-                SidebarSide::Left => places.left.shown,
-                SidebarSide::Right => places.right.shown,
-            }),
+            ChromeRegion::Sidebar(sidebar) => {
+                let places = panels.places();
+                Some(match side_of(sidebar) {
+                    SidebarSide::Left => places.left.shown,
+                    SidebarSide::Right => places.right.shown,
+                })
+            }
             ChromeRegion::SidebarButton(sidebar) => Some(panels.button_place(side_of(sidebar))),
-            ChromeRegion::WindowChrome => self.host_state.as_ref()?.area.window_buttons,
+            ChromeRegion::WindowButtons | ChromeRegion::WindowEdge => {
+                self.host_state.as_ref()?.area.window_buttons
+            }
         }
     }
+}
+
+fn keep_if_new(asked: &mut Option<f32>, opacity: f32) -> bool {
+    let before = asked.unwrap_or(WINDOW_CHROME_OPACITY_UNTIL_ASKED);
+    let is_new = before.total_cmp(&opacity).is_ne();
+    if is_new {
+        *asked = Some(opacity);
+    }
+    is_new
 }
 
 const fn opacity_at(level: ChromeLevel) -> f64 {
@@ -201,6 +213,7 @@ const fn place_of(region: ChromeRegion) -> usize {
         ChromeRegion::Sidebar(Sidebar::Info) => 1,
         ChromeRegion::SidebarButton(Sidebar::Notes) => 2,
         ChromeRegion::SidebarButton(Sidebar::Info) => 3,
-        ChromeRegion::WindowChrome => 4,
+        ChromeRegion::WindowButtons => 4,
+        ChromeRegion::WindowEdge => 5,
     }
 }
