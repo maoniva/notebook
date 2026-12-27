@@ -193,8 +193,8 @@ recognizer off and on, so that `UITextMultiTapRecognizer` takes no flick for a t
 app the flicks of 40 points at 600 and 900 a second, three times each, on 27 December 2026 in the same simulator on a
 stand-in library. All six changed pane, let go at 599 to 608 and at 898 to 909 points a second after the strip had gone
 20 to 32, and were at rest after 316 to 332 ms. `s37-short-flicks-change-pane.sh` gives flicks of 40 points at 450, 600
-and 900 both ways over the text: each changed pane and left the caret where it was. On the program
-from before the change, its flicks from the notebook view sprang back.
+and 900 both ways over the text: each changed pane and left the caret where it was. On the program from before
+the change, its flicks from the notebook view sprang back.
 
 ### Method
 
