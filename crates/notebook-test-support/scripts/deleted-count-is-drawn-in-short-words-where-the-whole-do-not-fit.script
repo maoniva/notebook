@@ -1,5 +1,6 @@
-# The notebook switcher tells how many deleted notes there are with no ellipsis: as "12 deleted" where "12 deleted notes"
-# is wider than its room, in the sidebar at its first width and at its narrowest. It is described by the whole words.
+# The notebook switcher draws twelve deleted notes as "12 deleted", 52 wide, in the sidebar at its first width and at its
+# narrowest, where "12 deleted notes" is wider than its room. In a wider sidebar it draws the whole words, 84 wide. It is
+# described by the whole words at every width.
 notebook "Journal"
 note
   body "Apples"
@@ -146,3 +147,11 @@ refresh
 expect menu button "Journal" at 60 754, 110 by 36
 expect menu button "Journal" reads "12 deleted notes"
 expect drawn in 60 754 110 by 36 fill paper 0 0 1200 by 800, fill paper 0 0 230 by 800, fill fading up paper 0 730 230 by 60, shadow row shadow 60 754 110 by 36 radius 18 drop 6 blur 16, rounded rect row fill 60 754 110 by 36 radius 18, stroke row edge 60 754 110 by 36 width 1, text ink 74.63 760.54 45.63 by 9.62 "Inter Regular" opsz 14 wght 600 size 13 baseline 770, text secondary ink 74.52 776.89 51.78 by 8.24 "Inter Regular" size 11 baseline 785, stroke secondary ink 147.06 767.81 5.88 by 8.38 width 0.88 and no others
+press at 230 400
+move pointer to 300 400
+release at 300 400
+wait 1000 ms
+refresh
+expect menu button "Journal" at 60 754, 180 by 36
+expect menu button "Journal" reads "12 deleted notes"
+expect drawn in 60 754 180 by 36 fill paper 0 0 1200 by 800, fill paper 0 0 300 by 800, fill fading up paper 0 730 300 by 60, shadow row shadow 60 754 180 by 36 radius 18 drop 6 blur 16, rounded rect row fill 60 754 180 by 36 radius 18, stroke row edge 60 754 180 by 36 width 1, text ink 74.63 760.54 45.63 by 9.62 "Inter Regular" opsz 14 wght 600 size 13 baseline 770, text secondary ink 74.52 776.89 83.98 by 8.24 "Inter Regular" size 11 baseline 785, stroke secondary ink 217.06 767.81 5.88 by 8.38 width 0.88 and no others

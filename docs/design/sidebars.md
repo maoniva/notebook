@@ -479,9 +479,9 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
 - **What it shows.** The current notebook's name over the count, both from 14 in, and two chevrons at its trailing
   end. The name is 13 on the desktop and 15 on the phone, weight 600, cut with an ellipsis to its room; the count, "1
   note" or "<n> notes", or "1 deleted note" or "<n> deleted notes" while the note list shows Recently Deleted, is 11
-  and 13 in the secondary ink. Where the count of deleted notes is wider than that room, it is drawn as "<n> deleted",
-  which fits the narrowest sidebar, and is still described in full. The Swift app showed a book before the name, which
-  is left out: the name says which notebook it is.
+  and 13 in the secondary ink. Where the count of deleted notes is wider than that room, it is drawn as "<n> deleted"
+  and still described in full. The Swift app showed a book before the name, which is left out: the name says which
+  notebook it is.
 - **Described** as a `MenuButton` labelled with the name, the count its value, `Expanded` while its menu is open,
   inside the group "Notes Sidebar". It is there only outside search mode.
 - **Its menu** opens from it, above it since there is no room below, labelled with the name, and lists every notebook by
