@@ -2,7 +2,8 @@ use geometry::{Point, Rect, Size};
 use interface_kit::{BarButtonContent, BarItemSized, Theme, View, bar, bar_button, bar_size};
 use reactive_values::Reactive;
 
-pub const NEW_NOTE_BUTTON: &str = "new note";
+/// The name of the bar's one button.
+pub const NEW_NOTE_BAR_BUTTON: &str = "new note";
 
 /// How the new note control's bar of one button looks, drawn by the notebook view or by a pull past its end.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -20,6 +21,7 @@ pub struct NewNoteBar {
 }
 
 impl NewNoteBar {
+    /// A bar that is not drawn.
     pub const HIDDEN: Self = Self {
         theme: Theme::LIGHT,
         top_left: Point::new(0.0, 0.0),
@@ -29,14 +31,19 @@ impl NewNoteBar {
     };
 
     /// Whether any of it is drawn.
+    #[must_use]
     pub const fn is_drawn(&self) -> bool {
         self.opacity > 0
     }
 
+    /// Where the bar is, in the notebook view's place.
+    #[must_use]
     pub fn rect(&self) -> Rect {
         Rect::new(self.top_left, new_note_bar_size(&self.theme))
     }
 
+    /// Where the bar's button is, in the notebook view's place.
+    #[must_use]
     pub fn button_rect(&self) -> Rect {
         let sizes = &self.theme.sizes;
         let button_side = f32::from(sizes.control_size);
@@ -50,6 +57,8 @@ impl NewNoteBar {
     }
 }
 
+/// How large the bar is in `theme`.
+#[must_use]
 pub fn new_note_bar_size(theme: &Theme) -> Size {
     bar_size(theme, &[BarItemSized::Button(&button_content())])
 }
@@ -65,6 +74,8 @@ pub struct NewNoteBarValues {
 }
 
 impl NewNoteBarValues {
+    /// New values that say `look`.
+    #[must_use]
     pub fn of(look: &NewNoteBar) -> Self {
         Self {
             theme: Reactive::new("new note bar theme", look.theme),
@@ -75,6 +86,7 @@ impl NewNoteBarValues {
         }
     }
 
+    /// Stamps the values that differ in `look`.
     pub fn stamp(self, look: &NewNoteBar) {
         self.theme.set(look.theme);
         self.top_left.set(look.top_left);
@@ -84,10 +96,11 @@ impl NewNoteBarValues {
     }
 
     /// The bar, whose button sends `pressed` when a press on it is let go over it, and for Return and Space.
+    #[must_use]
     pub fn view<A: Clone + 'static>(self, pressed: A) -> View<A> {
         let enabled = true;
         let button = bar_button(
-            NEW_NOTE_BUTTON,
+            NEW_NOTE_BAR_BUTTON,
             self.theme,
             button_content(),
             self.on,

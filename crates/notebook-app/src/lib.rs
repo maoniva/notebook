@@ -33,7 +33,6 @@ mod interface_values;
 mod key_store_services;
 mod library_file;
 mod new_ids;
-mod new_note_bar;
 mod notebook_app;
 mod program;
 mod program_words;
