@@ -83,7 +83,7 @@ pub enum SpellChecker {
     None,
     /// It finds misspelled words. The platform itself suggests spellings and replaces typed text.
     FindsWords,
-    /// It finds misspelled words, suggests spellings, learns and ignores words, and says what the platform puts in place
+    /// It finds misspelled words, suggests spellings, learns words, and says what the platform puts in place
     /// of text just typed. The platform does none of it in the app's text by itself.
     FindsAndReplaces,
 }

@@ -8,10 +8,10 @@ use std::rc::Rc;
 
 use host_apple::{ScrollerHost, StartingState, ViewSize};
 use host_contract::{
-    Appearance, AppearanceAsked, ClipboardContent, ClipboardRepresentation, HostEventKind,
-    HostRequest, HostTime, MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarMenu,
-    PlatformReplacement, PointerShape, RequestId, ScreenPosition, ServiceFailure, ServiceRequest,
-    ServiceResult, WindowPlace,
+    Appearance, AppearanceAsked, ClipboardContent, ClipboardRepresentation, CorrectedWords,
+    HostEventKind, HostRequest, HostTime, MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled,
+    MenuBarMenu, PlatformReplacement, PointerShape, RequestId, ScreenPosition, ServiceFailure,
+    ServiceRequest, ServiceResult, WindowPlace,
 };
 use host_macos::MACOS_ABILITIES;
 use host_shared::{
@@ -453,11 +453,11 @@ impl PlatformSpellChecker for CheckerOnAThread {
         &mut self,
         text: String,
         replaceable: std::ops::Range<usize>,
-        with_corrected_words: bool,
+        corrected_words: CorrectedWords,
         replaced: TypedTextReplaced,
     ) {
         self.asked.borrow_mut().push(format!(
-            "replace in {}, corrected words {with_corrected_words}",
+            "replace in {}, corrected words {corrected_words:?}",
             &text[replaceable.clone()]
         ));
         replaced(vec![PlatformReplacement {
@@ -468,10 +468,6 @@ impl PlatformSpellChecker for CheckerOnAThread {
 
     fn learn_spelling(&mut self, word: String) {
         self.asked.borrow_mut().push(format!("learn {word}"));
-    }
-
-    fn ignore_spelling(&mut self, word: String) {
-        self.asked.borrow_mut().push(format!("ignore {word}"));
     }
 }
 
@@ -486,10 +482,8 @@ fn service_results(host: &ScrollerHost<RecordingApp>) -> Vec<ServiceResult> {
 }
 
 #[test]
-fn suggestions_typed_text_and_words_to_learn_and_ignore_reach_the_checker_in_order_and_are_answered()
- {
-    let word = || "teh".to_owned();
-    let services = move || {
+fn suggestions_typed_text_and_words_to_learn_reach_the_checker_in_order_and_are_answered() {
+    let services = || {
         [
             ServiceRequest::SuggestSpellings {
                 text: "é teh".to_owned(),
@@ -498,10 +492,11 @@ fn suggestions_typed_text_and_words_to_learn_and_ignore_reach_the_checker_in_ord
             ServiceRequest::ReplaceTyped {
                 text: "é teh".to_owned(),
                 replaceable: 3..6,
-                with_corrected_words: true,
+                corrected_words: CorrectedWords::AllBut(vec!["recieve".to_owned()]),
             },
-            ServiceRequest::LearnSpelling { word: word() },
-            ServiceRequest::IgnoreSpelling { word: word() },
+            ServiceRequest::LearnSpelling {
+                word: "teh".to_owned(),
+            },
         ]
     };
     let mut host = asking(move |kind| match kind {
@@ -525,9 +520,8 @@ fn suggestions_typed_text_and_words_to_learn_and_ignore_reach_the_checker_in_ord
         asked.take(),
         [
             "suggest for teh",
-            "replace in teh, corrected words true",
-            "learn teh",
-            "ignore teh"
+            "replace in teh, corrected words AllBut([\"recieve\"])",
+            "learn teh"
         ]
     );
     assert_eq!(
@@ -539,7 +533,6 @@ fn suggestions_typed_text_and_words_to_learn_and_ignore_reach_the_checker_in_ord
                 text: "the".to_owned(),
             }]),
             ServiceResult::SpellingLearned,
-            ServiceResult::SpellingIgnored,
         ]
     );
 }

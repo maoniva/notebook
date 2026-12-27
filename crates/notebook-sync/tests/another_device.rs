@@ -105,3 +105,38 @@ pub fn delete_from_the_server(server: &mut dyn SyncServer, signed: SignedIn, rec
         .expect("the server answers a push");
     assert!(matches!(reply.results[..], [PushResult::Deleted { .. }]));
 }
+
+/// Saves a record of the kind `later`, which no build names yet, as a newer build of the app would.
+pub fn save_a_record_of_a_later_kind(server: &mut dyn SyncServer, signed: SignedIn) {
+    let save = RecordSave {
+        name: RecordName::parse("later.00000000-0000-0000-0000-000000000000").expect("a name"),
+        kind: RecordKind::parse("later").expect("a kind"),
+        parent: None,
+        writer: Writer::parse("a-newer-device").expect("a writer"),
+        expected_version: None,
+        payload: RecordPayload::new(vec![7; 64]).expect("a payload"),
+    };
+    let generation = first_page(server, signed).cursor.generation;
+    let reply = server
+        .push(
+            signed,
+            &PushRequest::new(generation, vec![save], Vec::new()).expect("a push"),
+        )
+        .expect("the server answers a push");
+    assert!(matches!(reply.results[..], [PushResult::Saved { .. }]));
+}
+
+/// The bytes the server holds of `record`.
+pub fn bytes_on_the_server(
+    server: &mut dyn SyncServer,
+    signed: SignedIn,
+    record: ContentId,
+) -> Vec<u8> {
+    let name = name_of(record);
+    let page = first_page(server, signed);
+    let held = page.records.iter().find(|held| held.name == name);
+    held.expect("the server holds the record")
+        .payload
+        .bytes()
+        .to_vec()
+}

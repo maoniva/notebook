@@ -136,8 +136,7 @@ impl ScriptSpellChecker {
                 }
                 ServiceRequest::SuggestSpellings { .. }
                 | ServiceRequest::ReplaceTyped { .. }
-                | ServiceRequest::LearnSpelling { .. }
-                | ServiceRequest::IgnoreSpelling { .. } => {}
+                | ServiceRequest::LearnSpelling { .. } => {}
                 ServiceRequest::WriteClipboard(_)
                 | ServiceRequest::ReadClipboard { .. }
                 | ServiceRequest::PlayHaptic(_)
@@ -194,19 +193,15 @@ impl ScriptSpellChecker {
             ServiceRequest::ReplaceTyped {
                 text,
                 replaceable,
-                with_corrected_words,
+                corrected_words,
             } => ServiceResult::TypedReplaced(self.checker.replace_typed(
                 &text,
                 &replaceable,
-                with_corrected_words,
+                &corrected_words,
             )),
             ServiceRequest::LearnSpelling { word } => {
                 self.checker.learn(word);
                 ServiceResult::SpellingLearned
-            }
-            ServiceRequest::IgnoreSpelling { word } => {
-                self.checker.ignore(word);
-                ServiceResult::SpellingIgnored
             }
             ServiceRequest::WriteClipboard(_)
             | ServiceRequest::ReadClipboard { .. }
@@ -254,9 +249,8 @@ impl ScriptSpellChecker {
         ))
     }
 
-    /// Forgets the requests of an app that is no longer running, and the words ignored until it closed.
+    /// Forgets the requests of an app that is no longer running.
     pub fn forget_requests(&mut self) {
-        self.checker.forget_ignored_words();
         self.unanswered.clear();
         self.asked_about.clear();
     }
@@ -298,20 +292,7 @@ pub fn check_underlined(
     expected: &[UnderlinedWord],
 ) -> Result<(), String> {
     let frame = frame.ok_or("expected misspelled words underlined, but no frame has been drawn")?;
-    let (notebook, _) = themes(appearance);
-    let items = drawn_items(frame);
-    let dots = items.iter().filter(|item| {
-        matches!(item.shape, DrawnShape::RoundedRect { .. })
-            && item.colour == notebook.misspelled_word
-    });
-    let drawn: Vec<UnderlinedWord> = rows_of(dots)
-        .into_iter()
-        .map(|row| UnderlinedWord {
-            text: word_over(frame, row),
-            left_top: row.origin,
-            width: row.size.width,
-        })
-        .collect();
+    let drawn = underlined_words(frame, appearance);
     let same = drawn.len() == expected.len()
         && drawn
             .iter()
@@ -325,6 +306,24 @@ pub fn check_underlined(
         said_words(expected),
         said_words(&drawn)
     ))
+}
+
+/// The rows of dots `frame` drew in the colour of misspelled words, in drawing order.
+pub fn underlined_words(frame: &Frame, appearance: Appearance) -> Vec<UnderlinedWord> {
+    let (notebook, _) = themes(appearance);
+    let items = drawn_items(frame);
+    let dots = items.iter().filter(|item| {
+        matches!(item.shape, DrawnShape::RoundedRect { .. })
+            && item.colour == notebook.misspelled_word
+    });
+    rows_of(dots)
+        .into_iter()
+        .map(|row| UnderlinedWord {
+            text: word_over(frame, row),
+            left_top: row.origin,
+            width: row.size.width,
+        })
+        .collect()
 }
 
 const DOT_PITCH: f32 = 4.0;

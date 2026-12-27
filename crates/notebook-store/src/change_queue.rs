@@ -1,10 +1,11 @@
 use notebook_model::{
-    Block, BlockId, Id, NoteBlock, NoteId, NotebookId, OrderKey, SettingsHolder, SyncedSettings,
-    Time,
+    Block, BlockId, Id, IgnoredWords, NoteBlock, NoteId, NotebookId, OrderKey, SettingsHolder,
+    SyncedSettings, Time,
 };
 
 use crate::database::{Database, Row, Value};
 use crate::error::StoreError;
+use crate::ignored_words::read_ignored_words;
 use crate::requests::{NoteToPut, NotebookToPut};
 use crate::rows::{
     BLOCK_COLUMNS, bad_row, block_from_row, bytes, id, id_value, integer, number_value,
@@ -12,12 +13,12 @@ use crate::rows::{
 };
 use crate::settings::read_synced_settings;
 
-/// The number the change queue gives each change, raised by every change to a notebook, note or block or to a synced
-/// setting, and never given twice.
+/// The number the change queue gives each change, raised by every change to a notebook, note or block, to a synced
+/// setting or to the ignored words, and never given twice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ChangeNumber(pub i64);
 
-/// What syncs as one: a notebook, note or block, named by its id, or the library's settings.
+/// What syncs as one: a notebook, note or block, named by its id, or the library's settings or ignored words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ContentId {
     /// A notebook.
@@ -28,17 +29,19 @@ pub enum ContentId {
     Block(BlockId),
     /// The library's settings, of which there is one.
     LibrarySettings,
+    /// The library's ignored words, all of them as one.
+    IgnoredWords,
 }
 
 impl ContentId {
-    /// The id, 16 zero bytes for the library's settings, of which every library has one.
+    /// The id, 16 zero bytes for the library's settings and for its ignored words, of which every library has one.
     #[must_use]
     pub const fn id(self) -> Id {
         match self {
             Self::Notebook(notebook) => notebook.id(),
             Self::Note(note) => note.id(),
             Self::Block(block) => block.id(),
-            Self::LibrarySettings => Id::from_bytes([0; 16]),
+            Self::LibrarySettings | Self::IgnoredWords => Id::from_bytes([0; 16]),
         }
     }
 }
@@ -52,7 +55,7 @@ pub struct SyncedNotebook {
     pub settings: SyncedSettings,
 }
 
-/// A notebook, note or block, or the library's settings, as stored.
+/// A notebook, note or block, or the library's settings or ignored words, as stored.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Content {
     /// A notebook, with its synced settings.
@@ -63,20 +66,22 @@ pub enum Content {
     Block(NoteBlock),
     /// The library's synced settings.
     LibrarySettings(SyncedSettings),
+    /// The library's ignored words.
+    IgnoredWords(IgnoredWords),
 }
 
-/// What the library file holds of one notebook, note or block, or of the library's settings.
+/// What the library file holds of one notebook, note or block, or of the library's settings or ignored words.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StoredContent {
     /// The notebook, note or block, or `None` when the file holds none of that id; the library's settings, or `None`
-    /// when it holds no synced value.
+    /// when it holds no synced value; or its ignored words, or `None` when it holds none.
     pub content: Option<Content>,
     /// Its change number when the change queue holds it, or `None` when every change to it is settled.
     pub change_number: Option<ChangeNumber>,
 }
 
-/// One row of the change queue: a notebook, note or block, or the library's settings, changed on this device and not
-/// yet settled.
+/// One row of the change queue: a notebook, note or block, or the library's settings or ignored words, changed on this
+/// device and not yet settled.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QueuedChange {
     /// What changed.
@@ -91,6 +96,7 @@ const NOTEBOOK_KIND: i64 = 0;
 const NOTE_KIND: i64 = 1;
 const BLOCK_KIND: i64 = 2;
 const LIBRARY_SETTINGS_KIND: i64 = 3;
+const IGNORED_WORDS_KIND: i64 = 4;
 
 pub fn kind_and_id(content: ContentId) -> (i64, Value) {
     let kind = match content {
@@ -98,6 +104,7 @@ pub fn kind_and_id(content: ContentId) -> (i64, Value) {
         ContentId::Note(_) => NOTE_KIND,
         ContentId::Block(_) => BLOCK_KIND,
         ContentId::LibrarySettings => LIBRARY_SETTINGS_KIND,
+        ContentId::IgnoredWords => IGNORED_WORDS_KIND,
     };
     (kind, id_value(content.id()))
 }
@@ -109,6 +116,7 @@ fn content_id(row: &Row, kind_column: usize) -> Result<ContentId, StoreError> {
         NOTE_KIND => Ok(ContentId::Note(NoteId::new(named))),
         BLOCK_KIND => Ok(ContentId::Block(BlockId::new(named))),
         LIBRARY_SETTINGS_KIND => Ok(ContentId::LibrarySettings),
+        IGNORED_WORDS_KIND => Ok(ContentId::IgnoredWords),
         other => Err(bad_row(format!(
             "the change queue holds content kind {other}"
         ))),
@@ -181,6 +189,10 @@ fn read_stored(
         ContentId::LibrarySettings => {
             let settings = read_synced_settings(database, SettingsHolder::Library)?;
             Ok((!settings.entries().is_empty()).then_some(Content::LibrarySettings(settings)))
+        }
+        ContentId::IgnoredWords => {
+            let ignored = read_ignored_words(database)?;
+            Ok((!ignored.is_empty()).then_some(Content::IgnoredWords(ignored)))
         }
     }
 }
@@ -432,7 +444,7 @@ pub fn settle_change(
 }
 
 /// Queues every notebook, then every note, then every block, then the library's settings when it holds a synced value,
-/// each with a new change number.
+/// then its ignored words when it holds one, each with a new change number.
 pub fn queue_everything(database: &mut impl Database) -> Result<(), StoreError> {
     database.run(
         "INSERT INTO unsynced_changes (content_kind, id, change_number) \
@@ -443,7 +455,8 @@ pub fn queue_everything(database: &mut impl Database) -> Result<(), StoreError> 
              UNION ALL SELECT 1, note_row, id FROM notes \
              UNION ALL SELECT 2, block_row, id FROM blocks \
              UNION ALL SELECT 3, 0, zeroblob(16) \
-                 WHERE EXISTS (SELECT 1 FROM synced_settings WHERE notebook_row IS NULL)) \
+                 WHERE EXISTS (SELECT 1 FROM synced_settings WHERE notebook_row IS NULL) \
+             UNION ALL SELECT 4, 0, zeroblob(16) WHERE EXISTS (SELECT 1 FROM ignored_words)) \
          WHERE true \
          ON CONFLICT (content_kind, id) DO UPDATE SET change_number = excluded.change_number",
         &[],
@@ -451,7 +464,8 @@ pub fn queue_everything(database: &mut impl Database) -> Result<(), StoreError> 
     database.run(
         "UPDATE unsynced_change_numbers SET next_change_number = next_change_number \
          + (SELECT count(*) FROM notebooks) + (SELECT count(*) FROM notes) + (SELECT count(*) FROM blocks) \
-         + EXISTS (SELECT 1 FROM synced_settings WHERE notebook_row IS NULL)",
+         + EXISTS (SELECT 1 FROM synced_settings WHERE notebook_row IS NULL) \
+         + EXISTS (SELECT 1 FROM ignored_words)",
         &[],
     )?;
     Ok(())

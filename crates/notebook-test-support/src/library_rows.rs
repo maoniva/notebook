@@ -2,18 +2,20 @@ use std::collections::HashSet;
 use std::fmt;
 use std::sync::mpsc;
 
-use notebook_model::{Block, NoteId, SyncedSettings, notebook_name_key};
+use notebook_model::{Block, IgnoredWords, NoteId, SyncedSettings, notebook_name_key};
 use notebook_store::{
     Content, ContentId, NoteToPut, PartTransaction, PartWork, PartWorkSender, StoreError,
     SyncedNotebook,
 };
 
-/// Every notebook, note and block a library file holds and every synced value of a setting, as stored: what devices
+/// Every notebook, note and block a library file holds, every synced value of a setting and every ignored word, as stored: what devices
 /// that agree hold alike.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LibraryRows {
     /// The synced values the library holds.
     pub settings: SyncedSettings,
+    /// The words ignored.
+    pub ignored_words: IgnoredWords,
     /// Every notebook, by id, each with the synced values it holds.
     pub notebooks: Vec<SyncedNotebook>,
     /// Every note, in Recently Deleted or not, by notebook and then by id, each with its blocks in order.
@@ -110,6 +112,13 @@ impl LibraryRows {
                 "the library's settings {} against {}",
                 settings_words(&self.settings),
                 settings_words(&other.settings)
+            ));
+        }
+        if self.ignored_words != other.ignored_words {
+            return Some(format!(
+                "the ignored words {:?} against {:?}",
+                self.ignored_words.iter().collect::<Vec<_>>(),
+                other.ignored_words.iter().collect::<Vec<_>>()
             ));
         }
         if self.notebooks != other.notebooks {
@@ -216,6 +225,10 @@ impl PartWork for ReadEveryRow {
             Some(Content::LibrarySettings(settings)) => settings,
             _ => SyncedSettings::default(),
         };
+        let ignored_words = match transaction.read_content(ContentId::IgnoredWords)?.content {
+            Some(Content::IgnoredWords(words)) => words,
+            _ => IgnoredWords::default(),
+        };
         for SyncedNotebook { notebook, .. } in &notebooks {
             for note in transaction.read_notebook_notes(notebook.id)? {
                 let stored = transaction.read_content(ContentId::Note(note))?;
@@ -229,6 +242,7 @@ impl PartWork for ReadEveryRow {
         }
         self.rows = Some(LibraryRows {
             settings,
+            ignored_words,
             notebooks,
             notes,
         });

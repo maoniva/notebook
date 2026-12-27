@@ -140,6 +140,7 @@ fn row(id: ContentId, version: Option<i64>, base: &[u8], parent: Option<ContentI
             ContentId::Note(_) => 1,
             ContentId::Block(_) => 2,
             ContentId::LibrarySettings => 3,
+            ContentId::IgnoredWords => 4,
         },
         id: bytes_of_id(id),
         version,
@@ -582,18 +583,15 @@ fn a_pull_from_the_start_after_an_expired_cursor_keeps_every_version_and_confirm
 }
 
 #[test]
-fn the_records_still_unconfirmed_are_read_notes_then_blocks_then_settings_then_notebooks_in_pages()
-{
+fn the_records_still_unconfirmed_are_read_notes_blocks_settings_ignored_words_then_notebooks() {
     let (asker, _library) = opened_with_a_note_of_two_blocks();
     agree_every_record(&asker);
     run(
         &asker,
-        SyncPartWork::RecordsPushed(vec![saved(
-            ContentId::LibrarySettings,
-            5,
-            8,
-            b"settings".to_vec(),
-        )]),
+        SyncPartWork::RecordsPushed(vec![
+            saved(ContentId::LibrarySettings, 5, 8, b"settings".to_vec()),
+            saved(ContentId::IgnoredWords, 6, 9, b"words".to_vec()),
+        ]),
     );
     run(
         &asker,
@@ -633,7 +631,10 @@ fn the_records_still_unconfirmed_are_read_notes_then_blocks_then_settings_then_n
         rest,
         PartWorkAnswer::Unconfirmed(vec![block_1(), ContentId::LibrarySettings])
     );
-    assert_eq!(last, PartWorkAnswer::Unconfirmed(vec![the_notebook()]));
+    assert_eq!(
+        last,
+        PartWorkAnswer::Unconfirmed(vec![ContentId::IgnoredWords, the_notebook()])
+    );
 }
 
 #[test]

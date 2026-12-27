@@ -32,7 +32,7 @@ pub trait PartWork: Send {
 /// What part work is given inside its transaction, for the part's own tables and for storage's.
 ///
 /// It gives the [`Database`] interface for the part's own statements on its own tables, and storage's own reads of
-/// notebooks, notes, blocks, synced settings and the change queue. It gives no write of a notebook, note or block of
+/// notebooks, notes, blocks, synced settings, ignored words and the change queue. It gives no write of a notebook, note or block of
 /// storage's own. The [`Database`] it hands out could run any statement, and the check `database-queries` keeps a
 /// part's statements to its own module, whose tables start with its name.
 pub struct PartTransaction<'a> {
@@ -178,7 +178,7 @@ impl<'a> PartTransaction<'a> {
     }
 
     /// Queues every notebook, then every note, then every block, then the library's settings when it holds a synced
-    /// value, each with a new change number.
+    /// value, then its ignored words when it holds one, each with a new change number.
     ///
     /// # Errors
     ///

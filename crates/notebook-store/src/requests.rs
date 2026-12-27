@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
 use notebook_model::{
-    BlockId, ListNumbering, NoteId, NoteOrder, NotebookId, SettingWrites, StoredSettings, Time,
+    BlockId, IgnoredWords, ListNumbering, NoteId, NoteOrder, NotebookId, SettingWrites,
+    StoredSettings, Time,
 };
 
 use crate::remote_change::{RemoteChange, RemoteChangeWritten};
@@ -289,6 +290,8 @@ pub struct Save {
     pub window_place: Option<SavedWindowPlace>,
     /// The rows of the settings' tables that the settled changes since the last save wrote.
     pub settings: SettingWrites,
+    /// The words ignored since the last save, added to those the file holds.
+    pub ignored_words: IgnoredWords,
     /// The sidebars, when they changed.
     pub sidebars: Option<SavedSidebars>,
     /// What the person chose in the sidebars, when it changed.
@@ -319,6 +322,8 @@ pub enum StorageRequest {
     ReadWindowPlace,
     /// Read every row of the settings' tables.
     ReadSettings,
+    /// Read every ignored word.
+    ReadIgnoredWords,
     /// Read the sidebars as this device last had them.
     ReadSidebars,
     /// Read what the person chose in the sidebars on this device.
@@ -352,6 +357,8 @@ pub enum StorageAnswer {
     WindowPlace(Option<SavedWindowPlace>),
     /// Every row of the settings' tables, a notebook named by its id.
     Settings(StoredSettings),
+    /// Every ignored word.
+    IgnoredWords(IgnoredWords),
     /// The sidebars as this device last had them.
     Sidebars(SavedSidebars),
     /// What the person chose in the sidebars on this device, or `None` when they never changed any of it.

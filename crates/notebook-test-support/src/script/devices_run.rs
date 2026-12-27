@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use crate::LibraryRows;
 use crate::script::run::{DeviceStart, DeviceSync, RunPlace, ScriptRun};
 use crate::script::scene::Scene;
+use crate::script::spelling_steps::UnderlinedWord;
 use crate::script::steps::{InputStep, Step};
 use crate::script::sync_steps::{ServerStep, SyncStep};
 use crate::script::{Failure, OpenScriptHost};
@@ -128,6 +129,10 @@ impl DevicesRun {
 
     pub(in crate::script) fn device_rows(&self, device: usize) -> Result<LibraryRows, String> {
         self.devices[device].1.library_rows()
+    }
+
+    pub(in crate::script) fn device_underlined_words(&self, device: usize) -> Vec<UnderlinedWord> {
+        self.devices[device].1.underlined_words()
     }
 
     pub(in crate::script) fn device_handled_input(&self, device: usize) -> bool {
@@ -320,6 +325,7 @@ impl DevicesRun {
                 | SyncStep::ExpectLiveNotesHoldBlocks
                 | SyncStep::ExpectUniqueOrderKeysAndNotebookNames
                 | SyncStep::ExpectTextInLiveNote(_)
+                | SyncStep::ExpectWordIgnored(_)
         )
     }
 
@@ -337,6 +343,9 @@ impl DevicesRun {
             SyncStep::ExpectTextInLiveNote(text) => self.check_every_library(|rows| {
                 (!rows.live_note_holds(text))
                     .then(|| format!("no live note holds the text \"{text}\""))
+            }),
+            SyncStep::ExpectWordIgnored(word) => self.check_every_library(|rows| {
+                (!rows.ignored_words.holds(word)).then(|| format!("\"{word}\" is not ignored"))
             }),
             _ => Ok(()),
         }

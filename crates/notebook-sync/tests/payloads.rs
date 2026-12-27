@@ -1,6 +1,6 @@
 use notebook_model::{
-    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, NotebookId, OrderKey,
-    SettingValue, Span, SyncedEntry, SyncedSettings, TextOffset, Time,
+    Block, BlockId, BlockParts, Formats, Id, IgnoredWords, Indent, Kind, NoteBlock, NoteId,
+    NotebookId, OrderKey, SettingValue, Span, SyncedEntry, SyncedSettings, TextOffset, Time,
 };
 use notebook_store::{Content, ContentId, NoteToPut, NotebookToPut, SyncedNotebook};
 use notebook_sync::{PayloadProblem, content_from_payload, payload};
@@ -166,6 +166,44 @@ fn a_notebook_in_format_3_with_no_entry_cannot_be_read() {
     ));
 }
 
+const IGNORED_WORDS_PAYLOAD: &str = "04 02000000 03000000 546568 07000000 72656369657665";
+
+fn read_ignored_words(payload: &str) -> Result<Content, PayloadProblem> {
+    content_from_payload(ContentId::IgnoredWords, &hex(payload))
+}
+
+#[test]
+fn the_ignored_words_are_the_payload_of_the_design_note() {
+    let words = ["recieve", "Teh"].map(str::to_owned);
+    let words = Content::IgnoredWords(words.into_iter().collect());
+
+    assert_eq!(payload(&words), hex(IGNORED_WORDS_PAYLOAD));
+    assert_eq!(payload(&words).len(), 23);
+    assert_eq!(read_ignored_words(IGNORED_WORDS_PAYLOAD), Ok(words));
+}
+
+#[test]
+fn ignored_words_out_of_order_repeated_empty_or_in_another_format_cannot_be_read() {
+    for bytes in [
+        "04 02000000 07000000 72656369657665 03000000 546568",
+        "04 02000000 03000000 546568 03000000 546568",
+        "04 01000000 00000000",
+        "04 02000000 03000000 546568",
+        "04 01000000 03000000 546568 00",
+        "04 01000000 03000000 5465ff",
+        "03 01000000 03000000 546568",
+        "03 0000",
+    ] {
+        assert!(
+            matches!(
+                read_ignored_words(bytes),
+                Err(PayloadProblem::Unreadable(_))
+            ),
+            "{bytes}"
+        );
+    }
+}
+
 fn written_note() -> (ContentId, Content) {
     let note = NoteId::new(id("0190a4b2-6c00-7000-8000-000000000002"));
     (
@@ -322,10 +360,10 @@ fn a_block_payload_that_breaks_a_rule_is_unreadable() {
 fn a_payload_of_a_newer_format_is_told_apart() {
     let (block, _) = hello_block();
     let mut bytes = hex(BLOCK_PAYLOAD);
-    bytes[0] = 4;
+    bytes[0] = 5;
     assert_eq!(
         content_from_payload(block, &bytes),
-        Err(PayloadProblem::NewerFormat(4))
+        Err(PayloadProblem::NewerFormat(5))
     );
 }
 
@@ -532,7 +570,15 @@ fn some_content() -> impl Strategy<Value = Content> {
             })
         });
     let library_settings = some_settings(1..6).prop_map(Content::LibrarySettings);
-    prop_oneof![some_notebook(), note, block, library_settings]
+    let ignored_words = proptest::collection::vec(some_text(), 0..6)
+        .prop_map(|words| Content::IgnoredWords(words.into_iter().collect::<IgnoredWords>()));
+    prop_oneof![
+        some_notebook(),
+        note,
+        block,
+        library_settings,
+        ignored_words
+    ]
 }
 
 const fn id_of(content: &Content) -> ContentId {
@@ -541,6 +587,7 @@ const fn id_of(content: &Content) -> ContentId {
         Content::Note(note) => ContentId::Note(note.id),
         Content::Block(note_block) => ContentId::Block(note_block.block.id()),
         Content::LibrarySettings(_) => ContentId::LibrarySettings,
+        Content::IgnoredWords(_) => ContentId::IgnoredWords,
     }
 }
 

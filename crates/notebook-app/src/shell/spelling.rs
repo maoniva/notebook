@@ -5,7 +5,7 @@ use host_contract::{
     HostRequest, HostTime, RequestId, ServiceRequest, ServiceResult, SpellChecker,
 };
 use notebook_editor::TypedText;
-use notebook_model::{BlockId, NoteBlock};
+use notebook_model::{BlockId, IgnoredWords, NoteBlock};
 use notebook_view::{NotebookView, PlacedBlock};
 
 use super::NotebookShell;
@@ -96,6 +96,13 @@ impl NotebookShell {
             kept.fresh = false;
         }
         self.spelling.unanswered.clear();
+    }
+
+    pub(super) fn drop_underlines_of_ignored_words(&mut self) {
+        let ignored = self.library.ignored_words();
+        for kept in self.spelling.kept.values_mut() {
+            leave_out_ignored(&mut kept.misspelled, &kept.text, ignored);
+        }
     }
 
     pub(super) fn carry_misspelled_words_over(&mut self, put: &[NoteBlock]) {
@@ -248,10 +255,11 @@ impl NotebookShell {
         let may_be_drawn = self.blocks_that_may_be_drawn().contains(&block);
         let mut underlines_change = false;
         if still_reads_so {
-            let misspelled = match result {
+            let mut misspelled = match result {
                 ServiceResult::MisspelledWordsFound(words) => words.clone(),
                 _ => Vec::new(),
             };
+            leave_out_ignored(&mut misspelled, &text, self.library.ignored_words());
             let kept = KeptWords {
                 text,
                 misspelled,
@@ -323,6 +331,10 @@ impl NotebookShell {
         let caret = self.selection()?.caret_position()?;
         (caret.block == block).then(|| caret.text_offset.get())
     }
+}
+
+fn leave_out_ignored(misspelled: &mut Vec<Range<usize>>, text: &str, ignored: &IgnoredWords) {
+    misspelled.retain(|word| !ignored.holds(&text[word.clone()]));
 }
 
 fn distance_from_viewport(view: &NotebookView, placed: &PlacedBlock) -> u64 {

@@ -9,6 +9,7 @@ mod answered_by;
 mod applying_a_slice;
 mod deleting_for_good;
 mod how_a_round_ended;
+mod ignored_words_between_devices;
 mod joining;
 mod notes;
 mod opened_library;
