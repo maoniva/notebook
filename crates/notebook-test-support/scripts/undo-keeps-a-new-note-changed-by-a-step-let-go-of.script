@@ -1,5 +1,5 @@
-# A step that changed a blank note that vanished and another block of a new note is let go of, and the step that made
-# the new note goes with it, so Undo never removes the note with text in it that no step can bring back.
+# A step that changed a note deleted permanently since and another block of a new note is let go of, and the step that
+# made the new note goes with it, so Undo never removes the note with text in it that no step can bring back.
 
 note
   body "Tea"
@@ -23,14 +23,22 @@ press keys for extend selection to line end
 press keys for bold
 expect note 2 blocks body "", body "Milk" bold 0 to 4
 refresh
-click list row 1
-press keys for extend selection to line end
-press keys for delete backward
-expect note 1 blocks body ""
+right click list row "Tea"
 refresh
-wait 400 ms
+click menu item "Delete"
 refresh
-click list row 2
+click button "Delete"
+refresh
+wait 300 ms
+refresh
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+click button "Delete Permanently" in list row "Tea"
+refresh
+click button "Delete Permanently"
+refresh
 expect note count 1
 expect note 1 blocks body "", body "Milk" bold 0 to 4
 

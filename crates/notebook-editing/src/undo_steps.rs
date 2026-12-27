@@ -17,7 +17,9 @@ pub enum WrittenBlock<'a> {
 }
 
 impl WrittenBlock<'_> {
-    const fn put(&self) -> Option<&NoteBlock> {
+    /// What the block now holds, or `None` when the change removed it.
+    #[must_use]
+    pub const fn put(&self) -> Option<&NoteBlock> {
         match self {
             Self::Put(put) => Some(put),
             Self::Removed(_) => None,
@@ -298,15 +300,14 @@ impl UndoSteps {
         }
     }
 
-    /// Lets go of the steps that could no longer be undone once `note`, which is blank, is removed by `removal` with
-    /// no undo step, as it is when the caret leaves it for `went_to`. The steps done go as
+    /// Lets go of the steps that could no longer be undone once `note`, an untouched blank note, is removed by
+    /// `removal` with no undo step, as it is when the caret leaves it for `went_to`. The steps done go as
     /// [`UndoSteps::forget_note`] lets them go.
     ///
     /// Every step to redo stays but one: the first that changes the note now also brings it back, so one Redo gives
-    /// back the note with the text that was undone, and a later one that deletes it can still be made. When the first
-    /// deletes the note, that step goes, as there is no longer a note to delete. A note made by the latest step with
-    /// nothing to redo in it leaves no step, and the steps that could be redone before it was made are back.
-    pub fn leave_blank_note(
+    /// back the note with what was undone in it. A note made by the latest step with nothing to redo in it leaves no
+    /// step, and the steps that could be redone before it was made are back.
+    pub fn leave_untouched_note(
         &mut self,
         note: NoteId,
         removal: &PlannedEdit,
@@ -324,12 +325,8 @@ impl UndoSteps {
             let soonest = waiting
                 .iter()
                 .rposition(|step| step.notes().contains(&note));
-            match soonest {
-                Some(place) if waiting[place].note_deleted() == Some(note) => {
-                    waiting.remove(place);
-                }
-                Some(place) => waiting[place] = brings_back.joined(&waiting[place]),
-                None => {}
+            if let Some(place) = soonest {
+                waiting[place] = brings_back.joined(&waiting[place]);
             }
         }
         let latest_made_it = self

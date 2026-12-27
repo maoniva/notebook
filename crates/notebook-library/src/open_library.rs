@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use notebook_editing::{LoadedRun, Patch, UndoSteps};
 use notebook_model::{
-    BlockId, ListNumbering, NoteBlock, NoteOrder, NotebookId, StoredSettings, Time,
+    BlockId, ListNumbering, NoteBlock, NoteId, NoteOrder, NotebookId, StoredSettings, Time,
 };
 use notebook_settings::Settings;
 use notebook_store::{
@@ -123,6 +123,7 @@ pub struct OpenLibrary {
     pub(crate) stored_past_start: Option<StoredPast>,
     pub(crate) stored_past_end: Option<StoredPast>,
     pub(crate) removed_notes: Vec<NoteSummary>,
+    pub(crate) untouched_notes: HashSet<NoteId>,
     pub(crate) deleted_notes: Option<Vec<notebook_store::DeletedNote>>,
     pub(crate) notes_deleted_by_steps: Vec<NoteSummary>,
     pub(crate) whole_note: Option<Vec<NoteBlock>>,
@@ -157,6 +158,7 @@ impl OpenLibrary {
             stored_past_start: None,
             stored_past_end: None,
             removed_notes: Vec::new(),
+            untouched_notes: HashSet::new(),
             deleted_notes: None,
             notes_deleted_by_steps: Vec::new(),
             whole_note: None,
@@ -391,6 +393,7 @@ impl OpenLibrary {
             .cloned()
             .collect();
         self.saving.keep_edit(patch, &removed, time);
+        self.follow_untouched_notes(patch, &before);
         if let Some(notebook) = self.notebook.as_mut() {
             let applied = AppliedPatch {
                 patch,

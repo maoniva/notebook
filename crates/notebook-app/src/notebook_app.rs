@@ -304,7 +304,7 @@ fn root(values: &RootValues) -> View<AppNews> {
 /// one undo step whatever its size.
 ///
 /// The new note action adds a note with one empty body block at the end of the notebook, or goes to the newest note
-/// when it is blank, and jumps the viewport so that the note's view starts at the top of the viewport. A library that
+/// when nothing but whitespace was ever typed in it, and jumps the viewport so that the note's view starts at the top of the viewport. A library that
 /// holds no notebook gets one named "Notebook" once the read at launch finds none, and a notebook with no note gets
 /// its first note. Unless the pointer is a finger, the new note control sits at the end of the notebook view, below the
 /// last note, in room the notebook view keeps for it; it fades in while the mouse is over that room, and releasing a

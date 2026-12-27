@@ -1,0 +1,47 @@
+# A note whose whole text a person deleted stays when the caret leaves it, and Undo gives its text back afterwards. So
+# it does when the caret left it with Redo, which makes a new note again.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for move to notebook end
+press keys for extend selection to note start
+press keys for delete backward
+expect note 2 blocks body ""
+press keys for move up
+expect caret at note 1 block 1 offset 0
+expect note count 2
+press keys for undo
+expect handled
+expect note count 2
+expect note 2 blocks body "Milk"
+
+press keys for redo
+expect note 2 blocks body ""
+press keys for new note
+expect note count 3
+press keys for undo
+expect note count 2
+press keys for undo
+expect note 2 blocks body "Milk"
+press keys for redo
+expect note 2 blocks body ""
+press keys for redo
+expect note count 3
+expect caret at note 3 block 1 offset 0
+press keys for undo
+press keys for undo
+expect note count 2
+expect note 2 blocks body "Milk"
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

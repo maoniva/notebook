@@ -220,6 +220,7 @@ impl OpenLibrary {
                 ContentId::Notebook(_) | ContentId::Note(_) | ContentId::LibrarySettings => None,
             })
             .collect();
+        self.follow_text_put(written_blocks.iter().filter_map(WrittenBlock::put));
         let mut gone = taken.remove_notes.clone();
         gone.extend(self.follow_notes_deleted_by_steps(written));
         let notes = self.follow_remote_notes(written);

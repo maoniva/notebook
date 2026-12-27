@@ -225,7 +225,7 @@ restores it or deletes it for good; nothing removes it by its age.
   and moving 8,200 blocks to another table and back would cost what the column gives for nothing.
 - **The time, not a flag,** because Recently Deleted lists notes by when they were deleted, and sync carries it.
 - **Deleting a note for good** removes its row, and its blocks and saved heights with it, as a save's "notes to
-  remove" always did. A blank note that vanishes when it is left is removed this way and never passes through
+  remove" always did. An untouched note that vanishes when it is left is removed this way and never passes through
   Recently Deleted.
 
 **Every read of a notebook leaves deleted notes out**, by saying `deleted IS NULL` wherever it reads `notes`:

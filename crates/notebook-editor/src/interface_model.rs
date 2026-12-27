@@ -13,7 +13,6 @@ use crate::typing::typing_formats;
 mod applied;
 mod applying;
 mod ask;
-mod blank_notes;
 mod caret_placing;
 mod chrome;
 mod composing;
@@ -38,6 +37,7 @@ mod toolbar;
 mod typed_list_markers;
 mod typing;
 mod undo_step_ends;
+mod untouched_notes;
 mod window_focus;
 mod written_day;
 
@@ -429,7 +429,7 @@ impl InterfaceModel {
         if !composes {
             changed.end_undo_step_as_the_caret_moves(self.text_selection(), &mut applying);
         }
-        changed.remove_blank_note_left(self.text_selection(), &mut applying);
+        changed.remove_untouched_note_left(self.text_selection(), &mut applying);
         *self = changed;
         Ok(applying.finish(taken))
     }

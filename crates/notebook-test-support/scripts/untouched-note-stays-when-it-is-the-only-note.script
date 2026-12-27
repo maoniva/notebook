@@ -1,19 +1,14 @@
-# A notebook's only note stays while it is blank, since the caret has no other note to leave it for: New Note goes
-# to it, going to it from the note list keeps it, and it is still there, blank, when the app is launched again.
+# A notebook's only note stays while nothing was typed in it, since the caret has no other note to leave it for: New
+# Note goes to it, going to it from the note list keeps it, and it is still there, blank, when the app is launched
+# again.
 
-note
-  body ""
+notebook "Empty"
 host linux desktop, macos desktop
 app area 1200 by 800
 launched at 2026-11-22 09:00:00
 sidebars at first launch of the app
 
 refresh
-type "Milk"
-press keys for delete backward
-press keys for delete backward
-press keys for delete backward
-press keys for delete backward
 expect note 1 blocks body ""
 press keys for new note
 expect note count 1

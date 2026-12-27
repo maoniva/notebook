@@ -193,6 +193,10 @@ impl LoadedNotebook for FixedNotebook {
         &self.notes
     }
 
+    fn note_is_untouched(&self, _: NoteId) -> bool {
+        false
+    }
+
     fn step_to_undo(&self) -> StepPatch<'_> {
         match &self.undo {
             UndoStep::NoStep => StepPatch::NoStep,
@@ -640,18 +644,6 @@ fn new_note_adds_a_note_as_an_undo_step_of_its_own_and_goes_to_it() {
         ]
     );
     assert_eq!(model.text_selection(), Some(caret(52, "", 0)));
-}
-
-#[test]
-fn new_note_goes_to_the_newest_note_when_it_is_blank() {
-    let mut notebook = FixedNotebook::of(&[(1, "ab"), (2, " ")]);
-    let mut model = model_with(caret(1, "ab", 2));
-
-    let applied =
-        apply(&mut model, NamedAction::NewNote, &mut notebook).expect("the end is loaded");
-
-    assert_eq!(applied.changes, [ContentChange::EndUndoStep]);
-    assert_eq!(model.text_selection(), Some(caret(2, " ", 0)));
 }
 
 #[test]

@@ -1127,7 +1127,7 @@ any block put in that note, so Undo of New Note never removes a block another de
 moved a note to Recently Deleted is not, since it leaves the note's blocks as they are.
 
 A change that takes a note away, or brings one into the notebook, cuts nothing by itself (#693). It lets go of the steps
-that can no longer be made and no others, by the rule of "Blank notes" in `docs/design/sidebars.md`:
+that can no longer be made and no others, by the rule of "Deleting and Recently Deleted" in `docs/design/sidebars.md`:
 
 - **A note another device deletes, moves out or deletes permanently** takes each step that names it, with each that
   meets a step let go of. A note deleted here and then deleted permanently elsewhere does too, its deletion among them.
@@ -1146,7 +1146,7 @@ kind, indent, text and formats.
 
 A step left by the cut goes too when making it would leave a note with no block, as when the other device removed the
 blocks beside the one the step added. Each step that would be made after it and meets it goes with it, as when a note
-goes ("Blank notes" in `docs/design/sidebars.md`), and every other step stays. This goes by how many blocks each note
+goes ("Deleting and Recently Deleted" in `docs/design/sidebars.md`), and every other step stays. This goes by how many blocks each note
 holds once the change is applied.
 
 An edit after an Undo leaves nothing to redo, but the steps that could be redone before it come back if its step is

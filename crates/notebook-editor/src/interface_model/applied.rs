@@ -27,9 +27,9 @@ pub enum ContentChange {
         /// How it joins the open undo step.
         joining: StepJoining,
     },
-    /// Apply the planned edit, which removes a blank note for good, without recording an undo step, and let go of
-    /// the undo steps that can no longer be made.
-    RemoveBlankNote(PlannedEdit),
+    /// Apply the planned edit, which removes an untouched blank note for good, without recording an undo step, and
+    /// let go of the undo steps that can no longer be made.
+    RemoveUntouchedNote(PlannedEdit),
     /// End the open undo step.
     EndUndoStep,
     /// Join the latest undo step to the one before it.

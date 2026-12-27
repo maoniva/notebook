@@ -1,9 +1,9 @@
-use notebook_editing::{Edit, LoadedRun, StepJoining};
-use notebook_model::{Block, NoteId, TextOffset, TextPosition, TextSelection};
+use notebook_editing::{Edit, StepJoining};
+use notebook_model::{NoteId, TextOffset, TextPosition, TextSelection};
 
 use super::TextInputChange;
 use super::applying::Applying;
-use super::{Ask, InterfaceModel, LoadedNotebook, NoteBlockCount, ReadFirst, ToolbarShowing};
+use super::{Ask, InterfaceModel, LoadedNotebook, ReadFirst, ToolbarShowing};
 
 impl InterfaceModel {
     pub(super) fn new_note(
@@ -15,16 +15,17 @@ impl InterfaceModel {
             if !applying.run().reaches_end {
                 applying.read(ReadFirst::NotebookEnd)?;
             }
-            let run = applying.run();
-            if !holds_whole(run, newest) && loaded_in(run, newest.note).all(Block::is_blank) {
+            if applying.note_is_untouched(newest.note)
+                && !applying.note_is_loaded_whole(newest.note)
+            {
                 applying.read(ReadFirst::WholeNote(newest.note))?;
             }
         }
-        let blank = newest.filter(|newest| is_blank(applying.run(), *newest));
-        let going_to = match blank {
-            Some(blank) => {
-                let first = applying.run().blocks_of(blank.note).next();
-                first.map(|first| (blank.note, TextPosition::start_of(first.block.id())))
+        let untouched = newest.filter(|newest| applying.note_is_untouched(newest.note));
+        let going_to = match untouched {
+            Some(untouched) => {
+                let first = applying.run().blocks_of(untouched.note).next();
+                first.map(|first| (untouched.note, TextPosition::start_of(first.block.id())))
             }
             None => self.add_note(applying),
         };
@@ -38,7 +39,7 @@ impl InterfaceModel {
         self.close_sidebars_on_the_strip();
         applying.ask(Ask::JumpToNoteView(note));
         applying.ask(Ask::Reveal(caret));
-        applying.ask(Ask::TellTextInput(if blank.is_none() {
+        applying.ask(Ask::TellTextInput(if untouched.is_none() {
             TextInputChange::TextAndSelection
         } else {
             TextInputChange::Selection
@@ -60,17 +61,4 @@ impl InterfaceModel {
         applying.edit(&Edit::AddNote { note, block }, before, StepJoining::Alone)?;
         Some((note, caret))
     }
-}
-
-fn loaded_in(run: LoadedRun<'_>, note: NoteId) -> impl Iterator<Item = &Block> {
-    run.blocks_of(note).map(|note_block| &note_block.block)
-}
-
-fn holds_whole(run: LoadedRun<'_>, note: NoteBlockCount) -> bool {
-    let loaded = u64::try_from(loaded_in(run, note.note).count()).unwrap_or(u64::MAX);
-    run.reaches_end && loaded == note.block_count
-}
-
-fn is_blank(run: LoadedRun<'_>, note: NoteBlockCount) -> bool {
-    holds_whole(run, note) && loaded_in(run, note.note).all(Block::is_blank)
 }

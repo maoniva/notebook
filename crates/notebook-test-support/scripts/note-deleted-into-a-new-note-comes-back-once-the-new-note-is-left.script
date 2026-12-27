@@ -1,0 +1,36 @@
+# A deletion from the start of a note into a new note after it that holds only spaces leaves the new note alone. It
+# stays when it is left, and Undo brings the deleted note back.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for new note
+type "  "
+press keys for move left
+press keys for extend selection up
+press keys for extend selection to line start
+expect selection from note 3 block 1 offset 1 to note 2 block 1 offset 0
+press keys for delete backward
+expect note count 2
+expect note 2 blocks body " "
+refresh
+click list row 1
+expect note count 2
+
+press keys for undo
+expect handled
+expect note count 3
+expect note 2 blocks body "Milk"
+expect note 3 blocks body "  "
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

@@ -1,5 +1,5 @@
-# New Note from a blank note in the middle of the notebook leaves that note, which vanishes. Undo then removes the new
-# note, and the caret, with no place to go back to, goes to the end of the note before it, where it takes typing.
+# New Note from a blank note in the middle of the notebook, which the library held when it was opened, leaves that
+# note as it is. Undo then removes the new note, and the caret goes back to the blank one, where it takes typing.
 
 note
   body "Eggs"
@@ -16,15 +16,15 @@ refresh
 click list row 2
 expect caret at note 2 block 1 offset 0
 press keys for new note
-expect note count 3
-expect note 2 blocks body "Milk"
-expect caret at note 3 block 1 offset 0
+expect note count 4
+expect note 2 blocks body ""
+expect caret at note 4 block 1 offset 0
 press keys for undo
 expect handled
-expect note count 2
-expect caret at note 2 block 1 offset 4
-type " and bread"
-expect note 2 blocks body "Milk and bread"
+expect note count 3
+expect caret at note 2 block 1 offset 0
+type "Tea"
+expect note 2 blocks body "Tea"
 refresh
 
 # The chrome finishes fading, so that the script ends with the app at rest.
