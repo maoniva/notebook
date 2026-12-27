@@ -282,5 +282,7 @@ none of which is on an `ssh` command's `PATH`.
   `idb ui tap --udid "$udid" <x> <y> & sleep 0.12; idb ui tap --udid "$udid" <x> <y> & wait`.
 - `xcrun simctl pbcopy <udid>` puts text on the simulator's clipboard, and a second tap on the caret shows the app's
   toolbar with Paste: the way to put colour emoji in, which `idb ui text` does not type.
+- Start a new run of scenarios after `s27`, which uses hardware keys. `s28`, `s25` and `s29` run right after it in one
+  lease found no on-screen keys (`keys: []`), and passed in a lease of their own (27 December 2026).
 - Leave the simulator as you found it: uninstall what you installed, and delete your build folders, since the Mac's
   data volume is small.

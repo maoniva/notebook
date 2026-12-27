@@ -14,7 +14,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
-name="s30-note-list-place"
+name="s32-note-list-place"
 out="$SCENARIO_RESULTS/$name"
 rm -rf "$out"
 mkdir -p "$out"

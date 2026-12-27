@@ -409,8 +409,8 @@ impl<A: 'static> View<A> {
     }
 
     /// The list opens at the offset in the value of [`View::offset_kept_in`], so that a list that is set up anew each
-    /// time it shows goes on where it was left. When that leaves its marked row out of view, it opens with that row in
-    /// the middle instead, in its first frame and with no scroll.
+    /// time it shows goes on where it was left. When that leaves its marked row not wholly in view, it opens with
+    /// that row in the middle instead, in its first frame and with no scroll.
     ///
     /// # Panics
     ///

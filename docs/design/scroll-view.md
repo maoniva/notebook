@@ -49,8 +49,10 @@ TextInputRequest::Start { content_type: InputContentType, scroller: Option<Scrol
   progress carries on from the new offset. `Animate` is today's `Reveal`, which both Apple hosts still apply as a
   `Jump` (`docs/not-yet.md`). `Jump` is at once, stopping any motion. A change of the region, the extent or the
   bar alone moves nothing.
-- **One writer, per scroller.** The rule of the one scroller holds for each: the host never reports a `SetScroller`
-  back as a `ScrollerMoved`, and the offset it reports may lie past either end while the platform bounces.
+- **One writer, per scroller.** The rule of the one scroller holds for each: the host does not report a `SetScroller`
+  back as a `ScrollerMoved`, with one exception, and the offset it reports may lie past either end while the platform
+  bounces. The exception is a platform that rounds the offset it is given, as UIKit does to a device pixel: it reports
+  the rounded offset once, as a settled move (`KitScrollerResponse`'s `only_rounded`, below).
 - **Scrollers nest by region.** A scroller whose region lies wholly inside the region of one that was set before
   it, and still lives, is that scroller's child: the host lays it over its parent and lets a gesture across the
   child's axis go to the parent. Any other two scrollers do not overlap; the app never sends two that overlap

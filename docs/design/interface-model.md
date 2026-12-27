@@ -147,7 +147,8 @@ pub enum ContentChange {
     /// Apply the planned edit and record it as an undo step, joined to the open one as `joining` allows.
     Edit { planned: PlannedEdit, joining: StepJoining },
     /// Apply the planned edit, which removes an untouched blank note the selection left, without recording an undo
-    /// step, and let go of the undo steps that can no longer be made (#135, #692, `docs/design/sidebars.md`, "Blank notes").
+    /// step, and let go of the undo steps that can no longer be made (#135, #692, `docs/design/sidebars.md`, "Blank
+    /// notes").
     RemoveUntouchedNote(PlannedEdit),
     /// End the open undo step.
     EndUndoStep,
@@ -327,10 +328,10 @@ After every action but `Compose` that moved the selection and made no change to 
 the caret's place moves nothing, so it ends nothing.
 
 **A note's deletion is an undo step** of its own (#693; `docs/design/sidebars.md`, "Deleting and Recently Deleted").
-It changes no block, so the library keeps it without a patch: `StepPatch::NoteDeletion` gives the selection from
-before the deletion for Undo, and from after it for Redo. An untouched note that Undo of a deletion leaves vanishes as one
-left by a press does, since it is the one a notebook got in place of its only note. The app carries it out on
-`OpenLibrary` (`undo_note_deletion`, `redo_note_deletion`) and saves at once, as deleting and restoring do.
+It changes no block, so the library keeps it without a patch: `StepPatch::NoteDeletion` gives the selection from before
+the deletion for Undo, and from after it for Redo. An untouched note that Undo of a deletion leaves vanishes as one left
+by a press does, since it is the one a notebook got in place of its only note. The app carries it out on `OpenLibrary`
+(`undo_note_deletion`, `redo_note_deletion`) and saves at once, as deleting and restoring do.
 
 **Undo and Redo off the notebook view.** Their keys and the menu bar's items act wherever the keyboard's focus is but in
 a text field or a dialog (`NamedAction::applies_while_another_control_has_the_focus`), so a note deleted from the note
@@ -341,8 +342,8 @@ loaded: an undo step keeps the note its selection was in before it (`UndoStep::n
 after it (`UndoStep::note_after`), so that Redo puts the caret in that note even when its block went since (#744). The
 step of a note's deletion keeps the notes of both ends of its selections (`SelectionsOfDeletion`), and the app reads
 the blocks between them, so that a selection across notes comes back whole when its anchor was loaded at the deletion
-(`docs/not-yet.md`). When the block is gone, as with an untouched note that was left or a note another device removed, the
-app (`shell/undoing.rs`) puts the caret at the start of the block's note, or at the start of the note that Undo of a
+(`docs/not-yet.md`). When the block is gone, as with an untouched note that was left or a note another device removed,
+the app (`shell/undoing.rs`) puts the caret at the start of the block's note, or at the start of the note that Undo of a
 deletion brings back, or leaves the selection where it was before the Undo, or puts the caret beside the note the step
 removed, or at the start of the first note when it removed none, in that order, so that the caret is always in a note
 that is there (#692). The note brought back comes before the selection from before the Undo because that selection can

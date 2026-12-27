@@ -101,6 +101,9 @@ Every scenario in `tools/ios-scenarios/` was run once at `76f7489` on `phase-1-f
 s9 and s11, the two short notes for s10, s16 and s17, and `long-note.txt` for s13 to s15. "Same" counts the steps
 whose dump is the same as `UITextView`'s; a check scenario's line is its own last line.
 
+The results of s16 here and below, up to 27 December 2026, show nothing about a new note: its pull began with the
+keyboard already up, and its checks passed with no new note made. #954 put it right, and it passed then.
+
 | Scenario | Result |
 |---|---|
 | s1 typing, Return, joins, emoji and flag deletion | 5 of 9 the same; difference 1 below, issue #117 |

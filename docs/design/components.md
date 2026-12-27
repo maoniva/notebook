@@ -1197,12 +1197,13 @@ by the ticket that builds it.
     for, so it opens eased to that row, unless it opens where it was left, below.
   - **Opening where it was left**, through `.opens_where_left()` on a list whose offset is kept in a value of the app's
     with `.offset_kept_in(value)`: a list set up again starts at the offset in that value, in its first frame. When
-    that leaves its marked row out of view, it starts with the row in the middle between its rooms instead. A reveal of
-    the marked row asked before then is taken as done, so nothing eases. The note list opens this way on every
-    host; the notes a search finds start at an offset of their own, and ending the search gives the earlier one back.
-  - **A host's rounding.** UIKit rounds a scroll view's offset to a device pixel and reports it as a settled move. A
-    settled move that answers the app's own move of the scroller, less than a point from where the app put it, is no
-    scroll by the person, and a reveal goes on past it.
+    that leaves its marked row not wholly in view, it starts with the row in the middle between its rooms instead. A
+    reveal of the marked row asked before then is taken as done, so nothing eases. The note list opens this way on
+    every host; the notes a search finds start at an offset of their own, and ending the search gives the earlier one
+    back.
+  - **A host's rounding.** UIKit rounds a scroll view's offset to a device pixel and reports it as a settled move. The
+    first report after the app's own move of the scroller, when it is settled and less than a point from where the app
+    put it, is no scroll by the person, and a reveal goes on past it. Any later one is.
   - **A press** on a row sends `on_press(key)` unless a view inside the row takes it, such as one of its actions; a
     secondary press sends `on_menu(key, point)`. A press of the primary button or a finger on a row is held until it is
     let go, and goes to the view it went down on, the row or an action in it, only when it is let go over that view
