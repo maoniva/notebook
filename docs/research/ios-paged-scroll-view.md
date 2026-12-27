@@ -168,6 +168,20 @@ In the median of two, the scroll view was at rest 316 ms after steady-300, 307 a
 266 after steady-2400. Faster still, at 4,800 with 180 points left and at 6,000 with 192 or 146, it went 3 to 5 points past
 its page and crept back, resting 350 to 399 ms after the lift. The strip stops at its resting place instead.
 
+`s34-pane-settle.sh` then gave the app the same swipes, twice each, in the same simulator on a stand-in library. In
+milliseconds after the lift, the median of two; the tables above are of the strip as it was before.
+
+| Swipe | Speed let go at | Scroll view: 90% | At rest | Strip: 90% | At rest |
+|---|---|---|---|---|---|
+| steady-300 | 301 | 185 | 316 | 187 | 315 |
+| steady-600 | 600 | 178 | 307 | 181 | 307 |
+| steady-1200 | 1,200 | 171 | 299 | 170 | 299 |
+| steady-2400 | 2,400 | 149 | 266 | 148 | 249 |
+| steady-4800 | 4,819 | 111 | 216 or 399 | 111 | 182 |
+| flick-to-1800 | 1,525 | 182 | 316 | 178 | 316 |
+| flick-to-3600 | 2,512 | 166 | 299 | 160 | 282 |
+| flick-to-6000 | 4,200 | 109 | 350 or 367 | 92 | 132 |
+
 ### Method
 
 `ios-paged-scroll-view/paging.m` is the scroll view. It writes every touch with both its times, the content offset at
