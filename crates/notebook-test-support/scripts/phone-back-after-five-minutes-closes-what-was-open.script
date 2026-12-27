@@ -102,6 +102,28 @@ type "Rice"
 refresh
 expect note 7 blocks body "Rice"
 
+# A dialog with a text field that has the focus.
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap menu button "Notebook written in a script"
+refresh
+tap menu item "New Notebook…"
+refresh
+type "Trav"
+app goes to background
+device sleeps for 300000 ms
+app comes to foreground
+refresh
+wait 1000 ms
+refresh
+expect no dialog "New Notebook"
+expect strip offset 0
+expect caret at note 8 block 1 offset 0
+type "Oil"
+refresh
+expect note 8 blocks body "Oil"
+
 # The info sidebar.
 finger pans 300 pixels left at 350 400
 wait 1000 ms
@@ -112,7 +134,7 @@ device sleeps for 300000 ms
 app comes to foreground
 refresh
 expect strip offset 0
-expect caret at note 8 block 1 offset 0
+expect caret at note 9 block 1 offset 0
 type "Oats"
 refresh
-expect note 8 blocks body "Oats"
+expect note 9 blocks body "Oats"
