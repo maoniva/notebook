@@ -1370,9 +1370,11 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
   the row (`shown_while_row_hovered`); with a finger it is not shown and cannot be pressed. Both lines give up the
   room of every action, shown or not, so that a row's lines do not move or lay out again as the mouse comes and goes;
   the hover action shows at once, with no fade (`docs/not-yet.md`). Each is described as a `Button` inside its row.
-- **A swiped row** springs back on `Theme::row_return_spring`. One row swipes at a time, and the list does not scroll
-  while one does. A finger that leans into a swipe keeps a pan under the list, such as the strip's, from starting
-  (`docs/design/sidebars.md`).
+- **A swiped row** springs back on `Theme::row_return_spring`, and letting go asks for the spring's first frame. One
+  row swipes at a time, and the list does not scroll while one does: a press on any list's row while a finger swipes
+  one is taken and does nothing, and a second finger pans no panes, so the swipe stays with its finger. Before the
+  first finger has moved far enough to swipe, a second finger's press on a row takes the hold from it. A finger that
+  leans into a swipe keeps a pan under the list, such as the strip's, from starting (`docs/design/sidebars.md`).
 - **Keys**, while the list has the focus. The row the keys are on is the list's own, apart from the marked row, and
   ringed.
 

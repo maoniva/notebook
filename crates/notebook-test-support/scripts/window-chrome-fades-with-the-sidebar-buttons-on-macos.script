@@ -1,6 +1,7 @@
-# The Mac window's own buttons and its edge take the level of the sidebar buttons: hidden while typing, 0.3 at rest and
-# full with the pointer on the group of three, over 400 ms, easing in and out, so a fade asks for 0.0625, 0.5 and 0.9375
-# of the way at its quarters, and for nothing once it has ended.
+# The Mac window's own buttons take the level of the sidebar buttons: hidden while typing, 0.3 at rest and full with the
+# pointer on the group of three. The window's edge is at 1, where it starts, whenever the chrome is not hidden, and at 0
+# while typing and after Escape. Each fades over 400 ms, easing in and out, so a fade asks for 0.0625, 0.5 and 0.9375 of
+# the way at its quarters, and for nothing once it has ended.
 #
 # The buttons are at 19 19, 60 by 14, so 41 26 lies in the gap between the first two, 82 26 right of the group and below
 # it is 41 34. The notes sidebar's own button is at 87 13, 28 by 26.
@@ -11,7 +12,8 @@ launched at 2026-11-22 09:00:00
 sidebars at first launch of the app
 
 refresh
-expect window chrome opacities 0.3
+expect window buttons opacities 0.3
+expect window edge opacities none
 
 type "a"
 wait 100 ms
@@ -22,104 +24,125 @@ wait 100 ms
 refresh
 wait 100 ms
 refresh
-expect window chrome opacities 0.28, 0.15, 0.02, 0
+expect window buttons opacities 0.28, 0.15, 0.02, 0
+expect window edge opacities 0.94, 0.5, 0.06, 0
 refresh
 expect no frame
 wait 400 ms
 refresh
-expect window chrome opacities none
+expect window buttons opacities none
+expect window edge opacities none
 
 move pointer to 600 400
 wait 400 ms
 refresh
-expect window chrome opacities 0.3
+expect window buttons opacities 0.3
+expect window edge opacities 1
 
 move pointer to 41 26
 wait 200 ms
 refresh
 wait 200 ms
 refresh
-expect window chrome opacities 0.65, 1
+expect window buttons opacities 0.65, 1
+expect window edge opacities none
 expect opacity of notes sidebar button 0.3
 
 move pointer to 82 26
 wait 400 ms
 refresh
-expect window chrome opacities 0.3
+expect window buttons opacities 0.3
+expect window edge opacities none
 move pointer to 41 26
 wait 400 ms
 refresh
-expect window chrome opacities 1
+expect window buttons opacities 1
+expect window edge opacities none
 move pointer to 41 34
 wait 400 ms
 refresh
-expect window chrome opacities 0.3
+expect window buttons opacities 0.3
+expect window edge opacities none
 
-# A scroll after typing brings them back to 0.3, and one with the pointer on them rests them too.
+# A scroll after typing brings the buttons back to 0.3 and the edge to 1, and one with the pointer on the buttons rests
+# them and leaves the edge.
 type "b"
 wait 400 ms
 refresh
-expect window chrome opacities 0
+expect window buttons opacities 0
+expect window edge opacities 0
 move scroller notebook by 48 dragging
 wait 400 ms
 refresh
-expect window chrome opacities 0.3
+expect window buttons opacities 0.3
+expect window edge opacities 1
 move pointer to 41 26
 wait 400 ms
 refresh
-expect window chrome opacities 1
+expect window buttons opacities 1
+expect window edge opacities none
 move scroller notebook by -48 dragging
 wait 400 ms
 refresh
-expect window chrome opacities 0.3
+expect window buttons opacities 0.3
+expect window edge opacities none
 
-# Escape with a sidebar open hides them, and the next press brings back the sidebars only.
+# Escape with a sidebar open hides both, and the next press brings back the sidebars only.
 press keys for cancel
 wait 400 ms
 refresh
-expect window chrome opacities 0
+expect window buttons opacities 0
+expect window edge opacities 0
 press keys for cancel
 wait 400 ms
 refresh
 expect opacity of notes sidebar 1, notes sidebar button 0
-expect window chrome opacities none
+expect window buttons opacities none
+expect window edge opacities none
 
 # A fade begins when its cause comes, however long the app was at rest before it.
 move pointer to 600 400
 wait 400 ms
 refresh
-expect window chrome opacities 0.3
+expect window buttons opacities 0.3
+expect window edge opacities 1
 wait 2000 ms
 type "c"
 wait 200 ms
 refresh
 wait 200 ms
 refresh
-expect window chrome opacities 0.15, 0
+expect window buttons opacities 0.15, 0
+expect window edge opacities 0.5, 0
 wait 2000 ms
 move pointer to 41 26
 wait 200 ms
 refresh
 wait 200 ms
 refresh
-expect window chrome opacities 0.5, 1
+expect window buttons opacities 0.5, 1
+expect window edge opacities 0.5, 1
 
 # Each change costs the host a new shadow, so the app asks once a frame, however many events come between two frames.
 move pointer to 600 400
 wait 400 ms
 refresh
-expect window chrome opacities 0.3
+expect window buttons opacities 0.3
+expect window edge opacities none
 move pointer to 41 26
 wait 200 ms
 refresh
-expect window chrome opacities 0.65
+expect window buttons opacities 0.65
+expect window edge opacities none
 wait 20 ms
 move pointer to 42 26
 wait 20 ms
 move pointer to 43 26
 wait 20 ms
 move pointer to 44 26
-expect window chrome opacities none
+expect window buttons opacities none
+expect window edge opacities none
 wait 140 ms
 refresh
-expect window chrome opacities 1
+expect window buttons opacities 1
+expect window edge opacities none

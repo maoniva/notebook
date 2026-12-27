@@ -560,7 +560,8 @@ moved sideways, and so are the rectangles the text input document gives the plat
 - **How far a pan may go** depends on where the strip rested when it began. From the notes sidebar it goes between
   0 and w, from the info sidebar between -0.6 × w and 0, and from the notebook view anywhere; a pan that begins
   while the strip is still settling may also go back to where the strip then is.
-- **Letting go** is a paged scroll view's (`docs/research/ios-paged-scroll-view.md`, #513). The finger's sideways
+- **Letting go** takes Apple's formula for projecting a flick, from its talk on fluid interfaces (#513); a paged scroll
+  view was measured not to project (`docs/research/ios-paged-scroll-view.md`, #945). The finger's sideways
   speed is measured over its places in the last 50 ms, or its last two when it had fewer; a lift where its last
   move left it keeps that speed, and a finger that rested over 50 ms before lifting is let go at rest. The strip
   goes to the resting place nearest where a scroll's momentum would bring it to rest, which keeps 0.998 of its
@@ -750,7 +751,7 @@ Actions without a name carry what a control or a gesture made:
 
 ## When chrome fades
 
-Chrome fades only under the `Beside` arrangement. It has five regions, each drawn at one of three levels.
+Chrome fades only under the `Beside` arrangement. It has six regions, each drawn at one of three levels.
 
 | Region | What it holds |
 |---|---|
@@ -758,7 +759,8 @@ Chrome fades only under the `Beside` arrangement. It has five regions, each draw
 | The info sidebar | The sidebar |
 | The notes sidebar's button | |
 | The info sidebar's button | |
-| The window chrome | The group the platform draws over the app area, such as the Mac's three, with the window's edge |
+| The window's own buttons | The group the platform draws over the app area, such as the Mac's three |
+| The window's edge | The bright edge the platform draws around the window |
 
 | Level | Opacity | Takes the pointer's presses |
 |---|---|---|
@@ -771,27 +773,29 @@ drawn at when the level changes again part way. It starts at the event that chan
 was at rest before.
 
 The window's own buttons follow the rules of the sidebars' buttons (#689), and are under the pointer anywhere in the
-rectangle the host reports for the group. The platform draws them, so the app asks the host for their opacity at each
-frame of a fade, with `SetWindowChromeOpacity`, and the host gives the window's edge the same. Where the host reports no
-such buttons the region is full: in full screen the Mac shows its buttons only at the screen's top under the pointer.
-Going into full screen it is full at once, and coming out it fades to its level.
+rectangle the host reports for the group. The window's edge is hidden while the chrome is `hidden` and full otherwise,
+and never rests, since at 0.3 it can hardly be seen in the dark (#950). The platform draws both, so the app asks the
+host for the opacity of each at each frame of its fade, with `SetWindowButtonsOpacity` and `SetWindowEdgeOpacity`.
+Where the host reports no such buttons both regions are full: in full screen the Mac shows its buttons only at the
+screen's top under the pointer. Going into full screen they are full at once, and coming out each fades to its level.
 
 `ChromeShowing` in the model holds three things: `hidden`, `resting`, and the set of sidebars shown in full. A
 region's level is the first of these that holds:
 
 1. A sidebar in the set shown in full is **full**.
 2. While `hidden`, a region is **hidden**.
-3. While `resting`, a region is **resting**.
-4. A region under the pointer is **full**, and any other **resting**.
+3. The window's edge is **full**.
+4. While `resting`, a region is **resting**.
+5. A region under the pointer is **full**, and any other **resting**.
 
 | What happens | What it does to `ChromeShowing` | So that |
 |---|---|---|
 | A sidebar opens, by its key, its button or a swipe | The sidebar joins the set | It shows in full |
 | The key or the button of an open sidebar that is not in the set | The sidebar joins the set, and stays open | The first press brings a faded sidebar back, the second closes it |
 | Typing into the notebook view: `Type` and `Compose` | `hidden`, not `resting`, and the set is emptied | The page is calm while a person writes |
-| The pointer moves while `hidden` or `resting`: `ShowChrome` | Neither `hidden` nor `resting` | The chrome comes back at 0.3, and in full under the pointer |
+| The pointer moves while `hidden` or `resting`: `ShowChrome` | Neither `hidden` nor `resting` | The chrome comes back at 0.3, and in full under the pointer; the window's edge comes back at 1 |
 | The pointer enters a sidebar that is not in the set: `KeepSidebarInFull` | The sidebar joins the set | A sidebar a person has pointed at stays in full after the pointer leaves, until they type |
-| A scroll of the notebook view by the person: `RestChrome` | `resting`, not `hidden` | Buttons rest at 0.3, and so do sidebars that are not in the set; a scroll after typing brings the chrome back that far |
+| A scroll of the notebook view by the person: `RestChrome` | `resting`, not `hidden` | Buttons rest at 0.3, and so do sidebars that are not in the set; a scroll after typing brings the chrome back that far, but the window's edge back to 1 |
 | Escape with a sidebar open | The order below | |
 
 - **The buttons never stay in full**: they are full only under the pointer. A sidebar is something a person reads;
@@ -835,7 +839,7 @@ sidebars only.
 ## The info sidebar follows the notebook view
 
 The info sidebar has no scroll view of its own. Its headers are part of what the notebook's scroll view scrolls,
-drawn in a second column: `notebook-app` gives `notebook-info-sidebar` where each note's text lies on screen, from
+drawn in a second column: `notebook-app` gives `notebook-info-sidebar` where each note's content lies on screen, from
 the notebook view, and it places a header for each. Both are worked out for the same frame from the same viewport
 offset and the same bounce, so a header never lags its note. The headers lie at whole pixels, as every view does, so
 while a host's scroller moves the notebook view by a fraction of a pixel a header may lie that fraction from its note.
@@ -847,9 +851,9 @@ returns the kit's views (`docs/design/components.md`). `notebook-app` sets it up
 notes sidebar's views and under the toolbar, the keyboard's focus, the menus and the dialogs.
 
 - **Its props**, `InfoSidebarProps`: two reactive values that `notebook-app` stamps after each action, event and
-  frame's advance, `InfoSidebarLook` (where the content is laid out, what of the sidebar shows, the pin top, the wall
-  clock's time now, how dates read, the theme and the opacity the chrome fades it to) and the notes whose headers may
-  show, each where its text lies on screen, its place in the notebook and its dates; and the plain functions that make
+  frame's advance, `InfoSidebarLook` (where the content is laid out, what of the sidebar shows, the pin top, the cut
+  top, the wall clock's time now, how dates read, the theme and the opacity the chrome fades it to) and the notes whose
+  headers may show, each where its content lies on screen, its place in the notebook and its dates; and the plain functions that make
   the actions a press on a date line and on a Note Actions button send.
 - **The headers are a derived value** of the look and the notes, `shown_headers`: where each header lies, by the rule
   below, and its two lines in words, worked out against the look's time now, so dates read as they did. As the notebook
@@ -857,7 +861,7 @@ notes sidebar's views and under the toolbar, the keyboard's focus, the menus and
   comes into view or whose words change draws again; a header that moves, or slides under the header band, draws
   nothing again (`info-sidebar-draws-again-only-the-headers-that-change`).
 - **What it holds**: the kit's `views_by_key` of the headers, by a key hashed from the note's id, inside a view cut to
-  the part of the sidebar that shows below the pin top. Each header holds its two date lines, each a view drawing its
+  the part of the sidebar that shows below the cut top. Each header holds its two date lines, each a view drawing its
   label and its date and sending the dates' action on a press, and its Note Actions button, which draws the kit's
   header button, filled only while a press holds it, and sends the note actions' action with the header's note. The
   whole fades with the info sidebar's chrome through its group numbers, as a group of its own over the panel and the
@@ -869,23 +873,26 @@ notes sidebar's views and under the toolbar, the keyboard's focus, the menus and
   keyboard's focus among them. The menu, the calendar and the note dialogs are kit overlays of the Note
   Actions button (#339), so they close when its header goes.
 
-**Placing a header.** For a note whose text, its blocks without its margins, lies from `text_top` to `text_bottom`
-on screen:
+**Placing a note info header**, here a header for short. For a note whose content lies from `top`, the top of its note date when one shows, else of its
+first block, to `bottom`, the bottom of its last block, on screen:
 
-- A header is 44 high and sits just above its note's first line, at `text_top - 44`.
-- It is pinned: it never rises above `pin_top` while its note is being read. `pin_top` is 54 with a mouse, the
-  header band of 42 and 12 more, and the top safe area and 12 with a finger.
-- It leaves with its note: its bottom never passes the note's `text_bottom`, nor the top of the next note's
-  header.
-- So its top is `min(max(text_top - 44, pin_top), min(text_bottom, next_header_top) - 44)`.
-- It is drawn only while its note's text is in view: `text_bottom` below `pin_top` and `text_top` above the bottom
-  of the app area.
+- A header is 44 high and its top is level with its note's, at `top`, however short the note is.
+- It is pinned: it never rises above `pin_top` while its note is being read. `pin_top` is 54 beside the notebook view,
+  the header band of 42 and 12 more, and the covered top and 12 on a phone's strip.
+- It leaves with its note: a pinned header's bottom never passes the note's `bottom`. No header's bottom passes the top
+  of the next note's header, so no two overlap.
+- So its top is `min(max(top, min(pin_top, bottom - 44)), next_header_top - 44)`.
+- It is cut at `cut_top`: `pin_top` beside the notebook view, where the header band is above it, and the top of the
+  screen on a phone's strip, where the paper fades it out under the status bar with the notes (`CoveredTopFade`), so it
+  has no hard cut there, whatever the status bar's height.
+- It is drawn while any of it lies between `cut_top` and the bottom of the app area, which it leaves as the page does.
 
-At the default note spacing the margins of a note view are at least 200 each, so two headers are never nearer than 400
-and the next header's top never binds: a pinned header goes up with its note's last line, and the next arrives riding
-above its note's first. At a low note spacing it binds where notes lie closer than headers are tall
+At the default note spacing the margins of a note view are at least 200 each, so the next header's top never binds: a
+pinned header goes up with its note's last line, and the next arrives level with its own note's top. At a low note
+spacing it binds where notes start closer together than headers are tall
 (`docs/design/settings.md`, "How an amount becomes pixels"). A note whose first or last block is
-not laid out is far outside the viewport on that side, where the estimated place is enough for the rule.
+not laid out is far outside the viewport on that side, where the estimated place is enough for the rule. Rows placed
+beneath a header, as #253 plans, count from its bottom, `44` below its top, and are held and leave by the same rule.
 
 **A header's lines**, as ticket #128 built them. Two lines of 16, 2 apart, centred in the header's 44, 16 in from
 the content's left edge: CREATED and EDITED, upper case at 10 in the ink at 26 in 100, each followed 6 beyond a
@@ -893,7 +900,8 @@ the content's left edge: CREATED and EDITED, upper case at 10 in the ink at 26 i
 when it is not this year's, or as how long ago in its largest whole unit, as "Just now", "5m ago", "3h ago" or
 "2 weeks ago", the Swift app's words. A press on either line switches every date, and while dates read as how long
 ago the app wakes each minute to work them out again. The headers are drawn clipped to the sidebar as it shows and
-below the pin top, so a header leaving with its note's last line slides under the header band.
+below the cut top, so a header leaving with its note's last line slides under the header band, or fades out under a
+phone's status bar.
 
 **The written day** (#132). A note with a written day reads WRITTEN in place of CREATED, with the day alone, as
 "Dec 20" or "Dec 20, 2025" when it is not this year's. At a header's trailing side, 8 in from the sidebar's edge and
