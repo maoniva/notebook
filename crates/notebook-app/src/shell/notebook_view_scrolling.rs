@@ -226,6 +226,7 @@ impl NotebookShell {
             self.rest_chrome_for_scroll(event.time);
         }
         self.follow_notebook_view_scrolling(offset_before);
+        self.ask_for_a_frame_while_text_eases();
         Some(self.follow_new_note_pull(motion, event.time))
     }
 
@@ -271,6 +272,29 @@ impl NotebookShell {
         let offset_before = self.notebook_view_scrolling.kit_scroller.offset();
         self.notebook_view_scrolling.kit_scroller.advance(time);
         let _ = self.move_viewport_with_notebook_view_scrolling(offset_before);
+    }
+
+    pub(super) fn ease_text(&mut self, time: HostTime) {
+        let dragged = self.notebook_is_dragged();
+        if let Some(view) = self.view.as_mut()
+            && self.easing_text.advance(view, dragged, time)
+        {
+            self.requests.push(HostRequest::Frame);
+        }
+    }
+
+    pub(crate) fn follow_finger_with_easing_text(&mut self, event: &HostEvent) {
+        if let HostEventKind::Pointer(pointer) = &event.kind
+            && self.easing_text.follow_finger(pointer)
+        {
+            self.ask_for_a_frame_while_text_eases();
+        }
+    }
+
+    pub(super) fn ask_for_a_frame_while_text_eases(&mut self) {
+        if !self.easing_text.is_over() {
+            self.requests.push(HostRequest::Frame);
+        }
     }
 
     fn follow_notebook_view_scrolling(&mut self, offset_before: f64) {

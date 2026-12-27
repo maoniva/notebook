@@ -75,8 +75,10 @@ expect caret at note 1 block 24 offset 59
 expect viewport offset 591
 expect scroller moves notebook none
 
-# When the keyboard goes, so does its room: the notebook height is 1276, so the viewport stops at 1276 - 844.
+# When the keyboard goes, so does its room: the notebook height is 1276, so the viewport stops at 1276 - 844,
+# once the text has eased there over 250 ms (`text-at-the-end-eases-as-the-keyboard-goes`).
 keyboard hides
+wait 250 ms
 refresh
 expect viewport offset 432
 expect scroller moves notebook 432 of 1276 for keep motion

@@ -293,9 +293,13 @@ _Avoid_: Guess
 
 **Notebook height**:
 The height of a whole notebook view: every note view and note separator, any blank paper kept above the first
-note, and any room kept below the last note for an on-screen keyboard or the new note control.
+note, any room kept below the last note for an on-screen keyboard or the new note control, and any room past the end.
 _Avoid_: Spine, height map
 _Not in code_: spine, height map
+
+**Room past the end**:
+Blank paper a notebook view goes on by below its own end for a moment, so that the viewport stays where it is when the
+on-screen keyboard goes. It is taken away as the text eases into place.
 
 **Bare paper**:
 A place in the app's window where nothing but paper is drawn: the paper beside the text and between notes, a sidebar's

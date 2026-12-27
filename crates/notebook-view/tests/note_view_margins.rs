@@ -56,7 +56,7 @@ fn second_note_grown(view: &mut NotebookView) {
 
 fn two_short_notes_grown_while_held() -> NotebookView {
     let mut view = two_short_notes();
-    view.set_margins_held(true);
+    view.hold_margins();
     second_note_grown(&mut view);
     view
 }
@@ -131,7 +131,7 @@ fn held_margins_stay_held_while_the_viewport_moves() {
 #[test]
 fn margins_no_longer_held_follow_the_notes_size_and_keep_its_note_view_where_it_was_on_screen() {
     let mut view = two_short_notes_grown_while_held();
-    view.set_margins_held(false);
+    view.keep_share_of_held_margins(0);
     assert_eq!(view.viewport_offset(), 301);
     assert_eq!(tops(view.laid_out_blocks()), [117, 397, 423, 449]);
     assert_eq!(view.notebook_height(), 601);
@@ -166,7 +166,7 @@ fn a_held_note_taller_than_the_viewport_keeps_the_margins_a_long_note_always_has
     };
     let mut view = opened(vec![entry(note(1), 4, 400)], blocks(4));
     view.scroll_to(200);
-    view.set_margins_held(true);
+    view.hold_margins();
     view.change_note(note(1), 5, 100);
     view.set_laid_out_run(whole_run(blocks(5)));
     assert_eq!(tops(view.laid_out_blocks()), [40, 140, 240, 340, 440]);
@@ -198,7 +198,7 @@ fn a_note_put_back_holds_no_margins_before_it_holds_its_blocks() {
         vec![entry(note(1), 1, 26)],
         vec![laid_out(note(1), block(1), 26)],
     );
-    view.set_margins_held(true);
+    view.hold_margins();
     view.insert_note(1, note(2));
     view.change_note(note(2), 3, 78);
     view.set_laid_out_run(whole_run(vec![
@@ -209,4 +209,27 @@ fn a_note_put_back_holds_no_margins_before_it_holds_its_blocks() {
     ]));
     assert_eq!(tops(view.laid_out_blocks()), [117, 397, 423, 449]);
     assert_eq!(view.notebook_height(), 601);
+}
+
+#[test]
+fn a_share_of_held_margins_lies_between_those_held_and_those_that_follow_the_notes_size() {
+    let mut view = two_short_notes_grown_while_held();
+    view.keep_share_of_held_margins(5_000);
+    assert_eq!(tops(view.laid_out_blocks()), [117, 403, 429, 455]);
+    assert_eq!(view.notebook_height(), 615);
+    assert!(view.has_held_margins());
+
+    view.keep_share_of_held_margins(0);
+    assert_eq!(tops(view.laid_out_blocks()), [117, 397, 423, 449]);
+    assert_eq!(view.notebook_height(), 601);
+    assert!(!view.has_held_margins());
+}
+
+#[test]
+fn margins_held_again_partway_through_giving_them_up_stay_as_they_are() {
+    let mut view = two_short_notes_grown_while_held();
+    view.keep_share_of_held_margins(5_000);
+    view.hold_margins();
+    assert_eq!(tops(view.laid_out_blocks()), [117, 403, 429, 455]);
+    assert_eq!(view.notebook_height(), 615);
 }

@@ -9,7 +9,7 @@ use host_contract::{
 };
 use interface_kit::FocusRequestWithRaise;
 use notebook_drawing::{BlockLayout, TextLayoutEnvironment};
-use notebook_editor::{CaretBlink, InterfaceModel, NoteDateHold, PointerSelecting};
+use notebook_editor::{CaretBlink, EasingText, InterfaceModel, NoteDateHold, PointerSelecting};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, Storage};
@@ -159,6 +159,7 @@ pub struct NotebookShell {
     search: search::SearchKept,
     sidebars_at_first_launch: notebook_editor::OpenSidebars,
     keyboard_room: u32,
+    easing_text: EasingText,
     input_viewport_place: Option<(u64, crate::caret_placing::NotesShift)>,
     text_input_owed_a_change: bool,
     wakes: Wakes,
@@ -231,6 +232,7 @@ impl NotebookShell {
             search: search::SearchKept::default(),
             sidebars_at_first_launch: notebook_editor::OpenSidebars::AT_FIRST_LAUNCH,
             keyboard_room: 0,
+            easing_text: EasingText::default(),
             input_viewport_place: None,
             text_input_owed_a_change: false,
             wakes: Wakes::default(),
@@ -336,7 +338,7 @@ impl NotebookShell {
             self.note_text_column_laid_out(state);
         }
         self.follow_appearance(before.as_deref(), state);
-        self.follow_keyboard(before.as_deref(), state);
+        self.follow_keyboard(before.as_deref(), state, time);
         self.follow_platforms_switch_for_corrected_words(state);
         self.requests.push(HostRequest::Frame);
     }

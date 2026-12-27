@@ -401,6 +401,9 @@ impl App for NotebookApp {
             })
             .unwrap_or(event);
         self.shell.borrow_mut().drop_suggestions_awaited_at(&event);
+        self.shell
+            .borrow_mut()
+            .follow_finger_with_easing_text(&event);
         let time = event.time;
         let outcome = self.kit.handle_event(self.in_the_mode_in_effect(event));
         let changed_mode = self.shell().state_in_changed_mode();

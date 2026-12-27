@@ -1,0 +1,92 @@
+# A finger that touches the text while it eases down after the on-screen keyboard stops it where it is, and drags it
+# from there. What is left of the easing goes on over 250 ms once the finger has let go.
+#
+# A finger that drags the text as the keyboard goes keeps it under itself: the margins a short note held are given up
+# only once the finger has let go.
+#
+# The first note is short and at the top of the notebook. With three lines of 34 its margins are 336 and 406, and those
+# it held are the 350 and 426 it had with two. What is left of the 14 between the two top margins 50 and 100 ms into the
+# easing is 512 and 216 parts in 1000 of it: 7 and 3 whole pixels.
+
+note
+  body "Milk"
+note
+  body "Candles"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+move scroller notebook to 0 settled
+refresh
+platform selects 4 to 4
+expect caret at note 1 block 1 offset 4
+press keys for split block
+type "Eggs"
+refresh
+keyboard shows 336 pixels tall
+refresh
+press keys for split block
+type "Bread"
+refresh
+move scroller notebook to 0 settled
+refresh
+expect blocks drawn at 350 384 418
+
+# Dragged past the top as the keyboard goes, the text moves with the finger alone, before and after the keyboard is gone.
+move scroller notebook to -40 dragging
+refresh
+expect blocks drawn at 390 424 458
+keyboard shows 150 pixels tall
+wait 50 ms
+refresh
+expect blocks drawn at 390 424 458
+keyboard hides
+wait 50 ms
+refresh
+expect blocks drawn at 390 424 458
+move scroller notebook to -60 dragging
+wait 50 ms
+refresh
+expect blocks drawn at 410 444 478
+
+# Let go, the scroller bounces back to the top as the note's margins ease.
+move scroller notebook to -60 decelerating
+refresh
+expect blocks drawn at 410 444 478
+move scroller notebook to -20 decelerating
+wait 50 ms
+refresh
+expect blocks drawn at 363 397 431
+
+# A finger touches the text, which stops where it is, and then drags it by 10 at a time.
+finger down at 200 400
+wait 50 ms
+refresh
+expect blocks drawn at 363 397 431
+finger cancelled at 200 400
+move scroller notebook to -30 dragging
+wait 50 ms
+refresh
+expect blocks drawn at 373 407 441
+move scroller notebook to -20 dragging
+wait 50 ms
+refresh
+expect blocks drawn at 363 397 431
+
+# It lets go, and the 7 left ease away from there: 4 and 2 are left after 50 and 100 ms.
+move scroller notebook to 0 settled
+refresh
+expect blocks drawn at 343 377 411
+wait 50 ms
+refresh
+expect blocks drawn at 340 374 408
+wait 50 ms
+refresh
+expect blocks drawn at 338 372 406
+wait 150 ms
+refresh
+expect blocks drawn at 336 370 404
+expect viewport offset 0
+refresh
+expect no frame

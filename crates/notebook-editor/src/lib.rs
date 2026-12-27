@@ -24,7 +24,8 @@
 //! triple clicks that select by word and by block. [`DragScrolling`] scrolls while a selection is dragged past the
 //! viewport, [`NoteDateHold`] selects a note date a finger holds, and [`ListDragging`] drags a list item with its child
 //! blocks to another place in its list. [`NewNotePull`] follows a finger's pull of the notebook view past its end, from
-//! the moves of the scroller a host owns, which arms the new note action and runs it when the finger lets go.
+//! the moves of the scroller a host owns, which arms the new note action and runs it when the finger lets go. [`EasingText`]
+//! eases the text into place as an on-screen keyboard goes down.
 
 mod action_table;
 mod actions;
@@ -32,6 +33,7 @@ mod caret_blink;
 mod caret_movement;
 mod click_counting;
 mod drag_scrolling;
+mod easing_text;
 mod formatting;
 mod input_text;
 mod interface_model;
@@ -65,6 +67,7 @@ pub use click_counting::{CLICK_DISTANCE, ClickCounting, SelectingBy};
 pub use drag_scrolling::{
     DragScrollSpeed, DragScrolling, LIST_DRAG_SCROLL_SPEED, SELECTION_DRAG_SCROLL_SPEED,
 };
+pub use easing_text::{EasingText, TEXT_EASING_TIME};
 pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
 pub use interface_model::{
