@@ -300,7 +300,7 @@ impl TextInputView {
     /// How far across the window `across` is, its middle with none, and what lies under each point down it there, as
     /// runs of one kind from top to bottom in the window's points, for a scenario to aim a drag at blank paper or to
     /// see whether a menu is open.
-    pub fn hit_kinds_down(&self, across: Option<f64>) -> (f64, Vec<(HitKind, f64, f64)>) {
+    pub fn hit_kinds_down_a_line(&self, across: Option<f64>) -> (f64, Vec<(HitKind, f64, f64)>) {
         let Some(window) = self.window() else {
             return (0.0, Vec::new());
         };

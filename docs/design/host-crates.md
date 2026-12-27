@@ -42,7 +42,7 @@ Read from the source on 21 November 2026 (head `9b75b13`):
   move of the scroll view, each frame drawn), and the native reference builds its window from the host's window and
   scroll view.
 - The iPhone's scenario hooks reach into the host's two Objective-C classes, `HostScrollView` and `TextInputView`,
-  through eleven methods, four of which (`show_start`, `show_content_at`, `hit_kinds_down`,
+  through eleven methods, four of which (`show_start`, `show_content_at`, `hit_kinds_down_the_middle`, now `hit_kinds_down_a_line`,
   `child_offsets`) exist only for them.
 - `apps/desktop` uses `host::window`; `apps/ios` uses `host::ios`; `apps/script-driver` uses `host::driven` and
   `host::macos`'s tracing. `crates/host-test` and `crates/notebook-test-support` do not depend on `host` at all.
@@ -235,7 +235,7 @@ pub trait SceneWatcher {
 
 `AppScene` is a weak handle on the scene's views with the calls that need the host's own state: the input text's
 contents, selection and marked range; selecting a range as the platform would; the caret's rectangle on the screen;
-the text offset at a point on the screen; undo and redo; the hit kinds down the middle of the view; and the child
+the text offset at a point on the screen; undo and redo; the hit kinds down a line of the view, its middle unless told; and the child
 scroll views' offsets; with the `UIScrollView` itself. About seven calls. What a scenario can do on the `UIScrollView`
 alone, such as `show_start` and `show_content_at`, which set its offset, moves into `host-ios-scenarios` and leaves
 the host. What stays in the shipped iPhone app is the trait, `AppScene` and the one call, about 80 lines.
@@ -437,7 +437,7 @@ from the note:
   The trait's calls are built for iOS alone, so on every other platform it is empty and `IosOptions` still names
   it; `IosOptions` is no longer `Clone` or `PartialEq`.
 - **`AppScene` has ten calls**: the scroll view, the text input document, focus, select, the caret's rectangle, the
-  text offset at a point, undo or redo, the hit kinds down the middle, the child scroll views' offsets and the
+  text offset at a point, undo or redo, the hit kinds down a line, the child scroll views' offsets and the
   window's bounds. `show_start` and `show_content_at` moved into `host-ios-scenarios`, acting on the
   `UIScrollView` and the scene's root, and left `host-ios`.
 - **`IOS_BODY_TEXT_SIZE` is public on every platform**, for the `UITextView` reference.

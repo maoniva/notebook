@@ -165,11 +165,12 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
       flush
       IFS=, read -r delay name <<<"$argument"
       (sleep "$delay"; bash "$scenario" notify scrolled "$name") & ;;
-    kinds) flush; bash "$scenario" notify kinds; sleep 0.6; cp "$data/Documents/kinds.txt" "$out/$mode-kinds-$argument.txt" ;;
-    kindsat)
+    kinds)
       flush
-      IFS=: read -r across name <<<"$argument"
+      IFS=: read -r name across <<<"$argument"
+      case "$across" in @*) across="$(placed "${across#@}" | cut -d, -f1)" ;; esac
       bash "$scenario" notify kinds "$across"; sleep 0.6; cp "$data/Documents/kinds.txt" "$out/$mode-kinds-$name.txt" ;;
+    labels) flush; bash "$here/hid.sh" menu: > "$out/$mode-labels-$argument.txt" ;;
     keyson) flush; bash "$here/hid.sh" keys > "$out/$mode-keys-$argument.txt" ;;
     shot) flush; sleep 0.4; bash "$scenario" shot "$out/$mode-$argument.png" ;;
     dump) flush; bash "$scenario" dump "$out/$mode-$argument" ;;

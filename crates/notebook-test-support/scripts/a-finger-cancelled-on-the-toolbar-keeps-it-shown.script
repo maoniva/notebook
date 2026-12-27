@@ -1,0 +1,33 @@
+# A finger cancelled on the toolbar keeps it shown, with its selection, also while the platform's own pan scrolls
+# the row. The shown toolbar takes every finger that goes down on it, its fill and dividers as its controls, so no
+# script can reach a touch there that the app leaves to the platform. The iPhone host cancels such a touch as soon
+# as it went down, if one ever comes, so the cancel here follows its finger's down at once, though the app took the
+# finger.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+wait 300 ms
+refresh
+expect toolbar at 16 299 358 by 50
+expect hit kind at 200 324 toolbar
+
+finger down at 200 324
+expect handled
+finger cancelled at 200 324
+refresh
+expect toolbar at 16 299 358 by 50
+move scroller "toolbar row" to 120 dragging
+move scroller "toolbar row" to 220 settled
+refresh
+expect scroller "toolbar row" at 220 of 817
+expect toolbar at 16 299 358 by 50
+expect toolbar opacity 255
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
