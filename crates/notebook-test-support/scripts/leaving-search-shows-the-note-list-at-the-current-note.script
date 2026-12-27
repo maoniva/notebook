@@ -137,6 +137,10 @@ refresh
 scroll 40 lines up at 100 400
 refresh
 expect no list row "New Note"
+move pointer to 720 775
+refresh
+wait 400 ms
+refresh
 click button "New Note"
 refresh
 wait 400 ms
