@@ -11,12 +11,11 @@ use notebook_settings::{
     AppearanceMode, Font, NoteDateShown, Setting, SettingChange, Settings, SettingsDeviceFacts,
     SettingsInEffect, SettingsPlatform, SpellingInEffect,
 };
-use notebook_settings_pane::{SettingsPaneAction, ShownSettings};
+use notebook_settings_pane::{AppearancePreviewPart, SettingsPaneAction, ShownSettings};
 use notebook_view::{NoteSpacing, NoteViewMargins, ViewportAnchor};
 use text_layout::FontFamily;
 
 use super::NotebookShell;
-use crate::appearance_preview::AppearancePreviewPart;
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct ShellSettings {

@@ -649,7 +649,7 @@ The stepper, the switch and the swatch of the November note are not built; the p
   the opacities of the divider and the note date, and 1% for the note date's size.
 - **It shows and writes the library's values**, whatever the current notebook holds, since no interface sets a
   notebook's yet. A row follows the library's value as it changes, from a remote change too.
-- **The appearance preview** (#710, `appearance_preview.rs` in `notebook-app`): with a finger, the sheet's foot holds a
+- **The appearance preview** (#710, `appearance_preview.rs` in `notebook-settings-pane`, its leaf in `notebook-app`): with a finger, the sheet's foot holds a
   notebook view drawn by the notebook view's own layout and drawing from fixed sample text, which is not in the library:
   the end of one note, the separator, then a note with its date, a heading, two body blocks and a list of three items. It
   is described as "Preview", taking no focus and no caret. Under a mouse there is none: the notebook is the preview.

@@ -1652,11 +1652,16 @@ dependencies = [
 name = "notebook-settings-pane"
 version = "0.0.0"
 dependencies = [
+ "drawing",
+ "geometry",
  "host-contract",
  "interface-kit",
+ "notebook-drawing",
  "notebook-model",
  "notebook-settings",
+ "notebook-view",
  "reactive-values",
+ "text-layout",
 ]
 
 [[package]]
