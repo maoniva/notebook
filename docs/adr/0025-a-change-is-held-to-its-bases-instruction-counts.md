@@ -34,9 +34,15 @@ reason line. Decided on 26 December 2026 (#932).
   is then set, from that run's counts, with the spec's reason (`cargo xtask instruction-counts --measured <file>
   --write "<why>"`).
 
+- **A count starts and ends with the other threads done.** The storage thread merges the search index after it has
+  answered a save. That merge, about 46,000 instructions, fell in the count or after it by how the threads took turns,
+  mostly the same way through a whole job, so `saving` came out up to 1.4% apart on the same code (#981). The script
+  runner now sleeps 100 ms inside each counted step, and for a second before the first, so that nothing the setup left
+  running, such as closing an earlier launch's library, is counted. Sixteen counts on eight of GitHub's runners, of
+  five processor models, then put `saving` 0.14% apart and no interaction more than 0.25%.
 - **A count that moved past its allowance, up or down, is counted twice more**, and the middle of the three stands and
-  is saved. `saving` once counted 1.28% over its baseline on a change of docs alone (#981), more than twice what a
-  change may add; the cause is not known. A growth the change made shows in every run and still fails.
+  is saved. It catches a count that jumps in one run, and not one that holds for a whole job, as `saving`'s did. A
+  growth the change made shows in every run and still fails.
 
 ## Consequences
 
