@@ -252,8 +252,9 @@ impl KitScroller {
             } if *scroller == self.name && self.told.is_some() => {
                 self.offset = *scroller_offset;
                 self.motion = *motion;
+                let offset_put = self.offset_put_unanswered.take();
                 only_rounded = *motion == ScrollerMotion::Settled
-                    && self.offset_put_unanswered.take().is_some_and(|put| {
+                    && offset_put.is_some_and(|put| {
                         (put - *scroller_offset).abs() < LARGEST_OFFSET_ROUNDING_IN_POINTS
                     });
                 if let Some(told) = self.told.as_mut() {

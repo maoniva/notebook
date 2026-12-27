@@ -1,9 +1,10 @@
 use std::cell::Cell;
 
-use geometry::Size;
+use drawing::{Colour, DisplayItem, DisplayList};
+use geometry::{Point, Rect, Size};
 use host_contract::{App, HostEvent, HostEventKind, ScrollerName};
 use interface_kit::{
-    ControlSizes, KitApp, KitParts, ListLook, ListRows, RowReveal, View, column, list,
+    ControlSizes, DrawContext, KitApp, KitParts, ListLook, ListRows, RowReveal, View, column, list,
 };
 use reactive_values::{Reactive, Readable, set_time_limit_clock};
 
@@ -17,11 +18,11 @@ thread_local! {
 pub enum NoAction {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct OpeningRow(u64);
+pub struct OpeningRow(u8);
 
 pub struct LeftList {
     offset: f64,
-    marked: u64,
+    marked: u8,
 }
 
 #[derive(Clone, Copy)]
@@ -37,11 +38,11 @@ fn opening_values(left: &LeftList) -> OpeningValues {
     KEPT_OFFSET.set(Some(offset));
     OpeningValues {
         rows: Reactive::new("rows", (1..=40).map(OpeningRow).collect()),
-        marked: Reactive::new("marked row", Some(left.marked)),
+        marked: Reactive::new("marked row", Some(u64::from(left.marked))),
         revealed: Reactive::new(
             "revealed row",
             Some(RowReveal {
-                key: left.marked,
+                key: u64::from(left.marked),
                 asked: 1,
             }),
         ),
@@ -59,8 +60,26 @@ const fn no_other_events(_: &LeftList, _: &HostEvent) -> Option<NoAction> {
     None
 }
 
-fn plain_row(_: u64, _: Reactive<OpeningRow>, _: Size) -> View<NoAction> {
-    column(())
+fn draw_row(row: &OpeningRow, context: &DrawContext, display_list: &mut DisplayList) {
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
+        colour: Colour::opaque(row.0, 20, 30),
+    });
+}
+
+fn row_in_its_own_colour(_: u64, data: Reactive<OpeningRow>, _: Size) -> View<NoAction> {
+    column(()).draw_from(data, draw_row)
+}
+
+fn drawn_top_of_row(row: u8, items: &DisplayList, origin_y: f32) -> Option<f32> {
+    items.items().iter().find_map(|item| match item {
+        DisplayItem::FillRect { rect, colour } if *colour == Colour::opaque(row, 20, 30) => {
+            Some(origin_y + rect.origin.y)
+        }
+        DisplayItem::Clip { items, .. } => drawn_top_of_row(row, items, origin_y),
+        DisplayItem::Group(group) => drawn_top_of_row(row, &group.items, origin_y + group.offset.y),
+        _ => None,
+    })
 }
 
 fn list_opening_where_left(values: &OpeningValues) -> View<NoAction> {
@@ -68,9 +87,9 @@ fn list_opening_where_left(values: &OpeningValues) -> View<NoAction> {
         "rows",
         values.rows,
         ListRows {
-            key_of: |row| row.0,
+            key_of: |row| u64::from(row.0),
             props: Size::new(0.0, 0.0),
-            set_up: plain_row,
+            set_up: row_in_its_own_colour,
             on_press: None,
             on_menu: None,
         },
@@ -87,7 +106,10 @@ fn list_opening_where_left(values: &OpeningValues) -> View<NoAction> {
     .revealed_row(values.revealed)
 }
 
-fn offsets_at_first_and_after_a_reveal_s_time(left: LeftList) -> [f64; 3] {
+fn offset_and_marked_row_s_top_at_first_and_through_a_reveal_s_time(
+    left: LeftList,
+) -> [(f64, Option<f32>); 3] {
+    let marked = left.marked;
     set_time_limit_clock(stopped_clock);
     let mut app: KitApp<LeftList, OpeningValues, NoAction> =
         crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
@@ -105,19 +127,22 @@ fn offsets_at_first_and_after_a_reveal_s_time(left: LeftList) -> [f64; 3] {
     ));
     let kept = KEPT_OFFSET.get().expect("the app made the value");
     [0, 90, 1_000].map(|millis| {
-        app.draw_frame(frame_at(millis));
-        kept.get()
+        let frame = app.draw_frame(frame_at(millis));
+        (
+            kept.get(),
+            drawn_top_of_row(marked, &frame.display_list, 0.0),
+        )
     })
 }
 
 #[test]
 fn a_list_opens_at_the_offset_it_was_left_at_when_its_marked_row_is_in_view_there() {
     assert_eq!(
-        offsets_at_first_and_after_a_reveal_s_time(LeftList {
+        offset_and_marked_row_s_top_at_first_and_through_a_reveal_s_time(LeftList {
             offset: 232.0,
             marked: 6,
         }),
-        [232.0; 3]
+        [(232.0, Some(66.0)); 3]
     );
 }
 
@@ -125,10 +150,21 @@ fn a_list_opens_at_the_offset_it_was_left_at_when_its_marked_row_is_in_view_ther
 fn a_list_left_with_its_marked_row_out_of_view_opens_with_the_row_in_the_middle_and_eases_nothing()
 {
     assert_eq!(
-        offsets_at_first_and_after_a_reveal_s_time(LeftList {
+        offset_and_marked_row_s_top_at_first_and_through_a_reveal_s_time(LeftList {
             offset: 0.0,
             marked: 20,
         }),
-        [986.0; 3]
+        [(986.0, Some(124.0)); 3]
+    );
+}
+
+#[test]
+fn a_list_left_with_its_marked_row_cut_off_at_the_top_opens_with_the_row_in_the_middle() {
+    assert_eq!(
+        offset_and_marked_row_s_top_at_first_and_through_a_reveal_s_time(LeftList {
+            offset: 300.0,
+            marked: 6,
+        }),
+        [(174.0, Some(124.0)); 3]
     );
 }

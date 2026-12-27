@@ -158,8 +158,10 @@ pub fn scroll_view<A>(options: ScrollViewOptions, content: View<A>) -> View<A>;
   `SetScroller` whenever its place changes and follows `ScrollerMoved` for its own name. A scroll a scroll view took
   goes to no view. A scroll view mounted after the host started learns who makes the momentum when it is first
   placed, and one that leaves the tree, with its `shown_when` or its list's row, sends `RemoveScroller`. A
-  scroller's name belongs to one scroll view at a time: the kit sends the requests of the scroll views in tree order,
-  so one that leaves and another of the same name that arrives in the same event may reach the host out of order.
+  scroller's name belongs to one scroll view at a time. The kit sends every `RemoveScroller` first and then the other
+  requests of the scroll views in tree order, so where one leaves and another of the same name arrives in the same
+  event, the host removes the old scroller before it sets the new one. An Apple host then ignores what the old one's
+  platform scroll view still reports, until it has taken that view away.
 - **Frames and wakes.** Before each frame the kit moves every scroll view's momentum on to the frame's time. Their
   requests go out with the app's, and the kit asks the host for the earliest of their wakes, since a `WakeAt`
   replaces the one before.
@@ -200,7 +202,7 @@ impl KitScroller {
 
     /// Takes the events that are its own: the host's state, which says whether the host has scrollers; moves of its
     /// own scroller; scrolling input and a finger's drag that start in its region, with `AppMomentum`. Says whether
-    /// it took the event and whether its offset moved.
+    /// it took the event, whether its offset moved, and whether the move was only the host's rounding.
     pub fn handle_event(&mut self, event: &HostEvent) -> KitScrollerResponse;
     /// Moves its own momentum on to the time of the frame about to be drawn.
     pub fn advance(&mut self, time: HostTime);
@@ -217,11 +219,14 @@ impl KitScroller {
 }
 
 pub struct KitScrollerPlace { pub region: Rect, pub content_length: f64, pub line_length: f32 }
-pub struct KitScrollerResponse { pub taken: bool, pub moved: bool }
+pub struct KitScrollerResponse { pub taken: bool, pub moved: bool, pub only_rounded: bool }
 ```
 
 - **With `HostScroller`** it sends `SetScroller` from what `place` and `move_to` gave it, only when something
   changed, and follows `ScrollerMoved` for its own name. The offset it gives is the host's, bounce included.
+  A platform may round the offset the app put its scroller at, as UIKit does to a device pixel. The first report after
+  such a move is `only_rounded` when it is settled and less than a point from that offset, so a user such as a list
+  does not take it for a scroll by the person.
 - **With `AppMomentum`** it is the notebook view's old `ViewportScrolling`, made general and moved into the kit: it
   turns lines into pixels, moves in whole pixels and carries the fraction of a pixel to the next scroll, tracks the fingers' speed and makes the momentum after they lift,
   at frames while its next whole pixel is within a refresh and at a wake for that pixel otherwise, so that no frame

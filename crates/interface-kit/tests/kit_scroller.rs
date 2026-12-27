@@ -215,6 +215,19 @@ fn a_settled_move_beside_the_offset_the_app_put_it_at_is_rounding_only_as_the_an
 }
 
 #[test]
+fn a_settled_move_beside_the_offset_the_app_put_it_at_is_no_rounding_once_a_drag_answered_it() {
+    let mut row = row_on(Scrolling::HostScroller);
+    drained(&mut row);
+    row.move_to(300.0, ScrollerMove::Jump);
+    drained(&mut row);
+
+    row.handle_event(&moved_by(320.0, ScrollerMotion::Dragging));
+    let let_go = row.handle_event(&moved_by(300.333, ScrollerMotion::Settled));
+
+    assert!(!let_go.only_rounded);
+}
+
+#[test]
 fn hidden_it_takes_no_input_and_its_scroller_is_removed_until_it_is_placed_again() {
     let mut row = row_on(Scrolling::HostScroller);
     drained(&mut row);
