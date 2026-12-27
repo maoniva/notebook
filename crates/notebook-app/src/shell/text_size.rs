@@ -64,6 +64,7 @@ impl NotebookShell {
 
     pub(super) fn lay_out_anew(&mut self, kept: Option<ViewportAnchor>) {
         self.view = None;
+        self.easing_text.forget_view();
         self.layouts.clear();
         self.bring_view_up_to_date();
         if let (Some(view), Some(kept)) = (self.view.as_mut(), kept) {

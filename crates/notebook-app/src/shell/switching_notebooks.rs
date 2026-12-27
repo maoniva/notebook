@@ -29,6 +29,7 @@ impl NotebookShell {
         self.note_text_column_laid_out(&state);
         self.launch_environment = Some(environment);
         self.view = None;
+        self.easing_text.forget_view();
         self.layouts.clear();
         self.forget_spelling();
         self.far_read_place = None;

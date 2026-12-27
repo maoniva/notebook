@@ -399,7 +399,11 @@ impl App for NotebookApp {
                     .choice_in_place_of_key_over_settings_pane(&event)
             })
             .unwrap_or(event);
-        self.shell.borrow_mut().drop_suggestions_awaited_at(&event);
+        {
+            let mut shell = self.shell.borrow_mut();
+            shell.drop_suggestions_awaited_at(&event);
+            shell.follow_finger_with_easing_text(&event);
+        }
         let time = event.time;
         let outcome = self.kit.handle_event(self.in_the_mode_in_effect(event));
         let changed_mode = self.shell().state_in_changed_mode();

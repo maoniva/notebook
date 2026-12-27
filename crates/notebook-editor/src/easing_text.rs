@@ -12,13 +12,13 @@ pub const TEXT_EASING_TIME: Duration = Duration::from_millis(250);
 ///
 /// Two things would move it in one step: the margins held while the keyboard was up being given up, and the viewport
 /// stopping sooner at the notebook view's end as the room kept there for the keyboard goes. This keeps what is left of
-/// both. A finger that is down or drags the notebook view stops the easing where it is, so that the text follows the
-/// finger alone, and what is left eases over the whole time again once it has let go.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// both. Any finger that is down or drags the notebook view stops the easing where it is, so that the text follows the
+/// finger alone, and what is left eases over the whole time again once the last has let go.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct EasingText {
     margins: LeftToEase,
     room_past_end: LeftToEase,
-    finger: Option<PointerId>,
+    fingers_down: Vec<PointerId>,
 }
 
 impl EasingText {
@@ -44,15 +44,24 @@ impl EasingText {
         self.room_past_end = LeftToEase::from_time(f64::from(past_end), time);
     }
 
-    /// Follows a finger going down or letting go. Says whether it did either.
+    /// Leaves nothing to ease, for a notebook view opened anew. The fingers that are down stay so.
+    pub fn forget_view(&mut self) {
+        self.margins = LeftToEase::default();
+        self.room_past_end = LeftToEase::default();
+    }
+
+    /// Follows a finger going down or letting go, wherever it is and whatever takes its touch. Says whether it did
+    /// either.
     pub fn follow_finger(&mut self, pointer: &PointerEvent) -> bool {
         if pointer.kind != PointerKind::Finger {
             return false;
         }
         match pointer.phase {
-            PointerPhase::Down => self.finger = Some(pointer.pointer),
-            PointerPhase::Up | PointerPhase::Cancel if self.finger == Some(pointer.pointer) => {
-                self.finger = None;
+            PointerPhase::Down if !self.fingers_down.contains(&pointer.pointer) => {
+                self.fingers_down.push(pointer.pointer);
+            }
+            PointerPhase::Up | PointerPhase::Cancel => {
+                self.fingers_down.retain(|down| *down != pointer.pointer);
             }
             _ => return false,
         }
@@ -65,7 +74,7 @@ impl EasingText {
         if self.is_over() {
             return false;
         }
-        if dragged || self.finger.is_some() {
+        if dragged || !self.fingers_down.is_empty() {
             self.margins.since = None;
             self.room_past_end.since = None;
             return false;

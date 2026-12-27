@@ -283,6 +283,14 @@ impl NotebookShell {
         }
     }
 
+    pub(crate) fn follow_finger_with_easing_text(&mut self, event: &HostEvent) {
+        if let HostEventKind::Pointer(pointer) = &event.kind
+            && self.easing_text.follow_finger(pointer)
+        {
+            self.ask_for_a_frame_while_text_eases();
+        }
+    }
+
     pub(super) fn ask_for_a_frame_while_text_eases(&mut self) {
         if !self.easing_text.is_over() {
             self.requests.push(HostRequest::Frame);

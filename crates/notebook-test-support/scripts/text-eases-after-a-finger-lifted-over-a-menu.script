@@ -1,0 +1,40 @@
+# A finger that opens a note list row's menu lifts over the open menu, which takes the lift. The finger is up all the same,
+# so the text eases when the on-screen keyboard goes, with no further touch.
+#
+# The note is edited to three lines while its margins are held for two. The held ones make the notebook view 34 taller,
+# as `short-note-text-eases-as-the-keyboard-goes` works out: 1723 with the copy and the separator, and 1689 after.
+
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for split block
+type "Eggs"
+refresh
+keyboard shows 336 pixels tall
+refresh
+press keys for split block
+type "Bread"
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+finger down at 200 118
+wait 500 ms
+refresh
+finger up at 200 118
+refresh
+tap menu item "Duplicate"
+refresh
+wait 1000 ms
+refresh
+expect notebook height 1723
+
+keyboard hides
+refresh
+wait 300 ms
+refresh
+expect notebook height 1689
