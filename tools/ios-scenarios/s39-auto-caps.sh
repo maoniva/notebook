@@ -6,7 +6,8 @@
 # on a new copy of the library, so the button starts untouched. iOS's switch is pressed in the Settings app and put back
 # at the end. Only the app runs it, on a library made by `generate-library --text short-note.txt`. readings.txt holds
 # what the app read of iOS's switch at each launch, and preferences.txt what the switch changed in the simulator's own
-# preferences. An app on a real iPhone may read less than one in the simulator. The pictures show the button and its
+# preferences. An app on a real iPhone may read less than one in the simulator. The button is pressed where it lies on an
+# iPhone 17 Pro, since the app's own controls have no accessibility labels there. The pictures show the button and its
 # label. The last line says whether every check is as expected.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -65,6 +66,7 @@ set_ios_switch() {
   xcrun simctl terminate "$SCENARIO_UDID" com.apple.Preferences 2>/dev/null || true
 }
 to_info_sidebar="timeddrag:0.02,0.15,0,330,128,30,128"
+auto_caps_button="tap:257,803"
 to_notebook="timeddrag:0.02,0.15,0,72,128,372,128"
 typed=("placeat:$end:tap" sleep:1.5 "select:$end" "soft: one two. three " sleep:1.5 dump:typed)
 taken_back=(undo sleep:1 dump:undone "soft:end. four " sleep:1.5 dump:next \
@@ -75,7 +77,7 @@ run() {
   local steps=(sleep:1)
   if [ "$presses" -gt 0 ]; then
     steps+=("$to_info_sidebar" sleep:1.5 shot:before-press)
-    for _ in $(seq "$presses"); do steps+=("label:Auto-Caps" sleep:0.5); done
+    for _ in $(seq "$presses"); do steps+=("$auto_caps_button" sleep:0.5); done
     steps+=(shot:pressed "$to_notebook" sleep:1.5)
   fi
   bash "$here/drive.sh" "$out/$moment" app "${steps[@]}" "$@" >/dev/null
