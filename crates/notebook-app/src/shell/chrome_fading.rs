@@ -174,12 +174,14 @@ impl NotebookShell {
 
     fn chrome_region_rect(&self, region: ChromeRegion) -> Option<Rect> {
         let panels = self.sidebars.started_side_panels()?;
-        let places = panels.places();
         match region {
-            ChromeRegion::Sidebar(sidebar) => Some(match side_of(sidebar) {
-                SidebarSide::Left => places.left.shown,
-                SidebarSide::Right => places.right.shown,
-            }),
+            ChromeRegion::Sidebar(sidebar) => {
+                let places = panels.places();
+                Some(match side_of(sidebar) {
+                    SidebarSide::Left => places.left.shown,
+                    SidebarSide::Right => places.right.shown,
+                })
+            }
             ChromeRegion::SidebarButton(sidebar) => Some(panels.button_place(side_of(sidebar))),
             ChromeRegion::WindowButtons | ChromeRegion::WindowEdge => {
                 self.host_state.as_ref()?.area.window_buttons
