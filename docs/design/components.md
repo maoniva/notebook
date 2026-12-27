@@ -1122,15 +1122,15 @@ by the ticket that builds it.
   field"). Over its text it says the text hit kind, and the control hit kind elsewhere.
 - **The scroll view** (#332): `scroll_view(options, content)`, written in `docs/design/scroll-view.md`, "The kit's
   scroll view". Its content declares a layer that a scroll moves by its group's offset alone.
-- **The panes** (#336): `panes(place, panes)` lays panes side by side over the whole of its parent, each a `Pane {
-  name, view }` as wide as its share of the width, holding a component of the app's in a layer of the kind `Pane`,
-  and moves them all by the group offset of one animated value, the shift of `place`, a `PanesPlace` made with
-  `panes_place(name, shares)` while the app sets up its values. The place also holds the panes' shares, their room,
-  the pane they rest on and the finger on them, so that the view and the app, which starts the place in its room
-  on a pane (`rest_in`), tells it a new room (`lay_out`), shows a pane (`show`), jumps to one (`jump_to`) and reads where each lies (`places`), move the same
-  value (#605): set directly while the finger pans, let go at the finger's speed on
-  `Motion::Settle`, and settled on the pane nearest where a scroll's momentum would bring them to rest, at most one
-  from where the pan began (#513). A pan and a settle draw nothing again
+- **The panes** (#336): `panes(place, panes)` lays panes side by side over the whole of its parent, each a `Pane { name,
+  view }` as wide as its share of the width, holding a component of the app's in a layer of the kind `Pane`, and moves
+  them all by the group offset of one animated value, the shift of `place`, a `PanesPlace` made with `panes_place(name,
+  shares)` while the app sets up its values. The place also holds the panes' shares, their room, the pane they rest on
+  and the finger on them, so that the view and the app, which starts the place in its room on a pane (`rest_in`), tells
+  it a new room (`lay_out`), shows a pane (`show`), jumps to one (`jump_to`) and reads where each lies (`places`), move
+  the same value (#605): set directly while the finger pans, let go on `Motion::Settle` at a share of the finger's speed
+  and a little more for each pixel still to go, and settled on the pane nearest where a scroll's momentum would bring
+  them to rest, at most one from where the pan began (#513). A pan and a settle draw nothing again
   (`docs/design/sidebars.md`, "The two views").
   - **The view takes the finger** (#566) once it is `.panned_by_finger(may_pan, on_pan_started, on_settled)`. The kit
     offers a touch going down on the panes to them after an open overlay and before the views under them, even where
@@ -1959,9 +1959,10 @@ a running animation declares a layer.
     to rest, so a screen that sets that as the goal gets a coast that keeps the finger's speed, and any other goal
     starts the coast at the speed that brings it there. The kit's coast is the theme's `coast`, a time constant of
     325 ms, between the platforms' scrollers' normal and fast slowing down;
-  - `Motion::Settle(SettleTimes)` (#336), a critically damped spring of a frequency a second, quickened to `-v / d`
-    when the value heads for its goal faster than that spring would carry it, so a let-go keeps the finger's speed
-    and never passes its goal: the strip's settle (`docs/design/sidebars.md`, "The iPhone: a strip of three");
+  - `Motion::Settle(SettleSpring)` (#336, #946), a spring given by its frequency a second and how damped it is, below
+    critical damping, that keeps the speed the value has toward its goal and stops as it first reaches its goal, so it
+    never passes it and is there sooner the faster it sets off: the strip's settle (`docs/design/sidebars.md`, "The
+    iPhone: a strip of three");
   - `Motion::Paced(Ease)` (#337), an eased move at a set pace: a move of a whole unit takes the ease's time, and a
     shorter one the share of it that its distance is of a unit, so a fade turned back goes back from where it was over
     its share of the time; and `Motion::SpringFromRest(Spring)` (#337), a spring that starts still from where the
@@ -1971,18 +1972,20 @@ a running animation declares a layer.
   - `Motion::EasedFromRest(Ease)` (#617), an eased move over its whole time, whatever its distance, that starts still
     too, for a segmented control's raised fill, which turned on mid slide eases out afresh from where it is
     (`docs/design/toolbar.md`, "The headings' raised fill slides");
-- **Interrupting.** A new goal, given while the value moves, starts a new move from where the value is at that
-  frame's time and at the speed it has then: nothing jumps and nothing starts again from the beginning. A spring takes the
-  speed as its own. A coast is the one exception: its speed is the one that brings it to its goal, so it keeps the
-  value's speed only when its goal is `CoastTimes::resting_place` of the value's place and speed, as a release sets
-  it, and otherwise changes the speed at once; a coast's goal is where a fling ends, which a coast keeping a speed of
-  its own would miss. An eased move adds to its easing a term of `s(1-s)²` of its share of time, scaled so
-  that it starts at the speed the value has and still ends at its goal at rest; from rest it starts as its easing does.
-- **Still.** A value rests once its move is over: an eased move at its end, a spring once its distance and its speed
-  are both within `rests_within`, worked out ahead from the spring's envelope, and a coast once its distance and its
-  speed are, and any move a minute after it began at the latest, so that an undamped spring stops. It rests exactly
-  at its goal. A value at rest reads only its goal and whether it is held, not the frame's time, so it
-  costs nothing until its goal changes. A value is in one of three states, `Still`, `Held` and `Moving`.
+- **Interrupting.** A new goal, given while the value moves, starts a new move from where the value is at that frame's
+  time and at the speed it has then: nothing jumps and nothing starts again from the beginning. A spring takes the speed
+  as its own. A coast is one exception: its speed is the one that brings it to its goal, so it keeps the value's speed
+  only when its goal is `CoastTimes::resting_place` of the value's place and speed, as a release sets it, and otherwise
+  changes the speed at once; a coast's goal is where a fling ends, which a coast keeping a speed of its own would miss.
+  A settle is the other: it starts from rest when the value moved away from the new goal, so that it never goes further
+  away first (#946). An eased move adds to its easing a term of `s(1-s)²` of its share of time, scaled so that it starts
+  at the speed the value has and still ends at its goal at rest; from rest it starts as its easing does.
+- **Still.** A value rests once its move is over: an eased move at its end, a spring once its distance and its speed are
+  both within `rests_within`, worked out ahead from the spring's envelope, and a coast once its distance and its speed
+  are, a settle as it first reaches its goal, however fast it then moves, and any move a minute after it began at the
+  latest, so that an undamped spring stops. It rests exactly at its goal. A value at rest reads only its goal and
+  whether it is held, not the frame's time, so it costs nothing until its goal changes. A value is in one of three
+  states, `Still`, `Held` and `Moving`.
 - **Frames.** A view that reads an animated value through `draw_from`, `fill_from` or `group_numbers_from`, or holds
   one through `drag` or `glides`, keeps it, and after each frame the kit asks
   the host for another while any value a mounted view keeps is moving. Only the `Animated` itself, passed as the

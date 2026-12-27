@@ -68,7 +68,7 @@ mod themed_words;
 mod view_tree;
 
 pub use animation::{
-    Animated, CoastTimes, DragAxis, DragRelease, Goal, Motion, SettleTimes, animated,
+    Animated, CoastTimes, DragAxis, DragRelease, Goal, Motion, SettleSpring, animated,
     current_event_time,
 };
 pub use bar_button_content::{BarButtonContent, Letters};

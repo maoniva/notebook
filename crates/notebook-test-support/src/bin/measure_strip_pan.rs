@@ -14,7 +14,7 @@ use notebook_app::program_words_or_usage;
 use notebook_test_support::draw_strip_pans;
 
 const USAGE: &str = "usage: measure-strip-pan <library-file>";
-const PASSES: u16 = 4;
+const PASSES: u16 = 5;
 
 fn main() -> ExitCode {
     let arguments = match program_words_or_usage(std::env::args().skip(1), &[], USAGE) {
