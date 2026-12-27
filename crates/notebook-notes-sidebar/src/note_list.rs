@@ -362,6 +362,12 @@ impl NoteList {
         answer
     }
 
+    /// Whether it shows the notes a search found in place of the notebook's notes.
+    #[must_use]
+    pub const fn is_searched(&self) -> bool {
+        self.searched
+    }
+
     /// Its rows, for its views.
     #[must_use]
     pub fn rows(&self) -> &[NoteRow] {

@@ -163,14 +163,16 @@ fn with_host_scrollers_it_follows_its_own_scroller_and_never_sends_the_move_back
         other,
         KitScrollerResponse {
             taken: false,
-            moved: false
+            moved: false,
+            only_rounded: false,
         }
     );
     assert_eq!(
         own,
         KitScrollerResponse {
             taken: true,
-            moved: true
+            moved: true,
+            only_rounded: false,
         }
     );
     assert_eq!(row.offset(), -12.5);
@@ -195,6 +197,21 @@ fn a_move_by_the_app_is_sent_with_how_it_is_applied() {
             ScrollerMove::Jump
         ))]
     );
+}
+
+#[test]
+fn a_settled_move_beside_the_offset_the_app_put_it_at_is_rounding_only_as_the_answer_to_that_move()
+{
+    let mut row = row_on(Scrolling::HostScroller);
+    drained(&mut row);
+    row.move_to(13.27, ScrollerMove::Jump);
+    drained(&mut row);
+
+    let answer = row.handle_event(&moved_by(13.333, ScrollerMotion::Settled));
+    let by_the_person = row.handle_event(&moved_by(13.667, ScrollerMotion::Settled));
+
+    assert!(answer.only_rounded);
+    assert!(!by_the_person.only_rounded);
 }
 
 #[test]
@@ -240,7 +257,8 @@ fn with_app_momentum_it_sends_no_scroller_and_a_sideways_trackpad_gesture_over_i
         first_move,
         KitScrollerResponse {
             taken: true,
-            moved: true
+            moved: true,
+            only_rounded: false,
         }
     );
     assert!(across.taken);
@@ -412,7 +430,8 @@ fn with_app_momentum_a_finger_dragged_along_it_scrolls_it_and_a_mouse_drag_does_
         dragged,
         KitScrollerResponse {
             taken: true,
-            moved: true
+            moved: true,
+            only_rounded: false,
         }
     );
     assert_eq!(after_finger, 100.0);

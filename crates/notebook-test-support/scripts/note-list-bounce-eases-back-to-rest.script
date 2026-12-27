@@ -40,9 +40,9 @@ wait 1000 ms
 refresh
 expect strip offset 400
 
-# The list revealed the last row as the sidebar opened, so it rests at its end, 297 of 1097 in a region 800 tall.
+# The list opened at the last row, the current note's, so it rests at its end, 297 of 1097 in a region 800 tall.
 expect scroller "note list" at 297 of 1097
-expect scroller moves "note list" 0 of 1097 for jump, 297 of 1097 for jump
+expect scroller moves "note list" 297 of 1097 for jump, 297 of 1097 for keep motion
 expect list row 12 at 12 606, 376 by 64
 
 # Pulled 60 past the end, then let go: the scroller eases back over the refreshes, the last of them a device pixel
