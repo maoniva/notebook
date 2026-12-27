@@ -99,6 +99,14 @@ impl TextInputView {
         }
     }
 
+    /// Whether a finger drags the selection by a gesture of the platform's, such as a selection handle or the loupe.
+    pub fn finger_drags_selection(&self) -> bool {
+        self.ivars()
+            .tap_watch
+            .get()
+            .is_some_and(|watch| watch.finger_in_text_gesture().is_some())
+    }
+
     fn tell_app_of_selection_drag(&self, dragging: bool) {
         let told = &self.ivars().handle_drag.app_told_of_drag;
         if told.get() == dragging {
@@ -110,6 +118,9 @@ impl TextInputView {
                 .with_host(|host, now| host.send_platform_selection_drag(dragging, now))
                 .is_some();
             told.set(dragging && delivered);
+            if dragging {
+                scroll_view.let_go_of_finger();
+            }
         }
     }
 

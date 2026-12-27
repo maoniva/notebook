@@ -9,7 +9,7 @@ use notebook_editor::{NewNotePull, PullChange};
 use super::NotebookShell;
 use super::new_note_control::new_note_action;
 use super::toolbar::theme_for;
-use crate::new_note_bar::{NewNoteBar, new_note_bar_size};
+use notebook_toolbar::{NewNoteBar, new_note_bar_size};
 
 #[derive(Debug, Default)]
 pub struct PulledNewNoteControl {

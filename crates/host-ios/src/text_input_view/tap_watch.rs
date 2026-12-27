@@ -143,6 +143,11 @@ impl TapWatch {
         })
     }
 
+    /// Where the one finger on the text input view touched down in the window, until it lifts.
+    pub fn finger_down_in_window(&self) -> Option<CGPoint> {
+        self.ivars().down_in_window.get()
+    }
+
     /// Whether a finger is tapping the caret in place, or tapped it a moment ago, so that the selection UIKit sets
     /// for the touch is not taken: UIKit drags the caret once the finger moves a point, and places it anew after a
     /// tap beside it.
@@ -206,7 +211,9 @@ impl TapWatch {
         );
     }
 
-    fn see_finger(&self, touches: &NSSet<UITouch>) {
+    /// Notes where the finger of `touches` is and whether it drives a gesture of the platform's over the text by now,
+    /// and tells the text input view.
+    pub fn see_finger(&self, touches: &NSSet<UITouch>) {
         let touch = (touches.count() == 1)
             .then(|| touches.anyObject())
             .flatten();

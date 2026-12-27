@@ -198,6 +198,19 @@ impl PanesPlace {
         unpanned
     }
 
+    pub(crate) fn let_go_of_finger(self) -> Option<usize> {
+        let touch = self.touch.get_untracked_for_kit()?;
+        if touch.pan.is_none() {
+            self.drop_unpanned_touch();
+            return None;
+        }
+        self.touch.set(None);
+        let shown = self.shown();
+        self.shift.let_go(self.shift(), 0.0);
+        self.goal.set(settling_at(self.resting_shift(shown)));
+        Some(shown)
+    }
+
     fn drop_unpanned_touch(self) {
         self.touch.set(None);
         self.let_go_where_held();

@@ -7,9 +7,12 @@
 //! by the scroller [`TOOLBAR_ROW_SCROLLER`] when it is wider than the bar, and the more control's menu as another.
 //! [`ToolbarPlacement`] decides where the toolbar floats beside the selection, and keeps it still while the person
 //! formats. [`still_toolbar_bar`] is the bar's views mounted apart from the app's.
+//!
+//! [`NewNoteBar`] is the bar of one button that makes a new note, and [`NewNoteBarValues`] the values its views read.
 
 mod bar_controls;
 mod controls;
+mod new_note_bar;
 mod pictures;
 mod placement;
 mod toolbar;
@@ -22,6 +25,7 @@ pub use controls::{
     ControlFace, ControlGroup, FINGER_CONTROLS, MORE_MENU, MOUSE_CONTROLS, OPEN_EDIT_MENU,
     OWN_CONTROL_NAMES, ToolbarControl,
 };
+pub use new_note_bar::{NEW_NOTE_BAR_BUTTON, NewNoteBar, NewNoteBarValues, new_note_bar_size};
 pub use placement::{
     PlacementInput, SelectionOnScreen, ToolbarPlacement, ToolbarRoom, placement_input,
     selection_keeps_toolbar_place, toolbar_grows_from, toolbar_reach_below_caret,

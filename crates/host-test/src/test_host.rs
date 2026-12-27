@@ -19,11 +19,13 @@ mod full_screen;
 mod key_store;
 mod menu_bar;
 mod scrollers;
+mod selection_drags;
 mod slots_laid;
 mod warming_up;
 mod window_sizing;
 
 pub use scrollers::PLATFORM_WHEEL_LINE;
+use selection_drags::PlatformSelectionDrag;
 use slots_laid::SlotsLaid;
 pub use window_sizing::WindowGrowthAsked;
 use window_sizing::{WindowSizing, check_window_chrome_opacity};
@@ -69,6 +71,7 @@ pub struct TestHost<A: App> {
     state_before_full_screen: Option<HostState>,
     menu_bar: host_contract::MenuBar,
     fingers_passed_on: Option<bool>,
+    selection_drag: PlatformSelectionDrag,
     fingers_at: Point,
 }
 
@@ -109,6 +112,7 @@ impl<A: App> TestHost<A> {
             state_before_full_screen: None,
             menu_bar: host_contract::MenuBar::default(),
             fingers_passed_on: None,
+            selection_drag: PlatformSelectionDrag::Ended,
             fingers_at: Point::new(0.0, 0.0),
         };
         host.deliver(HostEventKind::Started(state));
@@ -267,15 +271,6 @@ impl<A: App> TestHost<A> {
     /// was when `after_tap_in_place`.
     pub fn send_edit_menu_wanted(&mut self, after_tap_in_place: bool) -> EventOutcome {
         self.deliver(HostEventKind::EditMenuWanted { after_tap_in_place })
-    }
-
-    /// Tells the app a finger began dragging the selection by a gesture of the platform's (`true`), or ended it.
-    pub fn send_platform_selection_drag(&mut self, started: bool) -> EventOutcome {
-        self.deliver(if started {
-            HostEventKind::PlatformSelectionDragStarted
-        } else {
-            HostEventKind::PlatformSelectionDragEnded
-        })
     }
 
     /// Tells the app the keyboard began floating the caret (`true`), as the person holds its space bar and drags, or
