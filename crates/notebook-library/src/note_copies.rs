@@ -1,8 +1,9 @@
 use notebook_model::{BlockId, NoteBlock, NoteId, NotebookId, Time};
 use notebook_store::{NotePart, NoteRequest, NoteSummary, NoteToPut, StorageRequest};
 
+use crate::awaited_answers::AwaitedAnswer;
 use crate::note_order::index_in_order;
-use crate::open_library::{AwaitedAnswer, OpenLibrary};
+use crate::open_library::OpenLibrary;
 
 /// A copy to make of a note of the open notebook.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

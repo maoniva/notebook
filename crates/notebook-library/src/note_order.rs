@@ -4,7 +4,8 @@ use notebook_editing::{NotePlace, Patch, PutNote};
 use notebook_model::{BlockId, NoteBlock, NoteDates, NoteId, NoteOrder, Time};
 use notebook_store::{NoteSummary, SavedChoices};
 
-use crate::open_library::{AwaitedAnswer, NotesSinceSent, OpenLibrary};
+use crate::awaited_answers::{AwaitedAnswer, NotesSinceSent};
+use crate::open_library::OpenLibrary;
 
 impl OpenLibrary {
     /// The note order the notes are held in and every read walks.

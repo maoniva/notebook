@@ -11,6 +11,7 @@ use notebook_sync_contract::ToApp;
 
 use crate::generated_library::{copy_library_file, make_library_file};
 use crate::script::Failure;
+use crate::script::recorded_storage::LibraryWrite;
 use crate::script::run::setting_checks::store_setting_lines;
 use crate::script::run::{DeviceSync, ScriptRun};
 use crate::script::scene::{HostKind, Scene};
@@ -82,16 +83,7 @@ impl ScriptRun {
             SyncStep::Server(_) => Err(
                 "the server is the server of several devices, and the scene names none".to_owned(),
             ),
-            SyncStep::ExpectLibraryWrites(expected) => {
-                let writes = self.storage.take_library_writes();
-                if writes == *expected {
-                    Ok(())
-                } else {
-                    Err(format!(
-                        "expected the library writes {expected:?}, but they are {writes:?}"
-                    ))
-                }
-            }
+            SyncStep::ExpectLibraryWrites(expected) => self.check_library_writes(expected),
             SyncStep::RemoteChangePutsText { block, text } => {
                 let change = self.remote_change_of_text(*block, text)?;
                 self.send_remote_change(change)
@@ -109,9 +101,21 @@ impl ScriptRun {
             | SyncStep::ExpectSameRows
             | SyncStep::ExpectLiveNotesHoldBlocks
             | SyncStep::ExpectUniqueOrderKeysAndNotebookNames
-            | SyncStep::ExpectTextInLiveNote(_) => {
+            | SyncStep::ExpectTextInLiveNote(_)
+            | SyncStep::ExpectWordIgnored(_) => {
                 Err("the step is one of several devices, and the scene names no devices".to_owned())
             }
+        }
+    }
+
+    fn check_library_writes(&self, expected: &[LibraryWrite]) -> Result<(), String> {
+        let writes = self.storage.take_library_writes();
+        if writes == expected {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected the library writes {expected:?}, but they are {writes:?}"
+            ))
         }
     }
 

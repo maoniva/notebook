@@ -3,7 +3,7 @@
 //! a note, the note order, and what a notebook may be named; the summaries the sidebars show of a note, a notebook, a
 //! note in Recently Deleted and a search hit; the time zone a person is in, with the words a date is written in there;
 //! and the plain values of a setting that storage, the merge and a record share, with the rows of the settings' tables
-//! that storage reads and a save writes.
+//! that storage reads and a save writes; and the words the person ignored.
 //!
 //! Every value here is pure: nothing reads the clock, makes random numbers or does input or output. Ids and times
 //! are made from values passed in from outside, so a test with a fixed clock and fixed random bytes gets fixed
@@ -15,6 +15,7 @@ mod date_pattern;
 mod date_words;
 mod fragment;
 mod id;
+mod ignored_words;
 mod list_numbering;
 mod list_places;
 mod note_order;
@@ -36,6 +37,7 @@ pub use date_words::{
 };
 pub use fragment::{Fragment, FragmentBlock, FragmentError};
 pub use id::{BlockId, Id, IdTextError, NoteId, NotebookId, Time};
+pub use ignored_words::IgnoredWords;
 pub use list_numbering::{ListNumbering, ListNumberingAbove};
 pub use list_places::{ListPlace, list_places};
 pub use note_order::{NoteDates, NoteOrder};

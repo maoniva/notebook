@@ -2,8 +2,9 @@ use notebook_editing::{NoteDeletion, SelectionsOfDeletion, UndoOrRedo};
 use notebook_model::{BlockId, ListNumbering, NoteId, NoteOrder, Time};
 use notebook_store::{DeletedNote, NoteSummary, NoteToPut, StorageRequest};
 
+use crate::awaited_answers::AwaitedAnswer;
 use crate::note_order::index_in_order;
-use crate::open_library::{AwaitedAnswer, OpenLibrary};
+use crate::open_library::OpenLibrary;
 
 impl OpenLibrary {
     /// Reads the open notebook's notes in Recently Deleted, waiting for storage, to be given by
