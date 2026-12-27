@@ -16,7 +16,7 @@ fn the_drawings_defaults_and_the_settings_defaults_are_the_same_literal_values()
     .defaults();
 
     let defaults = TypeSettings {
-        family: FontFamily::Inter,
+        family: FontFamily::System,
         text_size: 13,
         line_height: 15294,
         weight: 400,
@@ -28,7 +28,7 @@ fn the_drawings_defaults_and_the_settings_defaults_are_the_same_literal_values()
     assert_eq!(TypeSettings::at_text_size(13), defaults);
     assert_eq!(
         TypeSettings {
-            family: FontFamily::Inter,
+            family: FontFamily::System,
             text_size: settings.text_size,
             line_height: settings.line_height,
             weight: settings.font_weight,
@@ -39,7 +39,7 @@ fn the_drawings_defaults_and_the_settings_defaults_are_the_same_literal_values()
         },
         defaults
     );
-    assert_eq!(settings.font, Font::Inter);
+    assert_eq!(settings.font, Font::System);
     assert_eq!(settings.note_date_shown, NoteDateShown::None);
     assert_eq!(DEFAULT_TEXT_WIDTH, 544);
     assert_eq!(settings.text_width, 544);

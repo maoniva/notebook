@@ -47,10 +47,11 @@ impl NotebookShell {
         self.layout_fingerprint = FamilyFingerprint::of_inter(&self.fonts);
     }
 
-    /// Sets text in the system's own font from `files`, which a program finds through its host.
+    /// Sets the notes and the labels in the system's own font from `files`, which a program finds through its host.
     pub fn with_system_font_files(&mut self, files: &host_contract::SystemFontFiles) {
         self.fonts
             .name_system_font_files(&files.upright, &files.italic);
+        interface_kit::draw_labels_in_system_font(files);
     }
 
     pub(super) fn take_layout_fingerprint_of(&mut self, family: FontFamily) {
@@ -62,9 +63,14 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn lay_out_anew(&mut self, kept: Option<ViewportAnchor>) {
+    pub(super) fn drop_notebook_view(&mut self) {
         self.view = None;
+        self.easing_text.leave_nothing_to_ease();
         self.layouts.clear();
+    }
+
+    pub(super) fn lay_out_anew(&mut self, kept: Option<ViewportAnchor>) {
+        self.drop_notebook_view();
         self.bring_view_up_to_date();
         if let (Some(view), Some(kept)) = (self.view.as_mut(), kept) {
             view.set_viewport_anchor(kept);

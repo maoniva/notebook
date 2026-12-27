@@ -1,0 +1,16 @@
+# The labels are in the font whose files the host names, for which EB Garamond's stand in: the note list's rows and
+# the settings pane.
+note
+  body "Milk"
+host linux desktop
+app area 1200 by 700
+launched at 2026-12-24 09:00:00
+sidebars at first launch of the app
+system font stand-in
+
+refresh
+expect drawn in 8 82 234 by 52 fill paper 0 0 1200 by 700, fill paper 0 0 250 by 700, filled path marked row fill 8 82 234 by 52, text ink 18.25 94.83 24.52 by 9.31 "EB Garamond Regular" wght 500 size 13 baseline 104, text secondary ink 17.24 114.82 21.49 by 9.38 "EB Garamond Regular" size 11 baseline 122 and no others
+press keys for appearance
+wait 400 ms
+refresh
+expect drawn in 880 76 300 by 80 fill paper 0 0 1200 by 700, shadow scrim 868 46 320 by 642 radius 14 drop 0 blur 10, rounded rect paper 868 46 320 by 642 radius 14, stroke row edge 868 46 320 by 642 width 1, text ink 884.27 97.14 31.47 by 10.12 "EB Garamond Regular" wght 500 size 14 baseline 107, rounded rect menu highlight fill 956 88 216 by 28 radius 14, rounded rect paper 958 90 68 by 24 radius 12, text ink 974.52 97.37 35.24 by 12.34 "EB Garamond Regular" wght 500 size 13 baseline 106, text ink 1050.35 96.83 27.43 by 12.93 "EB Garamond Regular" wght 500 size 13 baseline 106, text ink 1123.38 96.83 25.78 by 9.35 "EB Garamond Regular" wght 500 size 13 baseline 106, text ink 884.42 133.76 25.24 by 9.44 "EB Garamond Regular" wght 500 size 14 baseline 143, rounded rect menu highlight fill 1014 124 158 by 28 radius 14, rounded rect paper 1016 126 68 by 24 radius 12, text ink 1032.52 133.37 35.24 by 12.34 "EB Garamond Regular" wght 500 size 13 baseline 142, text ink 1092.48 132.85 72.67 by 9.4 "EB Garamond Regular" wght 500 size 13 baseline 142 and no others

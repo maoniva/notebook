@@ -303,10 +303,15 @@ fn record_app(scene: &AppScene, scroll_view: &UIScrollView, argument: &str) {
             .scroll_view()
             .and_then(|scroll_view| scroll_view.window())
             .map_or_else(|| "-".to_owned(), |window| caret_views_on_screen(&window));
-        let children = child_readings(&scene, 3).join(",");
+        let first_character = scene
+            .caret_rect_on_screen(0)
+            .map_or_else(|| "-".to_owned(), |rect| format!("{:.3}", rect.origin.y));
+        let mut places = child_readings(&scene, 3);
+        places.push(format!("first character={first_character}"));
+        let places = places.join(",");
         let across = children_across(&scene);
         format!(
-            "{} {carets} |{children} {across}",
+            "{} {carets} |{places} {across}",
             text_reading(selection, shown)
         )
     };

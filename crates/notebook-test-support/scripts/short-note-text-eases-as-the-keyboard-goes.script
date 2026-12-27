@@ -1,0 +1,49 @@
+# A short note edited while the on-screen keyboard is up holds its margins, and gives them up once the keyboard is gone.
+# Its text eases to its new place over 250 ms, fast at first, rather than moving there in one step.
+#
+# With two lines of 34 the note's margins are 350 and 426, and with three 336 and 406, as
+# `short-note-margins-hold-while-keyboard-up` works out. What is left of the 14 between the two top margins 50, 100,
+# 150 and 200 ms into the easing is 512, 216, 64 and 8 parts in 1000 of it: 7, 3, 1 and 0 whole pixels. The viewport
+# offset is 1, which goes with the last of the margins.
+
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for split block
+type "Eggs"
+refresh
+keyboard shows 336 pixels tall
+refresh
+press keys for split block
+type "Bread"
+refresh
+expect viewport offset 1
+expect blocks drawn at 349 383 417
+
+keyboard hides
+refresh
+expect frame
+expect blocks drawn at 349 383 417
+wait 50 ms
+refresh
+expect blocks drawn at 342 376 410
+wait 50 ms
+refresh
+expect blocks drawn at 338 372 406
+wait 50 ms
+refresh
+expect blocks drawn at 336 370 404
+wait 50 ms
+refresh
+expect blocks drawn at 336 370 404
+expect viewport offset 0
+wait 50 ms
+refresh
+expect blocks drawn at 336 370 404
+expect viewport offset 0
+refresh
+expect no frame

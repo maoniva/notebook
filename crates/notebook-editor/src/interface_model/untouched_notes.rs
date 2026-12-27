@@ -1,11 +1,11 @@
-use notebook_editing::{Edit, LoadedRun, UndoOrRedo};
-use notebook_model::{NoteId, TextSelection};
+use notebook_editing::{Edit, UndoOrRedo};
+use notebook_model::TextSelection;
 
 use super::applying::Applying;
 use super::{ContentChange, InterfaceModel, LoadedNotebook, StepPatch};
 
 impl InterfaceModel {
-    pub(super) fn remove_blank_note_left(
+    pub(super) fn remove_untouched_note_left(
         &self,
         before: Option<TextSelection>,
         applying: &mut Applying<'_, impl LoadedNotebook>,
@@ -36,27 +36,12 @@ impl InterfaceModel {
         let still_in = [after.anchor.block, after.head.block]
             .iter()
             .any(|block| run.note_of(*block) == Some(left));
-        if still_in || !is_whole_and_blank(run, left, applying) {
+        if still_in || !applying.note_goes_when_left(left) || !applying.note_is_loaded_whole(left) {
             return;
         }
         let Some(planned) = applying.plan(&Edit::RemoveNote { note: left }, after) else {
             return;
         };
-        applying.change(ContentChange::RemoveBlankNote(planned));
+        applying.change(ContentChange::RemoveUntouchedNote(planned));
     }
-}
-
-fn is_whole_and_blank(
-    run: LoadedRun<'_>,
-    note: NoteId,
-    applying: &Applying<'_, impl LoadedNotebook>,
-) -> bool {
-    let Some(held) = applying.notes().iter().find(|held| held.note == note) else {
-        return false;
-    };
-    let loaded = u64::try_from(run.blocks_of(note).count()).unwrap_or(u64::MAX);
-    loaded == held.block_count
-        && run
-            .blocks_of(note)
-            .all(|note_block| note_block.block.is_blank())
 }

@@ -10,6 +10,7 @@ use objc2_ui_kit::{
 
 use super::HostScrollView;
 use super::notebook_pan::pan_is_across;
+use super::scroller_applying::set_content_size_keeping_offset;
 use crate::text_input_view::TextInputView;
 use host_apple::ChildScrollView;
 
@@ -133,10 +134,11 @@ impl UiKitChildScrollViews for ChildScrollViews {
             f64::from(scroller.region.size.width),
             f64::from(scroller.region.size.height),
         );
-        child.view.setContentSize(match scroller.axis {
+        let content_size = match scroller.axis {
             ScrollAxis::Horizontal => CGSize::new(scroller.extent, height),
             ScrollAxis::Vertical => CGSize::new(width, scroller.extent),
-        });
+        };
+        set_content_size_keeping_offset(&child.view, content_size);
         if offset_moved {
             let offset = match scroller.axis {
                 ScrollAxis::Horizontal => CGPoint::new(scroller.scroller_offset, 0.0),

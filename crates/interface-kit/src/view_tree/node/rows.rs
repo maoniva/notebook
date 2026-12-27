@@ -21,6 +21,8 @@ use crate::view_tree::row_swipe::RowSwiping;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::view::{PressSends, ViewPressParts};
 
+mod opening;
+
 /// What the view that places a list's rows keeps: where they come from and their sizes.
 pub struct NodeRows<A> {
     source: Rc<dyn RowSource<A>>,

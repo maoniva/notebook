@@ -11,6 +11,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 views.drain_leaves(&mut requests, &mut self.requests);
             });
         self.tree.drain_scrollers(&mut requests, &mut wake);
+        put_removed_scrollers_first(&mut requests);
         for request in requests {
             match request {
                 HostRequest::Frame => self.want_frame(),
@@ -24,4 +25,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.requests.request(HostRequest::WakeAt(at));
         }
     }
+}
+
+fn put_removed_scrollers_first(requests: &mut [HostRequest]) {
+    requests.sort_by_key(|request| !matches!(request, HostRequest::RemoveScroller(_)));
 }

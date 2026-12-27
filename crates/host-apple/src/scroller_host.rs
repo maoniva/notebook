@@ -264,14 +264,18 @@ impl<A: App> ScrollerHost<A> {
         self.close_wanted
     }
 
-    /// Tells the app where the scroll view of a scroller is and how it moves, unless no such scroller lives, or that is where the host last reported it or the app last moved it
-    /// to, in the same motion.
+    /// Tells the app where the scroll view of a scroller is and how it moves, unless no such scroller lives, the scroll
+    /// view is one the app asked to remove and the caller has yet to take away, or that is where the host last reported
+    /// it or the app last moved it to, in the same motion.
     pub fn move_scroller(&mut self, place: ScrollViewPlace, now: HostTime) -> EventOutcome {
         let ScrollViewPlace {
             scroller: name,
             scroller_offset,
             motion,
         } = place;
+        if (self.scroller_changes).contains(&ScrollerChange::Removed(name)) {
+            return EventOutcome::Ignored;
+        }
         let Some(known) = self.scrollers.iter_mut().find(|known| known.name == name) else {
             return EventOutcome::Ignored;
         };

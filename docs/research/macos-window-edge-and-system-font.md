@@ -78,3 +78,15 @@ programs, a probe of `text-layout` and Swift programs of `NSTextView` and `UITex
   the files under `SIMULATOR_ROOT`, whose root was the iOS 26.5 runtime's.
 
 The pictures are in `/var/tmp/notebook-rust/system-font-comparison/`, named in #709's pull request.
+
+## The app's labels in San Francisco
+
+Tried on 26 December 2026 for #951. 28 scripts were drawn off the screen by the test host on the Mac, with the notes and
+the labels in `SFNS.ttf` for the macOS host's and in the simulator's `SFUI.ttf` for the iOS host's, and a selection of the
+frames was looked at beside the same frames in Inter. They show the sidebars, the search field, menus, dialogs, the
+calendar, the toolbar and the settings pane.
+
+- **Nothing is cut short** that is not in Inter. Labels are as wide as in Inter or a few points narrower, so each control
+  keeps its size, and the names Inter cuts with an ellipsis are cut at the same letter.
+- **Lines stay where they were**, but for some small second lines, which stand a pixel higher as their baselines round
+  to a whole pixel.

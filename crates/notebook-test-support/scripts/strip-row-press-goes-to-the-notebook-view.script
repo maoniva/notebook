@@ -29,7 +29,7 @@ expect strip offset 0
 expect caret at note 2 block 1 offset 0
 expect text input requests changed selection, raise keyboard, changed geometry
 
-# Left for the note with text, the blank note vanishes, as every blank note but a notebook's only one does.
+# Left for the note with text, the blank note stays, since the library held it when it was opened.
 finger pans 300 pixels right at 50 400
 wait 1000 ms
 refresh
@@ -42,4 +42,4 @@ expect text input requests stop, start, changed geometry, changed text and selec
 finger pans 300 pixels right at 50 400
 wait 1000 ms
 refresh
-expect list "Note List" counts 1 rows
+expect list "Note List" counts 2 rows

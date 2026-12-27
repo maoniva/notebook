@@ -80,7 +80,7 @@ host starts the app there, at host time zero:
 | `default text size <n>`, `default text size of the app` | The platform's size of body text the settings read in place of the host's (`SettingsDeviceFacts::body_text_size`), which a library and a notebook with no text size of their own lay out at, and which the key for the default text size goes back to by clearing the value: `n` pixels, or the app's own default |
 | `blocks laid out in a frame <n>`, `blocks laid out in a frame of the app` | How many blocks that came from storage the app lays out in one frame, nearest the viewport first: `n`, or the app's own amount |
 | `sidebars at first launch of the app`, `sidebars at first launch closed` | Which sidebars open when the library file holds none the device kept: the app's own, the notes sidebar alone on the desktop, or none |
-| `system font stand-in` | The host names files of the platform's own font (`docs/design/host-contract.md`, "The platform's own font"): copies of the bundled EB Garamond's two files, in the script's own folder, which stand in for it. Without the line the host names none, as on Linux, and text in the system's font is Inter |
+| `system font stand-in` | The host names files of the platform's own font (`docs/design/host-contract.md`, "The platform's own font"): copies of the bundled EB Garamond's two files, in the script's own folder, which stand in for it. Without the line the host names none, as on Linux, and the labels and text in the system's font are Inter |
 | `devices <name> <name> ...` | Two to four devices, by name, such as `devices A B`, each its own app on the test host with a library file and key of its own, all syncing with one in-memory server (`docs/design/sync.md`, "Testing"). The devices' key stores share their library keys, as iCloud Keychain does. The first device's library is the one the scene names: before its app launches, it starts a library and pushes it there; each other device joins that library and pulls it into a new library file before its own app launches, so every device starts with the same library, synced. With `apart` after the names, as in `devices A B apart`, each device starts with the scene's library, a key store of its own and no library, and syncs nothing before its app launches, so each starts a library of its own at its first round, until `library keys reach every device`. Every step then names its device with `on`, or is a step of several devices below. The script runs on the test host only: the script driver passes it over. |
 | `host of <device> <host>`, `app area of <device> <w> by <h>` | In a scene of several devices, that device reports another host, or has another app area, than the scene's `host` and `app area` lines give the rest, such as `host of Mac macos desktop signed for the keychain`. The app area takes `at scale <s>` as the scene's does. Each is given once for a device, and one for a device the scene does not name is refused |
 | `sync engine scripted` | The app of a script of one device syncs through an engine the script plays, with no engine and no server behind it: the engine takes every message the app sends and sends only what `sync engine sends status` and `remote change puts note <n> block <m> text "<text>"` say. Without it, `devices` or a step that sends a remote change, the app holds no sync engine. Its steps run on the test host only |
@@ -193,7 +193,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `window placed <w> by <h>`, `window placed <w> by <h> at <x> <y>` | The host reports the window's place: a `WindowPlaced` with its inside `w` by `h` pixels and its frame's top left corner at `x`, `y` of the screen, or with no position, as on Wayland. The app area takes the size first, as a resize does. With `maximised` after it, the place is one the window returns to and the app area is left as it is. |
 | `app goes to background`, `app comes to foreground` | The app leaves the screen or comes back: a `Lifecycle(Background)` or `Lifecycle(Foreground)` |
 | `system font files are taken away` | The files that stand in for the system's font are removed, so that the app can open them no longer; one it opened before it still draws from. It needs the scene line `system font stand-in` |
-| `system font is updated` | The files that stand in for the system's font are replaced by longer ones that hold the same letters, as an update of the system replaces its fonts |
+| `system font is updated` | The files that stand in for the system's font are replaced by longer ones that hold the same letters, as an update of the system replaces its fonts, or such files are put back once they were taken away |
 | `close window` | The person asks to close the window: a `Lifecycle(CloseRequested)`. The test host closes it once the app asks to close, and `launch again` opens it again. |
 | `storage refuses saves`, `storage accepts saves` | From now on, storage answers every save as failed without writing it, or writes them again. Every other request is answered as before. |
 | `storage refuses reads of blocks` | From now on, storage answers every read of blocks, at launch, at an end of the loaded blocks, of a note or around a place, as failed without reading, as a library file it cannot read would. Every other request is answered as before. |
@@ -757,21 +757,22 @@ file, once the app has saved, around each Undo and Redo.
   then, and an Undo takes back no more than one step.
 - At the end, undoing everything gives the library as it was at the start, and redoing everything leads back through
   the same states to the end. Both are done twice, and select the same both times.
+- No note that once held text goes when the caret is moved out of it or New Note is pressed.
 - The caret is in a loaded block after each Undo and Redo, and at the end it takes typing, once with everything redone
   and once with everything undone. The library file holds what was typed each time, and the app shows it when it is
   launched again after the second.
 
 In the third of the seeds whose library is not loaded whole, the second check is left out (`docs/not-yet.md`). What the
 notebook holds can be read there only from the library file, after the 800 ms that bring a save, and that wait would end
-the undo step under way, so the runs do not see the states between their steps. The other checks are all made there,
-but any blank note that goes when the caret leaves it ends those that need every step, since the runs cannot see that
-no older step went with it.
+the undo step under way, so the runs do not see the states between their steps. The other checks are all made there, but
+any untouched note that goes when the caret leaves it ends those that need every step, since the runs cannot see which
+states its going leads back to.
 
-Where the rules let go of undo steps, the checks that need every step are left out for the rest of the run: after a
-change from B, after the caret leaves a blank note that takes older steps with it, and after Undo brings a deleted
-note back in place of the notebook's only blank one, which then stays (`docs/not-yet.md`). What each Undo
-and Redo selects is not checked once a blank note went, since its caret cannot come back; the end still checks that
-undoing and redoing everything twice selects the same both times. A blank note is compared by its
+Where undo steps are let go of, or lead to states the runs have not seen, the checks that need every step are left out
+for the rest of the run: after a change from B, after an untouched note goes whose notebook was never seen without it,
+and after Undo brings a deleted note back beside the notebook's only blank one, which then stays (`docs/not-yet.md`).
+What each Undo and Redo selects is not checked once a note went with no undo step, since its caret cannot come back; the
+end still checks that undoing and redoing everything twice selects the same both times. A blank note is compared by its
 blocks and not its id, since the app makes a new one each time the last note goes.
 
 **A failure** prints its seed, what is wrong and the steps of the shortest run that still fails, found by leaving out

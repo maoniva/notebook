@@ -131,7 +131,8 @@ impl TextInputView {
     /// (`HitKind::KeepsPans`), and the rest on to the platform. A touch on the text, a selection handle or the paper, or
     /// one on a control or where the app keeps pans that the app did not take, goes to the platform and is watched by
     /// the app as well, which may take it for a pan of its own as it moves, such as the phone's strip of sidebars, but
-    /// not from a selection handle. A touch on the toolbar that the app did not take goes to the platform alone.
+    /// not from a selection handle. A touch on the toolbar that the app did not take goes to the platform alone, and the
+    /// app is told it was cancelled.
     pub fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         tell_watcher_of_touch(event);
         let mut passed_on = Vec::new();
@@ -156,7 +157,9 @@ impl TextInputView {
                 }) {
                     self.send_touch(&touch, PointerPhase::Down);
                 }
-                if kind.is_some_and(|kind| kind != HitKind::Toolbar) {
+                if kind == Some(HitKind::Toolbar) {
+                    self.send_touch(&touch, PointerPhase::Cancel);
+                } else if kind.is_some() {
                     self.ivars()
                         .watched_touches
                         .borrow_mut()

@@ -1,0 +1,47 @@
+# A note a person emptied is saved, is there when the app is opened again, and stays when it is left once more. New
+# Note makes a new note after it, though it is the last one, and goes to that new one while nothing was typed in it.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for move to notebook end
+press keys for extend selection to note start
+press keys for delete backward
+click list row 1
+expect note count 2
+wait 1000 ms
+expect saves saved, saved
+expect library notebooks "Notebook written in a script" with 2 notes
+
+launch again
+refresh
+expect note count 2
+expect note 2 blocks body ""
+click list row 2
+expect caret at note 2 block 1 offset 0
+click list row 1
+expect note count 2
+refresh
+expect list "Note List" counts 2 rows
+
+press keys for new note
+expect note count 3
+expect note 2 blocks body ""
+expect caret at note 3 block 1 offset 0
+press keys for new note
+expect note count 3
+click list row 1
+expect note count 2
+expect note 2 blocks body ""
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

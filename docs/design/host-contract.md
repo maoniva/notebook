@@ -586,7 +586,8 @@ ScrollerMove { KeepMotion, Animate, Jump }
 - **A scroller is a region of the app area that scrolls along one axis**, and the host keeps one platform scroller,
   such as an `NSScrollView` or a `UIScrollView`, for each name. It lives from the first `SetScroller` that names it to
   the `RemoveScroller` that names it, and while it lives it takes the gestures that start in its region. The host
-  never invents a name, and reports moves only of a scroller that lives.
+  never invents a name, and reports moves only of a scroller that lives. When a view that keeps a scroller gives way to
+  another that keeps one of the same name, the kit asks for the removal before the new one is set.
 - **Every `SetScroller` describes the scroller whole**, so the platform scroller never shows a region, an extent or
   an offset from one layout beside another from the next. The app sends one whenever anything in it changed, which
   for a scroller that floats beside the selection is every frame, and the host changes only what differs.
@@ -1127,8 +1128,8 @@ SystemFontFiles
 | `italic` | none | `/System/Library/Fonts/SFNSItalic.ttf` | `SFUIItalic.ttf` beside it |
 
 - The host looks whether both files are there and opens neither. The app opens them when text is first set in the
-  font, so a person who never chooses it has them read by no one, and draws Inter when there are none or one cannot be
-  read (`docs/design/settings.md`, "The platform's font").
+  font, which its labels always are and its notes unless EB Garamond is chosen, and draws Inter when there are none or
+  one cannot be read (`docs/design/settings.md`, "The platform's font").
 - A script's `system font stand-in` line has copies of EB Garamond's files stand in for them.
 
 ## What the iOS experiment could change
@@ -1301,7 +1302,8 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   start of a drag, stop that animation. The app reveals the caret only when the keyboard rises and no finger drags the
   text: a keyboard going down, or rising under a finger as it moves back up, leaves the text where the finger holds
   it, and so does a keyboard rising back over a caret that was already under it before the rise, as when a stopped
-  drag is let go. Ending a drag does not reveal the caret by itself; typing does.
+  drag is let go. Ending a drag does not reveal the caret by itself; typing does. Once the last
+  finger has lifted, the text eases to where it lies without the keyboard (`docs/design/scroll-view.md`).
 - **Paste.** No `UIPasteControl`: the toolbar has no paste control (spec question 9). Paste comes only through
   UIKit's `paste:`, from the platform's edit menu, which `UITextInteraction` shows beside the caret or a selection,
   and from ⌘V on a hardware keyboard, which the host hands to UIKit rather than to the app (below). `paste:` reaches

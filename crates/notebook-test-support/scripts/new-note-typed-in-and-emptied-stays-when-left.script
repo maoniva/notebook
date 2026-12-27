@@ -1,0 +1,41 @@
+# A new note a letter was typed in stays when it is left, though the letter was deleted or its typing undone. One that
+# held nothing but spaces goes.
+
+note
+  body "Eggs"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for new note
+type "  "
+expect note 2 blocks body "  "
+refresh
+click list row 1
+expect note count 1
+
+press keys for new note
+type "x"
+press keys for delete backward
+expect note 2 blocks body ""
+refresh
+click list row 1
+expect note count 2
+
+press keys for new note
+expect note count 3
+type "Tea"
+press keys for undo
+expect note 3 blocks body ""
+refresh
+click list row 1
+expect note count 3
+press keys for redo
+expect note 3 blocks body "Tea"
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

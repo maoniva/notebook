@@ -17,7 +17,7 @@ pub const LABEL_INK_PERCENT: u16 = 26;
 pub const DATE_INK_PERCENT: u16 = 50;
 
 pub const LABEL_STYLE: ParagraphStyle = ParagraphStyle {
-    family: FontFamily::Inter,
+    family: FontFamily::System,
     font_size: 10,
     line_height: 16,
     weight: 500,
@@ -25,7 +25,7 @@ pub const LABEL_STYLE: ParagraphStyle = ParagraphStyle {
 };
 
 pub const DATE_STYLE: ParagraphStyle = ParagraphStyle {
-    family: FontFamily::Inter,
+    family: FontFamily::System,
     font_size: 11,
     line_height: 16,
     weight: 400,

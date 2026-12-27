@@ -32,12 +32,12 @@ impl OpenLibrary {
         }
     }
 
-    /// Applies at `time` the planned edit that removes a blank note the caret left, as [`OpenLibrary::apply`] does,
-    /// with no undo step, and lets go of the undo steps that can no longer be made, as
-    /// [`UndoSteps::leave_blank_note`] does.
+    /// Applies at `time` the planned edit that removes an untouched blank note the caret left, as
+    /// [`OpenLibrary::apply`] does, with no undo step, and lets go of the undo steps that can no longer be made, as
+    /// [`UndoSteps::leave_untouched_note`] does.
     ///
-    /// [`UndoSteps::leave_blank_note`]: notebook_editing::UndoSteps::leave_blank_note
-    pub fn remove_blank_note(&mut self, planned: &PlannedEdit, time: Time) {
+    /// [`UndoSteps::leave_untouched_note`]: notebook_editing::UndoSteps::leave_untouched_note
+    pub fn remove_untouched_note(&mut self, planned: &PlannedEdit, time: Time) {
         self.apply(&planned.patch, time);
         let went_to = self
             .loaded_note_block(planned.patch.selection.head.block)
@@ -45,7 +45,7 @@ impl OpenLibrary {
         let note_block_counts = self.note_block_counts();
         for &note in &planned.patch.remove_notes {
             self.undo_steps
-                .leave_blank_note(note, planned, went_to, &note_block_counts);
+                .leave_untouched_note(note, planned, went_to, &note_block_counts);
         }
     }
 

@@ -7,7 +7,7 @@ use notebook_editing::{
 use notebook_model::{BlockId, NoteBlock};
 
 use crate::support::{BODY, blocks, caret, id, note, texts, written};
-use crate::undo_steps::{at, changed, in_note_2, left_blank, note_1_holding, steps_to_undo};
+use crate::undo_steps::{at, changed, in_note_2, note_1_holding, steps_to_undo};
 
 fn recorded_on(steps: &mut UndoSteps, put: &[NoteBlock], taken: &[NoteBlock]) {
     let removed = |other: &[NoteBlock], blocks: &[NoteBlock]| {
@@ -251,19 +251,4 @@ fn a_block_another_device_writes_in_a_deleted_note_keeps_the_deletion_and_cuts_t
     assert_eq!(deletion.note_deletion, Some(note_2_deleted()));
     steps.undone();
     assert_eq!(steps.step_to_undo(), None);
-}
-
-#[test]
-fn a_note_deletion_undone_cannot_be_made_again_once_the_note_was_left_blank_and_removed() {
-    let mut steps = UndoSteps::default();
-    steps.record_note_deletion(note_2_deleted());
-    steps.undone();
-    let blocks_now = blocks(&[
-        written((1, 1, 0x10), BODY, "a"),
-        written((2, 2, 0x10), BODY, ""),
-    ]);
-
-    left_blank(&mut steps, 2, &blocks_now);
-
-    assert_eq!(steps.step_to_redo(), None);
 }

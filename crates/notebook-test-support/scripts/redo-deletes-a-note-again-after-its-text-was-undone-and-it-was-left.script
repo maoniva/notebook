@@ -1,5 +1,5 @@
-# A note whose deletion and text were undone vanishes when it is left blank. The first Redo brings it back with its
-# text, and the second still deletes it again.
+# A note whose deletion and text were undone stays when it is left. The first Redo gives it its text back, and the
+# second still deletes it again.
 
 note
   body "Eggs"
@@ -29,7 +29,7 @@ refresh
 expect note 2 blocks body ""
 click list row "Eggs"
 refresh
-expect note count 1
+expect note count 2
 
 press keys for redo
 expect handled
