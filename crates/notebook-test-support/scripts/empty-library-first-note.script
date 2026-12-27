@@ -29,6 +29,6 @@ expect frame
 expect notebook named "Notebook"
 expect note count 1
 expect note 1 blocks body "First words"
-expect note 1 created at 2026-11-19 09:00:00.000
+expect note 1 created at 2026-11-19 09:00:01.000
 expect note 1 modified at 2026-11-19 09:00:01.000
 expect caret at note 1 block 1 offset 0

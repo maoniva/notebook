@@ -1,0 +1,29 @@
+# A note the app opened at and nobody typed in is used again on the next return, and is created when text is first put in
+# it, not when it was first shown.
+note
+  body "Milk"
+host ios
+app area 400 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+app goes to background
+device sleeps for 300000 ms
+app comes to foreground
+refresh
+expect note 2 created at 2026-12-24 09:05:00.000
+app goes to background
+device sleeps for 86400000 ms
+app comes to foreground
+refresh
+expect note count 2
+type "Eggs"
+refresh
+expect note 2 blocks body "Eggs"
+expect note 2 created at 2026-12-25 09:05:00.000
+
+# Later edits leave it as it was.
+wait 60000 ms
+type " and ham"
+refresh
+expect note 2 created at 2026-12-25 09:05:00.000
