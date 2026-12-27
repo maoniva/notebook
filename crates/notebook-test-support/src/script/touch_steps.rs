@@ -2,7 +2,10 @@ use std::fmt;
 use std::time::Duration;
 
 use geometry::{Point, Vector};
-use host_contract::{HitKind, InputChanges, PointerId, PointerPhase, TextInputRequest};
+use host_contract::{
+    HitKind, InputChanges, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind,
+    PointerPhase, TextInputRequest,
+};
 
 use crate::script::steps::{DIRECTIONS, ReadStep, Step};
 use crate::script::words::{Values, point};
@@ -40,6 +43,25 @@ impl Finger {
             Self::First => PointerId(1),
             Self::Second => PointerId(2),
         }
+    }
+}
+
+/// What the finger of `pointer` did at `position`, `told_late_by` before the app is told of it.
+pub fn finger_event(
+    pointer: PointerId,
+    phase: PointerPhase,
+    position: Point,
+    told_late_by: Duration,
+) -> PointerEvent {
+    PointerEvent {
+        pointer,
+        kind: PointerKind::Finger,
+        phase,
+        position,
+        button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
+            .then_some(PointerButton::Primary),
+        modifiers: Modifiers::NONE,
+        told_late_by,
     }
 }
 
