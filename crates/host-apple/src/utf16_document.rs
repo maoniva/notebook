@@ -232,6 +232,15 @@ impl<'a> Utf16Document<'a> {
         self.read_again();
     }
 
+    /// Sets the caret where it already is, so that the app draws it again after the text input ended. A selection that
+    /// holds characters and a composition stay as they are.
+    pub fn set_caret_anew(&mut self) {
+        let caret = self.document.selection();
+        if caret.anchor == caret.head && self.document.composing_range().is_none() {
+            self.document.set_selection(caret);
+        }
+    }
+
     fn target_range(&self, replacement: Option<Utf16Range>) -> InputRange {
         replacement.map_or_else(
             || {

@@ -169,7 +169,7 @@ impl InterfaceModel {
         ) else {
             return false;
         };
-        self.selection = Some(moved);
+        self.set_selection_with_caret_goal(Some(moved));
         applying.show_selection(moved.selection().text(), TextInputChange::Selection);
         true
     }

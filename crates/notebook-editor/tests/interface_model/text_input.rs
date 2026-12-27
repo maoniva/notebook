@@ -601,3 +601,37 @@ fn a_list_marker_typed_starts_a_list_in_one_undo_step_and_tells_the_text_input_a
             .ends_with(&[Ask::Reveal(at(1, "", 0)), Ask::TellTextInputAfterTyping])
     );
 }
+
+#[test]
+fn ending_the_selection_keeps_composing_text_and_leaves_an_undrawn_caret_after_it() {
+    let mut notebook = FixedNotebook::of(&[(1, "Milk")]);
+    let mut model = model_with(caret(1, "Milk", 4));
+    let end = at(1, "Milk", 4);
+    applied(&mut model, composing_kana(end, end), &mut notebook);
+    let ended = applied(&mut model, Action::EndSelection, &mut notebook);
+    assert!(ended.taken);
+    assert_eq!(model.composition(), None);
+    assert_eq!(ended.changes.len(), 1);
+    assert_eq!(ended.asks, [Ask::EndPlatformComposing]);
+    assert_eq!(model.text_selection(), Some(caret(1, "Milkかな", 10)));
+    assert!(model.selection_ended());
+}
+
+#[test]
+fn setting_the_selection_where_it_ended_draws_the_caret_again() {
+    let mut notebook = FixedNotebook::of(&[(1, "Milk")]);
+    let mut model = model_with(caret(1, "Milk", 2));
+    applied(&mut model, Action::EndSelection, &mut notebook);
+    let set = Action::SelectFromPlatform(caret(1, "Milk", 2));
+    applied(&mut model, set, &mut notebook);
+    assert!(!model.selection_ended());
+}
+
+#[test]
+fn ending_the_selection_places_no_caret_where_there_is_none() {
+    let mut notebook = FixedNotebook::of(&[(1, "Milk")]);
+    let mut model = InterfaceModel::new();
+    let ended = applied(&mut model, Action::EndSelection, &mut notebook);
+    assert!(!ended.taken);
+    assert_eq!(model.text_selection(), None);
+}

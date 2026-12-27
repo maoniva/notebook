@@ -22,6 +22,7 @@ pub(super) const fn is_platform_editing_or_menu_bar_choice(event: &HostEvent) ->
             | HostEventKind::PlatformSelectionDragEnded
             | HostEventKind::KeyboardCaretFloatStarted
             | HostEventKind::KeyboardCaretFloatEnded
+            | HostEventKind::TextInputEnded
             | HostEventKind::PlatformPasteControlPressed
             | HostEventKind::MenuBarItemChosen { .. }
     )

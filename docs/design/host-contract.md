@@ -764,6 +764,13 @@ InputChanges     { text: bool, selection: bool, geometry: bool }
   note the person tapped the paper above or below. It comes only while text input is started. A host whose
   platform raises an on-screen keyboard only on a tap on the text raises it as that tap would; every other host
   already takes the keys once text input is started, and does nothing.
+- **`TextInputEnded`** is the other way round: the platform ended text input the app has not stopped, as when the person
+  dismisses the on-screen keyboard wholly (#948). The selection then ends: it becomes a caret at its selection head that
+  nothing draws, the toolbar hides, and composing text stays as text. The app does the same as the notebook view sends
+  `Stop` to a host whose platform runs the selection gestures, as for a pan to a sidebar or a dialog without a field,
+  and that host sends no `TextInputEnded` for it. A host never takes the end from the keyboard's height, since a
+  hardware keyboard leaves no height too. The caret is drawn again once the selection is set, also where it was, so a
+  host whose text input is taken up again with a caret sets that caret anew.
 - **`Start` names the scroller the input text scrolls with**, or none for a field of the kit that does not scroll. A
   host whose platform draws the caret keeps its text input view inside that scroller, so the caret and the selection
   move with the text in the platform's own commit (under "Settled by the iOS text input"). Until ticket #103 lands,
@@ -824,6 +831,7 @@ missing. The last column is the gap, and how it is resolved.
 | `EditMenuWanted` event | `editMenuForTextRange:suggestedActions:`, answered with an empty menu; `after_tap_in_place` from a gesture recognizer that recognizes nothing and watches every touch on the text input view | Not sent: AppKit has no edit menu of its own beside the text | Not sent | Not sent | Not sent | None |
 | `PlatformSelectionDragStarted`, `PlatformSelectionDragEnded` events | The same watching gesture recognizer: started once one finger's touch drives a gesture of UIKit's over the text that has begun or changed, such as a selection handle's drag or the loupe, and ended when that finger lifts or is cancelled | Not sent: the app runs the selection gestures | Not sent | Not sent | Not sent | None |
 | `KeyboardCaretFloatStarted`, `KeyboardCaretFloatEnded` events | `beginFloatingCursorAtPoint:` and `endFloatingCursor`, while the keyboard's space bar is held and dragged | Not sent: no keyboard floats the caret | Not sent | Not sent | Not sent | None |
+| `TextInputEnded` event | `resignFirstResponder` of the text input view, but after `Stop` | Not sent: no on-screen keyboard to dismiss | `onFinishInput`, when the person dismisses the keyboard | Not sent | `blur` of the element, when the person dismisses the keyboard | None |
 | No call: batches | `inputDelegate` brackets | Not applicable | `beginBatchEdit`, `endBatchEdit` | text-input-v3 `done`, which winit delivers as consecutive events | Not applicable | Resolved by the rule that a host never draws inside a batch |
 | Not in the contract | `insertTextPlaceholderWithSize:`, `removeTextPlaceholder:` (dictation placeholders), `textStylingAtPosition:inDirection:` (optional; the default is used) | `validAttributesForMarkedText` (the host answers the underline and the marked clause segment), `fractionOfDistanceThroughGlyphForPoint:`, `baselineDeltaForCharacterAtIndex:`, `windowLevel` (optional; defaults) | `commitContent` (images and stickers), `commitCorrection`, `performPrivateCommand`, `reportFullscreenMode` (ignored) | None | `EditContext` exists in Chromium-based browsers only | Dictation placeholders, content from the keyboard, and the web's other browsers: rows. The rest are optional calls whose defaults are right for a plain text editor. |
 
@@ -1238,6 +1246,14 @@ code units with the platforms' way of placing inserted and marked text, and the 
   which makes it first responder unless it is already. The app may start text input at launch without the keyboard
   covering the notebook, and raises it at launch only when the launch opens to a blank note. `Stop` resigns first
   responder, which lowers the keyboard.
+- **When the text input ends.** `resignFirstResponder` tells the app `TextInputEnded`, unless `Stop` made the view give
+  it up. A drag of the text that takes the keyboard off the screen ends so, and one part way and back does not
+  (`docs/research/ios-keyboard-dismissal-selection.md`). `UITextView` keeps its range undrawn there where the app's
+  becomes a caret, and brings back an edit menu that showed, over nothing, where the app's toolbar stays hidden. After a
+  drag part way and back `UITextView`'s menu comes back too, where the app's toolbar stays hidden, as after any scroll
+  by the person (`docs/design/toolbar.md`). While the view is not first responder a tap near the caret is no tap on it,
+  as the caret is not drawn: UIKit places the caret and raises the keyboard
+  (`tools/ios-scenarios/s35-dismissed-keyboard-ends-the-selection.sh`).
 - **Hardware keys.** The text input view sees each press first. While text is composed, and for a key that types or
   deletes with no ⌘ or ⌃ held, it hands the press to UIKit, so that autocorrection, capitals and the input methods
   see it as they see the on-screen keyboard, and the text arrives through `insertText:` and `deleteBackward`. Every
@@ -1569,6 +1585,7 @@ pub enum HostEventKind {
     PlatformSelectionDragEnded,
     KeyboardCaretFloatStarted,
     KeyboardCaretFloatEnded,
+    TextInputEnded,
     PlatformPasteControlPressed,
     ServiceReply { id: RequestId, result: ServiceResult },
     WindowPlaced(WindowPlace),

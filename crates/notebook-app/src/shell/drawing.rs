@@ -268,7 +268,8 @@ impl NotebookShell {
 
     pub(super) fn caret_to_draw(&self) -> Option<Rect> {
         self.caret_in_viewport().filter(|_| {
-            self.model.window_focused()
+            !self.model.selection_ended()
+                && self.model.window_focused()
                 && self.model.notebook_view_focused()
                 && !self.list_drag.dragging.moves_blocks()
                 && !self.dialog_or_settings_pane_shows()

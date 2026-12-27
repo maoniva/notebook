@@ -198,6 +198,27 @@ fn setting_the_range_the_selection_already_covers_keeps_its_direction() {
 }
 
 #[test]
+fn a_caret_is_set_anew_where_it_is_but_no_selection_and_none_while_text_is_composed() {
+    let sets_of = |mut app: DocumentApp| {
+        Utf16Document::new(&mut app).set_caret_anew();
+        app.selections_set
+            .iter()
+            .map(|set| (set.anchor.0, set.head.0))
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(
+        sets_of(DocumentApp::holding(FACE_AND_ACCENT, (5, 5))),
+        [(5, 5)]
+    );
+    assert_eq!(sets_of(DocumentApp::holding(FACE_AND_ACCENT, (1, 5))), []);
+    assert_eq!(
+        sets_of(DocumentApp::holding("a日b", (4, 4)).composing((1, 4))),
+        []
+    );
+}
+
+#[test]
 fn paragraph_lines_walk_the_document_s_unit_boundaries_and_stop_at_line_breaks() {
     let mut app = DocumentApp::holding("ab\ncd", (0, 0));
     let document = Utf16Document::new(&mut app);

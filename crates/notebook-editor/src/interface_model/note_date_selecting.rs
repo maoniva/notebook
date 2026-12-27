@@ -136,6 +136,7 @@ impl Action {
             | Self::EndPlatformSelectionDrag
             | Self::StartKeyboardCaretFloat
             | Self::EndKeyboardCaretFloat
+            | Self::EndSelection
             | Self::ShowChrome
             | Self::RestChrome
             | Self::KeepSidebarInFull(_)

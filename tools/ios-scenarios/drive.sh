@@ -161,6 +161,7 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
       IFS=, read -r delay name <<<"$argument"
       (sleep "$delay"; bash "$scenario" notify scrolled "$name") & ;;
     kinds) flush; bash "$scenario" notify kinds; sleep 0.6; cp "$data/Documents/kinds.txt" "$out/$mode-kinds-$argument.txt" ;;
+    keyson) flush; bash "$here/hid.sh" keys > "$out/$mode-keys-$argument.txt" ;;
     shot) flush; sleep 0.4; bash "$scenario" shot "$out/$mode-$argument.png" ;;
     dump) flush; bash "$scenario" dump "$out/$mode-$argument" ;;
     *) pending+=("${step//\{mode\}/$mode}") ;;

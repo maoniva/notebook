@@ -1,0 +1,44 @@
+# Ending the selection as the keyboard is dismissed neither moves the text a second time nor cuts its easing short: a
+# short note with a word selected is drawn at the places `short-note-text-eases-as-the-keyboard-goes` works out, at the
+# same times. The host says the text input ended a moment after the keyboard has gone, with `platform ends text input`,
+# a step only the test host takes.
+
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for split block
+type "Eggs"
+refresh
+keyboard shows 336 pixels tall
+refresh
+press keys for split block
+type "Bread"
+platform selects 10 to 15
+refresh
+expect viewport offset 1
+expect blocks drawn at 349 383 417
+
+keyboard hides
+refresh
+expect blocks drawn at 349 383 417
+wait 50 ms
+platform ends text input
+expect caret at note 1 block 3 offset 5
+refresh
+expect blocks drawn at 342 376 410
+wait 50 ms
+refresh
+expect blocks drawn at 338 372 406
+wait 50 ms
+refresh
+expect blocks drawn at 336 370 404
+wait 100 ms
+refresh
+expect blocks drawn at 336 370 404
+expect viewport offset 0
+refresh
+expect no frame

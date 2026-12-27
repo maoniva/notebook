@@ -1,0 +1,29 @@
+# On the iPhone going to another pane lowers the keyboard, as the app stops the text input, and ends the selection as
+# dismissing the keyboard does: back in the notebook view the word that was selected is a caret where its selection head
+# was, with no toolbar. It runs under `host ios`, a host only the test host plays.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+keyboard shows 336 pixels tall
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+expect text input requests start, changed geometry
+finger down at 100 600
+finger moves to 112 600
+finger moves to 300 600
+expect strip offset 188
+expect caret at note 1 block 1 offset 5
+expect text input requests changed selection, stop
+finger moves to 100 600
+finger up at 100 600
+keyboard hides
+repeat until no frame, wait 100 ms, refresh
+expect strip offset 0
+expect no toolbar
+expect caret at note 1 block 1 offset 5
