@@ -6,7 +6,8 @@ holds the app's own views. The owner decided this on 26 December 2026, because m
 platform's matter more to them than menus that are the same everywhere. It narrows ADR 0009 and ADR 0021: the kit stays
 our own and goes on drawing every other control, the toolbar and its more menu among them, and Linux's menus.
 
-None of it is built yet. The iOS half waits on two prototypes (#940).
+None of it is built yet. Of the two prototypes the iOS half waits on (#940), the one for menus says yes
+(`docs/research/ios-native-menus.md`).
 
 - **A menu** is already described as data. The app hands that to a host that says it shows menus (ADR 0006), and hears
   what was chosen.
