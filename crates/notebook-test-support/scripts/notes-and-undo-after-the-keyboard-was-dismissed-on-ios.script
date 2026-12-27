@@ -1,0 +1,46 @@
+# On the iPhone blank notes, a new note and Undo are as before once the person has dismissed the keyboard: the blank note
+# the caret is left in stays, a new note goes to it and raises the keyboard, typing goes on where the caret is, and undo
+# takes back what was typed before and after. The step `platform ends text input` is one only the test host takes.
+
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for new note
+expect note count 2
+expect caret at note 2 block 1 offset 0
+refresh
+keyboard shows 336 pixels tall
+refresh
+expect text input requests start, changed geometry, changed text and selection, raise keyboard, changed text and selection and geometry
+
+keyboard hides
+platform ends text input
+refresh
+expect note count 2
+expect caret at note 2 block 1 offset 0
+expect text input requests none
+press keys for new note
+expect note count 2
+expect caret at note 2 block 1 offset 0
+expect text input requests changed selection, raise keyboard
+
+keyboard shows 336 pixels tall
+type "Eggs"
+platform selects 0 to 4
+keyboard hides
+platform ends text input
+expect note 2 blocks body "Eggs"
+expect caret at note 2 block 1 offset 4
+platform selects 4 to 4
+type " and jam"
+expect note 2 blocks body "Eggs and jam"
+press keys for undo
+expect note 2 blocks body "Eggs"
+press keys for undo
+expect note 2 blocks body ""
+expect note count 2
+repeat until no frame, wait 100 ms, refresh

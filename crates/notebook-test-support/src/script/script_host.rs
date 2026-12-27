@@ -397,6 +397,15 @@ pub trait ScriptHost {
         Err("this host's keyboard floats no caret".to_owned())
     }
 
+    /// The platform ends the text input the app started, as when the person dismisses the on-screen keyboard.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a platform with no on-screen keyboard.
+    fn end_text_input_by_platform(&mut self) -> Result<EventOutcome, String> {
+        Err("this host's platform ends no text input by itself".to_owned())
+    }
+
     /// The platform view slots of the last frame, each in the app area, and how many surfaces the host draws it onto,
     /// as the host recorded them.
     ///

@@ -404,23 +404,23 @@ input (`holds_own_text_input`), as "Text input" says, even while a one-leaf over
 open one-leaf overlay is offered the edit menu wanted and the paste control pressed first, and a dialog settles them;
 the focused leaf of an open overlay of views that holds a text input document is offered every kind first (#796). Every
 kind an overlay did not settle goes to the leaf outside through `platform_event`: the edit menu wanted, the platform's
-selection drag started and ended, the keyboard caret float started and ended, the paste control pressed and a menu bar
-item chosen. The leaf says whether it used each, and what it ignores goes on to `other_events`; the notebook view's leaf
-ignores every menu bar item chosen, which the app's `other_events` take, but for an item of the menu bar's Edit menu
-chosen while a dialog is open or a text field has the focus, which the app hands the kit as its key ("The notebook
-view's leaf"). Find with no dialog open and the items of the Spelling submenu, which have no key, are not handed over,
-and go to `other_events`. The rule follows the text input because each of these events is about the text the host edits,
-and the menu bar's choices, such as Bold or Paste, act on it too; it skips the one-leaf overlays so that a menu bar's
-choice, a selection drag and the caret float go past a dialog, with a field or without, as `docs/not-yet.md` says. An
-item of the menu bar's Edit menu outside its Spelling submenu does not, as the app hands the kit its key in its place. A
-leaf that puts a service on the requests it drains (`drain_requests`), with an id of its own below the kit's, takes the
-reply through `reply_to_drained`; the kit keeps which leaf drained each service until the reply comes or the leaf is
-gone, and a reply the leaf ignores, or whose leaf is gone, goes on to `other_events`. The leaves of the tree and of
-every overlay, open or going, are drained and moved on to each frame (#759), after a look for overlays that is made only
-while one is mounted (`OverlaysMounted`). A leaf that neither is lent the text input nor would be but for an overlay
-gets none of these events, so a menu bar choice that must act whatever the focus, such as New Note, belongs in the app's
-`other_events`. Following the views, asking to move the focus and taking these events do not depend on the leaf being
-shown: a hidden leaf that follows the views is told and asked as a shown one is.
+selection drag started and ended, the keyboard caret float started and ended, the text input ended, the paste control
+pressed and a menu bar item chosen. The leaf says whether it used each, and what it ignores goes on to `other_events`;
+the notebook view's leaf ignores every menu bar item chosen, which the app's `other_events` take, but for an item of the
+menu bar's Edit menu chosen while a dialog is open or a text field has the focus, which the app hands the kit as its key
+("The notebook view's leaf"). Find with no dialog open and the items of the Spelling submenu, which have no key, are not
+handed over, and go to `other_events`. The rule follows the text input because each of these events is about the text
+the host edits, and the menu bar's choices, such as Bold or Paste, act on it too; it skips the one-leaf overlays so that
+a menu bar's choice, a selection drag and the caret float go past a dialog, with a field or without, as
+`docs/not-yet.md` says. An item of the menu bar's Edit menu outside its Spelling submenu does not, as the app hands the
+kit its key in its place. A leaf that puts a service on the requests it drains (`drain_requests`), with an id of its own
+below the kit's, takes the reply through `reply_to_drained`; the kit keeps which leaf drained each service until the
+reply comes or the leaf is gone, and a reply the leaf ignores, or whose leaf is gone, goes on to `other_events`. The
+leaves of the tree and of every overlay, open or going, are drained and moved on to each frame (#759), after a look for
+overlays that is made only while one is mounted (`OverlaysMounted`). A leaf that neither is lent the text input nor
+would be but for an overlay gets none of these events, so a menu bar choice that must act whatever the focus, such as
+New Note, belongs in the app's `other_events`. Following the views, asking to move the focus and taking these events do
+not depend on the leaf being shown: a hidden leaf that follows the views is told and asked as a shown one is.
 
 A key and a text command reach a leaf inside the focused view (#575). The focused view is the one that describes the
 focused control; a leaf's own description makes its view that one, but a control described by a view around the leaf,
