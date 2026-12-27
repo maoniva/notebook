@@ -1,4 +1,4 @@
-# Four devices, none of which crashes or loses a reply. D makes a new note and syncs before it is saved; the remote
+# Four devices, none of which crashes or loses a reply. D types in a new note and syncs before it is saved; the remote
 # change it takes in brings back the note D moved to Recently Deleted, a note A made, A's move of another to Recently
 # Deleted and C's new notebook, and the notebook view then reads more blocks before D's new note. That note's block
 # is saved first, so storage reads from a block it holds: D's library goes on taking remote changes, and every
@@ -25,6 +25,7 @@ on C: wait 21 ms
 on D: refresh
 on D: wait 28 ms
 on A: press keys for new note
+on A: type "a"
 on A: refresh
 on C: wait 50 ms
 on C: press key backspace
@@ -38,6 +39,7 @@ on D: click button "Delete"
 on D: refresh
 on D: wait 800 ms
 on D: press keys for new note
+on D: type "d1."
 on D: refresh
 on C: click menu button "Journal"
 on C: refresh
@@ -67,6 +69,7 @@ on D: wait 800 ms
 sync all
 expect every device syncs twice with nothing new
 expect every library holds the same rows
+expect every library holds text "d1." in a live note
 
 # Each device draws the change it took in, so that the script ends with every device at rest.
 on A: refresh

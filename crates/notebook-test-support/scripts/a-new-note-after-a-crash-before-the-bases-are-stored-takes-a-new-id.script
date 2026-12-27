@@ -16,21 +16,25 @@ sidebars at first launch of the app
 on A: refresh
 on D: refresh
 on D: press keys for new note
+on D: type "n"
 on D: refresh
 on D: wait 800 ms
 sync D and crash before its bases are stored
 on D: refresh
+on D: expect note count 3
+on D: expect note 3 blocks body "n"
+on D: press keys for move to notebook end
 on D: type " d1."
 on D: refresh
 on D: expect note count 3
-on D: expect note 3 blocks body " d1."
+on D: expect note 3 blocks body "n d1."
 on D: press keys for new note
 on D: refresh
 on D: expect note count 4
 on D: wait 800 ms
 sync D
 on D: expect note count 4
-on D: expect note 3 blocks body " d1."
+on D: expect note 3 blocks body "n d1."
 sync all
 expect every library holds the same rows
 expect every library holds text "d1." in a live note

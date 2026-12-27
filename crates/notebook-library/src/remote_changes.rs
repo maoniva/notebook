@@ -57,10 +57,11 @@ pub enum RemoteChangeAnswer {
 impl OpenLibrary {
     /// Takes in a change from another device: when it meets an unsaved edit, to a note or block the change names, an
     /// unsaved synced setting of the library or of a notebook the change names, or any unsaved notebook change, since
-    /// storage answers a change it writes with every notebook as stored and names are unique across notebooks, it
-    /// first saves every unsaved edit, as an ordinary save with what `view` holds, so that the two never meet; a
-    /// change that meets none saves nothing. It then sends storage the change and waits for its answer; and gives
-    /// what storage wrote and refused, with the patch [`OpenLibrary::apply_remote`] applies.
+    /// storage answers a change it writes with every notebook as stored and names are unique across notebooks, or when
+    /// it removes a notebook while a block or note is unsaved, which may be the notebook's, it first saves every
+    /// unsaved edit, as an ordinary save with what `view` holds, so that the two never meet; a change that meets none
+    /// saves nothing. It then sends storage the change and waits for its answer; and gives what storage wrote and
+    /// refused, with the patch [`OpenLibrary::apply_remote`] applies.
     ///
     /// When storage refuses that save, the change still meets an unsaved edit: it is not sent, and every item is
     /// refused, for the engine to read and merge again once the edit is saved. A failure of storage refuses every
@@ -107,17 +108,17 @@ impl OpenLibrary {
     }
 
     fn unsaved_meets(&self, change: &RemoteChange) -> bool {
+        let holds_setting_of = |holder| self.saving.holds_synced_setting_of(holder);
         self.saving.holds_a_notebook_change()
             || change
                 .items
                 .iter()
                 .any(|item| match (&item.id, &item.value) {
-                    (ContentId::Notebook(notebook), _) => self
-                        .saving
-                        .holds_synced_setting_of(SettingsHolder::Notebook(*notebook)),
-                    (ContentId::LibrarySettings, _) => {
-                        self.saving.holds_synced_setting_of(SettingsHolder::Library)
+                    (ContentId::Notebook(notebook), value) => {
+                        holds_setting_of(SettingsHolder::Notebook(*notebook))
+                            || (value.is_none() && self.saving.holds_unsaved_content())
                     }
+                    (ContentId::LibrarySettings, _) => holds_setting_of(SettingsHolder::Library),
                     (ContentId::Note(note), _) => self.saving.holds_note(*note),
                     (ContentId::Block(block), value) => {
                         let note_now = self.loaded_note_block(*block).map(|loaded| loaded.note);
@@ -220,7 +221,6 @@ impl OpenLibrary {
                 ContentId::Notebook(_) | ContentId::Note(_) | ContentId::LibrarySettings => None,
             })
             .collect();
-        self.follow_text_put(written_blocks.iter().filter_map(WrittenBlock::put));
         let mut gone = taken.remove_notes.clone();
         gone.extend(self.follow_notes_deleted_by_steps(written));
         let notes = self.follow_remote_notes(written);

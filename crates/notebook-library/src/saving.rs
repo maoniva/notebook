@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use notebook_editing::Patch;
 use notebook_model::{BlockId, NoteBlock, NoteId, NotebookId, Time};
 use notebook_store::{
     FingerprintedTextLayoutEnvironment, MeasuredEnvironment, NoteHeight, NoteSummary, NoteToPut,
@@ -12,6 +11,7 @@ use notebook_store::{
 use crate::open_library::OpenNotebook;
 
 mod changes;
+mod edits;
 mod removals;
 mod setting_rows;
 
@@ -171,7 +171,7 @@ impl Saving {
         self.last_edit = Some(time);
     }
 
-    pub fn keep_blocks_copied(&mut self, blocks: &[NoteBlock], time: Time) {
+    pub fn keep_blocks_put(&mut self, blocks: &[NoteBlock], time: Time) {
         for put in blocks {
             self.unsaved.change_block(put.block.id(), Some(put.clone()));
         }
@@ -186,25 +186,6 @@ impl Saving {
     pub fn keep_note_removed(&mut self, note: NoteId, time: Time) {
         self.unsaved.remove_note(note);
         self.saved_heights.remove(&note);
-        self.last_edit = Some(time);
-    }
-
-    pub fn keep_edit(&mut self, patch: &Patch, removed: &[NoteBlock], time: Time) {
-        for put in &patch.put {
-            self.unsaved.change_block(put.block.id(), Some(put.clone()));
-            self.unsaved.change_note(put.note);
-            self.saved_heights.remove(&put.note);
-        }
-        for &block in &patch.remove {
-            self.unsaved.change_block(block, None);
-        }
-        for old in removed {
-            self.unsaved.change_note(old.note);
-            self.saved_heights.remove(&old.note);
-        }
-        for &note in &patch.remove_notes {
-            self.unsaved.remove_note(note);
-        }
         self.last_edit = Some(time);
     }
 

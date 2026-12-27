@@ -20,7 +20,7 @@ click list row 1
 expect note count 2
 expect caret at note 1 block 1 offset 0
 wait 1000 ms
-expect saves saved
+expect saves none
 
 press keys for redo
 expect handled

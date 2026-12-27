@@ -1,6 +1,6 @@
 # A notebook's only note stays while nothing was typed in it, since the caret has no other note to leave it for: New
-# Note goes to it, going to it from the note list keeps it, and it is still there, blank, when the app is launched
-# again.
+# Note goes to it, going to it from the note list keeps it, and no save holds it, so the notebook gets another
+# blank note when the app is launched again.
 
 notebook "Empty"
 host linux desktop, macos desktop
@@ -18,7 +18,8 @@ expect note count 1
 refresh
 expect list "Note List" counts 1 rows
 wait 1000 ms
-expect saves saved
+expect saves none
+expect library notebooks "Empty" with 0 notes
 
 launch again
 refresh

@@ -153,7 +153,7 @@ impl Acting {
     }
 
     /// Undoes everything and redoes everything, twice, checks that each way goes through the same states, and then
-    /// that the notebook takes typing, saves and opens again as it was.
+    /// that the notebook takes typing, saves and opens again as it was, but for its untouched notes.
     pub fn undo_and_redo_everything(&mut self) -> Result<(), String> {
         self.step_ends();
         let end = self.press_until_none_is_left(Press::Undo)?;
@@ -206,20 +206,27 @@ impl Acting {
     }
 
     pub(super) fn check_a_launch_changes_nothing(&mut self) -> Result<(), String> {
-        let held = self.check_library_file_holds_the_same()?;
+        self.check_library_file_holds_the_same()?;
+        let rows = self.run.device_rows(DEVICE_WITH_UNDO)?;
+        let saved = Content::in_library_file(self.app(), &rows);
         for step in ["launch again", "refresh", "wait 400 ms"] {
             self.input(step)?;
         }
         let opened = self.content()?;
-        if held != opened {
-            let difference = held.difference_from(&opened);
+        let opened_as_saved = if saved.is_empty() {
+            opened.is_one_blank_note()
+        } else {
+            opened == saved
+        };
+        if !opened_as_saved {
+            let difference = saved.difference_from(&opened);
             return Err(format!("launched again, {difference}"));
         }
         self.input_on(OTHER_DEVICE, "wait 400 ms")?;
         self.run.finish()
     }
 
-    fn check_library_file_holds_the_same(&mut self) -> Result<Content, String> {
+    fn check_library_file_holds_the_same(&mut self) -> Result<(), String> {
         let held = self.content()?;
         self.wait(WAIT_FOR_A_SAVE_MS)?;
         let saved = Content::saved_by(self.app(), &self.run.device_rows(DEVICE_WITH_UNDO)?)?;
@@ -229,7 +236,7 @@ impl Acting {
                 "the library file holds something else: {difference}"
             ));
         }
-        Ok(held)
+        Ok(())
     }
 }
 
