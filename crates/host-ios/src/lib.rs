@@ -10,6 +10,8 @@
 
 #[cfg(target_os = "ios")]
 mod application;
+#[cfg(target_os = "ios")]
+mod capitals_switch;
 mod caret_tap;
 #[cfg(target_os = "ios")]
 mod commit_ends;

@@ -12,11 +12,27 @@ use objc2_ui_kit::{
 
 use super::HostScrollView;
 use super::child_scroll_views::UiKitChildScrollViews;
+use crate::capitals_switch::keyboard_capitalizes_sentences;
 use crate::edge_scrolling::SeenSpan;
 use crate::keyboard_following::{AnnouncedMoveFollowing, KeyboardMove};
 use crate::text_input_view::TextInputView;
 use host_apple::{ScrollerHost, ViewSize, system_time_zone_offsets, watch_system_time_zone};
 use host_shared::fallback_preferences;
+
+/// What the host last read of the system's own settings that no trait of a view tells.
+pub struct SystemPreferences {
+    time_zone: TimeZoneOffsets,
+    capitalizes_sentences: bool,
+}
+
+impl SystemPreferences {
+    pub fn read() -> Self {
+        Self {
+            time_zone: system_time_zone_offsets(),
+            capitalizes_sentences: keyboard_capitalizes_sentences(),
+        }
+    }
+}
 
 impl HostScrollView {
     /// Each child scroll view's scroller, with how far it is moved from its start, as a scenario reads it.
@@ -55,13 +71,16 @@ impl HostScrollView {
         let scroll_view = Weak::new(self);
         watch_system_time_zone(self.mtm(), move || {
             if let Some(scroll_view) = scroll_view.load() {
-                scroll_view
-                    .ivars()
-                    .time_zone
-                    .replace(system_time_zone_offsets());
+                scroll_view.read_system_preferences();
                 scroll_view.need_layout();
             }
         });
+    }
+
+    pub(super) fn read_system_preferences(&self) {
+        self.ivars()
+            .system_preferences
+            .replace(SystemPreferences::read());
     }
 
     /// Asks for the host's layout pass, which the root view runs.
@@ -150,16 +169,17 @@ impl HostScrollView {
     }
 }
 
-pub fn ios_preferences(appearance: Appearance, time_zone: TimeZoneOffsets) -> Preferences {
-    Preferences {
-        body_text_size: crate::IOS_BODY_TEXT_SIZE,
-        time_zone,
-        capitalizes_sentences: true,
-        ..fallback_preferences(appearance)
-    }
-}
-
 impl HostScrollView {
+    pub(super) fn preferences(&self) -> Preferences {
+        let system = self.ivars().system_preferences.borrow();
+        Preferences {
+            body_text_size: crate::IOS_BODY_TEXT_SIZE,
+            time_zone: system.time_zone.clone(),
+            capitalizes_sentences: system.capitalizes_sentences,
+            ..fallback_preferences(self.platforms_own_appearance())
+        }
+    }
+
     pub(super) fn view_size(&self) -> ViewSize {
         let bounds = self.bounds();
         // SAFETY: `traitCollection` is read on the main thread, which `MainThreadOnly` guarantees for `self`, from
@@ -174,7 +194,7 @@ impl HostScrollView {
         }
     }
 
-    pub(super) fn platforms_own_appearance(&self) -> Appearance {
+    fn platforms_own_appearance(&self) -> Appearance {
         let scene = self.window().and_then(|window| window.windowScene());
         // SAFETY: `traitCollection` is read on the main thread, which `MainThreadOnly` guarantees for `self`, from
         // a valid scene or view, and returns a valid trait collection whose `userInterfaceStyle` is a plain
