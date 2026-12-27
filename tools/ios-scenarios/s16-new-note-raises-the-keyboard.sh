@@ -2,7 +2,8 @@
 # A note made by the pull past the end is ready to type in: the keyboard rises with no tap on the text, though no
 # note was being edited before, and letters typed on it go into the new note. Only the app runs it, on a library made
 # by `generate-library --text short-note.txt --text second-short-note.txt`, as `s10-blank-paper` does. The last line
-# says whether the keys were there to type on and the typed text is in the new note, at the caret.
+# says whether the pull went from the second note's text to a note with none, the keys were there to type on and the
+# typed text is all the new note holds.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -18,17 +19,11 @@ import json, os, sys
 out = sys.argv[1]
 def state(name):
     return json.load(open(os.path.join(out, f"app-{name}.json")))
-def selection_and_its_line(state):
-    start, end = state["selection"]
-    text = state["text"]
-    return start, end, text[text.rfind("\n", 0, start) + 1:].split("\n")[0]
-after_pull, typed = state("after-pull"), state("typed")
-start, end, line = selection_and_its_line(after_pull)
-_, typed_to, typed_line = selection_and_its_line(typed)
+before_pull, after_pull, typed = state("before-pull"), state("after-pull"), state("typed")
 checks = [
-    ("the pull leaves a caret in an empty block", start == end and line == "", after_pull),
-    ("the typed letters are at the caret", typed["text"][:typed_to].endswith("Eggs"), typed),
-    ("the typed letters are the whole of their line", typed_line == "Eggs", typed),
+    ("before the pull the text is another note's", before_pull["text"].startswith("A second note, below the first."), before_pull),
+    ("the pull leaves the caret in a note with no text", after_pull == {"selection": [0, 0], "text": ""}, after_pull),
+    ("the typed letters are all of the new note's text, with the caret after them", typed == {"selection": [4, 4], "text": "Eggs"}, typed),
 ]
 for name, passed, seen in checks:
     print(f"{'pass' if passed else 'FAIL'}: {name} ({seen})")

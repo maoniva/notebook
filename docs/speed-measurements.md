@@ -2419,10 +2419,10 @@ simulator three of `tools/measuring-simulator.sh`. Where runs differ, the worst 
 | The work for one keystroke, 95 in 100 | 0.79 ms | 3 ms | 2.52 ms | 3 ms |
 | A key press to its frame, 99 in 100 | 13.30 ms | 20 ms | 8.57 ms | 20 ms |
 | Saving 3 unsaved blocks, 95 in 100 | 0.70 ms | 3 ms | 1.89 ms | 3 ms |
-| Scrolling the notebook view | 7.7 ms, the app's part | 18 ms | 5.71 ms, drawing | 9 ms |
-| Scrolling the note list | 0.82 ms | 1.8 ms | 4.80 ms, drawing | 9 ms |
-| Panning the strip, 95 in 100 | 4.113 ms | 6 ms | not timed | none |
-| Drawing a frame, typing | not timed apart | none | 5.37 ms | 9 ms |
+| Scrolling the notebook view, the longest on Linux and 95 in 100 on the Mac | 7.7 ms, the app's part | 18 ms | 5.71 ms, drawing | 9 ms |
+| Scrolling the note list, 99 in 100 on Linux and 95 on the Mac | 0.82 ms | 1.8 ms | 4.80 ms, drawing | 9 ms |
+| Panning the strip, 95 in 100 | 4.11 ms | 6 ms | not timed | none |
+| Drawing a frame, typing, 95 in 100 | not timed apart | none | 5.37 ms | 9 ms |
 | Cold open after an install | 98.2 ms | 175 ms | median 467.8 ms | 1000 ms |
 | Cold open later | 79.7 ms | 120 ms | median 226.4 ms | 300 ms |
 
@@ -2520,6 +2520,7 @@ runs on Linux.
   drag 1 and 1, a wheel 1 and 1, past the start 10 and 11, past the end 11 and 11, and a drag of the scroll bar 28 and
   27, which held its budget for the first time (#474). In `tools/speed-mac.sh` the notebook view's scrolls had 1
   refresh without a frame of 300 in each note order, so 19 in 100 is loose now. #870 and #921, which held these two
-  budgets, are closed.
+  budgets, are closed on that one run of each: a later run over either budget opens its issue again. A second round the
+  same day does not count, since the display marked for agents had been unplugged.
 - The bounce is compared with `NSScrollView` over a plain document view, which it equals after every input;
   `NSTextView` goes 6 to 11 points further (`docs/research/macos-scrolling.md`, "The bounce").

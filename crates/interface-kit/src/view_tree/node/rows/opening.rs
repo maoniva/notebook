@@ -5,7 +5,8 @@ use crate::view_tree::node::scrolling::NodeScroller;
 
 impl<A> NodeList<A> {
     /// Puts the list, as it first shows, at `offset`, where it was left, or with its marked row in the middle between
-    /// its rooms when that leaves the row out of view, at once: a reveal of the marked row asked before then is done.
+    /// its rooms when that leaves the row not wholly in view, at once: a reveal of the marked row asked before then is
+    /// done.
     pub fn open_at(&self, offset: f64, scroller: &NodeScroller, region: Size) {
         scroller.jump_to(offset);
         let marked = self.marked();
