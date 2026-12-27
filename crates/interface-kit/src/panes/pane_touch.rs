@@ -129,8 +129,8 @@ impl PanesPan {
 
     /// How fast the finger moved sideways as it lifted at `done_at`, in pixels a second, to the right when positive:
     /// over its places in the last 54 ms, or its last two places when it had fewer, and at rest if it last moved
-    /// longer before. 54 lies between whole steps of a touch screen read 60 or 120 times a second, so the same swipe is always
-    /// measured over as many steps, and as resting or not.
+    /// longer before. 54 lies between whole steps of a touch screen read 60 or 120 times a second, so the same swipe is
+    /// always measured over as many steps, and as resting or not.
     pub fn windowed_speed_at_lift(&self, done_at: HostTime) -> f64 {
         let (Some(first), Some(last)) = (self.finger_samples.front(), self.finger_samples.back())
         else {
