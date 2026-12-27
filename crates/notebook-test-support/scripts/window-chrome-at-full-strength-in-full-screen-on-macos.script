@@ -57,3 +57,33 @@ refresh
 expect window buttons opacities 0.65, 0.3
 expect window edge opacities none
 expect opacity of notes sidebar button 0.3
+
+# A window that goes in and out while the chrome is hidden fades both out again.
+type "c"
+wait 400 ms
+refresh
+expect window buttons opacities 0
+expect window edge opacities 0
+window enters full screen
+refresh
+expect window buttons opacities 1
+expect window edge opacities 1
+window leaves full screen
+refresh
+wait 200 ms
+refresh
+wait 200 ms
+refresh
+expect window buttons opacities 0.5, 0
+expect window edge opacities 0.5, 0
+
+# Going in part way through a fade back takes the edge to full strength at once too, though it was on its way there.
+move pointer to 610 400
+wait 200 ms
+refresh
+expect window buttons opacities 0.15
+expect window edge opacities 0.5
+window enters full screen
+refresh
+expect window buttons opacities 1
+expect window edge opacities 1

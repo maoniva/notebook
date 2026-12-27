@@ -87,12 +87,9 @@ impl NotebookShell {
         });
         let mut changed = false;
         for (opacity, (level, taken_at_once)) in opacities.iter_mut().zip(levels) {
-            if opacity.goal().total_cmp(&level).is_eq() {
-                continue;
-            }
             if taken_at_once {
                 *opacity = Eased::still_easing(level, CHROME_FADE);
-            } else {
+            } else if opacity.goal().total_cmp(&level).is_ne() {
                 opacity.head_for(level, now);
                 changed = true;
             }
@@ -106,11 +103,11 @@ impl NotebookShell {
         let chrome = &mut self.sidebars.chrome;
         let buttons = geometry::pixels_from_f64(chrome.opacity(ChromeRegion::WindowButtons));
         let edge = geometry::pixels_from_f64(chrome.opacity(ChromeRegion::WindowEdge));
-        if is_new_opacity(&mut chrome.window_buttons_opacity_asked, buttons) {
+        if keep_if_new(&mut chrome.window_buttons_opacity_asked, buttons) {
             self.requests
                 .push(HostRequest::SetWindowButtonsOpacity(buttons));
         }
-        if is_new_opacity(&mut chrome.window_edge_opacity_asked, edge) {
+        if keep_if_new(&mut chrome.window_edge_opacity_asked, edge) {
             self.requests.push(HostRequest::SetWindowEdgeOpacity(edge));
         }
     }
@@ -191,7 +188,7 @@ impl NotebookShell {
     }
 }
 
-fn is_new_opacity(asked: &mut Option<f32>, opacity: f32) -> bool {
+fn keep_if_new(asked: &mut Option<f32>, opacity: f32) -> bool {
     let before = asked.unwrap_or(WINDOW_CHROME_OPACITY_UNTIL_ASKED);
     let is_new = before.total_cmp(&opacity).is_ne();
     if is_new {

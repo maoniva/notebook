@@ -293,6 +293,10 @@ fn the_window_chrome_is_full_where_it_does_not_show_and_a_sidebar_s_button_follo
         ChromeLevel::Resting
     );
     assert_eq!(
+        chrome.level(ChromeRegion::WindowEdge, ChromeRegionSight::Seen),
+        ChromeLevel::Full
+    );
+    assert_eq!(
         chrome.level(
             ChromeRegion::SidebarButton(Sidebar::Notes),
             ChromeRegionSight::Unseen
