@@ -62,7 +62,10 @@ The contract is a kit crate: it holds no Notebook types. Words such as block and
 - **Time** is `HostTime`, a `Duration` since the host started: monotonic, never the wall clock. Every event carries
   one, and so does every frame request. The test host starts at zero and moves only when the test says. The wall
   clock and randomness, which the app needs for ids and for when a note was created, are handed to `notebook-app`
-  when the program constructs it. They are not the host's: nothing on the host's side would vary them in a test.
+  when the program constructs it. They are not the host's: nothing on the host's side would vary them in a test. The
+  host's clock may stand still while the device sleeps, so the app reads the wall clock again at `Started` and at each
+  lifecycle event (`NotebookApp::with_wall_clock`) and counts on from there with the host's. The time away is counted
+  by the wall clock alone, and one set back counts as no time away.
 
 ## What the host reports: `HostState`
 
@@ -142,9 +145,9 @@ gains a trackpad, a laptop's touch screen is touched.
 |---|---|---|
 | `Started(HostState)` | Always the first event, once the window and its drawing target exist | Keeps the state, and requests its first frame |
 | `StateChanged(HostState)` | Whenever any part of the state changes | Lays out again where the change requires |
-| `Lifecycle(Background)` | The app is about to leave the screen: iOS moves it to the background, a desktop window is minimised | Saves what is unsaved. A host may be stopped after this without another event. |
-| `Lifecycle(Foreground)` | The app is back | Requests a frame |
-| `Lifecycle(CloseRequested)` | The person asked to close the window | Saves, and sends `HostRequest::Close` once the save is done. The host closes only then. iOS never sends it. |
+| `Lifecycle(Background)` | The app is about to leave the screen: iOS moves it to the background, a desktop window is minimised | Saves what is unsaved and when it was left. A host may be stopped after this without another event. |
+| `Lifecycle(Foreground)` | The app is back | Requests a frame. Where the primary pointer is a finger, after a time away of five minutes or more, it opens at a new note and asks for the keyboard. |
+| `Lifecycle(CloseRequested)` | The person asked to close the window | Saves, with when it was left, and sends `HostRequest::Close` once the save is done. The host closes only then. iOS never sends it. |
 | `WindowFocus(bool)` | The window gained or lost the keyboard's focus. A window has no focus until the first `WindowFocus(true)`, so a host sends one when its window opens with the focus, also when the platform reports that focus before the app has started, as AppKit can. | Draws and blinks the caret only while focused, and hides it while unfocused, as the platforms' own text views do; the selection is drawn either way. A host that draws the caret (`draws_caret`) shows or hides its own. |
 | `Wake` | The time the app asked for with `WakeAt` has come | Runs its timers: the caret blink, a delayed save, the end of a double click |
 | `WokenByThread` | A thread of the app's called the `ThreadWaker` the host gave it (below) | Takes in what its threads left, such as replies from storage, and asks for a frame if that changes what it draws |

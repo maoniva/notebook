@@ -60,6 +60,9 @@ impl OpenLibrary {
             (AwaitedAnswer::Choices, StorageAnswer::Choices(choices)) => {
                 self.saving.take_in_choices(choices);
             }
+            (AwaitedAnswer::LastInUse, StorageAnswer::LastInUse(last_in_use)) => {
+                self.saving.take_in_last_in_use(last_in_use);
+            }
             (
                 AwaitedAnswer::Launch {
                     blocks_before,

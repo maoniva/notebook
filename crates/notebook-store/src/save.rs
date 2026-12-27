@@ -5,6 +5,7 @@ use crate::database::{Database, Value};
 use crate::environments::use_environment;
 use crate::error::StoreError;
 use crate::gathered_blocks::put_blocks_in_one_statement;
+use crate::last_in_use::save_last_in_use;
 use crate::library_file::in_write_transaction;
 use crate::requests::{NoteToPut, NotebookToPut, Save, ViewportAnchorToSave};
 use crate::rows::{block_values, id_value, number_value, time_value};
@@ -52,6 +53,9 @@ pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), Store
         }
         if let Some(choices) = save.choices {
             save_choices(database, choices)?;
+        }
+        if let Some(last_in_use) = save.last_in_use {
+            save_last_in_use(database, last_in_use)?;
         }
         for &notebook in &save.notebooks_to_remove {
             database.run(

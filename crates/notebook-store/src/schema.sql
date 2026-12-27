@@ -343,3 +343,8 @@ CREATE TRIGGER synced_setting_change_queued_on_update AFTER UPDATE OF value, cha
         ON CONFLICT (content_kind, id) DO UPDATE SET change_number = excluded.change_number;
     UPDATE unsynced_change_numbers SET next_change_number = next_change_number + 1;
 END;
+
+CREATE TABLE saved_last_in_use (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    last_in_use INTEGER NOT NULL
+) STRICT;

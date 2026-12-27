@@ -53,7 +53,16 @@ struct SentSave {
     settings: SettingRows,
     sidebars: Option<SavedSidebars>,
     choices: Option<SavedChoices>,
+    leaving: Leaving,
     sent_at: Time,
+}
+
+/// Whether the person left the app since the last save, so that a save is due for the time alone.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Leaving {
+    #[default]
+    No,
+    Unsaved,
 }
 
 /// What is unsaved, what each save sent and not answered yet carries, and when the next save is due.
@@ -75,6 +84,8 @@ pub struct Saving {
     saved_sidebars: Option<SavedSidebars>,
     choices: Option<SavedChoices>,
     saved_choices: Option<SavedChoices>,
+    last_in_use_at_open: Option<Time>,
+    leaving: Leaving,
     save_written: bool,
 }
 
@@ -134,6 +145,18 @@ impl Saving {
 
     pub const fn saved_choices(&self) -> Option<SavedChoices> {
         self.saved_choices
+    }
+
+    pub const fn take_in_last_in_use(&mut self, last_in_use: Option<Time>) {
+        self.last_in_use_at_open = last_in_use;
+    }
+
+    pub const fn last_in_use_at_open(&self) -> Option<Time> {
+        self.last_in_use_at_open
+    }
+
+    pub const fn note_leaving(&mut self) {
+        self.leaving = Leaving::Unsaved;
     }
 
     pub const fn choices_to_keep(&self) -> SavedChoices {
@@ -266,7 +289,8 @@ impl Saving {
         });
     }
 
-    /// The save of what is unsaved, to be sent as `request`, kept as sent until its answer is taken in.
+    /// The save of what is unsaved, to be sent as `request`, kept as sent until its answer is taken in. Every save
+    /// says the library was in use as it was sent, and that alone makes a save only once the person leaves the app.
     pub fn save_to_send(
         &mut self,
         notebook: &OpenNotebook,
@@ -299,6 +323,7 @@ impl Saving {
             && window_place.is_none()
             && sidebars.is_none()
             && choices.is_none()
+            && self.leaving == Leaving::No
         {
             self.retry_at = None;
             return None;
@@ -314,6 +339,7 @@ impl Saving {
             settings: settings.clone().into_writes(),
             sidebars,
             choices,
+            last_in_use: Some(now),
             ..content_to_put(&changes, notebook)
         };
         self.sent.push((
@@ -327,6 +353,7 @@ impl Saving {
                 settings,
                 sidebars,
                 choices,
+                leaving: std::mem::take(&mut self.leaving),
                 sent_at: now,
             },
         ));
@@ -428,6 +455,9 @@ impl Saving {
         }
         unsaved_settings.put_under(std::mem::take(&mut self.unsaved_settings));
         self.unsaved_settings = unsaved_settings;
+        if sent.leaving == Leaving::Unsaved {
+            self.leaving = Leaving::Unsaved;
+        }
         self.retry_at = Some(sent.sent_at.after(SAVE_RETRY_DELAY));
     }
 }

@@ -21,7 +21,7 @@ wait 400 ms
 refresh
 
 close window
-expect saves none
+expect saves saved
 expect window closes
 
 launch again

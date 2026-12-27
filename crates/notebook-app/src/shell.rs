@@ -77,6 +77,7 @@ mod switching_notebooks;
 mod syncing;
 mod text_input;
 mod text_size;
+mod time_away;
 mod toolbar;
 mod undoing;
 mod view;
@@ -165,6 +166,7 @@ pub struct NotebookShell {
     text_input_owed_a_change: bool,
     wakes: Wakes,
     close_deadline: Option<HostTime>,
+    time_away: time_away::TimeAway,
     clipboard: ClipboardRequests,
     spelling: spelling::Spelling,
     menu_bar: menu_bar::ShownMenuBar,
@@ -238,6 +240,7 @@ impl NotebookShell {
             text_input_owed_a_change: false,
             wakes: Wakes::default(),
             close_deadline: None,
+            time_away: time_away::TimeAway::default(),
             clipboard: ClipboardRequests::default(),
             spelling: spelling::Spelling::default(),
             menu_bar: menu_bar::ShownMenuBar::default(),
@@ -312,13 +315,16 @@ impl NotebookShell {
         self.open_new_note_control(state);
         self.open_new_note_pull(state);
         let blocks_per_screen = self.blocks_per_screen();
+        let now = self.wall_time(self.last_event_time);
+        let opens_at = self.place_opened_at_launch(now);
         self.library.read_at_launch(LaunchRequest {
+            opens_at,
             notebook: None,
             note_order: None,
             environment: self.storage_environment(environment),
             blocks_before: blocks_per_screen,
             blocks_after: blocks_per_screen,
-            now: self.wall_clock.launch_time,
+            now,
         });
         self.requests.push(HostRequest::Frame);
         self.close_engine_where_no_secrets_are_kept();
@@ -360,6 +366,12 @@ impl NotebookShell {
 impl NotebookShell {
     pub(crate) fn take_app_event(&mut self, event: &HostEvent) -> EventOutcome {
         self.last_event_time = event.time;
+        if matches!(
+            event.kind,
+            HostEventKind::Started(_) | HostEventKind::Lifecycle(_)
+        ) {
+            self.read_wall_clock(event.time);
+        }
         let outcome = self.take_with_own_outcome(event).unwrap_or_else(|| {
             match event.kind {
                 HostEventKind::Lifecycle(lifecycle) => self.follow_lifecycle(lifecycle, event.time),

@@ -31,6 +31,7 @@ const VERSION_13: &[u8] = include_bytes!("library-files/version-13.sqlite");
 const VERSION_14: &[u8] = include_bytes!("library-files/version-14.sqlite");
 const VERSION_15: &[u8] = include_bytes!("library-files/version-15.sqlite");
 const VERSION_16: &[u8] = include_bytes!("library-files/version-16.sqlite");
+const VERSION_17: &[u8] = include_bytes!("library-files/version-17.sqlite");
 const VERSION_15_WITH_A_SAVED_TEXT_SIZE: &[u8] =
     include_bytes!("library-files/version-15-with-a-saved-text-size.sqlite");
 
@@ -104,7 +105,7 @@ fn copy_beside(path: &Path, version: i64) -> std::path::PathBuf {
 fn a_saved_file_of_each_version_opens_with_its_notes_and_the_tables_of_a_new_file() {
     for saved in [
         VERSION_4, VERSION_5, VERSION_6, VERSION_7, VERSION_8, VERSION_9, VERSION_10, VERSION_11,
-        VERSION_12, VERSION_13, VERSION_14, VERSION_15, VERSION_16,
+        VERSION_12, VERSION_13, VERSION_14, VERSION_15, VERSION_16, VERSION_17,
     ] {
         let path = library_from(saved);
         let mut asker = Asker::open(&path);
@@ -118,7 +119,7 @@ fn a_saved_file_of_each_version_opens_with_its_notes_and_the_tables_of_a_new_fil
         );
         assert_eq!(notes_found(&mut asker, "blo 2"), 2);
         asker.close();
-        assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 17));
+        assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 18));
         assert_eq!(schema_text(&path), new_library_schema());
         assert_eq!(
             search_index_settings(&path),
@@ -207,12 +208,12 @@ fn an_upgrade_that_fails_leaves_the_file_as_it_was_and_the_library_refused() {
 #[test]
 fn a_library_file_of_a_newer_version_is_refused_naming_both_versions() {
     let path = new_library();
-    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 18);
+    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 19);
     let refusal = open(&path);
-    assert_eq!(refusal, Err(StoreError::NewerVersion { file_version: 18 }));
+    assert_eq!(refusal, Err(StoreError::NewerVersion { file_version: 19 }));
     assert_eq!(
         refusal.unwrap_err().to_string(),
-        "the library file is version 18, newer than version 17, the newest this app reads"
+        "the library file is version 19, newer than version 18, the newest this app reads"
     );
 }
 

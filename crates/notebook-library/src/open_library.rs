@@ -68,6 +68,7 @@ pub enum AwaitedAnswer {
     Settings,
     Sidebars,
     Choices,
+    LastInUse,
     Launch {
         blocks_before: u32,
         blocks_after: u32,
@@ -99,6 +100,7 @@ impl AwaitedAnswer {
             | Self::Settings
             | Self::Sidebars
             | Self::Choices
+            | Self::LastInUse
             | Self::Search(_)
             | Self::Saved
             | Self::DeletedNotes
@@ -143,7 +145,7 @@ pub struct OpenLibrary {
 
 impl OpenLibrary {
     /// Asks the storage thread at the end of `storage` to open the library file at `path` and read the window's place,
-    /// the settings, the sidebars and the person's choices in them, without waiting.
+    /// the settings, the sidebars, the person's choices in them and when the library was last in use, without waiting.
     #[must_use]
     pub fn open(storage: Storage, path: PathBuf) -> Self {
         let mut library = Self {
@@ -180,6 +182,7 @@ impl OpenLibrary {
         library.send(StorageRequest::ReadSettings, AwaitedAnswer::Settings);
         library.send(StorageRequest::ReadSidebars, AwaitedAnswer::Sidebars);
         library.send(StorageRequest::ReadChoices, AwaitedAnswer::Choices);
+        library.send(StorageRequest::ReadLastInUse, AwaitedAnswer::LastInUse);
         library
     }
 
@@ -436,6 +439,20 @@ impl OpenLibrary {
         }
         self.wait_for_replies();
         true
+    }
+
+    /// Saves as [`Self::save`] does as the person leaves the app at `now`, and saves that time as when the library was
+    /// last in use, whether or not anything else is unsaved. A save storage refuses is tried again with the time then.
+    pub fn save_on_leaving(&mut self, view: Option<ViewToSave>, now: Time) -> bool {
+        self.saving.note_leaving();
+        self.save(view, now)
+    }
+
+    /// When the library was last in use before this opened it, which [`Self::open`] asked for right after opening the
+    /// file, waiting for storage to answer; `None` when no save has said so or storage failed.
+    pub fn last_in_use_at_open(&mut self) -> Option<Time> {
+        self.wait_for_replies();
+        self.saving.last_in_use_at_open()
     }
 
     pub(crate) fn send_save(&mut self, view: Option<ViewToSave>, now: Time) -> bool {

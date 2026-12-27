@@ -11,6 +11,7 @@ use crate::deleted_notes::read_deleted_notes;
 use crate::error::StoreError;
 use crate::file_parts::{FilePart, check_file_parts_to_read, open_file_parts};
 use crate::gathered_blocks::make_gathered_blocks_table;
+use crate::last_in_use::read_last_in_use;
 use crate::library_file::{
     BUSY_WRITE_AHEAD_LOG_LIMIT, IDLE_WRITE_AHEAD_LOG_LIMIT, check_library_file_to_read,
     checkpoint_past, open_library_file,
@@ -373,6 +374,9 @@ fn answer<D: Database>(
         StorageRequest::ReadSettings => Ok(StorageAnswer::Settings(read_settings(open(library)?)?)),
         StorageRequest::ReadSidebars => Ok(StorageAnswer::Sidebars(read_sidebars(open(library)?)?)),
         StorageRequest::ReadChoices => Ok(StorageAnswer::Choices(read_choices(open(library)?)?)),
+        StorageRequest::ReadLastInUse => {
+            Ok(StorageAnswer::LastInUse(read_last_in_use(open(library)?)?))
+        }
         StorageRequest::ReadAtLaunch(launch) => {
             let notebook = read_at_launch(open(library)?, &launch)?;
             Ok(StorageAnswer::ReadAtLaunch(notebook.map(Box::new)))

@@ -21,6 +21,7 @@ holds; this note says what it will hold when the phase lands.
 | The note order, by written, created or modified, in every read | "The note order" |
 | The search index over blocks | `block_search`, "Searching" |
 | The choices and sidebars a device keeps | `saved_choices`, `saved_sidebars` |
+| When the library was last in use | `saved_last_in_use`, "Reading when the library was last in use" |
 | Moving, copying and duplicating a note, and deleting a notebook | "Moving, copying and duplicating a note", "Writing" |
 | The upgrade steps for all of the above | "Phase 2's upgrade steps" |
 | What Phase 3's sync will need of these tables | "What sync will need" |
@@ -546,6 +547,19 @@ has never opened, closed or resized.
 | `width` | Its width, in whole pixels. Which widths a sidebar may have is the app's rule, not storage's: a width out of the range the app now allows is read back, and the app takes the nearest it allows. |
 | `open` | `1` when it was open. |
 
+### `saved_last_in_use`
+
+```sql
+CREATE TABLE saved_last_in_use (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    last_in_use INTEGER NOT NULL
+) STRICT;
+```
+
+When the app last had the library in use on this device, in milliseconds since the Unix epoch by the wall clock, so that
+a launch knows the time away. It is this device's own, in a table sync leaves alone, with at most one row, and none
+until the first save. It is not in `saved_choices`, since the person did not choose it and every save writes it.
+
 ### Triggers
 
 The rebuildable values are kept by triggers, so that no write path can forget them:
@@ -815,6 +829,9 @@ at launch it names neither, and the read takes both from `saved_choices`. Ticket
   them out as `ceil(viewport height / smallest possible block height) + 1` each way. The smallest block is one line
   of the smallest text size, and margins only add space, so this always fills the viewport whatever the saved
   distance below the viewport top turns out to be.
+- `opens_at`: where the person was, or the notebook's end, for a launch that opens at a new note after a time away
+  (#962). At the notebook's end the read passes over the saved anchor, which it leaves in the file, and step 4 takes the
+  last block.
 - the time, for `last_used`.
 
 The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs these steps:
@@ -842,7 +859,8 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
    block, and it is everything the note list shows: a row's preview and its dates.
 4. **The anchor.** The notebook's row in `saved_viewport_anchors`, with the block's id, its note and its order key.
    `height_above_in_note` is returned only when its `environment_row` is this one. If there is no saved anchor, or
-   its block is gone, or its block's note is deleted or no longer in this notebook, the anchor is the last block
+   its block is gone, its block's note is deleted or no longer in this notebook, or the request opens at the notebook's
+   end, the anchor is the last block
    of the last note in the note order, with no distance: `notebook-view` then moves
    the viewport to the end of the notebook view, so that block is the last one seen, above its note's bottom
    margin. That is where a first launch opens.
@@ -972,6 +990,19 @@ never writes over another. Ticket #128 built how dates read and #129 the current
 its id and writes as `(SELECT notebook_row FROM notebooks WHERE id = :current_notebook)`; the note order joins the
 request and the save with the ticket that builds it. The app keeps the choices it read and changes one field at a
 time (`OpenLibrary::keep_current_notebook`), so a save always carries the others as they stand.
+
+## Reading when the library was last in use
+
+One request with no arguments, sent with the read of the choices and waited for where it is, since the read at launch
+says where to open:
+
+```sql
+SELECT last_in_use FROM saved_last_in_use WHERE only_row = 1;
+```
+
+Every save carries the time it was sent, and leaving the app always sends a save, for that time alone when nothing else
+is unsaved. So the time is that of leaving, or, when the program ended without leaving, of the last save. The app keeps
+the time it read apart from those it saves (`OpenLibrary::last_in_use_at_open`).
 
 ## Searching
 
@@ -1204,7 +1235,8 @@ saved, as values named by id:
 - the rows of the settings changed since the last save, the text size among them;
 - the window's place, if it changed since the last save;
 - the choices (the note order, the current notebook's id, whether dates read as relative), if one changed;
-- a sidebar's width and whether it is open, for each sidebar that changed.
+- a sidebar's width and whether it is open, for each sidebar that changed;
+- when the library was last in use, which is when the save was sent.
 
 The steps run in this order, each for its reason:
 
@@ -1238,7 +1270,7 @@ The steps run in this order, each for its reason:
    An edit never gives a block an order key that another block of its note holds once the edit is made (see "Order
    keys"), and step 2 freed every place that changes hands, so no put conflicts with a row.
 4. **Remove notes.** After the blocks, so that a block moved out of a removed note in the same save survives.
-   Notebooks are removed last of all (step 11).
+   Notebooks are removed last of all (step 12).
 5. **Save note heights**, with `INSERT OR REPLACE`. After the blocks, because the triggers in steps 2 and 3 cleared
    the old ones. The environment is found, or added when the file
    lacks it, as step 2 of the launch read does, and its `last_used` is set to the time of the save: the window may
@@ -1247,7 +1279,7 @@ The steps run in this order, each for its reason:
 6. **Save the viewport anchor**, with `INSERT OR REPLACE`. Last, for the same reason.
 7. **Write the settings' rows**, a synced value with `ON CONFLICT (ifnull(notebook_row, 0), setting, platform) DO
    UPDATE`, a device value with `ON CONFLICT (ifnull(notebook_row, 0), setting) DO UPDATE` or a `DELETE`, and a
-   setting kept on this device with an insert or a `DELETE`. Before the notebooks are removed in step 11, which takes
+   setting kept on this device with an insert or a `DELETE`. Before the notebooks are removed in step 12, which takes
    a removed notebook's values with it.
 8. **Save the window's place**, with `INSERT OR REPLACE` into row 1. It touches no other table, so its place
    in the order does not matter.
@@ -1255,7 +1287,8 @@ The steps run in this order, each for its reason:
    in the statement. After the notebooks are put and removed, so that it can name a notebook this save made and
    cannot name one it removed.
 10. **Save the sidebars**, with `INSERT OR REPLACE`, one row for each sidebar the save carries.
-11. **Remove notebooks** (#130). Last, so that a note moved out of one in the same save survives, and so that the
+11. **Save when the library was last in use**, with `INSERT OR REPLACE` into row 1.
+12. **Remove notebooks** (#130). Last, so that a note moved out of one in the same save survives, and so that the
     save that removes a notebook may still carry its viewport anchor and its notes' heights, as the app's does: it
     saves what the open notebook holds before it opens another. Removing a notebook removes the notes still in it,
     deleted ones too, with their blocks, their saved heights and its saved viewport anchor, and makes
@@ -1317,7 +1350,7 @@ answers each on another channel, in the order they came, with the number the cal
 waits on the storage thread except by choice (ADR 0008).
 
 The requests are: open a library file, open one only to read it, read the window's place, read the settings, read the
-sidebars, read the choices, the launch read, read blocks forward or backward from a block, read a note, read around a
+sidebars, read the choices, read when the library was last in use, the launch read, read blocks forward or backward from a block, read a note, read around a
 place in a note, read the deleted notes of a notebook, search, save, apply a remote change, and close. Part work
 is not a request: it comes on the same channel from the crate of a file part ("File parts and part work").
 
@@ -1515,7 +1548,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"); `15` let `blocks` hold a dash ("How a block is stored"). `16` added the settings' tables, moved the saved text size into `device_settings` and dropped `saved_text_size`, and let the change queue hold content kind 3 ("The settings' tables"). `17` switched off the search index's `automerge` ("Merging the search index"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"); `15` let `blocks` hold a dash ("How a block is stored"). `16` added the settings' tables, moved the saved text size into `device_settings` and dropped `saved_text_size`, and let the change queue hold content kind 3 ("The settings' tables"). `17` switched off the search index's `automerge` ("Merging the search index"). `18` added `saved_last_in_use`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 
@@ -1656,6 +1689,9 @@ and its test compares every row.
 The search index's settings are `from_version_16.sql` (#919), as library file version 17: the two rows that follow the
 table in `schema.sql`. FTS5 keeps them in `block_search_config` and not in `sqlite_schema`, so the two versions have one
 hash, and the test that opens every saved file compares the settings as well.
+
+`from_version_17.sql` (#962), as library file version 18, creates `saved_last_in_use` with no row, so a library
+upgraded opens where the person was.
 
 **The test that guards the number.** A test in `notebook-store-sqlite`, the crate that can open a real file, creates a
 new library and reads back what SQLite holds:

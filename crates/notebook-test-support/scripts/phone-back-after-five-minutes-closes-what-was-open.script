@@ -1,0 +1,118 @@
+# Coming back to the iPhone after five minutes closes what was open and shows the notebook view: a search, with its field
+# focused or not, Recently Deleted, the settings pane, a menu and a dialog of the notes sidebar, and the info sidebar.
+note
+  body "Milk"
+note
+  body "Bread"
+host ios
+app area 400 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap text field "Search"
+type "milk"
+refresh
+app goes to background
+device sleeps for 300000 ms
+app comes to foreground
+refresh
+expect strip offset 0
+expect caret at note 3 block 1 offset 0
+type "Eggs"
+refresh
+expect note 3 blocks body "Eggs"
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect text field "Search" reads ""
+
+# The field focused with nothing in it.
+tap text field "Search"
+refresh
+app goes to background
+device sleeps for 300000 ms
+app comes to foreground
+refresh
+expect strip offset 0
+expect caret at note 4 block 1 offset 0
+type "Jam"
+refresh
+expect note 4 blocks body "Jam"
+
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap button "Appearance"
+wait 1000 ms
+refresh
+expect dialog "Appearance" is focused
+app goes to background
+device sleeps for 300000 ms
+app comes to foreground
+refresh
+wait 1000 ms
+refresh
+expect no dialog "Appearance"
+expect strip offset 0
+expect caret at note 5 block 1 offset 0
+type "Tea"
+refresh
+expect note 5 blocks body "Tea"
+
+# Recently Deleted, chosen in the note order menu.
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap menu button "Note Order"
+refresh
+tap menu item "Recently Deleted"
+refresh
+wait 1000 ms
+refresh
+expect list "Note List" counts 0 rows
+app goes to background
+device sleeps for 300000 ms
+app comes to foreground
+refresh
+expect strip offset 0
+expect caret at note 6 block 1 offset 0
+type "Salt"
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect list "Note List" counts 6 rows
+
+# A menu left open.
+tap menu button "Notebook written in a script"
+refresh
+expect menu button "Notebook written in a script" is expanded
+app goes to background
+device sleeps for 300000 ms
+app comes to foreground
+refresh
+wait 1000 ms
+refresh
+expect strip offset 0
+expect caret at note 7 block 1 offset 0
+type "Rice"
+refresh
+expect note 7 blocks body "Rice"
+
+# The info sidebar.
+finger pans 300 pixels left at 350 400
+wait 1000 ms
+refresh
+expect strip offset -240
+app goes to background
+device sleeps for 300000 ms
+app comes to foreground
+refresh
+expect strip offset 0
+expect caret at note 8 block 1 offset 0
+type "Oats"
+refresh
+expect note 8 blocks body "Oats"

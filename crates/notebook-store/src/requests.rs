@@ -18,6 +18,15 @@ pub struct FingerprintedTextLayoutEnvironment {
     pub layout_fingerprint: [u8; 8],
 }
 
+/// Where in its notebook a read at launch reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LaunchPlace {
+    /// Around the viewport anchor saved, or at the notebook's end when none is.
+    WhereItWas,
+    /// At the notebook's end, whatever viewport anchor is saved, for the app to open at a new note there.
+    NotebookEnd,
+}
+
 /// The read at launch, and the read that opens another notebook: every notebook, the one to open, its notes and one
 /// screen of blocks around its viewport anchor.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,6 +34,8 @@ pub struct LaunchRequest {
     /// The notebook to open, or `None` at launch for the one this device was last in, or the first by name when it
     /// kept none.
     pub notebook: Option<NotebookId>,
+    /// Where in the notebook to read.
+    pub opens_at: LaunchPlace,
     /// The note order to read the notes in, or `None` at launch for the one this device kept, or written when it
     /// kept none.
     pub note_order: Option<NoteOrder>,
@@ -293,6 +304,8 @@ pub struct Save {
     pub sidebars: Option<SavedSidebars>,
     /// What the person chose in the sidebars, when it changed.
     pub choices: Option<SavedChoices>,
+    /// When the app was last in use, by the wall clock, from which the next launch reckons the time away.
+    pub last_in_use: Option<Time>,
 }
 
 /// A search of one notebook's notes for the words a person typed.
@@ -323,6 +336,8 @@ pub enum StorageRequest {
     ReadSidebars,
     /// Read what the person chose in the sidebars on this device.
     ReadChoices,
+    /// Read when the app was last in use on this device.
+    ReadLastInUse,
     /// The read at launch.
     ReadAtLaunch(LaunchRequest),
     /// Read the blocks beside a block.
@@ -356,6 +371,8 @@ pub enum StorageAnswer {
     Sidebars(SavedSidebars),
     /// What the person chose in the sidebars on this device, or `None` when they never changed any of it.
     Choices(Option<SavedChoices>),
+    /// When the app was last in use on this device, by the wall clock, or `None` when no save has said.
+    LastInUse(Option<Time>),
     /// The read at launch. `None` when the library holds no notebook.
     ReadAtLaunch(Option<Box<LaunchedNotebook>>),
     /// The blocks read.
