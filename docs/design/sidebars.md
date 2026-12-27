@@ -988,7 +988,7 @@ the sidebar's chrome:
 | Above the foot, or what the platform covers of it | 14 | 10 |
 
 - **They are mounted only while the sidebar shows**, so that a closed one adds one view to a frame's walks and not one
-  for each control.
+  for each control. The switches are mounted together, and on a host with no checker of spelling they too add one view.
 - **They are the kit's floating controls** (`FloatingControlDrawing`, with the theme's `FloatingControlSizes`): the
   shadow, see-through fill and hairline of a bar, filled with the on fill while a switch is on and with the held fill
   while pressed.

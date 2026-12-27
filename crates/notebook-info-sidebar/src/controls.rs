@@ -65,8 +65,7 @@ pub enum InfoSidebarControl {
 }
 
 impl InfoSidebarControl {
-    pub(crate) const FROM_THE_LEADING_SIDE: [Self; 3] =
-        [Self::SpellCheck, Self::Capitals, Self::Appearance];
+    pub(crate) const SWITCHES: [Self; 2] = [Self::SpellCheck, Self::Capitals];
 
     pub(crate) const fn name(self) -> &'static str {
         match self {
@@ -119,15 +118,13 @@ pub const fn capitals_words(on: bool) -> &'static str {
     if on { "Auto-caps on" } else { "Auto-caps off" }
 }
 
-/// How one of the switches among the info sidebar controls stands.
+/// Which of the switches among the info sidebar controls are on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum InfoSidebarSwitch {
-    /// The host can do nothing of what it switches, and it does not show.
-    NotOnThisHost,
-    /// It is off.
-    Off,
-    /// It is on.
-    On,
+pub struct InfoSidebarSwitches {
+    /// Whether spelling is checked.
+    pub spell_check: bool,
+    /// Whether the start of a sentence gets its capital.
+    pub capitals: bool,
 }
 
 /// How the info sidebar controls show over the sidebar's foot.
@@ -137,29 +134,19 @@ pub struct InfoSidebarControls {
     pub covered_bottom: f32,
     /// The paper the note info headers fade into under them.
     pub paper: Colour,
-    /// How the spell check switch stands.
-    pub spell_check: InfoSidebarSwitch,
-    /// How the capitals switch stands.
-    pub capitals: InfoSidebarSwitch,
+    /// The switches, or `None` on a host with no checker of spelling, where none shows.
+    pub switches: Option<InfoSidebarSwitches>,
     /// The label of the switch pressed last.
     pub label: Option<PressedSwitchLabel>,
 }
 
 impl InfoSidebarControls {
-    const fn switch_of(&self, control: InfoSidebarControl) -> Option<InfoSidebarSwitch> {
-        match control {
-            InfoSidebarControl::SpellCheck => Some(self.spell_check),
-            InfoSidebarControl::Capitals => Some(self.capitals),
-            InfoSidebarControl::Appearance => None,
-        }
-    }
-
-    pub(crate) fn shows(&self, control: InfoSidebarControl) -> bool {
-        self.switch_of(control) != Some(InfoSidebarSwitch::NotOnThisHost)
-    }
-
     pub(crate) fn is_on(&self, control: InfoSidebarControl) -> bool {
-        self.switch_of(control) == Some(InfoSidebarSwitch::On)
+        self.switches.is_some_and(|switches| match control {
+            InfoSidebarControl::SpellCheck => switches.spell_check,
+            InfoSidebarControl::Capitals => switches.capitals,
+            InfoSidebarControl::Appearance => false,
+        })
     }
 
     pub(crate) fn place_of(
@@ -170,10 +157,13 @@ impl InfoSidebarControls {
     ) -> Rect {
         let sizes = theme.sizes.floating_control;
         let size = f32::from(sizes.control_size);
-        let before = InfoSidebarControl::FROM_THE_LEADING_SIDE
-            .into_iter()
-            .take_while(|other| *other != control)
-            .filter(|other| self.shows(*other))
+        let switches: &[InfoSidebarControl] = match self.switches {
+            Some(_) => &InfoSidebarControl::SWITCHES,
+            None => &[],
+        };
+        let before = switches
+            .iter()
+            .take_while(|other| **other != control)
             .fold(0.0, |before, _| before + size + f32::from(sizes.gap));
         Rect::new(
             Point::new(

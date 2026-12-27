@@ -1,7 +1,7 @@
 use host_contract::{HostRequest, HostState, HostTime};
 use notebook_editor::{Action, NamedAction, OpenSidebars};
 use notebook_info_sidebar::{
-    InfoSidebarControl, InfoSidebarControls, InfoSidebarSwitch, PRESSED_SWITCH_LABEL_SHOWS_FOR,
+    InfoSidebarControl, InfoSidebarControls, InfoSidebarSwitches, PRESSED_SWITCH_LABEL_SHOWS_FOR,
     PressedSwitchLabel, capitals_words, spell_check_words,
 };
 
@@ -28,17 +28,11 @@ impl NotebookShell {
         InfoSidebarControls {
             covered_bottom: state.area.covered.bottom,
             paper: paper(state),
-            spell_check: self.switch_with_a_checker(self.checks_spelling()),
-            capitals: self.switch_with_a_checker(self.capitalizes_sentences()),
+            switches: self.has_spell_checker().then(|| InfoSidebarSwitches {
+                spell_check: self.checks_spelling(),
+                capitals: self.capitalizes_sentences(),
+            }),
             label: self.sidebars.pressed_switch_label,
-        }
-    }
-
-    fn switch_with_a_checker(&self, on: bool) -> InfoSidebarSwitch {
-        match (self.has_spell_checker(), on) {
-            (false, _) => InfoSidebarSwitch::NotOnThisHost,
-            (true, false) => InfoSidebarSwitch::Off,
-            (true, true) => InfoSidebarSwitch::On,
         }
     }
 
