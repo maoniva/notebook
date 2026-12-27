@@ -17,8 +17,6 @@ press key control tab
 press key tab
 press key tab
 press key tab
-press key tab
-press key tab
 expect focus on list "Note List"
 refresh
 press key up

@@ -1,9 +1,8 @@
-# On the iPhone the notes sidebar is a pane of its own. The notebook's name stands at the top in large type over its
-# count, 24 in from the sidebar's leading edge and 16 below the status bar, and is the notebook switcher: a press
-# opens the notebooks' menu. The note list filter button, a floating circle 44 across, sits at the trailing end of
-# that band, 12 in from the sidebar's trailing edge. The rows start 86 below the status bar, 12 in from each side of
-# the list, and scroll under the title and the foot, where the search field, 46 tall, sits 16 in beside New Note, a
-# circle 46 across, 14 above the home indicator, or 12 above the on-screen keyboard while it shows.
+# On the iPhone the notes sidebar is a pane of its own. Its note list runs from the top of the screen to its foot, and
+# fades behind the status bar as the notebook view does and under the controls at its foot. The note list filter button,
+# a floating circle 44 across, is alone at the top, 12 in from the trailing edge. The rows start 54 below the status bar,
+# 12 in from each side of the list, and scroll under the button and the controls. The controls rise with the on-screen
+# keyboard, to 12 above it.
 
 notebook "Journal"
 note
@@ -37,62 +36,73 @@ wait 1000 ms
 refresh
 expect strip offset 400
 
-# The list opened at the row of the note being read, the last; back at its start, the title is
-# drawn whole.
+# The list opened at the row of the note being read, the last. At its end the last row ends 24 above the controls, and
+# at its start the first row is clear of the button.
+expect list row 10 at 12 618, 376 by 64
+expect button "Search" at 16 706, 46 by 46
+expect menu button "Journal" at 74 706, 252 by 46
+expect menu button "Journal" reads "10 notes"
+expect button "New Note" at 338 706, 46 by 46
 move scroller "note list" to 0 settled
 refresh
-expect menu button "Journal" at 24 63, 137.6875 by 38
-expect menu button "Journal" reads "10 notes"
-expect menu button "Note List Filter" at 344 60, 44 by 44
-expect list row 1 at 12 133, 376 by 64
-expect text field "Search" at 16 706, 310 by 46
-expect button "New Note" at 338 706, 46 by 46
+expect menu button "Note List Filter" at 344 49, 44 by 44
+expect list row 1 at 12 101, 376 by 64
 expect frame like notes-sidebar-on-the-strip
-expect drawn in 344 60 44 by 44 rounded rect row fill 344 60 44 by 44 radius 22
-expect drawn in 0 0 400 by 107 fill fading down paper 0 0 400 by 107, text ink 25.56 69.72 113.73 by 23.69 "Inter Regular" opsz 14 wght 700 size 32 baseline 93, fill fading down paper 0 0 400 by 70.5
-expect drawn in 0 700 400 by 100 text ink 25.32 780.09 121.3 by 14.03 "Inter Regular" opsz 14 wght 600 size 15 baseline 791, fill fading up paper 0 756 400 by 44, rounded rect row fill 338 706 46 by 46 radius 23, rounded rect row fill 16 706 310 by 46 radius 23
+expect drawn in 344 49 44 by 44 rounded rect row fill 344 49 44 by 44 radius 22
+expect drawn in 0 0 300 by 100 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, fill fading down paper 0 0 400 by 70.5 and no others
+expect drawn in 0 700 400 by 100 fill fading up paper 0 682 400 by 70, rounded rect row fill 16 706 46 by 46 radius 23, rounded rect row fill 74 706 252 by 46 radius 23, rounded rect row fill 338 706 46 by 46 radius 23
 
-# As the list scrolls, the title shrinks by 1 for every 220 the list moves, to 0.62 at least, from its top left
-# corner, and the note list filter button rises with it: scrolled 55, the title is drawn at 0.75 of its size, its line
-# 29 tall from 49 + 14 × 0.75 = 59.5, and the button is at 49 + 33 × 0.75 - 22 = 51.75, placed at the whole pixel 52.
+# As the list scrolls, the button stays where it is.
 move scroller "note list" to 55 settled
 refresh
-expect menu button "Journal" at 24 60, 103.265625 by 29
-expect menu button "Note List Filter" at 344 52, 44 by 44
-expect list row 1 at 12 78, 376 by 64
-expect frame like notes-sidebar-on-the-strip-scrolled
-expect drawn in 344 52 44 by 44 rounded rect row fill 344 52 44 by 44 radius 22
-expect drawn in 0 0 400 by 136 text ink 25.32 95.09 55.51 by 14.03 "Inter Regular" size 15 baseline 106, fill fading down paper 0 0 400 by 107, fill paper 0 0 400 by 75, fill #fffefc05 0 135 400 by 1, text ink 25.17 65.04 85.3 by 17.77 "Inter Regular" opsz 14 wght 700 size 24 baseline 82.5, fill fading down paper 0 0 400 by 70.5
+expect menu button "Note List Filter" at 344 49, 44 by 44
+expect list row 1 at 12 46, 376 by 64
 move scroller "note list" to 0 settled
 refresh
 
-# A press on the title opens the notebooks' menu below it, at a finger's size.
+# A press on the switcher opens the notebooks' menu above it, at a finger's size.
 tap menu button "Journal"
 refresh
 expect menu button "Journal" is expanded
-expect menu "Journal" in menu button "Journal" at 24 105, 225 by 155
+expect menu "Journal" in menu button "Journal" at 74 547, 225 by 155
 tap at 200 400
 wait 300 ms
 refresh
 
-# With the search field focused and the keyboard up, the foot rises to 12 above the keyboard over the keyboard's own
+# With the search field focused and the keyboard up, the controls rise to 12 above the keyboard over the keyboard's own
 # 250 ms, easing out: most of its 264 by halfway, where moving at one speed would have gone half.
-tap text field "Search"
+tap button "Search"
+wait 250 ms
+refresh
 keyboard shows 300 pixels tall
 refresh
 expect focus on text field "Search"
-expect button "New Note" at 338 706, 46 by 46
+expect button "Close Search" at 338 706, 46 by 46
 wait 125 ms
 refresh
 expect text field "Search" at 16 480, 310 by 46
-expect button "New Note" at 338 480, 46 by 46
+expect button "Close Search" at 338 480, 46 by 46
 wait 125 ms
 refresh
 expect text field "Search" at 16 442, 310 by 46
-expect button "New Note" at 338 442, 46 by 46
+expect button "Close Search" at 338 442, 46 by 46
 type "Mon"
 refresh
 expect list "Note List" holds list row "Monday", list row "Next Monday"
-expect menu button "Journal" reads "2 results"
+expect text "2 results" at 16 398, 86 by 32
+
+# Closing the search gives the text input back to the notebook view without raising the keyboard for it, and as the
+# keyboard hides the controls sink with it.
+expect text input requests start, changed geometry, stop, start, changed geometry, start, raise keyboard, changed geometry, changed geometry
+tap button "Close Search"
+refresh
+expect text input requests stop, start
+keyboard hides
+refresh
+wait 400 ms
+refresh
+expect no text field "Search"
+expect button "Search" at 16 706, 46 by 46
+expect button "New Note" at 338 706, 46 by 46
 wait 400 ms
 refresh

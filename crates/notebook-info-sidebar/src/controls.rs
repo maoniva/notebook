@@ -1,11 +1,6 @@
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::Colour;
 use geometry::{Point, Rect, Size};
-use interface_kit::{Picture, PictureStep, Theme, with_kit_fonts};
-use text_layout::Paragraph;
-
-use crate::theme::{
-    CONTROLS_FADE_ABOVE, PRESSED_SWITCH_LABEL_SIDE_PADDING, PRESSED_SWITCH_LABEL_VERTICAL_PADDING,
-};
+use interface_kit::{ControlsFade, Picture, PictureStep, Theme, floating_label_size};
 
 const LETTER_WITH_A_CHECK_MARK: Picture = Picture {
     steps: &[
@@ -149,13 +144,7 @@ impl InfoSidebarControls {
 
     pub(crate) fn label_place(&self, content: Rect, theme: &Theme) -> Rect {
         let sizes = theme.sizes.floating_control;
-        let words = self.label.map_or("", |label| label.words);
-        let size = Size::new(
-            PRESSED_SWITCH_LABEL_SIDE_PADDING
-                .mul_add(2.0, label_layout(words, theme).width().ceil()),
-            PRESSED_SWITCH_LABEL_VERTICAL_PADDING
-                .mul_add(2.0, f32::from(theme.sizes.words.line_height)),
-        );
+        let size = floating_label_size(self.label.map_or("", |label| label.words), theme);
         Rect::new(
             Point::new(
                 content.origin.x + f32::from(sizes.side_room),
@@ -166,18 +155,12 @@ impl InfoSidebarControls {
     }
 
     pub(crate) fn fade(&self, content: Rect, theme: &Theme) -> ControlsFade {
-        let top = self.top(content, theme) - CONTROLS_FADE_ABOVE;
-        ControlsFade {
-            place: Rect::new(
-                Point::new(content.origin.x, top),
-                Size::new(
-                    content.size.width,
-                    content.origin.y + content.size.height - top,
-                ),
-            ),
-            depth: CONTROLS_FADE_ABOVE + f32::from(theme.sizes.floating_control.control_size),
-            paper: self.paper,
-        }
+        ControlsFade::under_controls(
+            content,
+            self.top(content, theme),
+            f32::from(theme.sizes.floating_control.control_size),
+            self.paper,
+        )
     }
 
     fn top(&self, content: Rect, theme: &Theme) -> f32 {
@@ -186,37 +169,5 @@ impl InfoSidebarControls {
             - self.covered_bottom
             - f32::from(sizes.foot_room)
             - f32::from(sizes.control_size)
-    }
-}
-
-pub fn label_layout(words: &str, theme: &Theme) -> text_layout::ParagraphLayout {
-    with_kit_fonts(|fonts| {
-        fonts.lay_out_paragraph(Paragraph::plain(words, theme.sizes.words), u16::MAX)
-    })
-}
-
-/// The paper the note info headers fade into under the controls: from clear at the top of its place to whole at its
-/// depth, the controls' foot, and whole below that.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ControlsFade {
-    pub(crate) place: Rect,
-    depth: f32,
-    paper: Colour,
-}
-
-impl ControlsFade {
-    pub(crate) fn draw(self, display_list: &mut DisplayList) {
-        let Size { width, height } = self.place.size;
-        display_list.push(DisplayItem::FillRectFadingUp {
-            rect: Rect::new(Point::new(0.0, 0.0), Size::new(width, self.depth)),
-            colour: self.paper,
-        });
-        display_list.push(DisplayItem::FillRect {
-            rect: Rect::new(
-                Point::new(0.0, self.depth),
-                Size::new(width, height - self.depth),
-            ),
-            colour: self.paper,
-        });
     }
 }

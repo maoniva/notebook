@@ -18,12 +18,12 @@ refresh
 expect dialog "Appearance" is focused
 expect hit kind at 100 26 keeps-pans
 expect hit kind at 100 280 keeps-pans
-expect scroller "note list" at 156 of 456
+expect scroller "note list" at 112 of 412
 
 finger pans 15 pixels down at 100 280
 refresh
 expect dialog "Appearance" is focused
-expect scroller "note list" at 156 of 456
+expect scroller "note list" at 112 of 412
 
 finger pans 300 pixels left at 200 280
 wait 1000 ms
@@ -41,7 +41,7 @@ finger pans 250 pixels down at 100 26
 wait 1000 ms
 refresh
 expect no dialog "Appearance"
-expect scroller "note list" at 156 of 456
+expect scroller "note list" at 112 of 412
 
 finger pans 300 pixels left at 200 280
 wait 1000 ms

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Letters typed on the on-screen keyboard go into a dialog's field, the kit's text field leaf in the dialog that asks
 # for a new notebook's name. The notes sidebar is opened with a pan from the left edge, with the keyboard down, then the
-# notebook switcher, the name at its top, and "New Notebook…" in its menu; the dialog's field takes the focus and raises
+# notebook switcher, in the middle of its foot, and "New Notebook…" in its menu; the dialog's field takes the focus and raises
 # the keyboard by itself. Only the app runs it, on a library made by `generate-library --text short-note.txt`, which
 # holds one notebook, so the menu's items lie where the taps fall on an iPhone 17 Pro. The last line says whether the
 # field is empty at first, whether the typed word and a Delete change the field's text alone.
@@ -15,8 +15,8 @@ out="$SCENARIO_RESULTS/$name"
 rm -rf "$out"
 mkdir -p "$out"
 SCENARIO_KEYBOARD_DOWN=1 bash "$here/drive.sh" "$out" app sleep:1 dump:before \
-  "drag:0.05,0.4,0.2,10,450,330,450" sleep:2 "tap:150,96" sleep:1.5 shot:menu \
-  "tap:180,203" sleep:2 shot:dialog dump:dialog \
+  "drag:0.05,0.4,0.2,10,450,330,450" sleep:2 "tap:200,803" sleep:1.5 shot:menu \
+  "tap:180,704" sleep:2 shot:dialog dump:dialog \
   "soft:lorem" sleep:1.5 shot:typed dump:typed \
   "soft:⌫" sleep:1 shot:deleted dump:deleted >/dev/null
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"

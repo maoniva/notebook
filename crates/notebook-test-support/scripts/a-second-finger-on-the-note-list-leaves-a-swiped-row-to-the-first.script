@@ -16,79 +16,79 @@ finger pans 300 pixels right at 50 400
 wait 1000 ms
 refresh
 expect strip offset 400
-expect list row 1 at 12 86, 376 by 64
-expect list row 2 at 12 156, 376 by 64
+expect list row 1 at 12 54, 376 by 64
+expect list row 2 at 12 124, 376 by 64
 
 # On the same row, lifting after the first finger.
-finger down at 200 118
-finger moves to 212 118
-finger moves to 280 118
-second finger down at 100 118
-finger moves to 270 118
-expect list row 1 at 70 86, 330 by 64
+finger down at 200 86
+finger moves to 212 86
+finger moves to 280 86
+second finger down at 100 86
+finger moves to 270 86
+expect list row 1 at 70 54, 330 by 64
 refresh
-finger up at 270 118
+finger up at 270 86
 refresh
 wait 1000 ms
 refresh
-expect list row 1 at 12 86, 376 by 64
-second finger up at 100 118
+expect list row 1 at 12 54, 376 by 64
+second finger up at 100 86
 refresh
 expect strip offset 400
-expect list row 1 at 12 86, 376 by 64
+expect list row 1 at 12 54, 376 by 64
 
 # On another row, moving as a swipe would and lifting before the first finger.
-finger down at 200 118
-finger moves to 212 118
-finger moves to 280 118
-second finger down at 200 188
-second finger moves to 212 188
-second finger moves to 280 188
+finger down at 200 86
+finger moves to 212 86
+finger moves to 280 86
+second finger down at 200 156
+second finger moves to 212 156
+second finger moves to 280 156
 expect strip offset 400
-expect list row 1 at 80 86, 320 by 64
-expect list row 2 at 12 156, 376 by 64
-second finger up at 280 188
-expect list row 1 at 80 86, 320 by 64
+expect list row 1 at 80 54, 320 by 64
+expect list row 2 at 12 124, 376 by 64
+second finger up at 280 156
+expect list row 1 at 80 54, 320 by 64
 refresh
-finger up at 280 118
+finger up at 280 86
 refresh
 wait 1000 ms
 refresh
-expect list row 1 at 12 86, 376 by 64
-expect list row 2 at 12 156, 376 by 64
+expect list row 1 at 12 54, 376 by 64
+expect list row 2 at 12 124, 376 by 64
 expect strip offset 400
 expect note count 2
 
 # Moving to the left, where the strip has room to follow a finger.
-finger down at 200 118
-finger moves to 212 118
-finger moves to 280 118
-second finger down at 200 188
-second finger moves to 188 188
-second finger moves to 100 188
+finger down at 200 86
+finger moves to 212 86
+finger moves to 280 86
+second finger down at 200 156
+second finger moves to 188 156
+second finger moves to 100 156
 expect strip offset 400
-expect list row 1 at 80 86, 320 by 64
-second finger up at 100 188
+expect list row 1 at 80 54, 320 by 64
+second finger up at 100 156
 refresh
-finger up at 280 118
+finger up at 280 86
 wait 1000 ms
 refresh
 expect strip offset 400
-expect list row 1 at 12 86, 376 by 64
+expect list row 1 at 12 54, 376 by 64
 
 # Past 92 the first finger's lift asks to delete, with the second finger still down on another row.
-finger down at 200 118
-finger moves to 212 118
-finger moves to 320 118
-second finger down at 200 188
+finger down at 200 86
+finger moves to 212 86
+finger moves to 320 86
+second finger down at 200 156
 refresh
-finger up at 320 118
+finger up at 320 86
 refresh
 expect dialog "Delete “Lunch with Sam on March 14 at noon.”?" holds text "You can restore it from Recently Deleted.", button "Cancel" focused, button "Delete" destructive
-second finger up at 200 188
+second finger up at 200 156
 tap button "Delete"
 wait 1000 ms
 refresh
 expect list "Note List" holds list row "The second note." marked
-expect list row 1 at 12 86, 376 by 64
+expect list row 1 at 12 54, 376 by 64
 expect note count 1

@@ -51,7 +51,9 @@ sidebars at first launch of the app
 
 refresh
 window gains focus
-click text field "Search"
+click button "Search"
+wait 250 ms
+refresh
 type "ferry"
 refresh
 expect list "Note List" holds list row "Trip"

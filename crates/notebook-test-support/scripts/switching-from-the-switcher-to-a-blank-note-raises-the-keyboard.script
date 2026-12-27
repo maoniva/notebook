@@ -26,9 +26,8 @@ press key tab
 press key tab
 press key tab
 press key tab
-press key tab
 expect menu button "Journal" is focused
-expect text input requests start, changed geometry, stop, start, raise keyboard, stop
+expect text input requests start, changed geometry, stop
 press key return
 refresh
 expect menu "Journal" holds menu item "Journal" on focused, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"

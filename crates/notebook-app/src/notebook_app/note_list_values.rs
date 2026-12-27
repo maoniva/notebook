@@ -7,7 +7,6 @@ use reactive_values::{Derived, Reactive, Readable, derived};
 
 use super::SharedShell;
 use super::host_values::HostValues;
-use super::strip_values::StripValues;
 use crate::shell::{NoteListLookSources, NotebookShell};
 
 #[derive(Clone, Copy, Debug)]
@@ -24,7 +23,6 @@ impl NoteListValues {
         shared: &SharedShell,
         search_text: Reactive<String>,
         host: HostValues,
-        strip: StripValues,
     ) -> Self {
         let revisions = shared.borrow_mut().keep_note_list_revisions();
         let row_menu = Reactive::new(
@@ -49,9 +47,8 @@ impl NoteListValues {
             revisions.look.with(|_| ());
             search_text.with(|_| ());
             look_shell.borrow().note_list_look(NoteListLookSources {
-                paper: host.paper.get(),
+                started: host.paper.get().is_some(),
                 primary_pointer: host.primary_pointer.get(),
-                strip_fades: strip.list_fades.get(),
                 row_menu: row_menu.get(),
                 notes_sidebar_menu: notes_sidebar_menu.get(),
                 notes_sidebar_dialog: notes_sidebar_dialog.get(),

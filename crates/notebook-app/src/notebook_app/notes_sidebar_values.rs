@@ -4,7 +4,6 @@ use notebook_notes_sidebar::{
 use reactive_values::{Derived, Reactive, Readable, derived};
 
 use super::SharedShell;
-use super::host_values::HostValues;
 use super::note_list_values::NoteListValues;
 use super::strip_values::StripValues;
 use crate::interface_values::InterfaceValues;
@@ -22,7 +21,6 @@ impl NotesSidebarValues {
         shared: &SharedShell,
         interface: &InterfaceValues,
         note_list: NoteListValues,
-        host: HostValues,
         strip: StripValues,
     ) -> Self {
         let placed = shared.borrow_mut().keep_placed_notes_sidebar();
@@ -45,7 +43,7 @@ impl NotesSidebarValues {
                         strip_paper: strip.paper.get(),
                         ..header.look(
                             opacity.get(),
-                            placed.search_field.get(),
+                            placed.controls.get(),
                             note_list_filter_menu_open,
                             note_list_shows.get(),
                         )
@@ -54,14 +52,10 @@ impl NotesSidebarValues {
         });
         let notebook_switcher = derived("notebook switcher look", move || {
             let menu_open = menu_opener.get() == Some(NotesSidebarMenuOpener::NotebookSwitcher);
-            let paper = host
-                .paper
-                .get()
-                .unwrap_or(notebook_drawing::Theme::LIGHT.paper);
             placed.notebook_switcher.with(|switcher| {
                 switcher.as_ref().map_or_else(
-                    || NotebookSwitcher::new(interface_kit::Theme::LIGHT).look(paper, false),
-                    |switcher| switcher.look(paper, menu_open),
+                    || NotebookSwitcher::new(interface_kit::Theme::LIGHT).look(false),
+                    |switcher| switcher.look(menu_open),
                 )
             })
         });

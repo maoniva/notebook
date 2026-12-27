@@ -1,6 +1,6 @@
 # A note moved to another notebook is found by a search only there, and a copy of it is found in both notebooks: the
 # search index has an entry for each block of every note, and a search reads which notebook a note is in when it
-# runs. Switching notebooks keeps the search text, so each notebook is searched in turn.
+# runs.
 notebook "Journal"
 note
   body "Monday"
@@ -25,19 +25,29 @@ click menu item "Work"
 refresh
 expect list "Note List" holds list row "Monday" marked
 
-click text field "Search"
+click button "Search"
+wait 250 ms
+refresh
 type "zebra"
 refresh
 expect list "Note List" counts 0 rows
-expect menu button "Journal" reads "No Matches"
+expect text "No Matches" is plain
+press key escape
+press key escape
+wait 400 ms
+refresh
 click menu button "Journal"
 refresh
 click menu item "Work"
 refresh
-expect text field "Search" reads "zebra"
+click button "Search"
+wait 250 ms
+refresh
+type "zebra"
+refresh
 expect list "Note List" holds list row "Crossing"
 expect list row "Crossing" reads "Saw a zebra at the park"
-expect menu button "Work" reads "1 result"
+expect text "1 result" is plain
 
 right click list row "Crossing"
 refresh
@@ -48,14 +58,22 @@ click menu item "Journal"
 refresh
 expect library notebooks "Journal" with 2 notes, "Work" with 2 notes
 expect list "Note List" holds list row "Crossing"
-expect menu button "Work" reads "1 result"
+expect text "1 result" is plain
+press key escape
+press key escape
+wait 400 ms
+refresh
 click menu button "Work"
 refresh
 click menu item "Journal"
 refresh
-expect text field "Search" reads "zebra"
+click button "Search"
+wait 250 ms
+refresh
+type "zebra"
+refresh
 expect list "Note List" holds list row "Crossing"
-expect menu button "Journal" reads "1 result"
+expect text "1 result" is plain
 # The chrome finishes fading, so that the script ends with the app at rest.
 wait 400 ms
 refresh

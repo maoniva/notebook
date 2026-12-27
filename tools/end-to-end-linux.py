@@ -841,7 +841,7 @@ def went_to_a_note(session, places):
 
 
 def searched(session, places):
-    session.press_control("TextField", "Search")
+    session.press_control("Button", "Search")
     session.type(SEARCHED_WORD)
     session.expect("the note list lists the one note with the word", [FIRST_LINE], session.note_list_rows)
     session.expect_frame("searched")

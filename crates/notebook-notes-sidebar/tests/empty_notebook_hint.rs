@@ -16,7 +16,7 @@ fn words_of_an_empty_notebook(
         NoteListPlace {
             content,
             shown: content,
-            bands: NoteListBands::Beside,
+            bands: NoteListBands::Beside { below: 70.0 },
         },
         0,
     );

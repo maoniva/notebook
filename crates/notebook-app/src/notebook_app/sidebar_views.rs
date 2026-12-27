@@ -5,8 +5,8 @@ use notebook_info_sidebar::{
     HeaderNote, InfoSidebarLook, InfoSidebarProps, NoteActionsEvents, info_sidebar,
 };
 use notebook_notes_sidebar::{
-    NoteListLook, NoteListProps, NoteRow, NoteRowPress, NotesFound, NotesSidebarButton,
-    NotesSidebarLook, NotesSidebarProps, SwitcherLook, notes_sidebar,
+    NoteListLook, NoteListProps, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook,
+    NotesSidebarProps, SwitcherLook, notes_sidebar,
 };
 use std::rc::Rc;
 
@@ -59,11 +59,7 @@ impl SidebarValues {
     fn notes_sidebar_views(self) -> View<AppNews> {
         let props = NotesSidebarProps {
             look: self.notes_sidebar,
-            pressed: |button| match button {
-                NotesSidebarButton::NewNote => AppNews::NewNoteInHeader,
-                NotesSidebarButton::NoteListFilter => AppNews::NoteListFilterInHeader,
-                NotesSidebarButton::NotebookSwitcher => AppNews::NotebookSwitcherPressed,
-            },
+            pressed: AppNews::NotesSidebarButtonPressed,
             used_by_key: |button| {
                 AppNews::ControlUsedByKey(ControlUsedByKey::ButtonOfNotesSidebar(button))
             },

@@ -94,7 +94,10 @@ pub use dialog::{
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
-pub use floating_control::{FloatingControlDrawing, FloatingControlSizes};
+pub use floating_control::{
+    CONTROLS_FADE_ABOVE, ControlsFade, FloatingControlDrawing, FloatingControlSizes,
+    draw_floating_label, floating_label_size,
+};
 pub use form::{
     FormWordsKind, form, form_button, form_group, form_lines, form_row, form_row_across, form_words,
 };

@@ -809,8 +809,8 @@ own rule), which the kit follows from the host's
 As built (#334): `.describe_in(group)` makes a view's descriptions a part of `group`, a control described elsewhere,
 in place of the nearest described view around it.
 `.described_before_siblings()` gathers a view's descriptions, and so its stops of the focus, before its siblings',
-while it still draws over the siblings before it in the tree: the notes sidebar's header and search field draw over
-the note list's rows on a phone's strip, and come before the list in the focus order.
+while it still draws over the siblings before it in the tree: the notes sidebar's note list filter button draws over
+the note list's rows on a phone's strip, and comes before the list in the focus order.
 
 As built (#564): `.described_where_shown()` describes a described view at the part of its rectangle that the views
 around it leave showing, the app area cut by each clipping view and scroll view around it, its drawn rectangle, placed
@@ -827,7 +827,7 @@ sidebar's note headers, each numbered by its note's place in the notebook.
 
 As built (#530): `.on_keys(keys, action)` sends `action` for each key the plain
 function `keys` names, before a press by Return or Space, as a menu button's `opens_menu` does. Each of the shell's
-controls takes its own keys this way: the notebook switcher, the note list filter button and New Note in the notes sidebar's
+controls takes its own keys this way: the note list filter button and the notes sidebar controls in the notes sidebar's
 views, the notes sidebar button (#562) and the new note control (#528) on their own views, and each Note Actions button
 in the view that describes it, and each sends the control the key used as an action of the app. `on_keys` exists beside `on_key`,
 which takes a plain function, so that a component whose actions its user names, such as the notes sidebar, can send one
@@ -1392,18 +1392,22 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
 
 ## A floating control
 
-A floating control (#958) is a round button over a sidebar's foot, such as one of the info sidebar controls.
+A floating control (#958) is a round button over a sidebar's foot, such as one of the info sidebar controls
+or, since #956, the search and New Note buttons of the notes sidebar controls.
 `FloatingControlDrawing` draws it from its view's corner: a bar's shadow, fill and hairline (`draw_glass`), the on fill
-while it is a switch that is on or the held fill while a press holds it, and its picture. `FloatingControlSizes`, a
+while it is a switch that is on or the held fill while a press holds it, and its picture, turned by an
+angle where the control turns into another, as New Note's + does into an X. `FloatingControlSizes`, a
 part of the theme's sizes, holds its size, picture, gap and rooms for a finger and for a mouse. Where the controls lie
-is the sidebar's (`docs/design/sidebars.md`, "The info sidebar controls").
+is the sidebar's (`docs/design/sidebars.md`, "The notes sidebar controls" and "The info sidebar controls").
+
+`ControlsFade` is the paper what lies under the controls fades into, from clear above them to whole at their foot, and
+`draw_floating_label` a capsule of words over them, such as the count of the search hits.
 
 ## A header button
 
-A header button (#135) shows a picture with no bar under it, as a sidebar's header holds: the notes sidebar's New Note
+A header button (#135) shows a picture with no bar under it, as a sidebar's header holds: the note list filter
 button. It is 28 by 26 with a picture of 18 across in its middle, in the ink, filled while a press holds it or, in the
-on fill, while what it stands for is on (`HeaderButtonLook`), as the note list filter button's is while Recently
-Deleted shows, with corners of radius 6, the same as the buttons that open the sidebars, which draw through the same
+on fill, while what it stands for is on (`HeaderButtonLook`), as that button's is while Recently Deleted shows, with corners of radius 6, the same as the buttons that open the sidebars, which draw through the same
 code (`HeaderButtonDrawing`). The sidebars' views place it as a `ShownHeaderButton`, clipped to the part of the app
 area that shows, and take its presses.
 

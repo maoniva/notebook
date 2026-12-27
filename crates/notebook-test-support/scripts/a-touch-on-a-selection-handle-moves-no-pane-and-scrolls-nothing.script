@@ -60,7 +60,9 @@ expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 34
 finger pans 300 pixels right at 100 600
 wait 1000 ms
 refresh
-tap text field "Search"
+tap button "Search"
+wait 250 ms
+refresh
 refresh
 finger pans 300 pixels left at 300 600
 wait 1000 ms

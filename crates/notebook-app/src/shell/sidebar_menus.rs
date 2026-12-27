@@ -1,10 +1,9 @@
-use geometry::{Point, Rect};
 use host_contract::HostRequest;
 use notebook_editor::NoteListShows;
 use notebook_editor::{Action, NamedAction};
 use notebook_notes_sidebar::{
     CountedNotes, LibraryNotebooks, NoteDialogAsks, NoteListFilterMenuOffers, NotebookDialogKind,
-    NotebookSwitcher, NotesSidebarMenu, NotesSidebarMenuItem, SwitcherPlace,
+    NotebookSwitcher, NotesSidebarControls, NotesSidebarMenu, NotesSidebarMenuItem, SwitcherPlace,
 };
 
 use super::NotebookShell;
@@ -18,50 +17,30 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn place_notebook_switcher(&mut self, place: Option<interface_kit::SidebarPlace>) {
-        let Some(state) = &self.host_state else {
-            return;
-        };
-        let search_answer = self
-            .search_found()
-            .map(|(found, gone)| found.len() - gone.len());
-        let scrolled = self.scrolled_note_list();
+    pub(super) fn place_notebook_switcher(&mut self, controls: Option<&NotesSidebarControls>) {
         let Some(switcher) = self.sidebars.notebook_switcher.as_mut() else {
             return;
         };
-        let (Some(place), Some(notebook)) = (place, self.library.notebook()) else {
+        let (Some(controls), Some(notebook)) = (controls, self.library.notebook()) else {
             switcher.hide();
             return;
         };
-        let name = notebook.name.as_str();
         let counted = match self.model.note_list_shows() {
-            NoteListShows::Notes => search_answer.map_or(
-                CountedNotes::Notes(notebook.notes.len()),
-                CountedNotes::SearchHits,
-            ),
+            NoteListShows::Notes => CountedNotes::Notes(notebook.notes.len()),
             NoteListShows::RecentlyDeleted => {
                 CountedNotes::Deleted(self.library.deleted_notes().len())
             }
         };
-        let switcher_place = SwitcherPlace {
-            content: place.content,
-            shown: place.shown,
-            within: Rect::new(Point::new(0.0, 0.0), state.area.size),
-            name,
-            counted,
-        };
-        if self.sidebars.strip_laid_out {
-            switcher.place_as_title(
-                notebook_notes_sidebar::TitlePlace {
-                    switcher: switcher_place,
-                    covered_top: state.area.covered.top,
-                    scrolled,
-                },
-                &mut self.fonts,
-            );
-        } else {
-            switcher.place(switcher_place, &mut self.fonts);
-        }
+        switcher.place(
+            SwitcherPlace {
+                rect: controls.notebook_switcher(),
+                width_at_rest: controls.notebook_switcher_at_rest().size.width,
+                search_mode: controls.search_mode,
+                name: &notebook.name,
+                counted,
+            },
+            &mut self.fonts,
+        );
     }
 
     /// Carries out the item chosen in a menu of the notes sidebar, which closes it.

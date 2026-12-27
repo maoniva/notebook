@@ -7,9 +7,11 @@ use geometry::Rect;
 use host_contract::{HostRequest, ScrollerMove};
 use interface_kit::{FieldEnd, FocusCause};
 use notebook_drawing::FoundWordDrawn;
-use notebook_editor::{Action, BlockInNote, SearchHitPlace};
+use notebook_editor::{Action, BlockInNote, SearchHitPlace, SearchMode};
 use notebook_model::{BlockId, NoteId, NoteOrder, NotebookId, TextOffset, TextPosition};
-use notebook_notes_sidebar::{FoundNote, NotesFound, SEARCH_FIELD, found_gone, search_snippet};
+use notebook_notes_sidebar::{
+    CLOSE_SEARCH_BUTTON, FoundNote, NotesFound, SEARCH_FIELD, found_gone, search_snippet,
+};
 use notebook_store::{PlaceRequest, SearchHit};
 use notebook_view::ViewportAnchor;
 use reactive_values::{Readable, WorkRequest, Worker, WorkerState};
@@ -89,7 +91,7 @@ impl NotebookShell {
     }
 
     pub(super) fn search_field_has_focus(&self) -> bool {
-        self.focus_is_on(SEARCH_FIELD) && self.sidebars.search_field.is_some()
+        self.focus_is_on(SEARCH_FIELD) && self.sidebars.controls.is_some()
     }
 
     /// Searches for `text`, which the search field's user edited it to, as its views sent.
@@ -100,17 +102,39 @@ impl NotebookShell {
         }
     }
 
-    /// Takes Return or Escape in the search field, as its views sent: Escape empties the field, or gives the focus
-    /// back to the notebook view while it is empty.
+    /// Takes Return or Escape in the search field, as its views sent: Escape empties the field, or leaves search mode
+    /// while it is empty.
     pub fn finish_search(&mut self, end: FieldEnd) {
         if end != FieldEnd::Cancelled {
             return;
         }
         if self.model.search_text().is_empty() {
-            self.ask_for_focus(NOTEBOOK_VIEW, FocusCause::Key);
+            self.leave_search();
         } else {
             self.edit_search(String::new());
         }
+    }
+
+    pub(super) fn leave_search(&mut self) {
+        self.apply_action(Action::LeaveSearch, self.last_event_time);
+    }
+
+    pub(super) fn follow_search_mode(&mut self, before: SearchMode) {
+        let search_mode = self.model.search_mode();
+        if search_mode == before {
+            return;
+        }
+        if search_mode == SearchMode::Off && self.focus_is_on_a_control_of_search_mode() {
+            self.ask_for_focus(NOTEBOOK_VIEW, FocusCause::App);
+        }
+        self.keep_note_list_in_place(self.last_event_time);
+        self.requests.push(HostRequest::Frame);
+    }
+
+    fn focus_is_on_a_control_of_search_mode(&self) -> bool {
+        [SEARCH_FIELD, CLOSE_SEARCH_BUTTON]
+            .into_iter()
+            .any(|control| self.focus_is_on(control))
     }
 
     pub(super) fn follow_search_text(&mut self, before: &str) {
@@ -122,9 +146,6 @@ impl NotebookShell {
         let changed_outside_the_field = self.search.typed != text;
         if changed_outside_the_field {
             self.search.typed.clone_from(&text);
-            if self.focus_is_on(SEARCH_FIELD) {
-                self.ask_for_focus(NOTEBOOK_VIEW, FocusCause::App);
-            }
         }
         if !text.is_empty() {
             self.save(self.last_event_time);

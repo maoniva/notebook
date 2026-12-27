@@ -1,6 +1,6 @@
 # A key for an action that applies wherever the focus is acts with the keyboard's focus off the notebook view: with
 # the note list focused, search's keys give the notes sidebar's search field the focus, and with the field focused,
-# New Note's keys make a note and leave the focus on the field.
+# New Note's keys make a note, which leaves search mode, so the notebook view takes the focus.
 note
   body "Eggs"
 host linux desktop, macos desktop
@@ -15,7 +15,7 @@ press keys for "search"
 expect handled
 refresh
 expect text field "Search" is focused
-press key tab
+press key shift tab
 refresh
 expect list "Note List" is focused
 
@@ -30,4 +30,5 @@ expect note count 2
 expect note 2 blocks body ""
 wait 400 ms
 refresh
-expect text field "Search" is focused
+expect no text field "Search"
+expect focus on text area "Notebook"

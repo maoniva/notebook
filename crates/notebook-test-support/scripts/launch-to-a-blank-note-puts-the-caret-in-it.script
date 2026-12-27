@@ -78,7 +78,6 @@ press key tab
 press key tab
 press key tab
 press key tab
-press key tab
 expect menu button "Journal" is focused
 press key return
 press key down

@@ -19,38 +19,38 @@ finger pans 300 pixels right at 50 400
 wait 1000 ms
 refresh
 expect strip offset 400
-expect list row 1 at 12 86, 376 by 64
+expect list row 1 at 12 54, 376 by 64
 
 # The row stays until the finger has gone 12, then follows it.
-finger down at 200 118
-finger moves to 212 118
+finger down at 200 86
+finger moves to 212 86
 expect strip offset 400
-expect list row 1 at 12 86, 376 by 64
-finger moves to 240 118
-expect list row 1 at 40 86, 360 by 64
+expect list row 1 at 12 54, 376 by 64
+finger moves to 240 86
+expect list row 1 at 40 54, 360 by 64
 expect no text "Delete Note"
-finger moves to 260 118
-expect list row 1 at 60 86, 340 by 64
-expect text "Delete Note" at 28 110, 16 by 16
+finger moves to 260 86
+expect list row 1 at 60 54, 340 by 64
+expect text "Delete Note" at 28 78, 16 by 16
 expect text "Delete Note" is plain
 expect haptics none
 
 # Past 92 the row follows 0.35 of the finger: 98 is 92 + 6 × 0.35 = 94.1, laid out at the whole pixel 94.
-finger moves to 310 118
-expect list row 1 at 106 86, 294 by 64
-expect text "Delete Note" at 51 110, 16 by 16
+finger moves to 310 86
+expect list row 1 at 106 54, 294 by 64
+expect text "Delete Note" at 51 78, 16 by 16
 expect text "Delete Note" is destructive
 expect haptics armed at 1000 ms
-finger moves to 300 118
-expect list row 1 at 100 86, 300 by 64
+finger moves to 300 86
+expect list row 1 at 100 54, 300 by 64
 expect text "Delete Note" is plain
 expect haptics disarmed at 1000 ms
-finger moves to 320 118
+finger moves to 320 86
 expect haptics armed at 1000 ms
 expect strip offset 400
 
 # Let go past 92, the note with text asks first, as a press on its row's delete does.
-finger up at 320 118
+finger up at 320 86
 expect handled
 refresh
 expect dialog "Delete “Lunch with Sam on March 14 at noon.”?" holds text "You can restore it from Recently Deleted.", button "Cancel" focused, button "Delete" destructive
@@ -64,46 +64,46 @@ expect note count 2
 # undamped, damped to 0.8: from 68 away, after t seconds it is 68 × e^(-16.76t) × (cos 12.57t + 1.333 sin 12.57t)
 # away, 46.86 after 50 ms, laid out at the whole pixel 47. The finger is still as it lifts, with no frame of its last
 # move owed, so letting go asks for the spring's first frame by itself.
-finger down at 200 118
-finger moves to 212 118
-finger moves to 280 118
-expect list row 1 at 80 86, 320 by 64
+finger down at 200 86
+finger moves to 212 86
+finger moves to 280 86
+expect list row 1 at 80 54, 320 by 64
 refresh
 expect frame
 refresh
 expect no frame
-finger up at 280 118
+finger up at 280 86
 expect haptics none
 refresh
 expect frame
 wait 50 ms
 refresh
-expect list row 1 at 59 86, 341 by 64
+expect list row 1 at 59 54, 341 by 64
 wait 1000 ms
 refresh
-expect list row 1 at 12 86, 376 by 64
+expect list row 1 at 12 54, 376 by 64
 expect note count 2
 
 # Taken away by the platform while still, the finger deletes nothing and the row springs back too.
-finger down at 200 118
-finger moves to 212 118
-finger moves to 280 118
+finger down at 200 86
+finger moves to 212 86
+finger moves to 280 86
 refresh
 refresh
 expect no frame
-finger cancelled at 280 118
+finger cancelled at 280 86
 refresh
 expect frame
 wait 1000 ms
 refresh
-expect list row 1 at 12 86, 376 by 64
+expect list row 1 at 12 54, 376 by 64
 expect note count 2
 
 # A blank note goes at once, without asking.
-finger down at 200 188
-finger moves to 212 188
-finger moves to 320 188
-finger up at 320 188
+finger down at 200 156
+finger moves to 212 156
+finger moves to 320 156
+finger up at 320 156
 refresh
 expect list "Note List" holds list row "The second note." marked
 expect note count 1

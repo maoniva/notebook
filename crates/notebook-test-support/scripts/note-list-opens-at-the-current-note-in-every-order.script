@@ -1,11 +1,11 @@
 # On the iPhone the note list shows the row of the note being read whenever the notes sidebar comes back, in the first
 # frame that shows any of it and with no scroll from the top, whichever order the notes are in. A list left with that
-# row whole in view, between the title and the foot, is where the person left it; otherwise the row is in the middle
+# row whole in view, between the filter button and the controls, is where the person left it; otherwise the row is in the middle
 # between them. The notes were edited in the order opposite to the one they were created in, and the first is written
 # on a day after the others, so it is last in the written order.
 #
-# Row n lies 133 + 70 (n - 1) from the list's start, 64 tall, and the title and the foot leave the rows from 133 to 670
-# of the screen, whose middle is 401.5. Of 20 rows the list's end is at 857.
+# Row n lies 101 + 70 (n - 1) from the list's start, 64 tall, and the filter button and the controls leave the rows from
+# 101 to 682 of the screen, whose middle is 391.5. Of 20 rows the list's end is at 813.
 
 note written 2026-02-01 modified at 2026-03-20 09:00:00
   body "Note 1"
@@ -55,88 +55,88 @@ covered insets 47 0 34 0
 refresh
 finger pans 300 pixels right at 50 400
 refresh
-expect scroller "note list" at 857 of 1657
+expect scroller "note list" at 813 of 1613
 wait 1000 ms
 refresh
-expect scroller moves "note list" 857 of 1657 for jump, 857 of 1657 for keep motion
+expect scroller moves "note list" 813 of 1613 for jump, 813 of 1613 for keep motion
 
-# Left with the current note's row in view, at 323, the list is where it was.
+# Left with the current note's row in view, at 361, the list is where it was.
 move scroller "note list" to 300 settled
 refresh
-tap list row "Note 9"
+tap list row "Note 10"
 wait 1000 ms
 refresh
 expect strip offset 0
 expect scroller moves "note list" none
 finger pans 300 pixels right at 50 400
 refresh
-expect list row "Note 9" is marked
-expect list row "Note 9" at -100 323, 376 by 64
-expect scroller "note list" at 300 of 1657
+expect list row "Note 10" is marked
+expect list row "Note 10" at -100 361, 376 by 64
+expect scroller "note list" at 300 of 1613
 wait 1000 ms
 refresh
 expect strip offset 400
-expect list row "Note 9" at 12 323, 376 by 64
-expect scroller moves "note list" 300 of 1657 for jump, 300 of 1657 for keep motion
+expect list row "Note 10" at 12 361, 376 by 64
+expect scroller moves "note list" 300 of 1613 for jump, 300 of 1613 for keep motion
 
-# Left with the row under the foot, at 623, it is centred: 623 + 32 - 401.5 = 253.5, to the whole pixel.
+# Left with the row under the controls, at 661, it is centred: 661 + 32 - 391.5 = 301.5, to the whole pixel.
 move scroller "note list" to 0 settled
 refresh
 finger pans 300 pixels left at 350 400
 wait 1000 ms
 refresh
 expect strip offset 0
-expect scroller moves "note list" 0 of 1657 for keep motion
+expect scroller moves "note list" 0 of 1613 for keep motion
 finger pans 300 pixels right at 50 400
 refresh
-expect scroller "note list" at 254 of 1657
-expect list row "Note 9" at -100 369, 376 by 64
+expect scroller "note list" at 302 of 1613
+expect list row "Note 10" at -100 359, 376 by 64
 wait 1000 ms
 refresh
-expect list row "Note 9" at 12 369, 376 by 64
-expect scroller moves "note list" 254 of 1657 for jump, 254 of 1657 for keep motion
+expect list row "Note 10" at 12 359, 376 by 64
+expect scroller moves "note list" 302 of 1613 for jump, 302 of 1613 for keep motion
 
-# In the order "Created" it is row 9.
+# In the order "Created" it is row 10.
 tap menu button "Note List Filter"
 refresh
 tap menu item "Created"
 wait 1000 ms
 refresh
-move scroller "note list" to 857 settled
+move scroller "note list" to 813 settled
 refresh
 finger pans 300 pixels left at 350 400
 wait 1000 ms
 refresh
-expect scroller moves "note list" 857 of 1657 for keep motion
+expect scroller moves "note list" 813 of 1613 for keep motion
 finger pans 300 pixels right at 50 400
 refresh
-expect scroller "note list" at 324 of 1657
-expect list row "Note 9" at -100 369, 376 by 64
+expect scroller "note list" at 372 of 1613
+expect list row "Note 10" at -100 359, 376 by 64
 wait 1000 ms
 refresh
-expect list row "Note 9" at 12 369, 376 by 64
-expect scroller moves "note list" 324 of 1657 for jump, 324 of 1657 for keep motion
+expect list row "Note 10" at 12 359, 376 by 64
+expect scroller moves "note list" 372 of 1613 for jump, 372 of 1613 for keep motion
 
-# In the order "Edited" it is row 12.
+# In the order "Edited" it is row 11.
 tap menu button "Note List Filter"
 refresh
 tap menu item "Edited"
 wait 1000 ms
 refresh
-move scroller "note list" to 857 settled
+move scroller "note list" to 813 settled
 refresh
 finger pans 300 pixels left at 350 400
 wait 1000 ms
 refresh
-expect scroller moves "note list" 857 of 1657 for keep motion
+expect scroller moves "note list" 813 of 1613 for keep motion
 finger pans 300 pixels right at 50 400
 refresh
-expect scroller "note list" at 534 of 1657
-expect list row "Note 9" at -100 369, 376 by 64
+expect scroller "note list" at 442 of 1613
+expect list row "Note 10" at -100 359, 376 by 64
 wait 1000 ms
 refresh
-expect list row "Note 9" at 12 369, 376 by 64
-expect scroller moves "note list" 534 of 1657 for jump, 534 of 1657 for keep motion
+expect list row "Note 10" at 12 359, 376 by 64
+expect scroller moves "note list" 442 of 1613 for jump, 442 of 1613 for keep motion
 
 # In this order too the list is where it was when it is left with the row in view.
 move scroller "note list" to 500 settled
@@ -144,12 +144,12 @@ refresh
 finger pans 300 pixels left at 350 400
 wait 1000 ms
 refresh
-expect scroller moves "note list" 500 of 1657 for keep motion
+expect scroller moves "note list" 500 of 1613 for keep motion
 finger pans 300 pixels right at 50 400
 refresh
-expect scroller "note list" at 500 of 1657
-expect list row "Note 9" at -100 403, 376 by 64
+expect scroller "note list" at 500 of 1613
+expect list row "Note 10" at -100 301, 376 by 64
 wait 1000 ms
 refresh
-expect list row "Note 9" at 12 403, 376 by 64
-expect scroller moves "note list" 500 of 1657 for jump, 500 of 1657 for keep motion
+expect list row "Note 10" at 12 301, 376 by 64
+expect scroller moves "note list" 500 of 1613 for jump, 500 of 1613 for keep motion
