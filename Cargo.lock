@@ -928,6 +928,7 @@ version = "0.0.0"
 dependencies = [
  "host-apple",
  "host-ios",
+ "host-test-apps",
  "objc2",
  "objc2-core-foundation",
  "objc2-core-graphics",

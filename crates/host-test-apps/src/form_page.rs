@@ -374,6 +374,7 @@ pub fn form_page(values: FormPageValues) -> View<ControlsAction> {
         )
     });
     let groups = form((
+        form_group("Slider", (form_row_across(amount_slider(amount)),)),
         profile_group(name, nickname_shown),
         form_group(
             "Layout",
@@ -395,7 +396,6 @@ pub fn form_page(values: FormPageValues) -> View<ControlsAction> {
             "Choice",
             (size_choice(size_chosen), colour_menu_row(colour_chosen)),
         ),
-        form_group("Slider", (form_row_across(amount_slider(amount)),)),
     ));
     scroll_view(
         ScrollViewOptions {

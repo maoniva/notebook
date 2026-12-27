@@ -16,6 +16,7 @@ workspace = true
 [dependencies]
 host-apple = { path = "../host-apple" }
 host-ios = { path = "../host-ios" }
+host-test-apps = { path = "../host-test-apps" }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "=0.6.5"

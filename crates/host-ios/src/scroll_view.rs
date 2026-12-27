@@ -81,6 +81,7 @@ pub struct ScrollViewIvars {
     before_commits: OnceCell<CommitEnds>,
     warm_up_step: OnceCell<MainThreadWake>,
     time_zone: RefCell<TimeZoneOffsets>,
+    layouts: Cell<u32>,
 }
 
 define_class!(
@@ -200,6 +201,7 @@ impl HostScrollView {
             before_commits: OnceCell::new(),
             warm_up_step: OnceCell::new(),
             time_zone: RefCell::new(system_time_zone_offsets()),
+            layouts: Cell::new(0),
         });
         // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -329,6 +331,16 @@ impl HostScrollView {
         let target: &AnyObject = self.as_ref();
         // SAFETY: the scroll view defines `keepMovingRefreshRate:` taking the display link as its one argument.
         unsafe { (self.ivars().moving_refreshes).start(target, sel!(keepMovingRefreshRate:)) };
+    }
+
+    /// Prototype: the offset, the frames presented and the layout passes so far.
+    pub fn prototype_reading(&self) -> (f64, u32, u32) {
+        let frames = self
+            .ivars()
+            .running
+            .try_borrow()
+            .map_or(0, |running| running.drawing.frames_presented);
+        (self.contentOffset().y, frames, self.ivars().layouts.get())
     }
 
     /// The text input view, in the scroll view's content.

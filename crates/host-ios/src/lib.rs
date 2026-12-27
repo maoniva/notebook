@@ -39,6 +39,8 @@ mod scene_watcher;
 mod scroll_view;
 mod scroll_view_activity;
 #[cfg(target_os = "ios")]
+mod sheet_prototype;
+#[cfg(target_os = "ios")]
 mod system_text_checker;
 #[cfg(target_os = "ios")]
 mod text_input_view;

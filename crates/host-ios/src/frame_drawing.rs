@@ -32,6 +32,7 @@ pub struct FrameDrawing {
     frame_owed: bool,
     visible: bool,
     presents: OnePresentPerCommit,
+    pub frames_presented: u32,
 }
 
 impl FrameDrawing {
@@ -50,6 +51,7 @@ impl FrameDrawing {
             frame_owed: true,
             visible: true,
             presents: OnePresentPerCommit::new(),
+            frames_presented: 0,
         }
     }
 
@@ -199,6 +201,7 @@ impl FrameDrawing {
             was_presented,
         );
         if was_presented {
+            self.frames_presented += 1;
             self.presents.note_presented();
         }
         self.last_presented = was_presented.then_some(frame);

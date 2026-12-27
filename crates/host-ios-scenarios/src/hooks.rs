@@ -21,9 +21,10 @@ use host_ios::AppScene;
 
 const CARET_TOP_AFTER_SELECT: f64 = 200.0;
 const TEXT_READING_Y_BELOW_STATUS_BAR: f64 = 120.0;
-const VERBS: [&str; 14] = [
+const VERBS: [&str; 18] = [
     "dump", "focus", "select", "locate", "place", "caret", "nearest", "showat", "show", "kinds",
     "scrolled", "record", "undo", "redo",
+    "sheet", "sheetclose", "sheetrecord", "sheetdump",
 ];
 
 /// What the scenario hooks act on: the app's scroll view, or the platform's own `UITextView` that a scenario
@@ -147,6 +148,20 @@ fn act_on_app(scene: &AppScene, verb: &str, argument: &str) {
             });
             if let Some(state) = state {
                 write_state(&state);
+            }
+        }
+        "sheet" => scene.present_sheet(
+            Box::new(host_test_apps::ControlsApp::new(host_test_apps::ControlsPage::Form)),
+            argument.parse().unwrap_or(336.0),
+        ),
+        "sheetclose" => scene.close_sheet(),
+        "sheetrecord" => scene.record_sheet(
+            argument.parse().unwrap_or(3.0),
+            documents().join("sheet-recording.txt"),
+        ),
+        "sheetdump" => {
+            if let Some(sheet) = scene.sheet_scene() {
+                act_on_app(&sheet, "dump", argument);
             }
         }
         "focus" => scene.focus(),

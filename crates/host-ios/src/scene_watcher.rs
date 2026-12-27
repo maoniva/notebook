@@ -52,6 +52,33 @@ type HitKindsDownTheMiddle = (f64, Vec<(HitKind, f64, f64)>);
 
 #[cfg(target_os = "ios")]
 impl AppScene {
+    /// Prototype: shows `app` in a sheet `height` points tall.
+    pub fn present_sheet(&self, app: Box<dyn host_contract::App>, height: f64) {
+        if let Some(notebook) = self.scroll_view.load() {
+            let _ = super::sheet_prototype::present(&notebook, app, height);
+        }
+    }
+
+    /// Prototype: closes the sheet.
+    pub fn close_sheet(&self) {
+        super::sheet_prototype::close();
+    }
+
+    /// Prototype: the sheet's scene, while it is open.
+    #[must_use]
+    pub fn sheet_scene(&self) -> Option<Self> {
+        super::sheet_prototype::sheet_scroll_view().map(|sheet| Self {
+            scroll_view: Weak::from(&*sheet),
+        })
+    }
+
+    /// Prototype: records the notebook and the sheet at each refresh.
+    pub fn record_sheet(&self, seconds: f64, file: std::path::PathBuf) {
+        if let Some(notebook) = self.scroll_view.load() {
+            super::sheet_prototype::record(&notebook, seconds, file);
+        }
+    }
+
     /// The scroll view the app's notebook scrolls in.
     #[must_use]
     pub fn scroll_view(&self) -> Option<Retained<UIScrollView>> {

@@ -47,6 +47,7 @@ impl AfterLayout {
 
 impl HostScrollView {
     pub fn lay_out(&self) {
+        self.ivars().layouts.set(self.ivars().layouts.get() + 1);
         let pass_started = std::time::Instant::now();
         let after = self.lay_out_pass();
         tell_frame_watcher(|watcher| watcher.layout_pass_ended(pass_started.elapsed()));
