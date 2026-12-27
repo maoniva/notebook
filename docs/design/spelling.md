@@ -440,16 +440,17 @@ whatever the platform says. No notebook holds a value of it.
   corrected too. The host that finds words has no language to go by, so an "i" gets a capital from it only where a
   sentence starts, and there in any language.
 - **iOS's own switch**, Auto-Capitalization, is not known to be readable by an app, so the iOS host reports
-  `capitalizes_sentences` as `true` and the button shows on until it is pressed. The scenario s38 tries it: it writes
+  `capitalizes_sentences` as `true` and the button shows on until it is pressed. The scenario s39 tries it: it writes
   down what the app reads of `KeyboardAutocapitalization` while the switch is on and off. It waits for the Mac, as a row
   in `docs/not-yet.md`.
 - **A letter put back in lower case stays.** `CapitalsTakenOut` of `notebook-editor` remembers where a word's first
   letter was a capital that the person took out: by Backspace, by typing over it, or by an Undo that gave the word back
   in lower case. A word that ends there, starting with the same letter in lower case, is asked about with
   `with_capitals` false, through a corrected word and further writing in it too. No other letter of a word counts. The
-  text before the letter has to read as it did, so another sentence typed over the place gets its capital. That is
-  judged each time the request is made, so a word typed before the answer about an earlier one came is judged again once
-  the earlier one is corrected.
+  text before the letter has to read as it did, so another sentence typed over the place gets its capital. A capital
+  taken out of that text, or given back to it by an Undo, counts as no difference. That is judged each time the request
+  is made, so a word typed before the answer about an earlier one came is judged again once the earlier one is
+  corrected.
   - A place is forgotten when an Undo gives the capital back, when another capital is taken out in the same place, or
     when one is taken out after text that reads otherwise before the place. All are forgotten when the caret moves by
     anything but typing, a platform replacement and an Undo, or when anything but those three changes the text. A
@@ -609,11 +610,15 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
   `a-letter-put-back-in-lower-case-stays-through-a-composition`,
   `a-letter-put-back-in-lower-case-stays-through-a-late-answer`, `a-turkish-capital-put-back-in-lower-case-stays`,
   `a-capital-given-back-by-an-undo-comes-again`,
+  `a-capital-undone-stays-out-once-an-undo-gives-another-back`,
+  `a-capital-undone-stays-out-once-an-undo-gives-a-turkish-one-back`,
+  `two-capitals-undone-one-after-the-other-both-stay-out`, `two-capitals-given-back-by-one-undo-both-come-again`,
   `a-capital-corrected-inside-a-word-leaves-its-sentence-s-capital`,
   `a-capital-taken-out-leaves-another-sentence-its-capital`), switch the platform's capitals
   (`capitals-come-only-while-their-switch-is-on`), turn capitals off and on while answers are held
-  (`capitals-asked-for-before-they-turn-off-do-not-come`, `capitals-turned-on-come-in-what-was-already-asked`) and sync with a
-  second device (`auto-caps-stays-on-its-device`). s38 in `tools/ios-scenarios/` types with iOS's switch on and off, under each state
+  (`capitals-asked-for-before-they-turn-off-do-not-come`, `capitals-turned-on-come-in-what-was-already-asked`,
+  `capitals-turned-off-and-on-again-come-in-what-was-already-asked`) and sync with a second device
+  (`auto-caps-stays-on-its-device`). s39 in `tools/ios-scenarios/` types with iOS's switch on and off, under each state
   of the button.
 - `host-shared`'s capital and full stop are tested in its own test program against literal texts.
 - **On the Mac and in the simulator** the checks run on stand-in libraries. No test learns a word or changes a setting

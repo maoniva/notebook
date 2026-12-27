@@ -1,0 +1,33 @@
+# Capitals turned off and on again while the platform has not answered yet still come in what was already typed.
+note
+  body "Tea"
+test host only
+host macos desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-27 09:00:00
+
+platform replacement capitals on
+platform replacement text replacements on
+window gains focus
+refresh
+press key end
+spell checker holds answers
+type ". some. so "
+platform replacement capitals off
+refresh
+platform replacement capitals on
+refresh
+expect note 1 blocks body "Tea. some. so "
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+expect note 1 blocks body "Tea. Some. So "
+wait 1000 ms
+refresh
