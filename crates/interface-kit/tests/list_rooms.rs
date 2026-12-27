@@ -9,7 +9,7 @@ use interface_kit::{
 use reactive_values::{Reactive, Readable, set_time_limit_clock};
 
 use crate::scrolled_views::wheel_lines_at;
-use crate::support::mouse;
+use crate::support::{mouse, top_of_first_fill};
 use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
 
 thread_local! {
@@ -110,15 +110,8 @@ fn list_with_rooms(values: &RoomValues) -> View<RoomAction> {
     .offset_kept_in(values.offset)
 }
 
-fn first_row_top(items: &DisplayList, origin_y: f32) -> Option<f32> {
-    items.items().iter().find_map(|item| match item {
-        DisplayItem::FillRect { rect, colour } if colour.red == ROW_RED => {
-            Some(origin_y + rect.origin.y)
-        }
-        DisplayItem::Clip { items, .. } => first_row_top(items, origin_y),
-        DisplayItem::Group(group) => first_row_top(&group.items, origin_y + group.offset.y),
-        _ => None,
-    })
+fn first_row_top(items: &DisplayList) -> Option<f32> {
+    top_of_first_fill(items, 0.0, &|colour| colour.red == ROW_RED)
 }
 
 fn started() -> KitApp<RoomModel, RoomValues, RoomAction> {
@@ -152,8 +145,8 @@ fn a_list_keeps_the_room_above_its_rows_that_a_property_gives_as_it_changes() {
 
     assert_eq!(
         (
-            first_row_top(&before.display_list, 0.0),
-            first_row_top(&after.display_list, 0.0)
+            first_row_top(&before.display_list),
+            first_row_top(&after.display_list)
         ),
         (Some(8.0), Some(40.0))
     );

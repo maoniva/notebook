@@ -8,6 +8,7 @@ use interface_kit::{
 };
 use reactive_values::{Reactive, Readable, set_time_limit_clock};
 
+use crate::support::top_of_first_fill;
 use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
 
 thread_local! {
@@ -71,15 +72,8 @@ fn row_in_its_own_colour(_: u64, data: Reactive<OpeningRow>, _: Size) -> View<No
     column(()).draw_from(data, draw_row)
 }
 
-fn drawn_top_of_row(row: u8, items: &DisplayList, origin_y: f32) -> Option<f32> {
-    items.items().iter().find_map(|item| match item {
-        DisplayItem::FillRect { rect, colour } if *colour == Colour::opaque(row, 20, 30) => {
-            Some(origin_y + rect.origin.y)
-        }
-        DisplayItem::Clip { items, .. } => drawn_top_of_row(row, items, origin_y),
-        DisplayItem::Group(group) => drawn_top_of_row(row, &group.items, origin_y + group.offset.y),
-        _ => None,
-    })
+fn drawn_top_of_row(row: u8, items: &DisplayList) -> Option<f32> {
+    top_of_first_fill(items, 0.0, &|colour| colour == Colour::opaque(row, 20, 30))
 }
 
 fn list_opening_where_left(values: &OpeningValues) -> View<NoAction> {
@@ -128,10 +122,7 @@ fn offset_and_marked_row_s_top_at_first_and_through_a_reveal_s_time(
     let kept = KEPT_OFFSET.get().expect("the app made the value");
     [0, 90, 1_000].map(|millis| {
         let frame = app.draw_frame(frame_at(millis));
-        (
-            kept.get(),
-            drawn_top_of_row(marked, &frame.display_list, 0.0),
-        )
+        (kept.get(), drawn_top_of_row(marked, &frame.display_list))
     })
 }
 

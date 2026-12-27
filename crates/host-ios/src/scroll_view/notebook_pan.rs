@@ -29,9 +29,7 @@ impl HostScrollView {
             && !notebook_pan_held
             && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
     }
-}
 
-impl HostScrollView {
     /// Takes the finger from the scroll view's pan if it has it, and leaves the scroll view where it is.
     pub fn let_go_of_finger(&self) {
         if self.isDragging() {

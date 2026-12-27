@@ -46,6 +46,19 @@ impl UntouchedNotes {
         self.notes.remove(&note)
     }
 
+    fn follow_patch(
+        &mut self,
+        patch: &Patch,
+        made: impl Iterator<Item = NoteId>,
+        blocks_before: &[NoteBlock],
+    ) -> Vec<NoteBlock> {
+        self.notes.extend(made);
+        let touched_blocks = self.take_blocks_of_notes_given_text(patch);
+        self.change_blocks(patch);
+        self.mark_changed_with_another(patch, blocks_before);
+        touched_blocks
+    }
+
     fn take_blocks_of_notes_given_text(&mut self, patch: &Patch) -> Vec<NoteBlock> {
         let mut taken = Vec::new();
         for written in patch.put.iter().filter(|put| !put.block.is_blank()) {
@@ -57,7 +70,7 @@ impl UntouchedNotes {
         taken
     }
 
-    fn follow_patch(&mut self, patch: &Patch) {
+    fn change_blocks(&mut self, patch: &Patch) {
         self.blocks.retain(|held| {
             let block = held.block.id();
             !patch.remove_notes.contains(&held.note)
@@ -105,10 +118,7 @@ impl OpenLibrary {
         let made = (patch.put_notes.iter())
             .map(|put_note| put_note.note)
             .filter(|note| !removed_notes.iter().any(|removed| removed.id == *note));
-        self.untouched_notes.notes.extend(made);
-        let touched_blocks = self.untouched_notes.take_blocks_of_notes_given_text(patch);
-        self.untouched_notes.follow_patch(patch);
-        (self.untouched_notes).mark_changed_with_another(patch, blocks_before);
+        let touched_blocks = (self.untouched_notes).follow_patch(patch, made, blocks_before);
         if !touched_blocks.is_empty() {
             self.saving.keep_blocks_put(&touched_blocks, time);
         }
