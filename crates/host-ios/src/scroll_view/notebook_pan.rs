@@ -4,6 +4,7 @@ use objc2::runtime::AnyObject;
 use objc2_ui_kit::{UIGestureRecognizer, UIPanGestureRecognizer, UIView};
 
 use super::HostScrollView;
+use crate::gesture_ending::end_gesture;
 
 const TRAVEL_TOO_SHORT_TO_TELL: f64 = 1.0;
 
@@ -18,6 +19,7 @@ impl HostScrollView {
             && pan_is_across(recognizer, view, ScrollAxis::Vertical);
         let notebook_pan_held = self.text_input_view().is_some_and(|view| {
             view.toolbar_holds_notebook_pan(&self.panGestureRecognizer(), recognizer)
+                || view.selection_keeps_notebook_pan(&self.panGestureRecognizer(), recognizer)
                 || view.app_keeps_pan(&self.panGestureRecognizer(), recognizer)
                 || view.pan_starts_outside_notebook_region(&self.panGestureRecognizer(), recognizer)
         });
@@ -26,6 +28,13 @@ impl HostScrollView {
         !across
             && !notebook_pan_held
             && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
+    }
+
+    /// Takes the finger from the scroll view's pan if it has it, and leaves the scroll view where it is.
+    pub fn let_go_of_finger(&self) {
+        if self.isDragging() {
+            end_gesture(&self.panGestureRecognizer());
+        }
     }
 }
 

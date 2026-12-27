@@ -69,7 +69,7 @@ pub enum NamedAction {
     /// Moves every block the selection touches one place up or down in its note, a list item with its child blocks,
     /// keeping the selection on the text moved.
     MoveBlocks(MoveDirection),
-    /// Adds a note at the end of the notebook and goes to it, or goes to the newest note when it is blank.
+    /// Adds a note at the end of the notebook and goes to it, or goes to the newest note when it is untouched.
     NewNote,
     /// Stops what the pointer is doing, as Escape does: a dragged list item goes back to its place.
     Cancel,

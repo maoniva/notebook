@@ -90,9 +90,25 @@ impl NotebookShell {
 
     fn place_note_list(&mut self, time: HostTime, sample_notes: Option<&[NoteSummary]>) -> bool {
         let marked_row_moved = self.place_note_list_and_its_rows(time, sample_notes);
+        self.give_a_search_its_own_offset();
         self.write_note_list_revisions();
         self.write_placed_notes_sidebar();
         marked_row_moved
+    }
+
+    fn give_a_search_its_own_offset(&mut self) {
+        let (Some(note_list), Some(offset)) = (&self.sidebars.note_list, self.note_list_offset)
+        else {
+            return;
+        };
+        if !note_list.is_searched() {
+            if let Some(left_at) = self.search.note_list_offset_before_search.take() {
+                offset.set(left_at);
+            }
+        } else if self.search.note_list_offset_before_search.is_none() {
+            self.search.note_list_offset_before_search = Some(offset.get());
+            offset.set(0.0);
+        }
     }
 
     fn place_note_list_and_its_rows(

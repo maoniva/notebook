@@ -357,6 +357,44 @@ fn a_removed_scroller_is_handed_over_and_no_longer_lives() {
 }
 
 #[test]
+fn a_scroll_view_still_to_be_taken_away_does_not_move_the_new_scroller_of_its_name() {
+    let mut host = asking_with_notebook(|kind| match kind {
+        HostEventKind::Lifecycle(Lifecycle::Foreground) => {
+            vec![HostRequest::SetScroller(row_at(BAR, 200.0))]
+        }
+        HostEventKind::Lifecycle(Lifecycle::Background) => vec![
+            HostRequest::RemoveScroller(ROW),
+            HostRequest::SetScroller(row_at(BAR, 300.0)),
+        ],
+        _ => Vec::new(),
+    });
+    host.set_lifecycle(Lifecycle::Foreground, LATER);
+    host.take_scroller_changes();
+
+    host.set_lifecycle(Lifecycle::Background, LATER);
+    host.move_scroller(place(ROW, 200.0, ScrollerMotion::Settled), LATER);
+    let changes = host.take_scroller_changes();
+    host.move_scroller(place(ROW, 310.0, ScrollerMotion::Dragging), LATER);
+
+    assert_eq!(
+        changes,
+        [ScrollerChange::Removed(ROW), set(row_at(BAR, 300.0), true)]
+    );
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [
+            HostEventKind::Lifecycle(Lifecycle::Foreground),
+            HostEventKind::Lifecycle(Lifecycle::Background),
+            HostEventKind::ScrollerMoved {
+                scroller: ROW,
+                scroller_offset: 310.0,
+                motion: ScrollerMotion::Dragging
+            },
+        ]
+    );
+}
+
+#[test]
 fn a_new_size_or_new_preferences_are_sent_as_a_new_state() {
     let mut host = asking(|_| Vec::new());
     let turned = ViewSize {

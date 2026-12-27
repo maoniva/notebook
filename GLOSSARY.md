@@ -101,8 +101,8 @@ neighbours without changing theirs.
 _Avoid_: Position, index, rank
 
 **Blank note**:
-A note whose blocks hold nothing but whitespace. One that never held anything else is neither saved nor synced, and goes
-when the person leaves it or the app closes. One the person emptied is kept until they delete it.
+A note whose blocks hold nothing but whitespace. One that never held anything else is untouched: it is neither saved nor
+synced, and goes when the person leaves it or the app closes. One the person emptied is kept until they delete it.
 _Avoid_: Empty note
 _Not in code_: empty note
 
@@ -183,14 +183,14 @@ afterwards. Every patch has an inverse.
 _Avoid_: Diff, delta, transaction
 
 **Undo step**:
-What one Undo reverses: one edit, or a burst of typing joined into one. Typed text joins the open undo step, and so
-does deleting by a character or a word, until something ends it: a switch between typing and deleting, Return, the
-caret moving by anything but the typing itself, a pause of half a second, or ten seconds of typing, where the step
-ends at the start of the next word. A platform replacement, such as a corrected word, is an undo step of its
-own. So are starting a list by typing its list marker, making a note and deleting one, but not the removal of a
-blank note that was left. An edit that changes nothing is no undo step, and a character typed and then deleted leaves
-none; of several letters typed as steps of their own and then deleted, only the last leaves none. Undoing a step also
-restores the selection from before it.
+What one Undo reverses: one edit, or a burst of typing joined into one. Typed text joins the open undo step, and so does
+deleting by a character or a word, until something ends it: a switch between typing and deleting, Return, the caret
+moving by anything but the typing itself, a pause of half a second, or ten seconds of typing, where the step ends at the
+start of the next word. A platform replacement, such as a corrected word, is an undo step of its own. So are starting a
+list by typing its list marker, making a note and deleting one, but not the removal of an untouched blank note that was
+left. An edit that changes nothing is no undo step, and a character typed and then deleted leaves none; of several
+letters typed as steps of their own and then deleted, only the last leaves none. Undoing a step also restores the
+selection from before it.
 _Avoid_: History entry, undo group
 _Not in code_: history entry, undo group
 
@@ -223,7 +223,8 @@ input; the interface turns input into actions.
 _Avoid_: Command, shortcut
 
 **Interface model**:
-What the app holds about what the person is doing that is not content: the selection, the typing format, composing text,
+What the app holds about what the person is doing that is not content: the selection, whether it ended with the
+text input and is not drawn, the typing format, composing text,
 whether the toolbar shows, a list item being dragged, a drag of the selection by the platform, whether the keyboard is
 floating the caret, whether the window has the keyboard's focus, whether the notebook view has it, which sidebars are
 open and whether they lie beside the notebook view or on a phone's strip with it, whether the info sidebar's dates read
@@ -293,9 +294,13 @@ _Avoid_: Guess
 
 **Notebook height**:
 The height of a whole notebook view: every note view and note separator, any blank paper kept above the first
-note, and any room kept below the last note for an on-screen keyboard or the new note control.
+note, any room kept below the last note for an on-screen keyboard or the new note control, and any room past the end.
 _Avoid_: Spine, height map
 _Not in code_: spine, height map
+
+**Room past the end**:
+Blank paper a notebook view goes on by below its own end for a moment, so that the viewport stays where it is when the
+on-screen keyboard goes. It is taken away as the text eases into place.
 
 **Bare paper**:
 A place in the app's window where nothing but paper is drawn: the paper beside the text and between notes, a sidebar's

@@ -13,7 +13,6 @@ use crate::typing::typing_formats;
 mod applied;
 mod applying;
 mod ask;
-mod blank_notes;
 mod caret_placing;
 mod chrome;
 mod composing;
@@ -31,6 +30,7 @@ mod platform_selection_drag;
 mod read_first;
 mod replacements;
 mod search;
+mod selection_ending;
 mod setting_changes;
 mod settings_pane;
 mod sidebars;
@@ -38,6 +38,7 @@ mod toolbar;
 mod typed_list_markers;
 mod typing;
 mod undo_step_ends;
+mod untouched_notes;
 mod window_focus;
 mod written_day;
 
@@ -52,6 +53,7 @@ pub use platform_selection_drag::PlatformSelectionDrag;
 pub use read_first::{BlockInNote, ReadFirst};
 pub use replacements::{CaretAfterReplacements, Replacement, offset_kept_in_text};
 pub use search::SearchHitPlace;
+pub use selection_ending::SelectionShowing;
 pub use settings_pane::SettingsPaneShowing;
 pub use sidebars::{DatesRead, NoteListShows, OpenSidebars, SidebarArrangement};
 pub use toolbar::ToolbarShowing;
@@ -65,6 +67,7 @@ pub use window_focus::WindowFocus;
 #[derive(Clone, Debug, PartialEq)]
 pub struct InterfaceModel {
     selection: Option<SelectionWithCaretGoal>,
+    selection_showing: SelectionShowing,
     typing_format: Option<TypingFormat>,
     composition: Option<Composition>,
     toolbar: ToolbarShowing,
@@ -216,6 +219,9 @@ pub enum Action {
     StartKeyboardCaretFloat,
     /// The finger on the keyboard lifted, and the caret no longer floats.
     EndKeyboardCaretFloat,
+    /// The text input ended, as [`SelectionShowing::Ended`] says: the selection becomes a caret at its selection head
+    /// that is not drawn, keeping any composing text, and the toolbar hides.
+    EndSelection,
     /// Brings back the chrome that typing hid or a scroll rested, as a pointer move does: at 0.3, and in full under
     /// the pointer.
     ShowChrome,
@@ -308,6 +314,7 @@ impl InterfaceModel {
     pub const fn new() -> Self {
         Self {
             selection: None,
+            selection_showing: SelectionShowing::Drawn,
             typing_format: None,
             composition: None,
             toolbar: ToolbarShowing::Hidden,
@@ -429,7 +436,7 @@ impl InterfaceModel {
         if !composes {
             changed.end_undo_step_as_the_caret_moves(self.text_selection(), &mut applying);
         }
-        changed.remove_blank_note_left(self.text_selection(), &mut applying);
+        changed.remove_untouched_note_left(self.text_selection(), &mut applying);
         *self = changed;
         Ok(applying.finish(taken))
     }
@@ -472,6 +479,7 @@ impl InterfaceModel {
             | Action::EndPlatformSelectionDrag
             | Action::StartKeyboardCaretFloat
             | Action::EndKeyboardCaretFloat => self.apply_platform_gesture(&action),
+            Action::EndSelection => self.end_selection(applying)?,
             Action::GoToNote(note) => self.go_to_note(note, applying)?,
             Action::SwitchNotebook(notebook) => self.switch_notebook(notebook, applying)?,
             Action::FocusNotebookView(focused) => self.focus_notebook_view(focused),
@@ -488,9 +496,5 @@ impl InterfaceModel {
             | Action::KeepSidebarInFull(_)
             | Action::SettleSidebars(_) => self.apply_chrome_action(&action),
         })
-    }
-
-    const fn set_selection(&mut self, selection: Selection) {
-        self.selection = Some(SelectionWithCaretGoal::new(selection));
     }
 }

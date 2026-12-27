@@ -74,9 +74,21 @@ define_class!(
             // SAFETY: `becomeFirstResponder` takes no arguments and returns whether the view became first responder.
             let became: bool = unsafe { msg_send![super(self), becomeFirstResponder] };
             if became {
+                self.with_document_at(|document, _| document.set_caret_anew());
                 self.show_selection();
             }
             became
+        }
+
+        #[unsafe(method(resignFirstResponder))]
+        fn resign_first_responder(&self) -> bool {
+            let was_first = self.isFirstResponder();
+            // SAFETY: `resignFirstResponder` takes no arguments and returns whether the view gave up first responder.
+            let resigned: bool = unsafe { msg_send![super(self), resignFirstResponder] };
+            if was_first && resigned && !self.app_stopped_text_input() {
+                self.tell_text_input_ended();
+            }
+            resigned
         }
 
         #[unsafe(method_id(undoManager))]

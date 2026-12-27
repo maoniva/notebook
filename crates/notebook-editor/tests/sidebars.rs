@@ -282,13 +282,19 @@ fn the_window_chrome_is_full_where_it_does_not_show_and_a_sidebar_s_button_follo
         .apply(Action::RestChrome, &mut FixedNotebook::of(&[]))
         .expect("resting the chrome reads nothing");
     let chrome = model.chrome();
+    for region in [ChromeRegion::WindowButtons, ChromeRegion::WindowEdge] {
+        assert_eq!(
+            chrome.level(region, ChromeRegionSight::Unseen),
+            ChromeLevel::Full
+        );
+    }
     assert_eq!(
-        chrome.level(ChromeRegion::WindowChrome, ChromeRegionSight::Unseen),
-        ChromeLevel::Full
+        chrome.level(ChromeRegion::WindowButtons, ChromeRegionSight::UnderPointer),
+        ChromeLevel::Resting
     );
     assert_eq!(
-        chrome.level(ChromeRegion::WindowChrome, ChromeRegionSight::UnderPointer),
-        ChromeLevel::Resting
+        chrome.level(ChromeRegion::WindowEdge, ChromeRegionSight::Seen),
+        ChromeLevel::Full
     );
     assert_eq!(
         chrome.level(

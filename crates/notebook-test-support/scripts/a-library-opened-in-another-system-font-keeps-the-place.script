@@ -1,0 +1,29 @@
+# A library last open in Inter, whose notes are laid out again at launch in the font of the system, for which EB
+# Garamond's stands in, opens with the block at the viewport anchor where it was on screen.
+library small
+host linux desktop
+app area 1000 by 800
+launched at 2026-12-24 09:00:00
+system font stand-in
+
+refresh
+system font files are taken away
+launch again
+refresh
+scroll 1500 pixels up
+wait 1000 ms
+refresh
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 3096 3286 3372 3458 3622 3682
+wait 1000 ms
+refresh
+close window
+expect window closes
+
+system font is updated
+launch again
+refresh
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 2750 2888 2948 3008 3146 3180 3615
+wait 1000 ms
+refresh

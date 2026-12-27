@@ -160,7 +160,7 @@ fn the_strip_describes_the_notes_sidebar_as_a_group_where_it_shows_and_not_at_al
             ControlId::new("notes sidebar", 0),
             None,
             "Notes Sidebar".to_owned(),
-            rect(0.0, 89.0)
+            rect(0.0, 78.0)
         )]
     );
 

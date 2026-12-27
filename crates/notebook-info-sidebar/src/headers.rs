@@ -5,7 +5,7 @@ use notebook_editor::DatesRead;
 use notebook_model::{NoteId, Time, TimeZone, written_day_words};
 
 use crate::dates::date_words;
-use crate::header_places::{HeaderRoom, NoteTextOnScreen, place_headers};
+use crate::header_places::{HeaderRoom, NoteContentOnScreen, place_headers};
 use crate::note_actions::NoteActionsOverlay;
 use crate::theme::{
     HEADER_HEIGHT, HEADER_LEFT_PADDING, HEADER_RIGHT_PADDING, LINE_GAP, LINE_HEIGHT,
@@ -16,12 +16,12 @@ const CREATED: &str = "Created";
 const WRITTEN: &str = "Written";
 const EDITED: &str = "Edited";
 
-/// A note the info sidebar may give a header: where its text lies on screen, which of the notebook's notes it is,
+/// A note the info sidebar may give a header: where its content lies on screen, which of the notebook's notes it is,
 /// and its dates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HeaderNote {
-    /// Where its text lies on screen.
-    pub text: NoteTextOnScreen,
+    /// Where its content lies on screen.
+    pub content_on_screen: NoteContentOnScreen,
     /// Its place in the notebook, from 1.
     pub number: usize,
     /// When a person began it.
@@ -44,6 +44,9 @@ pub struct InfoSidebarLook {
     pub shown: Rect,
     /// The highest a header of a note being read rises.
     pub pin_top: f32,
+    /// Where the headers are cut at the top: the pin top below a header band, or the top of the app area on a phone's
+    /// strip, where the paper fades them out.
+    pub cut_top: f32,
     /// The wall clock's time now, which relative dates count from.
     pub now: Time,
     /// The time zone the dates are written in.
@@ -69,6 +72,7 @@ impl InfoSidebarLook {
         content: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
         shown: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
         pin_top: 0.0,
+        cut_top: 0.0,
         now: Time::from_unix_millis(0),
         time_zone: TimeZone::UTC,
         dates_read: DatesRead::Full,
@@ -79,10 +83,10 @@ impl InfoSidebarLook {
         note_count: 0,
     };
 
-    /// The part of the sidebar that shows below the pin top, which clips the headers.
+    /// The part of the sidebar that shows below the cut at the top, which clips the headers.
     #[must_use]
     pub fn clip(&self) -> Rect {
-        let top = self.shown.origin.y.max(self.pin_top);
+        let top = self.shown.origin.y.max(self.cut_top);
         let bottom = self.shown.origin.y + self.shown.size.height;
         Rect::new(
             Point::new(self.shown.origin.x, top),
@@ -150,20 +154,24 @@ impl ShownHeader {
 
 /// The headers that show for `notes` as `look` lays them out.
 ///
-/// `notes` are in notebook order, with the one after the last in view when there is one. A header shows beside each
-/// note whose text is in view, holding the note's Created line, or Written when a written day is set, and its Edited
-/// line, its dates in words at the look's time now.
+/// `notes` are in notebook order, with the one after the last in view when there is one. Each note has a header while any
+/// of the header is in view, holding the note's Created line, or Written when a written day is set, and its Edited line,
+/// its dates in words at the look's time now.
 #[must_use]
 pub fn shown_headers(notes: &[HeaderNote], look: &InfoSidebarLook) -> Vec<ShownHeader> {
-    let texts: Vec<NoteTextOnScreen> = notes.iter().map(|note| note.text).collect();
+    let contents: Vec<NoteContentOnScreen> =
+        notes.iter().map(|note| note.content_on_screen).collect();
     let room = HeaderRoom {
         pin_top: look.pin_top,
+        cut_top: look.cut_top,
         bottom: look.content.origin.y + look.content.size.height,
     };
-    place_headers(&texts, room)
+    place_headers(&contents, room)
         .iter()
         .filter_map(|place| {
-            let note = notes.iter().find(|note| note.text.note == place.note)?;
+            let note = notes
+                .iter()
+                .find(|note| note.content_on_screen.note == place.note)?;
             let first_line = note.written.map_or_else(
                 || HeaderLine {
                     label: CREATED,
@@ -175,7 +183,7 @@ pub fn shown_headers(notes: &[HeaderNote], look: &InfoSidebarLook) -> Vec<ShownH
                 },
             );
             Some(ShownHeader {
-                note: note.text.note,
+                note: note.content_on_screen.note,
                 number: note.number,
                 place: Rect::new(
                     Point::new(look.content.origin.x, place.top),

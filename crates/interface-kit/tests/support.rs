@@ -1,4 +1,6 @@
-use drawing::{DisplayItem, DisplayList, Group, PathStep};
+use std::time::Duration;
+
+use drawing::{Colour, DisplayItem, DisplayList, Group, PathStep};
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, HostEventKind, HostRequest, Key, KeyEvent, KeyState, Modifiers,
@@ -27,6 +29,7 @@ pub fn pointer(kind: PointerKind, phase: PointerPhase, x: f32, y: f32) -> Pointe
         button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
             .then_some(PointerButton::Primary),
         modifiers: Modifiers::NONE,
+        told_late_by: Duration::ZERO,
     }
 }
 
@@ -146,6 +149,24 @@ pub fn drawn(frame: &Frame) -> DisplayList {
     let mut items = DisplayList::new();
     flattened(&frame.display_list, &mut items);
     items
+}
+
+/// The top, `origin_y` further down, of the first filled rectangle in `items` whose colour `is_sought` accepts.
+pub fn top_of_first_fill(
+    items: &DisplayList,
+    origin_y: f32,
+    is_sought: &impl Fn(Colour) -> bool,
+) -> Option<f32> {
+    items.items().iter().find_map(|item| match item {
+        DisplayItem::FillRect { rect, colour } if is_sought(*colour) => {
+            Some(origin_y + rect.origin.y)
+        }
+        DisplayItem::Clip { items, .. } => top_of_first_fill(items, origin_y, is_sought),
+        DisplayItem::Group(group) => {
+            top_of_first_fill(&group.items, origin_y + group.offset.y, is_sought)
+        }
+        _ => None,
+    })
 }
 
 /// The outline the pen follows of each focus ring a frame draws in the light theme.

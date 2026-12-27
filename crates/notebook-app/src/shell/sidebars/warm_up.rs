@@ -12,12 +12,12 @@ mod dialogs;
 mod toolbar_row_and_written_day;
 
 use super::{ShownSidebars, sides_of};
-use crate::new_note_bar::{NEW_NOTE_BUTTON, NewNoteBar, NewNoteBarValues};
 use crate::shell::NotebookShell;
 use crate::shell::drawing::{LastFrame, NotebookViewDrawing};
 use crate::shell::kept_frame::KeptFrame;
 use crate::shell::toolbar::theme_for;
 use crate::wakes::Wakes;
+use notebook_toolbar::{NEW_NOTE_BAR_BUTTON, NewNoteBar, NewNoteBarValues};
 
 const WHOLE_SLIDE: Duration = Duration::from_secs(5);
 
@@ -365,7 +365,7 @@ impl NotebookShell {
                     NewNoteBarValues::of(&look).view(())
                 });
                 if pressed == Pressed::Held {
-                    show_held(&still_bar, NEW_NOTE_BUTTON);
+                    show_held(&still_bar, NEW_NOTE_BAR_BUTTON);
                 }
                 still_bar.draw(display_list);
             }

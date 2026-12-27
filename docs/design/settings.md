@@ -73,7 +73,7 @@ a record hold. The rows are in the spec's order, which is the pane's.
 | Name | On screen | Stored as | Range | Default | Reach |
 |---|---|---|---|---|---|
 | `appearance_mode` | Mode | text: `system`, `light`, `dark` | those three | `system` | this device |
-| `font` | Font | text: `inter`, `system`, `eb_garamond` | those three | `inter` | every device |
+| `font` | Font | text: `system`, `eb_garamond` | those two; `inter`, which earlier versions stored, reads as `system` | `system` | every device |
 | `font_weight` | Weight | a weight: 300, 350, 400 | those three | 400 | each platform |
 | `text_size` | Font size | whole pixels | 10 to 32 | the host's `body_text_size`: 13 on the Mac and Linux, 17 on the iPhone | this device |
 | `line_height` | Line height | ten-thousandths of the text size | 10000 to 25000 | 15294 | every device |
@@ -180,15 +180,17 @@ and rounded once, at the end:
   - The new note control's place is 64 pixels tall. While the last note's bottom margin is shorter, the notebook view
     goes on below it by the pixels missing, so the place lies right below the note's last block and never over it.
     With a finger there is no such place, and the notebook view ends with the margin.
-  - An info sidebar's header, 44 tall, still ends at its note's first line, beside the end of the note before when the
-    gap is shorter. Where notes lie closer than headers are tall, as notes of one line can, a header gives way
-    upwards: it ends where the next note's starts, so none covers another.
-  - A header is pinned at its pin top, 54 with a mouse, and leaves with its note's last line. A note whose text ends
-    less than a header below the pin top therefore shows only the foot of its header, clipped at the pin top. At 0%, at
-    the start of the notebook, that is a first note of one or two lines. One line is the worst: its text ends at 60, so 6
-    of the 44 pixels show and its dates cannot be read; two lines lose 4 pixels. Any other note that short is cut the
-    same once it is scrolled that near the top. Another note's header
-    comes whole again by scrolling up; the first note's does at a wider spacing or once the note is longer.
+  - An info sidebar's header, 44 tall, is still level with its note's top. Where notes start closer together than
+    headers are tall, as notes of one line can, a header gives way upwards: it ends where the next note's starts, so
+    none covers another. In a run of such notes each gives way to the next, so the differences add up: with starts 34
+    apart, each header lies 10 further above its note than the one after it, and all of them move as a note comes into
+    reach below the view.
+  - A header is pinned at its pin top, 54 beside the notebook view, and leaves with its note's last line. There, a note
+    whose text ends less than a header below the pin top therefore shows only the foot of its header, cut at the pin
+    top. At 0%, at the start of the notebook, that is a first note of one or two lines. One line is the worst: the note
+    starts at 26, so its header ends at 70 and 16 of the 44 pixels show; two lines lose 4 pixels. Any other note that
+    short is cut the same once it is scrolled that near the top. Another note's header comes whole again by scrolling
+    up; the first note's does at a wider spacing or once the note is longer.
   - Going to a note puts its note view's top at the top of the viewport. Where the platform covers more of the top than
     the top margin, as an iPhone's status bar or a Mac window's title bar does, the viewport stops earlier, so the first line lies just below the
     covered part.
@@ -520,7 +522,8 @@ decision 37). No view keeps a handle on the open library.
   shell alike, and hands them the state again when the mode in effect changes. Every view that reads
   `Preferences::appearance`, as `Theme::for_host` does, so draws in one mode with no second source to read. An open menu or dialog keeps the theme it opened with, as `docs/not-yet.md`
   says today.
-- **The kit's own type**, its labels and the pane's, stays in Inter at its own sizes whatever the settings say.
+- **The kit's own type**, its labels and the pane's, is in the platform's font at its own sizes whatever the settings
+  say ("The platform's font").
 - **What is drawn again.** A stamp marks dirty only the views that read a value that changed: a slider moving draws
   itself and what it changes, and a change of mode draws everything once.
 
@@ -613,11 +616,11 @@ The stepper, the switch and the swatch of the November note are not built; the p
   and Divider width. #706 adds the group Note date, with Show, Opacity, Size and Space below, and #832 its row Format, below Show.
   Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows Appearance alone, with
   no way to change page.
-- **Which row is which control.** Mode and Show are choices. Font is a choice of Inter, System and EB Garamond on every
-  host, as the spec reads: where the host names no font of its own, System is offered and drawn as Inter ("The
-  platform's font"). The three fit beside the label in the panel's 320, and on an iPhone 375 wide, since a choice's
-  segment is only as wide as its own words need: EB Garamond's is 97 under a mouse and 110 with a finger, and the
-  others keep 72 and 84 (#709, `docs/design/components.md`, "The choice"). Weight is a choice, shown while
+- **Which row is which control.** Mode and Show are choices. Font is a choice of System and EB Garamond on every
+  host (#951): where the host names no font of its own, System is offered and drawn as Inter ("The
+  platform's font"). The two fit beside the label in the panel's 320, and on an iPhone 375 wide, since a choice's
+  segment is only as wide as its own words need: EB Garamond's is 97 under a mouse and 110 with a finger, and
+  System's keeps 72 and 84 (#709, `docs/design/components.md`, "The choice"). Weight is a choice, shown while
   the chosen font has all three weights. Format is a menu row (#832) of the seven formats, each written as today's date
   in the person's time zone, which the app hands the pane and which follows a change of the zone and, with the next
   event or frame, of the day. An open menu keeps the items and the check mark it opened with until it closes. The menu's last
@@ -801,8 +804,11 @@ Every date the app shows is the day and hour it was where the person is (#705). 
 
 ## The platform's font
 
-"System" in the Font row is Apple's San Francisco, read from the device's own files (#709;
-`docs/research/macos-window-edge-and-system-font.md`).
+"System" in the Font row, the default, is Apple's San Francisco, read from the device's own files (#709;
+`docs/research/macos-window-edge-and-system-font.md`). The app's own labels are in it too (#951). Inter, which the
+earlier versions offered and had as their default, stays in the program as System's stand-in where the host names no
+font, and as the fallback behind both fonts. A library or a remote change that names `inter` reads as System, as any
+name the setting does not know reads as its default, and the stored value is left as it is.
 
 - **The host names the files**, the upright and the italic, by their known paths, and the program hands them to the app
   beside the emoji font (`ProgramPlaces::system_font_files`), not in `HostState`: like the emoji font they are part of
@@ -810,8 +816,9 @@ Every date the app shows is the day and hour it was where the person is (#705). 
   "The platform's own font"). There are none where the platform has no such font, as on Linux. Nothing scans the
   system's fonts (ADR 0005).
 - **Read when first asked for.** `text-layout` maps the two files into memory and registers them with its collection the first
-  time a paragraph asks for the system font, as EB Garamond's compiled-in bytes are given when first asked for, so a
-  person who never chooses System reads no file. The stack is the font, then Inter, then the emoji font, so a
+  time a paragraph asks for the system font, as EB Garamond's compiled-in bytes are given when first asked for, so an
+  app on Linux reads no file. The labels and the notes are laid out with a `Fonts` each, and each maps the files once.
+  The stack is the font, then Inter, then the emoji font, so a
   character it lacks is drawn and not a box. They are registered under a name of our own, whatever the files call
   themselves, and opened once. When either cannot be opened or holds no font, the text is Inter.
 - **To the renderer.** A glyph run already carries its font's bytes and its variation coordinates
@@ -822,8 +829,7 @@ Every date the app shows is the day and hour it was where the person is (#705). 
   pixels, kept within the axis, as Core Text sets it from the point size. Inter's optical size stays as it is today
   (`docs/not-yet.md`).
 - **Where the host names no file**, as on Linux, System is still offered in the Font row and is laid out and drawn
-  as Inter, as the spec says; a library synced from the Mac with System shows System chosen. The test host stands
-  another bundled font in for it, so a script shows System differ from Inter.
+  as Inter. The test host stands another bundled font in for it, so a script shows System differ from Inter.
 - **Seen beside a text view of Apple's** on the Mac and in the simulator (#709;
   `docs/research/macos-window-edge-and-system-font.md`, "San Francisco beside a text view of Apple's"). A note of
   every format and heading breaks its lines where `NSTextView` and `UITextView` break the same text, and its glyphs
@@ -837,7 +843,7 @@ Every date the app shows is the day and hour it was where the person is (#705). 
   kerning and the ligatures. The upright has 898 of the characters and the italic 814; the rest, most of them phonetic
   letters, and in the italic ² and ³ and ¹ too, are drawn in Inter.
 - **A font is part of a paragraph's style**: `ParagraphStyle` gains a family beside its weight. It is not a property
-  of `Fonts` as a whole, because the kit's labels are laid out with the same `Fonts` and stay in Inter.
+  of `Fonts` as a whole, because the labels stay in the platform's font when the notes are in EB Garamond.
 
 ## What a saved note height is keyed by
 
@@ -859,6 +865,8 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
   the choice alone; hashing EB Garamond's bytes does not move the cold open (`docs/speed-measurements.md`), so that part is
   worked out at launch. For System, the identity of the files the host names, their length and their first 4096 bytes as for the
   emoji font, is mixed in, read only once System is in effect, since an update of the system can change the font.
+  A library last opened in Inter so takes estimated heights at its first launch in San Francisco, and opens at the
+  viewport anchor it was left at (`a-library-opened-in-another-system-font-keeps-the-place`).
 - **The glossary's text layout environment** names each of them (`GLOSSARY.md`, "Text layout environment").
 - **A change of any of them lays out anew**, by the path a change of text size takes today: every paragraph layout is
   dropped and built again, and the place kept is the caret's block when the caret is in the viewport and the viewport
@@ -994,7 +1002,7 @@ pane in the real program on Linux, drags a slider and finds its value kept after
 | 9, scrolling past sliders | `slider-passes-a-finger-s-upward-drag-to-the-scroll-view` |
 | 10, the keyboard | `settings-pane-every-setting-reached-and-changed-by-the-keyboard` |
 | 11, Light, Dark or the system's | `settings-pane-mode-draws-in-its-appearance-under-a-light-platform` |
-| 12, font and weight | `eb-garamond-draws-the-notes-and-leaves-the-toolbar-and-the-note-list-in-inter`, `system-font-is-opened-once-when-it-is-first-chosen`, `weight-light-semilight-and-regular` |
+| 12, font and weight | `eb-garamond-draws-the-notes-and-leaves-the-toolbar-and-the-note-list-in-the-systems-font`, `system-font-is-opened-once`, `labels-are-in-the-systems-font`, `inter-stored-by-an-earlier-version-is-system`, `weight-light-semilight-and-regular` |
 | 13, font size and line height | `settings-pane-font-size-and-its-keys-follow-each-other`, `line-height-at-its-ends-and-between` |
 | 14, note width | `note-width-at-its-ends-and-between` |
 | 15, paragraphs and lists | `paragraph-spacing-at-its-ends-and-between`, `first-line-indent-at-its-ends-and-between`, `list-item-spacing-at-its-ends-and-between` |

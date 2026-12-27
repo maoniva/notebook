@@ -41,7 +41,7 @@ impl TypeSettings {
     #[must_use]
     pub const fn at_text_size(text_size: u16) -> Self {
         Self {
-            family: FontFamily::Inter,
+            family: FontFamily::System,
             text_size,
             line_height: DEFAULT_LINE_HEIGHT,
             weight: DEFAULT_WEIGHT,

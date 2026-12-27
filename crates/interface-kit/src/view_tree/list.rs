@@ -408,6 +408,24 @@ impl<A: 'static> View<A> {
         self
     }
 
+    /// The list opens at the offset in the value of [`View::offset_kept_in`], so that a list that is set up anew each
+    /// time it shows goes on where it was left. When that leaves its marked row not wholly in view, it opens with
+    /// that row in the middle instead, in its first frame and with no scroll.
+    ///
+    /// # Panics
+    ///
+    /// On a view that is not a list, or whose offset is not kept in a value.
+    #[must_use]
+    pub fn opens_where_left(mut self) -> Self {
+        let scroller = self
+            .scroller
+            .as_mut()
+            .filter(|scroller| self.list.is_some() && scroller.kept_in.is_some())
+            .expect("only a list whose offset is kept in a value opens where it was left");
+        scroller.opens_where_left = true;
+        self
+    }
+
     /// A finger's swipe to the right on a row, while a property says the rows can be swiped, uncovers `swipe`'s
     /// picture, and letting go past its threshold sends its action. The row follows the finger once it has gone 12 to
     /// the right, further sideways than up or down; once it has moved 36 the picture shows in the middle of the room it

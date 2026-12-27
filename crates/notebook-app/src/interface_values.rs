@@ -1,7 +1,7 @@
 use notebook_editor::{
     ChromeShowing, Composition, DatesRead, InterfaceFields, InterfaceModel, NoteListShows,
-    OpenSidebars, PlatformSelectionDrag, SelectionWithCaretGoal, SidebarArrangement,
-    ToolbarShowing, TypingFormat,
+    OpenSidebars, PlatformSelectionDrag, SelectionShowing, SelectionWithCaretGoal,
+    SidebarArrangement, ToolbarShowing, TypingFormat,
 };
 use notebook_model::{BlockId, NoteOrder, NotebookId};
 use reactive_values::Reactive;
@@ -16,6 +16,8 @@ use reactive_values::Reactive;
 pub struct InterfaceValues {
     /// The model's `selection`.
     pub selection: Reactive<Option<SelectionWithCaretGoal>>,
+    /// The model's `selection_showing`.
+    pub selection_showing: Reactive<SelectionShowing>,
     /// The model's `typing_format`.
     pub typing_format: Reactive<Option<TypingFormat>>,
     /// The model's `composition`.
@@ -59,6 +61,7 @@ pub struct InterfaceValues {
 pub fn make_interface_values(model: &InterfaceModel) -> InterfaceValues {
     let InterfaceFields {
         selection,
+        selection_showing,
         typing_format,
         composition,
         toolbar,
@@ -80,6 +83,7 @@ pub fn make_interface_values(model: &InterfaceModel) -> InterfaceValues {
     } = model.fields();
     InterfaceValues {
         selection: Reactive::new("selection", *selection),
+        selection_showing: Reactive::new("selection showing", *selection_showing),
         typing_format: Reactive::new("typing format", *typing_format),
         composition: Reactive::new("composition", composition.clone()),
         toolbar: Reactive::new("toolbar", *toolbar),
@@ -109,6 +113,7 @@ pub fn make_interface_values(model: &InterfaceModel) -> InterfaceValues {
 pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) {
     let InterfaceFields {
         selection,
+        selection_showing,
         typing_format,
         composition,
         toolbar,
@@ -129,6 +134,7 @@ pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) 
         custom_note_date_format,
     } = model.fields();
     values.selection.set(*selection);
+    values.selection_showing.set(*selection_showing);
     values.typing_format.set(*typing_format);
     values
         .composition

@@ -12,26 +12,32 @@ use objc2_ui_kit::{
 };
 
 use super::TextInputView;
+use super::tap_watch::TapWatch;
 use crate::caret_tap::CaretPlace;
 use crate::frame_watcher::{FrameCause, tell_frame_watcher};
+use crate::gesture_ending::end_gesture;
 use crate::key_presses::key_event;
-use host_apple::KeyTaker;
+use host_apple::{KeyTaker, time_since_event};
 
 impl TextInputView {
     pub(super) fn lets_gesture_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
-        let view: &UIView = self.as_ref();
-        let kind_at_start = self.kind_where_gesture_started(recognizer);
-        let is_text_gesture = recognizer
-            .view()
-            .is_some_and(|recognizer_view| std::ptr::eq(&raw const *recognizer_view, view));
-        let allowed = if is_text_gesture {
-            kind_at_start == Some(HitKind::Text)
+        let allowed = if self.is_text_gesture(recognizer) {
+            self.kind_where_text_gesture_started(recognizer)
+                .is_some_and(HitKind::lets_text_gestures_begin)
         } else {
-            kind_at_start != Some(HitKind::Toolbar) && self.ivars().app_touches.borrow().is_empty()
+            self.kind_where_gesture_started(recognizer) != Some(HitKind::Toolbar)
+                && self.ivars().app_touches.borrow().is_empty()
         };
         // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on the superclass as
         // here, and is called with the arguments UIKit passed.
         allowed && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
+    }
+
+    fn is_text_gesture(&self, recognizer: &UIGestureRecognizer) -> bool {
+        let view: &UIView = self.as_ref();
+        recognizer
+            .view()
+            .is_some_and(|recognizer_view| std::ptr::eq(&raw const *recognizer_view, view))
     }
 
     /// Whether `recognizer` is `notebook_pan`, the notebook scroll view's pan, starting where the app answers
@@ -57,6 +63,20 @@ impl TextInputView {
         let pan: &UIGestureRecognizer = pan;
         std::ptr::eq(pan, recognizer)
             && self.kind_where_gesture_started(recognizer) == Some(HitKind::KeepsPans)
+    }
+
+    /// Whether `recognizer` is `notebook_pan`, the notebook scroll view's pan, whose finger the selection has: it
+    /// touched down where the app answers `HitKind::SelectionHandle`, or drags the selection by a gesture of the
+    /// platform's.
+    pub fn selection_keeps_notebook_pan(
+        &self,
+        notebook_pan: &UIPanGestureRecognizer,
+        recognizer: &UIGestureRecognizer,
+    ) -> bool {
+        let notebook_pan: &UIGestureRecognizer = notebook_pan;
+        std::ptr::eq(notebook_pan, recognizer)
+            && (self.finger_drags_selection()
+                || self.kind_where_gesture_started(recognizer) == Some(HitKind::SelectionHandle))
     }
 
     /// Whether `recognizer` is `notebook_pan`, the notebook scroll view's pan, starting outside the region the app gave
@@ -87,6 +107,19 @@ impl TextInputView {
                 .unwrap_or(false)
     }
 
+    fn kind_where_text_gesture_started(&self, recognizer: &UIGestureRecognizer) -> Option<HitKind> {
+        let finger_down = self
+            .ivars()
+            .tap_watch
+            .get()
+            .and_then(|watch| watch.finger_down_in_window());
+        let Some(finger_down) = finger_down else {
+            return self.kind_where_gesture_started(recognizer);
+        };
+        self.app_point_of(self.convertPoint_fromView(finger_down, None))
+            .and_then(|point| self.hit_kind_at(point))
+    }
+
     fn kind_where_gesture_started(&self, recognizer: &UIGestureRecognizer) -> Option<HitKind> {
         let view: &UIView = self.as_ref();
         self.app_point_of(where_gesture_started(recognizer, view))
@@ -100,10 +133,11 @@ impl TextInputView {
     }
 
     /// Passes the app the touches that start on a control, on the toolbar or where the app keeps pans from scrollers
-    /// (`HitKind::KeepsPans`), and the rest on to the platform. A touch on the text or the paper, or one on a control
-    /// or where the app keeps pans that the app did not take, goes to the platform and is watched by the app as well,
-    /// which may take it for a pan of its own as it moves, such as the phone's strip of sidebars. A touch on the
-    /// toolbar that the app did not take goes to the platform alone.
+    /// (`HitKind::KeepsPans`), and the rest on to the platform. A touch on the text, a selection handle or the paper, or
+    /// one on a control or where the app keeps pans that the app did not take, goes to the platform and is watched by
+    /// the app as well, which may take it for a pan of its own as it moves, such as the phone's strip of sidebars, but
+    /// not from a selection handle. A touch on the toolbar that the app did not take goes to the platform alone, and the
+    /// app is told it was cancelled.
     pub fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         tell_watcher_of_touch(event);
         let mut passed_on = Vec::new();
@@ -123,15 +157,14 @@ impl TextInputView {
                         .push(touch_id(&touch));
                 }
             } else {
-                if matches!(kind, Some(HitKind::Background | HitKind::Text)) {
+                if kind.is_some_and(|kind| {
+                    kind == HitKind::Background || kind.lets_text_gestures_begin()
+                }) {
                     self.send_touch(&touch, PointerPhase::Down);
                 }
-                if matches!(
-                    kind,
-                    Some(
-                        HitKind::Background | HitKind::Text | HitKind::Control | HitKind::KeepsPans
-                    )
-                ) {
+                if kind == Some(HitKind::Toolbar) {
+                    self.send_touch(&touch, PointerPhase::Cancel);
+                } else if kind.is_some() {
                     self.ivars()
                         .watched_touches
                         .borrow_mut()
@@ -149,9 +182,13 @@ impl TextInputView {
     }
 
     /// Passes the app the moves of the touches it took, and the rest on to the platform. A watched touch whose move the
-    /// app takes, as the start of its own pan, becomes the app's: the platform is told it was cancelled.
+    /// app takes, as the start of its own pan, becomes the app's: the platform is told it was cancelled, and its gestures
+    /// over the text let go of it. The app hears first of a drag of the selection the platform began with the same move.
     pub fn touches_moved_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         tell_watcher_of_touch(event);
+        if let Some(watch) = self.ivars().tap_watch.get() {
+            watch.see_finger(touches);
+        }
         let rest = self.send_app_touches(touches, PointerPhase::Move, false);
         let rest = self.take_watched_touches_the_app_wants(rest, event);
         if !rest.is_empty() {
@@ -265,19 +302,21 @@ impl TextInputView {
         }
     }
 
-    /// The window's middle and what lies under each point down it, as runs of one kind from top to bottom in the
-    /// window's points, for a scenario to aim a drag at blank paper.
-    pub fn hit_kinds_down_the_middle(&self) -> (f64, Vec<(HitKind, f64, f64)>) {
+    /// How far across the window `across` is, its middle with none, and what lies under each point down it there, as
+    /// runs of one kind from top to bottom in the window's points, for a scenario to aim a drag at blank paper or to
+    /// see whether a menu is open.
+    pub fn hit_kinds_down_a_line(&self, across: Option<f64>) -> (f64, Vec<(HitKind, f64, f64)>) {
         let Some(window) = self.window() else {
             return (0.0, Vec::new());
         };
         let size = window.bounds().size;
+        let across = across.unwrap_or(size.width / 2.0);
         let mut runs: Vec<(HitKind, f64, f64)> = Vec::new();
         let rows = (0..u32::MAX)
             .map(f64::from)
             .take_while(|y| *y < size.height);
         for y in rows {
-            let place = self.convertPoint_fromView(CGPoint::new(size.width / 2.0, y), None);
+            let place = self.convertPoint_fromView(CGPoint::new(across, y), None);
             let kind = self
                 .app_point_of(place)
                 .and_then(|point| self.hit_kind_at(point));
@@ -287,7 +326,7 @@ impl TextInputView {
                 (_, Some(kind)) => runs.push((kind, y, y)),
             }
         }
-        (size.width / 2.0, runs)
+        (across, runs)
     }
 
     fn hit_kind_at(&self, point: geometry::Point) -> Option<HitKind> {
@@ -311,6 +350,7 @@ impl TextInputView {
                     .borrow_mut()
                     .retain(|kept| *kept != id);
                 self.ivars().app_touches.borrow_mut().push(id);
+                self.end_text_gestures_of(&touch);
                 taken.push(touch);
             } else {
                 rest.push(touch);
@@ -324,6 +364,17 @@ impl TextInputView {
             let () = unsafe { msg_send![super(self), touchesCancelled: &*taken, withEvent: event] };
         }
         rest
+    }
+
+    fn end_text_gestures_of(&self, touch: &UITouch) {
+        let recognizers = touch.gestureRecognizers();
+        for recognizer in recognizers.iter().flat_map(|all| all.iter()) {
+            let object: &AnyObject = recognizer.as_ref();
+            let is_tap_watch = object.downcast_ref::<TapWatch>().is_some();
+            if self.is_text_gesture(&recognizer) && !is_tap_watch && recognizer.isEnabled() {
+                end_gesture(&recognizer);
+            }
+        }
     }
 
     fn send_watched_touch_ends(&self, touches: &NSSet<UITouch>, phase: PointerPhase) {
@@ -381,6 +432,7 @@ impl TextInputView {
             position,
             button,
             modifiers: Modifiers::NONE,
+            told_late_by: time_since_event(touch.timestamp()),
         };
         self.ivars()
             .scroll_view
@@ -418,8 +470,11 @@ fn touch_id(touch: &UITouch) -> usize {
 
 impl TextInputView {
     /// Where the caret stands on the screen, for a finger at `finger_in_window` that may tap it: `None` unless the
-    /// finger is on the text and the selection is a caret.
+    /// finger is on the text and the selection is a caret that is drawn, as it is while the view takes text input.
     pub fn caret_for_tap_at(&self, finger_in_window: CGPoint) -> Option<CaretPlace> {
+        if !self.isFirstResponder() {
+            return None;
+        }
         let in_view = self.convertPoint_fromView(finger_in_window, None);
         let kind = self
             .app_point_of(in_view)

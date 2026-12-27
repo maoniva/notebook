@@ -19,11 +19,13 @@ mod full_screen;
 mod key_store;
 mod menu_bar;
 mod scrollers;
+mod selection_drags;
 mod slots_laid;
 mod warming_up;
 mod window_sizing;
 
 pub use scrollers::PLATFORM_WHEEL_LINE;
+use selection_drags::PlatformSelectionDrag;
 use slots_laid::SlotsLaid;
 pub use window_sizing::WindowGrowthAsked;
 use window_sizing::{WindowSizing, check_window_chrome_opacity};
@@ -69,6 +71,7 @@ pub struct TestHost<A: App> {
     state_before_full_screen: Option<HostState>,
     menu_bar: host_contract::MenuBar,
     fingers_passed_on: Option<bool>,
+    selection_drag: PlatformSelectionDrag,
     fingers_at: Point,
 }
 
@@ -109,6 +112,7 @@ impl<A: App> TestHost<A> {
             state_before_full_screen: None,
             menu_bar: host_contract::MenuBar::default(),
             fingers_passed_on: None,
+            selection_drag: PlatformSelectionDrag::Ended,
             fingers_at: Point::new(0.0, 0.0),
         };
         host.deliver(HostEventKind::Started(state));
@@ -269,15 +273,6 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::EditMenuWanted { after_tap_in_place })
     }
 
-    /// Tells the app a finger began dragging the selection by a gesture of the platform's (`true`), or ended it.
-    pub fn send_platform_selection_drag(&mut self, started: bool) -> EventOutcome {
-        self.deliver(if started {
-            HostEventKind::PlatformSelectionDragStarted
-        } else {
-            HostEventKind::PlatformSelectionDragEnded
-        })
-    }
-
     /// Tells the app the keyboard began floating the caret (`true`), as the person holds its space bar and drags, or
     /// that the finger lifted.
     pub fn send_keyboard_caret_float(&mut self, started: bool) -> EventOutcome {
@@ -286,6 +281,11 @@ impl<A: App> TestHost<A> {
         } else {
             HostEventKind::KeyboardCaretFloatEnded
         })
+    }
+
+    /// Tells the app the platform ended the text input it started, as when the person dismisses the on-screen keyboard.
+    pub fn send_text_input_ended(&mut self) -> EventOutcome {
+        self.deliver(HostEventKind::TextInputEnded)
     }
 
     /// The host service requests the app made that have no reply yet, oldest first.
@@ -472,7 +472,8 @@ impl<A: App> TestHost<A> {
                 "the app reported a change made through the text input document back with Changed({changes:?})"
             ),
             HostRequest::PointerShape(_) | HostRequest::SetAppearance(_) => {}
-            HostRequest::SetWindowChromeOpacity(opacity) => check_window_chrome_opacity(*opacity),
+            HostRequest::SetWindowButtonsOpacity(opacity)
+            | HostRequest::SetWindowEdgeOpacity(opacity) => check_window_chrome_opacity(*opacity),
             HostRequest::SetMinimumWindowSize(size) => self.keep_least_window_size(*size),
             HostRequest::GrowWindow { left, right, .. } => self.grow_window(*left, *right),
             HostRequest::SetMenuBar(menu_bar) => self.menu_bar.clone_from(menu_bar),

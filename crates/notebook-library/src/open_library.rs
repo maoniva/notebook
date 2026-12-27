@@ -19,6 +19,7 @@ use crate::saving::{SaveRequest, Saving, ViewToSave};
 use crate::search::Searching;
 use crate::summaries::{AppliedPatch, change_summaries, follow_previews, mark_modified};
 use crate::taking_in::StoredPast;
+use crate::untouched_notes::UntouchedNotes;
 
 /// Why the open library stopped reading.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -123,6 +124,7 @@ pub struct OpenLibrary {
     pub(crate) stored_past_start: Option<StoredPast>,
     pub(crate) stored_past_end: Option<StoredPast>,
     pub(crate) removed_notes: Vec<NoteSummary>,
+    pub(crate) untouched_notes: UntouchedNotes,
     pub(crate) deleted_notes: Option<Vec<notebook_store::DeletedNote>>,
     pub(crate) notes_deleted_by_steps: Vec<NoteSummary>,
     pub(crate) whole_note: Option<Vec<NoteBlock>>,
@@ -157,6 +159,7 @@ impl OpenLibrary {
             stored_past_start: None,
             stored_past_end: None,
             removed_notes: Vec::new(),
+            untouched_notes: UntouchedNotes::default(),
             deleted_notes: None,
             notes_deleted_by_steps: Vec::new(),
             whole_note: None,
@@ -193,10 +196,10 @@ impl OpenLibrary {
     /// Asks for up to `count` more blocks at one end of the loaded blocks. Does nothing when that end is the
     /// notebook's, when a read at that end is awaited, or when no block is loaded.
     ///
-    /// It reads on from the loaded block at that end, or from the last removed block storage gave past it. Once a
-    /// save that removes the latter is sent, it reads from the loaded block again. When the block it reads from has
-    /// an unsaved change that is no removal, as a new note's has, what is unsaved is saved first, so that storage
-    /// holds the block. It saves nothing otherwise, so a caller that took a note out or put one back saves first.
+    /// It reads on from the loaded block at that end, or from the last removed block storage gave past it until a save
+    /// that removes that one is sent. From an untouched note's block, which storage never holds, it reads from the
+    /// nearest saved note that way; with none, that end is the notebook's. It saves first only when what it reads from
+    /// is unsaved and not removed, so a caller that took a note out or put one back saves first.
     pub fn read_more(&mut self, direction: Direction, count: u32) {
         let Some(from) = self.next_read_from(direction) else {
             return;
@@ -204,15 +207,19 @@ impl OpenLibrary {
         if self.is_reading_more(direction) || count == 0 {
             return;
         }
-        if self.saving.holds(from) && !self.saving.removes(from) {
-            self.send_unsaved_save();
-        }
         let request = BlocksRequest {
             from,
             direction,
             count,
             note_order: self.note_order,
         };
+        if let Some(untouched) = self.untouched_notes.note_of(from) {
+            self.read_more_beside_untouched(untouched, request);
+            return;
+        }
+        if self.saving.holds(from) && !self.saving.removes(from) {
+            self.send_unsaved_save();
+        }
         self.send(
             StorageRequest::ReadBlocks(request),
             AwaitedAnswer::Blocks(request),
@@ -368,7 +375,7 @@ impl OpenLibrary {
     /// Applies a planned patch made at `time` to the loaded blocks, and keeps the summaries of their notes in step
     /// with them: the block count, the text bytes, the heading counts and the note preview, no saved note height, since the one saved
     /// is no longer the note's, and `time` as when the note was modified. The blocks and notes it changes, puts or
-    /// removes are unsaved until a save is answered.
+    /// removes are unsaved until a save is answered, but for those of an untouched note, which no save holds.
     ///
     /// The summary of a note the patch removes is kept aside, so that a patch that puts the note back restores it to
     /// its place among the notes.
@@ -390,7 +397,9 @@ impl OpenLibrary {
             .filter(|old| removed_ids.contains(&old.block.id()))
             .cloned()
             .collect();
-        self.saving.keep_edit(patch, &removed, time);
+        self.follow_untouched_notes(patch, &before, time);
+        self.saving
+            .keep_edit(patch, &removed, &self.untouched_notes, time);
         if let Some(notebook) = self.notebook.as_mut() {
             let applied = AppliedPatch {
                 patch,
@@ -434,6 +443,7 @@ impl OpenLibrary {
             self.saving.put_off(now);
             return false;
         }
+        let view = view.map(|view| self.without_untouched_notes(view));
         let Some(notebook) = self.notebook.as_ref() else {
             return false;
         };

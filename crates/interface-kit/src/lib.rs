@@ -68,7 +68,7 @@ mod themed_words;
 mod view_tree;
 
 pub use animation::{
-    Animated, CoastTimes, DragAxis, DragRelease, Goal, Motion, SettleTimes, animated,
+    Animated, CoastTimes, DragAxis, DragRelease, Goal, Motion, SettleSpring, animated,
     current_event_time,
 };
 pub use bar_button_content::{BarButtonContent, Letters};
@@ -128,7 +128,7 @@ pub use view_tree::{
     ListLook, ListRooms, ListRow, ListRowLines, ListRowLook, ListRows, OverlayOfViews,
     PasteControlLook, Placing, Property, RowAction, RowActionShows, RowGlide, RowReveal, RowSwipe,
     ScrollViewOptions, StillViews, Store, StoreParts, Style, TextLook, View, ViewsSeen, animation,
-    animation_with, button, column, component, cut_text, draw_list_row_action, leaf, list,
-    list_row_action_places, paste_control_slot, row, scroll_view, shown_when, store, text,
-    views_by_key, with_kit_fonts,
+    animation_with, button, column, component, cut_text, draw_labels_in_system_font,
+    draw_list_row_action, leaf, list, list_row_action_places, paste_control_slot, row, scroll_view,
+    shown_when, store, text, views_by_key, with_kit_fonts,
 };

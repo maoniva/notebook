@@ -9,10 +9,11 @@ use crate::{
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct HostTime(pub Duration);
 
-/// One event from the host, with the time it happened.
+/// One event from the host, with the time the host tells the app of it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HostEvent {
-    /// When the event happened.
+    /// When the host tells the app of it. A pointer may have done it a little before:
+    /// [`PointerEvent::done_at`](crate::PointerEvent::done_at).
     pub time: HostTime,
     /// What happened.
     pub kind: HostEventKind,
@@ -73,6 +74,13 @@ pub enum HostEventKind {
     KeyboardCaretFloatStarted,
     /// The finger on the keyboard lifted, and the caret no longer floats.
     KeyboardCaretFloatEnded,
+    /// The platform ended the text input the app started, as when the person dismisses the on-screen keyboard wholly,
+    /// and draws no caret or selection of its own any more. The app has not stopped text input: a tap on the text takes
+    /// it up again. A host sends this from what its platform says of the text input and never from the keyboard's
+    /// height, which a hardware keyboard leaves at none, and does not send it after the app's own
+    /// [`TextInputRequest::Stop`](crate::TextInputRequest::Stop). As text input is taken up again with a caret, the host
+    /// sets that caret anew through the text input document, so that the app knows it is drawn again.
+    TextInputEnded,
     /// The person pressed the platform's own paste control, laid where the last frame's slot for it
     /// ([`PlatformViewSlot::PasteControl`](crate::PlatformViewSlot::PasteControl)) said, on a host whose
     /// [`HostAbilities::paste_control`](crate::HostAbilities) is [`PasteControl::Platform`](crate::PasteControl). The

@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use interface_kit::{DescribesControls as _, Role};
 use notebook_app::NotebookApp;
 use notebook_model::NoteId;
@@ -45,6 +47,13 @@ enum Effect {
     Edits(Burst),
     EditsAlone,
     Moves,
+    TakesNotesAway,
+}
+
+impl Effect {
+    const fn edits(self) -> bool {
+        matches!(self, Self::Edits(_) | Self::EditsAlone)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,6 +80,7 @@ pub struct Acting {
     history: History,
     timeline: Timeline,
     notes: Vec<NoteId>,
+    notes_once_written_in: HashSet<NoteId>,
     burst: Option<Burst>,
     typing_ms: u32,
     redo_count: usize,
@@ -89,6 +99,7 @@ impl Acting {
             history: History::default(),
             timeline: Timeline::default(),
             notes: Vec::new(),
+            notes_once_written_in: HashSet::new(),
             burst: None,
             typing_ms: 0,
             redo_count: 0,
@@ -158,7 +169,12 @@ impl Acting {
             return Ok(loaded);
         }
         self.wait(WAIT_FOR_A_SAVE_MS)?;
-        Content::saved_by(self.app(), &self.run.device_rows(DEVICE_WITH_UNDO)?)
+        self.saved_content()
+    }
+
+    fn saved_content(&self) -> Result<Content, String> {
+        let rows = self.run.device_rows(DEVICE_WITH_UNDO)?;
+        Content::saved_by(self.app(), &rows, &self.notes_once_written_in)
     }
 
     fn wait(&mut self, milliseconds: u32) -> Result<(), String> {
@@ -190,30 +206,44 @@ impl Acting {
     }
 
     fn follow(&mut self, effect: Effect, moved: bool) -> Result<(), String> {
-        let notes: Vec<NoteId> = self.app().notes().iter().map(|note| note.id).collect();
-        let note_went = self.notes.iter().any(|note| !notes.contains(note));
-        self.notes = notes;
+        let notes_went = self.follow_notes();
+        let went_though_written_in =
+            (notes_went.iter()).any(|note| self.notes_once_written_in.contains(note));
+        if effect == Effect::Moves && went_though_written_in {
+            return Err("a note that once held text went when the caret left it".to_owned());
+        }
         let content = if self.library_shape == LibraryShape::WHOLLY_LOADED {
             Some(self.content()?)
         } else {
             None
         };
-        if effect == Effect::Moves && note_went {
-            self.history.blank_note_went();
+        if !effect.edits() && !notes_went.is_empty() {
+            self.history.note_went_with_no_step();
             let seen_before = content.as_ref().is_some_and(|now| self.history.held(now));
             if !seen_before {
                 self.history.was_cut();
             }
         }
-        if effect == Effect::Moves && moved {
+        if !effect.edits() && moved {
             self.step_ends();
         }
         if let Some(content) = content {
             self.follow_content(effect, content);
-        } else if effect != Effect::Moves {
+        } else if effect.edits() {
             self.redo_count = 0;
         }
         Ok(())
+    }
+
+    fn follow_notes(&mut self) -> Vec<NoteId> {
+        let summaries = self.app().notes();
+        let written_in = summaries.iter().filter(|note| note.preview.is_some());
+        self.notes_once_written_in
+            .extend(written_in.map(|note| note.id));
+        let notes = summaries.iter().map(|note| note.id).collect();
+        let mut went = std::mem::replace(&mut self.notes, notes);
+        went.retain(|note| !self.notes.contains(note));
+        went
     }
 
     fn follow_content(&mut self, effect: Effect, content: Content) {

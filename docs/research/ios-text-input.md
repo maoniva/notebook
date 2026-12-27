@@ -101,6 +101,9 @@ Every scenario in `tools/ios-scenarios/` was run once at `76f7489` on `phase-1-f
 s9 and s11, the two short notes for s10, s16 and s17, and `long-note.txt` for s13 to s15. "Same" counts the steps
 whose dump is the same as `UITextView`'s; a check scenario's line is its own last line.
 
+The results of s16 here and below, up to 27 December 2026, show nothing about a new note: its pull began with the
+keyboard already up, and its checks passed with no new note made. #954 put it right, and it passed then.
+
 | Scenario | Result |
 |---|---|
 | s1 typing, Return, joins, emoji and flag deletion | 5 of 9 the same; difference 1 below, issue #117 |
@@ -235,6 +238,30 @@ keyboard, is new with it.
   that letters typed next go in the paragraph, and that Undo gives the marker and its space back. It reads no block's
   kind and no letter's case: that the paragraph is a list item, and that the keyboard goes on with a capital and its
   suggestions, was seen in its pictures, `dash.png` and `numbered.png`.
+
+## A pan that starts on Paste, 26 December 2026
+
+#1000 found s12 failing where the clipboard held text. Paste is then in the toolbar's row, down the middle of the
+screen, where s12's pans start. `main` at `968d804c8` and `spec-interface-fixes` at `174c2e4cc` and `aaa5fe63f` all
+passed s12 with no text on the clipboard. With a word the app itself had copied, `main` pasted it as the sideways pan
+lifted, which hid the toolbar; with text from another program, `main` and `174c2e4cc` asked "Notebook would like to
+paste". The earlier runs here passed because their clipboards held nothing to paste. s12 now puts text on the clipboard
+and starts its first two pans on Paste.
+
+| Scenario | Result with the fix |
+|---|---|
+| s11, s12, s26, s30 with the keyboard swiped away, and s31 | as expected |
+| s36, a tap on a short selected word closes the More menu, new with it | as expected |
+
+## A short flick over the text, 27 December 2026
+
+#988 ends the platform's gestures over the text once the app has taken the finger, so these ran again.
+
+| Scenario | Result |
+|---|---|
+| s8 | all the same |
+| s12, s18, s26, s31, s35 and s36 | as expected |
+| s37, flicks of 40 points change pane and place no caret, a tap and a double tap still work, new with it | as expected |
 
 ## Versions
 

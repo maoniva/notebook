@@ -22,8 +22,15 @@ impl Acting {
         }
         let notes_before = self.notes.clone();
         self.act(Effect::EditsAlone, "press keys for new note")?;
-        if notes_before.iter().any(|note| !self.notes.contains(note)) {
-            self.history.blank_note_went();
+        let mut notes_went = notes_before
+            .iter()
+            .filter(|note| !self.notes.contains(note))
+            .peekable();
+        if notes_went.peek().is_some() {
+            if notes_went.any(|note| self.notes_once_written_in.contains(note)) {
+                return Err("a note that once held text went as a new one was made".to_owned());
+            }
+            self.history.note_went_with_no_step();
             self.history.was_cut();
         }
         self.text_lost_the_focus = false;
@@ -50,7 +57,7 @@ impl Acting {
         self.text_lost_the_focus = true;
         self.step_ends();
         let effect = if blank {
-            Effect::Moves
+            Effect::TakesNotesAway
         } else {
             Effect::EditsAlone
         };
@@ -122,7 +129,7 @@ impl Acting {
         self.input_on(OTHER_DEVICE, &format!("wait {WAIT_FOR_A_SAVE_MS} ms"))?;
         self.take("sync all")?;
         self.history.was_cut();
-        self.act(Effect::Moves, "refresh")?;
+        self.act(Effect::TakesNotesAway, "refresh")?;
         let content = self.content()?;
         self.timeline.start_at(content);
         Ok(())

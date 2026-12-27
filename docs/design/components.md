@@ -404,23 +404,23 @@ input (`holds_own_text_input`), as "Text input" says, even while a one-leaf over
 open one-leaf overlay is offered the edit menu wanted and the paste control pressed first, and a dialog settles them;
 the focused leaf of an open overlay of views that holds a text input document is offered every kind first (#796). Every
 kind an overlay did not settle goes to the leaf outside through `platform_event`: the edit menu wanted, the platform's
-selection drag started and ended, the keyboard caret float started and ended, the paste control pressed and a menu bar
-item chosen. The leaf says whether it used each, and what it ignores goes on to `other_events`; the notebook view's leaf
-ignores every menu bar item chosen, which the app's `other_events` take, but for an item of the menu bar's Edit menu
-chosen while a dialog is open or a text field has the focus, which the app hands the kit as its key ("The notebook
-view's leaf"). Find with no dialog open and the items of the Spelling submenu, which have no key, are not handed over,
-and go to `other_events`. The rule follows the text input because each of these events is about the text the host edits,
-and the menu bar's choices, such as Bold or Paste, act on it too; it skips the one-leaf overlays so that a menu bar's
-choice, a selection drag and the caret float go past a dialog, with a field or without, as `docs/not-yet.md` says. An
-item of the menu bar's Edit menu outside its Spelling submenu does not, as the app hands the kit its key in its place. A
-leaf that puts a service on the requests it drains (`drain_requests`), with an id of its own below the kit's, takes the
-reply through `reply_to_drained`; the kit keeps which leaf drained each service until the reply comes or the leaf is
-gone, and a reply the leaf ignores, or whose leaf is gone, goes on to `other_events`. The leaves of the tree and of
-every overlay, open or going, are drained and moved on to each frame (#759), after a look for overlays that is made only
-while one is mounted (`OverlaysMounted`). A leaf that neither is lent the text input nor would be but for an overlay
-gets none of these events, so a menu bar choice that must act whatever the focus, such as New Note, belongs in the app's
-`other_events`. Following the views, asking to move the focus and taking these events do not depend on the leaf being
-shown: a hidden leaf that follows the views is told and asked as a shown one is.
+selection drag started and ended, the keyboard caret float started and ended, the text input ended, the paste control
+pressed and a menu bar item chosen. The leaf says whether it used each, and what it ignores goes on to `other_events`;
+the notebook view's leaf ignores every menu bar item chosen, which the app's `other_events` take, but for an item of the
+menu bar's Edit menu chosen while a dialog is open or a text field has the focus, which the app hands the kit as its key
+("The notebook view's leaf"). Find with no dialog open and the items of the Spelling submenu, which have no key, are not
+handed over, and go to `other_events`. The rule follows the text input because each of these events is about the text
+the host edits, and the menu bar's choices, such as Bold or Paste, act on it too; it skips the one-leaf overlays so that
+a menu bar's choice, a selection drag and the caret float go past a dialog, with a field or without, as
+`docs/not-yet.md` says. An item of the menu bar's Edit menu outside its Spelling submenu does not, as the app hands the
+kit its key in its place. A leaf that puts a service on the requests it drains (`drain_requests`), with an id of its own
+below the kit's, takes the reply through `reply_to_drained`; the kit keeps which leaf drained each service until the
+reply comes or the leaf is gone, and a reply the leaf ignores, or whose leaf is gone, goes on to `other_events`. The
+leaves of the tree and of every overlay, open or going, are drained and moved on to each frame (#759), after a look for
+overlays that is made only while one is mounted (`OverlaysMounted`). A leaf that neither is lent the text input nor
+would be but for an overlay gets none of these events, so a menu bar choice that must act whatever the focus, such as
+New Note, belongs in the app's `other_events`. Following the views, asking to move the focus and taking these events do
+not depend on the leaf being shown: a hidden leaf that follows the views is told and asked as a shown one is.
 
 A key and a text command reach a leaf inside the focused view (#575). The focused view is the one that describes the
 focused control; a leaf's own description makes its view that one, but a control described by a view around the leaf,
@@ -1122,15 +1122,15 @@ by the ticket that builds it.
   field"). Over its text it says the text hit kind, and the control hit kind elsewhere.
 - **The scroll view** (#332): `scroll_view(options, content)`, written in `docs/design/scroll-view.md`, "The kit's
   scroll view". Its content declares a layer that a scroll moves by its group's offset alone.
-- **The panes** (#336): `panes(place, panes)` lays panes side by side over the whole of its parent, each a `Pane {
-  name, view }` as wide as its share of the width, holding a component of the app's in a layer of the kind `Pane`,
-  and moves them all by the group offset of one animated value, the shift of `place`, a `PanesPlace` made with
-  `panes_place(name, shares)` while the app sets up its values. The place also holds the panes' shares, their room,
-  the pane they rest on and the finger on them, so that the view and the app, which starts the place in its room
-  on a pane (`rest_in`), tells it a new room (`lay_out`), shows a pane (`show`), jumps to one (`jump_to`) and reads where each lies (`places`), move the same
-  value (#605): set directly while the finger pans, let go at the finger's speed on
-  `Motion::Settle`, and settled on the pane nearest where a scroll's momentum would bring them to rest, at most one
-  from where the pan began (#513). A pan and a settle draw nothing again
+- **The panes** (#336): `panes(place, panes)` lays panes side by side over the whole of its parent, each a `Pane { name,
+  view }` as wide as its share of the width, holding a component of the app's in a layer of the kind `Pane`, and moves
+  them all by the group offset of one animated value, the shift of `place`, a `PanesPlace` made with `panes_place(name,
+  shares)` while the app sets up its values. The place also holds the panes' shares, their room, the pane they rest on
+  and the finger on them, so that the view and the app, which starts the place in its room on a pane (`rest_in`), tells
+  it a new room (`lay_out`), shows a pane (`show`), jumps to one (`jump_to`) and reads where each lies (`places`), move
+  the same value (#605): set directly while the finger pans, let go on `Motion::Settle` at a share of the finger's speed
+  and a little more for each pixel still to go, and settled on the pane nearest where a scroll's momentum would bring
+  them to rest, at most one from where the pan began (#513). A pan and a settle draw nothing again
   (`docs/design/sidebars.md`, "The two views").
   - **The view takes the finger** (#566) once it is `.panned_by_finger(may_pan, on_pan_started, on_settled)`. The kit
     offers a touch going down on the panes to them after an open overlay and before the views under them, even where
@@ -1141,15 +1141,17 @@ by the ticket that builds it.
     touch before a view laid over them that holds no panes, where the app's `may_pan`, the toolbar's hit kind and a
     view's press that takes the touch are what refuse a pan.
   - A touch going down on it may become a pan where the property `may_pan`, a value the app writes, says so and the
-    hit kind at the point is not `Toolbar`, unless the views give the touch to a view's press, which sends its action
-    as the touch goes down and stays held until the finger lifts: the panes then let go of the touch (#567). A row of a
-    list, or a view that sends its action on the release, is held, not pressed, as the touch goes down, so a pan may
-    start from it. A touch while the panes settle
-    holds them, and a touch a press takes holds them only until the panes let go of it. A pan starts once the finger
-    has gone 12 from where it went down, further sideways than up or down. A finger that leans into a list row's swipe
-    before the pan starts is the row's: the panes let go of its touch. So is a finger held still on a row until the
-    row's menu opens: the panes let go of its touch as the menu's action is sent, and its later moves pan nothing
-    (#564). Panes that were settling when the touch went down settle on under the menu, as after a lift without a pan.
+    hit kind at the point is neither `Toolbar` nor `SelectionHandle`, unless the views give the touch to a view's press,
+    which sends its action as the touch goes down and stays held until the finger lifts: the panes then let go of the
+    touch (#567). A row of a list, or a view that sends its action on the release, is held, not pressed, as the touch
+    goes down, so a pan may start from it. A touch while the panes settle holds them, and a touch a press takes holds
+    them only until the panes let go of it. A pan starts once the finger has gone 12 from where it went down, further
+    sideways than up or down. A finger that leans into a list row's swipe before the pan starts is the row's: the panes
+    let go of its touch. So is a finger held still on a row until the row's menu opens: the panes let go of its touch as
+    the menu's action is sent, and its later moves pan nothing (#564). Panes that were settling when the touch went down
+    settle on under the menu, as after a lift without a pan. Once the host says the platform drags the selection
+    (`PlatformSelectionDragStarted`), the panes let go of the finger, whichever way it has moved: panes it had panned go
+    back to the pane they showed, sending `on_settled` of it, and its later moves pan nothing (#947).
   - From a pan's start the view takes the finger's events, and the kit cancels the finger for everything under it: a
     pointer a view holds or follows, a row held or swiped, and the finger of every scroll view in
     the tree, under the panes or not. Since the panes move under every finger on them, a leaf holding
@@ -1191,7 +1193,16 @@ by the ticket that builds it.
     scrolls the row whole into view, as little as it must, over the theme's reveal ease, once the row is among the
     rows and the list has been laid out; asking again for the same row counts up `asked`. A scroll by the person
     ends a reveal where it is. A list set up again, as under `shown_when`, takes the value it is given as newly asked
-    for, so it opens eased to that row.
+    for, so it opens eased to that row, unless it opens where it was left, below.
+  - **Opening where it was left**, through `.opens_where_left()` on a list whose offset is kept in a value of the app's
+    with `.offset_kept_in(value)`: a list set up again starts at the offset in that value, in its first frame. When
+    that leaves its marked row not wholly in view, it starts with the row in the middle between its rooms instead. A
+    reveal of the marked row asked before then is taken as done, so nothing eases. The note list opens this way on
+    every host; the notes a search finds start at an offset of their own, and ending the search gives the earlier one
+    back.
+  - **A host's rounding.** UIKit rounds a scroll view's offset to a device pixel and reports it as a settled move. The
+    first report after the app's own move of the scroller, when it is settled and less than a point from where the app
+    put it, is no scroll by the person, and a reveal goes on past it. Any later one is.
   - **A press** on a row sends `on_press(key)` unless a view inside the row takes it, such as one of its actions; a
     secondary press sends `on_menu(key, point)`. A press of the primary button or a finger on a row is held until it is
     let go, and goes to the view it went down on, the row or an action in it, only when it is let go over that view
@@ -1362,9 +1373,11 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
   the row (`shown_while_row_hovered`); with a finger it is not shown and cannot be pressed. Both lines give up the
   room of every action, shown or not, so that a row's lines do not move or lay out again as the mouse comes and goes;
   the hover action shows at once, with no fade (`docs/not-yet.md`). Each is described as a `Button` inside its row.
-- **A swiped row** springs back on `Theme::row_return_spring`. One row swipes at a time, and the list does not scroll
-  while one does. A finger that leans into a swipe keeps a pan under the list, such as the strip's, from starting
-  (`docs/design/sidebars.md`).
+- **A swiped row** springs back on `Theme::row_return_spring`, and letting go asks for the spring's first frame. One
+  row swipes at a time, and the list does not scroll while one does: a press on any list's row while a finger swipes
+  one is taken and does nothing, and a second finger pans no panes, so the swipe stays with its finger. Before the
+  first finger has moved far enough to swipe, a second finger's press on a row takes the hold from it. A finger that
+  leans into a swipe keeps a pan under the list, such as the strip's, from starting (`docs/design/sidebars.md`).
 - **Keys**, while the list has the focus. The row the keys are on is the list's own, apart from the marked row, and
   ringed.
 
@@ -1731,7 +1744,7 @@ also label it, and the action that chooses it.
   form's rows do, and hands the control a theme whose segment sizes are the choice's: `choice_height`, 28 / 36, for the
   control and its track, `choice_segment_width`, 72 / 84, for each segment, or the width its own words need with
   `choice_segment_least_side_room`, 6, on each side, as "EB Garamond" does, no lead, and the words' type for the
-  segments' words. Only the segment with long words is wider (#709), so that Inter, System and EB Garamond fit beside
+  segments' words. Only the segment with long words is wider (#709), so that System and EB Garamond fit beside
   their label. The raised fill's width goes from one segment's to the next's as it slides between them.
 - **Keys.** It is one Tab stop, since it is described as a group of segments alone. While it has the focus, Left and
   Right send the action of the segment before or after the chosen one. The focus's own keys leave Left and Right to a
@@ -1946,9 +1959,10 @@ a running animation declares a layer.
     to rest, so a screen that sets that as the goal gets a coast that keeps the finger's speed, and any other goal
     starts the coast at the speed that brings it there. The kit's coast is the theme's `coast`, a time constant of
     325 ms, between the platforms' scrollers' normal and fast slowing down;
-  - `Motion::Settle(SettleTimes)` (#336), a critically damped spring of a frequency a second, quickened to `-v / d`
-    when the value heads for its goal faster than that spring would carry it, so a let-go keeps the finger's speed
-    and never passes its goal: the strip's settle (`docs/design/sidebars.md`, "The iPhone: a strip of three");
+  - `Motion::Settle(SettleSpring)` (#336, #946), a spring given by its frequency a second and how damped it is, below
+    critical damping, that keeps the speed the value has toward its goal and stops as it first reaches its goal, so it
+    never passes it and is there sooner the faster it sets off: the strip's settle (`docs/design/sidebars.md`, "The
+    iPhone: a strip of three");
   - `Motion::Paced(Ease)` (#337), an eased move at a set pace: a move of a whole unit takes the ease's time, and a
     shorter one the share of it that its distance is of a unit, so a fade turned back goes back from where it was over
     its share of the time; and `Motion::SpringFromRest(Spring)` (#337), a spring that starts still from where the
@@ -1958,18 +1972,20 @@ a running animation declares a layer.
   - `Motion::EasedFromRest(Ease)` (#617), an eased move over its whole time, whatever its distance, that starts still
     too, for a segmented control's raised fill, which turned on mid slide eases out afresh from where it is
     (`docs/design/toolbar.md`, "The headings' raised fill slides");
-- **Interrupting.** A new goal, given while the value moves, starts a new move from where the value is at that
-  frame's time and at the speed it has then: nothing jumps and nothing starts again from the beginning. A spring takes the
-  speed as its own. A coast is the one exception: its speed is the one that brings it to its goal, so it keeps the
-  value's speed only when its goal is `CoastTimes::resting_place` of the value's place and speed, as a release sets
-  it, and otherwise changes the speed at once; a coast's goal is where a fling ends, which a coast keeping a speed of
-  its own would miss. An eased move adds to its easing a term of `s(1-s)²` of its share of time, scaled so
-  that it starts at the speed the value has and still ends at its goal at rest; from rest it starts as its easing does.
-- **Still.** A value rests once its move is over: an eased move at its end, a spring once its distance and its speed
-  are both within `rests_within`, worked out ahead from the spring's envelope, and a coast once its distance and its
-  speed are, and any move a minute after it began at the latest, so that an undamped spring stops. It rests exactly
-  at its goal. A value at rest reads only its goal and whether it is held, not the frame's time, so it
-  costs nothing until its goal changes. A value is in one of three states, `Still`, `Held` and `Moving`.
+- **Interrupting.** A new goal, given while the value moves, starts a new move from where the value is at that frame's
+  time and at the speed it has then: nothing jumps and nothing starts again from the beginning. A spring takes the speed
+  as its own. A coast is one exception: its speed is the one that brings it to its goal, so it keeps the value's speed
+  only when its goal is `CoastTimes::resting_place` of the value's place and speed, as a release sets it, and otherwise
+  changes the speed at once; a coast's goal is where a fling ends, which a coast keeping a speed of its own would miss.
+  A settle is the other: it starts from rest when the value moved away from the new goal, so that it never goes further
+  away first (#946). An eased move adds to its easing a term of `s(1-s)²` of its share of time, scaled so that it starts
+  at the speed the value has and still ends at its goal at rest; from rest it starts as its easing does.
+- **Still.** A value rests once its move is over: an eased move at its end, a spring once its distance and its speed are
+  both within `rests_within`, worked out ahead from the spring's envelope, and a coast once its distance and its speed
+  are, a settle as it first reaches its goal, however fast it then moves, and any move a minute after it began at the
+  latest, so that an undamped spring stops. It rests exactly at its goal. A value at rest reads only its goal and
+  whether it is held, not the frame's time, so it costs nothing until its goal changes. A value is in one of three
+  states, `Still`, `Held` and `Moving`.
 - **Frames.** A view that reads an animated value through `draw_from`, `fill_from` or `group_numbers_from`, or holds
   one through `drag` or `glides`, keeps it, and after each frame the kit asks
   the host for another while any value a mounted view keeps is moving. Only the `Animated` itself, passed as the
@@ -1980,15 +1996,16 @@ a running animation declares a layer.
   `DragAxis::Y`. A press of the pointer on it, a mouse's or a finger's, holds the value where it shows; while the
   pointer is down, each move sets the value directly, to where it was held plus how far the pointer moved along the
   axis, however its goal reads. On release the kit sends `release(DragRelease { place, speed })`, the speed being the
-  pointer's over the last 100 ms of its moves, from the events' own times; the app's `apply` sets the goal, such as the
-  nearest resting place with a spring or a coast's resting place, and the value carries on from the place and at the
-  speed it was let go with. One route serves the strip's pan, a sheet's drag and, later, a pinch, whose scale is a
-  value along no axis (`docs/not-yet.md`). A rest slows a flick only while the move before it lies within those last
-  100 ms. When the first and the last move of the last 100 ms lie less than 12 ms, or less than a pixel along the axis,
-  from each other, the speed is measured from the last move before them, a rest included, so that a pixel's shift as a
-  finger lifts is no flick, and a pointer that made a single move has a speed. When the whole drag lies within the last
-  100 ms, neither limit applies, and the speed is measured from its beginning. A value held when its handle goes away,
-  or when its pointer lifts under a modal overlay, is let go still, toward its goal, and nothing is sent.
+  pointer's over the last 100 ms of its moves, by when the app was told of them (`docs/not-yet.md`); the app's `apply`
+  sets the goal, such as the nearest resting place with a spring or a coast's resting place, and the value carries on
+  from the place and at the speed it was let go with. One route serves the strip's pan, a sheet's drag and, later, a
+  pinch, whose scale is a value along no axis (`docs/not-yet.md`). A rest slows a flick only while the move before it
+  lies within those last 100 ms. When the first and the last move of the last 100 ms lie less than 12 ms, or less than a
+  pixel along the axis, from each other, the speed is measured from the last move before them, a rest included, so that
+  a pixel's shift as a finger lifts is no flick, and a pointer that made a single move has a speed. When the whole drag
+  lies within the last 100 ms, neither limit applies, and the speed is measured from its beginning. A value held when
+  its handle goes away, or when its pointer lifts under a modal overlay, is let go still, toward its goal, and nothing
+  is sent.
 - **A handle that waits** (#811), `drag_once_moved` inside the kit, leaves a press to the views under the pointer until
   it has moved `FINGER_DRAG_DISTANCE`, 10: more along the axis than across, the drag cancels what the press began and
   holds the value; otherwise it is given up until the next press. It takes the value no lower than a least place, and
@@ -2083,6 +2100,10 @@ that follows its goal on a damped spring of mass 1 and keeps its speed when the 
 closed form from the time of the frame about to be drawn, for what holds no animated value.
 
 ## The theme
+
+Every label's type is in the platform's own font, `FontFamily::System`, which is Inter on Linux and wherever the host
+names no font (`docs/design/settings.md`, "The platform's font"): `draw_labels_in_system_font` names its files to the
+kit.
 
 Every size, colour and time above is a field of `Theme` or of its `ControlSizes`, with the rest of the kit's
 (`crates/interface-kit/src/theme.rs`), but for the distances and times of gestures, such as a row's swipe, which sit

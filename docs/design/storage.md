@@ -225,8 +225,7 @@ restores it or deletes it for good; nothing removes it by its age.
   and moving 8,200 blocks to another table and back would cost what the column gives for nothing.
 - **The time, not a flag,** because Recently Deleted lists notes by when they were deleted, and sync carries it.
 - **Deleting a note for good** removes its row, and its blocks and saved heights with it, as a save's "notes to
-  remove" always did. A blank note that vanishes when it is left is removed this way and never passes through
-  Recently Deleted.
+  remove" always did. An untouched note is in no save, so it never passes through Recently Deleted.
 
 **Every read of a notebook leaves deleted notes out**, by saying `deleted IS NULL` wherever it reads `notes`:
 
@@ -1414,14 +1413,24 @@ reply in when it comes, and waits only where it cannot act until it has the answ
   blocks is a fraction of a millisecond of work (the budget is 5 ms), neither place draws a frame, and waiting there
   means the app always knows whether the save was written before it decides anything else. The one save it does not
   wait for is the one sent before a read that starts at a note or around a place, so the read finds the unsaved
-  blocks as they are, and before a read of more whose edge block is unsaved, such as a new note's, so that storage
-  reads from a block it holds; its answer is taken in with the read's. Without it, a remote change that brought a
-  note before a new note at the start of the loaded blocks led to a read from that note's block, which storage
-  answered as not in the library, and the open library stopped (#161). A read past blocks whose removal is unsaved
-  goes on from the last of them while storage holds it. Once a save that removes it is sent, the read goes from the
-  edge block again, so it waits for no answer: storage makes the save first, or refuses it and gives the removed
-  blocks again, which are left out as before (#694). Letting go of blocks at that end, or reading others in place of
-  the loaded ones, forgets where storage had got to, so blocks that Undo put back meanwhile are read again.
+  blocks as they are, and before a read of more whose edge block is unsaved, such as one split off since the last
+  save, so that storage reads from a block it holds; its answer is taken in with the read's. Without it, a remote
+  change that brought a note before a new note at the start of the loaded blocks led to a read from that note's
+  block, which storage answered as not in the library, and the open library stopped (#161).
+
+  No save holds an untouched note (`docs/design/sidebars.md`, "Blank notes"), so storage is never asked about one. A
+  read of more from its block is sent as a read around the start of the nearest saved note after it, or around the end
+  of the nearest before it when it reads backward, with a save first only when that note is unsaved. With no saved note
+  that way, that end is the notebook's and nothing is read. A read around a place in an untouched note is sent as one
+  around the end of the nearest saved note before it, or else the start of the nearest after it. With no saved note in
+  the notebook, and for a read of the note itself, its blocks take the place of the loaded ones from memory at once.
+  The untouched notes' blocks are then put among those each read gives.
+
+  A read past blocks whose removal is unsaved goes on from the last of them while storage holds it. Once a save that
+  removes it is sent, the read goes from the edge block again, so it waits for no answer: storage makes the save first,
+  or refuses it and gives the removed blocks again, which are left out as before (#694). Letting go of blocks at that
+  end, or reading others in place of the loaded ones, forgets where storage had got to, so blocks that Undo put back
+  meanwhile are read again.
 - **At close.** At `CloseRequested` it saves and waits, and sends `Close` once the save is answered.
 - **Where a key or an edit needs a block before it can act**: a key that moves the caret past the last loaded block
   at either end reads one screen of blocks there and waits for it, and reads on while every block that came is removed
@@ -1839,16 +1848,18 @@ nothing of the engine's:
 | `items: Vec<RemoteItem>` | Each `RemoteItem` is a notebook, note or block, or the library's settings (`ContentId`); its whole value as a `Content`, or `None` when it is removed; `read_change_number`, its number in the change queue when the engine read it, or `None` when it was not queued; and `stays_queued` |
 | `receipt: Box<dyn RemoteChangeReceipt>` | The engine's work, `run(&mut PartTransaction, written: &[ContentId])`, which storage runs after the items, told which were written |
 
-In one write transaction storage takes the items in order. Each whose change number is still the one read is
-written inside a savepoint: a note by the save's own put, a notebook by a put that, unlike the save's, also writes
-the time it was made, the merged one the change brings, a block by the save's upsert without freeing its place, the
-synced values of the library or of a notebook by the save's upsert, removing none, a removal by deleting its row,
-except that one of the library's settings, which are never deleted, is passed over. A write that breaks a rule of the
-tables, as a block whose place another block of its note holds, a block whose note is gone or a note whose notebook
-is, rolls back to the savepoint, and the item is refused with those whose number moved. Any other failure of the
-database, such as a full disk, is answered with its message and rolls the whole change back, as is a broken rule whose
-rollback to the savepoint fails. A written item's queue row, which its own trigger raised, is removed unless it stays
-queued. Then the receipt runs; when it fails, everything rolls back and the request fails.
+In one write transaction storage takes the items in order. Each whose change number is still the one read is written
+inside a savepoint: a note by the save's own put, a notebook by a put that, unlike the save's, also writes the time it
+was made, the merged one the change brings, a block by the save's upsert without freeing its place, the synced values of
+the library or of a notebook by the save's upsert, removing none, a removal by deleting its row, except that one of the
+library's settings, which are never deleted, is passed over. A write that breaks a rule of the tables, as a block whose
+place another block of its note holds, a block whose note is gone or a note whose notebook is, rolls back to the
+savepoint, and the item is refused with those whose number moved. So is the removal of a notebook that still holds a
+note, in Recently Deleted or not, once the items before it are written: the engine names every note it knows of before
+the notebook, so one still there was saved since it read, and would go with the notebook unseen. Any other failure of
+the database, such as a full disk, is answered with its message and rolls the whole change back, as is a broken rule
+whose rollback to the savepoint fails. A written item's queue row, which its own trigger raised, is removed unless it
+stays queued. Then the receipt runs; when it fails, everything rolls back and the request fails.
 
 **A run of block puts is written by one statement** (#215). Consecutive items that put a block are gathered: each
 whose change number moved is refused at once, and the rest go, in their order, into `temp.gathered_blocks`, a table of

@@ -322,32 +322,51 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
 
 ### Blank notes
 
-Built by #135, as the Swift app did (`docs/research/old-app-library.md`, "Create"):
+Built by #135. Since #952 a note a person emptied stays, so that Undo can always bring its text back (#742), and since
+#953 an untouched note is neither saved nor synced:
 
-- **New Note goes to a blank note the notebook already ends with** in place of making another, which the
-  interface model's `NewNote` already did in Phase 1. The New Note button and the keys are one path.
-- **A blank note vanishes when the person leaves it.** After any action that moves the selection out of a note
-  into another with no edit but making a note, such as a press, a key that moves the caret, `GoToNote` or
-  `NewNote` from a blank note that is not the last, or a Redo that brings a note back, the interface model looks at
-  the note it left. When that note's blocks are all loaded and hold nothing but whitespace, it gives back
-  `ContentChange::RemoveBlankNote` with an edit that removes the note. The note goes for good: from the note list,
-  the notebook view and, at the next save, the library file, never through Recently Deleted
-  (`docs/design/storage.md`, "Deleted notes"), and with no undo step. A note stays when the move out of
-  it reads blocks in place of the loaded ones, since its own are no longer loaded once the caret has left
-  (`docs/not-yet.md`). Removing it there means planning the removal before the read, when the caret has no place to
-  go to yet, and telling the undo steps after the read where it went. A note also stays when the selection is back in
-  it by the time it would go, as when the same Undo puts the caret there again, since the caret would be left in a
-  note that is gone (#694).
-- **A notebook's only note stays** while blank, since the selection has no other note to go to.
-- **The undo steps that need it go with it** (`UndoSteps::leave_blank_note`, #692), the step that made it among them.
-  A step that changed it and other notes goes too, with each older step that meets a step let go of: both changed
-  the same block, one puts a block where the other left one, or one added or removed a note the other changed. So
-  does a step whose Undo would leave a note with no block, as when a step let go of removed the note's other blocks.
-  Every other step stays. So Undo after a blank note vanishes goes on to the latest step that can still be made.
-- **Redo stays.** When text was undone in the note, one Redo brings the note back with the text of the first step
-  undone there. A deletion of the note that Redo would make after that step stays too, and one that Redo would make
-  first goes, since the note is no longer there to delete. A note made and left with nothing typed in it leaves no step,
-  and what could be redone before it was made can be redone again.
+- **An untouched note is a blank note that never held anything but whitespace.** The open library keeps which notes
+  are untouched, in memory (`OpenLibrary::note_is_untouched`): each blank note New Note makes, and the one a notebook
+  with no note gets, until an edit puts text in it, whether typed or pasted. Deleting that text or undoing it does not
+  make the note untouched again. A blank note read from the library file is not untouched: it held text once, or was
+  saved before #953, so it stays.
+- **No save holds an untouched note**, so nothing of it reaches the library file or the server, and nothing is left of
+  it when the app closes. The open library keeps its blocks in memory and puts them among those each read gives
+  (`put_blocks_not_stored_among_loaded`), so it is there when its place is read again. The first edit that puts text in
+  it makes the note and each of its blocks unsaved, with the created time and any written day it had. A viewport anchor
+  in an untouched note is not saved either, so the app opens again at the one saved before it.
+  No edit moves a block from a saved note to an untouched one: an edit across notes leaves each block in its note, and
+  two notes are never joined. So a save never has to take a saved block out for an untouched note's sake.
+- **The first note of an empty library or notebook is untouched too.** The notebook is saved with no note, and gets
+  another blank one each time it is opened until text is put in it.
+- **New Note goes to an untouched note the notebook already ends with** in place of making another. After a last note
+  the person emptied, it makes a new one. The New Note button and the keys are one path.
+- **An untouched note vanishes when the person leaves it.** After any action that moves the selection out of a note into
+  another with no edit but making a note, such as a press, a key that moves the caret, `GoToNote`, or a Redo that brings
+  a note back, the interface model looks at the note it left. When that note is untouched, no edit changed it together
+  with another note and its blocks are all loaded, it gives back `ContentChange::RemoveUntouchedNote` with an edit that
+  removes the note. The note goes for good from the note list and the notebook view, never through Recently Deleted
+  (`docs/design/storage.md`, "Deleted notes"), and with no undo step. A note stays when the move out of it reads blocks
+  in place of the loaded ones, since its own are no longer loaded once the caret has left (`docs/not-yet.md`). Removing
+  it there means planning the removal before the read, when the caret has no place to go to yet, and telling the undo
+  steps after the read where it went. A note also stays when the selection is back in it by the time it would go, as
+  when the same Undo puts the caret there again, since the caret would be left in a note that is gone (#694).
+- **A note a person emptied stays** until they delete it, is saved as any note is, and keeps its undo steps.
+- **A notebook's only note stays** while untouched, since the selection has no other note to go to.
+- **The undo steps of an untouched note go with it** (`UndoSteps::leave_untouched_note`, #692), the step that made it
+  among them. Every other step stays, so Undo after an untouched note vanishes goes on to the step before them.
+- **An edit across an untouched note and another keeps the note when it is left** (`OpenLibrary::note_goes_when_left`),
+  such as one that makes list items of both or deletes from one into the other. Were the note to go when it is left,
+  that edit's undo step would go with it, with each older step that meets it, and text of the other note could not be
+  brought back (#952). It is still untouched, so New Note goes to it when it is the last, no save holds it, and it goes
+  when the app closes. What the edit did to the other note is saved without it, and so is what Undo and Redo of the
+  edit do: Undo gives the other note its blocks back in the library file, and changes the untouched one in memory alone.
+- **Leaving the notebook, moving and copying.** Opening another notebook lets the untouched notes go. Move to Notebook
+  lets one go for good, as leaving it does, since the notebook it would go to is kept in the library file alone.
+  Duplicate and Copy to Notebook make nothing of one, though the note's menu still offers all three (`docs/not-yet.md`).
+- **Redo stays.** When something was undone in the note, such as spaces typed in it, one Redo brings the note back with
+  the first step undone there. A note made and left with nothing typed in it leaves no step, and what could be redone
+  before it was made can be redone again.
 - **Scrolled away.** The Swift app also removed a blank note that held the caret once it was scrolled wholly out of
   view for 150 ms while the text had no keyboard focus. That is not built yet (`docs/not-yet.md`).
 
@@ -362,24 +381,24 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
   one of them asks the same thing of the app, `NoteListAsk::Delete(note)`.
 - **Asking first.** A note that holds text asks first, in a dialog over the note's row, a `NotesSidebarDialog` of
   `notebook-notes-sidebar`: “Delete “<note preview>”?”, "You can restore it from Recently Deleted.", Cancel and a
-  destructive Delete, with the focus on Cancel. A blank note is deleted at once, without asking, and for good, as a
-  blank note left behind is (above): there is nothing in it to restore.
+  destructive Delete, with the focus on Cancel. A blank note is deleted at once, without asking, and for good, as an
+  untouched note left behind is (above): there is nothing in it to restore.
 - **What deleting does.** The note leaves the notebook's notes, the loaded blocks and the notebook view at once, and the
   app saves at once, so the note leaves the file's reads
   before any later read is sent. When the selection is in the note, the caret goes first to the start of the next
   note, or the note before it when it is the last, as `GoToNote` goes. A notebook's only note that holds text is
   deleted and the notebook gets a blank note for the caret, as an empty one does, with no undo step for it; its only
-  note that is blank stays, as it does when it is left.
+  note that is blank stays, as an untouched one does when it is left.
 - **Deleting a note is an undo step** of its own (#693), wherever it was deleted from. Undo takes the note out of
   Recently Deleted, back to where the note order places it, with its id, its blocks, its dates and the selection from
   before, and Redo deletes it again. The undo steps of the note's text stay, since its blocks come back as they were, so
   a second Undo goes on to them. The open library keeps the note's summary for Undo (`OpenLibrary::undo_note_deletion`).
-  The note list goes on showing what it showed. Undo works with the keyboard's focus on the note list too
-  ("Undo and Redo off the notebook view" in `docs/design/interface-model.md`). The blank note a notebook got in place of
-  its only note vanishes when Undo brings that note back, and Redo gives it another. Deleting a blank note is no step,
-  and its undo steps go as those of one left blank do, since there is nothing in it to bring back. Deleting a
-  note when there is no selection before or after it is no step either; no way to reach that is known
-  (`docs/not-yet.md`).
+  The note list goes on showing what it showed. Undo works with the keyboard's focus on the note list too ("Undo and
+  Redo off the notebook view" in `docs/design/interface-model.md`). The blank note a notebook got in place of its only
+  note vanishes, while untouched, when Undo brings that note back, and Redo gives it another. Deleting a blank note is
+  no step, and the undo steps that need it go as when a note is deleted permanently (below), since there is nothing in
+  it to bring back. Deleting a note when there is no selection before or after it is no step either; no way to reach
+  that is known (`docs/not-yet.md`).
 - **Recently Deleted is a mode of the note list**, the interface model's `NoteListShows`, entered from the note order
   menu's Recently Deleted, below its note orders and a section line. Entering it saves what is unsaved and reads the
   notebook's deleted notes, waiting for storage (`OpenLibrary::read_deleted_notes`); the open library keeps that list
@@ -398,8 +417,9 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
 - **Deleting permanently** asks first, “Permanently Delete “<note preview>”?” or "Permanently Delete All?", with "This
   cannot be undone.", Cancel and a destructive Delete Permanently or Delete All, and removes the note's row, blocks and
   heights at the next save, which is at once. The undo steps that need the note go, its deletion among them, with each
-  that meets a step let go of, as for a blank note that vanishes (`UndoSteps::forget_note`); every other stays. Neither
-  restoring nor deleting permanently is an undo step.
+  that meets a step let go of: both changed the same block, one puts a block where the other left one, or one added or
+  removed a note the other changed. A step whose Undo would leave a note with no block goes too
+  (`UndoSteps::forget_note`); every other stays. Neither restoring nor deleting permanently is an undo step.
 
 
 ### Moving, copying and duplicating
@@ -546,47 +566,59 @@ moved sideways, and so are the rectangles the text input document gives the plat
 - **The model** has at most one sidebar open in this arrangement: opening one closes the other. The strip rests
   with the notes sidebar open at w, the info sidebar open at -0.6 × w, and neither at 0. It always starts at 0;
   what a device keeps about open sidebars belongs to the `Beside` arrangement.
-- **The spring** is not the desktop's, because it must carry on at the finger's speed. It is the kit's
-  `Motion::Settle(SettleTimes { frequency: 18 })`, which the panes' animated value moves on: a critically damped
-  spring with a frequency of 18 a second: with d the distance from the goal and v the speed, after t seconds the
-  distance is `(d + (v + 18 × d) × t) × e^(-18 × t)`. When the strip is let go moving towards its goal faster than
-  that spring would carry it, the frequency is `-v / d` when that is more than 18, so it does not shoot past. It is
-  settled when it is within 0.1 of the goal and slower than 0.1 a second, the `rests_within` of its animated value,
-  and it never leaves `-0.6 × w` to w.
-- **The pan** is a finger's `PointerEvent`s, which the host leaves to the app when no scroller takes them (below).
-  It starts once the finger has moved 12 from where it went down and has moved further sideways than up or down.
-  The 12 is not played back: the strip follows the finger from where the pan started. When it starts, the app
-  drops whatever else the press had begun, and stops text input, which lowers the on-screen keyboard.
+- **The spring** is not the desktop's, because it must carry on from the finger's speed and never pass its goal. It is
+  the kit's `Motion::Settle(SettleSpring::new(16, 88))`, which the panes' animated value moves on: a spring with a
+  frequency of 16 a second, damped 0.88 of critically, that stops as it first reaches the goal, and that starts from
+  rest where the strip moved away from the goal. Let go by a finger's pan, it sets off towards the goal at 0.63 of the
+  finger's speed and 3.5 a second more for each pixel still to go. All four numbers are those of a paged
+  `UIScrollView`'s motion (#946, from `docs/research/ios-paged-scroll-view.md`, "The settle"), so the strip rests sooner
+  the faster the swipe. A flick is let go somewhat faster than the scroll view would be, whose own speed after a flick
+  is lower than the finger's over 54 ms; that is meant, since a faster swipe is to rest sooner. Let go of without a pan,
+  or taken from a pan by the app, the strip sets off from rest, and shown by a button at the speed it has toward the
+  goal, if any. It never leaves `-0.6 × w` to w.
+- **The pan** is a finger's `PointerEvent`s, which the host leaves to the app when no scroller takes them (below). It
+  starts once the finger has moved 12 from where it went down and has moved further sideways than up or down. The 12 is
+  not played back: the strip follows the finger from where the pan started. When it starts, the app drops whatever else
+  the press had begun, and stops text input, which lowers the on-screen keyboard and, where the platform runs the
+  selection gestures, ends the selection (#948), also when the pan then springs back.
 - **How far a pan may go** depends on where the strip rested when it began. From the notes sidebar it goes between
   0 and w, from the info sidebar between -0.6 × w and 0, and from the notebook view anywhere; a pan that begins
   while the strip is still settling may also go back to where the strip then is.
-- **Letting go** is a paged scroll view's (`docs/research/ios-paged-scroll-view.md`, #513). The finger's sideways
-  speed is measured over its places in the last 50 ms, or its last two when it had fewer; a lift where its last
-  move left it keeps that speed, and a finger that rested over 50 ms before lifting is let go at rest. The strip
-  goes to the resting place nearest where a scroll's momentum would bring it to rest, which keeps 0.998 of its
-  speed each millisecond and so carries it about 0.4995 s times the speed further, among the panes next to the one
-  the pan began on and within its reach. So a slow drag changes pane only past halfway, a moderate swipe changes it
-  from well short of halfway, and a flick never goes past the next pane, even one that begins while the strip
-  settles. It sets off at the finger's speed, or still when it was let go against an end. The panes view sends
-  `on_settled` of the pane it settles on and the lift's time, which the shell hears as `AppNews::StripSettled` and
-  applies as `SettleSidebars`.
+- **Letting go** takes Apple's formula for projecting a flick, from its talk on fluid interfaces (#513); a paged scroll
+  view was measured not to project (`docs/research/ios-paged-scroll-view.md`, #945). The finger's sideways speed is
+  measured over its places in the last 54 ms, between whole steps of a touch screen read 60 or 120 times a second so
+  that the same swipe is always measured over as many, or its last two when it had fewer, by when it moved and not when
+  the host was told (`PointerEvent::done_at`, #989); a lift where its last move left it keeps that speed, and a finger
+  that rested over 54 ms before lifting is let go at rest. The strip goes to the resting place nearest where a scroll's
+  momentum would bring it to rest, which keeps 0.998 of its speed each millisecond and so carries it about 0.4995 s
+  times the speed further, among the panes next to the one the pan began on and within its reach. So a slow drag changes
+  pane only past halfway, a moderate swipe changes it from well short of halfway, and a flick never goes past the next
+  pane, even one that begins while the strip settles. How fast it sets off is under "The spring" above; let go against
+  an end, or by a pan the host cancels, the finger's speed counts as none. A flick too short for the platform to tell
+  from a tap is no such pan: the iOS host ends the platform's tap once the strip has the finger, so the lift arrives as
+  one (#988). The panes view sends `on_settled` of the pane it settles on and the lift's time, which the shell hears as
+  `AppNews::StripSettled` and applies as `SettleSidebars`.
 - **A pan may not start**:
   - while the notebook's kit scroller is dragged or decelerating;
   - where the finger went down on the toolbar, which is where `hit_kind` answers `Toolbar`;
+  - where the finger went down on a selection handle or near one, which is where `hit_kind` answers
+    `SelectionHandle` (#947). The caret is no such place, by the owner's decision (#1008): a quick sideways flick
+    that starts on it changes pane, as anywhere else, and a slow drag moves the caret;
   - while a row of the note list is being swiped;
   - while the model holds the platform's selection drag, the keyboard's caret float or a dragged list item, so
-    where a selection owns the drag;
+    where a selection owns the drag. A platform's selection drag that starts once the finger is down takes the finger
+    from the strip, which goes back to the pane it showed if the finger had moved it (#947);
   - while a menu, a dialog or the calendar of the kit shows;
   - where the finger went down on a view's press that took it, such as the notes sidebar's notebook switcher button,
     which sends its action as the touch goes down (#567). New Note, note order and the info sidebar's buttons send
     theirs on the lift, so a pan may start on them.
 
-  As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fourth. For the third, the
+  As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fifth. For the fourth, the
   strip's panes view lets go of the finger before it becomes a pan once the list's `finger_leans_into_swipe` says the
   finger holds a row and has moved to the right more than up or down, so a pan to the left from a row still moves the
   strip (#567). A row is held, not pressed, as the touch goes down, and sends its press on the lift, so it does not
-  refuse a pan as the sixth does. A finger held on a row until the row's menu opens is the menu's: the kit's panes
-  let go of its touch as the menu opens, so its later moves pan nothing, as the fifth says (#564). A menu and a dialog
+  refuse a pan as the seventh does. A finger held on a row until the row's menu opens is the menu's: the kit's panes
+  let go of its touch as the menu opens, so its later moves pan nothing, as the sixth says (#564). A menu and a dialog
   take every press first while they show (#129, #130). A pan that starts also hides the toolbar, and on the strip a
   sidebar that opens hides it in the model, since the toolbar belongs to the notebook view sliding aside. Text input
   starts again with the action that settles the pan, without raising the keyboard.
@@ -750,7 +782,7 @@ Actions without a name carry what a control or a gesture made:
 
 ## When chrome fades
 
-Chrome fades only under the `Beside` arrangement. It has five regions, each drawn at one of three levels.
+Chrome fades only under the `Beside` arrangement. It has six regions, each drawn at one of three levels.
 
 | Region | What it holds |
 |---|---|
@@ -758,7 +790,8 @@ Chrome fades only under the `Beside` arrangement. It has five regions, each draw
 | The info sidebar | The sidebar |
 | The notes sidebar's button | |
 | The info sidebar's button | |
-| The window chrome | The group the platform draws over the app area, such as the Mac's three, with the window's edge |
+| The window's own buttons | The group the platform draws over the app area, such as the Mac's three |
+| The window's edge | The bright edge the platform draws around the window |
 
 | Level | Opacity | Takes the pointer's presses |
 |---|---|---|
@@ -771,27 +804,29 @@ drawn at when the level changes again part way. It starts at the event that chan
 was at rest before.
 
 The window's own buttons follow the rules of the sidebars' buttons (#689), and are under the pointer anywhere in the
-rectangle the host reports for the group. The platform draws them, so the app asks the host for their opacity at each
-frame of a fade, with `SetWindowChromeOpacity`, and the host gives the window's edge the same. Where the host reports no
-such buttons the region is full: in full screen the Mac shows its buttons only at the screen's top under the pointer.
-Going into full screen it is full at once, and coming out it fades to its level.
+rectangle the host reports for the group. The window's edge is hidden while the chrome is `hidden` and full otherwise,
+and never rests, since at 0.3 it can hardly be seen in the dark (#950). The platform draws both, so the app asks the
+host for the opacity of each at each frame of its fade, with `SetWindowButtonsOpacity` and `SetWindowEdgeOpacity`.
+Where the host reports no such buttons both regions are full: in full screen the Mac shows its buttons only at the
+screen's top under the pointer. Going into full screen they are full at once, and coming out each fades to its level.
 
 `ChromeShowing` in the model holds three things: `hidden`, `resting`, and the set of sidebars shown in full. A
 region's level is the first of these that holds:
 
 1. A sidebar in the set shown in full is **full**.
 2. While `hidden`, a region is **hidden**.
-3. While `resting`, a region is **resting**.
-4. A region under the pointer is **full**, and any other **resting**.
+3. The window's edge is **full**.
+4. While `resting`, a region is **resting**.
+5. A region under the pointer is **full**, and any other **resting**.
 
 | What happens | What it does to `ChromeShowing` | So that |
 |---|---|---|
 | A sidebar opens, by its key, its button or a swipe | The sidebar joins the set | It shows in full |
 | The key or the button of an open sidebar that is not in the set | The sidebar joins the set, and stays open | The first press brings a faded sidebar back, the second closes it |
 | Typing into the notebook view: `Type` and `Compose` | `hidden`, not `resting`, and the set is emptied | The page is calm while a person writes |
-| The pointer moves while `hidden` or `resting`: `ShowChrome` | Neither `hidden` nor `resting` | The chrome comes back at 0.3, and in full under the pointer |
+| The pointer moves while `hidden` or `resting`: `ShowChrome` | Neither `hidden` nor `resting` | The chrome comes back at 0.3, and in full under the pointer; the window's edge comes back at 1 |
 | The pointer enters a sidebar that is not in the set: `KeepSidebarInFull` | The sidebar joins the set | A sidebar a person has pointed at stays in full after the pointer leaves, until they type |
-| A scroll of the notebook view by the person: `RestChrome` | `resting`, not `hidden` | Buttons rest at 0.3, and so do sidebars that are not in the set; a scroll after typing brings the chrome back that far |
+| A scroll of the notebook view by the person: `RestChrome` | `resting`, not `hidden` | Buttons rest at 0.3, and so do sidebars that are not in the set; a scroll after typing brings the chrome back that far, but the window's edge back to 1 |
 | Escape with a sidebar open | The order below | |
 
 - **The buttons never stay in full**: they are full only under the pointer. A sidebar is something a person reads;
@@ -835,7 +870,7 @@ sidebars only.
 ## The info sidebar follows the notebook view
 
 The info sidebar has no scroll view of its own. Its headers are part of what the notebook's scroll view scrolls,
-drawn in a second column: `notebook-app` gives `notebook-info-sidebar` where each note's text lies on screen, from
+drawn in a second column: `notebook-app` gives `notebook-info-sidebar` where each note's content lies on screen, from
 the notebook view, and it places a header for each. Both are worked out for the same frame from the same viewport
 offset and the same bounce, so a header never lags its note. The headers lie at whole pixels, as every view does, so
 while a host's scroller moves the notebook view by a fraction of a pixel a header may lie that fraction from its note.
@@ -847,9 +882,9 @@ returns the kit's views (`docs/design/components.md`). `notebook-app` sets it up
 notes sidebar's views and under the toolbar, the keyboard's focus, the menus and the dialogs.
 
 - **Its props**, `InfoSidebarProps`: two reactive values that `notebook-app` stamps after each action, event and
-  frame's advance, `InfoSidebarLook` (where the content is laid out, what of the sidebar shows, the pin top, the wall
-  clock's time now, how dates read, the theme and the opacity the chrome fades it to) and the notes whose headers may
-  show, each where its text lies on screen, its place in the notebook and its dates; and the plain functions that make
+  frame's advance, `InfoSidebarLook` (where the content is laid out, what of the sidebar shows, the pin top, the cut
+  top, the wall clock's time now, how dates read, the theme and the opacity the chrome fades it to) and the notes whose
+  headers may show, each where its content lies on screen, its place in the notebook and its dates; and the plain functions that make
   the actions a press on a date line and on a Note Actions button send.
 - **The headers are a derived value** of the look and the notes, `shown_headers`: where each header lies, by the rule
   below, and its two lines in words, worked out against the look's time now, so dates read as they did. As the notebook
@@ -857,7 +892,7 @@ notes sidebar's views and under the toolbar, the keyboard's focus, the menus and
   comes into view or whose words change draws again; a header that moves, or slides under the header band, draws
   nothing again (`info-sidebar-draws-again-only-the-headers-that-change`).
 - **What it holds**: the kit's `views_by_key` of the headers, by a key hashed from the note's id, inside a view cut to
-  the part of the sidebar that shows below the pin top. Each header holds its two date lines, each a view drawing its
+  the part of the sidebar that shows below the cut top. Each header holds its two date lines, each a view drawing its
   label and its date and sending the dates' action on a press, and its Note Actions button, which draws the kit's
   header button, filled only while a press holds it, and sends the note actions' action with the header's note. The
   whole fades with the info sidebar's chrome through its group numbers, as a group of its own over the panel and the
@@ -869,23 +904,26 @@ notes sidebar's views and under the toolbar, the keyboard's focus, the menus and
   keyboard's focus among them. The menu, the calendar and the note dialogs are kit overlays of the Note
   Actions button (#339), so they close when its header goes.
 
-**Placing a header.** For a note whose text, its blocks without its margins, lies from `text_top` to `text_bottom`
-on screen:
+**Placing a note info header**, here a header for short. For a note whose content lies from `top`, the top of its note
+date when one shows, else of its first block, to `bottom`, the bottom of its last block, on screen:
 
-- A header is 44 high and sits just above its note's first line, at `text_top - 44`.
-- It is pinned: it never rises above `pin_top` while its note is being read. `pin_top` is 54 with a mouse, the
-  header band of 42 and 12 more, and the top safe area and 12 with a finger.
-- It leaves with its note: its bottom never passes the note's `text_bottom`, nor the top of the next note's
-  header.
-- So its top is `min(max(text_top - 44, pin_top), min(text_bottom, next_header_top) - 44)`.
-- It is drawn only while its note's text is in view: `text_bottom` below `pin_top` and `text_top` above the bottom
-  of the app area.
+- A header is 44 high and its top is level with its note's, at `top`, however short the note is.
+- It is pinned: it never rises above `pin_top` while its note is being read. `pin_top` is 54 beside the notebook view,
+  the header band of 42 and 12 more, and the covered top and 12 on a phone's strip.
+- It leaves with its note: a pinned header's bottom never passes the note's `bottom`. No header's bottom passes the top
+  of the next note's header, so no two overlap.
+- So its top is `min(max(top, min(pin_top, bottom - 44)), next_header_top - 44)`.
+- It is cut at `cut_top`: `pin_top` beside the notebook view, where the header band is above it, and the top of the
+  screen on a phone's strip, where the paper fades it out under the status bar with the notes (`CoveredTopFade`), so it
+  has no hard cut there, whatever the status bar's height.
+- It is drawn while any of it lies between `cut_top` and the bottom of the app area, which it leaves as the page does.
 
-At the default note spacing the margins of a note view are at least 200 each, so two headers are never nearer than 400
-and the next header's top never binds: a pinned header goes up with its note's last line, and the next arrives riding
-above its note's first. At a low note spacing it binds where notes lie closer than headers are tall
+At the default note spacing the margins of a note view are at least 200 each, so the next header's top never binds: a
+pinned header goes up with its note's last line, and the next arrives level with its own note's top. At a low note
+spacing it binds where notes start closer together than headers are tall
 (`docs/design/settings.md`, "How an amount becomes pixels"). A note whose first or last block is
-not laid out is far outside the viewport on that side, where the estimated place is enough for the rule.
+not laid out is far outside the viewport on that side, where the estimated place is enough for the rule. Rows placed
+beneath a header, as #253 plans, count from its bottom, `44` below its top, and are held and leave by the same rule.
 
 **A header's lines**, as ticket #128 built them. Two lines of 16, 2 apart, centred in the header's 44, 16 in from
 the content's left edge: CREATED and EDITED, upper case at 10 in the ink at 26 in 100, each followed 6 beyond a
@@ -893,7 +931,8 @@ the content's left edge: CREATED and EDITED, upper case at 10 in the ink at 26 i
 when it is not this year's, or as how long ago in its largest whole unit, as "Just now", "5m ago", "3h ago" or
 "2 weeks ago", the Swift app's words. A press on either line switches every date, and while dates read as how long
 ago the app wakes each minute to work them out again. The headers are drawn clipped to the sidebar as it shows and
-below the pin top, so a header leaving with its note's last line slides under the header band.
+below the cut top, so a header leaving with its note's last line slides under the header band, or fades out under a
+phone's status bar.
 
 **The written day** (#132). A note with a written day reads WRITTEN in place of CREATED, with the day alone, as
 "Dec 20" or "Dec 20, 2025" when it is not this year's. At a header's trailing side, 8 in from the sidebar's edge and

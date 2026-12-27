@@ -10,9 +10,13 @@ use crate::open_library::{AwaitedAnswer, NotesSinceSent, OpenLibrary, count_as_u
 impl OpenLibrary {
     /// Asks for the blocks of `part` of `note`, which take the place of the loaded blocks when they come. A read of
     /// more at either end that is still awaited is then not taken in. Unsaved blocks are sent to be saved first, so
-    /// the read finds them as they are.
+    /// the read finds them as they are. An untouched note's blocks, which no save holds, take their place at once.
     pub fn load_note(&mut self, note: NoteId, part: NotePart) {
         let request = NoteRequest { note, part };
+        if self.note_is_untouched(note) {
+            self.load_untouched_note(note);
+            return;
+        }
         self.load_in_place_of_loaded(
             StorageRequest::ReadNote(request),
             AwaitedAnswer::LoadedNote(request),
@@ -22,13 +26,27 @@ impl OpenLibrary {
     /// Asks for the blocks around the place `request` names, crossing from note to note in the note order the
     /// library holds, which take the place of the loaded blocks when they come, as [`Self::load_note`]'s do. Once
     /// they are taken in, [`Self::block_at_place`] names the block at the place.
+    ///
+    /// For a place in an untouched note, whose blocks no save holds, it asks for the blocks around the end of the
+    /// nearest saved note before it, or the start of the nearest after it, and the untouched note's blocks are put
+    /// among them. With no saved note in the notebook, the untouched note's blocks take their place at once.
     pub fn load_around(&mut self, request: PlaceRequest) {
         let request = PlaceRequest {
             note_order: self.note_order,
             ..request
         };
+        let asked = if self.note_is_untouched(request.note) {
+            let Some(beside) = self.place_beside_untouched(request) else {
+                self.load_untouched_note(request.note);
+                self.block_at_place = self.untouched_block_at(request);
+                return;
+            };
+            beside
+        } else {
+            request
+        };
         self.load_in_place_of_loaded(
-            StorageRequest::ReadAround(request),
+            StorageRequest::ReadAround(asked),
             AwaitedAnswer::Around(request, NotesSinceSent::Unmoved),
         );
     }
@@ -148,23 +166,24 @@ impl OpenLibrary {
         } = read;
         let read = blocks.len();
         self.saving.put_over_stored(&mut blocks);
+        let (from_start, to_end) = match request.part {
+            NotePart::First(count) => (true, read < count_as_usize(count)),
+            NotePart::Last(count) => (read < count_as_usize(count), true),
+            NotePart::Whole => (true, true),
+        };
         let notes = self
             .notebook
             .as_ref()
             .map_or(&[][..], |notebook| &notebook.notes);
         let is_first = notes.first().map(|first| first.id) == Some(request.note);
         let is_last = notes.last().map(|last| last.id) == Some(request.note);
-        let (from_start, to_end) = match request.part {
-            NotePart::First(count) => (true, read < count_as_usize(count)),
-            NotePart::Last(count) => (read < count_as_usize(count), true),
-            NotePart::Whole => (true, true),
-        };
         self.reaches_start = is_first && from_start;
         self.reaches_end = is_last && to_end;
         *self.loaded_blocks = blocks;
         self.forget_stored_past();
         self.list_numbering_before_loaded = list_numbering.unwrap_or_default();
         self.block_at_place = None;
+        self.put_blocks_not_stored_among_loaded();
     }
 
     pub(crate) fn take_in_blocks_around(
@@ -178,9 +197,7 @@ impl OpenLibrary {
             place_index,
             list_numbering,
         } = around;
-        self.block_at_place = blocks
-            .get(place_index)
-            .map(|note_block| note_block.block.id());
+        let read_at_place = (blocks.get(place_index)).map(|at_place| at_place.block.id());
         let read_after = blocks.len() - place_index.min(blocks.len());
         self.reaches_start = place_index < count_as_usize(request.blocks_before);
         self.reaches_end = read_after < count_as_usize(request.blocks_after);
@@ -188,6 +205,10 @@ impl OpenLibrary {
         *self.loaded_blocks = blocks;
         self.forget_stored_past();
         self.list_numbering_before_loaded = list_numbering;
+        self.put_blocks_not_stored_among_loaded();
+        self.block_at_place = (self.untouched_block_at(request))
+            .filter(|untouched| self.place_of(*untouched).is_some())
+            .or(read_at_place);
         if let (NotesSinceSent::Moved, Some(at_place)) = (notes_since, self.block_at_place) {
             self.keep_run_beside(at_place);
         }

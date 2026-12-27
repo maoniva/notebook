@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use host_contract::{App, HitKind, PointerPhase};
 
 use super::ScriptRun;
@@ -6,15 +8,27 @@ use crate::script::touch_steps::{Finger, TouchStep};
 impl ScriptRun {
     pub(super) fn take_touch_step(&mut self, step: &TouchStep) -> Result<(), String> {
         let outcome = match *step {
-            TouchStep::Finger { finger, phase, at } => {
-                self.host.send_finger(finger.pointer(), phase, at)?
-            }
+            TouchStep::Finger {
+                finger,
+                phase,
+                at,
+                told_late_by,
+            } => self
+                .host
+                .send_finger(finger.pointer(), phase, at, told_late_by)?,
             TouchStep::Tap(at) => {
-                let touched =
-                    self.host
-                        .send_finger(Finger::First.pointer(), PointerPhase::Down, at)?;
-                self.host
-                    .send_finger(Finger::First.pointer(), PointerPhase::Up, at)?;
+                let touched = self.host.send_finger(
+                    Finger::First.pointer(),
+                    PointerPhase::Down,
+                    at,
+                    Duration::ZERO,
+                )?;
+                self.host.send_finger(
+                    Finger::First.pointer(),
+                    PointerPhase::Up,
+                    at,
+                    Duration::ZERO,
+                )?;
                 touched
             }
             TouchStep::Pan { at, movement } => self.host.pan_platform_finger(at, movement)?,
@@ -53,6 +67,7 @@ impl ScriptRun {
 const fn hit_kind_words(kind: HitKind) -> &'static str {
     match kind {
         HitKind::Text => "text",
+        HitKind::SelectionHandle => "a selection handle",
         HitKind::Control => "a control",
         HitKind::Toolbar => "the toolbar",
         HitKind::KeepsPans => "a surface that keeps pans",

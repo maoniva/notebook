@@ -1,0 +1,32 @@
+# The notes of a library with no font chosen are in the font whose files the host names, for which EB Garamond's stand
+# in. The files are opened at launch and not again: once they are gone the notes are still set in it, at another weight,
+# and after another font was chosen.
+note
+  large heading "Groceries"
+  body "Milk, fresh bread and first figs" bold 6 to 11 italic 22 to 27
+  bullet "Butter"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+system font stand-in
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+expect segment "System" in group "Font" is on
+expect drawn in 220 200 300 by 200 fill paper 0 0 1000 by 600, text ink 229.17 255.76 97.97 by 17.63 "EB Garamond Regular" wght 650 size 26 baseline 273, text ink 228.32 294.01 34.31 by 14.48 "EB Garamond Regular" size 17 baseline 306, text ink 267.25 294 34.12 by 12.26 "EB Garamond Regular" wght 700 size 17 baseline 306, text ink 306.18 294.01 63.9 by 12.31 "EB Garamond Regular" size 17 baseline 306, text ink 370.22 294.01 29.24 by 16.92 "EB Garamond Italic" size 17 baseline 306, text ink 402.64 294 20.74 by 16.93 "EB Garamond Regular" size 17 baseline 306, text ink 242.85 331.69 4.39 by 4.39 "EB Garamond Regular" size 17 baseline 340, text ink 256.32 328.83 41.51 by 11.49 "EB Garamond Regular" size 17 baseline 340 and no others
+
+system font files are taken away
+click segment "Light" in group "Weight"
+refresh
+expect library setting font_weight 300
+expect drawn in 220 200 300 by 200 fill paper 0 0 1000 by 600, text ink 229.17 255.76 95.76 by 17.63 "EB Garamond Regular" wght 550 size 26 baseline 273, text ink 228.32 294.01 34.31 by 14.48 "EB Garamond Regular" size 17 baseline 306, text ink 267.25 294 33.15 by 12.26 "EB Garamond Regular" wght 600 size 17 baseline 306, text ink 304.98 294.01 63.9 by 12.31 "EB Garamond Regular" size 17 baseline 306, text ink 369.02 294.01 29.24 by 16.92 "EB Garamond Italic" size 17 baseline 306, text ink 401.43 294 20.74 by 16.93 "EB Garamond Regular" size 17 baseline 306, text ink 242.85 331.69 4.39 by 4.39 "EB Garamond Regular" size 17 baseline 340, text ink 256.32 328.83 41.51 by 11.49 "EB Garamond Regular" size 17 baseline 340 and no others
+click segment "EB Garamond" in group "Font"
+refresh
+expect no group "Weight"
+click segment "System" in group "Font"
+refresh
+expect drawn in 220 200 300 by 200 fill paper 0 0 1000 by 600, text ink 229.17 255.76 95.76 by 17.63 "EB Garamond Regular" wght 550 size 26 baseline 273, text ink 228.32 294.01 34.31 by 14.48 "EB Garamond Regular" size 17 baseline 306, text ink 267.25 294 33.15 by 12.26 "EB Garamond Regular" wght 600 size 17 baseline 306, text ink 304.98 294.01 63.9 by 12.31 "EB Garamond Regular" size 17 baseline 306, text ink 369.02 294.01 29.24 by 16.92 "EB Garamond Italic" size 17 baseline 306, text ink 401.43 294 20.74 by 16.93 "EB Garamond Regular" size 17 baseline 306, text ink 242.85 331.69 4.39 by 4.39 "EB Garamond Regular" size 17 baseline 340, text ink 256.32 328.83 41.51 by 11.49 "EB Garamond Regular" size 17 baseline 340 and no others
+wait 1000 ms
+refresh

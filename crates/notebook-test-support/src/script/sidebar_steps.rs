@@ -32,8 +32,10 @@ pub enum SidebarStep {
     ExpectLeastWindowSize(Size),
     /// The growths of the window the app asked for since the last such expectation, each its left and its right.
     ExpectWindowGrowths(Vec<(f32, f32)>),
-    /// The opacities of the window's own buttons and edge the app asked for since the last such expectation.
-    ExpectWindowChromeOpacities(Vec<f32>),
+    /// The opacities of the window's own buttons the app asked for since the last such expectation.
+    ExpectWindowButtonsOpacities(Vec<f32>),
+    /// The opacities of the window's edge the app asked for since the last such expectation.
+    ExpectWindowEdgeOpacities(Vec<f32>),
     /// How opaque each named chrome region is drawn now.
     ExpectChromeOpacities(Vec<(ChromeRegion, f32)>),
 }
@@ -95,10 +97,18 @@ pub const SIDEBAR_STEPS: &[(&str, ReadStep)] = &[
         )))
     }),
     ("expect window growths", read_window_growths),
-    (
-        "expect window chrome opacities",
-        read_window_chrome_opacities,
-    ),
+    ("expect window buttons opacities", |values| {
+        let opacities = read_opacities_asked(values)?;
+        Ok(Step::Sidebar(SidebarStep::ExpectWindowButtonsOpacities(
+            opacities,
+        )))
+    }),
+    ("expect window edge opacities", |values| {
+        let opacities = read_opacities_asked(values)?;
+        Ok(Step::Sidebar(SidebarStep::ExpectWindowEdgeOpacities(
+            opacities,
+        )))
+    }),
     ("expect opacity of", read_chrome_opacities),
 ];
 
@@ -118,10 +128,8 @@ fn read_chrome_opacities(values: &mut Values) -> Result<Step, String> {
     }
 }
 
-fn read_window_chrome_opacities(values: &mut Values) -> Result<Step, String> {
-    values
-        .list_or_none(|values| values.number("an opacity from 0 to 1"))
-        .map(|opacities| Step::Sidebar(SidebarStep::ExpectWindowChromeOpacities(opacities)))
+fn read_opacities_asked(values: &mut Values) -> Result<Vec<f32>, String> {
+    values.list_or_none(|values| values.number("an opacity from 0 to 1"))
 }
 
 fn read_sidebar_shown(values: &mut Values, sidebar: Sidebar) -> Result<Step, String> {

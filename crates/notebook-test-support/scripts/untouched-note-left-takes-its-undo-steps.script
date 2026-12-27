@@ -1,0 +1,48 @@
+# An untouched note that vanishes takes with it the undo steps that made it and that typed its spaces, so Undo goes on
+# to the step before them, in another note, and the note stays gone. The Redo of spaces undone in such a note stays,
+# and brings the note back with them.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+type " and bread"
+expect note 2 blocks body "Milk and bread"
+press keys for new note
+type "  "
+press keys for split block
+expect note 3 blocks body "  ", body ""
+
+click list row 1
+expect note count 2
+press keys for undo
+expect handled
+expect note count 2
+expect note 2 blocks body "Milk"
+press keys for redo
+expect note 2 blocks body "Milk and bread"
+
+press keys for new note
+type "  "
+press keys for undo
+expect note 3 blocks body ""
+click list row 1
+expect note count 2
+press keys for redo
+expect note count 3
+expect note 3 blocks body "  "
+press keys for undo
+expect note count 2
+press keys for undo
+expect note 2 blocks body "Milk"
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

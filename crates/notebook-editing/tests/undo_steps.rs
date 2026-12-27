@@ -522,11 +522,11 @@ fn what_a_replacement_put_before_the_text_it_kept_can_be_undone_once_deleted() {
     );
 }
 
-pub fn left_blank(steps: &mut UndoSteps, left: u8, blocks_now: &[NoteBlock]) {
+fn left_untouched(steps: &mut UndoSteps, left: u8, blocks_now: &[NoteBlock]) {
     let removal = Edit::RemoveNote { note: note(left) };
     let planned =
         plan_edit(&removal, whole_run(blocks_now), caret(1, "a", 0)).expect("a note removed");
-    steps.leave_blank_note(note(left), &planned, Some(note(1)), &note_1_holding(1));
+    steps.leave_untouched_note(note(left), &planned, Some(note(1)), &note_1_holding(1));
 }
 
 fn made_note_2(steps: &mut UndoSteps, blocks_now: &mut Vec<NoteBlock>) {
@@ -540,25 +540,25 @@ fn made_note_2(steps: &mut UndoSteps, blocks_now: &mut Vec<NoteBlock>) {
 }
 
 #[test]
-fn a_blank_note_left_after_its_text_was_undone_comes_back_with_its_text_in_one_redo() {
+fn an_untouched_note_left_after_its_spaces_were_undone_comes_back_with_them_in_one_redo() {
     let mut steps = UndoSteps::default();
     let mut blocks_now = blocks(&[written((1, 1, 0x10), BODY, "a")]);
     made_note_2(&mut steps, &mut blocks_now);
     let mut typed_blocks = blocks_now.clone();
     steps.record(
-        typed_in(&mut typed_blocks, 9, "Tea"),
+        typed_in(&mut typed_blocks, 9, "  "),
         StepJoining::Alone,
         at(0),
     );
     steps.undone();
 
-    left_blank(&mut steps, 2, &blocks_now);
+    left_untouched(&mut steps, 2, &blocks_now);
 
     assert_eq!(steps.step_to_undo(), None);
     let redo = steps.step_to_redo().expect("a step").clone();
     let mut left = blocks(&[written((1, 1, 0x10), BODY, "a")]);
     apply_patch(&mut left, &redo.patch);
-    assert_eq!(texts(&left), [(id(1), "a"), (id(9), "Tea")]);
+    assert_eq!(texts(&left), [(id(1), "a"), (id(9), "  ")]);
     apply_patch(&mut left, &redo.inverse);
     assert_eq!(texts(&left), [(id(1), "a")]);
     assert_eq!(redo.inverse.remove_notes, [note(2)]);
@@ -567,14 +567,14 @@ fn a_blank_note_left_after_its_text_was_undone_comes_back_with_its_text_in_one_r
 }
 
 #[test]
-fn a_note_made_and_left_blank_leaves_no_step_and_the_redo_before_it_is_back() {
+fn a_note_made_and_left_untouched_leaves_no_step_and_the_redo_before_it_is_back() {
     let mut steps = UndoSteps::default();
     let mut blocks_now = blocks(&[written((1, 1, 0x10), BODY, "a")]);
     steps.record(typed_at_end(&blocks_now, "b"), StepJoining::Alone, at(0));
     steps.undone();
     made_note_2(&mut steps, &mut blocks_now);
 
-    left_blank(&mut steps, 2, &blocks_now);
+    left_untouched(&mut steps, 2, &blocks_now);
 
     assert_eq!(steps.step_to_undo(), None);
     let redo = steps.step_to_redo().expect("the step undone before");

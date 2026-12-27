@@ -1,0 +1,42 @@
+# The text easing into place as the keyboard goes waits for no finger cancelled on the toolbar. The app takes this
+# finger, and the cancel follows its down at once, as in `a-finger-cancelled-on-the-toolbar-keeps-it-shown`.
+#
+# The easing is the one of `short-note-text-eases-as-the-keyboard-goes`, from 349 to 336 in 250 ms.
+
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for split block
+type "Eggs"
+refresh
+keyboard shows 336 pixels tall
+refresh
+press keys for split block
+type "Bread"
+refresh
+platform selects 0 to 4
+platform asks for edit menu
+refresh
+wait 300 ms
+refresh
+expect blocks drawn at 349 383 417
+expect toolbar at 16 284 358 by 50
+expect hit kind at 200 309 toolbar
+
+keyboard hides
+refresh
+finger down at 200 309
+expect handled
+finger cancelled at 200 309
+refresh
+wait 100 ms
+refresh
+expect blocks drawn at 338 372 406
+wait 200 ms
+refresh
+expect blocks drawn at 336 370 404
+expect toolbar opacity 255

@@ -3,6 +3,10 @@
 # dump and screenshot to <out>/<mode>-<name>. After launching, it taps the top of the screen, which focuses the text,
 # and dismisses the keyboard's first-use sheet if one shows; with SCENARIO_KEYBOARD_DOWN set it leaves out the tap, so
 # the scenario starts with the keyboard down, as a person finds it at launch.
+#
+# kinds:<name>[:<across>] saves what lies under each point down a line of the window: its middle, or <across> points from
+# its left, or with @<offset> through the text offset's place. labels:<name> saves the accessibility labels and frames
+# of what is on the upper part of the screen, as hid.sh's menu prints them.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -94,6 +98,25 @@ print(','.join(f'{x + dx:.1f},{y + dy:.1f}' for dx, dy in zip(moves[::2], moves[
       bash "$scenario" notify caret; sleep 0.4; ended="$(cut -d, -f1,2 "$data/Documents/point.txt")"
       bash "$scenario" notify nearest "$lift"; sleep 0.4; nearest="$(cut -d, -f1,2 "$data/Documents/point.txt")"
       echo "$name start=$start lift=$lift caret=$ended nearest=$nearest" >> "$out/$mode-drags.txt" ;;
+    handledrag)
+      flush
+      IFS=: read -r name offset from timing moves <<<"$argument"
+      stand() {
+        bash "$scenario" dump "$out/$mode-$name-$1"
+        bash "$scenario" notify scrolled "$name-$1"; sleep 0.4
+        bash "$scenario" notify kinds; sleep 0.6; cp "$data/Documents/kinds.txt" "$out/$mode-kinds-$name-$1.txt"
+      }
+      stand before
+      path="$(python3 -I -c "
+import sys
+x, y = map(float, sys.argv[1].split(','))
+fx, fy = map(float, sys.argv[2].split(','))
+moves = [0, 0] + [float(value) for value in sys.argv[3].split(',')]
+print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::2], moves[1::2])))" "$(placed "$offset")" "$from" "$moves")"
+      bash "$here/hid.sh" "drag:$timing,$path"
+      sleep 1.5
+      stand after
+      bash "$here/hid.sh" keys > "$out/$mode-keys-$name.txt" ;;
     dragtoy)
       flush
       IFS=: read -r from y timing <<<"$argument"
@@ -128,6 +151,11 @@ print(','.join(f'{x + dx:.1f},{y + dy:.1f}' for dx, dy in zip(moves[::2], moves[
       IFS=: read -r kind index dy timing <<<"$argument"
       start="$(place_of_kind "$kind" "$index")"
       pending+=("drag:$timing,$start,$(shifted "$start" "$dy")") ;;
+    tapacross)
+      flush
+      IFS=: read -r kind index across <<<"$argument"
+      start="$(place_of_kind "$kind" "$index")"
+      pending+=("tap:$across,${start#*,}") ;;
     sidewayson)
       flush
       IFS=: read -r kind index dx timing <<<"$argument"
@@ -141,7 +169,15 @@ print(','.join(f'{x + dx:.1f},{y + dy:.1f}' for dx, dy in zip(moves[::2], moves[
       flush
       IFS=, read -r delay name <<<"$argument"
       (sleep "$delay"; bash "$scenario" notify scrolled "$name") & ;;
-    kinds) flush; bash "$scenario" notify kinds; sleep 0.6; cp "$data/Documents/kinds.txt" "$out/$mode-kinds-$argument.txt" ;;
+    kinds)
+      flush
+      IFS=: read -r name across <<<"$argument"
+      case "$across" in @*) across="$(placed "${across#@}" | cut -d, -f1)" ;; esac
+      bash "$scenario" notify kinds "$across"; sleep 0.6
+      [ -e "$data/Documents/kinds.txt" ] || { echo "the app wrote no kinds.txt for step $step" >&2; exit 1; }
+      cp "$data/Documents/kinds.txt" "$out/$mode-kinds-$name.txt" ;;
+    labels) flush; bash "$here/hid.sh" menu: > "$out/$mode-labels-$argument.txt" ;;
+    keyson) flush; bash "$here/hid.sh" keys > "$out/$mode-keys-$argument.txt" ;;
     shot) flush; sleep 0.4; bash "$scenario" shot "$out/$mode-$argument.png" ;;
     dump) flush; bash "$scenario" dump "$out/$mode-$argument" ;;
     *) pending+=("${step//\{mode\}/$mode}") ;;

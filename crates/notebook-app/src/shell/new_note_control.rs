@@ -8,7 +8,7 @@ use notebook_view::NotebookView;
 use super::NotebookShell;
 use super::toolbar::theme_for;
 use crate::caret_placing::NotesShift;
-use crate::new_note_bar::{NewNoteBar, new_note_bar_size};
+use notebook_toolbar::{NewNoteBar, new_note_bar_size};
 
 const NEW_NOTE_ACTION_NAME: &str = "new note";
 

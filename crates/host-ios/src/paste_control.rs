@@ -2,19 +2,55 @@ use std::cell::{Cell, RefCell};
 
 use drawing::Colour;
 use geometry::{Point, Rect, Scaling};
-use host_contract::{ClippedPlace, PlatformPasteControl};
-use objc2::MainThreadMarker;
-use objc2::MainThreadOnly;
-use objc2::Message;
+use host_contract::{ClippedPlace, PlatformPasteControl, ScrollAxis};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
+use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
 use objc2_core_foundation::{CGAffineTransform, CGFloat, CGPoint, CGRect, CGSize};
+use objc2_foundation::{NSObject, NSObjectProtocol};
 use objc2_ui_kit::{
-    UIButtonConfigurationCornerStyle, UIColor, UIPasteControl, UIPasteControlConfiguration,
-    UIPasteControlDisplayMode, UIView,
+    UIButtonConfigurationCornerStyle, UIColor, UIGestureRecognizer, UIGestureRecognizerDelegate,
+    UIPanGestureRecognizer, UIPasteControl, UIPasteControlConfiguration, UIPasteControlDisplayMode,
+    UIResponder, UIView,
 };
 
+use super::scroll_view::pan_is_across;
 use super::text_input_view::TextInputView;
+
+define_class!(
+    #[unsafe(super(UIView, UIResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "HostPasteControlShownPart"]
+    struct ShownPart;
+
+    unsafe impl NSObjectProtocol for ShownPart {}
+
+    unsafe impl UIGestureRecognizerDelegate for ShownPart {
+        #[unsafe(method(gestureRecognizerShouldBegin:))]
+        fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
+            pan_is_across(recognizer, self, ScrollAxis::Horizontal)
+        }
+    }
+);
+
+impl ShownPart {
+    fn new(mtm: MainThreadMarker) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(());
+        // SAFETY: `initWithFrame:` is UIView's designated initialiser, and takes a rectangle.
+        let view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: CGRect::ZERO] };
+        // SAFETY: a gesture recognizer may be made with no target and no action.
+        let pan = unsafe {
+            UIPanGestureRecognizer::initWithTarget_action(
+                UIPanGestureRecognizer::alloc(mtm),
+                None,
+                None,
+            )
+        };
+        pan.setDelegate(Some(ProtocolObject::from_ref(&*view)));
+        view.addGestureRecognizer(&pan);
+        view
+    }
+}
 
 /// UIKit's own paste control, laid over the toolbar's Paste control where the app's frame names it, so that a paste
 /// from the toolbar is the platform's own and iOS does not ask the person to allow it.
@@ -22,8 +58,11 @@ use super::text_input_view::TextInputView;
 /// The control sits in a view framed to the frame's clip, with its rounded corners, which clips it as the toolbar
 /// clips its own controls, so that a control scrolled partly out of the bar shows its part inside. That view sits in
 /// one framed to the part of the control that shows, so that the clip takes no touch beside the control.
+///
+/// The control pastes as a finger lifts, however far it moved, so a pan is taken from it: a sideways one by the
+/// toolbar's row under it, and an up-and-down one by a pan of the shown part's own, which does nothing with it.
 pub struct PasteControlView {
-    shown_part: Retained<UIView>,
+    shown_part: Retained<ShownPart>,
     clip: Retained<UIView>,
     control: RefCell<Retained<UIPasteControl>>,
     colours: Cell<(Colour, Colour)>,
@@ -35,9 +74,11 @@ impl PasteControlView {
     /// A paste control on `root`, over everything on it, hidden until a frame names its place, that pastes into
     /// `target`. It shows the word Paste in a capsule, black on white until a frame names its colours.
     pub fn on(root: &UIView, target: &TextInputView, mtm: MainThreadMarker) -> Self {
-        let shown_part = clipping_view(mtm);
+        let shown_part = ShownPart::new(mtm);
+        clip_and_clear(&shown_part);
         shown_part.setHidden(true);
-        let clip = clipping_view(mtm);
+        let clip = UIView::new(mtm);
+        clip_and_clear(&clip);
         let colours = (Colour::BLACK, Colour::WHITE);
         let control = paste_control(colours, target, mtm);
         clip.addSubview(&control);
@@ -134,11 +175,9 @@ fn ui_colour(colour: Colour) -> Retained<UIColor> {
     )
 }
 
-fn clipping_view(mtm: MainThreadMarker) -> Retained<UIView> {
-    let view = UIView::new(mtm);
+fn clip_and_clear(view: &UIView) {
     view.setClipsToBounds(true);
     view.setBackgroundColor(Some(&UIColor::clearColor()));
-    view
 }
 
 fn set_frame(view: &UIView, rect: Rect) {

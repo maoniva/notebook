@@ -4,10 +4,8 @@ use std::time::Duration;
 use geometry::Point;
 use host_contract::{HostTime, PointerId};
 
-use crate::kit_scroller::momentum::FINGERS_STILL_BEFORE_LIFT;
-
 const PAN_STARTS_AFTER: f32 = 12.0;
-const SPEED_MEASURED_OVER: Duration = FINGERS_STILL_BEFORE_LIFT;
+const SPEED_MEASURED_OVER: Duration = Duration::from_millis(54);
 
 /// The finger on the panes: where it went down, whether it may still become a pan, and the pan once it is one.
 #[derive(Clone, Debug, PartialEq)]
@@ -19,7 +17,7 @@ pub struct PaneTouch {
 }
 
 /// A pan under way: where the finger and the panes were as it started, how far they may go, and the finger's
-/// places over the last 50 ms, or its last two, for its speed.
+/// places over the last 54 ms, or its last two, for its speed.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PanesPan {
     finger_from: f32,
@@ -69,31 +67,31 @@ impl PaneTouch {
 }
 
 impl PanesPan {
-    pub fn new(finger_from: f32, shift_from: f64, reach: Reach, time: HostTime) -> Self {
+    pub fn new(finger_from: f32, shift_from: f64, reach: Reach, done_at: HostTime) -> Self {
         Self {
             finger_from,
             shift_from,
             reach,
             finger_samples: VecDeque::from([FingerSample {
                 x: finger_from,
-                time,
+                time: done_at,
             }]),
             against_an_end: false,
         }
     }
 
     /// The panes' shift with the finger at `x`, kept within the pan's reach.
-    pub fn follow(&mut self, x: f32, time: HostTime) -> f64 {
-        let sample = FingerSample { x, time };
+    pub fn follow(&mut self, x: f32, done_at: HostTime) -> f64 {
+        let sample = FingerSample { x, time: done_at };
         if self
             .finger_samples
             .back()
-            .is_some_and(|last| last.time == time)
+            .is_some_and(|last| last.time == done_at)
         {
             self.finger_samples.pop_back();
         }
         self.finger_samples.push_back(sample);
-        let window_start = time.0.saturating_sub(SPEED_MEASURED_OVER);
+        let window_start = done_at.0.saturating_sub(SPEED_MEASURED_OVER);
         while self.finger_samples.len() > 2
             && self
                 .finger_samples
@@ -116,9 +114,9 @@ impl PanesPan {
             .clamp(self.reach.least, self.reach.most)
     }
 
-    /// The panes' shift as the finger lifts at `x` and `time`. A lift where the finger's last move left it adds no
+    /// The panes' shift as the finger lifts at `x` and `done_at`. A lift where the finger's last move left it adds no
     /// place, so that it keeps the finger's speed.
-    pub fn lift(&mut self, x: f32, time: HostTime) -> f64 {
+    pub fn lift(&mut self, x: f32, done_at: HostTime) -> f64 {
         let still = self
             .finger_samples
             .back()
@@ -126,20 +124,21 @@ impl PanesPan {
         if still {
             return self.shift_at(x);
         }
-        self.follow(x, time)
+        self.follow(x, done_at)
     }
 
-    /// How fast the finger moved sideways as it lifted at `time`, in pixels a second, to the right when positive: over
-    /// its places in the last 50 ms, or its last two places when it had fewer, and at rest if it last moved over 50 ms
-    /// before.
-    pub fn windowed_speed_at_lift(&self, time: HostTime) -> f64 {
+    /// How fast the finger moved sideways as it lifted at `done_at`, in pixels a second, to the right when positive:
+    /// over its places in the last 54 ms, or its last two places when it had fewer, and at rest if it last moved
+    /// longer before. 54 lies between whole steps of a touch screen read 60 or 120 times a second, so the same swipe is
+    /// always measured over as many steps, and as resting or not.
+    pub fn windowed_speed_at_lift(&self, done_at: HostTime) -> f64 {
         let (Some(first), Some(last)) = (self.finger_samples.front(), self.finger_samples.back())
         else {
             return 0.0;
         };
         let seconds = last.time.0.saturating_sub(first.time.0).as_secs_f64();
-        let still_for = time.0.saturating_sub(last.time.0);
-        if seconds <= 0.0 || still_for > FINGERS_STILL_BEFORE_LIFT {
+        let still_for = done_at.0.saturating_sub(last.time.0);
+        if seconds <= 0.0 || still_for > SPEED_MEASURED_OVER {
             return 0.0;
         }
         f64::from(last.x - first.x) / seconds

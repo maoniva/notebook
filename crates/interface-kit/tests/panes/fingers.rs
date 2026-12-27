@@ -55,6 +55,17 @@ fn control_view(height: Length) -> View<Action> {
         .hit_kind(HitKind::Control)
 }
 
+fn selection_handle_content(_: ()) -> View<Action> {
+    column(())
+        .named("selection handle")
+        .style(Style {
+            width: Length::Fill,
+            height: Length::Fill,
+            ..Style::COLUMN
+        })
+        .hit_kind(HitKind::SelectionHandle)
+}
+
 fn control_content(_: ()) -> View<Action> {
     control_view(Length::Fill)
 }
@@ -662,4 +673,48 @@ fn a_finger_that_drags_a_slider_sideways_pans_no_panes() {
     assert!(!first.pan_started() && !second.pan_started());
     assert_eq!(run.middle_at(20), 0.0);
     assert_eq!(run.model.borrow().presses, 2);
+}
+
+fn platform_starts_dragging_the_selection(run: &mut Run, millis: u64) -> FingerHeard {
+    let outcome = run
+        .app
+        .handle_event(at(millis, HostEventKind::PlatformSelectionDragStarted));
+    let sent = std::mem::take(&mut run.model.borrow_mut().sent);
+    FingerHeard { outcome, sent }
+}
+
+#[test]
+fn a_finger_that_moved_sideways_before_the_platform_drags_the_selection_with_it_never_pans() {
+    let mut run = started();
+    run.finger(PointerPhase::Down, 200.0, 0);
+    run.finger(PointerPhase::Move, 210.0, 10);
+    platform_starts_dragging_the_selection(&mut run, 15);
+    let moved = run.finger(PointerPhase::Move, 300.0, 20);
+    assert!(!moved.pan_started());
+    assert_eq!(moved.outcome, EventOutcome::Ignored);
+    assert_eq!(run.middle_at(20), 0.0);
+}
+
+#[test]
+fn panes_a_finger_pans_past_halfway_go_back_where_the_pan_began_once_the_platform_drags_the_selection()
+ {
+    let mut run = started();
+    run.finger(PointerPhase::Down, 50.0, 0);
+    run.finger(PointerPhase::Move, 62.0, 10);
+    run.finger(PointerPhase::Move, 362.0, 20);
+    assert_eq!(run.middle_at(20), 300.0);
+    let let_go = platform_starts_dragging_the_selection(&mut run, 30);
+    assert_eq!(let_go.settled(), Some(MIDDLE));
+    let moved = run.finger(PointerPhase::Move, 390.0, 40);
+    assert_eq!(moved.outcome, EventOutcome::Ignored);
+    assert_eq!(run.middle_at(3000), 0.0);
+}
+
+#[test]
+fn a_touch_that_starts_on_a_selection_handle_never_pans() {
+    let mut run = started_with(|values| panes_with(values, selection_handle_content));
+    run.finger(PointerPhase::Down, 200.0, 0);
+    let moved = run.finger(PointerPhase::Move, 300.0, 20);
+    assert!(!moved.pan_started());
+    assert_eq!(run.middle_at(20), 0.0);
 }

@@ -150,7 +150,7 @@ pub enum Edit {
         /// The id of the note's block.
         block: BlockId,
     },
-    /// Removes a note whose blocks are all loaded, with its blocks, as a blank note vanishes when it is left. The
+    /// Removes a note whose blocks are all loaded, with its blocks, as an untouched one vanishes when it is left. The
     /// inverse puts the note back where it was.
     RemoveNote {
         /// The note.

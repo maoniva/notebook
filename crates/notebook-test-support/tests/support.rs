@@ -1,10 +1,44 @@
 use std::path::{Path, PathBuf};
 
-use notebook_test_support::{ScratchFolder, ScriptFailure, run_script};
+use notebook_library::OpenLibrary;
+use notebook_model::Time;
+use notebook_store::{FingerprintedTextLayoutEnvironment, LaunchRequest, Save};
+use notebook_store_sqlite::start_storage_thread;
+use notebook_test_support::{ScratchFolder, ScriptFailure, make_library_file, run_script};
 
 /// A new, empty folder under the worktree's scratch folder for one test's files, removed when the test passes.
 pub fn new_test_folder() -> ScratchFolder {
     ScratchFolder::new("tests/notebook-test-support").expect("the test folder is made")
+}
+
+/// A library of `content`, written to a file in `folder` and opened at `now`.
+pub fn library_opened_with(content: Save, folder: &ScratchFolder, now: Time) -> OpenLibrary {
+    make_library_file(content, &library_path(folder)).expect("the library file");
+    library_opened_again(folder, now)
+}
+
+/// The library [`library_opened_with`] wrote in `folder`, opened at `now`.
+pub fn library_opened_again(folder: &ScratchFolder, now: Time) -> OpenLibrary {
+    let storage = start_storage_thread().expect("storage");
+    let mut library = OpenLibrary::open(storage, library_path(folder));
+    library.read_at_launch(LaunchRequest {
+        notebook: None,
+        note_order: None,
+        environment: FingerprintedTextLayoutEnvironment {
+            text_width: 640,
+            text_size: 17,
+            layout_fingerprint: *b"launched",
+        },
+        blocks_before: 10,
+        blocks_after: 10,
+        now,
+    });
+    library.wait_for_replies();
+    library
+}
+
+fn library_path(folder: &ScratchFolder) -> PathBuf {
+    folder.path().join("library.sqlite")
 }
 
 /// Removes the library a script that failed on purpose kept on disk.

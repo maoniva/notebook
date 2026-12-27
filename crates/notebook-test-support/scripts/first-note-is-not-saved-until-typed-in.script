@@ -1,0 +1,36 @@
+# The first note an empty library gets, and the one a notebook with no note gets, are untouched: the notebook is
+# saved without the note, and each time the app is opened again the notebook gets another blank note. Once a letter is
+# typed in it the note is saved.
+
+library empty
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect note count 1
+wait 1000 ms
+expect saves saved
+expect library notebooks "Notebook" with 0 notes
+
+launch again
+refresh
+expect notebook named "Notebook"
+expect note count 1
+expect note 1 blocks body ""
+expect caret at note 1 block 1 offset 0
+wait 1000 ms
+expect library notebooks "Notebook" with 0 notes
+type "a"
+wait 1000 ms
+expect library notebooks "Notebook" with 1 note
+
+launch again
+refresh
+expect note count 1
+expect note 1 blocks body "a"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

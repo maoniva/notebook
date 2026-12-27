@@ -1,0 +1,82 @@
+# On the iPhone, where a note date shows, a header of the info sidebar is level with the date, 52 above the note's first
+# block: in the middle of the screen, at the bottom, which it leaves as the page does, and at the top, where it is held
+# 12 below the status bar and then leaves with its note's last line up to the top of the screen.
+note
+  body "Monday line 1"
+  body "Monday line 2"
+  body "Monday line 3"
+  body "Monday line 4"
+  body "Monday line 5"
+  body "Monday line 6"
+  body "Monday line 7"
+  body "Monday line 8"
+  body "Monday line 9"
+  body "Monday line 10"
+  body "Monday line 11"
+  body "Monday line 12"
+note
+  body "Tuesday line 1"
+  body "Tuesday line 2"
+  body "Tuesday line 3"
+  body "Tuesday line 4"
+  body "Tuesday line 5"
+  body "Tuesday line 6"
+  body "Tuesday line 7"
+  body "Tuesday line 8"
+  body "Tuesday line 9"
+  body "Tuesday line 10"
+  body "Tuesday line 11"
+  body "Tuesday line 12"
+note
+  body "Wednesday line 1"
+  body "Wednesday line 2"
+  body "Wednesday line 3"
+  body "Wednesday line 4"
+  body "Wednesday line 5"
+  body "Wednesday line 6"
+  body "Wednesday line 7"
+  body "Wednesday line 8"
+  body "Wednesday line 9"
+  body "Wednesday line 10"
+  body "Wednesday line 11"
+  body "Wednesday line 12"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+setting note_date_shown "written"
+covered insets 47 0 34 0
+
+refresh
+finger pans 200 pixels left at 300 400
+wait 1000 ms
+refresh
+expect strip offset -240
+
+# The notes above are laid out on the way to the start and back, which settles where each lies.
+move scroller notebook to 0 settled
+refresh
+move scroller notebook to 1000 settled
+refresh
+
+move scroller notebook to 1422 settled
+refresh
+expect drawn note dates "January 1, 2026" at -216 500
+expect group 3 "Note Dates" at 160 500, 240 by 44
+expect group 2 "Note Dates" at 160 55, 240 by 44
+
+move scroller notebook to 1123 settled
+refresh
+expect group 3 "Note Dates" at 160 799, 240 by 1
+move scroller notebook to 1122 settled
+refresh
+expect no group 3 "Note Dates"
+
+move scroller notebook to 1200 settled
+refresh
+expect group 2 "Note Dates" at 160 59, 240 by 44
+move scroller notebook to 1480 settled
+refresh
+expect group 2 "Note Dates" at 160 0, 240 by 41
+move scroller notebook to 1521 settled
+refresh
+expect no group 2 "Note Dates"

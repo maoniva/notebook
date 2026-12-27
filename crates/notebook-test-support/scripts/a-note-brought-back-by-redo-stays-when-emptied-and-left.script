@@ -1,0 +1,48 @@
+# The blank note a notebook got in place of its only note, typed in, is there again once Redo has deleted the only
+# note again and typed the text again. Emptied and left, it stays, as any note a person emptied does.
+
+note
+  body "Only note"
+host linux desktop, macos desktop
+app area 1600 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+right click list row "Only note"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+wait 300 ms
+refresh
+type "x"
+press keys for undo
+press keys for undo
+refresh
+expect note 1 blocks body "Only note"
+press keys for redo
+press keys for redo
+refresh
+expect note count 1
+expect note 1 blocks body "x"
+press keys for new note
+type "Milk"
+refresh
+click list row "x"
+press keys for move to note end
+press keys for delete backward
+expect note 1 blocks body ""
+refresh
+wait 400 ms
+refresh
+click list row "Milk"
+refresh
+expect note count 2
+expect note 1 blocks body ""
+expect note 2 blocks body "Milk"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

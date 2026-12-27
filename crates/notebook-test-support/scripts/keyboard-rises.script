@@ -1,7 +1,8 @@
 # A host reports the on-screen keyboard's rectangle once for every frame in which it moves, and the app follows it
 # frame by frame: each frame keeps the caret 65 above the keyboard's top, as `caret-clear-of-keyboard` says, moving
 # the viewport with the reason `Reveal` only once the keyboard's top comes within that of the caret. A keyboard going
-# down moves nothing until its room below the last note is gone.
+# down moves nothing until its room below the last note is gone, and then eases the text down over 250 ms, as
+# `text-at-the-end-eases-as-the-keyboard-goes` shows.
 #
 # The note is 24 blocks of 26 + 8 pixels, and the viewport opens at the end, at 372. The caret is at the end of Line
 # 23, whose line is 576 to 602 on screen.
@@ -68,6 +69,7 @@ refresh
 expect viewport offset 531
 expect scroller moves notebook 531 of 1381 for keep motion
 keyboard hides
+wait 250 ms
 refresh
 expect viewport offset 372
 expect scroller moves notebook 372 of 1216 for keep motion

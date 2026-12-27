@@ -24,6 +24,7 @@ impl Action {
             | Self::Type { .. }
             | Self::Compose { .. }
             | Self::EndComposing
+            | Self::EndSelection
             | Self::FinishComposing
             | Self::PasteArrived(_)
             | Self::CutWritten(_)
@@ -107,6 +108,7 @@ impl Action {
             | Self::Type { .. }
             | Self::Compose { .. }
             | Self::EndComposing
+            | Self::EndSelection
             | Self::FinishComposing
             | Self::PasteArrived(_)
             | Self::CutWritten(_)

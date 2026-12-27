@@ -8,7 +8,7 @@ use host_contract::{
 use reactive_values::{Derived, GatheredReads, Reactive, Readable};
 
 use crate::kit_scroller::axis::AlongAxis;
-use crate::kit_scroller::{KitScroller, KitScrollerPlace, ScrolledRange};
+use crate::kit_scroller::{KitScroller, KitScrollerPlace, KitScrollerResponse, ScrolledRange};
 use crate::view_tree::node::Node;
 use crate::view_tree::node::NodeOverlay;
 use crate::view_tree::node::scroller_pull::{ScrollerPlaceAndMotion, ScrollerPull};
@@ -21,6 +21,7 @@ pub struct NodeScroller {
     kit_scroller: RefCell<KitScroller>,
     offset: Reactive<f64>,
     kept_in: Option<Reactive<f64>>,
+    opens_where_left: Cell<bool>,
     axis: ScrollAxis,
     line_length: f32,
     line_length_from: Option<Derived<f32>>,
@@ -42,6 +43,7 @@ impl NodeScroller {
             )),
             offset: parts.offset,
             kept_in: parts.kept_in,
+            opens_where_left: Cell::new(parts.opens_where_left),
             axis: options.axis,
             line_length: options.line_length,
             line_length_from: parts.line_length_from,
@@ -157,7 +159,11 @@ impl NodeScroller {
         }
     }
 
-    fn take_event(&self, event: &HostEvent, hands_on_a_pull: impl FnOnce() -> bool) -> bool {
+    fn take_event(
+        &self,
+        event: &HostEvent,
+        hands_on_a_pull: impl FnOnce() -> bool,
+    ) -> KitScrollerResponse {
         let before_scroller_moved = matches!(event.kind, HostEventKind::ScrollerMoved { .. })
             .then(|| self.place_and_motion());
         let response = self.kit_scroller.borrow_mut().handle_event(event);
@@ -171,7 +177,14 @@ impl NodeScroller {
         if response.moved {
             self.write_offset();
         }
-        response.taken
+        response
+    }
+
+    fn take_opening_offset(&self) -> Option<f64> {
+        let opens = self.opens_where_left.replace(false);
+        self.kept_in
+            .filter(|_| opens)
+            .map(|kept_in| kept_in.get_untracked_for_kit())
     }
 
     pub(super) fn remove(&self, requests: &mut Vec<HostRequest>) {
@@ -212,14 +225,18 @@ impl<A: Clone + 'static> Node<A> {
                 }
             }
         }
-        if let Some(scroller) = &self.scroller
-            && scroller.take_event(event, || self.hands_on_a_pull())
+        if let Some(response) = self
+            .scroller
+            .as_ref()
+            .map(|scroller| scroller.take_event(event, || self.hands_on_a_pull()))
+            .filter(|response| response.taken)
         {
             taken = true;
-            let by_the_person = matches!(
-                event.kind,
-                HostEventKind::Scroll(_) | HostEventKind::ScrollerMoved { .. }
-            );
+            let by_the_person = !response.only_rounded
+                && matches!(
+                    event.kind,
+                    HostEventKind::Scroll(_) | HostEventKind::ScrollerMoved { .. }
+                );
             if let Some(list) = self.list.as_ref().filter(|_| by_the_person) {
                 list.end_reveal();
             }
@@ -234,11 +251,14 @@ impl<A: Clone + 'static> Node<A> {
             return;
         }
         if let Some(scroller) = &self.scroller {
+            let before = scroller.offset();
             scroller.kit_scroller.borrow_mut().advance(time);
             if let Some(list) = &self.list {
                 list.advance(time, scroller);
             }
-            scroller.write_offset();
+            if scroller.offset().total_cmp(&before).is_ne() {
+                scroller.write_offset();
+            }
         }
         for child in &self.children {
             child.advance_scrollers(time);
@@ -263,7 +283,13 @@ impl<A: Clone + 'static> Node<A> {
             }
             scroller.jump_to_start_if_asked();
             match self.rect.overlap(shown) {
-                Some(region) => scroller.place(region),
+                Some(region) => {
+                    let opening_offset = scroller.take_opening_offset();
+                    scroller.place(region);
+                    if let (Some(offset), Some(list)) = (opening_offset, &self.list) {
+                        list.open_at(offset, scroller, self.rect.size);
+                    }
+                }
                 None => scroller.kit_scroller.borrow_mut().hide(),
             }
         }
@@ -331,6 +357,7 @@ const fn event_reach(event: &HostEvent) -> EventReach {
         | HostEventKind::PlatformSelectionDragEnded
         | HostEventKind::KeyboardCaretFloatStarted
         | HostEventKind::KeyboardCaretFloatEnded
+        | HostEventKind::TextInputEnded
         | HostEventKind::PlatformPasteControlPressed
         | HostEventKind::ServiceReply { .. }
         | HostEventKind::MenuBarItemChosen { .. } => EventReach::NoScrollView,

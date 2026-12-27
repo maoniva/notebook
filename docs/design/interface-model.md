@@ -20,6 +20,7 @@ it is not a change. The text size is not in it: it is a setting the open library
 | Field | Type | What it holds | Today |
 |---|---|---|---|
 | The selection | `Option<SelectionWithCaretGoal>` | The selection, with the caret goal private to it. `None` until the caret is placed at launch. | `selection`, `caret_goal` |
+| Whether the selection is drawn | `SelectionShowing` | `Drawn`, or `Ended` once it ended with the text input, which the platform ended, or the app stopped on a host whose platform runs the selection gestures, and left a caret that is not drawn, until the selection is set again. | new (#948) |
 | The typing format | `Option<Formats>` | The formats the next typed character takes, when a format action at a caret set them. `None` means the formats of the text before the caret. | `held_typing_format` |
 | Composing text | `Option<Composition>` | The input method's open composition (below). | `composition` |
 | The toolbar | `ToolbarShowing` | Whether the toolbar shows: `Hidden` or `Shown`. | `toolbar.offered` |
@@ -145,9 +146,10 @@ pub struct Applied {
 pub enum ContentChange {
     /// Apply the planned edit and record it as an undo step, joined to the open one as `joining` allows.
     Edit { planned: PlannedEdit, joining: StepJoining },
-    /// Apply the planned edit, which removes a blank note the selection left, without recording an undo step, and
-    /// let go of the undo steps that can no longer be made (#135, #692, `docs/design/sidebars.md`, "Blank notes").
-    RemoveBlankNote(PlannedEdit),
+    /// Apply the planned edit, which removes an untouched blank note the selection left, without recording an undo
+    /// step, and let go of the undo steps that can no longer be made (#135, #692, `docs/design/sidebars.md`, "Blank
+    /// notes").
+    RemoveUntouchedNote(PlannedEdit),
     /// End the open undo step.
     EndUndoStep,
     /// Join the latest undo step to the one before it.
@@ -251,7 +253,7 @@ fn apply_action_after(&mut self, action: Action, mut reads_made: Vec<ReadFirst>,
 `Watched` keeps the action and the model from before it, which the shell compares with the model afterwards, and,
 for an action that may change the settings, the viewport anchor to keep should the text size change. `apply_over_loaded_notebook` makes the app's adapter of
 `LoadedNotebook` and applies the action over it. `read_first` asks the library and waits for storage, as the handlers do today. `carry_out` makes each change through the
-open library (`apply_edit`, `remove_blank_note`, `end_undo_step`, `join_latest_undo_steps`, `undo`, `redo`,
+open library (`apply_edit`, `remove_untouched_note`, `end_undo_step`, `join_latest_undo_steps`, `undo`, `redo`,
 `set_written_day`), lays the changed
 blocks out and updates the notebook view as `apply_with_layout` does today without its write to the selection,
 carries out each ask, follows the watched fields and asks for a frame. The app's adapter of `LoadedNotebook`,
@@ -298,15 +300,16 @@ does, so the toolbar's own Select All keeps it shown.
 | `Undo`, `Redo` | "undo", "redo" | Reads `UndoStep` or `RedoStep` while the step is `NotLoaded`. `ContentChange::Undo` or `Redo`; the selection becomes the patch's, or the nearest place left when its block is gone ("Where Undo leaves the caret"); asks `Reveal`, `TellTextInput(TextAndSelection)`. |
 | `ToggleFormat(format)` | "bold" and so on | At a caret, sets the typing format. Over characters, an `Alone` edit of `format_toggled`; asks `Reveal`, `TellTextInput(TextAndSelection)`. The toolbar stays. |
 | `SetKind`, `ToggleListKind`, `ToggleChecked`, `Indent`, `Outdent`, `MoveBlocks` | "large heading", "bullet", "check or uncheck", "indent", "move blocks up" and so on | Reads `BlocksBeside`. An `Alone` edit of `kind_edit`, `indent_edit` or `move_edit`; asks `Reveal`, `TellTextInput(TextAndSelection)`. Taken even when it makes no edit. |
-| `NewNote` | "new note" | Reads `NotebookEnd`, then `WholeNote` of the newest note when its loaded part is blank. Goes to the newest note when it is blank, or makes an `Alone` edit of `AddNote`, an undo step of its own (#692); a caret in its first block, and hides the toolbar; asks `JumpToNoteView`, `Reveal` of the caret, `TellTextInput` and `RaiseKeyboard`, so that typing goes into the note at once. The notes sidebar's New Note button names it too. |
+| `NewNote` | "new note" | Reads `NotebookEnd`, then `WholeNote` of the newest note when it is untouched and not wholly loaded. Goes to the newest note when it is untouched, a blank note that never held text, or makes an `Alone` edit of `AddNote`, an undo step of its own (#692); a caret in its first block, and hides the toolbar; asks `JumpToNoteView`, `Reveal` of the caret, `TellTextInput` and `RaiseKeyboard`, so that typing goes into the note at once. The notes sidebar's New Note button names it too. |
 | `Cancel` | "cancel" | Puts the dragged list item back. With no list item dragged, hides the toolbar and keeps the selection, and is taken only when the toolbar showed (#99). |
 | `ChangeTextSize(change)` | "larger text size" and so on | Gives a `SettingChange` of `text_size`: of the current notebook's value when it holds one and of the library's otherwise, one pixel larger or smaller within 10 to 32, or cleared for the default; makes the selection's caret goal none. |
 | `ToggleCheckSpelling`, `ToggleCorrectSpelling` | "check spelling", "correct spelling" | Gives a `SettingChange` of the library's `check_spelling` or `correct_spelling` to the other of on and off (`docs/design/spelling.md`, "The two switches"). No key names them: the menu bar's Spelling submenu does, wherever the keyboard's focus is. |
 | `ShowEditMenu` | "show edit menu" | Hides the toolbar and asks `ShowEditMenu`. It is the toolbar's more menu item, named so that the toolbar names it like any control; today the menu's button sends `AppNews::EditMenuAsked`. |
 
-After every action, named or not, that moved the selection from one note into another with no edit but making a
-note, or by a Redo that brings a note back, `apply` removes the note it left when that note is blank and wholly loaded,
-with a `ContentChange::RemoveBlankNote` after the action's own changes (#135, `docs/design/sidebars.md`, "Blank notes").
+After every action, named or not, that moved the selection from one note into another with no edit but making a note, or
+by a Redo that brings a note back, `apply` removes the note it left when that note is untouched, no edit changed it
+together with another note and it is wholly loaded, with a `ContentChange::RemoveUntouchedNote` after the action's own
+changes (#135, `docs/design/sidebars.md`, "Blank notes").
 
 An edit that leaves every block as it is, as replacing a word with itself does, is no `ContentChange`: it records no
 undo step and keeps Redo, and the selection still goes where the edit puts it. The undo steps drop a step whose edits
@@ -325,10 +328,10 @@ After every action but `Compose` that moved the selection and made no change to 
 the caret's place moves nothing, so it ends nothing.
 
 **A note's deletion is an undo step** of its own (#693; `docs/design/sidebars.md`, "Deleting and Recently Deleted").
-It changes no block, so the library keeps it without a patch: `StepPatch::NoteDeletion` gives the selection from
-before the deletion for Undo, and from after it for Redo. A blank note that Undo of a deletion leaves vanishes as one
-left by a press does, since it is the one a notebook got in place of its only note. The app carries it out on
-`OpenLibrary` (`undo_note_deletion`, `redo_note_deletion`) and saves at once, as deleting and restoring do.
+It changes no block, so the library keeps it without a patch: `StepPatch::NoteDeletion` gives the selection from before
+the deletion for Undo, and from after it for Redo. An untouched note that Undo of a deletion leaves vanishes as one left
+by a press does, since it is the one a notebook got in place of its only note. The app carries it out on `OpenLibrary`
+(`undo_note_deletion`, `redo_note_deletion`) and saves at once, as deleting and restoring do.
 
 **Undo and Redo off the notebook view.** Their keys and the menu bar's items act wherever the keyboard's focus is but in
 a text field or a dialog (`NamedAction::applies_while_another_control_has_the_focus`), so a note deleted from the note
@@ -339,12 +342,12 @@ loaded: an undo step keeps the note its selection was in before it (`UndoStep::n
 after it (`UndoStep::note_after`), so that Redo puts the caret in that note even when its block went since (#744). The
 step of a note's deletion keeps the notes of both ends of its selections (`SelectionsOfDeletion`), and the app reads
 the blocks between them, so that a selection across notes comes back whole when its anchor was loaded at the deletion
-(`docs/not-yet.md`). When the block is gone, as with a blank note that was left or a note another device removed, the
-app (`shell/undoing.rs`) puts the caret at the start of the block's note, or at the start of the note that Undo of a
+(`docs/not-yet.md`). When the block is gone, as with an untouched note that was left or a note another device removed,
+the app (`shell/undoing.rs`) puts the caret at the start of the block's note, or at the start of the note that Undo of a
 deletion brings back, or leaves the selection where it was before the Undo, or puts the caret beside the note the step
 removed, or at the start of the first note when it removed none, in that order, so that the caret is always in a note
 that is there (#692). The note brought back comes before the selection from before the Undo because that selection can
-be in the blank note the notebook got meanwhile, which vanishes with the Undo (#693).
+be in the blank note the notebook got meanwhile, which vanishes with the Undo while untouched (#693).
 
 **Where Undo puts a note back.** A note that Undo or Redo of an edit puts back goes where the note order places it
 among the notes held now (`places_in_note_order` in `notebook-library`), and not beside the note it stood beside, since
@@ -393,6 +396,7 @@ note's first text position.
 | `StartPlatformSelectionDrag` | The host's `PlatformSelectionDragStarted`, on a host whose platform runs the selection gestures | Starts the platform's selection drag, noting whether the toolbar showed, and hides the toolbar. |
 | `EndPlatformSelectionDrag` | The host's `PlatformSelectionDragEnded`, when the finger lifts or the platform takes it | Ends the platform's selection drag, and shows the toolbar when it showed as the drag started and the selection holds characters, or when the platform wanted its edit menu during the drag; taken only during a drag (`docs/design/toolbar.md`). |
 | `StartKeyboardCaretFloat`, `EndKeyboardCaretFloat` | The host's `KeyboardCaretFloatStarted` and `KeyboardCaretFloatEnded`, on a host whose platform runs the selection gestures | Starts or ends the keyboard's caret float. While it lasts, `SelectFromPlatform` leaves the toolbar as it is, and the toolbar keeps its place (`docs/design/toolbar.md`). |
+| `EndSelection` | The host's `TextInputEnded`, and the shell as it stops text input on a host whose platform runs the selection gestures, as for a pan to a sidebar | Finishes the composition, hides the toolbar, and makes the selection a caret at its selection head that is not drawn. Until the selection is set again `EditMenuWanted` shows nothing. With no selection it places none, and is not taken. |
 
 **`Type { over, text }`** replaces `over` with `text`. With no composition open, it selects `over` first, the way
 `select_from_to` does today; a range that is exactly one line break between two blocks is an edit of
@@ -464,6 +468,7 @@ view and the layouts, and changes nothing but its own gestures' state. It hands 
 | The host's `EditMenuWanted` | `EditMenuWanted` |
 | The host's `PlatformSelectionDragStarted` and `PlatformSelectionDragEnded`, where the platform runs the selection gestures | `StartPlatformSelectionDrag`, `EndPlatformSelectionDrag` |
 | The host's `KeyboardCaretFloatStarted` and `KeyboardCaretFloatEnded`, where the platform runs the selection gestures | `StartKeyboardCaretFloat`, `EndKeyboardCaretFloat` |
+| The host's `TextInputEnded` | `EndSelection` |
 | A finger touching down anywhere but the toolbar and, where the platform runs the selection gestures, the text | `HideToolbar`, and the touch goes on to whatever takes it |
 | Window focus gained or lost | `FocusWindow` |
 | The notebook view opening with no selection | `PlaceCaretAtLaunch`, at the caret `caret_at_launch` finds, by the rule below |

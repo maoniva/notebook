@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use geometry::whole_pixels_difference;
+use geometry::{WHOLE_SHARE, whole_pixels_difference};
 use notebook_model::{BlockId, NoteId};
 
 use crate::far_places::PlaceLeftBehind;
@@ -58,20 +58,23 @@ pub struct LaidOutRun {
 /// A short note's margins follow its size: when an edit changes them, its note view's top keeps its place on screen
 /// in place of the viewport anchor's block, if that block is in the note, so the note's text moves by as much as its
 /// top margin changes. While margins are held, as while an on-screen keyboard is up, each note an edit changes keeps the
-/// margins it had before its first change.
+/// margins it had before its first change. Held margins can be given up a share at a time, and the room below the last
+/// note taken away a part at a time, so that the text eases into place once the keyboard is gone.
 #[derive(Clone, Debug)]
 pub struct NotebookView {
     pub(crate) notes: Vec<NoteEntry>,
     margins: NoteViewMargins,
     pub(crate) note_date_height: u32,
-    viewport_height: u32,
-    room_below_last_note: u32,
+    pub(crate) viewport_height: u32,
+    pub(crate) room_below_last_note: u32,
     pub(crate) run: LaidOutRun,
     pub(crate) run_place: Option<RunPlace>,
     pub(crate) places_left_behind: HashMap<BlockId, PlaceLeftBehind>,
-    margins_held: bool,
+    pub(crate) room_past_end: u32,
+    pub(crate) margins_held: bool,
+    pub(crate) share_of_held_margins_kept: u32,
     pub(crate) notes_changed_since_run: Vec<NoteId>,
-    held_margins: Vec<HeldMargins>,
+    pub(crate) held_margins: Vec<HeldMargins>,
     pub(crate) placed_without_paper: Placed,
     pub(crate) placed: Placed,
     paper_above_first_note: u64,
@@ -94,7 +97,9 @@ impl NotebookView {
             run: LaidOutRun::default(),
             run_place: None,
             places_left_behind: HashMap::new(),
+            room_past_end: 0,
             margins_held: false,
+            share_of_held_margins_kept: WHOLE_SHARE,
             notes_changed_since_run: Vec::new(),
             held_margins: Vec::new(),
             placed_without_paper: Placed::default(),
@@ -106,17 +111,6 @@ impl NotebookView {
         };
         view.place_again(Anchoring::KeepWhatIsOnScreen);
         view
-    }
-
-    /// Holds margins when `held` is true: from then on, each note that [`Self::change_note`] changes keeps the
-    /// margins it had before its first change. When `held` is false, every held margin is given up and each note
-    /// view's margins follow its size again.
-    pub fn set_margins_held(&mut self, held: bool) {
-        self.margins_held = held;
-        if !held && !self.held_margins.is_empty() {
-            self.held_margins.clear();
-            self.place_again(Anchoring::KeepEditedNoteView);
-        }
     }
 
     /// Tells the view an edit changed a note: it now holds `block_count` blocks, and its blocks grew by
@@ -180,15 +174,6 @@ impl NotebookView {
         self.margins.spacing = spacing;
         self.held_margins.clear();
         self.place_again(Anchoring::MoveToAnchor);
-    }
-
-    /// Keeps `room` pixels at the end of the notebook view, below the last note, for a control there. The room is
-    /// the end of the last note view's bottom margin when that margin is at least as tall as the room; otherwise
-    /// the notebook view goes on below the last note view by as much as the room needs. The viewport anchor keeps
-    /// its block where it was on screen.
-    pub fn set_room_below_last_note(&mut self, room: u32) {
-        self.room_below_last_note = room;
-        self.place_again(Anchoring::KeepWhatIsOnScreen);
     }
 
     /// Moves the viewport so that the anchor's block sits where the anchor says, as far as the notebook view's ends
@@ -258,7 +243,7 @@ impl NotebookView {
     }
 
     /// The height of the whole notebook view: every note view and note separator, any blank paper above the first
-    /// note, and any room the notebook view goes on by below the last note view.
+    /// note, and any room the notebook view goes on by below the last note view and past its end.
     #[must_use]
     pub const fn notebook_height(&self) -> u64 {
         self.placed.notebook_height
@@ -371,36 +356,22 @@ impl NotebookView {
             .saturating_sub(u64::from(self.viewport_height))
     }
 
-    fn viewport_position(&self) -> i64 {
+    pub(crate) fn viewport_position(&self) -> i64 {
         whole_pixels_difference(self.viewport_offset, self.paper_above_first_note)
     }
 
-    fn placing(&self) -> Placing<'_> {
+    pub(crate) fn placing(&self) -> Placing<'_> {
         Placing {
             notes: &self.notes,
             run: &self.run,
             run_place: self.run_place,
             held: &self.held_margins,
+            share_of_held_kept: self.share_of_held_margins_kept,
             margins: self.margins,
             note_date_height: self.note_date_height,
             viewport_height: self.viewport_height,
             room_below_last_note: self.room_below_last_note,
-        }
-    }
-
-    fn hold_margins_of(&mut self, note: NoteId) {
-        let holds_no_block = self
-            .notes
-            .iter()
-            .any(|entry| entry.id == note && entry.block_count == 0);
-        if !self.margins_held
-            || holds_no_block
-            || self.held_margins.iter().any(|held| held.note == note)
-        {
-            return;
-        }
-        if let Some(held) = self.placing().margins_now(note) {
-            self.held_margins.push(held);
+            room_past_end: self.room_past_end,
         }
     }
 

@@ -1,6 +1,6 @@
 [package]
 name = "notebook-toolbar"
-description = "The toolbar, built from interface kit controls that name actions."
+description = "The toolbar, built from interface kit controls that name actions, and the new note control's bar of one button."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

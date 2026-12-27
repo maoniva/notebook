@@ -2,7 +2,8 @@ use notebook_model::{BlockId, NoteOrder, NotebookId};
 
 use super::{
     ChromeShowing, Composition, DatesRead, InterfaceModel, NoteListShows, OpenSidebars,
-    PlatformSelectionDrag, SettingsPaneShowing, SidebarArrangement, ToolbarShowing, TypingFormat,
+    PlatformSelectionDrag, SelectionShowing, SettingsPaneShowing, SidebarArrangement,
+    ToolbarShowing, TypingFormat,
 };
 use crate::caret_movement::SelectionWithCaretGoal;
 
@@ -12,6 +13,7 @@ impl InterfaceModel {
     pub const fn fields(&self) -> InterfaceFields<'_> {
         let Self {
             selection,
+            selection_showing,
             typing_format,
             composition,
             toolbar,
@@ -33,6 +35,7 @@ impl InterfaceModel {
         } = self;
         InterfaceFields {
             selection,
+            selection_showing,
             typing_format,
             composition,
             toolbar,
@@ -63,6 +66,8 @@ impl InterfaceModel {
 pub struct InterfaceFields<'a> {
     /// The selection, with its caret goal.
     pub selection: &'a Option<SelectionWithCaretGoal>,
+    /// Whether the selection has ended with the platform's text input, which leaves a caret that is not drawn.
+    pub selection_showing: &'a SelectionShowing,
     /// The formats a format action at a caret set for the next typed character.
     pub typing_format: &'a Option<TypingFormat>,
     /// An input method's composing text.

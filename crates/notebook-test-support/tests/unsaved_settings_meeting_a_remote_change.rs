@@ -4,11 +4,11 @@ use notebook_settings::{
     FONT, Font, SettingChange, SettingsDeviceFacts, SettingsHolder, SettingsPlatform, TEXT_SIZE,
 };
 use notebook_store::{
-    ChangeNumber, Content, ContentId, FingerprintedTextLayoutEnvironment, LaunchRequest,
-    NotebookToPut, RemoteChange, RemoteItem, Save, SyncedNotebook,
+    ChangeNumber, Content, ContentId, NotebookToPut, RemoteChange, RemoteItem, Save, SyncedNotebook,
 };
-use notebook_store_sqlite::start_storage_thread;
-use notebook_test_support::{NoReceipt, ScratchFolder, make_library_file};
+use notebook_test_support::{NoReceipt, ScratchFolder};
+
+use crate::support::{library_opened_again, library_opened_with};
 
 fn journal() -> NotebookToPut {
     NotebookToPut {
@@ -26,32 +26,21 @@ fn work() -> NotebookToPut {
     }
 }
 
+const LAUNCHED: Time = Time::from_unix_millis(2);
+
 fn opened(folder: &ScratchFolder, notebooks: Vec<NotebookToPut>) -> OpenLibrary {
-    let path = folder.path().join("library.sqlite");
     let library_content = Save {
         notebooks,
         ..Save::default()
     };
-    make_library_file(library_content, &path).expect("the library file");
-    launched(folder)
+    with_settings_held(library_opened_with(library_content, folder, LAUNCHED))
 }
 
 fn launched(folder: &ScratchFolder) -> OpenLibrary {
-    let path = folder.path().join("library.sqlite");
-    let mut library = OpenLibrary::open(start_storage_thread().expect("storage"), path);
-    library.read_at_launch(LaunchRequest {
-        notebook: None,
-        note_order: None,
-        environment: FingerprintedTextLayoutEnvironment {
-            text_width: 640,
-            text_size: 17,
-            layout_fingerprint: *b"settings",
-        },
-        blocks_before: 1,
-        blocks_after: 1,
-        now: Time::from_unix_millis(2),
-    });
-    library.wait_for_replies();
+    with_settings_held(library_opened_again(folder, LAUNCHED))
+}
+
+fn with_settings_held(mut library: OpenLibrary) -> OpenLibrary {
     library.hold_settings(SettingsDeviceFacts {
         settings_platform: SettingsPlatform::new("linux"),
         body_text_size: 17,
@@ -149,6 +138,31 @@ fn an_unsaved_setting_of_a_notebook_is_saved_before_a_change_naming_it_which_is_
 
 const WORK: SettingsHolder = SettingsHolder::Notebook(NotebookId::new(Id::from_bytes([2; 16])));
 const NOW: Time = Time::from_unix_millis(11);
+
+#[test]
+fn an_unsaved_synced_setting_of_a_notebook_is_saved_before_the_removal_of_the_notebook_which_is_refused()
+ {
+    let folder =
+        ScratchFolder::new("tests/unsaved-setting-of-a-notebook-removed").expect("a folder");
+    let mut library = opened(&folder, vec![journal(), work()]);
+    let set_here = SettingChange::Set {
+        holder: WORK,
+        setting: &FONT,
+        value: SettingValue::Text("system".to_owned()),
+        settled: true,
+    };
+    library.change_setting(set_here, Time::from_unix_millis(10));
+    let id = ContentId::Notebook(work().id);
+    let removal = RemoteChange {
+        items: vec![RemoteItem::alone(id, None, Some(ChangeNumber(2)), false)],
+        receipt: Box::new(NoReceipt),
+    };
+
+    let taken = library.write_remote_change(removal, None, NOW);
+
+    assert_eq!(taken.refused, [id]);
+    assert_eq!(library.save_due(), None);
+}
 
 const fn text_size_of_work(settled: bool) -> SettingChange {
     SettingChange::Set {

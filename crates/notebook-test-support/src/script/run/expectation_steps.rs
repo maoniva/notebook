@@ -48,6 +48,7 @@ const fn toolbar_step_is_expectation(step: &ToolbarStep) -> bool {
         | ToolbarStep::PlatformAsksForEditMenu { .. }
         | ToolbarStep::PlatformDragsSelection { .. }
         | ToolbarStep::KeyboardFloatsCaret { .. }
+        | ToolbarStep::PlatformEndsTextInput
         | ToolbarStep::PressPlatformPasteControl => false,
     }
 }
@@ -101,7 +102,8 @@ const fn sidebar_step_is_expectation(step: &SidebarStep) -> bool {
         | SidebarStep::ExpectStripOffset(_)
         | SidebarStep::ExpectLeastWindowSize(_)
         | SidebarStep::ExpectWindowGrowths(_)
-        | SidebarStep::ExpectWindowChromeOpacities(_)
+        | SidebarStep::ExpectWindowButtonsOpacities(_)
+        | SidebarStep::ExpectWindowEdgeOpacities(_)
         | SidebarStep::ExpectChromeOpacities(_) => true,
         SidebarStep::WindowGrowth(_)
         | SidebarStep::WidestAppArea(_)
