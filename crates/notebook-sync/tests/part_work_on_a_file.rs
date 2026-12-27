@@ -625,15 +625,24 @@ fn the_records_still_unconfirmed_are_read_notes_blocks_settings_ignored_words_th
 
     assert_eq!(
         first,
-        PartWorkAnswer::Unconfirmed(vec![note_0(), block_0()])
+        PartWorkAnswer::Unconfirmed {
+            gone: vec![note_0(), block_0()],
+            last: Some(block_0()),
+        }
     );
     assert_eq!(
         rest,
-        PartWorkAnswer::Unconfirmed(vec![block_1(), ContentId::LibrarySettings])
+        PartWorkAnswer::Unconfirmed {
+            gone: vec![block_1(), ContentId::LibrarySettings],
+            last: Some(ContentId::LibrarySettings),
+        }
     );
     assert_eq!(
         last,
-        PartWorkAnswer::Unconfirmed(vec![ContentId::IgnoredWords, the_notebook()])
+        PartWorkAnswer::Unconfirmed {
+            gone: vec![ContentId::IgnoredWords, the_notebook()],
+            last: Some(the_notebook()),
+        }
     );
 }
 

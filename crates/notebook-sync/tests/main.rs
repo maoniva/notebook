@@ -21,6 +21,7 @@ mod record_names;
 mod rules_of_the_rounds;
 mod setting_of_text_between_devices;
 mod settings_between_devices;
+mod starting_over_before_the_first_push;
 mod support;
 mod sync_file_part;
 mod two_devices;

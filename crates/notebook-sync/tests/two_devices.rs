@@ -4,7 +4,9 @@ use host_test::TestKeyStore;
 use notebook_settings::{SettingsDeviceFacts, SettingsPlatform};
 use notebook_store::Save;
 use notebook_sync_contract::{SyncEngine, ToEngine};
-use notebook_test_support::sync_harness::{DeviceEngine, HarnessServer, sync_library_file};
+use notebook_test_support::sync_harness::{
+    AppSide, DeviceEngine, HarnessServer, RoundEnd, sync_library_file,
+};
 use notebook_test_support::{ScratchFolder, make_library_file};
 
 use crate::opened_library::opened;
@@ -51,6 +53,48 @@ impl TwoDevices {
             a_keys,
             b_keys,
         }
+    }
+
+    /// A holding `a_holds` and B holding `b_holds`, each with a library of its own on the server, once B has joined
+    /// A's and crashed before it ran the first piece of part work of the kind `crash_before`.
+    pub fn with_b_crashed_after_joining(
+        server: &mut HarnessServer,
+        folder: &str,
+        a_holds: Save,
+        b_holds: Save,
+        crash_before: &'static str,
+    ) -> Self {
+        let folder = ScratchFolder::new(folder).expect("a folder");
+        let a_library = folder.path().join("a.sqlite");
+        let b_library = folder.path().join("b.sqlite");
+        make_library_file(a_holds, &a_library).expect("A's library");
+        make_library_file(b_holds, &b_library).expect("B's library");
+        let mut devices = Self {
+            _folder: folder,
+            a_library,
+            b_library,
+            a_keys: TestKeyStore::default(),
+            b_keys: TestKeyStore::default(),
+        };
+        devices.a_syncs(server);
+        devices.b_syncs(server);
+        devices.b_keys.share_items_with(&devices.a_keys);
+        devices.b_crashes_before(server, crash_before);
+        devices
+    }
+
+    /// Runs a round of B's that crashes before its first piece of part work of the kind `part_work`.
+    pub fn b_crashes_before(&mut self, server: &mut HarnessServer, part_work: &'static str) {
+        let (storage, part_work_sender) = opened(&self.b_library);
+        let (mut engine, _app_end) = engine_in_foreground(part_work_sender, 2);
+        let done = engine
+            .run_round(
+                server.contract(),
+                &mut AppSide::Storage(&storage, &mut self.b_keys),
+                RoundEnd::CrashBeforePartWork(part_work),
+            )
+            .expect("B's round runs");
+        assert!(done.crashed);
     }
 
     pub fn a_syncs(&mut self, server: &mut HarnessServer) {

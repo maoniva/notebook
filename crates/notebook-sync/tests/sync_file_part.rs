@@ -12,11 +12,12 @@ use crate::support::{Asker, ScratchLibrary};
 const VERSION_11: &[u8] =
     include_bytes!("../../notebook-store-sqlite/tests/library-files/version-11.sqlite");
 
-const SYNC_PART_HASHES: [(i64, &str); 4] = [
+const SYNC_PART_HASHES: [(i64, &str); 5] = [
     (1, "a6b6eff114bc4598"),
     (2, "bcfe66d1ecc01cc8"),
     (3, "9c7aa51c605f4ce9"),
     (4, "b212a71d9b0fa870"),
+    (5, "072d75057295965d"),
 ];
 
 fn note_id(number: u32) -> NoteId {
@@ -124,6 +125,7 @@ fn a_file_whose_sync_part_has_a_newer_number_is_refused() {
             SYNC_FILE_PART.steps[1],
             SYNC_FILE_PART.steps[2],
             SYNC_FILE_PART.steps[3],
+            SYNC_FILE_PART.steps[4],
             "CREATE TABLE sync_later (number INTEGER) STRICT;",
         ],
     };
@@ -136,8 +138,8 @@ fn a_file_whose_sync_part_has_a_newer_number_is_refused() {
         asker.open(&library.path()),
         Err(StoreError::NewerFilePart {
             name: "sync".to_owned(),
-            part_version: 5,
-            known_version: 4,
+            part_version: 6,
+            known_version: 5,
         })
     );
     asker.close();
@@ -253,6 +255,24 @@ pub fn leave_as_the_build_before_ignored_words(library_file: &Path) {
                 "DELETE FROM ignored_words",
                 "DELETE FROM sync_records WHERE record_kind = 4",
                 "UPDATE file_parts SET version = 3 WHERE name = 'sync'",
+            ] {
+                transaction.database().run(statement, &[])?;
+            }
+            Ok(())
+        })
+        .expect("the file is changed");
+    asker.close();
+}
+
+/// Leaves the closed file as a build of the sync part's version 4 would have it.
+pub fn leave_as_version_4_of_the_sync_part(library_file: &Path) {
+    let mut asker = Asker::start(vec![SYNC_FILE_PART]);
+    assert_eq!(asker.open(library_file), Ok(StorageAnswer::Opened));
+    asker
+        .in_part_work(|transaction| {
+            for statement in [
+                "ALTER TABLE sync_records DROP COLUMN never_held",
+                "UPDATE file_parts SET version = 4 WHERE name = 'sync'",
             ] {
                 transaction.database().run(statement, &[])?;
             }
