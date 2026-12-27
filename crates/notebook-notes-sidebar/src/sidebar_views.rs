@@ -122,7 +122,7 @@ impl<A> Copy for NotesSidebarProps<A> {}
 /// chrome.
 ///
 /// It holds what backs it on a phone's strip, the note list, the notebook switcher, its header's Appearance, note list
-/// filter and New Note buttons, the last two over a floating circle each on the strip, and the search field. The header
+/// filter and New Note buttons, the last two each in a floating circle on the strip, and the search field. The header
 /// and the search field are described before the note list, though they draw over it.
 #[must_use]
 pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
@@ -144,7 +144,6 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
             notebook_switcher,
         )
         .style(WHOLE_AREA),
-        note_list_filter_circle(look),
         shown_when(
             look.map(|look| is_shown(look.appearance_button.as_ref())),
             "notes sidebar appearance shown",
@@ -161,7 +160,6 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
         )
         .style(WHOLE_AREA)
         .described_before_siblings(),
-        new_note_circle(look),
         shown_when(
             look.map(|look| is_shown(look.new_note.as_ref())),
             "notes sidebar new note shown",
@@ -230,6 +228,7 @@ fn note_list_filter_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> V
     header_button(props.look.map(|look| PlacedButton {
         button: look.note_list_filter,
         on: look.shows_recently_deleted,
+        in_circle: look.buttons_in_circles,
     }))
     .named(NOTE_LIST_FILTER_BUTTON.control)
     .on_release((props.pressed)(NotesSidebarButton::NoteListFilter))
@@ -249,11 +248,11 @@ fn note_list_filter_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> V
 }
 
 fn new_note_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
-    header_button(
-        props
-            .look
-            .map(|look| PlacedButton::plain(look.new_note.as_ref())),
-    )
+    header_button(props.look.map(|look| PlacedButton {
+        button: look.new_note,
+        on: false,
+        in_circle: look.buttons_in_circles,
+    }))
     .named(NEW_NOTE_BUTTON.control)
     .on_release((props.pressed)(NotesSidebarButton::NewNote))
     .on_keys(
@@ -291,6 +290,7 @@ fn search_field<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
 struct PlacedButton {
     button: Option<ShownHeaderButton>,
     on: bool,
+    in_circle: bool,
 }
 
 impl PlacedButton {
@@ -298,6 +298,7 @@ impl PlacedButton {
         Self {
             button: button.copied(),
             on: false,
+            in_circle: false,
         }
     }
 }
@@ -325,6 +326,7 @@ fn draw_header_button(shown: &PlacedButton, context: &DrawContext, display_list:
     let PlacedButton {
         button: Some(button),
         on,
+        in_circle,
     } = *shown
     else {
         return;
@@ -332,15 +334,19 @@ fn draw_header_button(shown: &PlacedButton, context: &DrawContext, display_list:
     let Some(part) = shown_rect(&button) else {
         return;
     };
+    let place = Rect::new(
+        Point::new(
+            button.place.origin.x - part.origin.x,
+            button.place.origin.y - part.origin.y,
+        ),
+        button.place.size,
+    );
+    if in_circle {
+        draw_round_control(place, &button.theme, display_list);
+    }
     let mut items = DisplayList::new();
     HeaderButtonDrawing {
-        place: Rect::new(
-            Point::new(
-                button.place.origin.x - part.origin.x,
-                button.place.origin.y - part.origin.y,
-            ),
-            button.place.size,
-        ),
+        place,
         picture: button.picture,
         look: HeaderButtonLook::of_switched(context, on),
     }
@@ -360,56 +366,6 @@ fn strip_paper<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
         .named("notes sidebar strip paper")
         .style(WHOLE_AREA)
         .fill_from(paper, |paper, _| *paper)
-}
-
-fn note_list_filter_circle<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
-    button_circle(look, "notes sidebar note list filter circle", |look| {
-        ButtonCircle::of(look.buttons_in_circles, look.note_list_filter.as_ref())
-    })
-}
-
-fn new_note_circle<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
-    button_circle(look, "notes sidebar new note circle", |look| {
-        ButtonCircle::of(look.buttons_in_circles, look.new_note.as_ref())
-    })
-}
-
-fn button_circle<A: 'static>(
-    look: Derived<NotesSidebarLook>,
-    name: &'static str,
-    circle_of: fn(&NotesSidebarLook) -> Option<ButtonCircle>,
-) -> View<A> {
-    let circle = derived(name, move || look.with(circle_of));
-    column(())
-        .named(name)
-        .style_from(circle, |circle| {
-            placed_at(circle.map(|circle| circle.place))
-        })
-        .draw_from(circle, |circle, _, display_list| {
-            if let Some(circle) = circle {
-                draw_round_control(
-                    Rect::new(Point::new(0.0, 0.0), circle.place.size),
-                    &circle.theme,
-                    display_list,
-                );
-            }
-        })
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct ButtonCircle {
-    place: Rect,
-    theme: interface_kit::Theme,
-}
-
-impl ButtonCircle {
-    fn of(in_circle: bool, button: Option<&ShownHeaderButton>) -> Option<Self> {
-        let button = button.filter(|button| in_circle && shown_rect(button).is_some())?;
-        Some(Self {
-            place: button.place,
-            theme: button.theme,
-        })
-    }
 }
 
 trait WithOverlays<A> {

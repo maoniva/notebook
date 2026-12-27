@@ -239,9 +239,9 @@ ring, the menus and the dialogs over it. The sections below say what each part s
 
 - **What it holds**, in the order it draws: the paper that backs it on a phone's strip; the note list, which is the
   kit's list of rows by key with four lists of which one shows, the notebook's notes or the notes found, each for a
-  mouse or a finger; the notebook switcher; the note list filter button's circle on the strip; the Appearance button,
-  on the strip alone; the Note List Filter button; New Note's circle on the strip; New Note; and the search field. The
-  whole fades with the chrome through its group numbers.
+  mouse or a finger; the notebook switcher; the Appearance button, on the strip alone; the Note List Filter button and
+  New Note, each drawing its own circle under it on the strip; and the search field. The whole fades with the chrome
+  through its group numbers.
 - **Its props**, `NotesSidebarProps`: reactive values that `notebook-app` stamps after each action, event and frame's
   advance; the derived values it makes from such values, which are the looks (`NotesSidebarLook`, with the header's
   buttons, whether New Note and the note list filter button sit in circles, whether the note list shows Recently
