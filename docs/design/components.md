@@ -1733,7 +1733,7 @@ also label it, and the action that chooses it.
   form's rows do, and hands the control a theme whose segment sizes are the choice's: `choice_height`, 28 / 36, for the
   control and its track, `choice_segment_width`, 72 / 84, for each segment, or the width its own words need with
   `choice_segment_least_side_room`, 6, on each side, as "EB Garamond" does, no lead, and the words' type for the
-  segments' words. Only the segment with long words is wider (#709), so that Inter, System and EB Garamond fit beside
+  segments' words. Only the segment with long words is wider (#709), so that System and EB Garamond fit beside
   their label. The raised fill's width goes from one segment's to the next's as it slides between them.
 - **Keys.** It is one Tab stop, since it is described as a group of segments alone. While it has the focus, Left and
   Right send the action of the segment before or after the chosen one. The focus's own keys leave Left and Right to a
@@ -2085,6 +2085,9 @@ that follows its goal on a damped spring of mass 1 and keeps its speed when the 
 closed form from the time of the frame about to be drawn, for what holds no animated value.
 
 ## The theme
+
+Every label's type is in the platform's own font, `FontFamily::System`, which is Inter on Linux and wherever the host
+names no font (`docs/design/settings.md`, "The platform's font"): `draw_labels_in_system_font` names its files to the kit.
 
 Every size, colour and time above is a field of `Theme` or of its `ControlSizes`, with the rest of the kit's
 (`crates/interface-kit/src/theme.rs`), but for the distances and times of gestures, such as a row's swipe, which sit

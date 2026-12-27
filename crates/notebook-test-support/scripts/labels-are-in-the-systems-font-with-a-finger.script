@@ -1,0 +1,25 @@
+# On the iPhone the labels are in the font whose files the host names, for which EB Garamond's stand in: the toolbar's
+# letters, the notebook's name over its count, the note list's rows and the words of the search field.
+notebook "Journal"
+note
+  body "Lunch at noon"
+host ios
+app area 400 by 800
+launched at 2026-12-24 09:00:00
+system font stand-in
+
+covered insets 47 0 34 0
+refresh
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+wait 300 ms
+refresh
+expect toolbar at 16 281 368 by 50
+expect drawn in 16 281 368 by 50 fill paper 0 0 400 by 800, shadow row shadow 16 281 368 by 50 radius 25 drop 6 blur 16, rounded rect row fill 16 281 368 by 50 radius 25, stroke row edge 16 281 368 by 50 width 1, text ink 32.69 301.05 22.51 by 10.23 "EB Garamond Regular" wght 500 size 15 baseline 311, fill divider 71 296 1 by 20, text ink 87.69 301.05 31.69 by 14.22 "EB Garamond Regular" wght 500 size 15 baseline 311, fill divider 135 296 1 by 20, text ink 155.32 300.83 8.98 by 11.25 "EB Garamond Regular" wght 750 size 17 baseline 312, text ink 196.66 300.9 7.97 by 11.19 "EB Garamond Italic" wght 500 size 17 baseline 312, text ink 234.41 300.9 11.97 by 11.34 "EB Garamond Regular" wght 500 size 17 baseline 312, fill ink 234 314 12.58 by 1, text ink 276.68 300.71 6.49 by 11.56 "EB Garamond Regular" wght 500 size 17 baseline 312, fill ink 276 308 8.08 by 1, fill divider 304 296 1 by 20, stroke ink 326.58 301.7 9.22 by 8.59 width 1.09, rounded rect ink 322.81 301.06 2.38 by 2.38 radius 1.19, rounded rect ink 322.81 304.81 2.38 by 2.38 radius 1.19, rounded rect ink 322.81 308.56 2.38 by 2.38 radius 1.19, fill divider 353 296 1 by 20, stroke ink 371.83 300.45 12.17 by 11.72 width 1.09 and no others
+finger pans 300 pixels right at 50 700
+wait 1000 ms
+refresh
+expect strip offset 400
+expect drawn in 0 47 200 by 150 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, filled path marked row fill 12 133 376 by 64, text ink 24.4 150.43 88.38 by 10.86 "EB Garamond Regular" wght 600 size 15 baseline 161, text secondary ink 23.1 171.51 25.4 by 11.09 "EB Garamond Regular" size 13 baseline 180, fill fading down paper 0 0 400 by 107, text ink 21.79 70.44 99.84 by 28.96 "EB Garamond Regular" wght 700 size 32 baseline 93, stroke secondary ink 130.26 82.77 9.84 by 5.47 width 1.09, text secondary ink 25.2 105.72 29.77 by 8.48 "EB Garamond Regular" size 13 baseline 114, fill fading down paper 0 0 400 by 70.5 and no others
+expect drawn in 16 706 200 by 46 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 16 706 310 by 46 radius 23 drop 6 blur 16, rounded rect row fill 16 706 310 by 46 radius 23, stroke row edge 16 706 310 by 46 width 1, stroke secondary ink 27.95 723.45 11.09 by 11.09 width 1.09, text secondary ink 46.68 723.02 41.6 by 12.26 "EB Garamond Regular" size 17 baseline 735 and no others
