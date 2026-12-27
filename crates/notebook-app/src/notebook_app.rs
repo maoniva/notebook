@@ -307,10 +307,11 @@ fn root(values: &RootValues) -> View<AppNews> {
 /// when it is untouched, with nothing but whitespace ever typed in it, and jumps the viewport so that the note's view
 /// starts at the top of the viewport. A library that holds no notebook gets one named "Notebook" once the read at
 /// launch finds none, and a notebook with no note gets its first note. Unless the pointer is a finger, the new note
-/// control sits at the end of the notebook view, below the last note, in room the notebook view keeps for it; it fades in while the mouse is over that room, and releasing a
-/// press on it runs the new note action. With a finger, on a host that owns its scroller, pulling the notebook past
-/// its end far enough arms the new note action and letting go runs it; the control shows the pull in the room past
-/// the end, and a host that plays haptics is asked for one as the pull arms and disarms.
+/// control sits at the end of the notebook view, below the last note, in room the notebook view keeps for it; it fades
+/// in while the mouse is over that room, and releasing a press on it runs the new note action. With a finger, on a host
+/// that owns its scroller, pulling the notebook past its end far enough arms the new note action and letting go runs
+/// it; the control shows the pull in the room past the end, and a host that plays haptics is asked for one as the pull
+/// arms and disarms.
 ///
 /// The open library saves the unsaved blocks 800 ms after the last edit, through a wake it asks the host for, and
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
