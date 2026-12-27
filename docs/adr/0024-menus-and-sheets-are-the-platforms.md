@@ -12,6 +12,7 @@ None of it is built yet. The iOS half waits on two prototypes (#940).
   what was chosen.
 - **A sheet** is a native container for our own drawing. The host contract gains a second area with its own drawing,
   scrollers and input. The controls inside stay the kit's, so that they are the same as on the Mac.
+  The prototype of it held on every point (`docs/research/ios-native-sheet.md`).
 - **If a prototype fails**, iOS keeps the kit's menus while the Mac's still go native, or the kit draws the sheet, with
   the same behaviour. If only typing in the sheet fails, the owner is asked first.
 
