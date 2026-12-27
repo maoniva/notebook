@@ -21,8 +21,8 @@ impl OpenLibrary {
 
     /// Reads the notebook `request` names in place of the open one, waiting for storage: its notes, its viewport
     /// anchor and one screen of blocks around it, which become the loaded blocks. The undo steps of the notebook left
-    /// are let go of, and so are its untouched notes, which no save held. Does nothing and says so while anything is unsaved, since an unsaved note belongs to the open
-    /// notebook; its caller saves first.
+    /// are let go of, and so are its untouched notes, which no save held. Does nothing and says so while anything is
+    /// unsaved, since an unsaved note belongs to the open notebook; its caller saves first.
     pub fn open_other_notebook(&mut self, request: LaunchRequest) -> bool {
         if self.saving.due().is_some() || request.notebook.is_none() {
             return false;

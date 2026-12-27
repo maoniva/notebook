@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-use notebook_model::{BlockId, ListNumbering, NoteBlock, NoteId};
+use notebook_model::{BlockId, NoteBlock, NoteId};
 use notebook_store::{
     BlocksAround, BlocksRead, Direction, NotePart, NoteRequest, PlaceRequest, StorageRequest,
 };
@@ -14,7 +14,7 @@ impl OpenLibrary {
     pub fn load_note(&mut self, note: NoteId, part: NotePart) {
         let request = NoteRequest { note, part };
         if self.note_is_untouched(note) {
-            self.load_untouched_note(request);
+            self.load_untouched_note(note);
             return;
         }
         self.load_in_place_of_loaded(
@@ -26,6 +26,10 @@ impl OpenLibrary {
     /// Asks for the blocks around the place `request` names, crossing from note to note in the note order the
     /// library holds, which take the place of the loaded blocks when they come, as [`Self::load_note`]'s do. Once
     /// they are taken in, [`Self::block_at_place`] names the block at the place.
+    ///
+    /// For a place in an untouched note, whose blocks no save holds, it asks for the blocks around the end of the
+    /// nearest saved note before it, or the start of the nearest after it, and the untouched note's blocks are put
+    /// among them. With no saved note in the notebook, the untouched note's blocks take their place at once.
     pub fn load_around(&mut self, request: PlaceRequest) {
         let request = PlaceRequest {
             note_order: self.note_order,
@@ -33,10 +37,7 @@ impl OpenLibrary {
         };
         let asked = if self.note_is_untouched(request.note) {
             let Some(beside) = self.place_beside_untouched(request) else {
-                self.load_untouched_note(NoteRequest {
-                    note: request.note,
-                    part: NotePart::Whole,
-                });
+                self.load_untouched_note(request.note);
                 self.block_at_place = self.untouched_block_at(request);
                 return;
             };
@@ -170,30 +171,19 @@ impl OpenLibrary {
             NotePart::Last(count) => (read < count_as_usize(count), true),
             NotePart::Whole => (true, true),
         };
-        self.put_note_in_place_of_loaded(request.note, blocks, from_start, to_end);
-        self.list_numbering_before_loaded = list_numbering.unwrap_or_default();
-        self.put_blocks_not_stored_among_loaded();
-    }
-
-    pub(crate) fn put_note_in_place_of_loaded(
-        &mut self,
-        note: NoteId,
-        blocks: Vec<NoteBlock>,
-        from_start: bool,
-        to_end: bool,
-    ) {
         let notes = self
             .notebook
             .as_ref()
             .map_or(&[][..], |notebook| &notebook.notes);
-        let is_first = notes.first().map(|first| first.id) == Some(note);
-        let is_last = notes.last().map(|last| last.id) == Some(note);
+        let is_first = notes.first().map(|first| first.id) == Some(request.note);
+        let is_last = notes.last().map(|last| last.id) == Some(request.note);
         self.reaches_start = is_first && from_start;
         self.reaches_end = is_last && to_end;
         *self.loaded_blocks = blocks;
         self.forget_stored_past();
-        self.list_numbering_before_loaded = ListNumbering::default();
+        self.list_numbering_before_loaded = list_numbering.unwrap_or_default();
         self.block_at_place = None;
+        self.put_blocks_not_stored_among_loaded();
     }
 
     pub(crate) fn take_in_blocks_around(
@@ -207,10 +197,7 @@ impl OpenLibrary {
             place_index,
             list_numbering,
         } = around;
-        self.block_at_place = self.untouched_block_at(request).or_else(|| {
-            let at_place = blocks.get(place_index)?;
-            Some(at_place.block.id())
-        });
+        let read_at_place = (blocks.get(place_index)).map(|at_place| at_place.block.id());
         let read_after = blocks.len() - place_index.min(blocks.len());
         self.reaches_start = place_index < count_as_usize(request.blocks_before);
         self.reaches_end = read_after < count_as_usize(request.blocks_after);
@@ -219,6 +206,9 @@ impl OpenLibrary {
         self.forget_stored_past();
         self.list_numbering_before_loaded = list_numbering;
         self.put_blocks_not_stored_among_loaded();
+        self.block_at_place = (self.untouched_block_at(request))
+            .filter(|untouched| self.place_of(*untouched).is_some())
+            .or(read_at_place);
         if let (NotesSinceSent::Moved, Some(at_place)) = (notes_since, self.block_at_place) {
             self.keep_run_beside(at_place);
         }

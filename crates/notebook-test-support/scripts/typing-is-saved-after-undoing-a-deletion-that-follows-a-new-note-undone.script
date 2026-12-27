@@ -1,6 +1,6 @@
-# A new note saved with a letter goes from the end of a long notebook as its steps are undone, and the blocks before it are read again before the save
-# that removes it. After that save, deleting the only note and undoing it reads on from a block storage still holds,
-# so what is typed next is saved.
+# A new note saved with a letter goes from the end of a long notebook as its steps are undone, and the blocks before it
+# are read again before the save that removes it. After that save, deleting the only note and undoing it reads on from a
+# block storage still holds, so what is typed next is saved.
 
 note
   body "Line 1"

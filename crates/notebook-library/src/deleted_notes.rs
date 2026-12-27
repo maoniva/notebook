@@ -186,9 +186,7 @@ impl OpenLibrary {
     }
 
     fn keep_blank_note_removed(&mut self, note: NoteId, time: Time) {
-        if self.note_is_untouched(note) {
-            self.untouched_notes.let_go_of_blocks(note);
-        } else {
+        if !self.untouched_notes.let_go_of(note) {
             self.saving.keep_note_removed(note, time);
         }
     }

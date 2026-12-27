@@ -1,7 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
 use notebook_model::{BlockId, ListNumbering, NoteBlock, NoteId};
-use notebook_store::{BlocksRequest, Direction, NoteRequest, PlaceRequest, StorageRequest};
+use notebook_store::{
+    BlocksRead, BlocksRequest, Direction, NotePart, NoteRequest, PlaceRequest, StorageRequest,
+};
 
 use crate::OpenLibrary;
 use crate::open_library::AwaitedAnswer;
@@ -14,7 +16,7 @@ impl OpenLibrary {
             .map(|loaded| loaded.block.id())
             .collect();
         let missing: Vec<NoteBlock> = (self.untouched_notes.blocks().iter())
-            .chain(self.saving.blocks_put())
+            .chain(self.saving.blocks_last_put())
             .filter(|put| !loaded.contains(&put.block.id()))
             .cloned()
             .collect();
@@ -53,7 +55,7 @@ impl OpenLibrary {
         let BlocksRequest {
             direction, count, ..
         } = request;
-        let Some(beside) = self.saved_note_beside(note, direction) else {
+        let Some((beside, order)) = self.place_in_saved_note_beside(note, direction) else {
             match direction {
                 Direction::Forward => self.reaches_end = true,
                 Direction::Backward => self.reaches_start = true,
@@ -64,9 +66,9 @@ impl OpenLibrary {
         if self.saving.holds_note(beside) {
             self.send_unsaved_save();
         }
-        let (order, blocks_before, blocks_after) = match direction {
-            Direction::Forward => (0, 0, count),
-            Direction::Backward => (PAST_THE_LAST_BLOCK, count - 1, 1),
+        let (blocks_before, blocks_after) = match direction {
+            Direction::Forward => (0, count),
+            Direction::Backward => (count - 1, 1),
         };
         let around = PlaceRequest {
             note: beside,
@@ -81,29 +83,45 @@ impl OpenLibrary {
         );
     }
 
-    pub(crate) fn load_untouched_note(&mut self, request: NoteRequest) {
+    pub(crate) fn load_untouched_note(&mut self, note: NoteId) {
         self.awaited.retain(|(_, awaited)| {
             !matches!(
                 awaited,
                 AwaitedAnswer::Blocks(_) | AwaitedAnswer::LoadedNote(_) | AwaitedAnswer::Around(..)
             )
         });
-        let blocks = self.untouched_notes.blocks_of(request.note);
-        self.put_note_in_place_of_loaded(request.note, blocks, true, true);
+        let request = NoteRequest {
+            note,
+            part: NotePart::Whole,
+        };
+        let read = BlocksRead {
+            blocks: self.untouched_notes.blocks_of(note),
+            list_numbering: None,
+        };
+        self.take_in_loaded_note(request, read);
     }
 
     pub(crate) fn place_beside_untouched(&self, request: PlaceRequest) -> Option<PlaceRequest> {
-        let before = self.saved_note_beside(request.note, Direction::Backward);
-        let beside = before.map(|before| (before, PAST_THE_LAST_BLOCK));
-        let (note, order) = beside.or_else(|| {
-            let after = self.saved_note_beside(request.note, Direction::Forward)?;
-            Some((after, 0))
-        })?;
+        let (note, order) = self
+            .place_in_saved_note_beside(request.note, Direction::Backward)
+            .or_else(|| self.place_in_saved_note_beside(request.note, Direction::Forward))?;
         Some(PlaceRequest {
             note,
             order,
             ..request
         })
+    }
+
+    fn place_in_saved_note_beside(
+        &self,
+        note: NoteId,
+        direction: Direction,
+    ) -> Option<(NoteId, u64)> {
+        let order_beside = match direction {
+            Direction::Forward => 0,
+            Direction::Backward => PAST_THE_LAST_BLOCK,
+        };
+        Some((self.saved_note_beside(note, direction)?, order_beside))
     }
 
     pub(crate) fn untouched_block_at(&self, request: PlaceRequest) -> Option<BlockId> {

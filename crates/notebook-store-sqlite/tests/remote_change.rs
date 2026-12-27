@@ -698,3 +698,36 @@ fn a_search_finds_the_text_a_remote_change_wrote_and_not_the_text_it_replaced_or
     assert_eq!(found(&mut asker, "block"), []);
     assert_eq!(found(&mut asker, "note 1 block 1"), []);
 }
+
+#[test]
+fn a_notebook_s_removal_is_refused_while_the_notebook_holds_a_note_the_change_leaves() {
+    let mut asker = library_of_two_notes_of_two_blocks_with_nothing_queued();
+    let removal_of = |id| RemoteItem::alone(id, None, None, false);
+    let notebook = ContentId::Notebook(notebook_id());
+    let (answer, _) = apply(
+        &mut asker,
+        vec![
+            removal_of(ContentId::Note(note_id(0))),
+            removal_of(notebook),
+        ],
+        false,
+    );
+    assert_eq!(written(answer).refused, [notebook]);
+    assert!(stored(&asker, notebook).content.is_some());
+    assert!(
+        stored(&asker, ContentId::Block(block_id(2)))
+            .content
+            .is_some()
+    );
+
+    let (answer, _) = apply(
+        &mut asker,
+        vec![
+            removal_of(ContentId::Note(note_id(1))),
+            removal_of(notebook),
+        ],
+        false,
+    );
+    assert_eq!(written(answer).refused, []);
+    assert_eq!(stored(&asker, notebook).content, None);
+}

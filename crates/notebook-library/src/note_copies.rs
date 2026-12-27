@@ -26,9 +26,7 @@ impl OpenLibrary {
         let Some(summary) = self.take_note_out(note) else {
             return false;
         };
-        if self.note_is_untouched(note) {
-            self.untouched_notes.let_go_of_blocks(note);
-        } else {
+        if !self.untouched_notes.let_go_of(note) {
             self.saving
                 .keep_note_put_outside(note_to_put(&summary, to), time);
             self.count_note_in(to);
