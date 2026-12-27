@@ -39,7 +39,10 @@ impl NotebookShell {
     }
 
     pub(super) fn focus_follows_press_at(&mut self, point: Point) {
-        if self.kind_of_hit(point) == HitKind::Text {
+        if matches!(
+            self.kind_of_hit(point),
+            HitKind::Text | HitKind::SelectionHandle
+        ) {
             self.ask_for_focus(NOTEBOOK_VIEW, FocusCause::Pointer);
         }
     }

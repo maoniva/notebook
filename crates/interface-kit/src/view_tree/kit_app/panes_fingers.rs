@@ -62,7 +62,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .finger_pan
             .as_ref()
             .is_some_and(|finger_pan| (finger_pan.may_pan)())
-            && self.hit_kind(pointer.position) != HitKind::Toolbar;
+            && !matches!(
+                self.hit_kind(pointer.position),
+                HitKind::Toolbar | HitKind::SelectionHandle
+            );
         let _ = self.take_panes_finger(&parts, pointer, may_pan, event.time);
     }
 
@@ -116,6 +119,23 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let_go {
             self.touched_panes = None;
         }
+    }
+
+    pub(super) fn leave_finger_to_the_platforms_selection_drag(&mut self, event: &HostEvent) {
+        if event.kind != HostEventKind::PlatformSelectionDragStarted {
+            return;
+        }
+        let Some(parts) = self.panes_holding_a_touch().cloned() else {
+            return;
+        };
+        self.touched_panes = None;
+        if let Some(pane) = parts.place.let_go_of_finger()
+            && let Some(finger_pan) = &parts.finger_pan
+        {
+            self.requests
+                .send((finger_pan.on_settled)(pane, event.time));
+        }
+        self.want_frame();
     }
 
     fn panes_holding_a_touch(&self) -> Option<&PanesParts<A>> {

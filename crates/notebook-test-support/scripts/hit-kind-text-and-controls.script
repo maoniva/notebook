@@ -50,7 +50,7 @@ move scroller notebook to -100 dragging
 refresh
 expect bounce -100
 expect no toolbar
-expect hit kind at 100 483 text
+expect hit kind at 150 483 text
 expect hit kind at 38 483 control
 expect hit kind at 100 349 background
 move scroller notebook to 0 settled

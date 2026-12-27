@@ -20,14 +20,17 @@ use host_apple::KeyTaker;
 impl TextInputView {
     pub(super) fn lets_gesture_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
         let view: &UIView = self.as_ref();
-        let kind_at_start = self.kind_where_gesture_started(recognizer);
         let is_text_gesture = recognizer
             .view()
             .is_some_and(|recognizer_view| std::ptr::eq(&raw const *recognizer_view, view));
         let allowed = if is_text_gesture {
-            kind_at_start == Some(HitKind::Text)
+            matches!(
+                self.kind_where_text_gesture_started(recognizer),
+                Some(HitKind::Text | HitKind::SelectionHandle)
+            )
         } else {
-            kind_at_start != Some(HitKind::Toolbar) && self.ivars().app_touches.borrow().is_empty()
+            self.kind_where_gesture_started(recognizer) != Some(HitKind::Toolbar)
+                && self.ivars().app_touches.borrow().is_empty()
         };
         // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on the superclass as
         // here, and is called with the arguments UIKit passed.
@@ -59,6 +62,20 @@ impl TextInputView {
             && self.kind_where_gesture_started(recognizer) == Some(HitKind::KeepsPans)
     }
 
+    /// Whether `recognizer` is `notebook_pan`, the notebook scroll view's pan, whose finger the selection has: it
+    /// touched down where the app answers `HitKind::SelectionHandle`, or drags the selection by a gesture of the
+    /// platform's.
+    pub fn selection_keeps_notebook_pan(
+        &self,
+        notebook_pan: &UIPanGestureRecognizer,
+        recognizer: &UIGestureRecognizer,
+    ) -> bool {
+        let notebook_pan: &UIGestureRecognizer = notebook_pan;
+        std::ptr::eq(notebook_pan, recognizer)
+            && (self.finger_drags_selection()
+                || self.kind_where_gesture_started(recognizer) == Some(HitKind::SelectionHandle))
+    }
+
     /// Whether `recognizer` is `notebook_pan`, the notebook scroll view's pan, starting outside the region the app gave
     /// the window's first scroller, as over a phone's notes sidebar, where an up-and-down pan belongs to the note list
     /// or to nothing.
@@ -87,6 +104,19 @@ impl TextInputView {
                 .unwrap_or(false)
     }
 
+    fn kind_where_text_gesture_started(&self, recognizer: &UIGestureRecognizer) -> Option<HitKind> {
+        let finger_down = self
+            .ivars()
+            .tap_watch
+            .get()
+            .and_then(|watch| watch.finger_down_in_window());
+        let Some(finger_down) = finger_down else {
+            return self.kind_where_gesture_started(recognizer);
+        };
+        self.app_point_of(self.convertPoint_fromView(finger_down, None))
+            .and_then(|point| self.hit_kind_at(point))
+    }
+
     fn kind_where_gesture_started(&self, recognizer: &UIGestureRecognizer) -> Option<HitKind> {
         let view: &UIView = self.as_ref();
         self.app_point_of(where_gesture_started(recognizer, view))
@@ -103,7 +133,7 @@ impl TextInputView {
     /// (`HitKind::KeepsPans`), and the rest on to the platform. A touch on the text or the paper, or one on a control
     /// or where the app keeps pans that the app did not take, goes to the platform and is watched by the app as well,
     /// which may take it for a pan of its own as it moves, such as the phone's strip of sidebars. A touch on the
-    /// toolbar that the app did not take goes to the platform alone.
+    /// toolbar that the app did not take goes to the platform alone, as does one on a selection handle.
     pub fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         tell_watcher_of_touch(event);
         let mut passed_on = Vec::new();
@@ -149,9 +179,13 @@ impl TextInputView {
     }
 
     /// Passes the app the moves of the touches it took, and the rest on to the platform. A watched touch whose move the
-    /// app takes, as the start of its own pan, becomes the app's: the platform is told it was cancelled.
+    /// app takes, as the start of its own pan, becomes the app's: the platform is told it was cancelled. The app hears
+    /// first of a drag of the selection the platform began with the same move.
     pub fn touches_moved_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         tell_watcher_of_touch(event);
+        if let Some(watch) = self.ivars().tap_watch.get() {
+            watch.see_finger(touches);
+        }
         let rest = self.send_app_touches(touches, PointerPhase::Move, false);
         let rest = self.take_watched_touches_the_app_wants(rest, event);
         if !rest.is_empty() {

@@ -144,6 +144,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Showing the toolbar from the keyboard alone. Escape hides it and no key shows it. | `notebook-editor`, `notebook-app` |
 | A right-click away from the text, which does nothing. | `notebook-app` |
 | Showing the toolbar again when the platform's edit menu closes. The host contract reports no closing, so it shows at the next selection. | `host-contract`, `host-ios`, `notebook-app` |
+| How far around a selection handle a finger takes hold of it at other text sizes than 13. The app keeps the same distances from the line at every size (`docs/research/ios-selection-handles.md`, #947). | `notebook-app` (`shell/selection_handles.rs`), with a scenario under `tools/ios-scenarios` |
 | When the toolbar hides at the start of a selection handle's drag, compared with iOS's edit menu, which was not watched in the simulator. | `host-ios`, `docs/design/toolbar.md` |
 | The side a finger's toolbar takes as iOS's edit menu takes it: the side with more room. Ours goes above whenever it fits (`docs/research/ios-edit-menu-placement.md`). | `notebook-toolbar` (`placement.rs`) |
 | The toolbar floating only in the room between the sidebars. Near an open sidebar it may lie over it. | `notebook-app`, from `SidePanelsPlace::places` |

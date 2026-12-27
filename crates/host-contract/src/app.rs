@@ -132,6 +132,9 @@ pub enum EventOutcome {
 pub enum HitKind {
     /// Text, which the platform's selection gestures may take.
     Text,
+    /// A selection handle of the platform's, or near one, wherever it lies: over the text, the paper or a list marker.
+    /// The platform's selection gestures may take a finger there, and nothing else does: no scroller's pan begins there.
+    SelectionHandle,
     /// A control of the app, such as a list marker, which takes a press and a hold but lets a swipe scroll.
     Control,
     /// The toolbar, which the platform's text gestures leave alone, and from which a finger's pan scrolls only a

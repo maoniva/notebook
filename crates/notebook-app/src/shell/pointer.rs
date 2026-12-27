@@ -289,6 +289,9 @@ impl NotebookShell {
     }
 
     pub(crate) fn kind_of_hit_on_notebook_view(&self, point: Point) -> HitKind {
+        if self.platform_selection_handle_lies_at(point) {
+            return HitKind::SelectionHandle;
+        }
         if self.new_note_control_contains(point)
             || self.list_marker_at(point, self.primary_pointer()).is_some()
         {
@@ -312,7 +315,9 @@ impl NotebookShell {
         match self.kind_of_hit_on_notebook_view(point) {
             HitKind::Background => !self.a_note_date_lies_at(point),
             HitKind::Text => !self.text_column_spans(point.x),
-            HitKind::Control | HitKind::Toolbar | HitKind::KeepsPans => false,
+            HitKind::SelectionHandle | HitKind::Control | HitKind::Toolbar | HitKind::KeepsPans => {
+                false
+            }
         }
     }
 
@@ -337,7 +342,11 @@ impl NotebookShell {
     }
 
     fn platform_takes_finger_on_text(&self, point: Point) -> bool {
-        self.platform_runs_selection_gestures() && self.kind_of_hit(point) == HitKind::Text
+        self.platform_runs_selection_gestures()
+            && matches!(
+                self.kind_of_hit(point),
+                HitKind::Text | HitKind::SelectionHandle
+            )
     }
 
     pub(super) fn show_pointer_shape(&mut self, point: Point) {
@@ -346,7 +355,7 @@ impl NotebookShell {
             return;
         }
         let shape = match self.kind_of_hit(point) {
-            HitKind::Text => PointerShape::Text,
+            HitKind::Text | HitKind::SelectionHandle => PointerShape::Text,
             HitKind::Control | HitKind::Toolbar | HitKind::KeepsPans | HitKind::Background => {
                 PointerShape::Arrow
             }

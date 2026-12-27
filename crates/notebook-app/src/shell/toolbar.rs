@@ -350,7 +350,7 @@ impl NotebookShell {
         Some(shift.on_screen(view.distance_below_viewport_top(placed.block_top)))
     }
 
-    fn caret_rect_on_screen(&self, position: TextPosition) -> Option<Rect> {
+    pub(super) fn caret_rect_on_screen(&self, position: TextPosition) -> Option<Rect> {
         let block_top = self.block_top_on_screen(position.block)?;
         let rect = self.layouts.get(&position.block)?.caret_rect(position);
         let text_left =
@@ -361,7 +361,7 @@ impl NotebookShell {
         ))
     }
 
-    fn text_ends_in_order(&self, selection: Selection) -> (TextPosition, TextPosition) {
+    pub(super) fn text_ends_in_order(&self, selection: Selection) -> (TextPosition, TextPosition) {
         let (start, end) = selection.in_order(|block| self.library.place_of(block));
         (start.text_position(), end.text_position())
     }

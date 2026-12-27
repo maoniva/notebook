@@ -63,6 +63,7 @@ mod revealing;
 mod saving;
 mod search;
 mod selecting;
+mod selection_handles;
 mod selection_reading;
 mod settings_in_effect;
 mod sidebar_dialogs;

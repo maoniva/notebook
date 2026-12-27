@@ -36,6 +36,7 @@ pub const fn leave_of(pointer: &PointerEvent) -> PointerEvent {
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route(&mut self, event: &HostEvent) -> EventOutcome {
+        self.leave_finger_to_the_platforms_selection_drag(event);
         let kept_by_leaf = self.leave_finger_to_the_leaf_that_keeps_it(event);
         if self.offer_finger_held_by_panes(event) {
             self.send_any_pointer(event);
