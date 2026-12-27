@@ -38,7 +38,7 @@ No record is contradicted.
 
 ## The host contract
 
-`host-contract` gains one ability, one preference and five services, below. It also gains a submenu and a check mark in
+`host-contract` gains one ability, one preference and four services, below. It also gains a submenu and a check mark in
 the menu bar ("The two switches", #715) and one call of the text input document ("The iPhone"). The services are
 like the clipboard's: each request is a `HostRequest::Service { id, service }` and gets exactly one
 `HostEventKind::ServiceReply { id, result }`, later and never from inside the call that drained it.
@@ -47,7 +47,7 @@ like the clipboard's: each request is a `HostRequest::Service { id, service }` a
 HostAbilities::spell_checker: SpellChecker
 SpellChecker::None                   // no checker: the app asks nothing
             | FindsWords             // finds misspelled words; the platform itself suggests and replaces
-            | FindsAndReplaces       // also suggests, learns, ignores and answers for typed text
+            | FindsAndReplaces       // also suggests, learns and answers for typed text
 
 Preferences::replaces_misspelled_words: bool // the platform's own switch for corrected words
 
@@ -59,15 +59,14 @@ ServiceRequest::ReplaceTyped { text: String, replaceable: Range<usize>, with_cor
     -> ServiceResult::TypedReplaced(Vec<PlatformReplacement>)
 ServiceRequest::LearnSpelling { word: String }
     -> ServiceResult::SpellingLearned
-ServiceRequest::IgnoreSpelling { word: String }
-    -> ServiceResult::SpellingIgnored
 
 PlatformReplacement { range: Range<usize>, text: String }
 ```
 
 - **The request #712 adds is `ServiceRequest::FindMisspelledWords`, and the event that answers it is
-  `HostEventKind::ServiceReply` with `ServiceResult::MisspelledWordsFound`.** #713 added the suggestions, learning and
-  ignoring, and #714 `ReplaceTyped` and the preference.
+  `HostEventKind::ServiceReply` with `ServiceResult::MisspelledWordsFound`.** #713 added the suggestions and learning,
+  and #714 `ReplaceTyped` and the preference. No request names an ignored word: those are the library's ("Ignored
+  words").
 - **Ranges are UTF-8 bytes of the `text` sent**, on character boundaries, in order and not overlapping (ADR 0004).
   Both platforms count in UTF-16 code units, and the host converts.
 - **`text` is a whole block's.** The Mac's checker finds out the language from the text, and is lenient with a word
@@ -131,6 +130,20 @@ word that went as it was edited gets its underline back with the new answer. Thi
 and the ranges, and needs to know nothing of edits. A block split or joined falls under the same rule: the part that
 keeps the block's id keeps the words of its common start, and the other is a new block.
 
+## Ignored words
+
+The words the person ignored are kept with the library and synced (#960; `docs/design/storage.md`, "`ignored_words`";
+`docs/design/sync.md`, "Ignored words: both sides' words are kept"). The app holds them, and no host is told of them, so
+they count alike on every platform.
+
+- **They are left out of every answer** as it is taken in: a misspelled word whose text is an ignored word, byte for
+  byte, is not kept. So "Teh" stays underlined after "teh" is ignored.
+- **A word ignored, here or on another device, leaves the kept words at once.** The answers stay fresh, since the rest of
+  them holds, and nothing is asked again.
+- **An ignored word is not corrected as it is typed.** `ReplaceTyped` asks for no corrected word while `replaceable`
+  holds an ignored word as a word of its own. Text replacements, quotes, dashes and capitals still come.
+- Until #960 the host's checker was told, by a service `IgnoreSpelling`, and forgot the word as the app quit.
+
 ## Drawing
 
 - `notebook-drawing` draws the underlines with their block, from the block's layout, in `ViewportContents` beside the
@@ -178,12 +191,13 @@ it: the action only hides the toolbar. `docs/design/toolbar.md` points here for 
   text takes it (`docs/design/host-contract.md`, "Keys"). A key the menu has no use for, such as a full stop or
   Backspace, still goes on to the text and changes the word (`docs/not-yet.md`, "A modal menu and calendar").
 - **A suggestion** replaces the word by the action below, and is an undo step of its own.
-- **Learn Spelling and Ignore Spelling** send the word as it is written. The app takes the underline from every kept
+- **Learn Spelling** sends the word as it is written. The app takes the underline from every kept
   word with the same text at once, marks every kept answer as old, and forgets the unanswered requests to find words,
   whose answers are then dropped. The blocks near the viewport are therefore due, and their other underlines stay until
   the new answers come, so nothing flashes. A host carries out requests in the order they were sent, so every answer
-  asked for after the choice knows of it, and nothing waits for the reply. An ignored word is ignored in every notebook
-  until the app closes.
+  asked for after the choice knows of it, and nothing waits for the reply.
+- **Ignore Spelling** adds the word, as it is written, to the library's ignored words ("Ignored words"), in every notebook
+  and for good. It is saved as an edit is and is no undo step.
 - A word learned or forgotten in another app shows once a block is next asked about.
 - **Anywhere else**, also on a misspelled word that is not underlined, a right-click shows the toolbar as
   `docs/design/toolbar.md` says.
@@ -442,7 +456,7 @@ never becomes a dash.
   hands each answer to the main thread, where it becomes a `ServiceReply`. The Mac's checker gave the same answers off
   the main thread in 1,000 tries, though Apple's documentation does not promise it
   (`docs/open-questions/0024-apples-spell-checkers-off-the-main-thread.md`).
-  `requestCheckingOfString:` is called in the order asked, after any word learned or ignored before it, and answers on a
+  `requestCheckingOfString:` is called in the order asked, after any word learned before it, and answers on a
   thread of its own, in no promised order. None is needed: the app matches the answers to requests to find words by
   `RequestId` and text, and those to `ReplaceTyped` by `RequestId` alone.
 - **The checker starts at the first request**, never on the launch path (`docs/architecture.md`).
@@ -535,7 +549,7 @@ scenarios of `tools/ios-scenarios/`, in the simulator.
 |---|---|
 | 1. A red dotted line under a word the Mac does not know | `misspelled-words-are-underlined-on-macos`, `misspelled-words-are-underlined-in-the-dark`; in the program's window |
 | 2. The word being typed left alone | `misspelled-word-being-typed-is-not-underlined`, `misspelled-words-are-underlined-on-macos` |
-| 3. Suggestions, Learn Spelling and Ignore Spelling on a right-click | `right-click-on-a-misspelled-word-offers-suggestions`, `learn-spelling-takes-the-underline-from-every-place`, `ignore-spelling-lasts-until-the-app-closes`, `keys-choose-in-the-menu-of-a-misspelled-word-on-macos`; in the program's window, but for learning and ignoring |
+| 3. Suggestions, Learn Spelling and Ignore Spelling on a right-click | `right-click-on-a-misspelled-word-offers-suggestions`, `learn-spelling-takes-the-underline-from-every-place`, `an-ignored-word-stays-ignored-after-a-relaunch`, `keys-choose-in-the-menu-of-a-misspelled-word-on-macos`; in the program's window, but for learning and ignoring |
 | 4. The toolbar on a right-click anywhere else | `right-click-beside-a-misspelled-word-shows-the-toolbar`; in the program's window |
 | 5. Corrected words, text replacements, quotes and dashes, as System Settings say | `a-corrected-word-keeps-its-formats`, `typed-text-is-replaced-on-macos`, `typed-text-is-replaced-only-by-the-kinds-switched-on`; in the program's window, but for text replacements, which are the person's own; `host-macos`'s `macos_spell_checker` tests |
 | 6. One Undo gives back what was typed | `a-corrected-word-undone-is-left-as-typed`, `a-smart-quote-undone-stays-straight`; in the program's window |
@@ -543,7 +557,7 @@ scenarios of `tools/ios-scenarios/`, in the simulator.
 | 8. Underlines on the iPhone, and suggestions on a tap | `a-suggestion-of-the-iphone-replaces-the-tapped-word`; s29 |
 | 9. The iPhone's keyboard goes on correcting | `a-word-the-iphone-keyboard-corrects-loses-its-underline`, `undo-a-corrected-word-on-ios`; s2 and s29 |
 | 10. Typing and scrolling as quick as before | The instruction counts `typing-a-key-with-a-spell-checker`, `ending-a-corrected-word` and `scrolling-the-notebook-view-with-a-spell-checker`; `spelling-requests-wait-for-room`; on the Mac, `docs/speed-measurements.md`, "At the end of the spelling spec" |
-| 11. Words checked on the device and sent nowhere | `misspelled-learned-and-ignored-words-stay-on-their-device`, `spelling-switches-stay-on-their-device`. That the system's own checkers send nothing is Apple's word and was not tried. |
+| 11. Words checked on the device and sent nowhere, but for the words ignored, which sync since #960 | `misspelled-and-learned-words-stay-on-their-device-and-ignored-words-sync`, `spelling-switches-stay-on-their-device`. That the system's own checkers send nothing is Apple's word and was not tried. |
 
 ## What `docs/not-yet.md` gains
 

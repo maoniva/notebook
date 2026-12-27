@@ -875,10 +875,9 @@ Phase 1 needs two services, the clipboard and haptics, and Phase 3 adds the key 
 | `ReadSecrets { store }`, `WriteSecret { store, account, bytes }`, `DeleteSecret { store, account }` | `SecretsRead(Vec<Secret>)`; `SecretWritten` or `SecretAlreadyThere(bytes)`; `SecretDeleted` | The host's key store, which never overwrites a secret: `docs/design/sync.md`, "The host's key store" |
 | `CheckClipboard { formats: Vec<String> }` | `ClipboardChecked(bool)` | Whether the clipboard holds any of the formats, without reading it, so the platform does not ask the person to allow a paste. Asked for a finger's toolbar, which shows Paste only while it is `true` (`docs/design/toolbar.md`). A host that cannot tell answers `Failed(Unavailable)`. |
 | `FindMisspelledWords { text }` | `MisspelledWordsFound(Vec<Range<usize>>)` | The misspelled words of a block's text, as UTF-8 bytes of it, in order. Sent only to a host whose `spell_checker` is not `None` (`docs/design/spelling.md`). |
-| `SuggestSpellings { text, word }` | `SpellingsSuggested(Vec<String>)` | The spellings suggested for one word of a block's text, best first, or none. Sent, as the three below are, only to a host whose `spell_checker` is `FindsAndReplaces`. |
+| `SuggestSpellings { text, word }` | `SpellingsSuggested(Vec<String>)` | The spellings suggested for one word of a block's text, best first, or none. Sent, as the two below are, only to a host whose `spell_checker` is `FindsAndReplaces`. |
 | `ReplaceTyped { text, replaceable: Range<usize>, with_corrected_words: bool }` | `TypedReplaced(Vec<PlatformReplacement>)` | What the platform puts in place of the text just typed, `replaceable` of a block's text: each a range within it and the text put there, in order and not overlapping. A corrected word is among them only `with_corrected_words`; every other kind follows the platform's own switch, which the host reads as it answers (`docs/design/spelling.md`, "Platform replacements"). |
 | `LearnSpelling { word }` | `SpellingLearned` | The word is put in the person's own dictionary. Every `FindMisspelledWords` sent after it knows of it. |
-| `IgnoreSpelling { word }` | `SpellingIgnored` | The word is found misspelled no more until the app closes. |
 
 ```
 ClipboardContent        { representations: Vec<ClipboardRepresentation> }
