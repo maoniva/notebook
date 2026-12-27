@@ -4,8 +4,7 @@ use geometry::{WHOLE_SHARE, whole_count_nearest};
 use host_contract::{HostTime, PointerEvent, PointerId, PointerKind, PointerPhase};
 use notebook_view::NotebookView;
 
-/// How long the text takes to ease into place once the on-screen keyboard has gone down.
-pub const TEXT_EASING_TIME: Duration = Duration::from_millis(250);
+const TEXT_EASING_TIME: Duration = Duration::from_millis(250);
 
 /// The text easing to where it lies with less of an on-screen keyboard, or with none, fast at first and slowing to a
 /// stop.
