@@ -81,9 +81,6 @@ pub fn record_scrolling(
     };
     if let Some(earlier) = RECORDING.with_borrow_mut(|slot| slot.replace(recording)) {
         earlier.display_link.invalidate();
-        if let Some(fingers) = earlier.fingers {
-            drop(fingers.finish());
-        }
     }
 }
 
@@ -104,7 +101,7 @@ fn refreshed(at_s: f64) {
         recording.display_link.invalidate();
         let _ = std::fs::write(&recording.files.offsets, recording.lines);
         if let Some(fingers) = recording.fingers {
-            let _ = std::fs::write(&recording.files.fingers, fingers.finish());
+            let _ = std::fs::write(&recording.files.fingers, fingers.take_lines());
         }
     }
 }

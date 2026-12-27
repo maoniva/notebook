@@ -24,7 +24,7 @@ def least_squares(rows):
 
 
 swipes = []
-for path in sorted(Path(sys.argv[1]).glob("*-[0-9].txt")):
+for path in sorted(Path(sys.argv[1]).glob("*-[0-9]*.txt")):
     lines = [line.split() for line in path.read_text().splitlines()]
     release = next(line for line in lines if line[0] == "release")
     lifted, given, target = float(release[1]), float(release[3][6:]) * 1000, float(release[5][7:])

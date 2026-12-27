@@ -55,9 +55,10 @@ the notes sidebar, on a generated library. Times are from when the program was t
 
 **Verdict.**
 
-- **A paged scroll view is quicker to rest than the strip at every speed.** After a slow swipe it is 90% of the way
-  after about 190 ms and at rest after 316, where the strip takes 210 and 449: nearly all of the difference is the
-  strip's long tail. The faster the finger, the sooner it rests: 266 ms at 1,600 points a second, about 220 at 3,200.
+- **A paged scroll view is quicker to rest than the strip at every speed.** After a slow swipe it has gone 90% of what
+  was left at the lift after about 190 ms and is at rest after 316, where the strip takes 210 and 449: nearly all of
+  the difference is the strip's long tail. Its time to rest is flat, 316 to 332 ms, up to about 1,000 points a second,
+  and shortens from somewhere between there and 1,600: 266 ms at 1,600, about 220 at 3,200.
 - **One motion fits all 66 swipes**, within 0.6 points at every refresh. It is a spring of frequency 16 a second, damped
   0.88 of critically, that is cut off as it reaches the page, so it never passes it. At each refresh it moves 0.624 of
   its step before and 0.057 of what is left; its first step is 0.078 of what is left and 8 ms at the speed UIKit gives
@@ -65,23 +66,27 @@ the notes sidebar, on a generated library. Times are from when the program was t
 - **It does not project.** At 302 points a second or more, by the pan recognizer's velocity, it goes to the next page
   however little it has travelled, 32 points at the least; at 285 or less it goes to the nearer page however far short
   of half way it is, 139 points of 201 at the most. So the rule is a speed of about 300, not
-  `DecelerationRate.normal`'s projection. It was never seen to go more than one page.
+  `DecelerationRate.normal`'s projection. Whether a fast flick can go more than one page was not measured: the probe
+  starts each swipe on the middle page of three.
 - **Our 50 ms average does not understate a quick flick against UIKit.** Of a flick at 2,400 as it lifted, UIKit's
-  recognizer said 1,819 and gave its delegate 1,391; the strip's rule, on the touches' own times, says 2,390. Against
-  the finger's last step alone it is up to a quarter low in the fastest flicks, as UIKit's own is. A 25 ms window is
-  not steadier.
-- **What is wrong with our speed is its clock.** The strip times a move by when the host was told of it, which falls
-  on the refreshes, not by `UITouch.timestamp`. The same swipe at about 3,200 came out anywhere from 2,374 to 4,923,
-  and one at 800 from 593 to 1,202.
-- **A short, quick flick over the notes does not change pane at all.** All six flicks of 40 points asked for at 600 and
-  900 sprang back, where the scroll view turned the page each time and the strip's own rule would have gone on. The
-  platform's `UITextMultiTapRecognizer` takes a touch that short for a tap and recognises as the finger lifts, which
-  cancels the touch in the view: a log in `touches_up` showed the strip told of a cancel, not a lift, which it lets go
-  at rest. Swipes of 90 points or more went on as the rule says.
+  recognizer said 1,819 and gave its delegate 1,391. The strip's rule says 2,065 on the times the program was told,
+  which are what the app uses, and 2,390 on the touches' own; of one at 4,310, UIKit said 3,169 and the rule 3,400 and
+  3,908. Against the finger's last step alone it does understate one, as UIKit does: in the app's own runs the told
+  times gave 2,048 of 3,125 and 3,427 of 5,556, over a third low, and the touches' own times about a quarter low. A 25
+  ms window is no better: with a rest of 25 ms counted as still, it often finds no speed at all.
+- **What is wrong with our speed is its clock** (#989). The strip times a move by when the host was told of it, which
+  falls on the refreshes, not by `UITouch.timestamp`. In the app the same rule gave from 39% less to 51% more on the
+  told times than on the touches' own, and once no speed at all. Three swipes at 877 to 952 by the touches' own times
+  came out at 597, 599 and 1,201.
+- **A short, quick flick over the notes does not change pane at all** (#988). Seven flicks of 40 points, one asked for
+  at 450 and all six at 600 and 900, sprang back though the strip's own rule would have gone on, and the scroll view
+  turned the page each time. The platform's `UITextMultiTapRecognizer` takes a touch that short for a tap and
+  recognises as the finger lifts, which cancels the touch in the view: a log in `touches_up` showed the strip told of a
+  cancel, not a lift, which it lets go at rest. Swipes of 90 points or more went on as the rule says.
 
 ### Beside the strip
 
-The median of three, in milliseconds after the lift. The speed is the pan recognizer's for the scroll view, and the
+The median of three, in milliseconds after the lift; 90% is of what was left to go at the lift. The speed is the pan recognizer's for the scroll view, and the
 strip's own rule on the touches' own times for the strip, in points a second.
 
 | Swipe | Scroll view: speed | 90% | At rest | Strip: speed | 90% | At rest |
@@ -108,8 +113,8 @@ it was told.
 |---|---|---|
 | Up to 240, 24 to 135 points gone | back, all 20 | on from 137 points or more in 5 of 7; back from 22 to 78 |
 | 257 to 285, 32 to 139 gone | back, all 5 | none measured |
-| 302 to 377, 32 to 144 gone | on, all 5 | 294 to 362: on from 71 points or more; back from 22 and 25 |
-| 396 and over, 39 to 97 gone | on, all 9 | on from 70 points or more; back from 20 to 30 |
+| 302 to 377, 32 to 144 gone | on, all 5 | 294 to 362: on from 71 points or more; back from 22 and 25, by the rule |
+| 396 and over, 39 to 97 gone | on, all 9 | on from 70 points or more; back from 20 to 30, all 7 cancelled and not the rule's choice |
 
 So a gentle swipe that has gone a third of the screen changes our pane and not UIKit's page, and a short one of 300 to
 350 a second does the reverse.
@@ -129,5 +134,5 @@ python3 docs/research/ios-paged-scroll-view/fit.py <folder>
 ```
 
 `idb` plays a swipe somewhat slower than asked and lets the finger rest a refresh before it lifts, so the speeds are
-those worked out from the touches. Not measured: a real finger, a phone that refreshes 120 times a second, and a
-`UIScrollView` between pages of different widths, as the info sidebar's is.
+those worked out from the touches. Not measured: a flick across several pages, and pages of different widths, as the
+info sidebar's is. A real finger on an iPhone is left to a person (#990).

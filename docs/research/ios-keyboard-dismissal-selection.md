@@ -18,15 +18,17 @@ a scroll dismisses the keyboard wholly, and part way and back?
 - **A menu that was showing comes back, over nothing.** The edit menu hides while the text is dragged, and returns once
   the scrolling has stopped, though the keyboard, the highlight and the handles are gone by then. The next tap only
   closes it: the caret is not placed and the keyboard stays down. This looks like a fault of UIKit's.
-- **Part way and back, nothing changes**, whether the finger goes back up before it lifts or lets go while moving up:
-  the text view stays first responder, and the range, the highlight, the handles and the caret stay drawn throughout. A
-  menu that was showing hides during the drag and comes back after it.
+- **Part way and back, the selection does not change**, whether the finger goes back up before it lifts or lets go
+  while moving up: the text view stays first responder, and the range, the highlight, the handles and the caret stay
+  drawn throughout. A menu that was showing hides during the drag and comes back after it. The next tap then placed a
+  caret in the one case and only closed the menu in the other; each was run once, so which is usual is not known.
 - **The keyboard's calls do not tell the two apart until the end.** A drag part way and back gives `WillShow` and
   `DidShow`; one that dismisses it gives `WillHide` as the finger takes it off the screen, about 30 ms before
   `DidHide` and the end of editing. Losing first responder is the clear sign.
-- **`keyboardDismissMode` does not matter**: `.onDrag` leaves the same state as `.interactive`, without a part way.
+- **`keyboardDismissMode` does not matter**: dragged off the screen, `.onDrag` leaves the same state as `.interactive`.
 - **Notes could not be measured.** The simulator does not have it: the iOS 26.5 runtime holds a `MobileNotes.app` of
-  translations with no program in it, and `simctl launch com.apple.mobilenotes` fails. It is left to a phone.
+  translations with no program in it, and `simctl launch com.apple.mobilenotes` fails. It is left to a person with an
+  iPhone (#990).
 
 **Against the spec.** Spec #938 asks that no caret, handles, highlight or toolbar be left, and that a tap place the
 caret and raise the keyboard: `UITextView` agrees, but for its menu's return. The spec turns a range into a caret that is not
@@ -49,7 +51,7 @@ which shows its menu.
 | | range | yes | kept | highlight and handles | places a caret |
 | | range with menu | yes | kept | highlight, handles, and the menu again | closes the menu |
 | `resignFirstResponder` | caret, range, range with menu | no | kept | nothing | caret, keyboard up |
-| Any drag, `.onDrag` | caret, range | no | kept | nothing | caret, keyboard up |
+| Dragged off, `.onDrag` | caret, range | no | kept | nothing | caret, keyboard up |
 | | range with menu | no | kept | the menu alone, once the scrolling stops | closes the menu |
 
 ## Method

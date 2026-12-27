@@ -18,7 +18,8 @@ WINDOW = 0.050
 
 
 def windowed(places, lifted_at, window=WINDOW):
-    """The speed the app's `PanesPan` gives: over the places of the last `window`, or the last two."""
+    """The speed the app's `PanesPan` gives: over the places of the last `window`, or the last two, and none once the
+    finger has rested that long."""
     down_x = places[0][1]
     started = next((i for i, (_, x) in enumerate(places) if abs(x - down_x) >= PAN_STARTS_AFTER), None)
     if started is None:
@@ -29,7 +30,7 @@ def windowed(places, lifted_at, window=WINDOW):
     if len(inside) < 2:
         inside = kept[-2:]
     seconds = inside[-1][0] - inside[0][0]
-    if seconds <= 0 or lifted_at - last[0] > WINDOW:
+    if seconds <= 0 or lifted_at - last[0] > window:
         return 0.0
     return (inside[-1][1] - inside[0][1]) / seconds
 
@@ -94,8 +95,10 @@ def app(folder):
     fingers = [(f[0], *map(float, f[1:])) for f in fingers]
     track = []
     for line in (folder / "app-scrolled-recording.txt").read_text().splitlines():
-        across = re.search(r"across=(-?[\d.]+)\.\.(-?[\d.]+)", line.rpartition("|")[2])
-        track.append((float(line.split()[0]), max(0.0, float(across.group(2))) if across else 0.0))
+        across = re.findall(r"across=-?[\d.]+\.\.(-?[\d.]+)", line.rpartition("|")[2])
+        if len(across) > 1:
+            raise SystemExit("more than one list that scrolls up and down was recorded, so which is the note list's?")
+        track.append((float(line.split()[0]), max(0.0, float(across[0])) if across else 0.0))
     touches, touch = [], []
     for finger in fingers:
         touch.append(finger)
@@ -135,7 +138,7 @@ def shown(values):
 side, folder = sys.argv[1], Path(sys.argv[2])
 rows = {}
 if side == "probe":
-    for path in sorted(folder.glob("*-[0-9].txt")):
+    for path in sorted(folder.glob("*-[0-9]*.txt")):
         rows.setdefault(path.stem.rsplit("-", 1)[0], []).append(probe(path))
 else:
     for run in sorted(folder.glob("s34-pane-settle-*")):

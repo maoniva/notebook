@@ -7,15 +7,15 @@ use objc2_foundation::{NSObject, NSSet};
 use objc2_quartz_core::CACurrentMediaTime;
 use objc2_ui_kit::{UIEvent, UIGestureRecognizer, UIGestureRecognizerState, UITouch, UIWindow};
 
-pub struct FingerRecordingIvars {
+pub struct FingerWatchIvars {
     lines: RefCell<String>,
 }
 
 define_class!(
     #[unsafe(super(UIGestureRecognizer, NSObject))]
     #[thread_kind = MainThreadOnly]
-    #[name = "HostScenarioFingerRecording"]
-    #[ivars = FingerRecordingIvars]
+    #[name = "HostScenarioFingerWatch"]
+    #[ivars = FingerWatchIvars]
     struct FingerWatch;
 
     impl FingerWatch {
@@ -71,7 +71,7 @@ impl FingerWatch {
 }
 
 /// The fingers on a window while a scenario records it: a recognizer that sees each touch before the views under it
-/// and takes none.
+/// and takes none. It stops as it is dropped.
 pub struct FingerRecording {
     window: Retained<UIWindow>,
     watch: Retained<FingerWatch>,
@@ -81,7 +81,7 @@ impl FingerRecording {
     /// Starts recording the fingers on `window`.
     pub fn on(window: Retained<UIWindow>) -> Self {
         let this =
-            FingerWatch::alloc(MainThreadMarker::from(&*window)).set_ivars(FingerRecordingIvars {
+            FingerWatch::alloc(MainThreadMarker::from(&*window)).set_ivars(FingerWatchIvars {
                 lines: RefCell::new(String::new()),
             });
         // SAFETY: `init` is UIGestureRecognizer's initialiser that takes no arguments, and gives a recognizer with no
@@ -94,11 +94,16 @@ impl FingerRecording {
         Self { window, watch }
     }
 
-    /// Stops recording, and gives a line for each touch that went down, moved, went up or was cancelled: which of
+    /// Takes what was recorded: a line for each touch that went down, moved, went up or was cancelled: which of
     /// these it did, when the finger did it and when the program was told, both on the system's clock in seconds, and
     /// its x and y in the window.
-    pub fn finish(self) -> String {
-        self.window.removeGestureRecognizer(&self.watch);
+    pub fn take_lines(&self) -> String {
         self.watch.ivars().lines.take()
+    }
+}
+
+impl Drop for FingerRecording {
+    fn drop(&mut self) {
+        self.window.removeGestureRecognizer(&self.watch);
     }
 }
