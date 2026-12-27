@@ -29,7 +29,7 @@ strip: "Measured", below, which corrects some of what was read.
 
 ## The rule the strip takes
 
-- The finger's speed is its sideways travel over its places in the last 50 ms, or over its last two places when it
+- The finger's speed is its sideways travel over its places in the last 54 ms (50 until #989), or over its last two places when it
   had fewer, so a quick flick after the finger held still is measured at its own speed. A lift where its last move
   left the finger adds no place, so it keeps that speed; a finger that rested over 50 ms before lifting is let go at
   rest, as the kit's scroll view already does (`FINGERS_STILL_BEFORE_LIFT`).
@@ -74,7 +74,7 @@ the notes sidebar, on a generated library. Times are from when the program was t
   3,908. Against the finger's last step alone it does understate one, as UIKit does: in the app's own runs the told
   times gave 2,048 of 3,125 and 3,427 of 5,556, over a third low, and the touches' own times about a quarter low. A 25
   ms window is no better: with a rest of 25 ms counted as still, it often finds no speed at all.
-- **What is wrong with our speed is its clock** (#989). The strip times a move by when the host was told of it, which
+- **What was wrong with our speed was its clock**, put right in #989 ("By the touches' own times", below). The strip timed a move by when the host was told of it, which
   falls on the refreshes, not by `UITouch.timestamp`. In the app the same rule gave from 39% less to 51% more on the
   told times than on the touches' own, and once no speed at all. Three swipes at 877 to 952 by the touches' own times
   came out at 597, 599 and 1,201.
@@ -119,6 +119,38 @@ it was told.
 So a gentle swipe that has gone a third of the screen changes our pane and not UIKit's page, and a short one of 300 to
 350 a second does the reverse.
 
+### By the touches' own times
+
+Since #989 the strip works out the speed from `UITouch.timestamp`, which the host passes on as
+`PointerEvent::told_late_by`. Twelve of the swipes were played three times each into the app on 26 December 2026. The
+speed the program let go at, logged by a build made for it, was within 1% of the one `settle.py` works out from the
+touches' own times, on all 36. Three runs of one swipe, as `idb` then played it, still differed by up to 30%, as its
+own delays of 17 ms came out at 17 to 25 ms, so the finger's speed did differ. `s34-pane-settle.sh` and the probe now
+time each move themselves (`timeddrag` in `tools/ios-scenarios/hid.sh`).
+
+Played evenly, one swipe in twelve still differed: `flick-to-6000` came out at 4,200, 4,208 and 5,090. A touch screen
+read 60 times a second gives a place 50 ms before the last, on the edge of the 50 ms the speed was measured over, so it
+was counted in some runs and not in others. The strip now measures over 54 ms, between whole steps of a screen read 60
+or 120 times a second. The three runs then gave, in points a second:
+
+| Swipe | Speeds let go at |
+|---|---|
+| steady-300 | 299 to 300 |
+| steady-600 | 599 to 602 |
+| steady-1200 | 1,198 to 1,200 |
+| steady-2400 | 2,390 to 2,414 |
+| steady-4800 | 4,805 to 4,819 |
+| flick-to-1800 | 1,522 to 1,532 |
+| flick-to-3600 | 2,515 to 2,525 |
+| flick-to-6000 | 4,200 to 4,208 |
+| 90pt-240 | 239 to 240 |
+| 90pt-300 | 300 to 306 |
+| 90pt-600 | 596 to 602 |
+| 150pt-300 | 300 to 301 |
+
+Each swipe chose the same pane all three times. The tables above were taken with `idb`'s own delays, so the same names
+there are slower swipes.
+
 ### Method
 
 `ios-paged-scroll-view/paging.m` is the scroll view. It writes every touch with both its times, the content offset at
@@ -133,6 +165,6 @@ python3 docs/research/ios-paged-scroll-view/settle.py probe <folder>
 python3 docs/research/ios-paged-scroll-view/fit.py <folder>
 ```
 
-`idb` plays a swipe somewhat slower than asked and lets the finger rest a refresh before it lifts, so the speeds are
+`idb`, by its own delays, played these swipes somewhat slower than asked and lets the finger rest a refresh before it lifts, so the speeds are
 those worked out from the touches. Not measured: a flick across several pages, and pages of different widths, as the
 info sidebar's is. A real finger on an iPhone is left to a person (#990).
