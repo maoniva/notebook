@@ -263,6 +263,29 @@ and starts its first two pans on Paste.
 | s12, s18, s26, s31, s35 and s36 | as expected |
 | s37, flicks of 40 points change pane and place no caret, a tap and a double tap still work, new with it | as expected |
 
+## With the sidebars' new layout, 27 December 2026
+
+#1014 ran every scenario at `39cd512e2` of `spec-sidebars` in the iOS 26.5 simulator, each on the library its header
+names, with a bundle made from `notebook-ios-scenarios`.
+
+| Scenario | Result |
+|---|---|
+| s1 | 5 of 9 the same; difference 1, as before (#117) |
+| s2, s3, s5, s6, s8 and s9 | all the same |
+| s4 | 4 of 10 the same, as #690 asks. It now checks the app's own undo steps, with no reference run |
+| s7 | 14 of 16 the same; difference 2, as before |
+| s10 to s12, s16 to s18, s22 to s32, s35 to s39 | as expected (there is no s33) |
+| s13 | neither `UITextView` nor the app moved, as before |
+| s14 | 9.6 lines a second against `UITextView`'s 116.2, as before |
+| s15 | moved 907.7, 1,053.3 and 925.7 points in three runs, against `UITextView`'s 1,222.0, 983.0 and 1,013.3 |
+| s19 | 65 places to `UITextView`'s 66, each with steps of at most 2.3 |
+| s20 | at the bottom 58 points in the first second against `UITextView`'s 75, at the top 83 against 104 |
+| s21 | the quick drags still fail (#165); the slow drags right still pass |
+| s34 | of its 22 swipes, each that changed pane was at rest within 332 ms, as before |
+| s40 | as expected. The word it typed was in no note, so it now types one that every note holds |
+
+- **s39** presses Auto-Caps by its place, since the app's own controls have no accessibility labels in the simulator.
+
 ## Versions
 
 | Part | Version |
