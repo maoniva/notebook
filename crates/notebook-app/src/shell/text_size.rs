@@ -47,10 +47,11 @@ impl NotebookShell {
         self.layout_fingerprint = FamilyFingerprint::of_inter(&self.fonts);
     }
 
-    /// Sets text in the system's own font from `files`, which a program finds through its host.
+    /// Sets the notes and the labels in the system's own font from `files`, which a program finds through its host.
     pub fn with_system_font_files(&mut self, files: &host_contract::SystemFontFiles) {
         self.fonts
             .name_system_font_files(&files.upright, &files.italic);
+        interface_kit::draw_labels_in_system_font(files);
     }
 
     pub(super) fn take_layout_fingerprint_of(&mut self, family: FontFamily) {

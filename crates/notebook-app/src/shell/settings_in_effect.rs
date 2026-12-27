@@ -409,7 +409,6 @@ pub const fn note_separator_look_in(in_effect: &SettingsInEffect) -> NoteSeparat
 
 const fn family_of(font: Font) -> FontFamily {
     match font {
-        Font::Inter => FontFamily::Inter,
         Font::System => FontFamily::System,
         Font::EbGaramond => FontFamily::EbGaramond,
     }

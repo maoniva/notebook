@@ -21,9 +21,7 @@ pub enum AppearanceMode {
 /// The font of the text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Font {
-    /// Inter, which the app carries.
-    Inter,
-    /// The platform's own font.
+    /// The platform's own font, or Inter where the platform names none.
     System,
     /// EB Garamond, which the app carries.
     EbGaramond,
@@ -34,7 +32,7 @@ impl Font {
     #[must_use]
     pub const fn has_every_weight(self) -> bool {
         match self {
-            Self::Inter | Self::System => true,
+            Self::System => true,
             Self::EbGaramond => false,
         }
     }
@@ -147,12 +145,10 @@ pub const APPEARANCE_MODE_CHOICES: [(&str, AppearanceMode); 3] = [
     ("light", AppearanceMode::Light),
     ("dark", AppearanceMode::Dark),
 ];
-/// The font's choices by their stored names, the first its default.
-pub const FONT_CHOICES: [(&str, Font); 3] = [
-    ("inter", Font::Inter),
-    ("system", Font::System),
-    ("eb_garamond", Font::EbGaramond),
-];
+/// The font's choices by their stored names, the first its default, which "inter", stored by an earlier version, reads
+/// as too.
+pub const FONT_CHOICES: [(&str, Font); 2] =
+    [("system", Font::System), ("eb_garamond", Font::EbGaramond)];
 /// The choices of which note date is shown, by their stored names, the first its default.
 pub const NOTE_DATE_SHOWN_CHOICES: [(&str, NoteDateShown); 3] = [
     ("none", NoteDateShown::None),
@@ -161,7 +157,7 @@ pub const NOTE_DATE_SHOWN_CHOICES: [(&str, NoteDateShown); 3] = [
 ];
 
 pub const APPEARANCE_MODE_NAMES: [&str; 3] = stored_names(&APPEARANCE_MODE_CHOICES);
-pub const FONT_NAMES: [&str; 3] = stored_names(&FONT_CHOICES);
+pub const FONT_NAMES: [&str; 2] = stored_names(&FONT_CHOICES);
 pub const NOTE_DATE_SHOWN_NAMES: [&str; 3] = stored_names(&NOTE_DATE_SHOWN_CHOICES);
 
 const fn stored_names<T: Copy, const N: usize>(

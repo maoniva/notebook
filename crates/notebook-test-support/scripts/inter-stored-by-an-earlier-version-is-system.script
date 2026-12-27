@@ -1,0 +1,17 @@
+# A library whose font an earlier version stored as Inter opens in System: the notes are in the font whose files the host
+# names, for which EB Garamond's stand in, and the settings pane shows System chosen.
+note
+  body "Milk"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting font "inter"
+system font stand-in
+
+refresh
+expect setting font "system"
+expect drawn in 220 200 200 by 100 fill paper 0 0 1000 by 600, text ink 228.32 273.01 31.38 by 12.17 "EB Garamond Regular" size 17 baseline 285 and no others
+press keys for appearance
+wait 400 ms
+refresh
+expect group "Font" holds segment "System" on, segment "EB Garamond"

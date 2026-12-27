@@ -1,3 +1,4 @@
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use host_contract::SystemFontFiles;
@@ -12,7 +13,8 @@ const STAND_IN_ITALIC: &str = "EBGaramond-Italic.ttf";
 pub enum SystemFontStep {
     /// They are removed, so that the app can no longer open them.
     TakenAway,
-    /// They are replaced by files that hold the same letters and are not the same, as by an update of the system.
+    /// They are replaced, or put back once taken away, by files that hold the same letters and are not the same, as by
+    /// an update of the system.
     Updated,
 }
 
@@ -47,7 +49,10 @@ impl SystemFontStep {
     /// Takes the step on the files beside the library file at `library_path`.
     pub fn take(self, library_path: &Path) -> Result<(), String> {
         each_stand_in_file(library_path, |bundled, stand_in| {
-            std::fs::remove_file(stand_in)?;
+            match std::fs::remove_file(stand_in) {
+                Err(error) if self == Self::Updated && error.kind() == ErrorKind::NotFound => {}
+                removed => removed?,
+            }
             if self == Self::Updated {
                 let mut updated = std::fs::read(bundled)?;
                 updated.extend([0; 4]);
