@@ -26,8 +26,8 @@ impl OpenLibrary {
 
     /// Sets the day a person says `note` was written, or clears it with no `day`, at `time`: it changes no block,
     /// is no undo step and keeps the note's modified time. The note is unsaved until a save is answered, unless it is
-    /// untouched, whose day is saved with it once text is put in it. After the save
-    /// [`Self::put_notes_in_order`] moves it under the written order. Says whether the note is held.
+    /// untouched, whose day is saved with it once text is put in it. After the save [`Self::put_notes_in_order`] moves
+    /// it under the written order. Says whether the note is held.
     pub fn set_written_day(&mut self, note: NoteId, day: Option<i32>, time: Time) -> bool {
         let Some(summary) = self
             .notebook
