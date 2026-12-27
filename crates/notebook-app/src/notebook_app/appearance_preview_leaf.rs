@@ -3,20 +3,25 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use drawing::{DisplayItem, DisplayList};
-use geometry::{Insets, Point, Rect, Size};
+use geometry::{Insets, Point, Rect, Size, whole_pixels_at_most};
 use host_contract::HostState;
 use interface_kit::{
     DrawContext, Leaf, LeafSharedState, Length, PanelFoot, Role, Style, View, column, leaf,
     uncovered_room,
 };
-use notebook_drawing::{APPEARANCE_PREVIEW_SHARE_OF_HEIGHT, Theme};
-use notebook_settings_pane::{SettingsPaneProps, ShownSettings, settings_pane};
+use notebook_drawing::{
+    APPEARANCE_PREVIEW_SHARE_OF_HEIGHT, DEFAULT_TEXT_WIDTH, TextLayoutEnvironment, Theme,
+    ViewportPicture,
+};
+use notebook_settings_pane::{
+    AppearancePreview, AppearancePreviewLook, AppearancePreviewPart, SettingsPaneProps,
+    ShownSettings, settings_pane,
+};
 use reactive_values::{Derived, Reactive, Readable};
 
 use super::AppNews;
-use crate::appearance_preview::{AppearancePreview, AppearancePreviewLook, AppearancePreviewPart};
-use crate::environment::theme;
-use crate::shell::NotebookShell;
+use crate::environment::{TextColumn, theme};
+use crate::shell::{NotebookShell, note_separator_look_in, note_spacing_in, type_settings_in};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct AppearancePreviewRoom {
@@ -85,7 +90,7 @@ fn appearance_preview(props: AppearancePreviewProps) -> View<AppNews> {
             settings: props.settings,
             part: props.part,
             room: props.room,
-            appearance_preview: RefCell::new(AppearancePreview::new()),
+            appearance_preview: RefCell::new(AppearancePreview::default()),
         },
     )
     .style(Style {
@@ -139,11 +144,30 @@ impl Leaf<AppNews> for AppearancePreviewLeaf {
             return;
         };
         let room = self.room.get();
+        let in_effect = &settings.library;
+        let size = context.size();
+        let text_column = TextColumn {
+            left: 0.0,
+            width: u16::try_from(whole_pixels_at_most(size.width)).unwrap_or(0),
+            widest_text: DEFAULT_TEXT_WIDTH,
+        };
         let look = AppearancePreviewLook {
-            settings: &settings.library,
+            settings: in_effect,
+            environment: TextLayoutEnvironment {
+                text_width: text_column.text_width(),
+                type_settings: type_settings_in(in_effect),
+            },
+            note_spacing: note_spacing_in(in_effect),
+            picture: ViewportPicture {
+                area: size,
+                text_left: text_column.text_left(),
+                text_width: text_column.text_width(),
+                theme: room.theme,
+                bounce: 0,
+                scroller_fraction: 0.0,
+                note_separator: note_separator_look_in(in_effect),
+            },
             part: self.part.get(),
-            theme: room.theme,
-            size: context.size(),
             app_area_height: room.app_area_height,
         };
         self.shell.borrow_mut().lend_fonts(|fonts| {

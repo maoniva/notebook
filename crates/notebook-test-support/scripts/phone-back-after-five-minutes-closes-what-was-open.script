@@ -42,11 +42,14 @@ type "Jam"
 refresh
 expect note 4 blocks body "Jam"
 
-finger pans 300 pixels right at 50 400
+finger pans 300 pixels left at 350 400
 wait 1000 ms
 refresh
 tap button "Appearance"
+refresh
 wait 1000 ms
+refresh
+wait 16 ms
 refresh
 expect dialog "Appearance" is focused
 app goes to background
@@ -138,3 +141,26 @@ expect caret at note 9 block 1 offset 0
 type "Oats"
 refresh
 expect note 9 blocks body "Oats"
+
+# The settings pane asked for and not open yet, since the strip still slides to the notebook view.
+finger pans 300 pixels left at 350 400
+wait 1000 ms
+refresh
+tap button "Appearance"
+refresh
+wait 50 ms
+refresh
+app goes to background
+device sleeps for 300000 ms
+app comes to foreground
+refresh
+wait 1000 ms
+refresh
+wait 16 ms
+refresh
+expect no dialog "Appearance"
+expect strip offset 0
+expect caret at note 10 block 1 offset 0
+type "Rye"
+refresh
+expect note 10 blocks body "Rye"

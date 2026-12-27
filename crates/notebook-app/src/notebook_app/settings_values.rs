@@ -3,14 +3,13 @@ use std::sync::Arc;
 use interface_kit::{LeafSharedState, current_event_time};
 use notebook_drawing::TypeSettings;
 use notebook_settings::SettingsInEffect;
-use notebook_settings_pane::{SettingsPaneProps, ShownSettings};
+use notebook_settings_pane::{AppearancePreviewPart, SettingsPaneProps, ShownSettings};
 use reactive_values::{Derived, Reactive, Readable, derived};
 
 use super::appearance_preview_leaf::{
     AppearancePreviewProps, SettingsPaneWithAppearancePreviewProps,
 };
 use super::host_values::HostValues;
-use crate::appearance_preview::AppearancePreviewPart;
 use crate::shell::{NotebookShell, type_settings_in};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,11 +1,11 @@
 use std::collections::{HashMap, HashSet};
 
 use drawing::DisplayList;
-use geometry::{Size, WHOLE_SHARE, share_of_the_way};
+use geometry::{WHOLE_SHARE, share_of_the_way};
 use notebook_drawing::{
-    APPEARANCE_PREVIEW_ROOM_ABOVE, BlockLayout, DEFAULT_TEXT_WIDTH, NOTE_VIEW_MARGINS,
-    NoteDatePaint, TextLayoutEnvironment, Theme, Typography, ViewportPicture, draw_note_dates,
-    draw_viewport, lay_out_block, lay_out_note_date,
+    APPEARANCE_PREVIEW_ROOM_ABOVE, BlockLayout, NOTE_VIEW_MARGINS, NoteDatePaint,
+    TextLayoutEnvironment, Typography, ViewportPicture, draw_note_dates, draw_viewport,
+    lay_out_block, lay_out_note_date,
 };
 use notebook_model::{BlockId, NoteBlock};
 use notebook_settings::{
@@ -14,14 +14,14 @@ use notebook_settings::{
     NOTE_SEPARATOR_OPACITY, NOTE_SEPARATOR_WIDTH, NOTE_SPACING, Setting, SettingsInEffect,
     TEXT_SIZE,
 };
-use notebook_settings_pane::{SAMPLE_WRITTEN_DAY, SampleNotes};
 use notebook_view::{
     LaidOutBlock, LaidOutRun, NoteEntry, NoteSpacing, NoteViewMargins, NotebookView,
 };
 use text_layout::Fonts;
 
-use crate::environment::TextColumn;
-use crate::shell::{note_separator_look_in, note_spacing_in, type_settings_in};
+use sample_notes::{SAMPLE_WRITTEN_DAY, SampleNotes};
+
+mod sample_notes;
 
 const MORE_THAN_ANY_APPEARANCE_PREVIEW_IS_TALL: u32 = 100_000;
 
@@ -43,6 +43,7 @@ pub enum AppearancePreviewPart {
 
 impl AppearancePreviewPart {
     /// The part that `setting` affects, or `None` for a setting that affects every part or none.
+    #[must_use]
     pub fn affected_by(setting: &Setting) -> Option<Self> {
         const PARTS: [(Setting, AppearancePreviewPart); 15] = [
             (FONT, AppearancePreviewPart::Heading),
@@ -68,52 +69,26 @@ impl AppearancePreviewPart {
     }
 }
 
-/// What the appearance preview is drawn with.
+/// What the appearance preview is drawn with, made as the notebook view's own are.
 #[derive(Clone, Copy, Debug)]
 pub struct AppearancePreviewLook<'a> {
-    /// The settings it shows.
+    /// The settings the note date is written in.
     pub settings: &'a SettingsInEffect,
+    /// What the sample notes are laid out in.
+    pub environment: TextLayoutEnvironment,
+    /// The room between notes in the app area, before it is scaled down.
+    pub note_spacing: NoteSpacing,
+    /// Where the preview's text lies in it, its size and its colours.
+    pub picture: ViewportPicture,
     /// The part it shows.
     pub part: AppearancePreviewPart,
-    /// The colours of the mode in effect.
-    pub theme: Theme,
-    /// Its size.
-    pub size: Size,
     /// The app area's height, which the note spacing is scaled down from.
     pub app_area_height: f32,
 }
 
 impl AppearancePreviewLook<'_> {
-    fn text_column(&self) -> TextColumn {
-        TextColumn {
-            left: 0.0,
-            width: geometry::whole_pixels_u16(whole_pixels_of(self.size.width)),
-            widest_text: DEFAULT_TEXT_WIDTH,
-        }
-    }
-
-    fn environment(&self) -> TextLayoutEnvironment {
-        TextLayoutEnvironment {
-            text_width: self.text_column().text_width(),
-            type_settings: type_settings_in(self.settings),
-        }
-    }
-
     fn height(&self) -> u32 {
-        whole_pixels_of(self.size.height)
-    }
-
-    fn picture(&self) -> ViewportPicture {
-        let text_column = self.text_column();
-        ViewportPicture {
-            area: self.size,
-            text_left: text_column.text_left(),
-            text_width: text_column.text_width(),
-            theme: self.theme,
-            bounce: 0,
-            scroller_fraction: 0.0,
-            note_separator: note_separator_look_in(self.settings),
-        }
+        whole_pixels_of(self.picture.area.height)
     }
 
     fn margins(&self) -> NoteViewMargins {
@@ -123,15 +98,14 @@ impl AppearancePreviewLook<'_> {
         let scaled = |pixels: u32| {
             u32::try_from(share_of_the_way(0, u64::from(pixels), share)).unwrap_or(pixels)
         };
-        let spacing = note_spacing_in(self.settings);
         NoteViewMargins {
             top_margin: scaled(NOTE_VIEW_MARGINS.top_margin),
             bottom_margin: scaled(NOTE_VIEW_MARGINS.bottom_margin),
             separator_height: NOTE_VIEW_MARGINS.separator_height,
             room_above_short_note_percent: 0,
             spacing: NoteSpacing {
-                line_height: scaled(spacing.line_height),
-                ..spacing
+                line_height: scaled(self.note_spacing.line_height),
+                ..self.note_spacing
             },
         }
     }
@@ -149,16 +123,17 @@ pub struct AppearancePreview {
     layouts: HashMap<BlockId, BlockLayout>,
 }
 
-impl AppearancePreview {
-    /// The appearance preview, with nothing laid out.
-    pub fn new() -> Self {
+impl Default for AppearancePreview {
+    fn default() -> Self {
         Self {
             notes: SampleNotes::new(),
             laid_out_in: None,
             layouts: HashMap::new(),
         }
     }
+}
 
+impl AppearancePreview {
     /// Draws the part of the sample notes `look` names, laying the blocks out again when the text layout
     /// environment changed.
     pub fn draw(
@@ -167,10 +142,13 @@ impl AppearancePreview {
         look: AppearancePreviewLook<'_>,
         items: &mut DisplayList,
     ) {
-        let environment = look.environment();
+        let AppearancePreviewLook {
+            environment,
+            picture,
+            ..
+        } = look;
         self.lay_out(fonts, environment);
         let view = self.view_showing(look, environment);
-        let picture = look.picture();
         items.push_all_of(&draw_viewport(&view, &self.layouts, picture, None));
         let words = look.settings.note_date_format.words(SAMPLE_WRITTEN_DAY);
         let note_dates: HashMap<_, _> = lay_out_note_date(fonts, words, environment)
