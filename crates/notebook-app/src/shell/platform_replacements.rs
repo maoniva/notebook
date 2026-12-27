@@ -1,4 +1,4 @@
-use host_contract::{RequestId, ServiceRequest, ServiceResult};
+use host_contract::{CorrectedWords, RequestId, ServiceRequest, ServiceResult};
 use notebook_editor::{
     Action, CaretAfterReplacements, NamedAction, ReplaceablePlace, Replacement, StretchOfBlock,
     TextRange, TypedChange, TypedPiece, typed_pieces,
@@ -306,15 +306,21 @@ impl NotebookShell {
         else {
             return;
         };
-        let with_corrected_words = self
+        let corrects_spelling = self
             .settings
             .spelling_in_effect()
             .is_some_and(|spelling| spelling.correct_spelling);
+        let ignored = self.library.ignored_words();
+        let corrected_words = if corrects_spelling {
+            CorrectedWords::AllBut(ignored.possibly_written_in(&text[range.clone()]))
+        } else {
+            CorrectedWords::NoWord
+        };
         let with_capitals = self.capitalizes_sentences() && !place.keeps_lower_case();
         let id = self.ask_for_service(ServiceRequest::ReplaceTyped {
             text,
             replaceable: range,
-            with_corrected_words,
+            corrected_words,
             with_capitals,
         });
         self.spelling.typed_text.keep_request(id, place);

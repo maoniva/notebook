@@ -9,11 +9,11 @@ use notebook_model::{
 };
 use notebook_settings::Settings;
 use notebook_store::{
-    BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
-    NoteRequest, NoteSummary, PlaceRequest, ReplyWake, RequestNumber, Storage, StorageRequest,
-    StoreError,
+    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, NoteSummary, ReplyWake, RequestNumber,
+    Storage, StorageRequest, StoreError,
 };
 
+use crate::awaited_answers::AwaitedAnswer;
 use crate::loaded_blocks::LoadedBlocks;
 use crate::saving::{SaveRequest, Saving, ViewToSave};
 use crate::search::Searching;
@@ -61,54 +61,6 @@ pub struct OpenNotebook {
     pub viewport_anchor: Option<LaunchAnchor>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AwaitedAnswer {
-    Opened,
-    WindowPlace,
-    Settings,
-    Sidebars,
-    Choices,
-    Launch {
-        blocks_before: u32,
-        blocks_after: u32,
-        environment: FingerprintedTextLayoutEnvironment,
-    },
-    Saved,
-    DeletedNotes,
-    WholeNote,
-    Blocks(BlocksRequest),
-    LoadedNote(NoteRequest),
-    Around(PlaceRequest, NotesSinceSent),
-    RemoteChange,
-    Search(u64),
-}
-
-/// Whether notes moved in the note order since a read that crosses from note to note was sent, so that it walked an
-/// order the library no longer holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NotesSinceSent {
-    Unmoved,
-    Moved,
-}
-
-impl AwaitedAnswer {
-    pub const fn brings_blocks(&self) -> bool {
-        match self {
-            Self::Opened
-            | Self::WindowPlace
-            | Self::Settings
-            | Self::Sidebars
-            | Self::Choices
-            | Self::Search(_)
-            | Self::Saved
-            | Self::DeletedNotes
-            | Self::WholeNote
-            | Self::RemoteChange => false,
-            Self::Launch { .. } | Self::Blocks(_) | Self::LoadedNote(_) | Self::Around(..) => true,
-        }
-    }
-}
-
 /// A library file, opened on the storage thread, and the blocks of its notebook that are loaded.
 #[derive(Debug)]
 pub struct OpenLibrary {
@@ -143,7 +95,7 @@ pub struct OpenLibrary {
 
 impl OpenLibrary {
     /// Asks the storage thread at the end of `storage` to open the library file at `path` and read the window's place,
-    /// the settings, the sidebars and the person's choices in them, without waiting.
+    /// the settings, the ignored words, the sidebars and the person's choices in them, without waiting.
     #[must_use]
     pub fn open(storage: Storage, path: PathBuf) -> Self {
         let mut library = Self {
@@ -178,6 +130,10 @@ impl OpenLibrary {
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
         library.send(StorageRequest::ReadWindowPlace, AwaitedAnswer::WindowPlace);
         library.send(StorageRequest::ReadSettings, AwaitedAnswer::Settings);
+        library.send(
+            StorageRequest::ReadIgnoredWords,
+            AwaitedAnswer::IgnoredWords,
+        );
         library.send(StorageRequest::ReadSidebars, AwaitedAnswer::Sidebars);
         library.send(StorageRequest::ReadChoices, AwaitedAnswer::Choices);
         library
@@ -417,7 +373,7 @@ impl OpenLibrary {
         }
     }
 
-    /// When the next save is due: a short delay after the last edit or settled change of a setting, or later when
+    /// When the next save is due: a short delay after the last edit, settled change of a setting or word ignored, or later when
     /// storage refused a save and it waits to be tried again. A refused save keeps it due until it is tried again,
     /// whatever it held: blocks, the window's place, the sidebars, the person's choices, note heights or the viewport
     /// anchor. `None` when nothing is unsaved and no refused save waits.

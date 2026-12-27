@@ -69,7 +69,6 @@ enum Asked {
     },
     Replacements(JustTyped, TypedTextReplaced),
     ToLearn(String),
-    ToIgnore(String),
 }
 
 struct JustTyped {
@@ -84,7 +83,7 @@ impl Asked {
             Self::MisspelledWords { found, .. } => found(Vec::new()),
             Self::Spellings { suggested, .. } => suggested(Vec::new()),
             Self::Replacements(_, replaced) => replaced(Vec::new()),
-            Self::ToLearn(_) | Self::ToIgnore(_) => {}
+            Self::ToLearn(_) => {}
         }
     }
 }
@@ -136,10 +135,6 @@ impl PlatformSpellChecker for SystemSpellChecker {
     fn learn_spelling(&mut self, word: String) {
         self.ask(Asked::ToLearn(word));
     }
-
-    fn ignore_spelling(&mut self, word: String) {
-        self.ask(Asked::ToIgnore(word));
-    }
 }
 
 fn start_checker_thread() -> Sender<Asked> {
@@ -178,9 +173,6 @@ fn check_each(to_check: &Receiver<Asked>) {
                 ));
             }
             Asked::ToLearn(word) => checker.learnWord(&NSString::from_str(&word)),
-            Asked::ToIgnore(word) => {
-                checker.ignoreWord_inSpellDocumentWithTag(&NSString::from_str(&word), document_tag);
-            }
         });
     }
 }
@@ -369,7 +361,7 @@ fn checker_replacements(
                 .extend(asked_for.capitals.then_some(capital));
         } else if kind == NSTextCheckingType::Spelling || kind == NSTextCheckingType::Correction {
             let is_new = made.corrected_words.iter().all(|word| word.range != range);
-            let corrected = (asked_for.corrected_words && is_new)
+            let corrected = (is_new && asked_for.corrected_words.allows(&text[range.clone()]))
                 .then(|| {
                     looked_at.corrected_word_for(
                         checker,

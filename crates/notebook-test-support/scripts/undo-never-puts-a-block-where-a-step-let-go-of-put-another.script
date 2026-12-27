@@ -37,7 +37,7 @@ click button "Delete"
 refresh
 wait 300 ms
 refresh
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
 click menu item "Recently Deleted"
 refresh
@@ -45,9 +45,9 @@ click button "Delete Permanently" in list row "ea"
 refresh
 click button "Delete Permanently"
 refresh
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
-click menu item "Back to Notes"
+click menu item "Recently Deleted"
 refresh
 expect note count 1
 

@@ -3,8 +3,8 @@ use std::time::Duration;
 use geometry::{Insets, Point};
 use host_apple::{ScrollViewPlace, ScrollerHost, StartingState, Utf16Range, ViewSize};
 use host_contract::{
-    App, Appearance, Capitalize, EventOutcome, HitKind, HostEventKind, HostRequest, HostTime,
-    InputChanges, InputContentType, Key, KeyEvent, KeyState, Modifiers, NamedKey,
+    App, Appearance, Capitalize, CorrectedWords, EventOutcome, HitKind, HostEventKind, HostRequest,
+    HostTime, InputChanges, InputContentType, Key, KeyEvent, KeyState, Modifiers, NamedKey,
     PlatformReplacement, Preferences, RequestId, ReturnKey, ScrollAxis, ScrollBar, Scroller,
     ScrollerMotion, ScrollerMove, ScrollerName, ServiceFailure, ServiceRequest, ServiceResult,
     TextCommand, TextDirection, TextInputRequest, TextUnit,
@@ -315,7 +315,7 @@ fn answers_of_a_host_that_finds_words(services: Vec<ServiceRequest>) -> Vec<Serv
 }
 
 #[test]
-fn a_host_that_finds_words_answers_which_are_misspelled_and_suggests_and_ignores_none() {
+fn a_host_that_finds_words_answers_which_are_misspelled_and_suggests_and_learns_none() {
     let answered = answers_of_a_host_that_finds_words(vec![
         ServiceRequest::FindMisspelledWords {
             text: "é teh".to_owned(),
@@ -324,7 +324,7 @@ fn a_host_that_finds_words_answers_which_are_misspelled_and_suggests_and_ignores
             text: "é teh".to_owned(),
             word: 3..6,
         },
-        ServiceRequest::IgnoreSpelling {
+        ServiceRequest::LearnSpelling {
             word: "teh".to_owned(),
         },
     ]);
@@ -344,7 +344,7 @@ fn a_host_that_finds_words_gives_a_sentence_its_capital_when_asked_and_replaces_
     let typed = |with_capitals| ServiceRequest::ReplaceTyped {
         text: "Éa. teh ".to_owned(),
         replaceable: 5..9,
-        with_corrected_words: true,
+        corrected_words: CorrectedWords::all(),
         with_capitals,
     };
 

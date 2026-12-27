@@ -55,9 +55,9 @@ expect note 2 blocks body "Call the printer"
 expect caret at note 2 block 1 offset 0
 expect library notebooks "Notebook written in a script" with 2 notes
 
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
-expect menu "Note Order" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted"
+expect menu "Note List Filter" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted"
 click menu item "Recently Deleted"
 refresh
 expect list "Note List" holds list row "Plan the launch"

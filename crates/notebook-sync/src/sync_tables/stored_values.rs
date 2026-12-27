@@ -1,3 +1,4 @@
+use notebook_model::{BlockId, Id, NoteId, NotebookId};
 use notebook_store::{ContentId, StoreError, Value};
 
 pub(super) fn kind_and_id(content: ContentId) -> (i64, Value) {
@@ -6,8 +7,28 @@ pub(super) fn kind_and_id(content: ContentId) -> (i64, Value) {
         ContentId::Note(_) => 1,
         ContentId::Block(_) => 2,
         ContentId::LibrarySettings => 3,
+        ContentId::IgnoredWords => 4,
     };
     (kind, Value::Bytes(content.id().to_bytes().to_vec()))
+}
+
+pub(super) fn content_of_row(kind: &Value, id: &Value) -> Result<ContentId, StoreError> {
+    let Value::Bytes(id) = id else {
+        return Err(bad_row("a record's id is not bytes"));
+    };
+    let id = Id::from_bytes(
+        id.as_slice()
+            .try_into()
+            .map_err(|_wrong_length| bad_row("a record's id is not 16 bytes"))?,
+    );
+    match kind {
+        Value::Integer(0) => Ok(ContentId::Notebook(NotebookId::new(id))),
+        Value::Integer(1) => Ok(ContentId::Note(NoteId::new(id))),
+        Value::Integer(2) => Ok(ContentId::Block(BlockId::new(id))),
+        Value::Integer(3) => Ok(ContentId::LibrarySettings),
+        Value::Integer(4) => Ok(ContentId::IgnoredWords),
+        _ => Err(bad_row("a record's kind is not 0 to 4")),
+    }
 }
 
 pub(super) fn integer(value: &Value, table: &str) -> Result<i64, StoreError> {

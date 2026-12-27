@@ -1,6 +1,5 @@
-# Undo after a note is deleted by the × of its row brings it back from Recently Deleted to its place, with its blocks and
-# the selection that was in it. Redo deletes it again, and Undo brings it
-# back once more.
+# Undo after a note is deleted by the × of its row brings it back from Recently Deleted to its place, with its blocks
+# and the selection that was in it. Redo deletes it again, and Undo brings it back once more.
 
 note
   body "Eggs"
@@ -57,7 +56,7 @@ refresh
 expect note count 3
 refresh
 
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
 click menu item "Recently Deleted"
 refresh

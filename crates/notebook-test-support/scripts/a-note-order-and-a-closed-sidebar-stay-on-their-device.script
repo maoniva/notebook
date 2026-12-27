@@ -14,7 +14,7 @@ sidebars at first launch of the app
 on A: refresh
 on B: refresh
 on B: expect list "Note List" holds list row "Alpha", list row "Bravo" marked
-on A: click menu button "Note Order"
+on A: click menu button "Note List Filter"
 on A: refresh
 on A: click menu item "Edited"
 on A: refresh
@@ -26,9 +26,9 @@ sync all
 expect every library holds the same rows
 on B: refresh
 on B: expect list "Note List" holds list row "Alpha", list row "Bravo" marked
-on B: click menu button "Note Order"
+on B: click menu button "Note List Filter"
 on B: refresh
-on B: expect menu "Note Order" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted"
+on B: expect menu "Note List Filter" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted"
 on B: press key escape
 on B: wait 400 ms
 on B: refresh

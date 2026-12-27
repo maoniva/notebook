@@ -24,7 +24,7 @@ refresh
 expect note count 2
 wait 300 ms
 refresh
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
 click menu item "Recently Deleted"
 refresh
@@ -45,9 +45,9 @@ expect list "Note List" holds list row "Milk"
 expect note count 2
 press keys for undo
 refresh
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
-click menu item "Back to Notes"
+click menu item "Recently Deleted"
 refresh
 expect list "Note List" holds list row "Eggs", list row "Milk", list row "Bread" marked
 

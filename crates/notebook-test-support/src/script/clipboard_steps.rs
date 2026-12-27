@@ -128,8 +128,7 @@ impl ScriptClipboard {
             | ServiceRequest::FindMisspelledWords { .. }
             | ServiceRequest::SuggestSpellings { .. }
             | ServiceRequest::ReplaceTyped { .. }
-            | ServiceRequest::LearnSpelling { .. }
-            | ServiceRequest::IgnoreSpelling { .. } => {
+            | ServiceRequest::LearnSpelling { .. } => {
                 unreachable!("the clipboard keeps no request but the clipboard's")
             }
         };

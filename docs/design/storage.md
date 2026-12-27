@@ -223,7 +223,7 @@ restores it or deletes it for good; nothing removes it by its age.
 - **A column, not a table of deleted notes.** A restored note must come back with its id, its blocks and their
   ids, so that sync sees one record whose deleted state changed (`docs/design/sync.md`, "A note's deleted state"),
   and moving 8,200 blocks to another table and back would cost what the column gives for nothing.
-- **The time, not a flag,** because Recently Deleted lists notes by when they were deleted, and sync carries it.
+- **The time, not a flag,** because sync carries it and joins two devices' changes by it.
 - **Deleting a note for good** removes its row, and its blocks and saved heights with it, as a save's "notes to
   remove" always did. An untouched note is in no save, so it never passes through Recently Deleted.
 
@@ -250,8 +250,8 @@ WHERE notebook_row = :notebook_row AND deleted IS NOT NULL
 ORDER BY deleted, id;
 ```
 
-`deleted_notes` gives that order with no sort, the note deleted longest ago first, as every list in the app is
-earliest first. Recently Deleted is the current notebook's: a note is restored into the notebook it was deleted
+`deleted_notes` gives that order with no sort, the note deleted longest ago first. The open library then puts the notes
+in the note order, which is how the note list shows them (#955), and keeps them so. Recently Deleted is the current notebook's: a note is restored into the notebook it was deleted
 from, and deleting a notebook removes its deleted notes with it.
 
 #### The note preview
@@ -435,6 +435,34 @@ note says how storage reads and writes them.
   never changed the size. A notebook that holds a value of its own is laid out at that instead.
 - **The row types** (`StoredSettings`, `SettingWrites` and their rows) are in `notebook-model`, since
   `notebook-settings` and `notebook-store` are both at layer 1 and neither depends on the other.
+
+### `ignored_words`
+
+The words the person told Notebook to ignore (#960, library file version 18), one row for each:
+
+```sql
+CREATE TABLE ignored_words (
+    word TEXT PRIMARY KEY CHECK (word <> '')
+) STRICT, WITHOUT ROWID;
+
+CREATE TRIGGER ignored_word_change_queued_on_insert AFTER INSERT ON ignored_words BEGIN
+    INSERT INTO unsynced_changes (content_kind, id, change_number)
+        VALUES (4, zeroblob(16), (SELECT next_change_number FROM unsynced_change_numbers))
+        ON CONFLICT (content_kind, id) DO UPDATE SET change_number = excluded.change_number;
+    UPDATE unsynced_change_numbers SET next_change_number = next_change_number + 1;
+END;
+```
+
+- **A word is its own key**, compared byte by byte, SQLite's own comparison, so "Teh" and "teh" are two words. Nothing
+  else is known of it: not when it was ignored, since no two devices can disagree about a word both ignore, and not in
+  which notebook, since it is ignored in all.
+- **A table of its own and not a setting.** One setting holding the list would let one device's list replace another's,
+  and one setting for each word would need names a setting cannot have.
+- **Words are only added.** Nothing takes one back (`docs/not-yet.md`), so there is no trigger for a removal.
+- **One read.** `StorageRequest::ReadIgnoredWords` answers every word as `notebook-model`'s `IgnoredWords`, in the order
+  of their bytes. The app sends it with the read of the settings and holds the words from then on.
+- **A save writes them.** `Save::ignored_words` carries the words ignored since the last save, each inserted unless the
+  file holds it, so that a word already there queues nothing.
 
 ### `saved_window_places`
 
@@ -1202,6 +1230,7 @@ saved, as values named by id:
 - the notebook's viewport anchor, if it moved (block id, distance below the viewport top, and the height above it
   in its note when that is exact);
 - the rows of the settings changed since the last save, the text size among them;
+- the words ignored since the last save;
 - the window's place, if it changed since the last save;
 - the choices (the note order, the current notebook's id, whether dates read as relative), if one changed;
 - a sidebar's width and whether it is open, for each sidebar that changed.
@@ -1249,6 +1278,7 @@ The steps run in this order, each for its reason:
    UPDATE`, a device value with `ON CONFLICT (ifnull(notebook_row, 0), setting) DO UPDATE` or a `DELETE`, and a
    setting kept on this device with an insert or a `DELETE`. Before the notebooks are removed in step 11, which takes
    a removed notebook's values with it.
+   The words ignored are written after them, with `INSERT ... ON CONFLICT DO NOTHING`; they touch no other table.
 8. **Save the window's place**, with `INSERT OR REPLACE` into row 1. It touches no other table, so its place
    in the order does not matter.
 9. **Save the choices**, with `INSERT OR REPLACE` into row 1, turning the current notebook's id into its row number
@@ -1317,7 +1347,7 @@ answers each on another channel, in the order they came, with the number the cal
 waits on the storage thread except by choice (ADR 0008).
 
 The requests are: open a library file, open one only to read it, read the window's place, read the settings, read the
-sidebars, read the choices, the launch read, read blocks forward or backward from a block, read a note, read around a
+ignored words, read the sidebars, read the choices, the launch read, read blocks forward or backward from a block, read a note, read around a
 place in a note, read the deleted notes of a notebook, search, save, apply a remote change, and close. Part work
 is not a request: it comes on the same channel from the crate of a file part ("File parts and part work").
 
@@ -1394,7 +1424,8 @@ The launch read lays out in a text layout environment, and the text size is part
 size before it can ask for the launch read. It asks for the settings right after opening the file, without waiting:
 `ReadSettings`, every row of the three tables of settings, tens of rows. The library's device value `text_size` is the
 size the launch read is asked at, or the app's default when there is none. A notebook that holds a value of its own is
-laid out at that once the launch read is in.
+laid out at that once the launch read is in. `ReadIgnoredWords` goes right after it, so the ignored words are held before
+any block is loaded and no ignored word is ever underlined for a moment.
 
 ### When the app waits
 
@@ -1403,7 +1434,7 @@ the host whenever it sends a reply (`docs/design/host-contract.md`, "Wakes from 
 reply in when it comes, and waits only where it cannot act until it has the answer:
 
 - **`notebook-app` sends without waiting** when it is made (opening the file and reading the window's place, the
-  settings, the sidebars and the choices).
+  settings, the ignored words, the sidebars and the choices).
 - **At launch.** It waits for the window's place when the host asks where to open the window, which is before the
   host makes it, and for the settings when the host starts it and reports the app area's size; it then sends the
   launch read without waiting. Opening and these reads have been running since the app was made, beside
@@ -1515,7 +1546,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"); `15` let `blocks` hold a dash ("How a block is stored"). `16` added the settings' tables, moved the saved text size into `device_settings` and dropped `saved_text_size`, and let the change queue hold content kind 3 ("The settings' tables"). `17` switched off the search index's `automerge` ("Merging the search index"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"); `15` let `blocks` hold a dash ("How a block is stored"). `16` added the settings' tables, moved the saved text size into `device_settings` and dropped `saved_text_size`, and let the change queue hold content kind 3 ("The settings' tables"). `17` switched off the search index's `automerge` ("Merging the search index"). `18` added `ignored_words` and let the change queue hold content kind 4 ("`ignored_words`"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 
@@ -1657,6 +1688,11 @@ The search index's settings are `from_version_16.sql` (#919), as library file ve
 table in `schema.sql`. FTS5 keeps them in `block_search_config` and not in `sqlite_schema`, so the two versions have one
 hash, and the test that opens every saved file compares the settings as well.
 
+The ignored words are `from_version_17.sql` (#960), as library file version 18. The kinds the change queue may hold are in
+a `CHECK` of `unsynced_changes`, so the step makes that table again, as version 16's did, with every row as it was, and
+then makes `ignored_words` and its trigger. It queues nothing. Its saved file of version 17 is the file of version 16
+upgraded by that version's step alone, then `VACUUM`ed.
+
 **The test that guards the number.** A test in `notebook-store-sqlite`, the crate that can open a real file, creates a
 new library and reads back what SQLite holds:
 
@@ -1682,7 +1718,7 @@ with nothing queued.
 
 ```sql
 CREATE TABLE unsynced_changes (
-    content_kind INTEGER NOT NULL CHECK (content_kind BETWEEN 0 AND 3),
+    content_kind INTEGER NOT NULL CHECK (content_kind BETWEEN 0 AND 4),
     id BLOB NOT NULL CHECK (length(id) = 16),
     change_number INTEGER NOT NULL,
     PRIMARY KEY (content_kind, id)
@@ -1699,8 +1735,8 @@ INSERT INTO unsynced_change_numbers (only_row) VALUES (1);
 
 | Column | Why |
 |---|---|
-| `content_kind` | 0 a notebook, 1 a note, 2 a block, 3 the library's settings (version 16), fixed forever |
-| `id` | The notebook's, note's or block's id, or 16 zero bytes for the library's settings, since the library has one |
+| `content_kind` | 0 a notebook, 1 a note, 2 a block, 3 the library's settings (version 16), 4 its ignored words (version 18), fixed forever |
+| `id` | The notebook's, note's or block's id, or 16 zero bytes for the library's settings and for its ignored words, since the library has one of each |
 | `change_number` | The number of its latest change; the counter in `unsynced_change_numbers` never goes back, so a number is never given twice |
 | `unsynced_changes_in_order` | The queue is read oldest first, a page after a number, and a page would otherwise sort the whole queue: after joining it holds every notebook, note and block. Its numbers are unique, so the index is too, and a second row with one number would be a fault |
 
@@ -1739,6 +1775,8 @@ END;
   (version 16, `docs/design/settings.md`, "Tables"): a library value queues the library's settings, content kind 3,
   and a notebook's value queues its notebook. Reading the queue gives both, a
   notebook with its synced values.
+- **An ignored word queues the ignored words**, all of them as one, content kind 4, by
+  `ignored_word_change_queued_on_insert` (version 18, "`ignored_words`").
 - **The search index queues nothing.** `block_search` is derived from `blocks` and is never synced. Its triggers
   write only to its own tables and the queue's only to theirs, so neither fires the other, and a block whose text
   changes queues the block once. Rebuilding it, or the counts, leaves the queue as it was (`rebuilding.rs`).
@@ -1821,7 +1859,7 @@ pub trait PartWork: Send {
 
 | `PartTransaction` method | What it gives |
 |---|---|
-| `read_content(ContentId)` | A `StoredContent`: the notebook with its synced values, the note or the block as stored (`SyncedNotebook`, `NoteToPut` or `NoteBlock`), or the library's settings (`SyncedSettings`), or none, and its change number when queued |
+| `read_content(ContentId)` | A `StoredContent`: the notebook with its synced values, the note or the block as stored (`SyncedNotebook`, `NoteToPut` or `NoteBlock`), the library's settings (`SyncedSettings`) or its ignored words (`IgnoredWords`), or none, and its change number when queued |
 | `read_note_blocks(NoteId)` | Every block of a note, in order |
 | `read_block_at_order_key(NoteId, &OrderKey)` | The block of a note holding an order key, if one does |
 | `read_order_key_after(NoteId, &OrderKey)` | The order key of the block of a note right after an order key, if one comes after it |
@@ -1830,7 +1868,7 @@ pub trait PartWork: Send {
 | `read_notebook_notes(NotebookId)` | Every note of a notebook, in Recently Deleted or not, by id |
 | `read_change_queue(after, count)` | Up to `count` `QueuedChange`s whose number is after `after`, oldest first, each with what it names as stored now, or none when it was removed |
 | `settle_change(ContentId, ChangeNumber)` | Settles a row by the queue rule, and says whether it was removed |
-| `queue_everything()` | Every notebook, then every note, then every block queued with a new number, each kind in row order, then the library's settings when it holds a synced value |
+| `queue_everything()` | Every notebook, then every note, then every block queued with a new number, each kind in row order, then the library's settings when it holds a synced value, then its ignored words when it holds one |
 
 - **It gives no way to write a notebook, note or block.** Content from another device is written by storage's own
   request (`docs/design/sync.md`, "Applying a slice").
@@ -1845,14 +1883,15 @@ nothing of the engine's:
 
 | Part | What it is |
 |---|---|
-| `items: Vec<RemoteItem>` | Each `RemoteItem` is a notebook, note or block, or the library's settings (`ContentId`); its whole value as a `Content`, or `None` when it is removed; `read_change_number`, its number in the change queue when the engine read it, or `None` when it was not queued; and `stays_queued` |
+| `items: Vec<RemoteItem>` | Each `RemoteItem` is a notebook, note or block, or the library's settings or ignored words (`ContentId`); its whole value as a `Content`, or `None` when it is removed; `read_change_number`, its number in the change queue when the engine read it, or `None` when it was not queued; and `stays_queued` |
 | `receipt: Box<dyn RemoteChangeReceipt>` | The engine's work, `run(&mut PartTransaction, written: &[ContentId])`, which storage runs after the items, told which were written |
 
 In one write transaction storage takes the items in order. Each whose change number is still the one read is written
 inside a savepoint: a note by the save's own put, a notebook by a put that, unlike the save's, also writes the time it
 was made, the merged one the change brings, a block by the save's upsert without freeing its place, the synced values of
 the library or of a notebook by the save's upsert, removing none, a removal by deleting its row, except that one of the
-library's settings, which are never deleted, is passed over. A write that breaks a rule of the tables, as a block whose
+library's settings or ignored words, which are never deleted, is passed over; and the ignored words by inserting each
+the file does not hold, removing none. A write that breaks a rule of the tables, as a block whose
 place another block of its note holds, a block whose note is gone or a note whose notebook is, rolls back to the
 savepoint, and the item is refused with those whose number moved. So is the removal of a notebook that still holds a
 note, in Recently Deleted or not, once the items before it are written: the engine names every note it knows of before

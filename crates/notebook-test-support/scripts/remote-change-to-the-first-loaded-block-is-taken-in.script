@@ -26,7 +26,7 @@ on A: refresh
 on A: wait 800 ms
 sync all
 on B: refresh
-on B: click menu button "Note Order"
+on B: click menu button "Note List Filter"
 on B: refresh
 on B: click menu item "Recently Deleted"
 on B: refresh

@@ -29,13 +29,13 @@ on B: wait 50 ms
 on B: type " b2."
 on B: refresh
 on B: wait 800 ms
-on B: click menu button "Note Order"
+on B: click menu button "Note List Filter"
 on B: refresh
 on B: click menu item "Recently Deleted"
 on B: refresh
-on B: click menu button "Note Order"
+on B: click menu button "Note List Filter"
 on B: refresh
-on B: click menu item "Back to Notes"
+on B: click menu item "Recently Deleted"
 on B: refresh
 on B: wait 800 ms
 on C: wait 800 ms

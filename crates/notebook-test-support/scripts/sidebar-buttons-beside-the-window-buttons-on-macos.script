@@ -17,7 +17,7 @@ expect button "Show Notes Sidebar" is on
 expect button "Show Info Sidebar" at 1153 13, 28 by 26
 expect button "Show Info Sidebar" is plain
 expect button "New Note" at 214 13, 28 by 26
-expect menu button "Note Order" at 182 13, 28 by 26
+expect menu button "Note List Filter" at 182 13, 28 by 26
 
 click at 101 26
 expect handled

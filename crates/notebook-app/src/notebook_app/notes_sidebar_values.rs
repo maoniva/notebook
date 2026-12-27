@@ -7,6 +7,7 @@ use super::SharedShell;
 use super::host_values::HostValues;
 use super::note_list_values::NoteListValues;
 use super::strip_values::StripValues;
+use crate::interface_values::InterfaceValues;
 use crate::shell::NotebookShell;
 
 #[derive(Clone, Copy, Debug)]
@@ -19,6 +20,7 @@ pub(super) struct NotesSidebarValues {
 impl NotesSidebarValues {
     pub(super) fn of(
         shared: &SharedShell,
+        interface: &InterfaceValues,
         note_list: NoteListValues,
         host: HostValues,
         strip: StripValues,
@@ -28,12 +30,14 @@ impl NotesSidebarValues {
             "notes sidebar opacity",
             shared.borrow().notes_sidebar_opacity(),
         );
+        let note_list_shows = interface.note_list_shows;
         let notes_sidebar_menu = note_list.notes_sidebar_menu;
         let menu_opener = derived("notes sidebar menu opener", move || {
             notes_sidebar_menu.with(|menu| menu.as_ref().map(|menu| menu.opener))
         });
         let look = derived("notes sidebar look", move || {
-            let note_order_menu_open = menu_opener.get() == Some(NotesSidebarMenuOpener::NoteOrder);
+            let note_list_filter_menu_open =
+                menu_opener.get() == Some(NotesSidebarMenuOpener::NoteListFilter);
             placed.header.with(|header| {
                 header
                     .as_ref()
@@ -42,7 +46,8 @@ impl NotesSidebarValues {
                         ..header.look(
                             opacity.get(),
                             placed.search_field.get(),
-                            note_order_menu_open,
+                            note_list_filter_menu_open,
+                            note_list_shows.get(),
                         )
                     })
             })

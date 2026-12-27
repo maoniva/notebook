@@ -7,7 +7,7 @@ use super::NotebookShell;
 /// A control that a key used while it had the keyboard's focus, which the view that describes it sent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ControlUsedByKey {
-    /// A button in the notes sidebar: New Note, the note order button or the notebook switcher.
+    /// A button in the notes sidebar: New Note, the note list filter button or the notebook switcher.
     ButtonOfNotesSidebar(NotesSidebarButton),
     /// The button that shows or hides the notes sidebar, which its own view sends.
     ShowNotesSidebarButton,
@@ -25,8 +25,8 @@ impl NotebookShell {
             ControlUsedByKey::ButtonOfNotesSidebar(NotesSidebarButton::NotebookSwitcher) => {
                 self.open_switcher_menu(true);
             }
-            ControlUsedByKey::ButtonOfNotesSidebar(NotesSidebarButton::NoteOrder) => {
-                self.open_note_order_menu(true);
+            ControlUsedByKey::ButtonOfNotesSidebar(NotesSidebarButton::NoteListFilter) => {
+                self.open_note_list_filter_menu(true);
             }
             ControlUsedByKey::ButtonOfNotesSidebar(NotesSidebarButton::NewNote) => {
                 self.press_new_note_in_header();

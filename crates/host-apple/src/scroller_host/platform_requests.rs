@@ -342,13 +342,13 @@ fn ask_spell_checker(
         ServiceRequest::ReplaceTyped {
             text,
             replaceable,
-            with_corrected_words,
+            corrected_words,
             with_capitals,
         } => spell_checker.replace_typed(
             text.clone(),
             replaceable.clone(),
             ReplacementsAskedFor {
-                corrected_words: *with_corrected_words,
+                corrected_words: corrected_words.clone(),
                 capitals: *with_capitals,
             },
             Box::new(move |replacements| answer(ServiceResult::TypedReplaced(replacements))),
@@ -356,10 +356,6 @@ fn ask_spell_checker(
         ServiceRequest::LearnSpelling { word } => {
             spell_checker.learn_spelling(word.clone());
             answer(ServiceResult::SpellingLearned);
-        }
-        ServiceRequest::IgnoreSpelling { word } => {
-            spell_checker.ignore_spelling(word.clone());
-            answer(ServiceResult::SpellingIgnored);
         }
         ServiceRequest::FindMisspelledWords { .. }
         | ServiceRequest::WriteClipboard(_)

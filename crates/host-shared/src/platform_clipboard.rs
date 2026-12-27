@@ -57,8 +57,7 @@ pub fn service_result(services: PlatformServices<'_>, service: ServiceRequest) -
         | ServiceRequest::FindMisspelledWords { .. }
         | ServiceRequest::SuggestSpellings { .. }
         | ServiceRequest::ReplaceTyped { .. }
-        | ServiceRequest::LearnSpelling { .. }
-        | ServiceRequest::IgnoreSpelling { .. } => Err(ServiceFailure::Unavailable),
+        | ServiceRequest::LearnSpelling { .. } => Err(ServiceFailure::Unavailable),
         ServiceRequest::WriteClipboard(_)
         | ServiceRequest::ReadClipboard { .. }
         | ServiceRequest::CheckClipboard { .. } => services

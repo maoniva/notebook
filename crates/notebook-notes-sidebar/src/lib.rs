@@ -29,7 +29,7 @@ mod strip_layout;
 mod theme;
 
 pub use header::{
-    NEW_NOTE_BUTTON, NOTE_ORDER_BUTTON, NoteOrderMenuOffers, NotesSidebarHeader,
+    NEW_NOTE_BUTTON, NOTE_LIST_FILTER_BUTTON, NoteListFilterMenuOffers, NotesSidebarHeader,
     NotesSidebarHeaderPlace,
 };
 pub use note_dialogs::{NOTE_DIALOG, NoteDialogAsks};

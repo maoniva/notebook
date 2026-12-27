@@ -253,8 +253,10 @@ impl NotebookShell {
                 self.ask_for_service(ServiceRequest::LearnSpelling { word: written });
             }
             SpellingMenuItem::IgnoreSpelling => {
-                self.let_go_of_misspelled(&written);
-                self.ask_for_service(ServiceRequest::IgnoreSpelling { word: written });
+                let time = self.wall_time(self.last_event_time);
+                self.library.ignore_word(&written, time);
+                self.drop_underlines_of_ignored_words();
+                self.ask_for_the_save_wake();
             }
         }
     }
