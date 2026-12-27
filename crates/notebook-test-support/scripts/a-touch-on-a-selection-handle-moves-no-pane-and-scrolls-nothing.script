@@ -49,6 +49,27 @@ expect strip offset 0
 expect note 1 blocks checkbox unchecked "Lunch with Sam on March 14 at noon."
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 34
 
+# A tap there is the platform's, so it checks no checkbox.
+tap at 38 380
+expect ignored
+expect note 1 blocks checkbox unchecked "Lunch with Sam on March 14 at noon."
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 34
+
+# While the notes sidebar's search field has the keyboard the platform draws no handles, so there are none to take hold
+# of, and once the notebook view has it back there are.
+finger pans 300 pixels right at 100 600
+wait 1000 ms
+refresh
+tap text field "Search"
+refresh
+finger pans 300 pixels left at 300 600
+wait 1000 ms
+refresh
+expect hit kind at 38 380 control
+tap at 200 380
+refresh
+expect hit kind at 38 380 selection-handle
+
 # A finger on the paper farther off moves the panes, and a caret has no handle.
 finger down at 200 600
 finger moves to 188 600

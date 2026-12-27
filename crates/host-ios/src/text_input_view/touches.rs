@@ -24,10 +24,8 @@ impl TextInputView {
             .view()
             .is_some_and(|recognizer_view| std::ptr::eq(&raw const *recognizer_view, view));
         let allowed = if is_text_gesture {
-            matches!(
-                self.kind_where_text_gesture_started(recognizer),
-                Some(HitKind::Text | HitKind::SelectionHandle)
-            )
+            self.kind_where_text_gesture_started(recognizer)
+                .is_some_and(HitKind::lets_text_gestures_begin)
         } else {
             self.kind_where_gesture_started(recognizer) != Some(HitKind::Toolbar)
                 && self.ivars().app_touches.borrow().is_empty()
@@ -130,10 +128,10 @@ impl TextInputView {
     }
 
     /// Passes the app the touches that start on a control, on the toolbar or where the app keeps pans from scrollers
-    /// (`HitKind::KeepsPans`), and the rest on to the platform. A touch on the text or the paper, or one on a control
-    /// or where the app keeps pans that the app did not take, goes to the platform and is watched by the app as well,
-    /// which may take it for a pan of its own as it moves, such as the phone's strip of sidebars. A touch on the
-    /// toolbar that the app did not take goes to the platform alone, as does one on a selection handle.
+    /// (`HitKind::KeepsPans`), and the rest on to the platform. A touch on the text, a selection handle or the paper, or
+    /// one on a control or where the app keeps pans that the app did not take, goes to the platform and is watched by
+    /// the app as well, which may take it for a pan of its own as it moves, such as the phone's strip of sidebars, but
+    /// not from a selection handle. A touch on the toolbar that the app did not take goes to the platform alone.
     pub fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         tell_watcher_of_touch(event);
         let mut passed_on = Vec::new();
@@ -153,15 +151,12 @@ impl TextInputView {
                         .push(touch_id(&touch));
                 }
             } else {
-                if matches!(kind, Some(HitKind::Background | HitKind::Text)) {
+                if kind.is_some_and(|kind| {
+                    kind == HitKind::Background || kind.lets_text_gestures_begin()
+                }) {
                     self.send_touch(&touch, PointerPhase::Down);
                 }
-                if matches!(
-                    kind,
-                    Some(
-                        HitKind::Background | HitKind::Text | HitKind::Control | HitKind::KeepsPans
-                    )
-                ) {
+                if kind.is_some_and(|kind| kind != HitKind::Toolbar) {
                     self.ivars()
                         .watched_touches
                         .borrow_mut()

@@ -33,6 +33,9 @@ These are the farthest places tried at which `UITextView` gave the finger the ha
 that still gets it is covered by the platform's word that it drags the selection, at which the panes let go of the
 finger.
 
+Sideways only the side away from the word was measured, and the app takes the reach over the word to be the same. So on
+a short word the two reaches cover all of it, and a scroll does not begin there.
+
 Whether the reach grows with the size of the text was not measured: the app keeps the same distances from the line at
 every size.
 

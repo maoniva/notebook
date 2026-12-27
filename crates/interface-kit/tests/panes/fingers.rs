@@ -675,9 +675,12 @@ fn a_finger_that_drags_a_slider_sideways_pans_no_panes() {
     assert_eq!(run.model.borrow().presses, 2);
 }
 
-fn platform_starts_dragging_the_selection(run: &mut Run, millis: u64) {
-    run.app
+fn platform_starts_dragging_the_selection(run: &mut Run, millis: u64) -> FingerHeard {
+    let outcome = run
+        .app
         .handle_event(at(millis, HostEventKind::PlatformSelectionDragStarted));
+    let sent = std::mem::take(&mut run.model.borrow_mut().sent);
+    FingerHeard { outcome, sent }
 }
 
 #[test]
@@ -700,16 +703,8 @@ fn panes_a_finger_pans_past_halfway_go_back_where_the_pan_began_once_the_platfor
     run.finger(PointerPhase::Move, 62.0, 10);
     run.finger(PointerPhase::Move, 362.0, 20);
     assert_eq!(run.middle_at(20), 300.0);
-    platform_starts_dragging_the_selection(&mut run, 30);
-    let settled = std::mem::take(&mut run.model.borrow_mut().sent);
-    assert_eq!(
-        FingerHeard {
-            outcome: EventOutcome::Handled,
-            sent: settled
-        }
-        .settled(),
-        Some(MIDDLE)
-    );
+    let let_go = platform_starts_dragging_the_selection(&mut run, 30);
+    assert_eq!(let_go.settled(), Some(MIDDLE));
     let moved = run.finger(PointerPhase::Move, 390.0, 40);
     assert_eq!(moved.outcome, EventOutcome::Ignored);
     assert_eq!(run.middle_at(3000), 0.0);

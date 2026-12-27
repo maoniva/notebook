@@ -33,6 +33,16 @@ refresh
 expect no menu "More"
 expect toolbar at 16 299 358 by 50
 
+# A tap on the selected word, short enough for its two handles to be within reach all over it, closes it as well.
+tap menu button "More"
+refresh
+expect menu "More" holds menu item "Open iOS Menu"
+expect hit kind at 70 372 selection-handle
+tap at 70 372
+refresh
+expect no menu "More"
+expect toolbar at 16 299 358 by 50
+
 tap menu button "More"
 refresh
 expect menu "More" holds menu item "Open iOS Menu"

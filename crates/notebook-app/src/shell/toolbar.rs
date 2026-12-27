@@ -120,6 +120,7 @@ impl NotebookShell {
             return EventOutcome::Ignored;
         }
         let action = if started {
+            self.finger_in_margin = None;
             Action::StartPlatformSelectionDrag
         } else {
             Action::EndPlatformSelectionDrag

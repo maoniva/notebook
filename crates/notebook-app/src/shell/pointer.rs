@@ -63,9 +63,11 @@ impl NotebookShell {
     ) -> EventOutcome {
         let toolbar_shown_at_down = self.model.toolbar() == ToolbarShowing::Shown;
         self.hide_toolbar_for_finger_press(&pointer);
-        let toolbar_still_shown = self.model.toolbar() == ToolbarShowing::Shown;
-        if pointer.phase == PointerPhase::Down && toolbar_still_shown {
+        if pointer.phase == PointerPhase::Down && self.model.toolbar() == ToolbarShowing::Shown {
             self.close_more_menu();
+        }
+        if self.leaves_finger_on_selection_handle_to_platform(&pointer) {
+            return EventOutcome::Ignored;
         }
         if let Some(outcome) = self.list_drag_takes_pointer(&pointer, time) {
             return outcome;
@@ -190,6 +192,12 @@ impl NotebookShell {
         if is_finger_press(pointer) && !self.platform_takes_finger_on_text(pointer.position) {
             self.hide_toolbar();
         }
+    }
+
+    fn leaves_finger_on_selection_handle_to_platform(&self, pointer: &PointerEvent) -> bool {
+        is_finger_press(pointer)
+            && !self.list_drag.dragging.is_pressed()
+            && self.platform_selection_handle_lies_at(pointer.position)
     }
 
     fn tap_in_margin_takes_pointer(
@@ -343,10 +351,7 @@ impl NotebookShell {
 
     fn platform_takes_finger_on_text(&self, point: Point) -> bool {
         self.platform_runs_selection_gestures()
-            && matches!(
-                self.kind_of_hit(point),
-                HitKind::Text | HitKind::SelectionHandle
-            )
+            && self.kind_of_hit(point).lets_text_gestures_begin()
     }
 
     pub(super) fn show_pointer_shape(&mut self, point: Point) {

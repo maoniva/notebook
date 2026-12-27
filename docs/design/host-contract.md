@@ -1035,7 +1035,9 @@ header, and the sheet did not close (#203). A wheel's or a trackpad's scroll kee
 The app answers `SelectionHandle` on each end of a selection that is no caret, as far around it as `UITextView` lets a
 finger take hold of its handle (`docs/research/ios-selection-handles.md`), whatever else lies there: text, the paper
 above a note's first line or below its last, or a list marker. The platform's selection gestures may take a finger
-there, no scroller's pan begins there, and the host does not send the app the touch. From
+there, and no scroller's pan begins there. The host sends the app the touch as it does one on `Text`, so that a tap on
+a short selected word closes the toolbar's More menu, and the app takes none of it: no pane moves, and a list marker
+there is not pressed. The app answers it only while the notebook view holds the text input. From
 `PlatformSelectionDragStarted` to `PlatformSelectionDragEnded` the finger is the platform's: the host lets no
 scroller's pan of the notebook begin, ends one under way, and moves the notebook only by its own edge scrolling, and
 the app's panes let go of the finger (#947). With no pan of the notebook, the keyboard is not pulled down either.
