@@ -49,6 +49,7 @@ fn state(scrolling: Scrolling) -> HostState {
             body_text_size: 13,
             time_zone: host_contract::TimeZoneOffsets::utc(),
             replaces_misspelled_words: false,
+            capitalizes_sentences: false,
         },
     }
 }

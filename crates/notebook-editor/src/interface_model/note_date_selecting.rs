@@ -192,7 +192,8 @@ impl NamedAction {
             | Self::ShowNotes
             | Self::ToggleSettingsPane
             | Self::ToggleCheckSpelling
-            | Self::ToggleCorrectSpelling => false,
+            | Self::ToggleCorrectSpelling
+            | Self::ToggleCapitalizeSentences => false,
         }
     }
 }

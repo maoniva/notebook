@@ -81,7 +81,8 @@ pub enum SpellChecker {
     /// [`ServiceRequest::FindMisspelledWords`](crate::ServiceRequest::FindMisspelledWords) with
     /// [`ServiceFailure::Unavailable`](crate::ServiceFailure::Unavailable).
     None,
-    /// It finds misspelled words. The platform itself suggests spellings and replaces typed text.
+    /// It finds misspelled words. The platform itself suggests spellings and replaces typed text, by its keyboard, and
+    /// the app may ask for the capital at a sentence's start where the keyboard made none.
     FindsWords,
     /// It finds misspelled words, suggests spellings, learns and ignores words, and says what the platform puts in place
     /// of text just typed. The platform does none of it in the app's text by itself.
@@ -203,6 +204,9 @@ pub struct Preferences {
     /// The platform's switch for correcting misspelled words as they are typed is on. False on a host that does not
     /// answer for typed text ([`SpellChecker::FindsAndReplaces`]).
     pub replaces_misspelled_words: bool,
+    /// The platform's switch for a capital at the start of a sentence is on. True where the platform has such a switch
+    /// and tells an app nothing of it, as iOS, and false on a host with no checker ([`SpellChecker::None`]).
+    pub capitalizes_sentences: bool,
 }
 
 /// Light or dark.

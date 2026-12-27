@@ -37,6 +37,7 @@ impl StretchOfBlock {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReplaceablePlace {
     place: StretchOfBlock,
+    keeps_lower_case: bool,
     caret_moved: bool,
 }
 
@@ -45,6 +46,12 @@ impl ReplaceablePlace {
     #[must_use]
     pub const fn stretch(&self) -> &StretchOfBlock {
         &self.place
+    }
+
+    /// Whether it holds a letter the person typed in lower case in place of a capital, so that no capital goes there.
+    #[must_use]
+    pub const fn keeps_lower_case(&self) -> bool {
+        self.keeps_lower_case
     }
 }
 
@@ -61,18 +68,30 @@ pub struct TypedChange<'a> {
     pub block: BlockId,
     /// The text replaced, in the block as it was.
     pub replaced: Range<usize>,
+    /// What it read.
+    pub text_replaced: &'a str,
     /// The block's text once changed, up to the end of the text typed.
     pub text_to_caret: &'a str,
+}
+
+#[derive(Clone, Debug)]
+struct DeletedCapital {
+    block: BlockId,
+    at: usize,
+    in_lower_case: String,
 }
 
 /// What a person has typed at the caret and what the platform was asked to put in its place.
 ///
 /// The typed stretch is the text that text input has put in one block, in one piece, ending at the caret. A word the
-/// platform put in is final, so that no later answer replaces it, until the person goes on writing it.
+/// platform put in is final, so that no later answer replaces it, until the person goes on writing it. A letter typed in
+/// lower case where the person has just taken out its capital stays so.
 #[derive(Clone, Debug, Default)]
 pub struct TypedText {
     stretch: Option<StretchOfBlock>,
     final_words: Vec<StretchOfBlock>,
+    lower_case_kept: Option<StretchOfBlock>,
+    capital_deleted: Option<DeletedCapital>,
     unanswered: Vec<UnansweredRequest>,
 }
 
@@ -83,8 +102,10 @@ impl TypedText {
             block,
             replaced,
             text_to_caret,
+            ..
         } = change;
         let block = *block;
+        self.follow_letter_put_back(change);
         let end = text_to_caret.len();
         let stretch = self
             .stretch
@@ -121,7 +142,68 @@ impl TypedText {
             return None;
         }
         let range = replaceable_once_typed(text_to_caret, start)?;
-        Some(ReplaceablePlace::typed(block, range))
+        Some(self.place_typed(block, range))
+    }
+
+    fn follow_letter_put_back(&mut self, change: &TypedChange<'_>) {
+        let TypedChange {
+            block,
+            replaced,
+            text_replaced,
+            text_to_caret,
+        } = change;
+        let kept = self
+            .lower_case_kept
+            .take_if(|kept| kept.block != *block || kept.overlaps(replaced))
+            .filter(|kept| kept.block == *block && kept.range.start == replaced.start);
+        let deleted_now = text_replaced
+            .chars()
+            .next()
+            .filter(|letter| letter.is_uppercase() || kept.is_some())
+            .map(|letter| DeletedCapital {
+                block: *block,
+                at: replaced.start,
+                in_lower_case: letter.to_lowercase().collect(),
+            });
+        let deleted_before = self
+            .capital_deleted
+            .take()
+            .filter(|deleted| deleted.block == *block && deleted.at == replaced.start);
+        let deleted = deleted_now.or(deleted_before);
+        let put = &text_to_caret[replaced.start..];
+        if put.is_empty() {
+            self.capital_deleted = deleted;
+        } else if let Some(letter) = deleted
+            .map(|deleted| deleted.in_lower_case)
+            .filter(|letter| put.starts_with(letter.as_str()))
+        {
+            self.lower_case_kept = Some(StretchOfBlock {
+                block: *block,
+                range: replaced.start..replaced.start + letter.len(),
+            });
+        }
+    }
+
+    fn place_typed(&self, block: BlockId, range: Range<usize>) -> ReplaceablePlace {
+        let keeps_lower_case = self
+            .lower_case_kept
+            .as_ref()
+            .is_some_and(|kept| kept.block == block && kept.overlaps(&range));
+        ReplaceablePlace {
+            place: StretchOfBlock { block, range },
+            keeps_lower_case,
+            caret_moved: false,
+        }
+    }
+
+    /// Whether `range` of `block` lies in the text just typed, and ends where it does.
+    #[must_use]
+    pub fn ends_with(&self, block: BlockId, range: &Range<usize>) -> bool {
+        self.stretch.as_ref().is_some_and(|stretch| {
+            stretch.block == block
+                && stretch.range.start <= range.start
+                && stretch.range.end == range.end
+        })
     }
 
     /// Follows a line break typed in `block`, which has left `text` in it, once any text typed before the break is
@@ -146,7 +228,7 @@ impl TypedText {
             range: 0..0,
         });
         let range = replaceable_at_end(text, ended?.range.start);
-        (!range.is_empty()).then(|| ReplaceablePlace::typed(block, range))
+        (!range.is_empty()).then(|| self.place_typed(block, range))
     }
 
     /// Forgets what was typed and asked in the blocks that `changed` names, whose text something other than typing
@@ -155,6 +237,9 @@ impl TypedText {
         self.unanswered
             .retain(|request| !changed(request.asked.place.block));
         self.final_words.retain(|word| !changed(word.block));
+        self.lower_case_kept.take_if(|kept| changed(kept.block));
+        self.capital_deleted
+            .take_if(|deleted| changed(deleted.block));
         if self
             .stretch
             .as_ref()
@@ -167,12 +252,15 @@ impl TypedText {
 
     /// Lets go of the typed stretch unless `caret`, the caret's block and place in it, is still at its end.
     pub fn follow_caret(&mut self, caret: Option<(BlockId, usize)>) {
+        self.capital_deleted
+            .take_if(|deleted| caret != Some((deleted.block, deleted.at)));
         let at_end = self
             .stretch
             .as_ref()
             .is_some_and(|stretch| caret == Some((stretch.block, stretch.range.end)));
         if !at_end {
             self.stretch = None;
+            self.lower_case_kept = None;
             self.note_caret_moved();
             self.let_go_of_final_words_not_held();
         }
@@ -275,7 +363,8 @@ impl TypedText {
             }
             false
         });
-        for stretch in self.stretch.iter_mut().chain(&mut self.final_words) {
+        let stretches = self.stretch.iter_mut().chain(&mut self.lower_case_kept);
+        for stretch in stretches.chain(&mut self.final_words) {
             *stretch = stretch.kept_in_text(replacements);
         }
         self.final_words
@@ -290,15 +379,6 @@ impl TypedText {
                     })
             }));
         to_ask_again
-    }
-}
-
-impl ReplaceablePlace {
-    const fn typed(block: BlockId, range: Range<usize>) -> Self {
-        Self {
-            place: StretchOfBlock { block, range },
-            caret_moved: false,
-        }
     }
 }
 

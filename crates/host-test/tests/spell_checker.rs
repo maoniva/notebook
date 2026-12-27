@@ -1,3 +1,4 @@
+use host_shared::ReplacementsAskedFor;
 use host_test::{PlatformReplacementKind, TestSpellChecker};
 
 #[test]
@@ -56,10 +57,13 @@ fn typed(on: &[PlatformReplacementKind], text: &str) -> String {
     for kind in on {
         checker.switch(*kind, true);
     }
-    let with_corrected_words = on.contains(&PlatformReplacementKind::CorrectedWords);
+    let asked_for = ReplacementsAskedFor {
+        corrected_words: on.contains(&PlatformReplacementKind::CorrectedWords),
+        capitals: on.contains(&PlatformReplacementKind::Capitals),
+    };
     let mut written = text.to_owned();
     for made in checker
-        .replace_typed(text, &(0..text.len()), with_corrected_words)
+        .replace_typed(text, &(0..text.len()), asked_for)
         .into_iter()
         .rev()
     {

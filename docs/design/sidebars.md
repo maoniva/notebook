@@ -968,8 +968,9 @@ button, where Return, Space or Down opens the menu with its first item highlight
 
 ### The info sidebar controls
 
-Built by #958 (spec #939). Round buttons float over the info sidebar's foot, in the order Spell Check and Appearance,
-views of `notebook-info-sidebar` (`info_sidebar_controls`) over the headers, which fade with the sidebar's chrome:
+Built by #958 and #959 (spec #939). Round buttons float over the info sidebar's foot, in the order Spell Check,
+Auto-Caps and Appearance, views of `notebook-info-sidebar` (`info_sidebar_controls`) over the headers, which fade with
+the sidebar's chrome:
 
 | What | With a finger | With a mouse or a pen |
 |---|---|---|
@@ -989,7 +990,10 @@ views of `notebook-info-sidebar` (`info_sidebar_controls`) over the headers, whi
   alone. It is a button whose state is on while spelling is checked, and names the menu bar's action, `"check
   spelling"`, so the button and the Edit menu's item are one setting, `check_spelling`
   (`docs/design/spelling.md`, "The two switches").
-- **The label.** A press on a switch shows its new state, "Spell check on" or "Spell check off", in a capsule above the
+- **Auto-Caps** shows beside it on the same hosts, with a large and a small letter as its picture. It is on while the
+  start of a sentence gets a capital, and names `"capitalize sentences"`, the setting `capitalize_sentences`
+  (`docs/design/spelling.md`, "The capitals switch").
+- **The label.** A press on a switch shows its new state, "Spell check on" or "Auto-caps off", in a capsule above the
   buttons, fading in over 120 ms. Two seconds after the press it fades out over 300 ms. Another press puts its words in
   and starts the two seconds again. A choice in the menu bar shows none, and takes away one that shows, since its words
   no longer hold; the label goes with the sidebar too. The shell keeps what it says and wakes to start its fade; the

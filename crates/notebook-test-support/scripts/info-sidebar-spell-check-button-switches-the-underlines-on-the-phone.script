@@ -18,7 +18,7 @@ refresh
 expect strip offset -240
 expect button "Spell Check" at 176 706, 46 by 46
 expect button "Spell Check" is on
-expect button "Appearance" at 234 706, 46 by 46
+expect button "Appearance" at 292 706, 46 by 46
 expect button "Appearance" is plain
 expect no text "Spell check on"
 expect setting check_spelling 1

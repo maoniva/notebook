@@ -1,5 +1,8 @@
 use host_contract::PlatformReplacement;
-use host_shared::{CheckerReplacements, TypingSwitches, capital_for_i, typed_text_replacements};
+use host_shared::{
+    CheckerReplacements, TypingSwitches, capital_at_sentence_start, capital_for_i,
+    capitals_for_each_i, typed_text_replacements,
+};
 
 const BOTH: TypingSwitches = TypingSwitches {
     capitals: true,
@@ -210,4 +213,35 @@ fn what_the_checker_would_put_in_with_a_line_break_is_left_out() {
         ..CheckerReplacements::default()
     };
     assert_eq!(after_replacing("My adr ", 3, of_two_lines), "My adr ");
+}
+
+fn with_a_capital_alone(text: &str) -> String {
+    let last_run = text.trim_end().rfind(' ').map_or(0, |space| space + 1);
+    let mut written = text.to_owned();
+    for made in capital_at_sentence_start(text, &(last_run..text.len())) {
+        written.replace_range(made.range, &made.text);
+    }
+    written
+}
+
+#[test]
+fn a_host_whose_keyboard_replaces_the_rest_gives_the_start_of_a_sentence_alone_a_capital() {
+    assert_eq!(with_a_capital_alone("some "), "Some ");
+    assert_eq!(with_a_capital_alone("It rains. teh "), "It rains. Teh ");
+    assert_eq!(with_a_capital_alone("It rains. i "), "It rains. I ");
+    assert_eq!(with_a_capital_alone("“i’m "), "“I’m ");
+    assert_eq!(with_a_capital_alone("so i "), "so i ");
+    assert_eq!(with_a_capital_alone("It rains  "), "It rains  ");
+    assert_eq!(with_a_capital_alone("(i) "), "(i) ");
+    assert_eq!(with_a_capital_alone("iPhone "), "iPhone ");
+}
+
+#[test]
+fn each_i_that_is_a_word_gets_the_capital_of_english_where_no_checker_gives_one() {
+    let mut written = "i think (i’m) in, i'll say i.".to_owned();
+    for made in capitals_for_each_i(&written) {
+        written.replace_range(made.range, &made.text);
+    }
+
+    assert_eq!(written, "I think (I’m) in, I'll say I.");
 }

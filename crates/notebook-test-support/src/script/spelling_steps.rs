@@ -1,9 +1,12 @@
 use std::collections::VecDeque;
+use std::ops::Range;
 
 use geometry::{Point, Rect};
 use host_contract::{
-    Appearance, Frame, HostRequest, RequestId, ServiceFailure, ServiceRequest, ServiceResult,
+    Appearance, Capitalize, Frame, HostRequest, PlatformReplacement, RequestId, ServiceFailure,
+    ServiceRequest, ServiceResult, SpellChecker,
 };
+use host_shared::{ReplacementsAskedFor, capital_at_sentence_start};
 use host_test::{PlatformReplacementKind, TestSpellChecker};
 
 use crate::drawn_items::{DrawnItem, DrawnShape, SAME_PLACE_SLACK, drawn_items, glyphs_drawn_from};
@@ -23,6 +26,7 @@ pub enum SpellingStep {
     ExpectAskedAbout(Vec<String>),
     ExpectUnderlined(Vec<UnderlinedWord>),
     ExpectLearned(Vec<String>),
+    ExpectKeyboardCapitalizes(Capitalize),
 }
 
 /// The row of dots under a misspelled word, or under the part of it on one line.
@@ -65,6 +69,18 @@ pub const SPELLING_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Spelling(SpellingStep::ExpectLearned(quoted_or_none(
             values,
         )?)))
+    }),
+    ("expect keyboard asked to capitalize", |values| {
+        let capitalize = values.one_of(
+            "sentences or nothing",
+            &[
+                ("sentences", Capitalize::Sentences),
+                ("nothing", Capitalize::None),
+            ],
+        )?;
+        Ok(Step::Spelling(SpellingStep::ExpectKeyboardCapitalizes(
+            capitalize,
+        )))
     }),
     ("expect misspelled words underlined", |values| {
         Ok(Step::Spelling(SpellingStep::ExpectUnderlined(
@@ -115,8 +131,9 @@ fn read_underlined_word(values: &mut Values) -> Result<UnderlinedWord, String> {
 
 /// The checker of spelling as the script plays it: whether it holds its answers, the requests not answered yet,
 /// oldest first, the texts asked about that no expectation has checked, and the words it was taught.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct ScriptSpellChecker {
+    ability: SpellChecker,
     holds_answers: bool,
     checker: TestSpellChecker,
     unanswered: VecDeque<(RequestId, ServiceRequest)>,
@@ -124,6 +141,17 @@ pub struct ScriptSpellChecker {
 }
 
 impl ScriptSpellChecker {
+    /// The checker of a host whose ability is `ability`.
+    pub fn of_host(ability: SpellChecker) -> Self {
+        Self {
+            ability,
+            holds_answers: false,
+            checker: TestSpellChecker::default(),
+            unanswered: VecDeque::new(),
+            asked_about: Vec::new(),
+        }
+    }
+
     /// Keeps the requests about spelling among `requests`.
     pub fn take_requests(&mut self, requests: &[HostRequest]) {
         for request in requests {
@@ -161,7 +189,7 @@ impl ScriptSpellChecker {
     }
 
     /// The answer to the oldest unanswered request, unless the answers are held. A request about typed text is answered
-    /// even then while every switch is off, since no answer could replace anything.
+    /// even then while every switch is off and it asks for no capitals, since no answer could replace anything.
     pub fn answer_unless_held(&mut self) -> Option<(RequestId, ServiceResult)> {
         if !self.holds_answers {
             return self.answer().ok();
@@ -169,10 +197,15 @@ impl ScriptSpellChecker {
         if self.checker.replaces_anything() {
             return None;
         }
-        let typed = self
-            .unanswered
-            .iter()
-            .position(|(_, service)| matches!(service, ServiceRequest::ReplaceTyped { .. }))?;
+        let typed = self.unanswered.iter().position(|(_, service)| {
+            matches!(
+                service,
+                ServiceRequest::ReplaceTyped {
+                    with_capitals: false,
+                    ..
+                }
+            )
+        })?;
         let (id, _) = self.unanswered.remove(typed)?;
         Some((id, ServiceResult::TypedReplaced(Vec::new())))
     }
@@ -195,11 +228,14 @@ impl ScriptSpellChecker {
                 text,
                 replaceable,
                 with_corrected_words,
-            } => ServiceResult::TypedReplaced(self.checker.replace_typed(
-                &text,
-                &replaceable,
-                with_corrected_words,
-            )),
+                with_capitals,
+            } => {
+                let asked_for = ReplacementsAskedFor {
+                    corrected_words: with_corrected_words,
+                    capitals: with_capitals,
+                };
+                ServiceResult::TypedReplaced(self.replace_typed(&text, &replaceable, asked_for))
+            }
             ServiceRequest::LearnSpelling { word } => {
                 self.checker.learn(word);
                 ServiceResult::SpellingLearned
@@ -219,6 +255,23 @@ impl ScriptSpellChecker {
             }
         };
         Ok((id, result))
+    }
+
+    fn replace_typed(
+        &self,
+        text: &str,
+        replaceable: &Range<usize>,
+        asked_for: ReplacementsAskedFor,
+    ) -> Vec<PlatformReplacement> {
+        match self.ability {
+            SpellChecker::FindsAndReplaces => {
+                self.checker.replace_typed(text, replaceable, asked_for)
+            }
+            SpellChecker::FindsWords if asked_for.capitals => {
+                capital_at_sentence_start(text, replaceable)
+            }
+            SpellChecker::FindsWords | SpellChecker::None => Vec::new(),
+        }
     }
 
     /// The answer to the oldest unanswered request of a checker that is not available.

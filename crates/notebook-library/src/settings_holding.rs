@@ -24,6 +24,13 @@ impl OpenLibrary {
         }
     }
 
+    /// Takes in what the platform's own switch for capitals says now.
+    pub const fn follow_platform_capitalizing_sentences(&mut self, capitalizes: bool) {
+        if let Some(settings) = self.settings.as_mut() {
+            settings.follow_platform_capitalizing_sentences(capitalizes);
+        }
+    }
+
     /// Makes one change of the settings at `time`. The rows a settled change writes are saved a short delay after, as
     /// an edit is; no change is an undo step. Does nothing before [`OpenLibrary::hold_settings`].
     pub fn change_setting(&mut self, change: SettingChange, time: Time) {

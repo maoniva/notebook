@@ -17,7 +17,7 @@ mod theme;
 mod views;
 
 pub use controls::{
-    InfoSidebarControl, InfoSidebarControls, PressedSwitchLabel, SpellCheckSwitch,
+    InfoSidebarControl, InfoSidebarControls, InfoSidebarSwitch, PressedSwitchLabel, capitals_words,
     spell_check_words,
 };
 pub use dates::date_words;

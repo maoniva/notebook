@@ -6,6 +6,7 @@ use host_contract::{
 };
 use notebook_editor::TypedText;
 use notebook_model::{BlockId, NoteBlock};
+use notebook_settings::CapitalsInEffect;
 use notebook_view::{NotebookView, PlacedBlock};
 
 use super::NotebookShell;
@@ -80,6 +81,26 @@ impl NotebookShell {
         self.host_state
             .as_ref()
             .is_some_and(|state| state.abilities.spell_checker == SpellChecker::FindsAndReplaces)
+    }
+
+    pub(super) fn capitalizes_sentences(&self) -> bool {
+        self.has_spell_checker()
+            && self
+                .settings
+                .capitals_in_effect()
+                .is_some_and(CapitalsInEffect::are_on)
+    }
+
+    pub(super) fn asks_about_typed_text(&self) -> bool {
+        self.checker_finds_and_replaces()
+            || (self.has_spell_checker()
+                && self.settings.capitals_in_effect()
+                    == Some(CapitalsInEffect::Chosen { on: true }))
+    }
+
+    pub(super) fn forget_typed_text(&mut self) {
+        self.spelling.typed_text = TypedText::default();
+        self.spelling.changed_texts.clear();
     }
 
     pub(super) fn underlined_words(&self, block: BlockId) -> Vec<Range<usize>> {

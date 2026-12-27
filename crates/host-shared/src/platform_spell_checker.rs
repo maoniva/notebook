@@ -2,6 +2,15 @@ use std::ops::Range;
 
 use host_contract::PlatformReplacement;
 
+/// Which of the replacements that the app has a switch of its own over it asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReplacementsAskedFor {
+    /// A misspelled word may be corrected.
+    pub corrected_words: bool,
+    /// Capitals may be put in.
+    pub capitals: bool,
+}
+
 /// Takes the misspelled words of a text from the platform's checker, on whichever thread it answers.
 ///
 /// They are UTF-8 byte offsets into the text, on character boundaries, in order and not overlapping.
@@ -34,13 +43,13 @@ pub trait PlatformSpellChecker: PlatformMisspelledWordFinder {
     );
 
     /// Has found what the platform puts in place of the text just typed, `replaceable` of `text` as UTF-8 byte offsets
-    /// into it, a corrected word only `with_corrected_words` and every other kind by the platform's own switch for it,
-    /// and returns at once. `replaced` is called once, later or before this returns, from any thread.
+    /// into it, corrected words and capitals only as `asked_for` and every other kind by the platform's own switch for
+    /// it, and returns at once. `replaced` is called once, later or before this returns, from any thread.
     fn replace_typed(
         &mut self,
         text: String,
         replaceable: Range<usize>,
-        with_corrected_words: bool,
+        asked_for: ReplacementsAskedFor,
         replaced: TypedTextReplaced,
     );
 

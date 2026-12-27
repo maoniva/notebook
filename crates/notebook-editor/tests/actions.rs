@@ -103,6 +103,7 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("appearance", &["Control+,"]),
     ("check spelling", &[]),
     ("correct spelling", &[]),
+    ("capitalize sentences", &[]),
 ];
 
 #[test]
@@ -194,6 +195,7 @@ const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
     ("appearance", &["Command+,"]),
     ("check spelling", &[]),
     ("correct spelling", &[]),
+    ("capitalize sentences", &[]),
 ];
 
 #[test]

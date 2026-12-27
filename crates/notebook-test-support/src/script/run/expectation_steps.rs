@@ -76,6 +76,7 @@ const fn spelling_step_is_expectation(step: &SpellingStep) -> bool {
     match step {
         SpellingStep::ExpectAskedAbout(_)
         | SpellingStep::ExpectLearned(_)
+        | SpellingStep::ExpectKeyboardCapitalizes(_)
         | SpellingStep::ExpectUnderlined(_) => true,
         SpellingStep::CheckerAnswers
         | SpellingStep::CheckerRefuses

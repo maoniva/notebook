@@ -125,10 +125,7 @@ impl ScriptRun {
         open_host: &mut OpenScriptHost<'_>,
         device: Option<DeviceStart<'_>>,
     ) -> Result<Option<Self>, Failure> {
-        let RunPlace {
-            host,
-            stored_images,
-        } = place;
+        let host = place.host;
         set_value_checks(scene.counting_start.check_switch());
         let line = scene.first_step_line;
         let failure = |message: String| Failure { line, message };
@@ -146,9 +143,10 @@ impl ScriptRun {
             scene.sync_engine_scripted,
             &mut scripted_sync,
         );
+        let state = scene.host_state(host);
+        let spell_checker = ScriptSpellChecker::of_host(state.abilities.spell_checker);
         let opened = scene.counting_start.launch(|| {
             let app = launched_app(&path, app_settings, &storage, launched_sync)?;
-            let state = scene.host_state(host);
             open_host(app, state, &host.words(), scene.test_host_step.as_deref())
         });
         let Some(host) = opened.map_err(failure)? else {
@@ -156,7 +154,7 @@ impl ScriptRun {
         };
         let mut run = Self {
             host,
-            stored_images: stored_images.clone(),
+            stored_images: place.stored_images.clone(),
             last_refresh_drew: None,
             last_outcome: None,
             requests: Vec::new(),
@@ -169,7 +167,7 @@ impl ScriptRun {
             storage,
             haptics: ScriptHaptics::default(),
             clipboard: ScriptClipboard::default(),
-            spell_checker: ScriptSpellChecker::default(),
+            spell_checker,
             text_input_requests: ScriptTextInputRequests::default(),
             window_growths: Vec::new(),
             window_chrome_opacities: WindowChromeOpacities::default(),

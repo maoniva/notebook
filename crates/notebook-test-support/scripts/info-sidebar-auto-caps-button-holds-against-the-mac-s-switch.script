@@ -1,0 +1,60 @@
+# On the Mac the info sidebar's Auto-Caps button follows the system's switch until it is pressed. From then on each
+# choice holds whatever the system says, and is kept when the app is launched again.
+note
+  body "Tea"
+host macos desktop with a spell checker
+app area 1104 by 800
+launched at 2026-12-27 09:00:00
+
+window gains focus
+refresh
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect button "Spell Check" at 890 762, 28 by 28
+expect button "Auto-Caps" at 926 762, 28 by 28
+expect button "Appearance" at 962 762, 28 by 28
+expect button "Auto-Caps" is plain
+press keys for move to notebook end
+type ". one "
+expect note 1 blocks body "Tea. one "
+platform replacement capitals on
+refresh
+expect button "Auto-Caps" is on
+expect library setting capitalize_sentences cleared
+type "it. two i "
+expect note 1 blocks body "Tea. one it. Two I "
+platform replacement capitals off
+refresh
+expect button "Auto-Caps" is plain
+
+click button "Auto-Caps"
+refresh
+expect button "Auto-Caps" is on
+expect button "Spell Check" is on
+expect text "Auto-caps on" at 890 724, 109 by 30
+expect setting capitalize_sentences 1
+platform replacement capitals on
+platform replacement capitals off
+refresh
+expect button "Auto-Caps" is on
+type "it. three i "
+expect note 1 blocks body "Tea. one it. Two I it. Three I "
+
+click button "Auto-Caps"
+refresh
+expect button "Auto-Caps" is plain
+expect text "Auto-caps off" at 890 724, 110 by 30
+platform replacement capitals on
+refresh
+expect button "Auto-Caps" is plain
+type "it. four i "
+expect note 1 blocks body "Tea. one it. Two I it. Three I it. four i "
+wait 1000 ms
+
+launch again
+refresh
+wait 600 ms
+refresh
+expect button "Auto-Caps" is plain
+expect setting capitalize_sentences 0

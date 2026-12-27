@@ -45,6 +45,7 @@ fn with_settings_held(mut library: OpenLibrary) -> OpenLibrary {
         settings_platform: SettingsPlatform::new("linux"),
         body_text_size: 17,
         replaces_misspelled_words: false,
+        capitalizes_sentences: false,
     });
     library
 }

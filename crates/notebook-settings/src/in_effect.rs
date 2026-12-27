@@ -101,6 +101,32 @@ pub struct SpellingInEffect {
     pub correct_spelling: bool,
 }
 
+/// The switch of capitals in effect on this device, `capitalize_sentences`, of which a notebook holds no value and the
+/// Appearance panel shows none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CapitalsInEffect {
+    /// The person has not chosen, and the platform's own switch says whether they are on.
+    PlatformsOwn {
+        /// Whether they are on.
+        on: bool,
+    },
+    /// The person chose, whatever the platform's switch says.
+    Chosen {
+        /// Whether they are on.
+        on: bool,
+    },
+}
+
+impl CapitalsInEffect {
+    /// Whether the start of a sentence gets a capital.
+    #[must_use]
+    pub const fn are_on(self) -> bool {
+        match self {
+            Self::PlatformsOwn { on } | Self::Chosen { on } => on,
+        }
+    }
+}
+
 impl SettingsInEffect {
     /// The value of one setting as it would be stored, a choice by its stored name, or `None` for a setting that is
     /// none of the Appearance panel's.

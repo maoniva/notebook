@@ -15,7 +15,7 @@ wait 600 ms
 refresh
 expect button "Spell Check" at 890 762, 28 by 28
 expect button "Spell Check" is on
-expect button "Appearance" at 926 762, 28 by 28
+expect button "Appearance" at 962 762, 28 by 28
 expect misspelled words underlined "Teh" at 280,386.33 width 26.67
 expect setting correct_spelling 0
 

@@ -154,6 +154,7 @@ pub fn ios_preferences(appearance: Appearance, time_zone: TimeZoneOffsets) -> Pr
     Preferences {
         body_text_size: crate::IOS_BODY_TEXT_SIZE,
         time_zone,
+        capitalizes_sentences: true,
         ..fallback_preferences(appearance)
     }
 }

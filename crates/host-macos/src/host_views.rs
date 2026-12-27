@@ -254,6 +254,7 @@ pub fn preferences_of(view: &NSView, time_zone: TimeZoneOffsets) -> Preferences 
         reduce_motion: NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion(),
         time_zone,
         replaces_misspelled_words: NSSpellChecker::isAutomaticSpellingCorrectionEnabled(),
+        capitalizes_sentences: NSSpellChecker::isAutomaticCapitalizationEnabled(),
         ..fallback_preferences(appearance)
     }
 }

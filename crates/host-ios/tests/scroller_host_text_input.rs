@@ -4,10 +4,10 @@ use geometry::{Insets, Point};
 use host_apple::{ScrollViewPlace, ScrollerHost, StartingState, Utf16Range, ViewSize};
 use host_contract::{
     App, Appearance, Capitalize, EventOutcome, HitKind, HostEventKind, HostRequest, HostTime,
-    InputChanges, InputContentType, Key, KeyEvent, KeyState, Modifiers, NamedKey, Preferences,
-    RequestId, ReturnKey, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerMove,
-    ScrollerName, ServiceFailure, ServiceRequest, ServiceResult, TextCommand, TextDirection,
-    TextInputRequest, TextUnit,
+    InputChanges, InputContentType, Key, KeyEvent, KeyState, Modifiers, NamedKey,
+    PlatformReplacement, Preferences, RequestId, ReturnKey, ScrollAxis, ScrollBar, Scroller,
+    ScrollerMotion, ScrollerMove, ScrollerName, ServiceFailure, ServiceRequest, ServiceResult,
+    TextCommand, TextDirection, TextInputRequest, TextUnit,
 };
 use host_ios::IOS_ABILITIES;
 use host_shared::{MisspelledWordsFound, PlatformMisspelledWordFinder};
@@ -62,6 +62,7 @@ fn hosting<A: App>(app: A) -> ScrollerHost<A> {
                 body_text_size: 13,
                 time_zone: host_contract::TimeZoneOffsets::utc(),
                 replaces_misspelled_words: false,
+                capitalizes_sentences: false,
             },
             window_focused: false,
         },
@@ -284,25 +285,10 @@ impl PlatformMisspelledWordFinder for FinderAtOnce {
     }
 }
 
-#[test]
-fn a_host_that_finds_words_answers_which_are_misspelled_and_nothing_else_about_spelling() {
-    let services = || {
-        [
-            ServiceRequest::FindMisspelledWords {
-                text: "é teh".to_owned(),
-            },
-            ServiceRequest::SuggestSpellings {
-                text: "é teh".to_owned(),
-                word: 3..6,
-            },
-            ServiceRequest::IgnoreSpelling {
-                word: "teh".to_owned(),
-            },
-        ]
-    };
+fn answers_of_a_host_that_finds_words(services: Vec<ServiceRequest>) -> Vec<ServiceResult> {
     let mut host = hosting(RecordingApp::responding(move |kind| match kind {
         HostEventKind::Started(_) => (1..)
-            .zip(services())
+            .zip(services.clone())
             .map(|(id, service)| HostRequest::Service {
                 id: RequestId(id),
                 service,
@@ -325,15 +311,51 @@ fn a_host_that_finds_words_answers_which_are_misspelled_and_nothing_else_about_s
         })
         .collect();
     answered.sort_by_key(|(id, _)| *id);
+    answered.into_iter().map(|(_, result)| result).collect()
+}
+
+#[test]
+fn a_host_that_finds_words_answers_which_are_misspelled_and_suggests_and_ignores_none() {
+    let answered = answers_of_a_host_that_finds_words(vec![
+        ServiceRequest::FindMisspelledWords {
+            text: "é teh".to_owned(),
+        },
+        ServiceRequest::SuggestSpellings {
+            text: "é teh".to_owned(),
+            word: 3..6,
+        },
+        ServiceRequest::IgnoreSpelling {
+            word: "teh".to_owned(),
+        },
+    ]);
+
     assert_eq!(
         answered,
         [
-            (
-                1,
-                ServiceResult::MisspelledWordsFound(std::iter::once(3..6).collect())
-            ),
-            (2, ServiceResult::Failed(ServiceFailure::Unavailable)),
-            (3, ServiceResult::Failed(ServiceFailure::Unavailable)),
+            ServiceResult::MisspelledWordsFound(std::iter::once(3..6).collect()),
+            ServiceResult::Failed(ServiceFailure::Unavailable),
+            ServiceResult::Failed(ServiceFailure::Unavailable),
+        ]
+    );
+}
+
+#[test]
+fn a_host_that_finds_words_gives_a_sentence_its_capital_when_asked_and_replaces_nothing_else() {
+    let typed = |with_capitals| ServiceRequest::ReplaceTyped {
+        text: "Éa. teh ".to_owned(),
+        replaceable: 5..9,
+        with_corrected_words: true,
+        with_capitals,
+    };
+
+    assert_eq!(
+        answers_of_a_host_that_finds_words(vec![typed(true), typed(false)]),
+        [
+            ServiceResult::TypedReplaced(vec![PlatformReplacement {
+                range: 5..8,
+                text: "Teh".to_owned(),
+            }]),
+            ServiceResult::Failed(ServiceFailure::Unavailable),
         ]
     );
 }
