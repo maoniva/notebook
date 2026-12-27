@@ -2,7 +2,7 @@ use geometry::{Point, Rect, Size, Vector};
 use host_contract::{HostTime, PointerEvent, PointerPhase};
 use reactive_values::{Reactive, Readable, derived_for_kit};
 
-use crate::animation::{Animated, AnimatedState, Goal, Motion, SettleTimes, animated};
+use crate::animation::{Animated, AnimatedState, Goal, Motion, SettleSpring, animated};
 use crate::kit_scroller::momentum::momentum_distance;
 use crate::view_tree::{GroupNumbers, LayerKind, Length, PanesParts, Placing, Style, View, column};
 
@@ -45,9 +45,10 @@ pub struct PanePlace {
 /// letting go they head, as a paged scroll view does, for the resting place nearest where a scroll's momentum would
 /// bring them at the finger's speed over its last 54 ms, at most one pane from where the pan began, and rest there
 /// sooner the faster the finger moved, on the motion measured of a paged scroll view: a spring that sets off at a
-/// share of the finger's speed and stops as it reaches the resting place, so that it never passes it
-/// ([`Motion::Settle`]). A touch while they settle holds them where they show. The panes keep their widths, so nothing is laid out again as
-/// they move, and their view moves them by their groups' offsets alone.
+/// share of the finger's speed and a little more for each pixel still to go, never away from the resting place, and
+/// stops as it reaches it, so that it never passes it ([`Motion::Settle`]). A touch while they settle holds them where
+/// they show. The panes keep their widths, so nothing is laid out again as they move, and their view moves them by
+/// their groups' offsets alone.
 ///
 /// It holds the panes' shares, the room they have, the width they are laid out at, how far right of their laid-out
 /// place a finger or a settle has moved them, an animated value, the pane they rest on or head for, and the finger on
@@ -65,12 +66,9 @@ pub struct PanesPlace {
     touch: Reactive<Option<PaneTouch>>,
 }
 
-const SETTLE: SettleTimes = SettleTimes {
-    frequency: 16,
-    damping_percent: 88,
-};
+const SETTLE: SettleSpring = SettleSpring::new(16, 88);
 const SHARE_OF_THE_FINGERS_SPEED_KEPT: f64 = 0.63;
-const SPEED_FOR_EACH_PIXEL_LEFT: f64 = 3.5;
+const SPEED_FOR_EACH_PIXEL_TO_GO: f64 = 3.5;
 const STILL_WITHIN: f64 = 0.1;
 const SAME_PLACE_WITHIN: f64 = 0.01;
 
@@ -403,8 +401,11 @@ fn goal_after_pan(shift: f64, speed: f64, pan: &PanesPan, resting: &[f64]) -> f6
         .map_or(shift, |(_, place)| place)
 }
 
-fn settle_speed(finger_speed: f64, left: f64) -> f64 {
-    SHARE_OF_THE_FINGERS_SPEED_KEPT.mul_add(finger_speed, SPEED_FOR_EACH_PIXEL_LEFT * left)
+fn settle_speed(finger_speed: f64, still_to_go: f64) -> f64 {
+    let speed = SHARE_OF_THE_FINGERS_SPEED_KEPT
+        .mul_add(finger_speed, SPEED_FOR_EACH_PIXEL_TO_GO * still_to_go);
+    let heads_away_from_the_goal = speed * still_to_go < 0.0;
+    if heads_away_from_the_goal { 0.0 } else { speed }
 }
 
 fn same_place(one: f64, other: f64) -> bool {

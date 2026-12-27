@@ -9,7 +9,7 @@ pub use animated::{
     Animated, animated, current_event_time, set_current_frame_time, with_frame_time,
 };
 pub use glide::Glide;
-pub use motion::{CoastTimes, Goal, Motion, SettleTimes};
+pub use motion::{CoastTimes, Goal, Motion, SettleSpring};
 
 /// The line a drag moves an animated value along.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

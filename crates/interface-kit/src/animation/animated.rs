@@ -189,7 +189,8 @@ const fn still_at(place: f64) -> AnimatedNow {
 ///
 /// It is at rest at the goal's place at first, and moves by the goal's motion from where it is, at the speed it has,
 /// whenever the goal changes. It rests once it is within `rests_within` of its goal and slower than `rests_within` a
-/// second, and a minute after it began to move at the latest. It is made in a kit app's set-up, and reads the frame's
+/// second, and a minute after it began to move at the latest; a settle rests as it first reaches its goal, however fast
+/// it then moves, unless it starts within `rests_within` and slower than it. It is made in a kit app's set-up, and reads the frame's
 /// time of the kit app on its thread that last set it up, handled an event or drew a frame; it panics on a thread where
 /// no kit app has done any of these.
 #[track_caller]
