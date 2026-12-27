@@ -86,18 +86,19 @@ impl<A> NodeList<A> {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    /// The list under `point`, by its path, and its row there: the topmost list's, the innermost first.
+    /// The list under `point`, by its path, and its row there: the topmost list's, the innermost first, unless a view
+    /// over the list takes the pointer there.
     pub fn list_row_at(&self, point: Point) -> Option<(u64, u64)> {
         if self.is_hidden() || !self.rect.contains(point) {
             return None;
         }
-        if let Some(hit) = self
-            .children
-            .iter()
-            .rev()
-            .find_map(|child| child.list_row_at(point))
-        {
-            return Some(hit);
+        for child in self.children.iter().rev() {
+            if let Some(hit) = child.list_row_at(point) {
+                return Some(hit);
+            }
+            if child.takes_pointer_at(point) {
+                break;
+            }
         }
         self.list.as_ref()?;
         Some((self.path, self.row_at(point)?))
