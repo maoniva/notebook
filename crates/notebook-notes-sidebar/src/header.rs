@@ -246,21 +246,21 @@ impl NotesSidebarHeader {
     }
 
     /// How its buttons show, for the sidebar's views, with the search field at `search_field`, faded to `opacity`,
-    /// the note list filter menu open or not, and the note list showing Recently Deleted or not.
+    /// the note list filter menu open or not, and the note list showing what `note_list_shows` says.
     #[must_use]
     pub const fn look(
         &self,
         opacity: u8,
         search_field: Option<SearchFieldPlace>,
         note_list_filter_menu_open: bool,
-        shows_recently_deleted: bool,
+        note_list_shows: NoteListShows,
     ) -> NotesSidebarLook {
         NotesSidebarLook {
             appearance_button: self.appearance_button,
             note_list_filter: self.note_list_filter,
             new_note: self.new_note,
             buttons_in_circles: self.buttons_in_circles,
-            shows_recently_deleted,
+            shows_recently_deleted: matches!(note_list_shows, NoteListShows::RecentlyDeleted),
             note_list_filter_menu_open,
             search_field,
             opacity,

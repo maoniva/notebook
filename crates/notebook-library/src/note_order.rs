@@ -96,7 +96,7 @@ impl OpenLibrary {
     }
 
     fn place_among(&self, dates_in_order: &mut Vec<NoteDates>, put: NoteDates) -> NotePlace {
-        let position = place_in_order(dates_in_order, |other| *other, &put, self.note_order);
+        let position = index_in_order(dates_in_order, |other| *other, &put, self.note_order);
         let before = position
             .checked_sub(1)
             .map(|before| dates_in_order[before].id);
@@ -161,13 +161,13 @@ impl OpenLibrary {
     }
 }
 
-pub fn place_in_order<Held>(
-    held: &[Held],
+pub fn index_in_order<Held>(
+    held_notes: &[Held],
     dates_of: impl Fn(&Held) -> NoteDates,
     put: &NoteDates,
     note_order: NoteOrder,
 ) -> usize {
-    held.partition_point(|held| note_order.compare(&dates_of(held), put).is_lt())
+    held_notes.partition_point(|held| note_order.compare(&dates_of(held), put).is_lt())
 }
 
 fn run_in_order_beside(

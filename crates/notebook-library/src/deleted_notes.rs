@@ -2,7 +2,7 @@ use notebook_editing::{NoteDeletion, SelectionsOfDeletion, UndoOrRedo};
 use notebook_model::{BlockId, ListNumbering, NoteId, NoteOrder, Time};
 use notebook_store::{DeletedNote, NoteSummary, NoteToPut, StorageRequest};
 
-use crate::note_order::place_in_order;
+use crate::note_order::index_in_order;
 use crate::open_library::{AwaitedAnswer, OpenLibrary};
 
 impl OpenLibrary {
@@ -236,7 +236,7 @@ pub fn insert_deleted_note_in_order(
     note: DeletedNote,
     note_order: NoteOrder,
 ) {
-    let place = place_in_order(
+    let place = index_in_order(
         deleted_notes,
         |held| held.summary.dates(),
         &note.summary.dates(),

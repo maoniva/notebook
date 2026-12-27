@@ -1,6 +1,6 @@
 # On the iPhone the note list filter button is a floating circle at the top of the notes sidebar, filled while Recently
 # Deleted shows. Its menu reads the same in both states, with Recently Deleted ticked while it shows and Delete All…
-# after it, and a note order chosen there orders the deleted notes and keeps them showing.
+# after it while it holds any note, and a note order chosen there orders the deleted notes and keeps them showing.
 note modified at 2026-01-05 09:00:00
   body "Alpha"
 note modified at 2026-01-03 09:00:00

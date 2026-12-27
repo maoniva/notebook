@@ -1,4 +1,3 @@
-use notebook_editor::NoteListShows;
 use notebook_notes_sidebar::{
     NotebookSwitcher, NotesSidebarLook, NotesSidebarMenuOpener, SwitcherLook,
 };
@@ -48,7 +47,7 @@ impl NotesSidebarValues {
                             opacity.get(),
                             placed.search_field.get(),
                             note_list_filter_menu_open,
-                            note_list_shows.get() == NoteListShows::RecentlyDeleted,
+                            note_list_shows.get(),
                         )
                     })
             })
