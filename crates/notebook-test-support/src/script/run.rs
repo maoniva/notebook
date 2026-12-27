@@ -29,9 +29,10 @@ use crate::script::text_input_checks::ScriptTextInputRequests;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
 pub use instruction_counting::CountingStart;
-pub(in crate::script) use instruction_counting::counted_step;
+pub(in crate::script) use instruction_counting::{counted_step, let_the_setup_finish};
 use launching::{AppSettings, LaunchedSync, launched_app};
 pub use launching::{DeviceSync, RunPlace};
+use sidebar_checks::WindowChromeOpacities;
 pub use sync_checks::DeviceStart;
 use sync_checks::made_library;
 
@@ -88,7 +89,7 @@ pub struct ScriptRun {
     spell_checker: ScriptSpellChecker,
     text_input_requests: ScriptTextInputRequests,
     window_growths: Vec<(f32, f32)>,
-    window_chrome_opacities: Vec<f32>,
+    window_chrome_opacities: WindowChromeOpacities,
     fingers_at: Option<Point>,
     sync: Option<DeviceSync>,
     scripted_sync: Option<ScriptedSync>,
@@ -171,7 +172,7 @@ impl ScriptRun {
             spell_checker: ScriptSpellChecker::default(),
             text_input_requests: ScriptTextInputRequests::default(),
             window_growths: Vec::new(),
-            window_chrome_opacities: Vec::new(),
+            window_chrome_opacities: WindowChromeOpacities::default(),
             fingers_at: None,
             sync,
             scripted_sync,

@@ -97,7 +97,6 @@ struct OfferedFont {
 fn offered_fonts() -> impl Iterator<Item = OfferedFont> {
     FONT_CHOICES.into_iter().map(|(stored_name, font)| {
         let (view_name, words) = match font {
-            Font::Inter => ("settings pane font inter", "Inter"),
             Font::EbGaramond => ("settings pane font eb garamond", "EB Garamond"),
             Font::System => ("settings pane font system", "System"),
         };

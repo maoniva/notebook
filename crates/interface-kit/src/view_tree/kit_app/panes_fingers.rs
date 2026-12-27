@@ -51,7 +51,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some(pointer) = finger_going_down(event) else {
             return;
         };
-        if self.panes_holding_a_touch().is_some() || self.overlay_of_views_holds(pointer.position) {
+        if self.panes_holding_a_touch().is_some()
+            || self.a_finger_swipes_a_row()
+            || self.overlay_of_views_holds(pointer.position)
+        {
             return;
         }
         self.touched_panes = self.tree.panned_panes_at(pointer.position);

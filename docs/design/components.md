@@ -1362,9 +1362,11 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
   the row (`shown_while_row_hovered`); with a finger it is not shown and cannot be pressed. Both lines give up the
   room of every action, shown or not, so that a row's lines do not move or lay out again as the mouse comes and goes;
   the hover action shows at once, with no fade (`docs/not-yet.md`). Each is described as a `Button` inside its row.
-- **A swiped row** springs back on `Theme::row_return_spring`. One row swipes at a time, and the list does not scroll
-  while one does. A finger that leans into a swipe keeps a pan under the list, such as the strip's, from starting
-  (`docs/design/sidebars.md`).
+- **A swiped row** springs back on `Theme::row_return_spring`, and letting go asks for the spring's first frame. One
+  row swipes at a time, and the list does not scroll while one does: a press on any list's row while a finger swipes
+  one is taken and does nothing, and a second finger pans no panes, so the swipe stays with its finger. Before the
+  first finger has moved far enough to swipe, a second finger's press on a row takes the hold from it. A finger that
+  leans into a swipe keeps a pan under the list, such as the strip's, from starting (`docs/design/sidebars.md`).
 - **Keys**, while the list has the focus. The row the keys are on is the list's own, apart from the marked row, and
   ringed.
 
@@ -1731,7 +1733,7 @@ also label it, and the action that chooses it.
   form's rows do, and hands the control a theme whose segment sizes are the choice's: `choice_height`, 28 / 36, for the
   control and its track, `choice_segment_width`, 72 / 84, for each segment, or the width its own words need with
   `choice_segment_least_side_room`, 6, on each side, as "EB Garamond" does, no lead, and the words' type for the
-  segments' words. Only the segment with long words is wider (#709), so that Inter, System and EB Garamond fit beside
+  segments' words. Only the segment with long words is wider (#709), so that System and EB Garamond fit beside
   their label. The raised fill's width goes from one segment's to the next's as it slides between them.
 - **Keys.** It is one Tab stop, since it is described as a group of segments alone. While it has the focus, Left and
   Right send the action of the segment before or after the chosen one. The focus's own keys leave Left and Right to a
@@ -2083,6 +2085,9 @@ that follows its goal on a damped spring of mass 1 and keeps its speed when the 
 closed form from the time of the frame about to be drawn, for what holds no animated value.
 
 ## The theme
+
+Every label's type is in the platform's own font, `FontFamily::System`, which is Inter on Linux and wherever the host
+names no font (`docs/design/settings.md`, "The platform's font"): `draw_labels_in_system_font` names its files to the kit.
 
 Every size, colour and time above is a field of `Theme` or of its `ControlSizes`, with the rest of the kit's
 (`crates/interface-kit/src/theme.rs`), but for the distances and times of gestures, such as a row's swipe, which sit

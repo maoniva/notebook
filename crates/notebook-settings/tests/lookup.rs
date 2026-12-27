@@ -13,7 +13,7 @@ fn with_no_stored_value_every_setting_is_its_default_and_the_text_size_the_hosts
         settings.in_effect(notebook(1)),
         SettingsInEffect {
             appearance_mode: AppearanceMode::System,
-            font: Font::Inter,
+            font: Font::System,
             font_weight: 400,
             text_size: 13,
             line_height: 15294,
@@ -385,7 +385,7 @@ fn each_value_in_effect_is_found_by_its_setting_as_it_is_stored() {
         found,
         [
             ("appearance_mode", Some(text("system"))),
-            ("font", Some(text("inter"))),
+            ("font", Some(text("system"))),
             ("font_weight", Some(number(400))),
             ("text_size", Some(number(13))),
             ("line_height", Some(number(15294))),

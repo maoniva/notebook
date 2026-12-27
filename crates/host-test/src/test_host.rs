@@ -472,7 +472,8 @@ impl<A: App> TestHost<A> {
                 "the app reported a change made through the text input document back with Changed({changes:?})"
             ),
             HostRequest::PointerShape(_) | HostRequest::SetAppearance(_) => {}
-            HostRequest::SetWindowChromeOpacity(opacity) => check_window_chrome_opacity(*opacity),
+            HostRequest::SetWindowButtonsOpacity(opacity)
+            | HostRequest::SetWindowEdgeOpacity(opacity) => check_window_chrome_opacity(*opacity),
             HostRequest::SetMinimumWindowSize(size) => self.keep_least_window_size(*size),
             HostRequest::GrowWindow { left, right, .. } => self.grow_window(*left, *right),
             HostRequest::SetMenuBar(menu_bar) => self.menu_bar.clone_from(menu_bar),
