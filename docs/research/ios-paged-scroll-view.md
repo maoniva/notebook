@@ -83,7 +83,8 @@ the notes sidebar, on a generated library. Times are from when the program was t
   at 450 and all six at 600 and 900, sprang back though the strip's own rule would have gone on, and the scroll view
   turned the page each time. The platform's `UITextMultiTapRecognizer` takes a touch that short for a tap and
   recognises as the finger lifts, which cancels the touch in the view: a log in `touches_up` showed the strip told of a
-  cancel, not a lift, which it lets go at rest. Swipes of 90 points or more went on as the rule says.
+  cancel, not a lift, which it lets go at rest. Swipes of 90 points or more went on as the rule says. Put right in
+  #988 ("Short flicks", below).
 
 ### Beside the strip
 
@@ -184,6 +185,16 @@ milliseconds after the lift, the median of two; the tables above are of the stri
 | flick-to-3600 | 2,512 | 166 | 299 | 160 | 282 |
 | flick-to-6000 | 4,200 | 109 | 350 or 367 | 92 | 132 |
 | 90pt-600 | 601 | 185 | 324 | 187 | 316 |
+
+### Short flicks
+
+Since #988 the iOS host ends the platform's gestures over the text for a touch the strip takes, by turning each
+recognizer off and on, so that `UITextMultiTapRecognizer` takes no flick for a tap. `s34-pane-settle.sh` then gave the
+app the flicks of 40 points at 600 and 900 a second, three times each, on 27 December 2026 in the same simulator on a
+stand-in library. All six changed pane, let go at 599 to 608 and at 898 to 909 points a second after the strip had gone
+20 to 32, and were at rest after 316 to 332 ms. `s37-short-flicks-change-pane.sh` gives flicks of 40 points at 450, 600
+and 900 both ways over the text: each changed pane and left the caret where it was. On the program
+from before the change, its flicks from the notebook view sprang back.
 
 ### Method
 

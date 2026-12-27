@@ -250,6 +250,16 @@ and starts its first two pans on Paste.
 | s11, s12, s26, s30 with the keyboard swiped away, and s31 | as expected |
 | s36, a tap on a short selected word closes the More menu, new with it | as expected |
 
+## A short flick over the text, 27 December 2026
+
+#988 ends the platform's gestures over the text once the app has taken the finger, so these ran again.
+
+| Scenario | Result |
+|---|---|
+| s8 | all the same |
+| s12, s18, s26, s31, s35 and s36 | as expected |
+| s37, flicks of 40 points change pane and place no caret, a tap and a double tap still work, new with it | as expected |
+
 ## Versions
 
 | Part | Version |

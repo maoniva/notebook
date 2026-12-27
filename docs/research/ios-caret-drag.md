@@ -64,6 +64,9 @@ sends its action from `-[UITextMultiTapRecognizer onStateUpdate:]`, so UIKit nev
   was down, through the path that keeps the caret for a tap on the caret.
 - Finding what fails `UITextMultiTapRecognizer` in `UITextView` and not over the host's text input view: a failure
   requirement against the loupe, perhaps, that UIKit sets up only for its own text views.
+- Turning the tap recognizer off and on while the finger is down, which ends it for that touch. #988 does so for a
+  flick that the strip of sidebars takes (`docs/research/ios-paged-scroll-view.md`, "Short flicks"), and the lift
+  then arrives as a lift. Not tried on a drag of the caret.
 
 ## Steps to repeat
 
