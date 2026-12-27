@@ -440,7 +440,7 @@ drawing every image again leaves each behaviour checked.
 | `expect strip offset <x>` | With a finger, how far right the strip of the notes sidebar, the notebook view and the info sidebar lies of where the notebook view fills the screen, to a hundredth: the width with the notes sidebar open, 0 with neither and -0.6 of the width with the info sidebar open. It fails where the sidebars lie beside the notebook view. |
 | `expect least window size <w> by <h>` | The least size of the window's inside the app last asked for (`SetMinimumWindowSize`). The test host and the script driver keep it without keeping the window to it, so a script may use any app area. |
 | `expect window growths <left> left <right> right, ...` | The growths of the window the app asked for since the last such expectation (`GrowWindow`), each how far on the left and on the right, to a hundredth; `expect window growths none` when there were none. The test host makes each at once, up to the widest app area. |
-| `expect window chrome opacities <o>, ...` | The opacities of the window's own buttons and edge the app asked the host for since the last such expectation (`SetWindowChromeOpacity`), in order, each from 0 to 1 to a hundredth; `expect window chrome opacities none` when there were none. The host draws both, so no frame shows them. |
+| `expect window buttons opacities <o>, ...`, `expect window edge opacities <o>, ...` | The opacities of the window's own buttons, or of its bright edge, the app asked the host for since the last such expectation (`SetWindowButtonsOpacity`, `SetWindowEdgeOpacity`), in order, each from 0 to 1 to a hundredth; `none` in place of the list when there were none. The host draws both, so no frame shows them. |
 | `expect opacity of <region> <o>, ...` | How opaque each chrome region named is drawn now, from 0 to 1 to a hundredth: `notes sidebar`, `info sidebar`, `notes sidebar button` or `info sidebar button` (`docs/design/sidebars.md`, "When chrome fades"). A closed sidebar reads the level it would show at. It fails on a host whose pointer is a finger, which has no sidebars yet. |
 
 ### The menu bar
@@ -464,7 +464,7 @@ The notes sidebar is described as `group "Notes Sidebar"` while any of it shows,
 value is its date, `marked` for the note being read; under it, `text "<n> notes"`, or `text "No Notes"` and the hint
 for an empty notebook. The info sidebar is described likewise as `group "Info Sidebar"` and
 `button "Show Info Sidebar"`. Inside it, each header that shows is `group <n> "Note Dates"`, numbered by its note's
-place in the notebook from 1, at the part of it below the pin top, and holds `button "Created"` and
+place in the notebook from 1, at the part of it in view, below the pin top on the desktop, and holds `button "Created"` and
 `button "Edited"`, each reading its date in words, as in
 `expect button "Edited" in group 2 "Note Dates" reads "5m ago"`. A press on either switches every date between how
 long ago and in full.

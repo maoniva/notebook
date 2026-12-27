@@ -3,7 +3,8 @@ use geometry::Rect;
 use host_contract::{HostState, HostTime, PointerKind};
 use interface_kit::StillViews;
 use notebook_info_sidebar::{
-    HEADER_HEIGHT, HeaderNote, NoteActionsOpening, NoteActionsOverlay, NoteDates, NoteTextOnScreen,
+    HEADER_HEIGHT, HeaderNote, NoteActionsOpening, NoteActionsOverlay, NoteContentOnScreen,
+    NoteDates,
 };
 use notebook_model::Formats;
 use notebook_toolbar::{
@@ -102,7 +103,7 @@ impl NotebookShell {
             return;
         };
         let opening = NoteActionsOpening {
-            note: header.text.note,
+            note: header.content_on_screen.note,
             from,
             by_key: true,
             now: self.wall_time(time),
@@ -119,7 +120,7 @@ impl NotebookShell {
     fn header_with_note_actions(&self) -> Option<(HeaderNote, Rect)> {
         let info = self.sidebars.info.as_ref()?;
         (self.sidebars.info_sidebar_notes.iter()).find_map(|header| {
-            info.note_actions_button(header.text.note)
+            info.note_actions_button(header.content_on_screen.note)
                 .map(|from| (*header, from))
         })
     }
@@ -130,7 +131,7 @@ impl NotebookShell {
         };
         let top = state.area.size.height / 2.0;
         let header = HeaderNote {
-            text: NoteTextOnScreen {
+            content_on_screen: NoteContentOnScreen {
                 note: sample.id,
                 top,
                 bottom: top + HEADER_HEIGHT,

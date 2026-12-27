@@ -27,7 +27,8 @@ pub enum WindowChromeChange {
 /// runs.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WindowChrome {
-    asked: f64,
+    buttons_asked: f64,
+    edge_asked: f64,
     voiceover_runs: bool,
     rim_read_at: f64,
 }
@@ -35,7 +36,8 @@ pub struct WindowChrome {
 impl Default for WindowChrome {
     fn default() -> Self {
         Self {
-            asked: f64::from(WINDOW_CHROME_OPACITY_UNTIL_ASKED),
+            buttons_asked: f64::from(WINDOW_CHROME_OPACITY_UNTIL_ASKED),
+            edge_asked: f64::from(WINDOW_CHROME_OPACITY_UNTIL_ASKED),
             voiceover_runs: false,
             rim_read_at: 1.0,
         }
@@ -43,9 +45,14 @@ impl Default for WindowChrome {
 }
 
 impl WindowChrome {
-    /// Keeps what the app asked for, from 0 to 1.
-    pub const fn ask(&mut self, opacity: f32) {
-        self.asked = opacity as f64;
+    /// Keeps what the app asked for the window's own buttons, from 0 to 1.
+    pub const fn ask_buttons(&mut self, opacity: f32) {
+        self.buttons_asked = opacity as f64;
+    }
+
+    /// Keeps what the app asked for the window's edge, from 0 to 1.
+    pub const fn ask_edge(&mut self, opacity: f32) {
+        self.edge_asked = opacity as f64;
     }
 
     /// Keeps whether `VoiceOver` runs.
@@ -53,22 +60,32 @@ impl WindowChrome {
         self.voiceover_runs = runs;
     }
 
-    /// How opaque they are now, from 0 to 1.
+    /// How opaque the window's own buttons are now, from 0 to 1.
     #[must_use]
-    pub const fn opacity(&self) -> f64 {
-        if self.voiceover_runs { 1.0 } else { self.asked }
+    pub const fn buttons_opacity(&self) -> f64 {
+        self.unless_voiceover_runs(self.buttons_asked)
     }
 
-    /// What brings the window to that opacity, leaving out each part of the edge that was not found. The rim is read
+    /// How opaque the window's edge is now, from 0 to 1.
+    #[must_use]
+    pub const fn edge_opacity(&self) -> f64 {
+        self.unless_voiceover_runs(self.edge_asked)
+    }
+
+    const fn unless_voiceover_runs(&self, asked: f64) -> f64 {
+        if self.voiceover_runs { 1.0 } else { asked }
+    }
+
+    /// What brings the window to those opacities, leaving out each part of the edge that was not found. The rim is read
     /// again only where its opacity changed, since the shadow is made again for it.
     pub fn changes(&mut self, found: WindowEdgeParts) -> Vec<WindowChromeChange> {
-        let opacity = self.opacity();
-        let mut changes = vec![WindowChromeChange::ButtonsOpacity(opacity)];
+        let edge = self.edge_opacity();
+        let mut changes = vec![WindowChromeChange::ButtonsOpacity(self.buttons_opacity())];
         if found.top_line {
-            changes.push(WindowChromeChange::TopLineOpacity(opacity));
+            changes.push(WindowChromeChange::TopLineOpacity(edge));
         }
-        if found.rim && self.rim_read_at.total_cmp(&opacity).is_ne() {
-            self.rim_read_at = opacity;
+        if found.rim && self.rim_read_at.total_cmp(&edge).is_ne() {
+            self.rim_read_at = edge;
             changes.push(WindowChromeChange::RimReadAgain);
         }
         changes

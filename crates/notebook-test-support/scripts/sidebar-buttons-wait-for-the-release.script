@@ -52,14 +52,14 @@ expect menu "Note Order" holds menu item "Written" on, menu item "Created", menu
 press key escape
 wait 1000 ms
 refresh
-expect menu button "Note Actions" at 1164 311, 28 by 26
-press at 1178 324
+expect menu button "Note Actions" at 1164 355, 28 by 26
+press at 1178 368
 refresh
 expect no menu "Note Actions"
 release at 800 400
 refresh
 expect no menu "Note Actions"
-press at 1178 324
-release at 1178 324
+press at 1178 368
+release at 1178 368
 refresh
 expect menu "Note Actions" holds menu item "Set Written Date", menu item "Delete Note" destructive, menu item "Created" disabled, menu item "Written" disabled, menu item "Edited" disabled
