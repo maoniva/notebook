@@ -8,7 +8,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
 out="$SCENARIO_RESULTS/s16-new-note-raises-the-keyboard"
 pan="0.2,0.6,4"
-SCENARIO_MODES=app bash "$here/run-scenario.sh" s16-new-note-raises-the-keyboard \
+SCENARIO_MODES=app SCENARIO_KEYBOARD_DOWN=1 bash "$here/run-scenario.sh" s16-new-note-raises-the-keyboard \
   show:end sleep:1 shot:before-pull dump:before-pull \
   "panon:Background:-1:-500:$pan" sleep:2 shot:after-pull dump:after-pull \
   "soft:Eggs" sleep:1 shot:typed dump:typed \
@@ -18,12 +18,17 @@ import json, os, sys
 out = sys.argv[1]
 def state(name):
     return json.load(open(os.path.join(out, f"app-{name}.json")))
+def selection_and_its_line(state):
+    start, end = state["selection"]
+    text = state["text"]
+    return start, end, text[text.rfind("\n", 0, start) + 1:].split("\n")[0]
 after_pull, typed = state("after-pull"), state("typed")
-head = typed["selection"][1]
+start, end, line = selection_and_its_line(after_pull)
+_, typed_to, typed_line = selection_and_its_line(typed)
 checks = [
-    ("the pull leaves a caret in an empty block", after_pull["selection"][0] == after_pull["selection"][1], after_pull),
-    ("the typed letters are at the caret", typed["text"][:head].endswith("Eggs"), typed),
-    ("the typed letters are in a note of their own", "Eggs" not in state("before-pull")["text"] and typed["text"][:head].split("\n")[-1] == "Eggs", typed),
+    ("the pull leaves a caret in an empty block", start == end and line == "", after_pull),
+    ("the typed letters are at the caret", typed["text"][:typed_to].endswith("Eggs"), typed),
+    ("the typed letters are the whole of their line", typed_line == "Eggs", typed),
 ]
 for name, passed, seen in checks:
     print(f"{'pass' if passed else 'FAIL'}: {name} ({seen})")

@@ -1254,11 +1254,10 @@ multi-device harness run the same machine. What it settles:
   while it is being dropped: the open library saves what is unsaved before the drop, storage then refuses the notebook's
   removal for the note the save made, or the item of a block it changed, and each item but the last is written only with
   the next, so the notebook stays whole. The drop's receipt lists every item as gone, but it records only the items
-  written, so a notebook that stays keeps what was agreed for it and is pushed. The page is applied all the same, and
-  the notebook is numbered if its name is taken (the script
-  `starter-notebook-typed-in-as-another-library-is-joined-is-kept`). The engine keeps the starter notebook in mind until
-  a page drops it or the pull has applied every page, so a round that fails before then, offline or refused, leaves it
-  to be dropped by the next.
+  written, so a notebook that stays is still queued and is pushed. The page is applied all the same, and the notebook is
+  numbered if its name is taken (the script `starter-notebook-typed-in-as-another-library-is-joined-is-kept`). The
+  engine keeps the starter notebook in mind until a page drops it or the pull has applied every page, so a round that
+  fails before then, offline or refused, leaves it to be dropped by the next.
 - **Leaving** happens at the end of a round whose push found nothing left to send: sign in to the younger library,
   `DELETE` it, delete its key, and clear `left_library_id`, so a crash leaves it to the next round.
 - **A library that is gone** is found by `notFound` on a pull or a push, or on signing in to the file's own library:

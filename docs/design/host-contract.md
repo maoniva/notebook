@@ -604,8 +604,12 @@ ScrollerMove { KeepMotion, Animate, Jump }
 - **One writer, per scroller.** Only the app moves an offset on its own initiative, and each move says how it is
   applied. The person moves it through the platform scroller. The host applies a `SetScroller` and does not report
   it back as a `ScrollerMoved`; it reports only the moves the person and the platform's momentum make, with the
-  motion they are in. The offset reported may lie outside `0..extent` while the platform bounces at an end, and
-  the app draws there too.
+  motion they are in. The one exception is a platform that rounds the offset it is given, as UIKit does to a device
+  pixel: it reports the rounded offset once, as a settled move, and the app takes that for no scroll by the person
+  (`docs/design/scroll-view.md`, `only_rounded`). The offset reported may lie outside `0..extent` while the platform
+  bounces at an end, and the app draws there too.
+- **A removed scroller reports nothing more.** After `RemoveScroller`, an Apple host drops whatever the scroller's old
+  platform view still reports, such as the end of a motion it was in, also when a new scroller has the same name.
 - **`ScrollerMove`** tells the host how to apply a change of the offset. Why the app moved it is the app's business:
   the notebook view's reasons (keep the anchor, reveal, jump) map onto these. A change of the region, the extent or
   the bar alone moves nothing.
