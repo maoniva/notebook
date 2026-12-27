@@ -1,7 +1,7 @@
 # On the iPhone the platform tells the host of a finger's move when the screen refreshes, some time after the finger made
 # it, and not always as long after. The strip works out the finger's speed from when it moved, so a swipe is let go at
 # the same speed however late each of its moves is told (#989). Where it then heads for is
-# strip-swipe-chooses-its-pane-as-a-paged-scroll-view-does's: 0.4995 s times the speed further, halfway being 200.
+# strip-swipe-chooses-its-pane-by-projecting-the-finger-s-speed's: 0.4995 s times the speed further, halfway being 200.
 
 note
   body "The only note."
