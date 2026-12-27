@@ -602,7 +602,8 @@ moved sideways, and so are the rectangles the text input document gives the plat
   - while the notebook's kit scroller is dragged or decelerating;
   - where the finger went down on the toolbar, which is where `hit_kind` answers `Toolbar`;
   - where the finger went down on a selection handle or near one, which is where `hit_kind` answers
-    `SelectionHandle` (#947);
+    `SelectionHandle` (#947). The caret is no such place, by the owner's decision (#1008): a quick sideways flick
+    that starts on it changes pane, as anywhere else, and a slow drag moves the caret;
   - while a row of the note list is being swiped;
   - while the model holds the platform's selection drag, the keyboard's caret float or a dragged list item, so
     where a selection owns the drag. A platform's selection drag that starts once the finger is down takes the finger
