@@ -86,8 +86,8 @@ the notes sidebar, on a generated library. Times are from when the program was t
 
 ### Beside the strip
 
-The median of three, in milliseconds after the lift; 90% is of what was left to go at the lift. The speed is the pan recognizer's for the scroll view, and the
-strip's own rule on the touches' own times for the strip, in points a second.
+The median of three, in milliseconds after the lift; 90% is of what was left to go at the lift. The speed is the pan
+recognizer's for the scroll view, and the strip's own rule on the touches' own times for the strip, in points a second.
 
 | Swipe | Scroll view: speed | 90% | At rest | Strip: speed | 90% | At rest |
 |---|---|---|---|---|---|---|

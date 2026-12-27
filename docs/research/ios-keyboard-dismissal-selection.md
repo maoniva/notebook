@@ -21,7 +21,7 @@ a scroll dismisses the keyboard wholly, and part way and back?
 - **Part way and back, the selection does not change**, whether the finger goes back up before it lifts or lets go
   while moving up: the text view stays first responder, and the range, the highlight, the handles and the caret stay
   drawn throughout. A menu that was showing hides during the drag and comes back after it. The next tap then placed a
-  caret in the one case and only closed the menu in the other; each was run once, so which is usual is not known.
+  caret in the first case and only closed the menu in the second; each was run once, so which is usual is not known.
 - **The keyboard's calls do not tell the two apart until the end.** A drag part way and back gives `WillShow` and
   `DidShow`; one that dismisses it gives `WillHide` as the finger takes it off the screen, about 30 ms before
   `DidHide` and the end of editing. Losing first responder is the clear sign.
