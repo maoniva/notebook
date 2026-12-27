@@ -3,7 +3,7 @@ use geometry::{Point, Rect, Size};
 
 use crate::{DrawContext, Picture, Theme};
 
-/// How a header button is filled for what the pointer does to it.
+/// How a header button is filled, for a press on it and for whether what it stands for is on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HeaderButtonLook {
     /// Unfilled.
@@ -26,7 +26,8 @@ impl HeaderButtonLook {
         }
     }
 
-    /// The look of a header button that is on while `on`: held while a press on it has not let go, on otherwise.
+    /// The look of a header button that is on while `on`: held while a press on it has not let go, and
+    /// otherwise on or plain.
     #[must_use]
     pub fn of_switched(context: &DrawContext, on: bool) -> Self {
         match Self::of(context) {

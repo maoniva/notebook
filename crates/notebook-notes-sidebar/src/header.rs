@@ -88,7 +88,7 @@ pub struct NotesSidebarHeaderPlace {
 /// Delete All… while the note list shows Recently Deleted and it holds any.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NoteListFilterMenuOffers {
-    /// The note order, which the menu checks.
+    /// The note order, which the menu ticks.
     pub current: NoteOrder,
     /// What the note list shows.
     pub shows: NoteListShows,
@@ -100,15 +100,14 @@ pub struct NoteListFilterMenuOffers {
 ///
 /// It holds the New Note button, the note list filter button before it and, on a phone's strip, the Appearance button
 /// before that. The buttons are level with the button that opens the sidebar, and slide with the sidebar. The note list
-/// filter button opens a menu of the three note orders and Recently Deleted, with a check mark on each in use.
+/// filter button opens a menu of the three note orders and Recently Deleted, with a tick at each in use.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NotesSidebarHeader {
     new_note: Option<ShownHeaderButton>,
     note_list_filter: Option<ShownHeaderButton>,
     appearance_button: Option<ShownHeaderButton>,
     theme: Theme,
-    new_note_circle: Option<Rect>,
-    note_list_filter_circle: Option<Rect>,
+    buttons_in_circles: bool,
 }
 
 impl NotesSidebarHeader {
@@ -120,8 +119,7 @@ impl NotesSidebarHeader {
             note_list_filter: None,
             appearance_button: None,
             theme,
-            new_note_circle: None,
-            note_list_filter_circle: None,
+            buttons_in_circles: false,
         }
     }
 
@@ -133,8 +131,7 @@ impl NotesSidebarHeader {
 
     /// Puts it in the notes sidebar where `place` says.
     pub fn place(&mut self, place: NotesSidebarHeaderPlace) {
-        self.new_note_circle = None;
-        self.note_list_filter_circle = None;
+        self.buttons_in_circles = false;
         let content = place.content;
         let width = f32::from(self.theme.sizes.sidebar_button_width);
         let new_note_left =
@@ -190,14 +187,12 @@ impl NotesSidebarHeader {
             SQUARE_AND_PENCIL,
             &sized(&self.theme, new_note.size, HEADER_NEW_NOTE_PICTURE_ON_STRIP),
         ));
-        self.new_note_circle = Some(new_note);
-        self.note_list_filter_circle = Some(note_list_filter);
+        self.buttons_in_circles = true;
     }
 
     /// It stops showing and taking input, as the sidebar closes, which drops its menu with the note list filter button.
     pub const fn hide(&mut self) {
-        self.new_note_circle = None;
-        self.note_list_filter_circle = None;
+        self.buttons_in_circles = false;
         self.new_note = None;
         self.note_list_filter = None;
         self.appearance_button = None;
@@ -251,28 +246,21 @@ impl NotesSidebarHeader {
     }
 
     /// How its buttons show, for the sidebar's views, with the search field at `search_field`, faded to `opacity`,
-    /// the note list filter menu open or not.
+    /// the note list filter menu open or not, and the note list showing Recently Deleted or not.
     #[must_use]
-    pub fn look(
+    pub const fn look(
         &self,
         opacity: u8,
         search_field: Option<SearchFieldPlace>,
         note_list_filter_menu_open: bool,
+        shows_recently_deleted: bool,
     ) -> NotesSidebarLook {
         NotesSidebarLook {
             appearance_button: self.appearance_button,
             note_list_filter: self.note_list_filter,
             new_note: self.new_note,
-            new_note_circle: self
-                .new_note_circle
-                .filter(|_| self.new_note.as_ref().and_then(shown_rect).is_some()),
-            note_list_filter_circle: self.note_list_filter_circle.filter(|_| {
-                self.note_list_filter
-                    .as_ref()
-                    .and_then(shown_rect)
-                    .is_some()
-            }),
-            shows_recently_deleted: false,
+            buttons_in_circles: self.buttons_in_circles,
+            shows_recently_deleted,
             note_list_filter_menu_open,
             search_field,
             opacity,

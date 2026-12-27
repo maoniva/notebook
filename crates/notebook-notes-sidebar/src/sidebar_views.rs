@@ -43,10 +43,8 @@ pub struct NotesSidebarLook {
     pub note_list_filter: Option<ShownHeaderButton>,
     /// The New Note button, while it is placed.
     pub new_note: Option<ShownHeaderButton>,
-    /// The circle New Note sits in on a phone's strip.
-    pub new_note_circle: Option<Rect>,
-    /// The circle the note list filter button sits in on a phone's strip.
-    pub note_list_filter_circle: Option<Rect>,
+    /// Whether New Note and the note list filter button each sit in a floating circle, as on a phone's strip.
+    pub buttons_in_circles: bool,
     /// Whether the note list shows Recently Deleted, which the note list filter button is filled for.
     pub shows_recently_deleted: bool,
     /// Whether the note list filter menu is open.
@@ -66,8 +64,7 @@ impl NotesSidebarLook {
         appearance_button: None,
         note_list_filter: None,
         new_note: None,
-        new_note_circle: None,
-        note_list_filter_circle: None,
+        buttons_in_circles: false,
         shows_recently_deleted: false,
         note_list_filter_menu_open: false,
         search_field: None,
@@ -124,9 +121,9 @@ impl<A> Copy for NotesSidebarProps<A> {}
 /// The notes sidebar as views over the whole of the pane or panel it lies in, in its own coordinates, faded with the
 /// chrome.
 ///
-/// It holds what backs it on a phone's strip, the note list, the notebook switcher, its header's Appearance, note order
-/// and New Note buttons and the search field. The header and the search field are described before the note list,
-/// though they draw over it.
+/// It holds what backs it on a phone's strip, the note list, the notebook switcher, its header's Appearance, note list
+/// filter and New Note buttons, the last two over a floating circle each on the strip, and the search field. The header
+/// and the search field are described before the note list, though they draw over it.
 #[must_use]
 pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     let look = props.look;
@@ -367,13 +364,13 @@ fn strip_paper<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
 
 fn note_list_filter_circle<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
     button_circle(look, "notes sidebar note list filter circle", |look| {
-        ButtonCircle::of(look.note_list_filter_circle, look.note_list_filter.as_ref())
+        ButtonCircle::of(look.buttons_in_circles, look.note_list_filter.as_ref())
     })
 }
 
 fn new_note_circle<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
     button_circle(look, "notes sidebar new note circle", |look| {
-        ButtonCircle::of(look.new_note_circle, look.new_note.as_ref())
+        ButtonCircle::of(look.buttons_in_circles, look.new_note.as_ref())
     })
 }
 
@@ -406,11 +403,10 @@ struct ButtonCircle {
 }
 
 impl ButtonCircle {
-    fn of(place: Option<Rect>, button: Option<&ShownHeaderButton>) -> Option<Self> {
-        let (place, button) = (place?, button?);
-        shown_rect(button)?;
+    fn of(in_circle: bool, button: Option<&ShownHeaderButton>) -> Option<Self> {
+        let button = button.filter(|button| in_circle && shown_rect(button).is_some())?;
         Some(Self {
-            place,
+            place: button.place,
             theme: button.theme,
         })
     }

@@ -1,6 +1,7 @@
 use notebook_model::{BlockId, NoteBlock, NoteId, NotebookId, Time};
 use notebook_store::{NotePart, NoteRequest, NoteSummary, NoteToPut, StorageRequest};
 
+use crate::note_order::place_in_order;
 use crate::open_library::{AwaitedAnswer, OpenLibrary};
 
 /// A copy to make of a note of the open notebook.
@@ -97,9 +98,12 @@ impl OpenLibrary {
         let Some(notebook) = self.notebook.as_mut() else {
             return;
         };
-        let place = notebook
-            .notes
-            .partition_point(|held| note_order.compare(&held.dates(), &summary.dates()).is_lt());
+        let place = place_in_order(
+            &notebook.notes,
+            NoteSummary::dates,
+            &summary.dates(),
+            note_order,
+        );
         notebook.notes.insert(place, summary);
     }
 

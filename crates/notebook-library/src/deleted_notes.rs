@@ -2,6 +2,7 @@ use notebook_editing::{NoteDeletion, SelectionsOfDeletion, UndoOrRedo};
 use notebook_model::{BlockId, ListNumbering, NoteId, NoteOrder, Time};
 use notebook_store::{DeletedNote, NoteSummary, NoteToPut, StorageRequest};
 
+use crate::note_order::place_in_order;
 use crate::open_library::{AwaitedAnswer, OpenLibrary};
 
 impl OpenLibrary {
@@ -122,7 +123,7 @@ impl OpenLibrary {
             time,
         );
         if let Some(deleted) = self.deleted_notes.as_mut() {
-            put_deleted_note_in_order(
+            insert_deleted_note_in_order(
                 deleted,
                 DeletedNote {
                     summary: summary.clone(),
@@ -230,13 +231,16 @@ impl OpenLibrary {
     }
 }
 
-pub fn put_deleted_note_in_order(
+pub fn insert_deleted_note_in_order(
     deleted_notes: &mut Vec<DeletedNote>,
     note: DeletedNote,
     note_order: NoteOrder,
 ) {
-    let dates = note.summary.dates();
-    let place = deleted_notes
-        .partition_point(|held| note_order.compare(&held.summary.dates(), &dates).is_lt());
+    let place = place_in_order(
+        deleted_notes,
+        |held| held.summary.dates(),
+        &note.summary.dates(),
+        note_order,
+    );
     deleted_notes.insert(place, note);
 }

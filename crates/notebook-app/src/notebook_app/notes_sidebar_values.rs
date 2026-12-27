@@ -44,12 +44,11 @@ impl NotesSidebarValues {
                     .as_ref()
                     .map_or(NotesSidebarLook::HIDDEN, |header| NotesSidebarLook {
                         strip_paper: strip.paper.get(),
-                        shows_recently_deleted: note_list_shows.get()
-                            == NoteListShows::RecentlyDeleted,
                         ..header.look(
                             opacity.get(),
                             placed.search_field.get(),
                             note_list_filter_menu_open,
+                            note_list_shows.get() == NoteListShows::RecentlyDeleted,
                         )
                     })
             })

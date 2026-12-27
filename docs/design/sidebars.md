@@ -237,13 +237,15 @@ that returns the kit's views (`docs/design/components.md`). `notebook-app` sets 
 between the notebook view's leaf and the sidebars under it and the toolbar, the keyboard's focus
 ring, the menus and the dialogs over it. The sections below say what each part shows; this one says how it is built.
 
-- **What it holds**, in the order it draws: the note list, which is the kit's list of rows by key with four lists
-  of which one shows, the notebook's notes or the notes found, each for a mouse or a finger; the notebook switcher;
-  the header's Note List Filter button; New Note's circle on the strip; New Note; and the search field. The whole fades
-  with the chrome through its group numbers.
+- **What it holds**, in the order it draws: the paper that backs it on a phone's strip; the note list, which is the
+  kit's list of rows by key with four lists of which one shows, the notebook's notes or the notes found, each for a
+  mouse or a finger; the notebook switcher; the note list filter button's circle on the strip; the Appearance button,
+  on the strip alone; the Note List Filter button; New Note's circle on the strip; New Note; and the search field. The
+  whole fades with the chrome through its group numbers.
 - **Its props**, `NotesSidebarProps`: reactive values that `notebook-app` stamps after each action, event and frame's
   advance; the derived values it makes from such values, which are the looks (`NotesSidebarLook`, with the header's
-  buttons, New Note's circle, whether the note list filter menu is open, the search field's place and the opacity;
+  buttons, whether New Note and the note list filter button sit in circles, whether the note list shows Recently
+  Deleted, whether the note list filter menu is open, the search field's place, the opacity and the strip's paper;
   `SwitcherLook`; `NoteListLook`) and the note list's rows; its marked, revealed and gliding rows, its scrolled place
   and the search text; the search's worker value; and plain functions that make the actions its presses, row actions
   and edits send.
@@ -293,10 +295,10 @@ that draws the kit's header button, takes its press and describes it:
   open, and filled with the on fill and described as on while the note list shows Recently Deleted.
 - **The note list filter menu**, labelled "Note List Filter", opens below that button by a press, or by Return, Space,
   Down or Up while it has the keyboard's focus. It reads the same whatever the note list shows: Written, Created and
-  Edited with a check mark on the note order in use, a section line, then Recently Deleted, checked while it shows.
+  Edited with a tick at the note order in use, a section line, then Recently Deleted, ticked while it shows.
   Only while it shows and holds any note, a section line and Delete All…, destructive, follow. Choosing a note order
   sends `SetNoteOrder` and leaves what the note list shows as it is; Recently Deleted sends `ShowRecentlyDeleted`, or
-  `ShowNotes` while it is checked.
+  `ShowNotes` while it is ticked.
 
 ### The note list
 

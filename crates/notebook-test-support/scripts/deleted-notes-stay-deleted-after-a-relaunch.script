@@ -1,6 +1,7 @@
-# Deleted notes are kept in the library file: after the app is launched again they are still in Recently Deleted
-# and still absent from the notebook view and the note list.
-note
+# Deleted notes are kept in the library file: after the app is launched again they are still in Recently Deleted and
+# still absent from the notebook view and the note list. They come back in the note order chosen before: Groceries,
+# the first note written and the first deleted, was edited last.
+note modified at 2026-01-01 11:00:00
   body "Groceries"
 note
   body "Plan the launch"
@@ -29,6 +30,12 @@ refresh
 wait 300 ms
 refresh
 
+click menu button "Note List Filter"
+refresh
+click menu item "Edited"
+wait 300 ms
+refresh
+
 close window
 expect window closes
 launch again
@@ -41,7 +48,7 @@ click menu button "Note List Filter"
 refresh
 click menu item "Recently Deleted"
 refresh
-expect list "Note List" holds list row "Groceries", list row "Plan the launch"
+expect list "Note List" holds list row "Plan the launch", list row "Groceries"
 expect menu button "Notebook written in a script" reads "2 deleted notes"
 expect note count 1
 

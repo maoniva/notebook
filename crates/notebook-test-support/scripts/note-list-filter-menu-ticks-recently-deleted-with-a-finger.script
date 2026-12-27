@@ -59,6 +59,15 @@ expect list "Note List" holds list row "Bravo", list row "Alpha"
 
 tap menu button "Note List Filter"
 refresh
+tap menu item "Delete All…"
+refresh
+tap button "Delete All"
+wait 300 ms
+refresh
+expect list "Note List" counts 0 rows
+tap menu button "Note List Filter"
+refresh
+expect menu "Note List Filter" holds menu item "Written", menu item "Created", menu item "Edited" on, menu item "Recently Deleted" on
 tap menu item "Recently Deleted"
 wait 300 ms
 refresh
