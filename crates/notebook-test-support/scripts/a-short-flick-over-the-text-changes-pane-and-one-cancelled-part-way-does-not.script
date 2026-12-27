@@ -19,7 +19,38 @@ expect strip offset 0
 platform selects 10 to 10
 expect caret at note 2 block 1 offset 10
 
-# The same flick whose touch the platform takes away as it ends, for a reason of its own, goes back to the notebook view.
+# Lifted, the flick goes on to the notes sidebar.
+finger down at 40 20
+wait 20 ms
+finger moves to 50 20
+wait 20 ms
+finger moves to 60 20
+wait 20 ms
+finger moves to 70 20
+wait 20 ms
+finger moves to 80 20
+wait 20 ms
+finger up at 80 20
+expect strip offset 20
+expect caret at note 2 block 1 offset 10
+wait 1000 ms
+refresh
+expect strip offset 400
+expect notes sidebar shown 0 0 400 by 800 progress 1
+expect caret at note 2 block 1 offset 10
+
+# Back to the notebook view.
+finger down at 300 300
+wait 10 ms
+finger moves to 280 300
+wait 10 ms
+finger moves to 100 300
+finger up at 100 300
+wait 1000 ms
+refresh
+expect strip offset 0
+
+# The same flick goes back to the notebook view when the platform takes its touch away at the end.
 finger down at 40 20
 wait 20 ms
 finger moves to 50 20
@@ -49,24 +80,4 @@ finger cancelled at 70 20
 wait 1000 ms
 refresh
 expect strip offset 0
-expect caret at note 2 block 1 offset 10
-
-# Lifted, it goes on to the notes sidebar.
-finger down at 40 20
-wait 20 ms
-finger moves to 50 20
-wait 20 ms
-finger moves to 60 20
-wait 20 ms
-finger moves to 70 20
-wait 20 ms
-finger moves to 80 20
-wait 20 ms
-finger up at 80 20
-expect strip offset 20
-expect caret at note 2 block 1 offset 10
-wait 1000 ms
-refresh
-expect strip offset 400
-expect notes sidebar shown 0 0 400 by 800 progress 1
 expect caret at note 2 block 1 offset 10

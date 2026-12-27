@@ -15,16 +15,13 @@ use super::TextInputView;
 use super::tap_watch::TapWatch;
 use crate::caret_tap::CaretPlace;
 use crate::frame_watcher::{FrameCause, tell_frame_watcher};
+use crate::gesture_ending::end_gesture;
 use crate::key_presses::key_event;
 use host_apple::{KeyTaker, time_since_event};
 
 impl TextInputView {
     pub(super) fn lets_gesture_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
-        let view: &UIView = self.as_ref();
-        let is_text_gesture = recognizer
-            .view()
-            .is_some_and(|recognizer_view| std::ptr::eq(&raw const *recognizer_view, view));
-        let allowed = if is_text_gesture {
+        let allowed = if self.is_text_gesture(recognizer) {
             self.kind_where_text_gesture_started(recognizer)
                 .is_some_and(HitKind::lets_text_gestures_begin)
         } else {
@@ -34,6 +31,13 @@ impl TextInputView {
         // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on the superclass as
         // here, and is called with the arguments UIKit passed.
         allowed && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
+    }
+
+    fn is_text_gesture(&self, recognizer: &UIGestureRecognizer) -> bool {
+        let view: &UIView = self.as_ref();
+        recognizer
+            .view()
+            .is_some_and(|recognizer_view| std::ptr::eq(&raw const *recognizer_view, view))
     }
 
     /// Whether `recognizer` is `notebook_pan`, the notebook scroll view's pan, starting where the app answers
@@ -179,9 +183,7 @@ impl TextInputView {
 
     /// Passes the app the moves of the touches it took, and the rest on to the platform. A watched touch whose move the
     /// app takes, as the start of its own pan, becomes the app's: the platform is told it was cancelled, and its gestures
-    /// over the text let go of it. Its tap recognizer would otherwise take a touch that goes some 40 points for a tap,
-    /// and cancel it as the finger lifts, so the app would hear of no lift. The app hears first of a drag of the
-    /// selection the platform began with the same move.
+    /// over the text let go of it. The app hears first of a drag of the selection the platform began with the same move.
     pub fn touches_moved_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         tell_watcher_of_touch(event);
         if let Some(watch) = self.ivars().tap_watch.get() {
@@ -365,17 +367,12 @@ impl TextInputView {
     }
 
     fn end_text_gestures_of(&self, touch: &UITouch) {
-        let view: &UIView = self.as_ref();
         let recognizers = touch.gestureRecognizers();
         for recognizer in recognizers.iter().flat_map(|all| all.iter()) {
-            let on_the_text = recognizer
-                .view()
-                .is_some_and(|recognizer_view| std::ptr::eq(&raw const *recognizer_view, view));
             let object: &AnyObject = recognizer.as_ref();
-            let only_watches = object.downcast_ref::<TapWatch>().is_some();
-            if on_the_text && !only_watches && recognizer.isEnabled() {
-                recognizer.setEnabled(false);
-                recognizer.setEnabled(true);
+            let is_tap_watch = object.downcast_ref::<TapWatch>().is_some();
+            if self.is_text_gesture(&recognizer) && !is_tap_watch && recognizer.isEnabled() {
+                end_gesture(&recognizer);
             }
         }
     }
