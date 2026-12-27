@@ -62,13 +62,13 @@ impl Spelling {
 }
 
 impl NotebookShell {
-    fn has_spell_checker(&self) -> bool {
+    pub(super) fn has_spell_checker(&self) -> bool {
         self.host_state
             .as_ref()
             .is_some_and(|state| state.abilities.spell_checker != SpellChecker::None)
     }
 
-    fn checks_spelling(&self) -> bool {
+    pub(super) fn checks_spelling(&self) -> bool {
         self.has_spell_checker()
             && self
                 .settings

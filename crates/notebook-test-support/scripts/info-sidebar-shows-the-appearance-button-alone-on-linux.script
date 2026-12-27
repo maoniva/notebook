@@ -1,0 +1,45 @@
+# Linux has no checker of spelling, so the info sidebar's foot holds the Appearance button alone. It opens the settings
+# pane with the info sidebar still open and closes it again, as Ctrl+, does, and Return on it opens the pane while it has
+# the keyboard's focus.
+note
+  body "Milk"
+host linux desktop
+app area 1104 by 800
+launched at 2026-12-27 09:00:00
+
+window gains focus
+refresh
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect button "Appearance" at 890 762, 28 by 28
+expect no button "Spell Check"
+click button "Appearance"
+wait 1000 ms
+refresh
+expect dialog "Appearance" is focused
+expect info sidebar shown 874 0 230 by 800 progress 1
+click button "Appearance"
+wait 1000 ms
+refresh
+expect no dialog "Appearance"
+
+press keys for appearance
+wait 1000 ms
+refresh
+expect dialog "Appearance" is focused
+press keys for appearance
+wait 1000 ms
+refresh
+expect no dialog "Appearance"
+
+press key control tab
+press key tab
+press key tab
+press key tab
+refresh
+expect focus on button "Appearance" drawn
+press key return
+wait 1000 ms
+refresh
+expect dialog "Appearance" is focused

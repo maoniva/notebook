@@ -61,7 +61,6 @@ impl SidebarValues {
             look: self.notes_sidebar,
             pressed: |button| match button {
                 NotesSidebarButton::NewNote => AppNews::NewNoteInHeader,
-                NotesSidebarButton::Appearance => AppNews::AppearanceInHeader,
                 NotesSidebarButton::NoteOrder => AppNews::NoteOrderInHeader,
                 NotesSidebarButton::NotebookSwitcher => AppNews::NotebookSwitcherPressed,
             },
@@ -111,6 +110,7 @@ impl SidebarValues {
                 day_set: AppNews::WrittenDaySet,
                 answered: AppNews::NoteActionsDialogAnswered,
             },
+            control_pressed: AppNews::InfoSidebarControlPressed,
         };
         component("info sidebar", props, info_sidebar).named("info sidebar views")
     }

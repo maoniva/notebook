@@ -1,0 +1,20 @@
+# A note info header near the foot of the info sidebar fades out into the paper, which is drawn over it from 24 above
+# the round buttons down and under the buttons themselves.
+note
+  body "Milk"
+  body "Eggs"
+  body "Flour"
+note
+  body "Bread"
+host linux desktop
+app area 1104 by 400
+launched at 2026-12-27 09:00:00
+
+refresh
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+scroll 180 pixels up
+refresh
+expect group 2 "Note Dates" at 874 346, 230 by 44
+expect drawn in 874 338 230 by 62 text #37342c42 890.6 355.63 44.65 by 7.47 "Inter Regular" opsz 14 wght 500 size 10 baseline 363, fill fading up paper 874 338 230 by 52, fill paper 874 390 230 by 10, rounded rect row fill 890 362 28 by 28 radius 14
