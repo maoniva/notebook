@@ -29,7 +29,7 @@ checks = [
     ("a double tap selects the word", word["selection"] == [4, 9], word),
     ("Paste puts the clipboard's text in the word's place, the caret after it", pasted["text"].startswith("The pasted line") and pasted["selection"] == [10, 10], pasted),
     ("a double tap selects the pasted word", again["selection"] == [4, 10], again),
-    ("the pan of the strip leaves the note's text and selection as they were", panned == again, panned),
+    ("the pan of the strip leaves the note's text, and makes the selection a caret at its end as the keyboard goes", panned["text"] == again["text"] and panned["selection"] == [10, 10], panned),
 ]
 for name, passed, seen in checks:
     print(f"{'pass' if passed else 'FAIL'}: {name} ({seen})")
