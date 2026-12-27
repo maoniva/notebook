@@ -121,7 +121,7 @@ impl TestSpellChecker {
         let corrected = self
             .misspelled_words(text)
             .into_iter()
-            .filter(|word| corrected_words.allow(&text[word.clone()]))
+            .filter(|word| corrected_words.allows(&text[word.clone()]))
             .filter_map(|word| {
                 let best = self.suggested_spellings(&text[word.clone()]);
                 Some(PlatformReplacement {

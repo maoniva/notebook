@@ -75,10 +75,13 @@ fn shrinking_keeps_only_the_entries_the_failure_needs() {
     assert_eq!(shortest, vec![4, 17]);
 }
 
+const SEED_THAT_IGNORES_A_WORD: u64 = 4;
+const SEED_THAT_IGNORES_WORDS_ON_TWO_DEVICES: u64 = 6;
+
 #[test]
 fn a_word_ignored_in_a_run_is_looked_for_in_every_library_at_its_end() {
     let run = GeneratedRun {
-        seed: 4,
+        seed: SEED_THAT_IGNORES_A_WORD,
         length: LENGTH,
         last_steps: vec![
             "expect every library holds text \"never typed\" in a live note".to_owned(),
@@ -95,7 +98,7 @@ fn a_word_ignored_in_a_run_is_looked_for_in_every_library_at_its_end() {
 #[test]
 fn a_run_ignores_words_on_two_devices_and_every_library_ends_with_both() {
     let run = GeneratedRun {
-        seed: 6,
+        seed: SEED_THAT_IGNORES_WORDS_ON_TWO_DEVICES,
         length: LENGTH,
         last_steps: vec![
             "expect every library holds text \"never typed\" in a live note".to_owned(),

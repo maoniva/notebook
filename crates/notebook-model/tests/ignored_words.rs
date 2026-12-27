@@ -34,9 +34,9 @@ fn ignoring_says_whether_the_word_is_new() {
 }
 
 #[test]
-fn the_words_written_in_a_text_are_those_whose_letters_stand_in_it() {
+fn the_words_possibly_written_in_a_text_are_those_whose_letters_stand_in_it() {
     let words = ignoring(&["dosen", "recieve", "teh"]);
 
-    assert_eq!(words.written_in("teh/dosen't"), ["dosen", "teh"]);
-    assert_eq!(words.written_in("Teh post"), [""; 0]);
+    assert_eq!(words.possibly_written_in("teh/dosen't"), ["dosen", "teh"]);
+    assert_eq!(words.possibly_written_in("Teh post"), [""; 0]);
 }

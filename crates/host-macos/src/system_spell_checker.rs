@@ -340,7 +340,7 @@ fn checker_replacements(
             made.capitals_for_i.push(capital);
         } else if kind == NSTextCheckingType::Spelling || kind == NSTextCheckingType::Correction {
             let is_new = made.corrected_words.iter().all(|word| word.range != range);
-            let corrected = (is_new && corrected_words.allow(&text[range.clone()]))
+            let corrected = (is_new && corrected_words.allows(&text[range.clone()]))
                 .then(|| {
                     looked_at.corrected_word_for(
                         checker,

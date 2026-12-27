@@ -60,7 +60,7 @@ ServiceRequest::ReplaceTyped { text: String, replaceable: Range<usize>, correcte
 ServiceRequest::LearnSpelling { word: String }
     -> ServiceResult::SpellingLearned
 
-CorrectedWords = None | AllBut(Vec<String>)      // which misspelled words may be corrected
+CorrectedWords = NoWord | AllBut(Vec<String>)      // which misspelled words may be corrected
 PlatformReplacement { range: Range<usize>, text: String }
 ```
 
@@ -142,8 +142,8 @@ keeps any, so they count alike on every platform.
 - **A word ignored, here or on another device, leaves the kept words at once.** The answers stay fresh, since the rest of
   them holds, and nothing is asked again.
 - **An ignored word is not corrected as it is typed.** `ReplaceTyped` carries, as `CorrectedWords::AllBut`, the
-  ignored words whose letters stand in `replaceable`, and the host leaves out a correction only when the whole of what it
-  would replace is one of them, byte for byte. The host decides it, since its checker alone knows where a word ends:
+  ignored words whose letters stand in `replaceable`, and the host leaves out a corrected word only when the whole of the
+  text it would replace is one of them, byte for byte. The host decides it, since its checker alone knows where a word ends:
   with "teh" ignored, "teh/recieve" becomes "teh/receive", and with "dosen" ignored, "dosen't" is still corrected. Text
   replacements, quotes, dashes and capitals come all the same.
 - Until #960 the host's checker was told, by a service `IgnoreSpelling`, and forgot the word as the app quit.
@@ -393,7 +393,7 @@ never becomes a dash.
   looks.
 - **`correct_spelling`** is what the app sends as `corrected_words` in `ReplaceTyped`, and governs corrected words
   alone. When it turns off, the unanswered `ReplaceTyped` requests are forgotten and sent again in the same order with
-  `CorrectedWords::None`, so a text replacement, a quote, a dash, a capital or a full stop they asked for still
+  `CorrectedWords::NoWord`, so a text replacement, a quote, a dash, a capital or a full stop they asked for still
   comes.
 - The menu bar's Edit menu ends with a submenu Spelling that holds both, each checked while it is on. The contract has
   `MenuBarEntry::Submenu(MenuBarMenu)` and `MenuBarItem::checked: bool`. The app sends the submenu only to a host with

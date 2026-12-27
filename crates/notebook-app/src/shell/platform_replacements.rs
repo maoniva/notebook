@@ -278,15 +278,15 @@ impl NotebookShell {
         else {
             return;
         };
-        let corrects = self
+        let corrects_spelling = self
             .settings
             .spelling_in_effect()
             .is_some_and(|spelling| spelling.correct_spelling);
         let ignored = self.library.ignored_words();
-        let corrected_words = if corrects {
-            CorrectedWords::AllBut(ignored.written_in(&text[range.clone()]))
+        let corrected_words = if corrects_spelling {
+            CorrectedWords::AllBut(ignored.possibly_written_in(&text[range.clone()]))
         } else {
-            CorrectedWords::None
+            CorrectedWords::NoWord
         };
         let id = self.ask_for_service(ServiceRequest::ReplaceTyped {
             text,

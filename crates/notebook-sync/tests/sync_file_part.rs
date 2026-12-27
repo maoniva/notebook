@@ -180,7 +180,7 @@ fn a_file_of_the_sync_parts_version_2_keeps_what_was_agreed_and_takes_the_librar
 }
 
 #[test]
-fn a_file_of_the_sync_parts_version_3_keeps_what_was_agreed_unconfirmed_and_takes_the_ignored_words()
+fn a_file_of_the_sync_parts_version_3_marks_only_rows_with_a_version_unconfirmed_and_takes_the_ignored_words()
  {
     const VERSION_3_SYNC_PART: FilePart = FilePart {
         name: "sync",
@@ -198,6 +198,18 @@ fn a_file_of_the_sync_parts_version_3_keeps_what_was_agreed_unconfirmed_and_take
         Value::Integer(0),
         Value::Bytes(vec![8; 16]),
     ];
+    let agreed_without_version = |kind, unconfirmed| {
+        [
+            Value::Integer(kind),
+            Value::Bytes(vec![9; 16]),
+            Value::Null,
+            Value::Bytes(vec![4, 5, 6]),
+            Value::Integer(unconfirmed),
+            Value::Null,
+        ]
+    };
+    let never_pushed_here = agreed_without_version(0, 0);
+    let looked_for_by_a_pull = agreed_without_version(1, 1);
     let agreed_words = [
         Value::Integer(4),
         Value::Bytes(vec![0; 16]),
@@ -209,7 +221,9 @@ fn a_file_of_the_sync_parts_version_3_keeps_what_was_agreed_unconfirmed_and_take
     let library = ScratchLibrary::new();
     let mut asker = Asker::start(vec![VERSION_3_SYNC_PART]);
     assert_eq!(asker.open(&library.path()), Ok(StorageAnswer::Opened));
-    agree(&asker, &agreed_block).expect("version 3 takes a block");
+    for row in [&never_pushed_here, &looked_for_by_a_pull, &agreed_block] {
+        agree(&asker, row).expect("version 3 takes the row");
+    }
     assert!(agree(&asker, &agreed_words).is_err());
     asker.close();
 
@@ -217,7 +231,15 @@ fn a_file_of_the_sync_parts_version_3_keeps_what_was_agreed_unconfirmed_and_take
     assert_eq!(asker.open(&library.path()), Ok(StorageAnswer::Opened));
     agree(&asker, &agreed_words).expect("version 4 takes the ignored words");
     agreed_block[4] = Value::Integer(1);
-    assert_eq!(agreed_rows(&asker), [agreed_block, agreed_words]);
+    assert_eq!(
+        agreed_rows(&asker),
+        [
+            never_pushed_here,
+            looked_for_by_a_pull,
+            agreed_block,
+            agreed_words
+        ]
+    );
     asker.close();
 }
 

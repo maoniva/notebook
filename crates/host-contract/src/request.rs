@@ -280,18 +280,24 @@ pub enum ServiceRequest {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum CorrectedWords {
     /// No word.
-    None,
+    NoWord,
     /// Every word but these, each as it is written: another capital is another word.
     AllBut(Vec<String>),
 }
 
 impl CorrectedWords {
-    /// Whether `word`, the whole of what a correction would replace, may be corrected.
+    /// Every word.
     #[must_use]
-    pub fn allow(&self, word: &str) -> bool {
+    pub const fn all() -> Self {
+        Self::AllBut(Vec::new())
+    }
+
+    /// Whether `word`, the whole of the text a corrected word would replace, may be corrected.
+    #[must_use]
+    pub fn allows(&self, word: &str) -> bool {
         match self {
-            Self::None => false,
-            Self::AllBut(left) => left.iter().all(|left| left != word),
+            Self::NoWord => false,
+            Self::AllBut(left_as_written) => !left_as_written.iter().any(|kept| kept == word),
         }
     }
 }

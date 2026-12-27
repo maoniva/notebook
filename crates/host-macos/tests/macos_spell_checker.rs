@@ -104,7 +104,7 @@ fn last_word_typed(text: &str, corrected_words: CorrectedWords) -> String {
 #[test]
 fn the_systems_checker_replaces_the_text_just_typed_and_nothing_before_it() {
     turn_on_typing_switches_for_this_process_alone();
-    let all = || CorrectedWords::AllBut(Vec::new());
+    let all = || CorrectedWords::all();
     let written = [
         ("We saw teh ", all(), "We saw the "),
         (
@@ -112,7 +112,7 @@ fn the_systems_checker_replaces_the_text_just_typed_and_nothing_before_it() {
             all(),
             "They recieve it. We saw the ",
         ),
-        ("We saw teh ", CorrectedWords::None, "We saw teh "),
+        ("We saw teh ", CorrectedWords::NoWord, "We saw teh "),
         (
             "We saw teh/recieve ",
             CorrectedWords::AllBut(vec!["teh".to_owned()]),
@@ -148,10 +148,7 @@ fn the_systems_checker_gives_the_english_i_its_capital_and_the_italian_i_none() 
     ];
 
     for (text, expected) in written {
-        assert_eq!(last_word_typed(text, CorrectedWords::None), expected);
-        assert_eq!(
-            last_word_typed(text, CorrectedWords::AllBut(Vec::new())),
-            expected
-        );
+        assert_eq!(last_word_typed(text, CorrectedWords::NoWord), expected);
+        assert_eq!(last_word_typed(text, CorrectedWords::all()), expected);
     }
 }

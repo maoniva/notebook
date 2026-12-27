@@ -49,9 +49,9 @@ fn typed(on: &[PlatformReplacementKind], text: &str) -> String {
         checker.switch(*kind, true);
     }
     let corrected_words = if on.contains(&PlatformReplacementKind::CorrectedWords) {
-        CorrectedWords::AllBut(Vec::new())
+        CorrectedWords::all()
     } else {
-        CorrectedWords::None
+        CorrectedWords::NoWord
     };
     let mut written = text.to_owned();
     for made in checker

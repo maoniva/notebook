@@ -527,10 +527,12 @@ CREATE TABLE sync_held (
 ```
 
 `record_kind` has the numbers of the queue's `content_kind`. Version 3 of the part (#196) made `sync_records` again to
-allow 3, the library's settings, with every row as it was, and version 4 (#960) did the same to allow 4, its ignored
-words. Version 4 also puts the cursor back to the start and marks every row `unconfirmed`, so the next pull reads the
-whole library again: a build from before #960 passed over the record of the ignored words and moved its cursor past
-it. The pull confirms each row it finds again and queues nothing.
+allow 3, the library's settings, with every row as it was, and version 4 (#960) made it again to allow 4, its
+ignored words. Version 4 also puts the cursor back to the start, so that the next pull reads the whole library again: a build from
+before #960 passed over the record of the ignored words and moved its cursor past it. It marks `unconfirmed` every row
+that has a version, which the server held; the pull confirms each one it finds, and applies one it does not find as
+deleted there. A row with no version keeps its mark as it was: a device that joined a library and has not pushed yet
+has such rows, unmarked, for notes the library never held, and pushes them.
 
 | Table, column | Why |
 |---|---|
@@ -544,7 +546,7 @@ it. The pull confirms each row it finds again and queues nothing.
 | `version` | The server's version of that agreement. Null after joining another library: the bytes still say what was last agreed, but the version belongs to the library left. |
 | `base` | The payload last agreed, as bytes: the base of every three-way merge. |
 | `parent_id` | What the base belongs to: a block's note, a note's notebook; null for a notebook and for a row with no base. Version 2 of the part (#155) added it, so that a note this device deleted can find its blocks among what was agreed once storage holds none of them ("Deleting"). Rows agreed under version 1 have none |
-| `unconfirmed` | Set on every row when a pull starts from 0, and cleared as the pull sees each record; a row still set when the pull ends is a record the server no longer has. |
+| `unconfirmed` | Set on every row when a pull starts over from 0, and by version 4 of the part on every row with a version, and cleared as the pull sees each record; a row still set when the pull ends is a record the server no longer has. |
 | `sync_held` | Records pulled and not applied ("Records that cannot be read"); `reason` 1 cannot be read, 2 newer format, 3 waits for its note or notebook; `tried` is when it was last tried. |
 
 The library key, the device key and the server's address are not in the file. Everything in these three tables is

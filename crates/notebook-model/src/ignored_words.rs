@@ -21,7 +21,7 @@ impl IgnoredWords {
 
     /// The words whose letters stand in `text`, on their own or within a longer word.
     #[must_use]
-    pub fn written_in(&self, text: &str) -> Vec<String> {
+    pub fn possibly_written_in(&self, text: &str) -> Vec<String> {
         self.words
             .iter()
             .filter(|word| text.contains(word.as_str()))
