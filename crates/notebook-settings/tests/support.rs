@@ -8,6 +8,7 @@ pub const MAC: SettingsDeviceFacts = SettingsDeviceFacts {
     settings_platform: SettingsPlatform::new("macos"),
     body_text_size: 13,
     replaces_misspelled_words: false,
+    capitalizes_sentences: false,
 };
 
 pub const fn notebook(byte: u8) -> NotebookId {

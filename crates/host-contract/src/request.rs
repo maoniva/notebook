@@ -245,7 +245,7 @@ pub enum ServiceRequest {
     },
     /// Suggest spellings for one misspelled word of a text. Asked only of a host whose
     /// [`HostAbilities::spell_checker`](crate::HostAbilities) is
-    /// [`SpellChecker::FindsAndReplaces`](crate::SpellChecker::FindsAndReplaces), as the three below are. Answered with
+    /// [`SpellChecker::FindsAndReplaces`](crate::SpellChecker::FindsAndReplaces), as learning is. Answered with
     /// [`ServiceResult::SpellingsSuggested`].
     SuggestSpellings {
         /// The whole text of the word's block.
@@ -253,9 +253,10 @@ pub enum ServiceRequest {
         /// The word, as UTF-8 byte offsets into the text on character boundaries.
         word: Range<usize>,
     },
-    /// Say what the platform puts in place of text just typed, by its own switches: corrected words, text
-    /// replacements, smart quotes and dashes, capitals, and a full stop for two spaces. Answered with
-    /// [`ServiceResult::TypedReplaced`].
+    /// Say what the platform puts in place of text just typed: corrected words and capitals, as the request says, and
+    /// text replacements, smart quotes and dashes and a full stop for two spaces, by the platform's own switches. A
+    /// host whose checker only [finds words](crate::SpellChecker::FindsWords) leaves all but the capital at a
+    /// sentence's start to its keyboard. Answered with [`ServiceResult::TypedReplaced`].
     ReplaceTyped {
         /// The whole text of the block typed in, which tells the language, where words start and which way a quote
         /// opens.
@@ -266,6 +267,9 @@ pub enum ServiceRequest {
         /// Which misspelled words may be corrected. The platform's own switch for that is
         /// [`Preferences::replaces_misspelled_words`](crate::Preferences), and the host does not look at it here.
         corrected_words: CorrectedWords,
+        /// Whether capitals may be put in. The platform's own switch for that is
+        /// [`Preferences::capitalizes_sentences`](crate::Preferences), and the host does not look at it here.
+        with_capitals: bool,
     },
     /// Put a word in the person's own dictionary, so that no app finds it misspelled again. Answered with
     /// [`ServiceResult::SpellingLearned`].

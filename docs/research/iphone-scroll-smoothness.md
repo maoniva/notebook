@@ -55,7 +55,7 @@ Since the fix, `notebook_view_scrolling.rs`, as that file is now named, also wor
 floored to a device pixel (`scroller_fraction_at`, line 76), and `screen_y_anywhere` in `viewport.rs` draws every
 block that much further up (line 296). The caret and selection rectangles the iOS host is given, hit testing, the
 toolbar and the new note control are placed from the same shift (`NotesShift` in
-`crates/notebook-app/src/caret_placing.rs`), so the platform's caret stays on its text.
+`crates/notebook-drawing/src/notes_shift.rs`), so the platform's caret stays on its text.
 
 **Sharpness.** The fraction is floored to a whole device pixel, never kept finer: every line of text is drawn at a
 whole device pixel, while scrolling and at rest, where `UIScrollView` and `NSScrollView` settle, so glyphs are as

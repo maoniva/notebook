@@ -421,4 +421,10 @@ pub const ACTIONS: &[ActionRow] = &[
         &[],
         &[],
     ),
+    row(
+        NamedAction::ToggleCapitalizeSentences,
+        "capitalize sentences",
+        &[],
+        &[],
+    ),
 ];

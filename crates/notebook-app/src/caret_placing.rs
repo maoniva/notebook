@@ -1,35 +1,14 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use geometry::{Point, Rect, Vector, pixels_from_whole_i64, whole_pixels_at_most};
-use notebook_drawing::{BlockLayout, NoteDateLayout, ViewportPicture, drawn_note_date_at};
+use geometry::{Point, Rect, Vector, whole_pixels_at_most};
+use notebook_drawing::{
+    BlockLayout, NoteDateLayout, NotesShift, ViewportPicture, drawn_note_date_at,
+};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, TextOffset, TextPosition};
 use notebook_store::NoteBlock;
 use notebook_view::{NotebookView, PlacedBlock};
-
-/// How far the notes are drawn from where the viewport offset puts them while a host's scroller moves them: the
-/// bounce past an end, in whole pixels, and the scroller's fraction of a pixel past that, as a
-/// [`ViewportPicture`] draws them.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct NotesShift {
-    pub bounce: i32,
-    pub scroller_fraction: f32,
-}
-
-impl NotesShift {
-    pub const fn of(picture: ViewportPicture) -> Self {
-        Self {
-            bounce: picture.bounce,
-            scroller_fraction: picture.scroller_fraction,
-        }
-    }
-
-    /// How far below the top of the app area a place `below_viewport_top` pixels below the viewport's top is drawn.
-    pub fn on_screen(self, below_viewport_top: i64) -> f32 {
-        pixels_from_whole_i64(below_viewport_top - i64::from(self.bounce)) - self.scroller_fraction
-    }
-}
 
 pub struct PlacingCaret<'a> {
     pub view: &'a NotebookView,

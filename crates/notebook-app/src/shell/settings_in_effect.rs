@@ -8,8 +8,8 @@ use notebook_drawing::{
 use notebook_editor::Action;
 use notebook_model::{NotebookId, SettingValue};
 use notebook_settings::{
-    AppearanceMode, Font, NoteDateShown, Setting, SettingChange, Settings, SettingsDeviceFacts,
-    SettingsInEffect, SettingsPlatform, SpellingInEffect,
+    AppearanceMode, CapitalsInEffect, Font, NoteDateShown, Setting, SettingChange, Settings,
+    SettingsDeviceFacts, SettingsInEffect, SettingsPlatform, SpellingInEffect,
 };
 use notebook_settings_pane::{AppearancePreviewPart, SettingsPaneAction, ShownSettings};
 use notebook_view::{NoteSpacing, NoteViewMargins, ViewportAnchor};
@@ -21,6 +21,7 @@ use super::NotebookShell;
 pub(super) struct ShellSettings {
     in_effect: Option<SettingsInEffect>,
     spelling_in_effect: Option<SpellingInEffect>,
+    capitals_in_effect: Option<CapitalsInEffect>,
     typography_in_effect: Option<Typography>,
     in_settings_pane: Option<Arc<ShownSettings>>,
     followed_with_the_next_frame: bool,
@@ -37,6 +38,10 @@ impl ShellSettings {
 
     pub(super) const fn spelling_in_effect(&self) -> Option<SpellingInEffect> {
         self.spelling_in_effect
+    }
+
+    pub(super) const fn capitals_in_effect(&self) -> Option<CapitalsInEffect> {
+        self.capitals_in_effect
     }
 }
 
@@ -239,17 +244,25 @@ impl NotebookShell {
                 .chosen_body_text_size
                 .unwrap_or(state.preferences.body_text_size),
             replaces_misspelled_words: state.preferences.replaces_misspelled_words,
+            capitalizes_sentences: state.preferences.capitalizes_sentences,
         });
-        self.follow_spelling_settings();
+        self.follow_typing_settings();
         self.follow_settings_in_settings_pane();
         self.hold_settings_in_effect(self.settings_in_effect_in(None));
     }
 
-    pub(super) fn follow_platforms_switch_for_corrected_words(&mut self, state: &HostState) {
+    pub(super) fn follow_platforms_typing_switches(&mut self, state: &HostState) {
         self.library.follow_platform_replacing_misspelled_words(
             state.preferences.replaces_misspelled_words,
         );
+        self.library
+            .follow_platform_capitalizing_sentences(state.preferences.capitalizes_sentences);
+        self.follow_typing_settings();
+    }
+
+    fn follow_typing_settings(&mut self) {
         self.follow_spelling_settings();
+        self.follow_capitals_setting();
     }
 
     fn follow_spelling_settings(&mut self) {
@@ -265,8 +278,29 @@ impl NotebookShell {
             self.forget_misspelled_words();
         }
         if before.correct_spelling && !now.correct_spelling {
-            self.ask_again_without_corrected_words();
+            self.ask_again_by_the_switches_now();
         }
+    }
+
+    fn follow_capitals_setting(&mut self) {
+        let now = self.library.settings().map(Settings::capitals_in_effect);
+        let before = std::mem::replace(&mut self.settings.capitals_in_effect, now);
+        let (Some(before), Some(now)) = (before, now) else {
+            return;
+        };
+        if before == now {
+            return;
+        }
+        let capitals_turned = before.are_on() != now.are_on();
+        if capitals_turned {
+            self.forget_pressed_switch_label();
+        }
+        if !self.asks_about_typed_text() {
+            self.forget_typed_text();
+        } else if capitals_turned {
+            self.ask_again_by_the_switches_now();
+        }
+        self.tell_text_input_of_the_capitals_chosen();
     }
 
     fn follow_settings_in_settings_pane(&mut self) {
@@ -341,7 +375,7 @@ impl NotebookShell {
         for change in changes {
             self.library.change_setting(change, self.wall_time(time));
         }
-        self.follow_spelling_settings();
+        self.follow_typing_settings();
         self.ask_for_the_save_wake();
         self.requests.push(HostRequest::Frame);
         if settled {

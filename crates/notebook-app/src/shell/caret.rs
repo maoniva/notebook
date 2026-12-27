@@ -1,11 +1,11 @@
 use geometry::Rect;
 use host_contract::{EventOutcome, HostRequest, HostTime};
-use notebook_drawing::{ViewportSelection, caret_rect_in_viewport};
+use notebook_drawing::{NotesShift, ViewportSelection, caret_rect_in_viewport};
 use notebook_editor::{Action, WindowFocus};
 use notebook_model::Selection;
 
 use super::NotebookShell;
-use crate::caret_placing::{NotesShift, PlacingCaret};
+use crate::caret_placing::PlacingCaret;
 
 impl NotebookShell {
     /// The selection, or `None` until the notebook view opens with a block to put the caret in.

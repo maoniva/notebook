@@ -1,0 +1,27 @@
+# The choice of capitals reaches no other device.
+devices A B
+note
+  body "Milk"
+host ios that finds misspelled words
+app area 400 by 800
+launched at 2026-12-27 09:00:00
+
+on A: covered insets 47 0 34 0
+on B: covered insets 47 0 34 0
+on A: refresh
+on B: refresh
+sync all
+on A: finger pans 200 pixels left at 300 200
+on A: wait 1000 ms
+on A: refresh
+on A: tap button "Auto-Caps"
+on A: refresh
+on A: wait 1000 ms
+sync all
+on B: refresh
+on A: expect setting capitalize_sentences 0
+on B: expect setting capitalize_sentences 1
+on B: expect library setting capitalize_sentences cleared
+on A: expect no synced settings library
+on A: wait 1000 ms
+on A: refresh

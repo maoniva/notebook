@@ -1,0 +1,65 @@
+# On the iPhone the keyboard is asked for capitals at the start of a sentence, and iOS's own switch decides, until the
+# Auto-Caps button is pressed. Off asks the keyboard for none. On asks for them again, and gives the start of a sentence
+# its capital where the keyboard gave none, as an undo step of its own.
+note
+  body "Tea"
+host ios that finds misspelled words
+app area 400 by 800
+launched at 2026-12-27 09:00:00
+covered insets 47 0 34 0
+
+refresh
+platform selects 3 to 3
+expect keyboard asked to capitalize sentences
+type ". one "
+expect note 1 blocks body "Tea. one "
+
+finger pans 200 pixels left at 300 200
+wait 1000 ms
+refresh
+expect button "Spell Check" at 176 706, 46 by 46
+expect button "Auto-Caps" at 234 706, 46 by 46
+expect button "Appearance" at 292 706, 46 by 46
+expect button "Auto-Caps" is on
+tap button "Auto-Caps"
+refresh
+expect button "Auto-Caps" is plain
+expect text "Auto-caps off" at 176 662, 124 by 32
+finger pans 200 pixels right at 100 200
+wait 1000 ms
+refresh
+tap at 200 300
+platform selects 9 to 9
+refresh
+expect keyboard asked to capitalize nothing
+type "it. two "
+expect note 1 blocks body "Tea. one it. two "
+
+finger pans 200 pixels left at 300 200
+wait 1000 ms
+refresh
+tap button "Auto-Caps"
+refresh
+expect button "Auto-Caps" is on
+expect text "Auto-caps on" at 176 662, 122 by 32
+finger pans 200 pixels right at 100 200
+wait 1000 ms
+refresh
+tap at 200 300
+platform selects 17 to 17
+refresh
+expect keyboard asked to capitalize sentences
+type "it. three. i am. Four "
+expect note 1 blocks body "Tea. one it. two it. Three. I am. Four "
+type "teh"
+keyboard corrects 39 to 42 with "the"
+type ". teh"
+keyboard corrects 44 to 47 with "the"
+type " "
+expect note 1 blocks body "Tea. one it. two it. Three. I am. Four the. The "
+press keys for undo
+expect note 1 blocks body "Tea. one it. two it. Three. I am. Four the. the "
+type "end. "
+expect note 1 blocks body "Tea. one it. two it. Three. I am. Four the. the end. "
+wait 1000 ms
+refresh

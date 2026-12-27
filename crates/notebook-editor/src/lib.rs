@@ -26,9 +26,13 @@
 //! blocks to another place in its list. [`NewNotePull`] follows a finger's pull of the notebook view past its end, from
 //! the moves of the scroller a host owns, which arms the new note action and runs it when the finger lets go. [`EasingText`]
 //! eases the text into place as an on-screen keyboard goes down.
+//!
+//! [`TypedText`] follows the text just typed, for the platform to replace, and [`MisspelledWords`] the misspelled words of
+//! a block as its text changes; [`carried_over`] says which of them still stand.
 
 mod action_table;
 mod actions;
+mod capitals_taken_out;
 mod caret_blink;
 mod caret_movement;
 mod click_counting;
@@ -46,6 +50,7 @@ mod list_drag_scene;
 mod list_drag_slides;
 mod list_dragging;
 mod list_marker_reach;
+mod misspelled_words;
 mod new_note_pull;
 mod note_date_hold;
 mod notebook_and_note_ends;
@@ -88,6 +93,7 @@ pub use list_dragging::{
     LIST_DRAG_SCROLL_EDGE, LIST_DRAG_SLIDE, LIST_DRAG_THRESHOLD, LIST_MARKER_REACH, ListDragging,
 };
 pub use list_marker_reach::{LIST_MARKER_REACH_FOR_FINGER, list_marker_hit_area};
+pub use misspelled_words::{MisspelledWords, carried_over};
 pub use new_note_pull::{NewNotePull, PullChange};
 pub use note_date_hold::{NOTE_DATE_HOLD, NOTE_DATE_HOLD_SLOP, NoteDateHold};
 pub use pointer_selecting::{PointerSelecting, SelectingPress, TextUnitsAt};

@@ -1,7 +1,7 @@
 use host_contract::HostTime;
+use notebook_drawing::NotesShift;
 
 use super::NotebookShell;
-use crate::caret_placing::NotesShift;
 
 const LOAD_AROUND_VIEWPORT: &str = "load_around_viewport";
 const PLACE_NOTE_LIST: &str = "place_note_list";

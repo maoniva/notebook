@@ -1,12 +1,14 @@
 //! The iPhone's text input scenarios: the hooks a scenario script drives the app through, by Darwin notifications
 //! named the scenario's notification prefix and a verb (`tools/ios-scenarios/`), the recording of how the scroll view
-//! moves and of the fingers on the screen, and the platform's own `UITextView` shown in place of the app, for the
-//! scenario to compare with.
+//! moves and of the fingers on the screen, what the app reads of iOS's switch for capitals, and the platform's own
+//! `UITextView` shown in place of the app, for the scenario to compare with.
 //!
 //! It is a test-only crate: the iPhone program that ships never depends on it, so none of this is in it (ADR 0016).
 //! `notebook-ios-scenarios` hands [`scene_watcher`] to the host. Every part is built for iOS alone; on every other
 //! platform the watcher does nothing.
 
+#[cfg(target_os = "ios")]
+mod capitals_switch;
 #[cfg(target_os = "ios")]
 mod caret_views;
 #[cfg(target_os = "ios")]
@@ -77,6 +79,8 @@ impl SceneWatcher for ScenarioWatcher {
     }
 
     fn app_shown(&mut self, scene: host_ios::AppScene) {
+        let read = capitals_switch::capitals_switch_as_read();
+        let _ = std::fs::write(hooks::documents().join("capitals-switch.txt"), read);
         hooks::listen(self.scenario.clone(), hooks::HookTarget::App(scene));
     }
 }

@@ -8,7 +8,10 @@ use host_contract::{
     PointerKind, PointerPhase, RequestId, ScrollEvent, Scroller, ScrollerMotion, ScrollerName,
     ServiceResult, TextCommand, WindowPlace,
 };
-use host_test::{TestHost, TestKeyStore, draw_device_image, draw_image, draw_over_selection_image};
+use host_test::{
+    PlatformReplacementKind, TestHost, TestKeyStore, draw_device_image, draw_image,
+    draw_over_selection_image,
+};
 use notebook_app::NotebookApp;
 
 use crate::script::input_method_steps::InputMethodInput;
@@ -237,9 +240,22 @@ impl ScriptHost for TestHost<NotebookApp> {
         Ok(change_time_zone(self, time_zone))
     }
 
-    fn switch_corrected_words(&mut self, on: bool) -> Result<EventOutcome, String> {
+    fn turn_typing_switch(
+        &mut self,
+        kind: PlatformReplacementKind,
+        on: bool,
+    ) -> Result<EventOutcome, String> {
         let mut state = Self::state(self).clone();
-        state.preferences.replaces_misspelled_words = on;
+        match kind {
+            PlatformReplacementKind::CorrectedWords => {
+                state.preferences.replaces_misspelled_words = on;
+            }
+            PlatformReplacementKind::Capitals => state.preferences.capitalizes_sentences = on,
+            PlatformReplacementKind::TextReplacements
+            | PlatformReplacementKind::Quotes
+            | PlatformReplacementKind::Dashes
+            | PlatformReplacementKind::FullStops => return Ok(EventOutcome::Ignored),
+        }
         Ok(self.set_state(state))
     }
 

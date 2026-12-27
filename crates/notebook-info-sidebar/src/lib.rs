@@ -17,8 +17,8 @@ mod theme;
 mod views;
 
 pub use controls::{
-    InfoSidebarControl, InfoSidebarControls, PressedSwitchLabel, SpellCheckSwitch,
-    spell_check_words,
+    InfoSidebarControl, InfoSidebarControls, InfoSidebarSwitches, PressedSwitchLabel,
+    capitals_words, spell_check_words,
 };
 pub use dates::date_words;
 pub use header_places::{HeaderPlace, HeaderRoom, NoteContentOnScreen, place_headers};

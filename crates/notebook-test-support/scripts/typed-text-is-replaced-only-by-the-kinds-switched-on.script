@@ -1,5 +1,5 @@
 # The platform puts text of its own in place of what was just typed, each kind only while its switch is on. Corrected
-# words have a script of their own.
+# words and capitals have scripts of their own.
 
 note
   body "a"
@@ -37,18 +37,11 @@ type "-- e... "
 press key return
 expect note 1 blocks body "a omw \"so\" it's -- b... i am", body "some words  ", body "on my way, on my way omw ", body "a “so” it’s \"so\" it's", body "a — b—c d… -- e... ", body ""
 
-platform replacement capitals on
-type "some i know. so (well) "
-platform replacement capitals off
-type "i know. so "
-press key return
-expect note 1 blocks body "a omw \"so\" it's -- b... i am", body "some words  ", body "on my way, on my way omw ", body "a “so” it’s \"so\" it's", body "a — b—c d… -- e... ", body "Some I know. So (well) i know. so ", body ""
-
 platform replacement full stops on
 type "a  b.  "
 platform replacement full stops off
 type "c  "
-expect note 1 blocks body "a omw \"so\" it's -- b... i am", body "some words  ", body "on my way, on my way omw ", body "a “so” it’s \"so\" it's", body "a — b—c d… -- e... ", body "Some I know. So (well) i know. so ", body "a. b.  c  "
+expect note 1 blocks body "a omw \"so\" it's -- b... i am", body "some words  ", body "on my way, on my way omw ", body "a “so” it’s \"so\" it's", body "a — b—c d… -- e... ", body "a. b.  c  "
 
 wait 400 ms
 refresh

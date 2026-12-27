@@ -1,13 +1,12 @@
 use geometry::{Point, Rect, Size, pixels_from_whole};
 use host_contract::{HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerPhase};
 use interface_kit::Fade;
-use notebook_drawing::NEW_NOTE_CONTROL_HEIGHT;
+use notebook_drawing::{NEW_NOTE_CONTROL_HEIGHT, NotesShift};
 use notebook_editor::{NamedAction, action_named};
 use notebook_view::NotebookView;
 
 use super::NotebookShell;
 use super::toolbar::theme_for;
-use crate::caret_placing::NotesShift;
 use notebook_toolbar::{NewNoteBar, new_note_bar_size};
 
 const NEW_NOTE_ACTION_NAME: &str = "new note";

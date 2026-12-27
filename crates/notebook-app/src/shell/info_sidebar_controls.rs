@@ -1,8 +1,8 @@
 use host_contract::{HostRequest, HostState, HostTime};
 use notebook_editor::{Action, NamedAction, OpenSidebars};
 use notebook_info_sidebar::{
-    InfoSidebarControl, InfoSidebarControls, PRESSED_SWITCH_LABEL_SHOWS_FOR, PressedSwitchLabel,
-    SpellCheckSwitch, spell_check_words,
+    InfoSidebarControl, InfoSidebarControls, InfoSidebarSwitches, PRESSED_SWITCH_LABEL_SHOWS_FOR,
+    PressedSwitchLabel, capitals_words, spell_check_words,
 };
 
 use super::NotebookShell;
@@ -28,32 +28,38 @@ impl NotebookShell {
         InfoSidebarControls {
             covered_bottom: state.area.covered.bottom,
             paper: paper(state),
-            spell_check: match (self.has_spell_checker(), self.checks_spelling()) {
-                (false, _) => SpellCheckSwitch::NoChecker,
-                (true, false) => SpellCheckSwitch::Off,
-                (true, true) => SpellCheckSwitch::On,
-            },
+            switches: self.has_spell_checker().then(|| InfoSidebarSwitches {
+                spell_check: self.checks_spelling(),
+                capitals: self.capitalizes_sentences(),
+            }),
             label: self.sidebars.pressed_switch_label,
         }
     }
 
-    /// Does what a press on one of the info sidebar controls, or a key on it, does: the spell check switch turns
-    /// checking on or off and says so above the controls for a moment, and Appearance opens the settings pane.
+    /// Does what a press on one of the info sidebar controls, or a key on it, does: a switch turns what it
+    /// names on or off and says so above the controls for a moment, and Appearance opens the settings pane.
     pub fn press_info_sidebar_control(&mut self, control: InfoSidebarControl) {
         match control {
-            InfoSidebarControl::SpellCheck => self.press_spell_check(),
+            InfoSidebarControl::SpellCheck => {
+                self.press_switch(NamedAction::ToggleCheckSpelling, |shell| {
+                    spell_check_words(shell.checks_spelling())
+                });
+            }
+            InfoSidebarControl::Capitals => {
+                self.press_switch(NamedAction::ToggleCapitalizeSentences, |shell| {
+                    capitals_words(shell.capitalizes_sentences())
+                });
+            }
             InfoSidebarControl::Appearance => self.press_appearance(),
         }
         self.requests.push(HostRequest::Frame);
     }
 
-    fn press_spell_check(&mut self) {
+    fn press_switch(&mut self, toggles: NamedAction, words_now: fn(&Self) -> &'static str) {
         let time = self.last_event_time;
-        let _ = self.run_action(NamedAction::ToggleCheckSpelling, time);
-        self.sidebars.pressed_switch_label = Some(PressedSwitchLabel {
-            words: spell_check_words(self.checks_spelling()),
-            shown: true,
-        });
+        let _ = self.run_action(toggles, time);
+        let words = words_now(self);
+        self.sidebars.pressed_switch_label = Some(PressedSwitchLabel { words, shown: true });
         self.wakes.pressed_switch_label = Some(HostTime(time.0 + PRESSED_SWITCH_LABEL_SHOWS_FOR));
     }
 

@@ -15,6 +15,26 @@ const LETTER_WITH_A_CHECK_MARK: Picture = Picture {
     ],
 };
 
+const LARGE_AND_SMALL_LETTER: Picture = Picture {
+    steps: &[
+        PictureStep::MoveTo(2.5, 18.0),
+        PictureStep::LineTo(8.0, 5.0),
+        PictureStep::LineTo(13.5, 18.0),
+        PictureStep::MoveTo(4.6, 13.0),
+        PictureStep::LineTo(11.4, 13.0),
+        PictureStep::MoveTo(21.0, 10.5),
+        PictureStep::LineTo(21.0, 18.0),
+        PictureStep::MoveTo(21.0, 12.5),
+        PictureStep::LineTo(19.0, 10.5),
+        PictureStep::LineTo(17.0, 10.9),
+        PictureStep::LineTo(15.7, 13.0),
+        PictureStep::LineTo(15.7, 15.5),
+        PictureStep::LineTo(17.0, 17.6),
+        PictureStep::LineTo(19.0, 18.0),
+        PictureStep::LineTo(21.0, 16.0),
+    ],
+};
+
 const TWO_SLIDERS: Picture = Picture {
     steps: &[
         PictureStep::MoveTo(4.0, 8.0),
@@ -33,16 +53,19 @@ const TWO_SLIDERS: Picture = Picture {
 pub enum InfoSidebarControl {
     /// The switch that checks spelling, on a host with a checker of spelling.
     SpellCheck,
+    /// The switch that gives the start of a sentence its capital, on a host with a checker of spelling.
+    Capitals,
     /// The button that opens the settings pane.
     Appearance,
 }
 
 impl InfoSidebarControl {
-    pub(crate) const FROM_THE_LEADING_SIDE: [Self; 2] = [Self::SpellCheck, Self::Appearance];
+    pub(crate) const SWITCHES: [Self; 2] = [Self::SpellCheck, Self::Capitals];
 
     pub(crate) const fn name(self) -> &'static str {
         match self {
             Self::SpellCheck => "info sidebar spell check",
+            Self::Capitals => "info sidebar capitals",
             Self::Appearance => "info sidebar appearance",
         }
     }
@@ -50,6 +73,7 @@ impl InfoSidebarControl {
     pub(crate) const fn label(self) -> &'static str {
         match self {
             Self::SpellCheck => "Spell Check",
+            Self::Capitals => "Auto-Caps",
             Self::Appearance => "Appearance",
         }
     }
@@ -57,6 +81,7 @@ impl InfoSidebarControl {
     pub(crate) const fn picture(self) -> Picture {
         match self {
             Self::SpellCheck => LETTER_WITH_A_CHECK_MARK,
+            Self::Capitals => LARGE_AND_SMALL_LETTER,
             Self::Appearance => TWO_SLIDERS,
         }
     }
@@ -82,15 +107,19 @@ pub const fn spell_check_words(on: bool) -> &'static str {
     }
 }
 
-/// How the spell check switch stands.
+/// The words of the label after a press on the capitals switch turned it on or off.
+#[must_use]
+pub const fn capitals_words(on: bool) -> &'static str {
+    if on { "Auto-caps on" } else { "Auto-caps off" }
+}
+
+/// Which of the switches among the info sidebar controls are on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SpellCheckSwitch {
-    /// The host has no checker of spelling, and the switch does not show.
-    NoChecker,
-    /// Spelling is not checked.
-    Off,
-    /// Spelling is checked.
-    On,
+pub struct InfoSidebarSwitches {
+    /// Whether spelling is checked.
+    pub spell_check: bool,
+    /// Whether the start of a sentence gets its capital.
+    pub capitals: bool,
 }
 
 /// How the info sidebar controls show over the sidebar's foot.
@@ -100,24 +129,19 @@ pub struct InfoSidebarControls {
     pub covered_bottom: f32,
     /// The paper the note info headers fade into under them.
     pub paper: Colour,
-    /// How the spell check switch stands.
-    pub spell_check: SpellCheckSwitch,
+    /// The switches, or `None` on a host with no checker of spelling, where none shows.
+    pub switches: Option<InfoSidebarSwitches>,
     /// The label of the switch pressed last.
     pub label: Option<PressedSwitchLabel>,
 }
 
 impl InfoSidebarControls {
-    pub(crate) const fn shows(&self, control: InfoSidebarControl) -> bool {
-        match control {
-            InfoSidebarControl::SpellCheck => {
-                !matches!(self.spell_check, SpellCheckSwitch::NoChecker)
-            }
-            InfoSidebarControl::Appearance => true,
-        }
-    }
-
     pub(crate) fn is_on(&self, control: InfoSidebarControl) -> bool {
-        control == InfoSidebarControl::SpellCheck && self.spell_check == SpellCheckSwitch::On
+        self.switches.is_some_and(|switches| match control {
+            InfoSidebarControl::SpellCheck => switches.spell_check,
+            InfoSidebarControl::Capitals => switches.capitals,
+            InfoSidebarControl::Appearance => false,
+        })
     }
 
     pub(crate) fn place_of(
@@ -128,10 +152,13 @@ impl InfoSidebarControls {
     ) -> Rect {
         let sizes = theme.sizes.floating_control;
         let size = f32::from(sizes.control_size);
-        let before = InfoSidebarControl::FROM_THE_LEADING_SIDE
-            .into_iter()
-            .take_while(|other| *other != control)
-            .filter(|other| self.shows(*other))
+        let switches: &[InfoSidebarControl] = match self.switches {
+            Some(_) => &InfoSidebarControl::SWITCHES,
+            None => &[],
+        };
+        let before = switches
+            .iter()
+            .take_while(|other| **other != control)
             .fold(0.0, |before, _| before + size + f32::from(sizes.gap));
         Rect::new(
             Point::new(

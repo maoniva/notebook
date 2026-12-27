@@ -1,0 +1,21 @@
+# The platform gives the start of a sentence and "i" a capital only while its switch for capitals is on.
+note
+  body "Tea"
+test host only
+host macos desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-27 09:00:00
+
+window gains focus
+refresh
+press key end
+type " i know. so "
+expect note 1 blocks body "Tea i know. so "
+press key return
+platform replacement capitals on
+type "some i know. so (well) "
+platform replacement capitals off
+type "i know. so "
+expect note 1 blocks body "Tea i know. so ", body "Some I know. So (well) i know. so "
+wait 1000 ms
+refresh

@@ -17,6 +17,7 @@ takes what the platform puts in place of typed text. It is the design note of th
 | Suggestions, Learn Spelling and Ignore Spelling on a right-click | "The menu on the Mac" |
 | Corrected words, text replacements and smart punctuation, each undone by itself | "Platform replacements" |
 | Two switches in the menu bar's Edit menu | "The two switches" |
+| Capitals at a sentence's start on and off, on the Mac and the iPhone (#959) | "The capitals switch" |
 | Underlines and suggestions on the iPhone | "The iPhone" |
 
 **The app draws the underlines on every platform, the iPhone too.** iOS draws none in Notebook's text view, with
@@ -38,7 +39,7 @@ No record is contradicted.
 
 ## The host contract
 
-`host-contract` gains one ability, one preference and four services, below. It also gains a submenu and a check mark in
+`host-contract` gains one ability, two preferences and four services, below. It also gains a submenu and a check mark in
 the menu bar ("The two switches", #715) and one call of the text input document ("The iPhone"). The services are
 like the clipboard's: each request is a `HostRequest::Service { id, service }` and gets exactly one
 `HostEventKind::ServiceReply { id, result }`, later and never from inside the call that drained it.
@@ -50,12 +51,14 @@ SpellChecker::None                   // no checker: the app asks nothing
             | FindsAndReplaces       // also suggests, learns and answers for typed text
 
 Preferences::replaces_misspelled_words: bool // the platform's own switch for corrected words
+Preferences::capitalizes_sentences: bool     // and for a capital at a sentence's start
 
 ServiceRequest::FindMisspelledWords { text: String }
     -> ServiceResult::MisspelledWordsFound(Vec<Range<usize>>)
 ServiceRequest::SuggestSpellings { text: String, word: Range<usize> }
     -> ServiceResult::SpellingsSuggested(Vec<String>)
-ServiceRequest::ReplaceTyped { text: String, replaceable: Range<usize>, corrected_words: CorrectedWords }
+ServiceRequest::ReplaceTyped { text: String, replaceable: Range<usize>, corrected_words: CorrectedWords,
+                               with_capitals: bool }
     -> ServiceResult::TypedReplaced(Vec<PlatformReplacement>)
 ServiceRequest::LearnSpelling { word: String }
     -> ServiceResult::SpellingLearned
@@ -72,13 +75,16 @@ PlatformReplacement { range: Range<usize>, text: String }
   Both platforms count in UTF-16 code units, and the host converts.
 - **`text` is a whole block's.** The Mac's checker finds out the language from the text, and is lenient with a word
   alone.
-- **A host with a lesser ability answers `Failed(Unavailable)`** to a service it lacks, though the app sends it none.
+- **A host with a lesser ability answers `Failed(Unavailable)`** to a service it lacks, though the app sends it none. A
+  host with `FindsWords` answers one thing more, `ReplaceTyped` `with_capitals`, with the capital at a sentence's start
+  alone ("The capitals switch"), since its keyboard makes every other replacement.
 - **No preference says whether to check while typing.** The Mac has no such setting for every app and iOS tells an app
   of none. A field that no host fills is left out, so checking starts on, as the spec says for that case.
 - **The other typing switches stay in the host**, which reads them at each `ReplaceTyped`, so a change of one is
-  followed with no event. The one for corrected words alone is reported, because the app has a switch of its own over
-  it.
-- A change of `replaces_misspelled_words` comes as a `StateChanged`, like any other preference.
+  followed with no event. Those for corrected words and for capitals are reported, because the app has a switch of its
+  own over each, and the host then does as the request says and not as they do.
+- A change of `replaces_misspelled_words` or `capitalizes_sentences` comes as a `StateChanged`, like any other
+  preference.
 
 ## What is asked, and when
 
@@ -111,11 +117,11 @@ about again until its text changes.
 
 ## Where misspelled words are kept
 
-In `notebook-app`'s shell, by block: the block's text, the misspelled words in it as ranges, and whether the answer is
-fresh or old. They go
-when their block is let go of, when the notebook is switched, and when the app closes. They are not in the library,
-not in a patch, not in a fragment and not in the interface model, since no action sets them: they are something
-derived from the text, as a layout is. So nothing about them can be stored, synced, copied or undone.
+In `notebook-app`'s shell, by block, as `MisspelledWords` of `notebook-editor`: the block's text, the misspelled words in
+it as ranges, and whether the answer is fresh or old. They go when their block is let go of, when the notebook is
+switched, and when the app closes. They are not in the library, not in a patch, not in a fragment and not in the
+interface model, since no action sets them: they are something derived from the text, as a layout is. So nothing about
+them can be stored, synced, copied or undone.
 
 **When a kept block's text changes**, by an edit, an Undo or a remote change, the kept words are carried over at once
 and the answer is old from then on. The old and the new text have a common start and a common end, and what lies between
@@ -303,8 +309,9 @@ Typed faster than the checker answers, with every switch on:
 The Mac answers in a few milliseconds, so a person seldom gets there first.
 
 The app asks nothing about typed text while a composition is open, and drops an answer that comes during one, so none
-interrupts it. Only the switch for corrected words turning off sends the unanswered requests again during one ("The two
-switches"). A request the checker fails to answer is forgotten, and its word stays as typed.
+interrupts it. Only corrected words turning off and capitals turning on or off send the unanswered requests again during
+one ("The two switches", "The capitals switch"). A request the checker fails to answer is forgotten, and its word stays
+as typed.
 
 **The selection stays where it is in the text**, wherever it was put before the answer came: an end at a note date
 stays there, and the caret goal that moving up and down keeps is kept.
@@ -325,10 +332,11 @@ them as edits joined in one undo step, that:
 - asks `TellTextInput` unless `known_to_text_input` is true, which it is only on the iPhone ("The iPhone"): there the
   change came through the text input document, as with `Type`.
 
-**Undone, a replacement stays undone**, with nothing kept for it. Undo empties the typed stretch, so what it gave back
-lies before every later `replaceable`, where nothing is replaced. Type `"`, which becomes `“`; Undo; type "hello" and a
-space: `replaceable` is "hello " and the straight quote stays. After Undo of a corrected word, a space typed again after
-it asks about that space alone, and changes nothing. A word deleted and typed anew is new text, and is asked about.
+**Undone, a replacement stays undone**, with nothing kept for it but where a capital was and the text around it. Undo
+empties the typed stretch, so what it gave back lies before every later `replaceable`, where nothing is replaced. Type
+`"`, which becomes `“`; Undo; type "hello" and a space: `replaceable` is "hello " and the straight quote stays. After Undo of a corrected word, a space typed again after
+it asks about that space alone, and changes nothing. A word deleted and typed anew is new text, and is asked about, but
+gets no capital the person took out ("The capitals switch").
 
 **A list comes first.** The marker typed at a block's start makes its list, as the polish spec (#684) built it, in the
 same action as its space, before the shell looks at what ended. That empties the typed stretch and asks nothing, so "- "
@@ -340,8 +348,8 @@ never becomes a dash.
 |---|---|---|
 | Text replacement, quotes, dashes | `checkString:` over the block, with the types whose switches are on | each one's switch is on |
 | A corrected word | `correctionForWordRange:` | `corrected_words` allow the word |
-| "i" to "I", in "i'm" too | `checkString:` with `NSTextCheckingTypeCorrection`, of whose results the host takes only this one, and not for one letter in brackets | the switch for capitals is on |
-| A capital at a sentence's start | the host, by the rule below | the switch for capitals is on |
+| "i" to "I", in "i'm" too | `checkString:` with `NSTextCheckingTypeCorrection`, of whose results the host takes only this one, and not for one letter in brackets | `with_capitals` is true |
+| A capital at a sentence's start | the host, by the rule below | `with_capitals` is true |
 | A full stop for two spaces | the host: a letter, a digit, a closing quote or a closing bracket, then two spaces. A quote closes when its opening partner is still open before it, as in « so » and “But I—”. Any other closes unless a space, an opening bracket, a dash or nothing comes before it and the quotes beside it, whatever its shape, since „so“ and »so« close with marks that open elsewhere. | its switch is on |
 
 - The checker does not follow these switches itself, but for the capital in what it corrects, and gives no capital for a
@@ -365,6 +373,9 @@ never becomes a dash.
     there is text to tell the language by, becomes "I" in any language. The host takes the letter alone, since the
     checker also turns the apostrophe to the kind its own switch asks for. Where the checker gives no capital, or a
     wrong one, the host does nothing about it, which is a row in `docs/not-yet.md`.
+  - The checker gives "I" only while the platform's own switch for capitals is on. With that one off and
+    `with_capitals` true, the macOS host makes it itself, by `host-shared`'s `capitals_for_each_i`, where the checker
+    takes the text for English or cannot tell its language. This has not run on a Mac yet (#959).
   - After "etc." or "vs." the capital is wrong, and one Undo takes it back.
 - Where two fall on the same word, a text replacement wins over a corrected word. The capital goes over a corrected word
   and never over a text replacement, which the person wrote as they want it: "eml" for `joe@a.com` stays so at a block's
@@ -402,6 +413,53 @@ never becomes a dash.
   a person who chooses twice has chosen what they see, and follows System Settings no more.
 - The info sidebar's Spell Check button (#958) runs `"check spelling"` too, on every host with a checker, the iPhone
   among them. No platform tells an app whether to check, so checking is on until the button or the menu is used.
+
+## The capitals switch
+
+Built by #959 (spec #939). The info sidebar's Auto-Caps button (`docs/design/sidebars.md`, "The info sidebar controls")
+turns capitals at the start of a sentence on and off. It shows on every host with a checker, so not on Linux. No menu
+item and no key names its action, `"capitalize sentences"`.
+
+| Setting | On the button | Values | Default | Reach |
+|---|---|---|---|---|
+| `capitalize_sentences` | "Auto-caps on", "Auto-caps off" | 0, 1 | the host's `capitalizes_sentences` | this device |
+
+It is a setting of the kind the two above are: until it is pressed it follows the platform, and once pressed it holds
+whatever the platform says. No notebook holds a value of it.
+
+| | Untouched | Off | On |
+|---|---|---|---|
+| Mac | `with_capitals` follows System Settings | `with_capitals` is false | `with_capitals` is true |
+| iPhone | the keyboard is asked for capitals, iOS's own switch decides, and the app adds none | the keyboard is asked for none | the keyboard is asked for them, and the app puts in the one it did not give |
+
+- **On the iPhone** the keyboard is asked through `InputContentType::capitalize`, `Sentences` or `None`. When a press
+  changes it while text input is started, the app sends `Start` again with the new content type.
+- **The app's capital there** is a platform replacement like the Mac's: at a word's end the app sends `ReplaceTyped`
+  `with_capitals`, only while the person has chosen on, and the host answers by `host-shared`'s
+  `capital_at_sentence_start`. So it is an undo step of its own, and it goes over a word the keyboard has just
+  corrected too. The host that finds words has no language to go by, so an "i" gets a capital from it only where a
+  sentence starts, and there in any language.
+- **iOS's own switch**, Auto-Capitalization, is not known to be readable by an app, so the iOS host reports
+  `capitalizes_sentences` as `true` and the button shows on until it is pressed. The scenario s38 tries it: it writes
+  down what the app reads of `KeyboardAutocapitalization` while the switch is on and off. It waits for the Mac, as a row
+  in `docs/not-yet.md`.
+- **A letter put back in lower case stays.** `CapitalsTakenOut` of `notebook-editor` remembers where a word's first
+  letter was a capital that the person took out: by Backspace, by typing over it, or by an Undo that gave the word back
+  in lower case. A word that ends there, starting with the same letter in lower case, is asked about with
+  `with_capitals` false, through a corrected word and further writing in it too. No other letter of a word counts. The
+  text before the letter has to read as it did, so another sentence typed over the place gets its capital. That is
+  judged each time the request is made, so a word typed before the answer about an earlier one came is judged again once
+  the earlier one is corrected.
+  - A place is forgotten when an Undo gives the capital back, when another capital is taken out in the same place, or
+    when one is taken out after text that reads otherwise before the place. All are forgotten when the caret moves by
+    anything but typing, a platform replacement and an Undo, or when anything but those three changes the text. A
+    request already made keeps what was remembered when its word was typed.
+  - It goes by the letter and not by the word, nor by who put the capital in. So "Thier" deleted and typed as "their"
+    stays "their", since the person has just seen the capital and typed the letter without it.
+- **Turning it either way** forgets the unanswered `ReplaceTyped` requests and sends them again by the switches as they
+  are now, as turning `correct_spelling` off does. So a capital asked for before does not come after the button says off,
+  one comes for a word typed just before it says on, and the rest of what was asked for comes either way. On the iPhone,
+  where nothing is asked until the person chooses on, turning it off forgets the requests.
 
 ## The iPhone
 
@@ -442,8 +500,8 @@ never becomes a dash.
 - **Never twice.** iOS draws no red underline in this view, and its blue line lies under a word it has corrected,
   which the checker knows. If a later iOS draws red ones, the scenario s29 fails, since it counts the rows of dots and
   the uneven ones, and the host then reports `None`.
-- **The Check Spelling switch cannot be read**, so the underlines come whatever it says. The iPhone has no switch of
-  Notebook's own, by the spec. It is a row in `docs/not-yet.md`.
+- **The Check Spelling switch cannot be read**, so the underlines come whatever it says, until the info sidebar's Spell
+  Check button turns them off. It is a row in `docs/not-yet.md`.
 - **The words the keyboard corrects** come through the new call too, with no request of the app's. The change rule
   under "Where misspelled words are kept" takes the underline off a word the keyboard replaces.
 
@@ -456,6 +514,7 @@ never becomes a dash.
 | Finding | `requestCheckingOfString:` for spelling alone | `rangeOfMisspelledWordInString:`, word by word | | the list |
 | Language | found out by the checker from the text | below | | English |
 | `replaces_misspelled_words` | `automaticSpellingCorrectionEnabled`, sent again on its notification | `false`, and nothing reads it | `false` | what the script says |
+| `capitalizes_sentences` | `automaticCapitalizationEnabled`, sent again on its notification | `true`, since iOS's switch cannot be read as far as is known | `false` | what the script says; under `host ios`, `true` until it does |
 
 - **No checker's work is on the main thread.** A corrected word took up to 13.5 ms there and suggestions up to 45, and a
   frame has 16. Each Apple host asks its checker from one thread of its own, one text at a time, and
@@ -507,9 +566,10 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
 | `expect spelling asked about "<text>" ...` | The texts of the requests since the last look, in order |
 | `expect misspelled words underlined "<word>" at <x>,<y> width <w>, ...` | The rows of dots the frame drew, as literals |
 | `expect spelling learned "<word>"` | What the test host's checker was taught |
-| `platform replacement <kind> on`, `off` | The host's switch for one kind: `corrected words`, `text replacements`, `quotes`, `dashes`, `capitals`, `full stops`. While every one is off, a request about text just typed is answered at once, also when answers are held. |
+| `platform replacement <kind> on`, `off` | The host's switch for one kind: `corrected words`, `text replacements`, `quotes`, `dashes`, `capitals`, `full stops`. While every one is off, a request about text just typed that asks for no capitals is answered at once, also when answers are held. |
 | `platform suggests "<text>" for the selection` | A choice in iOS's menu: `replace_range_as_own_step` over the selected word |
 | `keyboard corrects <start> to <end> with "<text>"` | A word iOS's keyboard corrects: the same call over that range |
+| `expect keyboard asked to capitalize sentences`, `nothing` | What the content type sent last asks of the platform's keyboard |
 
 - The carrying over of kept words is tested through scripts that type, undo and sync before, in and after a word.
 - #712's scripts edit inside an underlined word, undo it, and see the underline come back after the pause.
@@ -540,6 +600,21 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
   languages.
 - #715's scripts choose each switch both ways, turn both off while answers are held, change the platform's switch before
   and after a choice, launch again, and sync with a second device.
+- #959's scripts press the Auto-Caps button both ways against the Mac's switch
+  (`info-sidebar-auto-caps-button-holds-against-the-mac-s-switch`), read what the iPhone's keyboard is asked for and undo
+  the app's own capital (`auto-caps-on-the-iphone-is-the-keyboard-s-until-chosen`), put letters back in lower case
+  (`a-letter-put-back-in-lower-case-stays`, `a-letter-put-back-in-lower-case-stays-through-a-corrected-word`,
+  `a-capital-undone-stays-in-lower-case-when-its-word-is-typed-again`,
+  `a-letter-put-back-in-lower-case-stays-through-an-undo`, `a-letter-put-back-in-lower-case-stays-over-a-longer-deletion`,
+  `a-letter-put-back-in-lower-case-stays-through-a-composition`,
+  `a-letter-put-back-in-lower-case-stays-through-a-late-answer`, `a-turkish-capital-put-back-in-lower-case-stays`,
+  `a-capital-given-back-by-an-undo-comes-again`,
+  `a-capital-corrected-inside-a-word-leaves-its-sentence-s-capital`,
+  `a-capital-taken-out-leaves-another-sentence-its-capital`), switch the platform's capitals
+  (`capitals-come-only-while-their-switch-is-on`), turn capitals off and on while answers are held
+  (`capitals-asked-for-before-they-turn-off-do-not-come`, `capitals-turned-on-come-in-what-was-already-asked`) and sync with a
+  second device (`auto-caps-stays-on-its-device`). s38 in `tools/ios-scenarios/` types with iOS's switch on and off, under each state
+  of the button.
 - `host-shared`'s capital and full stop are tested in its own test program against literal texts.
 - **On the Mac and in the simulator** the checks run on stand-in libraries. No test learns a word or changes a setting
   there. Learn Spelling is sent only on the test host.

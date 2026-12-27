@@ -46,6 +46,7 @@ pub fn ios_state(size: Size) -> HostState {
             body_text_size: 17,
             time_zone: TimeZoneOffsets::utc(),
             replaces_misspelled_words: false,
+            capitalizes_sentences: true,
         },
     }
 }
