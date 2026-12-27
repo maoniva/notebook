@@ -40,18 +40,18 @@ ticket extends this one format with the steps and expectations it needs. The run
 A script `crates/notebook-test-support/instruction-counts/<interaction>.script` counts the instructions of one user
 interaction, such as `typing-a-key`, for `cargo xtask instruction-counts` (`docs/tasks.md`). It is a script of this
 format that sets up the interaction, marks where the count starts with `count instructions from here`, or with the
-scene line `instructions counted from launch`, takes the interaction, and expects what shows it was taken. Each counted
-step ends 100 ms after its work, so that what the storage thread goes on to do is always in the count (ADR 0025). The
-runner takes each counted step inside `counted_step`, whose start and end Callgrind dumps at, so a count holds what
-every thread did in those steps, the storage thread's work and the test host's own work among them, such as laying out
-a frame's slots and checking the selection a typed key replaces. It holds none of the setup before, of an `expect`
-step, of finding the control or the place a pointer step names, of making the remote change a step sends, or of the
-runner's own checks of a frame a `refresh` or `force frame` drew, which follow the count. A script that counts runs
-with the graph's check switch off from before its launch, so no frame works its derived values out again to check
-them, as the app that ships does not; every other script runs with it on. Each step after the mark is a step of its
-own there. A script on a page of the kit's controls counts the same way, from a `count instructions from here`, such as
-`opening-an-overlay-of-views`. The test program and the script driver do not run this folder; `instruction-counts` runs
-each script and fails when one does not pass.
+scene line `instructions counted from launch`, takes the interaction, and expects what shows it was taken. The count
+starts a second after the setup and each counted step ends 100 ms after its work, so that what other threads go on to
+do is always on the same side of it (ADR 0025). The runner takes each counted step inside `counted_step`, whose start
+and end Callgrind dumps at, so a count holds what every thread did in those steps, the storage thread's work and the
+test host's own work among them, such as laying out a frame's slots and checking the selection a typed key replaces. It
+holds none of the setup before, of an `expect` step, of finding the control or the place a pointer step names, of
+making the remote change a step sends, or of the runner's own checks of a frame a `refresh` or `force frame` drew,
+which follow the count. A script that counts runs with the graph's check switch off from before its launch, so no frame
+works its derived values out again to check them, as the app that ships does not; every other script runs with it on.
+Each step after the mark is a step of its own there. A script on a page of the kit's controls counts the same way, from
+a `count instructions from here`, such as `opening-an-overlay-of-views`. The test program and the script driver do not
+run this folder; `instruction-counts` runs each script and fails when one does not pass.
 
 ## The shape of a script
 
