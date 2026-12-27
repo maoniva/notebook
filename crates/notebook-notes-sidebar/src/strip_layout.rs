@@ -15,8 +15,8 @@ const BAND_BELOW_COVERED_TOP: f32 = 2.0;
 
 /// The room the notes sidebar has on a phone's strip.
 ///
-/// It places the note list, the notebook's title, the note order button, the search field and New Note as the Swift
-/// app's iPhone sidebar placed them, and the Appearance button before the note order button.
+/// It places the note list, the notebook's title, the note list filter button, the search field and New Note as the
+/// Swift app's iPhone sidebar placed them, and the Appearance button before the note list filter button.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NotesSidebarOnStrip {
     /// Where the sidebar's content is laid out, at its whole width.
@@ -68,14 +68,14 @@ impl NotesSidebarOnStrip {
         )
     }
 
-    /// Where the note order button lies at the trailing end of the title's band, which falls with the title's top
+    /// Where the note list filter button lies at the trailing end of the title's band, which falls with the title's top
     /// edge as it shrinks while the note list scrolls `scrolled` from its start.
     #[must_use]
-    pub fn note_order(&self, title_scale: f64) -> Rect {
-        self.beside_title(title_scale, note_order_left(self.content))
+    pub fn note_list_filter(&self, title_scale: f64) -> Rect {
+        self.beside_title(title_scale, note_list_filter_left(self.content))
     }
 
-    /// Where the Appearance button lies, before the note order button and level with it.
+    /// Where the Appearance button lies, before the note list filter button and level with it.
     #[must_use]
     pub fn appearance_button(&self, title_scale: f64) -> Rect {
         self.beside_title(title_scale, appearance_button_left(self.content))
@@ -96,9 +96,9 @@ impl NotesSidebarOnStrip {
 
 /// Where the Appearance button's leading edge lies on a phone's strip, which the notebook's title ends before.
 pub fn appearance_button_left(content: Rect) -> f32 {
-    note_order_left(content) - STRIP_HEADER_BUTTON_SIDE
+    note_list_filter_left(content) - STRIP_HEADER_BUTTON_SIDE
 }
 
-fn note_order_left(content: Rect) -> f32 {
+fn note_list_filter_left(content: Rect) -> f32 {
     content.origin.x + content.size.width - STRIP_HEADER_SIDE_ROOM - STRIP_HEADER_BUTTON_SIDE
 }

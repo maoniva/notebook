@@ -33,12 +33,13 @@ const fn millis(milliseconds: u64) -> Duration {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Opened {
-    NoteOrderMenu,
+    NoteListFilterMenu,
     NoteDialog,
     WrittenDayCalendar,
 }
 
-const OPENED_OVER_THE_OPEN_NOTES_SIDEBAR: [Opened; 2] = [Opened::NoteOrderMenu, Opened::NoteDialog];
+const OPENED_OVER_THE_OPEN_NOTES_SIDEBAR: [Opened; 2] =
+    [Opened::NoteListFilterMenu, Opened::NoteDialog];
 const OPENED_LAST: [Opened; 1] = [Opened::WrittenDayCalendar];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -156,9 +157,8 @@ impl Shown {
     const fn sidebar(self) -> Sidebar {
         match self {
             Self::Opened(Opened::WrittenDayCalendar) => Sidebar::Info,
-            Self::Opened(Opened::NoteOrderMenu | Opened::NoteDialog) | Self::ControlLook(_) => {
-                Sidebar::Notes
-            }
+            Self::Opened(Opened::NoteListFilterMenu | Opened::NoteDialog)
+            | Self::ControlLook(_) => Sidebar::Notes,
         }
     }
 }
@@ -334,7 +334,7 @@ impl NotebookShell {
 
     fn open_for_warm_up(&mut self, opened: Opened, time: HostTime) {
         match opened {
-            Opened::NoteOrderMenu => self.open_note_order_menu(false),
+            Opened::NoteListFilterMenu => self.open_note_list_filter_menu(false),
             Opened::NoteDialog => self.open_note_dialog_for_warm_up(time),
             Opened::WrittenDayCalendar => self.open_written_day_calendar_for_warm_up(time),
         }

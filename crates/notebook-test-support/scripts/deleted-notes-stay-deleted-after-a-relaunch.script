@@ -37,7 +37,7 @@ expect note count 1
 expect note 1 blocks body "Call the printer"
 expect list "Note List" holds list row "Call the printer" marked
 expect library notebooks "Notebook written in a script" with 1 note
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
 click menu item "Recently Deleted"
 refresh

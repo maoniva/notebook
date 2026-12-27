@@ -869,7 +869,7 @@ def written_day_set(session, places):
 
 
 def note_order_changed(session, places):
-    session.press_control("MenuButton", "Note Order")
+    session.press_control("MenuButton", "Note List Filter")
     session.press_control("MenuItem", "Edited")
     session.expect(
         "the edited order is saved, with no notebook chosen yet",
@@ -892,7 +892,7 @@ def deleted_and_restored(session, places):
     session.expect(
         "the deleted note is kept as deleted", [(None, 1)], lambda: read_note_by_preview(session.library, DELETED_NOTE)
     )
-    session.press_control("MenuButton", "Note Order")
+    session.press_control("MenuButton", "Note List Filter")
     session.press_control("MenuItem", "Recently Deleted")
     session.expect("Recently Deleted lists the deleted note", [DELETED_NOTE], session.note_list_rows)
     session.expect(

@@ -19,8 +19,8 @@ use crate::notebook_dialogs::{
 pub enum NotesSidebarDialogOpener {
     /// The notebook switcher, whose menu asks to make, rename or delete a notebook.
     NotebookSwitcher,
-    /// The note order button, whose menu asks to delete every note in Recently Deleted.
-    NoteOrder,
+    /// The note list filter button, whose menu asks to delete every note in Recently Deleted.
+    NoteListFilter,
     /// The note list row of this key, whose action, swipe or menu asks to delete its note.
     Row(u64),
 }
@@ -82,8 +82,8 @@ impl NotesSidebarDialog {
         }
     }
 
-    /// The note dialog that asks `asks`, opened from the row of the note it deletes, or from the note order button
-    /// for Delete All.
+    /// The note dialog that asks `asks`, opened from the row of the note it deletes, or from the note list filter
+    /// button for Delete All.
     #[must_use]
     pub fn note(asks: NoteDialogAsks) -> Self {
         let opener = match asks {
@@ -91,7 +91,7 @@ impl NotesSidebarDialog {
             | NoteDialogAsks::DeletePermanently { note, .. } => {
                 NotesSidebarDialogOpener::Row(row_key(note))
             }
-            NoteDialogAsks::DeleteAll => NotesSidebarDialogOpener::NoteOrder,
+            NoteDialogAsks::DeleteAll => NotesSidebarDialogOpener::NoteListFilter,
         };
         Self {
             opener,

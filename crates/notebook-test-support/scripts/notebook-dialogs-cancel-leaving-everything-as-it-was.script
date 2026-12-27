@@ -1,8 +1,8 @@
 # Cancel and Escape close each notebook dialog and change nothing: no notebook is made, renamed or deleted, the
-# notebook view keeps its caret, and the keyboard's focus goes back to the control that had it before the menu
-# opened: the notebook view after a click on the notebook switcher, and the switcher itself when the keys moved the
-# focus there and opened its menu, as Escape on the menu alone gives it back to the switcher. While a dialog shows, a press on the scrim does nothing and the dialog takes every
-# key.
+# notebook view keeps its caret, and the keyboard's focus goes back to the control that had it before the menu opened:
+# the notebook view after a click on the notebook switcher, and the switcher itself when the keys moved the focus
+# there and opened its menu, as Escape on the menu alone gives it back to the switcher. While a dialog shows, a press
+# on the scrim does nothing and the dialog takes every key.
 notebook "Journal"
 note
   body "Monday"
@@ -24,7 +24,7 @@ expect button "Show Notes Sidebar" is on, focused
 press key tab
 expect button "Show Info Sidebar" is focused
 press key tab
-expect menu button "Note Order" is focused
+expect menu button "Note List Filter" is focused
 press key tab
 expect button "New Note" in group "Notes Sidebar" is focused
 press key tab

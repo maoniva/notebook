@@ -36,8 +36,8 @@ expect list "Note List" holds list row "Groceries", list row "Call the printer" 
 wait 300 ms
 refresh
 
-# Recently Deleted, from the note order menu, gives the note back.
-tap menu button "Note Order"
+# Recently Deleted, from the note list filter menu, gives the note back.
+tap menu button "Note List Filter"
 refresh
 tap menu item "Recently Deleted"
 refresh

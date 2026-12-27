@@ -62,7 +62,7 @@ impl SidebarValues {
             pressed: |button| match button {
                 NotesSidebarButton::NewNote => AppNews::NewNoteInHeader,
                 NotesSidebarButton::Appearance => AppNews::AppearanceInHeader,
-                NotesSidebarButton::NoteOrder => AppNews::NoteOrderInHeader,
+                NotesSidebarButton::NoteListFilter => AppNews::NoteListFilterInHeader,
                 NotesSidebarButton::NotebookSwitcher => AppNews::NotebookSwitcherPressed,
             },
             used_by_key: |button| {

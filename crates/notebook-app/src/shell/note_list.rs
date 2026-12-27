@@ -313,9 +313,10 @@ impl NotebookShell {
         );
     }
 
-    /// Opens the note order menu, as a press of its button in the notes sidebar's header, which its views sent, does.
-    pub fn press_note_order_in_header(&mut self) {
-        self.open_note_order_menu(false);
+    /// Opens the note list filter menu, as a press of its button in the notes sidebar's header, which its views sent,
+    /// does.
+    pub fn press_note_list_filter_in_header(&mut self) {
+        self.open_note_list_filter_menu(false);
     }
 
     /// Opens the notebook switcher's menu, as a press on it, which the notes sidebar's views sent, does.

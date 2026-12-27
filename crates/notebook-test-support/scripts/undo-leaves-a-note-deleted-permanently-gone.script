@@ -26,7 +26,7 @@ press keys for move to note end
 type " and ham"
 expect note 1 blocks body "Eggs and ham"
 
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
 click menu item "Recently Deleted"
 refresh
@@ -42,9 +42,9 @@ refresh
 expect menu button "Notebook written in a script" reads "0 deleted notes"
 expect list "Note List" counts 0 rows
 
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
-click menu item "Back to Notes"
+click menu item "Recently Deleted"
 refresh
 expect note count 2
 expect note 1 blocks body "Eggs"

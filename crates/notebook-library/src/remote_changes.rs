@@ -9,6 +9,7 @@ use notebook_store::{
     StorageRequest, StoreError, StoredNote,
 };
 
+use crate::deleted_notes::put_deleted_note_in_order;
 use crate::open_library::{AwaitedAnswer, OpenLibrary};
 use crate::saving::ViewToSave;
 
@@ -317,7 +318,7 @@ impl OpenLibrary {
                 let deleted = stored
                     .as_ref()
                     .filter(|stored| stored.notebook == notebook.id);
-                follow_deleted_note(deleted_notes, *note, deleted);
+                follow_deleted_note(deleted_notes, *note, deleted, self.wanted_note_order);
             }
         }
         Some(notebook.notes.iter().map(|summary| summary.id).collect())
@@ -480,20 +481,18 @@ fn follow_deleted_note(
     deleted_notes: &mut Vec<DeletedNote>,
     note: NoteId,
     stored: Option<&StoredNote>,
+    note_order: notebook_model::NoteOrder,
 ) {
     deleted_notes.retain(|deleted| deleted.summary.id != note);
     let Some((stored, deleted)) = stored.and_then(|stored| Some((stored, stored.deleted?))) else {
         return;
     };
-    let place = deleted_notes
-        .iter()
-        .position(|other| other.deleted > deleted)
-        .unwrap_or(deleted_notes.len());
-    deleted_notes.insert(
-        place,
+    put_deleted_note_in_order(
+        deleted_notes,
         DeletedNote {
             summary: stored.summary.clone(),
             deleted,
         },
+        note_order,
     );
 }

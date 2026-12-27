@@ -5,7 +5,7 @@ use reactive_values::{Derived, Readable, derived};
 use crate::note_list::NoteListLook;
 use crate::row_menu::NoteRowMenuItem;
 
-/// An item of a menu of the notes sidebar: a note list row's, the notebook switcher's or the note order menu's.
+/// An item of a menu of the notes sidebar: a note list row's, the notebook switcher's or the note list filter menu's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotesSidebarMenuItem {
     /// An item of a note list row's menu.
@@ -18,12 +18,10 @@ pub enum NotesSidebarMenuItem {
     RenameNotebook,
     /// Delete Notebook…, which asks first in a dialog.
     DeleteNotebook,
-    /// A note order of the note order menu.
+    /// A note order of the note list filter menu.
     NoteOrder(NoteOrder),
-    /// Recently Deleted, which shows the notes deleted from the notebook.
+    /// Recently Deleted, a tick that turns showing the notes deleted from the notebook on and off.
     RecentlyDeleted,
-    /// Back to Notes, which shows the notebook's notes again.
-    BackToNotes,
     /// Delete All…, which asks first in a dialog.
     DeleteAll,
 }
@@ -33,11 +31,11 @@ pub enum NotesSidebarMenuItem {
 pub enum NotesSidebarMenuOpener {
     /// The notebook switcher.
     NotebookSwitcher,
-    /// The note order button.
-    NoteOrder,
+    /// The note list filter button.
+    NoteListFilter,
 }
 
-/// A menu open on the notebook switcher or the note order button: which one opened it, and what it shows.
+/// A menu open on the notebook switcher or the note list filter button: which one opened it, and what it shows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NotesSidebarMenu {
     /// The control it opened from.

@@ -1,3 +1,4 @@
+use notebook_editor::NoteListShows;
 use notebook_notes_sidebar::{
     NotebookSwitcher, NotesSidebarLook, NotesSidebarMenuOpener, SwitcherLook,
 };
@@ -19,7 +20,7 @@ pub(super) struct NotesSidebarValues {
 impl NotesSidebarValues {
     pub(super) fn of(
         shared: &SharedShell,
-        note_list: NoteListValues,
+        (note_list, shows): (NoteListValues, Reactive<NoteListShows>),
         host: HostValues,
         strip: StripValues,
     ) -> Self {
@@ -33,16 +34,18 @@ impl NotesSidebarValues {
             notes_sidebar_menu.with(|menu| menu.as_ref().map(|menu| menu.opener))
         });
         let look = derived("notes sidebar look", move || {
-            let note_order_menu_open = menu_opener.get() == Some(NotesSidebarMenuOpener::NoteOrder);
+            let note_list_filter_menu_open =
+                menu_opener.get() == Some(NotesSidebarMenuOpener::NoteListFilter);
             placed.header.with(|header| {
                 header
                     .as_ref()
                     .map_or(NotesSidebarLook::HIDDEN, |header| NotesSidebarLook {
                         strip_paper: strip.paper.get(),
+                        shows_recently_deleted: shows.get() == NoteListShows::RecentlyDeleted,
                         ..header.look(
                             opacity.get(),
                             placed.search_field.get(),
-                            note_order_menu_open,
+                            note_list_filter_menu_open,
                         )
                     })
             })

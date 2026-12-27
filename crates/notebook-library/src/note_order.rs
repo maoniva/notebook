@@ -14,14 +14,15 @@ impl OpenLibrary {
     }
 
     /// Notes that the person chose `note_order`, to be saved with the next save beside the other choices, and to be
-    /// taken by the next [`Self::put_notes_in_order`].
-    pub const fn keep_note_order(&mut self, note_order: NoteOrder) {
+    /// taken by the next [`Self::put_notes_in_order`]. The notes in Recently Deleted are put in it at once.
+    pub fn keep_note_order(&mut self, note_order: NoteOrder) {
         self.wanted_note_order = note_order;
         let choices = self.saving.choices_to_keep();
         self.saving.keep_choices(SavedChoices {
             note_order,
             ..choices
         });
+        self.put_deleted_notes_in_order();
     }
 
     /// Sets the day a person says `note` was written, or clears it with no `day`, at `time`: it changes no block,

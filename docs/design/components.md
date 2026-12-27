@@ -262,7 +262,7 @@ own result. It holds exactly what its view shows.
   closing action then, so the app's value is left as it was, and the overlay shows again when the lower one opens next
   unless the app turned that value false.
 - Notebook's menus, dialogs and calendar are such overlays (#339): the notebook switcher's menu and its notebook
-  dialogs over the switcher, the note order menu and Delete All over the note order button, a row's menu and its
+  dialogs over the switcher, the note list filter menu and Delete All over the note list filter button, a row's menu and its
   Delete dialogs over the row, and the note actions menu, the written day's calendar or its dialog, and Delete Note's
   dialog over the Note Actions button of the note's header. The shell keeps which one is open, and forgets it once its
   opener no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view.
@@ -827,7 +827,7 @@ sidebar's note headers, each numbered by its note's place in the notebook.
 
 As built (#530): `.on_keys(keys, action)` sends `action` for each key the plain
 function `keys` names, before a press by Return or Space, as a menu button's `opens_menu` does. Each of the shell's
-controls takes its own keys this way: the notebook switcher, the note order button and New Note in the notes sidebar's
+controls takes its own keys this way: the notebook switcher, the note list filter button and New Note in the notes sidebar's
 views, the notes sidebar button (#562) and the new note control (#528) on their own views, and each Note Actions button
 in the view that describes it, and each sends the control the key used as an action of the app. `on_keys` exists beside `on_key`,
 which takes a plain function, so that a component whose actions its user names, such as the notes sidebar, can send one
@@ -869,7 +869,7 @@ pub struct ControlDescriptions(Vec<ControlDescription>);
 | Role | Word in a script | What carries it | States it uses |
 |---|---|---|---|
 | `Button` | `button` | A button that does one thing | `Disabled`, `On` for one shown on, `Focused`, `Destructive` |
-| `MenuButton` | `menu button` | A button that opens a menu | `Disabled`, `Expanded` while its menu is open, `Focused` |
+| `MenuButton` | `menu button` | A button that opens a menu | `Disabled`, `On` for one shown on, `Expanded` while its menu is open, `Focused` |
 | `Segment` | `segment` | One segment of a segmented control | `Disabled`, `On` for the chosen one |
 | `Group` | `group` | Controls that belong together: a row, a segmented control, a sidebar | |
 | `List` | `list` | A list | `Focused` |
@@ -1393,8 +1393,8 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
 ## A header button
 
 A header button (#135) shows a picture with no bar under it, as a sidebar's header holds: the notes sidebar's New
-Note button. It is 28 by 26 with a picture of 18 across in its middle, in the ink, filled only while a press holds it,
-with corners of radius 6, the same as the buttons that open the sidebars, which draw through the same code
+Note button. It is 28 by 26 with a picture of 18 across in its middle, in the ink, filled while a press holds it or,
+in the on fill, while what it stands for is on (`HeaderButtonLook`), with corners of radius 6, the same as the buttons that open the sidebars, which draw through the same code
 (`HeaderButtonDrawing`). The sidebars' views place it as a `ShownHeaderButton`, clipped to the part of the app area that
 shows, and take its presses.
 

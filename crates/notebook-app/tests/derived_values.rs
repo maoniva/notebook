@@ -112,7 +112,7 @@ fn the_notes_sidebar_look_runs_only_when_a_source_changes_counted_by_the_app_as_
         type_key(&mut host, "n", Modifiers::NONE);
     }
     let runs_after_typing = host.app().derived_value_runs(NOTES_SIDEBAR_LOOK);
-    let button = middle_of_control(&host, "notes sidebar note order");
+    let button = middle_of_control(&host, "notes sidebar note list filter");
     host.send_pointer(mouse(PointerPhase::Down, button.x, button.y));
     host.send_pointer(mouse(PointerPhase::Up, button.x, button.y));
     host.refresh();

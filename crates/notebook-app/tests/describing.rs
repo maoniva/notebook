@@ -44,7 +44,7 @@ fn the_screen_beside_the_sidebars_is_described_in_tree_order_with_each_control_o
             "notes sidebar button",
             "info sidebar button",
             "notes sidebar",
-            "notes sidebar note order",
+            "notes sidebar note list filter",
             "notes sidebar new note",
             "search field",
             "note list",
@@ -89,7 +89,7 @@ fn the_strip_describes_the_notebook_view_plain_at_its_pane_after_the_notes_sideb
         vec![
             "notes sidebar",
             "notes sidebar appearance",
-            "notes sidebar note order",
+            "notes sidebar note list filter",
             "notes sidebar new note",
             "search field",
             "note list",

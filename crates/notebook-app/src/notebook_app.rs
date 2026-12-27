@@ -100,7 +100,12 @@ fn make_values(shell: &SharedShell) -> RootValues {
     RootValues {
         interface,
         settings,
-        notes_sidebar: notes_sidebar_values::NotesSidebarValues::of(shell, note_list, host, strip),
+        notes_sidebar: notes_sidebar_values::NotesSidebarValues::of(
+            shell,
+            (note_list, interface.note_list_shows),
+            host,
+            strip,
+        ),
         note_list,
         marked_note_row: Reactive::new("marked note row", shell.borrow().marked_note_row()),
         revealed_note_row: Reactive::new("revealed note row", shell.borrow().revealed_note_row()),
@@ -149,7 +154,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
             .run_action_off_the_notebook_view(action, current_event_time()),
         AppNews::NewNoteInHeader => shell.borrow_mut().press_new_note_in_header(),
         AppNews::AppearanceInHeader => shell.borrow_mut().press_appearance_in_header(),
-        AppNews::NoteOrderInHeader => shell.borrow_mut().press_note_order_in_header(),
+        AppNews::NoteListFilterInHeader => shell.borrow_mut().press_note_list_filter_in_header(),
         AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
         AppNews::SidebarButtonPressed(sidebar) => shell.borrow_mut().press_sidebar_button(sidebar),
         AppNews::SidebarEdgePointer(edge) => shell.borrow_mut().follow_sidebar_edge_pointer(&edge),

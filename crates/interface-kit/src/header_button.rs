@@ -8,6 +8,8 @@ use crate::{DrawContext, Picture, Theme};
 pub enum HeaderButtonLook {
     /// Unfilled.
     Plain,
+    /// Filled while what it stands for is on.
+    On,
     /// Filled while it is held.
     Held,
 }
@@ -21,6 +23,15 @@ impl HeaderButtonLook {
             Self::Held
         } else {
             Self::Plain
+        }
+    }
+
+    /// The look of a header button that is on while `on`: held while a press on it has not let go, on otherwise.
+    #[must_use]
+    pub fn of_switched(context: &DrawContext, on: bool) -> Self {
+        match Self::of(context) {
+            Self::Plain if on => Self::On,
+            look => look,
         }
     }
 }
@@ -56,6 +67,7 @@ impl HeaderButtonDrawing {
         let place = self.place;
         let fill = match self.look {
             HeaderButtonLook::Plain => None,
+            HeaderButtonLook::On => Some(theme.on_fill),
             HeaderButtonLook::Held => Some(theme.held_fill),
         };
         if let Some(colour) = fill {

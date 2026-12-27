@@ -15,15 +15,15 @@ use crate::sidebar_menus::{NotesSidebarMenu, NotesSidebarMenuItem, NotesSidebarM
 
 use crate::{NotesSidebarLook, NotesSidebarOnStrip, SearchFieldPlace};
 
-/// The note order button's id, which its view is named after.
-pub const NOTE_ORDER_BUTTON: ControlId = ControlId::new("notes sidebar note order", 0);
+/// The note list filter button's id, which its view is named after.
+pub const NOTE_LIST_FILTER_BUTTON: ControlId = ControlId::new("notes sidebar note list filter", 0);
 
 /// The New Note button's id, which its view is named after.
 pub const NEW_NOTE_BUTTON: ControlId = ControlId::new("notes sidebar new note", 0);
 /// The Appearance button's id, which its view is named after.
 pub const APPEARANCE_BUTTON: ControlId = ControlId::new("notes sidebar appearance", 0);
-const NOTE_ORDER_MENU: ControlId = ControlId::new("note order menu", 0);
-pub const NOTE_ORDER_LABEL: &str = "Note Order";
+const NOTE_LIST_FILTER_MENU: ControlId = ControlId::new("note list filter menu", 0);
+pub const NOTE_LIST_FILTER_LABEL: &str = "Note List Filter";
 pub const NEW_NOTE_LABEL: &str = "New Note";
 pub const APPEARANCE_LABEL: &str = "Appearance";
 const NOTE_ORDERS: [(NoteOrder, &str); 3] = [
@@ -84,10 +84,10 @@ pub struct NotesSidebarHeaderPlace {
     pub buttons_top: f32,
 }
 
-/// What the note order menu offers: the note orders and Recently Deleted while the note list shows the notebook's
-/// notes, and the way back to them and Delete All… while it shows Recently Deleted.
+/// What the note list filter menu offers: the note orders and Recently Deleted, each ticked while it is in use, and
+/// Delete All… while the note list shows Recently Deleted and it holds any.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NoteOrderMenuOffers {
+pub struct NoteListFilterMenuOffers {
     /// The note order, which the menu checks.
     pub current: NoteOrder,
     /// What the note list shows.
@@ -96,18 +96,19 @@ pub struct NoteOrderMenuOffers {
     pub any_deleted: bool,
 }
 
-/// The band at the top of the notes sidebar: the places its views draw its buttons at, and the note order menu.
+/// The band at the top of the notes sidebar: the places its views draw its buttons at, and the note list filter menu.
 ///
-/// It holds the New Note button, the note order button before it and, on a phone's strip, the Appearance button before
-/// that. The buttons are level with the button that opens the sidebar, and slide with the sidebar. The note order
-/// button opens a menu of the three note orders, with a check mark on the current one.
+/// It holds the New Note button, the note list filter button before it and, on a phone's strip, the Appearance button
+/// before that. The buttons are level with the button that opens the sidebar, and slide with the sidebar. The note list
+/// filter button opens a menu of the three note orders and Recently Deleted, with a check mark on each in use.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NotesSidebarHeader {
     new_note: Option<ShownHeaderButton>,
-    note_order: Option<ShownHeaderButton>,
+    note_list_filter: Option<ShownHeaderButton>,
     appearance_button: Option<ShownHeaderButton>,
     theme: Theme,
     new_note_circle: Option<Rect>,
+    note_list_filter_circle: Option<Rect>,
 }
 
 impl NotesSidebarHeader {
@@ -116,10 +117,11 @@ impl NotesSidebarHeader {
     pub const fn new(theme: Theme) -> Self {
         Self {
             new_note: None,
-            note_order: None,
+            note_list_filter: None,
             appearance_button: None,
             theme,
             new_note_circle: None,
+            note_list_filter_circle: None,
         }
     }
 
@@ -132,6 +134,7 @@ impl NotesSidebarHeader {
     /// Puts it in the notes sidebar where `place` says.
     pub fn place(&mut self, place: NotesSidebarHeaderPlace) {
         self.new_note_circle = None;
+        self.note_list_filter_circle = None;
         let content = place.content;
         let width = f32::from(self.theme.sizes.sidebar_button_width);
         let new_note_left =
@@ -142,9 +145,9 @@ impl NotesSidebarHeader {
             SQUARE_AND_PENCIL,
             &self.theme,
         ));
-        let note_order_left = new_note_left - HEADER_GAP_BETWEEN_BUTTONS - width;
-        self.note_order = Some(shown_button(
-            Point::new(note_order_left, place.buttons_top),
+        let note_list_filter_left = new_note_left - HEADER_GAP_BETWEEN_BUTTONS - width;
+        self.note_list_filter = Some(shown_button(
+            Point::new(note_list_filter_left, place.buttons_top),
             place.shown,
             LINES_GETTING_SHORTER,
             &self.theme,
@@ -152,13 +155,13 @@ impl NotesSidebarHeader {
         self.appearance_button = None;
     }
 
-    /// Puts its buttons where a phone's strip shows them, as the Swift app's iPhone sidebar did: the note order button,
-    /// 44 square, at the trailing end of the notebook's title, the Appearance button as large before it, and New
+    /// Puts its buttons where a phone's strip shows them: the note list filter button as a circle 44 across at the
+    /// trailing end of the notebook's title, the Appearance button, as large but with no circle, before it, and New
     /// Note as a circle 46 across at the trailing end of the foot, beside the search field, where `room` places them
     /// while the note list has scrolled `scrolled`.
     pub fn place_on_strip(&mut self, room: NotesSidebarOnStrip, shown: Rect, scrolled: f64) {
         let title_scale = crate::title_scale(scrolled);
-        let note_order = room.note_order(title_scale);
+        let note_list_filter = room.note_list_filter(title_scale);
         let appearance_button = room.appearance_button(title_scale);
         self.appearance_button = Some(shown_button(
             appearance_button.origin,
@@ -171,11 +174,15 @@ impl NotesSidebarHeader {
             ),
         ));
         let new_note = room.new_note();
-        self.note_order = Some(shown_button(
-            note_order.origin,
+        self.note_list_filter = Some(shown_button(
+            note_list_filter.origin,
             shown,
             LINES_GETTING_SHORTER,
-            &sized(&self.theme, note_order.size, STRIP_HEADER_BUTTON_PICTURE),
+            &sized(
+                &self.theme,
+                note_list_filter.size,
+                STRIP_HEADER_BUTTON_PICTURE,
+            ),
         ));
         self.new_note = Some(shown_button(
             new_note.origin,
@@ -184,62 +191,51 @@ impl NotesSidebarHeader {
             &sized(&self.theme, new_note.size, HEADER_NEW_NOTE_PICTURE_ON_STRIP),
         ));
         self.new_note_circle = Some(new_note);
+        self.note_list_filter_circle = Some(note_list_filter);
     }
 
-    /// It stops showing and taking input, as the sidebar closes, which drops its menu with the note order button.
+    /// It stops showing and taking input, as the sidebar closes, which drops its menu with the note list filter button.
     pub const fn hide(&mut self) {
         self.new_note_circle = None;
+        self.note_list_filter_circle = None;
         self.new_note = None;
-        self.note_order = None;
+        self.note_list_filter = None;
         self.appearance_button = None;
     }
 
-    /// The note order menu below the note order button, with what `offers` says, as a press on the button or a key
-    /// opens it, or nothing while the button is not placed.
+    /// The note list filter menu below its button, with what `offers` says, as a press on the button or a key opens it,
+    /// or nothing while the button is not placed.
     #[must_use]
-    pub fn note_order_menu(
+    pub fn note_list_filter_menu(
         &self,
-        offers: NoteOrderMenuOffers,
+        offers: NoteListFilterMenuOffers,
         by_key: bool,
     ) -> Option<NotesSidebarMenu> {
-        let button = self.note_order.as_ref().and_then(shown_rect)?;
-        let items = match offers.shows {
-            NoteListShows::Notes => {
-                let mut items: Vec<MenuItem<NotesSidebarMenuItem>> = NOTE_ORDERS
-                    .into_iter()
-                    .map(|(order, word)| {
-                        MenuItem::item(NotesSidebarMenuItem::NoteOrder(order), word)
-                            .checked(order == offers.current)
-                    })
-                    .collect();
-                items.push(MenuItem::Section);
-                items.push(MenuItem::item(
-                    NotesSidebarMenuItem::RecentlyDeleted,
-                    "Recently Deleted",
-                ));
-                items
-            }
-            NoteListShows::RecentlyDeleted => {
-                let mut items = vec![MenuItem::item(
-                    NotesSidebarMenuItem::BackToNotes,
-                    "Back to Notes",
-                )];
-                if offers.any_deleted {
-                    items.push(MenuItem::Section);
-                    items.push(
-                        MenuItem::item(NotesSidebarMenuItem::DeleteAll, "Delete All…")
-                            .destructive(),
-                    );
-                }
-                items
-            }
-        };
+        let button = self.note_list_filter.as_ref().and_then(shown_rect)?;
+        let shows_deleted = offers.shows == NoteListShows::RecentlyDeleted;
+        let mut items: Vec<MenuItem<NotesSidebarMenuItem>> = NOTE_ORDERS
+            .into_iter()
+            .map(|(order, word)| {
+                MenuItem::item(NotesSidebarMenuItem::NoteOrder(order), word)
+                    .checked(order == offers.current)
+            })
+            .collect();
+        items.push(MenuItem::Section);
+        items.push(
+            MenuItem::item(NotesSidebarMenuItem::RecentlyDeleted, "Recently Deleted")
+                .checked(shows_deleted),
+        );
+        if shows_deleted && offers.any_deleted {
+            items.push(MenuItem::Section);
+            items
+                .push(MenuItem::item(NotesSidebarMenuItem::DeleteAll, "Delete All…").destructive());
+        }
         Some(NotesSidebarMenu {
-            opener: NotesSidebarMenuOpener::NoteOrder,
+            opener: NotesSidebarMenuOpener::NoteListFilter,
             shown: MenuShown {
                 content: MenuContent {
-                    id: NOTE_ORDER_MENU,
-                    label: NOTE_ORDER_LABEL.to_owned(),
+                    id: NOTE_LIST_FILTER_MENU,
+                    label: NOTE_LIST_FILTER_LABEL.to_owned(),
                     items,
                 },
                 from: MenuFrom::Control(button),
@@ -248,29 +244,36 @@ impl NotesSidebarHeader {
         })
     }
 
-    /// Whether its note order button is placed.
+    /// Whether its note list filter button is placed.
     #[must_use]
-    pub const fn shows_note_order(&self) -> bool {
-        self.note_order.is_some()
+    pub const fn shows_note_list_filter(&self) -> bool {
+        self.note_list_filter.is_some()
     }
 
     /// How its buttons show, for the sidebar's views, with the search field at `search_field`, faded to `opacity`,
-    /// the note order menu open or not.
+    /// the note list filter menu open or not.
     #[must_use]
     pub fn look(
         &self,
         opacity: u8,
         search_field: Option<SearchFieldPlace>,
-        note_order_menu_open: bool,
+        note_list_filter_menu_open: bool,
     ) -> NotesSidebarLook {
         NotesSidebarLook {
             appearance_button: self.appearance_button,
-            note_order: self.note_order,
+            note_list_filter: self.note_list_filter,
             new_note: self.new_note,
             new_note_circle: self
                 .new_note_circle
                 .filter(|_| self.new_note.as_ref().and_then(shown_rect).is_some()),
-            note_order_menu_open,
+            note_list_filter_circle: self.note_list_filter_circle.filter(|_| {
+                self.note_list_filter
+                    .as_ref()
+                    .and_then(shown_rect)
+                    .is_some()
+            }),
+            shows_recently_deleted: false,
+            note_list_filter_menu_open,
             search_field,
             opacity,
             strip_paper: None,

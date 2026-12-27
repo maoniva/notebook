@@ -239,11 +239,11 @@ ring, the menus and the dialogs over it. The sections below say what each part s
 
 - **What it holds**, in the order it draws: the note list, which is the kit's list of rows by key with four lists
   of which one shows, the notebook's notes or the notes found, each for a mouse or a finger; the notebook switcher;
-  the header's Note Order button; New Note's circle on the strip; New Note; and the search field. The whole fades
+  the header's Note List Filter button; New Note's circle on the strip; New Note; and the search field. The whole fades
   with the chrome through its group numbers.
 - **Its props**, `NotesSidebarProps`: reactive values that `notebook-app` stamps after each action, event and frame's
   advance; the derived values it makes from such values, which are the looks (`NotesSidebarLook`, with the header's
-  buttons, New Note's circle, whether the note order menu is open, the search field's place and the opacity;
+  buttons, New Note's circle, whether the note list filter menu is open, the search field's place and the opacity;
   `SwitcherLook`; `NoteListLook`) and the note list's rows; its marked, revealed and gliding rows, its scrolled place
   and the search text; the search's worker value; and plain functions that make the actions its presses, row actions
   and edits send.
@@ -279,7 +279,7 @@ ring, the menus and the dialogs over it. The sections below say what each part s
 ### The header
 
 Built by #135 in `notebook-notes-sidebar` as `NotesSidebarHeader`, in the header band at the top of the notes
-sidebar. Since #334 `NotesSidebarHeader` places the buttons and holds the note order menu, and each button is a view
+sidebar. Since #334 `NotesSidebarHeader` places the buttons and holds the note list filter menu, and each button is a view
 that draws the kit's header button, takes its press and describes it:
 
 - **A New Note button** at its trailing end, 8 in from the sidebar's inner edge, at the same height as the button
@@ -288,12 +288,15 @@ that draws the kit's header button, takes its press and describes it:
   with a pencil, labelled "New Note", a part of the group "Notes Sidebar". It is part of the sidebar's content, so
   it slides in and out with it and takes presses only where it shows. A press sends `NewNote`, as Cmd+N / Ctrl+N
   does. The Swift app put Settings and Sort beside it; Settings is out of this phase.
-- **A Note Order button** before it, 4 to its leading side, built by #131: the same kind of button, showing three
-  lines each shorter than the one above, described as `menu button "Note Order"`, expanded while its menu is open.
-  A press, or Return, Space, Down or Up while it has the keyboard's focus, opens the kit's menu below it, labelled
-  "Note Order", with the items Written, Created and Edited and a check mark on the current order. Choosing one
-  sends `SetNoteOrder`. The header holds the menu as the notebook switcher holds its own, and the app offers events
-  to whichever of the two is open.
+- **A Note List Filter button** before it, 4 to its leading side (#131, #955): the same kind of button, showing three
+  lines each shorter than the one above, described as `menu button "Note List Filter"`, expanded while its menu is
+  open, and filled with the on fill and described as on while the note list shows Recently Deleted.
+- **The note list filter menu**, labelled "Note List Filter", opens below that button by a press, or by Return, Space,
+  Down or Up while it has the keyboard's focus. It reads the same whatever the note list shows: Written, Created and
+  Edited with a check mark on the note order in use, a section line, then Recently Deleted, checked while it shows.
+  Only while it shows and holds any note, a section line and Delete All…, destructive, follow. Choosing a note order
+  sends `SetNoteOrder` and leaves what the note list shows as it is; Recently Deleted sends `ShowRecentlyDeleted`, or
+  `ShowNotes` while it is checked.
 
 ### The note list
 
@@ -399,16 +402,16 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
   no step, and the undo steps that need it go as when a note is deleted permanently (below), since there is nothing in
   it to bring back. Deleting a note when there is no selection before or after it is no step either; no way to reach
   that is known (`docs/not-yet.md`).
-- **Recently Deleted is a mode of the note list**, the interface model's `NoteListShows`, entered from the note order
-  menu's Recently Deleted, below its note orders and a section line. Entering it saves what is unsaved and reads the
+- **Recently Deleted is a mode of the note list**, the interface model's `NoteListShows`, turned on and off by the
+  tick at Recently Deleted in the note list filter menu ("The header"). Entering it saves what is unsaved and reads the
   notebook's deleted notes, waiting for storage (`OpenLibrary::read_deleted_notes`); the open library keeps that list
   in step with every note deleted, restored or deleted for good after it, and lets go of it when the notebook is
-  switched. Its rows are the deleted notes, the one deleted longest ago first, each reading the date of the note
+  switched. Its rows are the deleted notes in the note order, each reading the date of that
   order, with two actions that always show: Restore, an arrow turning back, and Delete Permanently, a trash can in the
   destructive colour. A press on a row itself does nothing. Nothing is marked. An empty Recently Deleted reads "No
   Recently Deleted Notes", and the notebook switcher's count reads "1 deleted note" or "<n> deleted notes".
-- **Its menu.** While the note list shows Recently Deleted, the note order menu holds Back to Notes and, while it
-  holds any note, a section line and Delete All…, destructive. `SwitchNotebook` and `NewNote` go back to the notes.
+- **Leaving it.** Besides the tick, `SwitchNotebook`, `NewNote` and a search go back to the notes. Choosing a note order
+  does not.
 - **Restoring** puts the note back among the notebook's notes where the note order places it, with its id, its blocks
   and its saved heights as they were, keeping the loaded blocks one run beside the block on screen, then goes back to
   the notes and goes to the note as `GoToNote` does; its row glides in. The undo step that deleted it goes, since there
@@ -650,9 +653,10 @@ control of the notes sidebar takes a finger's sizes, and so do its menus. `Notes
   scrolls s from its start, all of it shrinks from its top left corner, at T + 2, to `max(0.62, 1 - s / 220)` of its
   size, the count fades out between 30 and 90, and paper comes in behind the band over the first 24, solid for 0.55
   of its depth and fading out to 26 below it.
-- **The note order button** is 44 square, its trailing edge 12 in from the sidebar's, at T + 2 + 33 × scale − 22, so it
+- **The note list filter button** is a floating circle 44 across, with New Note's fill and shadow, and with the on
+  fill over them while Recently Deleted shows. It lies with its trailing edge 12 in from the sidebar's, at T + 2 + 33 × scale − 22, so it
   rises with the shrinking title.
-- **The Appearance button** (#199) is 44 square, directly before the note order button and level with it, where the
+- **The Appearance button** (#199) is 44 square, directly before the note list filter button and level with it, where the
   Swift app's Settings button stood: two sliders, 20 across. It opens the settings pane, and so do Return and Space on
   it. Only the strip has it: under a mouse the pane opens from its key or the Mac's application menu.
 - **The foot** holds the search field, 46 tall from 16 in, and New Note, a circle 46 across 16 in from the trailing

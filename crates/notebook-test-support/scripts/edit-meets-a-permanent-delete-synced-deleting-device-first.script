@@ -24,7 +24,7 @@ on A: click button "Delete"
 on A: refresh
 on A: wait 300 ms
 on A: refresh
-on A: click menu button "Note Order"
+on A: click menu button "Note List Filter"
 on A: refresh
 on A: click menu item "Recently Deleted"
 on A: refresh
@@ -33,9 +33,9 @@ on A: refresh
 on A: click button "Delete Permanently"
 on A: refresh
 on A: expect list "Note List" counts 0 rows
-on A: click menu button "Note Order"
+on A: click menu button "Note List Filter"
 on A: refresh
-on A: click menu item "Back to Notes"
+on A: click menu item "Recently Deleted"
 on A: refresh
 on A: wait 800 ms
 on A: expect library notebooks "Notebook written in a script" with 1 note

@@ -3,7 +3,7 @@ use host_contract::HostRequest;
 use notebook_editor::NoteListShows;
 use notebook_editor::{Action, NamedAction};
 use notebook_notes_sidebar::{
-    CountedNotes, LibraryNotebooks, NoteDialogAsks, NoteOrderMenuOffers, NotebookDialogKind,
+    CountedNotes, LibraryNotebooks, NoteDialogAsks, NoteListFilterMenuOffers, NotebookDialogKind,
     NotebookSwitcher, NotesSidebarMenu, NotesSidebarMenuItem, SwitcherPlace,
 };
 
@@ -88,9 +88,11 @@ impl NotebookShell {
                 Action::Named(NamedAction::SetNoteOrder(order))
             }
             NotesSidebarMenuItem::RecentlyDeleted => {
-                Action::Named(NamedAction::ShowRecentlyDeleted)
+                Action::Named(match self.model.note_list_shows() {
+                    NoteListShows::Notes => NamedAction::ShowRecentlyDeleted,
+                    NoteListShows::RecentlyDeleted => NamedAction::ShowNotes,
+                })
             }
-            NotesSidebarMenuItem::BackToNotes => Action::Named(NamedAction::ShowNotes),
             NotesSidebarMenuItem::DeleteAll => {
                 return self.open_note_dialog(NoteDialogAsks::DeleteAll);
             }
@@ -107,8 +109,8 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn open_note_order_menu(&mut self, by_key: bool) {
-        let offers = NoteOrderMenuOffers {
+    pub(super) fn open_note_list_filter_menu(&mut self, by_key: bool) {
+        let offers = NoteListFilterMenuOffers {
             current: self.model.note_order(),
             shows: self.model.note_list_shows(),
             any_deleted: !self.library.deleted_notes().is_empty(),
@@ -117,7 +119,7 @@ impl NotebookShell {
             .sidebars
             .notes_header
             .as_ref()
-            .and_then(|header| header.note_order_menu(offers, by_key));
+            .and_then(|header| header.note_list_filter_menu(offers, by_key));
         self.show_notes_sidebar_menu(menu);
     }
 

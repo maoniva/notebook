@@ -43,8 +43,8 @@ pub fn found_gone(found: &[FoundNote], notes: &[NoteSummary]) -> Vec<NoteId> {
 
 /// The notes the note list has a row for.
 ///
-/// They are the notebook's, in the note order, its notes in Recently Deleted, the one deleted longest ago first, or
-/// the search hits among the notebook's notes, in the note order.
+/// They are the notebook's, its notes in Recently Deleted, or the search hits among the notebook's notes, each in the
+/// note order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoteListRows<'a> {
     /// The notebook's notes.

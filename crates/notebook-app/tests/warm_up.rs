@@ -92,7 +92,8 @@ fn shadows(display_list: &DisplayList) -> Vec<DrawnShape> {
 }
 
 #[test]
-fn the_app_warms_up_with_the_note_order_menu_and_then_a_note_dialog_over_the_open_notes_sidebar() {
+fn the_app_warms_up_with_the_note_list_filter_menu_and_then_a_note_dialog_over_the_open_notes_sidebar()
+ {
     let (mut host, _library_folder) = open_small_library(WINDOW);
     host.refresh();
 

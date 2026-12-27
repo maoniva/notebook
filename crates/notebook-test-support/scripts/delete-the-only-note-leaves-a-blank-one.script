@@ -25,7 +25,7 @@ refresh
 
 type "Fresh"
 expect note 1 blocks body "Fresh"
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
 click menu item "Recently Deleted"
 refresh
