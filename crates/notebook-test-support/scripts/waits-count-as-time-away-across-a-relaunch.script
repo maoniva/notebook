@@ -23,3 +23,6 @@ type "Eggs"
 expect note 2 created at 2026-12-24 09:09:59.999
 refresh
 expect note 2 blocks body "Eggs"
+
+# Typing fades the chrome out, over several frames.
+repeat until no frame, wait 16 ms, refresh

@@ -65,11 +65,11 @@ type "Tea"
 refresh
 expect note 5 blocks body "Tea"
 
-# Recently Deleted, chosen in the note order menu.
+# Recently Deleted, ticked in the note list filter menu.
 finger pans 300 pixels right at 50 400
 wait 1000 ms
 refresh
-tap menu button "Note Order"
+tap menu button "Note List Filter"
 refresh
 tap menu item "Recently Deleted"
 refresh
