@@ -1,0 +1,11 @@
+opens=""
+for i in 1 2 3 4 5 6; do opens="$opens tap:368,96 wait:1.6 tap:100,600 wait:1.6"; done
+holds=""
+for i in 1 2 3 4 5 6; do holds="$holds hold:150,320,0.9 wait:1.6 tap:30,820 wait:1.6"; done
+run t-kit "MENU_FROM=kit" $opens
+run t-action "MENU_FROM=action" $opens
+run t-native "MENU_FROM=native" $opens
+run t-rows-kit "MENU_FROM=kit" $holds
+run t-rows "MENU_FROM=rows" $holds
+run t-hold "MENU_FROM=hold" $holds
+run slide-hold "MENU_FROM=hold" drag:2,0.6,0.5,150,320,250,168 wait:1.5
