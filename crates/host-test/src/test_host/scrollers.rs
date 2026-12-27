@@ -5,7 +5,7 @@ use host_contract::{
     ScrollerMotion, ScrollerName, Scrolling,
 };
 
-use super::TestHost;
+use super::{PlatformSelectionDrag, TestHost};
 
 /// How far one line of a wheel that clicks moves a platform scroller of the test host, in pixels, as an `NSScrollView`
 /// moves by default.
@@ -151,6 +151,9 @@ impl<A: App> TestHost<A> {
     /// of such a pan goes on to the app as a finger's pointer: down at `start`, moved 12 along the pan and then to its
     /// end, and lifted there, all at the same time.
     ///
+    /// The platform's selection gestures keep a pan that starts where the app answers `HitKind::SelectionHandle`, and
+    /// any while the platform drags the selection: it sends nothing and gives `Ignored`.
+    ///
     /// # Panics
     ///
     /// Panics unless the host owns its scrollers.
@@ -161,6 +164,11 @@ impl<A: App> TestHost<A> {
             "only a host that owns its scrollers pans them with a finger"
         );
         let kind = self.app.hit_kind(start);
+        if kind == HitKind::SelectionHandle
+            || self.selection_drag == PlatformSelectionDrag::UnderWay
+        {
+            return EventOutcome::Ignored;
+        }
         if kind == HitKind::KeepsPans {
             return self.pass_on_pan(start, movement);
         }

@@ -1,0 +1,84 @@
+# On the iPhone a drag of the selection has the finger to itself. The platform says it drags the selection only once
+# its own gesture has begun, which can be after the finger set off sideways: the panes then let go of the finger, and
+# neither they nor the notebook take it until the drag ends.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+note
+  body "The second note."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+expect viewport offset 801
+expect strip offset 0
+platform selects 4 to 10
+expect text input requests start, changed geometry
+
+# The finger goes 8 to the right, too short for a pan, before the platform drags the selection with it.
+finger down at 200 600
+finger moves to 208 600
+platform starts dragging the selection
+finger moves to 300 600
+expect ignored
+expect strip offset 0
+platform selects 4 to 15
+finger moves to 380 600
+expect strip offset 0
+
+# While the drag lasts a scroll of the notebook does not begin, and so the keyboard is not pulled down either.
+finger pans 200 pixels down at 200 700
+expect ignored
+expect viewport offset 801
+expect selection from note 2 block 1 offset 4 to note 2 block 1 offset 15
+expect text input requests none
+
+# Once it ends, the panes and the notebook take a finger again.
+finger up at 380 600
+platform stops dragging the selection
+expect strip offset 0
+expect selection from note 2 block 1 offset 4 to note 2 block 1 offset 15
+finger down at 100 600
+finger moves to 112 600
+finger moves to 200 600
+expect strip offset 88
+
+# Panes a finger moved before the platform says it drags the selection go back to the notebook view, however far they
+# were taken, and the finger moves them no further.
+finger moves to 380 600
+expect strip offset 268
+platform starts dragging the selection
+finger moves to 390 600
+expect ignored
+wait 1000 ms
+refresh
+expect strip offset 0
+finger up at 390 600
+platform stops dragging the selection
+expect strip offset 0
+
+# So they do when the platform takes the finger away.
+finger down at 100 600
+finger moves to 112 600
+platform starts dragging the selection
+finger cancelled at 112 600
+platform stops dragging the selection
+wait 1000 ms
+refresh
+expect strip offset 0
+finger down at 100 600
+finger moves to 112 600
+finger moves to 200 600
+expect strip offset 88
+finger cancelled at 200 600
+wait 1000 ms
+refresh
+expect strip offset 0
+
+# The host's own edge scrolling moves the notebook during a drag.
+platform starts dragging the selection
+move scroller notebook by -30 animating
+refresh
+expect viewport offset 771
+platform stops dragging the selection

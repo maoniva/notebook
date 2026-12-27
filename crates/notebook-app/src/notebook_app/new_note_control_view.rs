@@ -2,8 +2,8 @@ use interface_kit::{View, shown_when};
 use reactive_values::Reactive;
 
 use super::{AppNews, WHOLE_AREA};
-use crate::new_note_bar::{NewNoteBar, NewNoteBarValues};
 use crate::shell::NotebookShell;
+use notebook_toolbar::{NewNoteBar, NewNoteBarValues};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct NewNoteControlValues {

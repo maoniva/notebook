@@ -1,0 +1,84 @@
+# On the iPhone the platform draws a handle at each end of a selection, the start's with its knob above its line and the
+# end's with its knob below. The app says where a finger takes hold of one, as far around it as `UITextView` lets one
+# (`docs/research/ios-selection-handles.md`), also on the paper above a note's first line and below its last and over a
+# list marker, so that the host lets the platform have a finger there and gives it to nothing else.
+
+note
+  checkbox unchecked "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+# The one line is 26 tall, from 364 to 390, and its checkbox left of 51, where its text starts.
+refresh
+expect block tops 364
+expect hit kind at 38 380 control
+expect hit kind at 51 355 background
+expect hit kind at 340 415 background
+expect hit kind at 340 380 text
+
+# With the whole line selected, the start's handle is at 51 and reaches 28 to each side, over the checkbox, and 13 above
+# the line. The end's is at 347 and reaches 28 to each side and 31 below the line.
+platform selects 0 to 34
+expect caret rect at 0 answered at 51 364 2 by 26
+expect caret rect at 34 answered at 347 364 2 by 26
+expect hit kind at 51 355 selection-handle
+expect hit kind at 38 380 selection-handle
+expect hit kind at 21 380 control
+expect hit kind at 51 349 background
+expect hit kind at 51 392 text
+expect hit kind at 340 415 selection-handle
+expect hit kind at 340 380 selection-handle
+expect hit kind at 340 423 background
+expect hit kind at 340 362 background
+expect hit kind at 200 380 text
+expect no bare paper at 340 415
+
+# A finger that goes down there and moves sideways or up moves no pane and scrolls nothing.
+finger down at 340 415
+finger moves to 320 415
+finger moves to 140 415
+expect strip offset 0
+finger up at 140 415
+expect strip offset 0
+finger pans 100 pixels up at 51 355
+expect ignored
+finger pans 100 pixels left at 51 355
+expect ignored
+expect strip offset 0
+expect note 1 blocks checkbox unchecked "Lunch with Sam on March 14 at noon."
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 34
+
+# A tap there is the platform's, so it checks no checkbox.
+tap at 38 380
+expect ignored
+expect note 1 blocks checkbox unchecked "Lunch with Sam on March 14 at noon."
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 34
+
+# While the notes sidebar's search field has the keyboard the platform draws no handles, so there are none to take hold
+# of, and once the notebook view has it back there are.
+finger pans 300 pixels right at 100 600
+wait 1000 ms
+refresh
+tap text field "Search"
+refresh
+finger pans 300 pixels left at 300 600
+wait 1000 ms
+refresh
+expect hit kind at 38 380 control
+tap at 200 380
+refresh
+expect hit kind at 38 380 selection-handle
+
+# A finger on the paper farther off moves the panes, and a caret has no handle.
+finger down at 200 600
+finger moves to 188 600
+finger moves to 100 600
+expect strip offset -88
+finger cancelled at 100 600
+wait 1000 ms
+refresh
+expect strip offset 0
+platform selects 0 to 0
+expect hit kind at 51 355 background
+expect hit kind at 38 380 control

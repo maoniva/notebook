@@ -594,20 +594,23 @@ moved sideways, and so are the rectangles the text input document gives the plat
 - **A pan may not start**:
   - while the notebook's kit scroller is dragged or decelerating;
   - where the finger went down on the toolbar, which is where `hit_kind` answers `Toolbar`;
+  - where the finger went down on a selection handle or near one, which is where `hit_kind` answers
+    `SelectionHandle` (#947);
   - while a row of the note list is being swiped;
   - while the model holds the platform's selection drag, the keyboard's caret float or a dragged list item, so
-    where a selection owns the drag;
+    where a selection owns the drag. A platform's selection drag that starts once the finger is down takes the finger
+    from the strip, which goes back to the pane it showed if the finger had moved it (#947);
   - while a menu, a dialog or the calendar of the kit shows;
   - where the finger went down on a view's press that took it, such as the notes sidebar's notebook switcher button,
     which sends its action as the touch goes down (#567). New Note, note order and the info sidebar's buttons send
     theirs on the lift, so a pan may start on them.
 
-  As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fourth. For the third, the
+  As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fifth. For the fourth, the
   strip's panes view lets go of the finger before it becomes a pan once the list's `finger_leans_into_swipe` says the
   finger holds a row and has moved to the right more than up or down, so a pan to the left from a row still moves the
   strip (#567). A row is held, not pressed, as the touch goes down, and sends its press on the lift, so it does not
-  refuse a pan as the sixth does. A finger held on a row until the row's menu opens is the menu's: the kit's panes
-  let go of its touch as the menu opens, so its later moves pan nothing, as the fifth says (#564). A menu and a dialog
+  refuse a pan as the seventh does. A finger held on a row until the row's menu opens is the menu's: the kit's panes
+  let go of its touch as the menu opens, so its later moves pan nothing, as the sixth says (#564). A menu and a dialog
   take every press first while they show (#129, #130). A pan that starts also hides the toolbar, and on the strip a
   sidebar that opens hides it in the model, since the toolbar belongs to the notebook view sliding aside. Text input
   starts again with the action that settles the pan, without raising the keyboard.

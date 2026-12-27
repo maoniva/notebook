@@ -94,6 +94,25 @@ print(','.join(f'{x + dx:.1f},{y + dy:.1f}' for dx, dy in zip(moves[::2], moves[
       bash "$scenario" notify caret; sleep 0.4; ended="$(cut -d, -f1,2 "$data/Documents/point.txt")"
       bash "$scenario" notify nearest "$lift"; sleep 0.4; nearest="$(cut -d, -f1,2 "$data/Documents/point.txt")"
       echo "$name start=$start lift=$lift caret=$ended nearest=$nearest" >> "$out/$mode-drags.txt" ;;
+    handledrag)
+      flush
+      IFS=: read -r name offset from timing moves <<<"$argument"
+      stand() {
+        bash "$scenario" dump "$out/$mode-$name-$1"
+        bash "$scenario" notify scrolled "$name-$1"; sleep 0.4
+        bash "$scenario" notify kinds; sleep 0.6; cp "$data/Documents/kinds.txt" "$out/$mode-kinds-$name-$1.txt"
+      }
+      stand before
+      path="$(python3 -I -c "
+import sys
+x, y = map(float, sys.argv[1].split(','))
+fx, fy = map(float, sys.argv[2].split(','))
+moves = [0, 0] + [float(value) for value in sys.argv[3].split(',')]
+print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::2], moves[1::2])))" "$(placed "$offset")" "$from" "$moves")"
+      bash "$here/hid.sh" "drag:$timing,$path"
+      sleep 1.5
+      stand after
+      bash "$here/hid.sh" keys > "$out/$mode-keys-$name.txt" ;;
     dragtoy)
       flush
       IFS=: read -r from y timing <<<"$argument"

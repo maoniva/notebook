@@ -1,6 +1,6 @@
 use geometry::Point;
 use host_contract::{
-    HitKind, Key, KeyEvent, ModifierKey, NamedKey, PointerButton, PointerEvent, PointerPhase,
+    Key, KeyEvent, ModifierKey, NamedKey, PointerButton, PointerEvent, PointerPhase,
 };
 use interface_kit::{ControlId, FocusCause, FocusRequest, ViewsSeen};
 use notebook_editor::{Action, NamedAction};
@@ -39,7 +39,7 @@ impl NotebookShell {
     }
 
     pub(super) fn focus_follows_press_at(&mut self, point: Point) {
-        if self.kind_of_hit(point) == HitKind::Text {
+        if self.kind_of_hit(point).lets_text_gestures_begin() {
             self.ask_for_focus(NOTEBOOK_VIEW, FocusCause::Pointer);
         }
     }
