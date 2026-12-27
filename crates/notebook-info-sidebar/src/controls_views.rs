@@ -8,7 +8,7 @@ use interface_kit::{
 use reactive_values::{Derived, Reactive, Readable, derived};
 use text_layout::TextColours;
 
-use crate::controls::{InfoSidebarControl, label_layout};
+use crate::controls::{InfoSidebarControl, InfoSidebarControls, label_layout};
 use crate::headers::InfoSidebarLook;
 use crate::theme::{
     PRESSED_SWITCH_LABEL_FADE_IN_MILLIS, PRESSED_SWITCH_LABEL_FADE_OUT_MILLIS,
@@ -18,8 +18,28 @@ use crate::views::{WHOLE_AREA, placed_at};
 
 const LABEL_RESTS_WITHIN: f64 = 1e-3;
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct ControlsLook {
+    controls: InfoSidebarControls,
+    content: Rect,
+    theme: Theme,
+}
+
+struct ControlsProps<A> {
+    look: Derived<Option<ControlsLook>>,
+    pressed: fn(InfoSidebarControl) -> A,
+}
+
+impl<A> Clone for ControlsProps<A> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<A> Copy for ControlsProps<A> {}
+
 struct ControlProps<A> {
-    look: Reactive<InfoSidebarLook>,
+    look: Derived<Option<ControlsLook>>,
     control: InfoSidebarControl,
     pressed: fn(InfoSidebarControl) -> A,
 }
@@ -38,12 +58,31 @@ pub fn info_sidebar_controls<A: Clone + 'static>(
     look: Reactive<InfoSidebarLook>,
     pressed: fn(InfoSidebarControl) -> A,
 ) -> View<A> {
+    let look = derived("info sidebar controls look", move || {
+        look.with(|look| {
+            Some(ControlsLook {
+                controls: look.controls?,
+                content: look.content,
+                theme: look.theme,
+            })
+        })
+    });
+    shown_when(
+        derived("info sidebar controls show", move || {
+            look.with(Option::is_some)
+        }),
+        "info sidebar controls",
+        ControlsProps { look, pressed },
+        controls_over_the_foot,
+    )
+    .style(WHOLE_AREA)
+}
+
+fn controls_over_the_foot<A: Clone + 'static>(props: ControlsProps<A>) -> View<A> {
+    let ControlsProps { look, pressed } = props;
     let button = |control| {
         let shows = derived("info sidebar control shows", move || {
-            look.with(|look| {
-                look.controls
-                    .is_some_and(|controls| controls.shows(control))
-            })
+            look.with(|look| look.is_some_and(|look| look.controls.shows(control)))
         });
         shown_when(
             shows,
@@ -60,14 +99,12 @@ pub fn info_sidebar_controls<A: Clone + 'static>(
     let mut views = vec![controls_fade(look)];
     views.extend(InfoSidebarControl::FROM_THE_LEADING_SIDE.map(button));
     views.push(pressed_switch_label(look));
-    column(views)
-        .named("info sidebar controls")
-        .style(WHOLE_AREA)
+    column(views).style(WHOLE_AREA)
 }
 
-fn controls_fade<A: 'static>(look: Reactive<InfoSidebarLook>) -> View<A> {
+fn controls_fade<A: 'static>(look: Derived<Option<ControlsLook>>) -> View<A> {
     let fade = derived("info sidebar controls fade", move || {
-        look.with(|look| Some(look.controls?.fade(look.content, &look.theme)))
+        look.with(|look| look.map(|look| look.controls.fade(look.content, &look.theme)))
     });
     column(())
         .named("info sidebar controls fade")
@@ -96,16 +133,16 @@ fn control_button<A: Clone + 'static>(props: ControlProps<A>) -> View<A> {
     } = props;
     let place = derived("info sidebar control place", move || {
         look.with(|look| {
-            (look.controls).map_or(NOWHERE, |controls| {
-                controls.place_of(control, look.content, &look.theme)
+            look.map_or(NOWHERE, |look| {
+                look.controls.place_of(control, look.content, &look.theme)
             })
         })
     });
     let shown = derived("info sidebar control look", move || {
         look.with(|look| {
-            look.controls.map(|controls| ControlShown {
+            look.map(|look| ControlShown {
                 control,
-                on: controls.is_on(control),
+                on: look.controls.is_on(control),
                 theme: look.theme,
             })
         })
@@ -135,14 +172,14 @@ fn control_button<A: Clone + 'static>(props: ControlProps<A>) -> View<A> {
 
 #[derive(Clone, Copy)]
 struct LabelProps {
-    look: Reactive<InfoSidebarLook>,
+    look: Derived<Option<ControlsLook>>,
     come: Animated,
 }
 
-fn pressed_switch_label<A: 'static>(look: Reactive<InfoSidebarLook>) -> View<A> {
+fn pressed_switch_label<A: 'static>(look: Derived<Option<ControlsLook>>) -> View<A> {
     let shown = derived("info sidebar label shown", move || {
         look.with(|look| {
-            (look.controls.and_then(|controls| controls.label)).is_some_and(|label| label.shown)
+            (look.and_then(|look| look.controls.label)).is_some_and(|label| label.shown)
         })
     });
     let come = animated(
@@ -188,10 +225,10 @@ fn label_words<A: 'static>(props: LabelProps) -> View<A> {
     let look = props.look;
     let shown = derived("info sidebar label look", move || {
         look.with(|look| {
-            let controls = look.controls?;
+            let look = look.as_ref()?;
             Some(LabelShown {
-                words: controls.label?.words,
-                place: controls.label_place(look.content, &look.theme),
+                words: look.controls.label?.words,
+                place: look.controls.label_place(look.content, &look.theme),
                 theme: look.theme,
             })
         })

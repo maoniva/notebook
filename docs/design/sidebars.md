@@ -978,6 +978,8 @@ views of `notebook-info-sidebar` (`info_sidebar_controls`) over the headers, whi
 | From the sidebar's leading side | 16 | 16 |
 | Above the foot, or what the platform covers of it | 14 | 10 |
 
+- **They are mounted only while the sidebar shows**, so that a closed one adds one view to a frame's walks and not one
+  for each control.
 - **They are the kit's floating controls** (`FloatingControlDrawing`, with the theme's `FloatingControlSizes`): the
   shadow, see-through fill and hairline of a bar, filled with the on fill while a switch is on and with the held fill
   while pressed.
