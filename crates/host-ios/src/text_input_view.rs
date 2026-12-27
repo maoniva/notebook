@@ -141,7 +141,11 @@ define_class!(
 
         #[unsafe(method(gestureRecognizerShouldBegin:))]
         fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
-            self.lets_gesture_begin(recognizer)
+            {
+                let lets = self.lets_gesture_begin(recognizer);
+                crate::sheet_prototype::note_gesture("text input view", recognizer, lets);
+                lets
+            }
         }
 
         #[unsafe(method(touchesBegan:withEvent:))]

@@ -82,6 +82,7 @@ pub struct ScrollViewIvars {
     warm_up_step: OnceCell<MainThreadWake>,
     time_zone: RefCell<TimeZoneOffsets>,
     layouts: Cell<u32>,
+    children_only: Cell<bool>,
 }
 
 define_class!(
@@ -94,7 +95,9 @@ define_class!(
     impl HostScrollView {
         #[unsafe(method(gestureRecognizerShouldBegin:))]
         fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
-            self.lets_pan_begin_where_the_notebook_takes_it(recognizer)
+            let lets = self.lets_pan_begin_where_the_notebook_takes_it(recognizer);
+            crate::sheet_prototype::note_gesture("scroll view", recognizer, lets);
+            lets
         }
 
         #[unsafe(method(traitCollectionDidChange:))]
@@ -202,6 +205,7 @@ impl HostScrollView {
             warm_up_step: OnceCell::new(),
             time_zone: RefCell::new(system_time_zone_offsets()),
             layouts: Cell::new(0),
+            children_only: Cell::new(false),
         });
         // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -333,6 +337,13 @@ impl HostScrollView {
         unsafe { (self.ivars().moving_refreshes).start(target, sel!(keepMovingRefreshRate:)) };
     }
 
+    /// Prototype: gives every scroller the app sets a scroll view inside this one, which itself never scrolls.
+    pub fn scroll_only_children(&self) {
+        self.ivars().children_only.set(true);
+        self.setScrollEnabled(false);
+        self.setAlwaysBounceVertical(false);
+    }
+
     /// Prototype: the offset, the frames presented and the layout passes so far.
     pub fn prototype_reading(&self) -> (f64, u32, u32) {
         let frames = self
@@ -340,7 +351,12 @@ impl HostScrollView {
             .running
             .try_borrow()
             .map_or(0, |running| running.drawing.frames_presented);
-        (self.contentOffset().y, frames, self.ivars().layouts.get())
+        let offset = if self.ivars().children_only.get() {
+            self.child_offsets().first().map_or(0.0, |(_, offset)| *offset)
+        } else {
+            self.contentOffset().y
+        };
+        (offset, frames, self.ivars().layouts.get())
     }
 
     /// The text input view, in the scroll view's content.

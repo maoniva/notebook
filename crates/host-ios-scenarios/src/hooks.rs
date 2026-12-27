@@ -152,7 +152,8 @@ fn act_on_app(scene: &AppScene, verb: &str, argument: &str) {
         }
         "sheet" => scene.present_sheet(
             Box::new(host_test_apps::ControlsApp::new(host_test_apps::ControlsPage::Form)),
-            argument.parse().unwrap_or(336.0),
+            336.0,
+            argument,
         ),
         "sheetclose" => scene.close_sheet(),
         "sheetrecord" => scene.record_sheet(

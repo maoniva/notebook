@@ -16,6 +16,7 @@ use host_apple::ChildScrollView;
 pub struct ChildScrollViewIvars {
     text_input_view: Weak<TextInputView>,
     axis: ScrollAxis,
+    refused_across: std::cell::Cell<bool>,
 }
 
 define_class!(
@@ -39,13 +40,23 @@ define_class!(
                 .is_some_and(|view| view.app_keeps_pan(&self.panGestureRecognizer(), recognizer));
             // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on UIScrollView
             // as here, and is called with the argument UIKit passed.
-            !across
+            // Prototype: once a finger went across, the sheet's pan does not take it either, until the next touch.
+            if across {
+                self.ivars().refused_across.set(true);
+            }
+            let held_across = !std::ptr::eq(own_pan, recognizer)
+                && (self.ivars().refused_across.get() || pan_is_across(own_pan, view, self.ivars().axis));
+            let lets = !across
+                && !held_across
                 && !kept_by_app
-                && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
+                && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] };
+            crate::sheet_prototype::note_gesture("child scroll view", recognizer, lets);
+            lets
         }
 
         #[unsafe(method(touchesBegan:withEvent:))]
         fn touches_began(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
+            self.ivars().refused_across.set(false);
             if let Some(view) = self.ivars().text_input_view.load() {
                 view.touches_down(touches, event);
             }
@@ -188,6 +199,7 @@ fn make_child(parent: &HostScrollView, scroller: Scroller) -> Retained<HostChild
     let this = HostChildScrollView::alloc(mtm).set_ivars(ChildScrollViewIvars {
         text_input_view,
         axis: scroller.axis,
+        refused_across: std::cell::Cell::new(false),
     });
     // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
     let view: Retained<HostChildScrollView> =

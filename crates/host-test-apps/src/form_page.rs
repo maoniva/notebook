@@ -397,7 +397,7 @@ pub fn form_page(values: FormPageValues) -> View<ControlsAction> {
             (size_choice(size_chosen), colour_menu_row(colour_chosen)),
         ),
     ));
-    scroll_view(
+    let page = scroll_view(
         ScrollViewOptions {
             scroller: ScrollerName("form page"),
             axis: ScrollAxis::Vertical,
@@ -412,4 +412,12 @@ pub fn form_page(values: FormPageValues) -> View<ControlsAction> {
             stored_pattern_words(pattern),
         )),
     )
+    .style(Style {
+        grow: 1.0,
+        shrinks_past_content: true,
+        ..Style::COLUMN
+    });
+    column((page,))
+        .style(crate::menu_page::WHOLE_AREA)
+        .draw(crate::menu_page::fill_paper)
 }

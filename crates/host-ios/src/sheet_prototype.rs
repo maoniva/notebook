@@ -18,7 +18,8 @@ use objc2_core_foundation::{CGFloat, CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSArray, NSObject, NSObjectProtocol, NSRunLoop, NSRunLoopCommonModes, NSString};
 use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink};
 use objc2_ui_kit::{
-    UIAdaptivePresentationControllerDelegate, UIPresentationController,
+    UIAdaptivePresentationControllerDelegate, UIColor, UIGestureRecognizer, UIPanGestureRecognizer,
+    UIPresentationController, UIScrollView, UIViewAutoresizing,
     UISheetPresentationControllerDelegate, UISheetPresentationControllerDetent,
     UISheetPresentationControllerDetentResolutionContext, UIView, UIViewController,
 };
@@ -44,10 +45,11 @@ struct Recording {
 
 thread_local! {
     static SHOWN: RefCell<Option<Shown>> = const { RefCell::new(None) };
+    static PLAIN: RefCell<Option<Retained<UIScrollView>>> = const { RefCell::new(None) };
     static RECORDING: RefCell<Option<Recording>> = const { RefCell::new(None) };
 }
 
-fn note(event: &str) {
+pub fn note(event: &str) {
     eprintln!("sheet {:.4} {event}", CACurrentMediaTime());
 }
 
@@ -88,8 +90,46 @@ fn new_delegate(mtm: MainThreadMarker) -> Retained<SheetDelegate> {
     unsafe { msg_send![super(this), init] }
 }
 
+/// Notes whether `asked` let `recognizer` begin, while the sheet is shown.
+pub fn note_gesture(asked: &str, recognizer: &UIGestureRecognizer, lets: bool) {
+    let Some(sheet) = SHOWN.with_borrow(|shown| shown.as_ref().map(|shown| shown.root.clone())) else {
+        return;
+    };
+    let object: &AnyObject = recognizer.as_ref();
+    let view = recognizer
+        .view()
+        .map_or_else(String::new, |view| {
+            let view: &AnyObject = view.as_ref();
+            view.class().name().to_string_lossy().into_owned()
+        });
+    let at = recognizer.locationInView(Some(&sheet));
+    let travel = object
+        .downcast_ref::<UIPanGestureRecognizer>()
+        .map(|pan| pan.translationInView(Some(&sheet)));
+    note(&format!(
+        "{asked} lets={lets} {} on {view} at {:.0},{:.0} travel {travel:?}",
+        object.class().name().to_string_lossy(),
+        at.x,
+        at.y
+    ));
+}
+
+/// Shows a plain `UIScrollView` of the platform's own, scrolled down, in a sheet of the same kind.
+pub fn plain_root(mtm: MainThreadMarker, frame: CGRect) -> Retained<UIView> {
+    let root = UIView::initWithFrame(UIView::alloc(mtm), frame);
+    let scroll_view = UIScrollView::initWithFrame(UIScrollView::alloc(mtm), frame);
+    scroll_view.setAutoresizingMask(UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight);
+    scroll_view.setAlwaysBounceVertical(true);
+    scroll_view.setContentSize(CGSize::new(frame.size.width, 800.0));
+    scroll_view.setBackgroundColor(Some(&UIColor::systemYellowColor()));
+    scroll_view.setContentOffset(CGPoint::new(0.0, 300.0));
+    root.addSubview(&scroll_view);
+    PLAIN.with(|plain| plain.replace(Some(scroll_view)));
+    root
+}
+
 /// Shows `app` in a sheet `height` points tall over the notebook. `plain` leaves the sheet the platform's own look.
-pub fn present(notebook: &HostScrollView, app: Box<dyn App>, height: f64) -> Option<()> {
+pub fn present(notebook: &HostScrollView, app: Box<dyn App>, height: f64, mode: &str) -> Option<()> {
     let mtm = notebook.mtm();
     let window = notebook.window()?;
     let presenting = window.rootViewController()?;
@@ -104,11 +144,14 @@ pub fn present(notebook: &HostScrollView, app: Box<dyn App>, height: f64) -> Opt
         timing: Timing { started: Instant::now(), frame_log: None },
     };
     let (root, sheet) = HostScrollView::new_root(mtm, frame, launch);
+    sheet.scroll_only_children();
     match RendererPreparation::start().finish() {
         Ok(renderer) => sheet.use_renderer(renderer),
         Err(error) => note(&format!("no renderer: {error}")),
     }
     let controller = UIViewController::new(mtm);
+    PLAIN.with(RefCell::take);
+    let root = if mode == "plain" { plain_root(mtm, frame) } else { root };
     controller.setView(Some(&root));
     let presentation = controller.sheetPresentationController()?;
     let identifier = NSString::from_str(DETENT);
@@ -122,8 +165,19 @@ pub fn present(notebook: &HostScrollView, app: Box<dyn App>, height: f64) -> Opt
         &resolver,
         mtm,
     );
-    presentation.setDetents(&NSArray::from_retained_slice(&[detent]));
-    presentation.setLargestUndimmedDetentIdentifier(Some(&identifier));
+    let detents = if mode == "both" {
+        vec![detent, UISheetPresentationControllerDetent::largeDetent(mtm)]
+    } else {
+        vec![detent]
+    };
+    presentation.setDetents(&NSArray::from_retained_slice(&detents));
+    // SAFETY: the name is a constant string that UIKit defines and never frees.
+    let large = unsafe { objc2_ui_kit::UISheetPresentationControllerDetentIdentifierLarge };
+    presentation.setLargestUndimmedDetentIdentifier(Some(if mode == "large" || mode == "both" {
+        large
+    } else {
+        &identifier
+    }));
     let delegate = new_delegate(mtm);
     // SAFETY: the sheet holds its delegate weakly, and `SHOWN` keeps it until the sheet is gone.
     unsafe { presentation.setDelegate(Some(ProtocolObject::from_ref(&*delegate))) };
@@ -196,7 +250,11 @@ fn refreshed(link: f64, target: f64) {
             .map_or((0.0, 0, 0), |view| view.prototype_reading());
         let (place, sheet) = SHOWN.with_borrow(|shown| {
             shown.as_ref().map_or((CGRect::ZERO, (0.0, 0, 0)), |shown| {
-                (place_on_screen(&shown.root), shown.sheet.prototype_reading())
+                {
+                    let plain = PLAIN.with_borrow(|plain| plain.as_ref().map(|view| view.contentOffset().y));
+                    let ours = shown.sheet.prototype_reading();
+                    (place_on_screen(&shown.root), plain.map_or(ours, |offset| (offset, 0, 0)))
+                }
             })
         });
         let _ = writeln!(

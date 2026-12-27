@@ -23,9 +23,19 @@ impl HostScrollView {
         });
         // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on UIScrollView as
         // here, and is called with the argument UIKit passed.
-        !across
-            && !notebook_pan_held
-            && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
+        let above: bool = unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] };
+        if let Some(text) = self.text_input_view() {
+            let pan = self.panGestureRecognizer();
+            crate::sheet_prototype::note(&format!(
+                "own={} across={across} toolbar={} keeps={} outside={} superclass={above} offset={:.1}",
+                std::ptr::eq(own_pan, recognizer),
+                text.toolbar_holds_notebook_pan(&pan, recognizer),
+                text.app_keeps_pan(&pan, recognizer),
+                text.pan_starts_outside_notebook_region(&pan, recognizer),
+                self.contentOffset().y
+            ));
+        }
+        !across && !notebook_pan_held && above
     }
 }
 

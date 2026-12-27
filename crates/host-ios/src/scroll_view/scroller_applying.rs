@@ -14,7 +14,8 @@ impl HostScrollView {
             ScrollerChange::Set {
                 scroller,
                 offset_moved,
-            } if own.is_none_or(|name| name == scroller.name) => {
+            } if !self.ivars().children_only.get()
+                && own.is_none_or(|name| name == scroller.name) => {
                 self.ivars().scroller.set(Some(scroller.name));
                 self.apply_set(scroller, offset_moved, frame_log);
                 true

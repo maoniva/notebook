@@ -53,9 +53,9 @@ type HitKindsDownTheMiddle = (f64, Vec<(HitKind, f64, f64)>);
 #[cfg(target_os = "ios")]
 impl AppScene {
     /// Prototype: shows `app` in a sheet `height` points tall.
-    pub fn present_sheet(&self, app: Box<dyn host_contract::App>, height: f64) {
+    pub fn present_sheet(&self, app: Box<dyn host_contract::App>, height: f64, mode: &str) {
         if let Some(notebook) = self.scroll_view.load() {
-            let _ = super::sheet_prototype::present(&notebook, app, height);
+            let _ = super::sheet_prototype::present(&notebook, app, height, mode);
         }
     }
 
