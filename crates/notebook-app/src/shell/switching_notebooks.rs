@@ -45,7 +45,6 @@ impl NotebookShell {
             right: open.info,
         });
         self.bring_view_up_to_date();
-        self.search_again();
         self.scroller_move = Some(ScrollerMove::Jump);
         self.report_own_change(true);
         self.keep_note_list_in_place(self.last_event_time);

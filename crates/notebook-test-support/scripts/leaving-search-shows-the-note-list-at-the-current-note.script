@@ -1,0 +1,104 @@
+# Leaving search shows the note list at the row of the note being read, wherever the list was scrolled to: with search
+# text, once a hit was opened and the hits were scrolled on, and with an empty field.
+
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+note
+  body "Note 9"
+note
+  body "Note 10"
+note
+  body "Note 11"
+note
+  body "Note 12"
+note
+  body "Note 13"
+note
+  body "Note 14"
+note
+  body "Note 15"
+note
+  body "Note 16"
+note
+  body "Note 17"
+note
+  body "Note 18"
+note
+  body "Note 19"
+note
+  body "Note 20"
+note
+  body "Note 21"
+note
+  body "Note 22"
+note
+  body "Note 23"
+note
+  body "Note 24"
+note
+  body "Note 25"
+note
+  body "Note 26"
+note
+  body "Note 27"
+note
+  body "Note 28"
+note
+  body "Note 29"
+note
+  body "Note 30"
+host linux desktop
+app area 1200 by 800
+launched at 2026-04-01 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+wait 400 ms
+refresh
+expect list row "Note 30" is marked
+press keys for "search"
+wait 400 ms
+refresh
+scroll 40 lines up at 100 400
+refresh
+expect no list row "Note 30"
+press key escape
+refresh
+wait 400 ms
+refresh
+expect no text field "Search"
+expect list row "Note 30" is marked
+
+press keys for "search"
+wait 400 ms
+refresh
+type "note"
+refresh
+scroll 40 lines up at 100 400
+refresh
+click list row "Note 2"
+refresh
+scroll 40 lines down at 100 400
+refresh
+expect no list row "Note 2"
+click button "Close Search"
+refresh
+wait 400 ms
+refresh
+expect list row "Note 2" is marked

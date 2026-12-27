@@ -77,6 +77,7 @@ impl SidebarValues {
                 offset: self.note_list_offset,
                 row_pressed: |row| AppNews::NoteRowPressed(NoteRowPress::Row(row)),
                 row_menu_wanted: |row, at| AppNews::NoteRowPressed(NoteRowPress::Menu { row, at }),
+                drag_begun: || AppNews::NoteListDragBegun,
                 menu_chosen: AppNews::NotesSidebarMenuChose,
                 menu_closed: || AppNews::NotesSidebarMenuClosed,
                 dialog_answered: AppNews::NotesSidebarDialogAnswered,

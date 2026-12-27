@@ -1,0 +1,49 @@
+# On the desktop a search hit opened, and the notes sidebar closed and opened again, leave the search as it was: its
+# field, its text and its hits. The x in the field empties it and keeps the keyboard's focus in it, ready for other words.
+
+note
+  body "Ferry on Monday"
+note
+  body "Invoices"
+note
+  body "Book the ferry"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-04-01 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+click button "Search"
+wait 250 ms
+refresh
+type "ferry"
+refresh
+click list row "Ferry on Monday"
+refresh
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
+press keys for "show or hide notes sidebar"
+wait 1000 ms
+refresh
+expect no text field "Search"
+press keys for "show or hide notes sidebar"
+wait 1000 ms
+refresh
+expect text field "Search" reads "ferry"
+expect button "Close Search" is plain
+expect list "Note List" holds list row "Ferry on Monday" marked, list row "Book the ferry"
+expect text "2 results" is plain
+
+click button "Clear" in text field "Search"
+refresh
+expect text field "Search" reads ""
+expect text field "Search" is focused
+expect button "Close Search" is plain
+expect list "Note List" counts 3 rows
+type "inv"
+refresh
+expect text field "Search" reads "inv"
+expect list "Note List" holds list row "Invoices"
+wait 400 ms
+refresh

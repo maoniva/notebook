@@ -13,6 +13,7 @@ use crate::view_tree::node::Node;
 use crate::view_tree::node::NodeOverlay;
 use crate::view_tree::node::scroller_pull::{ScrollerPlaceAndMotion, ScrollerPull};
 use crate::view_tree::scrolled::ScrollerParts;
+use crate::view_tree::sent::Sent;
 
 /// What a scroll view's node keeps: the kit scroller that follows the host's scroller or makes its own momentum, and
 /// the offset its content layer is moved by, which it writes whenever the kit scroller moves, and what the host's moves
@@ -123,6 +124,10 @@ impl NodeScroller {
         self.kit_scroller.borrow().motion() == ScrollerMotion::Settled
     }
 
+    fn is_dragged(&self) -> bool {
+        self.kit_scroller.borrow().motion() == ScrollerMotion::Dragging
+    }
+
     pub fn gather_reads(&self, reads: &mut GatheredReads) {
         if let Some(line_length) = self.line_length_from {
             reads.gather(line_length);
@@ -207,8 +212,9 @@ impl NodeScroller {
 
 impl<A: Clone + 'static> Node<A> {
     /// Offers `event` to the scroll views, the topmost first: an event about the app to every one, a pointer, a scroll
-    /// or a move of the host's scroller until one takes it, and any other to none. Says whether one took it.
-    pub fn offer_to_scrollers(&self, event: &HostEvent) -> bool {
+    /// or a move of the host's scroller until one takes it, and any other to none. Says whether one took it, and adds
+    /// what a list sends as a drag of its content begins to `sent`.
+    pub fn offer_to_scrollers(&self, event: &HostEvent, sent: &RefCell<Vec<Sent<A>>>) -> bool {
         if self.holds.only_plain_views {
             return false;
         }
@@ -218,30 +224,47 @@ impl<A: Clone + 'static> Node<A> {
         }
         let mut taken = false;
         for child in self.children.iter().rev() {
-            if child.offer_to_scrollers(event) {
+            if child.offer_to_scrollers(event, sent) {
                 taken = true;
                 if reach == EventReach::FirstTaker {
                     return true;
                 }
             }
         }
-        if let Some(response) = self
-            .scroller
-            .as_ref()
-            .map(|scroller| scroller.take_event(event, || self.hands_on_a_pull()))
-            .filter(|response| response.taken)
-        {
-            taken = true;
+        if let Some(scroller) = &self.scroller {
+            taken |= self.offer_to_own_scroller(scroller, event, sent);
+        }
+        taken
+    }
+
+    fn offer_to_own_scroller(
+        &self,
+        scroller: &NodeScroller,
+        event: &HostEvent,
+        sent: &RefCell<Vec<Sent<A>>>,
+    ) -> bool {
+        let was_dragged = scroller.is_dragged();
+        let response = scroller.take_event(event, || self.hands_on_a_pull());
+        if !response.taken {
+            return false;
+        }
+        if let Some(list) = &self.list {
             let by_the_person = !response.only_rounded
                 && matches!(
                     event.kind,
                     HostEventKind::Scroll(_) | HostEventKind::ScrollerMoved { .. }
                 );
-            if let Some(list) = self.list.as_ref().filter(|_| by_the_person) {
+            if by_the_person {
                 list.end_reveal();
             }
+            if !was_dragged
+                && scroller.is_dragged()
+                && let Some(drag_begun) = &list.parts.drag_begun
+            {
+                sent.borrow_mut().push(drag_begun());
+            }
         }
-        taken
+        true
     }
 
     /// Moves each scroll view's own momentum, and each list's reveal, on to `time`, the time of the frame about to be

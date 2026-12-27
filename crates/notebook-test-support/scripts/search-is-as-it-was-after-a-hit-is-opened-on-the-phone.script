@@ -1,0 +1,61 @@
+# On the iPhone a tap on a search hit goes to the notebook view, and coming back to the notes sidebar finds the search as
+# it was: its field, its text and its hits. The x in the field empties it and keeps the keyboard's focus in it, ready for
+# other words, and the search stays on when a note is opened with the field empty too.
+
+note
+  body "Ferry on Monday"
+note
+  body "Invoices"
+note
+  body "Book the ferry"
+host ios
+app area 400 by 800
+launched at 2026-04-01 09:00:00
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap button "Search"
+wait 250 ms
+refresh
+type "ferry"
+refresh
+tap list row "Ferry on Monday"
+refresh
+wait 1000 ms
+refresh
+expect strip offset 0
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
+
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+expect text field "Search" reads "ferry"
+expect button "Close Search" is plain
+expect list "Note List" holds list row "Ferry on Monday" marked, list row "Book the ferry"
+expect text "2 results" is plain
+
+tap button "Clear" in text field "Search"
+refresh
+expect text field "Search" reads ""
+expect focus on text field "Search"
+expect button "Close Search" is plain
+expect list "Note List" counts 3 rows
+type "inv"
+refresh
+expect text field "Search" reads "inv"
+expect list "Note List" holds list row "Invoices"
+tap button "Clear" in text field "Search"
+refresh
+tap list row "Invoices"
+refresh
+wait 1000 ms
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect text field "Search" reads ""
+expect button "Close Search" is plain

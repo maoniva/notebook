@@ -19,6 +19,7 @@ pub(super) enum AppNews {
     ControlUsedByKey(ControlUsedByKey),
     NewNoteControlPressed,
     NoteRowPressed(NoteRowPress),
+    NoteListDragBegun,
     NotesSidebarMenuChose(NotesSidebarMenuItem),
     NotesSidebarMenuClosed,
     NotesSidebarDialogAnswered(DialogAnswer),

@@ -159,6 +159,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::ControlUsedByKey(control) => shell.borrow_mut().use_control_by_key(control),
         AppNews::NewNoteControlPressed => shell.borrow_mut().press_new_note_control(),
         AppNews::NoteRowPressed(press) => shell.borrow_mut().press_note_row(press),
+        AppNews::NoteListDragBegun => shell.borrow_mut().follow_drag_of_note_list(),
         AppNews::NotesSidebarMenuChose(item) => {
             shell.borrow_mut().choose_in_notes_sidebar_menu(item);
         }

@@ -129,6 +129,7 @@ impl InterfaceModel {
         let _ = self.set_open_sidebars(open);
         self.chrome.keep_in_full(Sidebar::Notes);
         self.search_mode = SearchMode::On;
+        self.note_list_shows = super::NoteListShows::Notes;
         applying.ask(Ask::FocusSearchField);
         true
     }
