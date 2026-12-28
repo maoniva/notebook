@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use geometry::Size;
 
-use crate::{Appearance, HostTime, MenuBar, Scroller, ScrollerName};
+use crate::{Appearance, HostTime, MenuBar, PlatformMenu, Scroller, ScrollerName};
 
 /// Something the app asks of the host. The host takes requests after every call it makes to the app.
 #[derive(Clone, Debug, PartialEq)]
@@ -66,6 +66,9 @@ pub enum HostRequest {
     /// host with no menu bar ignores it. Choosing an item sends
     /// [`HostEventKind::MenuBarItemChosen`](crate::HostEventKind::MenuBarItemChosen) with its action.
     SetMenuBar(MenuBar),
+    /// Close the menu this [`ServiceRequest::ShowMenu`] asked for, or never open it when it waits still. The request is
+    /// answered as for any menu closed with nothing chosen. A menu that closed already is left alone.
+    CloseMenu(RequestId),
 }
 
 /// The appearance the app asks the host to draw what the platform draws in.
@@ -194,7 +197,7 @@ pub struct InputChanges {
 pub struct RequestId(pub u64);
 
 /// A host service the app asks for.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum ServiceRequest {
     /// Put every representation of this on the clipboard. Answered with [`ServiceResult::ClipboardWritten`].
     WriteClipboard(ClipboardContent),
@@ -278,6 +281,10 @@ pub enum ServiceRequest {
         /// The word, as it is written.
         word: String,
     },
+    /// Show a menu of the platform's, once the call that made this request has returned. Asked only of a host whose
+    /// [`HostAbilities::menus`](crate::HostAbilities) is [`Menus::Platform`](crate::Menus::Platform). Answered with
+    /// [`ServiceResult::MenuClosed`] when the menu closes, and events go on reaching the app until then.
+    ShowMenu(PlatformMenu),
 }
 
 /// Which misspelled words of text just typed the platform may correct. Every other kind of replacement comes all the
@@ -391,6 +398,11 @@ pub enum ServiceResult {
     /// The word goes into the person's dictionary. Every request to find misspelled words made after the one to learn it
     /// knows of it, though the dictionary may not hold it yet as this reply comes.
     SpellingLearned,
+    /// The menu closed.
+    MenuClosed {
+        /// The place of the item chosen among [`PlatformMenu::items`], from 0, or `None` when none was.
+        chosen: Option<usize>,
+    },
     /// The service did nothing.
     Failed(ServiceFailure),
 }

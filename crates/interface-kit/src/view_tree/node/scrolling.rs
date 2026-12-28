@@ -326,7 +326,7 @@ impl<A: Clone + 'static> Node<A> {
         if self.holds.only_plain_views {
             return;
         }
-        requests.append(&mut self.removed_scroller_requests);
+        requests.append(&mut self.requests_of_views_gone);
         if let Some(scroller) = &self.scroller {
             let kit_scroller = scroller.kit_scroller.borrow();
             if let Some(at) = kit_scroller.wake_at() {

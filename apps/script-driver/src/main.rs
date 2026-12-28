@@ -55,10 +55,11 @@ use notebook_test_support::{
     why_a_driven_window_does_not_run,
 };
 
-use crate::driven_host::{DrivenScript, HOST_ABILITIES, open_driven_host};
+use crate::driven_host::{DrivenScript, open_driven_host};
 use crate::frame_budgets::print_frame_budgets;
 use crate::scroll_traces::{Traced, print_comparison, trace};
 use crate::timed_typing::type_into;
+use host_driving::driven::HOST_ABILITIES;
 
 const USAGE: &str = "usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app <library-file> \
                      <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare <app-trace> \

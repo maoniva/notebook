@@ -1,0 +1,97 @@
+use std::collections::VecDeque;
+
+use host_contract::{
+    App, EventOutcome, HostEventKind, HostTime, PlatformMenu, PointerEvent, RequestId,
+    ServiceFailure, ServiceResult,
+};
+use host_shared::PressesUnderMenus;
+
+use super::ScrollerHost;
+
+#[derive(Debug, Default)]
+pub(super) struct PlatformMenus {
+    waiting: VecDeque<(RequestId, PlatformMenu)>,
+    open: Option<RequestId>,
+    close_open: bool,
+    presses: PressesUnderMenus,
+}
+
+impl PlatformMenus {
+    pub(super) fn wait_to_open(&mut self, id: RequestId, menu: PlatformMenu) {
+        self.waiting.push_back((id, menu));
+    }
+
+    pub(super) fn close_and_say_if_it_still_waited(&mut self, id: RequestId) -> bool {
+        self.close_open |= self.open == Some(id);
+        let waiting_before = self.waiting.len();
+        self.waiting.retain(|(waiting, _)| *waiting != id);
+        self.waiting.len() < waiting_before
+    }
+}
+
+impl<A: App> ScrollerHost<A> {
+    /// Sends the app a pointer's event, but for the end of a press a menu of the platform's took from it.
+    pub fn send_pointer(&mut self, pointer: PointerEvent, now: HostTime) -> EventOutcome {
+        if self
+            .platform
+            .menus
+            .presses
+            .follow_and_say_if_taken(&pointer)
+        {
+            return EventOutcome::Handled;
+        }
+        self.deliver(now, HostEventKind::Pointer(pointer))
+    }
+
+    /// Whether a menu waits to be opened with [`Self::take_menu_to_open`], which the caller calls from a turn of its
+    /// main loop in which it holds nothing of the app's.
+    pub fn wants_menu_opened(&self) -> bool {
+        self.platform.menus.open.is_none() && !self.platform.menus.waiting.is_empty()
+    }
+
+    /// The next menu to open, or `None` when one is open or none waits. The presses that are down are cancelled, since
+    /// the platform follows them into the menu. The caller opens it at once, and calls [`Self::menu_closed`] once it
+    /// closed.
+    pub fn take_menu_to_open(&mut self, now: HostTime) -> Option<PlatformMenu> {
+        while self.platform.menus.open.is_none() {
+            let (id, menu) = self.platform.menus.waiting.pop_front()?;
+            self.platform.menus.open = Some(id);
+            self.platform.menus.close_open = false;
+            for end in self.platform.menus.presses.taken_by_opening_menu() {
+                self.deliver(now, HostEventKind::Pointer(end));
+            }
+            if !self.take_open_menu_to_close() {
+                return Some(menu);
+            }
+            self.menu_closed(None, now);
+        }
+        None
+    }
+
+    /// Whether the app closed the open menu since the last call, which the caller then closes.
+    pub const fn take_open_menu_to_close(&mut self) -> bool {
+        std::mem::replace(&mut self.platform.menus.close_open, false)
+    }
+
+    /// Tells the app the open menu closed, with the item at the place `chosen` among [`PlatformMenu::items`] chosen, or
+    /// none.
+    pub fn menu_closed(&mut self, chosen: Option<usize>, now: HostTime) {
+        self.answer_open_menu(ServiceResult::MenuClosed { chosen }, now);
+    }
+
+    /// Tells the app the platform could not show the menu [`Self::take_menu_to_open`] gave.
+    pub fn menu_not_shown(&mut self, now: HostTime) {
+        self.answer_open_menu(ServiceResult::Failed(ServiceFailure::Unavailable), now);
+    }
+
+    /// Whether a menu waits to open or is open.
+    pub fn has_platform_menu(&self) -> bool {
+        self.platform.menus.open.is_some() || !self.platform.menus.waiting.is_empty()
+    }
+
+    fn answer_open_menu(&mut self, result: ServiceResult, now: HostTime) {
+        if let Some(id) = self.platform.menus.open.take() {
+            self.deliver(now, HostEventKind::ServiceReply { id, result });
+        }
+    }
+}

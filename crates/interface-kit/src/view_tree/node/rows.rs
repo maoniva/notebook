@@ -358,7 +358,7 @@ impl<A: Clone + 'static> Node<A> {
         }
         for (key, gone) in kept {
             source.forget_row(key);
-            gone.forget_layout(layouts, &mut self.removed_scroller_requests);
+            gone.forget_layout(layouts, &mut self.requests_of_views_gone);
         }
         let size = Size::new(
             f32::mul_add(sizes.side_inset, -2.0, self.rect.size.width).max(0.0),

@@ -8,6 +8,7 @@ use host_contract::{
 use geometry::Size;
 
 use super::ScrollerHost;
+use super::platform_menus::PlatformMenus;
 use host_contract::ServiceResult;
 
 use host_shared::{
@@ -23,6 +24,7 @@ pub(super) struct PlatformRequests {
     key_store: Option<Box<dyn PlatformKeyStore>>,
     spelling: PlatformSpelling,
     late_answers: LateAnswers,
+    pub(super) menus: PlatformMenus,
     pub(super) wake_at: Option<HostTime>,
     pub(super) pointer_shape: Option<PointerShape>,
     pub(super) edit_menu_wanted: bool,
@@ -73,6 +75,25 @@ impl PlatformRequests {
     pub(super) fn set_menu_bar(&mut self, menu_bar: MenuBar) {
         self.menu_bar = menu_bar;
         self.menu_bar_changed = true;
+    }
+
+    pub(super) fn keep_service_to_answer(&mut self, id: RequestId, service: ServiceRequest) {
+        match service {
+            ServiceRequest::ShowMenu(menu) => self.menus.wait_to_open(id, menu),
+            ServiceRequest::ReadClipboard { ref formats }
+            | ServiceRequest::CheckClipboard { ref formats } => {
+                self.pasted_formats = Some(formats.clone());
+                self.services_to_answer.push((id, service));
+            }
+            _ => self.services_to_answer.push((id, service)),
+        }
+    }
+
+    pub(super) fn close_menu(&mut self, id: RequestId) {
+        if self.menus.close_and_say_if_it_still_waited(id) {
+            self.late_answers
+                .keep(id, ServiceResult::MenuClosed { chosen: None });
+        }
     }
 
     pub(super) const fn set_appearance(&mut self, appearance: AppearanceAsked) {
@@ -376,7 +397,8 @@ fn ask_spell_checker(
         | ServiceRequest::CheckClipboard { .. }
         | ServiceRequest::ReadSecrets { .. }
         | ServiceRequest::WriteSecret { .. }
-        | ServiceRequest::DeleteSecret { .. } => return false,
+        | ServiceRequest::DeleteSecret { .. }
+        | ServiceRequest::ShowMenu(_) => return false,
     }
     true
 }

@@ -10,6 +10,7 @@ mod keys;
 mod menu_view;
 mod placing;
 mod pointer;
+mod shown_by_platform;
 
 pub use menu_view::{MenuEvents, MenuShown, menu};
 pub use placing::room_inside;

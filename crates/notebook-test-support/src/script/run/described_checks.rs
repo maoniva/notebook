@@ -1,9 +1,10 @@
 use std::time::Duration;
 
 use geometry::{Point, Rect};
-use host_contract::PointerPhase;
+use host_contract::{EventOutcome, PointerPhase};
 use interface_kit::{
-    CONTROL_STATES, ControlDescription, ControlState, DescribesControls, ValueSteps,
+    CONTROL_STATES, ControlDescription, ControlDescriptions, ControlState, DescribesControls,
+    ValueSteps,
 };
 
 use super::ScriptRun;
@@ -11,14 +12,20 @@ use crate::script::described_steps::{
     ControlName, DescribedExpectation, DescribedStep, HeldControl, role_word, state_word,
 };
 use crate::script::focus_ring_checks::{check_focus_drawn, check_focus_not_drawn};
+use crate::script::platform_menu_controls::{
+    StepOnPlatformMenu, step_on_platform_menu, with_platform_menu,
+};
 use crate::script::pointer_place::PointerPlace;
 use crate::script::steps::{InputStep, Step};
 use crate::script::touch_steps::{Finger, TouchStep};
 
 impl ScriptRun {
     pub(super) fn take_described_step(&mut self, step: &DescribedStep) -> Result<(), String> {
-        let descriptions = self.host.app().control_descriptions();
+        let descriptions = self.described_controls();
         let described = descriptions.as_slice();
+        if let Some(on_menu) = step_on_platform_menu(step, described) {
+            return self.take_step_on_platform_menu(on_menu);
+        }
         match step {
             DescribedStep::Mouse(..) | DescribedStep::Tap(_) | DescribedStep::FingerDown(_) => {
                 let at_its_place = self.described_step_at_its_place(step)?;
@@ -40,11 +47,28 @@ impl ScriptRun {
         }
     }
 
+    fn described_controls(&self) -> ControlDescriptions {
+        with_platform_menu(
+            self.host.app().control_descriptions(),
+            self.host.platform_menu(),
+        )
+    }
+
+    fn take_step_on_platform_menu(&mut self, step: StepOnPlatformMenu) -> Result<(), String> {
+        self.last_outcome = Some(match step {
+            StepOnPlatformMenu::Chooses(place) => self.host.choose_platform_menu_item(place)?,
+            StepOnPlatformMenu::ChoosesNothing => EventOutcome::Handled,
+        });
+        Ok(())
+    }
+
     pub(super) fn described_step_at_its_place(&self, step: &DescribedStep) -> Result<Step, String> {
-        let middle = |name: &ControlName| {
-            let descriptions = self.host.app().control_descriptions();
-            middle_of(one_control(descriptions.as_slice(), name)?, name)
-        };
+        let descriptions = self.described_controls();
+        let described = descriptions.as_slice();
+        if step_on_platform_menu(step, described).is_some() {
+            return Ok(Step::Described(step.clone()));
+        }
+        let middle = |name: &ControlName| middle_of(one_control(described, name)?, name);
         Ok(match step {
             DescribedStep::Mouse(pointer_step, name) => {
                 let at = PointerPlace::At(middle(name)?);

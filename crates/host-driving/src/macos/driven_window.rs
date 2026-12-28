@@ -17,8 +17,8 @@ use objc2_foundation::{NSDate, NSDefaultRunLoopMode, NSPoint, NSRect, NSSize};
 use objc2_quartz_core::CATransaction;
 
 use super::keep_in_sight;
+use crate::driven::HOST_ABILITIES;
 use host_apple::{ScrollerHost, StartingState, ViewSize};
-use host_macos::MACOS_ABILITIES;
 use host_macos::parts::{
     HostViews, KeysToApp, WINDOW_CHROME_OPACITY_UNTIL_ASKED, draw_frame, lay_out_pass, make_window,
     named_appearance, set_window_buttons_opacity, set_window_edge_opacity, view_size_of,
@@ -444,7 +444,7 @@ fn start_host<A: App>(
             view: driven_view_size(content_view, taking)?,
             abilities: HostAbilities {
                 spell_checker: taking.spell_checker,
-                ..MACOS_ABILITIES
+                ..HOST_ABILITIES
             },
             preferences: fallback_preferences(taking.appearance),
             window_focused: false,

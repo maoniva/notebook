@@ -7,26 +7,23 @@ use std::time::{Duration, Instant};
 use drawing_skia::Image;
 use geometry::{Point, Rect, Scale, Size};
 use host_contract::{
-    EventOutcome, Frame, HostAbilities, HostRequest, HostState, InputOffset, KeyEvent, KeyState,
-    Lifecycle, Modifiers, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller,
-    ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
+    EventOutcome, Frame, HostRequest, HostState, InputOffset, KeyEvent, KeyState, Lifecycle,
+    Modifiers, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller, ScrollerMotion,
+    ScrollerName, ServiceResult, WindowPlace,
 };
 use host_driving::driven::{
     DrivenWindow, DrivenWindowOptions, InputMethodEvent, STORED_IMAGES_COMPARED, WheelDelta,
 };
 use notebook_app::NotebookApp;
 use notebook_test_support::{
-    ButtonGoing, DrawnOn, InputMethodInput, LastFrameKept, MousePhase, ScriptHost, WatchedApp,
-    WatchedNotebook,
+    ButtonGoing, DrawnOn, InputMethodInput, LastFrameKept, MousePhase, PlatformMenusHost,
+    ScriptHost, WatchedApp, WatchedNotebook,
 };
 
 use crate::driven_report::DrivenReport;
 use crate::presented_frames::PresentedFrames;
 
 const WARM_UP_CHECK_VARIABLE: &str = "NOTEBOOK_WARM_UP_CHECK";
-
-/// The host abilities of the host this driver drives.
-pub const HOST_ABILITIES: HostAbilities = host_driving::driven::HOST_ABILITIES;
 
 /// The script a driven window runs: its file, the folder its frames, frame log and report go to, and where a step
 /// the window cannot take as the platform would is described, after which the script does not count.
@@ -151,6 +148,8 @@ impl Drop for DrivenHost {
         }
     }
 }
+
+impl PlatformMenusHost for DrivenHost {}
 
 impl ScriptHost for DrivenHost {
     fn app(&self) -> &NotebookApp {

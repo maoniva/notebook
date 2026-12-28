@@ -3,6 +3,7 @@
 mod macos_host;
 mod macos_key_routes;
 mod macos_keys;
+mod macos_menu_placing;
 #[cfg(target_os = "macos")]
 mod macos_pasteboard;
 mod macos_scroll_passing;
@@ -11,6 +12,7 @@ mod macos_spell_checker;
 mod macos_window_chrome;
 mod macos_window_growing;
 mod macos_window_moving;
+mod scroller_host_menus;
 mod scroller_host_requests;
 mod scroller_warm_up;
 mod support;

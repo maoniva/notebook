@@ -29,7 +29,7 @@ impl<A: Clone + 'static> Node<A> {
         }
         for (key, gone) in kept {
             source.forget_row(key);
-            gone.forget_layout(layouts, &mut self.removed_scroller_requests);
+            gone.forget_layout(layouts, &mut self.requests_of_views_gone);
         }
         self.children = placed.into_iter().map(|(_, view)| view).collect();
     }

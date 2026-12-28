@@ -1,13 +1,14 @@
 use drawing::DisplayList;
 use geometry::{Point, Scale};
-use host_contract::Frame;
+use host_contract::{Frame, Menus, PointerPhase};
 use interface_kit::DescribesControls;
 use notebook_test_support::{DrawnShape, drawn_items};
 
-use host_test::ios_state;
+use host_test::{ios_state, macos_desktop_state};
 
 use crate::support::{
-    WINDOW, new_test_folder, open_library_file, open_small_library, open_small_library_on,
+    WIDE_WINDOW, WINDOW, middle_of_control, mouse, new_test_folder, open_library_file,
+    open_small_library, open_small_library_on, open_small_library_on_with, sidebars_open,
 };
 
 fn frame_of(display_list: &DisplayList) -> Frame {
@@ -312,4 +313,27 @@ fn a_library_not_read_warms_up_with_the_written_days_calendar_over_a_sample_note
 
     assert_eq!(views.len(), 30);
     assert_eq!(text_count(&views[29]) - text_count(&views[13]), 44);
+}
+
+#[test]
+fn an_open_menu_of_the_platform_s_stays_through_a_warm_up_which_waits_until_it_closed() {
+    let mut state = macos_desktop_state(WIDE_WINDOW);
+    state.abilities.menus = Menus::Platform;
+    for button in ["notebook switcher", "notes sidebar note list filter"] {
+        let (mut host, _library_folder) = open_small_library_on_with(state.clone(), |app| {
+            app.with_sidebars_at_first_launch(sidebars_open(true, false))
+        });
+        host.refresh();
+        let middle = middle_of_control(&host, button);
+        host.send_pointer(mouse(PointerPhase::Down, middle.x, middle.y));
+        host.send_pointer(mouse(PointerPhase::Up, middle.x, middle.y));
+        host.refresh();
+        host.take_requests();
+        assert!(host.platform_menu().is_some(), "{button} opens its menu");
+
+        assert_eq!(host.warm_up(), []);
+        assert_eq!(host.take_requests(), []);
+        host.close_platform_menu();
+        assert_eq!(host.warm_up().len(), 30);
+    }
 }

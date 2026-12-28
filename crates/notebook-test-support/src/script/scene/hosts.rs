@@ -1,5 +1,5 @@
 use geometry::Size;
-use host_contract::{Haptics, HostAbilities, HostState, Scrolling, Secrets, SpellChecker};
+use host_contract::{Haptics, HostAbilities, HostState, Menus, Scrolling, Secrets, SpellChecker};
 use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
 
 use crate::script::words::Values;
@@ -34,7 +34,8 @@ impl HostPlatform {
     }
 }
 
-/// A host a script runs under: a platform's, with the checker of spelling its line gives it.
+/// A host a script runs under: a platform's, with the checker of spelling its line gives it, and showing the
+/// platform's menus where its line says so.
 ///
 /// Each platform reports the abilities and preferences of its host, and iOS's without haptics, as the iOS host reports
 /// so far, and leaving scrolling to the app, as a platform with a touch screen and no scrollers of its own would.
@@ -43,26 +44,32 @@ impl HostPlatform {
 pub struct HostKind {
     platform: HostPlatform,
     spell_checker: SpellChecker,
+    menus: Menus,
 }
 
 impl HostKind {
     pub fn state(self, size: Size) -> HostState {
         let mut state = self.platform.state(size);
         state.abilities.spell_checker = self.spell_checker;
+        state.abilities.menus = self.menus;
         state
     }
 
     pub fn words(self) -> String {
-        let platform = self.platform.words();
-        SPELL_CHECKERS
+        let spell_checker = SPELL_CHECKERS
             .iter()
             .find(|(_, checker)| *checker == self.spell_checker)
-            .map_or_else(
-                || platform.to_owned(),
-                |(words, _)| format!("{platform} {words}"),
-            )
+            .map(|(words, _)| *words);
+        let menus = (self.menus == Menus::Platform).then_some(SHOWING_PLATFORM_MENUS);
+        [Some(self.platform.words()), spell_checker, menus]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 }
+
+const SHOWING_PLATFORM_MENUS: &str = "showing the platform's menus";
 
 const SPELL_CHECKERS: &[(&str, SpellChecker)] = &[
     ("with a spell checker", SpellChecker::FindsAndReplaces),
@@ -87,13 +94,15 @@ const HOSTS: &[(&str, HostPlatform)] = &[
     ),
 ];
 
-/// Whether a scene can name a host with `abilities`, whatever checker of spelling it is given.
+/// Whether a scene can name a host with `abilities`, whatever checker of spelling it is given and whoever shows its
+/// menus.
 pub fn scripts_name_a_host_with(abilities: HostAbilities) -> bool {
     HOSTS.iter().any(|(_, platform)| {
         let named = platform.state(Size::new(0.0, 0.0)).abilities;
         abilities
             == HostAbilities {
                 spell_checker: abilities.spell_checker,
+                menus: abilities.menus,
                 ..named
             }
     })
@@ -129,9 +138,18 @@ pub fn read_host(values: &mut Values<'_>) -> Result<HostKind, String> {
     } else {
         SpellChecker::None
     };
+    let menus = if values.next_is("showing") {
+        values.one_of(
+            SHOWING_PLATFORM_MENUS,
+            &[(SHOWING_PLATFORM_MENUS, Menus::Platform)],
+        )?
+    } else {
+        Menus::Drawn
+    };
     Ok(HostKind {
         platform,
         spell_checker,
+        menus,
     })
 }
 

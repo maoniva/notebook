@@ -2,13 +2,13 @@ use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
 use drawing_skia::GraphicsCardRenderer;
-use host_contract::{
-    App, HostAbilities, HostTime, Lifecycle, PointerButton, PointerPhase, TimeZoneOffsets,
-};
+use host_contract::{App, HostAbilities, HostTime, PointerButton, PointerPhase, TimeZoneOffsets};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
-use objc2_app_kit::{NSEvent, NSMenuItem, NSResponder, NSTextInputClient, NSView};
+use objc2_app_kit::{
+    NSEvent, NSMenu, NSMenuDelegate, NSMenuItem, NSResponder, NSTextInputClient, NSView,
+};
 use objc2_foundation::{
     NSArray, NSAttributedString, NSAttributedStringKey, NSObject, NSPoint, NSRange, NSRect, NSTimer,
 };
@@ -17,6 +17,7 @@ use super::application::stop_application;
 use super::host_input::KeysToApp;
 use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of, window_growth_of};
 use super::macos_abilities;
+use super::platform_menu::show_highlight;
 use super::scroll_view::HostScrollView;
 use super::text_input_client::marked_text_attributes;
 use host_apple::{
@@ -29,6 +30,7 @@ mod input;
 mod menu_bar_items;
 mod mouse;
 mod placing;
+mod platform_menus;
 mod platform_services;
 mod warming_up;
 
@@ -180,6 +182,11 @@ define_class!(
             self.choose_menu_bar_item(item);
         }
 
+        #[unsafe(method(platformMenuItemChosen:))]
+        fn platform_menu_item_chosen(&self, item: &NSMenuItem) {
+            self.choose_platform_menu_item(item);
+        }
+
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             self.menu_bar_item_is_enabled(item)
@@ -187,6 +194,13 @@ define_class!(
     }
 
     unsafe impl NSObjectProtocol for HostContentView {}
+
+    unsafe impl NSMenuDelegate for HostContentView {
+        #[unsafe(method(menu:willHighlightItem:))]
+        fn menu_will_highlight_item(&self, menu: &NSMenu, item: Option<&NSMenuItem>) {
+            show_highlight(menu, item);
+        }
+    }
 
     unsafe impl NSTextInputClient for HostContentView {
         #[unsafe(method(insertText:replacementRange:))]
@@ -329,29 +343,6 @@ impl HostContentView {
         });
     }
 
-    /// Tells the app the window became hidden or visible, if that changed.
-    pub fn set_visible(&self, visible: bool) {
-        let changed = {
-            let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
-                return;
-            };
-            let changed = running.visible != visible;
-            running.visible = visible;
-            changed
-        };
-        if changed {
-            let lifecycle = if visible {
-                Lifecycle::Foreground
-            } else {
-                Lifecycle::Background
-            };
-            self.with_host(|host, now| host.set_lifecycle(lifecycle, now));
-            if visible {
-                self.setNeedsLayout(true);
-            }
-        }
-    }
-
     fn with_host<R>(
         &self,
         change: impl FnOnce(&mut ScrollerHost<Box<dyn App>>, HostTime) -> R,
@@ -487,6 +478,7 @@ impl HostContentView {
         } else {
             eprintln!("notebook: the frames left to finish went uncounted: the window was busy");
         }
+        self.close_open_menu();
         if let Some(window) = self.window() {
             window.close();
         }

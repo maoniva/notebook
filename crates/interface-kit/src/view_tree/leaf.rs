@@ -6,7 +6,7 @@ use geometry::{Point, Scale, Size, pixels_from_whole_u32};
 use host_contract::{
     EventOutcome, HitKind, HostEvent, HostRequest, HostState, HostTime, InputChanges,
     InputContentType, KeyEvent, PlatformPasteControl, PointerEvent, RequestId, ScrollEvent,
-    ServiceResult, SystemFontFiles, TextCommand, TextInputDocument,
+    ServiceRequest, ServiceResult, SystemFontFiles, TextCommand, TextInputDocument,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, TextColours};
@@ -191,6 +191,18 @@ pub trait Leaf<A>: 'static {
     /// Moves the requests it has for the host onto `requests`, which go to the host with the kit's, with any place in
     /// them in the app area.
     fn drain_requests(&self, requests: &mut Vec<HostRequest>) {
+        let _ = requests;
+    }
+
+    /// Asks the host, through `ask`, for services no event led it to ask for, such as an overlay's for a menu of the
+    /// platform's as it is mounted. Each reply comes to [`Leaf::reply`]. The kit calls it each time it takes the
+    /// leaves' requests.
+    fn ask_unprompted(&self, ask: &mut dyn FnMut(ServiceRequest) -> RequestId) {
+        let _ = ask;
+    }
+
+    /// Moves onto `requests` what ends anything it still has the host do, as the kit drops it.
+    fn unmount(&self, requests: &mut Vec<HostRequest>) {
         let _ = requests;
     }
 

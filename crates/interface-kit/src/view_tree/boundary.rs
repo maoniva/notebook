@@ -6,7 +6,7 @@ use geometry::{Point, Size};
 use host_contract::{
     EventOutcome, HitKind, HostEvent, HostRequest, HostState, HostTime, InputChanges,
     InputContentType, KeyEvent, PlatformPasteControl, PointerEvent, RequestId, ScrollEvent,
-    ServiceResult, TextCommand, TextInputDocument,
+    ServiceRequest, ServiceResult, TextCommand, TextInputDocument,
 };
 
 use crate::describing::ControlDescriptions;
@@ -100,6 +100,14 @@ impl<B: 'static, A: 'static> Leaf<A> for BoundaryLeaf<B, A> {
 
     fn drain_requests(&self, requests: &mut Vec<HostRequest>) {
         self.inner.drain_requests(requests);
+    }
+
+    fn ask_unprompted(&self, ask: &mut dyn FnMut(ServiceRequest) -> RequestId) {
+        self.inner.ask_unprompted(ask);
+    }
+
+    fn unmount(&self, requests: &mut Vec<HostRequest>) {
+        self.inner.unmount(requests);
     }
 
     fn hit_kind(&self, point: Point) -> Option<HitKind> {

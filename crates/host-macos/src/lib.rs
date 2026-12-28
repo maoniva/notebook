@@ -21,8 +21,11 @@ mod key_presses;
 mod key_store_check;
 #[cfg(target_os = "macos")]
 mod menu_bar;
+mod menu_placing;
 #[cfg(target_os = "macos")]
 mod pasteboard;
+#[cfg(target_os = "macos")]
+mod platform_menu;
 mod screen_region;
 mod scroll_passing;
 #[cfg(target_os = "macos")]
@@ -79,6 +82,7 @@ pub use key_presses::{
     KeyTaker, PlatformKey, key_code_of, key_event, modifier_flags, modifiers_of_flags,
 };
 pub use key_store_check::check_key_store;
+pub use menu_placing::MenuByControl;
 #[cfg(target_os = "macos")]
 pub use pasteboard::Pasteboard;
 pub use screen_region::{ScreenRegion, WINDOW_REGION_VARIABLE};
@@ -109,6 +113,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     key_conventions: KeyConventions::CommandKey,
     haptics: Haptics::Played,
     edit_menu: EditMenu::None,
+    menus: host_contract::Menus::Platform,
     paste_control: host_contract::PasteControl::Drawn,
     covered_top: host_contract::CoveredTop::Backed,
     secrets: host_contract::Secrets::Unavailable,

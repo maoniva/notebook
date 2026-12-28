@@ -16,7 +16,8 @@ const MACOS_WINDOW_BUTTONS: Rect = Rect::new(Point::new(19.0, 19.0), Size::new(6
 /// where the host reports them for its window with an empty toolbar in the unified style, in its light appearance and
 /// with the fallback preferences it reports.
 ///
-/// It has no checker of spelling, unlike the macOS host, until a script's host line names one.
+/// Unlike the macOS host, it has no checker of spelling and leaves the menus to the kit, until a script's host line
+/// says otherwise.
 ///
 /// The host owns its scroller, so the app is sent where the scroller is instead of scrolling input.
 #[must_use]
@@ -41,6 +42,7 @@ pub fn macos_desktop_state(size: Size) -> HostState {
             key_conventions: KeyConventions::CommandKey,
             haptics: Haptics::Played,
             edit_menu: EditMenu::None,
+            menus: host_contract::Menus::Drawn,
             paste_control: host_contract::PasteControl::Drawn,
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::Unavailable,
