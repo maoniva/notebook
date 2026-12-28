@@ -125,6 +125,7 @@ impl HostScrollView {
             self.apply_scroller_changes(host, running.timing.frame_log.as_ref());
         host.end_layout_pass(now);
         let text_input = host.take_text_input_requests();
+        host.tell_of_keyboard_where_text_input_started(now);
         let frame_waits =
             running.drawing.holds_frames_back() || running.drawing.holds_frame_for_next_refresh();
         if host.wants_layout() && !(frame_waits && host.wants_frame()) {

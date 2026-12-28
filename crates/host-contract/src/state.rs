@@ -30,7 +30,8 @@ pub struct AppArea {
     /// How far in from each edge the platform draws over the app area or makes it unsafe to use. The app may draw
     /// there, but nothing a person must reach or read goes there.
     pub covered: Insets,
-    /// The part of the app area an on-screen keyboard covers, or `None` when no on-screen keyboard shows.
+    /// The part of the app area an on-screen keyboard covers, or `None` when no on-screen keyboard shows or the one that
+    /// shows belongs to the platform sheet, which is told in [`SheetArea::covered`](crate::SheetArea::covered).
     pub keyboard: Option<Rect>,
     /// Where the platform draws the window's own buttons over the app area, such as the three at the top left of a
     /// macOS window, or `None` where it draws none there. The app keeps its own controls clear of it.

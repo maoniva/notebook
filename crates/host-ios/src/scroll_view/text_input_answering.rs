@@ -69,6 +69,7 @@ impl HostScrollView {
             left.resignFirstResponder();
         }
         if let Some(handover) = handover {
+            self.start_following_keyboard();
             self.note_happening(
                 "text input passed on",
                 &format!("{handover:?} to={place:?}"),

@@ -1,6 +1,6 @@
-use geometry::Point;
+use geometry::{Point, Rect, Size};
 use host_apple::{ScrollViewPlace, ScrollerHost};
-use host_contract::{ScrollerMotion, ScrollerName, TextInputRequest};
+use host_contract::{ScrollerMotion, ScrollerName, SheetArea, TextInputRequest};
 use host_test_apps::{
     ControlsApp, ControlsPage, POINT_IN_SHEET_CLOSE_BUTTON, POINT_IN_SHEET_FIELD, finger_tap,
 };
@@ -9,6 +9,13 @@ use crate::support::{AT_START, LATER, SHEET, starting_on_a_phone};
 
 const PAGE_FIELD: Point = Point::new(100.0, 32.0);
 const OPEN_BUTTON: Point = Point::new(80.0, 80.0);
+
+const KEYBOARD: Rect = Rect::new(Point::new(0.0, 476.0), Size::new(375.0, 336.0));
+const HEIGHT_OF_SHEET_UNDER_KEYBOARD: f32 = 336.0;
+const SHEET_GROWN_FOR_THE_KEYBOARD: SheetArea = SheetArea {
+    size: Size::new(375.0, 536.0),
+    ..SHEET
+};
 
 fn tap(host: &mut ScrollerHost<ControlsApp>, position: Point) {
     for finger in finger_tap(position) {
@@ -20,9 +27,10 @@ fn tap(host: &mut ScrollerHost<ControlsApp>, position: Point) {
 fn lay_out(host: &mut ScrollerHost<ControlsApp>) {
     host.frame(LATER);
     host.take_text_input_requests();
+    host.tell_of_keyboard_where_text_input_started(LATER);
 }
 
-fn with_the_focus_in_the_sheets_field() -> ScrollerHost<ControlsApp> {
+fn opening_the_sheet_from_the_pages_field() -> ScrollerHost<ControlsApp> {
     let mut host = ScrollerHost::new(
         ControlsApp::new(ControlsPage::Sheet),
         starting_on_a_phone(),
@@ -35,8 +43,27 @@ fn with_the_focus_in_the_sheets_field() -> ScrollerHost<ControlsApp> {
     host.take_sheet_change();
     host.set_sheet(SHEET, LATER);
     lay_out(&mut host);
+    host
+}
+
+fn with_the_focus_in_the_sheets_field() -> ScrollerHost<ControlsApp> {
+    let mut host = opening_the_sheet_from_the_pages_field();
     tap(&mut host, POINT_IN_SHEET_FIELD);
     host
+}
+
+fn covered_foot_of_sheet(host: &ScrollerHost<ControlsApp>) -> Option<f32> {
+    host.state().sheet.map(|sheet| sheet.covered.bottom)
+}
+
+fn raise_keyboard_over_sheet(host: &mut ScrollerHost<ControlsApp>) {
+    host.set_keyboard(Some(KEYBOARD), LATER);
+    host.set_sheet_under_keyboard(
+        SHEET_GROWN_FOR_THE_KEYBOARD,
+        HEIGHT_OF_SHEET_UNDER_KEYBOARD,
+        LATER,
+    );
+    lay_out(host);
 }
 
 #[test]
@@ -88,4 +115,106 @@ fn the_platform_hears_that_the_caret_moved_as_the_sheets_scroller_scrolls_the_fi
     );
     let moved_up_by = before - caret(&mut host).unwrap_or_default();
     assert!((moved_up_by - 30.0).abs() < 0.01, "{moved_up_by}");
+}
+
+#[test]
+fn a_keyboard_for_a_field_of_the_sheet_is_told_in_the_sheet_area_alone() {
+    let mut host = with_the_focus_in_the_sheets_field();
+
+    raise_keyboard_over_sheet(&mut host);
+
+    assert_eq!(host.state().area.keyboard, None);
+    assert_eq!(covered_foot_of_sheet(&host), Some(336.0));
+
+    host.set_keyboard(None, LATER);
+    host.set_sheet_under_keyboard(SHEET, 0.0, LATER);
+    assert_eq!(host.state().area.keyboard, None);
+    assert_eq!(covered_foot_of_sheet(&host), Some(34.0));
+}
+
+#[test]
+fn a_keyboard_lower_than_the_home_indicator_leaves_the_sheets_foot_as_unsafe_as_it_was() {
+    let mut host = with_the_focus_in_the_sheets_field();
+
+    host.set_sheet_under_keyboard(SHEET, 20.0, LATER);
+
+    assert_eq!(covered_foot_of_sheet(&host), Some(34.0));
+}
+
+#[test]
+fn the_sheets_field_stays_above_the_keyboard_as_it_rises() {
+    let mut host = with_the_focus_in_the_sheets_field();
+
+    let feet_of_the_caret = [60.0, 120.0, 180.0].map(|height_under_keyboard| {
+        host.set_sheet_under_keyboard(SHEET, height_under_keyboard, LATER);
+        lay_out(&mut host);
+        host.with_text_input_at(LATER, |document| {
+            let caret = document.caret_rect(0);
+            caret.origin.y + caret.size.height
+        })
+    });
+
+    assert_eq!(
+        feet_of_the_caret,
+        [Some(8359.0), Some(8299.0), Some(8239.0)]
+    );
+}
+
+#[test]
+fn a_keyboard_up_for_the_page_is_told_in_the_app_area_until_the_sheets_field_has_the_text_input() {
+    let mut host = opening_the_sheet_from_the_pages_field();
+    host.set_keyboard(Some(KEYBOARD), LATER);
+    host.set_sheet_under_keyboard(SHEET, 200.0, LATER);
+    lay_out(&mut host);
+    assert_eq!(host.state().area.keyboard, Some(KEYBOARD));
+    assert_eq!(covered_foot_of_sheet(&host), Some(34.0));
+
+    tap(&mut host, POINT_IN_SHEET_FIELD);
+
+    assert_eq!(host.state().area.keyboard, None);
+    assert_eq!(covered_foot_of_sheet(&host), Some(200.0));
+}
+
+#[test]
+fn a_keyboard_still_up_once_the_app_closed_the_sheet_is_told_in_the_app_area() {
+    let mut host = with_the_focus_in_the_sheets_field();
+    raise_keyboard_over_sheet(&mut host);
+
+    tap(&mut host, POINT_IN_SHEET_CLOSE_BUTTON);
+
+    assert_eq!(host.state().sheet, None);
+    assert_eq!(host.state().area.keyboard, Some(KEYBOARD));
+}
+
+#[test]
+fn a_dismissed_sheets_keyboard_is_told_in_the_app_area_once_the_page_has_the_text_input() {
+    let mut host = with_the_focus_in_the_sheets_field();
+    raise_keyboard_over_sheet(&mut host);
+
+    host.dismiss_sheet(LATER);
+    assert_eq!(host.state().area.keyboard, None);
+
+    lay_out(&mut host);
+    assert_eq!(host.state().area.keyboard, Some(KEYBOARD));
+}
+
+#[test]
+fn a_keyboard_that_moves_after_the_sheet_is_gone_brings_no_sheet_back() {
+    let leave_sheet: [fn(&mut ScrollerHost<ControlsApp>); 2] = [
+        |host| tap(host, POINT_IN_SHEET_CLOSE_BUTTON),
+        |host| {
+            host.dismiss_sheet(LATER);
+            lay_out(host);
+        },
+    ];
+    for leave in leave_sheet {
+        let mut host = with_the_focus_in_the_sheets_field();
+        raise_keyboard_over_sheet(&mut host);
+        leave(&mut host);
+
+        host.set_keyboard(None, LATER);
+
+        assert_eq!(host.state().sheet, None);
+        assert_eq!(host.state().area.keyboard, None);
+    }
 }

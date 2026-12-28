@@ -23,8 +23,9 @@ while one shows.
   covered }`. The app asks for a height, and the platform may give more: iOS adds the home indicator's 34 points, and
   grows the sheet while the keyboard is up. The scale is the app area's.
 - **The safe area** is `SheetArea::covered`, how far in from each edge the platform covers the sheet area or makes it
-  unsafe. An on-screen keyboard over the sheet counts at the foot. The app fills the whole sheet area with its own
-  paper, covered or not, since what it leaves out shows black.
+  unsafe. An on-screen keyboard raised for text in the sheet counts at the foot, and one raised for text in the app
+  area does not, though it may lie over the sheet. The app fills the whole sheet area with its own paper, covered or
+  not, since what it leaves out shows black.
 
 Weighed and set aside:
 
@@ -161,10 +162,21 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   views leave it those. It passes them to the app and to the platform's text gestures, and tells `SheetFingers` of them,
   so that `SheetView`, which `UIKit` hands them on to, does not pass them to the app again. No scroller's pan begins on
   text there, as in the app area.
-- The keyboard over the sheet is still told as one over the app area (`docs/not-yet.md`, #1062). Selecting and pasting
-  in the sheet's field are not built (#1063), nor are the platform's own views in it, such as the paste control:
-  `ScrollerHost::slots` gives the slots of both areas, each with its area, and the host places those of the app area
-  alone (#1063).
+- The keyboard belongs to the area where text input last started. `ScrollerHost` is given both what it covers of the
+  app area (`set_keyboard`) and what it covers of the sheet (`set_sheet_under_keyboard`), and tells the app of the one
+  it belongs to. It asks again once the text input may have gone from one area to the other
+  (`tell_of_keyboard_where_text_input_started`), so a keyboard still up after the sheet closed is told over the app area
+  when the notebook has the text input, and not before.
+- `SheetView` reads what the keyboard covers of it from the keyboard's layout guide in its own view
+  (`KeyboardGuideView`), as the root view does for the app area, at each of its layouts and at each screen refresh while
+  the keyboard moves. So the scroll by which the kit keeps the field in view goes along with the keyboard. When a drag
+  of the sheet that takes the keyboard along is let go, the guide may jump to the keyboard's end, and nothing smooths
+  that in the sheet, as the announced move does over the app area.
+- The keyboard's floating caret takes the text input to places in what `SheetArea::covered` leaves of the sheet
+  (`TextShown::in_sheet`). It is itself drawn where the keyboard's point is, also over the keyboard, as in the notebook.
+- Selecting and pasting in the sheet's field are not built (#1063), nor are the platform's own views in it, such as the
+  paste control: `ScrollerHost::slots` gives the slots of both areas, each with its area, and the host places those of
+  the app area alone (#1063).
 - The sheet's own pan begins only while no finger has gone across, or went down where the app keeps pans
   (`SheetFingers`). A scroller that scrolls up and down leaves a control the finger that has gone across it, so a slider
   dragged across and then down scrolls nothing. On plain content the platform judges the finger's travel as the pan
@@ -178,6 +190,9 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   been run yet, nor has the first since the sheet's content scrolls (#972). `s47-typing-in-the-sheet.sh` is written to
   check typing and composing in the sheet's field and the way back to the notebook, and has not been run either. Until
   it is, nobody has seen when `UIKit` takes the keyboard from a sheet that is dragged.
+  `s48-keyboard-over-the-sheet.sh` is written to check that the app hears of the keyboard in the sheet area alone, that
+  the field stays above it, that the notebook stays where it is and where the floating caret goes. It has not been run
+  either, so the layout guide in a sheet that grows has not been seen at work (#972).
 
 ## On the test host
 

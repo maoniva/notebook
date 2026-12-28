@@ -1,3 +1,5 @@
+use geometry::{Insets, Size};
+use host_contract::SheetArea;
 use host_ios::{CaretBox, FloatingCaret, TextCaretLook, TextShown};
 
 const SHOWN: TextShown = TextShown {
@@ -226,4 +228,27 @@ fn the_ghost_does_not_fade_in_again_while_it_shows_nor_the_faint_caret_ever() {
     assert!(!TextCaretLook::Ghost.fades_in_after(TextCaretLook::Ghost));
     assert!(!TextCaretLook::Faint.fades_in_after(TextCaretLook::Ghost));
     assert!(!TextCaretLook::Usual.fades_in_after(TextCaretLook::Ghost));
+}
+
+#[test]
+fn a_floating_caret_in_the_sheet_stays_in_what_the_keyboard_leaves_of_it() {
+    let sheet_under_a_keyboard = SheetArea {
+        size: Size::new(375.0, 536.0),
+        covered: Insets::new(10.0, 0.0, 336.0, 0.0),
+    };
+    let shown = TextShown::in_sheet(sheet_under_a_keyboard);
+
+    assert_eq!(
+        shown,
+        TextShown {
+            top: 10.0,
+            bottom: 200.0
+        }
+    );
+    let mut caret = FloatingCaret::default();
+    caret.begin(5.0, 18.0);
+    assert_eq!(
+        caret.in_text_shown((49.0, 260.0), 22.0, shown),
+        Some((49.0, 189.0))
+    );
 }

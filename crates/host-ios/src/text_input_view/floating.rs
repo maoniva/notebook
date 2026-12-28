@@ -201,13 +201,15 @@ impl TextInputView {
     }
 
     fn text_shown(&self) -> Option<TextShown> {
+        let scroll_view = self.ivars().scroll_view.load()?;
         if self.place() == TextInputPlace::SheetArea {
-            return Some(TextShown {
+            let whole_view = TextShown {
                 top: 0.0,
                 bottom: self.bounds().size.height,
-            });
+            };
+            let sheet = scroll_view.with_host(|host, _| host.state().sheet);
+            return Some(sheet.flatten().map_or(whole_view, TextShown::in_sheet));
         }
-        let scroll_view = self.ivars().scroll_view.load()?;
         let seen = scroll_view.seen_span();
         let offset = scroll_view.contentOffset().y;
         Some(TextShown {
