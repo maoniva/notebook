@@ -71,16 +71,23 @@ impl HostScrollView {
         let scroll_view = Weak::new(self);
         watch_system_time_zone(self.mtm(), move || {
             if let Some(scroll_view) = scroll_view.load() {
-                scroll_view.read_system_preferences();
+                scroll_view.read_time_zone();
                 scroll_view.need_layout();
             }
         });
     }
 
-    pub(super) fn read_system_preferences(&self) {
+    fn read_time_zone(&self) {
+        let time_zone = system_time_zone_offsets();
+        self.ivars().system_preferences.borrow_mut().time_zone = time_zone;
+    }
+
+    pub(super) fn read_capitals_switch(&self) {
+        let capitalizes_sentences = keyboard_capitalizes_sentences();
         self.ivars()
             .system_preferences
-            .replace(SystemPreferences::read());
+            .borrow_mut()
+            .capitalizes_sentences = capitalizes_sentences;
     }
 
     /// Asks for the host's layout pass, which the root view runs.

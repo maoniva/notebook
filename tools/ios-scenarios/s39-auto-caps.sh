@@ -128,17 +128,19 @@ checks = [
     ("the word undone stays, and the next sentence gets its capital", "off-chosen", "next", " One two. three end. Four "),
     ("a word typed again in lower case stays", "off-chosen", "typed-again", " One two. three end. four "),
 ]
+SCREEN_WIDTH_IN_POINTS = 402
+SAME_FILL_WITHIN = 8
 BUTTON_FILL_SPOTS = {"Auto-Caps": (257, 787), "Appearance": (315, 787)}
 def fill(moment, name, button):
     picture = open(os.path.join(out, moment, f"app-{name}.bmp"), "rb").read()
     pixels_at, _, width, height, _, bits = struct.unpack_from("<IIiiHH", picture, 10)
-    scale = width / 402
+    scale = width / SCREEN_WIDTH_IN_POINTS
     x, y = (round(value * scale) for value in BUTTON_FILL_SPOTS[button])
     row = y if height < 0 else height - 1 - y
     at = pixels_at + row * ((width * bits // 8 + 3) // 4 * 4) + x * bits // 8
     return picture[at:at + 3]
 def shows_on(moment, name):
-    return max(abs(a - b) for a, b in zip(fill(moment, name, "Auto-Caps"), fill(moment, name, "Appearance"))) > 8
+    return max(abs(a - b) for a, b in zip(fill(moment, name, "Auto-Caps"), fill(moment, name, "Appearance"))) > SAME_FILL_WITHIN
 shown = [
     ("iOS on, untouched", "on-untouched", "before-press", True),
     ("iOS on, pressed once", "on-off", "pressed", False),

@@ -1,5 +1,5 @@
 # Until the Auto-Caps button is pressed it shows what iOS's own switch for capitals says, also after a change of it
-# while the app was away. With iOS's switch off one press turns capitals on, and holds whatever iOS's switch says.
+# while the app was away. With iOS's switch off one press turns capitals on, and holds whatever iOS's switch says and after a relaunch.
 note
   body "Tea"
 host ios that finds misspelled words
@@ -44,3 +44,12 @@ type "it. two "
 expect note 1 blocks body "Tea. one it. Two "
 wait 1000 ms
 refresh
+
+launch again
+platform replacement capitals off
+refresh
+finger pans 200 pixels left at 300 200
+wait 1000 ms
+refresh
+expect button "Auto-Caps" is on
+expect setting capitalize_sentences 1

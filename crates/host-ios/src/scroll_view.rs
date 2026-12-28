@@ -276,7 +276,7 @@ impl HostScrollView {
             Lifecycle::Background => running.drawing.set_visible(false),
             Lifecycle::Foreground => {
                 running.drawing.set_visible(true);
-                self.read_system_preferences();
+                self.read_capitals_switch();
                 self.need_layout();
             }
             Lifecycle::CloseRequested => {}

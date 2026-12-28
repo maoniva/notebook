@@ -218,11 +218,11 @@ impl UiKitChildScrollViews for ChildScrollViews {
 }
 
 fn move_keeping_drag(view: &HostChildScrollView, frame: CGRect) {
-    let now = view.frame();
-    if now == frame {
+    let frame_before = view.frame();
+    if frame_before == frame {
         return;
     }
-    if now.size == frame.size {
+    if frame_before.size == frame.size {
         view.setCenter(CGPoint::new(
             frame.origin.x + frame.size.width / 2.0,
             frame.origin.y + frame.size.height / 2.0,

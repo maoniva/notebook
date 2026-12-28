@@ -1226,7 +1226,7 @@ script sees the keyboard asked for in the first frame (`phone-back-after-five-mi
 
 **On the Mac and in the simulator too, opening at a new note takes no longer than opening where one was** (#1020, 27
 December 2026). Before is `15f06317f` of `main` and after is `39cd512e2` of `spec-sidebars`, with all of the sidebars'
-work (#939) up to there and not #962 alone. On the M1 Mac `tools/speed-mac.sh` ran on each, and for a new note a copy
+work (#939) up to there and not #962 alone. The fixes of #1035 and #1036 came later and were not measured. On the M1 Mac `tools/speed-mac.sh` ran on each, and for a new note a copy
 of `docs/research/macos-scrolling/cold-open.py` that wrote the row above into each copy of the library, on the display
 marked for agents, leased alone, at load averages of 1.4 to 3.2, with nothing else of ours building or testing. Medians
 in milliseconds, two runs of each:

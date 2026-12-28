@@ -37,42 +37,35 @@ impl KitScroller {
         }
     }
 
-    pub(super) fn let_go_of_end_once_settled(&mut self, time: HostTime) {
-        let offset = self.offset;
-        let settled = self.motion == ScrollerMotion::Settled;
-        let Some(held) = self.end_held.as_mut() else {
-            return;
-        };
-        if !settled {
-            held.easing = None;
-        } else if held.easing.is_none() {
-            let from = held.farthest_offset.min(offset);
-            held.easing = Some(Eased::still_easing(from, EASE_TO_OWN_END));
-            self.ease_to_own_end(time);
-        }
-    }
-
-    pub(super) fn ease_to_own_end(&mut self, time: HostTime) {
+    pub(super) fn ease_to_own_end_once_settled(&mut self, time: HostTime) {
         let own = self.own_farthest_offset();
+        let to_ease = self.end_is_to_ease();
         let Some(held) = self.end_held.as_mut() else {
             return;
         };
-        let Some(easing) = held.easing.as_mut() else {
+        if !to_ease {
+            held.easing = None;
             return;
-        };
+        }
+        let from = held.farthest_offset.min(self.offset);
+        let easing = held
+            .easing
+            .get_or_insert_with(|| Eased::still_easing(from, EASE_TO_OWN_END));
         if easing.goal().total_cmp(&own).is_ne() {
             easing.head_for(own, time);
         }
         held.farthest_offset = easing.value(time);
         if easing.is_still(time) || held.farthest_offset <= own {
             self.end_held = None;
-        } else {
-            self.frame_wanted = true;
         }
         self.keep_offset_within_ends_at_rest();
     }
 
-    pub(super) fn extent(&self, place: KitScrollerPlace) -> f64 {
+    pub(super) fn end_is_to_ease(&self) -> bool {
+        self.end_held.is_some() && self.motion == ScrollerMotion::Settled
+    }
+
+    pub(super) fn extent_with_end_held(&self, place: KitScrollerPlace) -> f64 {
         self.end_held.map_or(place.content_length, |held| {
             let length = f64::from(self.axis.of_size(place.region.size));
             place.content_length.max(held.farthest_offset + length)

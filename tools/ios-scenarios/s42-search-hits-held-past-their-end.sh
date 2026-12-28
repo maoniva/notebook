@@ -21,7 +21,7 @@ drag_the_hits up 200,470,200,150
 python3 -I - "$SCENARIO_RESULTS/$name" <<'PY' | tee "$SCENARIO_RESULTS/$name/checks.txt"
 import json, os, re, sys
 FINGER_MOVES_UNTIL = 1.8
-LARGEST_STEP = 8.0
+LARGEST_STEP = 6.0
 FURTHEST_STEP_BACK = 2.0
 results = sys.argv[1]
 

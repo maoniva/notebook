@@ -1,7 +1,7 @@
 # At the end of the search hits a finger's scroll lowers the keyboard, and the room the keyboard took goes from below the
-# last hit. The hits stay under the finger all the same: the note list keeps the room it had until the finger lifts, and
-# then eases to its own end (#1035). Away from the end the room goes at once. A
-# finger that catches the hits on their way holds them there.
+# last hit. The hits stay under the finger all the same, also past their end: the note list keeps the room it had until
+# the finger lifts, and then eases to its own end (#1035). Away from the end the room goes at once. A finger that catches
+# the hits on their way holds them there.
 note
   body "Note 1"
 note
@@ -107,12 +107,17 @@ keyboard shows 300 pixels tall
 refresh
 wait 1000 ms
 refresh
-move scroller "note list" to 1097 dragging
+move scroller "note list" to 1120 dragging
 refresh
 keyboard hides
 refresh
+wait 125 ms
+refresh
+expect scroller "note list" at 1120 of 1897
+move scroller "note list" to 1140 dragging
 wait 500 ms
 refresh
+expect scroller "note list" at 1140 of 1897
 move scroller "note list" to 1097 settled
 refresh
 wait 125 ms
