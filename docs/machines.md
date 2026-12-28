@@ -240,6 +240,9 @@ none of which is on an `ssh` command's `PATH`.
 - Momentum needs the owner's hand: `NSScrollView` ignores momentum it did not make. The owner runs
   `tools/compare-scrolling-mac.sh by-hand`, which opens its windows on the owner's own display with no lease,
   scrolls each of the two windows with the trackpad and closes it with its red button.
+- Before a speed run, see that the Mac is on its charger (`pmset -g batt`) and that nobody is using it (`HIDIdleTime` in
+  `ioreg -c IOHIDSystem`, and `ps -Ao pcpu,comm -r`). `tools/speed-mac.sh` warns of a Mac on battery.
+  `docs/speed-measurements.md` ("At the end of the sidebars' new layout") has runs that were in doubt for it.
 - Before a run that opens a window, check that the owner is not using the program: `pgrep -x notebook-desktop`.
   Never stop it.
 - A first launch after an install is measured by emptying `com.apple.metal` and `com.apple.metalfe` in
