@@ -23,8 +23,8 @@ selection stayed or became a caret, it had not. The caret's rectangle at each en
 
 ## What the app takes from it
 
-The app answers `HitKind::SelectionHandle` (`crates/notebook-app/src/shell/selection_handles.rs`) at each end over the
-end's line and 28 points to each side of it, and
+The app answers `HitKind::SelectionHandle` (`crates/interface-kit/src/selection_handles.rs`), over the notebook view and
+inside a text field of the kit's, at each end over the end's line and 28 points to each side of it, and
 
 - for the start, whose knob stands above its line, 13 points above the line (24 from its middle);
 - for the end, whose knob hangs below it, 31 points below the line (42 from its middle).

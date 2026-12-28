@@ -1,14 +1,29 @@
-use host_contract::{Scroller, ScrollerMove};
+use host_contract::{App, Scroller, ScrollerMove};
 use objc2::DefinedClass;
 use objc2_core_foundation::{CGPoint, CGSize};
 
 use super::HostScrollView;
 use super::child_scroll_views::UiKitChildScrollViews;
-use host_apple::ScrollerChange;
+use host_apple::{ScrollerChange, ScrollerHost};
 use host_shared::FrameLog;
 use objc2_ui_kit::UIScrollView;
 
 impl HostScrollView {
+    /// How far a point of the text input view lies down from the same point of the app area: the view lies in this
+    /// scroll view's content, so it is this scroll view's offset, as the app has it, also for text that does not
+    /// scroll with it, such as a field of the kit's.
+    pub fn text_input_view_offset(&self, host: &ScrollerHost<Box<dyn App>>) -> f64 {
+        self.ivars()
+            .scroller
+            .get()
+            .map_or(0.0, |name| host.app_scroller_offset(name))
+    }
+
+    /// Whether the text the app takes input for scrolls with this scroll view, as a field of the kit's does not.
+    pub fn text_input_scrolls_with_it(&self, host: &ScrollerHost<Box<dyn App>>) -> bool {
+        self.ivars().scroller.get() == host.text_input_scroller()
+    }
+
     pub(super) fn apply(&self, change: ScrollerChange, frame_log: Option<&FrameLog>) -> bool {
         let own = self.ivars().scroller.get();
         match change {

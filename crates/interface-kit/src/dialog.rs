@@ -1,6 +1,6 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    HostEvent, HostEventKind, HostTime, InputChanges, InputContentType, PointerPhase,
+    HitKind, HostEvent, HostEventKind, HostTime, InputChanges, InputContentType, PointerPhase,
 };
 use text_layout::{Fonts, ParagraphLayout};
 
@@ -254,14 +254,13 @@ impl Dialog {
         self.field.as_ref().map(|_| TextField::content_type())
     }
 
-    /// Whether `point` lies on its field's text, where a host that runs the selection gestures runs them.
+    /// What lies under `point` on its field, or `None` where its field does not lie.
     #[must_use]
-    pub fn text_contains(&self, point: Point) -> bool {
-        self.is_open()
-            && self
-                .field
-                .as_ref()
-                .is_some_and(|field| field.text_contains(point))
+    pub fn hit_kind_on_field(&self, point: Point) -> Option<HitKind> {
+        self.field
+            .as_ref()
+            .filter(|_| self.is_open())?
+            .hit_kind(point)
     }
 
     /// Whether `point` lies on its panel rather than on what it dims around it.

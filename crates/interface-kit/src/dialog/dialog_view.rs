@@ -292,11 +292,7 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
     fn hit_kind(&self, point: Point) -> Option<HitKind> {
         let opened = self.opened.borrow();
         let dialog = opened.as_ref().filter(|dialog| dialog.is_open())?;
-        Some(if dialog.text_contains(point) {
-            HitKind::Text
-        } else {
-            HitKind::Control
-        })
+        Some(dialog.hit_kind_on_field(point).unwrap_or(HitKind::Control))
     }
 
     fn is_bare_paper(&self, point: Point) -> Option<bool> {

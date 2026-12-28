@@ -1,7 +1,9 @@
 use std::time::Duration;
 
 use geometry::Point;
-use host_contract::{HostTime, InputOffset, InputSelection, PointerEvent, PointerPhase};
+use host_contract::{
+    HitKind, HostTime, InputOffset, InputSelection, PointerEvent, PointerKind, PointerPhase,
+};
 
 use crate::second_press::{CLICK_DISTANCE, PressAt};
 
@@ -28,6 +30,9 @@ impl TextField {
                     self.clear_held = true;
                     return taken();
                 }
+                if self.platform_takes_finger(pointer) {
+                    return taken();
+                }
                 let shift = pointer
                     .modifiers
                     .contains(host_contract::ModifierKey::Shift);
@@ -52,6 +57,14 @@ impl TextField {
                 TextFieldResponse::default()
             }
         }
+    }
+
+    fn platform_takes_finger(&self, pointer: &PointerEvent) -> bool {
+        pointer.kind == PointerKind::Finger
+            && self.platform_runs_selection_gestures()
+            && self
+                .hit_kind(pointer.position)
+                .is_some_and(HitKind::lets_text_gestures_begin)
     }
 
     pub(super) fn press_text(

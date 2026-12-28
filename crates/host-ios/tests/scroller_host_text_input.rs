@@ -226,7 +226,7 @@ const fn notebook_at(scroller_offset: f64, moved: ScrollerMove) -> HostRequest {
 }
 
 #[test]
-fn the_text_input_s_scroller_offset_is_the_move_the_app_asked_for_before_the_move_is_handed_over() {
+fn a_scroller_s_offset_for_the_app_is_the_move_the_app_asked_for_before_the_move_is_handed_over() {
     let mut host = hosting(
         DocumentApp::holding("ab", (0, 0)).responding(|kind| match kind {
             HostEventKind::Started(_) => vec![
@@ -243,13 +243,17 @@ fn the_text_input_s_scroller_offset_is_the_move_the_app_asked_for_before_the_mov
     host.take_scroller_changes();
 
     host.move_scroller(place(NOTEBOOK, 120.0, ScrollerMotion::Dragging), LATER);
-    let after_move = host.text_input_scroller_offset();
+    let after_move = host.app_scroller_offset(NOTEBOOK);
     host.send_key(arrow_left(), LATER);
-    let after_request = host.text_input_scroller_offset();
+    let after_request = host.app_scroller_offset(NOTEBOOK);
     host.take_scroller_changes();
 
     assert_eq!(
-        (after_move, after_request, host.text_input_scroller_offset()),
+        (
+            after_move,
+            after_request,
+            host.app_scroller_offset(NOTEBOOK)
+        ),
         (120.0, 300.0, 300.0)
     );
 }

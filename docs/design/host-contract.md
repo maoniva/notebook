@@ -653,8 +653,9 @@ ScrollerMove { KeepMotion, Animate, Jump }
     answers `Handled` makes it the app's, and the platform is told it was cancelled (#140). The host also ends
     each of the platform's gestures over the text that the touch is in, for every finger it follows, by turning it
     off and on: the tap recognizer would take a touch that goes some 40 points for a tap and cancel it as the finger
-    lifts, so that the app heard `Cancel` and not `Up` (#988). So it is for any move the app takes, a finger's in one
-    of the kit's text fields too, and no drag of the selection begins with a finger the app has taken.
+    lifts, so that the app heard `Cancel` and not `Up` (#988). So it is for any move the app takes, and
+    no drag of the selection begins with a finger the app has taken. A text field of the kit takes none that goes down
+    on its text or a selection handle where the platform runs the selection gestures (#1010).
   - The app answers `EventOutcome` as for any event, and an ignored one goes nowhere else.
   - The test host plays this rule with the nesting rule: scrolling input and a finger's pan that no scroller of
     its own takes are passed to the app.
@@ -786,8 +787,9 @@ InputChanges     { text: bool, selection: bool, geometry: bool }
   host whose text input is taken up again with a caret sets that caret anew.
 - **`Start` names the scroller the input text scrolls with**, or none for a field of the kit that does not scroll. A
   host whose platform draws the caret keeps its text input view inside that scroller, so the caret and the selection
-  move with the text in the platform's own commit (under "Settled by the iOS text input"). Until ticket #103 lands,
-  `Start` takes the content type alone, and the iOS host's text input view lies in its one scroller.
+  move with the text in the platform's own commit (under "Settled by the iOS text input"). The iOS host has one text
+  input view, in the notebook's scroller, for a field too: it draws the caret and the selection of a field anew when
+  that scroller moves, and scrolls nothing at an edge for a drag of the field's selection (#1010).
 
 ### Rules for the host
 
@@ -1212,7 +1214,8 @@ code units with the platforms' way of placing inserted and marked text, and the 
   highlight, the handles) therefore scrolls with the text in the platform's own commit, with no work per frame. The
   host turns a rectangle of the app area into the view's coordinates by adding the offset the app's viewport has
   the scroll view at (the `SetScroller` it asked for when one is not yet applied, else the place last reported),
-  and a point of the view into the app area by taking it away. While the scroll view bounces, the offset lies
+  and a point of the view into the app area by taking it away, whatever scroller the text itself scrolls with: a point
+  over a field of the kit lies as far down the view as the notebook is scrolled (#1010). While the scroll view bounces, the offset lies
   outside `0..extent` and the app draws the notes moved by the bounce, and answers the rectangles from the same
   picture, so the two agree. A caret or a selection the viewport does not show is answered where its laid out
   block lies, above or below the app area. The app draws the notes at the scroller's offset floored to a device

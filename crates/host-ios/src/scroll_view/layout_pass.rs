@@ -83,7 +83,10 @@ impl HostScrollView {
         let running = &mut *running;
         self.start_or_update_host(running, view, now)?;
         let host = running.host.as_mut()?;
+        let offset_before = self.text_input_view_offset(host);
         self.report_scrollers(host, running.timing.frame_log.as_ref(), now);
+        let moved_under_still_text = !self.text_input_scrolls_with_it(host)
+            && (self.text_input_view_offset(host) - offset_before).abs() > f64::EPSILON;
         if waits_for_next_refresh(
             &mut running.drawing,
             host,
@@ -98,7 +101,7 @@ impl HostScrollView {
                 .draw_if_wanted(host, running.timing.frame_log.as_mut(), now);
         }
         let changes = host.take_scroller_changes();
-        let mut content_moved = false;
+        let mut content_moved = moved_under_still_text;
         for change in changes {
             content_moved |= self.apply(change, running.timing.frame_log.as_ref());
         }

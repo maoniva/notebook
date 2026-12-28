@@ -276,6 +276,12 @@ impl TextInputView {
         (across, runs)
     }
 
+    /// Whether the platform's gestures over the text may take a finger that goes down at `place`, in this view's points.
+    pub fn text_gestures_may_begin_at(&self, place: CGPoint) -> bool {
+        self.hit_kind_in_view(place)
+            .is_some_and(HitKind::lets_text_gestures_begin)
+    }
+
     fn hit_kind_in_view(&self, place: CGPoint) -> Option<HitKind> {
         self.hit_kind_at(self.app_point_of(place)?)
     }

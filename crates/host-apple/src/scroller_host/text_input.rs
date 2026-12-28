@@ -133,15 +133,8 @@ impl<A: App> ScrollerHost<A> {
         self.app.is_bare_paper(point)
     }
 
-    /// How far from its start the app has the scroll view of the scroller the text input scrolls with, as
-    /// [`Self::app_scroller_offset`] says, or 0 for text input that scrolls with none.
-    pub fn text_input_scroller_offset(&self) -> f64 {
-        self.text_input
-            .scroller
-            .map_or(0.0, |name| self.app_scroller_offset(name))
-    }
-
-    /// The scroller the text input scrolls with, as the app last said when it started text input.
+    /// The scroller the text input scrolls with, as the app last said when it started text input, or `None` for text
+    /// that does not scroll, such as a field of the kit's.
     pub const fn text_input_scroller(&self) -> Option<ScrollerName> {
         self.text_input.scroller
     }
