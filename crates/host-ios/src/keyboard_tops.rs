@@ -1,4 +1,19 @@
 const STILL_GUIDE_TOLERANCE_POINTS: f64 = 0.01;
+const LEAST_HEIGHT_COVERED: f64 = 1.0;
+
+/// How much of a view the on-screen keyboard covers, from the view's foot up, in points.
+///
+/// The view is `view_height` tall, and the keyboard's top is `keyboard_top` from the view's top. Less than one point
+/// counts as none.
+#[must_use]
+pub fn height_covered(view_height: f64, keyboard_top: f64) -> f64 {
+    let covered = view_height - keyboard_top.max(0.0);
+    if covered < LEAST_HEIGHT_COVERED {
+        0.0
+    } else {
+        covered
+    }
+}
 
 /// Where the on-screen keyboard's top is, in points from the top of the app area, as two hidden views show it.
 ///

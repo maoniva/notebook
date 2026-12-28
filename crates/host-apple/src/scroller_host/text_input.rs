@@ -13,9 +13,15 @@ pub(super) struct TextInputFollowing {
     requests: Vec<TextInputRequest>,
     from_platform: bool,
     scroller: Option<ScrollerName>,
-    lies_in_sheet: bool,
+    started_in_sheet: bool,
 }
 use crate::Utf16Document;
+
+impl TextInputFollowing {
+    pub(super) const fn started_in_sheet(&self) -> bool {
+        self.started_in_sheet
+    }
+}
 
 impl<A: App> ScrollerHost<A> {
     /// Whether the app asked something of text input that the platform has not yet been told.
@@ -30,7 +36,7 @@ impl<A: App> ScrollerHost<A> {
         let started =
             |request: &TextInputRequest| matches!(request, TextInputRequest::Start { .. });
         if requests.iter().any(started) {
-            self.text_input.lies_in_sheet = self.state.sheet.is_some()
+            self.text_input.started_in_sheet = self.state.sheet.is_some()
                 && self.app.text_input().is_some_and(|document| {
                     SheetArea::is_place_of(document.caret_rect(InputOffset(0)).origin)
                 });
@@ -41,7 +47,7 @@ impl<A: App> ScrollerHost<A> {
     /// Whether the text the app takes input for lay in the sheet area as the last requests were taken, and the sheet
     /// still shows.
     pub const fn text_input_lies_in_sheet(&self) -> bool {
-        self.text_input.lies_in_sheet && self.state.sheet.is_some()
+        self.text_input.started_in_sheet && self.state.sheet.is_some()
     }
 
     /// Lets the platform read and change the app's text input document, counted in UTF-16 code units, at `now`: a

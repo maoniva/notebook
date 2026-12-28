@@ -76,7 +76,7 @@ pub use floating_caret::{
 pub use frame_watcher::{FrameCause, FrameTimes, FrameWatcher, watch_frames};
 pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_store_check::check_key_store;
-pub use keyboard_tops::KeyboardTops;
+pub use keyboard_tops::{KeyboardTops, height_covered};
 pub use layout_pass_work::LayoutPassWork;
 pub use misspelled_in_every_language::{
     languages_checked, misspelled_in_every_language, spellings_in_turn,

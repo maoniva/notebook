@@ -1,4 +1,4 @@
-use host_ios::KeyboardTops;
+use host_ios::{KeyboardTops, height_covered};
 
 #[test]
 fn while_the_layout_guide_animates_the_keyboard_is_where_the_guide_shows_it() {
@@ -42,4 +42,12 @@ fn a_guide_animating_with_no_announced_move_running_is_where_the_keyboard_is() {
     };
 
     assert_eq!(tops.on_screen(), 801.0);
+}
+
+#[test]
+fn a_keyboard_covers_a_view_from_its_top_to_the_views_foot_and_never_more_than_the_view() {
+    assert_eq!(height_covered(536.0, 200.0), 336.0);
+    assert_eq!(height_covered(536.0, -40.0), 536.0);
+    assert_eq!(height_covered(536.0, 535.5), 0.0);
+    assert_eq!(height_covered(234.0, 400.0), 0.0);
 }
