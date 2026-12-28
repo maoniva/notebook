@@ -126,7 +126,7 @@ fn a_sheet_the_person_dismisses_is_told_as_gone_and_then_as_dismissed() {
         ..,
         HostEventKind::StateChanged(state),
         HostEventKind::SheetDismissed,
-    ] = &kinds[..]
+    ] = &*kinds
     else {
         panic!("the app was told {kinds:?}");
     };
