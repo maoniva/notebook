@@ -79,6 +79,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | A menu bar on Linux. The Linux host ignores `SetMenuBar`; the keys reach the same actions. | `host-linux` |
 | Copy as Markdown disabled in the menu bar's Edit menu over a selection whose Markdown is empty, as of spaces or blank body blocks alone. The item stays enabled there and does nothing, since telling would mean writing the Markdown each time the selection changes. | `notebook-app` (`shell/menu_bar.rs`) |
 | Host services beyond the clipboard and haptics: opening a link, and the primary selection on Linux. | `host-contract`, each host |
+| Scrolling and typing in the iOS host's platform sheet. It makes no scroll view for a scroller whose region lies in the sheet area, its text input view lies under the app area alone, and a keyboard is told as one over the app area (#972). | `host-ios` (`platform_sheet.rs`, `scroll_view/scroller_applying.rs`), `docs/design/platform-sheet.md` |
 | Haptics on the Mac for `Armed`, `Disarmed` and `Lifted`. Only `PlaceChanged` and `Caught` play. | `host-macos` |
 | The middle, back and forward mouse buttons and a Force Touch trackpad's pressure on the Mac. | `host-macos` |
 | The clipboard on Linux beyond X11. Wayland reaches it only through XWayland, a read runs on the event loop's thread and can stall the window for 500 ms, what the app wrote is gone when it quits, and a failed read looks like an empty clipboard. | `host-linux`: a Wayland clipboard behind `PlatformClipboard`, read on its own thread |

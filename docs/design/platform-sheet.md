@@ -109,6 +109,20 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
 - On a host whose `sheets` is `NotShown` it shows nothing.
 - One is shown at a time: the first in tree order whose value is true.
 
+## On iOS
+
+- `host-ios` presents a `UIViewController` in `UIKit`'s sheet, with one detent of the height asked, at which nothing
+  behind it dims (`platform_sheet.rs`). Its view passes every finger to the app and, at each of its layouts, tells the
+  size and the safe area (`platform_sheet/sheet_view.rs`).
+- The layer in it is drawn by the app area's renderer, in the same layout pass and commit (`frame_drawing.rs`). Of the
+  two, only the one whose display list changed is drawn.
+- `UIKit` presents no sheet while the last one leaves, so one asked for then waits for it (`SheetSteps`).
+- The sheet's own pan begins only while no finger has gone across, or went down where the app keeps pans
+  (`SheetFingers`).
+- While a sheet shows, `UIKit` adds a gesture of its own to a finger on the app area. Only a gesture on the text input
+  view, or on a view inside it, is one over the text (`TapWatch`), so that this one leaves the notebook its pan.
+- `tools/ios-scenarios/s45-platform-sheet.sh` checks all of this in the simulator.
+
 ## On the test host
 
 The test host reports the sheet at the width of the app area and the height asked, with nothing covered, as soon as it

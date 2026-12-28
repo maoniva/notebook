@@ -17,7 +17,6 @@ use host_test_apps::{ControlsApp, ControlsPage, OPEN_SHEET_BUTTON};
 pub struct AppBehindSheet<A> {
     behind: A,
     page: ControlsApp,
-    actions_told: usize,
     sheet_told: Option<SheetArea>,
     page_wakes_at: Option<HostTime>,
     behind_wakes_at: Option<HostTime>,
@@ -30,7 +29,6 @@ impl<A: App> AppBehindSheet<A> {
         Self {
             behind,
             page: ControlsApp::new(ControlsPage::Sheet),
-            actions_told: 0,
             sheet_told: None,
             page_wakes_at: None,
             behind_wakes_at: None,
@@ -74,12 +72,10 @@ impl<A: App> AppBehindSheet<A> {
         EventOutcome::Handled
     }
 
-    fn tell_of_page(&mut self) {
-        let actions = self.page.actions_applied();
-        for action in &actions[self.actions_told.min(actions.len())..] {
+    fn tell_of_page(&self) {
+        for action in self.page.actions_applied() {
             eprintln!("sheet page did {action}");
         }
-        self.actions_told = actions.len();
     }
 
     fn tell_of_sheet(&mut self, sheet: Option<SheetArea>) {
@@ -110,7 +106,7 @@ fn lies_in_sheet(point: Point) -> bool {
 impl<A: App> App for AppBehindSheet<A> {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
         let time = event.time;
-        let outcome = match &event.kind {
+        match &event.kind {
             HostEventKind::Started(_) | HostEventKind::Lifecycle(Lifecycle::Foreground) => {
                 let outcome = self.tell_both(event);
                 if self.sheet_told.is_none() {
@@ -132,14 +128,14 @@ impl<A: App> App for AppBehindSheet<A> {
                 self.page.handle_event(event)
             }
             _ => self.behind.handle_event(event),
-        };
-        self.tell_of_page();
-        outcome
+        }
     }
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
+        let sheet = self.page.draw_frame(request).sheet;
+        self.tell_of_page();
         Frame {
-            sheet: self.page.draw_frame(request).sheet,
+            sheet,
             ..self.behind.draw_frame(request)
         }
     }
