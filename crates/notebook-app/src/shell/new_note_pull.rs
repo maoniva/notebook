@@ -86,7 +86,7 @@ impl NotebookShell {
     }
 
     pub(super) fn play_haptic(&mut self, haptic: Haptic) {
-        if self.host_is(|host| host.abilities.haptics == Haptics::Played) {
+        if self.host_state_is(|host| host.abilities.haptics == Haptics::Played) {
             let id = self.service_ids.next_id();
             self.requests.push(HostRequest::Service {
                 id,

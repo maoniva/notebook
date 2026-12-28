@@ -30,6 +30,7 @@ move pointer to menu item "Copy to Notebook"
 wait 200 ms
 refresh
 expect menu item "Work" in menu item "Copy to Notebook" is plain
+expect no menu item "Journal" in menu item "Copy to Notebook"
 click menu item "Work" in menu item "Copy to Notebook"
 expect handled
 refresh

@@ -33,6 +33,7 @@ move pointer to menu item "Move to Notebook"
 wait 200 ms
 refresh
 expect menu item "Work" in menu item "Move to Notebook" is plain
+expect no menu item "Journal" in menu item "Move to Notebook"
 click menu item "Work" in menu item "Move to Notebook"
 expect handled
 refresh

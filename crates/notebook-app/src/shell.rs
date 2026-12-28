@@ -359,6 +359,10 @@ impl NotebookShell {
         self.host_state.as_deref()
     }
 
+    fn host_state_is(&self, holds: impl FnOnce(&HostState) -> bool) -> bool {
+        self.host_state().is_some_and(holds)
+    }
+
     fn viewport_height(&self) -> u32 {
         self.host_state
             .as_ref()

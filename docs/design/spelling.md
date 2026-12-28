@@ -177,7 +177,8 @@ With `FindsAndReplaces`, a right-click with the pointer on an underlined word:
    `SuggestSpellings` with the block's text;
 2. opens the menu when the answer comes, with up to five suggestions, best first, or a disabled "No Suggestions", then a
    separator, Learn Spelling and Ignore Spelling. On a host whose `menus` is `Platform`, as the Mac's is, it is the
-   platform's own and opens where the pointer was pressed, as the Mac's context menus do. The kit's opens under the word.
+   platform's own and opens where the pointer was pressed, as the Mac's context menus do, also when the word
+   has moved while the answer was awaited. The kit's opens at the word.
 
 On a host with `FindsAndSuggests` a finger's tap opens the menu instead ("The iPhone").
 
@@ -199,10 +200,12 @@ such an event drops the answer. Until then it sends no `ShowToolbar` on a move o
 shows none either, since `PointerSelecting` gives `ReleasePress` for a primary press alone. The model holds nothing for
 it: the action only hides the toolbar. `docs/design/toolbar.md` points here for this.
 
-- **The keys go to the menu while it is open**: an arrow, a letter and Return choose in it and type nothing over the word.
-  The macOS host gives a key that types to the text input system first, so it asks the app whether something over the
-  text takes it (`docs/design/host-contract.md`, "Keys"). A key the menu has no use for, such as a full stop or
-  Backspace, still goes on to the text and changes the word (`docs/not-yet.md`, "A modal menu and calendar").
+- **The keys go to the menu while it is open.** On a host whose `menus` is `Platform` they are the platform's, and the
+  app is sent none of them (`docs/design/host-contract.md`, "Menus the platform shows"). The rest of this bullet is of
+  the kit's menu, which the Mac's driven window draws. An arrow, a letter and Return choose in it and type nothing over
+  the word. The macOS host gives a key that types to the text input system first, so it asks the app whether something
+  over the text takes it (`docs/design/host-contract.md`, "Keys"). A key the menu has no use for, such as a full stop
+  or Backspace, still goes on to the text and changes the word (`docs/not-yet.md`, "A modal menu and calendar").
 - **A suggestion** replaces the word by the action below, and is an undo step of its own.
 - **Learn Spelling** sends the word as it is written. The app takes the underline from every kept
   word with the same text at once, marks every kept answer as old, and forgets the unanswered requests to find words,

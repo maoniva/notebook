@@ -29,7 +29,7 @@ pub enum SpellingMenuItem {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct PressedWord {
-    at: Point,
+    right_clicked_at: Option<Point>,
     block: BlockId,
     word: Range<usize>,
     line: usize,
@@ -74,7 +74,15 @@ impl NotebookShell {
         if !self.checker_finds_and_replaces() {
             return None;
         }
-        self.misspelled_word_at(point, |block| self.underlined_words(block))
+        let word = self.misspelled_word_at(point, |block| self.underlined_words(block))?;
+        Some(PressedWord {
+            right_clicked_at: Some(point),
+            ..word
+        })
+    }
+
+    fn platform_shows_menus(&self) -> bool {
+        self.host_state_is(|host| host.abilities.menus == Menus::Platform)
     }
 
     pub(super) fn misspelled_word_at(
@@ -90,7 +98,7 @@ impl NotebookShell {
                 .iter()
                 .position(|rect| rect.contains(point))?;
             Some(PressedWord {
-                at: point,
+                right_clicked_at: None,
                 block,
                 word,
                 line,
@@ -217,10 +225,7 @@ impl NotebookShell {
         };
         let suggestions = std::mem::take(suggestions);
         let PressedWord {
-            at,
-            block,
-            word,
-            line,
+            block, word, line, ..
         } = &menu.pressed;
         let Some(rect) = self
             .placing_caret()
@@ -228,18 +233,16 @@ impl NotebookShell {
         else {
             return false;
         };
-        let right_clicked = self.checker_finds_and_replaces();
-        let from = if right_clicked && self.host_is(|host| host.abilities.menus == Menus::Platform)
-        {
-            MenuFrom::Point(*at)
-        } else {
-            MenuFrom::Control(rect)
-        };
+        let from = menu
+            .pressed
+            .right_clicked_at
+            .filter(|_| self.platform_shows_menus())
+            .map_or(MenuFrom::Control(rect), MenuFrom::Point);
         let shown = MenuShown {
             content: MenuContent {
                 id: SPELLING_MENU,
                 label: menu.block_text[word.clone()].to_owned(),
-                items: menu_items(&suggestions, right_clicked),
+                items: menu_items(&suggestions, self.checker_finds_and_replaces()),
             },
             from,
             opened_by: MenuOpenedBy::Release,

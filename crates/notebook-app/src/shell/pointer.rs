@@ -1,7 +1,7 @@
 use geometry::Point;
 use host_contract::{
-    EventOutcome, HitKind, HostRequest, HostState, HostTime, PointerButton, PointerEvent,
-    PointerId, PointerKind, PointerPhase, PointerShape,
+    EventOutcome, HitKind, HostRequest, HostTime, PointerButton, PointerEvent, PointerId,
+    PointerKind, PointerPhase, PointerShape,
 };
 
 use notebook_editor::{Action, ToolbarShowing};
@@ -285,7 +285,7 @@ impl NotebookShell {
     }
 
     pub(super) fn keyboard_is_up(&self) -> bool {
-        self.host_is(|host| host.area.keyboard.is_some())
+        self.host_state_is(|host| host.area.keyboard.is_some())
     }
 
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {
@@ -344,7 +344,7 @@ impl NotebookShell {
     }
 
     fn text_column_spans(&self, x: f32) -> bool {
-        self.host_state.as_ref().is_some_and(|state| {
+        self.host_state_is(|state| {
             let picture = self.picture(state);
             let left = geometry::pixels_from_whole(picture.text_left);
             (left..left + f32::from(picture.text_width)).contains(&x)
@@ -357,12 +357,8 @@ impl NotebookShell {
             .map_or(PointerKind::Mouse, |state| state.abilities.primary_pointer)
     }
 
-    pub(super) fn host_is(&self, such: impl FnOnce(&HostState) -> bool) -> bool {
-        self.host_state.as_deref().is_some_and(such)
-    }
-
     pub(super) fn platform_runs_selection_gestures(&self) -> bool {
-        self.host_is(|host| host.abilities.handles_selection_gestures)
+        self.host_state_is(|host| host.abilities.handles_selection_gestures)
     }
 
     fn platform_takes_finger_on_text(&self, point: Point) -> bool {
