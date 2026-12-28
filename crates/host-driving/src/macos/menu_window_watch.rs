@@ -8,7 +8,7 @@ use objc2_core_graphics::{
 };
 use objc2_quartz_core::CACurrentMediaTime;
 
-use crate::scroll_trace::MenuMoment;
+use crate::scroll_trace::{AwaitedMenuWindow, MenuMoment};
 
 const LAYER_OF_AN_OPEN_MENU: i32 = 101;
 const BETWEEN_LOOKS: Duration = Duration::from_millis(1);
@@ -18,44 +18,45 @@ type WindowInfo = CFDictionary<CFString, CFType>;
 /// Watches the screen for a window of an open `NSMenu` of this program's from a thread of its own, since the main
 /// thread is inside the menu's own loop while one is open.
 pub struct MenuWindowWatch {
-    awaited: Sender<Option<MenuMoment>>,
+    inputs: Sender<MenuMoment>,
     seen: Receiver<(f64, MenuMoment)>,
 }
 
 impl MenuWindowWatch {
-    /// A watch whose thread rests until it is told what to wait for.
+    /// A watch whose thread rests until the menu is given an input.
     pub fn start() -> Self {
-        let (awaited, awaited_by_the_thread) = mpsc::channel();
+        let (inputs, inputs_given) = mpsc::channel();
         let (saw, seen) = mpsc::channel();
-        std::thread::spawn(move || look_for_each(&awaited_by_the_thread, &saw));
-        Self { awaited, seen }
+        std::thread::spawn(move || look_after_each(&inputs_given, &saw));
+        Self { inputs, seen }
     }
 
-    /// Looks for `moment`, the menu being shown or gone, from now until it is seen, or for nothing.
-    pub fn wait_for(&self, moment: Option<MenuMoment>) {
-        if self.awaited.send(moment).is_err() {
+    /// Looks for what follows `input` from now until it is seen, as [`AwaitedMenuWindow`] says.
+    pub fn input_given(&self, input: MenuMoment) {
+        if self.inputs.send(input).is_err() {
             eprintln!("the thread that looks for a menu's window has ended");
         }
     }
 
     /// Ends the thread, and gives each moment it saw with when, in seconds of Core Animation's clock.
     pub fn finish(self) -> Vec<(f64, MenuMoment)> {
-        drop(self.awaited);
+        drop(self.inputs);
         self.seen.iter().collect()
     }
 }
 
-fn look_for_each(awaited: &Receiver<Option<MenuMoment>>, saw: &Sender<(f64, MenuMoment)>) {
-    while let Ok(mut awaits) = awaited.recv() {
-        while let Some(moment) = awaits {
-            if menu_window_shows() == (moment == MenuMoment::Shown) {
-                if saw.send((CACurrentMediaTime(), moment)).is_err() {
-                    return;
-                }
-                break;
+fn look_after_each(inputs: &Receiver<MenuMoment>, saw: &Sender<(f64, MenuMoment)>) {
+    let mut awaited = AwaitedMenuWindow::default();
+    while let Ok(input) = inputs.recv() {
+        awaited.input_given(input);
+        while awaited.waits() {
+            if let Some(moment) = awaited.looked(menu_window_shows())
+                && saw.send((CACurrentMediaTime(), moment)).is_err()
+            {
+                return;
             }
-            match awaited.recv_timeout(BETWEEN_LOOKS) {
-                Ok(next) => awaits = next,
+            match inputs.recv_timeout(BETWEEN_LOOKS) {
+                Ok(next) => awaited.input_given(next),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,
             }
@@ -63,18 +64,17 @@ fn look_for_each(awaited: &Receiver<Option<MenuMoment>>, saw: &Sender<(f64, Menu
     }
 }
 
-fn menu_window_shows() -> bool {
-    let Some(windows) =
-        CGWindowListCopyWindowInfo(CGWindowListOption::OptionOnScreenOnly, kCGNullWindowID)
-    else {
-        return false;
-    };
+fn menu_window_shows() -> Option<bool> {
+    let windows =
+        CGWindowListCopyWindowInfo(CGWindowListOption::OptionOnScreenOnly, kCGNullWindowID)?;
     // SAFETY: `CGWindowListCopyWindowInfo` gives an array of dictionaries whose keys are strings, as its
     // documentation says, and each value of a dictionary is a Core Foundation object.
     let windows = unsafe { CFRetained::cast_unchecked::<CFArray<WindowInfo>>(windows) };
-    windows
-        .iter()
-        .any(|window| is_an_open_menu_of_ours(&window))
+    Some(
+        windows
+            .iter()
+            .any(|window| is_an_open_menu_of_ours(&window)),
+    )
 }
 
 fn is_an_open_menu_of_ours(window: &WindowInfo) -> bool {

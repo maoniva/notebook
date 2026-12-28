@@ -1,3 +1,4 @@
+use super::frame_timing::refreshes_missed;
 use super::trace_entries::{MenuMoment, ScrollTrace, ScrollTraceEntry};
 
 /// How one opening of a menu went, from the input that asked for it until the next menu was asked for.
@@ -59,12 +60,16 @@ impl MenuOpenings {
                         continue;
                     };
                     match moment {
-                        MenuMoment::Shown => opening.shown_after_ms = Some(at_ms - asked_ms),
-                        MenuMoment::Dismissed => dismissed_ms = Some(at_ms),
-                        MenuMoment::Gone => {
-                            opening.gone_after_ms = dismissed_ms.map(|dismissed| at_ms - dismissed);
+                        MenuMoment::Shown => {
+                            opening.shown_after_ms.get_or_insert(at_ms - asked_ms);
                         }
-                        MenuMoment::Asked => {}
+                        MenuMoment::Dismissed => dismissed_ms = Some(at_ms),
+                        MenuMoment::Gone if opening.shown_after_ms.is_some() => {
+                            opening.gone_after_ms = opening
+                                .gone_after_ms
+                                .or_else(|| dismissed_ms.map(|dismissed| at_ms - dismissed));
+                        }
+                        MenuMoment::Gone | MenuMoment::Asked => {}
                     }
                 }
                 _ => {}
@@ -72,16 +77,6 @@ impl MenuOpenings {
         }
         found
     }
-}
-
-fn refreshes_missed(gap_ms: f64, interval_ms: f64) -> usize {
-    let mut missed = 0;
-    let mut left_ms = interval_ms.mul_add(-1.5, gap_ms);
-    while interval_ms > 0.0 && left_ms > 0.0 {
-        missed += 1;
-        left_ms -= interval_ms;
-    }
-    missed
 }
 
 /// How the openings of a menu went over several traces, the first of each apart, since a program's first menu also
@@ -130,7 +125,8 @@ impl std::fmt::Display for MenuOpeningsReport {
         writeln!(
             f,
             "at rest before them: {} of {} refreshes missed",
-            self.refreshes_missed_at_rest, self.refreshes_at_rest
+            self.refreshes_missed_at_rest,
+            self.refreshes_at_rest + self.refreshes_missed_at_rest
         )
     }
 }

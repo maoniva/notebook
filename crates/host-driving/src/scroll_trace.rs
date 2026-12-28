@@ -1,3 +1,4 @@
+mod awaited_menu_window;
 mod comparison;
 mod drawing_scenarios;
 mod frame_budgets;
@@ -11,6 +12,7 @@ mod trace_entries;
 use geometry::Point;
 use host_contract::App;
 
+pub use awaited_menu_window::AwaitedMenuWindow;
 pub use comparison::{
     MacScrollingBudgets, ScrollComparison, ScrollTraceSummary, compare, summarize,
 };

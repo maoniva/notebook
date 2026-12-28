@@ -4,7 +4,7 @@
 # dismisses it with Escape eleven times (`notebook-script-driver trace menu-openings`), with the platform's menus and
 # with the kit's in turn, in the same window on the same host. For each of the two it prints, over every launch, the
 # time from the click to the menu's first sight and from Escape until it had gone, with the refreshes of the display
-# missed meanwhile, and the Mac's load before and after.
+# missed meanwhile, and before and after the runs the Mac's load and what builds or runs a simulator there.
 #
 # A menu of the platform's is seen when the window server lists its window, which a thread asks for about every
 # millisecond, and a menu of the kit's when Core Animation has committed the first frame that draws it.
@@ -21,6 +21,12 @@ tools_folder=$repository_root/tools
 . "$tools_folder/protected-data-folders.sh"
 refuse_protected_data_folder "$output_root"
 launches=${1:-5}
+case "$launches" in
+'' | *[!0-9]* | 0*)
+    echo "usage: tools/menu-openings-mac.sh [launches-of-each], a number from 1" >&2
+    exit 2
+    ;;
+esac
 
 cd "$repository_root"
 . tools/mac-agent-display.sh
@@ -33,7 +39,16 @@ on_agent_display --exclusive "$0" "$@"
 large_library=$(target/release/generate-library large --if-missing | tail -n 1)
 rm -rf "$output_root"
 mkdir -p "$output_root"
-uptime
+remove_libraries() {
+    rm -f "$output_root"/*.sqlite "$output_root"/*.sqlite-wal "$output_root"/*.sqlite-shm
+}
+trap remove_libraries EXIT
+
+print_other_work() {
+    uptime
+    pgrep -fl 'cargo |rustc|xcodebuild|ios-scenarios|simctl' | cut -c 1-150 || true
+}
+print_other_work
 launch=1
 while [ "$launch" -le "$launches" ]; do
     for menus in platform kit; do
@@ -42,11 +57,11 @@ while [ "$launch" -le "$launches" ]; do
         sleep 1.5
         NOTEBOOK_TRACED_MENUS=$menus run_on_agent_display target/release/notebook-script-driver trace menu-openings \
             app "$library" "$output_root/$menus-$launch.txt" >/dev/null
-        rm -f "$library" "$library-wal" "$library-shm"
+        remove_libraries
     done
     launch=$((launch + 1))
 done
-uptime
+print_other_work
 for menus in platform kit; do
     echo "== the $menus's menus"
     target/release/notebook-script-driver menus "$output_root/$menus"-*.txt

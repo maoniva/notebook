@@ -30,6 +30,8 @@
 //! - A remote change with no sync engine behind it: [`NoReceipt`] as its receipt.
 //! - A folder for a test's files: [`ScratchFolder`], under [`worktree_scratch_folder`].
 //! - A script run from Rust: [`run_script`] and [`assert_script_file_passes`]; what a frame drew: [`drawn_items`].
+//! - The kit's menus on a host that shows the platform's: [`WatchedApp::drawing_its_menus`], and whether a frame draws
+//!   the menu of a button: [`MenuSight`].
 
 mod animation_times;
 mod content;

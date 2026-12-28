@@ -1,6 +1,6 @@
 use host_driving::scroll_trace::{
-    MenuMoment, MenuOpening, MenuOpenings, MenuOpeningsReport, ScrollInputStep, ScrollTrace,
-    ScrollTraceEntry, named_scroll,
+    AwaitedMenuWindow, MenuMoment, MenuOpening, MenuOpenings, MenuOpeningsReport, ScrollInputStep,
+    ScrollTrace, ScrollTraceEntry, named_scroll,
 };
 
 const TWO_OPENINGS: &str = "\
@@ -114,6 +114,73 @@ fn a_menu_that_never_showed_or_never_went_says_so() {
 }
 
 #[test]
+fn a_menu_seen_gone_twice_went_the_first_time() {
+    let openings = MenuOpenings::of(&trace(
+        "\
+menu 12.000 asked
+menu 52.000 shown
+menu 61.000 dismissed
+menu 70.000 gone
+menu 90.000 gone
+",
+    ));
+
+    assert_eq!(openings.openings[0].gone_after_ms, Some(9.0));
+}
+
+#[test]
+fn a_menu_that_never_showed_is_not_said_to_have_gone() {
+    let openings = MenuOpenings::of(&trace(
+        "\
+menu 12.000 asked
+menu 61.000 dismissed
+menu 62.000 gone
+",
+    ));
+
+    assert_eq!(openings.openings[0].gone_after_ms, None);
+}
+
+#[test]
+fn a_menu_s_window_is_seen_to_go_only_after_it_was_seen_to_show() {
+    let mut awaited = AwaitedMenuWindow::default();
+    assert!(!awaited.waits());
+
+    awaited.input_given(MenuMoment::Asked);
+    assert_eq!(awaited.looked(Some(false)), None);
+    assert_eq!(awaited.looked(Some(true)), Some(MenuMoment::Shown));
+    assert!(!awaited.waits());
+
+    awaited.input_given(MenuMoment::Dismissed);
+    assert_eq!(awaited.looked(Some(true)), None);
+    assert_eq!(awaited.looked(Some(false)), Some(MenuMoment::Gone));
+    assert!(!awaited.waits());
+}
+
+#[test]
+fn a_menu_dismissed_before_its_window_was_seen_is_waited_for_no_longer() {
+    let mut awaited = AwaitedMenuWindow::default();
+    awaited.input_given(MenuMoment::Asked);
+    awaited.looked(Some(false));
+
+    awaited.input_given(MenuMoment::Dismissed);
+
+    assert!(!awaited.waits());
+    assert_eq!(awaited.looked(Some(false)), None);
+}
+
+#[test]
+fn a_look_that_failed_sees_no_menu_go() {
+    let mut awaited = AwaitedMenuWindow::default();
+    awaited.input_given(MenuMoment::Asked);
+    awaited.looked(Some(true));
+    awaited.input_given(MenuMoment::Dismissed);
+
+    assert_eq!(awaited.looked(None), None);
+    assert!(awaited.waits());
+}
+
+#[test]
 fn the_menu_openings_run_opens_and_dismisses_the_menu_eleven_times() {
     let run = named_scroll("menu-openings").expect("the menu openings are a named run");
 
@@ -179,7 +246,7 @@ later openings: 4
   refreshes missed opening: 3, at most 2 in one
   gone after: median 31.0 ms, from 30.0 to 35.0, and 1 never
   refreshes missed closing: 1, at most 1 in one
-at rest before them: 1 of 361 refreshes missed
+at rest before them: 1 of 362 refreshes missed
 "
     );
 }

@@ -2,6 +2,16 @@ use super::trace_entries::ScrollTraceEntry;
 
 const GAP_IN_REFRESHES: f64 = 1.5;
 
+pub fn refreshes_missed(gap_ms: f64, interval_ms: f64) -> usize {
+    let mut missed = 0;
+    let mut left_ms = gap_ms - interval_ms;
+    while interval_ms > 0.0 && left_ms > interval_ms / GAP_IN_REFRESHES {
+        missed += 1;
+        left_ms -= interval_ms;
+    }
+    missed
+}
+
 pub struct RefreshGrid {
     pub interval_ms: f64,
     times_ms: Vec<f64>,
@@ -21,17 +31,11 @@ impl RefreshGrid {
         let interval_ms = intervals.get(intervals.len() / 2).copied().unwrap_or(0.0);
         let mut times_ms = Vec::new();
         for (at_ms, _) in reported {
-            if let Some(&last) = times_ms.last()
-                && interval_ms > 0.0
-            {
-                let mut filled = last + interval_ms;
-                loop {
-                    let missing: f64 = at_ms - filled;
-                    if missing.total_cmp(&(interval_ms / GAP_IN_REFRESHES)).is_le() {
-                        break;
-                    }
-                    times_ms.push(filled);
+            if let Some(&last) = times_ms.last() {
+                let mut filled: f64 = last;
+                for _ in 0..refreshes_missed(at_ms - last, interval_ms) {
                     filled += interval_ms;
+                    times_ms.push(filled);
                 }
             }
             times_ms.push(at_ms);

@@ -5,7 +5,7 @@ use std::str::FromStr;
 use std::time::Instant;
 
 use geometry::Size;
-use host_contract::Frame;
+use host_contract::{Frame, Menus};
 use host_driving::scroll_trace::{
     FirstUse, FirstUseArrangement, FrameContents, FrameMenu, MacScrollingBudgets, MenuOpenings,
     MenuOpeningsReport, RunError, ScrollTrace, ScrollTraceError, ScrollTraceOptions, WindowOptions,
@@ -50,9 +50,14 @@ pub fn trace(scroll: &str, traced: &Traced<'_>, trace_file: &Path) -> ExitCode {
         );
         return ExitCode::from(2);
     };
+    if scroll == MENU_OPENINGS && matches!(traced, Traced::Native(_)) {
+        eprintln!("notebook-script-driver: the native text view has no menu for {scroll} to open");
+        return ExitCode::from(2);
+    }
     let options = ScrollTraceOptions {
         scroll: steps,
         trace_file: PathBuf::from(trace_file),
+        menus: Menus::Platform,
     };
     let traced_result = match *traced {
         Traced::App(library_file) => trace_app(scroll, library_file, options),
@@ -169,16 +174,28 @@ fn trace_native(recipe_name: &str, options: ScrollTraceOptions) -> Result<(), Un
     .map_err(Untraced::Trace)
 }
 
+const WHAT_MENU_TIMES_SAY: &str = "\
+A time to the kit's menu ends at the commit of its frame, up to a refresh before the screen shows it, and a time to \
+the platform's when the window server lists its window. The refreshes missed are the main thread's, not frames of the \
+menu's own.";
+
 /// Prints how long the menu took to show and to go, and the refreshes missed meanwhile, over several traces of
-/// `menu-openings`.
+/// `menu-openings`, and fails when no menu was opened in one of them.
 pub fn print_menu_openings(trace_files: &[&str]) -> ExitCode {
     let read: Result<Vec<MenuOpenings>, String> = trace_files
         .iter()
-        .map(|file| read_trace(Path::new(file)).map(|trace| MenuOpenings::of(&trace)))
+        .map(|file| {
+            let found = MenuOpenings::of(&read_trace(Path::new(file))?);
+            if found.openings.is_empty() {
+                return Err(format!("no menu was opened in {file}"));
+            }
+            Ok(found)
+        })
         .collect();
     match read {
         Ok(openings) => {
             print!("{}", MenuOpeningsReport::of(&openings));
+            println!("{WHAT_MENU_TIMES_SAY}");
             ExitCode::SUCCESS
         }
         Err(why) => {
@@ -188,10 +205,10 @@ pub fn print_menu_openings(trace_files: &[&str]) -> ExitCode {
     }
 }
 
-fn kit_draws_the_menus() -> Result<bool, Untraced> {
+fn traced_menus() -> Result<Menus, Untraced> {
     match std::env::var(MENUS_VARIABLE).as_deref() {
-        Err(_) | Ok("platform") => Ok(false),
-        Ok("kit") => Ok(true),
+        Err(_) | Ok("platform") => Ok(Menus::Platform),
+        Ok("kit") => Ok(Menus::Drawn),
         Ok(other) => Err(Untraced::Setup(format!(
             "{MENUS_VARIABLE} is {other}, and the menus are the platform's or the kit's"
         ))),
@@ -201,10 +218,10 @@ fn kit_draws_the_menus() -> Result<bool, Untraced> {
 fn trace_app(
     scroll: &str,
     library_file: &Path,
-    options: ScrollTraceOptions,
+    mut options: ScrollTraceOptions,
 ) -> Result<(), Untraced> {
     let program_started = Instant::now();
-    let kit_draws_the_menus = kit_draws_the_menus()?;
+    options.menus = traced_menus()?;
     refuse_protected_data_folder(library_file).map_err(Untraced::Setup)?;
     let library_file = prepare_library_file(None, Some(library_file))
         .map_err(|error| Untraced::Setup(error.to_string()))?;
@@ -229,7 +246,7 @@ fn trace_app(
         menu: (scroll == MENU_OPENINGS).then(|| MenuSight::of_button(MENU_BUTTON)),
     };
     let watched = WatchedApp::new(traced, notes);
-    let watched = if kit_draws_the_menus {
+    let watched = if options.menus == Menus::Drawn {
         watched.drawing_its_menus()
     } else {
         watched

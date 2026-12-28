@@ -5,7 +5,7 @@ use host_macos::ScrollEventPhase;
 /// What happened to a menu, whether the kit's or the platform's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuMoment {
-    /// The input that asks for the menu was given: the click on its button, or the finger lifting from it.
+    /// The input that asks for the menu was given: the release of the click on its button.
     Asked,
     /// The first of the menu showed.
     Shown,
@@ -200,30 +200,31 @@ const PHASE_WORDS: [(ScrollEventPhase, &str); 7] = [
     (ScrollEventPhase::Cancelled, "cancelled"),
 ];
 
-const MENU_WORDS: [(MenuMoment, &str); 4] = [
-    (MenuMoment::Asked, "asked"),
-    (MenuMoment::Shown, "shown"),
-    (MenuMoment::Dismissed, "dismissed"),
-    (MenuMoment::Gone, "gone"),
+const MENU_MOMENTS: [MenuMoment; 4] = [
+    MenuMoment::Asked,
+    MenuMoment::Shown,
+    MenuMoment::Dismissed,
+    MenuMoment::Gone,
 ];
 
-fn menu_word(moment: MenuMoment) -> &'static str {
-    MENU_WORDS
-        .iter()
-        .find(|(known, _)| *known == moment)
-        .map_or("asked", |(_, word)| word)
+const fn menu_word(moment: MenuMoment) -> &'static str {
+    match moment {
+        MenuMoment::Asked => "asked",
+        MenuMoment::Shown => "shown",
+        MenuMoment::Dismissed => "dismissed",
+        MenuMoment::Gone => "gone",
+    }
 }
 
 fn menu_of_words(words: &[&str]) -> Option<ScrollTraceEntry> {
-    let [_, at_ms, moment] = *words else {
+    let [_, at_ms, word] = *words else {
         return None;
     };
     Some(ScrollTraceEntry::Menu {
         at_ms: at_ms.parse().ok()?,
-        moment: MENU_WORDS
-            .iter()
-            .find(|(_, known)| *known == moment)
-            .map(|(moment, _)| *moment)?,
+        moment: MENU_MOMENTS
+            .into_iter()
+            .find(|moment| menu_word(*moment) == word)?,
     })
 }
 

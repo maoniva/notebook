@@ -156,7 +156,14 @@ else differs. A menu the kit draws is shown at the commit of the first frame tha
 gone at the commit of the first that draws none. A menu of the platform's is shown while the window server lists a
 menu's window of the program's that is not clear. A thread of its own asks for that about every millisecond, only
 between an input and what it waits for, since the main thread is inside the menu's own loop. The times to compare are
-therefore to a menu's first sight, and leave out how long it takes to be fully there.
+therefore to a menu's first sight, and leave out how long it takes to be fully there. The two ends are not quite the
+same: the kit's frame is committed up to a refresh before the screen shows it, so a difference of less than a refresh
+says nothing.
+
+The refreshes missed are those of which the main thread was not told in time, from the click to Escape and from Escape
+to the next click. They say that the main thread was held up, by whichever menu. They do not say whether the platform's
+menu, which the main thread does not draw, moved smoothly, nor whether the graphics card finished a frame of the kit's
+late, which the trace's `frame-finished` and `frames-lost` entries hold.
 
 A comparison counts a frame as late when it reached the screen at a later refresh than the first refresh after the
 earliest input it showed, and it compares where the scroll view was after each input, how far it went past each end,

@@ -8,8 +8,8 @@ use super::scroll_playing::{
     press_and_release_key, press_escape, press_shift_and_right_arrow, selection_drag_point,
     selection_press_point, send_scroll_event, track_point,
 };
-use super::scroll_tracing::{Played, TRACING, with_tracing};
-use crate::scroll_trace::{MenuMoment, ScrollInputStep, ScrollTraceEntry};
+use super::scroll_tracing::{Played, TRACING, Tracing, with_tracing};
+use crate::scroll_trace::{ScrollInputStep, ScrollTraceEntry};
 use host_macos::ScrollEventPhase;
 
 pub(super) fn play(played: &Played) {
@@ -147,17 +147,19 @@ fn click_menu_button(window: &NSWindow) {
         content_view.frame().size.height - f64::from(middle.y),
     );
     click(window, pointer, || {
-        with_tracing(|tracing| tracing.note_menu_input(MenuMoment::Asked, MenuMoment::Shown));
+        with_tracing(Tracing::note_menu_asked);
     });
 }
 
 fn dismiss_menu(window: &NSWindow) {
-    let mut kit_draws_the_menu = false;
+    let mut shown_by = None;
     with_tracing(|tracing| {
-        kit_draws_the_menu = tracing.menu.committed_by_the_kit;
-        tracing.note_menu_input(MenuMoment::Dismissed, MenuMoment::Gone);
+        shown_by = tracing.note_menu_dismissed().then_some(tracing.menu.menus);
     });
-    press_escape(window, kit_draws_the_menu);
+    match shown_by {
+        Some(menus) => press_escape(window, menus),
+        None => eprintln!("input not given: no menu was asked for"),
+    }
 }
 
 fn click(window: &NSWindow, pointer: NSPoint, before_the_release: impl FnOnce()) {

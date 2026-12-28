@@ -288,7 +288,43 @@ fn the_openings_of_a_menu_over_two_traces_are_reported_with_the_first_of_each_ap
          \x20 refreshes missed opening: 0, at most 0 in one\n\
          \x20 gone after: median 12.0 ms, from 12.0 to 12.0\n\
          \x20 refreshes missed closing: 0, at most 0 in one\n\
-         at rest before them: 0 of 4 refreshes missed\n"
+         at rest before them: 0 of 4 refreshes missed\n\
+         A time to the kit's menu ends at the commit of its frame, up to a refresh before the screen shows it, and a \
+         time to the platform's when the window server lists its window. The refreshes missed are the main thread's, \
+         not frames of the menu's own.\n"
+    );
+}
+
+#[test]
+fn a_trace_in_which_no_menu_was_opened_or_that_cannot_be_read_is_no_result() {
+    let trace = Path::new(SCROLL_TRACES_FOLDER).join("app-drag-towards-the-end.txt");
+    let missing = Path::new(SCROLL_TRACES_FOLDER).join("missing.txt");
+
+    let of_no_menu = run_driver(&[Path::new("menus"), &trace]);
+    let of_no_file = run_driver(&[Path::new("menus"), &missing]);
+    let of_nothing = run_driver(&[Path::new("menus")]);
+
+    assert_eq!(of_no_menu.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&of_no_menu.stderr),
+        format!(
+            "notebook-script-driver: no menu was opened in {}\n",
+            trace.display()
+        )
+    );
+    assert_eq!(of_no_file.status.code(), Some(1));
+    assert_eq!(of_nothing.status.code(), Some(2));
+}
+
+#[test]
+fn a_trace_of_menus_in_the_native_text_view_is_refused_since_it_has_none() {
+    let output =
+        run_driver(&["trace", "menu-openings", "native", "large", "never-written"].map(Path::new));
+
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "notebook-script-driver: the native text view has no menu for menu-openings to open\n"
     );
 }
 

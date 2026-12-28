@@ -2,6 +2,8 @@ use std::path::PathBuf;
 
 use host_macos::ScrollEventPhase;
 
+use host_contract::Menus;
+
 use super::drawing_scenarios::drawing_scenario;
 
 /// How a program records a scroll trace: the scroll it plays, if any, and where the trace goes.
@@ -13,6 +15,8 @@ pub struct ScrollTraceOptions {
     pub scroll: Vec<ScrollInputStep>,
     /// The file the trace is written to when the program ends.
     pub trace_file: PathBuf,
+    /// Who shows the menus of the app the trace is of.
+    pub menus: Menus,
 }
 
 /// One input of a scroll that a trace plays, given to the window inside the program at a refresh of the display, as
@@ -133,7 +137,7 @@ const FIRST_USE_CLICKS: usize = 120;
 const FIRST_USE_TYPED: &str = "the quick brown fox";
 const FIRST_USE_REFRESHES_EACH_KEY: usize = 4;
 const SIDEBAR_REFRESHES: usize = 30;
-const MENU_OPENINGS: usize = 11;
+const TIMES_THE_MENU_OPENS: usize = 11;
 const MENU_REFRESHES: usize = 60;
 
 /// The scroll called `name`, as the inputs a trace plays, or `None` for a name it does not know. Where it says a
@@ -258,7 +262,7 @@ fn frame_run(name: &str) -> Option<Vec<ScrollInputStep>> {
             )
             .collect(),
         "menu-openings" => rest(SETTLING_REFRESHES)
-            .chain((0..MENU_OPENINGS).flat_map(|_| {
+            .chain((0..TIMES_THE_MENU_OPENS).flat_map(|_| {
                 [
                     ScrollInputStep::MenuButtonClick,
                     ScrollInputStep::MenuDismissal,

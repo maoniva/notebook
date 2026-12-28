@@ -17,6 +17,7 @@ use notebook_test_support::{
 use crate::support::new_test_folder;
 
 const FILTER_BUTTON: &str = "notes sidebar note list filter";
+const NEW_IDS_SEED: u64 = 1;
 const REFRESH: Duration = Duration::from_millis(16);
 
 struct MenusSeen {
@@ -46,7 +47,7 @@ fn watched_app(folder: &ScratchFolder) -> WatchedApp<MenusSeen> {
         storage,
         path,
         Time::from_unix_millis(1_790_000_000_000),
-        970,
+        NEW_IDS_SEED,
     )
     .with_sidebars_at_first_launch(OpenSidebars {
         notes: true,
