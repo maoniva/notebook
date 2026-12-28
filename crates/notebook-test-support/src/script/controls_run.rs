@@ -27,6 +27,7 @@ use crate::script::pointer_place::{PointerPlace, PointerStep};
 use crate::script::run::repeating::{RepeatedSteps, repeat_rounds, repeat_until_no_frame};
 use crate::script::run::{CountingStart, counted_step, let_the_setup_finish};
 use crate::script::scene::{HostKind, Scene};
+use crate::script::scroller_steps::check_host_owns_scrollers;
 use crate::script::sheet_steps::take_sheet_step;
 use crate::script::steps::{Expectation, InputStep, Step};
 use crate::script::text_input_checks::{
@@ -112,6 +113,11 @@ impl ControlsRun {
             }) => {
                 let event = finger_event(finger.pointer(), *phase, *at, *told_late_by);
                 self.last_outcome = Some(self.host.send_pointer(event));
+                Ok(())
+            }
+            Step::Touch(TouchStep::Pan { at, movement }) => {
+                check_host_owns_scrollers(self.host.state().abilities.scrolling)?;
+                self.last_outcome = Some(self.host.pan_platform_finger(*at, *movement));
                 Ok(())
             }
             Step::Touch(TouchStep::ExpectTextInputRequests(expected)) => {

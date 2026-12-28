@@ -16,6 +16,7 @@ pub struct RecordingApp {
     pub requests_from_draw_frame: Vec<HostRequest>,
     pub thread_waker: Option<ThreadWaker>,
     pub wakes_in_event: Option<fn(&HostEventKind) -> bool>,
+    pub hit_kind_everywhere: Option<HitKind>,
     started_area: Option<AppArea>,
     response: Response,
     queued: Vec<HostRequest>,
@@ -34,6 +35,7 @@ impl RecordingApp {
             requests_from_draw_frame: Vec::new(),
             thread_waker: None,
             wakes_in_event: None,
+            hit_kind_everywhere: None,
             started_area: None,
             response: Box::new(response),
             queued: Vec::new(),
@@ -102,6 +104,9 @@ impl App for RecordingApp {
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
+        if let Some(kind) = self.hit_kind_everywhere {
+            return kind;
+        }
         if point.y < 20.0 {
             HitKind::Control
         } else {

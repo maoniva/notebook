@@ -79,7 +79,10 @@ fn a_sheet_the_app_asks_for_is_handed_over_once_in_a_layout_pass_and_not_told_as
     assert!(host.wants_layout());
     assert_eq!(
         host.take_sheet_change(),
-        Some(SheetChange::Show { height: 200.0 })
+        Some(SheetChange::Show {
+            height: 200.0,
+            after_a_close: false
+        })
     );
     assert_eq!(host.take_sheet_change(), None);
     assert!(!host.wants_layout());
@@ -150,7 +153,10 @@ fn of_several_requests_about_the_sheet_before_a_layout_pass_the_last_is_handed_o
 
     assert_eq!(
         host.take_sheet_change(),
-        Some(SheetChange::Show { height: 300.0 })
+        Some(SheetChange::Show {
+            height: 300.0,
+            after_a_close: true
+        })
     );
 }
 
@@ -177,7 +183,10 @@ fn a_sheet_closed_and_asked_for_again_before_a_layout_pass_is_told_as_there_agai
     assert_eq!(sheets_told(&host), [None, Some(SHEET), None, Some(SHEET)]);
     assert_eq!(
         host.take_sheet_change(),
-        Some(SheetChange::Show { height: 200.0 })
+        Some(SheetChange::Show {
+            height: 200.0,
+            after_a_close: true
+        })
     );
     host.dismiss_sheet(LATER);
     assert_eq!(dismissals(&host), 1);
@@ -244,4 +253,40 @@ fn a_sheet_closed_before_its_area_was_known_is_told_as_there_only_when_asked_for
 
     host.set_lifecycle(Lifecycle::Foreground, LATER);
     assert_eq!(sheets_told(&host), [None, Some(SHEET)]);
+}
+
+#[test]
+fn a_sheet_closed_and_asked_for_again_outlives_the_person_s_dismissal_of_the_closed_one() {
+    let mut host = closing_in_the_background_and_asking_again_in_the_foreground();
+    host.set_lifecycle(Lifecycle::Background, LATER);
+    host.set_lifecycle(Lifecycle::Foreground, LATER);
+
+    host.dismiss_sheet(LATER);
+
+    assert_eq!(dismissals(&host), 0);
+    assert_eq!(sheets_told(&host).last(), Some(&None));
+    assert_eq!(
+        host.take_sheet_change(),
+        Some(SheetChange::Show {
+            height: 200.0,
+            after_a_close: true
+        })
+    );
+}
+
+#[test]
+fn a_sheet_presented_in_place_of_one_that_is_gone_is_told_by_its_own_area() {
+    let mut host = closing_in_the_background_and_asking_again_in_the_foreground();
+    host.set_lifecycle(Lifecycle::Background, LATER);
+    host.set_lifecycle(Lifecycle::Foreground, LATER);
+    host.take_sheet_change();
+
+    host.next_sheet_is_presented(LATER);
+    host.set_sheet(SHEET, LATER);
+
+    assert_eq!(
+        sheets_told(&host),
+        [None, Some(SHEET), None, Some(SHEET), None, Some(SHEET)]
+    );
+    assert_eq!(dismissals(&host), 0);
 }

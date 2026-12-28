@@ -1,0 +1,54 @@
+# What a sheet of the platform's holds scrolls by a finger, as the platform's own scroller moves it. A drag down scrolls it
+# back while it can, and closes the sheet from its top. A slider in it keeps a finger that drags it across, also once the
+# finger turns down, and then neither the content nor the sheet moves.
+controls sheet
+host ios
+app area 390 by 600
+
+refresh
+click button "Open Sheet"
+refresh
+expect scroller "page sheet" at 0 of 420
+finger pans 230 pixels up at 200 80 in sheet
+refresh
+expect scroller "page sheet" at 220 of 420
+finger pans 150 pixels down at 200 40 in sheet
+refresh
+expect scroller "page sheet" at 70 of 420
+expect sheet 390 by 200
+expect slider "Amount" at 20 26, 240 by 36 in sheet
+
+finger down at 100 40 in sheet
+finger moves to 124 40 in sheet
+finger moves to 124 190 in sheet
+finger up at 124 190 in sheet
+refresh
+expect slider "Amount" reads "70%"
+expect scroller "page sheet" at 70 of 420
+expect sheet 390 by 200
+
+finger pans 150 pixels down at 200 90 in sheet
+refresh
+expect scroller "page sheet" at 0 of 420
+expect sheet 390 by 200
+finger pans 24 pixels right at 100 110 in sheet
+refresh
+expect slider "Amount" reads "80%"
+expect sheet 390 by 200
+finger pans 30 pixels up at 220 110 in sheet
+refresh
+expect scroller "page sheet" at 30 of 420
+expect slider "Amount" reads "80%"
+finger pans 30 pixels down at 220 80 in sheet
+refresh
+expect scroller "page sheet" at 0 of 420
+expect slider "Amount" reads "80%"
+finger pans 120 pixels down at 200 80 in sheet
+expect no sheet
+refresh
+expect no sheet drawn
+
+click button "Open Sheet"
+refresh
+expect scroller "page sheet" at 0 of 420
+expect slider "Amount" reads "80%"

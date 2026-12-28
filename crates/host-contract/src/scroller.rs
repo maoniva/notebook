@@ -1,5 +1,7 @@
 use geometry::Rect;
 
+use crate::SheetArea;
+
 /// The name of a scroller, which the app chooses, such as `notebook` or `toolbar row`. The host keeps one platform
 /// scroller for each name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -56,4 +58,12 @@ pub struct Scroller {
     /// How the host applies a change of the offset. A change of the region, the extent or the bar alone moves
     /// nothing.
     pub moved: ScrollerMove,
+}
+
+impl Scroller {
+    /// Whether it scrolls what the platform sheet holds, and not what the app area does.
+    #[must_use]
+    pub const fn lies_in_sheet_area(&self) -> bool {
+        SheetArea::is_place_of(self.region.origin)
+    }
 }

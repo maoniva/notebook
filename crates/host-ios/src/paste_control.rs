@@ -6,7 +6,7 @@ use host_contract::{ClippedPlace, PlatformPasteControl, ScrollAxis};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
-use objc2_core_foundation::{CGAffineTransform, CGFloat, CGPoint, CGRect, CGSize};
+use objc2_core_foundation::{CGAffineTransform, CGFloat, CGPoint, CGRect};
 use objc2_foundation::{NSObject, NSObjectProtocol};
 use objc2_ui_kit::{
     UIButtonConfigurationCornerStyle, UIColor, UIGestureRecognizer, UIGestureRecognizerDelegate,
@@ -14,7 +14,7 @@ use objc2_ui_kit::{
     UIResponder, UIView,
 };
 
-use super::scroll_view::pan_is_across;
+use super::scroll_view::{moved_rect, pan_is_across};
 use super::text_input_view::TextInputView;
 
 define_class!(
@@ -181,10 +181,7 @@ fn clip_and_clear(view: &UIView) {
 }
 
 fn set_frame(view: &UIView, rect: Rect) {
-    let frame = CGRect::new(
-        CGPoint::new(f64::from(rect.origin.x), f64::from(rect.origin.y)),
-        CGSize::new(f64::from(rect.size.width), f64::from(rect.size.height)),
-    );
+    let frame = moved_rect(rect, CGPoint::ZERO);
     if view.frame() != frame {
         view.setFrame(frame);
     }

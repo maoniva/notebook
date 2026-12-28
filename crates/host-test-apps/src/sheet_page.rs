@@ -1,7 +1,8 @@
 use geometry::{Insets, Point, Rect, Size};
+use host_contract::{ScrollAxis, ScrollBar, ScrollerName};
 use interface_kit::{
-    Length, Placing, PlatformSheet, Role, SliderAmounts, SliderChange, SliderEvents, Style, View,
-    column, slider,
+    Length, Placing, PlatformSheet, Role, ScrollViewOptions, SliderAmounts, SliderChange,
+    SliderEvents, Style, View, column, scroll_view, slider,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
@@ -29,6 +30,12 @@ pub const SHEET_SLIDER_ORIGIN: Point = Point::new(20.0, 96.0);
 
 /// How wide the slider "Amount" is.
 pub const SHEET_SLIDER_WIDTH: f32 = 240.0;
+
+/// How tall what the sheet scrolls is.
+pub const SHEET_CONTENT_HEIGHT: f32 = 420.0;
+
+const END_WORDS: Point = Point::new(20.0, 382.0);
+const SHEET_WHEEL_LINE: f32 = 20.0;
 
 const WORDS: Point = Point::new(160.0, 71.0);
 const WORDS_WIDTH: f32 = 220.0;
@@ -132,7 +139,7 @@ fn page_sheet(values: SheetPageValues) -> View<ControlsAction> {
             changed: |change| ControlsAction::Sheet(SheetAction::AmountSet(change)),
         },
     );
-    column((
+    let content = column((
         sheet_button(
             "first button",
             "First",
@@ -150,14 +157,32 @@ fn page_sheet(values: SheetPageValues) -> View<ControlsAction> {
             width: Length::Fixed(SHEET_SLIDER_WIDTH),
             ..Style::COLUMN
         }),
+        page_line("sheet end words", "The End", END_WORDS, SHEET_SLIDER_WIDTH),
     ))
+    .style(Style {
+        width: Length::Fill,
+        height: Length::Fixed(SHEET_CONTENT_HEIGHT),
+        shrink: 0.0,
+        ..Style::COLUMN
+    });
+    column((scroll_view(
+        ScrollViewOptions {
+            scroller: ScrollerName("page sheet"),
+            axis: ScrollAxis::Vertical,
+            scroll_bar: ScrollBar::Shown,
+            line_length: SHEET_WHEEL_LINE,
+        },
+        content,
+    )
+    .style(WHOLE_AREA),))
     .style(WHOLE_AREA)
     .draw(fill_paper)
 }
 
 /// The sheet page: a button "Open Sheet" that opens a sheet of the platform's, over a list of `rows`, marked as `marked`
-/// says, across the app area. The sheet holds a button "First", a button "Close" and a slider "Amount"; a line beside
-/// the button that opens it says how many times "First" was pressed and the slider's amount.
+/// says, across the app area. The sheet scrolls a button "First", a button "Close", a slider "Amount" and, out of
+/// sight at its end, the words "The End"; a line beside the button that opens it says how many times "First" was
+/// pressed and the slider's amount.
 pub fn sheet_page(
     values: SheetPageValues,
     rows: Derived<Vec<ListPageRow>>,

@@ -1,8 +1,9 @@
-use geometry::{Insets, pixels_from_f64};
+use geometry::{Insets, Rect, pixels_from_f64};
 use host_contract::{Appearance, AppearanceAsked, Frame, HostTime, Preferences, TimeZoneOffsets};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadOnly, sel};
+use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::NSNotification;
 
 use objc2_ui_kit::{
@@ -229,6 +230,17 @@ impl HostScrollView {
         }
         self.need_layout();
     }
+}
+
+/// `rect` in a view's points, moved by `moved_by`.
+pub fn moved_rect(rect: Rect, moved_by: CGPoint) -> CGRect {
+    CGRect::new(
+        CGPoint::new(
+            f64::from(rect.origin.x) + moved_by.x,
+            f64::from(rect.origin.y) + moved_by.y,
+        ),
+        CGSize::new(f64::from(rect.size.width), f64::from(rect.size.height)),
+    )
 }
 
 /// The insets UIKit gives as `edges`, in points.

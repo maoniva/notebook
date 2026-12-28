@@ -50,9 +50,13 @@ impl AfterLayout {
 impl HostScrollView {
     pub fn lay_out(&self) {
         self.tell_of_untold_sheet_dismissal();
+        self.take_waiting_sheet_step();
         let pass_started = std::time::Instant::now();
-        let after = self.lay_out_pass();
+        let mut after = self.lay_out_pass();
         tell_frame_watcher(|watcher| watcher.layout_pass_ended(pass_started.elapsed()));
+        if let Some(change) = after.as_mut().and_then(|after| after.sheet.take()) {
+            self.change_sheet(change);
+        }
         self.after_lay_out_pass();
         let Some(after) = after else {
             return;
@@ -60,9 +64,6 @@ impl HostScrollView {
         self.set_wake_timer(after.wake_at, after.now);
         if let Some(appearance) = after.appearance {
             self.draw_window_in(appearance);
-        }
-        if let Some(sheet) = after.sheet {
-            self.change_sheet(sheet);
         }
         if let Some(view) = self.text_input_view() {
             if after.content_moved {
@@ -110,12 +111,8 @@ impl HostScrollView {
                 .drawing
                 .draw_if_wanted(host, running.timing.frame_log.as_mut(), now);
         }
-        let changes = host.take_scroller_changes();
-        let mut content_moved = notebook_moved_under_field;
-        for change in changes {
-            content_moved |= self.apply(change, running.timing.frame_log.as_ref());
-        }
-        self.ivars().children.borrow().place(self.contentOffset());
+        let notebook_scroller_set =
+            self.apply_scroller_changes(host, running.timing.frame_log.as_ref());
         host.end_layout_pass(now);
         let text_input = host.take_text_input_requests();
         let frame_waits =
@@ -135,10 +132,26 @@ impl HostScrollView {
             appearance: host.take_appearance(),
             pasted_formats: host.take_pasted_formats(),
             sheet: host.take_sheet_change(),
-            content_moved,
+            content_moved: notebook_moved_under_field || notebook_scroller_set,
             wake_at: host.wake_at(),
             now,
         })
+    }
+
+    fn apply_scroller_changes(
+        &self,
+        host: &mut ScrollerHost<Box<dyn App>>,
+        frame_log: Option<&FrameLog>,
+    ) -> bool {
+        let mut notebook_scroller_set = false;
+        for change in host.take_scroller_changes() {
+            notebook_scroller_set |= self.apply(change, frame_log);
+        }
+        self.ivars()
+            .children
+            .borrow()
+            .place(self.contentOffset(), self.sheet_view().as_deref());
+        notebook_scroller_set
     }
 
     fn report_scrollers(

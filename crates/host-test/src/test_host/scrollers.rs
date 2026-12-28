@@ -4,7 +4,7 @@ use geometry::{Point, Rect, Vector};
 use host_contract::{
     App, EventOutcome, HitKind, HostEventKind, Modifiers, PointerButton, PointerEvent, PointerId,
     PointerKind, PointerPhase, ScrollAxis, ScrollDelta, ScrollEvent, ScrollPhase, Scroller,
-    ScrollerMotion, ScrollerName, Scrolling,
+    ScrollerMotion, ScrollerName, Scrolling, SheetArea,
 };
 
 use super::{PlatformSelectionDrag, TestHost};
@@ -163,6 +163,12 @@ impl<A: App> TestHost<A> {
     /// The platform's selection gestures keep a pan that starts where the app answers `HitKind::SelectionHandle`, and
     /// any while the platform drags the selection: it sends nothing and gives `Ignored`.
     ///
+    /// A pan that starts on the sheet and goes mostly down dismisses the sheet, as [`dismiss_sheet`](Self::dismiss_sheet)
+    /// does, unless a scroller under it can go back, which then moves instead. Where the app answers
+    /// `HitKind::Toolbar` or `HitKind::KeepsPans`, or `HitKind::Control` with no scroller there, no pan begins and the
+    /// touch goes on to the app. When a pan does begin on the sheet, the app is sent the finger's `Down` and then its
+    /// `Cancel`, wherever it started, since the platform's sheet passes the app every finger on it.
+    ///
     /// # Panics
     ///
     /// Panics unless the host owns its scrollers.
@@ -178,13 +184,23 @@ impl<A: App> TestHost<A> {
         {
             return EventOutcome::Ignored;
         }
-        if kind == HitKind::KeepsPans {
+        let keeps_pans = kind == HitKind::KeepsPans
+            || (kind == HitKind::Toolbar && SheetArea::is_place_of(start));
+        if keeps_pans {
             return self.pass_on_pan(start, movement);
         }
         let hands_on_to_parent = kind != HitKind::Toolbar;
         let content_moves = Vector::new(-movement.x, -movement.y);
+        if hands_on_to_parent && self.pan_dismisses_sheet(start, movement, kind) {
+            self.tell_of_finger_the_pan_takes(start);
+            return self.dismiss_sheet();
+        }
         if hands_on_to_parent && !self.scroller_pan_begins(start, content_moves) {
             return self.pass_on_pan(start, movement);
+        }
+        if SheetArea::is_place_of(start) {
+            self.tell_of_finger_the_pan_takes(start);
+            return self.pan_scroller(start, content_moves, hands_on_to_parent);
         }
         let may_keep_finger =
             kind == HitKind::Control && self.only_the_first_scroller_lies_at(start);
@@ -196,6 +212,20 @@ impl<A: App> TestHost<A> {
             }
             self.send_panning_finger(PointerPhase::Cancel, start);
         }
+        self.pan_scroller(start, content_moves, hands_on_to_parent)
+    }
+
+    fn tell_of_finger_the_pan_takes(&mut self, start: Point) {
+        self.send_panning_finger(PointerPhase::Down, start);
+        self.send_panning_finger(PointerPhase::Cancel, start);
+    }
+
+    fn pan_scroller(
+        &mut self,
+        start: Point,
+        content_moves: Vector,
+        hands_on_to_parent: bool,
+    ) -> EventOutcome {
         let Some((name, offset)) = self.scroller_taking(start, content_moves, hands_on_to_parent)
         else {
             return EventOutcome::Ignored;
@@ -225,6 +255,22 @@ impl<A: App> TestHost<A> {
             under = self.parent_of(name);
         }
         false
+    }
+
+    fn pan_dismisses_sheet(&self, start: Point, movement: Vector, kind: HitKind) -> bool {
+        let mut under = self
+            .scrollers
+            .iter()
+            .filter(|scroller| scroller.region.contains(start))
+            .peekable();
+        let finger_is_the_app_s = kind == HitKind::Control && under.peek().is_none();
+        self.state.sheet.is_some()
+            && SheetArea::is_place_of(start)
+            && movement.y > movement.x.abs()
+            && !finger_is_the_app_s
+            && under.all(|scroller| {
+                scroller.axis == ScrollAxis::Horizontal || scroller.scroller_offset <= 0.0
+            })
     }
 
     fn only_the_first_scroller_lies_at(&self, position: Point) -> bool {
