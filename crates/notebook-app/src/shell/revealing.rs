@@ -47,6 +47,10 @@ impl NotebookShell {
         if before.map(|before| before.area.keyboard) == Some(state.area.keyboard) {
             return;
         }
+        if before.is_none_or(|before| before.area.keyboard.is_none()) {
+            self.put_spelling_menu_off_for_the_keyboard(time);
+        }
+        self.hold_spelling_menu_while_the_keyboard_moves(time);
         let caret_was_under_keyboard = self.caret_under_keyboard(before);
         let keyboard_room = state.area.keyboard.map_or(0, |_| {
             whole_pixels_covering(keyboard_covered_height(state))

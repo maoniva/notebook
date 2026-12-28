@@ -880,9 +880,9 @@ Phase 1 needs two services, the clipboard and haptics, and Phase 3 adds the key 
 | `ReadSecrets { store }`, `WriteSecret { store, account, bytes }`, `DeleteSecret { store, account }` | `SecretsRead(Vec<Secret>)`; `SecretWritten` or `SecretAlreadyThere(bytes)`; `SecretDeleted` | The host's key store, which never overwrites a secret: `docs/design/sync.md`, "The host's key store" |
 | `CheckClipboard { formats: Vec<String> }` | `ClipboardChecked(bool)` | Whether the clipboard holds any of the formats, without reading it, so the platform does not ask the person to allow a paste. Asked for a finger's toolbar, which shows Paste only while it is `true` (`docs/design/toolbar.md`). A host that cannot tell answers `Failed(Unavailable)`. |
 | `FindMisspelledWords { text }` | `MisspelledWordsFound(Vec<Range<usize>>)` | The misspelled words of a block's text, as UTF-8 bytes of it, in order. Sent only to a host whose `spell_checker` is not `None` (`docs/design/spelling.md`). |
-| `SuggestSpellings { text, word }` | `SpellingsSuggested(Vec<String>)` | The spellings suggested for one word of a block's text, best first, or none. Sent, as `LearnSpelling` is, only to a host whose `spell_checker` is `FindsAndReplaces`. |
-| `ReplaceTyped { text, replaceable: Range<usize>, corrected_words: CorrectedWords, with_capitals: bool }` | `TypedReplaced(Vec<PlatformReplacement>)` | What the platform puts in place of the text just typed, `replaceable` of a block's text: each a range within it and the text put there, in order and not overlapping. A corrected word is among them only where `corrected_words` allow it: `NoWord`, or `AllBut` the words named, each matched as it is written. A capital at a sentence's start is among them only `with_capitals`. Every other kind follows the platform's own switch, which the host reads as it answers (`docs/design/spelling.md`, "Platform replacements"). Sent to a host with `FindsWords` too, only while the person has chosen capitals on, which answers with the capital at a sentence's start alone ("The capitals switch" there). |
-| `LearnSpelling { word }` | `SpellingLearned` | The word is put in the person's own dictionary. Every `FindMisspelledWords` sent after it knows of it. |
+| `SuggestSpellings { text, word }` | `SpellingsSuggested(Vec<String>)` | The spellings suggested for one word of a block's text, best first, or none. Sent only to a host whose `spell_checker` is not `None`. |
+| `ReplaceTyped { text, replaceable: Range<usize>, corrected_words: CorrectedWords, with_capitals: bool }` | `TypedReplaced(Vec<PlatformReplacement>)` | What the platform puts in place of the text just typed, `replaceable` of a block's text: each a range within it and the text put there, in order and not overlapping. A corrected word is among them only where `corrected_words` allow it: `NoWord`, or `AllBut` the words named, each matched as it is written. A capital at a sentence's start is among them only `with_capitals`. Every other kind follows the platform's own switch, which the host reads as it answers (`docs/design/spelling.md`, "Platform replacements"). Sent to a host with `FindsAndSuggests` too, only while the person has chosen capitals on, which answers with the capital at a sentence's start alone ("The capitals switch" there). |
+| `LearnSpelling { word }` | `SpellingLearned` | The word is put in the person's own dictionary. Sent only to a host whose `spell_checker` is `FindsAndReplaces`. Every `FindMisspelledWords` sent after it knows of it. |
 
 ```
 ClipboardContent        { representations: Vec<ClipboardRepresentation> }
@@ -1036,13 +1036,17 @@ HostEventKind::MenuBarItemChosen { action: String }
 ## What lies under a point
 
 ```
-App::hit_kind(&self, point: Point) -> HitKind       // Text, SelectionHandle, Control, Toolbar, KeepsPans or Background
+App::hit_kind(&self, point: Point) -> HitKind       // Text, TextTakingTaps, SelectionHandle, Control, Toolbar, KeepsPans or Background
 App::is_bare_paper(&self, point: Point) -> bool     // by default, whether hit_kind answers Background
 ```
 
 A host whose platform runs its own gestures over the text (`handles_selection_gestures`, iOS's
 `UITextInteraction`) asks this before letting such a gesture begin, so a tap on the toolbar reaches the app and a
 tap on a note reaches the platform's selection gestures. Hosts that run no gestures of their own never ask.
+
+The app answers `TextTakingTaps` over a misspelled word whose tap opens its spelling menu (`docs/design/spelling.md`,
+"The iPhone"). It is text, and the platform's gestures begin there but for its single tap, which the host refuses, so
+the tap is the app's and brings no menu of the platform's. The host tells by the recognizer's name.
 
 The app answers `Toolbar` over the toolbar and its menu, so a host lets no text gesture of the platform begin there,
 and a finger's pan that starts there scrolls the notebook nothing, whatever its direction (the owner's rule, 21
@@ -1101,7 +1105,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `secrets: Secrets` | `Shared`, `DeviceOnly`, `Unavailable` | `DeviceOnly`: files in the data folder | `Unavailable` until it is signed with a profile | `Shared`: iCloud Keychain | When `Unavailable`, the app starts no sync and holds no sync status (`docs/design/sync.md`, "The host's key store") |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
 | `window_growth: WindowGrowth` | `EitherSide`, `RightSide`, `Never` | `EitherSide` on X11, `RightSide` on Wayland, `Never` while maximised or full screen | `EitherSide`, `Never` in full screen | `Never` | Whether to ask for room with `GrowWindow` when a sidebar opens with none beside the text, and on which side; where none can come, the text column narrows instead (under "The window's least size and growing it") |
-| `spell_checker: SpellChecker` | `None`, `FindsWords`, `FindsAndReplaces` | `None` | `FindsAndReplaces`: the shared `NSSpellChecker` | `FindsWords`: a `UITextChecker`, asked in each of the person's languages | When not `None`, the app asks for the misspelled words of the blocks near the viewport and underlines them (`docs/design/spelling.md`) |
+| `spell_checker: SpellChecker` | `None`, `FindsAndSuggests`, `FindsAndReplaces` | `None` | `FindsAndReplaces`: the shared `NSSpellChecker` | `FindsAndSuggests`: a `UITextChecker`, asked in each of the person's languages | When not `None`, the app asks for the misspelled words of the blocks near the viewport and underlines them, and for the spellings to suggest for one. With `FindsAndSuggests` a finger's tap on one opens the app's menu, and the platform's keyboard replaces typed text (`docs/design/spelling.md`) |
 | `settings_platform: &'static str` | At most 16 characters of `a-z0-9`, never empty | `linux` | `macos` | `ios` | The name a setting's value is stored and sent under when it goes only to the devices of one platform, such as the font weight. It is data: shared code compares it with stored names and never with a literal, and never branches on it (`docs/design/settings.md`, "What the host contract gains") |
 
 - The test host reports whatever mix a test asks for, so iOS's behaviour can be tested on Linux.
@@ -1239,16 +1243,20 @@ code units with the platforms' way of placing inserted and marked text, and the 
 - **`hit_kind` and `Cancel`.** UIKit asks the text input view's `gestureRecognizerShouldBegin:` before any gesture over
   it begins: its own text gestures, which `UITextInteraction` adds to it, and the gestures of the views it lies in, such
   as the scroll view's pan. The gate covers the text gestures only: the host lets one begin only where `hit_kind`
-  answers `Text` or `SelectionHandle` at the place the finger went down. The scroll view's pan begins anywhere, on text
-  as on a note's margin, a note separator or the paper below the last note, except where `hit_kind` answers `Toolbar` or
-  `SelectionHandle` at the place the finger went down, while a gesture of the platform's drags the selection, and while
-  the app holds a touch it took. UIKit asks about a pan once the finger has moved, so the host looks where it started. A
-  touch that starts where `hit_kind` answers `Control` goes to the app as `PointerEvent`s with `PointerKind::Finger` and
-  a `PointerId` per touch; when the app ignores its `Down`, the touch goes on to UIKit. A touch that UIKit's gestures
-  take from the view arrives as `touchesCancelled:` and reaches the app as `Cancel`. A touch that starts where
-  `hit_kind` answers `Background` goes on to UIKit and also reaches the app, as its `Down` and then its `Up`, or its
-  `Cancel` when the scroll view's pan takes it: the app takes the tap as a click in a note view's margin, which puts the
-  caret at the note's start or end and so removes the selection (`tap-beside-notes-removes-the-selection`), and sends
+  answers `Text`, `TextTakingTaps` or `SelectionHandle` at the place the finger went down, and on `TextTakingTaps` not
+  the one for a single tap. The scroll view's pan begins anywhere, on text as on a note's margin, a note separator or
+  the paper below the last note, except where `hit_kind` answers `Toolbar` or `SelectionHandle` at the place the finger
+  went down, while a gesture of the platform's drags the selection, and while the app holds a touch it took. UIKit asks
+  about a pan once the finger has moved, so the host looks where it started. A touch that starts where `hit_kind`
+  answers `Control` goes to the app as `PointerEvent`s with `PointerKind::Finger` and a `PointerId` per touch; when the
+  app ignores its `Down`, the touch goes on to UIKit. A touch that UIKit's gestures take from the view arrives as
+  `touchesCancelled:` and reaches the app as `Cancel`. So does the lift of a touch on the text that tapped the caret in
+  place, since the host answers that tap itself by asking for the edit menu (`docs/design/toolbar.md`, "A tap on the
+  caret"). Before the lift of a watched touch that went down on `TextTakingTaps` the host has the keyboard make the
+  correction it holds (`docs/design/spelling.md`, "The iPhone"). A touch that starts where `hit_kind` answers
+  `Background` goes on to UIKit and also reaches the app, as its `Down` and then its `Up`, or its `Cancel` when the
+  scroll view's pan takes it: the app takes the tap as a click in a note view's margin, which puts the caret at the
+  note's start or end and so removes the selection (`tap-beside-notes-removes-the-selection`), and sends
   `RaiseKeyboard`, since UIKit's text gestures, which would raise the keyboard, do not begin there
   (`tap-beside-a-note-raises-the-keyboard-on-ios`). A lifted list item holds the scroll view still with nothing more
   from the host: the touch the app took never begins the scroll view's pan (under "Settled by the iOS editor").
@@ -1615,7 +1623,7 @@ pub struct HostAbilities {
     pub key_conventions: KeyConventions,        // CommandKey, ControlKey
     pub haptics: Haptics,                       // Played, NotPlayed
     pub covered_top: CoveredTop,                // Backed, TextOnly
-    pub spell_checker: SpellChecker,            // None, FindsWords, FindsAndReplaces
+    pub spell_checker: SpellChecker,            // None, FindsAndSuggests, FindsAndReplaces
 }
 pub struct Preferences {
     pub appearance: Appearance,                 // Light, Dark

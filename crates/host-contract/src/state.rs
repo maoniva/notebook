@@ -81,9 +81,9 @@ pub enum SpellChecker {
     /// [`ServiceRequest::FindMisspelledWords`](crate::ServiceRequest::FindMisspelledWords) with
     /// [`ServiceFailure::Unavailable`](crate::ServiceFailure::Unavailable).
     None,
-    /// It finds misspelled words. The platform itself suggests spellings and replaces typed text, by its keyboard, and
+    /// It finds misspelled words and suggests spellings. The platform itself replaces typed text, by its keyboard, and
     /// the app may ask for the capital at a sentence's start where the keyboard made none.
-    FindsWords,
+    FindsAndSuggests,
     /// It finds misspelled words, suggests spellings, learns words, and says what the platform puts in place
     /// of text just typed. The platform does none of it in the app's text by itself.
     FindsAndReplaces,

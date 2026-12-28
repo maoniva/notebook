@@ -72,7 +72,9 @@ pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_store_check::check_key_store;
 pub use keyboard_tops::KeyboardTops;
 pub use layout_pass_work::LayoutPassWork;
-pub use misspelled_in_every_language::{languages_checked, misspelled_in_every_language};
+pub use misspelled_in_every_language::{
+    languages_checked, misspelled_in_every_language, spellings_in_turn,
+};
 pub use one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};
 #[cfg(target_os = "ios")]
 pub use refresh_rate::moving_display_link;
@@ -104,7 +106,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     covered_top: host_contract::CoveredTop::TextOnly,
     secrets: host_contract::Secrets::Shared,
     window_growth: host_contract::WindowGrowth::Never,
-    spell_checker: SpellChecker::FindsWords,
+    spell_checker: SpellChecker::FindsAndSuggests,
     settings_platform: "ios",
 };
 

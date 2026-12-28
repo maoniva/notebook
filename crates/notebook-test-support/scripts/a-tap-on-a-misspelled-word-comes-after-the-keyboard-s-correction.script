@@ -1,0 +1,41 @@
+# The iPhone's keyboard holds the correction of a word typed with no space after it, and makes it as a finger lifts from a
+# misspelled word, before the app selects that word. The correction goes over the word typed, and the menu opens on the
+# word tapped, though the correction moves it along its line. Where the word tapped is the one the keyboard corrects, it
+# is misspelled no more and no menu opens.
+
+note
+  body "The abc recieve it"
+host ios that finds misspelled words
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+window gains focus
+keyboard shows 336 pixels tall
+refresh
+refresh
+expect hit kind at 115 376 text-taking-taps
+platform selects 7 to 7
+
+finger down at 115 376
+keyboard corrects 4 to 7 with "abcdefghijklm"
+finger up at 115 376
+refresh
+expect note 1 blocks body "The abcdefghijklm recieve it"
+expect selection from note 1 block 1 offset 18 to note 1 block 1 offset 25
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+tap menu item "receive"
+refresh
+expect note 1 blocks body "The abcdefghijklm receive it"
+press keys for undo
+refresh
+expect note 1 blocks body "The abcdefghijklm recieve it"
+
+platform selects 25 to 25
+refresh
+finger down at 200 376
+keyboard corrects 18 to 25 with "receive"
+finger up at 200 376
+refresh
+expect no menu "recieve"
+expect note 1 blocks body "The abcdefghijklm receive it"
+expect caret at note 1 block 1 offset 25

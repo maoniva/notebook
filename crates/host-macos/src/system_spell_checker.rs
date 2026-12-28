@@ -7,7 +7,7 @@ use block2::RcBlock;
 use host_apple::{bytes_of_platform_range, platform_range};
 use host_contract::PlatformReplacement;
 use host_shared::{
-    CheckerReplacements, MisspelledWordsFound, PlatformMisspelledWordFinder, PlatformSpellChecker,
+    CheckerReplacements, MisspelledWordsFound, PlatformSpellChecker, PlatformSpellingSuggester,
     ReplacementsAskedFor, SpellingsSuggested, TypedTextReplaced, TypingSwitches, capital_for_i,
     capitals_for_each_i, typed_text_replacements,
 };
@@ -97,13 +97,11 @@ impl SystemSpellChecker {
     }
 }
 
-impl PlatformMisspelledWordFinder for SystemSpellChecker {
+impl PlatformSpellingSuggester for SystemSpellChecker {
     fn find_misspelled_words(&mut self, text: String, found: MisspelledWordsFound) {
         self.ask(Asked::MisspelledWords { text, found });
     }
-}
 
-impl PlatformSpellChecker for SystemSpellChecker {
     fn suggest_spellings(
         &mut self,
         text: String,
@@ -116,7 +114,9 @@ impl PlatformSpellChecker for SystemSpellChecker {
             suggested,
         });
     }
+}
 
+impl PlatformSpellChecker for SystemSpellChecker {
     fn replace_typed(
         &mut self,
         text: String,

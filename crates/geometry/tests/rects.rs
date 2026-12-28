@@ -75,6 +75,16 @@ fn a_point_moved_by_a_vector_lies_that_far_away_and_vectors_add_and_turn_back() 
 }
 
 #[test]
+fn the_distance_between_two_points_is_a_straight_line() {
+    assert_eq!(
+        Point::new(10.0, 20.0)
+            .distance_to(Point::new(13.0, 16.0))
+            .to_bits(),
+        5.0_f32.to_bits()
+    );
+}
+
+#[test]
 fn a_rectangle_moved_by_a_vector_keeps_its_size() {
     use geometry::Vector;
 

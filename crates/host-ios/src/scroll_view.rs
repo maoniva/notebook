@@ -298,7 +298,7 @@ impl HostScrollView {
         let mut host = ScrollerHost::new(app, starting, now);
         host.use_clipboard(Box::new(GeneralPasteboard::new()));
         host.use_key_store(Box::new(SyncedKeychain));
-        host.use_misspelled_word_finder(Box::new(SystemTextChecker::default()));
+        host.use_spelling_suggester(Box::new(SystemTextChecker::default()));
         let scroll_view = Weak::new(self);
         let wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(scroll_view) = scroll_view.load() {

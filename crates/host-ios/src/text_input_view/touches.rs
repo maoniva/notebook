@@ -1,29 +1,31 @@
 use host_contract::{
-    EventOutcome, HitKind, KeyState, Modifiers, PointerButton, PointerEvent, PointerId,
-    PointerKind, PointerPhase,
+    EventOutcome, HitKind, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind,
+    PointerPhase,
 };
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
-use objc2::{DefinedClass, MainThreadOnly, msg_send};
+use objc2::{DefinedClass, msg_send};
 use objc2_core_foundation::CGPoint;
 use objc2_foundation::NSSet;
-use objc2_ui_kit::{
-    UIEvent, UIGestureRecognizer, UIPanGestureRecognizer, UIPress, UIPressesEvent, UITouch, UIView,
-};
+use objc2_ui_kit::{UIEvent, UIGestureRecognizer, UIPanGestureRecognizer, UITouch, UIView};
 
 use super::TextInputView;
+use super::ivars::WatchedTouch;
 use super::tap_watch::TapWatch;
 use crate::caret_tap::CaretPlace;
 use crate::frame_watcher::{FrameCause, tell_frame_watcher};
 use crate::gesture_ending::end_gesture;
-use crate::key_presses::key_event;
-use host_apple::{KeyTaker, time_since_event};
+use host_apple::time_since_event;
+
+const SINGLE_TAP_OF_TEXT_INTERACTION: &str = "UITextInteractionNameSingleTap";
 
 impl TextInputView {
     pub(super) fn lets_gesture_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
         let allowed = if self.is_text_gesture(recognizer) {
-            self.kind_where_text_gesture_started(recognizer)
-                .is_some_and(HitKind::lets_text_gestures_begin)
+            match self.kind_where_text_gesture_started(recognizer) {
+                Some(HitKind::TextTakingTaps) => !is_platform_single_tap(recognizer),
+                kind => kind.is_some_and(HitKind::lets_text_gestures_begin),
+            }
         } else {
             self.kind_where_gesture_started(recognizer) != Some(HitKind::Toolbar)
                 && self.ivars().app_touches.borrow().is_empty()
@@ -116,14 +118,12 @@ impl TextInputView {
         let Some(finger_down) = finger_down else {
             return self.kind_where_gesture_started(recognizer);
         };
-        self.app_point_of(self.convertPoint_fromView(finger_down, None))
-            .and_then(|point| self.hit_kind_at(point))
+        self.hit_kind_in_view(self.convertPoint_fromView(finger_down, None))
     }
 
     fn kind_where_gesture_started(&self, recognizer: &UIGestureRecognizer) -> Option<HitKind> {
         let view: &UIView = self.as_ref();
-        self.app_point_of(where_gesture_started(recognizer, view))
-            .and_then(|point| self.hit_kind_at(point))
+        self.hit_kind_in_view(where_gesture_started(recognizer, view))
     }
 
     /// Whether a finger the app took holds the toolbar, so that the finger resting there is not the person dragging
@@ -142,8 +142,7 @@ impl TextInputView {
         tell_watcher_of_touch(event);
         let mut passed_on = Vec::new();
         for touch in touches {
-            let place = self.app_point_of(touch.locationInView(Some(self.as_ref())));
-            let kind = place.and_then(|point| self.hit_kind_at(point));
+            let kind = self.hit_kind_in_view(touch.locationInView(Some(self.as_ref())));
             let on_control = matches!(
                 kind,
                 Some(HitKind::Control | HitKind::Toolbar | HitKind::KeepsPans)
@@ -164,11 +163,14 @@ impl TextInputView {
                 }
                 if kind == Some(HitKind::Toolbar) {
                     self.send_touch(&touch, PointerPhase::Cancel);
-                } else if kind.is_some() {
+                } else if let Some(went_down_on) = kind {
                     self.ivars()
                         .watched_touches
                         .borrow_mut()
-                        .push(touch_id(&touch));
+                        .push(WatchedTouch {
+                            id: touch_id(&touch),
+                            went_down_on,
+                        });
                 }
                 passed_on.push(touch);
             }
@@ -199,7 +201,8 @@ impl TextInputView {
         }
     }
 
-    /// Passes the app the ends of the touches it took, or their cancelling, and the rest on to the platform.
+    /// Passes the app the ends of the touches it took, or their cancelling, and the rest on to the platform. The app is
+    /// told that a watched touch which tapped the caret in place was cancelled, since the host answers that tap itself.
     pub fn touches_up(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>, cancelled: bool) {
         let phase = if cancelled {
             PointerPhase::Cancel
@@ -207,7 +210,17 @@ impl TextInputView {
             PointerPhase::Up
         };
         tell_watcher_of_touch(event);
-        self.send_watched_touch_ends(touches, phase);
+        let tapped_caret = self
+            .ivars()
+            .tap_watch
+            .get()
+            .is_some_and(|watch| watch.after_caret_tap());
+        let watched_phase = if tapped_caret {
+            PointerPhase::Cancel
+        } else {
+            phase
+        };
+        self.send_watched_touch_ends(touches, watched_phase);
         let rest = self.send_app_touches(touches, phase, true);
         if rest.is_empty() {
             return;
@@ -222,83 +235,6 @@ impl TextInputView {
             // SAFETY: `touchesEnded:withEvent:` takes a set of touches and an optional event and returns nothing, on
             // the superclass as here, and is called with the touches the app did not take and the event UIKit passed.
             let () = unsafe { msg_send![super(self), touchesEnded: &*rest, withEvent: event] };
-        }
-    }
-
-    pub(super) fn presses_down(&self, presses: &NSSet<UIPress>, event: Option<&UIPressesEvent>) {
-        let composing = self
-            .with_document(|document| document.marked_range().is_some())
-            .unwrap_or(false);
-        let mut passed_on = Vec::new();
-        for press in presses {
-            let Some(key) = press.key(self.mtm()) else {
-                passed_on.push(press);
-                continue;
-            };
-            let (key_event, taker) = key_event(&key, KeyState::Pressed, composing);
-            let handled = taker == KeyTaker::App
-                && self.ivars().scroll_view.load().and_then(|scroll_view| {
-                    scroll_view.with_host(|host, now| host.send_key(key_event, now))
-                }) == Some(EventOutcome::Handled);
-            if let Some(scroll_view) = self.ivars().scroll_view.load() {
-                if handled {
-                    scroll_view.note_typing();
-                }
-                scroll_view.note_happening(
-                    "key pressed",
-                    &format!("code={} taken_by_app={handled}", key.keyCode().0),
-                );
-            }
-            if handled {
-                self.ivars().app_keys.borrow_mut().push(key.keyCode().0);
-            } else {
-                passed_on.push(press);
-            }
-        }
-        if !passed_on.is_empty() {
-            let rest = NSSet::from_retained_slice(&passed_on);
-            // SAFETY: `pressesBegan:withEvent:` takes a set of presses and an optional event and returns nothing, on
-            // the superclass as here, and is called with the presses the app did not take and the event UIKit passed.
-            let () = unsafe { msg_send![super(self), pressesBegan: &*rest, withEvent: event] };
-        }
-    }
-
-    pub(super) fn presses_up(
-        &self,
-        presses: &NSSet<UIPress>,
-        event: Option<&UIPressesEvent>,
-        cancelled: bool,
-    ) {
-        let mut passed_on = Vec::new();
-        for press in presses {
-            let taken = press.key(self.mtm()).filter(|key| {
-                let mut app_keys = self.ivars().app_keys.borrow_mut();
-                let place = app_keys.iter().position(|code| *code == key.keyCode().0);
-                place.map(|place| app_keys.remove(place)).is_some()
-            });
-            match taken {
-                Some(key) => {
-                    let (key_event, _) = key_event(&key, KeyState::Released, false);
-                    if let Some(scroll_view) = self.ivars().scroll_view.load() {
-                        scroll_view.with_host(|host, now| host.send_key(key_event, now));
-                    }
-                }
-                None => passed_on.push(press),
-            }
-        }
-        if passed_on.is_empty() {
-            return;
-        }
-        let rest = NSSet::from_retained_slice(&passed_on);
-        if cancelled {
-            // SAFETY: `pressesCancelled:withEvent:` takes a set of presses and an optional event and returns nothing,
-            // on the superclass as here, and is called with the presses the app did not take and the event UIKit
-            // passed.
-            let () = unsafe { msg_send![super(self), pressesCancelled: &*rest, withEvent: event] };
-        } else {
-            // SAFETY: `pressesEnded:withEvent:` takes a set of presses and an optional event and returns nothing, on
-            // the superclass as here, and is called with the presses the app did not take and the event UIKit passed.
-            let () = unsafe { msg_send![super(self), pressesEnded: &*rest, withEvent: event] };
         }
     }
 
@@ -329,6 +265,10 @@ impl TextInputView {
         (across, runs)
     }
 
+    fn hit_kind_in_view(&self, place: CGPoint) -> Option<HitKind> {
+        self.hit_kind_at(self.app_point_of(place)?)
+    }
+
     fn hit_kind_at(&self, point: geometry::Point) -> Option<HitKind> {
         let scroll_view = self.ivars().scroll_view.load()?;
         scroll_view.with_host(|host, _| host.hit_kind(point))
@@ -343,12 +283,17 @@ impl TextInputView {
         let mut taken = Vec::new();
         for touch in touches {
             let id = touch_id(&touch);
-            let watched = self.ivars().watched_touches.borrow().contains(&id);
+            let watched = self
+                .ivars()
+                .watched_touches
+                .borrow()
+                .iter()
+                .any(|kept| kept.id == id);
             if watched && self.send_touch(&touch, PointerPhase::Move) == EventOutcome::Handled {
                 self.ivars()
                     .watched_touches
                     .borrow_mut()
-                    .retain(|kept| *kept != id);
+                    .retain(|kept| kept.id != id);
                 self.ivars().app_touches.borrow_mut().push(id);
                 self.end_text_gestures_of(&touch);
                 taken.push(touch);
@@ -381,11 +326,14 @@ impl TextInputView {
         for touch in touches {
             let id = touch_id(&touch);
             let mut watched_touches = self.ivars().watched_touches.borrow_mut();
-            let Some(place) = watched_touches.iter().position(|kept| *kept == id) else {
+            let Some(place) = watched_touches.iter().position(|kept| kept.id == id) else {
                 continue;
             };
-            watched_touches.remove(place);
+            let went_down_on = watched_touches.remove(place).went_down_on;
             drop(watched_touches);
+            if phase == PointerPhase::Up && went_down_on == HitKind::TextTakingTaps {
+                self.let_keyboard_correct_before_the_app_selects();
+            }
             self.send_touch(&touch, phase);
         }
     }
@@ -455,6 +403,12 @@ fn where_gesture_started(recognizer: &UIGestureRecognizer, view: &UIView) -> CGP
         })
 }
 
+fn is_platform_single_tap(recognizer: &UIGestureRecognizer) -> bool {
+    recognizer
+        .name()
+        .is_some_and(|name| name.to_string() == SINGLE_TAP_OF_TEXT_INTERACTION)
+}
+
 fn tell_watcher_of_touch(event: Option<&UIEvent>) {
     tell_frame_watcher(|watcher| {
         watcher.frame_asked(FrameCause::Touch);
@@ -479,7 +433,7 @@ impl TextInputView {
         let kind = self
             .app_point_of(in_view)
             .and_then(|point| self.hit_kind_at(point));
-        if kind != Some(HitKind::Text) {
+        if !matches!(kind, Some(HitKind::Text | HitKind::TextTakingTaps)) {
             return None;
         }
         let selected = self.with_document(|document| document.selected_range())?;

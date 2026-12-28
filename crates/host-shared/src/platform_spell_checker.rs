@@ -24,15 +24,12 @@ pub type SpellingsSuggested = Box<dyn FnOnce(Vec<String>) + Send>;
 /// Each range is UTF-8 byte offsets into the text, on character boundaries, and they are in order and not overlapping.
 pub type TypedTextReplaced = Box<dyn FnOnce(Vec<PlatformReplacement>) + Send>;
 
-/// What finds misspelled words on the platform, away from the main thread.
-pub trait PlatformMisspelledWordFinder: std::fmt::Debug {
+/// What finds misspelled words on the platform and suggests spellings for them, away from the main thread.
+pub trait PlatformSpellingSuggester: std::fmt::Debug {
     /// Has the misspelled words of `text` found, and returns at once. `found` is called once, later or before this
     /// returns, from any thread.
     fn find_misspelled_words(&mut self, text: String, found: MisspelledWordsFound);
-}
 
-/// The platform's checker of spelling, which works away from the main thread and does more than find misspelled words.
-pub trait PlatformSpellChecker: PlatformMisspelledWordFinder {
     /// Has spellings suggested for `word`, given as UTF-8 byte offsets into `text`, and returns at once. `suggested` is
     /// called once, later or before this returns, from any thread.
     fn suggest_spellings(
@@ -41,7 +38,11 @@ pub trait PlatformSpellChecker: PlatformMisspelledWordFinder {
         word: Range<usize>,
         suggested: SpellingsSuggested,
     );
+}
 
+/// The platform's checker of spelling, which works away from the main thread and also replaces typed text and learns
+/// words.
+pub trait PlatformSpellChecker: PlatformSpellingSuggester {
     /// Has found what the platform puts in place of the text just typed, `replaceable` of `text` as UTF-8 byte offsets
     /// into it, a corrected word and capitals only as `asked_for` and every other kind by the platform's own switch for
     /// it, and returns at once. `replaced` is called once, later or before this returns, from any thread.

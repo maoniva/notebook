@@ -8,6 +8,10 @@
 # its left, or with @<offset> through the text offset's place. labels:<name> saves the accessibility labels and frames
 # of what is on the upper part of the screen, as hid.sh's menu prints them. away:<seconds> puts Safari in front of the
 # app that long, then brings the app, still running, back.
+# drift:<offset>:<from>:<to> taps the place of an offset, the finger going down <from> points under its middle and lifting
+# <to> points under it.
+# row:<kind>:<n>:<down> taps the nth run of that kind down the middle of the window, <down> of its height from its top,
+# from 0 to 1, as for a row of a menu of the app's.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -52,7 +56,7 @@ chosen = [run for run in runs if run[0] == sys.argv[2]]
 if not chosen:
     raise SystemExit(f"nothing of kind {sys.argv[2]} down the middle: {runs}")
 _, x, top, bottom = chosen[int(sys.argv[3])]
-print(f"{float(x):.1f},{(float(top) + float(bottom)) / 2:.1f}")' "$data/Documents/kinds.txt" "$1" "$2"
+print(f"{float(x):.1f},{float(top) + (float(bottom) - float(top)) * float(sys.argv[4]):.1f}")' "$data/Documents/kinds.txt" "$1" "$2" "${3:-0.5}"
 }
 shifted() {
   python3 -I -c "import sys; x, y = map(float, sys.argv[1].split(',')); print(f'{x:.1f},{y + float(sys.argv[2]):.1f}')" "$1" "${2:-0}"
@@ -82,6 +86,10 @@ for step in "$@"; do
       flush
       IFS=: read -r offset gesture extra <<<"$argument"
       pending+=("$gesture:$(point "$offset")${extra:+,$extra}") ;;
+    drift)
+      flush
+      IFS=: read -r offset from to <<<"$argument"
+      pending+=("drag:0.03,0.05,0.02,$(shifted "$(point "$offset")" "$from"),$(shifted "$(point "$offset")" "$to")") ;;
     dragto)
       flush
       IFS=: read -r from to timing dy <<<"$argument"
@@ -149,6 +157,10 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
       IFS=: read -r from dy timing <<<"$argument"
       start="$(point "$from")"
       pending+=("drag:$timing,$start,$(shifted "$start" "$dy")") ;;
+    row)
+      flush
+      IFS=: read -r kind index down <<<"$argument"
+      pending+=("tap:$(place_of_kind "$kind" "$index" "$down")") ;;
     on)
       flush
       IFS=: read -r kind index gesture extra <<<"$argument"

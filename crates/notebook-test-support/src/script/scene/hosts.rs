@@ -66,7 +66,10 @@ impl HostKind {
 
 const SPELL_CHECKERS: &[(&str, SpellChecker)] = &[
     ("with a spell checker", SpellChecker::FindsAndReplaces),
-    ("that finds misspelled words", SpellChecker::FindsWords),
+    (
+        "that finds misspelled words",
+        SpellChecker::FindsAndSuggests,
+    ),
 ];
 
 const HOSTS: &[(&str, HostPlatform)] = &[

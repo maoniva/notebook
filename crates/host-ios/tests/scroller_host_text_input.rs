@@ -10,7 +10,7 @@ use host_contract::{
     TextCommand, TextDirection, TextInputRequest, TextUnit,
 };
 use host_ios::IOS_ABILITIES;
-use host_shared::{MisspelledWordsFound, PlatformMisspelledWordFinder};
+use host_shared::{MisspelledWordsFound, PlatformSpellingSuggester, SpellingsSuggested};
 
 use host_test_apps::{DocumentApp, RecordingApp};
 
@@ -276,16 +276,26 @@ const fn place(
 }
 
 #[derive(Debug)]
-struct FinderAtOnce;
+struct SuggesterAtOnce;
 
-impl PlatformMisspelledWordFinder for FinderAtOnce {
+impl PlatformSpellingSuggester for SuggesterAtOnce {
     fn find_misspelled_words(&mut self, text: String, found: MisspelledWordsFound) {
         let start = text.find("teh").expect("the text holds the word");
         found(std::iter::once(start..start + 3).collect());
     }
+
+    fn suggest_spellings(
+        &mut self,
+        text: String,
+        word: std::ops::Range<usize>,
+        suggested: SpellingsSuggested,
+    ) {
+        assert_eq!(&text[word], "teh");
+        suggested(vec!["the".to_owned(), "ten".to_owned()]);
+    }
 }
 
-fn answers_of_a_host_that_finds_words(services: Vec<ServiceRequest>) -> Vec<ServiceResult> {
+fn answers_of_a_host_that_finds_and_suggests(services: Vec<ServiceRequest>) -> Vec<ServiceResult> {
     let mut host = hosting(RecordingApp::responding(move |kind| match kind {
         HostEventKind::Started(_) => (1..)
             .zip(services.clone())
@@ -296,7 +306,7 @@ fn answers_of_a_host_that_finds_words(services: Vec<ServiceRequest>) -> Vec<Serv
             .collect(),
         _ => Vec::new(),
     }));
-    host.use_misspelled_word_finder(Box::new(FinderAtOnce));
+    host.use_spelling_suggester(Box::new(SuggesterAtOnce));
 
     host.end_layout_pass(AT_START);
     host.pass_thread_wakes(LATER);
@@ -315,8 +325,8 @@ fn answers_of_a_host_that_finds_words(services: Vec<ServiceRequest>) -> Vec<Serv
 }
 
 #[test]
-fn a_host_that_finds_words_answers_which_are_misspelled_and_suggests_and_learns_none() {
-    let answered = answers_of_a_host_that_finds_words(vec![
+fn a_host_that_finds_and_suggests_answers_both_and_learns_no_word() {
+    let answered = answers_of_a_host_that_finds_and_suggests(vec![
         ServiceRequest::FindMisspelledWords {
             text: "é teh".to_owned(),
         },
@@ -333,14 +343,15 @@ fn a_host_that_finds_words_answers_which_are_misspelled_and_suggests_and_learns_
         answered,
         [
             ServiceResult::MisspelledWordsFound(std::iter::once(3..6).collect()),
-            ServiceResult::Failed(ServiceFailure::Unavailable),
+            ServiceResult::SpellingsSuggested(vec!["the".to_owned(), "ten".to_owned()]),
             ServiceResult::Failed(ServiceFailure::Unavailable),
         ]
     );
 }
 
 #[test]
-fn a_host_that_finds_words_gives_a_sentence_its_capital_when_asked_and_replaces_nothing_else() {
+fn a_host_that_finds_and_suggests_gives_a_sentence_its_capital_when_asked_and_replaces_nothing_else()
+ {
     let typed = |with_capitals| ServiceRequest::ReplaceTyped {
         text: "Éa. teh ".to_owned(),
         replaceable: 5..9,
@@ -349,7 +360,7 @@ fn a_host_that_finds_words_gives_a_sentence_its_capital_when_asked_and_replaces_
     };
 
     assert_eq!(
-        answers_of_a_host_that_finds_words(vec![typed(true), typed(false)]),
+        answers_of_a_host_that_finds_and_suggests(vec![typed(true), typed(false)]),
         [
             ServiceResult::TypedReplaced(vec![PlatformReplacement {
                 range: 5..8,

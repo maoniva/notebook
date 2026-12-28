@@ -104,6 +104,9 @@ impl NotebookShell {
         after_tap_in_place: bool,
         time: HostTime,
     ) -> EventOutcome {
+        if self.spelling_menu_holds_toolbar_back() {
+            return EventOutcome::Ignored;
+        }
         self.apply_action(Action::EditMenuWanted { after_tap_in_place }, time)
     }
 

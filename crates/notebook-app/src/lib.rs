@@ -27,7 +27,6 @@ mod drift_log;
 mod environment;
 mod interface_values;
 mod key_store_services;
-mod library_file;
 mod new_ids;
 mod notebook_app;
 mod program;
@@ -43,14 +42,14 @@ mod wakes;
 
 pub use drift_log::{DriftLog, sync_status_name};
 pub use key_store_services::{KeyStoreServices, key_store_answer};
-pub use library_file::{
-    APP_IDENTIFIER, LIBRARY_FILE_NAME, LibraryFileRefused, STARTER_LIBRARY_FILE_NAME,
-    named_library_file, place_starter_library, prepare_library_file,
-};
 pub use notebook_app::{KeptValuesChangedAt, NotebookApp};
+pub use notebook_library::{
+    APP_IDENTIFIER, LIBRARY_FILE_NAME, LibraryFileRefused, STARTER_LIBRARY_FILE_NAME,
+    place_starter_library, prepare_library_file,
+};
 pub use program::{
     CONTROL_LOG_VARIABLE, ClockStandsStill, FRAME_LOG_VARIABLE, LAUNCH_TIME_VARIABLE, ProgramApp,
     ProgramPlaces, fixed_launch_time, random_seed, wall_clock,
 };
-pub use program_words::{UnknownOption, program_words, program_words_or_usage};
+pub use program_words::{UnknownOption, named_library_file, program_words, program_words_or_usage};
 pub use shell::DrawnToolbarControl;

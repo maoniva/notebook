@@ -11,6 +11,8 @@ on the Linux machine in `/var/tmp/notebook-rust/spelling/results/`.
   spelling and correcting traits, so the app has to draw it.
 - **iOS does offer suggestions there already.** A tap on a misspelled word selects it and shows iOS's own menu of
   suggestions. A choice in it needs the view to answer `replace:` ("The iPhone's checker in Notebook", below).
+- **That menu can be kept away from a word**, with the keyboard still correcting, so the app's own menu, which has
+  Ignore, opens there ("Keeping iOS's menu away", below).
 - **No app can read iOS's Check Spelling switch** through UIKit, and Notebook's view behaves the same with it off.
 - **The Mac's checker** takes a plain string, answers on another thread in 2 ms for 100 words, and needs no text view.
 - **The Mac has no setting for checking while typing that covers every app.** Its typing switches are reported, but
@@ -50,7 +52,7 @@ down UIKit's calls. One run of each pair.
 - The menu comes with spelling yes or correcting yes, and not with both off. No way to refuse it alone was
   found: `editMenuForTextRange:suggestedActions:` was not called for it, and `canPerformAction:withSender:` was asked
   only about `copy:`, `paste:` and `select:` in the whole run. Refusing those three was not tried, and calls to the
-  edit menu interaction's delegate were not logged.
+  edit menu interaction's delegate were not logged. #961 found a way ("Keeping iOS's menu away", below).
 - After the menu is put away the toolbar shows for the selected word. In three runs the next tap of the script fell on
   its Cut, which is why "receive" is missing from the later pictures of those runs.
 
@@ -120,6 +122,43 @@ the menu sends something else, below.
   So nothing seen shows that #716 changed anything there.
 
 The pictures are on the Linux machine in `/var/tmp/notebook-rust/iphone-spelling/pictures/`.
+
+### Keeping iOS's menu away
+
+#961 tried it on 27 December 2026, in the same simulator on a stand-in library of
+`tools/ios-scenarios/misspelled-note.txt`, first by writing down what UIKit asks and then by refusing it.
+
+- **What makes the menu.** A tap on "recieve" asks the view's `gestureRecognizerShouldBegin:` about a
+  `UITextMultiTapRecognizer`, whose public `name` is `UITextInteractionNameSingleTap`. Once it begins, iOS selects the
+  word and shows its menu. With the keyboard down the same tap also raises the keyboard, and the menu shows at the first
+  tap.
+- **Refused there, iOS does nothing for the tap**: the selection stayed as it was and no menu came. A finger held 0.9 s
+  still placed the caret by the loupe, whose recognizer is another. The traits for spelling and correcting stayed on,
+  and the keyboard still made "teh " into "The ". So an Ignore button beside iOS's menu, the ticket's second choice, was
+  not tried.
+- **The app's own menu**, in the build of #961: a tap on "recieve" selected it and opened "receive", "relieve" and
+  Ignore, with nothing of iOS's; the bar over the keyboard offered the same two words. Ignore took the underline at
+  once. With the keyboard down, a tap on "xqzvk" raised it, and "No Suggestions" and Ignore opened above the word once
+  it was up. A tap on the word selected before showed the toolbar. A double tap selected the word and opened no menu.
+- **The lift of a refused tap is told about 0.3 s late**, once no second tap can follow, with the touch's own time in
+  `timestamp`.
+- **How long a tap may last.** A finger held for 0.4 and 0.45 s lifted as a tap, and for 0.5, 0.55, 0.6 and 0.8 s the
+  loupe took it and the view was told `touchesCancelled:`. So the app needs no limit of its own: with one of 0.35 s, a
+  press between the two did nothing.
+- **The keyboard can undo the app's selection.** After a tap on "plain", the first build's tap on "xqzvk" left the caret
+  at the word's end and no menu. Told by `selectionWillChange:` that the app had changed the selection, the keyboard
+  accepted the word it held for "plain" and collapsed the selection, which was the app's new one by then
+  (`acceptAutocorrection:`, `collapseSelection`). The host now leaves out what is selected during that call.
+- **The same call puts a held correction over the app's selection.** With " teh" typed and no space after it, a tap on
+  "xqzvk" gave "An The is no word at all. Teh". Told of a change of the selection before the app makes its own, the
+  keyboard corrected "Teh" where it stood, and the tapped word was selected with its menu, in the same block and in
+  another. A "Recieve" just typed became "Receive" by a tap on itself, with no menu. A tap in the margin beside a note,
+  which moves the caret by the app too, had the right word corrected without any such call.
+- **A finger drifts.** One that went down on "xqzvk" and lifted a few points under it still corrupted the text, while the
+  host went by where it lifted and the app by where it went down. Both now go by where it went down.
+
+s41 is the scenario, and s29 taps a right word before a misspelled one. Both were as expected, and s2, s3, s8, s11 and
+s18 came out as before, as did s4, with the 4 of 10 it had for #716.
 
 ## The Mac
 

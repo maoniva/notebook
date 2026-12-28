@@ -9,7 +9,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
-name="s41-search-hits-held-past-their-end"
+name="s42-search-hits-held-past-their-end"
 rm -rf "$SCENARIO_RESULTS/$name"
 drag_the_hits() {
   SCENARIO_KEYBOARD_DOWN=1 bash "$here/drive.sh" "$SCENARIO_RESULTS/$name/$1" app sleep:1 \
