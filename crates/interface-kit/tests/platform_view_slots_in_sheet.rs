@@ -25,7 +25,7 @@ const SHEET: SheetArea = SheetArea {
     covered: Insets::ZERO,
 };
 
-fn rigid(width: f32, height: f32) -> Style {
+const fn rigid(width: f32, height: f32) -> Style {
     Style {
         shrink: 0.0,
         ..sized(width, height)
@@ -49,7 +49,7 @@ fn paste_button(name: &'static str, scaling: Scaling) -> View<Logged> {
         .platform_paste_control_over(Reactive::new(name, Some(look))),))
 }
 
-fn paste_control_at(place: ClippedPlace, scaling: Scaling) -> PlatformViewSlot {
+const fn paste_control_at(place: ClippedPlace, scaling: Scaling) -> PlatformViewSlot {
     PlatformViewSlot::PasteControl(PlatformPasteControl {
         place,
         ink: INK,
