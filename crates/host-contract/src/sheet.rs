@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use drawing::{DisplayList, PlatformViewSlot};
 use geometry::{Insets, Point, Rect, Size, Vector};
 
@@ -34,6 +36,12 @@ impl SheetArea {
     #[must_use]
     pub const fn place(self) -> Rect {
         Rect::new(Self::CORNER, self.size)
+    }
+
+    /// From where to where down the sheet area nothing covers it at its top or its foot, in points from its top.
+    #[must_use]
+    pub fn uncovered_down(self) -> Range<f32> {
+        self.covered.top..self.size.height - self.covered.bottom
     }
 
     /// Where `point` of the sheet area, counted from its top left corner, lies in app area coordinates.

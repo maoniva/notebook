@@ -17,6 +17,8 @@
 # of that run's middle.
 # dragnear:<offset>:<dx>:<dy>:<timing>:<down> drags <down> points down from <dx>,<dy> points beside the place of a text
 # offset as it stands, timed as hid.sh's timeddrag is.
+# logged:<name> saves what the app has written to SCENARIO_STDERR since it was launched, so that a check can tell what a
+# later step brought.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -216,6 +218,7 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
       pending+=("drag:$timing,$start,$end") ;;
     show) flush; bash "$scenario" notify show "$argument"; sleep 0.6 ;;
     scrolled) flush; bash "$scenario" notify scrolled "$argument"; sleep 0.4 ;;
+    logged) flush; cp "$SCENARIO_STDERR-$mode.txt" "$out/$mode-logged-$argument.txt" ;;
     record) flush; bash "$scenario" notify record "$argument" ;;
     bgscrolled)
       flush

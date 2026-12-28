@@ -1,8 +1,10 @@
-use geometry::{Insets, Point, Rect, Size};
+use geometry::Insets;
 use host_contract::SheetArea;
 use host_ios::{
     EdgeScrollRules, EdgeScrolling, FLOATING_CARET_EDGE_RULES, HANDLE_EDGE_RULES, SeenSpan,
 };
+
+use crate::support::{SHEET, region_in_sheet};
 
 const SEEN: SeenSpan = SeenSpan {
     top: 62.0,
@@ -206,18 +208,6 @@ fn a_floating_caret_held_at_the_top_scrolls_up_as_fast_as_at_the_bottom() {
             -75.0, -105.0, -150.0, -210.0, -270.0, -300.0, -300.0, -300.0
         ]
     );
-}
-
-const SHEET: SheetArea = SheetArea {
-    size: Size::new(375.0, 234.0),
-    covered: Insets::new(0.0, 0.0, 34.0, 0.0),
-};
-
-const fn region_in_sheet(top: f32, height: f32) -> Rect {
-    Rect::new(
-        SheetArea::in_app_area_coordinates(Point::new(0.0, top)),
-        Size::new(375.0, height),
-    )
 }
 
 #[test]
