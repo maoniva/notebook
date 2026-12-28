@@ -1,5 +1,6 @@
 use geometry::Rect;
-use host_contract::{Capitalize, HostRequest, InputOffset, InputRange, TextInputRequest};
+use host_contract::{App, Capitalize, HostRequest, InputOffset, InputRange, TextInputRequest};
+use host_test::TestHost;
 
 use crate::script::touch_steps::WrittenTextInputRequest;
 
@@ -102,6 +103,44 @@ pub fn check_caret_rect_answered(
         offset.0,
         said_rect(expected)
     ))
+}
+
+/// Checks that the text input document answered `expected` for the lines of the selection; `answered` is `None` when
+/// the app lends no document.
+pub fn check_selection_rects_answered(
+    answered: Option<Vec<Rect>>,
+    expected: &[Rect],
+) -> Result<(), String> {
+    let Some(answered) = answered else {
+        return Err(
+            "expected the selection rects answered, but the app lends no text input document"
+                .to_owned(),
+        );
+    };
+    if answered == expected {
+        return Ok(());
+    }
+    let said = |rects: &[Rect]| {
+        rects
+            .iter()
+            .map(|rect| said_rect(*rect))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    Err(format!(
+        "expected the selection rects answered {}, but they were {}",
+        said(expected),
+        said(&answered)
+    ))
+}
+
+/// The rectangles the text input document of `host`'s app answers for the lines of the selection, or `None` when the
+/// app lends no document.
+pub fn selection_rects_answered_on<A: App>(host: &mut TestHost<A>) -> Option<Vec<Rect>> {
+    host.text_input().map(|document| {
+        let lines = document.line_rects(document.selection().range());
+        lines.into_iter().map(|line| line.rect).collect()
+    })
 }
 
 /// A rectangle as a script writes it.

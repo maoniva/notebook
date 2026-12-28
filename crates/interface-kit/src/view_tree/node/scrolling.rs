@@ -2,13 +2,13 @@ use std::cell::{Cell, RefCell};
 
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostState, HostTime, ScrollAxis, ScrollerMotion,
-    ScrollerName,
+    HostEvent, HostEventKind, HostRequest, HostTime, ScrollAxis, ScrollerMotion, ScrollerName,
 };
 use reactive_values::{Derived, GatheredReads, Reactive, Readable};
 
 use crate::kit_scroller::axis::AlongAxis;
 use crate::kit_scroller::{KitScroller, KitScrollerPlace, KitScrollerResponse, ScrolledRange};
+use crate::view_tree::node::HostStateSeen;
 use crate::view_tree::node::Node;
 use crate::view_tree::node::NodeOverlay;
 use crate::view_tree::node::scroller_pull::{ScrollerPlaceAndMotion, ScrollerPull};
@@ -197,10 +197,11 @@ impl NodeScroller {
         kit_scroller.drain_requests(requests);
     }
 
-    fn place(&self, region: Rect) {
+    fn place(&self, region: Rect, covered_foot: f32) {
         self.kit_scroller.borrow_mut().place(KitScrollerPlace {
             region,
-            content_length: self.content_length.get(),
+            content_length: self.content_length.get()
+                + f64::from(self.axis.of_size(Size::new(0.0, covered_foot))),
             line_length: self
                 .line_length_from
                 .map_or(self.line_length, |length| length.get()),
@@ -293,21 +294,21 @@ impl<A: Clone + 'static> Node<A> {
     pub(super) fn place_scroller(
         &self,
         content_size: Size,
-        host_state: Option<&HostState>,
+        host_state: &HostStateSeen,
         shown: Rect,
         in_sight: Rect,
     ) {
         if let Some(scroller) = &self.scroller {
             scroller.in_sight.set(in_sight);
             (scroller.content_length).set(f64::from(scroller.axis.of_size(content_size)));
-            if let Some(state) = host_state {
+            if let Some(state) = host_state.state() {
                 (scroller.kit_scroller.borrow_mut()).set_scrolling(state.abilities.scrolling);
             }
             scroller.jump_to_start_if_asked();
             match self.rect.overlap(shown) {
                 Some(region) => {
                     let opening_offset = scroller.take_opening_offset();
-                    scroller.place(region);
+                    scroller.place(region, host_state.height_under_covered_foot(region));
                     if let (Some(offset), Some(list)) = (opening_offset, &self.list) {
                         list.open_at(offset, scroller, self.rect.size);
                     }

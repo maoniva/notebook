@@ -1,7 +1,9 @@
 use std::cell::RefCell;
 
 use geometry::Rect;
-use host_contract::{PointerPhase, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, SheetArea};
+use host_contract::{
+    PointerPhase, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerName, SheetArea,
+};
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
@@ -133,12 +135,16 @@ impl HostChildScrollView {
     }
 
     fn lies_over_text_at(&self, point: CGPoint) -> bool {
-        if self.sheet().is_some() {
-            return false;
-        }
-        (self.ivars().text_input_view.load()).is_some_and(|view| {
+        let over_text = |view: &TextInputView| {
             view.text_gestures_may_begin_at(view.convertPoint_fromView(point, Some(self.as_ref())))
-        })
+        };
+        self.sheet().map_or_else(
+            || {
+                (self.ivars().text_input_view.load())
+                    .is_some_and(|text_input_view| over_text(&text_input_view))
+            },
+            |sheet| sheet.text_input_view().is_some_and(over_text),
+        )
     }
 
     fn pan_may_follow(&self, touch: &UITouch) -> bool {
@@ -161,8 +167,9 @@ impl HostChildScrollView {
 /// view too, as the platform's paste control is over the toolbar's row. Each one's pan begins on a `UIControl` as on
 /// any other view.
 ///
-/// The scroll view of a scroller in the sheet area lies in the platform sheet's view instead, which takes its touches and
-/// says which pans may begin. `UIKit` scrolls it, and drags the sheet with a finger that goes down from its top.
+/// The scroll view of a scroller in the sheet area lies in the platform sheet's view instead, which takes its touches
+/// and says which pans may begin. A touch on text there goes to the sheet's own text input view. `UIKit` scrolls it,
+/// and drags the sheet with a finger that goes down from its top.
 pub type ChildScrollViews = host_apple::ChildScrollViews<UiKitChild>;
 
 /// The `UIScrollView` of one child scroller, with the axis it scrolls along.
@@ -210,6 +217,8 @@ pub trait UiKitChildScrollViews {
     fn any_held_or_moving(&self) -> bool;
     /// The scroll view of each that scrolls up and down, with its height in points.
     fn vertical_scroll_views(&self) -> Vec<(Retained<UIScrollView>, f64)>;
+    /// The scroll view of the scroller `name`, if there is one.
+    fn scroll_view_named(&self, name: ScrollerName) -> Option<Retained<UIScrollView>>;
 }
 
 impl UiKitChildScrollViews for ChildScrollViews {
@@ -266,13 +275,18 @@ impl UiKitChildScrollViews for ChildScrollViews {
             })
             .collect()
     }
+
+    fn scroll_view_named(&self, name: ScrollerName) -> Option<Retained<UIScrollView>> {
+        self.scroll_view(name)
+            .map(|child| Retained::into_super(child.view.clone()))
+    }
 }
 
 fn put_in_sheet(child: &HostChildScrollView, sheet: &SheetView) {
     let lies_there = (child.superview()).is_some_and(|parent| parent.isEqual(Some(sheet)));
     if !lies_there {
         *child.ivars().sheet.borrow_mut() = Weak::from(sheet);
-        sheet.addSubview(child);
+        sheet.hold_scroll_view(child);
     }
 }
 

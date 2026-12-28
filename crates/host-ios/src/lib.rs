@@ -54,6 +54,7 @@ mod sheet_fingers;
 mod sheet_presence;
 #[cfg(target_os = "ios")]
 mod system_text_checker;
+mod text_input_place;
 #[cfg(target_os = "ios")]
 mod text_input_view;
 
@@ -80,7 +81,7 @@ pub use floating_caret::{
 pub use frame_watcher::{FrameCause, FrameTimes, FrameWatcher, watch_frames};
 pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_store_check::check_key_store;
-pub use keyboard_tops::KeyboardTops;
+pub use keyboard_tops::{KeyboardTops, height_covered};
 pub use layout_pass_work::LayoutPassWork;
 pub use menu_shape::{entries_between_lines, menu_button_rect};
 pub use misspelled_in_every_language::{
@@ -98,6 +99,7 @@ pub use sheet_fingers::SheetFingers;
 pub use sheet_presence::{SheetPresence, SheetStep};
 use std::path::PathBuf;
 use std::time::Instant;
+pub use text_input_place::{TextInputAnswering, TextInputHandover, TextInputPlace, ViewOffset};
 pub use typing_turn::TypingTurn;
 
 use host_contract::{

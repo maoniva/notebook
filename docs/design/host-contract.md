@@ -92,7 +92,7 @@ HostState
 | `size: Size` | The size given to the app: the window's inside on the desktop, the whole screen or the app's part of it on iOS. It may be fractional when the scale is. | winit's inner size divided by the scale | the window's content view's bounds, which reach the top of the window | the root view's bounds |
 | `scale: Scale` | The screen's density | winit's scale factor | the window's `backingScaleFactor` | `UIScreen` and trait collection scale |
 | `covered: Insets` | How far in from each edge the platform draws over the app area or makes it unsafe to use: the status bar, the home indicator, a notch, rounded corners, window controls drawn over the content. The app may draw there, but nothing a person must reach or read goes there. | zero | the title bar's band at the top, where the window's buttons sit over the content: the content view's height less the height of the window's `contentLayoutRect` | the safe area insets |
-| `keyboard: Option<Rect>` | The part of the app area that an on-screen keyboard covers, clipped to the area. `None` when no on-screen keyboard shows, which includes a hardware keyboard. A floating keyboard on a large screen is a rectangle that touches no edge. | always `None` | always `None` | from `keyboardLayoutGuide`, read at each screen refresh while the keyboard moves (under "Settled by the iOS editor") |
+| `keyboard: Option<Rect>` | The part of the app area that an on-screen keyboard covers, clipped to the area. `None` when no on-screen keyboard shows, which includes a hardware keyboard, and while the one that shows belongs to the platform sheet: that one is told in `SheetArea::covered` (`docs/design/platform-sheet.md`). A floating keyboard on a large screen is a rectangle that touches no edge. | always `None` | always `None` | from `keyboardLayoutGuide`, read at each screen refresh while the keyboard moves (under "Settled by the iOS editor") |
 
 - **`window_buttons: Option<Rect>`**, a fifth field, is the rectangle of the window's own buttons where the platform
   draws them over the app area: the three buttons at the top left of a macOS window, and `None` in full screen,
@@ -351,7 +351,8 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
   scaled, turned or faded, since a host lays its view unscaled, unturned and unfaded, and inside no layer group but one
   at the top level, the root's, which a renderer that keeps layers keeps per stretch. The display list refuses any
   other place in debug builds, as an item is pushed. A slot's place is in the coordinates of what holds it, and
-  `DisplayList::slots` and the split give each slot in the app area.
+  `DisplayList::slots` and the split give each slot in the coordinates of the list's top level: the app area's, or for
+  the sheet's list those of the sheet from its own corner (`docs/design/platform-sheet.md`).
 - **Only a host with the view is given its slot.** The app emits a slot only where `HostAbilities` say the host has
   the view: the selection views where `draws_selection` is `true`, and the paste control where `paste_control` is
   `Platform`. On the Mac and Linux a frame holds no slot, and the host draws it onto one surface. The test host fails
@@ -365,20 +366,21 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
   selection views, it draws onto the layer under them alone, toolbar and all. It takes only the slot's depth: UIKit
   places its selection views itself, from the geometry the text input reports, and the slot's place waits for a host
   that lays them by it.
-- **The paste control's slot** ends the root's list, over everything, where a host whose `paste_control` is
-  `Platform` lays the platform's own paste control over the toolbar's Paste control. Its `ClippedPlace` is the
-  control's whole rectangle in the app area and the rounded rectangle that clips it, the toolbar's bar, so that a
-  control scrolled partly out of the bar shows only its part inside, as the toolbar's own controls do. `ink` and
-  `fill` are the colours the app draws its own words in and behind, `fill` opaque, so the platform's control follows
-  the app's appearance rather than resolving the platform's colours itself. Since a slot sits in no group that fades
-  or scales, it carries the toolbar's own: `opacity`, from 0 to 255, is how much of the toolbar under it shows as it
-  fades, and the host shows that much of the platform's control, so that it fades with the bar; `scaling` is how the
-  toolbar is scaled about a point as it grows in or shrinks away, with a finger (`docs/design/toolbar.md`), and the
-  place and the clip are at the toolbar's whole size, and the host scales the platform's control, clip and all, about
-  that point, so that it stays on the bar. `takes_presses` is `false` until the toolbar has come wholly and while it
-  goes, when it takes no press on its own control: the host's control then takes no touch, which goes where it would
-  without the control. A press on the control comes back as `HostEventKind::PlatformPasteControlPressed`. The frame
-  holds no such slot when there is no control to lay or none of it would show.
+- **The paste control's slot** ends the root's list, or the sheet's for one in a platform sheet, over everything, where
+  a host whose `paste_control` is `Platform` lays the platform's own paste control over the toolbar's Paste control. Its
+  `ClippedPlace` is the control's whole rectangle, in the area whose list holds the slot, and the rounded rectangle that
+  clips it, the toolbar's bar, so that a control scrolled partly out of the bar shows only its part inside, as the
+  toolbar's own controls do. `ink` and `fill` are the colours the app draws its own words in and behind, `fill` opaque,
+  so the platform's control follows the app's appearance rather than resolving the platform's colours itself. Since a
+  slot sits in no group that fades or scales, it carries the toolbar's own: `opacity`, from 0 to 255, is how much of the
+  toolbar under it shows as it fades, and the host shows that much of the platform's control, so that it fades with the
+  bar; `scaling` is how the toolbar is scaled about a point as it grows in or shrinks away, with a finger
+  (`docs/design/toolbar.md`), and the place and the clip are at the toolbar's whole size, and the host scales the
+  platform's control, clip and all, about that point, so that it stays on the bar. `takes_presses` is `false` until the
+  toolbar has come wholly and while it goes, when it takes no press on its own control: the host's control then takes no
+  touch, which goes where it would without the control. A press on the control comes back as
+  `HostEventKind::PlatformPasteControlPressed`. The frame holds no such slot when there is no control to lay or none of
+  it would show.
 - `FrameRequest::time` is when the frame is expected to reach the screen, as well as the host can tell; the host's
   current time if it cannot. Animations compute their state from it.
 - `Frame::size` and `Frame::scale` repeat the `AppArea` the app drew for. A host that is in the middle of a resize
@@ -847,7 +849,7 @@ missing. The last column is the gap, and how it is resolved.
 | `Changed { geometry }` | Not asked: UIKit asks for rectangles when it needs them; the host has `UITextSelectionDisplayInteraction` draw the caret and selection again | `invalidateCharacterCoordinates` | `updateCursorAnchorInfo`, when the input method asked with `requestCursorUpdates` | `ImeRequest::Update` with the caret rectangle | `updateControlBounds`, `updateSelectionBounds` | None |
 | `EndComposing` | `unmarkText` on the document, then `textDidChange:` | `NSTextInputContext.discardMarkedText`, then the host calls `end_composing` itself | `InputMethodManager.restartInput` | `ImeRequest::Disable` then `Enable`, which throws winit's composition away, so the host calls `end_composing` itself | detach and attach the `EditContext` | X11 through IBus would send `Reset`: the IBus row |
 | `TextCommand` event | `deleteBackward`, `insertText:("\n")` (taken as `replace_range`), standard edit actions (`copy:`, `cut:`, `paste:`, `selectAll:`, `toggleBoldface:`) | `doCommandBySelector:`; a selector the contract has no command for, such as `insertTab:` or `moveToBeginningOfLine:`, is dropped | `sendKeyEvent`, `performEditorAction`, `performContextMenuAction` | Not sent: keys arrive as `KeyEvent`s and the app maps them with `key_conventions` | `beforeinput` input types, `cut`, `copy`, `paste` | None |
-| `EditMenuWanted` event | `editMenuForTextRange:suggestedActions:`, answered with an empty menu; `after_tap_in_place` from a gesture recognizer that recognizes nothing and watches every touch on the text input view | Not sent: AppKit has no edit menu of its own beside the text | Not sent | Not sent | Not sent | None |
+| `EditMenuWanted` event | `editMenuForTextRange:suggestedActions:`, answered with an empty menu, or for a field in the platform sheet with UIKit's own and no event; `after_tap_in_place` from a gesture recognizer that recognizes nothing and watches every touch on the text input view | Not sent: AppKit has no edit menu of its own beside the text | Not sent | Not sent | Not sent | None |
 | `PlatformSelectionDragStarted`, `PlatformSelectionDragEnded` events | The same watching gesture recognizer: started once one finger's touch drives a gesture of UIKit's over the text that has begun or changed, such as a selection handle's drag or the loupe, and ended when that finger lifts or is cancelled | Not sent: the app runs the selection gestures | Not sent | Not sent | Not sent | None |
 | `KeyboardCaretFloatStarted`, `KeyboardCaretFloatEnded` events | `beginFloatingCursorAtPoint:` and `endFloatingCursor`, while the keyboard's space bar is held and dragged | Not sent: no keyboard floats the caret | Not sent | Not sent | Not sent | None |
 | `TextInputEnded` event | `resignFirstResponder` of the text input view, but after `Stop` | Not sent: no on-screen keyboard to dismiss | `onFinishInput`, when the person dismisses the keyboard | Not sent | `blur` of the element, when the person dismisses the keyboard | None |
@@ -1171,9 +1173,9 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `handles_selection_gestures: bool` | | `false` | `false` | `true`: tap, double tap, long press and handle drags | When `true`, the app starts no selection gesture of its own; the platform moves the selection through `set_selection` |
 | `scrolling: Scrolling` | `AppMomentum`, `HostScroller` | `AppMomentum` | `HostScroller` | `HostScroller` | As under "Scrolling" |
 | `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `Played`: `NSHapticFeedbackManager` | `Played`: `UIImpactFeedbackGenerator` and `UISelectionFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms, and as a list drag lifts and changes where it would land (under "Haptics") |
-| `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame gives in the slot for it, and a press on it comes as `PlatformPasteControlPressed`, which the app takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
+| `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame gives in the slot for it, and a press on it comes as `PlatformPasteControlPressed`, which a focused text field of the kit's takes as Paste, in the app area or the platform sheet, and which the app otherwise takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
 | `menus: Menus` | `Drawn`, `Platform` | `Drawn` | `Platform` | `Drawn` | When `Platform`, the kit's menu view draws nothing and asks for the menu with `ShowMenu` (under "Menus the platform shows") |
-| `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
+| `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself in the app area, only beside a field in the platform sheet, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
 | `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |
 | `secrets: Secrets` | `Shared`, `DeviceOnly`, `Unavailable` | `DeviceOnly`: files in the data folder | `Unavailable` until it is signed with a profile | `Shared`: iCloud Keychain | When `Unavailable`, the app starts no sync and holds no sync status (`docs/design/sync.md`, "The host's key store") |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
@@ -1407,21 +1409,22 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   `Lifecycle(Background)` and `Lifecycle(Foreground)` the host draws nothing: a frame the app asks for then is owed,
   and drawn once at the first layout pass after the scene is back, as is one the graphics card gave no drawable for.
 - **The keyboard.** A hidden view in the root view reaches from the top of the root's `keyboardLayoutGuide`, with
-  `usesBottomSafeArea` off, to the root's bottom. From `UIKeyboardWillChangeFrameNotification`, and from the moment
-  the person starts to drag the scroll view, a `CADisplayLink` reads that view's presentation layer at each refresh,
-  and the host reports `AppArea::keyboard` in a `StateChanged` whenever its top moved, until it has stayed still for
-  two refreshes (and the drag has ended). The `Reveal` the app asks for in that frame is applied in the same pass, so
-  the caret stays 108 px above the keyboard's top as it rises. The scroll view lowers the keyboard interactively
-  (`UIScrollViewKeyboardDismissModeInteractive`), and the guide follows the finger frame by frame while it drags. When
-  a drag that stopped part way is let go, UIKit lays the guide out at the keyboard's end at once, with no animation,
-  and animates only the keyboard the rest of the way, so the guide alone would jump (#507). A second hidden view
-  therefore animates, at each notification, from where the keyboard shows to the end the notification gives, with its
-  duration and curve; it is read in place of the guide's view while it runs and the guide's view is laid out where it
-  shows, and the guide's view is read otherwise (`KeyboardTops`). A notification with no end or no duration, and the
-  start of a drag, stop that animation. The app reveals the caret only when the keyboard rises and no finger drags the
-  text: a keyboard going down, or rising under a finger as it moves back up, leaves the text where the finger holds
-  it, and so does a keyboard rising back over a caret that was already under it before the rise, as when a stopped
-  drag is let go. Ending a drag does not reveal the caret by itself; typing does. Once the last
+  `usesBottomSafeArea` off, to the root's bottom. From `UIKeyboardWillChangeFrameNotification`, and from the moment the
+  person starts to drag the scroll view, a `CADisplayLink` reads that view's presentation layer at each refresh, and the
+  host reports `AppArea::keyboard` in a `StateChanged` whenever its top moved, until it has stayed still for two
+  refreshes (and the drag has ended). A keyboard raised for a field in the platform sheet is not reported there, where
+  it is `None`, but in `SheetArea::covered` (`docs/design/platform-sheet.md`, "On iOS"). The `Reveal` the app asks for
+  in that frame is applied in the same pass, so the caret stays 108 px above the keyboard's top as it rises. The scroll
+  view lowers the keyboard interactively (`UIScrollViewKeyboardDismissModeInteractive`), and the guide follows the
+  finger frame by frame while it drags. When a drag that stopped part way is let go, UIKit lays the guide out at the
+  keyboard's end at once, with no animation, and animates only the keyboard the rest of the way, so the guide alone
+  would jump (#507). A second hidden view therefore animates, at each notification, from where the keyboard shows to the
+  end the notification gives, with its duration and curve; it is read in place of the guide's view while it runs and the
+  guide's view is laid out where it shows, and the guide's view is read otherwise (`KeyboardTops`). A notification with
+  no end or no duration, and the start of a drag, stop that animation. The app reveals the caret only when the keyboard
+  rises and no finger drags the text: a keyboard going down, or rising under a finger as it moves back up, leaves the
+  text where the finger holds it, and so does a keyboard rising back over a caret that was already under it before the
+  rise, as when a stopped drag is let go. Ending a drag does not reveal the caret by itself; typing does. Once the last
   finger has lifted, the text eases to where it lies without the keyboard (`docs/design/scroll-view.md`).
 - **Paste.** No `UIPasteControl`: the toolbar has no paste control (spec question 9). Paste comes only through
   UIKit's `paste:`, from the platform's edit menu, which `UITextInteraction` shows beside the caret or a selection,

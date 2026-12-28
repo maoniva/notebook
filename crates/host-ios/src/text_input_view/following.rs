@@ -45,6 +45,17 @@ impl TextInputView {
         }
     }
 
+    /// Stops answering the platform without a word to the app, as the host's other text input view answers from now on.
+    pub fn stop_answering(&self) {
+        self.ivars().content_type.set(None);
+    }
+
+    pub(super) fn tell_keyboard_came_up(&self) {
+        if let Some(scroll_view) = self.ivars().scroll_view.load() {
+            scroll_view.note_keyboard_came_up();
+        }
+    }
+
     /// Draws the caret and the selection again where the document now puts them, as after the scroll view's
     /// content moved under them.
     pub fn redraw_selection(&self) {

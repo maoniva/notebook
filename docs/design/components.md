@@ -986,7 +986,8 @@ the focus, or within the frame when the focus moves in the frame's own layout.
 
 An on-screen keyboard that comes up or moves while a text field has the focus scrolls to the field in the same way,
 since a scroll view that makes room for the keyboard, as a sheet's body does, may no longer show it (#710). One that goes
-away scrolls nothing, and neither does one that comes while no field has the focus.
+away scrolls nothing, and neither does one that comes while no field has the focus. In a platform sheet every change of
+the sheet's size or of what covers it scrolls to its focused field (#1059, `docs/design/platform-sheet.md`).
 
 **Which keys move it.**
 

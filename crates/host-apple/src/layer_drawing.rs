@@ -7,7 +7,11 @@ use geometry::Scale;
 use host_contract::Frame;
 use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
 
-mod sheet_layer;
+mod around_selection;
+mod sheet_layers;
+
+use around_selection::{LayersAroundSelection, Presented};
+pub use sheet_layers::SheetLayers;
 
 use crate::warm_up_thread::WarmUpThread;
 use objc2::rc::Retained;
@@ -213,9 +217,20 @@ impl LayerDrawing {
         let started_s = CACurrentMediaTime();
         CATransaction::begin();
         CATransaction::setDisableActions(true);
-        let presented = self.draw_and_present(frame, size);
+        let layers = LayersAroundSelection {
+            under: self.layer.clone(),
+            over: self.over_selection.clone(),
+        };
+        let presented = self.draw_around_selection(&frame.display_list, frame.scale, size, &layers);
         CATransaction::commit();
-        let (command_buffer, drawn) = presented?;
+        let Presented {
+            command_buffer,
+            mut under_texture,
+            drawn,
+        } = presented?;
+        if self.frames_readable {
+            self.last_frame = under_texture.take_drawn_frame().map(LastFrame::Unread);
+        }
         if self.awaiting_the_graphics_card.len() == FRAMES_AWAITING_THE_GRAPHICS_CARD {
             self.awaiting_the_graphics_card.pop_front();
             self.frames_lost += 1;
@@ -353,54 +368,6 @@ impl LayerDrawing {
         self.warm_up_thread.as_ref().map_or(Some(false), |thread| {
             thread.drawn_there(view.place_on_the_thread)
         })
-    }
-
-    fn draw_and_present(
-        &mut self,
-        frame: &Frame,
-        size: FrameSize,
-    ) -> Result<(CommandBuffer, DrawnInStretches), NotPresented> {
-        let mut drawables = Vec::with_capacity(2);
-        fit_layer(&self.layer, frame.scale, size);
-        let (drawable, mut texture) = next_texture(&self.layer)?;
-        texture.keep_readable(self.frames_readable);
-        let splitting_started = Instant::now();
-        let around_selection = self.around_selection(&frame.display_list);
-        let splitting = splitting_started.elapsed();
-        let (under_selection, over_selection) = around_selection
-            .as_ref()
-            .map_or((&frame.display_list, None), |(under, over)| {
-                (under, Some(over))
-            });
-        self.draw_onto(under_selection, frame.scale, &mut texture)?;
-        drawables.push(drawable);
-        let nothing_over = over_selection.is_none_or(|over| over.items().is_empty());
-        if let Some(over) = self.over_selection.clone()
-            && let Some(over_selection) = over_selection
-            && !nothing_over
-        {
-            fit_layer(&over, frame.scale, size);
-            let (drawable, mut texture) = next_texture(&over)?;
-            self.draw_onto(over_selection, frame.scale, &mut texture)?;
-            drawables.push(drawable);
-        }
-        let command_buffer = self.present(&drawables)?;
-        if let Some(over) = &self.over_selection {
-            over.setHidden(nothing_over);
-        }
-        if self.frames_readable {
-            self.last_frame = texture.take_drawn_frame().map(LastFrame::Unread);
-        }
-        let drawn = DrawnInStretches {
-            stretches: drawables.len(),
-            splitting,
-        };
-        Ok((command_buffer, drawn))
-    }
-
-    fn around_selection(&self, display_list: &DisplayList) -> Option<(DisplayList, DisplayList)> {
-        self.over_selection.as_ref()?;
-        display_list.split_at_slots().around_selection_views()
     }
 
     fn draw_onto(

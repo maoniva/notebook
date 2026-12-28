@@ -28,7 +28,7 @@ impl Step {
     ///   `platform suggests`. There is no driven window on iOS.
     /// - It is a finger's touch: `finger` and `second finger`, `tap at`, `tap <control>` and
     ///   `finger down on <control>`. No driven window passes a touch.
-    /// - It is the person dismissing a platform sheet. No driven window shows one.
+    /// - It is the person dismissing a platform sheet, or a keyboard over one. No driven window shows one.
     ///
     /// A repeat of steps, or a step on one device, is one only the test host takes when a step inside it is.
     pub fn only_the_test_host_takes(&self) -> bool {
@@ -49,7 +49,7 @@ impl Step {
                 | SidebarStep::LeaveFullScreen,
             )
             | Self::MenuBar(MenuBarStep::Choose(_))
-            | Self::Sheet(SheetStep::PersonDismisses)
+            | Self::Sheet(SheetStep::PersonDismisses | SheetStep::Keyboard(_))
             | Self::Spelling(SpellingStep::PlatformReplacementSwitch(
                 PlatformReplacementKind::CorrectedWords | PlatformReplacementKind::Capitals,
                 _,

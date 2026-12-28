@@ -44,8 +44,8 @@ pub use key_rule::{KeyFacts, KeyTaker};
 pub use keychain_signing::signed_for_keychain;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use layer_drawing::{
-    DrawnInStretches, FinishedFrame, FinishedFrames, LayerDrawing, NotPresented, WarmUpStep,
-    WarmUpViewDrawn, note_graphics_card_ready,
+    DrawnInStretches, FinishedFrame, FinishedFrames, LayerDrawing, NotPresented, SheetLayers,
+    WarmUpStep, WarmUpViewDrawn, note_graphics_card_ready,
 };
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use main_thread_wake::{MainThreadWake, release_arc, retain_arc};
@@ -54,8 +54,8 @@ pub use pasteboard_types::pasteboard_type;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use platform_ranges::{bytes_of_platform_range, platform_range};
 pub use scroller_host::{
-    MenusToFollow, ScrollViewPlace, ScrollerChange, ScrollerHost, SheetChange, StartingState,
-    ViewSize, WindowChange,
+    MenusToFollow, ScrollViewPlace, ScrollerChange, ScrollerHost, SheetChange, SlotArea,
+    SlotInArea, StartingState, ViewSize, WindowChange,
 };
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use synced_keychain::SyncedKeychain;

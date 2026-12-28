@@ -30,7 +30,8 @@ pub struct AppArea {
     /// How far in from each edge the platform draws over the app area or makes it unsafe to use. The app may draw
     /// there, but nothing a person must reach or read goes there.
     pub covered: Insets,
-    /// The part of the app area an on-screen keyboard covers, or `None` when no on-screen keyboard shows.
+    /// The part of the app area an on-screen keyboard covers, or `None` when no on-screen keyboard shows or the one that
+    /// shows belongs to the platform sheet, which is told in [`SheetArea::covered`](crate::SheetArea::covered).
     pub keyboard: Option<Rect>,
     /// Where the platform draws the window's own buttons over the app area, such as the three at the top left of a
     /// macOS window, or `None` where it draws none there. The app keeps its own controls clear of it.
@@ -129,7 +130,7 @@ pub enum CoveredTop {
     TextOnly,
 }
 
-/// Who draws and takes the press of the toolbar's Paste control.
+/// Who draws a Paste control, the toolbar's or one beside a field in the platform sheet, and takes the press on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PasteControl {
     /// The app draws it, and a press on it reads the clipboard through the app.
@@ -159,7 +160,8 @@ pub enum EditMenu {
     None,
     /// The host shows the platform's edit menu only when the app sends
     /// [`HostRequest::ShowEditMenu`](crate::HostRequest::ShowEditMenu), never by itself, and the app offers it under
-    /// this name, such as "Open iOS Menu".
+    /// this name, such as "Open iOS Menu". Beside a field in the platform sheet, where the app has no toolbar, the host
+    /// shows it by itself.
     OnRequest(&'static str),
 }
 

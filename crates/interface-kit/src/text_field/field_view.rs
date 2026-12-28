@@ -3,9 +3,10 @@ use std::cell::{Cell, RefCell, RefMut};
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    ClipboardContent, ClipboardRepresentation, EventOutcome, HitKind, HostRequest, HostState,
-    HostTime, InputChanges, InputContentType, KeyEvent, PLAIN_TEXT_FORMAT, PointerEvent, RequestId,
-    ServiceRequest, ServiceResult, TextCommand, TextInputDocument, TextInputRequest,
+    ClipboardContent, ClipboardRepresentation, EventOutcome, HitKind, HostEvent, HostEventKind,
+    HostRequest, HostState, HostTime, InputChanges, InputContentType, KeyEvent, PLAIN_TEXT_FORMAT,
+    PointerEvent, RequestId, ServiceRequest, ServiceResult, TextCommand, TextInputDocument,
+    TextInputRequest,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
@@ -345,6 +346,14 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
 
     fn text_command(&self, command: TextCommand, context: &mut LeafContext<'_, A>) -> EventOutcome {
         self.take_event(context, |field, _| field.take_command(command))
+    }
+
+    fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
+        if event.kind == HostEventKind::PlatformPasteControlPressed {
+            self.text_command(TextCommand::Paste, context)
+        } else {
+            EventOutcome::Ignored
+        }
     }
 
     fn takes_focus(&self) -> bool {

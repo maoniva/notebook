@@ -306,8 +306,8 @@ polices, for the driving and tracing, and offers the feature for the iPhone's sc
 | `recording_app.rs`, `document_app.rs` | 298 | `host-test-apps`'s source |
 
 Each crate keeps one test program, `tests/main.rs`, holding its files as modules. `host` and `host-test-apps` have
-no tests: one re-exports, the other is the tests' own fixtures. `host-ios-scenarios` has none either, since nothing
-of it runs off iOS; the `platforms` check compiles it.
+no tests: one re-exports, the other is the tests' own fixtures. `host-ios-scenarios` tests `AppBehindSheet`, which runs
+on every platform, on `ScrollerHost`. The rest of it runs on iOS alone, and the `platforms` check compiles it.
 
 The four `scroller_host*` files test `host-apple`'s `ScrollerHost` with a platform's abilities. They go to the
 platform whose abilities they use, `host-ios` or `host-macos`, rather than staying in `host-apple`'s tests with a

@@ -77,6 +77,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         leaf.text_input().map(|document| document.selection())
     }
 
+    pub(super) fn a_field_takes_typing(&self) -> bool {
+        self.text_input_leaf()
+            .is_some_and(|(_, leaf, _)| holds_text_input(leaf.as_ref()))
+    }
+
     pub(super) fn text_input_leaf(&self) -> Option<(ControlId, Rc<dyn Leaf<A>>, Point)> {
         if let Some(overlay) = self.tree.overlay_text_input_leaf() {
             return Some(overlay);

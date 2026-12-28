@@ -15,6 +15,8 @@ use crate::view_tree::node::{Node, reaches_every_scroll_view};
 use crate::view_tree::sent::Sent;
 use crate::view_tree::view::Drag;
 
+type LeafAndPlace<A> = (Rc<dyn Leaf<A>>, Point);
+
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn overlay_of_views_holds(&self, point: Point) -> bool {
         self.open_overlays_of_views()
@@ -53,15 +55,32 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.overlays_mounted.open_overlays_of_views(&self.tree)
     }
 
-    pub(super) fn focused_leaf_of_overlay_of_views(
+    fn overlay_of_views_with_focused_leaf(
         &self,
         focused: ControlId,
-    ) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+    ) -> Option<(&Node<A>, LeafAndPlace<A>)> {
         self.overlays_mounted
             .open_overlays_of_views_that_may_hold(&self.tree, &self.focus, focused)
             .into_iter()
             .rev()
-            .find_map(|overlay| overlay.focused_leaf(focused))
+            .find_map(|overlay| Some((overlay, overlay.focused_leaf(focused)?)))
+    }
+
+    pub(super) fn focused_leaf_of_overlay_of_views(
+        &self,
+        focused: ControlId,
+    ) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        self.overlay_of_views_with_focused_leaf(focused)
+            .map(|(_, leaf_and_place)| leaf_and_place)
+    }
+
+    pub(super) fn overlay_with_text_input_leaf(&self) -> Option<&Node<A>> {
+        if self.overlays_mounted.one_leaf_is_topmost(&self.tree) {
+            return (self.tree.topmost_open_overlay())
+                .filter(|_| self.tree.overlay_text_input_leaf().is_some());
+        }
+        self.overlay_of_views_with_focused_leaf(self.focus.focused())
+            .map(|(overlay, _)| overlay)
     }
 
     pub(super) fn focused_leaf_of_uncovered_overlay_of_views(

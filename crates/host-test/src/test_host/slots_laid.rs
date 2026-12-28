@@ -2,7 +2,7 @@ use host_contract::{App, Frame, HostState, PasteControl, PlatformPasteControl, P
 
 use crate::TestHost;
 
-/// The platform view slots of a frame, each in the app area, and how many surfaces a host draws the frame onto.
+/// The platform view slots of a frame in the app area, and how many surfaces a host draws the frame onto.
 #[derive(Debug, Default)]
 pub struct SlotsLaid {
     slots: Vec<PlatformViewSlot>,
@@ -11,14 +11,18 @@ pub struct SlotsLaid {
 }
 
 impl SlotsLaid {
-    /// The slots `frame` holds, on a host in `state`, which must have the view each slot is for.
+    /// The slots `frame` holds in the app area, on a host in `state`, which must have the view each slot is for, in the
+    /// sheet too.
     ///
     /// # Panics
     ///
     /// When the frame holds a slot for a view of the platform's the host does not lay.
     pub fn of(frame: &Frame, state: &HostState) -> Self {
         let split = frame.display_list.split_at_slots();
-        for slot in &split.slots {
+        let in_sheet = (frame.sheet.as_ref())
+            .map(|sheet| sheet.display_list.slots())
+            .unwrap_or_default();
+        for slot in split.slots.iter().chain(&in_sheet) {
             let has_the_view = match slot {
                 PlatformViewSlot::SelectionViews(_) => state.abilities.draws_selection,
                 PlatformViewSlot::PasteControl(_) => {
@@ -42,7 +46,7 @@ impl SlotsLaid {
 }
 
 impl<A: App> TestHost<A> {
-    /// The platform view slots of the last frame, from back to front, each in the app area, where this host lays the
+    /// The platform view slots of the last frame in the app area, from back to front, where this host lays the
     /// platform's views: none before a frame is drawn.
     #[must_use]
     pub fn last_slots(&self) -> &[PlatformViewSlot] {

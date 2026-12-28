@@ -25,6 +25,8 @@ mod platform_menus;
 mod root_view;
 mod scroller_applying;
 mod sheet_showing;
+mod text_input_answering;
+mod text_scrolling;
 mod warming_up;
 
 use super::IOS_ABILITIES;
@@ -36,6 +38,7 @@ use super::menu_button::MenuButton;
 use super::paste_control::PasteControlView;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
 use super::system_text_checker::SystemTextChecker;
+use super::text_input_place::TextInputAnswering;
 use super::text_input_view::TextInputView;
 use super::typing_turn::TypingTurn;
 use child_scroll_views::{ChildScrollViews, UiKitChildScrollViews};
@@ -74,6 +77,7 @@ pub struct Running {
 pub struct ScrollViewIvars {
     running: RefCell<Running>,
     text_input_view: OnceCell<Retained<TextInputView>>,
+    text_input_answering: Cell<TextInputAnswering>,
     paste_control: OnceCell<PasteControlView>,
     menu_button: OnceCell<Retained<MenuButton>>,
     open_next_menu: OnceCell<MainThreadWake>,
@@ -196,6 +200,7 @@ impl HostScrollView {
         let this = Self::alloc(mtm).set_ivars(ScrollViewIvars {
             running: RefCell::new(running),
             text_input_view: OnceCell::new(),
+            text_input_answering: Cell::new(TextInputAnswering::default()),
             paste_control: OnceCell::new(),
             menu_button: OnceCell::new(),
             open_next_menu: OnceCell::new(),

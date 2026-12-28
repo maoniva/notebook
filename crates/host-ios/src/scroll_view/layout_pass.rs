@@ -1,16 +1,20 @@
-use host_apple::{MenusToFollow, ScrollViewPlace, ScrollerHost, SheetChange};
+use host_apple::{MenusToFollow, ScrollViewPlace, ScrollerHost, SheetChange, SlotArea};
 use host_contract::{App, AppearanceAsked, HostTime, TextInputRequest};
 use host_shared::FrameLog;
 use objc2::DefinedClass;
 
 use super::HostScrollView;
 use super::child_scroll_views::UiKitChildScrollViews;
+use super::text_input_answering::place_of_text_input;
 use crate::frame_drawing::FrameDrawing;
 use crate::frame_watcher::tell_frame_watcher;
 use crate::layout_pass_work::LayoutPassWork;
+use crate::platform_sheet::SheetView;
+use crate::text_input_place::TextInputPlace;
 
 struct AfterLayout {
     text_input: Vec<TextInputRequest>,
+    text_input_place: TextInputPlace,
     edit_menu_wanted: bool,
     appearance: Option<AppearanceAsked>,
     pasted_formats: Option<Vec<String>>,
@@ -42,6 +46,7 @@ impl AfterLayout {
     ) -> Self {
         Self {
             text_input: Vec::new(),
+            text_input_place: TextInputPlace::AppArea,
             edit_menu_wanted: false,
             appearance: None,
             pasted_formats: None,
@@ -59,31 +64,36 @@ impl HostScrollView {
         self.tell_of_untold_sheet_dismissal();
         self.take_waiting_sheet_step();
         let pass_started = std::time::Instant::now();
-        let mut after = self.lay_out_pass();
+        let after = self.lay_out_pass();
         tell_frame_watcher(|watcher| watcher.layout_pass_ended(pass_started.elapsed()));
-        if let Some(change) = after.as_mut().and_then(|after| after.sheet.take()) {
-            self.change_sheet(change);
+        if let Some(after) = after {
+            self.do_what_the_app_asked(after);
         }
         self.after_lay_out_pass();
-        let Some(after) = after else {
-            return;
-        };
+    }
+
+    fn do_what_the_app_asked(&self, after: AfterLayout) {
         self.set_wake_timer(after.wake_at, after.now);
+        if after.content_moved
+            && let Some(view) = self.answering_text_input_view()
+        {
+            view.redraw_selection();
+        }
+        self.follow_text_input(after.text_input, after.text_input_place);
+        if let Some(change) = after.sheet {
+            self.change_sheet(change);
+        }
         self.follow_menus(after.menus);
         if let Some(appearance) = after.appearance {
             self.draw_window_in(appearance);
         }
-        if let Some(view) = self.text_input_view() {
-            if after.content_moved {
-                view.redraw_selection();
-            }
-            view.follow(after.text_input);
-            if let Some(formats) = after.pasted_formats {
-                view.accept_pasted_formats(&formats);
-            }
-            if after.edit_menu_wanted {
-                view.show_edit_menu();
-            }
+        if let Some(formats) = after.pasted_formats {
+            self.accept_pasted_formats(&formats);
+        }
+        if after.edit_menu_wanted
+            && let Some(view) = self.answering_text_input_view()
+        {
+            view.show_edit_menu();
         }
     }
 
@@ -124,6 +134,7 @@ impl HostScrollView {
             self.apply_scroller_changes(host, running.timing.frame_log.as_ref());
         host.end_layout_pass(now);
         let text_input = host.take_text_input_requests();
+        host.tell_of_keyboard_where_text_input_started(now);
         let frame_waits =
             running.drawing.holds_frames_back() || running.drawing.holds_frame_for_next_refresh();
         if host.wants_layout() && !(frame_waits && host.wants_frame()) {
@@ -131,10 +142,11 @@ impl HostScrollView {
         }
         self.cover_content_with_text_input_view();
         if !running.drawing.frame_owed() {
-            self.place_paste_control(host);
+            self.place_paste_controls(host);
         }
         Some(AfterLayout {
             text_input,
+            text_input_place: place_of_text_input(host),
             edit_menu_wanted: host.take_edit_menu_wanted(),
             appearance: host.take_appearance(),
             pasted_formats: host.take_pasted_formats(),
@@ -146,9 +158,26 @@ impl HostScrollView {
         })
     }
 
-    fn place_paste_control(&self, host: &ScrollerHost<Box<dyn App>>) {
+    fn place_paste_controls(&self, host: &ScrollerHost<Box<dyn App>>) {
         if let Some(paste_control) = self.ivars().paste_control.get() {
-            paste_control.place(host.paste_control());
+            paste_control.place(host.paste_control(SlotArea::App));
+        }
+        if host.state().sheet.is_some()
+            && let Some(sheet) = self.sheet_view()
+        {
+            sheet.place_paste_control(host.paste_control(SlotArea::Sheet));
+        }
+    }
+
+    fn accept_pasted_formats(&self, formats: &[String]) {
+        if let Some(in_notebook) = self.text_input_view() {
+            in_notebook.accept_pasted_formats(formats);
+        }
+        if let Some(in_sheet) = (self.sheet_view())
+            .as_deref()
+            .and_then(SheetView::text_input_view)
+        {
+            in_sheet.accept_pasted_formats(formats);
         }
     }
 

@@ -37,7 +37,8 @@ pub trait SceneWatcher {
     fn app_shown(&mut self, scene: AppScene);
 }
 
-/// The app's scene as the host shows it: its scroll view and the text input view inside it.
+/// The app's scene as the host shows it: its scroll view, and the text input view that answers the platform now, which
+/// lies inside the scroll view or in the platform sheet.
 ///
 /// A scene watcher reads and acts on it as the platform would. It holds them weakly, so each call does nothing once
 /// they are gone.
@@ -61,13 +62,13 @@ impl AppScene {
     /// Calls `call` with the app's text input document, as the platform's text input reads it.
     pub fn with_document<R>(&self, call: impl FnOnce(&mut Utf16Document<'_>) -> R) -> Option<R> {
         let scroll_view = self.scroll_view.load()?;
-        scroll_view.text_input_view()?.with_document(call)
+        scroll_view.answering_text_input_view()?.with_document(call)
     }
 
     /// Makes the text input view the first responder, as a tap on the text does.
     pub fn focus(&self) {
         if let Some(scroll_view) = self.scroll_view.load()
-            && let Some(view) = scroll_view.text_input_view()
+            && let Some(view) = scroll_view.answering_text_input_view()
         {
             let responder: &UIResponder = view.as_ref();
             responder.becomeFirstResponder();
@@ -77,7 +78,7 @@ impl AppScene {
     /// Selects `range` and tells the platform's text input, as a selection gesture does.
     pub fn select(&self, range: Utf16Range) {
         if let Some(scroll_view) = self.scroll_view.load()
-            && let Some(view) = scroll_view.text_input_view()
+            && let Some(view) = scroll_view.answering_text_input_view()
         {
             view.select_and_tell(range);
         }
@@ -87,27 +88,34 @@ impl AppScene {
     #[must_use]
     pub fn caret_rect_on_screen(&self, units: usize) -> Option<CGRect> {
         let scroll_view = self.scroll_view.load()?;
-        Some(scroll_view.text_input_view()?.caret_rect_on_screen(units))
+        Some(
+            scroll_view
+                .answering_text_input_view()?
+                .caret_rect_on_screen(units),
+        )
     }
 
     /// The text offset, in UTF-16 code units, closest to `point` of the window.
     #[must_use]
     pub fn units_at_screen_point(&self, point: CGPoint) -> Option<usize> {
         let scroll_view = self.scroll_view.load()?;
-        scroll_view.text_input_view()?.units_at_screen_point(point)
+        scroll_view
+            .answering_text_input_view()?
+            .units_at_screen_point(point)
     }
 
     /// Undoes the last edit, or with `undo` false redoes the last one undone, as the platform's commands do.
     pub fn undo_or_redo(&self, undo: bool) {
         if let Some(scroll_view) = self.scroll_view.load()
-            && let Some(view) = scroll_view.text_input_view()
+            && let Some(view) = scroll_view.answering_text_input_view()
         {
             view.undo_or_redo(undo);
         }
     }
 
     /// What the app says each point down the window is, `across` from its left or down its middle: how far across that
-    /// is, and each run of one kind with its top and bottom, in the window's points.
+    /// is, and each run of one kind with its top and bottom, in the window's points. Where a platform sheet lies
+    /// it is what the app says of the app area behind the sheet.
     #[must_use]
     pub fn hit_kinds_down_a_line(&self, across: Option<f64>) -> Option<HitKindsDownALine> {
         let scroll_view = self.scroll_view.load()?;
@@ -159,7 +167,7 @@ impl AppScene {
         let Some(scroll_view) = self.scroll_view.load() else {
             return false;
         };
-        let Some(view) = scroll_view.text_input_view() else {
+        let Some(view) = scroll_view.answering_text_input_view() else {
             return false;
         };
         view.insertText(&NSString::from_str(text));
@@ -172,7 +180,7 @@ impl AppScene {
         let Some(scroll_view) = self.scroll_view.load() else {
             return false;
         };
-        let Some(view) = scroll_view.text_input_view() else {
+        let Some(view) = scroll_view.answering_text_input_view() else {
             return false;
         };
         view.deleteBackward();
@@ -182,7 +190,7 @@ impl AppScene {
     /// Makes the text input view give up being the first responder, as the keyboard's dismissal does.
     pub fn unfocus(&self) {
         if let Some(scroll_view) = self.scroll_view.load()
-            && let Some(view) = scroll_view.text_input_view()
+            && let Some(view) = scroll_view.answering_text_input_view()
         {
             let responder: &UIResponder = view.as_ref();
             responder.resignFirstResponder();

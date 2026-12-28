@@ -195,6 +195,7 @@ pub struct Frame {
     pub scale: Scale,
     /// What to draw, starting with the background over the whole app area, with the slots of the platform's views.
     pub display_list: DisplayList,
-    /// What to draw in the sheet area while a platform sheet shows. `None` leaves the sheet the picture it has.
+    /// What to draw in the sheet area while a platform sheet shows, with the slots of the platform's views that lie
+    /// there. `None` leaves the sheet the picture and the slots it has.
     pub sheet: Option<SheetFrame>,
 }

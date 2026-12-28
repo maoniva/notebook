@@ -21,7 +21,9 @@ impl Step {
             Self::Scroller(step) => scroller_step_is_expectation(step),
             Self::Sidebar(step) => sidebar_step_is_expectation(step),
             Self::MenuBar(step) => menu_bar_step_is_expectation(step),
-            Self::Sheet(step) => !matches!(step, SheetStep::PersonDismisses),
+            Self::Sheet(step) => {
+                !matches!(step, SheetStep::PersonDismisses | SheetStep::Keyboard(_))
+            }
             Self::Described(step) => described_step_is_expectation(step),
             Self::Spelling(step) => spelling_step_is_expectation(step),
             Self::Sync(step) => sync_step_is_expectation(step),

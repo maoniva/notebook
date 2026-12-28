@@ -40,7 +40,13 @@ impl TextInputView {
         self.setPasteConfiguration(Some(&configuration));
     }
 
-    /// Shows the platform's edit menu at the top of the selection's first line, as the app asked.
+    /// Has the platform's paste take what it takes in `other`, as a view made after the app said which formats it pastes.
+    pub fn accept_the_formats_of(&self, other: &Self) {
+        self.setPasteConfiguration(other.pasteConfiguration().as_deref());
+    }
+
+    /// Shows the platform's edit menu at the top of the selection's first line, as the app asked, or as a tap
+    /// on the caret of a field in the platform sheet does.
     pub fn show_edit_menu(&self) {
         let (Some(interaction), Some(range)) =
             (self.ivars().edit_menu.get(), self.selectedTextRange())
@@ -60,24 +66,36 @@ impl TextInputView {
         interaction.presentEditMenuWithConfiguration(&configuration);
     }
 
-    pub(super) fn tell_edit_menu_wanted(&self) {
+    pub(super) fn menu_beside_selection(&self) -> Option<Retained<UIMenu>> {
+        let dropped = self.reason_to_show_no_menu();
+        if let Some(reason) = dropped {
+            if let Some(scroll_view) = self.ivars().scroll_view.load() {
+                scroll_view.note_happening("edit menu wanted", reason);
+            }
+        } else if self.place().host_shows_edit_menu_by_itself() {
+            return None;
+        } else {
+            self.tell_edit_menu_wanted();
+        }
+        Some(UIMenu::menuWithChildren(&NSArray::new(), self.mtm()))
+    }
+
+    fn reason_to_show_no_menu(&self) -> Option<&'static str> {
         let watch = self.ivars().tap_watch.get();
         let caret = self
             .with_document(|document| document.selected_range())
             .is_some_and(|selected| selected.start == selected.end);
-        let dropped = if watch.is_some_and(|watch| watch.after_caret_tap()) {
+        if watch.is_some_and(|watch| watch.after_caret_tap()) {
             Some("asked already after the caret tap")
         } else if caret && watch.is_some_and(|watch| watch.after_tap_that_moved_selection()) {
             Some("a tap that moved the caret shows nothing")
         } else {
             None
-        };
-        if let Some(reason) = dropped {
-            if let Some(scroll_view) = self.ivars().scroll_view.load() {
-                scroll_view.note_happening("edit menu wanted", reason);
-            }
-            return;
         }
+    }
+
+    fn tell_edit_menu_wanted(&self) {
+        let watch = self.ivars().tap_watch.get();
         let after_tap_in_place = watch.is_some_and(|watch| watch.after_tap_in_place());
         if let Some(scroll_view) = self.ivars().scroll_view.load() {
             scroll_view.note_happening(
@@ -91,15 +109,18 @@ impl TextInputView {
     pub(super) fn tell_caret_tapped(&self) {
         if let Some(scroll_view) = self.ivars().scroll_view.load() {
             scroll_view.note_happening("edit menu wanted", "after a tap on the caret");
+            if self.place().host_shows_edit_menu_by_itself() {
+                self.show_edit_menu();
+                return;
+            }
             scroll_view.with_host(|host, now| host.send_edit_menu_wanted(true, now));
         }
     }
 
-    pub(super) fn menu_shown_by_itself(&self) -> Retained<UIMenu> {
-        UIMenu::menuWithChildren(&NSArray::new(), self.mtm())
-    }
-
     pub(super) fn menu_asked_for(&self, suggested: &NSArray<UIMenuElement>) -> Retained<UIMenu> {
+        if self.place().host_shows_edit_menu_by_itself() {
+            return UIMenu::menuWithChildren(suggested, self.mtm());
+        }
         UIMenu::menuWithChildren(&without_toolbar_actions(suggested), self.mtm())
     }
 

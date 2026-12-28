@@ -17,6 +17,8 @@ use crate::floating_caret::{
     CaretBox, FloatingCaret, GHOST_CARET_FADE_SECONDS, TEXT_CARET_LAYER_NAME, TextCaretLook,
     TextShown,
 };
+use crate::scroll_view::HostScrollView;
+use crate::text_input_place::TextInputPlace;
 use crate::text_positions::TextPosition;
 
 const FLOATING_CARET_SETTLE_SECONDS: f64 = 0.06;
@@ -201,12 +203,32 @@ impl TextInputView {
 
     fn text_shown(&self) -> Option<TextShown> {
         let scroll_view = self.ivars().scroll_view.load()?;
+        if self.place() == TextInputPlace::SheetArea {
+            return Some(self.text_shown_in_sheet(&scroll_view));
+        }
         let seen = scroll_view.seen_span();
         let offset = scroll_view.contentOffset().y;
         Some(TextShown {
             top: offset + seen.top,
             bottom: offset + seen.bottom,
         })
+    }
+
+    fn text_shown_in_sheet(&self, scroll_view: &HostScrollView) -> TextShown {
+        if let Some(scrolling) = scroll_view.text_scrolling(TextInputPlace::SheetArea) {
+            let scroller: &UIView = &scrolling.scroll_view;
+            let scroller_top = scroller.convertPoint_toView(scroller.bounds().origin, Some(self));
+            return TextShown {
+                top: scroller_top.y + scrolling.seen.top,
+                bottom: scroller_top.y + scrolling.seen.bottom,
+            };
+        }
+        let whole_view = TextShown {
+            top: 0.0,
+            bottom: self.bounds().size.height,
+        };
+        let sheet = scroll_view.with_host(|host, _| host.state().sheet);
+        sheet.flatten().map_or(whole_view, TextShown::in_sheet)
     }
 
     /// Shows the caret in the text faded or as a ghost again after UIKit laid out its selection views, which puts the

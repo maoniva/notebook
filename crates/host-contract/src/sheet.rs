@@ -1,5 +1,5 @@
-use drawing::DisplayList;
-use geometry::{Insets, Point, Rect, Size};
+use drawing::{DisplayList, PlatformViewSlot};
+use geometry::{Insets, Point, Rect, Size, Vector};
 
 /// Whether a host shows a sheet of the platform's that holds views of the app's own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -19,7 +19,9 @@ pub struct SheetArea {
     /// The size given to the app, which may be more than the height it asked for.
     pub size: Size,
     /// How far in from each edge the platform covers the sheet area or makes it unsafe to use, an on-screen keyboard
-    /// over it included. The app draws there, but nothing a person must reach or read goes there.
+    /// raised for text in the sheet included. One raised for text in the app area is told in
+    /// [`AppArea::keyboard`](crate::AppArea::keyboard) alone. The app draws there, but nothing a person must reach or
+    /// read goes there.
     pub covered: Insets,
 }
 
@@ -44,6 +46,13 @@ impl SheetArea {
     #[must_use]
     pub const fn from_app_area_coordinates(point: Point) -> Point {
         Point::new(point.x - Self::CORNER.x, point.y - Self::CORNER.y)
+    }
+
+    /// `slot`, placed in the sheet area in the app area's coordinates, in those of a sheet's display list, whose 0 0 is
+    /// the sheet area's top left corner.
+    #[must_use]
+    pub const fn slot_from_app_area_coordinates(slot: PlatformViewSlot) -> PlatformViewSlot {
+        slot.moved_by(Vector::new(-Self::CORNER.x, -Self::CORNER.y))
     }
 
     /// Whether `point`, in app area coordinates, is one of the sheet area and not of the app area. The sheet area is

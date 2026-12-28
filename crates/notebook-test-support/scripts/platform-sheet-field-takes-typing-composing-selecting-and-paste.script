@@ -1,0 +1,38 @@
+# A text field in a sheet of the platform's takes typing, composing, selecting and paste as one of the page does, and the
+# rectangles its text input document answers lie in the sheet area, which begins 8192 pixels below the app area's top.
+controls sheet
+host ios
+app area 390 by 600
+
+refresh
+click button "Open Sheet"
+refresh
+expect text field "Word" at 20 156, 240 by 36 in sheet
+expect text input requests none
+finger down at 100 174 in sheet
+finger up at 100 174 in sheet
+refresh
+expect text input requests start, raise keyboard
+expect focus on text field "Word"
+type "tea "
+input method composes "にほ"
+refresh
+expect composing range 4 to 10
+expect text field "Word" reads "tea にほ"
+input method commits "日本"
+refresh
+expect no composing range
+expect text field "Word" reads "tea 日本"
+expect caret rect at 0 answered at 29 8355 2 by 22
+
+platform selects 0 to 3
+refresh
+expect field selection 0 to 3
+expect selection rects answered 30 8355 25.018555 by 22
+press key command "c"
+expect clipboard plain text "tea"
+platform selects 10 to 10
+press key command "v"
+refresh
+expect text field "Word" reads "tea 日本tea"
+expect text field "Page Word" reads ""

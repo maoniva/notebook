@@ -6,17 +6,26 @@ use crate::view_tree::node::ScrollOutcome;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn follow_host_state(&mut self, state: &HostState) {
-        let keyboard_before = self.host_state.area().and_then(|area| area.keyboard);
+        let scrolls_to_field = self.focused_field_surroundings_change_with(state);
         self.host_state.follow(state.clone());
         self.requests
             .set_plays_haptics(state.abilities.haptics == Haptics::Played);
         self.tree.follow_host(&self.host_state);
         self.want_frame();
-        let keyboard_moved =
-            state.area.keyboard.is_some() && state.area.keyboard != keyboard_before;
-        if keyboard_moved && self.focused_field_selection().is_some() {
+        if scrolls_to_field {
             self.focus.want_scroll_to_focus();
         }
+    }
+
+    fn focused_field_surroundings_change_with(&self, state: &HostState) -> bool {
+        if !self.a_field_takes_typing() {
+            return false;
+        }
+        if self.text_input_leaf_lies_in_sheet() {
+            return state.sheet.is_some() && state.sheet != self.host_state.sheet();
+        }
+        let keyboard_before = self.host_state.area().and_then(|area| area.keyboard);
+        state.area.keyboard.is_some() && state.area.keyboard != keyboard_before
     }
 
     pub(super) fn scroll_to_moved_focus(&mut self, area: AppArea) {

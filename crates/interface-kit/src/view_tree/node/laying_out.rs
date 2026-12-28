@@ -13,10 +13,10 @@ use crate::view_tree::node::{HostStateSeen, Layouts, Mounting, Node};
 
 /// Where a view's parent lies, which its own place is read from: its corner in the app area, the place its children
 /// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
-/// the part of it that stays in sight wherever the scroll views around are scrolled to, as if each had no end along its
-/// axis, and wherever a motion or a drag has the views around, as if each lay where it comes to rest, the device
-/// pixels' scale, the host's state, once the host has started the app, and whether a view around it is out of the
-/// person's reach.
+/// the part of it that stays in sight, above what covers the foot of the sheet area, wherever the scroll views around
+/// are scrolled to, as if each had no end along its axis, and wherever a motion or a drag has the views around, as if
+/// each lay where it comes to rest, the device pixels' scale, the host's state, once the host has started the app, and
+/// whether a view around it is out of the person's reach.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParentPlace {
     pub origin: Point,
@@ -31,13 +31,13 @@ pub struct ParentPlace {
 
 impl ParentPlace {
     /// The place of a tree of views laid out over a whole area: the app area or the sheet area, `area`.
-    pub const fn of_area(area: Rect, scale: f32, host_state: HostStateSeen) -> Self {
+    pub fn of_area(area: Rect, scale: f32, host_state: HostStateSeen) -> Self {
         Self {
             origin: area.origin,
             in_layer: Point::new(0.0, 0.0),
             layer_drawn: area.origin,
             shown: area,
-            in_sight: area,
+            in_sight: host_state.above_covered_foot(area),
             scale,
             host_state,
             out_of_reach: false,
@@ -275,7 +275,7 @@ impl<A: Clone + 'static> Node<A> {
             .expect("a mounted view's layout node is in the layout tree");
         self.place_scroller(
             Size::new(laid_out.size.width, laid_out.size.height),
-            parent.host_state.state(),
+            &parent.host_state,
             if out_of_reach {
                 Rect::default()
             } else {
