@@ -1,21 +1,11 @@
-use std::time::Duration;
-
-use geometry::{Insets, Point, Size};
-use host_apple::{ScrollViewPlace, ScrollerHost, StartingState, ViewSize};
-use host_contract::{HostTime, ScrollerMotion, ScrollerName, SheetArea, TextInputRequest};
-use host_ios::IOS_ABILITIES;
-use host_shared::fallback_preferences;
+use geometry::Point;
+use host_apple::{ScrollViewPlace, ScrollerHost};
+use host_contract::{ScrollerMotion, ScrollerName, TextInputRequest};
 use host_test_apps::{
     ControlsApp, ControlsPage, POINT_IN_SHEET_CLOSE_BUTTON, POINT_IN_SHEET_FIELD, finger_tap,
 };
 
-const AT_START: HostTime = HostTime(Duration::ZERO);
-const LATER: HostTime = HostTime(Duration::from_millis(16));
-
-const SHEET: SheetArea = SheetArea {
-    size: Size::new(375.0, 234.0),
-    covered: Insets::new(0.0, 0.0, 34.0, 0.0),
-};
+use crate::support::{AT_START, LATER, SHEET, starting_on_a_phone};
 
 const PAGE_FIELD: Point = Point::new(100.0, 32.0);
 const OPEN_BUTTON: Point = Point::new(80.0, 80.0);
@@ -35,18 +25,7 @@ fn lay_out(host: &mut ScrollerHost<ControlsApp>) {
 fn with_the_focus_in_the_sheets_field() -> ScrollerHost<ControlsApp> {
     let mut host = ScrollerHost::new(
         ControlsApp::new(ControlsPage::Sheet),
-        StartingState {
-            view: ViewSize {
-                width: 375.0,
-                height: 812.0,
-                scale: 3.0,
-                window_buttons: None,
-                covered: Insets::default(),
-            },
-            abilities: IOS_ABILITIES,
-            preferences: fallback_preferences(host_contract::Appearance::Light),
-            window_focused: false,
-        },
+        starting_on_a_phone(),
         AT_START,
     );
     lay_out(&mut host);

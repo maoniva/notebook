@@ -25,12 +25,14 @@ impl<A, P: Property<Option<PlatformPasteControl>>> Leaf<A> for PasteControlSlot<
 
 /// A view of no size that emits the slot of the platform's paste control where a property says.
 ///
-/// The place is in the app area. It emits the slot on a host whose paste control is the platform's, and nothing on
-/// any other host or for `None`.
+/// The place is in the area the view lies in, one of a platform sheet in the sheet area from
+/// [`SheetArea::CORNER`](host_contract::SheetArea::CORNER). It emits the slot on a host whose paste control is the
+/// platform's, and nothing on any other host or for `None`.
 ///
-/// The slot goes at the end of the root's list, above everything, since the control lies over the toolbar and a slot
-/// may sit in no group that fades or scales as the toolbar does: it carries its own opacity and scaling. The first
-/// such view in tree order whose property gives a place emits the slot.
+/// The slot goes at the end of the root's list, or of the sheet's for a view in a platform sheet, above everything,
+/// since the control lies over the toolbar and a slot may sit in no group that fades or scales as the toolbar does:
+/// it carries its own opacity and scaling. The first such view of each area in tree order whose property gives a
+/// place emits that area's slot, but one in an overlay over the app area emits none.
 #[must_use]
 pub fn paste_control_slot<A>(place: impl Property<Option<PlatformPasteControl>>) -> View<A> {
     let mut view = leaf("paste control slot", PasteControlSlot { place });
@@ -49,7 +51,7 @@ pub struct PasteControlLook {
     pub fill: Colour,
     /// How much of it shows, from 0 to 255.
     pub opacity: u8,
-    /// How it is drawn smaller or larger, about a point of the app area.
+    /// How it is drawn smaller or larger, about a point of the area the view lies in.
     pub scaling: Scaling,
     /// It takes a press, while the view it lies over is within the person's reach.
     pub takes_presses: bool,
@@ -61,7 +63,7 @@ impl<A> View<A> {
     /// The view's place, as any scroll leaves it in the same frame, is clipped to the nearest view around it that
     /// clips what is inside it, such as the bar's capsule. There is no control while none of the view lies inside
     /// that one, or while the look is `None`. Its slot goes where [`paste_control_slot`]'s does, on the same hosts;
-    /// the first of either in tree order that gives a place emits the slot.
+    /// the first of either in tree order in each area that gives a place emits the slot.
     #[must_use]
     pub fn platform_paste_control_over(
         mut self,
