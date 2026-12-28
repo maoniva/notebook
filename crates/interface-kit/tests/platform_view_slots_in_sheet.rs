@@ -5,7 +5,8 @@ use host_contract::{
     PlatformPasteControl, PlatformViewSlot, ScrollAxis, ScrollBar, ScrollerName, SheetArea, Sheets,
 };
 use interface_kit::{
-    KitApp, PasteControlLook, PlatformSheet, ScrollViewOptions, Style, View, column, scroll_view,
+    KitApp, PageBehindSheet, PasteControlLook, PlatformSheet, ScrollViewOptions, Style, View,
+    column, scroll_view,
 };
 use reactive_values::Reactive;
 
@@ -91,6 +92,7 @@ fn opener(values: &Values) -> View<Logged> {
         PlatformSheet {
             set_up: sheet,
             height: 200.0,
+            page_behind: PageBehindSheet::InReach,
             close: Logged::Pressed("shut"),
         },
     )

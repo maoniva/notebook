@@ -1,5 +1,5 @@
-# With a finger the settings pane opens from the Appearance button at the foot of the info sidebar, as a sheet that Done
-# closes, and a drag down from its header. The notes sidebar has no such button.
+# With a finger the settings pane opens from the Appearance button at the foot of the info sidebar, in the iPhone's sheet
+# over the notebook view, once the info sidebar has slid away. The notes sidebar has no such button.
 note
   body "Milk"
 host ios
@@ -22,40 +22,19 @@ expect button "Appearance" at 176 740, 46 by 46
 
 tap button "Appearance"
 expect handled
+expect no sheet
 wait 1000 ms
 refresh
 wait 16 ms
 wait 1000 ms
 refresh
+expect sheet 400 by 300
 expect dialog "Appearance" is focused
 expect slider "Font size" reads "17"
-expect scroller region "settings pane" 0 52 400 481
+expect scroller region "settings pane" 0 8192 400 300
 expect scroller region notebook 0 0 400 800
 
 tap button "Done"
-wait 1000 ms
 refresh
 expect no dialog "Appearance"
-
-finger pans 200 pixels left at 300 200
-wait 1000 ms
-refresh
-tap button "Appearance"
-wait 1000 ms
-refresh
-wait 16 ms
-wait 1000 ms
-refresh
-expect dialog "Appearance" is focused
-finger down at 100 26
-wait 16 ms
-finger moves to 100 40
-refresh
-wait 16 ms
-finger moves to 105 500
-refresh
-wait 200 ms
-finger up at 105 500
-wait 1000 ms
-refresh
-expect no dialog "Appearance"
+expect no sheet

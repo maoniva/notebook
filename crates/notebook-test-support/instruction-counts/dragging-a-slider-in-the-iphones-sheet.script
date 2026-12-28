@@ -1,0 +1,24 @@
+# A finger drags the line height in the settings pane, which lies in the iPhone's sheet, and each frame lays out the notes
+# above the sheet at the line height the slider shows.
+library small
+host ios
+app area 390 by 844
+launched at 2026-12-24 09:00:00
+sidebars at first launch of the app
+
+covered insets 59 0 34 0
+refresh
+press keys for appearance
+refresh
+wait 1000 ms
+refresh
+finger down at 195 260 in sheet
+refresh
+count instructions from here
+finger moves to 225 260 in sheet
+refresh
+finger moves to 255 260 in sheet
+refresh
+finger moves to 195 260 in sheet
+refresh
+expect slider "Line height" at 20 242, 350 by 36 in sheet

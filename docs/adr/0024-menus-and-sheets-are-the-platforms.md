@@ -9,7 +9,7 @@ our own and goes on drawing every other control, the toolbar and its more menu a
 The Mac's menus (#966, #967) and iOS's (#968) are built, through the host ability `menus`
 (`docs/design/host-contract.md`, "Menus the platform shows"). The iPhone's menu of a misspelled word (#961), which came
 after the decision, stays the kit's: iOS opens a menu over what it opens from, which hid the word. The sheet is built
-(`docs/design/platform-sheet.md`), and no screen of the app uses it yet. Both prototypes the iOS half waited on are
+(`docs/design/platform-sheet.md`), and the settings pane lies in it on the iPhone (#973). Both prototypes the iOS half waited on are
 done: iOS opens its own menus from our drawn buttons and rows (`docs/research/ios-native-menus.md`), and the sheet's
 findings are in `docs/research/ios-native-sheet.md`.
 

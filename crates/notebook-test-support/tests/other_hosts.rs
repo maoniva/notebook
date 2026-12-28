@@ -14,7 +14,7 @@ use notebook_app::NotebookApp;
 use notebook_model::BlockId;
 use notebook_test_support::{
     DrawnOn, InputMethodInput, MouseLeaveOrCancel, MousePhase, PassedOver, PlatformMenusHost,
-    ScriptHost, run_script_on,
+    PlatformSheetsHost, ScriptHost, run_script_on,
 };
 
 use crate::support::remove_kept_library;
@@ -82,6 +82,8 @@ impl WatchedHost {
 }
 
 impl PlatformMenusHost for WatchedHost {}
+
+impl PlatformSheetsHost for WatchedHost {}
 
 impl ScriptHost for WatchedHost {
     fn app(&self) -> &NotebookApp {

@@ -1661,12 +1661,9 @@ dependencies = [
  "geometry",
  "host-contract",
  "interface-kit",
- "notebook-drawing",
  "notebook-model",
  "notebook-settings",
- "notebook-view",
  "reactive-values",
- "text-layout",
 ]
 
 [[package]]

@@ -1,6 +1,6 @@
 # On a host that owns its scrollers, a sheet's body scrolls to the control Tab or Shift+Tab reaches as the
-# host's scroller does, by the least that shows it whole and back to its top for the first, while the header and the foot,
-# whose buttons are stops too, stay in place.
+# host's scroller does, by the least that shows it whole and back to its top for the first, while the header, whose
+# Done is a stop too, stays in place.
 controls panel
 host ios
 app area 390 by 500
@@ -25,14 +25,12 @@ expect scroller panel at 0 of 420
 press key tab
 refresh
 expect focus on button "Last" drawn
-expect button "Last" at 16 386, 80 by 28
-expect scroller panel at 100 of 420
+expect button "Last" at 16 438, 80 by 28
+expect scroller panel at 48 of 420
 press key tab
 refresh
-expect focus on button "Foot" drawn
-press key tab
 expect focus on button "Done"
-expect scroller panel at 100 of 420
+expect scroller panel at 48 of 420
 press key tab
 refresh
 expect focus on button "First" drawn
@@ -41,15 +39,14 @@ expect scroller panel at 0 of 420
 
 press key shift tab
 press key shift tab
-press key shift tab
 refresh
 expect focus on button "Last" drawn
-expect scroller panel at 100 of 420
+expect scroller panel at 48 of 420
 press key shift tab
 refresh
 expect focus on text field "Word" drawn
-expect text field "Word" at 16 102, 160 by 36
-expect scroller panel at 52 of 420
+expect text field "Word" at 16 106, 160 by 36
+expect scroller panel at 48 of 420
 press key shift tab
 refresh
 expect focus on button "First" drawn

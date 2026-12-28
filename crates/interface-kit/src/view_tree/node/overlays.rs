@@ -13,7 +13,7 @@ use crate::view_tree::node::{
     HostStateSeen, KeyboardAndWindowFocus, Layouts, Mounting, Node, ParentPlace, compute_layout,
 };
 use crate::view_tree::sent::Sent;
-use crate::view_tree::view::OverlayOpening;
+use crate::view_tree::view::{OverlayOpening, SheetOpening};
 
 const OVERLAY_STEP: usize = usize::MAX;
 
@@ -91,9 +91,9 @@ impl<A: Clone + 'static> NodeOverlay<A> {
         self.path
     }
 
-    /// The height of the platform sheet its views lie in, or `None` when they lie over the area their opener is in.
-    pub const fn sheet_height(&self) -> Option<f32> {
-        self.opening.sheet_height
+    /// The platform sheet its views lie in, or `None` when they lie over the area their opener is in.
+    pub const fn sheet(&self) -> Option<SheetOpening> {
+        self.opening.sheet
     }
 
     /// Whether the value that shows it is true, and the overlay its opener lies in is not going.
@@ -103,7 +103,7 @@ impl<A: Clone + 'static> NodeOverlay<A> {
 
     /// Whether its views wait for the host to show a sheet, which arrives with nothing they read changed.
     pub fn waits_for_a_sheet(&self) -> bool {
-        self.sheet_height().is_some() && self.mounted.is_none() && self.is_wanted()
+        self.sheet().is_some() && self.mounted.is_none() && self.is_wanted()
     }
 
     pub fn closing_action(&self) -> Option<Sent<A>> {
@@ -111,7 +111,7 @@ impl<A: Clone + 'static> NodeOverlay<A> {
     }
 
     fn host_state_inside(&self, around: &HostStateSeen) -> Option<HostStateSeen> {
-        match self.opening.sheet_height {
+        match self.opening.sheet {
             Some(_) => around.in_sheet_asked_for(self.path),
             None => Some(around.clone()),
         }
@@ -152,7 +152,7 @@ impl<A: Clone + 'static> Node<A> {
         let overlay = &mut self.overlays[place];
         let shown = overlay.is_wanted();
         let in_sheet;
-        let mounting = if overlay.sheet_height().is_none() {
+        let mounting = if overlay.sheet().is_none() {
             mounting
         } else if let Some(host_state) = (mounting.host_state)
             .in_sheet_asked_for(overlay.path)

@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use host_contract::{Appearance, AppearanceAsked, HostRequest, HostState, HostTime, PointerKind};
+use host_contract::{
+    Appearance, AppearanceAsked, HostRequest, HostState, HostTime, PointerKind, Sheets,
+};
 use notebook_drawing::{
     DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH, NOTE_VIEW_MARGINS, NoteDateTypeSettings,
     NoteSeparatorLook, TypeSettings, Typography,
@@ -11,7 +13,7 @@ use notebook_settings::{
     AppearanceMode, CapitalsInEffect, Font, NoteDateShown, Setting, SettingChange, Settings,
     SettingsDeviceFacts, SettingsInEffect, SettingsPlatform, SpellingInEffect,
 };
-use notebook_settings_pane::{AppearancePreviewPart, SettingsPaneAction, ShownSettings};
+use notebook_settings_pane::{SettingsPaneAction, ShownSettings};
 use notebook_view::{NoteSpacing, NoteViewMargins, ViewportAnchor};
 use text_layout::FontFamily;
 
@@ -28,7 +30,6 @@ pub(super) struct ShellSettings {
     chosen_body_text_size: Option<u16>,
     platform_appearance: Option<Appearance>,
     appearance_asked: Option<AppearanceAsked>,
-    part_in_appearance_preview: AppearancePreviewPart,
 }
 
 impl ShellSettings {
@@ -112,22 +113,9 @@ impl NotebookShell {
         self.settings.in_settings_pane.as_ref()
     }
 
-    pub(crate) const fn part_in_appearance_preview(&self) -> AppearancePreviewPart {
-        self.settings.part_in_appearance_preview
-    }
-
-    pub(super) fn show_first_part_in_appearance_preview(&mut self) {
-        self.settings.part_in_appearance_preview = AppearancePreviewPart::default();
-    }
-
-    fn show_part_affected_in_appearance_preview(&mut self, changes: &[SettingChange]) {
-        let [SettingChange::Set { setting, .. } | SettingChange::Clear { setting, .. }] = changes
-        else {
-            return;
-        };
-        if let Some(part) = AppearancePreviewPart::affected_by(setting) {
-            self.settings.part_in_appearance_preview = part;
-        }
+    pub(super) fn settings_pane_lies_in_a_sheet(&self) -> bool {
+        self.model.settings_pane_open()
+            && self.host_state_is(|host| host.abilities.sheets == Sheets::Shown)
     }
 
     /// Does what a control of the settings pane asks for.
@@ -368,7 +356,6 @@ impl NotebookShell {
         if changes.is_empty() {
             return;
         }
-        self.show_part_affected_in_appearance_preview(&changes);
         let settled = changes
             .iter()
             .any(|change| !matches!(change, SettingChange::Set { settled: false, .. }));
@@ -427,16 +414,14 @@ pub const fn type_settings_in(in_effect: &SettingsInEffect) -> TypeSettings {
     }
 }
 
-/// How much of its margins a note view keeps in the settings `in_effect`.
-pub fn note_spacing_in(in_effect: &SettingsInEffect) -> NoteSpacing {
+fn note_spacing_in(in_effect: &SettingsInEffect) -> NoteSpacing {
     NoteSpacing {
         line_height: type_settings_in(in_effect).line_in_ten_thousandths(),
         share: in_effect.note_spacing,
     }
 }
 
-/// How the note separators look in the settings `in_effect`.
-pub const fn note_separator_look_in(in_effect: &SettingsInEffect) -> NoteSeparatorLook {
+const fn note_separator_look_in(in_effect: &SettingsInEffect) -> NoteSeparatorLook {
     NoteSeparatorLook {
         opacity_share: in_effect.note_separator_opacity,
         width_share: in_effect.note_separator_width,

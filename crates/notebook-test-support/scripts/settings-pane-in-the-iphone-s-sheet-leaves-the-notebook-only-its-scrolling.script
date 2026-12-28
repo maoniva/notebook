@@ -1,0 +1,54 @@
+# On the iPhone the settings pane lies in a sheet of the platform's, under a tick and with no title in sight, and the
+# keyboard is down. The notebook over it scrolls under a finger, and a tap there edits, selects and closes nothing,
+# whether it falls on text or beside it. The tick closes the pane, and so does a drag down.
+library small
+host ios
+app area 390 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+tap at 200 300
+refresh
+expect text input requests start, changed text and selection and geometry
+expect caret at note 4 block 12 offset 518
+press keys for appearance
+refresh
+expect sheet 390 by 300
+expect sheet drawn
+expect viewport offset 6533
+expect dialog "Appearance" at 0 0, 390 by 300 in sheet
+expect dialog "Appearance" is focused
+expect button "Done" at 342 10, 38 by 38 in sheet
+expect no text "Appearance"
+expect no group "Preview"
+expect text input requests stop
+expect hit kind at 200 300 control-letting-pans
+
+finger pans 200 pixels down at 200 300
+refresh
+expect viewport offset 6333
+expect text input requests none
+
+tap at 200 200
+expect ignored
+tap at 380 480
+expect ignored
+refresh
+expect no frame
+expect caret at note 4 block 12 offset 518
+expect text input requests none
+expect dialog "Appearance" is focused
+
+tap button "Done"
+refresh
+expect no sheet
+expect no dialog "Appearance"
+
+press keys for appearance
+refresh
+expect sheet 390 by 300
+finger pans 100 pixels down at 200 40 in sheet
+refresh
+expect no sheet
+expect no dialog "Appearance"
+expect hit kind at 200 300 text

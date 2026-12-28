@@ -1,9 +1,11 @@
 use drawing::{DisplayItem, DisplayList};
+use geometry::Point;
 use host_contract::{Frame, HostRequest, PasteControl, SheetArea, SheetFrame, Sheets};
 
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::layer::FrameDrawing;
 use crate::view_tree::node::{Node, ParentPlace};
+use crate::view_tree::view::PageBehindSheet;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn ask_for_the_sheet_wanted(&mut self) {
@@ -68,6 +70,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             size: area.size,
             display_list,
         })
+    }
+
+    pub(super) fn lies_on_a_page_that_only_scrolls(&self, point: Point) -> bool {
+        self.overlays_mounted.has_overlay()
+            && !SheetArea::is_place_of(point)
+            && self.tree.page_behind_the_sheet() == Some(PageBehindSheet::OnlyScrolls)
+            && !self.overlay_of_views_holds(point)
     }
 
     pub(super) fn place_in_sheet(&self, scale: f32) -> Option<ParentPlace> {

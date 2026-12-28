@@ -233,7 +233,7 @@ impl HostScrollView {
         root.lay_out_with(&scroll_view);
         let ivars = scroll_view.ivars();
         let _ = (ivars.paste_control).set(PasteControlView::on(&root, &text_input_view, mtm));
-        scroll_view.install_menu_button(&root);
+        scroll_view.install_menu_button();
         let _ = ivars.text_input_view.set(text_input_view);
         scroll_view.install_warm_up_step_wake();
         scroll_view.present_frames_held_at_commit_ends(mtm);

@@ -1,7 +1,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use host_contract::{MenuAnchor, PlatformMenu};
+use geometry::Rect;
+use host_contract::PlatformMenu;
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
@@ -14,7 +15,6 @@ use objc2_ui_kit::{
     UIContextMenuInteractionAnimating, UIControl, UIEvent, UIResponder, UIView,
 };
 
-use crate::menu_shape::menu_button_rect;
 use crate::platform_menu::new_platform_menu;
 use crate::scroll_view::HostScrollView;
 
@@ -83,12 +83,8 @@ define_class!(
 );
 
 impl MenuButton {
-    /// A button on `root`, whose coordinates are the app area's, that tells `scroll_view` when its menu closes.
-    pub fn on(
-        root: &UIView,
-        scroll_view: &HostScrollView,
-        mtm: MainThreadMarker,
-    ) -> Retained<Self> {
+    /// A button that tells `scroll_view` when its menu closes, on no view until it is placed.
+    pub fn new(scroll_view: &HostScrollView, mtm: MainThreadMarker) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(MenuButtonIvars {
             scroll_view: Weak::from(scroll_view),
             chosen: Rc::default(),
@@ -99,14 +95,13 @@ impl MenuButton {
         button.setShowsMenuAsPrimaryAction(true);
         button.setPreferredMenuElementOrder(UIContextMenuConfigurationElementOrder::Fixed);
         button.setIsAccessibilityElement(false, mtm);
-        root.addSubview(&button);
         button
     }
 
-    /// Puts the button where a menu opens from `anchor`, and commits the place, since `UIKit` opens a menu from the
-    /// place Core Animation last committed. The commit may lay out, so the app may close the menu in this call.
-    pub fn place(&self, anchor: MenuAnchor) {
-        let place = menu_button_rect(anchor);
+    /// Puts the button at `place` on `view`, and commits the place, since `UIKit` opens a menu from the place Core
+    /// Animation last committed. The commit may lay out, so the app may close the menu in this call.
+    pub fn place_on(&self, view: &UIView, place: Rect) {
+        view.addSubview(self);
         self.setFrame(CGRect::new(
             CGPoint::new(f64::from(place.origin.x), f64::from(place.origin.y)),
             CGSize::new(f64::from(place.size.width), f64::from(place.size.height)),

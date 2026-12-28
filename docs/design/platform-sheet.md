@@ -59,7 +59,7 @@ SheetFrame { size: Size, display_list: DisplayList }
   `presentationControllerDidDismiss`; `WillDismiss` may be taken back. A sheet the platform closes for a reason of its
   own counts as dismissed, and so does one it could not show, for which no state comes first.
 - A host without sheets reports `NotShown` and `None`, and nothing else of it changes. What the app shows there
-  instead is the app's choice: Appearance is a floating panel.
+  instead is the app's choice: the settings pane is a floating panel.
 
 ## Drawing
 
@@ -102,7 +102,7 @@ SheetFrame { size: Size, display_list: DisplayList }
 
 ## The kit's side
 
-`view.platform_sheet(shown, name, props, PlatformSheet { set_up, height, close })` sets up a component in the sheet
+`view.platform_sheet(shown, name, props, PlatformSheet { set_up, height, page_behind, close })` sets up a component in the sheet
 while `shown` is true, as `overlay_of_views` does over the app area. It is an overlay of views in every way but these:
 
 - It is laid out in the sheet area, is set up once the host has reported one, and is drawn into `Frame::sheet`.
@@ -110,6 +110,10 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   sheet's own views open lies in the sheet area too.
 - `SheetDismissed` sends the closing action. So does Escape. A press on the app area does not: the notebook behind can
   be scrolled while the sheet shows.
+- `page_behind` says what the person can do there. With `PageBehindSheet::InReach` a press reaches what lies there as
+  without the sheet. With `OnlyScrolls`, as the settings pane has it, a press on the app area reaches no view and moves
+  no focus, the root is not told of it, and `hit_kind` answers `ControlLettingPans` everywhere there, so the host starts
+  no text gesture and its scrollers pan. A pointer that went down before the sheet opened still finishes what it began.
 - It goes at once when its value turns false, since the platform moves the sheet away with its last picture.
 - When the sheet's size or what covers it changes while a field in it has the focus, the kit scrolls the sheet until the
   whole field shows above the covered foot. It moves nothing of the page behind, also when the page's field has the
@@ -206,6 +210,8 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   dragged across and then down scrolls nothing. On plain content the platform judges the finger's travel as the pan
   begins. A control keeps its finger from both pans only where no scroller lies under it: over one, a pan takes the
   finger and the app is told it was cancelled, as in a list of buttons.
+- A menu of the platform's opened from the sheet opens from a button on the sheet's view, since the sheet lies over the
+  app area's, and otherwise from one on the root view (`menu_button_place`, `MenuButton::place_on`).
 - While a sheet shows, `UIKit` adds a gesture of its own to a finger on the app area. Only a gesture on the text input
   view, or on a view inside it, is one over the text (`TapWatch`), so that this one leaves the notebook its pan.
 - `tools/ios-scenarios/s45-platform-sheet.sh` checks in the simulator that a button and a slider work in the

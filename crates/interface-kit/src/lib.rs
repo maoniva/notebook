@@ -113,7 +113,7 @@ pub use menu::{
 pub use menu_row::{MenuRowValue, menu_row};
 pub use one_line::{cut_to_width, width_of};
 pub use outline::rounded_path;
-pub use panel::{PanelContent, PanelFoot, panel};
+pub use panel::{PanelContent, panel};
 pub use panes::{Pane, PanePlace, PanesPlace, PanesRoom, panes, panes_place};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use room::uncovered_room;
@@ -134,9 +134,9 @@ pub use view_tree::{
     Alignment, Children, Direction, DrawContext, FocusRequest, FocusRequestWithRaise, FocusSeen,
     GroupNumbers, KitApp, KitParts, LayerKind, Leaf, LeafContext, LeafSharedState, Length,
     ListLook, ListRooms, ListRow, ListRowLines, ListRowLook, ListRows, OverlayOfViews,
-    PasteControlLook, Placing, PlatformSheet, Property, RowAction, RowActionShows, RowGlide,
-    RowReveal, RowSwipe, ScrollViewOptions, StillViews, Store, StoreParts, Style, TextLook, View,
-    ViewsSeen, animation, animation_with, button, column, component, cut_text,
+    PageBehindSheet, PasteControlLook, Placing, PlatformSheet, Property, RowAction, RowActionShows,
+    RowGlide, RowReveal, RowSwipe, ScrollViewOptions, StillViews, Store, StoreParts, Style,
+    TextLook, View, ViewsSeen, animation, animation_with, button, column, component, cut_text,
     draw_labels_in_system_font, draw_list_row_action, leaf, list, list_row_action_places,
     paste_control_slot, row, scroll_view, shown_when, store, text, views_by_key, with_kit_fonts,
 };

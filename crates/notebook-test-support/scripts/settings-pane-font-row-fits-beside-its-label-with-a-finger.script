@@ -10,7 +10,7 @@ refresh
 press keys for appearance
 wait 400 ms
 refresh
-expect text "Font" at 20 157, 36 by 22
+expect text "Font" at 20 105, 36 by 22 in sheet
 expect group "Font" holds segment "System" on, segment "EB Garamond"
-expect segment "System" in group "Font" at 161 150, 84 by 36
-expect segment "EB Garamond" at 245 150, 110 by 36
+expect segment "System" in group "Font" at 161 98, 84 by 36 in sheet
+expect segment "EB Garamond" at 245 98, 110 by 36 in sheet

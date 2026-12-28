@@ -307,9 +307,6 @@ impl NotebookShell {
         if self.model.settings_pane_open() != before.model.settings_pane_open() {
             self.forget_settings_pane_after_slide();
         }
-        if self.model.settings_pane_open() && !before.model.settings_pane_open() {
-            self.show_first_part_in_appearance_preview();
-        }
         self.change_settings(applied.setting_changes, before.place_to_keep, time);
         self.follow_composition(before.model.composition(), &put);
         self.follow_typed_text(before);

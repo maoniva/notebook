@@ -114,18 +114,3 @@ fn closing_when_let_go<A: Clone>(
             .then(|| close.clone())
     }
 }
-
-/// A sheet's foot: its user's `foot`, under a hairline. It keeps every pan that starts on it from scrollers, so `foot`
-/// holds no scroll view and no text field.
-pub fn sheet_foot<A>(foot: View<A>, theme: Derived<Theme>) -> View<A> {
-    column((foot,))
-        .style(Style {
-            shrink: 0.0,
-            ..Style::COLUMN
-        })
-        .draw_from(theme, |theme, context, display_list| {
-            draw_line_at(0.0, theme, context, display_list);
-        })
-        .hit_kind(HitKind::KeepsPans)
-        .hit_kind_throughout(HitKind::KeepsPans)
-}

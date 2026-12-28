@@ -4,7 +4,8 @@ use host_contract::{
     Scrolling, SheetArea, Sheets,
 };
 use interface_kit::{
-    ControlId, KitApp, PlatformSheet, ScrollViewOptions, Style, View, column, scroll_view,
+    ControlId, KitApp, PageBehindSheet, PlatformSheet, ScrollViewOptions, Style, View, column,
+    scroll_view,
 };
 
 use crate::scrolled_views::wheel_lines_at;
@@ -91,6 +92,7 @@ fn page_with(
             PlatformSheet {
                 set_up,
                 height: 200.0,
+                page_behind: PageBehindSheet::InReach,
                 close: Logged::Pressed("shut"),
             },
         ),

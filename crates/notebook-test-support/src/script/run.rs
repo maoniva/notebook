@@ -59,6 +59,7 @@ mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
 mod setting_checks;
+mod sheet_checks;
 mod sidebar_checks;
 mod spelling_checks;
 mod sync_checks;

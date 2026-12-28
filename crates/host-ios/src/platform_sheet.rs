@@ -74,6 +74,7 @@ impl PlatformSheet {
         let detent = detent_of(&identifier, Rc::clone(&height), mtm);
         presentation.setDetents(&NSArray::from_retained_slice(&[detent]));
         presentation.setLargestUndimmedDetentIdentifier(Some(&identifier));
+        presentation.setPrefersEdgeAttachedInCompactHeight(true);
         let delegate = SheetDelegate::alloc(mtm).set_ivars(DelegateIvars {
             scroll_view: Weak::from(scroll_view),
             number,

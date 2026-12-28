@@ -52,7 +52,8 @@ struct TimedChoice {
 /// ms=..` for each: the app's part of the pointer's event and the frame after it, in milliseconds.
 ///
 /// It then opens the file on an iPhone's 390 by 844 app area and drags the line height with a finger, 20 changes,
-/// writing `drag over appearance preview: ms=..` for each: the frame lays out the notes and the appearance preview.
+/// writing `drag in sheet: ms=..` for each: the frame lays out the notes over the platform sheet that holds the
+/// settings pane.
 /// While that app settles, between the moves and before and after them, it keeps the processor busy in place of
 /// sleeping, since a sleep lets the processor's clock fall and the next move then takes longer for the same work.
 ///
@@ -93,18 +94,17 @@ pub fn time_layout_settings(library_file: PathBuf, out: &mut dyn Write) -> Resul
         settle(&mut host);
     }
     drop(host);
-    time_drag_over_appearance_preview(library_file, out)
+    time_drag_in_sheet(library_file, out)
 }
 
-fn time_drag_over_appearance_preview(
-    library_file: PathBuf,
-    out: &mut dyn Write,
-) -> Result<(), String> {
+fn time_drag_in_sheet(library_file: PathBuf, out: &mut dyn Write) -> Result<(), String> {
     let mut host = open_app_on(ios_state(PHONE), library_file, RANDOM_SEED)?;
     settle_with_the_processor_busy(&mut host);
     press_with_command(&mut host, SETTINGS_PANE_KEY);
     settle_with_the_processor_busy(&mut host);
-    group_id(&host, "Preview")?;
+    if host.state().sheet.is_none() {
+        return Err("the settings pane lies in no platform sheet".to_owned());
+    }
     let slider = control_rect(&host, "Line height", |description| {
         description.role == Role::Slider && description.label == "Line height"
     })?;
@@ -116,8 +116,7 @@ fn time_drag_over_appearance_preview(
             send_finger(host, PointerPhase::Move, *place);
         })?;
         settle_with_the_processor_busy(&mut host);
-        writeln!(out, "drag over appearance preview: ms={milliseconds:.3}")
-            .map_err(|error| error.to_string())?;
+        writeln!(out, "drag in sheet: ms={milliseconds:.3}").map_err(|error| error.to_string())?;
     }
     send_finger(&mut host, PointerPhase::Up, ends[1]);
     settle_with_the_processor_busy(&mut host);

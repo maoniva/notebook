@@ -1,0 +1,77 @@
+# In the iPhone's sheet the settings pane holds every setting the iPhone reads, in the order of the Mac's panel, then the
+# custom format's field and Reset Appearance, and last the tick. Tab reaches each, scrolling to those out of sight, and an
+# arrow key changes it.
+note written 2026-12-01
+  body "Milk"
+host ios
+app area 390 by 800
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+setting note_date_format "d.M.yy"
+
+refresh
+press keys for appearance
+refresh
+expect sheet 390 by 300
+expect dialog "Appearance" is focused
+
+press key tab
+press key right
+expect setting appearance_mode "light"
+press key tab
+press key right
+expect setting font "eb_garamond"
+press key left
+press key tab
+press key left
+expect setting font_weight 350
+press key tab
+press key right
+expect setting text_size 18
+press key tab
+press key right
+expect setting line_height 15400
+press key tab
+press key right
+expect setting block_spacing 4000
+press key tab
+press key right
+expect setting first_line_indent 5000
+press key tab
+press key right
+expect setting list_item_spacing 4000
+press key tab
+press key left
+expect setting note_spacing 9500
+press key tab
+press key left
+expect setting note_separator_opacity 9000
+press key tab
+press key left
+expect setting note_separator_width 9500
+press key tab
+press key right
+expect setting note_date_shown "modified"
+press key tab
+expect focus on menu button "Format"
+press key tab
+expect focus on text field "Custom format"
+type " EEEE"
+expect setting note_date_format "d.M.yy EEEE"
+press key tab
+press key right
+expect setting note_date_opacity 7000
+press key tab
+press key right
+expect setting note_date_size 100
+press key tab
+press key right
+expect setting note_date_space_below 2
+press key tab
+expect focus on button "Reset Appearance"
+press key tab
+expect focus on button "Done"
+refresh
+press key return
+refresh
+expect no sheet

@@ -159,7 +159,7 @@ pub const fn moved_style(host: &PanelHost) -> Style {
     }
 }
 
-/// The style of the view that holds the panel's header, its body and its foot, one below another.
+/// The style of the view that holds the panel's header and its body, one below the other.
 pub const fn panel_parts_style(host: &PanelHost) -> Style {
     Style {
         padding: match host.arrangement {

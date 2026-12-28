@@ -1,14 +1,14 @@
 use host_apple::{MainThreadWake, MenusToFollow, ScrollerHost};
 use objc2::rc::Weak;
 use objc2::{DefinedClass, MainThreadOnly};
-use objc2_ui_kit::UIView;
 
 use super::HostScrollView;
 use crate::menu_button::MenuButton;
+use crate::menu_shape::{MenuButtonPlace, menu_button_place};
 
 impl HostScrollView {
-    pub(super) fn install_menu_button(&self, root: &UIView) {
-        let button = MenuButton::on(root, self, self.mtm());
+    pub(super) fn install_menu_button(&self) {
+        let button = MenuButton::new(self, self.mtm());
         let _ = self.ivars().menu_button.set(button);
         let scroll_view = Weak::new(self);
         let next_menu_wake = MainThreadWake::new(self.mtm(), move || {
@@ -51,7 +51,20 @@ impl HostScrollView {
         let Some((id, anchor)) = next() else {
             return false;
         };
-        button.place(anchor);
+        match menu_button_place(anchor) {
+            MenuButtonPlace::InAppArea(place) => {
+                let Some(root) = self.superview() else {
+                    return false;
+                };
+                button.place_on(&root, place);
+            }
+            MenuButtonPlace::InSheet(place) => {
+                let Some(sheet) = self.sheet_view() else {
+                    return false;
+                };
+                button.place_on(&sheet, place);
+            }
+        }
         next().is_some_and(|(still_next, _)| still_next == id)
     }
 

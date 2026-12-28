@@ -29,10 +29,6 @@ impl NotebookShell {
         self.fonts.font_data()
     }
 
-    pub(crate) fn lend_fonts(&mut self, use_fonts: impl FnOnce(&mut Fonts)) {
-        use_fonts(&mut self.fonts);
-    }
-
     /// Draws emoji, and text the bundled fonts cannot draw, in `emoji_font`: the platform's colour
     /// emoji font, which a program finds through its host, sized as the platform's text system sizes it. The bundled
     /// fonts alone draw a box for each code point of an emoji.
@@ -80,13 +76,12 @@ impl NotebookShell {
     pub(super) fn place_to_keep(&self) -> Option<ViewportAnchor> {
         let view = self.view.as_ref()?;
         let caret_block = self.model.text_selection().and_then(|selection| {
-            caret_rect_in_viewport(
-                view,
-                &self.layouts,
-                selection.head,
-                self.picture(self.host_state.as_ref()?),
-            )?;
-            Some(selection.head.block)
+            let state = self.host_state.as_ref()?;
+            let caret =
+                caret_rect_in_viewport(view, &self.layouts, selection.head, self.picture(state))?;
+            let sheet_height = state.sheet.map_or(0.0, |sheet| sheet.size.height);
+            let shows_above_the_sheet = caret.origin.y < state.area.size.height - sheet_height;
+            shows_above_the_sheet.then_some(selection.head.block)
         });
         let caret_block_place = caret_block.and_then(|block| view.viewport_anchor_on(block));
         caret_block_place.or_else(|| view.viewport_anchor())

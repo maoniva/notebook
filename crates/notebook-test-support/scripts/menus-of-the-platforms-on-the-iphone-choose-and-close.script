@@ -72,9 +72,10 @@ wait 1000 ms
 refresh
 wait 1000 ms
 refresh
-finger pans 300 pixels up at 100 500
+finger pans 640 pixels up at 100 200 in sheet
 wait 1000 ms
 refresh
+expect menu button "Format" at 242 118, 138 by 36 in sheet
 tap menu button "Format"
 refresh
 expect menu "Format" holds menu item "January 6, 2026" on, menu item "Tuesday, January 6, 2026", menu item "Tue, Jan 6, 2026", menu item "Jan 6, 2026", menu item "6 January 2026", menu item "1/6/26", menu item "2026-01-06", menu item "Custom"

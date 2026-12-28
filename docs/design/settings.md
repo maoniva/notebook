@@ -34,7 +34,7 @@ undo step.
 ## Words this note uses
 
 `GLOSSARY.md` holds setting, reach, settings pane, theme, appearance mode, text width, text size, note spacing, note
-separator, note date, slider, appearance preview and selection end. These are for how the code is built:
+separator, note date, slider and selection end. These are for how the code is built:
 
 - **Settings holder**: what a setting's value belongs to, the library or one notebook.
 - **Synced value**: a value in the table that syncs. **Device value**: a value in the table that does not.
@@ -561,7 +561,7 @@ by a view inside another is shown over it and closes alone (#760, `docs/design/c
 
 **`panel`** (#197): a view over the app area that holds what its user lays on it, set up in its opener's scope and laid
 out on top as an overlay of views, on the kit's scroll view and animation views, with a dialog's surface. Its user gives
-its title, its body, a foot for a finger, and the action that closes it. Both its arrangements are built
+its title, its body and the action that closes it. Both its arrangements are built
 (`docs/design/components.md`, "The panel"). Phase 4.3's
 transcription dialog and prompt editor may use it later and add what they need then.
 
@@ -570,7 +570,8 @@ transcription dialog and prompt editor may use it later and add what they need t
     opens the info sidebar, 320 wide, as tall as its content and at most the room; its body scrolls inside it. Corners
     of the dialog's radius, its hairline and its shadow.
   - **A sheet**, with a finger: over the whole app area below `covered_top`, with a header holding its title and
-    Done, a scrolling body, and its user's foot, which stays in place while the body scrolls.
+    Done, which stays in place while the body scrolls. No host shows it since the iPhone's settings pane lies in a
+    sheet of the platform's (#973); it is what a touch host without sheets would show.
 - **No scrim when floating.** The notebook behind it is the person's preview, and a dimmed notebook would show a look
   they did not choose. The views behind it go on scrolling by the wheel and the trackpad, and are drawn as they
   change. A press outside closes it and reaches nothing else.
@@ -617,7 +618,8 @@ The stepper, the switch and the swatch of the November note are not built; the p
 ## The settings pane
 
 `notebook-settings-pane`, a screen crate under rule 27, on screen code, and rule 28, on blocking work, of
-`docs/architecture.md`: a set-up function that returns the kit's panel titled "Appearance", holding one form.
+`docs/architecture.md`: a set-up function that returns the kit's panel titled "Appearance", holding one form, and another
+that returns the same form for the iPhone's sheet.
 `notebook-app` sets it up in the root's scope, hands it the settings in effect, and applies the actions it names.
 
 - **The page.** Four groups in the spec's order, Text, Paragraphs and lists, Between notes and Note date, with Reset
@@ -659,22 +661,21 @@ The stepper, the switch and the swatch of the November note are not built; the p
   the opacities of the divider and the note date, and 1% for the note date's size.
 - **It shows and writes the library's values**, whatever the current notebook holds, since no interface sets a
   notebook's yet. A row follows the library's value as it changes, from a remote change too.
-- **The appearance preview** (#710, `appearance_preview.rs` in `notebook-settings-pane`, its leaf in `notebook-app`): with a finger, the sheet's foot holds a
-  notebook view drawn by the notebook view's own layout and drawing from fixed sample text, which is not in the library:
-  the end of one note, the separator, then a note with its date, a heading, two body blocks and a list of three items. It
-  is described as "Preview", taking no focus and no caret. Under a mouse there is none: the notebook is the preview.
-  - It is a third of the height nothing covers, so it shrinks while the on-screen keyboard is up, and its paper goes
-    down to the bottom edge under what the platform covers there.
-  - It follows every setting at once in the mode in effect. The sample note was written on 19 December 2026, whatever
-    the day, and shows no date while Show is None.
-  - It moves to the part the setting being changed affects and stays there: the heading for the font, the weight, the
-    font size and the line height; the gap between the body blocks for their spacing and the first line indent; the list;
-    the separator; or the note date. Mode and Reset Appearance leave it where it is, and so does a remote change. The
-    shell holds the part beside the settings in effect, not the interface model, since a change of a setting alone moves
-    it, and each opening of the pane starts it at the heading.
-  - The note spacing is scaled by its height against the app area's, and with it the one line a note keeps at the
-    closest spacing, so each step of the slider moves the sample notes and they lie as close, for the appearance
-    preview's height, as the notes do for the app area's.
+- **On the iPhone it lies in a sheet of the platform's** (#973, `settings_pane_in_sheet.rs`,
+  `docs/design/platform-sheet.md`), 300 pixels tall and with that about as tall as the keyboard, so the notebook above it
+  shows each change as the person makes it.
+  - The page scrolls over the whole sheet. Over it, 10 pixels from the sheet's top and trailing edges, lies a tick, a
+    floating control described as the button "Done". No title is drawn; the pane is still described as the dialog
+    "Appearance".
+  - The tick, Escape and a drag down that finds the page at its top close it. With the keyboard up for the custom
+    format's field, `UIKit` takes a first drag down to put the keyboard away, and the next closes the pane.
+  - The page behind it can only be scrolled (`PageBehindSheet::OnlyScrolls`): a press there edits, selects, opens and
+    closes nothing, and leaves the focus in the pane, so the keyboard stays down. The strip takes no pan, as while any
+    settings pane or dialog shows, and a pull of the notebook past its end makes no new note.
+  - The place kept as a setting changes the layout is the caret's block only where the caret shows above the sheet.
+    A caret hidden under it is out of sight, so the viewport anchor's block is kept then ("What a saved note height is keyed by").
+  - `notebook-app` chooses by `HostAbilities::sheets` (`settings_pane_views.rs`), so a host without sheets shows the
+    kit's panel.
 
 **In the interface model**: whether the settings pane is open, and the text in the custom format's field, none until
 Custom is chosen or a text is typed there. The actions:
@@ -698,14 +699,14 @@ the interface for them, when it comes, adds its actions and nothing beneath them
 - **While it shows** the chrome does not hide, no caret is drawn, and the toolbar is gone; they come back as it
   closes. The model keeps whether the toolbar shows and answers that it is hidden meanwhile, so it comes back over the
   same selection.
-- **Keys while it shows.** The kit's panel keeps every key, so `NotebookApp` turns a key for an action that applies
+- **Keys while it shows.** The panel and the sheet keep every key, so `NotebookApp` turns a key for an action that applies
   over the pane, its own key and the text size keys, into the choice of the menu bar's item of that name, as the Mac
   sends it (`NamedAction::applies_over_the_settings_pane`). While a dialog asks, the pane's own among them, the pane's
   key and menu item do nothing. While the menu of a row is open, such as Format's, they close the menu and the pane
   together, whichever way the menu was opened, and the focus goes back to the notebook view, as when the pane closes
   alone (#832).
 - **Its scroller** on a host that owns its scrollers lies wholly inside the notebook's and clear of the note list's
-  under a mouse, and with a finger wholly inside the pane of the strip that fills the screen, as the scripts
+  under a mouse, and in the iPhone's sheet spans the sheet area, as the scripts
   `settings-pane-scroller-lies-clear-of-the-sidebars-on-macos` and
   `settings-pane-opens-from-the-info-sidebar-with-a-finger` show.
 - **Focus.** The notebook view's focus is `false` meanwhile, and typing into a field of the pane is not the model's
@@ -886,7 +887,7 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
   the four looks used last (`docs/open-questions/0022-saved-note-heights-when-notebooks-have-their-own-look.md`).
 - **Speed.** A budget for a change of one layout setting on the large generated library, set from three runs, in
   `xtask/src/speed_budgets.rs` with its runs in `docs/speed-measurements.md` (#201), and one for a finger's drag of a
-  slider over the appearance preview (#710), set from three runs with the processor kept busy between the moves (#319).
+  slider in the iPhone's sheet (#973), measured with the processor kept busy between the moves (#319).
 
 ## What the host contract gains
 
@@ -1005,9 +1006,8 @@ pane in the real program on Linux, drags a slider and finds its value kept after
 | 1, opening it | `settings-pane-opens-from-the-macs-application-menu`, `settings-pane-opens-and-closes-by-its-key` |
 | 2, the iPhone's button | `settings-pane-opens-from-the-info-sidebar-with-a-finger` |
 | 3, the notebook in view and scrolling | `settings-pane-lets-the-notebook-scroll-behind-it`, `panel-floats-at-the-top-right-of-a-wide-room` |
-| 4, closing it | `settings-pane-opens-and-closes-by-its-key`, `settings-pane-opens-from-the-info-sidebar-with-a-finger`, `settings-pane-closed-by-a-pan-from-its-header-over-the-note-list` |
-| 5, the preview at the foot | `appearance-preview-stays-in-place-while-the-settings-scroll` |
-| 6, the part a setting changes | the scripts `appearance-preview-follows-...` |
+| 4, closing it | `settings-pane-opens-and-closes-by-its-key`, `settings-pane-in-the-iphone-s-sheet-leaves-the-notebook-only-its-scrolling` |
+| 5 and 6, the preview at the foot | Replaced by the person's own notebook above the iPhone's sheet (#940, story 7): `settings-pane-in-the-iphone-s-sheet-leaves-the-notebook-only-its-scrolling`, `settings-pane-in-the-iphone-s-sheet-keeps-the-place-in-view-while-sizes-change` |
 | 7, the notebook follows a slider | `settings-pane-font-size-and-its-keys-follow-each-other`, `settings-changed-in-the-middle-of-a-notebook-keep-the-anchor` |
 | 8, one slider put back | `slider-put-at-its-default-by-a-double-click`, `slider-put-at-its-default-by-a-double-tap`, `slider-caught-at-its-default-plays-one-haptic` |
 | 9, scrolling past sliders | `slider-passes-a-finger-s-upward-drag-to-the-scroll-view` |
@@ -1111,5 +1111,6 @@ type and the sync section under "After Phase 4" in `docs/roadmap.md`.
 | #832 | The row Format | "The settings pane", the seven formats, and the pane's key while a menu is open |
 | #707 | How the note date reads | `note_date_format`, "Dates" for a custom pattern, "The settings pane", the custom format |
 | #708 | Selecting and copying the note date | "The note date in a selection" |
-| #710 | The appearance preview | "The settings pane", the appearance preview |
+| #710 | The appearance preview, taken out by #973 | |
+| #973 | The settings pane in the iPhone's sheet | "The settings pane", on the iPhone |
 | #203 | Closing checks | "Testing", end to end, the Mac and the iPhone, the rows for `docs/not-yet.md` |

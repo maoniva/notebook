@@ -34,11 +34,11 @@ pub use note_date::{
 pub use note_separator_look::NoteSeparatorLook;
 pub use notes_shift::NotesShift;
 pub use theme::{
-    APPEARANCE_PREVIEW_ROOM_ABOVE, APPEARANCE_PREVIEW_SHARE_OF_HEIGHT, COMPOSING_UNDERLINES,
-    ComposingUnderlineSizes, DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH, FOUND_WORD_OVERHANG,
-    INFO_SIDEBAR_WIDTHS, KindTypography, LEAST_NOTE_SEPARATOR_WIDTH, LEAST_TEXT_COLUMN_WIDTH,
-    LEAST_WINDOW_HEIGHT, NEW_NOTE_CONTROL_HEIGHT, NEW_NOTE_PULL, NOTE_VIEW_MARGINS,
-    NOTES_SIDEBAR_WIDTHS, NewNotePull, SIDE_MARGIN, SidebarWidths, Theme, Typography,
+    COMPOSING_UNDERLINES, ComposingUnderlineSizes, DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH,
+    FOUND_WORD_OVERHANG, INFO_SIDEBAR_WIDTHS, KindTypography, LEAST_NOTE_SEPARATOR_WIDTH,
+    LEAST_TEXT_COLUMN_WIDTH, LEAST_WINDOW_HEIGHT, NEW_NOTE_CONTROL_HEIGHT, NEW_NOTE_PULL,
+    NOTE_VIEW_MARGINS, NOTES_SIDEBAR_WIDTHS, NewNotePull, SIDE_MARGIN, SidebarWidths, Theme,
+    Typography,
 };
 pub use type_settings::{NoteDateTypeSettings, TextLayoutEnvironment, TypeSettings};
 pub use viewport::{

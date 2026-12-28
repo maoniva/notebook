@@ -6,12 +6,11 @@
 //! Its page holds a group Text, with the mode, the font, the weight, the font size, the line height and the note width,
 //! which a finger is not shown; a group Paragraphs and lists, with the spacings and the first line indent; a group
 //! Between notes; a group Note date, whose Custom format is typed in a field with an example and a key to the codes;
-//! and Reset Appearance, which asks first. With a finger the appearance preview stays at its foot:
-//! [`AppearancePreview`] lays out and draws its sample notes, in the leaf of whoever holds the fonts. Whether the pane
-//! is open is the interface model's, and where it lies the kit's panel's.
+//! and Reset Appearance, which asks first. On a host that
+//! shows sheets the page lies in a platform sheet instead, with a tick that closes it and no title. Whether the pane is
+//! open is the interface model's.
 
 mod appearance_page;
-mod appearance_preview;
 mod custom_note_date_format;
 mod library_value;
 mod note_date_rows;
@@ -19,9 +18,10 @@ mod reset_appearance;
 mod setting_segment;
 mod setting_sliders;
 mod settings_pane;
+mod settings_pane_in_sheet;
 
-pub use appearance_preview::{AppearancePreview, AppearancePreviewLook, AppearancePreviewPart};
 pub use settings_pane::{
     SETTINGS_PANE, SETTINGS_PANE_SCROLLER, SettingsPaneAction, SettingsPaneProps, ShownSettings,
     settings_pane,
 };
+pub use settings_pane_in_sheet::{SETTINGS_PANE_HEIGHT_IN_SHEET, settings_pane_in_sheet};
