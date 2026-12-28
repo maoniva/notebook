@@ -29,4 +29,6 @@ mod off_screen_drawing;
 mod rounded_rect_shadow;
 mod shapes;
 mod stored_image;
+#[cfg(feature = "vulkan")]
+mod unfinished_preparation;
 mod variable_font;
