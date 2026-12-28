@@ -375,15 +375,10 @@ impl NotebookShell {
             self.ask_for_pointer_shape(PointerShape::ResizeSideways);
             return;
         }
-        let shape = match self.kind_of_hit(point) {
-            HitKind::Text | HitKind::TextTakingTaps | HitKind::SelectionHandle => {
-                PointerShape::Text
-            }
-            HitKind::Control
-            | HitKind::ControlLettingPans
-            | HitKind::Toolbar
-            | HitKind::KeepsPans
-            | HitKind::Background => PointerShape::Arrow,
+        let shape = if self.kind_of_hit(point).lets_text_gestures_begin() {
+            PointerShape::Text
+        } else {
+            PointerShape::Arrow
         };
         self.ask_for_pointer_shape(shape);
     }

@@ -227,7 +227,8 @@ impl<A: App> TestHost<A> {
     }
 
     fn first_scroller_lies_bare_at(&self, position: Point) -> bool {
-        let mut under = (self.scrollers.iter()).filter(|scroller| scroller.region.contains(position));
+        let mut under =
+            (self.scrollers.iter()).filter(|scroller| scroller.region.contains(position));
         under.next().is_some() && under.next().is_none()
     }
 

@@ -17,7 +17,7 @@ timing="0.2,0.6,4"
 dates_switched() {
   local data
   data="$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data)"
-  sqlite3 "$data/Documents/scenario.sqlite" "SELECT count(*) FROM device_settings WHERE setting = 'DATESETTING'"
+  sqlite3 "$data/Documents/scenario.sqlite" "SELECT count(*) FROM saved_choices WHERE dates_read_as_relative = 1"
 }
 SCENARIO_KEYBOARD_DOWN=1 bash "$here/drive.sh" "$out/drags" app sleep:1 show:middle "$to_info_sidebar" sleep:1.5 \
   kinds:before shot:before-drags \
