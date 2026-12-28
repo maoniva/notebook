@@ -1,5 +1,6 @@
 # Until the Auto-Caps button is pressed it shows what iOS's own switch for capitals says, also after a change of it
-# while the app was away. With iOS's switch off one press turns capitals on, and holds whatever iOS's switch says and after a relaunch.
+# while the app was away. With iOS's switch off one press turns capitals on. That holds, whatever iOS's switch says, also
+# after a relaunch.
 note
   body "Tea"
 host ios that finds misspelled words

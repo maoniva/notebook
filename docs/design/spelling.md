@@ -550,7 +550,7 @@ whatever the platform says. No notebook holds a value of it.
 | Suggesting | `guessesForWordRange:` | `guessesForWordRange:` in each of the person's languages: the best of each, then the second of each, each spelling once | | the list |
 | Language | found out by the checker from the text | below | | English |
 | `replaces_misspelled_words` | `automaticSpellingCorrectionEnabled`, sent again on its notification | `false`, and nothing reads it | `false` | what the script says |
-| `capitalizes_sentences` | `automaticCapitalizationEnabled`, sent again on its notification | `true`, since iOS's switch cannot be read as far as is known | `false` | what the script says; under `host ios`, `true` until it does |
+| `capitalizes_sentences` | `automaticCapitalizationEnabled`, sent again on its notification | from the keyboard's own defaults, at launch and on each return to the screen; `true` where nothing can be read | `false` | what the script says; under `host ios`, `true` until it does |
 
 - **No checker's work is on the main thread.** A corrected word took up to 13.5 ms there and suggestions up to 45, and a
   frame has 16. Each Apple host asks its checker from one thread of its own, one text at a time, and

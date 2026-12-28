@@ -1,5 +1,6 @@
 # Where the app makes the scrolling itself, search hits that get fewer while the fingers drag them past what is left stay
-# where they are until the fingers lift. Then the note list eases to its own end, and a wheel scrolls it no further.
+# where they are until the fingers lift. Then the note list eases to its own end, also under fingers that come down again
+# and rest, and a wheel scrolls it no further.
 note
   body "Note 1"
 note
@@ -103,11 +104,17 @@ refresh
 expect list "Note List" counts 0 rows
 fingers up
 refresh
+wait 50 ms
+refresh
+expect list "Note List" counts 0 rows
+fingers down at 100 200
+refresh
 wait 2000 ms
 refresh
 refresh
 expect text "11 results" is plain
 expect list "Note List" counts 11 rows
+fingers up
 scroll 20 lines down at 100 200
 refresh
 expect list "Note List" counts 11 rows

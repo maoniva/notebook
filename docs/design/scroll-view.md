@@ -218,14 +218,16 @@ impl KitScroller {
     /// own scroller; scrolling input and a finger's drag that start in its region, with `AppMomentum`. Says whether
     /// it took the event, whether its offset moved, and whether the move was only the host's rounding.
     pub fn handle_event(&mut self, event: &HostEvent) -> KitScrollerResponse;
-    /// Moves its own momentum on to the time of the frame about to be drawn.
+    /// Moves its own momentum, and an end held under a motion that is over, on to the time of the frame about to be
+    /// drawn.
     pub fn advance(&mut self, time: HostTime);
 
     /// How far the content is moved from its start: past an end while the host's scroller bounces.
     pub fn offset(&self) -> f64;
     /// Whether it is dragged, decelerating, animating or settled, whoever moves it.
     pub fn motion(&self) -> ScrollerMotion;
-    /// The requests it has for the host: its scroller, set or removed, and a frame for its momentum.
+    /// The requests it has for the host: its scroller, set or removed, and a frame for its momentum or for an end
+    /// held that eases to the content's own.
     pub fn drain_requests(&mut self, requests: &mut Vec<HostRequest>);
     /// When its momentum next moves it a whole pixel, while that is more than a refresh away. The user asks the
     /// host for the earliest of its wakes, since a `WakeAt` replaces the one before, and hands the `Wake` back.
@@ -243,9 +245,11 @@ pub struct KitScrollerResponse { pub taken: bool, pub moved: bool, pub only_roun
   does not take it for a scroll by the person.
 - **A scroll view of the tree stays under the finger as its content gets shorter.** When a drag or a momentum has it
   further than its content now reaches, as when a scroll lowers the keyboard at the end of the search hits, it leaves its
-  farthest offset where it was. Once the motion has ended, whichever way the host scrolls, the farthest offset eases to the content's own over 250 ms, and a
-  finger that catches it on its way stops it there. The notebook's kit scroller does not: the notebook eases its own
-  heights (below).
+  farthest offset where it was. Once the motion has ended, whichever way the host scrolls, the farthest offset eases to
+  the content's own over 250 ms. With `HostScroller` a finger that catches it on its way stops it there. With
+  `AppMomentum` only a drag does, and it eases on under a finger that rests: the lift of a finger that never dragged may
+  go to another view, and an end that waited for it could stay held. The notebook's kit scroller holds no end: the
+  notebook eases its own heights (below).
 - **With `AppMomentum`** it is the notebook view's old `ViewportScrolling`, made general and moved into the kit: it
   turns lines into pixels, moves in whole pixels and carries the fraction of a pixel to the next scroll, tracks the fingers' speed and makes the momentum after they lift,
   at frames while its next whole pixel is within a refresh and at a wake for that pixel otherwise, so that no frame

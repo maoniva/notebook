@@ -1,7 +1,8 @@
+use geometry::Size;
 use host_contract::{HostTime, ScrollerMotion};
 
+use super::KitScroller;
 use super::axis::AlongAxis;
-use super::{KitScroller, KitScrollerPlace};
 use crate::{Ease, Eased, Easing};
 
 const EASE_TO_OWN_END: Ease = Ease {
@@ -39,11 +40,11 @@ impl KitScroller {
 
     pub(super) fn ease_to_own_end_once_settled(&mut self, time: HostTime) {
         let own = self.own_farthest_offset();
-        let to_ease = self.end_is_to_ease();
+        let at_rest = self.held_end_is_at_rest();
         let Some(held) = self.end_held.as_mut() else {
             return;
         };
-        if !to_ease {
+        if !at_rest {
             held.easing = None;
             return;
         }
@@ -61,14 +62,13 @@ impl KitScroller {
         self.keep_offset_within_ends_at_rest();
     }
 
-    pub(super) fn end_is_to_ease(&self) -> bool {
+    pub(super) fn held_end_is_at_rest(&self) -> bool {
         self.end_held.is_some() && self.motion == ScrollerMotion::Settled
     }
 
-    pub(super) fn extent_with_end_held(&self, place: KitScrollerPlace) -> f64 {
-        self.end_held.map_or(place.content_length, |held| {
-            let length = f64::from(self.axis.of_size(place.region.size));
-            place.content_length.max(held.farthest_offset + length)
+    pub(super) fn extent_with_end_held(&self, region: Size, content_length: f64) -> f64 {
+        self.end_held.map_or(content_length, |held| {
+            content_length.max(held.farthest_offset + f64::from(self.axis.of_size(region)))
         })
     }
 
