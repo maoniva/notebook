@@ -3,7 +3,7 @@ use std::time::Duration;
 use geometry::{Insets, Point, Rect, Scale, Size};
 use host_contract::{
     AppArea, Appearance, EditMenu, Haptics, HostAbilities, HostState, KeyConventions, PointerKind,
-    Preferences, Scrolling, SpellChecker, TimeZoneOffsets,
+    Preferences, Scrolling, Sheets, SpellChecker, TimeZoneOffsets,
 };
 
 const MACOS_TITLE_BAR_HEIGHT: f32 = 66.0;
@@ -48,6 +48,7 @@ pub fn macos_desktop_state(size: Size) -> HostState {
             secrets: host_contract::Secrets::Unavailable,
             window_growth: host_contract::WindowGrowth::EitherSide,
             spell_checker: SpellChecker::None,
+            sheets: Sheets::NotShown,
             settings_platform: "macos",
         },
         preferences: Preferences {
@@ -60,5 +61,6 @@ pub fn macos_desktop_state(size: Size) -> HostState {
             replaces_misspelled_words: false,
             capitalizes_sentences: false,
         },
+        sheet: None,
     }
 }

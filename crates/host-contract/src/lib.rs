@@ -11,6 +11,7 @@ mod menu_bar;
 mod platform_menu;
 mod request;
 mod scroller;
+mod sheet;
 mod state;
 mod system_font;
 mod text_input;
@@ -38,6 +39,7 @@ pub use request::{
     ServiceRequest, ServiceResult, TextInputRequest, WindowGrowthMotion,
 };
 pub use scroller::{ScrollAxis, ScrollBar, Scroller, ScrollerMove, ScrollerName};
+pub use sheet::{SheetArea, SheetFrame, Sheets};
 pub use state::{
     AppArea, Appearance, CoveredTop, EditMenu, Haptics, HostAbilities, HostState, KeyConventions,
     Menus, PasteControl, PointerKind, Preferences, Scrolling, Secrets, SpellChecker, WindowGrowth,

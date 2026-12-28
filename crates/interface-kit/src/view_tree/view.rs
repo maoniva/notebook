@@ -26,7 +26,9 @@ mod key_views;
 mod motion_views;
 mod overlay_views;
 
-pub use overlay_views::{OnSecondaryPress, OverlayOfViews, OverlayOpening, ShownWhen};
+pub use overlay_views::{
+    OnSecondaryPress, OverlayOfViews, OverlayOpening, PlatformSheet, ShownWhen,
+};
 mod paste_control_views;
 mod press_views;
 mod reach_views;

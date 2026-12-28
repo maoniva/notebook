@@ -382,6 +382,7 @@ fn overlay_opening_across<B: 'static, A: 'static>(
     OverlayOpening {
         shown_when: shown_when_across(opening.shown_when, map),
         close: opening.close.map(|close| map.sent(close)),
+        sheet_height: opening.sheet_height,
     }
 }
 

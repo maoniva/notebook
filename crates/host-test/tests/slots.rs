@@ -60,6 +60,7 @@ impl App for SlotGiver {
             size: state.area.size,
             scale: state.area.scale,
             display_list,
+            sheet: None,
         }
     }
 

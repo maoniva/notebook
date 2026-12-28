@@ -231,7 +231,8 @@ impl HostScrollView {
     }
 }
 
-fn insets(edges: UIEdgeInsets) -> Insets {
+/// The insets UIKit gives as `edges`, in points.
+pub fn insets(edges: UIEdgeInsets) -> Insets {
     Insets {
         top: pixels_from_f64(edges.top),
         right: pixels_from_f64(edges.right),

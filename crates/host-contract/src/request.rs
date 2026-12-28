@@ -34,6 +34,16 @@ pub enum HostRequest {
         /// What the app asks for.
         service: ServiceRequest,
     },
+    /// Show a platform sheet for views of the app's own, this many pixels tall inside, or give the one that shows that
+    /// height. The room it has arrives as [`HostState::sheet`](crate::HostState) in a `StateChanged`, and may be more
+    /// than asked. Sent only to a host whose [`HostAbilities::sheets`](crate::HostAbilities) is
+    /// [`Sheets::Shown`](crate::Sheets::Shown).
+    ShowSheet {
+        /// The height, without what the platform adds.
+        height: f32,
+    },
+    /// Close the platform sheet that shows.
+    CloseSheet,
     /// Close the window, after [`Lifecycle::CloseRequested`](crate::Lifecycle::CloseRequested).
     Close,
     /// The least size of the window's inside, in pixels as [`AppArea::size`](crate::AppArea) counts, in place of the

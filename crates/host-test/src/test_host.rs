@@ -7,20 +7,22 @@ use geometry::Point;
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PointerEvent,
-    RequestId, ScrollEvent, Scroller, Scrolling, ServiceRequest, ServiceResult, TextCommand,
-    TextInputRequest, ThreadWaker, WindowPlace, can_be_typed,
+    RequestId, ScrollEvent, Scroller, Scrolling, ServiceRequest, ServiceResult, SheetArea,
+    TextCommand, TextInputRequest, ThreadWaker, WindowPlace, can_be_typed,
 };
 
 use host_shared::offer_thread_working_time_to_time_limit;
 
 use crate::TestKeyStore;
 
+mod edit_menu;
 mod full_screen;
 mod key_store;
 mod menu_bar;
 mod platform_menus;
 mod scrollers;
 mod selection_drags;
+mod sheet;
 mod slots_laid;
 mod warming_up;
 mod window_sizing;
@@ -28,6 +30,7 @@ mod window_sizing;
 use platform_menus::PlatformMenus;
 pub use scrollers::PLATFORM_WHEEL_LINE;
 use selection_drags::PlatformSelectionDrag;
+use sheet::check_sheet_drawn;
 use slots_laid::SlotsLaid;
 pub use window_sizing::WindowGrowthAsked;
 use window_sizing::{WindowSizing, check_window_chrome_opacity};
@@ -70,6 +73,7 @@ pub struct TestHost<A: App> {
     key_store: Option<TestKeyStore>,
     key_store_requests: Vec<(RequestId, ServiceRequest)>,
     window_size: WindowSizing,
+    sheet_reported: Option<SheetArea>,
     state_before_full_screen: Option<HostState>,
     menu_bar: host_contract::MenuBar,
     platform_menus: PlatformMenus,
@@ -117,6 +121,7 @@ impl<A: App> TestHost<A> {
             key_store: None,
             key_store_requests: Vec::new(),
             window_size: WindowSizing::default(),
+            sheet_reported: state.sheet,
             state_before_full_screen: None,
             menu_bar: host_contract::MenuBar::default(),
             platform_menus: PlatformMenus::default(),
@@ -136,11 +141,6 @@ impl<A: App> TestHost<A> {
     /// The time on the host's clock.
     pub const fn time(&self) -> HostTime {
         self.time
-    }
-
-    /// How many times the app asked to show the platform's edit menu.
-    pub const fn edit_menus_shown(&self) -> usize {
-        self.edit_menus_shown
     }
 
     /// The state last sent to the app.
@@ -181,6 +181,7 @@ impl<A: App> TestHost<A> {
     }
 
     fn deliver_state(&mut self) -> EventOutcome {
+        self.sheet_reported = self.state.sheet;
         self.deliver(HostEventKind::StateChanged(self.state.clone()))
     }
 
@@ -265,12 +266,6 @@ impl<A: App> TestHost<A> {
     /// Tells the app the person pressed the platform's own paste control.
     pub fn send_platform_paste_control_press(&mut self) -> EventOutcome {
         self.deliver(HostEventKind::PlatformPasteControlPressed)
-    }
-
-    /// Tells the app the platform would show its own edit menu now, after a short tap that left the selection as it
-    /// was when `after_tap_in_place`.
-    pub fn send_edit_menu_wanted(&mut self, after_tap_in_place: bool) -> EventOutcome {
-        self.deliver(HostEventKind::EditMenuWanted { after_tap_in_place })
     }
 
     /// Tells the app the keyboard began floating the caret (`true`), as the person holds its space bar and drags, or
@@ -368,6 +363,7 @@ impl<A: App> TestHost<A> {
             self.state.area.size,
             self.state.area.scale
         );
+        check_sheet_drawn(&frame, &self.state);
         self.slots_laid = SlotsLaid::of(&frame, &self.state);
         self.last_frame.insert(frame)
     }
@@ -414,8 +410,12 @@ impl<A: App> TestHost<A> {
             }
             self.requests.append(&mut drained);
             self.check_scrollers_nest();
-            if let Some(size) = self.window_size.area_to_report.take() {
+            let area_to_report = self.window_size.area_to_report.take();
+            if let Some(size) = area_to_report {
                 self.state.area.size = size;
+            }
+            if self.sheet_reported != self.state.sheet || area_to_report.is_some() {
+                self.sheet_reported = self.state.sheet;
                 self.app.handle_event(HostEvent {
                     time: self.time,
                     kind: HostEventKind::StateChanged(self.state.clone()),
@@ -486,6 +486,8 @@ impl<A: App> TestHost<A> {
             HostRequest::SetMenuBar(menu_bar) => self.menu_bar.clone_from(menu_bar),
             HostRequest::CloseMenu(id) => self.keep_platform_menu_to_close(*id),
             HostRequest::ShowEditMenu => self.show_edit_menu(),
+            HostRequest::ShowSheet { height } => self.show_sheet(*height),
+            HostRequest::CloseSheet => self.state.sheet = None,
         }
     }
 }

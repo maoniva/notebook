@@ -1,0 +1,24 @@
+# A sheet of the platform's the person dismissed is gone once the app is told, and its button opens it again, with the
+# amount its slider was left at.
+controls sheet
+host ios
+app area 390 by 600
+
+refresh
+click button "Open Sheet"
+refresh
+finger down at 100 110 in sheet
+finger moves to 124 110 in sheet
+finger up at 124 110 in sheet
+refresh
+person dismisses sheet
+expect no sheet
+refresh
+expect no sheet drawn
+expect no button "First"
+
+click button "Open Sheet"
+refresh
+expect sheet 390 by 200
+expect sheet drawn
+expect slider "Amount" reads "70%"

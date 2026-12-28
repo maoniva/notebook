@@ -7,9 +7,9 @@ platform's matter more to them than menus that are the same everywhere. It narro
 our own and goes on drawing every other control, the toolbar and its more menu among them, and Linux's menus.
 
 The Mac's menus are built (#966, #967), through the host ability `menus` (`docs/design/host-contract.md`, "Menus the
-platform shows"). iOS's menus and the sheet are not. Both prototypes the iOS half waited on are done: iOS opens its own
-menus from our drawn buttons and rows (`docs/research/ios-native-menus.md`), and the sheet's findings are in
-`docs/research/ios-native-sheet.md`.
+platform shows"), and so is the sheet (`docs/design/platform-sheet.md`), which no screen of the app uses yet. iOS's
+menus are not. Both prototypes the iOS half waited on are done: iOS opens its own menus from our drawn buttons and rows
+(`docs/research/ios-native-menus.md`), and the sheet's findings are in `docs/research/ios-native-sheet.md`.
 
 - **A menu** is already described as data. The app hands that to a host that says it shows menus (ADR 0006), and hears
   what was chosen.

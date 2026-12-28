@@ -2,6 +2,8 @@ use std::str::FromStr;
 
 use geometry::Point;
 
+use crate::script::sheet_steps::point_in_its_area;
+
 /// One word of a script's line: a run of characters without spaces, or text in double quotes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Word {
@@ -188,9 +190,9 @@ impl<'w> Values<'w> {
     }
 }
 
-/// Reads a point of the app area: an x and a y in pixels.
+/// Reads a point of the app area: an x and a y in pixels, or of the sheet area where `in sheet` follows them.
 pub fn point(values: &mut Values) -> Result<Point, String> {
     let x = values.number("an x in pixels")?;
     let y = values.number("a y in pixels")?;
-    Ok(Point::new(x, y))
+    point_in_its_area(Point::new(x, y), values)
 }

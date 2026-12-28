@@ -108,6 +108,15 @@ pub enum ControlsPage {
     /// opens it, words say "Pressed" and the panel's button pressed last, or "Nothing". From
     /// [`crate::PANEL_PAGE_LIST_TOP`] down, a list labelled "Rows" of the list page's rows spans the app area.
     Panel,
+    /// A button labelled "Open Sheet" at [`crate::OPEN_SHEET_BUTTON`], named `open sheet button`, whose press opens a
+    /// sheet of the platform's, on a host that shows them, [`crate::SHEET_HEIGHT`] tall. The sheet holds a button
+    /// "First" at [`crate::SHEET_FIRST_BUTTON`], named `first button`, a button "Close" at
+    /// [`crate::SHEET_CLOSE_BUTTON`], named `close button`, which closes it, and a slider "Amount" at
+    /// [`crate::SHEET_SLIDER_ORIGIN`], [`crate::SHEET_SLIDER_WIDTH`] wide, from 0 to 100 and at 60 at first. Words
+    /// beside the button that opens it say how many times "First" was pressed and the slider's amount, as "First 0,
+    /// Amount 60". From [`crate::SHEET_PAGE_LIST_TOP`] down, a list labelled "Rows" of the list page's rows spans the
+    /// app area.
+    Sheet,
 }
 
 impl ControlsPage {
@@ -128,6 +137,7 @@ impl ControlsPage {
             "form" => Some(Self::Form),
             "overlay" => Some(Self::Overlay),
             "panel" => Some(Self::Panel),
+            "sheet" => Some(Self::Sheet),
             _ => None,
         }
     }

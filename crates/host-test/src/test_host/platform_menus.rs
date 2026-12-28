@@ -142,15 +142,4 @@ impl<A: App> TestHost<A> {
         }
         true
     }
-
-    pub(super) fn show_edit_menu(&mut self) {
-        assert!(
-            matches!(
-                self.state.abilities.edit_menu,
-                host_contract::EditMenu::OnRequest(_)
-            ),
-            "the app asked for the platform's edit menu of a host that has none"
-        );
-        self.edit_menus_shown += 1;
-    }
 }
