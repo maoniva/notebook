@@ -98,7 +98,6 @@ lift's time, as actions. Its shift is the kit's animated value (`docs/design/com
 `SidePanelsPlace` gives, so the note list and the info sidebar are placed from either the same way. The model's arrangement is set as the model is made, from
 `primary_pointer`, by `InterfaceModel::with_sidebar_arrangement`; a change of `primary_pointer` while the app runs is
 not followed (`docs/not-yet.md`), so there is no `ArrangeSidebars` action.
-interface and what the shell is told is the decision.
 
 ## The two views
 
@@ -703,6 +702,22 @@ notebook's name in large type at the top:
   shows.
 
 Scrolling up and down in the info sidebar is under "The info sidebar follows the notebook view" below.
+
+## Opening at a new note
+
+Built by #962 (spec #939). After a time away of five minutes the app opens the current notebook at a new note, or at an
+untouched one the notebook already ends with, with the caret in it and the notebook view focused. Otherwise it opens
+where it was.
+
+- **With a finger** any return counts, whether or not the platform had closed the app. The notebook view fills the
+  screen, the keyboard is asked for in the first layout, and whatever was open closes: search, Recently Deleted, the
+  settings pane, a menu, a dialog and the info sidebar.
+- **With a mouse or a pen** only a launch counts, from when the app was quit. The running app moves nobody, however long
+  they were in another one. The sidebars open as the device last had them.
+- **The time away goes by the wall clock** (`docs/design/storage.md`, "`saved_last_in_use`"). A clock set back is no
+  time away.
+- **A note left untouched leaves nothing behind** ("Blank notes"), and a library nothing was ever typed in opens at its
+  one untouched note.
 
 ## What the host does
 

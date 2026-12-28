@@ -5,9 +5,9 @@ Phases 0 to 2 are built, and Phase 3 up to the component kit (#308). Phase 3's s
 (#684), with its checks on the Mac and the iPhone waiting in #747, Phase 4.1 (#185), and spelling (#685), with its open
 checks in #890. Phase 3.3, frame layers (#307), was built and measured on a branch and stays out of the app (ADR 0023).
 Phase 4 has six approved specs, of which the first, Phase 4.1, is done. Of the three specs under "Interface changes",
-the interface fixes (#938) are done, with what only a person can judge on the devices waiting in #990. Their checks
-found a fault of the search field on the iPhone (#1010). The current work is the other two (#939, #940), and the rest
-of Phase 4 comes after them. Everything after that is a list of intentions, not a plan.
+the interface fixes (#938) and the sidebars' new layout (#939) are done, with what only a person can judge on the devices
+waiting in #990. The current work is the third, native menus and sheets (#940), and the rest of Phase 4 comes after it.
+Everything after that is a list of intentions, not a plan.
 `docs/architecture.md` holds the crates and rules this refers to.
 
 | Phase | Result | Where it is proven |
@@ -132,11 +132,11 @@ on them. The owner settled these three specs, in this order, on 26 December 2026
 | Spec | Issue | Result |
 |---|---|---|
 | Interface fixes, done | #938 | The note list's place, note info headers, selection drags, the keyboard's dismissal, the panes' speed, the Mac window's bright edge, System in place of Inter, and what happens to blank notes |
-| The sidebars' new layout | #939 | One filter button above the note list and three controls at its foot, buttons at the foot of the info sidebar, ignored words, and a new note after five minutes away |
+| The sidebars' new layout, done | #939 | One filter button above the note list and three controls at its foot, buttons at the foot of the info sidebar, ignored words, and a new note after five minutes away |
 | Native menus and sheets | #940 | The platform's own menus on iOS and macOS, and Appearance in a native sheet under the person's own notebook (ADR 0024) |
 
 The prototypes of #940 start beside #938. The specs of Phase 4 that touch the sidebars, #187 and #193, are revised for the
-new layout before they are built.
+new layout before they are built. A comment on each says what in it no longer fits.
 
 ## Phase 4: settings and transcription
 

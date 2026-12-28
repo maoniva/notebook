@@ -2481,6 +2481,47 @@ simulator three of `tools/measuring-simulator.sh`. Where runs differ, the worst 
 - On Linux, saving while a pull is applied took 7.31 ms, over the 3 ms that are not held yet (#271).
 - "Scrolling on the Mac", below, has the frames late and the refreshes without a frame.
 
+### At the end of the sidebars' new layout
+
+On 28 December 2026 (#963), at `a1b5fbbf6` of `spec-sidebars`, with the large generated library. Linux is one run of
+`livetree task speed` and two more of the note list, the strip's pan, the sidebars' slide and saving while a pull is
+applied. The Mac is two runs of `tools/speed-mac.sh`, and the simulator three of `tools/measuring-simulator.sh 3 later`.
+Where runs differ, the worst is given.
+
+| What | Linux | Budget | Mac | Budget |
+|---|---|---|---|---|
+| Cold open after an install | 103.9 ms | 175 ms | median 582.5 ms | 1000 ms |
+| Cold open later | 82.7 ms | 120 ms | median 235.9 ms | 300 ms |
+| Scrolling the note list, 99 in 100 on Linux and 95 on the Mac | 1.21 ms | 1.8 ms | below | 9 ms |
+| Panning the strip, 95 in 100 | 3.84 ms | 6 ms | not timed | none |
+| A sidebar sliding, 99 in 100 | 0.47 ms | 1.5 ms | not timed | none |
+| Scrolling the notebook view, the longest on Linux and 95 in 100 on the Mac | 7.5 ms, the app's part | 18 ms | below | 9 ms |
+| The work for one keystroke, 95 in 100 | 0.81 ms | 3 ms | 2.40 ms | 3 ms |
+| A key press to its frame, 99 in 100 | 13.46 ms | 20 ms | 9.35 ms | 20 ms |
+| Saving 3 unsaved blocks, 95 in 100 | 0.76 ms | 3 ms | 2.33 ms | 3 ms |
+
+- Every other budget of `livetree task speed` held but the one known not to: saving while a pull is applied took 35.54,
+  34.46 and 4.43 ms (#271).
+- In the simulator 95 in 100 frames drew within 3.55 to 4.00 ms, against 6, and at most 1 of 2,110 refreshes that wanted
+  a frame got none. The cold open of a later launch was 599.0, 569.3 and 551.5 ms.
+- **Whether the Mac's scrolls are within the budget for a frame's drawing is not shown by these runs**, and #1047 asks
+  for them again. The Mac ran on battery, in use, with a browser busy on its only display. The first run of
+  `tools/speed-mac.sh` gave 3.04 to 3.55 ms, but the tool could not see its scrolls' windows on the display, so they do
+  not count. In the second, 95 in 100 frames of the notebook view's scroll drew within 9.93, 8.83 and 8.91 ms, and of the
+  note list's within 7.72, 9.64 and 9.75.
+- `main` before the sidebars (`15f06317f`) missed the budget there too. The two were measured in turn, 7 scrolls of each
+  on each, 95 in 100 within, in milliseconds, with the median of the 7 and their range:
+
+| | Notebook view | Note list |
+|---|---|---|
+| `main` | 9.07 (5.90 to 10.10) | 8.40 (5.19 to 9.25) |
+| `spec-sidebars` | 9.48 (5.41 to 10.12) | 8.68 (5.30 to 9.46) |
+
+- One note list scroll of `spec-sidebars` had 62 of 242 refreshes without a frame, over 19 in 100. The other 6 had 1 or
+  2. Every budget had held in three runs at `39cd512e2` the day before ("Scrolling on the Mac", below).
+- `tools/compare-scrolling-mac.sh` held but in a drag of the scroll bar, 28 frames late against 8 for `NSTextView`, which
+  #474 holds.
+
 ## Frame layers
 
 ADR 0023 keeps frame layers, parts of a frame kept as images and composed into later frames, out of the app. These are
