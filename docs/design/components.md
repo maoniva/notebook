@@ -221,9 +221,8 @@ own result. It holds exactly what its view shows.
   it the platform's events first, and those it does not take go straight to the tree's leaf that holds a text input
   document; a text command goes first to the overlay's focused leaf, or to the leaves inside its focused view, as in the
   tree. A text command they do not take goes to the open overlays of views under it, from the topmost down, and then to
-  the tree (#796, #760), but for Escape where the overlay names its closing action. `platform_sheet` opens one in a sheet of
-  the platform's (`docs/design/platform-sheet.md`). `overlay_of_views`, beside
-  `overlay`, opens one with the action that closes it, since the app owns the value that shows it (#782): Escape that
+  the tree (#796, #760), but for Escape where the overlay names its closing action. `platform_sheet` opens one
+  in a sheet of the platform's (`docs/design/platform-sheet.md`). `overlay_of_views`, beside `overlay`, opens one with the action that closes it, since the app owns the value that shows it (#782): Escape that
   none of the topmost one's views takes, and a primary press at a point where none of its views lies, send that action,
   before anything under it is offered either, so the press reaches nothing under it; one opened by `overlay` names no
   such action, and both go on to the open overlays of views under it and then to the tree, as any other key or press

@@ -1,0 +1,152 @@
+use std::time::Duration;
+
+use geometry::{Insets, Size};
+use host_apple::{ScrollerHost, SheetChange, StartingState, ViewSize};
+use host_contract::{HostEventKind, HostRequest, HostTime, Lifecycle, SheetArea, Sheets};
+use host_ios::IOS_ABILITIES;
+use host_shared::fallback_preferences;
+use host_test_apps::RecordingApp;
+
+const AT_START: HostTime = HostTime(Duration::ZERO);
+const LATER: HostTime = HostTime(Duration::from_millis(16));
+
+const SHEET: SheetArea = SheetArea {
+    size: Size::new(375.0, 234.0),
+    covered: Insets::new(0.0, 0.0, 34.0, 0.0),
+};
+
+fn asking(
+    requests: impl Fn(&HostEventKind) -> Vec<HostRequest> + 'static,
+) -> ScrollerHost<RecordingApp> {
+    ScrollerHost::new(
+        RecordingApp::responding(requests),
+        StartingState {
+            view: ViewSize {
+                width: 375.0,
+                height: 812.0,
+                scale: 3.0,
+                window_buttons: None,
+                covered: Insets::default(),
+            },
+            abilities: IOS_ABILITIES,
+            preferences: fallback_preferences(host_contract::Appearance::Light),
+            window_focused: false,
+        },
+        AT_START,
+    )
+}
+
+fn showing_a_sheet_closed_in_the_background() -> ScrollerHost<RecordingApp> {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![HostRequest::ShowSheet { height: 200.0 }],
+        HostEventKind::Lifecycle(Lifecycle::Background) => vec![HostRequest::CloseSheet],
+        _ => Vec::new(),
+    });
+    host.take_sheet_change();
+    host.set_sheet(SHEET, LATER);
+    host
+}
+
+fn sheets_told(host: &ScrollerHost<RecordingApp>) -> Vec<Option<SheetArea>> {
+    host.app()
+        .event_kinds()
+        .into_iter()
+        .filter_map(|kind| match kind {
+            HostEventKind::Started(state) | HostEventKind::StateChanged(state) => Some(state.sheet),
+            _ => None,
+        })
+        .collect()
+}
+
+fn dismissals(host: &ScrollerHost<RecordingApp>) -> usize {
+    let kinds = host.app().event_kinds();
+    let dismissed = |kind: &&HostEventKind| matches!(kind, HostEventKind::SheetDismissed);
+    kinds.iter().filter(dismissed).count()
+}
+
+#[test]
+fn the_ios_host_says_it_shows_sheets() {
+    assert_eq!(IOS_ABILITIES.sheets, Sheets::Shown);
+}
+
+#[test]
+fn a_sheet_the_app_asks_for_is_handed_over_once_in_a_layout_pass_and_not_told_as_there_yet() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![HostRequest::ShowSheet { height: 200.0 }],
+        _ => Vec::new(),
+    });
+
+    assert!(host.wants_layout());
+    assert_eq!(
+        host.take_sheet_change(),
+        Some(SheetChange::Show { height: 200.0 })
+    );
+    assert_eq!(host.take_sheet_change(), None);
+    assert!(!host.wants_layout());
+    assert_eq!(sheets_told(&host), [None]);
+}
+
+#[test]
+fn the_sheets_area_is_told_once_until_it_changes() {
+    let mut host = asking(|_| Vec::new());
+
+    host.set_sheet(SHEET, LATER);
+    host.set_sheet(SHEET, LATER);
+    assert_eq!(sheets_told(&host), [None, Some(SHEET)]);
+
+    let taller = SheetArea {
+        size: Size::new(375.0, 500.0),
+        ..SHEET
+    };
+    host.set_sheet(taller, LATER);
+    assert_eq!(sheets_told(&host), [None, Some(SHEET), Some(taller)]);
+}
+
+#[test]
+fn a_sheet_the_app_closes_is_told_as_gone_at_once_and_not_as_dismissed() {
+    let mut host = showing_a_sheet_closed_in_the_background();
+
+    host.set_lifecycle(Lifecycle::Background, LATER);
+
+    assert_eq!(sheets_told(&host), [None, Some(SHEET), None]);
+    assert_eq!(host.take_sheet_change(), Some(SheetChange::Close));
+    host.dismiss_sheet(LATER);
+    assert_eq!(sheets_told(&host), [None, Some(SHEET), None]);
+    assert_eq!(dismissals(&host), 0);
+}
+
+#[test]
+fn a_sheet_the_person_dismisses_is_told_as_gone_and_then_as_dismissed() {
+    let mut host = showing_a_sheet_closed_in_the_background();
+
+    host.dismiss_sheet(LATER);
+
+    let kinds = host.app().event_kinds();
+    let [
+        ..,
+        HostEventKind::StateChanged(state),
+        HostEventKind::SheetDismissed,
+    ] = &kinds[..]
+    else {
+        panic!("the app was told {kinds:?}");
+    };
+    assert_eq!(state.sheet, None);
+    assert_eq!(dismissals(&host), 1);
+}
+
+#[test]
+fn of_several_requests_about_the_sheet_before_a_layout_pass_the_last_is_handed_over() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![
+            HostRequest::ShowSheet { height: 200.0 },
+            HostRequest::CloseSheet,
+            HostRequest::ShowSheet { height: 300.0 },
+        ],
+        _ => Vec::new(),
+    });
+
+    assert_eq!(
+        host.take_sheet_change(),
+        Some(SheetChange::Show { height: 300.0 })
+    );
+}

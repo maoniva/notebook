@@ -7,15 +7,19 @@ use geometry::{
 use host_contract::{
     App, AppArea, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, Lifecycle, Preferences, Scroller, ScrollerMotion,
-    ScrollerMove, ScrollerName, ServiceRequest,
+    ScrollerName, ServiceRequest,
 };
 use host_shared::{ThreadWakes, offer_thread_working_time_to_time_limit};
 
 mod platform_requests;
+mod scroller_changes;
+mod sheet;
 mod text_input;
 
 use platform_requests::PlatformRequests;
 pub use platform_requests::WindowChange;
+pub use sheet::SheetChange;
+use sheet::SheetFollowing;
 use text_input::TextInputFollowing;
 
 /// The size of the view the app draws into, in points, how many device pixels make one point, and how far in from
@@ -105,6 +109,7 @@ pub struct ScrollerHost<A: App> {
     close_requested: bool,
     close_wanted: bool,
     text_input: TextInputFollowing,
+    sheet: SheetFollowing,
     thread_wakes: Arc<ThreadWakes>,
 }
 
@@ -152,6 +157,7 @@ impl<A: App> ScrollerHost<A> {
             close_requested: false,
             close_wanted: false,
             text_input: TextInputFollowing::default(),
+            sheet: SheetFollowing::default(),
             thread_wakes: Arc::new(ThreadWakes::default()),
         };
         offer_thread_working_time_to_time_limit();
@@ -180,6 +186,7 @@ impl<A: App> ScrollerHost<A> {
                 kind: HostEventKind::WokenByThread,
             });
             self.take_app_requests();
+            self.tell_of_closed_sheet(now);
         }
         self.pass_late_answers(now);
     }
@@ -200,12 +207,13 @@ impl<A: App> ScrollerHost<A> {
     }
 
     /// Whether the host has something to do in the next layout pass: a frame to draw, a change of a scroller to
-    /// hand over, a host service to answer or a request of text input to follow.
+    /// hand over, a host service to answer, a request of text input to follow or a sheet to show or close.
     pub const fn wants_layout(&self) -> bool {
         self.frame_wanted
             || !self.scroller_changes.is_empty()
             || !self.platform.services_to_answer.is_empty()
             || self.wants_text_input_followed()
+            || self.sheet.has_change()
     }
 
     /// Every request the app made since the last call, in order, for a host made with [`Self::driven`].
@@ -336,6 +344,7 @@ impl<A: App> ScrollerHost<A> {
         let frame = self.app.draw_frame(FrameRequest { time: now });
         self.platform.paste_control = frame.display_list.paste_control_slot();
         self.take_app_requests();
+        self.tell_of_closed_sheet(now);
         self.pass_thread_wakes(now);
         frame
     }
@@ -353,6 +362,7 @@ impl<A: App> ScrollerHost<A> {
     fn deliver(&mut self, now: HostTime, kind: HostEventKind) -> EventOutcome {
         let outcome = self.app.handle_event(HostEvent { time: now, kind });
         self.take_app_requests();
+        self.tell_of_closed_sheet(now);
         self.pass_thread_wakes(now);
         outcome
     }
@@ -405,77 +415,10 @@ impl<A: App> ScrollerHost<A> {
                 }
                 HostRequest::SetAppearance(appearance) => self.platform.set_appearance(appearance),
                 HostRequest::SetMenuBar(menu_bar) => self.platform.set_menu_bar(menu_bar),
-                HostRequest::ShowSheet { .. } | HostRequest::CloseSheet => {}
+                HostRequest::ShowSheet { height } => self.sheet.show(height),
+                HostRequest::CloseSheet => self.sheet.close(),
             }
         }
-    }
-}
-
-impl<A: App> ScrollerHost<A> {
-    fn keep_scroller_change(&mut self, scroller: Scroller) {
-        let pending = self
-            .scroller_changes
-            .iter_mut()
-            .find_map(|change| match change {
-                ScrollerChange::Set {
-                    scroller: kept,
-                    offset_moved,
-                } if kept.name == scroller.name => Some((kept, offset_moved)),
-                _ => None,
-            });
-        let known = self
-            .scrollers
-            .iter_mut()
-            .find(|known| known.name == scroller.name);
-        let applied = known.map(|known| {
-            known.set = scroller;
-            known.scroller_offset
-        });
-        let moved = |jumped_before: bool| {
-            if jumped_before || scroller.moved != ScrollerMove::KeepMotion {
-                ScrollerMove::Jump
-            } else {
-                ScrollerMove::KeepMotion
-            }
-        };
-        if let Some((kept, offset_moved)) = pending {
-            let offset_before = if *offset_moved {
-                Some(kept.scroller_offset)
-            } else {
-                applied
-            };
-            *offset_moved |= offset_before
-                .is_none_or(|before| before.total_cmp(&scroller.scroller_offset).is_ne());
-            *kept = Scroller {
-                moved: moved(kept.moved == ScrollerMove::Jump),
-                ..scroller
-            };
-            return;
-        }
-        if applied.is_none() {
-            self.scrollers.push(ScrollerPlace {
-                name: scroller.name,
-                set: scroller,
-                scroller_offset: scroller.scroller_offset,
-                motion: None,
-            });
-        }
-        self.scroller_changes.push(ScrollerChange::Set {
-            scroller: Scroller {
-                moved: moved(false),
-                ..scroller
-            },
-            offset_moved: applied
-                .is_none_or(|before| before.total_cmp(&scroller.scroller_offset).is_ne()),
-        });
-    }
-
-    fn keep_scroller_removal(&mut self, name: ScrollerName) {
-        self.scrollers.retain(|known| known.name != name);
-        self.scroller_changes.retain(|change| {
-            !matches!(change, ScrollerChange::Set { scroller, .. } if scroller.name == name)
-        });
-        self.scroller_changes.push(ScrollerChange::Removed(name));
     }
 }
 

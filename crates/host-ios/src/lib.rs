@@ -37,11 +37,15 @@ mod one_present_per_commit;
 mod paste_control;
 #[cfg(target_os = "ios")]
 mod platform_services;
+#[cfg(target_os = "ios")]
+mod platform_sheet;
 mod refresh_rate;
 mod scene_watcher;
 #[cfg(target_os = "ios")]
 mod scroll_view;
 mod scroll_view_activity;
+mod sheet_fingers;
+mod sheet_steps;
 #[cfg(target_os = "ios")]
 mod system_text_checker;
 #[cfg(target_os = "ios")]
@@ -83,6 +87,8 @@ pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
 pub use scene_watcher::AppScene;
 pub use scene_watcher::SceneWatcher;
 pub use scroll_view_activity::{ScrollViewActivity, ScrollViewMotion};
+pub use sheet_fingers::SheetFingers;
+pub use sheet_steps::{SheetStep, SheetSteps};
 use std::path::PathBuf;
 use std::time::Instant;
 pub use typing_turn::TypingTurn;
@@ -108,7 +114,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     secrets: host_contract::Secrets::Shared,
     window_growth: host_contract::WindowGrowth::Never,
     spell_checker: SpellChecker::FindsAndSuggests,
-    sheets: Sheets::NotShown,
+    sheets: Sheets::Shown,
     settings_platform: "ios",
 };
 
