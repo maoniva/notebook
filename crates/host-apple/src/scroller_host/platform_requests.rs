@@ -90,7 +90,7 @@ impl PlatformRequests {
     }
 
     pub(super) fn close_menu(&mut self, id: RequestId) {
-        if self.menus.close(id) {
+        if self.menus.close_and_say_if_it_still_waited(id) {
             self.late_answers
                 .keep(id, ServiceResult::MenuClosed { chosen: None });
         }

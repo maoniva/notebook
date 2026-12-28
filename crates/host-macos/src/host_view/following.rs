@@ -100,7 +100,7 @@ impl HostContentView {
             pointer_shape,
             (window_changes, appearance),
             menu_bar,
-            menus,
+            (closes_menu, opens_menu),
             (wake_at, now),
         )) = self.take_what_to_follow()
         else {
@@ -128,7 +128,7 @@ impl HostContentView {
             self.ivars().following.borrow_mut().pointer_shape = Some(shape);
             self.show_pointer_shape();
         }
-        self.follow_menus(menus);
+        self.follow_menus(closes_menu, opens_menu);
         self.set_wake_timer(wake_at, now);
     }
 

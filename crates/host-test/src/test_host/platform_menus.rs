@@ -8,8 +8,6 @@ use host_contract::{
 
 use super::TestHost;
 
-/// The menus the app asked the platform to show and that have not closed, the open one first, with the presses that
-/// are down, which an opening menu takes from the app.
 #[derive(Debug, Default)]
 pub(super) struct PlatformMenus {
     asked_for: VecDeque<(RequestId, PlatformMenu)>,

@@ -29,7 +29,7 @@ impl HostContentView {
         self.ivars().following.borrow_mut().open_menu.open_next = Some(open_next);
     }
 
-    pub(super) fn follow_menus(&self, (closes, opens): (bool, bool)) {
+    pub(super) fn follow_menus(&self, closes: bool, opens: bool) {
         if closes {
             self.close_open_menu();
         }

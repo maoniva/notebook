@@ -35,7 +35,7 @@ pub fn with_platform_menu(
             MenuAnchor::Point(point) => point,
         };
         let nowhere = Rect::new(corner, Size::new(0.0, 0.0));
-        described.push(control(id, None, (Role::Menu, &menu.label), nowhere));
+        described.push(control(id, None, Role::Menu, &menu.label, nowhere));
         let mut next = NextParts {
             item: 1,
             submenu_line: FIRST_SUBMENU_LINE,
@@ -91,13 +91,13 @@ fn describe_entries(
                 described.push(ControlDescription {
                     value: item.second_line.clone(),
                     states: states_of_item(item),
-                    ..control(id, Some(parent), (Role::MenuItem, &item.label), nowhere)
+                    ..control(id, Some(parent), Role::MenuItem, &item.label, nowhere)
                 });
             }
             PlatformMenuEntry::Submenu { label, entries } => {
                 let id = ControlId::new(PLATFORM_MENU, next.submenu_line);
                 next.submenu_line += 1;
-                described.push(control(id, Some(parent), (Role::MenuItem, label), nowhere));
+                described.push(control(id, Some(parent), Role::MenuItem, label, nowhere));
                 describe_entries(entries, id, nowhere, next, described);
             }
             PlatformMenuEntry::Separator => {}
@@ -105,7 +105,7 @@ fn describe_entries(
     }
 }
 
-fn states_of_item(item: &PlatformMenuItem) -> ControlStates {
+const fn states_of_item(item: &PlatformMenuItem) -> ControlStates {
     ControlStates::NONE
         .with_if(ControlState::Disabled, !item.enabled)
         .with_if(ControlState::On, item.checked)
@@ -115,7 +115,8 @@ fn states_of_item(item: &PlatformMenuItem) -> ControlStates {
 fn control(
     id: ControlId,
     parent: Option<ControlId>,
-    (role, label): (Role, &str),
+    role: Role,
+    label: &str,
     rect: Rect,
 ) -> ControlDescription {
     ControlDescription {

@@ -7,8 +7,6 @@ use host_contract::{
 
 use super::ScrollerHost;
 
-/// The menus the app asked the platform to show: those that wait, and the open one, with the presses that are down,
-/// which an opening menu takes from the app.
 #[derive(Debug, Default)]
 pub(super) struct PlatformMenus {
     waiting: VecDeque<(RequestId, PlatformMenu)>,
@@ -23,9 +21,7 @@ impl PlatformMenus {
         self.waiting.push_back((id, menu));
     }
 
-    /// Notes that the app closed the menu of `id`, and says whether that menu was still waiting to open, so that its
-    /// request is answered now.
-    pub(super) fn close(&mut self, id: RequestId) -> bool {
+    pub(super) fn close_and_say_if_it_still_waited(&mut self, id: RequestId) -> bool {
         self.close_open |= self.open == Some(id);
         let waiting_before = self.waiting.len();
         self.waiting.retain(|(waiting, _)| *waiting != id);

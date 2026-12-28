@@ -37,7 +37,7 @@ fn show_menu(id: u64) -> HostRequest {
     }
 }
 
-fn mouse(phase: PointerPhase) -> PointerEvent {
+const fn mouse(phase: PointerPhase) -> PointerEvent {
     PointerEvent {
         pointer: PointerId(0),
         kind: PointerKind::Mouse,
@@ -68,7 +68,7 @@ fn heard_since(host: &TestHost<RecordingApp>, first: usize) -> Vec<HostEventKind
     events.iter().map(|event| event.kind.clone()).collect()
 }
 
-fn closed(chosen: Option<usize>) -> HostEventKind {
+const fn closed(chosen: Option<usize>) -> HostEventKind {
     HostEventKind::ServiceReply {
         id: RequestId(1),
         result: ServiceResult::MenuClosed { chosen },
