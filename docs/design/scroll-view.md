@@ -111,6 +111,7 @@ What the prototype ran is in `docs/research/scroll-view-prototype.md`. Each poin
 - **The text input view** stays a subview of the notebook's scroller. A child's scroll view lies over it, and leaves it
   a finger that goes down where the app answers a kind that lets the text gestures begin, such as on the search field
   over the note list: `UITextInteraction` sees only the touches of its own view (#1010).
+  So no pan of the child begins on a field's text, nor does the notebook's under the child.
 - **The platform's paste control** keeps following the slot for it in the frame's display list, which the frame drawn in
   the same layout pass places, so it moves with the row in the same commit. It lies over every scroll view, on the root
   view, so a finger on it reaches no scroll view's pan, and it pastes when the finger lifts, however far it moved

@@ -117,7 +117,7 @@ pub use panel::{PanelContent, PanelFoot, panel};
 pub use panes::{Pane, PanePlace, PanesPlace, PanesRoom, panes, panes_place};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use room::uncovered_room;
-pub use selection_handles::{end_handle_reach, start_handle_reach};
+pub use selection_handles::selection_handle_lies_at;
 pub use side_panels::{
     OpenSidebars, SidePanelsEdgePointer, SidePanelsMoment, SidePanelsPlace, SidePanelsRoom,
     SidePanelsSizes, SidePanelsStart, SidePanelsSwipe, SidebarButtonDrawing, SidebarPlace,

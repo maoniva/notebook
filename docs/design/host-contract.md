@@ -654,8 +654,9 @@ ScrollerMove { KeepMotion, Animate, Jump }
     each of the platform's gestures over the text that the touch is in, for every finger it follows, by turning it
     off and on: the tap recognizer would take a touch that goes some 40 points for a tap and cancel it as the finger
     lifts, so that the app heard `Cancel` and not `Up` (#988). So it is for any move the app takes, and
-    no drag of the selection begins with a finger the app has taken. A text field of the kit takes none that goes down
-    on its text or a selection handle where the platform runs the selection gestures (#1010).
+    no drag of the selection begins with a finger the app has taken. Where the platform runs the selection gestures, a
+    text field of the kit, a dialog's too, takes a finger's `Down` on its text or a selection handle, for the focus,
+    and ignores its moves and its lift, which are the platform's (#1010).
   - The app answers `EventOutcome` as for any event, and an ignored one goes nowhere else.
   - The test host plays this rule with the nesting rule: scrolling input and a finger's pan that no scroller of
     its own takes are passed to the app.
@@ -1072,7 +1073,8 @@ finger take hold of its handle (`docs/research/ios-selection-handles.md`), whate
 above a note's first line or below its last, or a list marker. The platform's selection gestures may take a finger
 there, and no scroller's pan begins there. The host sends the app the touch as it does one on `Text`, so that a tap on
 a short selected word closes the toolbar's More menu, and the app takes none of it: no pane moves, and a list marker
-there is not pressed. The app answers it only while the notebook view holds the text input. From
+there is not pressed. The app answers it only for what holds the text input: the notebook view, or a text field of the
+kit, a dialog's too, which answers it inside its own rectangle alone and not over its clear button (#1010). From
 `PlatformSelectionDragStarted` to `PlatformSelectionDragEnded` the finger is the platform's: the host lets no
 scroller's pan of the notebook begin, ends one under way, and moves the notebook only by its own edge scrolling, and
 the app's panes let go of the finger (#947). With no pan of the notebook, the keyboard is not pulled down either.
@@ -1215,8 +1217,8 @@ code units with the platforms' way of placing inserted and marked text, and the 
   host turns a rectangle of the app area into the view's coordinates by adding the offset the app's viewport has
   the scroll view at (the `SetScroller` it asked for when one is not yet applied, else the place last reported),
   and a point of the view into the app area by taking it away, whatever scroller the text itself scrolls with: a point
-  over a field of the kit lies as far down the view as the notebook is scrolled (#1010). While the scroll view bounces, the offset lies
-  outside `0..extent` and the app draws the notes moved by the bounce, and answers the rectangles from the same
+  over a field of the kit lies as far down the view as the notebook is scrolled (#1010). While the scroll view
+  bounces, the offset lies outside `0..extent` and the app draws the notes moved by the bounce, and answers the rectangles from the same
   picture, so the two agree. A caret or a selection the viewport does not show is answered where its laid out
   block lies, above or below the app area. The app draws the notes at the scroller's offset floored to a device
   pixel while the host adds the offset with its fraction, so the app asks for `Changed { geometry }` on every move of

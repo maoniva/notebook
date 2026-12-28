@@ -19,8 +19,8 @@ impl HostScrollView {
             .map_or(0.0, |name| host.app_scroller_offset(name))
     }
 
-    /// Whether the text the app takes input for scrolls with this scroll view, as a field of the kit's does not.
-    pub fn text_input_scrolls_with_it(&self, host: &ScrollerHost<Box<dyn App>>) -> bool {
+    /// Whether this scroll view scrolls the text the app takes input for, as it does not a field of the kit's.
+    pub fn scrolls_the_text_input(&self, host: &ScrollerHost<Box<dyn App>>) -> bool {
         self.ivars().scroller.get() == host.text_input_scroller()
     }
 

@@ -1,6 +1,6 @@
 use host_contract::{
     EventOutcome, HitKind, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind,
-    PointerPhase,
+    PointerPhase, ScrollAxis,
 };
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
@@ -87,7 +87,8 @@ impl TextInputView {
 
     /// Whether `recognizer` is `notebook_pan`, the notebook scroll view's pan, starting outside the region the app gave
     /// the window's first scroller, as over a phone's notes sidebar, where an up-and-down pan belongs to the note list
-    /// or to nothing.
+    /// or to nothing, or over a child scroller that scrolls up and down, as from a field on a sheet's page, whose text
+    /// leaves the finger to this view.
     pub fn pan_starts_outside_notebook_region(
         &self,
         notebook_pan: &UIPanGestureRecognizer,
@@ -105,9 +106,14 @@ impl TextInputView {
                 .load()
                 .and_then(|scroll_view| {
                     scroll_view.with_host(|host, _| {
-                        host.scrollers()
+                        let scrollers = host.scrollers();
+                        let outside = scrollers
                             .first()
-                            .is_some_and(|first| !first.region.contains(point))
+                            .is_some_and(|first| !first.region.contains(point));
+                        outside
+                            || scrollers.iter().skip(1).any(|child| {
+                                child.axis == ScrollAxis::Vertical && child.region.contains(point)
+                            })
                     })
                 })
                 .unwrap_or(false)

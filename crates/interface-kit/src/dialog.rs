@@ -1,6 +1,7 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    HitKind, HostEvent, HostEventKind, HostTime, InputChanges, InputContentType, PointerPhase,
+    HitKind, HostEvent, HostEventKind, HostTime, InputChanges, InputContentType, PointerEvent,
+    PointerId, PointerPhase,
 };
 use text_layout::{Fonts, ParagraphLayout};
 
@@ -139,6 +140,7 @@ pub struct Dialog {
     touched: bool,
     focused: DialogPart,
     held: Option<usize>,
+    finger_left_to_platform: Option<PointerId>,
     fade: Fade,
 }
 
@@ -180,6 +182,7 @@ impl Dialog {
             touched: false,
             focused,
             held: None,
+            finger_left_to_platform: None,
             fade,
         }
     }
@@ -315,6 +318,24 @@ impl Dialog {
         response
     }
 
+    pub(crate) fn leaves_to_platform(&mut self, pointer: &PointerEvent) -> bool {
+        if pointer.phase == PointerPhase::Down {
+            if self
+                .field
+                .as_ref()
+                .is_some_and(|field| field.leaves_finger_to_platform(pointer))
+            {
+                self.finger_left_to_platform = Some(pointer.pointer);
+            }
+            return false;
+        }
+        let left = self.finger_left_to_platform == Some(pointer.pointer);
+        if left && matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel) {
+            self.finger_left_to_platform = None;
+        }
+        left
+    }
+
     fn take_pointer_on_field(&mut self, event: &HostEvent, host: FieldHost) -> DialogResponse {
         let HostEventKind::Pointer(pointer) = &event.kind else {
             return DialogResponse::default();
@@ -332,10 +353,7 @@ impl Dialog {
         self.take_on_field(event, host)
     }
 
-    fn take_pointer_on_calendar(
-        &mut self,
-        pointer: &host_contract::PointerEvent,
-    ) -> DialogResponse {
+    fn take_pointer_on_calendar(&mut self, pointer: &PointerEvent) -> DialogResponse {
         let Some(calendar) = self.calendar.as_mut() else {
             return DialogResponse::default();
         };

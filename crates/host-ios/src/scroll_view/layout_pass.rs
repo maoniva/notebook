@@ -32,13 +32,13 @@ fn waits_for_next_refresh(
 }
 
 impl AfterLayout {
-    const fn waiting(wake_at: Option<HostTime>, now: HostTime) -> Self {
+    const fn waiting(content_moved: bool, wake_at: Option<HostTime>, now: HostTime) -> Self {
         Self {
             text_input: Vec::new(),
             edit_menu_wanted: false,
             appearance: None,
             pasted_formats: None,
-            content_moved: false,
+            content_moved,
             wake_at,
             now,
         }
@@ -85,7 +85,7 @@ impl HostScrollView {
         let host = running.host.as_mut()?;
         let offset_before = self.text_input_view_offset(host);
         self.report_scrollers(host, running.timing.frame_log.as_ref(), now);
-        let moved_under_still_text = !self.text_input_scrolls_with_it(host)
+        let notebook_moved_under_field = !self.scrolls_the_text_input(host)
             && (self.text_input_view_offset(host) - offset_before).abs() > f64::EPSILON;
         if waits_for_next_refresh(
             &mut running.drawing,
@@ -93,7 +93,11 @@ impl HostScrollView {
             running.timing.frame_log.as_ref(),
         ) {
             host.end_layout_pass(now);
-            return Some(AfterLayout::waiting(host.wake_at(), now));
+            return Some(AfterLayout::waiting(
+                notebook_moved_under_field,
+                host.wake_at(),
+                now,
+            ));
         }
         if !running.drawing.draw_in_place_of_app(host.frame_size()) {
             running
@@ -101,7 +105,7 @@ impl HostScrollView {
                 .draw_if_wanted(host, running.timing.frame_log.as_mut(), now);
         }
         let changes = host.take_scroller_changes();
-        let mut content_moved = moved_under_still_text;
+        let mut content_moved = notebook_moved_under_field;
         for change in changes {
             content_moved |= self.apply(change, running.timing.frame_log.as_ref());
         }

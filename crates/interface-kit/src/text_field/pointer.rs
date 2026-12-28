@@ -30,7 +30,7 @@ impl TextField {
                     self.clear_held = true;
                     return taken();
                 }
-                if self.platform_takes_finger(pointer) {
+                if self.leaves_finger_to_platform(pointer) {
                     return taken();
                 }
                 let shift = pointer
@@ -59,7 +59,9 @@ impl TextField {
         }
     }
 
-    fn platform_takes_finger(&self, pointer: &PointerEvent) -> bool {
+    /// Whether `pointer` is a finger where the platform's selection gestures may take it, which the field then leaves the
+    /// selection to.
+    pub fn leaves_finger_to_platform(&self, pointer: &PointerEvent) -> bool {
         pointer.kind == PointerKind::Finger
             && self.platform_runs_selection_gestures()
             && self

@@ -1532,8 +1532,10 @@ pub enum TextFieldShape { Capsule, Rounded }
 - **The placeholder** is drawn in the secondary ink while the field holds no text, composing text included.
 - **The caret and the selection.** On a host that draws neither, the field draws a caret 2 wide in the ink, the
   height of its line, which does not blink yet (`docs/not-yet.md`), and the selection as a fill of
-  `text_selection` behind the text. Composing text is underlined as the notebook view underlines it. On a host that draws them (`draws_caret`, `draws_selection`), the field draws neither and answers the document's
-  rectangles, and where the host runs the selection gestures the app answers `HitKind::Text` over the field's text.
+  `text_selection` behind the text. Composing text is underlined as the notebook view underlines it. On a host that
+  draws them (`draws_caret`, `draws_selection`), the field draws neither and answers the document's rectangles, and
+  where the host runs the selection gestures the app answers `HitKind::Text` over the field's text, and
+  `HitKind::SelectionHandle` inside the field near each end of its selection.
 - **The pointer**, on a host that runs no selection gestures of its own: a press puts the caret at the nearest
   place between two characters, a drag moves the selection head, a press with Shift moves the head, a double click
   selects the word and a triple click everything. The pointer's shape over the text is `Text`.
@@ -1604,7 +1606,7 @@ pub struct DialogEvents<A> { pub answered: fn(DialogAnswer) -> A }
   `Default` button otherwise. In a dialog the focus is drawn from the start, since no press put it there.
 - **The pointer.** A press on a button holds it and its release presses it. A press anywhere else in the app area,
   on the panel or on the scrim, is taken and does nothing. While it shows, the dialog answers the hit kind `Text` over
-  its field's text and `Control` everywhere else. Where the app makes the scrolling, no scroll view is given a scroll
+  its field's text, `SelectionHandle` as its field does, and `Control` everywhere else. Where the app makes the scrolling, no scroll view is given a scroll
   while a dialog shows.
 - **A press on a button** sends `answered`. The dialog closes when its opener's value turns false, so an app whose
   storage refuses a rename can keep it open.

@@ -1,5 +1,5 @@
 use geometry::Point;
-use interface_kit::{end_handle_reach, start_handle_reach};
+use interface_kit::selection_handle_lies_at;
 
 use super::NotebookShell;
 
@@ -15,11 +15,10 @@ impl NotebookShell {
             return false;
         };
         let (start, end) = self.text_ends_in_order(selection);
-        let start_reach = self.caret_rect_on_screen(start).map(start_handle_reach);
-        let end_reach = self.caret_rect_on_screen(end).map(end_handle_reach);
-        [start_reach, end_reach]
-            .into_iter()
-            .flatten()
-            .any(|reach| reach.contains(point))
+        selection_handle_lies_at(
+            point,
+            self.caret_rect_on_screen(start),
+            self.caret_rect_on_screen(end),
+        )
     }
 }

@@ -167,6 +167,11 @@ impl<A> DialogLeaf<A> {
         let Some((mut dialog, host)) = self.opened_dialog() else {
             return EventOutcome::Ignored;
         };
+        if let HostEventKind::Pointer(pointer) = &event.kind
+            && dialog.leaves_to_platform(pointer)
+        {
+            return EventOutcome::Ignored;
+        }
         let response = dialog.handle_event(event, host.field);
         let answer = response.pressed.map(|button| DialogAnswer {
             button,

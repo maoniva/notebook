@@ -9,7 +9,7 @@ use host_contract::{
 use text_layout::{Fonts, Paragraph, ParagraphLayout, StyledRange, TextStyle};
 
 use crate::second_press::PressAt;
-use crate::selection_handles::{end_handle_reach, start_handle_reach};
+use crate::selection_handles::selection_handle_lies_at;
 use crate::{ControlId, Picture, Theme};
 
 mod applying;
@@ -362,8 +362,11 @@ impl TextField {
         self.platform_runs_selection_gestures()
             && self.focused
             && start != end
-            && (start_handle_reach(self.caret_rect(start)).contains(point)
-                || end_handle_reach(self.caret_rect(end)).contains(point))
+            && selection_handle_lies_at(
+                point,
+                Some(self.caret_rect(start)),
+                Some(self.caret_rect(end)),
+            )
     }
 
     fn text_room(&self) -> Rect {

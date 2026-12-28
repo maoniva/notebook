@@ -61,7 +61,7 @@ impl TextInputView {
             .filter(|scroll_view| !scroll_view.isDragging())
             .filter(|scroll_view| {
                 scroll_view
-                    .with_host(|host, _| scroll_view.text_input_scrolls_with_it(host))
+                    .with_host(|host, _| scroll_view.scrolls_the_text_input(host))
                     .unwrap_or(false)
             })
             .map(|scroll_view| {

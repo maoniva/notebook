@@ -127,9 +127,10 @@ impl HostChildScrollView {
 /// subview of the parent, put at its region plus the parent's offset in each layout pass, so that UIKit gives the
 /// parent a pan across the child's axis. A touch on one reaches the app as a touch on the text input view does, and
 /// its pan, once it begins, cancels it. Where the app draws text over one, as the search field over the note list, the
-/// touch goes to the text input view under it, whose text gestures see only its own touches. The pan of one that scrolls sideways follows a finger that goes down on a view
-/// laid over every scroll view too, as the platform's paste control is over the toolbar's row. Each one's pan begins on
-/// a `UIControl` as on any other view.
+/// touch goes to the text input view under it, whose text gestures see only its own touches, and no pan of the child's
+/// begins there. The pan of one that scrolls sideways follows a finger that goes down on a view laid over every scroll
+/// view too, as the platform's paste control is over the toolbar's row. Each one's pan begins on a `UIControl` as on
+/// any other view.
 pub type ChildScrollViews = host_apple::ChildScrollViews<UiKitChild>;
 
 /// The `UIScrollView` of one child scroller, with the axis it scrolls along.
