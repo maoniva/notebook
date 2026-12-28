@@ -33,6 +33,8 @@ These are words for how the code is built. They are defined here and kept out of
 - **Test host**: a host with no window. A test feeds it input and reads back what the app drew and asked for.
 - **Scroller**: a region of the app area that scrolls along one axis, named by the app. A host that has its own
   momentum scrolling keeps a platform scroller for it, such as a `UIScrollView`.
+- **Platform sheet**: a container the platform draws and moves over the app area, such as iOS's sheet, whose inside, the
+  **sheet area**, holds views of the app's own (`docs/design/platform-sheet.md`).
 - **Kit scroller**: the part of the interface kit that turns scrolling into the motion of one scroller, through the
   host's scroller where there is one and with our own momentum where there is not. It draws and describes nothing; a
   scroll view holds it, or the shell for the notebook view's leaf.

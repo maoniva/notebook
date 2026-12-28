@@ -82,6 +82,7 @@ HostState
   area:        AppArea
   abilities:   HostAbilities
   preferences: Preferences
+  sheet:       Option<SheetArea>    // while a platform sheet shows (docs/design/platform-sheet.md)
 ```
 
 ### `AppArea`: the room the app has
@@ -103,7 +104,8 @@ HostState
   (it stayed exactly 76 points above the keyboard). Here the caret stays as far above the keyboard as the toolbar
   reaches below a caret, 65 pixels on a phone, and the notebook view keeps that much room below the last note.
   There is no animation curve in the contract.
-- **One app area per host.** A second window is a row in `docs/not-yet.md`.
+- **One app area per host.** The inside of a platform sheet is a second area beside it
+  (`docs/design/platform-sheet.md`). A second window is a row in `docs/not-yet.md`.
 
 ### `Preferences`: settings the person chose on the platform
 
@@ -152,6 +154,7 @@ gains a trackpad, a laptop's touch screen is touched.
 | `Lifecycle(CloseRequested)` | The person asked to close the window | Saves, with when it was left, and sends `HostRequest::Close` once the save is done. The host closes only then. iOS never sends it. |
 | `WindowFocus(bool)` | The window gained or lost the keyboard's focus. A window has no focus until the first `WindowFocus(true)`, so a host sends one when its window opens with the focus, also when the platform reports that focus before the app has started, as AppKit can. | Draws and blinks the caret only while focused, and hides it while unfocused, as the platforms' own text views do; the selection is drawn either way. A host that draws the caret (`draws_caret`) shows or hides its own. |
 | `Wake` | The time the app asked for with `WakeAt` has come | Runs its timers: the caret blink, a delayed save, the end of a double click |
+| `SheetDismissed` | The person dismissed the platform sheet, and it is gone (`docs/design/platform-sheet.md`). The state before it has no sheet. | Takes the sheet's views away, as if it had closed the sheet |
 | `WokenByThread` | A thread of the app's called the `ThreadWaker` the host gave it (below) | Takes in what its threads left, such as replies from storage, and asks for a frame if that changes what it draws |
 
 - **`WakeAt(HostTime)`** asks for one `Wake` event at or after that time. The app keeps its own timers and asks only
@@ -953,6 +956,7 @@ Opening a link and the primary selection on Linux will be services of the same s
 | `TextInput(TextInputRequest)` | As under "Text input" |
 | `SetScroller(Scroller)`, `RemoveScroller(ScrollerName)` | As under "Scrolling" |
 | `Close` | Close the window, after `CloseRequested` |
+| `ShowSheet { height }`, `CloseSheet` | Show a platform sheet for views of the app, and close it (`docs/design/platform-sheet.md`). Sent only to a host whose `sheets` is `Shown`. |
 | `ShowEditMenu` | Show the platform's edit menu at the selection, without cut, copy, paste and select all. Sent only to a host whose `edit_menu` is `OnRequest` (below, and `docs/design/toolbar.md`). |
 | `SetMenuBar(MenuBar)` | As under "The menu bar" |
 | `SetAppearance(AppearanceAsked)` | As under "The appearance the platform draws in" |
@@ -1117,6 +1121,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |
 | `secrets: Secrets` | `Shared`, `DeviceOnly`, `Unavailable` | `DeviceOnly`: files in the data folder | `Unavailable` until it is signed with a profile | `Shared`: iCloud Keychain | When `Unavailable`, the app starts no sync and holds no sync status (`docs/design/sync.md`, "The host's key store") |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
+| `sheets: Sheets` | `NotShown`, `Shown` | `NotShown` | `NotShown` | `NotShown` so far; `Shown` once its host has them | Whether the app may show views of its own in a sheet of the platform's, which adds a second area beside the app area (`docs/design/platform-sheet.md`) |
 | `window_growth: WindowGrowth` | `EitherSide`, `RightSide`, `Never` | `EitherSide` on X11, `RightSide` on Wayland, `Never` while maximised or full screen | `EitherSide`, `Never` in full screen | `Never` | Whether to ask for room with `GrowWindow` when a sidebar opens with none beside the text, and on which side; where none can come, the text column narrows instead (under "The window's least size and growing it") |
 | `spell_checker: SpellChecker` | `None`, `FindsAndSuggests`, `FindsAndReplaces` | `None` | `FindsAndReplaces`: the shared `NSSpellChecker` | `FindsAndSuggests`: a `UITextChecker`, asked in each of the person's languages | When not `None`, the app asks for the misspelled words of the blocks near the viewport and underlines them, and for the spellings to suggest for one. With `FindsAndSuggests` a finger's tap on one opens the app's menu, and the platform's keyboard replaces typed text (`docs/design/spelling.md`) |
 | `settings_platform: &'static str` | At most 16 characters of `a-z0-9`, never empty | `linux` | `macos` | `ios` | The name a setting's value is stored and sent under when it goes only to the devices of one platform, such as the font weight. It is data: shared code compares it with stored names and never with a literal, and never branches on it (`docs/design/settings.md`, "What the host contract gains") |
@@ -1622,12 +1627,14 @@ pub enum HostEventKind {
     KeyboardCaretFloatEnded,
     TextInputEnded,
     PlatformPasteControlPressed,
+    SheetDismissed,
     ServiceReply { id: RequestId, result: ServiceResult },
     WindowPlaced(WindowPlace),
 }
 pub enum EventOutcome { Handled, Ignored }
 
-pub struct HostState { pub area: AppArea, pub abilities: HostAbilities, pub preferences: Preferences }
+pub struct HostState { pub area: AppArea, pub abilities: HostAbilities, pub preferences: Preferences, pub sheet: Option<SheetArea> }
+pub struct SheetArea { pub size: Size, pub covered: Insets }   // CORNER, place()
 pub struct AppArea { pub size: Size, pub scale: Scale, pub covered: Insets, pub keyboard: Option<Rect> }
 pub struct HostAbilities {
     pub primary_pointer: PointerKind,
@@ -1638,6 +1645,7 @@ pub struct HostAbilities {
     pub key_conventions: KeyConventions,        // CommandKey, ControlKey
     pub haptics: Haptics,                       // Played, NotPlayed
     pub covered_top: CoveredTop,                // Backed, TextOnly
+    pub sheets: Sheets,                         // NotShown, Shown
     pub spell_checker: SpellChecker,            // None, FindsAndSuggests, FindsAndReplaces
 }
 pub struct Preferences {
@@ -1655,7 +1663,8 @@ pub struct WindowPlace { pub size: Size, pub position: Option<ScreenPosition>, p
 pub struct ScreenPosition { pub x: i32, pub y: i32 }
 
 pub struct FrameRequest { pub time: HostTime }
-pub struct Frame { pub size: Size, pub scale: Scale, pub display_list: DisplayList }
+pub struct Frame { pub size: Size, pub scale: Scale, pub display_list: DisplayList, pub sheet: Option<SheetFrame> }
+pub struct SheetFrame { pub size: Size, pub display_list: DisplayList }
 
 pub enum HostRequest {
     Frame,
@@ -1665,6 +1674,8 @@ pub enum HostRequest {
     SetScroller(Scroller),                      // under "Scrolling"
     RemoveScroller(ScrollerName),
     Service { id: RequestId, service: ServiceRequest },
+    ShowSheet { height: f32 },
+    CloseSheet,
     Close,
 }
 ```
@@ -1702,6 +1713,8 @@ against the same promises a real host keeps:
   size in a `StateChanged`. It does not widen an area under the least size, so a test may use any area. A `GrowWindow` its `window_growth` does not allow panics.
 - **Full screen:** `enter_full_screen` takes away what the macOS host no longer reports there, the band at the top, the
   window's own buttons and the window's growth, and `leave_full_screen` gives them back. The area keeps its size.
+- **The platform sheet:** on a host whose `sheets` is `Shown` it reports the sheet area as soon as the app asks for a
+  sheet, takes it away as soon as the app closes it, and dismisses it when the test says, as the person does.
 - **State changes:** the test can send a new `HostState`, with any mix of abilities, a new size, scale, covered
   insets or keyboard.
 - **Frames out:** the screen refreshes only when the test calls `refresh`, which draws a frame if the app asked for

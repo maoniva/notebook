@@ -473,6 +473,24 @@ place in the notebook from 1, at the part of it in view, below the pin top on th
 `expect button "Edited" in group 2 "Note Dates" reads "5m ago"`. A press on either switches every date between how
 long ago and in full.
 
+### The platform sheet
+
+The steps about a platform sheet (`docs/design/platform-sheet.md`) are for a scene whose host shows them, `host ios`.
+
+| Step | Meaning |
+|---|---|
+| `person dismisses sheet` | The person drags the platform sheet down until it is gone: a `StateChanged` without it and then a `SheetDismissed`. It fails while no sheet shows. Only the test host can. |
+
+| Expectation | What it checks |
+|---|---|
+| `expect sheet <w> by <h>` | The host shows a platform sheet whose area is this large |
+| `expect no sheet` | The host shows no platform sheet |
+| `expect sheet drawn`, `expect no sheet drawn` | Whether the last frame holds a display list for the sheet area that draws something |
+
+A point or a rectangle followed by `in sheet` is one of the sheet area, counted from its top left corner, in every step
+that takes a point and in `expect <control> at`, such as `finger down at 100 40 in sheet` and `expect button "First" at 20
+20, 80 by 28 in sheet`. Without it the place is in the app area.
+
 ### A control by its role and label
 
 Every control carries a role and a label (`docs/design/components.md`, "Roles and labels"), and a script names a
