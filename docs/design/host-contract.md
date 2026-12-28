@@ -368,18 +368,19 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
   that lays them by it.
 - **The paste control's slot** ends the root's list, or the sheet's for one in a platform sheet, over everything, where
   a host whose `paste_control` is `Platform` lays the platform's own paste control over the toolbar's Paste control. Its
-  `ClippedPlace` is the control's whole rectangle in the app area and the rounded rectangle that clips it, the toolbar's
-  bar, so that a control scrolled partly out of the bar shows only its part inside, as the toolbar's own controls do.
-  `ink` and `fill` are the colours the app draws its own words in and behind, `fill` opaque, so the platform's control
-  follows the app's appearance rather than resolving the platform's colours itself. Since a slot sits in no group that
-  fades or scales, it carries the toolbar's own: `opacity`, from 0 to 255, is how much of the toolbar under it shows as
-  it fades, and the host shows that much of the platform's control, so that it fades with the bar; `scaling` is how the
-  toolbar is scaled about a point as it grows in or shrinks away, with a finger (`docs/design/toolbar.md`), and the
-  place and the clip are at the toolbar's whole size, and the host scales the platform's control, clip and all, about
-  that point, so that it stays on the bar. `takes_presses` is `false` until the toolbar has come wholly and while it
-  goes, when it takes no press on its own control: the host's control then takes no touch, which goes where it would
-  without the control. A press on the control comes back as `HostEventKind::PlatformPasteControlPressed`. The frame
-  holds no such slot when there is no control to lay or none of it would show.
+  `ClippedPlace` is the control's whole rectangle, in the area whose list holds the slot, and the rounded rectangle that
+  clips it, the toolbar's bar, so that a control scrolled partly out of the bar shows only its part inside, as the
+  toolbar's own controls do. `ink` and `fill` are the colours the app draws its own words in and behind, `fill` opaque,
+  so the platform's control follows the app's appearance rather than resolving the platform's colours itself. Since a
+  slot sits in no group that fades or scales, it carries the toolbar's own: `opacity`, from 0 to 255, is how much of the
+  toolbar under it shows as it fades, and the host shows that much of the platform's control, so that it fades with the
+  bar; `scaling` is how the toolbar is scaled about a point as it grows in or shrinks away, with a finger
+  (`docs/design/toolbar.md`), and the place and the clip are at the toolbar's whole size, and the host scales the
+  platform's control, clip and all, about that point, so that it stays on the bar. `takes_presses` is `false` until the
+  toolbar has come wholly and while it goes, when it takes no press on its own control: the host's control then takes no
+  touch, which goes where it would without the control. A press on the control comes back as
+  `HostEventKind::PlatformPasteControlPressed`. The frame holds no such slot when there is no control to lay or none of
+  it would show.
 - `FrameRequest::time` is when the frame is expected to reach the screen, as well as the host can tell; the host's
   current time if it cannot. Animations compute their state from it.
 - `Frame::size` and `Frame::scale` repeat the `AppArea` the app drew for. A host that is in the middle of a resize

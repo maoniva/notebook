@@ -9,6 +9,7 @@ use interface_kit::{
 };
 use reactive_values::Reactive;
 
+use crate::scrolled_views::wheel_lines_at;
 use crate::support::{WHOLE_AREA, click};
 use crate::view_tree::logged_app::{
     BUTTON, Logged, Model, Values, described_button, log_view, rounded_field, started,
@@ -72,6 +73,7 @@ fn sheet(_: Values) -> View<Logged> {
             column(()).style(rigid(10.0, 40.0)),
             rounded_field("sheet field", "sheet field").style(rigid(100.0, 20.0)),
             paste_button("sheet paste", half_about(8192.0 + 75.0)),
+            column(()).style(rigid(10.0, 400.0)),
         ))
         .style(Style {
             shrink: 0.0,
@@ -164,6 +166,34 @@ fn a_focused_field_of_the_sheet_has_its_selection_views_slot_in_the_sheet_s_list
         ]
     );
     assert_eq!(frame.display_list.slots(), []);
+}
+
+#[test]
+fn the_slots_of_a_scrolled_sheet_follow_its_scroll_clipped_to_what_shows() {
+    let mut app = with_the_sheet_open(page);
+    click(&mut app, 30, 5.0, 8192.0 + 45.0);
+    app.draw_frame(frame_at(31));
+    app.handle_event(at(40, wheel_lines_at(2.5, 5.0, 8192.0 + 100.0)));
+
+    let frame = app.draw_frame(frame_at(50));
+
+    assert_eq!(
+        slots_in_sheet(&frame),
+        [
+            PlatformViewSlot::SelectionViews(ClippedPlace {
+                rect: rect(0.0, -10.0, 100.0, 20.0),
+                clip: rect(0.0, 0.0, 100.0, 10.0),
+                clip_corner_radius: 0.0,
+            }),
+            paste_control_at(
+                ClippedPlace {
+                    rect: rect(0.0, 10.0, 60.0, 30.0),
+                    ..SHEET_PASTE_PLACE
+                },
+                half_about(75.0)
+            ),
+        ]
+    );
 }
 
 #[test]

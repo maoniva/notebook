@@ -2,23 +2,19 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Insets, Point, Rect, Scale, Scaling, Size};
-use host_apple::{ScrollerHost, SlotArea, SlotInArea, StartingState, ViewSize};
+use geometry::{Point, Rect, Scale, Scaling, Size};
+use host_apple::{ScrollerHost, SlotArea, SlotInArea};
 use host_contract::{
-    App, Appearance, ClippedPlace, EventOutcome, Frame, FrameRequest, HitKind, HostEvent,
-    HostEventKind, HostRequest, HostTime, Lifecycle, PlatformPasteControl, PlatformViewSlot,
-    SheetArea, SheetFrame, TextInputDocument,
+    App, ClippedPlace, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
+    HostRequest, HostTime, Lifecycle, PlatformPasteControl, PlatformViewSlot, SheetFrame,
+    TextInputDocument,
 };
-use host_ios::IOS_ABILITIES;
-use host_shared::fallback_preferences;
+
+use crate::scroller_host_sheet::{SHEET, starting_on_a_phone};
 
 const AT_START: HostTime = HostTime(Duration::ZERO);
 const LATER: HostTime = HostTime(Duration::from_millis(16));
 const AREA: Size = Size::new(375.0, 812.0);
-const SHEET: SheetArea = SheetArea {
-    size: Size::new(375.0, 234.0),
-    covered: Insets::new(0.0, 0.0, 34.0, 0.0),
-};
 
 struct FrameGiver {
     frames: VecDeque<Frame>,
@@ -28,7 +24,7 @@ struct FrameGiver {
 impl App for FrameGiver {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
         match event.kind {
-            HostEventKind::Started(_) => {
+            HostEventKind::Started(_) | HostEventKind::Lifecycle(Lifecycle::Foreground) => {
                 self.requests.push(HostRequest::ShowSheet { height: 200.0 });
             }
             HostEventKind::Lifecycle(Lifecycle::Background) => {
@@ -124,18 +120,7 @@ fn showing_a_sheet(frames: impl Into<VecDeque<Frame>>) -> ScrollerHost<FrameGive
             frames: frames.into(),
             requests: Vec::new(),
         },
-        StartingState {
-            view: ViewSize {
-                width: 375.0,
-                height: 812.0,
-                scale: 3.0,
-                window_buttons: None,
-                covered: Insets::default(),
-            },
-            abilities: IOS_ABILITIES,
-            preferences: fallback_preferences(Appearance::Light),
-            window_focused: false,
-        },
+        starting_on_a_phone(),
         AT_START,
     );
     host.take_sheet_change();
@@ -211,4 +196,21 @@ fn a_sheet_the_person_dismissed_has_no_slots() {
     host.dismiss_sheet(LATER);
 
     assert_eq!(host.slots(), [in_app_area(paste(700.0))]);
+}
+
+#[test]
+fn a_sheet_closed_and_asked_for_again_has_no_slots_until_a_frame_draws_it() {
+    let mut host = showing_a_sheet([
+        frame(&[], Some(&[paste(60.0)])),
+        frame(&[], Some(&[paste(80.0)])),
+    ]);
+    host.frame(LATER);
+
+    host.set_lifecycle(Lifecycle::Background, LATER);
+    host.set_lifecycle(Lifecycle::Foreground, LATER);
+    assert_eq!(host.state().sheet, Some(SHEET));
+    assert_eq!(host.slots(), []);
+
+    host.frame(LATER);
+    assert_eq!(host.slots(), [in_sheet(paste(80.0))]);
 }

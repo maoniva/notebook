@@ -1,4 +1,4 @@
-use drawing::{DisplayItem, DisplayList, Group, PlatformViewSlot};
+use drawing::{DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect};
 use host_contract::{Frame, FrameRequest, HostTime, PasteControl, SheetFrame};
 use part_timing::{time_part, time_part_and_its_steps, time_step};
@@ -115,12 +115,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     .push(DisplayItem::Group(overlay.overlay_group(frame)));
             }
         });
-        if paste_control == PasteControl::Platform
-            && let Some(control) = self.tree.paste_control()
-        {
-            root_group.items.push(DisplayItem::PlatformViewSlot(
-                PlatformViewSlot::PasteControl(control),
-            ));
+        if let Some(slot) = self.tree.paste_control_slot(paste_control) {
+            root_group.items.push(DisplayItem::PlatformViewSlot(slot));
         }
         root_group
     }

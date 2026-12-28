@@ -10,28 +10,32 @@ use host_test_apps::RecordingApp;
 const AT_START: HostTime = HostTime(Duration::ZERO);
 const LATER: HostTime = HostTime(Duration::from_millis(16));
 
-const SHEET: SheetArea = SheetArea {
+pub const SHEET: SheetArea = SheetArea {
     size: Size::new(375.0, 234.0),
     covered: Insets::new(0.0, 0.0, 34.0, 0.0),
 };
+
+pub fn starting_on_a_phone() -> StartingState {
+    StartingState {
+        view: ViewSize {
+            width: 375.0,
+            height: 812.0,
+            scale: 3.0,
+            window_buttons: None,
+            covered: Insets::default(),
+        },
+        abilities: IOS_ABILITIES,
+        preferences: fallback_preferences(host_contract::Appearance::Light),
+        window_focused: false,
+    }
+}
 
 fn asking(
     requests: impl Fn(&HostEventKind) -> Vec<HostRequest> + 'static,
 ) -> ScrollerHost<RecordingApp> {
     ScrollerHost::new(
         RecordingApp::responding(requests),
-        StartingState {
-            view: ViewSize {
-                width: 375.0,
-                height: 812.0,
-                scale: 3.0,
-                window_buttons: None,
-                covered: Insets::default(),
-            },
-            abilities: IOS_ABILITIES,
-            preferences: fallback_preferences(host_contract::Appearance::Light),
-            window_focused: false,
-        },
+        starting_on_a_phone(),
         AT_START,
     )
 }

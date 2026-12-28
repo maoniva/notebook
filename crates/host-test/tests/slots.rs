@@ -25,6 +25,7 @@ const PASTE_CONTROL: PlatformPasteControl = PlatformPasteControl {
 struct SlotGiver {
     state: Option<HostState>,
     requests: Vec<HostRequest>,
+    asks_for_sheet: bool,
 }
 
 impl App for SlotGiver {
@@ -33,11 +34,11 @@ impl App for SlotGiver {
             HostEventKind::Started(state) => {
                 self.state = Some(state);
                 self.requests.push(HostRequest::Frame);
+                if self.asks_for_sheet {
+                    self.requests.push(HostRequest::ShowSheet { height: 200.0 });
+                }
             }
             HostEventKind::StateChanged(state) => self.state = Some(state),
-            HostEventKind::WindowFocus(true) => {
-                self.requests.push(HostRequest::ShowSheet { height: 200.0 });
-            }
             _ => {}
         }
         EventOutcome::Handled
@@ -93,11 +94,16 @@ impl App for SlotGiver {
     }
 }
 
-const fn giver() -> SlotGiver {
+const fn giver_asking_for_a_sheet(asks_for_sheet: bool) -> SlotGiver {
     SlotGiver {
         state: None,
         requests: Vec::new(),
+        asks_for_sheet,
     }
+}
+
+const fn giver() -> SlotGiver {
+    giver_asking_for_a_sheet(false)
 }
 
 #[test]
@@ -130,8 +136,7 @@ fn a_host_without_the_platform_s_views_records_no_slot_and_one_surface() {
 fn a_slot_in_the_sheet_for_a_view_the_host_does_not_lay_fails_the_test() {
     let mut without_paste_control = ios_state(Size::new(390.0, 600.0));
     without_paste_control.abilities.paste_control = PasteControl::Drawn;
-    let mut host = TestHost::new(giver(), without_paste_control);
-    host.set_window_focus(true);
+    let mut host = TestHost::new(giver_asking_for_a_sheet(true), without_paste_control);
 
     host.force_frame();
 }

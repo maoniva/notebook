@@ -1,6 +1,6 @@
-use drawing::ClippedPlace;
+use drawing::{ClippedPlace, PlatformViewSlot};
 use geometry::Rect;
-use host_contract::PlatformPasteControl;
+use host_contract::{PasteControl, PlatformPasteControl};
 use reactive_values::Readable;
 
 use crate::view_tree::node::Node;
@@ -18,10 +18,14 @@ struct Clip {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    /// The platform paste control of the first view, in tree order, that places one or lies under one, where the
-    /// last frame drew that view.
-    pub fn paste_control(&self) -> Option<PlatformPasteControl> {
+    /// The slot for the platform's paste control of the first view, in tree order, that places one or lies under one,
+    /// where the last frame drew that view, on a host whose paste control is the platform's.
+    pub fn paste_control_slot(&self, of_the_host: PasteControl) -> Option<PlatformViewSlot> {
+        if of_the_host != PasteControl::Platform {
+            return None;
+        }
         self.paste_control_within(AroundPasteControl::default())
+            .map(PlatformViewSlot::PasteControl)
     }
 
     fn paste_control_within(&self, around: AroundPasteControl) -> Option<PlatformPasteControl> {

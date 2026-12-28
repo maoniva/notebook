@@ -42,7 +42,8 @@ HostRequest::CloseSheet
 HostEventKind::SheetDismissed
 HostState::sheet: Option<SheetArea>
 SheetArea { size: Size, covered: Insets }     // CORNER, place(), in_app_area_coordinates(),
-                                              // from_app_area_coordinates(), is_place_of()
+                                              // from_app_area_coordinates(),
+                                              // slot_from_app_area_coordinates(), is_place_of()
 Frame::sheet: Option<SheetFrame>
 SheetFrame { size: Size, display_list: DisplayList }
 ```

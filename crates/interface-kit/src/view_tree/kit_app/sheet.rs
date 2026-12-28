@@ -1,5 +1,4 @@
-use drawing::{DisplayItem, DisplayList, PlatformViewSlot};
-use geometry::Vector;
+use drawing::{DisplayItem, DisplayList};
 use host_contract::{Frame, HostRequest, PasteControl, SheetArea, SheetFrame, Sheets};
 
 use crate::view_tree::kit_app::KitApp;
@@ -51,19 +50,18 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             ..*app_area
         };
         let mut display_list = DisplayList::new();
-        let mut control_in_sheet = None;
+        let mut paste_control_slot = None;
         self.tree.visit_mounted_overlays_mut(&mut |overlay| {
             if overlay.lies_in_sheet() {
                 display_list.push(DisplayItem::Group(overlay.overlay_group(&frame)));
-                if paste_control == PasteControl::Platform && control_in_sheet.is_none() {
-                    control_in_sheet = overlay.paste_control();
+                if paste_control_slot.is_none() {
+                    paste_control_slot = overlay.paste_control_slot(paste_control);
                 }
             }
         });
-        if let Some(control) = control_in_sheet {
-            let corner = SheetArea::CORNER;
+        if let Some(slot) = paste_control_slot {
             display_list.push(DisplayItem::PlatformViewSlot(
-                PlatformViewSlot::PasteControl(control).moved_by(Vector::new(-corner.x, -corner.y)),
+                SheetArea::slot_from_app_area_coordinates(slot),
             ));
         }
         (!display_list.items().is_empty()).then_some(SheetFrame {

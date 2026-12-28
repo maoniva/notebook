@@ -32,7 +32,7 @@ impl<A, P: Property<Option<PlatformPasteControl>>> Leaf<A> for PasteControlSlot<
 /// The slot goes at the end of the root's list, or of the sheet's for a view in a platform sheet, above everything,
 /// since the control lies over the toolbar and a slot may sit in no group that fades or scales as the toolbar does:
 /// it carries its own opacity and scaling. The first such view of each area in tree order whose property gives a
-/// place emits that area's slot.
+/// place emits that area's slot, but one in an overlay over the app area emits none.
 #[must_use]
 pub fn paste_control_slot<A>(place: impl Property<Option<PlatformPasteControl>>) -> View<A> {
     let mut view = leaf("paste control slot", PasteControlSlot { place });
