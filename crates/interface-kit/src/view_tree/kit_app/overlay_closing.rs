@@ -70,7 +70,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         let pressed = pointer.phase == PointerPhase::Down
             && pointer.button == Some(PointerButton::Primary)
-            && !self.topmost_overlay_of_views_holds(pointer.position);
+            && !self.topmost_overlay_of_views_holds(pointer.position)
+            && !(self.overlays_mounted.has_overlay_of_views() && self.tree.sheet_is_topmost());
         if !pressed || !self.close_overlay_of_views() {
             return false;
         }

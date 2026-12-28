@@ -71,6 +71,15 @@ pub fn whole_pixels_u16(whole: u32) -> u16 {
     u16::try_from(whole).unwrap_or(u16::MAX)
 }
 
+/// The whole number of device pixels nearest to a length in points at `scale` device pixels per point.
+///
+/// It suits a side of a layer a frame is drawn onto: a length below zero gives none, and the result is at most
+/// `u16::MAX`.
+#[must_use]
+pub fn device_pixels_nearest(points: f64, scale: f64) -> u16 {
+    whole_pixels_u16(u32::try_from(whole_pixels_nearest(points * scale)).unwrap_or(0))
+}
+
 /// The whole number of pixels nearest to a length measured as an `f64`, with halves rounded away from zero.
 ///
 /// It suits a platform's points or device pixels, and is kept within [`LARGEST_EXACT_WHOLE_PIXELS`] either side of

@@ -19,12 +19,13 @@ use crate::script::frame_checks::{compare_with_stored_image, no_frame_to_compare
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::key_steps::press_key;
 use crate::script::library_names::LibraryNames;
+use crate::script::pointer_place::POINTER_SHAPES;
 use crate::script::recorded_storage::RecordedStorage;
 use crate::script::scene::{HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
 use crate::script::scripted_sync::ScriptedSync;
 use crate::script::spelling_steps::ScriptSpellChecker;
-use crate::script::steps::{Expectation, InputStep, POINTER_SHAPES, Step};
+use crate::script::steps::{Expectation, InputStep, Step};
 use crate::script::text_input_checks::ScriptTextInputRequests;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};

@@ -11,6 +11,8 @@ mod tap_watch;
 mod touches;
 mod undo_manager;
 
+pub use touches::{finger_event, tell_watcher_of_touch, touch_id};
+
 use host_contract::{TextCommand, TextDirection, TextUnit};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject, Sel};

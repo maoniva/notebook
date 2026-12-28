@@ -1,12 +1,12 @@
 use std::rc::Rc;
 
 use geometry::Point;
-use host_contract::{EventOutcome, HostState, TextCommand};
+use host_contract::{EventOutcome, TextCommand};
 
 use crate::describing::ControlId;
 use crate::view_tree::leaf::{Leaf, holds_text_input};
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
-use crate::view_tree::node::Node;
+use crate::view_tree::node::{HostStateSeen, Node};
 
 type OfferToLeaf<'take, A> = dyn FnMut(&Rc<dyn Leaf<A>>, Point) -> bool + 'take;
 
@@ -155,16 +155,16 @@ impl<A: Clone + 'static> Node<A> {
             .map(|leaf| (Rc::clone(leaf), self.drawn_place))
     }
 
-    /// Gives every leaf the host's state.
-    pub fn follow_host(&self, state: &HostState) {
-        if let Some(leaf) = &self.leaf {
+    /// Gives every leaf the host's state, once the host has started the app.
+    pub fn follow_host(&self, host_state: &HostStateSeen) {
+        if let (Some(leaf), Some(state)) = (&self.leaf, host_state.state()) {
             leaf.follow_host(state);
         }
         for child in &self.children {
-            child.follow_host(state);
+            child.follow_host(host_state);
         }
-        for mounted in self.overlays.iter().filter_map(super::NodeOverlay::mounted) {
-            mounted.follow_host(state);
+        for overlay in &self.overlays {
+            overlay.follow_host(host_state);
         }
     }
 

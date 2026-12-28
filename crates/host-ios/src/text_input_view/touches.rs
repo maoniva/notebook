@@ -1,3 +1,4 @@
+use geometry::Point;
 use host_contract::{
     EventOutcome, HitKind, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind,
     PointerPhase, ScrollAxis,
@@ -293,7 +294,7 @@ impl TextInputView {
         self.hit_kind_at(self.app_point_of(place)?)
     }
 
-    fn hit_kind_at(&self, point: geometry::Point) -> Option<HitKind> {
+    fn hit_kind_at(&self, point: Point) -> Option<HitKind> {
         let scroll_view = self.ivars().scroll_view.load()?;
         scroll_view.with_host(|host, _| host.hit_kind(point))
     }
@@ -398,17 +399,7 @@ impl TextInputView {
         let Some(position) = self.app_point_of(touch.locationInView(Some(self.as_ref()))) else {
             return EventOutcome::Ignored;
         };
-        let button = matches!(phase, PointerPhase::Down | PointerPhase::Up)
-            .then_some(PointerButton::Primary);
-        let pointer = PointerEvent {
-            pointer: PointerId(u64::try_from(touch_id(touch)).unwrap_or(u64::MAX)),
-            kind: PointerKind::Finger,
-            phase,
-            position,
-            button,
-            modifiers: Modifiers::NONE,
-            told_late_by: time_since_event(touch.timestamp()),
-        };
+        let pointer = finger_event(touch, phase, position);
         self.ivars()
             .scroll_view
             .load()
@@ -436,7 +427,22 @@ fn is_platform_single_tap(recognizer: &UIGestureRecognizer) -> bool {
         .is_some_and(|name| name.to_string() == SINGLE_TAP_OF_TEXT_INTERACTION)
 }
 
-fn tell_watcher_of_touch(event: Option<&UIEvent>) {
+/// What the app is told of `touch` in `phase` at `position` of the app.
+pub fn finger_event(touch: &UITouch, phase: PointerPhase, position: Point) -> PointerEvent {
+    PointerEvent {
+        pointer: PointerId(u64::try_from(touch_id(touch)).unwrap_or(u64::MAX)),
+        kind: PointerKind::Finger,
+        phase,
+        position,
+        button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
+            .then_some(PointerButton::Primary),
+        modifiers: Modifiers::NONE,
+        told_late_by: time_since_event(touch.timestamp()),
+    }
+}
+
+/// Tells the frame watcher, if there is one, that a finger asks for a frame.
+pub fn tell_watcher_of_touch(event: Option<&UIEvent>) {
     tell_frame_watcher(|watcher| {
         watcher.frame_asked(FrameCause::Touch);
         if let Some(event) = event {
@@ -445,7 +451,8 @@ fn tell_watcher_of_touch(event: Option<&UIEvent>) {
     });
 }
 
-fn touch_id(touch: &UITouch) -> usize {
+/// What tells `touch` from every other finger that is down.
+pub fn touch_id(touch: &UITouch) -> usize {
     std::ptr::from_ref(touch).addr()
 }
 

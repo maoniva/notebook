@@ -1,4 +1,5 @@
 use geometry::{Point, Rect, Size};
+use host_contract::PointerShape;
 use notebook_editor::action_named;
 use notebook_toolbar::OWN_CONTROL_NAMES;
 
@@ -133,3 +134,13 @@ pub fn action_row(values: &mut Values) -> Result<&'static notebook_editor::Actio
     action_named(&name)
         .ok_or_else(|| format!("expected the name of an action, but found \"{name}\""))
 }
+
+/// The words for each pointer shape.
+pub const POINTER_SHAPES: &[(&str, PointerShape)] = &[
+    ("arrow", PointerShape::Arrow),
+    ("text", PointerShape::Text),
+    ("hand", PointerShape::Hand),
+    ("grab", PointerShape::Grab),
+    ("grabbing", PointerShape::Grabbing),
+    ("resize sideways", PointerShape::ResizeSideways),
+];

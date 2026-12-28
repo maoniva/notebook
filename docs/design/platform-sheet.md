@@ -1,0 +1,138 @@
+# The app's own views in a platform sheet
+
+How the app shows views of its own in a sheet of the platform's (ADR 0024): what the host contract gains, what a host
+does, and what the kit offers the app. It rests on the prototype of `docs/research/ios-native-sheet.md`. Only iOS
+sheets are built; another container, such as a popover on the Mac, can follow on the same design.
+
+A **platform sheet** is a container the platform draws and moves over the app area, such as iOS's
+`UISheetPresentationController`. The panel of the kit that rises as a sheet (`docs/design/components.md`, "The panel")
+is no platform sheet: the kit draws and moves that one.
+
+## The sheet area
+
+The host contract has two areas: the **app area**, as before, and the **sheet area**, the inside of the platform sheet
+while one shows.
+
+- **Both lie in one plane.** The sheet area's top left corner is `SheetArea::CORNER`, 0 8192: below every app area,
+  and further below than a finger dragged out of either can reach. A point, a rectangle or a region in the sheet area
+  is given there. So everything of the contract that names a place works in the sheet with no field that says which
+  area is meant: pointers, scrolling input, scrollers, `hit_kind`, the text input document's rectangles and the
+  descriptions of controls. A host takes `CORNER` off what the app gives it for the sheet and adds it to what it
+  sends. The numbers are small enough that an `f32` holds a place there to a thousandth of a pixel.
+- **The size** is the host's to say, in `HostState::sheet`: `None` while no sheet shows, else `SheetArea { size,
+  covered }`. The app asks for a height, and the platform may give more: iOS adds the home indicator's 34 points, and
+  grows the sheet while the keyboard is up. The scale is the app area's.
+- **The safe area** is `SheetArea::covered`, how far in from each edge the platform covers the sheet area or makes it
+  unsafe. An on-screen keyboard over the sheet counts at the foot. The app fills the whole sheet area with its own
+  paper, covered or not, since what it leaves out shows black.
+
+Weighed and set aside:
+
+- **An area named on every event, scroller and rectangle.** Each use of a point would have to say which area it means,
+  in the contract, the kit and the scripts, and one that forgot would press the notebook instead.
+- **A second `App` for the sheet**, as the prototype had. The sheet's views read the same values as the notebook, and
+  the focus, the text input and the frame would each have two owners.
+
+## Asking, closing and dismissing
+
+```
+HostAbilities::sheets: Sheets                 // NotShown, Shown
+HostRequest::ShowSheet { height: f32 }        // the height the app wants inside, without what the platform adds
+HostRequest::CloseSheet
+HostEventKind::SheetDismissed
+HostState::sheet: Option<SheetArea>
+SheetArea { size: Size, covered: Insets }     // CORNER, place(), in_app_area_coordinates(), is_place_of()
+Frame::sheet: Option<SheetFrame>
+SheetFrame { size: Size, display_list: DisplayList }
+```
+
+- `ShowSheet` is sent only to a host whose `sheets` is `Shown`. The host makes the sheet and reports its area with a
+  `StateChanged`, before the sheet is seen, so that its first frame is drawn when it rises. There is one sheet at a
+  time. `ShowSheet` again while it shows asks for another height.
+- `CloseSheet` closes it. The host reports a state without the sheet at once, and lets the platform move the sheet
+  away with the picture it has. No `SheetDismissed` follows.
+- **The person dismisses it** by dragging it down. Once it is gone, and not while the drag may still let it go back,
+  the host reports a state without the sheet and then sends `SheetDismissed`. On iOS that is
+  `presentationControllerDidDismiss`; `WillDismiss` may be taken back. A sheet the platform closes for a reason of its
+  own counts as dismissed, and so does one it could not show, for which no state comes first.
+- A host without sheets reports `NotShown` and `None`, and nothing else of it changes. What the app shows there
+  instead is the app's choice: Appearance is a floating panel.
+
+## Drawing
+
+- **The frame holds both areas.** `draw_frame` gives one `Frame`, whose `sheet` is a display list of the whole sheet
+  area, in coordinates of its own with 0 0 at the sheet's top left corner, so that nothing is drawn far from its
+  origin. It is there only while `HostState::sheet` is, for the size reported there. A frame with none while a sheet
+  shows leaves the sheet the picture it has: before its views are set up, and for a frame drawn last that the app
+  hands out again (`KitParts::keeps_last_frame`) whose sheet had another size.
+- The host draws it onto a layer inside the sheet, and presents that in the commit that presents the app area's. So
+  there is at most one presented frame in each commit, as without a sheet. A layer whose display list did not change
+  is not drawn again, so scrolling the notebook behind the sheet draws no sheet.
+- **The app draws nothing while the platform moves the sheet.** The host sends no event for such a move, and a layout
+  pass that finds the sheet area as it was asks for no frame. When the size changes, as when the keyboard comes, the
+  state changes and a frame is drawn.
+
+## Fingers
+
+- **Pointer events** in the sheet are the app's, as in the app area, at places moved by `CORNER`. A finger that went
+  down in the sheet keeps sending places from there wherever it goes.
+- **`hit_kind`** answers for both areas. The host asks it before a gesture of the platform's begins.
+- **Scrollers** whose region lies in the sheet area lie over the sheet's own view, each a child scroll view of the
+  platform's. The sheet has no scroller of its own. Scrollers of one area never nest in one of the other, since their
+  regions cannot.
+- **The platform's drag of the sheet** takes a finger that goes down in it, but not one that has gone across first:
+  from the moment a finger goes mostly sideways until it lifts, it is the app's. Otherwise a slider dragged across and
+  then down closes the sheet.
+- What a tap on the app area does while the sheet shows is the app's to say. The host passes it on.
+
+## Text input and descriptions
+
+- The app has one text input document at a time, wherever its field lies. Its rectangles lie in the sheet area when
+  the field does, and the host answers the platform from the view the field lies in. The platform's keyboard then
+  belongs to the sheet: the host reports it in `SheetArea::covered` and not in `AppArea::keyboard`, and the app area
+  does not follow it.
+- The descriptions of the sheet's controls come with the app's others, inside the control that opened the sheet, at
+  places in the sheet area. A host that publishes them gives those whose place lies there to the sheet's view.
+
+## The kit's side
+
+`view.platform_sheet(shown, name, props, PlatformSheet { set_up, height, close })` sets up a component in the sheet
+while `shown` is true, as `overlay_of_views` does over the app area. It is an overlay of views in every way but these:
+
+- It is laid out in the sheet area, is set up once the host has reported one, and is drawn into `Frame::sheet`.
+- The kit asks for the sheet when the value turns true and closes it when the value turns false. An overlay the
+  sheet's own views open lies in the sheet area too.
+- `SheetDismissed` sends the closing action. So does Escape. A press on the app area does not: the notebook behind can
+  be scrolled while the sheet shows.
+- It goes at once when its value turns false, since the platform moves the sheet away with its last picture.
+- On a host whose `sheets` is `NotShown` it shows nothing.
+- One is shown at a time: the first in tree order whose value is true.
+
+## On iOS
+
+- `host-ios` presents a `UIViewController` in `UIKit`'s sheet, with one detent of the height asked, at which nothing
+  behind it dims (`platform_sheet.rs`). Its view passes every finger to the app and, at each of its layouts, tells the
+  size and the safe area (`platform_sheet/sheet_view.rs`).
+- The layer in it is drawn by the app area's renderer, in the same layout pass and commit (`frame_drawing.rs`). Of the
+  two, only the one whose display list changed is drawn.
+- `UIKit` presents no sheet while the last one leaves, so one asked for then waits for it (`SheetPresence`).
+- An app that closes a sheet and asks for one again before the host's layout pass keeps the sheet it had, and is told
+  its area again (`ScrollerHost`).
+- A dismissal the host is too busy to tell is told before the next layout pass, and what the app asked of its sheet
+  before that is dropped with the sheet. The end of a sheet the app closed itself is not told, though the person was
+  dragging it away (`SheetPresence`).
+- Scrollers, text input and the keyboard in the sheet are not built on iOS yet (`docs/not-yet.md`, #972), nor are the
+  platform's own views in it, such as the paste control.
+- The sheet's own pan begins only while no finger has gone across, or went down where the app keeps pans
+  (`SheetFingers`).
+- While a sheet shows, `UIKit` adds a gesture of its own to a finger on the app area. Only a gesture on the text input
+  view, or on a view inside it, is one over the text (`TapWatch`), so that this one leaves the notebook its pan.
+- `tools/ios-scenarios/s45-platform-sheet.sh` checks in the simulator that a button and a slider work in the
+  sheet, that the notebook behind it scrolls, and that the sheet is dismissed, closed and opened again.
+
+## On the test host
+
+The test host reports the sheet at the width of the app area and the height asked, with nothing covered, as soon as it
+is asked. A test dismisses it with `TestHost::dismiss_sheet`. It fails a test whose app asks for a sheet on a host
+without the ability, or draws a frame for a sheet that is not there or has another size. The steps of scripts are in
+`docs/design/scripts.md`, "The platform sheet".

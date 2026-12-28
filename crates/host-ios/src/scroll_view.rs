@@ -23,6 +23,7 @@ mod notebook_pan;
 mod platform_following;
 mod root_view;
 mod scroller_applying;
+mod sheet_showing;
 mod warming_up;
 
 use super::IOS_ABILITIES;
@@ -43,7 +44,9 @@ use host_shared::{FirstUse, FrameLog, WarmUp};
 use moving_refreshes::MovingRefreshes;
 pub use notebook_pan::pan_is_across;
 use platform_following::SystemPreferences;
+pub use platform_following::insets;
 use root_view::HostRootView;
+use sheet_showing::SheetShowing;
 
 /// The app, waiting for the scroll view's first layout pass, and what the host needs to start it.
 pub struct Launch {
@@ -81,6 +84,7 @@ pub struct ScrollViewIvars {
     before_commits: OnceCell<CommitEnds>,
     warm_up_step: OnceCell<MainThreadWake>,
     system_preferences: RefCell<SystemPreferences>,
+    sheet: RefCell<SheetShowing>,
 }
 
 define_class!(
@@ -200,6 +204,7 @@ impl HostScrollView {
             before_commits: OnceCell::new(),
             warm_up_step: OnceCell::new(),
             system_preferences: RefCell::new(SystemPreferences::read()),
+            sheet: RefCell::new(SheetShowing::default()),
         });
         // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -225,15 +230,19 @@ impl HostScrollView {
         scroll_view.install_warm_up_step_wake();
         scroll_view.present_frames_held_at_commit_ends(mtm);
         scroll_view.lay_out_typing_turns_before_commit(mtm);
+        scroll_view.hear_of_keyboard_moves();
+        scroll_view.follow_system_time_zone_changes();
+        (Retained::into_super(root), scroll_view)
+    }
+
+    fn hear_of_keyboard_moves(&self) {
         let center = NSNotificationCenter::defaultCenter();
-        let (observer, selector) = (&*scroll_view, sel!(keyboardWillChangeFrame:));
+        let (observer, selector) = (self, sel!(keyboardWillChangeFrame:));
         // SAFETY: the name is a constant string that UIKit defines and never frees.
         let name = unsafe { UIKeyboardWillChangeFrameNotification };
         // SAFETY: the notification centre holds its observer weakly and stops calling it once it is freed, and the
         // scroll view defines `keyboardWillChangeFrame:`, taking the notification as its one argument.
         unsafe { center.addObserver_selector_name_object(observer, selector, Some(name), None) };
-        scroll_view.follow_system_time_zone_changes();
-        (Retained::into_super(root), scroll_view)
     }
 
     /// Writes `happening` with `details` to the frame log, if there is one.

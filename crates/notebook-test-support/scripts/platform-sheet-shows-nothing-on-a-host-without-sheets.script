@@ -1,0 +1,13 @@
+# On a host that shows no sheets the button that opens one does nothing a person sees, and the page stays in reach.
+controls sheet
+host linux desktop, macos desktop
+app area 390 by 600
+
+refresh
+click button "Open Sheet"
+refresh
+expect no sheet
+expect no sheet drawn
+expect no button "First"
+click button "Open Sheet"
+expect handled

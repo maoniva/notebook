@@ -6,6 +6,7 @@ mod moving_rectangle;
 mod platform_menus;
 mod recording_app;
 mod requests;
+mod sheet;
 mod slots;
 mod spell_checker;
 mod text_input;

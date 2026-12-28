@@ -24,6 +24,7 @@ fn coverage_of_our_path() -> Vec<u8> {
         size,
         scale: Scale(1.0),
         display_list,
+        sheet: None,
     };
     let image = read_back(
         &frame,

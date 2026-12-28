@@ -27,6 +27,7 @@ use crate::script::pointer_place::{PointerPlace, PointerStep};
 use crate::script::run::repeating::{RepeatedSteps, repeat_rounds, repeat_until_no_frame};
 use crate::script::run::{CountingStart, counted_step, let_the_setup_finish};
 use crate::script::scene::{HostKind, Scene};
+use crate::script::sheet_steps::take_sheet_step;
 use crate::script::steps::{Expectation, InputStep, Step};
 use crate::script::text_input_checks::{
     ScriptTextInputRequests, check_caret_rect_answered, check_composing_range,
@@ -116,6 +117,7 @@ impl ControlsRun {
             Step::Touch(TouchStep::ExpectTextInputRequests(expected)) => {
                 self.text_input_requests.check(expected)
             }
+            Step::Sheet(sheet_step) => take_sheet_step(&mut self.host, *sheet_step),
             Step::Scroller(scroller_step) => self.take_scroller_step(scroller_step),
             Step::Toolbar(platform_step) => self.take_platform_step(platform_step),
             Step::Clipboard(ClipboardStep::ExpectPlainText(expected)) => {

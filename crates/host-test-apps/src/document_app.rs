@@ -147,6 +147,7 @@ impl App for DocumentApp {
             size: Size::new(375.0, 812.0),
             scale: Scale(3.0),
             display_list: DisplayList::new(),
+            sheet: None,
         }
     }
 

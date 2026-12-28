@@ -17,11 +17,12 @@ pub struct ShownWhen<A> {
     pub set_up: Box<dyn Fn() -> View<A>>,
 }
 
-/// An overlay a view opens: the component it shows while a value is true, and what the kit sends to close it, which
-/// only one opened by [`View::overlay_of_views`] names.
+/// An overlay a view opens: the component it shows while a value is true, what the kit sends to close it, which one
+/// of a single leaf names none of, and the height of the platform sheet its views lie in, if they lie in one.
 pub struct OverlayOpening<A> {
     pub shown_when: ShownWhen<A>,
     pub close: Option<Sent<A>>,
+    pub sheet_height: Option<f32>,
 }
 
 /// A component of several views opened as an overlay, and the action that closes it.
@@ -30,6 +31,19 @@ pub struct OverlayOfViews<P, A> {
     /// Sets up the component, as [`component`] does.
     pub set_up: fn(P) -> View<A>,
     /// The action the kit sends to close the overlay, which turns the value that shows it false.
+    pub close: A,
+}
+
+/// A component of several views shown in a sheet of the platform's, how tall the sheet is, and the action that closes
+/// it.
+#[derive(Debug)]
+pub struct PlatformSheet<P, A> {
+    /// Sets up the component, as [`component`] does.
+    pub set_up: fn(P) -> View<A>,
+    /// The height the views want inside the sheet, in pixels, without what the platform adds.
+    pub height: f32,
+    /// The action the kit sends when the person dismissed the sheet or pressed Escape, which turns the value that
+    /// shows it false.
     pub close: A,
 }
 
@@ -57,6 +71,7 @@ impl<A> View<A> {
         self.overlays.push(OverlayOpening {
             shown_when: overlay_shown_when(shown, name, props, set_up),
             close: None,
+            sheet_height: None,
         });
         self
     }
@@ -80,6 +95,34 @@ impl<A> View<A> {
         self.overlays.push(OverlayOpening {
             shown_when: overlay_shown_when(shown, name, props, overlay.set_up),
             close: Some(Sent::Action(overlay.close)),
+            sheet_height: None,
+        });
+        self
+    }
+
+    /// The view showing the component `sheet` sets up in a sheet of the platform's while a property's value is true, on
+    /// a host that shows sheets, and nothing on any other (`docs/design/platform-sheet.md`).
+    ///
+    /// The component is an overlay of views as [`Self::overlay_of_views`] opens one, laid out over the sheet area
+    /// instead of the app area, as are the overlays its own views open. A press on the app area reaches what lies
+    /// there and leaves the sheet open. The kit asks the host for the sheet and sets the component up once the host
+    /// has said how much room it has; when the value turns false the component goes at once, since the platform moves
+    /// the sheet away with the picture it has. Of several whose values are true, the first in tree order is shown.
+    #[must_use]
+    pub fn platform_sheet<P: Copy + 'static>(
+        mut self,
+        shown: impl Property<bool>,
+        name: &'static str,
+        props: P,
+        sheet: PlatformSheet<P, A>,
+    ) -> Self
+    where
+        A: 'static,
+    {
+        self.overlays.push(OverlayOpening {
+            shown_when: overlay_shown_when(shown, name, props, sheet.set_up),
+            close: Some(Sent::Action(sheet.close)),
+            sheet_height: Some(sheet.height),
         });
         self
     }

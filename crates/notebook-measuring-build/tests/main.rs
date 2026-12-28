@@ -325,6 +325,7 @@ fn the_frame_watcher_gives_a_frame_in_place_of_the_app_s_once_and_counts_frames_
         size: Size::default(),
         scale: Scale(2.0),
         display_list: DisplayList::default(),
+        sheet: None,
     };
     records.begin_section("Skia: full redraw", SectionKind::TestDraw);
 

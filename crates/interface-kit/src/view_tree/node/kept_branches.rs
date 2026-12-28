@@ -283,7 +283,7 @@ impl<A: Clone + 'static> Node<A> {
     fn moves_by_itself(&self) -> bool {
         self.overlays
             .iter()
-            .any(|overlay| overlay.mounted().is_some())
+            .any(|overlay| overlay.mounted().is_some() || overlay.waits_for_a_sheet())
             || (self.scroller.as_ref()).is_some_and(|scroller| !scroller.is_settled())
             || self
                 .rows
