@@ -7,14 +7,15 @@ use std::time::Instant;
 use geometry::Size;
 use host_contract::Frame;
 use host_driving::scroll_trace::{
-    FirstUse, FirstUseArrangement, FrameContents, MacScrollingBudgets, RunError, ScrollTrace,
-    ScrollTraceError, ScrollTraceOptions, WindowOptions, compare, named_scroll,
-    note_frame_contents, trace_native_scrolling, trace_scrolling,
+    FirstUse, FirstUseArrangement, FrameContents, FrameMenu, MacScrollingBudgets, MenuOpenings,
+    MenuOpeningsReport, RunError, ScrollTrace, ScrollTraceError, ScrollTraceOptions, WindowOptions,
+    compare, named_scroll, note_frame_contents, note_frame_menu, trace_native_scrolling,
+    trace_scrolling,
 };
 use notebook_app::{DriftLog, NotebookApp, prepare_library_file, random_seed, wall_clock};
 use notebook_store_sqlite::start_storage_thread;
 use notebook_test_support::{
-    FrameWatch, Recipe, WatchedApp, WatchedNotebook, refuse_protected_data_folder,
+    FrameWatch, MenuSight, Recipe, WatchedApp, WatchedNotebook, refuse_protected_data_folder,
 };
 
 use crate::NOT_RUN;
@@ -24,6 +25,9 @@ const BODY_TEXT_SIZE: f64 = 13.0;
 const BY_HAND: &str = "by-hand";
 const FRAME_LOG_VARIABLE: &str = "NOTEBOOK_FRAME_LOG";
 const FIRST_USE_VARIABLE: &str = "NOTEBOOK_FIRST_USE";
+const MENUS_VARIABLE: &str = "NOTEBOOK_TRACED_MENUS";
+const MENU_OPENINGS: &str = "menu-openings";
+const MENU_BUTTON: &str = "notes sidebar note list filter";
 
 /// What a trace is of: the app on a library file, or the native view on a generated library's text.
 pub enum Traced<'a> {
@@ -51,7 +55,7 @@ pub fn trace(scroll: &str, traced: &Traced<'_>, trace_file: &Path) -> ExitCode {
         trace_file: PathBuf::from(trace_file),
     };
     let traced_result = match *traced {
-        Traced::App(library_file) => trace_app(library_file, options),
+        Traced::App(library_file) => trace_app(scroll, library_file, options),
         Traced::Native(recipe_name) => trace_native(recipe_name, options),
     };
     match traced_result {
@@ -165,8 +169,42 @@ fn trace_native(recipe_name: &str, options: ScrollTraceOptions) -> Result<(), Un
     .map_err(Untraced::Trace)
 }
 
-fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), Untraced> {
+/// Prints how long the menu took to show and to go, and the refreshes missed meanwhile, over several traces of
+/// `menu-openings`.
+pub fn print_menu_openings(trace_files: &[&str]) -> ExitCode {
+    let read: Result<Vec<MenuOpenings>, String> = trace_files
+        .iter()
+        .map(|file| read_trace(Path::new(file)).map(|trace| MenuOpenings::of(&trace)))
+        .collect();
+    match read {
+        Ok(openings) => {
+            print!("{}", MenuOpeningsReport::of(&openings));
+            ExitCode::SUCCESS
+        }
+        Err(why) => {
+            eprintln!("notebook-script-driver: {why}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn kit_draws_the_menus() -> Result<bool, Untraced> {
+    match std::env::var(MENUS_VARIABLE).as_deref() {
+        Err(_) | Ok("platform") => Ok(false),
+        Ok("kit") => Ok(true),
+        Ok(other) => Err(Untraced::Setup(format!(
+            "{MENUS_VARIABLE} is {other}, and the menus are the platform's or the kit's"
+        ))),
+    }
+}
+
+fn trace_app(
+    scroll: &str,
+    library_file: &Path,
+    options: ScrollTraceOptions,
+) -> Result<(), Untraced> {
     let program_started = Instant::now();
+    let kit_draws_the_menus = kit_draws_the_menus()?;
     refuse_protected_data_folder(library_file).map_err(Untraced::Setup)?;
     let library_file = prepare_library_file(None, Some(library_file))
         .map_err(|error| Untraced::Setup(error.to_string()))?;
@@ -187,8 +225,16 @@ fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), Unt
     } else {
         WatchedNotebook::Plain(app)
     };
-    trace_scrolling(WatchedApp::new(traced, ScrollTraceNotes), window, options)
-        .map_err(Untraced::Trace)
+    let notes = ScrollTraceNotes {
+        menu: (scroll == MENU_OPENINGS).then(|| MenuSight::of_button(MENU_BUTTON)),
+    };
+    let watched = WatchedApp::new(traced, notes);
+    let watched = if kit_draws_the_menus {
+        watched.drawing_its_menus()
+    } else {
+        watched
+    };
+    trace_scrolling(watched, window, options).map_err(Untraced::Trace)
 }
 
 fn window_options(title: &str) -> WindowOptions {
@@ -204,14 +250,23 @@ fn window_options(title: &str) -> WindowOptions {
 }
 
 #[derive(Debug)]
-struct ScrollTraceNotes;
+struct ScrollTraceNotes {
+    menu: Option<MenuSight>,
+}
 
 impl FrameWatch for ScrollTraceNotes {
-    fn frame_drawn(&mut self, app: &NotebookApp, _frame: &Frame) {
+    fn frame_drawn(&mut self, app: &NotebookApp, frame: &Frame) {
         note_frame_contents(FrameContents {
             drawn_items: u32::try_from(app.drawn_blocks().len()).unwrap_or(u32::MAX),
             bounce: app.drawn_bounce(),
             kept: app.drawn_frame_kept(),
         });
+        if let Some(menu) = &mut self.menu {
+            let seen = menu.look(app, frame);
+            note_frame_menu(FrameMenu {
+                button_middle: seen.button_middle,
+                shows: seen.shows,
+            });
+        }
     }
 }

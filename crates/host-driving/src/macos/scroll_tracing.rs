@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::ptr;
 use std::time::Duration;
 
+use geometry::Point;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
@@ -15,9 +16,10 @@ use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRunLoop, NSRunLoop
 use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink};
 
 use super::keep_in_sight;
+use super::menu_window_watch::MenuWindowWatch;
 use super::scroll_playing::knob_middle;
 use super::trace_steps::play;
-use crate::scroll_trace::{FrameContents, ScrollTrace, ScrollTraceEntry};
+use crate::scroll_trace::{FrameContents, FrameMenu, MenuMoment, ScrollTrace, ScrollTraceEntry};
 use crate::scroll_trace::{RefreshPlay, ScrollInputStep, ScrollPlayback, ScrollTraceOptions};
 use host_apple::FinishedFrame;
 use host_macos::parts::phase_of;
@@ -45,6 +47,15 @@ pub(super) struct Tracing {
     pub(super) commit_observers: Vec<CFRetained<CFRunLoopObserver>>,
     pub(super) turn_started_s: Option<f64>,
     pub(super) frame_log: Option<FrameLog>,
+    pub(super) menu: TracedMenu,
+}
+
+#[derive(Default)]
+pub(super) struct TracedMenu {
+    pub(super) button_middle: Option<Point>,
+    drawn_by_the_kit: bool,
+    pub(super) committed_by_the_kit: bool,
+    window_watch: Option<MenuWindowWatch>,
 }
 
 thread_local! {
@@ -136,6 +147,7 @@ pub fn start(
         commit_observers,
         turn_started_s: None,
         frame_log,
+        menu: TracedMenu::default(),
     };
     TRACING.with_borrow_mut(|slot| *slot = Some(tracing));
 }
@@ -155,6 +167,7 @@ pub fn finish() -> std::io::Result<Option<PathBuf>> {
     for observer in tracing.commit_observers.drain(..) {
         observer.invalidate();
     }
+    tracing.take_moments_of_menu_windows();
     std::fs::write(&tracing.trace_file, tracing.trace.to_text())?;
     Ok(Some(tracing.trace_file))
 }
@@ -234,6 +247,14 @@ pub fn note_frame_contents(contents: FrameContents) {
             bounce: contents.bounce,
             kept: contents.kept,
         });
+    });
+}
+
+/// Notes what the frame the app just drew showed of its menu, if a trace is being recorded.
+pub fn note_frame_menu(menu: FrameMenu) {
+    with_tracing(|tracing| {
+        tracing.menu.button_middle = menu.button_middle;
+        tracing.menu.drawn_by_the_kit = menu.shows;
     });
 }
 
@@ -330,6 +351,47 @@ impl Tracing {
         }
     }
 
+    pub(super) fn note_menu_input(&mut self, moment: MenuMoment, awaited: MenuMoment) {
+        let at_ms = self.ms_now();
+        self.trace
+            .entries
+            .push(ScrollTraceEntry::Menu { at_ms, moment });
+        self.menu
+            .window_watch
+            .get_or_insert_with(MenuWindowWatch::start)
+            .wait_for(Some(awaited));
+    }
+
+    fn note_committed_menu(&mut self, at_ms: f64) {
+        let shows = self.menu.drawn_by_the_kit;
+        if std::mem::replace(&mut self.menu.committed_by_the_kit, shows) == shows {
+            return;
+        }
+        let moment = if shows {
+            MenuMoment::Shown
+        } else {
+            MenuMoment::Gone
+        };
+        self.trace
+            .entries
+            .push(ScrollTraceEntry::Menu { at_ms, moment });
+        if let Some(watch) = &self.menu.window_watch {
+            watch.wait_for(None);
+        }
+    }
+
+    fn take_moments_of_menu_windows(&mut self) {
+        let Some(watch) = self.menu.window_watch.take() else {
+            return;
+        };
+        for (at_s, moment) in watch.finish() {
+            let at_ms = self.ms_at(at_s);
+            self.trace
+                .entries
+                .push(ScrollTraceEntry::Menu { at_ms, moment });
+        }
+    }
+
     fn note_extent(&mut self, at_ms: f64) {
         let extent = self
             .scroll_view
@@ -356,6 +418,7 @@ impl Tracing {
         self.drawn_since_commit = false;
         let now_s = CACurrentMediaTime();
         let at_ms = self.ms_at(now_s);
+        self.note_committed_menu(at_ms);
         let took_ms = turn_started_s.map_or(0.0, |started_s| {
             (now_s - started_s) * MILLISECONDS_IN_A_SECOND
         });

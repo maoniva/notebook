@@ -1,26 +1,19 @@
+use objc2::rc::Retained;
 use objc2_app_kit::{NSEventType, NSScrollView, NSWindow, NSWindowDelegate as _};
 use objc2_core_graphics::CGScrollEventUnit;
 use objc2_foundation::NSPoint;
 
 use super::scroll_playing::{
     give_pressed_view, jump, knob_middle, mouse_event, note_list_scroll_view, post_mouse,
-    press_and_release_key, press_shift_and_right_arrow, selection_drag_point,
+    press_and_release_key, press_escape, press_shift_and_right_arrow, selection_drag_point,
     selection_press_point, send_scroll_event, track_point,
 };
 use super::scroll_tracing::{Played, TRACING, with_tracing};
-use crate::scroll_trace::{ScrollInputStep, ScrollTraceEntry};
+use crate::scroll_trace::{MenuMoment, ScrollInputStep, ScrollTraceEntry};
 use host_macos::ScrollEventPhase;
 
 pub(super) fn play(played: &Played) {
-    let Some((window, scroll_view, pressed_pointer)) = TRACING.with_borrow(|slot| {
-        slot.as_ref().map(|tracing| {
-            (
-                tracing.window.clone(),
-                tracing.scroll_view.clone(),
-                tracing.pressed_pointer,
-            )
-        })
-    }) else {
+    let Some((window, scroll_view, pressed_pointer)) = what_input_goes_to() else {
         return;
     };
     let step = match *played {
@@ -51,7 +44,11 @@ pub(super) fn play(played: &Played) {
             turn_note_list_wheel(&window, &scroll_view, lines);
         }
         ScrollInputStep::Key { text, command } => type_key(&window, text, command),
-        ScrollInputStep::Click => click(&window, &scroll_view),
+        ScrollInputStep::Click => {
+            click(&window, selection_press_point(&scroll_view), || {});
+        }
+        ScrollInputStep::MenuButtonClick => click_menu_button(&window),
+        ScrollInputStep::MenuDismissal => dismiss_menu(&window),
         ScrollInputStep::SelectionExtendedByAKey => press_shift_and_right_arrow(&window),
         ScrollInputStep::ScenarioStarted | ScrollInputStep::ScenarioStopped => {
             write_scenario_moment(step);
@@ -70,6 +67,18 @@ pub(super) fn play(played: &Played) {
             drag_selection(&window, &scroll_view, past_the_end);
         }
     }
+}
+
+fn what_input_goes_to() -> Option<(Retained<NSWindow>, Retained<NSScrollView>, Option<NSPoint>)> {
+    TRACING.with_borrow(|slot| {
+        slot.as_ref().map(|tracing| {
+            (
+                tracing.window.clone(),
+                tracing.scroll_view.clone(),
+                tracing.pressed_pointer,
+            )
+        })
+    })
 }
 
 fn close_though_its_buttons_are_faded(window: &NSWindow) {
@@ -126,8 +135,32 @@ fn write_scenario_moment(step: ScrollInputStep) {
     });
 }
 
-fn click(window: &NSWindow, scroll_view: &NSScrollView) {
-    let pointer = selection_press_point(scroll_view);
+fn click_menu_button(window: &NSWindow) {
+    let button_middle =
+        TRACING.with_borrow(|slot| slot.as_ref().and_then(|tracing| tracing.menu.button_middle));
+    let (Some(middle), Some(content_view)) = (button_middle, window.contentView()) else {
+        eprintln!("input not given: the menu's button does not show");
+        return;
+    };
+    let pointer = NSPoint::new(
+        f64::from(middle.x),
+        content_view.frame().size.height - f64::from(middle.y),
+    );
+    click(window, pointer, || {
+        with_tracing(|tracing| tracing.note_menu_input(MenuMoment::Asked, MenuMoment::Shown));
+    });
+}
+
+fn dismiss_menu(window: &NSWindow) {
+    let mut kit_draws_the_menu = false;
+    with_tracing(|tracing| {
+        kit_draws_the_menu = tracing.menu.committed_by_the_kit;
+        tracing.note_menu_input(MenuMoment::Dismissed, MenuMoment::Gone);
+    });
+    press_escape(window, kit_draws_the_menu);
+}
+
+fn click(window: &NSWindow, pointer: NSPoint, before_the_release: impl FnOnce()) {
     let Some(view) = window
         .contentView()
         .and_then(|content_view| content_view.hitTest(pointer))
@@ -143,6 +176,7 @@ fn click(window: &NSWindow, scroll_view: &NSScrollView) {
         return;
     };
     view.mouseDown(&press);
+    before_the_release();
     view.mouseUp(&release);
 }
 

@@ -1,0 +1,53 @@
+#!/bin/sh
+# Measures on the Mac how fast the platform's menus are beside the kit's. The release build of the script driver runs
+# the program on a fresh copy of the large generated library, opens the note list filter's menu with a click and
+# dismisses it with Escape eleven times (`notebook-script-driver trace menu-openings`), with the platform's menus and
+# with the kit's in turn, in the same window on the same host. For each of the two it prints, over every launch, the
+# time from the click to the menu's first sight and from Escape until it had gone, with the refreshes of the display
+# missed meanwhile, and the Mac's load before and after.
+#
+# A menu of the platform's is seen when the window server lists its window, which a thread asks for about every
+# millisecond, and a menu of the kit's when Core Animation has committed the first frame that draws it.
+#
+# The windows open on the display marked for agents, leased alone, as tools/mac-agent-display.sh does. The traces stay
+# in /var/tmp/notebook-rust/menu-openings. Run it at the top level, not inside another livetree task.
+#
+# Usage: tools/menu-openings-mac.sh [launches-of-each]
+set -eu
+
+repository_root=$(cd "$(dirname "$0")/.." && pwd)
+output_root=/var/tmp/notebook-rust/menu-openings
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
+refuse_protected_data_folder "$output_root"
+launches=${1:-5}
+
+cd "$repository_root"
+. tools/mac-agent-display.sh
+if [ -z "${NOTEBOOK_AGENT_DISPLAY_ASKED:-}" ]; then
+    livetree task --medium -- cargo build --locked --release -j 2 -p notebook-script-driver \
+        --bin notebook-script-driver -p notebook-test-support --bin generate-library
+fi
+on_agent_display --exclusive "$0" "$@"
+
+large_library=$(target/release/generate-library large --if-missing | tail -n 1)
+rm -rf "$output_root"
+mkdir -p "$output_root"
+uptime
+launch=1
+while [ "$launch" -le "$launches" ]; do
+    for menus in platform kit; do
+        library=$output_root/$menus-$launch.sqlite
+        cp "$large_library" "$library"
+        sleep 1.5
+        NOTEBOOK_TRACED_MENUS=$menus run_on_agent_display target/release/notebook-script-driver trace menu-openings \
+            app "$library" "$output_root/$menus-$launch.txt" >/dev/null
+        rm -f "$library" "$library-wal" "$library-shm"
+    done
+    launch=$((launch + 1))
+done
+uptime
+for menus in platform kit; do
+    echo "== the $menus's menus"
+    target/release/notebook-script-driver menus "$output_root/$menus"-*.txt
+done

@@ -46,6 +46,11 @@ pub enum ScrollInputStep {
     /// The mouse button pressed and let go on the text in the middle of the scroll view. Two in a row are a double
     /// click.
     Click,
+    /// The mouse button pressed and let go on the button of the menu that the program that runs the app last named
+    /// ([`note_frame_menu`](super::note_frame_menu)).
+    MenuButtonClick,
+    /// The Escape key pressed and let go, which closes the open menu with nothing chosen.
+    MenuDismissal,
     /// The right arrow key pressed and let go with Shift held, which takes the selection a character further.
     SelectionExtendedByAKey,
     /// A line `scenario started` in the frame log, where the program writes one, before the frames a drawing scenario
@@ -82,7 +87,7 @@ pub enum ScrollInputStep {
 
 /// The names of the scrolls that [`named_scroll`] knows: those a comparison runs, in its order, and then the runs the
 /// Mac's frame budgets, its first use and its drawing scenarios are measured with.
-pub const SCROLL_NAMES: [&str; 17] = [
+pub const SCROLL_NAMES: [&str; 18] = [
     "trackpad-drag",
     "wheel",
     "past-the-start",
@@ -95,6 +100,7 @@ pub const SCROLL_NAMES: [&str; 17] = [
     "note-list-scroll",
     "typing",
     "first-use",
+    "menu-openings",
     "scenario-notebook-scroll",
     "scenario-note-list-scroll",
     "scenario-sidebars",
@@ -127,6 +133,8 @@ const FIRST_USE_CLICKS: usize = 120;
 const FIRST_USE_TYPED: &str = "the quick brown fox";
 const FIRST_USE_REFRESHES_EACH_KEY: usize = 4;
 const SIDEBAR_REFRESHES: usize = 30;
+const MENU_OPENINGS: usize = 11;
+const MENU_REFRESHES: usize = 60;
 
 /// The scroll called `name`, as the inputs a trace plays, or `None` for a name it does not know. Where it says a
 /// refresh, it means one at which [`ScrollPlayback`](super::ScrollPlayback) plays.
@@ -155,6 +163,9 @@ const SIDEBAR_REFRESHES: usize = 30;
 /// And `first-use`, from where the library opened as a person's first use would be: 120 clicks of a wheel towards
 /// the end, one at each refresh, "the quick brown fox" typed a key every fourth refresh, and each sidebar opened and
 /// closed with ⌘1 and ⌘2, half a second apart.
+///
+/// And `menu-openings`: three seconds of rest, then the note list filter's menu opened with a click on its button and
+/// dismissed with Escape eleven times, a second apart.
 ///
 /// And the drawing scenarios the app runs on the Mac, each a pass that is not measured and then those that are,
 /// between [`ScrollInputStep::ScenarioStarted`] and [`ScrollInputStep::ScenarioStopped`]:
@@ -245,6 +256,16 @@ fn frame_run(name: &str) -> Option<Vec<ScrollInputStep>> {
                     .into_iter()
                     .flat_map(|key| std::iter::once(shortcut(key)).chain(rest(SIDEBAR_REFRESHES))),
             )
+            .collect(),
+        "menu-openings" => rest(SETTLING_REFRESHES)
+            .chain((0..MENU_OPENINGS).flat_map(|_| {
+                [
+                    ScrollInputStep::MenuButtonClick,
+                    ScrollInputStep::MenuDismissal,
+                ]
+                .into_iter()
+                .flat_map(|input| std::iter::once(input).chain(rest(MENU_REFRESHES)))
+            }))
             .collect(),
         _ => return None,
     };

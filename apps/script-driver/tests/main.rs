@@ -173,7 +173,8 @@ fn the_driver_takes_one_script_and_an_output_folder() {
         String::from_utf8_lossy(&output.stderr),
         "notebook-script-driver: usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app \
          <library-file> <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare \
-         <app-trace> <native-trace> <budget>=<limit>..., or frames <trace-file> <budget>=<limit>..., or type \
+         <app-trace> <native-trace> <budget>=<limit>..., or frames <trace-file> <budget>=<limit>..., or menus \
+         <trace-file>..., or type \
          <library-file> <log-file>, or places <script>...\n"
     );
 }
@@ -189,7 +190,8 @@ fn the_driver_refuses_an_unknown_option_rather_than_take_it_for_a_script() {
         String::from_utf8_lossy(&output.stderr),
         "unknown option --help; usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app \
          <library-file> <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare \
-         <app-trace> <native-trace> <budget>=<limit>..., or frames <trace-file> <budget>=<limit>..., or type \
+         <app-trace> <native-trace> <budget>=<limit>..., or frames <trace-file> <budget>=<limit>..., or menus \
+         <trace-file>..., or type \
          <library-file> <log-file>, or places <script>...\n"
     );
     assert!(!output_folder.exists());
@@ -262,8 +264,53 @@ fn a_trace_of_a_scroll_with_no_name_it_knows_is_refused_before_a_window_opens() 
         String::from_utf8_lossy(&output.stderr),
         "notebook-script-driver: no scroll is called a-spin; the scrolls are trackpad-drag, wheel, past-the-start, \
          past-the-end, scroll-bar-drag, selection-past-the-end, selection-past-the-start, selection-held-past-the-end, \
-         notebook-view-scroll, note-list-scroll, typing, first-use, scenario-notebook-scroll, \
+         notebook-view-scroll, note-list-scroll, typing, first-use, menu-openings, scenario-notebook-scroll, \
          scenario-note-list-scroll, scenario-sidebars, scenario-toolbar-fade, scenario-typing and by-hand\n"
+    );
+}
+
+#[test]
+fn the_openings_of_a_menu_over_two_traces_are_reported_with_the_first_of_each_apart() {
+    let trace = Path::new(SCROLL_TRACES_FOLDER).join("menu-openings.txt");
+
+    let output = run_driver(&[Path::new("menus"), &trace, &trace]);
+
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "first openings: 2\n\
+         \x20 shown after: median 40.0 ms, from 40.0 to 40.0\n\
+         \x20 refreshes missed opening: 6, at most 3 in one\n\
+         \x20 gone after: median 24.0 ms, from 24.0 to 24.0\n\
+         \x20 refreshes missed closing: 0, at most 0 in one\n\
+         later openings: 2\n\
+         \x20 shown after: median 14.0 ms, from 14.0 to 14.0\n\
+         \x20 refreshes missed opening: 0, at most 0 in one\n\
+         \x20 gone after: median 12.0 ms, from 12.0 to 12.0\n\
+         \x20 refreshes missed closing: 0, at most 0 in one\n\
+         at rest before them: 0 of 4 refreshes missed\n"
+    );
+}
+
+#[test]
+fn a_trace_with_menus_neither_the_platforms_nor_the_kits_is_refused() {
+    let output = Command::new(env!("CARGO_BIN_EXE_notebook-script-driver"))
+        .args([
+            "trace",
+            "menu-openings",
+            "app",
+            "never-read",
+            "never-written",
+        ])
+        .env_clear()
+        .env("NOTEBOOK_TRACED_MENUS", "drawn")
+        .output()
+        .expect("the driver runs");
+
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "notebook-script-driver: NOTEBOOK_TRACED_MENUS is drawn, and the menus are the platform's or the kit's\n"
     );
 }
 

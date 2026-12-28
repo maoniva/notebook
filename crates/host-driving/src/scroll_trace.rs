@@ -2,11 +2,13 @@ mod comparison;
 mod drawing_scenarios;
 mod frame_budgets;
 mod frame_timing;
+mod menu_openings;
 mod scroll_input;
 mod scroll_playback;
 mod selection_drag_holds;
 mod trace_entries;
 
+use geometry::Point;
 use host_contract::App;
 
 pub use comparison::{
@@ -14,10 +16,11 @@ pub use comparison::{
 };
 pub use frame_budgets::{FrameBudgetReport, MacFrameBudgets, hold_to_frame_budgets};
 pub use host_macos::{FirstUse, FirstUseArrangement, RunError, ScrollEventPhase, WindowOptions};
+pub use menu_openings::{MenuOpening, MenuOpenings, MenuOpeningsReport};
 pub use scroll_input::{SCROLL_NAMES, ScrollInputStep, ScrollTraceOptions, named_scroll};
 pub use scroll_playback::{RefreshPlay, ScrollPlayback};
 pub use selection_drag_holds::{SAME_SELECTION_DRAG_WITHIN, SelectionDragHold};
-pub use trace_entries::{ScrollTrace, ScrollTraceEntry, UnreadableTraceLine};
+pub use trace_entries::{MenuMoment, ScrollTrace, ScrollTraceEntry, UnreadableTraceLine};
 
 /// Why a scroll trace was not recorded.
 #[derive(Debug)]
@@ -93,6 +96,29 @@ pub fn note_frame_contents(contents: FrameContents) {
 /// Does nothing on every platform but macOS, which alone records scroll traces.
 #[cfg(not(target_os = "macos"))]
 pub const fn note_frame_contents(_contents: FrameContents) {}
+
+/// What a frame the app drew showed of the menu a run opens, which a program that knows its app reports for a scroll
+/// trace.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FrameMenu {
+    /// The middle of the menu's button in the app area, or `None` while the button does not show.
+    pub button_middle: Option<Point>,
+    /// Whether the frame drew any of the menu, which it never does where the platform shows the menu.
+    pub shows: bool,
+}
+
+/// Tells the scroll trace being recorded, if one is, what the frame the app just drew showed of its menu.
+///
+/// The run's [`ScrollInputStep::MenuButtonClick`] goes to the button's middle, and the trace holds when a menu the
+/// frames draw is first shown and when it has gone. When a menu of the platform's is, the trace sees by itself.
+#[cfg(target_os = "macos")]
+pub fn note_frame_menu(menu: FrameMenu) {
+    crate::macos::note_frame_menu(menu);
+}
+
+/// Does nothing on every platform but macOS, which alone records scroll traces.
+#[cfg(not(target_os = "macos"))]
+pub const fn note_frame_menu(_menu: FrameMenu) {}
 
 /// Shows `text` in the platform's own `NSTextView` and records a scroll trace of it, to compare with the app's.
 ///
