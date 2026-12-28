@@ -141,8 +141,21 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
 - A scroller in the sheet area gets a child scroll view inside the sheet's view (`ChildScrollViews`), never the window's
   first scroll view. It hands its touches to the sheet's view, so the sheet's fingers are followed in one place. `UIKit`
   finds it there and hands a finger that goes down from its top over to the sheet's drag. The app has no part in that.
-- Text input and the keyboard in the sheet are not built on iOS yet (`docs/not-yet.md`, #1061, #1062, #1063), nor are
-  the platform's own views in it, such as the paste control (#1060, #1063).
+- `SheetView` holds a text input view of its own, a `TextInputView` as in the notebook's scroll view, over the sheet's
+  drawing and under its scroll views. One of the two answers `UIKit` at a time: the sheet's while the text input
+  document's field lies in the sheet area, as `ScrollerHost` finds when the app starts text input
+  (`text_input_lies_in_sheet`), and the notebook's otherwise (`TextInputAnswering`). The other knows no text.
+- The notebook's view scrolls with the notebook, so the places in it are moved by the notebook's scroller. The sheet's
+  lies still, so they are moved by `CORNER` alone (`TextInputPlace::view_offset`): as a scroller of the sheet scrolls
+  the field, the kit tells of its new place and the caret is drawn there.
+- The keyboard goes with the text input from one view to the other, so typing goes on in the notebook after the sheet
+  closes. `UIKit` may take the keyboard from the sheet's view as the person drags the sheet away. The app is not told
+  that text input ended then, and the notebook's view takes the keyboard once the app has the text input back there.
+- The sheet's text input view takes only the fingers that go down on text, as the app's `hit_kind` says, and its scroll
+  views leave it those. It passes them to the app and to the platform's text gestures, and tells `SheetFingers` of them.
+  No scroller's pan begins on text there, as in the app area.
+- The keyboard over the sheet is still told as one over the app area (`docs/not-yet.md`, #1062). Selecting and pasting
+  in the sheet's field, and the platform's own views in it, such as the paste control, are not built (#1060, #1063).
 - The sheet's own pan begins only while no finger has gone across, or went down where the app keeps pans
   (`SheetFingers`). A scroller that scrolls up and down leaves a control the finger that has gone across it, so a slider
   dragged across and then down scrolls nothing. On plain content the platform judges the finger's travel as the pan
@@ -153,7 +166,9 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
 - `tools/ios-scenarios/s45-platform-sheet.sh` checks in the simulator that a button and a slider work in the
   sheet, that the notebook behind it scrolls, and that the sheet is dismissed, closed and opened again.
   `s46-scrolling-in-the-sheet.sh` is written to check its scrolling, bounce included, and what closes it. It has not
-  been run yet, nor has the first since the sheet's content scrolls (#972).
+  been run yet, nor has the first since the sheet's content scrolls (#972). `s47-typing-in-the-sheet.sh` is written to
+  check typing and composing in the sheet's field and the way back to the notebook, and has not been run either. Until
+  it is, nobody has seen that a sheet dragged down and let go gets its keyboard back.
 
 ## On the test host
 

@@ -4,6 +4,7 @@ mod edge_scrolling;
 mod edit_menu;
 mod floating;
 mod following;
+mod in_sheet;
 mod ivars;
 mod presses;
 mod suggestion_choice;
@@ -54,6 +55,7 @@ define_class!(
             // SAFETY: `becomeFirstResponder` takes no arguments and returns whether the view became first responder.
             let became: bool = unsafe { msg_send![super(self), becomeFirstResponder] };
             if became {
+                self.tell_keyboard_came_up();
                 self.with_document_at(|document, _| document.set_caret_anew());
                 self.show_selection();
             }
@@ -66,7 +68,7 @@ define_class!(
             // SAFETY: `resignFirstResponder` takes no arguments and returns whether the view gave up first responder.
             let resigned: bool = unsafe { msg_send![super(self), resignFirstResponder] };
             if was_first && resigned && !self.app_stopped_text_input() {
-                self.tell_text_input_ended();
+                self.tell_text_input_ended_unless_the_sheet_moves_away();
             }
             resigned
         }
@@ -134,6 +136,17 @@ define_class!(
         #[unsafe(method(gestureRecognizerShouldBegin:))]
         fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
             self.lets_gesture_begin(recognizer)
+        }
+
+        #[unsafe(method_id(hitTest:withEvent:))]
+        fn hit_test(&self, point: CGPoint, event: Option<&UIEvent>) -> Option<Retained<UIView>> {
+            if self.leaves_finger_to_sheet(point) {
+                None
+            } else {
+                // SAFETY: `hitTest:withEvent:` takes a point and an optional event and returns an optional view, on
+                // UIView as here, and is called with the arguments UIKit passed.
+                unsafe { msg_send![super(self), hitTest: point, withEvent: event] }
+            }
         }
 
         #[unsafe(method(touchesBegan:withEvent:))]

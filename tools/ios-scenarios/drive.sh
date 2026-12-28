@@ -15,6 +15,8 @@
 # from 0 to 1, as for a row of a menu of the app's.
 # panacross:<kind>:<n>:<across>:<dy>:<timing> pans <dy> points from <across> points from the window's left, at the height
 # of that run's middle.
+# dragnear:<offset>:<dx>:<dy>:<timing>:<down> drags <down> points down from <dx>,<dy> points beside the place of a text
+# offset as it stands, timed as hid.sh's timeddrag is.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -164,6 +166,11 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
       flush
       IFS=: read -r offset dx dy gesture extra <<<"$argument"
       pending+=("$gesture:$(python3 -I -c "import sys; x, y = map(float, sys.argv[1].split(',')); print(f'{x + float(sys.argv[2]):.1f},{y + float(sys.argv[3]):.1f}')" "$(point "$offset")" "$dx" "$dy")${extra:+,$extra}") ;;
+    dragnear)
+      flush
+      IFS=: read -r offset dx dy timing down <<<"$argument"
+      start="$(python3 -I -c "import sys; x, y = map(float, sys.argv[1].split(',')); print(f'{x + float(sys.argv[2]):.1f},{y + float(sys.argv[3]):.1f}')" "$(placed "$offset")" "$dx" "$dy")"
+      pending+=("timeddrag:$timing,$start,$(shifted "$start" "$down")") ;;
     placeat)
       flush
       IFS=: read -r offset gesture <<<"$argument"

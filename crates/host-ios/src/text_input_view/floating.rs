@@ -17,6 +17,7 @@ use crate::floating_caret::{
     CaretBox, FloatingCaret, GHOST_CARET_FADE_SECONDS, TEXT_CARET_LAYER_NAME, TextCaretLook,
     TextShown,
 };
+use crate::text_input_place::TextInputPlace;
 use crate::text_positions::TextPosition;
 
 const FLOATING_CARET_SETTLE_SECONDS: f64 = 0.06;
@@ -200,6 +201,12 @@ impl TextInputView {
     }
 
     fn text_shown(&self) -> Option<TextShown> {
+        if self.place() == TextInputPlace::SheetArea {
+            return Some(TextShown {
+                top: 0.0,
+                bottom: self.bounds().size.height,
+            });
+        }
         let scroll_view = self.ivars().scroll_view.load()?;
         let seen = scroll_view.seen_span();
         let offset = scroll_view.contentOffset().y;

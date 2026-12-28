@@ -54,11 +54,12 @@ impl SheetDrawing {
 }
 
 impl FrameDrawing {
-    /// Draws what each frame has in the sheet onto a layer added to `view`, a view inside the sheet, from now on.
+    /// Draws what each frame has in the sheet onto a layer added to `view`, a view inside the sheet, from now on. The
+    /// layer lies under every view in `view`, such as the one that shows the caret.
     pub fn draw_sheet_in(&mut self, view: &UIView) {
         self.sheet = self.layer_drawing.as_ref().map(|layer_drawing| {
             let layer = layer_drawing.sheet_layer();
-            view.layer().addSublayer(&layer);
+            view.layer().insertSublayer_atIndex(&layer, 0);
             SheetDrawing {
                 layer,
                 last_presented: None,

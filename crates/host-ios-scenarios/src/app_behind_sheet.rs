@@ -3,15 +3,17 @@ use geometry::{Point, Rect};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostTime, Lifecycle, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind,
-    PointerPhase, ScrollerName, SheetArea, TextInputDocument, ThreadWaker, WindowPlace,
+    PointerPhase, ScrollerName, SheetArea, TextInputDocument, TextInputRequest, ThreadWaker,
+    WindowPlace,
 };
 use host_test_apps::{ControlsApp, ControlsPage, OPEN_SHEET_BUTTON};
 
-/// An app with a platform sheet over it that holds the kit's sheet page's button and slider, for a scenario to check
+/// An app with a platform sheet over it that holds the kit's sheet page's button, slider and text field, for a scenario to check
 /// the sheet on its platform before a screen of the app shows one.
 ///
 /// The sheet opens as the app starts, and again as it comes back to the screen. Everything in the sheet area is the
-/// page's, and everything else the app's. Each action of the page, each sheet area the host tells of, and each move of
+/// page's, and everything else the app's, but for text input, which is the page's while its field has the focus and the
+/// app's again afterwards. Each action of the page, each sheet area the host tells of, and each move of
 /// what the sheet scrolls, is a line on standard error that starts with `sheet page`.
 #[derive(Debug)]
 pub struct AppBehindSheet<A> {
@@ -21,6 +23,8 @@ pub struct AppBehindSheet<A> {
     sheet_scrollers: Vec<ScrollerName>,
     page_wakes_at: Option<HostTime>,
     behind_wakes_at: Option<HostTime>,
+    page_takes_text: bool,
+    behind_started_text: Option<TextInputRequest>,
 }
 
 impl<A: App> AppBehindSheet<A> {
@@ -34,6 +38,8 @@ impl<A: App> AppBehindSheet<A> {
             sheet_scrollers: Vec::new(),
             page_wakes_at: None,
             behind_wakes_at: None,
+            page_takes_text: false,
+            behind_started_text: None,
         }
     }
 
@@ -74,6 +80,36 @@ impl<A: App> AppBehindSheet<A> {
         EventOutcome::Handled
     }
 
+    fn pass_on_text_input(
+        &mut self,
+        of_behind: Vec<TextInputRequest>,
+        of_page: Vec<TextInputRequest>,
+        requests: &mut Vec<HostRequest>,
+    ) {
+        for request in of_behind {
+            match request {
+                TextInputRequest::Start { .. } => self.behind_started_text = Some(request),
+                TextInputRequest::Stop => self.behind_started_text = None,
+                _ => {}
+            }
+            if !self.page_takes_text {
+                requests.push(HostRequest::TextInput(request));
+            }
+        }
+        let page_took_text = self.page_takes_text;
+        for request in of_page {
+            match request {
+                TextInputRequest::Start { .. } => self.page_takes_text = true,
+                TextInputRequest::Stop => self.page_takes_text = false,
+                _ => {}
+            }
+            requests.push(HostRequest::TextInput(request));
+        }
+        if page_took_text && !self.page_takes_text {
+            requests.extend(self.behind_started_text.map(HostRequest::TextInput));
+        }
+    }
+
     fn tell_of_page(&self) {
         for action in self.page.actions_applied() {
             eprintln!("sheet page did {action}");
@@ -92,6 +128,20 @@ impl<A: App> AppBehindSheet<A> {
             }
         }
     }
+}
+
+const fn is_of_text_input(kind: &HostEventKind) -> bool {
+    matches!(
+        kind,
+        HostEventKind::Key(_)
+            | HostEventKind::TextCommand(_)
+            | HostEventKind::EditMenuWanted { .. }
+            | HostEventKind::PlatformSelectionDragStarted
+            | HostEventKind::PlatformSelectionDragEnded
+            | HostEventKind::KeyboardCaretFloatStarted
+            | HostEventKind::KeyboardCaretFloatEnded
+            | HostEventKind::TextInputEnded
+    )
 }
 
 const fn middle(rect: Rect) -> Point {
@@ -133,6 +183,7 @@ impl<A: App> App for AppBehindSheet<A> {
                 eprintln!("sheet page scrolled to {scroller_offset:.1} {motion:?}");
                 self.page.handle_event(event)
             }
+            kind if self.page_takes_text && is_of_text_input(kind) => self.page.handle_event(event),
             _ => self.behind.handle_event(event),
         }
     }
@@ -147,15 +198,27 @@ impl<A: App> App for AppBehindSheet<A> {
     }
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
-        self.behind.text_input()
+        if self.page_takes_text {
+            self.page.text_input()
+        } else {
+            self.behind.text_input()
+        }
     }
 
     fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {
-        self.behind.text_input_at(now)
+        if self.page_takes_text {
+            self.page.text_input_at(now)
+        } else {
+            self.behind.text_input_at(now)
+        }
     }
 
     fn takes_keys_before_text_input(&self) -> bool {
-        self.behind.takes_keys_before_text_input()
+        if self.page_takes_text {
+            self.page.takes_keys_before_text_input()
+        } else {
+            self.behind.takes_keys_before_text_input()
+        }
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
@@ -174,13 +237,16 @@ impl<A: App> App for AppBehindSheet<A> {
         let (mut of_behind, mut of_page) = (Vec::new(), Vec::new());
         self.behind.drain_requests(&mut of_behind);
         self.page.drain_requests(&mut of_page);
+        let (mut text_of_behind, mut text_of_page) = (Vec::new(), Vec::new());
         let mut wakes_asked = false;
         for request in of_behind {
-            if let HostRequest::WakeAt(at) = request {
-                self.behind_wakes_at = Some(at);
-                wakes_asked = true;
-            } else {
-                requests.push(request);
+            match request {
+                HostRequest::WakeAt(at) => {
+                    self.behind_wakes_at = Some(at);
+                    wakes_asked = true;
+                }
+                HostRequest::TextInput(request) => text_of_behind.push(request),
+                _ => requests.push(request),
             }
         }
         for request in of_page {
@@ -189,6 +255,7 @@ impl<A: App> App for AppBehindSheet<A> {
                     self.page_wakes_at = Some(at);
                     wakes_asked = true;
                 }
+                HostRequest::TextInput(request) => text_of_page.push(request),
                 HostRequest::SetScroller(scroller) if scroller.lies_in_sheet_area() => {
                     if !self.sheet_scrollers.contains(&scroller.name) {
                         self.sheet_scrollers.push(scroller.name);
@@ -205,6 +272,7 @@ impl<A: App> App for AppBehindSheet<A> {
                 _ => {}
             }
         }
+        self.pass_on_text_input(text_of_behind, text_of_page, requests);
         let next = [self.behind_wakes_at, self.page_wakes_at];
         if let (true, Some(at)) = (wakes_asked, next.into_iter().flatten().min()) {
             requests.push(HostRequest::WakeAt(at));

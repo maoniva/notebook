@@ -1,6 +1,6 @@
 use std::cell::{Cell, OnceCell, RefCell};
 
-use host_contract::TextCommand;
+use host_contract::{App, TextCommand};
 use objc2::DefinedClass;
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
@@ -14,15 +14,36 @@ use super::floating::FloatingCaretState;
 use super::ivars::TextInputIvars;
 use super::tap_watch::TapWatch;
 use crate::line_tokenizer::LineTokenizer;
+use crate::platform_sheet::SheetView;
 use crate::scroll_view::HostScrollView;
+use crate::text_input_place::{TextInputPlace, ViewOffset};
 use crate::text_positions::TextRange;
 use host_apple::{ScrollerHost, Utf16Document, Utf16Range};
 
 impl TextInputView {
     /// A view for the text in `scroll_view`'s content, with `UITextInteraction` on it.
     pub fn new(mtm: MainThreadMarker, scroll_view: &HostScrollView) -> Retained<Self> {
+        Self::lying_in(mtm, scroll_view, None)
+    }
+
+    /// A view for the text in the sheet area, which is to cover `sheet`, with `UITextInteraction` on it. It takes the
+    /// fingers that go down on text alone, and leaves the others to `sheet`.
+    pub fn in_sheet(
+        mtm: MainThreadMarker,
+        scroll_view: &HostScrollView,
+        sheet: &SheetView,
+    ) -> Retained<Self> {
+        Self::lying_in(mtm, scroll_view, Some(Weak::from(sheet)))
+    }
+
+    fn lying_in(
+        mtm: MainThreadMarker,
+        scroll_view: &HostScrollView,
+        sheet: Option<Weak<SheetView>>,
+    ) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(TextInputIvars {
             scroll_view: Weak::from(scroll_view),
+            sheet,
             input_delegate: RefCell::new(None),
             tokenizer: OnceCell::new(),
             content_type: Cell::new(None),
@@ -53,20 +74,41 @@ impl TextInputView {
         view
     }
 
-    /// Lets the app's text input document answer, counted in UTF-16 code units, unless the host is busy or nothing
-    /// takes text.
+    /// Where the text lies that this view answers for.
+    pub fn place(&self) -> TextInputPlace {
+        if self.ivars().sheet.is_some() {
+            TextInputPlace::SheetArea
+        } else {
+            TextInputPlace::AppArea
+        }
+    }
+
+    pub(super) fn view_offset(
+        &self,
+        scroll_view: &HostScrollView,
+        host: &ScrollerHost<Box<dyn App>>,
+    ) -> ViewOffset {
+        self.place()
+            .view_offset(scroll_view.text_input_view_offset(host))
+    }
+
+    /// Lets the app's text input document answer, counted in UTF-16 code units, unless the host is busy, nothing takes
+    /// text or the text lies where the host's other text input view does.
     pub fn with_document<R>(&self, call: impl FnOnce(&mut Utf16Document<'_>) -> R) -> Option<R> {
         self.with_document_at(|document, _| call(document))
     }
 
     pub(super) fn with_document_at<R>(
         &self,
-        call: impl FnOnce(&mut Utf16Document<'_>, f64) -> R,
+        call: impl FnOnce(&mut Utf16Document<'_>, ViewOffset) -> R,
     ) -> Option<R> {
         let scroll_view = self.ivars().scroll_view.load()?;
+        if scroll_view.text_input_place() != self.place() {
+            return None;
+        }
         scroll_view
             .with_host(|host, now| {
-                let offset = scroll_view.text_input_view_offset(host);
+                let offset = self.view_offset(&scroll_view, host);
                 host.with_text_input_at(now, |document| call(document, offset))
             })
             .flatten()
@@ -118,8 +160,13 @@ impl TextInputView {
         self.ivars().content_type.get().is_none()
     }
 
-    pub(super) fn tell_text_input_ended(&self) {
+    pub(super) fn tell_text_input_ended_unless_the_sheet_moves_away(&self) {
         if let Some(scroll_view) = self.ivars().scroll_view.load() {
+            if self.sheet().is_some_and(|sheet| sheet.moves_away()) {
+                scroll_view.note_happening("keyboard left with the sheet", "");
+                scroll_view.note_keyboard_left_with_the_sheet();
+                return;
+            }
             scroll_view.note_happening("text input ended", "");
             scroll_view.with_host(ScrollerHost::send_text_input_ended);
         }

@@ -1,4 +1,4 @@
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 
 use geometry::{Point, Size, pixels_from_f64};
 use host_contract::{HitKind, PointerPhase, ScrollAxis, SheetArea};
@@ -8,16 +8,18 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_se
 use objc2_foundation::{NSObject, NSSet};
 use objc2_ui_kit::{
     UIColor, UIEvent, UIGestureRecognizer, UIPanGestureRecognizer, UIResponder, UITouch, UIView,
+    UIViewAutoresizing, UIViewController,
 };
 
 use crate::scroll_view::{HostScrollView, insets, pan_is_across};
 use crate::sheet_fingers::SheetFingers;
-use crate::text_input_view::{finger_event, tell_watcher_of_touch, touch_id};
+use crate::text_input_view::{TextInputView, finger_event, tell_watcher_of_touch, touch_id};
 
 pub struct SheetViewIvars {
     scroll_view: Weak<HostScrollView>,
     fingers: RefCell<SheetFingers>,
     leaving: Cell<bool>,
+    text_input_view: OnceCell<Retained<TextInputView>>,
 }
 
 define_class!(
@@ -74,19 +76,44 @@ define_class!(
 
 impl SheetView {
     /// The view inside the platform sheet that `scroll_view`'s app draws in. Each of its layout passes tells the app
-    /// how large the sheet area is, and every finger on it is the app's. The scroll views of the sheet's scrollers lie
-    /// over it, and pass it their fingers.
+    /// how large the sheet area is, and every finger on it is the app's. A text input view covers it, for the text in the
+    /// sheet. The scroll views of the sheet's scrollers lie over both, and pass it their fingers.
     pub fn new(mtm: MainThreadMarker, scroll_view: &HostScrollView) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(SheetViewIvars {
             scroll_view: Weak::from(scroll_view),
             fingers: RefCell::new(SheetFingers::default()),
             leaving: Cell::new(false),
+            text_input_view: OnceCell::new(),
         });
         // SAFETY: `init` is UIView's initialiser that takes no arguments, and gives a view with an empty frame.
         let view: Retained<Self> = unsafe { msg_send![super(this), init] };
         view.setBackgroundColor(Some(&UIColor::systemBackgroundColor()));
         view.setMultipleTouchEnabled(true);
+        let text_input_view = TextInputView::in_sheet(mtm, scroll_view, &view);
+        text_input_view.setFrame(view.bounds());
+        text_input_view.setAutoresizingMask(
+            UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight,
+        );
+        view.addSubview(&text_input_view);
+        let _ = view.ivars().text_input_view.set(text_input_view);
         view
+    }
+
+    /// The text input view for the text in the sheet.
+    pub fn text_input_view(&self) -> Option<&TextInputView> {
+        self.ivars().text_input_view.get().map(|view| &**view)
+    }
+
+    /// Whether the sheet leaves the screen or has left it, as the app closed it or the person drags it away. The person
+    /// may still let it go back.
+    pub fn moves_away(&self) -> bool {
+        let dismissed = self.nextResponder().is_some_and(|responder| {
+            let object: &AnyObject = responder.as_ref();
+            object
+                .downcast_ref::<UIViewController>()
+                .is_some_and(UIViewController::isBeingDismissed)
+        });
+        self.ivars().leaving.get() || self.window().is_none() || dismissed
     }
 
     /// Tells the app nothing more of this view, which leaves the screen.
@@ -135,27 +162,45 @@ impl SheetView {
             return;
         };
         for touch in touches {
-            let in_view = touch.locationInView(Some(self));
-            let place = SheetArea::in_app_area_coordinates(Point::new(
-                pixels_from_f64(in_view.x),
-                pixels_from_f64(in_view.y),
-            ));
-            if phase == PointerPhase::Down {
-                let (kind, over_scroller) = scroll_view
-                    .with_host(|host, _| {
-                        let mut scrollers = host.scrollers().into_iter();
-                        let over_scroller = scrollers.any(|kept| kept.region.contains(place));
-                        (host.hit_kind(place), over_scroller)
-                    })
-                    .unwrap_or((HitKind::Background, false));
-                let mut fingers = self.ivars().fingers.borrow_mut();
-                fingers.went_down(touch_id(&touch), place, kind, over_scroller);
-            } else {
-                self.follow_finger(touch_id(&touch), place, phase);
-            }
-            let pointer = finger_event(&touch, phase, place);
+            self.follow_touch(&touch, phase);
+            let pointer = finger_event(&touch, phase, self.place_of(&touch));
             let _ = scroll_view.with_host(|host, now| host.send_pointer(pointer, now));
         }
+    }
+
+    /// Notes where fingers on this view, or on a view in it that passes them to the app itself, are, for the pans of the
+    /// sheet and of its scrollers.
+    pub fn follow_fingers(&self, touches: &NSSet<UITouch>, phase: PointerPhase) {
+        for touch in touches {
+            self.follow_touch(&touch, phase);
+        }
+    }
+
+    fn place_of(&self, touch: &UITouch) -> Point {
+        let in_view = touch.locationInView(Some(self));
+        SheetArea::in_app_area_coordinates(Point::new(
+            pixels_from_f64(in_view.x),
+            pixels_from_f64(in_view.y),
+        ))
+    }
+
+    fn follow_touch(&self, touch: &UITouch, phase: PointerPhase) {
+        let place = self.place_of(touch);
+        if phase != PointerPhase::Down {
+            self.follow_finger(touch_id(touch), place, phase);
+            return;
+        }
+        let (kind, over_scroller) = (self.ivars().scroll_view.load())
+            .and_then(|scroll_view| {
+                scroll_view.with_host(|host, _| {
+                    let mut scrollers = host.scrollers().into_iter();
+                    let over_scroller = scrollers.any(|kept| kept.region.contains(place));
+                    (host.hit_kind(place), over_scroller)
+                })
+            })
+            .unwrap_or((HitKind::Background, false));
+        let mut fingers = self.ivars().fingers.borrow_mut();
+        fingers.went_down(touch_id(touch), place, kind, over_scroller);
     }
 
     fn follow_finger(&self, id: usize, place: Point, phase: PointerPhase) {
