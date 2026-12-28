@@ -31,7 +31,8 @@ run() {
 run typed "soft:lorem" sleep:1 shot:typed dump:typed "soft:⌫" sleep:1 dump:deleted
 run closed "soft:lorem" sleep:1 near:0:160:-126:tap sleep:1.5 dump:back "soft:x" sleep:1 dump:after shot:after
 put_away=("soft:lorem" sleep:1 dragnear:0:250:-126:0.1,0.4,0:300 sleep:2 keyson:dragged)
-run put-away "${put_away[@]}" dragnear:0:120:0:0.1,0.4,0.6:30 sleep:2 keyson:pulled placeat:0:tap sleep:2 keyson:tapped "soft:x" sleep:1 dump:after shot:after
+run put-away "${put_away[@]}" dragnear:0:120:0:0.1,0.4,0.6:30 sleep:2 keyson:pulled \
+  placeat:0:tap sleep:2 keyson:tapped "soft:x" sleep:1 dump:after shot:after
 run dismissed "${put_away[@]}" timeddrag:0.1,0.4,0,320,665,320,865 sleep:2 dump:back placeat:0:tap sleep:1.5 \
   "soft:x" sleep:1 dump:after shot:after
 run let-go "soft:lorem" sleep:1 dragnear:0:250:-126:0.1,0.6,0.6:30 sleep:1.5 dump:back placeat:0:tap \

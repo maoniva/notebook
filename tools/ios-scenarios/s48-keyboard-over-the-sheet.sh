@@ -6,8 +6,8 @@
 # area.
 # Only the app runs it, on a library made by `generate-library --text short-note.txt`, with the sheet that
 # NOTEBOOK_SCENARIO_SHEET puts over the notebook. The first tap's place is that of an iPhone 17 Pro, and the later ones
-# are counted from the field's first character, 126 points under the sheet's buttons. The last line says whether every
-# check is as expected.
+# are counted from the field's first character, 126 points under the sheet's buttons. The keyboard's top is reckoned from
+# that phone's screen height, 874, at whose foot the sheet ends. The last line says whether every check is as expected.
 # risen.png is for looking at: the field stands above the keyboard. held.png too: the floating caret is down over the
 # keyboard, and the caret in the text shows in the field.
 set -euo pipefail
