@@ -114,7 +114,7 @@ impl TextInputView {
             .ivars()
             .tap_watch
             .get()
-            .and_then(|watch| watch.finger_down_in_window());
+            .and_then(|watch| watch.last_finger_down_in_window());
         let Some(finger_down) = finger_down else {
             return self.kind_where_gesture_started(recognizer);
         };

@@ -156,6 +156,9 @@ The pictures are on the Linux machine in `/var/tmp/notebook-rust/iphone-spelling
   which moves the caret by the app too, had the right word corrected without any such call.
 - **A finger drifts.** One that went down on "xqzvk" and lifted a few points under it still corrupted the text, while
   the host went by where it lifted and the app by where it went down. Both now go by where it went down.
+- **UIKit asks for the tap before or after the lift.** Of 19 times it asked `gestureRecognizerShouldBegin:` for the
+  single tap in a run of s41, 10 came after the host's own recognizer, `TapWatch`, was told that the finger had lifted.
+  So the host keeps where the finger went down until the next one does.
 
 s41 is the scenario, and s29 taps a right word before a misspelled one. Both were as expected, and s2, s3, s8, s11 and
 s18 came out as before, as did s4, with the 4 of 10 it had for #716.
