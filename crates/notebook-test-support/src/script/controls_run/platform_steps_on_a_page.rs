@@ -20,6 +20,8 @@ impl ControlsRun {
             self.with_text_input()?;
             self.host.set_selection(selection);
             EventOutcome::Handled
+        } else if *step == ToolbarStep::PlatformEndsTextInput {
+            self.host.send_text_input_ended()
         } else {
             return Err(not_on_a_page());
         };

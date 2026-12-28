@@ -779,11 +779,13 @@ InputChanges     { text: bool, selection: bool, geometry: bool }
   elsewhere. The host tells its platform to let go of the composition, then calls `end_composing` itself, so the
   composing text stays, even on a platform whose way of letting go throws the text away.
 - `Start` while text input is already started changes the content type.
-- **`RaiseKeyboard`** is for a place the person is to type in at once without having tapped the text, such as a
-  note just made, the first note an empty library gets, a blank note a launch opens to, or the start or end of a
-  note the person tapped the paper above or below. It comes only while text input is started. A host whose
-  platform raises an on-screen keyboard only on a tap on the text raises it as that tap would; every other host
-  already takes the keys once text input is started, and does nothing.
+- **`RaiseKeyboard`** is for a place the person is to type in at once without having tapped the text, such as a note
+  just made, the first note an empty library gets, a blank note a launch opens to, or the start or end of a note the
+  person tapped the paper above or below. The kit also sends it for a tap on the field that takes the text input after
+  `TextInputEnded`, as the field keeps the focus and the platform's gestures leave it a tap beside its text (#972). A
+  finger that is taken away or moves off raises nothing. It comes only while text input is started. A host whose
+  platform raises an on-screen keyboard only on a tap on the text raises it as that tap would; every other host already
+  takes the keys once text input is started, and does nothing.
 - **`TextInputEnded`** is the other way round: the platform ended text input the app has not stopped, as when the person
   dismisses the on-screen keyboard wholly (#948). The selection then ends: it becomes a caret at its selection head that
   nothing draws, the toolbar hides, and composing text stays as text. The app does the same as the notebook view sends
@@ -1337,11 +1339,11 @@ code units with the platforms' way of placing inserted and marked text, and the 
   item holds the scroll view still with nothing more from the host: the touch the app took never begins the scroll
   view's pan (under "Settled by the iOS editor").
 - **When the keyboard rises.** `Start` lets the text input view become first responder and gives UIKit the content
-  type, but does not make it first responder: the keyboard rises when the person taps the text and
-  `UITextInteraction` makes the view first responder, as the old app did, or when the app sends `RaiseKeyboard`,
-  which makes it first responder unless it is already. The app may start text input at launch without the keyboard
-  covering the notebook, and raises it at launch only when the launch opens to a blank note. `Stop` resigns first
-  responder, which lowers the keyboard.
+  type, but does not make it first responder: the keyboard rises when the person taps the text and `UITextInteraction`
+  makes the view first responder, as the old app did, or when the app sends `RaiseKeyboard`, also for a tap on a field
+  of the kit's whose keyboard the platform put away, which makes it first responder unless it is already. The app may
+  start text input at launch without the keyboard covering the notebook, and raises it at launch only when the launch
+  opens to a blank note. `Stop` resigns first responder, which lowers the keyboard.
 - **When the text input ends.** `resignFirstResponder` tells the app `TextInputEnded`, unless `Stop` made the view give
   it up. A drag of the text that takes the keyboard off the screen ends so, and one part way and back does not
   (`docs/research/ios-keyboard-dismissal-selection.md`). `UITextView` keeps its range undrawn there where the app's

@@ -118,9 +118,11 @@ async def elements(client):
     return json.loads(output)
 
 
-async def find(client, label, kind=None):
+async def find(client, label, kind=None, left_of=float("inf")):
     for element in await elements(client):
         if kind is not None and element.get("type") != kind:
+            continue
+        if element["frame"]["x"] + element["frame"]["width"] / 2 >= left_of:
             continue
         text = element.get("AXLabel") or ""
         if text == label or text.startswith(label + ", "):
@@ -236,6 +238,12 @@ async def main(udid, steps):
                 point = await find(client, argument, "Button" if verb == "button" else None)
                 if point is None:
                     raise SystemExit(f"no {'button' if verb == 'button' else 'element'} labelled {argument!r}")
+                await client.send_events(tap(*point))
+            elif verb == "labelleft":
+                across, _, label = argument.partition(",")
+                point = await find(client, label, left_of=float(across))
+                if point is None:
+                    raise SystemExit(f"nothing labelled {label!r} left of {across}")
                 await client.send_events(tap(*point))
             elif verb == "candidate":
                 described = await elements(client)

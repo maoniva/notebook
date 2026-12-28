@@ -85,11 +85,11 @@ impl SeenSpan {
     #[must_use]
     pub fn of_sheet_scroller(region: Rect, sheet: SheetArea) -> Self {
         let scroller_top = f64::from(SheetArea::from_app_area_coordinates(region.origin).y);
-        let covered_from = f64::from(sheet.size.height - sheet.covered.bottom);
-        let top = (f64::from(sheet.covered.top) - scroller_top).max(0.0);
+        let uncovered = sheet.uncovered_down();
+        let top = (f64::from(uncovered.start) - scroller_top).max(0.0);
         Self {
             top,
-            bottom: (covered_from - scroller_top)
+            bottom: (f64::from(uncovered.end) - scroller_top)
                 .min(f64::from(region.size.height))
                 .max(top),
         }

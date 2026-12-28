@@ -5,6 +5,7 @@ use host_contract::{
 };
 
 use super::{ScrollerChange, ScrollerHost};
+use crate::Utf16Document;
 
 mod undo_and_redo;
 
@@ -14,9 +15,8 @@ pub(super) struct TextInputFollowing {
     from_platform: bool,
     scroller: Option<ScrollerName>,
     started_in_sheet: bool,
-    kept_scroller_in_sheet: Option<ScrollerName>,
+    kept_scroller_name_in_sheet: Option<ScrollerName>,
 }
-use crate::Utf16Document;
 
 impl TextInputFollowing {
     pub(super) const fn started_in_sheet(&self) -> bool {
@@ -41,8 +41,10 @@ impl<A: App> ScrollerHost<A> {
                 && self.app.text_input().is_some_and(|document| {
                     SheetArea::is_place_of(document.caret_rect(InputOffset(0)).origin)
                 });
-            self.text_input.kept_scroller_in_sheet = None;
-            self.keep_scroller_of_text_input_in_sheet();
+            self.text_input.kept_scroller_name_in_sheet = None;
+            if self.text_input_lies_in_sheet() {
+                self.keep_scroller_of_text_input_in_sheet();
+            }
         }
         requests
     }
@@ -68,12 +70,12 @@ impl<A: App> ScrollerHost<A> {
     }
 
     fn keep_scroller_of_text_input_in_sheet(&mut self) {
-        if !self.text_input_lies_in_sheet() || self.kept_scroller_in_sheet().is_some() {
+        if self.kept_scroller_in_sheet().is_some() {
             return;
         }
         let caret =
             (self.app.text_input()).map(|document| document.caret_rect(document.selection().head));
-        self.text_input.kept_scroller_in_sheet = caret.and_then(|caret| {
+        self.text_input.kept_scroller_name_in_sheet = caret.and_then(|caret| {
             let middle = Point::new(
                 caret.origin.x + caret.size.width / 2.0,
                 caret.origin.y + caret.size.height / 2.0,
@@ -85,7 +87,7 @@ impl<A: App> ScrollerHost<A> {
     }
 
     fn kept_scroller_in_sheet(&self) -> Option<Scroller> {
-        let kept = self.text_input.kept_scroller_in_sheet?;
+        let kept = self.text_input.kept_scroller_name_in_sheet?;
         (self.scrollers_up_and_down_in_sheet().into_iter()).find(|scroller| scroller.name == kept)
     }
 

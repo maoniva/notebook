@@ -66,9 +66,10 @@ impl TextShown {
     /// on-screen keyboard leave of the sheet.
     #[must_use]
     pub fn in_sheet(sheet: SheetArea) -> Self {
+        let uncovered = sheet.uncovered_down();
         Self {
-            top: f64::from(sheet.covered.top),
-            bottom: f64::from(sheet.size.height - sheet.covered.bottom),
+            top: f64::from(uncovered.start),
+            bottom: f64::from(uncovered.end),
         }
     }
 

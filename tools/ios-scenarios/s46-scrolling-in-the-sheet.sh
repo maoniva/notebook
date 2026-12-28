@@ -3,9 +3,10 @@
 # on after a flick, bounces past its end and comes back. A drag down scrolls it back while it can, and closes the sheet from
 # its top. A finger that goes across its slider, by far or by a few points, and then down neither scrolls nor closes.
 # Only the app runs it, on any generated library, with the sheet that NOTEBOOK_SCENARIO_SHEET puts over the notebook. The
-# places are those of an iPhone 17 Pro. The sheet has 234 points for 420 points of content, whose end comes above the
-# 34 points of the home indicator, so its end is at 220. Each move is a launch of its own, and the checks read what the app
-# wrote to standard error. The last line says whether every check is as expected.
+# places are those of an iPhone 17 Pro, and the drags of plain content pass beside the platform's paste control, over which
+# no drag scrolls. The sheet has 234 points for 420 points of content, whose end comes above the 34 points of the home
+# indicator, so its end is at 220. Each move is a launch of its own, and the checks read what the app wrote to standard
+# error. The last line says whether every check is as expected.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -22,16 +23,16 @@ run() {
   SCENARIO_STDERR="$errors" SCENARIO_KEYBOARD_DOWN=1 bash "$here/drive.sh" "$out/$moment" app sleep:1 "$@" >/dev/null
   cp "$errors-app.txt" "$out/$moment/log.txt"
 }
-run followed scrolled:before timeddrag:0.1,0.5,0.5,320,820,320,720 sleep:1 scrolled:after shot:after
-run flicked timeddrag:0,0.1,0,320,820,320,760 sleep:2 shot:after
+run followed scrolled:before timeddrag:0.1,0.5,0.5,380,820,380,720 sleep:1 scrolled:after shot:after
+run flicked timeddrag:0,0.1,0,380,820,380,760 sleep:2 shot:after
 run bounced timeddrag:0.1,0.5,0.5,320,860,320,560 sleep:1.5 shot:after
-run back timeddrag:0.1,0.5,0.5,320,820,320,660 sleep:1 timeddrag:0.1,0.5,0.5,320,700,320,760 sleep:1 shot:after
-run returned timeddrag:0.1,0.5,0.5,320,820,320,720 sleep:1 timeddrag:0.1,0.4,0.5,320,660,320,860 sleep:1.5 shot:after
-run closed timeddrag:0.1,0.5,0.5,320,820,320,720 sleep:1 timeddrag:0.1,0.4,0.5,320,660,320,860 sleep:1 \
-  timeddrag:0.1,0.4,0,320,665,320,865 sleep:1.5 shot:after
+run back timeddrag:0.1,0.5,0.5,380,820,380,660 sleep:1 timeddrag:0.1,0.5,0.5,380,700,380,760 sleep:1 shot:after
+run returned timeddrag:0.1,0.5,0.5,380,820,380,720 sleep:1 timeddrag:0.1,0.4,0.5,380,660,380,860 sleep:1.5 shot:after
+run closed timeddrag:0.1,0.5,0.5,380,820,380,720 sleep:1 timeddrag:0.1,0.4,0.5,380,660,380,860 sleep:1 \
+  timeddrag:0.1,0.4,0,380,665,380,865 sleep:1.5 shot:after
 run slider timeddrag:0.2,0.8,0.5,100,751,200,751,200,865 sleep:1 shot:after
 run turned timeddrag:0.2,0.6,0.5,100,751,107,755,108,865 sleep:1 shot:after
-run drifted timeddrag:0.2,0.6,0.5,320,820,327,816,328,716 sleep:1 shot:after
+run drifted timeddrag:0.2,0.6,0.5,380,820,387,816,388,716 sleep:1 shot:after
 run button timeddrag:0.1,0.5,0.5,75,686,75,656 sleep:1 shot:after
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
 import os, re, sys

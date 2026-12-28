@@ -1,17 +1,12 @@
 use geometry::{Point, Rect, Size};
 use host_apple::{ScrollViewPlace, ScrollerHost};
-use host_contract::{
-    Key, KeyEvent, KeyState, Modifiers, NamedKey, ScrollerMotion, ScrollerName, SheetArea,
-    TextInputRequest,
-};
-use host_test_apps::{
-    ControlsApp, ControlsPage, POINT_IN_SHEET_CLOSE_BUTTON, POINT_IN_SHEET_FIELD, finger_tap,
-};
+use host_contract::{ScrollerMotion, ScrollerName, SheetArea, TextInputRequest};
+use host_test_apps::{ControlsApp, POINT_IN_SHEET_CLOSE_BUTTON, POINT_IN_SHEET_FIELD};
 
-use crate::support::{AT_START, LATER, SHEET, starting_on_a_phone};
-
-const PAGE_FIELD: Point = Point::new(100.0, 32.0);
-const OPEN_BUTTON: Point = Point::new(80.0, 80.0);
+use crate::support::{
+    LATER, SHEET, lay_out, opening_the_sheet_from_the_pages_field, tap,
+    with_the_focus_in_the_sheets_field,
+};
 
 const KEYBOARD: Rect = Rect::new(Point::new(0.0, 476.0), Size::new(375.0, 336.0));
 const HEIGHT_OF_SHEET_UNDER_KEYBOARD: f32 = 336.0;
@@ -19,41 +14,6 @@ const SHEET_GROWN_FOR_THE_KEYBOARD: SheetArea = SheetArea {
     size: Size::new(375.0, 536.0),
     ..SHEET
 };
-
-fn tap(host: &mut ScrollerHost<ControlsApp>, position: Point) {
-    for finger in finger_tap(position) {
-        host.send_pointer(finger, LATER);
-    }
-    lay_out(host);
-}
-
-fn lay_out(host: &mut ScrollerHost<ControlsApp>) {
-    host.frame(LATER);
-    host.take_text_input_requests();
-    host.tell_of_keyboard_where_text_input_started(LATER);
-}
-
-fn opening_the_sheet_from_the_pages_field() -> ScrollerHost<ControlsApp> {
-    let mut host = ScrollerHost::new(
-        ControlsApp::new(ControlsPage::Sheet),
-        starting_on_a_phone(),
-        AT_START,
-    );
-    lay_out(&mut host);
-    tap(&mut host, PAGE_FIELD);
-    assert!(!host.text_input_lies_in_sheet());
-    tap(&mut host, OPEN_BUTTON);
-    host.take_sheet_change();
-    host.set_sheet(SHEET, LATER);
-    lay_out(&mut host);
-    host
-}
-
-fn with_the_focus_in_the_sheets_field() -> ScrollerHost<ControlsApp> {
-    let mut host = opening_the_sheet_from_the_pages_field();
-    tap(&mut host, POINT_IN_SHEET_FIELD);
-    host
-}
 
 fn covered_foot_of_sheet(host: &ScrollerHost<ControlsApp>) -> Option<f32> {
     host.state().sheet.map(|sheet| sheet.covered.bottom)
@@ -220,62 +180,4 @@ fn a_keyboard_that_moves_after_the_sheet_is_gone_brings_no_sheet_back() {
         assert_eq!(host.state().sheet, None);
         assert_eq!(host.state().area.keyboard, None);
     }
-}
-
-#[test]
-fn the_sheets_scroller_scrolls_the_field_there_that_has_the_focus() {
-    let mut host = with_the_focus_in_the_sheets_field();
-
-    let scroller = host.scroller_of_text_input_in_sheet();
-
-    assert_eq!(
-        scroller.map(|scroller| scroller.name),
-        Some(ScrollerName("page sheet"))
-    );
-}
-
-#[test]
-fn the_sheets_scroller_scrolls_its_field_also_once_the_caret_is_scrolled_out_of_sight() {
-    let mut host = with_the_focus_in_the_sheets_field();
-    let place = ScrollViewPlace {
-        scroller: ScrollerName("page sheet"),
-        scroller_offset: 186.0,
-        motion: ScrollerMotion::Settled,
-    };
-    host.move_scroller(place, LATER);
-    lay_out(&mut host);
-
-    let scroller = host.scroller_of_text_input_in_sheet();
-
-    assert_eq!(
-        scroller.map(|scroller| (scroller.name, scroller.scroller_offset)),
-        Some((ScrollerName("page sheet"), 186.0))
-    );
-}
-
-#[test]
-fn no_scroller_of_the_sheets_scrolls_a_field_of_the_app_area() {
-    let mut host = with_the_focus_in_the_sheets_field();
-
-    tap(&mut host, POINT_IN_SHEET_CLOSE_BUTTON);
-
-    assert_eq!(host.scroller_of_text_input_in_sheet(), None);
-}
-
-#[test]
-fn no_scroller_scrolls_the_text_once_the_focus_left_the_sheets_field() {
-    let mut host = with_the_focus_in_the_sheets_field();
-    let tab = KeyEvent {
-        key: Key::Named(NamedKey::Tab),
-        state: KeyState::Pressed,
-        repeat: false,
-        modifiers: Modifiers::NONE,
-        text: None,
-    };
-
-    host.send_key(tab, LATER);
-    host.frame(LATER);
-
-    assert_eq!(host.take_text_input_requests(), [TextInputRequest::Stop]);
-    assert_eq!(host.scroller_of_text_input_in_sheet(), None);
 }

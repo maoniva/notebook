@@ -148,7 +148,7 @@ fn sheet_button(
 ) -> View<ControlsAction> {
     page_button(name, label, rect)
         .describe(Role::Button, label)
-        .on_press(ControlsAction::Sheet(pressed))
+        .on_press_or_finger_release(ControlsAction::Sheet(pressed))
 }
 
 fn word_field(name: &'static str, label: &'static str, origin: Point) -> View<ControlsAction> {

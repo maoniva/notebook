@@ -1,6 +1,6 @@
 # What a sheet of the platform's holds scrolls by a finger, as the platform's own scroller moves it. A drag down scrolls it
 # back while it can, and closes the sheet from its top. A slider in it keeps a finger that drags it across, also once the
-# finger turns down, and then neither the content nor the sheet moves.
+# finger turns down, and then neither the content nor the sheet moves. A drag that starts on a button presses nothing.
 controls sheet
 host ios
 app area 390 by 600
@@ -43,6 +43,12 @@ finger pans 30 pixels down at 220 80 in sheet
 refresh
 expect scroller "page sheet" at 0 of 420
 expect slider "Amount" reads "80%"
+finger pans 30 pixels up at 70 44 in sheet
+refresh
+expect scroller "page sheet" at 30 of 420
+expect text "First 0, Amount 80" is plain
+finger pans 30 pixels down at 220 80 in sheet
+refresh
 finger pans 120 pixels down at 200 80 in sheet
 expect no sheet
 refresh

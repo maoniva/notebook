@@ -12,6 +12,7 @@ use reactive_values::revision;
 use crate::describing::{ControlId, moved_from_place, moved_to_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::kit_app::held_presses::{HeldPress, HeldView, ReleasePress};
+use crate::view_tree::kit_app::raising_the_keyboard_again::TakersKeyboard;
 use crate::view_tree::kit_app::routing::cancelled;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
 use crate::view_tree::kit_app::{KitApp, LeafHold};
@@ -22,8 +23,9 @@ use crate::view_tree::view::{DragStart, PressSends};
 
 #[derive(Clone, Copy)]
 pub(super) struct TextInputTaker {
-    control: ControlId,
+    pub(super) control: ControlId,
     first_caret_rect_told: Option<Rect>,
+    pub(super) keyboard: TakersKeyboard,
 }
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
@@ -69,6 +71,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let Some(control) = self.views_at(point).focus_taker_at(point) {
             self.focus.move_to(control, FocusCause::Pointer);
             self.follow_text_input();
+            self.note_press_on_field_without_keyboard(control, pointer);
         }
         let drag = self.begin_drag(pointer, time);
         if drag == Some(DragStart::OnPress) {
@@ -352,6 +355,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.text_input_taker = taking.map(|control| TextInputTaker {
             control,
             first_caret_rect_told: None,
+            keyboard: TakersKeyboard::AsThePlatformHasIt,
         });
         self.lent_document = None;
     }

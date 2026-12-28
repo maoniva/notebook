@@ -1,6 +1,7 @@
-use geometry::Rect;
+use geometry::{Point, Rect, Vector};
 use host_contract::{
-    App, Haptics, HostEventKind, Key, NamedKey, PointerPhase, ScrollerMotion, ScrollerName,
+    App, Haptics, HostEventKind, HostRequest, Key, Modifiers, NamedKey, PointerPhase, ScrollDelta,
+    ScrollEvent, ScrollPhase, ScrollerMotion, ScrollerName,
 };
 use interface_kit::{FocusCause, FocusRequest, OverlayOfViews, View, column, leaf, shown_when};
 
@@ -8,7 +9,7 @@ use crate::scrolled_views::wheel_lines_at;
 use crate::scrolling_to_focus::{
     TestApp, button_named, control_named, room, scrolled_down, two_buttons_beside_follower,
 };
-use crate::support::{NoProps, WHOLE_AREA, click, mouse, mouse_at};
+use crate::support::{NoProps, WHOLE_AREA, click, finger_event_of, mouse, mouse_at};
 use crate::view_tree::logged_app::{
     Logged, Values, focused, letter, place_of, press_key, started, tab,
 };
@@ -66,6 +67,69 @@ fn a_request_first_taken_in_a_frame_scrolls_within_that_frame() {
     app.draw_frame(frame_at(10));
 
     assert_eq!(place_of(&app, control_named("last")), LAST_SCROLLED_TO);
+}
+
+fn finger_event_at(phase: PointerPhase, y: f32) -> HostEventKind {
+    HostEventKind::Pointer(finger_event_of(1, phase, 30.0, y))
+}
+
+const fn trackpad_fingers(phase: ScrollPhase, pixels: f32) -> HostEventKind {
+    HostEventKind::Scroll(ScrollEvent {
+        delta: ScrollDelta::Pixels(Vector::new(0.0, pixels)),
+        phase,
+        position: Point::new(30.0, 60.0),
+        modifiers: Modifiers::NONE,
+    })
+}
+
+#[test]
+fn a_key_s_scroll_to_a_control_waits_while_a_finger_drags_the_scroll_view_and_goes_on_once_it_lets_go()
+ {
+    let drags = [
+        (
+            vec![
+                trackpad_fingers(ScrollPhase::FingerStart, 0.0),
+                trackpad_fingers(ScrollPhase::FingerMove, 1.0),
+            ],
+            trackpad_fingers(ScrollPhase::FingerEnd, 0.0),
+        ),
+        (
+            vec![
+                finger_event_at(PointerPhase::Down, 60.0),
+                finger_event_at(PointerPhase::Move, 72.0),
+            ],
+            finger_event_at(PointerPhase::Up, 72.0),
+        ),
+        (
+            vec![
+                finger_event_at(PointerPhase::Down, 60.0),
+                finger_event_at(PointerPhase::Move, 72.0),
+            ],
+            finger_event_at(PointerPhase::Cancel, 72.0),
+        ),
+    ];
+    for (held, let_go) in drags {
+        let mut app = started(two_buttons_beside_follower, Haptics::NotPlayed);
+        press_key(&mut app, 10, tab());
+        for event in held {
+            app.handle_event(at(20, event));
+        }
+        press_key(&mut app, 30, tab());
+        app.draw_frame(frame_at(40));
+        let while_held = place_of(&app, control_named("last"));
+        app.drain_requests(&mut Vec::new());
+        app.handle_event(at(500, let_go.clone()));
+        let mut asked_for = Vec::new();
+        app.drain_requests(&mut asked_for);
+
+        assert_eq!(while_held.size.height, 0.0, "{let_go:?}");
+        assert_eq!(asked_for, [HostRequest::Frame], "{let_go:?}");
+        assert_eq!(
+            place_of_last_two_frames_later(&mut app, 510),
+            LAST_SCROLLED_TO,
+            "{let_go:?}"
+        );
+    }
 }
 
 fn last_button_below(_: NoProps) -> View<Logged> {
