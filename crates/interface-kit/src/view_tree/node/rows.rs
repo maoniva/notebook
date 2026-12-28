@@ -438,8 +438,8 @@ impl<A: Clone + 'static> Node<A> {
             .or(self.row_key)
     }
 
-    /// The action a secondary press at `point` sends: the topmost list's under it, for its row under it, unless a view over
-    /// the list takes the press.
+    /// The action a secondary press at `point` sends: the topmost list's under it, for its row under it, unless a view
+    /// over the list takes the press.
     pub fn menu_at(&self, point: Point) -> Option<Sent<A>> {
         if self.reach.is_out_of_reach() || !self.rect.contains(point) {
             return None;

@@ -153,7 +153,6 @@ keeps any, so they count alike on every platform.
   text it would replace is one of them, byte for byte. The host decides it, since its checker alone knows where a word ends:
   with "teh" ignored, "teh/recieve" becomes "teh/receive", and with "dosen" ignored, "dosen't" is still corrected. Text
   replacements, quotes, dashes and capitals come all the same.
-- Until #960 the host's checker was told, by a service `IgnoreSpelling`, and forgot the word as the app quit.
 
 ## Drawing
 
@@ -378,7 +377,7 @@ never becomes a dash.
     wrong one, the host does nothing about it, which is a row in `docs/not-yet.md`.
   - The checker gives "I" only while the platform's own switch for capitals is on. With that one off and
     `with_capitals` true, the macOS host makes it itself, by `host-shared`'s `capitals_for_each_i`, where the checker
-    takes the text for English or cannot tell its language. This has not run on a Mac yet (#959).
+    takes the text for English or cannot tell its language.
   - After "etc." or "vs." the capital is wrong, and one Undo takes it back.
 - Where two fall on the same word, a text replacement wins over a corrected word. The capital goes over a corrected word
   and never over a text replacement, which the person wrote as they want it: "eml" for `joe@a.com` stays so at a block's

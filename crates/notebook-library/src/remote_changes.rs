@@ -62,8 +62,9 @@ impl OpenLibrary {
     /// storage answers a change it writes with every notebook as stored and names are unique across notebooks, or when
     /// it removes a notebook while a block or note is unsaved, which may be the notebook's, it first saves every
     /// unsaved edit, as an ordinary save with what `view` holds, so that the two never meet; a change that meets none
-    /// saves nothing. An unsaved ignored word meets none, since no change takes a word away. It then sends storage the change and waits for its answer; and gives what storage wrote and
-    /// refused, with the patch [`OpenLibrary::apply_remote`] applies.
+    /// saves nothing. An unsaved ignored word meets none, since no change takes a word away. It then sends storage the
+    /// change and waits for its answer; and gives what storage wrote and refused, with the patch
+    /// [`OpenLibrary::apply_remote`] applies.
     ///
     /// When storage refuses that save, the change still meets an unsaved edit: it is not sent, and every item is
     /// refused, for the engine to read and merge again once the edit is saved. A failure of storage refuses every
@@ -198,13 +199,13 @@ impl OpenLibrary {
     }
 
     /// Applies to the open library what storage wrote of a remote change, as [`OpenLibrary::write_remote_change`]
-    /// gave it: the synced settings of the library and of each notebook it names, the words ignored, the notebooks, the summaries of its
-    /// notes, and the blocks it puts and removes among the loaded blocks, where the loaded blocks reach. A loaded
-    /// block the change puts is always replaced or removed: replaced where it is when it keeps its note and its order
-    /// key, and removed when its new place is not one the loaded blocks reach, so no loaded block holds what storage
-    /// no longer holds. Nothing it applies is unsaved, and it is no undo step: it cuts the undo history at the steps
-    /// that name a block it changed, and lets go of the steps that can no longer be made since a note left or came,
-    /// or that would leave a note with no block, as [`UndoSteps::cut_at_remote_change`] does; settings cut none.
+    /// gave it: the synced settings of the library and of each notebook it names, the words ignored, the notebooks, the
+    /// summaries of its notes, and the blocks it puts and removes among the loaded blocks, where the loaded blocks
+    /// reach. A loaded block the change puts is always replaced or removed: replaced where it is when it keeps its note
+    /// and its order key, and removed when its new place is not one the loaded blocks reach, so no loaded block holds
+    /// what storage no longer holds. Nothing it applies is unsaved, and it is no undo step: it cuts the undo history at
+    /// the steps that name a block it changed, and lets go of the steps that can no longer be made since a note left or
+    /// came, or that would leave a note with no block, as [`UndoSteps::cut_at_remote_change`] does; settings cut none.
     ///
     /// A note the change brings into the open notebook breaks the loaded blocks where its own are not loaded, so the
     /// loaded blocks then keep only the run in the note order beside `kept`, as for a note restored on this device.

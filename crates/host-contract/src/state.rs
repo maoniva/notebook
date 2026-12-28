@@ -205,7 +205,8 @@ pub struct Preferences {
     /// answer for typed text ([`SpellChecker::FindsAndReplaces`]).
     pub replaces_misspelled_words: bool,
     /// The platform's switch for a capital at the start of a sentence is on. True where the platform has such a switch
-    /// and tells an app nothing of it, as iOS, and false on a host with no checker ([`SpellChecker::None`]).
+    /// and the host can read nothing of it, as an iPhone may refuse, and false on a host with no checker
+    /// ([`SpellChecker::None`]).
     pub capitalizes_sentences: bool,
 }
 

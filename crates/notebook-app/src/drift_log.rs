@@ -6,11 +6,8 @@ use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
     TextInputDocument, ThreadWaker, WindowPlace,
 };
-
 use interface_kit::DescribesControls;
-
 use notebook_sync_contract::SyncStatus;
-
 use notebook_view::{DrawnPlaces, Drift};
 
 use crate::NotebookApp;

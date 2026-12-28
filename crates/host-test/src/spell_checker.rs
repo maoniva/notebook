@@ -46,7 +46,8 @@ pub enum PlatformReplacementKind {
 
 /// The test host's checker of spelling, which finds a fixed short list of words misspelled and every other word right.
 ///
-/// It keeps the words it was taught, for a test to read, and asks no dictionary of the system's. Every switch for what is put in place of typed text starts off.
+/// It keeps the words it was taught, for a test to read, and asks no dictionary of the system's. Every switch for what
+/// is put in place of typed text starts off.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TestSpellChecker {
     learned: Vec<String>,

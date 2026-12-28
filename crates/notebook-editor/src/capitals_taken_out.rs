@@ -19,9 +19,9 @@ impl LetterTakenOut {
 }
 
 /// The capitals a person took out of one block at the start of a word, by deleting them, typing over them or an Undo,
-/// each with its place in the remembered text: the block's text as it read when the last one was taken out, and after it
-/// what had been deleted there before. The capitals an Undo has given back since, and the platform's replacements, are
-/// written into it.
+/// each with its place in the remembered text: the block's text as it read when the last one was taken out, and after
+/// it what had been deleted there before. The capitals an Undo has given back since, and the platform's replacements,
+/// are written into it.
 ///
 /// A word typed in that place with the same letter in lower case, after the text that stood before it, gets no capital.
 #[derive(Clone, Debug, PartialEq, Eq)]

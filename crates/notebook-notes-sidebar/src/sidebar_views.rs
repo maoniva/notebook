@@ -4,16 +4,14 @@ use host_contract::HitKind;
 use interface_kit::{
     ControlId, ControlState, ControlStates, DrawContext, FieldEnd, GroupNumbers,
     HeaderButtonDrawing, HeaderButtonLook, Length, Placing, Role, ShownHeaderButton, Style, View,
-    column, opens_menu, shown_when,
+    column, draw_glass, opens_menu, shown_when,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::SwitcherLook;
 use crate::controls::NotesSidebarControls;
 use crate::controls_views::notes_sidebar_controls;
-use crate::header::{
-    NOTE_LIST_FILTER_BUTTON, NOTE_LIST_FILTER_LABEL, draw_round_control, shown_rect,
-};
+use crate::header::{NOTE_LIST_FILTER_BUTTON, NOTE_LIST_FILTER_LABEL, shown_rect};
 use crate::note_list::{NoteListProps, note_list};
 use crate::sidebar_dialogs::{
     NotesSidebarDialogOpener, NotesSidebarDialogProps, notes_sidebar_dialog,
@@ -200,7 +198,7 @@ fn draw_note_list_filter_button(
         button.place.size,
     );
     if look.note_list_filter_in_circle {
-        draw_round_control(place, &button.theme, display_list);
+        draw_glass(&button.theme, place, display_list);
     }
     let mut items = DisplayList::new();
     HeaderButtonDrawing {

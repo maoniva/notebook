@@ -690,17 +690,16 @@ moved sideways, and so are the rectangles the text input document gives the plat
 
 Built by #141 from the Swift app's iPhone sidebar (`NoteListPane/iOS/PhoneSidebarView.swift`), with T and B the
 covered top and bottom of the app area and K how far up an on-screen keyboard reaches, 0 while none shows. Every
-control of the notes sidebar takes a finger's sizes, and so do its menus. Rewritten by #956, which took away the
-notebook's name in large type at the top:
+control of the notes sidebar takes a finger's sizes, and so do its menus:
 
 - **The note list** fills the sidebar, with its rows 12 in from each side, so the marked row's fill is as far from the
   right of the screen as from the left. A gutter of 9 on its trailing side went with the line it was kept for (#686).
   Its first row starts T + 54 down, 8 below the note list filter button, and its last ends B + 84 up, or K + 82 while
   the keyboard shows. Its rows scroll under the button and the controls, and fade behind the status bar under the fade
   the notebook view has below the covered top.
-- **The note list filter button** is a floating circle 44 across, with New Note's fill and shadow, and with the on
-  fill over them while Recently Deleted shows. It lies with its trailing edge 12 in from the sidebar's, at T + 2, and
-  stays there as the list scrolls.
+- **The note list filter button** is a floating circle 44 across, with New Note's shadow, fill and hairline
+  (`draw_glass`), and with the on fill over them while Recently Deleted shows. It lies with its trailing edge 12 in from
+  the sidebar's, at T + 2, and stays there as the list scrolls.
 - **The foot** holds the notes sidebar controls, their foot B + 14 above the sidebar's, or K + 12 while the keyboard
   shows.
 

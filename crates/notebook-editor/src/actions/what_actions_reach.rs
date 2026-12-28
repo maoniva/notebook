@@ -113,8 +113,8 @@ impl NamedAction {
     }
 
     /// Whether applying the action leaves the typing format as it was: formatting, showing the edit menu, the actions
-    /// of the sidebars, the settings pane and the switches of spelling and capitals, which do not touch the text, and the
-    /// paste that takes the typing format once the clipboard answers.
+    /// of the sidebars, the settings pane and the switches of spelling and capitals, which do not touch the text, and
+    /// the paste that takes the typing format once the clipboard answers.
     #[must_use]
     pub const fn keeps_typing_format(self) -> bool {
         matches!(

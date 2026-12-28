@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use host_contract::HostTime;
 use interface_kit::FocusCause;
 use notebook_editor::{Action, NamedAction};
@@ -8,8 +6,7 @@ use notebook_store::LaunchPlace;
 
 use super::NotebookShell;
 use super::following_focus::NOTEBOOK_VIEW;
-
-const TIME_AWAY_THAT_OPENS_A_NEW_NOTE: Duration = Duration::from_mins(5);
+use crate::settings::TIME_AWAY_THAT_OPENS_A_NEW_NOTE;
 
 #[derive(Debug, Default)]
 pub(super) struct TimeAway {

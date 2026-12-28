@@ -7,8 +7,8 @@
 //! [`NotebookSwitcher`] and the new note button over the sidebar's foot, under which the list fades. The switcher
 //! shows the current notebook's name over its note count and opens a menu of every notebook, with the items that make,
 //! rename and delete one, each through a [`NotesSidebarDialog`]. The search button grows into the search field, which
-//! searches the note list, whose rows are then the notes found, each over a [`search_snippet`]. Where the sidebar lies and how it moves is the interface
-//! kit's panes on a phone's strip and its side panels beside the notebook view.
+//! searches the note list, whose rows are then the notes found, each over a [`search_snippet`]. Where the sidebar lies
+//! and how it moves is the interface kit's panes on a phone's strip and its side panels beside the notebook view.
 
 mod controls;
 mod controls_views;

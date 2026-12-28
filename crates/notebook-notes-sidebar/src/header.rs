@@ -2,7 +2,6 @@ use crate::theme::{
     HEADER_BUTTON_GAP_TO_EDGE, STRIP_HEADER_BUTTON_BELOW_COVERED_TOP, STRIP_HEADER_BUTTON_PICTURE,
     STRIP_HEADER_BUTTON_SIDE, STRIP_HEADER_SIDE_ROOM, STRIP_ROWS_BELOW_HEADER_BUTTON,
 };
-use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use interface_kit::{
     ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, Picture, PictureStep,
@@ -247,22 +246,4 @@ fn sized(theme: &Theme, size: Size, picture: u16) -> Theme {
         },
         ..*theme
     }
-}
-
-pub fn draw_round_control(rect: Rect, theme: &Theme, display_list: &mut DisplayList) {
-    let radius = rect.size.height / 2.0;
-    display_list.push(drawing::DisplayItem::RoundedRectShadow(
-        drawing::RoundedRectShadow {
-            rect,
-            corner_radius: radius,
-            drop: f32::from(theme.sizes.row_shadow_drop),
-            blur_deviation: f32::from(theme.sizes.row_shadow_blur_deviation),
-            colour: theme.row_shadow,
-        },
-    ));
-    display_list.push(drawing::DisplayItem::FillRoundedRect {
-        rect,
-        corner_radius: radius,
-        colour: theme.row_fill,
-    });
 }

@@ -27,8 +27,8 @@
 //! the moves of the scroller a host owns, which arms the new note action and runs it when the finger lets go. [`EasingText`]
 //! eases the text into place as an on-screen keyboard goes down.
 //!
-//! [`TypedText`] follows the text just typed, for the platform to replace, and [`MisspelledWords`] the misspelled words of
-//! a block as its text changes; [`carried_over`] says which of them still stand.
+//! [`TypedText`] follows the text just typed, for the platform to replace, and [`MisspelledWords`] the misspelled words
+//! of a block as its text changes; [`carried_over`] says which of them still stand.
 
 mod action_table;
 mod actions;
