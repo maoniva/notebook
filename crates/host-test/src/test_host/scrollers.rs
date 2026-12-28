@@ -146,7 +146,8 @@ impl<A: App> TestHost<A> {
     /// pan when it is mostly along its axis, and hands it to its parent otherwise; a pan that starts where the app
     /// answers `HitKind::Toolbar` goes to no parent, so only a child scroller over the toolbar, such as its row, takes
     /// one, along its axis. The scroller moves, kept between its ends, and the move is sent dragging and then settled;
-    /// a pan that moves no scroller gives `Ignored`, and sends nothing but what is said of controls below.
+    /// a pan that moves no scroller sends nothing but what is said below, and gives `Ignored` unless the app is sent
+    /// the whole touch and handles it.
     ///
     /// Off the toolbar, no scroller's pan begins for a pan across the axis of every scroller it could go to, for one
     /// that starts where no scroller lies, or for any that starts where the app answers `HitKind::KeepsPans`. The touch
@@ -156,7 +157,8 @@ impl<A: App> TestHost<A> {
     /// Nor does the first scroller's pan begin for one that starts where the app answers `HitKind::Control`, over no
     /// child scroller, and takes the finger as it goes down: the finger stays the app's, moving and lifting as above.
     /// Where the app does not take that `Down`, or answers `HitKind::ControlLettingPans`, the pan begins: the app is
-    /// sent the finger's `Down` and then its `Cancel`, and the scroller moves unless it is at its end.
+    /// sent the finger's `Down` and then its `Cancel`, and the scroller moves unless it is already at the end the pan
+    /// goes towards.
     ///
     /// The platform's selection gestures keep a pan that starts where the app answers `HitKind::SelectionHandle`, and
     /// any while the platform drags the selection: it sends nothing and gives `Ignored`.
