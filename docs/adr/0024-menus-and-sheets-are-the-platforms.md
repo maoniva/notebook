@@ -6,9 +6,9 @@ holds the app's own views. The owner decided this on 26 December 2026, because m
 platform's matter more to them than menus that are the same everywhere. It narrows ADR 0009 and ADR 0021: the kit stays
 our own and goes on drawing every other control, the toolbar and its more menu among them, and Linux's menus.
 
-None of it is built yet. Both prototypes the iOS half waited on are done: iOS opens its own menus from our drawn
-buttons and rows (`docs/research/ios-native-menus.md`), and the sheet's findings are in
-`docs/research/ios-native-sheet.md`.
+The sheet is built (`docs/design/platform-sheet.md`), and no screen of the app uses it yet. No menu is built. Both
+prototypes the iOS half waited on are done: iOS opens its own menus from our drawn buttons and rows
+(`docs/research/ios-native-menus.md`), and the sheet's findings are in `docs/research/ios-native-sheet.md`.
 
 - **A menu** is already described as data. The app hands that to a host that says it shows menus (ADR 0006), and hears
   what was chosen.

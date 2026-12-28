@@ -495,7 +495,8 @@ Time and randomness are passed in from outside, so a test can run the whole path
 
 ## The interface kit
 
-Most menus on iOS and macOS, and a sheet on the iPhone, are to be the platform's own (ADR 0024), which is not built yet.
+Most menus on iOS and macOS are to be the platform's own (ADR 0024), which is not built yet. A sheet of the platform's
+holds views of the kit's on the iPhone (`docs/design/platform-sheet.md`).
 
 - **A tree of views set up by functions** (ADR 0021, `docs/design/components.md`). A screen, a component or a row is
   a plain function that runs once, its set-up, and returns a view built from the kit's builders. The kit keeps the

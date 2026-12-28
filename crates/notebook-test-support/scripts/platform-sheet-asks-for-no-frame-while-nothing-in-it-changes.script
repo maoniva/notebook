@@ -1,0 +1,15 @@
+# The platform moves a sheet by itself, and the app draws nothing for it: once the sheet's first frame is drawn the app
+# asks for no other until something changes.
+controls sheet
+host ios
+app area 390 by 600
+
+refresh
+click button "Open Sheet"
+refresh
+expect sheet drawn
+refresh
+expect no frame
+wait 500 ms
+refresh
+expect no frame

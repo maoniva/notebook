@@ -1,0 +1,24 @@
+# While a sheet of the platform's shows, the list of the page behind it scrolls, and a press on one of its rows marks
+# the row: neither closes the sheet.
+controls sheet
+host ios
+app area 390 by 600
+
+refresh
+click button "Open Sheet"
+refresh
+expect sheet drawn
+expect list row "Row 1" is plain
+scroll 100 pixels down at 200 300
+refresh
+expect sheet 390 by 200
+expect sheet drawn
+expect no list row "Row 1"
+
+finger down at 200 320
+expect list row "Row 6" at 8 302, 374 by 52
+finger up at 200 320
+refresh
+expect sheet 390 by 200
+expect button "First" at 20 24, 100 by 40 in sheet
+expect list row "Row 6" is marked

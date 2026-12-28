@@ -62,8 +62,9 @@ SheetFrame { size: Size, display_list: DisplayList }
 
 - **The frame holds both areas.** `draw_frame` gives one `Frame`, whose `sheet` is a display list of the whole sheet
   area, in coordinates of its own with 0 0 at the sheet's top left corner, so that nothing is drawn far from its
-  origin. It is there exactly while `HostState::sheet` is, for the size reported there, but for a frame drawn last
-  that the app hands out again (`KitParts::keeps_last_frame`), which holds none when its sheet had another size.
+  origin. It is there only while `HostState::sheet` is, for the size reported there. A frame with none while a sheet
+  shows leaves the sheet the picture it has: before its views are set up, and for a frame drawn last that the app
+  hands out again (`KitParts::keeps_last_frame`) whose sheet had another size.
 - The host draws it onto a layer inside the sheet, and presents that in the commit that presents the app area's. So
   there is at most one presented frame in each commit, as without a sheet. A layer whose display list did not change
   is not drawn again, so scrolling the notebook behind the sheet draws no sheet.

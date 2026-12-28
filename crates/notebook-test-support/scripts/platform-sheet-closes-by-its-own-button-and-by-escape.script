@@ -1,0 +1,23 @@
+# A button in a sheet of the platform's closes it, and so does Escape. The app asks the host to close the sheet and
+# draws nothing more for it, though the platform still moves it away with the picture it has.
+controls sheet
+host ios
+app area 390 by 600
+
+refresh
+click button "Open Sheet"
+refresh
+click button "Close"
+expect no sheet
+refresh
+expect no sheet drawn
+expect no button "First"
+
+click button "Open Sheet"
+refresh
+expect sheet drawn
+press key escape
+expect no sheet
+refresh
+expect no sheet drawn
+expect no button "First"
