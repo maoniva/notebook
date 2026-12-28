@@ -1,9 +1,12 @@
 use notebook_model::{BlockId, NoteBlock};
 use notebook_store::{
-    BlocksRead, BlocksRequest, Direction, LaunchedNotebook, StorageAnswer, StorageReply,
+    BlocksRead, BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchedNotebook,
+    StorageAnswer, StorageReply,
 };
 
-use crate::open_library::{AwaitedAnswer, LibraryError, OpenLibrary, OpenNotebook, count_as_usize};
+use crate::awaited_answers::AwaitedAnswer;
+use crate::library_error::LibraryError;
+use crate::open_library::{OpenLibrary, OpenNotebook, count_as_usize};
 
 /// The last block storage gave a read at one end of the loaded blocks, which may be past that end when the read's
 /// blocks were left out, each removed and not saved yet or loaded already: a read on from `edge` starts at `stored`.
@@ -47,19 +50,6 @@ impl OpenLibrary {
     fn take_in(&mut self, awaited: AwaitedAnswer, answer: StorageAnswer) {
         match (awaited, answer) {
             (AwaitedAnswer::Opened, StorageAnswer::Opened) => {}
-            (AwaitedAnswer::WindowPlace, StorageAnswer::WindowPlace(place)) => {
-                self.saving.take_in_window_place(place);
-            }
-            (AwaitedAnswer::Settings, StorageAnswer::Settings(stored)) => {
-                self.saving.take_in_saved_settings(&stored);
-                self.stored_settings = Some(stored);
-            }
-            (AwaitedAnswer::Sidebars, StorageAnswer::Sidebars(sidebars)) => {
-                self.saving.take_in_sidebars(sidebars);
-            }
-            (AwaitedAnswer::Choices, StorageAnswer::Choices(choices)) => {
-                self.saving.take_in_choices(choices);
-            }
             (
                 AwaitedAnswer::Launch {
                     blocks_before,
@@ -73,12 +63,11 @@ impl OpenLibrary {
                     blocks_before,
                     blocks_after,
                 );
-                if let Some(notebook) = self.notebook.as_ref() {
-                    self.saving.take_in_launch(notebook, Some(environment));
-                }
+                self.keep_what_the_launch_read_saved(environment);
             }
             (AwaitedAnswer::DeletedNotes, StorageAnswer::DeletedNotes(deleted)) => {
                 self.deleted_notes = Some(deleted);
+                self.put_deleted_notes_in_order();
             }
             (AwaitedAnswer::WholeNote, StorageAnswer::Blocks(read)) => {
                 self.whole_note = Some(read.blocks);
@@ -102,7 +91,37 @@ impl OpenLibrary {
             (AwaitedAnswer::Search(search), StorageAnswer::SearchHits(hits)) => {
                 self.take_in_search_hits(search, hits);
             }
+            (awaited, answer) => self.take_in_read_at_open(awaited, answer),
+        }
+    }
+
+    fn take_in_read_at_open(&mut self, awaited: AwaitedAnswer, answer: StorageAnswer) {
+        match (awaited, answer) {
+            (AwaitedAnswer::WindowPlace, StorageAnswer::WindowPlace(place)) => {
+                self.saving.take_in_window_place(place);
+            }
+            (AwaitedAnswer::Settings, StorageAnswer::Settings(stored)) => {
+                self.take_in_stored_settings(stored);
+            }
+            (AwaitedAnswer::IgnoredWords, StorageAnswer::IgnoredWords(stored)) => {
+                self.saving.ignored_words.take_in(&stored);
+            }
+            (AwaitedAnswer::Sidebars, StorageAnswer::Sidebars(sidebars)) => {
+                self.saving.take_in_sidebars(sidebars);
+            }
+            (AwaitedAnswer::Choices, StorageAnswer::Choices(choices)) => {
+                self.saving.take_in_choices(choices);
+            }
+            (AwaitedAnswer::LastInUse, StorageAnswer::LastInUse(last_in_use)) => {
+                self.saving.take_in_last_in_use(last_in_use);
+            }
             (_, answer) => unreachable!("storage answered {answer:?} to {awaited:?}"),
+        }
+    }
+
+    fn keep_what_the_launch_read_saved(&mut self, environment: FingerprintedTextLayoutEnvironment) {
+        if let Some(notebook) = self.notebook.as_ref() {
+            self.saving.take_in_launch(notebook, Some(environment));
         }
     }
 

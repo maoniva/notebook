@@ -304,6 +304,9 @@ impl NotebookShell {
         for change in applied.changes {
             self.make_change(change, before, time);
         }
+        if self.model.settings_pane_open() != before.model.settings_pane_open() {
+            self.forget_settings_pane_after_slide();
+        }
         if self.model.settings_pane_open() && !before.model.settings_pane_open() {
             self.show_first_part_in_appearance_preview();
         }
@@ -395,6 +398,7 @@ impl NotebookShell {
         self.follow_dates_read(before.model.dates_read());
         self.follow_note_order(before.model.note_order(), time);
         self.follow_search_text(before.model.search_text());
+        self.follow_search_mode(before.model.search_mode());
         self.follow_note_list_shows(before.model.note_list_shows(), time);
         self.advance_chrome(time);
         self.start_text_input();

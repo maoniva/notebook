@@ -3,14 +3,14 @@ use std::time::Duration;
 use geometry::{Insets, Point};
 use host_apple::{ScrollViewPlace, ScrollerHost, StartingState, Utf16Range, ViewSize};
 use host_contract::{
-    App, Appearance, Capitalize, EventOutcome, HitKind, HostEventKind, HostRequest, HostTime,
-    InputChanges, InputContentType, Key, KeyEvent, KeyState, Modifiers, NamedKey, Preferences,
-    RequestId, ReturnKey, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerMove,
-    ScrollerName, ServiceFailure, ServiceRequest, ServiceResult, TextCommand, TextDirection,
-    TextInputRequest, TextUnit,
+    App, Appearance, Capitalize, CorrectedWords, EventOutcome, HitKind, HostEventKind, HostRequest,
+    HostTime, InputChanges, InputContentType, Key, KeyEvent, KeyState, Modifiers, NamedKey,
+    PlatformReplacement, Preferences, RequestId, ReturnKey, ScrollAxis, ScrollBar, Scroller,
+    ScrollerMotion, ScrollerMove, ScrollerName, ServiceFailure, ServiceRequest, ServiceResult,
+    TextCommand, TextDirection, TextInputRequest, TextUnit,
 };
 use host_ios::IOS_ABILITIES;
-use host_shared::{MisspelledWordsFound, PlatformMisspelledWordFinder};
+use host_shared::{MisspelledWordsFound, PlatformSpellingSuggester, SpellingsSuggested};
 
 use host_test_apps::{DocumentApp, RecordingApp};
 
@@ -62,6 +62,7 @@ fn hosting<A: App>(app: A) -> ScrollerHost<A> {
                 body_text_size: 13,
                 time_zone: host_contract::TimeZoneOffsets::utc(),
                 replaces_misspelled_words: false,
+                capitalizes_sentences: false,
             },
             window_focused: false,
         },
@@ -225,7 +226,7 @@ const fn notebook_at(scroller_offset: f64, moved: ScrollerMove) -> HostRequest {
 }
 
 #[test]
-fn the_text_input_s_scroller_offset_is_the_move_the_app_asked_for_before_the_move_is_handed_over() {
+fn a_scroller_s_offset_for_the_app_is_the_move_the_app_asked_for_before_the_move_is_handed_over() {
     let mut host = hosting(
         DocumentApp::holding("ab", (0, 0)).responding(|kind| match kind {
             HostEventKind::Started(_) => vec![
@@ -242,13 +243,17 @@ fn the_text_input_s_scroller_offset_is_the_move_the_app_asked_for_before_the_mov
     host.take_scroller_changes();
 
     host.move_scroller(place(NOTEBOOK, 120.0, ScrollerMotion::Dragging), LATER);
-    let after_move = host.text_input_scroller_offset();
+    let after_move = host.app_scroller_offset(NOTEBOOK);
     host.send_key(arrow_left(), LATER);
-    let after_request = host.text_input_scroller_offset();
+    let after_request = host.app_scroller_offset(NOTEBOOK);
     host.take_scroller_changes();
 
     assert_eq!(
-        (after_move, after_request, host.text_input_scroller_offset()),
+        (
+            after_move,
+            after_request,
+            host.app_scroller_offset(NOTEBOOK)
+        ),
         (120.0, 300.0, 300.0)
     );
 }
@@ -275,34 +280,29 @@ const fn place(
 }
 
 #[derive(Debug)]
-struct FinderAtOnce;
+struct SuggesterAtOnce;
 
-impl PlatformMisspelledWordFinder for FinderAtOnce {
+impl PlatformSpellingSuggester for SuggesterAtOnce {
     fn find_misspelled_words(&mut self, text: String, found: MisspelledWordsFound) {
         let start = text.find("teh").expect("the text holds the word");
         found(std::iter::once(start..start + 3).collect());
     }
+
+    fn suggest_spellings(
+        &mut self,
+        text: String,
+        word: std::ops::Range<usize>,
+        suggested: SpellingsSuggested,
+    ) {
+        assert_eq!(&text[word], "teh");
+        suggested(vec!["the".to_owned(), "ten".to_owned()]);
+    }
 }
 
-#[test]
-fn a_host_that_finds_words_answers_which_are_misspelled_and_nothing_else_about_spelling() {
-    let services = || {
-        [
-            ServiceRequest::FindMisspelledWords {
-                text: "é teh".to_owned(),
-            },
-            ServiceRequest::SuggestSpellings {
-                text: "é teh".to_owned(),
-                word: 3..6,
-            },
-            ServiceRequest::IgnoreSpelling {
-                word: "teh".to_owned(),
-            },
-        ]
-    };
+fn answers_of_a_host_that_finds_and_suggests(services: Vec<ServiceRequest>) -> Vec<ServiceResult> {
     let mut host = hosting(RecordingApp::responding(move |kind| match kind {
         HostEventKind::Started(_) => (1..)
-            .zip(services())
+            .zip(services.clone())
             .map(|(id, service)| HostRequest::Service {
                 id: RequestId(id),
                 service,
@@ -310,7 +310,7 @@ fn a_host_that_finds_words_answers_which_are_misspelled_and_nothing_else_about_s
             .collect(),
         _ => Vec::new(),
     }));
-    host.use_misspelled_word_finder(Box::new(FinderAtOnce));
+    host.use_spelling_suggester(Box::new(SuggesterAtOnce));
 
     host.end_layout_pass(AT_START);
     host.pass_thread_wakes(LATER);
@@ -325,15 +325,52 @@ fn a_host_that_finds_words_answers_which_are_misspelled_and_nothing_else_about_s
         })
         .collect();
     answered.sort_by_key(|(id, _)| *id);
+    answered.into_iter().map(|(_, result)| result).collect()
+}
+
+#[test]
+fn a_host_that_finds_and_suggests_answers_both_and_learns_no_word() {
+    let answered = answers_of_a_host_that_finds_and_suggests(vec![
+        ServiceRequest::FindMisspelledWords {
+            text: "é teh".to_owned(),
+        },
+        ServiceRequest::SuggestSpellings {
+            text: "é teh".to_owned(),
+            word: 3..6,
+        },
+        ServiceRequest::LearnSpelling {
+            word: "teh".to_owned(),
+        },
+    ]);
+
     assert_eq!(
         answered,
         [
-            (
-                1,
-                ServiceResult::MisspelledWordsFound(std::iter::once(3..6).collect())
-            ),
-            (2, ServiceResult::Failed(ServiceFailure::Unavailable)),
-            (3, ServiceResult::Failed(ServiceFailure::Unavailable)),
+            ServiceResult::MisspelledWordsFound(std::iter::once(3..6).collect()),
+            ServiceResult::SpellingsSuggested(vec!["the".to_owned(), "ten".to_owned()]),
+            ServiceResult::Failed(ServiceFailure::Unavailable),
+        ]
+    );
+}
+
+#[test]
+fn a_host_that_finds_and_suggests_gives_a_sentence_its_capital_when_asked_and_replaces_nothing_else()
+ {
+    let typed = |with_capitals| ServiceRequest::ReplaceTyped {
+        text: "Éa. teh ".to_owned(),
+        replaceable: 5..9,
+        corrected_words: CorrectedWords::all(),
+        with_capitals,
+    };
+
+    assert_eq!(
+        answers_of_a_host_that_finds_and_suggests(vec![typed(true), typed(false)]),
+        [
+            ServiceResult::TypedReplaced(vec![PlatformReplacement {
+                range: 5..8,
+                text: "Teh".to_owned(),
+            }]),
+            ServiceResult::Failed(ServiceFailure::Unavailable),
         ]
     );
 }

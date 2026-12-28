@@ -24,6 +24,7 @@ use crate::interface_values::{InterfaceValues, make_interface_values};
 use crate::shell::{NotebookShell, SearchRequestWaiting, is_taken_by_the_app};
 use app_news::AppNews;
 use appearance_preview_leaf::settings_pane_with_appearance_preview;
+use notes_sidebar_values::NotesSidebarValues;
 use sidebar_chrome::{SidePanelsSources, SidebarChromeValues};
 use toolbar_values::ToolbarValues;
 pub use value_stamps::KeptValuesChangedAt;
@@ -55,7 +56,7 @@ type SharedShell = Rc<RefCell<NotebookShell>>;
 struct RootValues {
     interface: InterfaceValues,
     settings: settings_values::SettingsValues,
-    notes_sidebar: notes_sidebar_values::NotesSidebarValues,
+    notes_sidebar: NotesSidebarValues,
     note_list: note_list_values::NoteListValues,
     marked_note_row: Reactive<Option<u64>>,
     revealed_note_row: Reactive<Option<RowReveal>>,
@@ -96,11 +97,11 @@ fn make_values(shell: &SharedShell) -> RootValues {
     let strip = strip_values::StripValues::of(&shell.borrow(), strip_place, host);
     let sidebars_beside = Reactive::new("sidebars beside", shell.borrow().sidebars_beside());
     let toolbar = ToolbarValues::of(shell, host);
-    let note_list = note_list_values::NoteListValues::of(shell, interface.search_text, host, strip);
+    let note_list = note_list_values::NoteListValues::of(shell, interface.search_text, host);
     RootValues {
         interface,
         settings,
-        notes_sidebar: notes_sidebar_values::NotesSidebarValues::of(shell, note_list, host, strip),
+        notes_sidebar: NotesSidebarValues::of(shell, &interface, note_list, strip),
         note_list,
         marked_note_row: Reactive::new("marked note row", shell.borrow().marked_note_row()),
         revealed_note_row: Reactive::new("revealed note row", shell.borrow().revealed_note_row()),
@@ -147,16 +148,18 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::ActionOffTheNotebookView(action) => shell
             .borrow_mut()
             .run_action_off_the_notebook_view(action, current_event_time()),
-        AppNews::NewNoteInHeader => shell.borrow_mut().press_new_note_in_header(),
-        AppNews::AppearanceInHeader => shell.borrow_mut().press_appearance_in_header(),
-        AppNews::NoteOrderInHeader => shell.borrow_mut().press_note_order_in_header(),
-        AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
+        AppNews::NotesSidebarButtonPressed(button) => {
+            shell
+                .borrow_mut()
+                .press_button_of_notes_sidebar(button, false);
+        }
         AppNews::SidebarButtonPressed(sidebar) => shell.borrow_mut().press_sidebar_button(sidebar),
         AppNews::SidebarEdgePointer(edge) => shell.borrow_mut().follow_sidebar_edge_pointer(&edge),
         AppNews::DesktopSidebarTookPointer => {}
         AppNews::ControlUsedByKey(control) => shell.borrow_mut().use_control_by_key(control),
         AppNews::NewNoteControlPressed => shell.borrow_mut().press_new_note_control(),
         AppNews::NoteRowPressed(press) => shell.borrow_mut().press_note_row(press),
+        AppNews::NoteListDragBegun => shell.borrow_mut().follow_drag_of_note_list(),
         AppNews::NotesSidebarMenuChose(item) => {
             shell.borrow_mut().choose_in_notes_sidebar_menu(item);
         }
@@ -169,6 +172,9 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::SearchEdited(text) => shell.borrow_mut().edit_search(text),
         AppNews::SearchFinished(end) => shell.borrow_mut().finish_search(end),
         AppNews::DatesPressed => shell.borrow_mut().press_dates(),
+        AppNews::InfoSidebarControlPressed(control) => {
+            shell.borrow_mut().press_info_sidebar_control(control);
+        }
         AppNews::NoteActionsPressed(note) => shell.borrow_mut().press_note_actions(note),
         AppNews::NoteActionChose(item) => shell.borrow_mut().choose_note_action(item),
         AppNews::NoteActionsClosed => shell.borrow_mut().close_note_actions_menu(),
@@ -400,7 +406,9 @@ impl App for NotebookApp {
                     .choice_in_place_of_key_over_settings_pane(&event)
             })
             .unwrap_or(event);
-        self.shell.borrow_mut().drop_suggestions_awaited_at(&event);
+        self.shell
+            .borrow_mut()
+            .drop_spelling_menu_awaited_at(&event);
         self.shell
             .borrow_mut()
             .follow_finger_with_easing_text(&event);

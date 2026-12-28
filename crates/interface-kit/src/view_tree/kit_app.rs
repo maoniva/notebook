@@ -382,7 +382,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         let mut outcome = time_step(ROUTE_EVENT, || self.route(event));
         if outcome == EventOutcome::Ignored
-            && let Some(action) = (self.other_events)(self.model(), event)
+            && let Some(action) = self.action_of_the_app_for(event)
         {
             self.requests.send(Sent::Action(action));
             outcome = EventOutcome::Handled;

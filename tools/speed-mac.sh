@@ -38,6 +38,14 @@ if [ -z "${NOTEBOOK_AGENT_DISPLAY_ASKED:-}" ]; then
 fi
 on_agent_display --exclusive "$0" "$@"
 
+warn_when_on_battery() {
+    case $(pmset -g batt) in
+    *"'Battery Power'"*) echo "WARNING: the Mac is on battery, so a missed budget may be the Mac's and not the app's" ;;
+    esac
+}
+warn_when_on_battery
+trap warn_when_on_battery EXIT
+
 large_library=$(target/release/generate-library large --if-missing | tail -n 1)
 rm -rf "$logs_folder"
 mkdir -p "$logs_folder/typing" "$logs_folder/saving" "$logs_folder/frames"

@@ -378,12 +378,7 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
     }
 
     fn hit_kind(&self, point: Point) -> Option<HitKind> {
-        let field = self.field.borrow();
-        if field.text_contains(point) {
-            Some(HitKind::Text)
-        } else {
-            field.contains(point).then_some(HitKind::Control)
-        }
+        self.field.borrow().hit_kind(point)
     }
 
     fn text_input_content_type(&self) -> Option<InputContentType> {

@@ -28,7 +28,7 @@ expect note count 2
 wait 300 ms
 refresh
 
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
 click menu item "Recently Deleted"
 refresh
@@ -45,12 +45,12 @@ expect viewport anchor at note 2 block 1, 315 pixels below the viewport top
 expect caret at note 2 block 1 offset 0
 expect library notebooks "Notebook written in a script" with 3 notes
 
-click menu button "Note Order"
+click menu button "Note List Filter"
 refresh
 click menu item "Recently Deleted"
 refresh
 expect list "Note List" counts 0 rows
-expect group "Notes Sidebar" holds menu button "Note Order", button "New Note", text field "Search", list "Note List", text "No Recently Deleted Notes", menu button "Notebook written in a script"
+expect group "Notes Sidebar" holds menu button "Note List Filter" on, list "Note List", text "No Recently Deleted Notes", button "Search", menu button "Notebook written in a script", button "New Note"
 expect menu button "Notebook written in a script" reads "0 deleted notes"
 
 # The chrome finishes fading, so that the script ends with the app at rest.

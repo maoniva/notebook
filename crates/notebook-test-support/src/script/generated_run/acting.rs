@@ -1,4 +1,4 @@
-use interface_kit::{ControlDescription, DescribesControls, Role};
+use interface_kit::{ControlDescription, ControlState, DescribesControls, Role};
 use notebook_app::NotebookApp;
 
 use crate::script::devices_run::DevicesRun;
@@ -11,12 +11,14 @@ use crate::script::words::split_into_words;
 pub const DEVICE_NAMES: [&str; 4] = ["A", "B", "C", "D"];
 
 const TIME_BEFORE_AN_EDIT_MS: u32 = 50;
+const ABOVE_AN_UNDERLINE: f32 = 8.0;
 
 const MOST_LIVE_NOTES: usize = 6;
 const MOST_NOTEBOOKS: usize = 4;
 const NOTEBOOK_NAMES: [&str; 4] = ["Travel", "Work", "travel", "Home"];
 const NOTEBOOK_SWITCHER_ACTIONS: [&str; 3] =
     ["New Notebook…", "Rename Notebook…", "Delete Notebook…"];
+const MISSPELLED_WORDS: [&str; 4] = ["recieve", "teh", "Teh", "anothr"];
 const CARET_MOVES: [&str; 6] = [
     "move up",
     "move down",
@@ -26,12 +28,14 @@ const CARET_MOVES: [&str; 6] = [
     "move word left",
 ];
 
-/// A generated run under way: the devices, the script lines taken so far, and the text owed at the end.
+/// A generated run under way: the devices, the script lines taken so far, and the text and
+/// the ignored words owed at the end.
 pub struct Acting {
     run: DevicesRun,
     pub lines: Vec<String>,
     first_line: usize,
     pub owed: OwedText,
+    ignored: Vec<&'static str>,
     typed: u32,
 }
 
@@ -49,6 +53,7 @@ impl Acting {
             lines: Vec::new(),
             first_line,
             owed: OwedText::default(),
+            ignored: Vec::new(),
             typed: 0,
         }
     }
@@ -83,6 +88,14 @@ impl Acting {
         self.described(device)
             .iter()
             .any(|control| control.role == role && control.label == label)
+    }
+
+    fn is_on(&self, device: usize, role: Role, label: &str) -> bool {
+        self.described(device).iter().any(|control| {
+            control.role == role
+                && control.label == label
+                && control.states.contains(ControlState::On)
+        })
     }
 
     fn seen(&self, device: usize, seen: Seen) -> Result<String, String> {
@@ -138,6 +151,7 @@ impl Acting {
             Doing::RenameNotebook => self.name_notebook(device, choice, "Rename Notebook…"),
             Doing::MakeNotebook => self.name_notebook(device, choice, "New Notebook…"),
             Doing::SwitchNotebook => self.switch_notebook(device, choice),
+            Doing::IgnoreWord => self.ignore_word(device, choice),
             Doing::Save => self.on(device, "wait 800 ms"),
             Doing::Sync => self.sync(device, ""),
             Doing::SyncLosingThePushReply => self.sync(device, " losing its push reply"),
@@ -163,6 +177,31 @@ impl Acting {
         self.edit(device, &format!("type \" {token}\""))?;
         if self.seen(device, Seen::Loaded)?.contains(&token) {
             self.owed.typed(token);
+        }
+        Ok(())
+    }
+
+    fn ignore_word(&mut self, device: usize, choice: usize) -> Result<(), String> {
+        let word = MISSPELLED_WORDS[choice % MISSPELLED_WORDS.len()];
+        self.edit(device, &format!("type \" {word} \""))?;
+        self.on(device, "wait 300 ms")?;
+        self.on(device, "refresh")?;
+        self.on(device, "refresh")?;
+        let Some(drawn) = (self.run.device_underlined_words(device))
+            .into_iter()
+            .find(|drawn| drawn.text == word)
+        else {
+            return Ok(());
+        };
+        let x = (drawn.left_top.x + drawn.width / 2.0).round();
+        let y = (drawn.left_top.y - ABOVE_AN_UNDERLINE).round();
+        self.input(device, &format!("right click at {x} {y}"))?;
+        if !self.describes(device, Role::MenuItem, "Ignore Spelling") {
+            return self.input(device, "press key escape");
+        }
+        self.input(device, "click menu item \"Ignore Spelling\"")?;
+        if !self.ignored.contains(&word) {
+            self.ignored.push(word);
         }
         Ok(())
     }
@@ -228,7 +267,7 @@ impl Acting {
     ) -> Result<(), String> {
         self.on(device, "wait 800 ms")?;
         self.removing(device, Seen::EveryRow, |acting| {
-            acting.input(device, "click menu button \"Note Order\"")?;
+            acting.input(device, "click menu button \"Note List Filter\"")?;
             acting.input(device, "click menu item \"Recently Deleted\"")?;
             let rows = acting
                 .described(device)
@@ -247,9 +286,9 @@ impl Acting {
                     acting.input(device, &format!("click button \"{confirm}\""))?;
                 }
             }
-            acting.input(device, "click menu button \"Note Order\"")?;
-            if acting.describes(device, Role::MenuItem, "Back to Notes") {
-                acting.input(device, "click menu item \"Back to Notes\"")?;
+            acting.input(device, "click menu button \"Note List Filter\"")?;
+            if acting.is_on(device, Role::MenuItem, "Recently Deleted") {
+                acting.input(device, "click menu item \"Recently Deleted\"")?;
             } else {
                 acting.input(device, "press key escape")?;
             }
@@ -329,6 +368,9 @@ impl Acting {
             self.take(&format!(
                 "expect every library holds text \"{token}\" in a live note"
             ))?;
+        }
+        for word in self.ignored.clone() {
+            self.take(&format!("expect every library ignores \"{word}\""))?;
         }
         for step in last_steps {
             self.take(step)?;

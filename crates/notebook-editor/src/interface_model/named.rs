@@ -2,7 +2,7 @@ use notebook_editing::{LoadedRun, StepJoining, UndoOrRedo};
 use notebook_model::{
     BlockId, Formats, NoteBlock, Selection, SelectionEnd, TextPosition, TextSelection,
 };
-use notebook_settings::{CHECK_SPELLING, CORRECT_SPELLING};
+use notebook_settings::{CAPITALIZE_SENTENCES, CHECK_SPELLING, CORRECT_SPELLING};
 
 use super::applying::Applying;
 use super::setting_changes::toggle_setting;
@@ -28,11 +28,11 @@ impl InterfaceModel {
         }
     }
 
-    pub(super) fn apply_named(
-        &mut self,
+    fn read_before_named(
+        &self,
         action: NamedAction,
-        applying: &mut Applying<'_, impl LoadedNotebook>,
-    ) -> Result<bool, ReadFirst> {
+        applying: &Applying<'_, impl LoadedNotebook>,
+    ) -> Result<(), ReadFirst> {
         let reads = self.reads_before_named(action, applying.run());
         if reads.selection_back {
             applying.read(ReadFirst::Selection)?;
@@ -40,6 +40,15 @@ impl InterfaceModel {
         if let Some(selection) = reads.beside_selection {
             applying.read_beside(selection)?;
         }
+        Ok(())
+    }
+
+    pub(super) fn apply_named(
+        &mut self,
+        action: NamedAction,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        self.read_before_named(action, applying)?;
         if !action.keeps_typing_format() {
             self.typing_format = None;
         }
@@ -83,6 +92,9 @@ impl InterfaceModel {
             NamedAction::ToggleSettingsPane => Ok(self.toggle_settings_pane()),
             NamedAction::ToggleCheckSpelling => Ok(toggle_setting(&CHECK_SPELLING, applying)),
             NamedAction::ToggleCorrectSpelling => Ok(toggle_setting(&CORRECT_SPELLING, applying)),
+            NamedAction::ToggleCapitalizeSentences => {
+                Ok(toggle_setting(&CAPITALIZE_SENTENCES, applying))
+            }
             NamedAction::ShowEditMenu => Ok(self.show_edit_menu(applying)),
             NamedAction::ToggleSidebar(_)
             | NamedAction::ToggleRelativeDates
@@ -111,7 +123,7 @@ impl InterfaceModel {
             NamedAction::SetNoteOrder(note_order) => self.note_order = note_order,
             NamedAction::ShowRecentlyDeleted => {
                 self.note_list_shows = super::NoteListShows::RecentlyDeleted;
-                self.search_text.clear();
+                let _ = self.leave_search();
             }
             NamedAction::ShowNotes => self.note_list_shows = super::NoteListShows::Notes,
             _ => return false,

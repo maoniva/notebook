@@ -17,7 +17,7 @@ expect notebook named "Empty"
 expect note count 1
 expect note 1 blocks body ""
 expect caret at note 1 block 1 offset 0
-expect group "Notes Sidebar" holds menu button "Note Order", button "New Note", text field "Search", list "Note List", menu button "Empty"
+expect group "Notes Sidebar" holds menu button "Note List Filter", list "Note List", button "Search", menu button "Empty", button "New Note"
 expect list "Note List" holds list row "New Note" marked
 expect menu button "Empty" reads "1 note"
 expect no text "No Notes"

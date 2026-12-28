@@ -121,6 +121,14 @@ impl OpenLibrary {
         let touched_blocks = (self.untouched_notes).follow_patch(patch, made, blocks_before);
         if !touched_blocks.is_empty() {
             self.saving.keep_blocks_put(&touched_blocks, time);
+            self.date_notes_begun(&touched_blocks, time);
+        }
+    }
+
+    fn date_notes_begun(&mut self, blocks: &[NoteBlock], time: Time) {
+        let notes = self.notebook.iter_mut().flat_map(|open| &mut open.notes);
+        for begun in notes.filter(|note| blocks.iter().any(|block| block.note == note.id)) {
+            begun.created = begun.created.max(time);
         }
     }
 

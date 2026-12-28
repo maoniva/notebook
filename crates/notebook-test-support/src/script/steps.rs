@@ -30,7 +30,7 @@ use crate::script::mouse_leave_and_cancel_steps::{
 };
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
 use crate::script::repeat_steps::{read_repeat, read_repeat_rounds};
-use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
+use crate::script::saving_steps::{SAVING_STEPS, StorageStep, WallClockStep, saved_anchor};
 use crate::script::scroller_steps::{SCROLLER_STEPS, ScrollerStep};
 use crate::script::setting_steps::{SETTING_STEPS, appearance_asked, light_or_dark};
 use crate::script::sidebar_steps::{SIDEBAR_STEPS, SidebarStep};
@@ -113,6 +113,7 @@ pub enum InputStep {
     InputMethodCommits(String),
     InputMethod(InputMethodInput),
     Lifecycle(Lifecycle),
+    WallClock(WallClockStep),
     Storage(StorageStep),
     PlaceWindow(WindowPlace),
     CountInstructionsFromHere,

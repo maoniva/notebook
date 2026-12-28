@@ -1,6 +1,4 @@
 use std::collections::HashSet;
-use std::error::Error;
-use std::fmt;
 use std::path::PathBuf;
 
 use notebook_editing::{LoadedRun, Patch, UndoSteps};
@@ -9,44 +7,18 @@ use notebook_model::{
 };
 use notebook_settings::Settings;
 use notebook_store::{
-    BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
-    NoteRequest, NoteSummary, PlaceRequest, ReplyWake, RequestNumber, Storage, StorageRequest,
-    StoreError,
+    BlocksRequest, Direction, LaunchAnchor, LaunchRequest, NoteSummary, ReplyWake, RequestNumber,
+    Storage, StorageRequest,
 };
 
+use crate::awaited_answers::AwaitedAnswer;
+use crate::library_error::LibraryError;
 use crate::loaded_blocks::LoadedBlocks;
 use crate::saving::{SaveRequest, Saving, ViewToSave};
 use crate::search::Searching;
 use crate::summaries::{AppliedPatch, change_summaries, follow_previews, mark_modified};
 use crate::taking_in::StoredPast;
 use crate::untouched_notes::UntouchedNotes;
-
-/// Why the open library stopped reading.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum LibraryError {
-    /// Storage refused a request.
-    Store(StoreError),
-    /// The storage thread ended.
-    StorageEnded,
-}
-
-impl fmt::Display for LibraryError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Store(error) => write!(f, "storage refused a request: {error}"),
-            Self::StorageEnded => f.write_str("the storage thread ended"),
-        }
-    }
-}
-
-impl Error for LibraryError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        match self {
-            Self::Store(error) => Some(error),
-            Self::StorageEnded => None,
-        }
-    }
-}
 
 /// The notebook the library opened at launch, apart from its blocks.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,54 +31,6 @@ pub struct OpenNotebook {
     pub notes: Vec<NoteSummary>,
     /// Where it opens. `None` when it holds no block.
     pub viewport_anchor: Option<LaunchAnchor>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AwaitedAnswer {
-    Opened,
-    WindowPlace,
-    Settings,
-    Sidebars,
-    Choices,
-    Launch {
-        blocks_before: u32,
-        blocks_after: u32,
-        environment: FingerprintedTextLayoutEnvironment,
-    },
-    Saved,
-    DeletedNotes,
-    WholeNote,
-    Blocks(BlocksRequest),
-    LoadedNote(NoteRequest),
-    Around(PlaceRequest, NotesSinceSent),
-    RemoteChange,
-    Search(u64),
-}
-
-/// Whether notes moved in the note order since a read that crosses from note to note was sent, so that it walked an
-/// order the library no longer holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NotesSinceSent {
-    Unmoved,
-    Moved,
-}
-
-impl AwaitedAnswer {
-    pub const fn brings_blocks(&self) -> bool {
-        match self {
-            Self::Opened
-            | Self::WindowPlace
-            | Self::Settings
-            | Self::Sidebars
-            | Self::Choices
-            | Self::Search(_)
-            | Self::Saved
-            | Self::DeletedNotes
-            | Self::WholeNote
-            | Self::RemoteChange => false,
-            Self::Launch { .. } | Self::Blocks(_) | Self::LoadedNote(_) | Self::Around(..) => true,
-        }
-    }
 }
 
 /// A library file, opened on the storage thread, and the blocks of its notebook that are loaded.
@@ -143,7 +67,8 @@ pub struct OpenLibrary {
 
 impl OpenLibrary {
     /// Asks the storage thread at the end of `storage` to open the library file at `path` and read the window's place,
-    /// the settings, the sidebars and the person's choices in them, without waiting.
+    /// the settings, the ignored words, the sidebars, the person's choices in them and when the library was last in
+    /// use, without waiting.
     #[must_use]
     pub fn open(storage: Storage, path: PathBuf) -> Self {
         let mut library = Self {
@@ -178,8 +103,13 @@ impl OpenLibrary {
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
         library.send(StorageRequest::ReadWindowPlace, AwaitedAnswer::WindowPlace);
         library.send(StorageRequest::ReadSettings, AwaitedAnswer::Settings);
+        library.send(
+            StorageRequest::ReadIgnoredWords,
+            AwaitedAnswer::IgnoredWords,
+        );
         library.send(StorageRequest::ReadSidebars, AwaitedAnswer::Sidebars);
         library.send(StorageRequest::ReadChoices, AwaitedAnswer::Choices);
+        library.send(StorageRequest::ReadLastInUse, AwaitedAnswer::LastInUse);
         library
     }
 
@@ -373,9 +303,10 @@ impl OpenLibrary {
     }
 
     /// Applies a planned patch made at `time` to the loaded blocks, and keeps the summaries of their notes in step
-    /// with them: the block count, the text bytes, the heading counts and the note preview, no saved note height, since the one saved
-    /// is no longer the note's, and `time` as when the note was modified. The blocks and notes it changes, puts or
-    /// removes are unsaved until a save is answered, but for those of an untouched note, which no save holds.
+    /// with them: the block count, the text bytes, the heading counts and the note preview, no saved note height, since
+    /// the one saved is no longer the note's, and `time` as when the note was modified. The blocks and notes it
+    /// changes, puts or removes are unsaved until a save is answered, but for those of an untouched note, which no save
+    /// holds.
     ///
     /// The summary of a note the patch removes is kept aside, so that a patch that puts the note back restores it to
     /// its place among the notes.
@@ -417,10 +348,10 @@ impl OpenLibrary {
         }
     }
 
-    /// When the next save is due: a short delay after the last edit or settled change of a setting, or later when
-    /// storage refused a save and it waits to be tried again. A refused save keeps it due until it is tried again,
-    /// whatever it held: blocks, the window's place, the sidebars, the person's choices, note heights or the viewport
-    /// anchor. `None` when nothing is unsaved and no refused save waits.
+    /// When the next save is due: a short delay after the last edit, settled change of a setting or word ignored, or
+    /// later when storage refused a save and it waits to be tried again. A refused save keeps it due until it is tried
+    /// again, whatever it held: blocks, the window's place, the sidebars, the person's choices, note heights or the
+    /// viewport anchor. `None` when nothing is unsaved and no refused save waits.
     #[must_use]
     pub fn save_due(&self) -> Option<Time> {
         self.saving.due()

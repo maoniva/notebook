@@ -76,6 +76,7 @@ const fn spelling_step_is_expectation(step: &SpellingStep) -> bool {
     match step {
         SpellingStep::ExpectAskedAbout(_)
         | SpellingStep::ExpectLearned(_)
+        | SpellingStep::ExpectKeyboardCapitalizes(_)
         | SpellingStep::ExpectUnderlined(_) => true,
         SpellingStep::CheckerAnswers
         | SpellingStep::CheckerRefuses
@@ -146,7 +147,8 @@ const fn sync_step_is_expectation(step: &SyncStep) -> bool {
         | SyncStep::ExpectSameRows
         | SyncStep::ExpectLiveNotesHoldBlocks
         | SyncStep::ExpectUniqueOrderKeysAndNotebookNames
-        | SyncStep::ExpectTextInLiveNote(_) => true,
+        | SyncStep::ExpectTextInLiveNote(_)
+        | SyncStep::ExpectWordIgnored(_) => true,
         SyncStep::Sync { .. }
         | SyncStep::EngineSendsStatus(_)
         | SyncStep::Server(_)

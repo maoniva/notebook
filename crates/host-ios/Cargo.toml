@@ -81,6 +81,7 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = [
     "NSLocale",
     "NSRegularExpression",
     "NSTextCheckingResult",
+    "NSUserDefaults",
 ] }
 objc2-ui-kit = { version = "=0.3.2", default-features = false, features = [
     "std",

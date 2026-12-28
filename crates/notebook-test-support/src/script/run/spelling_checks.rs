@@ -3,7 +3,9 @@ use host_contract::{RequestId, ServiceResult};
 use host_test::PlatformReplacementKind;
 
 use super::ScriptRun;
-use crate::script::spelling_steps::{SpellingStep, check_underlined};
+use crate::script::spelling_steps::{
+    SpellingStep, UnderlinedWord, check_underlined, underlined_words,
+};
 
 impl ScriptRun {
     pub(super) fn take_spelling_step(&mut self, step: &SpellingStep) -> Result<(), String> {
@@ -22,17 +24,30 @@ impl ScriptRun {
             }
             SpellingStep::PlatformReplacementSwitch(kind, on) => {
                 self.spell_checker.switch(*kind, *on);
-                if *kind == PlatformReplacementKind::CorrectedWords {
-                    self.host.switch_corrected_words(*on)?;
+                if matches!(
+                    kind,
+                    PlatformReplacementKind::CorrectedWords | PlatformReplacementKind::Capitals
+                ) {
+                    self.host.turn_typing_switch(*kind, *on)?;
                 }
                 Ok(())
             }
             SpellingStep::ExpectAskedAbout(texts) => self.spell_checker.check_asked_about(texts),
             SpellingStep::ExpectLearned(words) => self.spell_checker.check_learned(words),
+            SpellingStep::ExpectKeyboardCapitalizes(capitalize) => self
+                .text_input_requests
+                .check_keyboard_capitalizes(*capitalize),
             SpellingStep::ExpectUnderlined(words) => {
                 check_underlined(self.host.last_frame(), self.appearance_drawn_in(), words)
             }
         }
+    }
+
+    /// The misspelled words the last frame underlined, in drawing order.
+    pub fn underlined_words(&self) -> Vec<UnderlinedWord> {
+        self.host.last_frame().map_or_else(Vec::new, |frame| {
+            underlined_words(frame, self.appearance_drawn_in())
+        })
     }
 
     fn pass_spelling_answer(&mut self, id: RequestId, result: ServiceResult) -> Result<(), String> {

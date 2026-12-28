@@ -5,8 +5,8 @@ use notebook_info_sidebar::{
     HeaderNote, InfoSidebarLook, InfoSidebarProps, NoteActionsEvents, info_sidebar,
 };
 use notebook_notes_sidebar::{
-    NoteListLook, NoteListProps, NoteRow, NoteRowPress, NotesFound, NotesSidebarButton,
-    NotesSidebarLook, NotesSidebarProps, SwitcherLook, notes_sidebar,
+    NoteListLook, NoteListProps, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook,
+    NotesSidebarProps, SwitcherLook, notes_sidebar,
 };
 use std::rc::Rc;
 
@@ -59,12 +59,7 @@ impl SidebarValues {
     fn notes_sidebar_views(self) -> View<AppNews> {
         let props = NotesSidebarProps {
             look: self.notes_sidebar,
-            pressed: |button| match button {
-                NotesSidebarButton::NewNote => AppNews::NewNoteInHeader,
-                NotesSidebarButton::Appearance => AppNews::AppearanceInHeader,
-                NotesSidebarButton::NoteOrder => AppNews::NoteOrderInHeader,
-                NotesSidebarButton::NotebookSwitcher => AppNews::NotebookSwitcherPressed,
-            },
+            pressed: AppNews::NotesSidebarButtonPressed,
             used_by_key: |button| {
                 AppNews::ControlUsedByKey(ControlUsedByKey::ButtonOfNotesSidebar(button))
             },
@@ -82,6 +77,7 @@ impl SidebarValues {
                 offset: self.note_list_offset,
                 row_pressed: |row| AppNews::NoteRowPressed(NoteRowPress::Row(row)),
                 row_menu_wanted: |row, at| AppNews::NoteRowPressed(NoteRowPress::Menu { row, at }),
+                drag_begun: || AppNews::NoteListDragBegun,
                 menu_chosen: AppNews::NotesSidebarMenuChose,
                 menu_closed: || AppNews::NotesSidebarMenuClosed,
                 dialog_answered: AppNews::NotesSidebarDialogAnswered,
@@ -111,6 +107,7 @@ impl SidebarValues {
                 day_set: AppNews::WrittenDaySet,
                 answered: AppNews::NoteActionsDialogAnswered,
             },
+            control_pressed: AppNews::InfoSidebarControlPressed,
         };
         component("info sidebar", props, info_sidebar).named("info sidebar views")
     }

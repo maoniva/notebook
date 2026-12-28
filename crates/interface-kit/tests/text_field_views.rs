@@ -1,7 +1,7 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, Composition, HostEvent, HostEventKind, HostRequest, InputOffset, InputRange, Key,
-    KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, PointerPhase,
+    App, Composition, HostEvent, HostEventKind, HostRequest, HostState, InputOffset, InputRange,
+    Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, PointerPhase,
 };
 use interface_kit::{
     ControlId, ControlState, DescribesControls, FieldEnd, KitApp, KitParts, Role, Style,
@@ -138,6 +138,10 @@ fn show_later_on_s(_: &FieldsModel, event: &HostEvent) -> Option<FieldsAction> {
 pub type FieldsApp = KitApp<FieldsModel, FieldsValues, FieldsAction>;
 
 pub fn started() -> FieldsApp {
+    started_on(state(Size::new(400.0, 300.0), 1.0))
+}
+
+pub fn started_on(host: HostState) -> FieldsApp {
     set_time_limit_clock(stopped_clock);
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: FieldsModel::default(),
@@ -148,10 +152,7 @@ pub fn started() -> FieldsApp {
         other_events: show_later_on_s,
         keeps_last_frame: never_kept,
     });
-    app.handle_event(at(
-        0,
-        HostEventKind::Started(state(Size::new(400.0, 300.0), 1.0)),
-    ));
+    app.handle_event(at(0, HostEventKind::Started(host)));
     app.draw_frame(frame_at(0));
     app
 }

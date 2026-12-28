@@ -1,13 +1,12 @@
-use drawing::{Colour, DisplayList};
 use host_contract::{HostRequest, HostTime};
-use interface_kit::{Eased, RowReveal, SidebarSide};
-use notebook_editor::NoteListShows;
+use interface_kit::{RowReveal, SidebarSide};
+use notebook_editor::{NamedAction, NoteListShows};
 use notebook_library::OpenLibrary;
 use notebook_model::NoteId;
 use notebook_notes_sidebar::{
     FoundNote, NoteList, NoteListBands, NoteListLook, NoteListPlace, NoteListRows, NoteRow,
-    NoteRowMenu, NoteRowPress, NotesSidebarDialog, NotesSidebarHeader, NotesSidebarHeaderPlace,
-    NotesSidebarMenu, NotesSidebarOnStrip, SearchFieldPlace,
+    NoteRowMenu, NoteRowPress, NotesSidebarButton, NotesSidebarDialog, NotesSidebarHeader,
+    NotesSidebarHeaderPlace, NotesSidebarMenu, strip_room_above_rows,
 };
 use notebook_store::NoteSummary;
 use reactive_values::{Reactive, Readable};
@@ -15,7 +14,6 @@ use reactive_values::{Reactive, Readable};
 use super::NotebookShell;
 
 use super::toolbar::theme_for;
-use crate::theme::FOOT_FOLLOWS_KEYBOARD;
 
 impl NotebookShell {
     /// The note list's scrolled place, or `None` while the notes sidebar shows none of it.
@@ -52,10 +50,6 @@ impl NotebookShell {
             revisions.rows.set(self.note_rows_revision());
             revisions.look.set(self.note_list_look_revision());
         }
-    }
-
-    pub(super) fn scrolled_note_list(&self) -> f64 {
-        self.note_list_offset.map_or(0.0, |offset| offset.get())
     }
 
     pub(super) fn make_note_list(&mut self, time: HostTime) {
@@ -130,9 +124,9 @@ impl NotebookShell {
             self.place_notebook_switcher(None);
             return false;
         };
-        let on_strip = self.notes_sidebar_on_strip(place.content, time);
-        self.place_notebook_switcher(shows.then_some(place));
-        self.place_notes_header_and_search_field((place, on_strip), shows);
+        self.place_notes_sidebar_controls(place.content, shows, time);
+        self.place_notes_header(place, shows);
+        let bands = self.note_list_bands();
         let now = self.wall_time(self.last_event_time);
         let note_read = self.note_read();
         let search_found = self.search_found();
@@ -146,10 +140,7 @@ impl NotebookShell {
             },
             NoteListRows::Notes,
         );
-        let notebook_scroller_first = self.view.is_none()
-            && self.host_state.as_ref().is_some_and(|state| {
-                state.abilities.scrolling == host_contract::Scrolling::HostScroller
-            });
+        let notebook_scroller_first = self.notebook_scroller_comes_first();
         let Some(note_list) = self.sidebars.note_list.as_mut() else {
             return false;
         };
@@ -164,7 +155,7 @@ impl NotebookShell {
             NoteListPlace {
                 content: place.content,
                 shown: place.shown,
-                bands: on_strip.map_or(NoteListBands::Beside, |room| room.list_bands()),
+                bands,
             },
             rows.len(),
         );
@@ -177,6 +168,13 @@ impl NotebookShell {
         note_list.follow_note_read(note_read, rows)
     }
 
+    fn notebook_scroller_comes_first(&self) -> bool {
+        self.view.is_none()
+            && self.host_state.as_ref().is_some_and(|state| {
+                state.abilities.scrolling == host_contract::Scrolling::HostScroller
+            })
+    }
+
     /// Takes a press on the note list, which its views sent: going to a note, or what a row's action, swipe or menu
     /// asks.
     pub fn press_note_row(&mut self, press: NoteRowPress) {
@@ -187,14 +185,7 @@ impl NotebookShell {
             self.model.note_list_shows(),
             search_found.as_ref(),
         );
-        let Some(answer) = self
-            .sidebars
-            .note_list
-            .as_ref()
-            .map(|note_list| note_list.answer(press, rows))
-        else {
-            return;
-        };
+        let answer = NoteList::answer(press, rows);
         if let Some(action) = answer.action {
             self.end_composition_for_own_change();
             self.apply_action(action, time);
@@ -257,21 +248,16 @@ impl NotebookShell {
         self.sidebar_opacity(notebook_editor::Sidebar::Notes)
     }
 
-    /// How the note list shows from `sources`, for its views, with the strip's fades drawn over it.
+    /// How the note list shows from `sources`, for its views.
     #[must_use]
     pub fn note_list_look(&self, sources: NoteListLookSources) -> NoteListLook {
-        let (Some(note_list), Some(paper)) = (self.sidebars.note_list.as_ref(), sources.paper)
-        else {
+        let Some(note_list) = self.sidebars.note_list.as_ref().filter(|_| sources.started) else {
             return NoteListLook::not_started();
         };
-        let mut over_list = DisplayList::new();
-        if let Some(fades) = sources.strip_fades {
-            super::strip_list_fades::draw_strip_list_fades(fades, paper, &mut over_list);
-        }
         let swipes = sources.primary_pointer == host_contract::PointerKind::Finger;
         let found_gone = self.search_found().map_or_else(Vec::new, |(_, gone)| gone);
         note_list
-            .look(swipes, over_list, found_gone)
+            .look(swipes, found_gone)
             .with_row_menu(sources.row_menu)
             .with_menu(sources.notes_sidebar_menu)
             .with_dialog(sources.notes_sidebar_dialog)
@@ -295,114 +281,68 @@ impl NotebookShell {
         self.sidebars.notes_sidebar_dialog.as_ref()
     }
 
-    /// Runs the press of New Note in the notes sidebar's header, which its views sent.
-    pub fn press_new_note_in_header(&mut self) {
+    /// Does what a press of `button` in the notes sidebar does, which its views sent, by a key where `by_key` says so.
+    pub fn press_button_of_notes_sidebar(&mut self, button: NotesSidebarButton, by_key: bool) {
         let time = self.last_event_time;
-        self.end_composition_for_own_change();
-        let _ = self.run_action(notebook_editor::NamedAction::NewNote, time);
-        self.keep_note_list_in_place(time);
-    }
-
-    /// Opens the settings pane, or closes it, as a press of the Appearance button in the notes sidebar's header, which
-    /// its views sent, does.
-    pub fn press_appearance_in_header(&mut self) {
-        self.end_composition_for_own_change();
-        let _ = self.run_action(
-            notebook_editor::NamedAction::ToggleSettingsPane,
-            self.last_event_time,
-        );
-    }
-
-    /// Opens the note order menu, as a press of its button in the notes sidebar's header, which its views sent, does.
-    pub fn press_note_order_in_header(&mut self) {
-        self.open_note_order_menu(false);
-    }
-
-    /// Opens the notebook switcher's menu, as a press on it, which the notes sidebar's views sent, does.
-    pub fn press_notebook_switcher(&mut self) {
-        self.open_switcher_menu(false);
+        match button {
+            NotesSidebarButton::NoteListFilter => self.open_note_list_filter_menu(by_key),
+            NotesSidebarButton::NotebookSwitcher => self.open_switcher_menu(by_key),
+            NotesSidebarButton::Search => {
+                let _ = self.run_action(NamedAction::StartSearch, time);
+            }
+            NotesSidebarButton::CloseSearch => self.leave_search(),
+            NotesSidebarButton::NewNote => {
+                self.end_composition_for_own_change();
+                let _ = self.run_action(NamedAction::NewNote, time);
+                self.keep_note_list_in_place(time);
+            }
+        }
     }
 
     pub(super) fn advance_note_list(&mut self, time: HostTime) {
         let _marked_row_drawn_in_the_frame_being_drawn = self.place_note_list(time, None);
     }
 
-    fn place_notes_header_and_search_field(
-        &mut self,
-        (place, on_strip): (interface_kit::SidebarPlace, Option<NotesSidebarOnStrip>),
-        shows: bool,
-    ) {
+    fn covered_top_on_strip(&self) -> Option<f32> {
+        self.sidebars.laid_out_strip()?;
+        Some(self.host_state.as_ref()?.area.covered.top)
+    }
+
+    fn note_list_bands(&self) -> NoteListBands {
+        let below = self
+            .sidebars
+            .controls
+            .map_or(0.0, |controls| controls.room_below_rows());
+        let covered_top = self.covered_top_on_strip();
+        covered_top.map_or(NoteListBands::Beside { below }, |covered_top| {
+            NoteListBands::Strip {
+                above: strip_room_above_rows(covered_top),
+                below,
+            }
+        })
+    }
+
+    fn place_notes_header(&mut self, place: interface_kit::SidebarPlace, shows: bool) {
         let buttons_top = self
             .sidebars
             .started_side_panels()
             .map(|panels| panels.button_place(SidebarSide::Left).origin.y);
-        let scrolled = self.scrolled_note_list();
-        if let Some(header) = self.sidebars.notes_header.as_mut() {
-            match buttons_top.filter(|_| shows) {
-                _ if !shows => header.hide(),
-                _ if on_strip.is_some() => {
-                    if let Some(room) = on_strip {
-                        header.place_on_strip(room, place.shown, scrolled);
-                    }
-                }
-                Some(buttons_top) => header.place(NotesSidebarHeaderPlace {
-                    content: place.content,
-                    shown: place.shown,
-                    buttons_top,
-                }),
-                None => header.hide(),
-            }
-        }
-        let opening = self.model.open_sidebars().notes;
-        let theme = self
-            .host_state
-            .as_ref()
-            .map(|state| interface_kit::Theme::LIGHT.for_pointer(state.abilities.primary_pointer));
-        self.sidebars.search_field = match (on_strip, theme) {
-            _ if !shows && !opening || self.sidebars.notes_header.is_none() => None,
-            (Some(room), _) => Some(SearchFieldPlace {
-                field: room.search_field(),
-                shown: place.shown,
-            }),
-            (None, Some(theme)) => Some(SearchFieldPlace::below_header(
-                place.content,
-                NoteList::search_field_top(place.content),
-                place.shown,
-                &theme,
-            )),
-            (None, None) => None,
+        let covered_top = self.covered_top_on_strip();
+        let Some(header) = self.sidebars.notes_header.as_mut() else {
+            return;
         };
-    }
-
-    fn notes_sidebar_on_strip(
-        &mut self,
-        content: geometry::Rect,
-        time: HostTime,
-    ) -> Option<NotesSidebarOnStrip> {
-        let state = self
-            .host_state
-            .as_ref()
-            .filter(|_| self.sidebars.laid_out_strip().is_some())?;
-        let area = state.area;
-        let keyboard = area.keyboard.map_or(0.0, |keyboard| {
-            (area.size.height - keyboard.origin.y).max(0.0)
-        });
-        let rising = self
-            .sidebars
-            .strip_keyboard
-            .get_or_insert_with(|| Eased::still_easing(f64::from(keyboard), FOOT_FOLLOWS_KEYBOARD));
-        if rising.goal().total_cmp(&f64::from(keyboard)).is_ne() {
-            rising.head_for(f64::from(keyboard), time);
+        match (covered_top, buttons_top) {
+            _ if !shows => header.hide(),
+            (Some(covered_top), _) => {
+                header.place_on_strip(place.content, place.shown, covered_top);
+            }
+            (None, Some(buttons_top)) => header.place(NotesSidebarHeaderPlace {
+                content: place.content,
+                shown: place.shown,
+                buttons_top,
+            }),
+            (None, None) => header.hide(),
         }
-        if !rising.is_still(time) {
-            self.requests.push(HostRequest::Frame);
-        }
-        Some(NotesSidebarOnStrip {
-            content,
-            covered_top: area.covered.top,
-            covered_bottom: area.covered.bottom,
-            keyboard: geometry::pixels_from_f64(rising.value(time)),
-        })
     }
 
     pub(super) fn notes_sidebar_shows(&self) -> bool {
@@ -433,12 +373,10 @@ pub struct NoteListRevisions {
 /// What the note list's look is made from besides the note list itself.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NoteListLookSources {
-    /// The sidebar's paper, or `None` before the host's first state.
-    pub paper: Option<Colour>,
+    /// Whether the host has given its first state.
+    pub started: bool,
     /// The host's primary pointer, whose rows are swiped when it is a finger.
     pub primary_pointer: host_contract::PointerKind,
-    /// Where the strip's fades lie over it.
-    pub strip_fades: Option<super::StripListFades>,
     /// The menu open on a row.
     pub row_menu: Option<NoteRowMenu>,
     /// The menu open in the notes sidebar.

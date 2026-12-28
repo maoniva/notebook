@@ -46,7 +46,8 @@ pub enum SyncStep {
     ServerLosesTheNextPullReply,
     /// A round on every device in turn, twice over, changes nothing.
     ExpectSyncsTwiceWithNothingNew,
-    /// Every device's library file holds the same notebooks, notes, blocks and synced values of settings.
+    /// Every device's library file holds the same notebooks, notes, blocks, synced values of settings and ignored
+    /// words.
     ExpectSameRows,
     /// Every note outside Recently Deleted holds a block, in every device's library file.
     ExpectLiveNotesHoldBlocks,
@@ -54,6 +55,8 @@ pub enum SyncStep {
     ExpectUniqueOrderKeysAndNotebookNames,
     /// Every device's library file holds the text in a block of a note outside Recently Deleted.
     ExpectTextInLiveNote(String),
+    /// Every device's library file holds the word among its ignored words.
+    ExpectWordIgnored(String),
 }
 
 /// What a step does to the server of a script of several devices.
@@ -163,6 +166,10 @@ pub const SYNC_STEPS: &[(&str, ReadStep)] = &[
             values.exactly(word)?;
         }
         Ok(Step::Sync(SyncStep::ExpectTextInLiveNote(text)))
+    }),
+    ("expect every library ignores", |values| {
+        let word = values.word("the word, in quotes")?.text.clone();
+        Ok(Step::Sync(SyncStep::ExpectWordIgnored(word)))
     }),
     ("expect library keys", |values| {
         Ok(Step::Sync(SyncStep::ExpectLibraryKeys(count(values)?)))

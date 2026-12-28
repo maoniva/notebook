@@ -1,0 +1,32 @@
+# What the platform puts in place of typed text and has not answered yet comes with no capital once the capitals turn
+# off, and with the rest it was asked for.
+note
+  body "Tea"
+test host only
+host macos desktop with a spell checker
+app area 1104 by 800
+launched at 2026-12-27 09:00:00
+
+platform replacement capitals on
+platform replacement text replacements on
+window gains focus
+refresh
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+press keys for move to notebook end
+wait 400 ms
+refresh
+spell checker holds answers
+type ". some omw "
+click button "Auto-Caps"
+refresh
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+expect note 1 blocks body "Tea. some on my way "
+wait 1000 ms
+refresh

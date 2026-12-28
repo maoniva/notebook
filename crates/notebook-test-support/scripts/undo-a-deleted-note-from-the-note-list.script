@@ -15,7 +15,7 @@ window gains focus
 refresh
 choose menu bar item "Find"
 refresh
-press key tab
+press key shift tab
 refresh
 expect list "Note List" is focused
 right click list row "Milk"

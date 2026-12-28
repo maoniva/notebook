@@ -67,8 +67,10 @@ impl ScriptRun {
 const fn hit_kind_words(kind: HitKind) -> &'static str {
     match kind {
         HitKind::Text => "text",
+        HitKind::TextTakingTaps => "text taking taps",
         HitKind::SelectionHandle => "a selection handle",
         HitKind::Control => "a control",
+        HitKind::ControlLettingPans => "a control letting pans",
         HitKind::Toolbar => "the toolbar",
         HitKind::KeepsPans => "a surface that keeps pans",
         HitKind::Background => "background",

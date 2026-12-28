@@ -7,12 +7,13 @@
 //! ([`merge_block`]). A note's modified time is the later one and an edit wins against a move to Recently Deleted
 //! ([`merge_note`]). Two notebooks of one name have the later numbered ([`unique_notebook_names`]), and two blocks at
 //! one order key have the smaller id keep it ([`order_key_clash`]). The synced settings of the library or of a notebook
-//! merge entry by entry, the later change winning, with no base ([`merge_synced_settings`]). Only `notebook-sync` uses
-//! this crate.
+//! merge entry by entry, the later change winning, with no base ([`merge_synced_settings`]), and the ignored words of
+//! both sides are kept ([`merge_ignored_words`]). Only `notebook-sync` uses this crate.
 #![warn(unnameable_types)]
 
 mod block_text;
 mod blocks;
+mod ignored_words;
 mod notebooks;
 mod notes;
 mod order_keys;
@@ -20,6 +21,7 @@ mod plain_fields;
 mod synced_settings;
 
 pub use blocks::{BlockMerge, block_kept_beside, merge_block};
+pub use ignored_words::merge_ignored_words;
 pub use notebooks::{NamedNotebook, NotebookFields, merge_notebook, unique_notebook_names};
 pub use notes::{NoteFields, merge_note, moved_to_recently_deleted};
 pub use order_keys::{MovedBlock, order_key_clash};

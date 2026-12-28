@@ -140,6 +140,7 @@ fn row(id: ContentId, version: Option<i64>, base: &[u8], parent: Option<ContentI
             ContentId::Note(_) => 1,
             ContentId::Block(_) => 2,
             ContentId::LibrarySettings => 3,
+            ContentId::IgnoredWords => 4,
         },
         id: bytes_of_id(id),
         version,
@@ -582,18 +583,15 @@ fn a_pull_from_the_start_after_an_expired_cursor_keeps_every_version_and_confirm
 }
 
 #[test]
-fn the_records_still_unconfirmed_are_read_notes_then_blocks_then_settings_then_notebooks_in_pages()
-{
+fn the_records_still_unconfirmed_are_read_notes_blocks_settings_ignored_words_then_notebooks() {
     let (asker, _library) = opened_with_a_note_of_two_blocks();
     agree_every_record(&asker);
     run(
         &asker,
-        SyncPartWork::RecordsPushed(vec![saved(
-            ContentId::LibrarySettings,
-            5,
-            8,
-            b"settings".to_vec(),
-        )]),
+        SyncPartWork::RecordsPushed(vec![
+            saved(ContentId::LibrarySettings, 5, 8, b"settings".to_vec()),
+            saved(ContentId::IgnoredWords, 6, 9, b"words".to_vec()),
+        ]),
     );
     run(
         &asker,
@@ -627,13 +625,65 @@ fn the_records_still_unconfirmed_are_read_notes_then_blocks_then_settings_then_n
 
     assert_eq!(
         first,
-        PartWorkAnswer::Unconfirmed(vec![note_0(), block_0()])
+        PartWorkAnswer::Unconfirmed {
+            gone: vec![note_0(), block_0()],
+            last_read: Some(block_0()),
+        }
     );
     assert_eq!(
         rest,
-        PartWorkAnswer::Unconfirmed(vec![block_1(), ContentId::LibrarySettings])
+        PartWorkAnswer::Unconfirmed {
+            gone: vec![block_1(), ContentId::LibrarySettings],
+            last_read: Some(ContentId::LibrarySettings),
+        }
     );
-    assert_eq!(last, PartWorkAnswer::Unconfirmed(vec![the_notebook()]));
+    assert_eq!(
+        last,
+        PartWorkAnswer::Unconfirmed {
+            gone: vec![ContentId::IgnoredWords, the_notebook()],
+            last_read: Some(the_notebook()),
+        }
+    );
+}
+
+#[test]
+fn a_note_never_pushed_and_queued_beside_a_tombstone_is_not_gone_when_a_pull_starts_over() {
+    let (asker, _library) = opened_with_a_note_of_two_blocks();
+    run(
+        &asker,
+        SyncPartWork::RecordsPushed(vec![saved(block_0(), 3, 6, block_0_payload())]),
+    );
+    run(
+        &asker,
+        SyncPartWork::QueueBesideTombstone {
+            record: block_0(),
+            version: Version::new(9).expect("a version"),
+            after: None,
+        },
+    );
+    run(
+        &asker,
+        SyncPartWork::StartPullFromStart {
+            generation: Generation::SMALLEST,
+            forget_versions: false,
+        },
+    );
+
+    let answer = run(
+        &asker,
+        SyncPartWork::ReadUnconfirmed {
+            after: None,
+            count: 64,
+        },
+    );
+
+    assert_eq!(
+        answer,
+        PartWorkAnswer::Unconfirmed {
+            gone: vec![block_0()],
+            last_read: Some(block_0()),
+        }
+    );
 }
 
 #[test]

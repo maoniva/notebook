@@ -438,18 +438,19 @@ impl<A: Clone + 'static> Node<A> {
             .or(self.row_key)
     }
 
-    /// The action a secondary press at `point` sends: the topmost list's under it, for its row under it.
+    /// The action a secondary press at `point` sends: the topmost list's under it, for its row under it, unless a view
+    /// over the list takes the press.
     pub fn menu_at(&self, point: Point) -> Option<Sent<A>> {
         if self.reach.is_out_of_reach() || !self.rect.contains(point) {
             return None;
         }
-        if let Some(action) = self
-            .children
-            .iter()
-            .rev()
-            .find_map(|child| child.menu_at(point))
-        {
-            return Some(action);
+        for child in self.children.iter().rev() {
+            if let Some(action) = child.menu_at(point) {
+                return Some(action);
+            }
+            if child.takes_secondary_press_at(point) {
+                break;
+            }
         }
         if let Some(list) = self.list.as_ref()
             && let Some(action) = self.row_at(point).and_then(|key| list.menu(key, point))

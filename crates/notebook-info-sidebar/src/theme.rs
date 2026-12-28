@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use text_layout::{FontFamily, ParagraphStyle};
 
 pub const HEADER_LEFT_PADDING: f32 = 16.0;
@@ -44,3 +46,10 @@ pub const PIN_TOP_BESIDE_THE_NOTEBOOK_VIEW: f32 = 54.0;
 /// How far below the part the platform covers at the top a header of a note being read is held on a phone's strip,
 /// where the sidebar has no header band.
 pub const PIN_TOP_BELOW_COVERED_TOP: f32 = 12.0;
+
+pub const PRESSED_SWITCH_LABEL_FADE_IN_MILLIS: u16 = 120;
+
+pub const PRESSED_SWITCH_LABEL_FADE_OUT_MILLIS: u16 = 300;
+
+/// How long the label of a pressed switch shows before it fades out.
+pub const PRESSED_SWITCH_LABEL_SHOWS_FOR: Duration = Duration::from_secs(2);

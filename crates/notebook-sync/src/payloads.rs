@@ -1,22 +1,23 @@
 use std::fmt;
 
 use notebook_model::{
-    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, LONGEST_SETTINGS_PLATFORM, NoteBlock,
-    NoteId, NotebookId, OrderKey, SettingValue, Span, SyncedEntry, SyncedSettings, TextOffset,
-    Time, is_readable_settings_platform, notebook_name,
+    Block, BlockId, BlockParts, Formats, Id, IgnoredWords, Indent, Kind, LONGEST_SETTINGS_PLATFORM,
+    NoteBlock, NoteId, NotebookId, OrderKey, SettingValue, Span, SyncedEntry, SyncedSettings,
+    TextOffset, Time, is_readable_settings_platform, notebook_name,
 };
 use notebook_store::{Content, ContentId, NoteToPut, NotebookToPut, SyncedNotebook};
 
 const FIRST_PAYLOAD_FORMAT: u8 = 1;
 const DASH_PAYLOAD_FORMAT: u8 = 2;
 const SETTINGS_PAYLOAD_FORMAT: u8 = 3;
+const IGNORED_WORDS_PAYLOAD_FORMAT: u8 = 4;
 
 /// The newest payload format this client writes and reads, in a payload's first byte.
 ///
 /// Each payload is written in the oldest format that holds its content, so that an older build still reads all it can:
-/// the library's settings and a notebook that holds a synced value in format 3, a block that is a dash in format 2,
-/// and everything else in format 1.
-pub const NEWEST_PAYLOAD_FORMAT: u8 = SETTINGS_PAYLOAD_FORMAT;
+/// the library's ignored words in format 4, its settings and a notebook that holds a synced value in format 3, a block
+/// that is a dash in format 2, and everything else in format 1.
+pub const NEWEST_PAYLOAD_FORMAT: u8 = IGNORED_WORDS_PAYLOAD_FORMAT;
 
 const WRITTEN_IS_SET: u8 = 1;
 const DELETED_IS_SET: u8 = 2;
@@ -56,6 +57,7 @@ fn payload_format_of(content: &Content) -> u8 {
             SETTINGS_PAYLOAD_FORMAT
         }
         Content::LibrarySettings(_) => SETTINGS_PAYLOAD_FORMAT,
+        Content::IgnoredWords(_) => IGNORED_WORDS_PAYLOAD_FORMAT,
         _ => FIRST_PAYLOAD_FORMAT,
     }
 }
@@ -96,6 +98,7 @@ pub fn payload(content: &Content) -> Vec<u8> {
         }
         Content::Block(note_block) => put_block(&mut bytes, note_block),
         Content::LibrarySettings(settings) => put_settings(&mut bytes, settings),
+        Content::IgnoredWords(words) => put_ignored_words(&mut bytes, words),
     }
     bytes
 }
@@ -141,6 +144,14 @@ fn put_settings(bytes: &mut Vec<u8>, settings: &SyncedSettings) {
     }
 }
 
+fn put_ignored_words(bytes: &mut Vec<u8>, words: &IgnoredWords) {
+    let count = u32::try_from(words.iter().len()).expect("under 4 billion words are ignored");
+    bytes.extend_from_slice(&count.to_le_bytes());
+    for word in words.iter() {
+        put_text(bytes, word);
+    }
+}
+
 fn put_name(bytes: &mut Vec<u8>, name: &str) {
     bytes.push(u8::try_from(name.len()).expect("a setting's and a platform's name are short"));
     bytes.extend_from_slice(name.as_bytes());
@@ -158,7 +169,7 @@ fn offset_bytes(offset: TextOffset) -> [u8; 4] {
         .to_le_bytes()
 }
 
-/// What `payload` holds of `id`: a notebook, a note, a block or the library's settings.
+/// What `payload` holds of `id`: a notebook, a note, a block, the library's settings or its ignored words.
 ///
 /// # Errors
 ///
@@ -177,6 +188,7 @@ pub fn content_from_payload(id: ContentId, payload: &[u8]) -> Result<Content, Pa
         ContentId::Note(note) => read_note(&mut reader, note)?,
         ContentId::Block(block) => read_block(&mut reader, block)?,
         ContentId::LibrarySettings => Content::LibrarySettings(read_settings(&mut reader)?),
+        ContentId::IgnoredWords => Content::IgnoredWords(read_ignored_words(&mut reader)?),
     };
     if !reader.rest.is_empty() {
         return Err(unreadable("bytes follow the last field"));
@@ -231,6 +243,23 @@ fn read_settings(reader: &mut Reader<'_>) -> Result<SyncedSettings, PayloadProbl
         entries.push(entry);
     }
     Ok(SyncedSettings::from_entries(entries))
+}
+
+fn read_ignored_words(reader: &mut Reader<'_>) -> Result<IgnoredWords, PayloadProblem> {
+    let count = u32::from_le_bytes(reader.array()?);
+    let mut words = IgnoredWords::default();
+    let mut last = String::new();
+    for _ in 0..count {
+        let word = reader.text()?;
+        if word <= last {
+            return Err(unreadable(
+                "the ignored words are not in order, each once and none empty",
+            ));
+        }
+        words.ignore(&word);
+        last = word;
+    }
+    Ok(words)
 }
 
 fn read_entry(reader: &mut Reader<'_>) -> Result<SyncedEntry, PayloadProblem> {

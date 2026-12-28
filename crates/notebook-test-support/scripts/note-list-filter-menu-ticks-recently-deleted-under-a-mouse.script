@@ -1,0 +1,111 @@
+# The note list filter menu reads the same whatever the note list shows: the three note orders with the one in use
+# ticked, then Recently Deleted, ticked while it shows. Delete All… follows while Recently Deleted shows and holds any.
+# Its button is in line with the header band, and filled while Recently Deleted shows. Deleted notes follow the note
+# order, not the order they were deleted in, and choosing another keeps Recently Deleted showing.
+note modified at 2026-01-05 09:00:00
+  body "Alpha"
+note written 2025-12-20
+  body "Bravo"
+note modified at 2026-01-03 09:00:00
+  body "Charlie"
+note
+  body "Delta"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+refresh
+right click list row "Charlie"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+wait 300 ms
+refresh
+right click list row "Alpha"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+wait 300 ms
+refresh
+
+click menu button "Note List Filter"
+refresh
+expect menu "Note List Filter" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted"
+click menu item "Recently Deleted"
+wait 300 ms
+refresh
+expect menu button "Note List Filter" at 214 12, 28 by 26
+expect menu button "Note List Filter" is on
+expect drawn in 214 12 28 by 26 rounded rect on fill 214 12 28 by 26 radius 6
+expect list "Note List" holds list row "Alpha", list row "Charlie"
+
+# A note deleted while Recently Deleted shows takes its place in the order: here by deleting it, undoing and redoing.
+click menu button "Note List Filter"
+refresh
+click menu item "Recently Deleted"
+wait 300 ms
+refresh
+expect menu button "Note List Filter" is plain
+expect drawn in 214 12 28 by 26 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, stroke ink 221.34 20.59 13.31 by 8.81 width 1.31 and no others
+expect list "Note List" holds list row "Bravo", list row "Delta" marked
+right click list row "Bravo"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+wait 300 ms
+refresh
+click menu button "Note List Filter"
+refresh
+click menu item "Recently Deleted"
+wait 300 ms
+refresh
+expect list "Note List" holds list row "Bravo", list row "Alpha", list row "Charlie"
+press keys for undo
+refresh
+expect list "Note List" holds list row "Alpha", list row "Charlie"
+press keys for redo
+refresh
+expect list "Note List" holds list row "Bravo", list row "Alpha", list row "Charlie"
+
+click menu button "Note List Filter"
+refresh
+expect menu "Note List Filter" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted" on, menu item "Delete All…" destructive
+click menu item "Created"
+wait 300 ms
+refresh
+expect menu button "Note List Filter" is on
+expect list "Note List" holds list row "Alpha", list row "Bravo", list row "Charlie"
+expect list row "Bravo" reads "Jan 1"
+click menu button "Note List Filter"
+refresh
+expect menu "Note List Filter" holds menu item "Written", menu item "Created" on, menu item "Edited", menu item "Recently Deleted" on, menu item "Delete All…" destructive
+click menu item "Edited"
+wait 300 ms
+refresh
+expect list "Note List" holds list row "Bravo", list row "Charlie", list row "Alpha"
+expect list row "Alpha" reads "Jan 5"
+expect menu button "Notebook written in a script" reads "3 deleted notes"
+
+# Emptied, it offers no Delete All…, and the tick turns it off.
+click menu button "Note List Filter"
+refresh
+click menu item "Delete All…"
+refresh
+click button "Delete All"
+wait 300 ms
+refresh
+expect list "Note List" counts 0 rows
+click menu button "Note List Filter"
+refresh
+expect menu "Note List Filter" holds menu item "Written", menu item "Created", menu item "Edited" on, menu item "Recently Deleted" on
+click menu item "Recently Deleted"
+refresh
+expect list "Note List" holds list row "Delta" marked
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

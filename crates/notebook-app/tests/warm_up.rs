@@ -58,10 +58,10 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
         notes_open[8..],
         [
             19.142_578, 18.537_11, 19.142_578, 18.537_11, 19.142_578, 18.537_11, 18.736_328,
-            18.537_11, 24.679_688, 165.152_34, 38.736_33
+            18.537_11, 74.736_33, 74.644_53
         ]
     );
-    assert_eq!(notes_closing[8..], [0.0, 0.0, 0.0, 0.0, 0.0, 76.152_34]);
+    assert_eq!(notes_closing[8..], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
     assert_eq!(
         (
             narrowest_fill_at_the_left_edge(&views[9]),
@@ -92,21 +92,22 @@ fn shadows(display_list: &DisplayList) -> Vec<DrawnShape> {
 }
 
 #[test]
-fn the_app_warms_up_with_the_note_order_menu_and_then_a_note_dialog_over_the_open_notes_sidebar() {
+fn the_app_warms_up_with_the_note_list_filter_menu_and_then_a_note_dialog_over_the_open_notes_sidebar()
+ {
     let (mut host, _library_folder) = open_small_library(WINDOW);
     host.refresh();
 
     let views = host.warm_up();
 
-    let sidebar_shadow = DrawnShape::Shadow {
-        corner_radius: 14.0,
+    let controls_shadow = DrawnShape::Shadow {
+        corner_radius: 18.0,
         drop: 6.0,
         blur_deviation: 16.0,
     };
     assert_eq!(views.len(), 30);
-    assert_eq!(shadows(&views[3]), [sidebar_shadow.clone(), sidebar_shadow]);
+    assert_eq!(shadows(&views[3]), vec![controls_shadow; 3]);
     assert_eq!(
-        [20, 21].map(|number| shadows(&views[number])[2..].to_vec()),
+        [20, 21].map(|number| shadows(&views[number])[3..].to_vec()),
         [
             vec![DrawnShape::Shadow {
                 corner_radius: 10.0,
@@ -136,7 +137,7 @@ fn the_app_warms_up_with_the_new_note_control_wholly_shown_and_then_fading() {
     };
     assert_eq!(views.len(), 30);
     assert_eq!(
-        [22, 23].map(|number| shadows(&views[number])[2..].to_vec()),
+        [22, 23].map(|number| shadows(&views[number])[3..].to_vec()),
         [
             vec![new_note_control_shadow.clone()],
             vec![new_note_control_shadow]

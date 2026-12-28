@@ -8,15 +8,15 @@ use notebook_model::{
 };
 
 use crate::declared::{
-    APPEARANCE_MODE, BLOCK_SPACING, CHECK_SPELLING, CORRECT_SPELLING, FIRST_LINE_INDENT, FONT,
-    FONT_WEIGHT, LINE_HEIGHT, LIST_ITEM_SPACING, NOTE_DATE_FORMAT, NOTE_DATE_OPACITY,
-    NOTE_DATE_SHOWN, NOTE_DATE_SIZE, NOTE_DATE_SPACE_BELOW, NOTE_SEPARATOR_OPACITY,
-    NOTE_SEPARATOR_WIDTH, NOTE_SPACING, Reach, Setting, TEXT_SIZE, TEXT_WIDTH,
-    appearance_setting_named,
+    APPEARANCE_MODE, BLOCK_SPACING, CAPITALIZE_SENTENCES, CHECK_SPELLING, CORRECT_SPELLING,
+    FIRST_LINE_INDENT, FONT, FONT_WEIGHT, LINE_HEIGHT, LIST_ITEM_SPACING, NOTE_DATE_FORMAT,
+    NOTE_DATE_OPACITY, NOTE_DATE_SHOWN, NOTE_DATE_SIZE, NOTE_DATE_SPACE_BELOW,
+    NOTE_SEPARATOR_OPACITY, NOTE_SEPARATOR_WIDTH, NOTE_SPACING, Reach, Setting, TEXT_SIZE,
+    TEXT_WIDTH, appearance_setting_named,
 };
 use crate::in_effect::{
-    APPEARANCE_MODE_CHOICES, FONT_CHOICES, NOTE_DATE_SHOWN_CHOICES, SettingsInEffect,
-    SpellingInEffect, choice_named,
+    APPEARANCE_MODE_CHOICES, CapitalsInEffect, FONT_CHOICES, NOTE_DATE_SHOWN_CHOICES,
+    SettingsInEffect, SpellingInEffect, choice_named,
 };
 use crate::reading::{date_pattern_in_range, read_into_range};
 use crate::settings_platform::SettingsDeviceFacts;
@@ -171,6 +171,17 @@ impl Settings {
         }
     }
 
+    /// The switch of capitals in effect on this device: the library's value, else the platform's own switch.
+    #[must_use]
+    pub fn capitals_in_effect(&self) -> CapitalsInEffect {
+        let on = self.setting_is_on(&CAPITALIZE_SENTENCES);
+        if self.library_value(&CAPITALIZE_SENTENCES).is_some() {
+            CapitalsInEffect::Chosen { on }
+        } else {
+            CapitalsInEffect::PlatformsOwn { on }
+        }
+    }
+
     /// Whether a setting whose value is 1 for on and 0 for off is on, by the library's value, else its default.
     #[must_use]
     pub fn setting_is_on(&self, setting: &Setting) -> bool {
@@ -181,6 +192,12 @@ impl Settings {
     /// person chooses.
     pub const fn follow_platform_replacing_misspelled_words(&mut self, replaces: bool) {
         self.device_facts.replaces_misspelled_words = replaces;
+    }
+
+    /// Takes in what the platform's own switch for capitals says now, which `capitalize_sentences` follows until a
+    /// person chooses.
+    pub const fn follow_platform_capitalizing_sentences(&mut self, capitalizes: bool) {
+        self.device_facts.capitalizes_sentences = capitalizes;
     }
 
     /// The default on this device of every setting of the Appearance panel, which the library's values are once none is

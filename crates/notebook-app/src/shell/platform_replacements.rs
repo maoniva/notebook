@@ -1,4 +1,4 @@
-use host_contract::{RequestId, ServiceRequest, ServiceResult};
+use host_contract::{CorrectedWords, RequestId, ServiceRequest, ServiceResult};
 use notebook_editor::{
     Action, CaretAfterReplacements, NamedAction, ReplaceablePlace, Replacement, StretchOfBlock,
     TextRange, TypedChange, TypedPiece, typed_pieces,
@@ -17,7 +17,7 @@ pub(super) struct ChangedText {
 
 impl NotebookShell {
     pub(super) fn note_texts_about_to_change(&mut self, change: &ChangeToLayOut<'_>) {
-        if !self.checker_finds_and_replaces() {
+        if !self.asks_about_typed_text() {
             return;
         }
         let put = change
@@ -43,7 +43,7 @@ impl NotebookShell {
     }
 
     pub(super) fn blocks_losing_a_line_break(&self, removed: &[BlockId]) -> Vec<BlockId> {
-        if removed.is_empty() || !self.checker_finds_and_replaces() {
+        if removed.is_empty() || !self.asks_about_typed_text() {
             return Vec::new();
         }
         let pairs = self.library.loaded_run().blocks.windows(2);
@@ -86,7 +86,7 @@ impl NotebookShell {
     }
 
     pub(super) fn follow_typed_text(&mut self, before: &Watched) {
-        if !self.checker_finds_and_replaces() {
+        if !self.asks_about_typed_text() {
             return;
         }
         let changed = std::mem::take(&mut self.spelling.changed_texts);
@@ -94,9 +94,20 @@ impl NotebookShell {
         let to_ask = match &before.action {
             Action::MakeReplacements {
                 replacements,
+                caret: CaretAfterReplacements::AfterNewText,
+                known_to_text_input: true,
+            } if self.corrects_text_just_typed(replacements) => {
+                self.follow_text_input_change(before, &changed)
+            }
+            Action::MakeReplacements {
+                replacements,
                 caret: CaretAfterReplacements::KeptInText,
                 ..
             } => self.follow_platform_replacements(replacements, &changed),
+            action if action.named() == Some(NamedAction::Undo) => {
+                self.follow_undo(&changed);
+                Vec::new()
+            }
             action if writes_or_deletes(action) && !composing => {
                 self.follow_text_input_change(before, &changed)
             }
@@ -114,18 +125,57 @@ impl NotebookShell {
         }
     }
 
+    fn follow_undo(&mut self, changed: &[ChangedText]) {
+        let [
+            ChangedText {
+                block,
+                before: Some(before),
+            },
+        ] = changed
+        else {
+            self.forget_typed_text_in(changed);
+            return;
+        };
+        let caret = self.caret_in_text().filter(|(held, _)| held == block);
+        let text = self
+            .loaded_block(*block)
+            .map(|loaded| loaded.text().to_owned());
+        if let (Some((_, caret)), Some(text)) = (caret, text) {
+            self.spelling
+                .typed_text
+                .follow_undo(*block, caret, before, &text);
+        } else {
+            self.forget_typed_text_in(changed);
+        }
+    }
+
+    fn corrects_text_just_typed(&self, replacements: &[Replacement]) -> bool {
+        let [made] = replacements else {
+            return false;
+        };
+        self.spelling
+            .typed_text
+            .ends_with(made.over.start.block, &made.range_in_block())
+    }
+
     fn follow_platform_replacements(
         &mut self,
         replacements: &[Replacement],
         changed: &[ChangedText],
     ) -> Vec<ReplaceablePlace> {
-        let (Some(first), [_]) = (replacements.first(), changed) else {
+        let [
+            ChangedText {
+                block,
+                before: Some(text_before),
+            },
+        ] = changed
+        else {
             self.forget_typed_text_in(changed);
             return Vec::new();
         };
         self.spelling
             .typed_text
-            .follow_platform_replacements(first.over.start.block, replacements)
+            .follow_platform_replacements(*block, text_before, replacements)
     }
 
     fn follow_text_input_change(
@@ -170,6 +220,9 @@ impl NotebookShell {
             (Action::Type { over, .. }, None) if over.start.block == *block => {
                 over.start.text_offset.get()
             }
+            (Action::MakeReplacements { replacements, .. }, None) => {
+                replacements.first()?.over.start.text_offset.get()
+            }
             (_, None) => caret,
             _ => return None,
         };
@@ -180,6 +233,7 @@ impl NotebookShell {
         let to_ask = self.spelling.typed_text.follow_typed(&TypedChange {
             block: *block,
             replaced: start..end,
+            text_replaced: &text_before[start..end],
             text_to_caret,
         });
         Some(to_ask.into_iter().collect())
@@ -224,11 +278,18 @@ impl NotebookShell {
             .to_owned();
         let typed = &mut self.spelling.typed_text;
         let start = over.start.text_offset.get();
+        let end = over.end.text_offset.get();
+        let text_before = changed
+            .iter()
+            .find(|changed| changed.block == block)
+            .and_then(|changed| changed.before.as_deref())
+            .unwrap_or_default();
         let mut to_ask = Vec::new();
         if start < text.len() {
             typed.follow_typed(&TypedChange {
                 block,
-                replaced: start..over.end.text_offset.get(),
+                replaced: start..end,
+                text_replaced: text_before.get(start..end).unwrap_or_default(),
                 text_to_caret: &text,
             });
         }
@@ -237,6 +298,7 @@ impl NotebookShell {
             to_ask.extend(typed.follow_typed(&TypedChange {
                 block: next_block,
                 replaced: 0..0,
+                text_replaced: "",
                 text_to_caret: &next_text,
             }));
         }
@@ -265,6 +327,7 @@ impl NotebookShell {
         let to_ask = self.spelling.typed_text.follow_typed(&TypedChange {
             block,
             replaced: start..start,
+            text_replaced: "",
             text_to_caret: &text_to_caret,
         });
         to_ask.into_iter().collect()
@@ -278,19 +341,27 @@ impl NotebookShell {
         else {
             return;
         };
-        let with_corrected_words = self
+        let corrects_spelling = self
             .settings
             .spelling_in_effect()
             .is_some_and(|spelling| spelling.correct_spelling);
+        let ignored = self.library.ignored_words();
+        let corrected_words = if corrects_spelling {
+            CorrectedWords::AllBut(ignored.possibly_written_in(&text[range.clone()]))
+        } else {
+            CorrectedWords::NoWord
+        };
+        let with_capitals = self.capitalizes_sentences() && !place.keeps_lower_case(&text);
         let id = self.ask_for_service(ServiceRequest::ReplaceTyped {
             text,
             replaceable: range,
-            with_corrected_words,
+            corrected_words,
+            with_capitals,
         });
         self.spelling.typed_text.keep_request(id, place);
     }
 
-    pub(super) fn ask_again_without_corrected_words(&mut self) {
+    pub(super) fn ask_again_by_the_switches_now(&mut self) {
         for place in self.spelling.typed_text.take_requests() {
             self.ask_to_replace_typed(place);
         }

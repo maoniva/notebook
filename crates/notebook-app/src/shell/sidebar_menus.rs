@@ -1,10 +1,9 @@
-use geometry::{Point, Rect};
 use host_contract::HostRequest;
 use notebook_editor::NoteListShows;
 use notebook_editor::{Action, NamedAction};
 use notebook_notes_sidebar::{
-    CountedNotes, LibraryNotebooks, NoteDialogAsks, NoteOrderMenuOffers, NotebookDialogKind,
-    NotebookSwitcher, NotesSidebarMenu, NotesSidebarMenuItem, SwitcherPlace,
+    CountedNotes, LibraryNotebooks, NoteDialogAsks, NoteListFilterMenuOffers, NotebookDialogKind,
+    NotebookSwitcher, NotesSidebarControls, NotesSidebarMenu, NotesSidebarMenuItem, SwitcherPlace,
 };
 
 use super::NotebookShell;
@@ -18,50 +17,30 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn place_notebook_switcher(&mut self, place: Option<interface_kit::SidebarPlace>) {
-        let Some(state) = &self.host_state else {
-            return;
-        };
-        let search_answer = self
-            .search_found()
-            .map(|(found, gone)| found.len() - gone.len());
-        let scrolled = self.scrolled_note_list();
+    pub(super) fn place_notebook_switcher(&mut self, controls: Option<&NotesSidebarControls>) {
         let Some(switcher) = self.sidebars.notebook_switcher.as_mut() else {
             return;
         };
-        let (Some(place), Some(notebook)) = (place, self.library.notebook()) else {
+        let (Some(controls), Some(notebook)) = (controls, self.library.notebook()) else {
             switcher.hide();
             return;
         };
-        let name = notebook.name.as_str();
         let counted = match self.model.note_list_shows() {
-            NoteListShows::Notes => search_answer.map_or(
-                CountedNotes::Notes(notebook.notes.len()),
-                CountedNotes::SearchHits,
-            ),
+            NoteListShows::Notes => CountedNotes::Notes(notebook.notes.len()),
             NoteListShows::RecentlyDeleted => {
                 CountedNotes::Deleted(self.library.deleted_notes().len())
             }
         };
-        let switcher_place = SwitcherPlace {
-            content: place.content,
-            shown: place.shown,
-            within: Rect::new(Point::new(0.0, 0.0), state.area.size),
-            name,
-            counted,
-        };
-        if self.sidebars.strip_laid_out {
-            switcher.place_as_title(
-                notebook_notes_sidebar::TitlePlace {
-                    switcher: switcher_place,
-                    covered_top: state.area.covered.top,
-                    scrolled,
-                },
-                &mut self.fonts,
-            );
-        } else {
-            switcher.place(switcher_place, &mut self.fonts);
-        }
+        switcher.place(
+            SwitcherPlace {
+                rect: controls.notebook_switcher(),
+                width_at_rest: controls.notebook_switcher_at_rest().size.width,
+                search_mode: controls.search_mode,
+                name: &notebook.name,
+                counted,
+            },
+            &mut self.fonts,
+        );
     }
 
     /// Carries out the item chosen in a menu of the notes sidebar, which closes it.
@@ -88,9 +67,11 @@ impl NotebookShell {
                 Action::Named(NamedAction::SetNoteOrder(order))
             }
             NotesSidebarMenuItem::RecentlyDeleted => {
-                Action::Named(NamedAction::ShowRecentlyDeleted)
+                Action::Named(match self.model.note_list_shows() {
+                    NoteListShows::Notes => NamedAction::ShowRecentlyDeleted,
+                    NoteListShows::RecentlyDeleted => NamedAction::ShowNotes,
+                })
             }
-            NotesSidebarMenuItem::BackToNotes => Action::Named(NamedAction::ShowNotes),
             NotesSidebarMenuItem::DeleteAll => {
                 return self.open_note_dialog(NoteDialogAsks::DeleteAll);
             }
@@ -107,8 +88,8 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn open_note_order_menu(&mut self, by_key: bool) {
-        let offers = NoteOrderMenuOffers {
+    pub(super) fn open_note_list_filter_menu(&mut self, by_key: bool) {
+        let offers = NoteListFilterMenuOffers {
             current: self.model.note_order(),
             shows: self.model.note_list_shows(),
             any_deleted: !self.library.deleted_notes().is_empty(),
@@ -117,7 +98,7 @@ impl NotebookShell {
             .sidebars
             .notes_header
             .as_ref()
-            .and_then(|header| header.note_order_menu(offers, by_key));
+            .and_then(|header| header.note_list_filter_menu(offers, by_key));
         self.show_notes_sidebar_menu(menu);
     }
 
@@ -151,5 +132,12 @@ impl NotebookShell {
         self.close_note_actions();
         self.forget_notes_sidebar_menus();
         self.forget_spelling_menu();
+    }
+
+    pub(super) fn close_menus_and_dialogs_of_sidebars(&mut self) {
+        self.close_open_menu();
+        self.sidebars.notes_sidebar_dialog = None;
+        self.sidebars.note_actions = None;
+        self.sidebars.note_actions_asks = None;
     }
 }

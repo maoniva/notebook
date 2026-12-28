@@ -1,0 +1,76 @@
+# On the iPhone the round Spell Check button over the info sidebar's foot is filled while spelling is checked, as it is
+# until it is pressed. A press takes the underlines away and says so above the buttons for two seconds, after which the
+# label, which came over 120 ms, fades out over 300 ms. A press while the label shows puts the new words in it and
+# starts its two seconds again.
+note
+  body "Did you recieve it?"
+host ios that finds misspelled words
+app area 400 by 800
+launched at 2026-12-27 09:00:00
+covered insets 47 0 34 0
+
+refresh
+refresh
+expect misspelled words underlined "recieve" at 89.83,366.33 width 54.67
+finger pans 200 pixels left at 300 200
+wait 1000 ms
+refresh
+expect strip offset -240
+expect button "Spell Check" at 176 706, 46 by 46
+expect button "Spell Check" is on
+expect button "Appearance" at 292 706, 46 by 46
+expect button "Appearance" is plain
+expect no text "Spell check on"
+expect setting check_spelling 1
+
+tap button "Spell Check"
+expect handled
+refresh
+expect button "Spell Check" is plain
+expect text "Spell check off" at 176 662, 131 by 32
+expect setting check_spelling 0
+wait 60 ms
+refresh
+expect drawn in 180 676 100 by 2 rounded rect #fffefc76 176 662 131 by 32 radius 16
+wait 60 ms
+refresh
+expect drawn in 180 676 100 by 2 rounded rect row fill 176 662 131 by 32 radius 16
+
+wait 1780 ms
+refresh
+expect text "Spell check off" at 176 662, 131 by 32
+tap button "Spell Check"
+refresh
+expect button "Spell Check" is on
+expect no text "Spell check off"
+expect text "Spell check on" at 176 662, 129 by 32
+expect setting check_spelling 1
+
+wait 1999 ms
+refresh
+expect text "Spell check on" at 176 662, 129 by 32
+wait 1 ms
+refresh
+wait 150 ms
+refresh
+expect text "Spell check on" at 176 662, 129 by 32
+expect drawn in 180 676 100 by 2 rounded rect #fffefc76 176 662 129 by 32 radius 16
+wait 150 ms
+refresh
+expect no text "Spell check on"
+
+finger pans 200 pixels right at 100 200
+wait 1000 ms
+refresh
+expect strip offset 0
+expect misspelled words underlined "recieve" at 89.83,366.33 width 54.67
+finger pans 200 pixels left at 300 200
+wait 1000 ms
+refresh
+tap button "Spell Check"
+finger pans 200 pixels right at 100 200
+wait 1000 ms
+refresh
+expect strip offset 0
+expect misspelled words underlined none
+expect hit kind at 115 358 text

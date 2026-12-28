@@ -1,0 +1,24 @@
+# A library nothing was ever typed in opens at its one untouched note, as at the first launch, however long the person was
+# away, on a launch and on a return.
+library empty
+host ios
+app area 400 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+expect note count 1
+expect text input requests start, raise keyboard, changed geometry
+app goes to background
+device sleeps for 300000 ms
+app comes to foreground
+refresh
+expect note count 1
+expect caret at note 1 block 1 offset 0
+expect text input requests changed selection, raise keyboard
+app goes to background
+device sleeps for 300000 ms
+launch again
+refresh
+expect note count 1
+expect caret at note 1 block 1 offset 0
+expect text input requests start, raise keyboard, changed geometry

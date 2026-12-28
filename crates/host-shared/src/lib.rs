@@ -50,13 +50,13 @@ pub use platform_clipboard::{
 pub use platform_input::{InputMethodEvent, WheelDelta};
 pub use platform_key_store::{PlatformKeyStore, SecretWrite};
 pub use platform_spell_checker::{
-    MisspelledWordsFound, PlatformMisspelledWordFinder, PlatformSpellChecker, SpellingsSuggested,
-    TypedTextReplaced,
+    MisspelledWordsFound, PlatformSpellChecker, PlatformSpellingSuggester, ReplacementsAskedFor,
+    SpellingsSuggested, TypedTextReplaced,
 };
 pub use thread_wakes::ThreadWakes;
 pub use thread_working_time::{offer_thread_working_time_to_time_limit, thread_working_time};
 pub use typed_text_replacements::{
-    CheckerReplacements, TypingSwitches, capital_for_i, stretches_of_characters,
-    typed_text_replacements,
+    CheckerReplacements, TypingSwitches, capital_at_sentence_start, capital_for_i,
+    capitals_for_each_i, stretches_of_characters, typed_text_replacements,
 };
 pub use warm_up::{AppActivity, WarmUp};

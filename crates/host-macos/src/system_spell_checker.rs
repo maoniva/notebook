@@ -7,36 +7,47 @@ use block2::RcBlock;
 use host_apple::{bytes_of_platform_range, platform_range};
 use host_contract::PlatformReplacement;
 use host_shared::{
-    CheckerReplacements, MisspelledWordsFound, PlatformMisspelledWordFinder, PlatformSpellChecker,
-    SpellingsSuggested, TypedTextReplaced, TypingSwitches, capital_for_i, typed_text_replacements,
+    CheckerReplacements, MisspelledWordsFound, PlatformSpellChecker, PlatformSpellingSuggester,
+    ReplacementsAskedFor, SpellingsSuggested, TypedTextReplaced, TypingSwitches, capital_for_i,
+    capitals_for_each_i, typed_text_replacements,
 };
 use objc2::MainThreadMarker;
 use objc2::rc::{Retained, autoreleasepool};
 use objc2_app_kit::{
-    NSSpellChecker, NSSpellCheckerDidChangeAutomaticSpellingCorrectionNotification,
+    NSSpellChecker, NSSpellCheckerDidChangeAutomaticCapitalizationNotification,
+    NSSpellCheckerDidChangeAutomaticSpellingCorrectionNotification,
 };
 use objc2_foundation::{
     NSArray, NSInteger, NSNotification, NSNotificationCenter, NSOperationQueue, NSOrthography,
     NSRange, NSString, NSTextCheckingResult, NSTextCheckingType,
 };
 
-/// Calls `follow` on the main thread each time the system's switch for corrected words changes, until the process ends.
+/// Calls `follow` on the main thread each time the system's switch for corrected words or for capitals changes, until
+/// the process ends.
 ///
 /// `follow` should hold what it reaches weakly, since the notification centre keeps it to the end.
-pub fn watch_corrected_words_switch(_main_thread: MainThreadMarker, follow: impl Fn() + 'static) {
+pub fn watch_typing_switches(_main_thread: MainThreadMarker, follow: impl Fn() + 'static) {
     let block = RcBlock::new(move |_notification: NonNull<NSNotification>| follow());
-    // SAFETY: the block is called only on the main queue, whatever thread posts the notification, and the marker shows
-    // that `follow` was made on the main thread too. The name is a constant string AppKit defines and never frees. The
-    // centre keeps the returned observer, and with it the block, until the process ends, so neither is freed on another
-    // thread.
-    let _observer = unsafe {
-        NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
-            Some(NSSpellCheckerDidChangeAutomaticSpellingCorrectionNotification),
-            None,
-            Some(&NSOperationQueue::mainQueue()),
-            &block,
-        )
+    // SAFETY: both are constant strings AppKit defines and never frees.
+    let changes = unsafe {
+        [
+            NSSpellCheckerDidChangeAutomaticSpellingCorrectionNotification,
+            NSSpellCheckerDidChangeAutomaticCapitalizationNotification,
+        ]
     };
+    for change in changes {
+        // SAFETY: the block is called only on the main queue, whatever thread posts the notification, and the marker
+        // shows that `follow` was made on the main thread too. The centre keeps the returned observer, and with it the
+        // block, until the process ends, so neither is freed on another thread.
+        let _observer = unsafe {
+            NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
+                Some(change),
+                None,
+                Some(&NSOperationQueue::mainQueue()),
+                &block,
+            )
+        };
+    }
 }
 
 /// The system's shared checker of spelling, asked in order from one thread of its own, which starts with the first
@@ -58,13 +69,12 @@ enum Asked {
     },
     Replacements(JustTyped, TypedTextReplaced),
     ToLearn(String),
-    ToIgnore(String),
 }
 
 struct JustTyped {
     text: String,
     replaceable: Range<usize>,
-    with_corrected_words: bool,
+    asked_for: ReplacementsAskedFor,
 }
 
 impl Asked {
@@ -73,7 +83,7 @@ impl Asked {
             Self::MisspelledWords { found, .. } => found(Vec::new()),
             Self::Spellings { suggested, .. } => suggested(Vec::new()),
             Self::Replacements(_, replaced) => replaced(Vec::new()),
-            Self::ToLearn(_) | Self::ToIgnore(_) => {}
+            Self::ToLearn(_) => {}
         }
     }
 }
@@ -87,13 +97,11 @@ impl SystemSpellChecker {
     }
 }
 
-impl PlatformMisspelledWordFinder for SystemSpellChecker {
+impl PlatformSpellingSuggester for SystemSpellChecker {
     fn find_misspelled_words(&mut self, text: String, found: MisspelledWordsFound) {
         self.ask(Asked::MisspelledWords { text, found });
     }
-}
 
-impl PlatformSpellChecker for SystemSpellChecker {
     fn suggest_spellings(
         &mut self,
         text: String,
@@ -106,28 +114,26 @@ impl PlatformSpellChecker for SystemSpellChecker {
             suggested,
         });
     }
+}
 
+impl PlatformSpellChecker for SystemSpellChecker {
     fn replace_typed(
         &mut self,
         text: String,
         replaceable: Range<usize>,
-        with_corrected_words: bool,
+        asked_for: ReplacementsAskedFor,
         replaced: TypedTextReplaced,
     ) {
         let just_typed = JustTyped {
             text,
             replaceable,
-            with_corrected_words,
+            asked_for,
         };
         self.ask(Asked::Replacements(just_typed, replaced));
     }
 
     fn learn_spelling(&mut self, word: String) {
         self.ask(Asked::ToLearn(word));
-    }
-
-    fn ignore_spelling(&mut self, word: String) {
-        self.ask(Asked::ToIgnore(word));
     }
 }
 
@@ -153,7 +159,7 @@ fn check_each(to_check: &Receiver<Asked>) {
             Asked::Replacements(just_typed, replaced) => {
                 let from_checker = checker_replacements(&checker, document_tag, &just_typed);
                 let switches = TypingSwitches {
-                    capitals: NSSpellChecker::isAutomaticCapitalizationEnabled(),
+                    capitals: just_typed.asked_for.capitals,
                     full_stops: NSSpellChecker::isAutomaticPeriodSubstitutionEnabled(),
                 };
                 let JustTyped {
@@ -167,9 +173,6 @@ fn check_each(to_check: &Receiver<Asked>) {
                 ));
             }
             Asked::ToLearn(word) => checker.learnWord(&NSString::from_str(&word)),
-            Asked::ToIgnore(word) => {
-                checker.ignoreWord_inSpellDocumentWithTag(&NSString::from_str(&word), document_tag);
-            }
         });
     }
 }
@@ -270,6 +273,8 @@ fn misspelled_words_and_kinds_switched_on() -> u64 {
         })
 }
 
+const UNDETERMINED_LANGUAGE: &str = "und";
+
 struct CheckedText {
     text: Retained<NSString>,
     results: Retained<NSArray<NSTextCheckingResult>>,
@@ -299,6 +304,13 @@ impl CheckedText {
             results,
             orthography,
         }
+    }
+
+    fn may_be_english(&self) -> bool {
+        self.orthography.as_deref().is_none_or(|orthography| {
+            let language = orthography.dominantLanguage().to_string();
+            language == UNDETERMINED_LANGUAGE || language.starts_with("en")
+        })
     }
 
     fn corrected_word_for(
@@ -331,7 +343,7 @@ fn checker_replacements(
     let JustTyped {
         text,
         replaceable,
-        with_corrected_words,
+        asked_for,
     } = just_typed;
     let looked_at = CheckedText::check(checker, document_tag, text);
     let mut made = CheckerReplacements::default();
@@ -345,10 +357,11 @@ fn checker_replacements(
         if let (NSTextCheckingType::Correction, Some(corrected)) = (kind, &put_in)
             && let Some(capital) = capital_for_i(&text[range.clone()], range.start, corrected)
         {
-            made.capitals_for_i.push(capital);
+            made.capitals_for_i
+                .extend(asked_for.capitals.then_some(capital));
         } else if kind == NSTextCheckingType::Spelling || kind == NSTextCheckingType::Correction {
             let is_new = made.corrected_words.iter().all(|word| word.range != range);
-            let corrected = (*with_corrected_words && is_new)
+            let corrected = (is_new && asked_for.corrected_words.allows(&text[range.clone()]))
                 .then(|| {
                     looked_at.corrected_word_for(
                         checker,
@@ -370,6 +383,10 @@ fn checker_replacements(
             };
             of_its_kind.push(PlatformReplacement { range, text });
         }
+    }
+    let checker_gives_capitals = NSSpellChecker::isAutomaticCapitalizationEnabled();
+    if asked_for.capitals && !checker_gives_capitals && looked_at.may_be_english() {
+        made.capitals_for_i = capitals_for_each_i(text);
     }
     made
 }

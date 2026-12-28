@@ -1,8 +1,8 @@
 use notebook_model::{Block, BlockId, Kind, OrderKey, Time};
 use notebook_store::{
-    BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
-    LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight, Save, StorageAnswer,
-    StorageRequest, StoreError, ViewportAnchorToSave,
+    BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchPlace,
+    LaunchRequest, LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight, Save,
+    StorageAnswer, StorageRequest, StoreError, ViewportAnchorToSave,
 };
 
 use crate::support::{
@@ -12,6 +12,7 @@ use crate::support::{
 
 fn launch(asker: &mut Asker, blocks_before: u32, blocks_after: u32) -> LaunchedNotebook {
     let request = LaunchRequest {
+        opens_at: LaunchPlace::WhereItWas,
         note_order: None,
         notebook: None,
         environment: ENVIRONMENT,
@@ -122,6 +123,7 @@ fn a_notebook_written_to_a_new_library_file_reads_back_the_same() {
 fn a_library_with_no_notebook_says_so_at_launch() {
     let mut asker = Asker::open_new();
     let request = LaunchRequest {
+        opens_at: LaunchPlace::WhereItWas,
         note_order: None,
         notebook: None,
         environment: ENVIRONMENT,
@@ -357,6 +359,7 @@ fn launch_in(
     now: i64,
 ) -> LaunchedNotebook {
     let request = LaunchRequest {
+        opens_at: LaunchPlace::WhereItWas,
         note_order: None,
         notebook: None,
         environment,
@@ -368,6 +371,39 @@ fn launch_in(
         Ok(StorageAnswer::ReadAtLaunch(Some(notebook))) => *notebook,
         other => panic!("the launch read finds a notebook, not {other:?}"),
     }
+}
+
+#[test]
+fn a_launch_at_the_notebook_end_reads_the_last_blocks_whatever_viewport_anchor_is_saved() {
+    let mut asker = Asker::open_new();
+    let mut anchored = notebook_save(2, 3);
+    anchored.viewport_anchor = Some(ViewportAnchorToSave {
+        notebook: notebook_id(),
+        block: block_id(1),
+        distance_below_viewport_top: 30,
+        height_above_in_note: None,
+    });
+    save(&mut asker, anchored);
+    let request = LaunchRequest {
+        notebook: None,
+        opens_at: LaunchPlace::NotebookEnd,
+        note_order: None,
+        environment: ENVIRONMENT,
+        blocks_before: 1,
+        blocks_after: 1,
+        now: Time::from_unix_millis(CREATED),
+    };
+    let Ok(StorageAnswer::ReadAtLaunch(Some(notebook))) =
+        asker.ask(StorageRequest::ReadAtLaunch(request))
+    else {
+        panic!("the launch read finds a notebook");
+    };
+    let texts: Vec<&str> = (notebook.blocks.iter())
+        .map(|note_block| note_block.block.text())
+        .collect();
+    assert_eq!(texts, ["note 1 block 1", "note 1 block 2"]);
+    let anchor = notebook.viewport_anchor.expect("the last block");
+    assert_eq!(anchor.distance_below_viewport_top, None);
 }
 
 #[test]

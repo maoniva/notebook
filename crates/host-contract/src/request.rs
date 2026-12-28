@@ -244,18 +244,18 @@ pub enum ServiceRequest {
         text: String,
     },
     /// Suggest spellings for one misspelled word of a text. Asked only of a host whose
-    /// [`HostAbilities::spell_checker`](crate::HostAbilities) is
-    /// [`SpellChecker::FindsAndReplaces`](crate::SpellChecker::FindsAndReplaces), as the three below are. Answered with
-    /// [`ServiceResult::SpellingsSuggested`].
+    /// [`HostAbilities::spell_checker`](crate::HostAbilities) is not
+    /// [`SpellChecker::None`](crate::SpellChecker::None). Answered with [`ServiceResult::SpellingsSuggested`].
     SuggestSpellings {
         /// The whole text of the word's block.
         text: String,
         /// The word, as UTF-8 byte offsets into the text on character boundaries.
         word: Range<usize>,
     },
-    /// Say what the platform puts in place of text just typed, by its own switches: corrected words, text
-    /// replacements, smart quotes and dashes, capitals, and a full stop for two spaces. Answered with
-    /// [`ServiceResult::TypedReplaced`].
+    /// Say what the platform puts in place of text just typed: corrected words and capitals, as the request says, and
+    /// text replacements, smart quotes and dashes and a full stop for two spaces, by the platform's own switches. A
+    /// host whose checker only [finds and suggests](crate::SpellChecker::FindsAndSuggests) leaves all but the capital
+    /// at a sentence's start to its keyboard. Answered with [`ServiceResult::TypedReplaced`].
     ReplaceTyped {
         /// The whole text of the block typed in, which tells the language, where words start and which way a quote
         /// opens.
@@ -263,21 +263,48 @@ pub enum ServiceRequest {
         /// The text just typed that may be replaced, as UTF-8 byte offsets into the text on character boundaries. No
         /// other text is.
         replaceable: Range<usize>,
-        /// Whether a misspelled word may be corrected. The platform's own switch for that is
+        /// Which misspelled words may be corrected. The platform's own switch for that is
         /// [`Preferences::replaces_misspelled_words`](crate::Preferences), and the host does not look at it here.
-        with_corrected_words: bool,
+        corrected_words: CorrectedWords,
+        /// Whether capitals may be put in. The platform's own switch for that is
+        /// [`Preferences::capitalizes_sentences`](crate::Preferences), and the host does not look at it here.
+        with_capitals: bool,
     },
-    /// Put a word in the person's own dictionary, so that no app finds it misspelled again. Answered with
+    /// Put a word in the person's own dictionary, so that no app finds it misspelled again. Asked only of a host whose
+    /// [`HostAbilities::spell_checker`](crate::HostAbilities) is
+    /// [`SpellChecker::FindsAndReplaces`](crate::SpellChecker::FindsAndReplaces). Answered with
     /// [`ServiceResult::SpellingLearned`].
     LearnSpelling {
         /// The word, as it is written.
         word: String,
     },
-    /// Find a word misspelled no more until the app closes. Answered with [`ServiceResult::SpellingIgnored`].
-    IgnoreSpelling {
-        /// The word, as it is written.
-        word: String,
-    },
+}
+
+/// Which misspelled words of text just typed the platform may correct. Every other kind of replacement comes all the
+/// same.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum CorrectedWords {
+    /// No word.
+    NoWord,
+    /// Every word but these, each as it is written: another capital is another word.
+    AllBut(Vec<String>),
+}
+
+impl CorrectedWords {
+    /// Every word.
+    #[must_use]
+    pub const fn all() -> Self {
+        Self::AllBut(Vec::new())
+    }
+
+    /// Whether `word`, the whole of the text a corrected word would replace, may be corrected.
+    #[must_use]
+    pub fn allows(&self, word: &str) -> bool {
+        match self {
+            Self::NoWord => false,
+            Self::AllBut(left_as_written) => !left_as_written.iter().any(|kept| kept == word),
+        }
+    }
 }
 
 /// What the platform puts in place of a stretch of text just typed.
@@ -364,8 +391,6 @@ pub enum ServiceResult {
     /// The word goes into the person's dictionary. Every request to find misspelled words made after the one to learn it
     /// knows of it, though the dictionary may not hold it yet as this reply comes.
     SpellingLearned,
-    /// The word is ignored until the app closes, by every request to find misspelled words made after this one.
-    SpellingIgnored,
     /// The service did nothing.
     Failed(ServiceFailure),
 }

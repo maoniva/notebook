@@ -297,7 +297,9 @@ refresh
 window gains focus
 expect blocks loaded from note 39 block 1 to note 42 block 6 and no others
 expect block reads at launch
-click text field "Search"
+click button "Search"
+wait 250 ms
+refresh
 type "harbourmaster"
 refresh
 expect list "Note List" holds list row "Harbour"

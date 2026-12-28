@@ -5,14 +5,13 @@ use reactive_values::{Derived, Reactive, Readable, derived};
 use super::host_values::HostValues;
 use super::{AppNews, WHOLE_AREA};
 use crate::environment::paper;
-use crate::shell::{NotebookShell, StripBottomFade, StripListFades};
+use crate::shell::{NotebookShell, StripBottomFade};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct StripValues {
     pub(super) place: PanesPlace,
     pub(super) holds_sidebars: Reactive<bool>,
     pub(super) paper: Derived<Option<Colour>>,
-    pub(super) list_fades: Derived<Option<StripListFades>>,
     bottom_fade: Derived<Option<StripBottomFade>>,
 }
 
@@ -24,9 +23,6 @@ impl StripValues {
             place,
             holds_sidebars,
             paper: derived("strip paper", move || state_on_strip().as_ref().map(paper)),
-            list_fades: derived("strip list fades", move || {
-                StripListFades::over_list_on(place, &state_on_strip()?)
-            }),
             bottom_fade: derived("strip bottom fade", move || {
                 state_on_strip()
                     .as_ref()

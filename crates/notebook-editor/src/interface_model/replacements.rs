@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use notebook_editing::StepJoining;
 use notebook_model::{BlockId, NoteBlock, TextOffset, TextPosition};
 
@@ -7,6 +9,7 @@ use super::{
     ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, TextInputChange, TextRange,
     ToolbarShowing,
 };
+use crate::offset_kept_over::offset_kept_over;
 use crate::typing::formats_of_character_at;
 
 /// New text for a stretch of one block.
@@ -16,6 +19,14 @@ pub struct Replacement {
     pub over: TextRange,
     /// The text put in its place, which holds no line break.
     pub text: String,
+}
+
+impl Replacement {
+    /// The bytes of the block's text that are replaced.
+    #[must_use]
+    pub const fn range_in_block(&self) -> Range<usize> {
+        self.over.start.text_offset.get()..self.over.end.text_offset.get()
+    }
 }
 
 /// Where [`Action::MakeReplacements`](super::Action::MakeReplacements) leaves the caret.
@@ -109,15 +120,11 @@ fn kept_in_text(
 /// around them, and at the end of the new text when it lay inside what one of them replaced.
 #[must_use]
 pub fn offset_kept_in_text(block: BlockId, byte: usize, replacements: &[Replacement]) -> usize {
-    let mut removed = 0;
-    let mut added = 0;
-    for made in replacements {
-        let (start, end) = (made.over.start, made.over.end);
-        if start.block != block || byte <= start.text_offset.get() {
-            continue;
-        }
-        removed += end.text_offset.get().min(byte) - start.text_offset.get();
-        added += made.text.len();
-    }
-    byte - removed + added
+    replacements
+        .iter()
+        .rev()
+        .filter(|made| made.over.start.block == block)
+        .fold(byte, |byte, made| {
+            offset_kept_over(byte, &made.range_in_block(), made.text.len())
+        })
 }

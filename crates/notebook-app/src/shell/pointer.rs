@@ -75,8 +75,7 @@ impl NotebookShell {
         if let Some(outcome) = self.note_date_takes_pointer(&pointer, time) {
             return outcome;
         }
-        if let Some(outcome) =
-            self.tap_in_margin_takes_pointer(&pointer, toolbar_shown_at_down, time)
+        if let Some(outcome) = self.finger_tap_takes_pointer(&pointer, toolbar_shown_at_down, time)
         {
             return outcome;
         }
@@ -203,6 +202,16 @@ impl NotebookShell {
             && self.platform_selection_handle_lies_at(pointer.position)
     }
 
+    fn finger_tap_takes_pointer(
+        &mut self,
+        pointer: &PointerEvent,
+        toolbar_shown_at_down: bool,
+        time: HostTime,
+    ) -> Option<EventOutcome> {
+        self.tap_on_misspelled_word_takes_pointer(pointer, time)
+            .or_else(|| self.tap_in_margin_takes_pointer(pointer, toolbar_shown_at_down, time))
+    }
+
     fn tap_in_margin_takes_pointer(
         &mut self,
         pointer: &PointerEvent,
@@ -275,7 +284,7 @@ impl NotebookShell {
         self.raise_keyboard();
     }
 
-    fn keyboard_is_up(&self) -> bool {
+    pub(super) fn keyboard_is_up(&self) -> bool {
         self.host_state
             .as_ref()
             .is_some_and(|state| state.area.keyboard.is_some())
@@ -315,7 +324,9 @@ impl NotebookShell {
                 .iter()
                 .any(|placed| placed.holds(notebook_y))
         });
-        if over_a_block {
+        if over_a_block && self.misspelled_word_to_tap_at(point).is_some() {
+            HitKind::TextTakingTaps
+        } else if over_a_block {
             HitKind::Text
         } else {
             HitKind::Background
@@ -325,10 +336,12 @@ impl NotebookShell {
     pub(crate) fn notebook_view_is_bare_at(&self, point: Point) -> bool {
         match self.kind_of_hit_on_notebook_view(point) {
             HitKind::Background => !self.a_note_date_lies_at(point),
-            HitKind::Text => !self.text_column_spans(point.x),
-            HitKind::SelectionHandle | HitKind::Control | HitKind::Toolbar | HitKind::KeepsPans => {
-                false
-            }
+            HitKind::Text | HitKind::TextTakingTaps => !self.text_column_spans(point.x),
+            HitKind::SelectionHandle
+            | HitKind::Control
+            | HitKind::ControlLettingPans
+            | HitKind::Toolbar
+            | HitKind::KeepsPans => false,
         }
     }
 
@@ -362,11 +375,10 @@ impl NotebookShell {
             self.ask_for_pointer_shape(PointerShape::ResizeSideways);
             return;
         }
-        let shape = match self.kind_of_hit(point) {
-            HitKind::Text | HitKind::SelectionHandle => PointerShape::Text,
-            HitKind::Control | HitKind::Toolbar | HitKind::KeepsPans | HitKind::Background => {
-                PointerShape::Arrow
-            }
+        let shape = if self.kind_of_hit(point).lets_text_gestures_begin() {
+            PointerShape::Text
+        } else {
+            PointerShape::Arrow
         };
         self.ask_for_pointer_shape(shape);
     }

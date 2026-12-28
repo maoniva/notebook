@@ -12,7 +12,9 @@ launched at 2026-01-01 12:00:00
 sidebars at first launch of the app
 
 refresh
-click text field "Search"
+click button "Search"
+wait 250 ms
+refresh
 type "b"
 refresh
 expect list "Note List" holds list row "Banana bread", list row "Blueberry muffins" marked
@@ -25,7 +27,7 @@ refresh
 click button "Delete"
 refresh
 expect list "Note List" holds list row "Blueberry muffins" marked
-expect menu button "Notebook written in a script" reads "1 result"
+expect text "1 result" is plain
 click list row "Blueberry muffins"
 refresh
 expect selection from note 2 block 1 offset 0 to note 2 block 1 offset 9

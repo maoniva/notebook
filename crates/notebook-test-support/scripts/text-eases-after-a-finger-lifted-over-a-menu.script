@@ -22,10 +22,10 @@ refresh
 finger pans 300 pixels right at 50 400
 wait 1000 ms
 refresh
-finger down at 200 118
+finger down at 200 86
 wait 500 ms
 refresh
-finger up at 200 118
+finger up at 200 86
 refresh
 tap menu item "Duplicate"
 refresh

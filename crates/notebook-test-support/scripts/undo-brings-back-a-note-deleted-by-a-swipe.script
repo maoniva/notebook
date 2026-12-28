@@ -12,10 +12,10 @@ refresh
 finger pans 300 pixels right at 50 400
 wait 1000 ms
 refresh
-finger down at 200 118
-finger moves to 212 118
-finger moves to 320 118
-finger up at 320 118
+finger down at 200 86
+finger moves to 212 86
+finger moves to 320 86
+finger up at 320 86
 refresh
 tap button "Delete"
 refresh
@@ -32,7 +32,7 @@ expect note 1 blocks body "Eggs"
 expect library notebooks "Notebook written in a script" with 2 notes
 wait 1000 ms
 refresh
-tap menu button "Note Order"
+tap menu button "Note List Filter"
 refresh
 tap menu item "Recently Deleted"
 refresh

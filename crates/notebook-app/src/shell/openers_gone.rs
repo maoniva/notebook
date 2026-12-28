@@ -1,8 +1,8 @@
 use geometry::Point;
 use notebook_model::NoteId;
 use notebook_notes_sidebar::{
-    NoteListAsk, NoteRowPress, NotebookSwitcher, NotesSidebarDialog, NotesSidebarDialogOpener,
-    NotesSidebarHeader, NotesSidebarMenuOpener,
+    NoteList, NoteListAsk, NoteRowPress, NotebookSwitcher, NotesSidebarDialog,
+    NotesSidebarDialogOpener, NotesSidebarHeader, NotesSidebarMenuOpener,
 };
 
 use super::NotebookShell;
@@ -18,7 +18,7 @@ impl NotebookShell {
             .as_ref()
             .is_none_or(|menu| match menu.opener {
                 NotesSidebarMenuOpener::NotebookSwitcher => self.notebook_switcher_shows(),
-                NotesSidebarMenuOpener::NoteOrder => self.note_order_button_shows(),
+                NotesSidebarMenuOpener::NoteListFilter => self.note_list_filter_button_shows(),
             });
         if !opener_shows || !self.notes_sidebar_shows() {
             self.sidebars.notes_sidebar_menu = None;
@@ -39,7 +39,7 @@ impl NotebookShell {
         self.notes_sidebar_shows()
             && match opener {
                 NotesSidebarDialogOpener::NotebookSwitcher => self.notebook_switcher_shows(),
-                NotesSidebarDialogOpener::NoteOrder => self.note_order_button_shows(),
+                NotesSidebarDialogOpener::NoteListFilter => self.note_list_filter_button_shows(),
                 NotesSidebarDialogOpener::Row(key) => (self.sidebars.notes_sidebar_dialog.as_ref())
                     .and_then(NotesSidebarDialog::deletes_note)
                     .is_some_and(|note| self.row_shows_note(key, note)),
@@ -47,11 +47,12 @@ impl NotebookShell {
     }
 
     fn notebook_switcher_shows(&self) -> bool {
-        (self.sidebars.notebook_switcher.as_ref()).is_some_and(NotebookSwitcher::is_shown)
+        (self.sidebars.notebook_switcher.as_ref()).is_some_and(NotebookSwitcher::can_be_pressed)
     }
 
-    fn note_order_button_shows(&self) -> bool {
-        (self.sidebars.notes_header.as_ref()).is_some_and(NotesSidebarHeader::shows_note_order)
+    fn note_list_filter_button_shows(&self) -> bool {
+        (self.sidebars.notes_header.as_ref())
+            .is_some_and(NotesSidebarHeader::shows_note_list_filter)
     }
 
     fn forget_note_row_menu_of_row_gone(&mut self) {
@@ -73,11 +74,9 @@ impl NotebookShell {
             self.model.note_list_shows(),
             search_found.as_ref(),
         );
-        self.sidebars.note_list.as_ref().is_some_and(|note_list| {
-            matches!(
-                note_list.answer(press, rows).ask,
-                Some(NoteListAsk::Menu { note: row_note, .. }) if row_note == note
-            )
-        })
+        matches!(
+            NoteList::answer(press, rows).ask,
+            Some(NoteListAsk::Menu { note: row_note, .. }) if row_note == note
+        )
     }
 }

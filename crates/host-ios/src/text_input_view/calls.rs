@@ -8,10 +8,11 @@ use objc2::{MainThreadMarker, MainThreadOnly, msg_send};
 use objc2_ui_kit::{UIColor, UIResponder, UITextInteraction, UITextInteractionMode};
 use objc2_ui_kit::{UITextInputDelegate, UITextInputTokenizer};
 
+use super::TextInputView;
 use super::edge_scrolling::HandleDrag;
 use super::floating::FloatingCaretState;
+use super::ivars::TextInputIvars;
 use super::tap_watch::TapWatch;
-use super::{TextInputIvars, TextInputView};
 use crate::line_tokenizer::LineTokenizer;
 use crate::scroll_view::HostScrollView;
 use crate::text_positions::TextRange;
@@ -33,6 +34,7 @@ impl TextInputView {
             tap_watch: OnceCell::new(),
             handle_drag: HandleDrag::default(),
             floating: FloatingCaretState::default(),
+            telling_of_app_selection: Cell::new(false),
             undo_manager: OnceCell::new(),
         });
         // SAFETY: `init` is UIView's initialiser that takes no arguments, and gives a view with an empty frame.
@@ -64,7 +66,7 @@ impl TextInputView {
         let scroll_view = self.ivars().scroll_view.load()?;
         scroll_view
             .with_host(|host, now| {
-                let offset = host.text_input_scroller_offset();
+                let offset = scroll_view.text_input_view_offset(host);
                 host.with_text_input_at(now, |document| call(document, offset))
             })
             .flatten()
@@ -95,6 +97,9 @@ impl TextInputView {
     }
 
     pub(super) fn take_platform_selection(&self, range: Utf16Range) {
+        if self.ivars().telling_of_app_selection.get() {
+            return;
+        }
         if self
             .ivars()
             .tap_watch

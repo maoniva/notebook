@@ -4,33 +4,28 @@ use std::ops::Range;
 use host_contract::{
     HostRequest, HostTime, RequestId, ServiceRequest, ServiceResult, SpellChecker,
 };
-use notebook_editor::TypedText;
+use notebook_editor::{MisspelledWords, TypedText};
 use notebook_model::{BlockId, NoteBlock};
+use notebook_settings::CapitalsInEffect;
 use notebook_view::{NotebookView, PlacedBlock};
 
 use super::NotebookShell;
 use super::platform_replacements::ChangedText;
 use super::spelling_menu::SpellingMenu;
-use crate::carried_over_words::carried_over;
+use super::tap_on_misspelled_word::FingerOnMisspelledWord;
 use crate::settings::{MOST_SPELLING_REQUESTS_UNANSWERED, SPELLING_PAUSE};
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct Spelling {
-    kept: HashMap<BlockId, KeptWords>,
+    kept: HashMap<BlockId, MisspelledWords>,
     unanswered: Vec<UnansweredCheck>,
     text_changed_at: HashMap<BlockId, HostTime>,
     loaded_blocks_revision: Option<u64>,
     frame_advanced: bool,
     pub(super) menu: Option<SpellingMenu>,
+    pub(super) finger_on_word: Option<FingerOnMisspelledWord>,
     pub(super) typed_text: TypedText,
     pub(super) changed_texts: Vec<ChangedText>,
-}
-
-#[derive(Clone, Debug)]
-struct KeptWords {
-    text: String,
-    misspelled: Vec<Range<usize>>,
-    fresh: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -46,7 +41,9 @@ impl Spelling {
     }
 
     fn answer_is_fresh(&self, block: BlockId) -> bool {
-        self.kept.get(&block).is_some_and(|kept| kept.fresh)
+        self.kept
+            .get(&block)
+            .is_some_and(MisspelledWords::are_fresh)
     }
 
     fn is_asked_about(&self, block: BlockId, text: &str) -> bool {
@@ -62,13 +59,13 @@ impl Spelling {
 }
 
 impl NotebookShell {
-    fn has_spell_checker(&self) -> bool {
+    pub(super) fn has_spell_checker(&self) -> bool {
         self.host_state
             .as_ref()
             .is_some_and(|state| state.abilities.spell_checker != SpellChecker::None)
     }
 
-    fn checks_spelling(&self) -> bool {
+    pub(super) fn checks_spelling(&self) -> bool {
         self.has_spell_checker()
             && self
                 .settings
@@ -82,6 +79,35 @@ impl NotebookShell {
             .is_some_and(|state| state.abilities.spell_checker == SpellChecker::FindsAndReplaces)
     }
 
+    pub(super) fn taps_open_spelling_menu(&self) -> bool {
+        self.platform_runs_selection_gestures()
+            && self.host_state.as_ref().is_some_and(|state| {
+                state.abilities.spell_checker == SpellChecker::FindsAndSuggests
+            })
+    }
+
+    pub(super) fn capitalizes_sentences(&self) -> bool {
+        self.has_spell_checker()
+            && self
+                .settings
+                .capitals_in_effect()
+                .is_some_and(CapitalsInEffect::are_on)
+    }
+
+    pub(super) fn asks_about_typed_text(&self) -> bool {
+        self.checker_finds_and_replaces()
+            || (self.has_spell_checker()
+                && self
+                    .settings
+                    .capitals_in_effect()
+                    .is_some_and(CapitalsInEffect::person_chose_on))
+    }
+
+    pub(super) fn forget_typed_text(&mut self) {
+        self.spelling.typed_text = TypedText::default();
+        self.spelling.changed_texts.clear();
+    }
+
     pub(super) fn underlined_words(&self, block: BlockId) -> Vec<Range<usize>> {
         self.spelling
             .kept
@@ -89,13 +115,25 @@ impl NotebookShell {
             .map_or_else(Vec::new, |kept| self.words_in_shown_text(block, kept))
     }
 
+    pub(super) fn misspelled_words_of(&self, block: BlockId) -> Vec<Range<usize>> {
+        self.spelling
+            .kept
+            .get(&block)
+            .map_or_else(Vec::new, |kept| kept.ranges().to_vec())
+    }
+
     pub(super) fn let_go_of_misspelled(&mut self, word: &str) {
         for kept in self.spelling.kept.values_mut() {
-            let text = &kept.text;
-            kept.misspelled.retain(|range| text[range.clone()] != *word);
-            kept.fresh = false;
+            kept.let_go_of(word);
         }
         self.spelling.unanswered.clear();
+    }
+
+    pub(super) fn drop_underlines_of_ignored_words(&mut self) {
+        let ignored = self.library.ignored_words();
+        for kept in self.spelling.kept.values_mut() {
+            kept.leave_out_ignored(ignored);
+        }
     }
 
     pub(super) fn carry_misspelled_words_over(&mut self, put: &[NoteBlock]) {
@@ -106,12 +144,10 @@ impl NotebookShell {
             let block = note_block.block.id();
             let text = note_block.block.text();
             if let Some(kept) = self.spelling.kept.get_mut(&block) {
-                if kept.text == text {
+                if kept.are_of(text) {
                     continue;
                 }
-                kept.misspelled = carried_over(&kept.misspelled, &kept.text, text);
-                text.clone_into(&mut kept.text);
-                kept.fresh = false;
+                kept.follow_text(text);
             }
             self.spelling
                 .text_changed_at
@@ -149,11 +185,7 @@ impl NotebookShell {
             .into_iter()
             .partition(|(_, text)| text.trim().is_empty());
         for (block, text) in blank {
-            let kept = KeptWords {
-                text,
-                misspelled: Vec::new(),
-                fresh: true,
-            };
+            let kept = MisspelledWords::found_in(text, Vec::new(), self.library.ignored_words());
             self.spelling.kept.insert(block, kept);
         }
         self.wakes.spelling_pause = texts
@@ -248,22 +280,15 @@ impl NotebookShell {
         let may_be_drawn = self.blocks_that_may_be_drawn().contains(&block);
         let mut underlines_change = false;
         if still_reads_so {
-            let misspelled = match result {
+            let found = match result {
                 ServiceResult::MisspelledWordsFound(words) => words.clone(),
                 _ => Vec::new(),
             };
-            let kept = KeptWords {
-                text,
-                misspelled,
-                fresh: true,
-            };
-            underlines_change = self
-                .spelling
-                .kept
-                .get(&block)
-                .map_or(!kept.misspelled.is_empty(), |before| {
-                    before.misspelled != kept.misspelled
-                });
+            let kept = MisspelledWords::found_in(text, found, self.library.ignored_words());
+            underlines_change = self.spelling.kept.get(&block).map_or_else(
+                || !kept.ranges().is_empty(),
+                |before| before.ranges() != kept.ranges(),
+            );
             self.spelling.kept.insert(block, kept);
         }
         if (underlines_change && may_be_drawn) || asked_in_full {
@@ -280,7 +305,7 @@ impl NotebookShell {
             .into_iter()
             .filter_map(|block| {
                 let kept = self.spelling.kept.get(&block)?;
-                if kept.misspelled.is_empty() {
+                if kept.ranges().is_empty() {
                     return None;
                 }
                 let words = self.words_in_shown_text(block, kept);
@@ -302,13 +327,13 @@ impl NotebookShell {
         blocks
     }
 
-    fn words_in_shown_text(&self, block: BlockId, kept: &KeptWords) -> Vec<Range<usize>> {
+    fn words_in_shown_text(&self, block: BlockId, kept: &MisspelledWords) -> Vec<Range<usize>> {
         let mut words = self
             .shown_composing_block()
             .filter(|shown| shown.id() == block)
             .map_or_else(
-                || kept.misspelled.clone(),
-                |shown| carried_over(&kept.misspelled, &kept.text, shown.text()),
+                || kept.ranges().to_vec(),
+                |shown| kept.carried_to(shown.text()),
             );
         if let Some(caret) = self.caret_being_typed_at(block) {
             words.retain(|word| !(word.start..=word.end).contains(&caret));

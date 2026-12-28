@@ -1,0 +1,48 @@
+# On the iPhone a drag up and down that starts on a note info header's date lines or on its Note Actions button scrolls
+# the notebook view, as one from the bare paper beside them does. The button lets go of the finger as the drag begins, so
+# the dates read as they did and no menu opens. A tap on each still does what it does.
+
+note
+  body "The first note."
+note
+  body "The second note."
+note
+  body "The third note."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 200 pixels left at 300 600
+wait 1000 ms
+refresh
+expect strip offset -240
+expect scroller notebook at 1602 of 2402
+expect button "Edited" reads "Jan 1, 2:00 AM"
+expect button "Created" at 176 351, 216 by 16
+
+finger pans 100 pixels down at 284 359
+refresh
+expect scroller notebook at 1502 of 2402
+expect button "Created" at 176 451, 216 by 16
+expect button "Edited" reads "Jan 1, 2:00 AM"
+
+finger pans 100 pixels up at 284 477
+refresh
+expect scroller notebook at 1602 of 2402
+expect button "Edited" reads "Jan 1, 2:00 AM"
+
+finger pans 100 pixels down at 378 368
+refresh
+expect scroller notebook at 1502 of 2402
+expect no menu "Note Actions"
+expect strip offset -240
+
+tap button "Created"
+refresh
+expect button "Created" reads "10 months ago"
+expect button "Edited" reads "10 months ago"
+tap menu button "Note Actions"
+wait 300 ms
+refresh
+expect menu button "Note Actions" is expanded

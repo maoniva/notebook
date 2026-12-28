@@ -13,12 +13,14 @@ refresh
 expect focus on text area "Notebook"
 expect caret rect at 5 answered at 375 346 2 by 26
 
-click text field "Search"
+click button "Search"
+wait 250 ms
+refresh
 refresh
 expect focus on text field "Search"
 input method composes "ab"
 refresh
-expect caret rect at 2 answered at 52.259766 49 2 by 18
+expect caret rect at 2 answered at 56.259766 763 2 by 18
 input method commits "ab"
 refresh
 

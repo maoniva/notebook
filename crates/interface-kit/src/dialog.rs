@@ -1,6 +1,7 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    HostEvent, HostEventKind, HostTime, InputChanges, InputContentType, PointerPhase,
+    HitKind, HostEvent, HostEventKind, HostTime, InputChanges, InputContentType, PointerEvent,
+    PointerId, PointerPhase,
 };
 use text_layout::{Fonts, ParagraphLayout};
 
@@ -139,6 +140,7 @@ pub struct Dialog {
     touched: bool,
     focused: DialogPart,
     held: Option<usize>,
+    fingers_left_to_platform: Vec<PointerId>,
     fade: Fade,
 }
 
@@ -180,6 +182,7 @@ impl Dialog {
             touched: false,
             focused,
             held: None,
+            fingers_left_to_platform: Vec::new(),
             fade,
         }
     }
@@ -254,14 +257,13 @@ impl Dialog {
         self.field.as_ref().map(|_| TextField::content_type())
     }
 
-    /// Whether `point` lies on its field's text, where a host that runs the selection gestures runs them.
+    /// What lies under `point` on its field, or `None` where its field does not lie.
     #[must_use]
-    pub fn text_contains(&self, point: Point) -> bool {
-        self.is_open()
-            && self
-                .field
-                .as_ref()
-                .is_some_and(|field| field.text_contains(point))
+    pub fn hit_kind_on_field(&self, point: Point) -> Option<HitKind> {
+        self.field
+            .as_ref()
+            .filter(|_| self.is_open())?
+            .hit_kind(point)
     }
 
     /// Whether `point` lies on its panel rather than on what it dims around it.
@@ -316,6 +318,28 @@ impl Dialog {
         response
     }
 
+    pub(crate) fn follow_finger_left_to_platform(&mut self, pointer: &PointerEvent) -> bool {
+        let left = self.fingers_left_to_platform.contains(&pointer.pointer);
+        if matches!(
+            pointer.phase,
+            PointerPhase::Down | PointerPhase::Up | PointerPhase::Cancel
+        ) {
+            self.fingers_left_to_platform
+                .retain(|finger| *finger != pointer.pointer);
+        }
+        if pointer.phase == PointerPhase::Down {
+            if self
+                .field
+                .as_ref()
+                .is_some_and(|field| field.leaves_finger_to_platform(pointer))
+            {
+                self.fingers_left_to_platform.push(pointer.pointer);
+            }
+            return false;
+        }
+        left
+    }
+
     fn take_pointer_on_field(&mut self, event: &HostEvent, host: FieldHost) -> DialogResponse {
         let HostEventKind::Pointer(pointer) = &event.kind else {
             return DialogResponse::default();
@@ -333,10 +357,7 @@ impl Dialog {
         self.take_on_field(event, host)
     }
 
-    fn take_pointer_on_calendar(
-        &mut self,
-        pointer: &host_contract::PointerEvent,
-    ) -> DialogResponse {
+    fn take_pointer_on_calendar(&mut self, pointer: &PointerEvent) -> DialogResponse {
         let Some(calendar) = self.calendar.as_mut() else {
             return DialogResponse::default();
         };

@@ -1,0 +1,32 @@
+# Once an Undo has given one capital back, another capital that an Undo took out still stays out when its word is typed
+# again after the first.
+note
+  body "Tea"
+test host only
+host macos desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-27 09:00:00
+
+platform replacement capitals on
+window gains focus
+refresh
+press key end
+type ". The. "
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+type "the. "
+type "we "
+expect note 1 blocks body "Tea. the. We "
+press keys for undo
+expect note 1 blocks body "Tea. the. we "
+press keys for undo
+expect note 1 blocks body "Tea. "
+press keys for undo
+expect note 1 blocks body "Tea. The. "
+type "we "
+expect note 1 blocks body "Tea. The. we "
+wait 1000 ms
+refresh

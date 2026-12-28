@@ -14,6 +14,8 @@ mod environments;
 mod error;
 mod file_parts;
 mod gathered_blocks;
+mod ignored_words;
+mod last_in_use;
 mod library_file;
 mod list_numbering_above;
 mod part_work;
@@ -47,7 +49,7 @@ pub use remote_change::{
 };
 pub use requests::{
     BlocksAround, BlocksRead, BlocksRequest, DeletedNote, Direction,
-    FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest, LaunchedNotebook,
+    FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchPlace, LaunchRequest, LaunchedNotebook,
     MeasuredEnvironment, NoteBlock, NoteHeight, NotePart, NoteRequest, NoteSummary, NoteToPut,
     NotebookSummary, NotebookToPut, PlaceRequest, Save, SavedChoices, SavedSidebar, SavedSidebars,
     SavedWindowPlace, SearchHit, SearchRequest, StorageAnswer, StorageRequest,

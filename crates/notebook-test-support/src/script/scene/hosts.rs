@@ -46,11 +46,6 @@ pub struct HostKind {
 }
 
 impl HostKind {
-    pub const LINUX_DESKTOP: Self = Self {
-        platform: HostPlatform::LinuxDesktop,
-        spell_checker: SpellChecker::None,
-    };
-
     pub fn state(self, size: Size) -> HostState {
         let mut state = self.platform.state(size);
         state.abilities.spell_checker = self.spell_checker;
@@ -71,7 +66,10 @@ impl HostKind {
 
 const SPELL_CHECKERS: &[(&str, SpellChecker)] = &[
     ("with a spell checker", SpellChecker::FindsAndReplaces),
-    ("that finds misspelled words", SpellChecker::FindsWords),
+    (
+        "that finds misspelled words",
+        SpellChecker::FindsAndSuggests,
+    ),
 ];
 
 const HOSTS: &[(&str, HostPlatform)] = &[

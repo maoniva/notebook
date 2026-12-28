@@ -262,7 +262,7 @@ own result. It holds exactly what its view shows.
   closing action then, so the app's value is left as it was, and the overlay shows again when the lower one opens next
   unless the app turned that value false.
 - Notebook's menus, dialogs and calendar are such overlays (#339): the notebook switcher's menu and its notebook
-  dialogs over the switcher, the note order menu and Delete All over the note order button, a row's menu and its
+  dialogs over the switcher, the note list filter menu and Delete All over the note list filter button, a row's menu and its
   Delete dialogs over the row, and the note actions menu, the written day's calendar or its dialog, and Delete Note's
   dialog over the Note Actions button of the note's header. The shell keeps which one is open, and forgets it once its
   opener no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view.
@@ -345,9 +345,9 @@ has a form whose draft and step are a store in its scope, with a stepper of its 
 one action up.
 
 **The notes sidebar** keeps no store yet. Its search text, the one value of the interface model that only it edits, is
-shared by the rule above: New Note, from the notebook view's control and its key as well as the sidebar's button, and Show
-Recently Deleted empty it, the found word's mark in the notebook view goes when it changes, and the root's search
-reads it. Nothing else in the interface model belongs to the sidebar alone today
+shared by the rule above: New Note, from the notebook view's control and its key as well as the sidebar's button, Show
+Recently Deleted and a change of notebook empty it, the found word's mark in the notebook view goes when it
+changes, and the root's search reads it. Nothing else in the interface model belongs to the sidebar alone today
 (`docs/open-questions/0019-the-notes-sidebar-own-store.md`).
 
 ## Leaves
@@ -809,8 +809,8 @@ own rule), which the kit follows from the host's
 As built (#334): `.describe_in(group)` makes a view's descriptions a part of `group`, a control described elsewhere,
 in place of the nearest described view around it.
 `.described_before_siblings()` gathers a view's descriptions, and so its stops of the focus, before its siblings',
-while it still draws over the siblings before it in the tree: the notes sidebar's header and search field draw over
-the note list's rows on a phone's strip, and come before the list in the focus order.
+while it still draws over the siblings before it in the tree: the notes sidebar's note list filter button draws over
+the note list's rows on a phone's strip, and comes before the list in the focus order.
 
 As built (#564): `.described_where_shown()` describes a described view at the part of its rectangle that the views
 around it leave showing, the app area cut by each clipping view and scroll view around it, its drawn rectangle, placed
@@ -827,7 +827,7 @@ sidebar's note headers, each numbered by its note's place in the notebook.
 
 As built (#530): `.on_keys(keys, action)` sends `action` for each key the plain
 function `keys` names, before a press by Return or Space, as a menu button's `opens_menu` does. Each of the shell's
-controls takes its own keys this way: the notebook switcher, the note order button and New Note in the notes sidebar's
+controls takes its own keys this way: the note list filter button and the notes sidebar controls in the notes sidebar's
 views, the notes sidebar button (#562) and the new note control (#528) on their own views, and each Note Actions button
 in the view that describes it, and each sends the control the key used as an action of the app. `on_keys` exists beside `on_key`,
 which takes a plain function, so that a component whose actions its user names, such as the notes sidebar, can send one
@@ -869,7 +869,7 @@ pub struct ControlDescriptions(Vec<ControlDescription>);
 | Role | Word in a script | What carries it | States it uses |
 |---|---|---|---|
 | `Button` | `button` | A button that does one thing | `Disabled`, `On` for one shown on, `Focused`, `Destructive` |
-| `MenuButton` | `menu button` | A button that opens a menu | `Disabled`, `Expanded` while its menu is open, `Focused` |
+| `MenuButton` | `menu button` | A button that opens a menu | `Disabled`, `On` for one shown on, `Expanded` while its menu is open, `Focused` |
 | `Segment` | `segment` | One segment of a segmented control | `Disabled`, `On` for the chosen one |
 | `Group` | `group` | Controls that belong together: a row, a segmented control, a sidebar | |
 | `List` | `list` | A list | `Focused` |
@@ -1194,6 +1194,9 @@ by the ticket that builds it.
     rows and the list has been laid out; asking again for the same row counts up `asked`. A scroll by the person
     ends a reveal where it is. A list set up again, as under `shown_when`, takes the value it is given as newly asked
     for, so it opens eased to that row, unless it opens where it was left, below.
+  - **A drag of its content**, through `.on_drag_begun(action)` (#957): the person beginning to drag the rows, with a
+    finger or on a trackpad, sends `action` once, whether the host's scroller or the kit's own scrolling follows the drag.
+    Momentum, a wheel that clicks and the app's own moves send nothing.
   - **Opening where it was left**, through `.opens_where_left()` on a list whose offset is kept in a value of the app's
     with `.offset_kept_in(value)`: a list set up again starts at the offset in that value, in its first frame. When
     that leaves its marked row not wholly in view, it starts with the row in the middle between its rooms instead. A
@@ -1207,7 +1210,8 @@ by the ticket that builds it.
     secondary press sends `on_menu(key, point)`. A press of the primary button or a finger on a row is held until it is
     let go, and goes to the view it went down on, the row or an action in it, only when it is let go over that view
     (#334). A finger held still on a row, within 10 of where it went down, for 500 ms sends `on_menu(key, point)` where
-    it went down, and lifting it then presses nothing.
+    it went down, and lifting it then presses nothing. A view that lies over the list and takes the pointer, such as a
+    floating control, keeps every press on it from the row under it (#956).
   - **A swipe** (#334), through `.row_swipe(RowSwipe { label, picture, action }, swipes)`, while the property `swipes`
     is true: a finger down on a row, not on an action in it, that moves 12 to the right, further sideways than up or
     down, moves the row by its place in the list, so the list draws again and the row does not. Once the row has moved
@@ -1390,13 +1394,30 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
 
   Each move scrolls the row whole into view at once, with no animation.
 
+## A floating control
+
+A floating control (#958) is a button over a sidebar's foot, such as one of the info sidebar controls or, since #956,
+the search and New Note buttons of the notes sidebar controls. It is round, or a capsule with its picture in the round
+part at its leading end where it is wider than tall, as the search button is while it shrinks back from the field. The
+notebook switcher beside them is none: it is a capsule of two lines that draws itself with the same `draw_glass`.
+`FloatingControlDrawing` draws it from its view's corner: a bar's shadow, fill and hairline (`draw_glass`), the on
+fill while it is a switch that is on or the held fill while a press holds it, and its picture, turned by an angle
+where the control turns into another, as New Note's + does into an X. `FloatingControlSizes`, a part of the theme's
+sizes, holds its size, picture, gap and rooms for a finger and for a mouse. How far above it the fade begins and the
+padding of a label are the same for both, so they are its constants, which a comparison of two themes does not read.
+Where the controls lie is the sidebar's (`docs/design/sidebars.md`, "The notes sidebar controls" and "The info sidebar
+controls").
+
+`ControlsFade` is the paper what lies under the controls fades into, from clear above them to whole at their foot, and
+`draw_floating_label` a capsule of words over them, such as the count of the search hits.
+
 ## A header button
 
-A header button (#135) shows a picture with no bar under it, as a sidebar's header holds: the notes sidebar's New
-Note button. It is 28 by 26 with a picture of 18 across in its middle, in the ink, filled only while a press holds it,
-with corners of radius 6, the same as the buttons that open the sidebars, which draw through the same code
-(`HeaderButtonDrawing`). The sidebars' views place it as a `ShownHeaderButton`, clipped to the part of the app area that
-shows, and take its presses.
+A header button (#135) shows a picture with no bar under it, as a sidebar's header holds: the note list filter button.
+It is 28 by 26 with a picture of 18 across in its middle, in the ink, filled while a press holds it or, in the on fill,
+while what it stands for is on (`HeaderButtonLook`), as that button's is while Recently Deleted shows, with corners of
+radius 6, the same as the buttons that open the sidebars, which draw through the same code (`HeaderButtonDrawing`). The
+sidebars' views place it as a `ShownHeaderButton`, clipped to the part of the app area that shows, and take its presses.
 
 ## The menu
 
@@ -1472,6 +1493,9 @@ enum of its choices, so that no two items can share a key by arithmetic.
 - **Described** as a `Menu` with its items as `MenuItem`s. The menu names no parent; the kit puts it under the control
   whose view shows it as an overlay.
 
+- **Above the on-screen keyboard.** A menu's room ends where the keyboard begins, so a menu open near it goes above what
+  it opened from.
+
 The toolbar's more menu is not this menu but a bar of one button (`docs/not-yet.md`, "The more menu on the kit's menu
 view"). An open menu answers the hit kind `Control` where it lies. On a host that draws the selection, a menu, a dialog
 and its scrim lie over the platform's selection views.
@@ -1508,8 +1532,10 @@ pub enum TextFieldShape { Capsule, Rounded }
 - **The placeholder** is drawn in the secondary ink while the field holds no text, composing text included.
 - **The caret and the selection.** On a host that draws neither, the field draws a caret 2 wide in the ink, the
   height of its line, which does not blink yet (`docs/not-yet.md`), and the selection as a fill of
-  `text_selection` behind the text. Composing text is underlined as the notebook view underlines it. On a host that draws them (`draws_caret`, `draws_selection`), the field draws neither and answers the document's
-  rectangles, and where the host runs the selection gestures the app answers `HitKind::Text` over the field's text.
+  `text_selection` behind the text. Composing text is underlined as the notebook view underlines it. On a host that
+  draws them (`draws_caret`, `draws_selection`), the field draws neither and answers the document's rectangles, and
+  where the host runs the selection gestures the app answers `HitKind::Text` over the field's text, and
+  `HitKind::SelectionHandle` inside the field near each end of its selection.
 - **The pointer**, on a host that runs no selection gestures of its own: a press puts the caret at the nearest
   place between two characters, a drag moves the selection head, a press with Shift moves the head, a double click
   selects the word and a triple click everything. The pointer's shape over the text is `Text`.
@@ -1580,8 +1606,8 @@ pub struct DialogEvents<A> { pub answered: fn(DialogAnswer) -> A }
   `Default` button otherwise. In a dialog the focus is drawn from the start, since no press put it there.
 - **The pointer.** A press on a button holds it and its release presses it. A press anywhere else in the app area,
   on the panel or on the scrim, is taken and does nothing. While it shows, the dialog answers the hit kind `Text` over
-  its field's text and `Control` everywhere else. Where the app makes the scrolling, no scroll view is given a scroll
-  while a dialog shows.
+  its field's text, `SelectionHandle` as its field does, and `Control` everywhere else. Where the app makes the
+  scrolling, no scroll view is given a scroll while a dialog shows.
 - **A press on a button** sends `answered`. The dialog closes when its opener's value turns false, so an app whose
   storage refuses a rename can keep it open.
 - **How it comes and goes.** The scrim and the panel fade in together over 150 ms and out over 200 ms

@@ -4,6 +4,7 @@ use interface_kit::Theme;
 use notebook_editor::DatesRead;
 use notebook_model::{NoteId, Time, TimeZone, written_day_words};
 
+use crate::controls::InfoSidebarControls;
 use crate::dates::date_words;
 use crate::header_places::{HeaderRoom, NoteContentOnScreen, place_headers};
 use crate::note_actions::NoteActionsOverlay;
@@ -64,6 +65,8 @@ pub struct InfoSidebarLook {
     pub note_actions: Option<NoteActionsOverlay>,
     /// How many notes the notebook holds, among which each header is described by its note's place.
     pub note_count: usize,
+    /// How the controls over its foot show, or nothing while the sidebar does not.
+    pub controls: Option<InfoSidebarControls>,
 }
 
 impl InfoSidebarLook {
@@ -81,6 +84,7 @@ impl InfoSidebarLook {
         strip_paper: None,
         note_actions: None,
         note_count: 0,
+        controls: None,
     };
 
     /// The part of the sidebar that shows below the cut at the top, which clips the headers.

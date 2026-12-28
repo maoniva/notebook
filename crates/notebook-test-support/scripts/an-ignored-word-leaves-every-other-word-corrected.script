@@ -1,0 +1,22 @@
+# An ignored word stays as it is typed, and another word typed beside it with no space between is still corrected.
+
+note
+  body "We saw teh post"
+host macos desktop with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+platform replacement corrected words on
+window gains focus
+refresh
+refresh
+right click at 205 276
+refresh
+click menu item "Ignore Spelling"
+refresh
+press keys for move to note end
+type " teh/recieve recieve/teh Teh/teh "
+refresh
+expect note 1 blocks body "We saw teh post teh/receive receive/teh The/teh "
+wait 1000 ms
+refresh

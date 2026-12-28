@@ -1,9 +1,9 @@
 use host_contract::{HostEvent, HostTime, PointerEvent};
 use interface_kit::{CalendarDay, DialogAnswer, FieldEnd, SidePanelsEdgePointer};
 use notebook_editor::{NamedAction, Sidebar};
-use notebook_info_sidebar::NoteActionsItem;
+use notebook_info_sidebar::{InfoSidebarControl, NoteActionsItem};
 use notebook_model::NoteId;
-use notebook_notes_sidebar::{NoteRowPress, NotesSidebarMenuItem};
+use notebook_notes_sidebar::{NoteRowPress, NotesSidebarButton, NotesSidebarMenuItem};
 use notebook_settings_pane::SettingsPaneAction;
 
 use crate::shell::{ControlUsedByKey, SpellingMenuItem};
@@ -12,16 +12,14 @@ use crate::shell::{ControlUsedByKey, SpellingMenuItem};
 pub(super) enum AppNews {
     Event(HostEvent),
     ActionOffTheNotebookView(NamedAction),
-    NewNoteInHeader,
-    NoteOrderInHeader,
-    AppearanceInHeader,
-    NotebookSwitcherPressed,
+    NotesSidebarButtonPressed(NotesSidebarButton),
     SidebarButtonPressed(Sidebar),
     SidebarEdgePointer(SidePanelsEdgePointer),
     DesktopSidebarTookPointer,
     ControlUsedByKey(ControlUsedByKey),
     NewNoteControlPressed,
     NoteRowPressed(NoteRowPress),
+    NoteListDragBegun,
     NotesSidebarMenuChose(NotesSidebarMenuItem),
     NotesSidebarMenuClosed,
     NotesSidebarDialogAnswered(DialogAnswer),
@@ -30,6 +28,7 @@ pub(super) enum AppNews {
     SearchEdited(String),
     SearchFinished(FieldEnd),
     DatesPressed,
+    InfoSidebarControlPressed(InfoSidebarControl),
     NoteActionsPressed(NoteId),
     NoteActionChose(NoteActionsItem),
     NoteActionsClosed,

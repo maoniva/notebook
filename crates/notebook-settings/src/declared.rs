@@ -28,6 +28,7 @@ pub enum SettingDefault {
     Text(&'static str),
     BodyTextSize,
     ReplacesMisspelledWords,
+    CapitalizesSentences,
 }
 
 /// One setting the app knows: a constant of this crate, with its name, reach, default and range, and whether a
@@ -205,7 +206,7 @@ pub const NOTE_DATE_SPACE_BELOW: Setting = every_device(
     },
 );
 
-const fn spelling_switch(name: &'static str, default: SettingDefault) -> Setting {
+const fn typing_switch(name: &'static str, default: SettingDefault) -> Setting {
     Setting {
         name,
         reach: Reach::ThisDevice,
@@ -219,10 +220,14 @@ const fn spelling_switch(name: &'static str, default: SettingDefault) -> Setting
 }
 
 /// Whether misspelled words are found and underlined, 1 or 0.
-pub const CHECK_SPELLING: Setting = spelling_switch("check_spelling", SettingDefault::Number(1));
+pub const CHECK_SPELLING: Setting = typing_switch("check_spelling", SettingDefault::Number(1));
 /// Whether a misspelled word just typed is corrected, 1 or 0: the platform's own switch until a person chooses.
 pub const CORRECT_SPELLING: Setting =
-    spelling_switch("correct_spelling", SettingDefault::ReplacesMisspelledWords);
+    typing_switch("correct_spelling", SettingDefault::ReplacesMisspelledWords);
+/// Whether the start of a sentence gets a capital as it is typed, 1 or 0: the platform's own switch until a person
+/// chooses.
+pub const CAPITALIZE_SENTENCES: Setting =
+    typing_switch("capitalize_sentences", SettingDefault::CapitalizesSentences);
 
 /// Every setting of the Appearance panel, in the pane's order.
 pub const APPEARANCE_SETTINGS: [&Setting; 17] = [
@@ -245,13 +250,13 @@ pub const APPEARANCE_SETTINGS: [&Setting; 17] = [
     &NOTE_DATE_SPACE_BELOW,
 ];
 
-const SPELLING_SETTINGS: [&Setting; 2] = [&CHECK_SPELLING, &CORRECT_SPELLING];
+const TYPING_SETTINGS: [&Setting; 3] = [&CHECK_SPELLING, &CORRECT_SPELLING, &CAPITALIZE_SENTENCES];
 
-/// The setting that a stored name names, of the Appearance panel or of spelling, if this build knows it.
+/// The setting that a stored name names, of the Appearance panel, of spelling or of capitals, if this build knows it.
 #[must_use]
 pub fn setting_named(name: &str) -> Option<&'static Setting> {
     appearance_setting_named(name).or_else(|| {
-        SPELLING_SETTINGS
+        TYPING_SETTINGS
             .into_iter()
             .find(|setting| setting.name == name)
     })

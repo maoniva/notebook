@@ -1,0 +1,40 @@
+# Words found misspelled or learned on one device are written to no library and reach no other device, whose own checker
+# goes on finding them misspelled. A word ignored on one device is saved, and loses its underline on the other once both
+# have synced, with nothing asked of its checker again.
+
+devices A B
+note
+  body "I recieve teh post"
+host macos desktop signed for the keychain with a spell checker
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+on A: window gains focus
+on A: refresh
+on B: refresh
+sync all
+on A: refresh
+on B: refresh
+on A: expect library writes none
+on A: expect misspelled words underlined "recieve" at 137.35,286.33 width 54.67, "teh" at 200.7,286.33 width 22.67
+on A: right click at 210 276
+on A: refresh
+on A: click menu item "Learn Spelling"
+on A: refresh
+on A: right click at 160 276
+on A: refresh
+on A: click menu item "Ignore Spelling"
+on A: refresh
+on A: wait 1000 ms
+on A: refresh
+on A: expect misspelled words underlined none
+on A: expect spelling learned "teh"
+on A: expect library writes save
+on B: expect misspelled words underlined "recieve" at 137.35,286.33 width 54.67, "teh" at 200.7,286.33 width 22.67
+on B: expect spelling asked about "I recieve teh post"
+sync all
+on B: expect library writes remote change writing 1 refusing 0
+on B: refresh
+on B: expect misspelled words underlined "teh" at 200.7,286.33 width 22.67
+on B: expect spelling asked about none
+on B: expect spelling learned none

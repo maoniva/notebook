@@ -7,7 +7,7 @@ mod control_sizes;
 
 use bar_motions::{FINGER_BAR_MOTION, MOUSE_BAR_MOTION};
 
-use crate::{BarMotion, CoastTimes, Easing, FadeTimes, SpringTimes};
+use crate::{BarMotion, CoastTimes, Easing, FadeTimes, FloatingControlSizes, SpringTimes};
 
 /// The design values controls are laid out and drawn with: their sizes, corners and colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -131,6 +131,8 @@ pub struct ControlSizes {
     pub row_shadow_blur_deviation: u16,
     /// How wide the line between two groups of controls is.
     pub divider_width: u16,
+    /// The sizes of the round controls that float over a sidebar's foot.
+    pub floating_control: FloatingControlSizes,
     /// How far inside its segment's place the raised fill of the segment that is on is drawn.
     pub segment_on_inset: u16,
     /// The room between a bar of controls and a menu that opens from it.

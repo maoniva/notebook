@@ -1,11 +1,11 @@
 use geometry::Rect;
 use host_contract::{EventOutcome, HostRequest, HostTime};
-use notebook_drawing::{ViewportSelection, caret_rect_in_viewport};
+use notebook_drawing::{NotesShift, ViewportSelection, caret_rect_in_viewport};
 use notebook_editor::{Action, WindowFocus};
 use notebook_model::Selection;
 
 use super::NotebookShell;
-use crate::caret_placing::{NotesShift, PlacingCaret};
+use crate::caret_placing::PlacingCaret;
 
 impl NotebookShell {
     /// The selection, or `None` until the notebook view opens with a block to put the caret in.
@@ -98,7 +98,10 @@ impl NotebookShell {
         let dates = self.relative_dates_are_due(time);
         let note_date = self.wakes.note_date_hold_is_due(time) && self.select_held_note_date(time);
         let spelling = self.wakes.spelling_pause_is_due(time);
-        if lifted || note_date || blink || scrolled || dates || spelling {
+        let menu = self.open_spelling_menu_if_due(time);
+        let label = self.fade_pressed_switch_label_if_due(time);
+        let pane = self.open_settings_pane_if_due(time);
+        if lifted || note_date || blink || scrolled || dates || spelling || menu || label || pane {
             self.requests.push(HostRequest::Frame);
             EventOutcome::Handled
         } else {

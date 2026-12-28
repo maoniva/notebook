@@ -218,6 +218,15 @@ class Session:
             raise CheckFailed("the program told the input method nothing")
         return Caret(last)
 
+    def caret_once_at(self, text_offset):
+        # The caret, once the program has told the input method that it stands at `text_offset` of the text around it. A
+        # busy machine may take longer over the keys sent before than `keys` waits, and the last caret told is then
+        # one they passed on the way.
+        caret = wait_for_value(self.caret, lambda told: (told.anchor, told.cursor) == (text_offset, text_offset), 3.0)
+        if (caret.anchor, caret.cursor) != (text_offset, text_offset):
+            raise CheckFailed("the caret came to %d, not to %d" % (caret.cursor, text_offset))
+        return caret
+
     def controls(self):
         last = []
         for line in self.frame_log_text().splitlines():
@@ -652,14 +661,10 @@ def scrolled(session, places):
 
 def typed(session, places):
     session.keys("ctrl+n")
-    places.line_start = session.caret()
     session.type(FIRST_LINE)
-    places.first_line_end = session.caret()
-    places.list_lines = []
     for line in LIST_LINES:
         session.keys("Return")
         session.type(line)
-        places.list_lines.append(session.caret())
     session.expect(
         "the typed blocks are saved",
         [
@@ -672,14 +677,15 @@ def typed(session, places):
         ],
         lambda: session.blocks_of_newest_notes(1),
     )
-    # A short note's margins follow its size, so the lines moved as they were typed: their places are read again.
+    # A short note's margins follow its size, so the lines moved as they were typed: their places are read now.
     session.keys("Up", "Up", "Up", "Home")
-    places.line_start = session.caret()
+    places.line_start = session.caret_once_at(0)
     session.keys("End")
-    places.first_line_end = session.caret()
-    for index in range(len(LIST_LINES)):
+    places.first_line_end = session.caret_once_at(35)
+    places.list_lines = []
+    for line_end in (41, 46, 51):
         session.keys("Down", "End")
-        places.list_lines[index] = session.caret()
+        places.list_lines.append(session.caret_once_at(line_end))
     session.expect_frame("typed")
 
 
@@ -738,7 +744,8 @@ def list_item_dragged(session, places):
     bread, milk = places.list_lines[0], places.list_lines[1]
     session.click((bread.x, bread.y + bread.height / 2))
     session.keys("Home")
-    marker = list_marker_place(session.screen(), session.caret())
+    caret = session.caret_once_at(36)
+    marker = list_marker_place(session.screen(), caret)
     line_pitch = milk.y - bread.y
     session.press(marker)
     session.move_pointer((marker[0], marker[1] + line_pitch))
@@ -834,7 +841,7 @@ def went_to_a_note(session, places):
 
 
 def searched(session, places):
-    session.press_control("TextField", "Search")
+    session.press_control("Button", "Search")
     session.type(SEARCHED_WORD)
     session.expect("the note list lists the one note with the word", [FIRST_LINE], session.note_list_rows)
     session.expect_frame("searched")
@@ -869,7 +876,7 @@ def written_day_set(session, places):
 
 
 def note_order_changed(session, places):
-    session.press_control("MenuButton", "Note Order")
+    session.press_control("MenuButton", "Note List Filter")
     session.press_control("MenuItem", "Edited")
     session.expect(
         "the edited order is saved, with no notebook chosen yet",
@@ -892,7 +899,7 @@ def deleted_and_restored(session, places):
     session.expect(
         "the deleted note is kept as deleted", [(None, 1)], lambda: read_note_by_preview(session.library, DELETED_NOTE)
     )
-    session.press_control("MenuButton", "Note Order")
+    session.press_control("MenuButton", "Note List Filter")
     session.press_control("MenuItem", "Recently Deleted")
     session.expect("Recently Deleted lists the deleted note", [DELETED_NOTE], session.note_list_rows)
     session.expect(

@@ -4,7 +4,8 @@ use notebook_editing::{NotePlace, Patch, PutNote};
 use notebook_model::{BlockId, NoteBlock, NoteDates, NoteId, NoteOrder, Time};
 use notebook_store::{NoteSummary, SavedChoices};
 
-use crate::open_library::{AwaitedAnswer, NotesSinceSent, OpenLibrary};
+use crate::awaited_answers::{AwaitedAnswer, NotesSinceSent};
+use crate::open_library::OpenLibrary;
 
 impl OpenLibrary {
     /// The note order the notes are held in and every read walks.
@@ -14,14 +15,15 @@ impl OpenLibrary {
     }
 
     /// Notes that the person chose `note_order`, to be saved with the next save beside the other choices, and to be
-    /// taken by the next [`Self::put_notes_in_order`].
-    pub const fn keep_note_order(&mut self, note_order: NoteOrder) {
+    /// taken by the next [`Self::put_notes_in_order`]. The notes in Recently Deleted are put in it at once.
+    pub fn keep_note_order(&mut self, note_order: NoteOrder) {
         self.wanted_note_order = note_order;
         let choices = self.saving.choices_to_keep();
         self.saving.keep_choices(SavedChoices {
             note_order,
             ..choices
         });
+        self.put_deleted_notes_in_order();
     }
 
     /// Sets the day a person says `note` was written, or clears it with no `day`, at `time`: it changes no block,
@@ -95,8 +97,7 @@ impl OpenLibrary {
     }
 
     fn place_among(&self, dates_in_order: &mut Vec<NoteDates>, put: NoteDates) -> NotePlace {
-        let position =
-            dates_in_order.partition_point(|other| self.note_order.compare(other, &put).is_lt());
+        let position = index_in_order(dates_in_order, |other| *other, &put, self.note_order);
         let before = position
             .checked_sub(1)
             .map(|before| dates_in_order[before].id);
@@ -159,6 +160,15 @@ impl OpenLibrary {
                 .number(let_go.note, &let_go.block);
         }
     }
+}
+
+pub fn index_in_order<Held>(
+    held_notes: &[Held],
+    dates_of: impl Fn(&Held) -> NoteDates,
+    put: &NoteDates,
+    note_order: NoteOrder,
+) -> usize {
+    held_notes.partition_point(|held| note_order.compare(&dates_of(held), put).is_lt())
 }
 
 fn run_in_order_beside(

@@ -96,6 +96,8 @@ pub enum NamedAction {
     ToggleCheckSpelling,
     /// Turns the correcting of misspelled words just typed on or off on this device.
     ToggleCorrectSpelling,
+    /// Turns the capital at the start of a sentence just typed on or off on this device.
+    ToggleCapitalizeSentences,
 }
 
 /// One row of the action table: an action, its name and the keys that name it under each [`KeyConventions`].

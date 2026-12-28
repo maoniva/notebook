@@ -44,16 +44,17 @@ fn the_screen_beside_the_sidebars_is_described_in_tree_order_with_each_control_o
             "notes sidebar button",
             "info sidebar button",
             "notes sidebar",
-            "notes sidebar note order",
-            "notes sidebar new note",
-            "search field",
+            "notes sidebar note list filter",
             "note list",
+            "notes sidebar search",
             "notebook switcher",
+            "notes sidebar new note",
             "info sidebar",
             "note header",
             "note header first line",
             "note header second line",
             "note actions button",
+            "info sidebar appearance",
         ]
     );
 }
@@ -88,12 +89,11 @@ fn the_strip_describes_the_notebook_view_plain_at_its_pane_after_the_notes_sideb
         described_controls_in_order(&descriptions),
         vec![
             "notes sidebar",
-            "notes sidebar appearance",
-            "notes sidebar note order",
-            "notes sidebar new note",
-            "search field",
+            "notes sidebar note list filter",
             "note list",
+            "notes sidebar search",
             "notebook switcher",
+            "notes sidebar new note",
             "notebook view",
         ]
     );

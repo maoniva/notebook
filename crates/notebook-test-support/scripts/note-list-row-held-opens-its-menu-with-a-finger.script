@@ -20,15 +20,15 @@ wait 1000 ms
 refresh
 expect strip offset 400
 
-finger down at 200 118
+finger down at 200 86
 wait 499 ms
 refresh
 expect no menu "Monday"
 wait 1 ms
 refresh
-expect menu "Monday" at 172 118, 220 by 188
+expect menu "Monday" at 172 86, 220 by 188
 expect menu "Monday" holds menu item "Move to Notebook", menu item "Copy to Notebook", menu item "Duplicate", menu item "Delete" destructive
-finger up at 200 118
+finger up at 200 86
 refresh
 expect menu "Monday" holds menu item "Move to Notebook", menu item "Copy to Notebook", menu item "Duplicate", menu item "Delete" destructive
 expect strip offset 400
@@ -43,11 +43,11 @@ refresh
 expect strip offset 400
 
 # A finger that moves more than 10 before the 500 ms are up is not held still, and opens no menu.
-finger down at 200 118
+finger down at 200 86
 wait 100 ms
-finger moves to 200 129
+finger moves to 200 97
 wait 600 ms
 refresh
 expect no menu "Monday"
-finger cancelled at 200 129
+finger cancelled at 200 97
 refresh

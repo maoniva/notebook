@@ -205,7 +205,7 @@ impl ListDragging {
                 notebook_y,
                 lift,
             } => {
-                let moved = (point.x - at.x).hypot(point.y - at.y);
+                let moved = at.distance_to(point);
                 if matches!(lift, ListDragLift::ByHolding(_)) {
                     if moved >= LIST_DRAG_HOLD_SLOP {
                         self.state = State::Idle;

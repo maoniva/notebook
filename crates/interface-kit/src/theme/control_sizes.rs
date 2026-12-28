@@ -1,7 +1,18 @@
+use geometry::Size;
 use host_contract::PointerKind;
 use text_layout::{FontFamily, ParagraphStyle};
 
 use super::ControlSizes;
+use crate::FloatingControlSizes;
+
+impl FloatingControlSizes {
+    /// How far above the controls what scrolls under them begins to fade out into the paper, for every pointer.
+    pub const FADE_ABOVE: f32 = 24.0;
+
+    /// The room at each side of the words of a label that floats above the controls, and above and below them, for
+    /// every pointer.
+    pub const LABEL_PADDING: Size = Size::new(12.0, 6.0);
+}
 
 impl ControlSizes {
     /// The sizes for a mouse or a pen.
@@ -24,6 +35,13 @@ impl ControlSizes {
         row_shadow_drop: 6,
         row_shadow_blur_deviation: 16,
         divider_width: 1,
+        floating_control: FloatingControlSizes {
+            control_size: 28,
+            picture_size: 16,
+            gap: 8,
+            side_room: 16,
+            foot_room: 10,
+        },
         segment_on_inset: 2,
         bar_gap: 8,
         selection_gap: 8,
@@ -237,6 +255,13 @@ impl ControlSizes {
         row_shadow_drop: 6,
         row_shadow_blur_deviation: 16,
         divider_width: 1,
+        floating_control: FloatingControlSizes {
+            control_size: 46,
+            picture_size: 20,
+            gap: 12,
+            side_room: 16,
+            foot_room: 14,
+        },
         segment_on_inset: 2,
         bar_gap: 8,
         selection_gap: 15,

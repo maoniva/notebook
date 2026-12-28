@@ -59,6 +59,7 @@ const fn deletion_rank(id: ContentId) -> u8 {
         ContentId::Note(_) => 1,
         ContentId::Notebook(_) => 2,
         ContentId::LibrarySettings => 3,
+        ContentId::IgnoredWords => 4,
     }
 }
 

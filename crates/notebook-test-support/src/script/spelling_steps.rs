@@ -1,9 +1,12 @@
 use std::collections::VecDeque;
+use std::ops::Range;
 
 use geometry::{Point, Rect};
 use host_contract::{
-    Appearance, Frame, HostRequest, RequestId, ServiceFailure, ServiceRequest, ServiceResult,
+    Appearance, Capitalize, Frame, HostRequest, PlatformReplacement, RequestId, ServiceFailure,
+    ServiceRequest, ServiceResult, SpellChecker,
 };
+use host_shared::{ReplacementsAskedFor, capital_at_sentence_start};
 use host_test::{PlatformReplacementKind, TestSpellChecker};
 
 use crate::drawn_items::{DrawnItem, DrawnShape, SAME_PLACE_SLACK, drawn_items, glyphs_drawn_from};
@@ -23,6 +26,7 @@ pub enum SpellingStep {
     ExpectAskedAbout(Vec<String>),
     ExpectUnderlined(Vec<UnderlinedWord>),
     ExpectLearned(Vec<String>),
+    ExpectKeyboardCapitalizes(Capitalize),
 }
 
 /// The row of dots under a misspelled word, or under the part of it on one line.
@@ -65,6 +69,18 @@ pub const SPELLING_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Spelling(SpellingStep::ExpectLearned(quoted_or_none(
             values,
         )?)))
+    }),
+    ("expect keyboard asked to capitalize", |values| {
+        let capitalize = values.one_of(
+            "sentences or nothing",
+            &[
+                ("sentences", Capitalize::Sentences),
+                ("nothing", Capitalize::None),
+            ],
+        )?;
+        Ok(Step::Spelling(SpellingStep::ExpectKeyboardCapitalizes(
+            capitalize,
+        )))
     }),
     ("expect misspelled words underlined", |values| {
         Ok(Step::Spelling(SpellingStep::ExpectUnderlined(
@@ -115,8 +131,9 @@ fn read_underlined_word(values: &mut Values) -> Result<UnderlinedWord, String> {
 
 /// The checker of spelling as the script plays it: whether it holds its answers, the requests not answered yet,
 /// oldest first, the texts asked about that no expectation has checked, and the words it was taught.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct ScriptSpellChecker {
+    ability: SpellChecker,
     holds_answers: bool,
     checker: TestSpellChecker,
     unanswered: VecDeque<(RequestId, ServiceRequest)>,
@@ -124,6 +141,17 @@ pub struct ScriptSpellChecker {
 }
 
 impl ScriptSpellChecker {
+    /// The checker of a host whose ability is `ability`.
+    pub fn of_host(ability: SpellChecker) -> Self {
+        Self {
+            ability,
+            holds_answers: false,
+            checker: TestSpellChecker::default(),
+            unanswered: VecDeque::new(),
+            asked_about: Vec::new(),
+        }
+    }
+
     /// Keeps the requests about spelling among `requests`.
     pub fn take_requests(&mut self, requests: &[HostRequest]) {
         for request in requests {
@@ -136,8 +164,7 @@ impl ScriptSpellChecker {
                 }
                 ServiceRequest::SuggestSpellings { .. }
                 | ServiceRequest::ReplaceTyped { .. }
-                | ServiceRequest::LearnSpelling { .. }
-                | ServiceRequest::IgnoreSpelling { .. } => {}
+                | ServiceRequest::LearnSpelling { .. } => {}
                 ServiceRequest::WriteClipboard(_)
                 | ServiceRequest::ReadClipboard { .. }
                 | ServiceRequest::PlayHaptic(_)
@@ -161,7 +188,7 @@ impl ScriptSpellChecker {
     }
 
     /// The answer to the oldest unanswered request, unless the answers are held. A request about typed text is answered
-    /// even then while every switch is off, since no answer could replace anything.
+    /// even then while every switch is off and it asks for no capitals, since no answer could replace anything.
     pub fn answer_unless_held(&mut self) -> Option<(RequestId, ServiceResult)> {
         if !self.holds_answers {
             return self.answer().ok();
@@ -169,10 +196,15 @@ impl ScriptSpellChecker {
         if self.checker.replaces_anything() {
             return None;
         }
-        let typed = self
-            .unanswered
-            .iter()
-            .position(|(_, service)| matches!(service, ServiceRequest::ReplaceTyped { .. }))?;
+        let typed = self.unanswered.iter().position(|(_, service)| {
+            matches!(
+                service,
+                ServiceRequest::ReplaceTyped {
+                    with_capitals: false,
+                    ..
+                }
+            )
+        })?;
         let (id, _) = self.unanswered.remove(typed)?;
         Some((id, ServiceResult::TypedReplaced(Vec::new())))
     }
@@ -194,19 +226,18 @@ impl ScriptSpellChecker {
             ServiceRequest::ReplaceTyped {
                 text,
                 replaceable,
-                with_corrected_words,
-            } => ServiceResult::TypedReplaced(self.checker.replace_typed(
-                &text,
-                &replaceable,
-                with_corrected_words,
-            )),
+                corrected_words,
+                with_capitals,
+            } => {
+                let asked_for = ReplacementsAskedFor {
+                    corrected_words,
+                    capitals: with_capitals,
+                };
+                ServiceResult::TypedReplaced(self.replace_typed(&text, &replaceable, &asked_for))
+            }
             ServiceRequest::LearnSpelling { word } => {
                 self.checker.learn(word);
                 ServiceResult::SpellingLearned
-            }
-            ServiceRequest::IgnoreSpelling { word } => {
-                self.checker.ignore(word);
-                ServiceResult::SpellingIgnored
             }
             ServiceRequest::WriteClipboard(_)
             | ServiceRequest::ReadClipboard { .. }
@@ -219,6 +250,23 @@ impl ScriptSpellChecker {
             }
         };
         Ok((id, result))
+    }
+
+    fn replace_typed(
+        &self,
+        text: &str,
+        replaceable: &Range<usize>,
+        asked_for: &ReplacementsAskedFor,
+    ) -> Vec<PlatformReplacement> {
+        match self.ability {
+            SpellChecker::FindsAndReplaces => {
+                self.checker.replace_typed(text, replaceable, asked_for)
+            }
+            SpellChecker::FindsAndSuggests if asked_for.capitals => {
+                capital_at_sentence_start(text, replaceable)
+            }
+            SpellChecker::FindsAndSuggests | SpellChecker::None => Vec::new(),
+        }
     }
 
     /// The answer to the oldest unanswered request of a checker that is not available.
@@ -254,9 +302,8 @@ impl ScriptSpellChecker {
         ))
     }
 
-    /// Forgets the requests of an app that is no longer running, and the words ignored until it closed.
+    /// Forgets the requests of an app that is no longer running.
     pub fn forget_requests(&mut self) {
-        self.checker.forget_ignored_words();
         self.unanswered.clear();
         self.asked_about.clear();
     }
@@ -298,20 +345,7 @@ pub fn check_underlined(
     expected: &[UnderlinedWord],
 ) -> Result<(), String> {
     let frame = frame.ok_or("expected misspelled words underlined, but no frame has been drawn")?;
-    let (notebook, _) = themes(appearance);
-    let items = drawn_items(frame);
-    let dots = items.iter().filter(|item| {
-        matches!(item.shape, DrawnShape::RoundedRect { .. })
-            && item.colour == notebook.misspelled_word
-    });
-    let drawn: Vec<UnderlinedWord> = rows_of(dots)
-        .into_iter()
-        .map(|row| UnderlinedWord {
-            text: word_over(frame, row),
-            left_top: row.origin,
-            width: row.size.width,
-        })
-        .collect();
+    let drawn = underlined_words(frame, appearance);
     let same = drawn.len() == expected.len()
         && drawn
             .iter()
@@ -325,6 +359,24 @@ pub fn check_underlined(
         said_words(expected),
         said_words(&drawn)
     ))
+}
+
+/// The rows of dots `frame` drew in the colour of misspelled words, in drawing order.
+pub fn underlined_words(frame: &Frame, appearance: Appearance) -> Vec<UnderlinedWord> {
+    let (notebook, _) = themes(appearance);
+    let items = drawn_items(frame);
+    let dots = items.iter().filter(|item| {
+        matches!(item.shape, DrawnShape::RoundedRect { .. })
+            && item.colour == notebook.misspelled_word
+    });
+    rows_of(dots)
+        .into_iter()
+        .map(|row| UnderlinedWord {
+            text: word_over(frame, row),
+            left_top: row.origin,
+            width: row.size.width,
+        })
+        .collect()
 }
 
 const DOT_PITCH: f32 = 4.0;

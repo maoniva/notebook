@@ -108,7 +108,11 @@ What the prototype ran is in `docs/research/scroll-view-prototype.md`. Each poin
 - **Touches on a scroller reach the app** as pointer events of the app area, as touches on the notebook's scroller
   do now, and its pan, once it begins, cancels them (`Cancel`), so a tap on a control of the row presses it and a
   sideways drag that starts on one scrolls instead.
-- **The text input view** stays a subview of the scroller `TextInputRequest::Start` names.
+- **The text input view** stays a subview of the notebook's scroller. A child's scroll view lies over it, and leaves it
+  a finger that goes down where the app answers a kind that lets the text gestures begin, such as on the search field
+  over the note list: `UITextInteraction` sees only the touches of its own view (#1010).
+  So no pan of the child begins on a field's text. The notebook's pan does not begin anywhere over a child that
+  scrolls up and down, so such a finger does not scroll the notebook under the child either.
 - **The platform's paste control** keeps following the slot for it in the frame's display list, which the frame drawn in
   the same layout pass places, so it moves with the row in the same commit. It lies over every scroll view, on the root
   view, so a finger on it reaches no scroll view's pan, and it pastes when the finger lifts, however far it moved
@@ -218,14 +222,16 @@ impl KitScroller {
     /// own scroller; scrolling input and a finger's drag that start in its region, with `AppMomentum`. Says whether
     /// it took the event, whether its offset moved, and whether the move was only the host's rounding.
     pub fn handle_event(&mut self, event: &HostEvent) -> KitScrollerResponse;
-    /// Moves its own momentum on to the time of the frame about to be drawn.
+    /// Moves its own momentum, and an end held under a motion that is over, on to the time of the frame about to be
+    /// drawn.
     pub fn advance(&mut self, time: HostTime);
 
     /// How far the content is moved from its start: past an end while the host's scroller bounces.
     pub fn offset(&self) -> f64;
     /// Whether it is dragged, decelerating, animating or settled, whoever moves it.
     pub fn motion(&self) -> ScrollerMotion;
-    /// The requests it has for the host: its scroller, set or removed, and a frame for its momentum.
+    /// The requests it has for the host: its scroller, set or removed, and a frame for its momentum or for an end
+    /// held that eases to the content's own.
     pub fn drain_requests(&mut self, requests: &mut Vec<HostRequest>);
     /// When its momentum next moves it a whole pixel, while that is more than a refresh away. The user asks the
     /// host for the earliest of its wakes, since a `WakeAt` replaces the one before, and hands the `Wake` back.
@@ -241,6 +247,15 @@ pub struct KitScrollerResponse { pub taken: bool, pub moved: bool, pub only_roun
   A platform may round the offset the app put its scroller at, as UIKit does to a device pixel. The first report after
   such a move is `only_rounded` when it is settled and less than a point from that offset, so a user such as a list
   does not take it for a scroll by the person.
+- **A scroll view of the tree stays under the finger as its content gets shorter.** When a drag or a momentum has it
+  further than its content now reaches, as when a scroll lowers the keyboard at the end of the search hits, it leaves
+  its farthest offset where it was. Once the motion has ended, whichever way the host scrolls, the farthest offset eases
+  to the content's own over 250 ms. With `HostScroller` it stops on its way while the host reports a motion. The Mac's
+  host reports a drag for fingers that only rest on the trackpad. The iPhone's reports none for a finger that only
+  rests, by its code, which asks a tree scroll view's `UIScrollView` whether it `isDragging`; this was not tried in the
+  simulator. With `AppMomentum` only a drag stops it, and it eases on under a finger that rests: the lift of a finger
+  that never dragged may go to another view, and an end that waited for it could stay held. The notebook's kit scroller
+  holds no end: the notebook eases its own heights (below).
 - **With `AppMomentum`** it is the notebook view's old `ViewportScrolling`, made general and moved into the kit: it
   turns lines into pixels, moves in whole pixels and carries the fraction of a pixel to the next scroll, tracks the fingers' speed and makes the momentum after they lift,
   at frames while its next whole pixel is within a refresh and at a wake for that pixel otherwise, so that no frame

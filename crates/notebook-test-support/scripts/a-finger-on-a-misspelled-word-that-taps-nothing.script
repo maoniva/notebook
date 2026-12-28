@@ -1,0 +1,64 @@
+# A finger on a misspelled word on the iPhone opens the menu of its spellings only by a tap. One that moves further than
+# 10 pixels or is taken away by the platform, as one held for the loupe is, leaves the word to the platform's gestures,
+# as does a tap on the word while it is composed. A word the caret is in is not underlined, and a tap on it opens the
+# menu all the same. While the menu is open the platform asking for its edit menu shows no toolbar.
+
+note
+  body "Did you recieve it?"
+host ios that finds misspelled words
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+window gains focus
+keyboard shows 336 pixels tall
+refresh
+refresh
+expect hit kind at 115 376 text-taking-taps
+
+finger down at 115 376
+finger moves to 115 388
+finger moves to 115 376
+finger up at 115 376
+refresh
+expect no menu "recieve"
+finger down at 115 376
+finger cancelled at 115 376
+refresh
+expect no menu "recieve"
+expect caret at note 1 block 1 offset 19
+
+platform selects 15 to 15
+refresh
+expect misspelled words underlined none
+tap at 100 376
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+expect selection from note 1 block 1 offset 8 to note 1 block 1 offset 15
+platform asks for edit menu
+refresh
+expect no toolbar
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+
+# A press beside the menu closes it, and the word stays selected. A tap on it is then the platform's, as on any
+# selection.
+tap at 100 376
+refresh
+expect no menu "recieve"
+expect hit kind at 115 376 selection-handle
+platform asks for edit menu after a tap in place
+refresh
+expect toolbar at 16 299 358 by 50
+
+
+# A swipe sideways that starts on the word moves the strip, as one on any text does.
+platform selects 0 to 0
+refresh
+expect hit kind at 115 376 text-taking-taps
+finger down at 115 376
+wait 16 ms
+finger moves to 135 376
+refresh
+wait 16 ms
+finger moves to 235 376
+refresh
+expect strip offset 100

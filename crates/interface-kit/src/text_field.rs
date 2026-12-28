@@ -2,12 +2,14 @@ use std::time::Duration;
 
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    Capitalize, HostEvent, HostEventKind, HostState, InputChanges, InputContentType, InputOffset,
-    InputRange, InputSelection, KeyConventions, KeyEvent, ReturnKey, TextCommand,
+    Capitalize, HitKind, HostEvent, HostEventKind, HostState, InputChanges, InputContentType,
+    InputOffset, InputRange, InputSelection, KeyConventions, KeyEvent, ReturnKey, TextCommand,
+    TextInputDocument,
 };
 use text_layout::{Fonts, Paragraph, ParagraphLayout, StyledRange, TextStyle};
 
 use crate::second_press::PressAt;
+use crate::selection_handles::selection_handle_lies_at;
 use crate::{ControlId, Picture, Theme};
 
 mod applying;
@@ -57,6 +59,8 @@ pub struct FieldHost {
     pub draws_caret: bool,
     /// Whether the host draws the selection, so that the field draws none.
     pub draws_selection: bool,
+    /// Whether the host's platform runs its own selection gestures, so that a finger on the text is the platform's.
+    pub handles_selection_gestures: bool,
 }
 
 impl FieldHost {
@@ -68,6 +72,7 @@ impl FieldHost {
             double_click_interval: state.preferences.double_click_interval,
             draws_caret: state.abilities.draws_caret,
             draws_selection: state.abilities.draws_selection,
+            handles_selection_gestures: state.abilities.handles_selection_gestures,
         }
     }
 }
@@ -328,10 +333,40 @@ impl TextField {
         self.rect.contains(point)
     }
 
-    /// Whether `point` lies on its text, where a host that runs the selection gestures runs them.
+    /// What lies under `point`, or `None` where it does not lie: its clear button, a selection handle of a platform
+    /// that runs the selection gestures, its text, or the rest of it.
     #[must_use]
-    pub fn text_contains(&self, point: Point) -> bool {
-        self.text_room().contains(point)
+    pub fn hit_kind(&self, point: Point) -> Option<HitKind> {
+        if !self.contains(point) {
+            return None;
+        }
+        let on_clear_button = self.clear_rect().is_some_and(|clear| clear.contains(point));
+        Some(if on_clear_button {
+            HitKind::Control
+        } else if self.platform_selection_handle_lies_at(point) {
+            HitKind::SelectionHandle
+        } else if self.text_room().contains(point) {
+            HitKind::Text
+        } else {
+            HitKind::Control
+        })
+    }
+
+    fn platform_runs_selection_gestures(&self) -> bool {
+        self.host
+            .is_some_and(|host| host.handles_selection_gestures)
+    }
+
+    fn platform_selection_handle_lies_at(&self, point: Point) -> bool {
+        let InputRange { start, end } = self.selection.range();
+        self.platform_runs_selection_gestures()
+            && self.focused
+            && start != end
+            && selection_handle_lies_at(
+                point,
+                Some(self.caret_rect(start)),
+                Some(self.caret_rect(end)),
+            )
     }
 
     fn text_room(&self) -> Rect {

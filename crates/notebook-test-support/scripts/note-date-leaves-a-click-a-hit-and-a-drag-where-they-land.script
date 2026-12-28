@@ -17,7 +17,9 @@ setting note_date_shown "written"
 
 refresh
 window gains focus
-click text field "Search"
+click button "Search"
+wait 250 ms
+refresh
 type "milk"
 refresh
 click list row "Eggs"

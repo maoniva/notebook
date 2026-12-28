@@ -8,15 +8,15 @@ use std::rc::Rc;
 
 use host_apple::{ScrollerHost, StartingState, ViewSize};
 use host_contract::{
-    Appearance, AppearanceAsked, ClipboardContent, ClipboardRepresentation, HostEventKind,
-    HostRequest, HostTime, MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarMenu,
-    PlatformReplacement, PointerShape, RequestId, ScreenPosition, ServiceFailure, ServiceRequest,
-    ServiceResult, WindowPlace,
+    Appearance, AppearanceAsked, ClipboardContent, ClipboardRepresentation, CorrectedWords,
+    HostEventKind, HostRequest, HostTime, MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled,
+    MenuBarMenu, PlatformReplacement, PointerShape, RequestId, ScreenPosition, ServiceFailure,
+    ServiceRequest, ServiceResult, WindowPlace,
 };
 use host_macos::MACOS_ABILITIES;
 use host_shared::{
-    MisspelledWordsFound, PlatformClipboard, PlatformHaptics, PlatformMisspelledWordFinder,
-    PlatformSpellChecker, SpellingsSuggested, TypedTextReplaced,
+    MisspelledWordsFound, PlatformClipboard, PlatformHaptics, PlatformSpellChecker,
+    PlatformSpellingSuggester, ReplacementsAskedFor, SpellingsSuggested, TypedTextReplaced,
 };
 
 use host_test_apps::RecordingApp;
@@ -427,16 +427,14 @@ struct CheckerOnAThread {
     asked: Rc<RefCell<Vec<String>>>,
 }
 
-impl PlatformMisspelledWordFinder for CheckerOnAThread {
+impl PlatformSpellingSuggester for CheckerOnAThread {
     fn find_misspelled_words(&mut self, text: String, found: MisspelledWordsFound) {
         let start = text.find("teh").expect("the text holds the word");
         let answering =
             std::thread::spawn(move || found(std::iter::once(start..start + 3).collect()));
         self.answering.borrow_mut().push(answering);
     }
-}
 
-impl PlatformSpellChecker for CheckerOnAThread {
     fn suggest_spellings(
         &mut self,
         text: String,
@@ -448,17 +446,21 @@ impl PlatformSpellChecker for CheckerOnAThread {
             .push(format!("suggest for {}", &text[word]));
         suggested(vec!["the".to_owned(), "ten".to_owned()]);
     }
+}
 
+impl PlatformSpellChecker for CheckerOnAThread {
     fn replace_typed(
         &mut self,
         text: String,
         replaceable: std::ops::Range<usize>,
-        with_corrected_words: bool,
+        asked_for: ReplacementsAskedFor,
         replaced: TypedTextReplaced,
     ) {
         self.asked.borrow_mut().push(format!(
-            "replace in {}, corrected words {with_corrected_words}",
-            &text[replaceable.clone()]
+            "replace in {}, corrected words {:?}, capitals {}",
+            &text[replaceable.clone()],
+            asked_for.corrected_words,
+            asked_for.capitals
         ));
         replaced(vec![PlatformReplacement {
             range: replaceable,
@@ -468,10 +470,6 @@ impl PlatformSpellChecker for CheckerOnAThread {
 
     fn learn_spelling(&mut self, word: String) {
         self.asked.borrow_mut().push(format!("learn {word}"));
-    }
-
-    fn ignore_spelling(&mut self, word: String) {
-        self.asked.borrow_mut().push(format!("ignore {word}"));
     }
 }
 
@@ -486,10 +484,8 @@ fn service_results(host: &ScrollerHost<RecordingApp>) -> Vec<ServiceResult> {
 }
 
 #[test]
-fn suggestions_typed_text_and_words_to_learn_and_ignore_reach_the_checker_in_order_and_are_answered()
- {
-    let word = || "teh".to_owned();
-    let services = move || {
+fn suggestions_typed_text_and_words_to_learn_reach_the_checker_in_order_and_are_answered() {
+    let services = || {
         [
             ServiceRequest::SuggestSpellings {
                 text: "é teh".to_owned(),
@@ -498,10 +494,12 @@ fn suggestions_typed_text_and_words_to_learn_and_ignore_reach_the_checker_in_ord
             ServiceRequest::ReplaceTyped {
                 text: "é teh".to_owned(),
                 replaceable: 3..6,
-                with_corrected_words: true,
+                corrected_words: CorrectedWords::AllBut(vec!["recieve".to_owned()]),
+                with_capitals: false,
             },
-            ServiceRequest::LearnSpelling { word: word() },
-            ServiceRequest::IgnoreSpelling { word: word() },
+            ServiceRequest::LearnSpelling {
+                word: "teh".to_owned(),
+            },
         ]
     };
     let mut host = asking(move |kind| match kind {
@@ -525,9 +523,8 @@ fn suggestions_typed_text_and_words_to_learn_and_ignore_reach_the_checker_in_ord
         asked.take(),
         [
             "suggest for teh",
-            "replace in teh, corrected words true",
-            "learn teh",
-            "ignore teh"
+            "replace in teh, corrected words AllBut([\"recieve\"]), capitals false",
+            "learn teh"
         ]
     );
     assert_eq!(
@@ -539,7 +536,6 @@ fn suggestions_typed_text_and_words_to_learn_and_ignore_reach_the_checker_in_ord
                 text: "the".to_owned(),
             }]),
             ServiceResult::SpellingLearned,
-            ServiceResult::SpellingIgnored,
         ]
     );
 }

@@ -1,0 +1,34 @@
+# On the iPhone with a hardware keyboard, Cmd+F goes to the notes sidebar and opens search from the notebook view and from
+# the info sidebar.
+
+note
+  body "Ferry on Monday"
+note
+  body "Invoices"
+host ios
+app area 400 by 800
+launched at 2026-04-01 09:00:00
+covered insets 47 0 34 0
+
+refresh
+press keys for "search"
+expect handled
+wait 1000 ms
+refresh
+expect strip offset 400
+expect focus on text field "Search"
+press key escape
+wait 400 ms
+refresh
+expect no text field "Search"
+
+press keys for "show or hide info sidebar"
+wait 1000 ms
+refresh
+expect strip offset -240
+press keys for "search"
+expect handled
+wait 1000 ms
+refresh
+expect strip offset 400
+expect focus on text field "Search"

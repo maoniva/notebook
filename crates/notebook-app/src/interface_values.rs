@@ -1,6 +1,6 @@
 use notebook_editor::{
     ChromeShowing, Composition, DatesRead, InterfaceFields, InterfaceModel, NoteListShows,
-    OpenSidebars, PlatformSelectionDrag, SelectionShowing, SelectionWithCaretGoal,
+    OpenSidebars, PlatformSelectionDrag, SearchMode, SelectionShowing, SelectionWithCaretGoal,
     SidebarArrangement, ToolbarShowing, TypingFormat,
 };
 use notebook_model::{BlockId, NoteOrder, NotebookId};
@@ -48,6 +48,8 @@ pub struct InterfaceValues {
     pub note_list_shows: Reactive<NoteListShows>,
     /// The model's `chrome`.
     pub chrome: Reactive<ChromeShowing>,
+    /// The model's `search_mode`.
+    pub search_mode: Reactive<SearchMode>,
     /// The model's `search_text`.
     pub search_text: Reactive<String>,
     /// Whether the model's `settings_pane` is open.
@@ -77,6 +79,7 @@ pub fn make_interface_values(model: &InterfaceModel) -> InterfaceValues {
         note_order,
         note_list_shows,
         chrome,
+        search_mode,
         search_text,
         settings_pane,
         custom_note_date_format,
@@ -99,6 +102,7 @@ pub fn make_interface_values(model: &InterfaceModel) -> InterfaceValues {
         note_order: Reactive::new("note order", *note_order),
         note_list_shows: Reactive::new("note list shows", *note_list_shows),
         chrome: Reactive::new("chrome", *chrome),
+        search_mode: Reactive::new("search mode", *search_mode),
         search_text: Reactive::new("search text", search_text.clone()),
         settings_pane_open: Reactive::new("settings pane open", settings_pane.is_open()),
         custom_note_date_format: Reactive::new(
@@ -129,6 +133,7 @@ pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) 
         note_order,
         note_list_shows,
         chrome,
+        search_mode,
         search_text,
         settings_pane,
         custom_note_date_format,
@@ -152,6 +157,7 @@ pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) 
     values.note_order.set(*note_order);
     values.note_list_shows.set(*note_list_shows);
     values.chrome.set(*chrome);
+    values.search_mode.set(*search_mode);
     values.settings_pane_open.set(settings_pane.is_open());
     values.custom_note_date_format.set_when_changed(
         |held| held == custom_note_date_format,

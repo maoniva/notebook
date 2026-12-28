@@ -6,7 +6,7 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{CoveredTop, HostState, HostTime};
 use notebook_drawing::{
-    DrawnViewport, NoteDateLayout, ViewportContents, ViewportPicture, draw_caret,
+    DrawnViewport, NoteDateLayout, NotesShift, ViewportContents, ViewportPicture, draw_caret,
     draw_composing_underlines, draw_viewport_with_moved_blocks,
 };
 use notebook_editor::InterfaceModel;
@@ -15,7 +15,6 @@ use notebook_view::{NotebookView, PlacedBlock};
 
 use super::NotebookShell;
 use super::list_dragging::block_moves;
-use crate::caret_placing::NotesShift;
 use crate::environment::paper;
 
 const ADVANCE_FRAME: &str = "advance_frame";

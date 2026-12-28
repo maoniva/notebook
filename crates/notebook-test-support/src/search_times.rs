@@ -18,8 +18,8 @@ const RANDOM_SEED: u64 = 136;
 /// different blocks, and a word with accents typed without them.
 pub const SEARCHES: [&str; 5] = ["rendezvous", "a", "the", "garden kept", "resume"];
 
-/// Times searching the library file at `library_file` from the notes sidebar's search field, in a 1200 by 900 window
-/// of the test host, as `measure-search` does.
+/// Times searching the library file at `library_file` from the notes sidebar's search field, which its search button
+/// grows into, in a 1200 by 900 window of the test host, as `measure-search` does.
 ///
 /// It types each of [`SEARCHES`] into the search field a letter at a time, four times over, writing `search letter:
 /// ms=..` for each letter: from the letter reaching the field to the frame that shows the answer to its search, with
@@ -28,13 +28,14 @@ pub const SEARCHES: [&str; 5] = ["rendezvous", "a", "the", "garden kept", "resum
 ///
 /// # Errors
 ///
-/// Returns why when the library file lies in a protected data folder, when storage fails, the search field never shows or a search is never answered.
+/// Returns why when the library file lies in a protected data folder, when storage fails, the search button never shows
+/// or a search is never answered.
 pub fn time_search(library_file: PathBuf, out: &mut dyn Write) -> Result<(), String> {
     refuse_protected_data_folder(&library_file)?;
     let mut host = open_app(library_file, RANDOM_SEED)?;
     settle(&mut host);
-    let field = labelled(&host, Role::TextField, "Search")?;
-    click(&mut host, field);
+    let search_button = labelled(&host, Role::Button, "Search")?;
+    click(&mut host, search_button);
     settle(&mut host);
     for _ in 0..ROUNDS {
         for search in SEARCHES {

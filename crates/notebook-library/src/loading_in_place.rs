@@ -5,7 +5,8 @@ use notebook_store::{
     BlocksAround, BlocksRead, Direction, NotePart, NoteRequest, PlaceRequest, StorageRequest,
 };
 
-use crate::open_library::{AwaitedAnswer, NotesSinceSent, OpenLibrary, count_as_usize};
+use crate::awaited_answers::{AwaitedAnswer, NotesSinceSent};
+use crate::open_library::{OpenLibrary, count_as_usize};
 
 impl OpenLibrary {
     /// Asks for the blocks of `part` of `note`, which take the place of the loaded blocks when they come. A read of

@@ -1,7 +1,7 @@
 use geometry::{Point, Rect};
-use host_contract::InputSelection;
+use host_contract::{HostTime, InputSelection};
 use notebook_editor::{ChromeRegion, InterfaceModel, OpenSidebars};
-use notebook_model::{BlockId, Selection, SettingValue};
+use notebook_model::{BlockId, Selection, SettingValue, Time};
 use notebook_settings::Setting;
 use notebook_store::NoteSummary;
 use notebook_sync_contract::{SyncEngine, SyncStatus};
@@ -206,6 +206,14 @@ impl NotebookApp {
     #[must_use]
     pub fn viewport_anchor(&self) -> Option<ViewportAnchor> {
         self.shell().viewport_anchor()
+    }
+
+    /// The app reading the wall clock's time at a time of the host's clock with `read`, as it starts and at each
+    /// lifecycle event. The host's clock stands still while the device sleeps, so without it the app would count no
+    /// time spent asleep: the wall clock then runs on from the launch time with the host's.
+    #[must_use]
+    pub fn with_wall_clock(self, read: impl Fn(HostTime) -> Time + 'static) -> Self {
+        self.changed(|shell| shell.with_wall_clock(read))
     }
 
     /// The app with its clock standing still at the launch time: every time it reads, as when a note was made or

@@ -15,6 +15,7 @@ mod calendar_keys;
 #[cfg(feature = "part-timing")]
 mod checked_frames;
 mod continuous_corners;
+mod covered_rows;
 mod cut_text;
 mod described_controls;
 mod describing;
@@ -22,6 +23,7 @@ mod dialog_overlay;
 mod drawn_words;
 mod easing_numbers;
 mod fading;
+mod finger_on_field_text;
 mod focus_at_start;
 mod focus_request_with_raise;
 mod focus_rings;
@@ -41,6 +43,7 @@ mod leaf_platform_events;
 mod leaf_pointer;
 #[cfg(feature = "part-timing")]
 mod left_out_branches;
+mod list_drag_begun;
 mod list_opening;
 mod list_rooms;
 mod menu;

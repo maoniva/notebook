@@ -4,6 +4,7 @@ use host_contract::{
     ScrollerMotion, ServiceRequest, ServiceResult,
 };
 use interface_kit::{BarMotion, Theme};
+use notebook_drawing::NotesShift;
 use notebook_editor::{Action, PasteStyle, TextUnitsAt, ToolbarShowing, formats_throughout};
 use notebook_model::{BlockId, Selection, SelectionEnd, TextPosition, TextSelection};
 use notebook_toolbar::{
@@ -18,7 +19,6 @@ mod more_menu;
 
 use super::NotebookShell;
 use super::clipboard::formats_that_allow_paste;
-use crate::caret_placing::NotesShift;
 use coming_and_going::ComingAndGoing;
 
 pub(super) fn toolbar_width(state: &HostState) -> f32 {
@@ -74,11 +74,7 @@ impl NotebookShell {
     }
 
     fn check_clipboard_for_toolbar(&mut self) {
-        let finger = self
-            .host_state
-            .as_ref()
-            .is_some_and(|state| state.abilities.primary_pointer == PointerKind::Finger);
-        if !finger || self.toolbar.clipboard_check.is_some() {
+        if !self.primary_pointer_is_a_finger() || self.toolbar.clipboard_check.is_some() {
             return;
         }
         let id = self.service_ids.next_id();
@@ -108,6 +104,9 @@ impl NotebookShell {
         after_tap_in_place: bool,
         time: HostTime,
     ) -> EventOutcome {
+        if self.spelling_menu_holds_toolbar_back() {
+            return EventOutcome::Ignored;
+        }
         self.apply_action(Action::EditMenuWanted { after_tap_in_place }, time)
     }
 

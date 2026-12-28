@@ -1,4 +1,4 @@
-use host_ios::{languages_checked, misspelled_in_every_language};
+use host_ios::{languages_checked, misspelled_in_every_language, spellings_in_turn};
 
 fn named(languages: &[&str]) -> Vec<String> {
     languages
@@ -55,4 +55,16 @@ fn a_word_that_is_part_of_a_link_is_not_misspelled() {
         misspelled_in_every_language(&[words], &[8..31, 36..51]),
         [0..7, 53..57]
     );
+}
+
+#[test]
+fn the_best_spelling_of_each_language_comes_before_the_next_best_of_any_and_each_comes_once() {
+    let english = named(&["bush", "buch", "such"]);
+    let german = named(&["Buch", "buch"]);
+
+    assert_eq!(
+        spellings_in_turn(&[english, german]),
+        ["bush", "Buch", "buch", "such"]
+    );
+    assert_eq!(spellings_in_turn(&[]), Vec::<String>::new());
 }

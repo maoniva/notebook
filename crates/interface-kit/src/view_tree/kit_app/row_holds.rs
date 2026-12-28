@@ -7,13 +7,13 @@ use host_contract::{
 };
 use reactive_values::Reactive;
 
+use crate::kit_scroller::FINGER_DRAG_DISTANCE;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::held_presses::show_held;
 use crate::view_tree::kit_app::routing::cancelled;
 use crate::view_tree::row_swipe::RowSwiping;
 
 const FINGER_HELD_FOR_MENU: Duration = Duration::from_millis(500);
-const FINGER_STILL_DISTANCE: f32 = 10.0;
 
 /// A press held on a list's row: it goes to the view it went down on when it is let go over that view, and a finger
 /// held still on the row for 500 ms asks for the row's menu where it went down. An action of the row's shows held while
@@ -136,8 +136,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     && target == hold.target;
                 hold.show_action_held(hold.over);
                 hold.finger_still = hold.finger_still.filter(|(down_at, _)| {
-                    (pointer.position.x - down_at.x).hypot(pointer.position.y - down_at.y)
-                        <= FINGER_STILL_DISTANCE
+                    down_at.distance_to(pointer.position) <= FINGER_DRAG_DISTANCE
                 });
                 self.row_hold = Some(hold);
                 true

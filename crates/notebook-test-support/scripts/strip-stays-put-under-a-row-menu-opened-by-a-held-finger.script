@@ -16,15 +16,15 @@ wait 1000 ms
 refresh
 expect strip offset 400
 
-finger down at 300 118
+finger down at 300 86
 wait 500 ms
 refresh
 expect menu "Monday" holds menu item "Duplicate", menu item "Delete" destructive
-finger moves to 280 118
-finger moves to 200 118
+finger moves to 280 86
+finger moves to 200 86
 refresh
 expect strip offset 400
-finger up at 200 118
+finger up at 200 86
 wait 1000 ms
 refresh
 expect strip offset 400

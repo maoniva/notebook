@@ -391,6 +391,10 @@ fn list_across<B: 'static, A: 'static>(list: ListParts<B>, map: &SentMap<B, A>) 
                 swipes,
             }
         }),
+        drag_begun: list.drag_begun.map(|drag_begun| {
+            let map = map.clone();
+            Box::new(move || map.sent(drag_begun())) as Box<dyn Fn() -> Sent<A>>
+        }),
     }
 }
 

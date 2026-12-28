@@ -4,7 +4,7 @@ use stored_images::StoredImageUpdate;
 
 use crate::script::devices_run::DevicesRun;
 use crate::script::run::RunPlace;
-use crate::script::scene::{HostKind, SceneLines};
+use crate::script::scene::SceneLines;
 use crate::script::words::split_into_words;
 use crate::script::{caught, stored_images_of_script, test_host};
 use crate::sync_harness::HarnessServer;
@@ -24,7 +24,7 @@ note
 note
   body \"Plan the launch\"
   body \"Book the hall\"
-host linux desktop
+host linux desktop with a spell checker
 app area 1200 by 800
 launched at 2026-11-19 09:00:00
 sidebars at first launch of the app
@@ -213,7 +213,7 @@ pub(in crate::script) fn start_devices(
         StoredImageUpdate::default(),
     );
     let place = RunPlace {
-        host: HostKind::LINUX_DESKTOP,
+        host: *(scene.hosts.first()).ok_or("the scene names no host")?,
         stored_images: &stored_images,
     };
     DevicesRun::start_on(

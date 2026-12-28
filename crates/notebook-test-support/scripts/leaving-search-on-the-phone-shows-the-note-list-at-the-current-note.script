@@ -1,0 +1,97 @@
+# On the iPhone Close Search shows the note list at the row of the note being read, once a hit was opened and the
+# hits were scrolled on.
+
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+note
+  body "Note 9"
+note
+  body "Note 10"
+note
+  body "Note 11"
+note
+  body "Note 12"
+note
+  body "Note 13"
+note
+  body "Note 14"
+note
+  body "Note 15"
+note
+  body "Note 16"
+note
+  body "Note 17"
+note
+  body "Note 18"
+note
+  body "Note 19"
+note
+  body "Note 20"
+note
+  body "Note 21"
+note
+  body "Note 22"
+note
+  body "Note 23"
+note
+  body "Note 24"
+note
+  body "Note 25"
+note
+  body "Note 26"
+note
+  body "Note 27"
+note
+  body "Note 28"
+note
+  body "Note 29"
+note
+  body "Note 30"
+host ios
+app area 400 by 800
+launched at 2026-04-01 09:00:00
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap button "Search"
+wait 250 ms
+refresh
+type "note"
+refresh
+wait 1000 ms
+refresh
+move scroller "note list" to 0 settled
+refresh
+tap list row "Note 2"
+wait 1000 ms
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+move scroller "note list" to 1200 dragging
+move scroller "note list" to 1200 settled
+refresh
+expect no list row "Note 2"
+tap button "Close Search"
+refresh
+wait 1000 ms
+refresh
+expect no text field "Search"
+expect list row "Note 2" is marked

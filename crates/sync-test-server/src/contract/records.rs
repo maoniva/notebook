@@ -428,3 +428,24 @@ scenario!(
         assert_eq!(page.records[0].kind, kind);
     }
 );
+
+scenario!(
+    "47: a record of the kind `ignoredwords`, under the name of a library's ignored words, is saved, updated and pulled back.",
+    fn scenario_47_a_record_of_the_kind_ignoredwords_is_saved_updated_and_pulled_back(run, 47) {
+        let name = RecordName::parse("ignoredwords.00000000-0000-0000-0000-000000000000")
+            .unwrap_or_else(|| panic!("no name for the ignored words"));
+        let kind = RecordKind::parse("ignoredwords").unwrap_or_else(|| panic!("no kind"));
+        let words = |payload: &str, expected| RecordSave {
+            kind: kind.clone(),
+            ..record(&name, payload, expected)
+        };
+        let saved = run.save(words("teh", None));
+        run.save(words("recieve and teh", Some(saved)));
+        let page = run.page(FIRST_CURSOR);
+        assert_eq!(
+            shown(&page.records),
+            pairs(&[("ignoredwords.00000000-0000-0000-0000-000000000000", "recieve and teh")])
+        );
+        assert_eq!(page.records[0].kind, kind);
+    }
+);

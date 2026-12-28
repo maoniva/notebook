@@ -198,8 +198,9 @@ pub struct PushResults {
 const fn kind_rank(id: ContentId) -> u8 {
     match id {
         ContentId::LibrarySettings => 0,
-        ContentId::Notebook(_) => 1,
-        ContentId::Note(_) => 2,
-        ContentId::Block(_) => 3,
+        ContentId::IgnoredWords => 1,
+        ContentId::Notebook(_) => 2,
+        ContentId::Note(_) => 3,
+        ContentId::Block(_) => 4,
     }
 }

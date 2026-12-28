@@ -19,9 +19,11 @@ SCENARIO_MODES=app bash "$here/run-scenario.sh" s36-more-menu-closes \
   "tapacross:Toolbar:0:$more_across" sleep:1.5 "kinds:open:$more_across" shot:open \
   "placeat:54:tap" sleep:1.5 "kinds:tapped:$more_across" dump:tapped shot:tapped \
   >/dev/null
-python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
+python3 -I -B - "$out" "$here" <<'PY' | tee "$out/checks.txt"
 import json, os, sys
 out = sys.argv[1]
+sys.path.insert(0, sys.argv[2])
+from hit_kinds import kind_at
 def toolbar_points(name):
     runs = [line.split(",") for line in open(os.path.join(out, f"app-kinds-{name}.txt")).read().split()]
     return sum(float(bottom) - float(top) + 1 for kind, _, top, bottom in runs if kind == "Toolbar")
@@ -29,16 +31,15 @@ def kind_under_the_tap():
     points = [line.split(": ") for line in open(os.path.join(out, "app-points.txt")).read().splitlines()]
     places = {place for offset, place in points if offset == "54"}
     if len(places) != 1:
-        return ["the word moved", *sorted(places)]
+        return f"the word moved: {sorted(places)}"
     down = float(places.pop().split(",")[1])
-    runs = [line.split(",") for line in open(os.path.join(out, "app-kinds-word.txt")).read().split()]
-    return [kind for kind, _, top, bottom in runs if float(top) <= down < float(bottom) + 1]
+    return kind_at(os.path.join(out, "app-kinds-word.txt"), down)
 def selection(name):
     return json.load(open(os.path.join(out, f"app-{name}.json")))["selection"]
 closed, opened, tapped = map(toolbar_points, ("closed", "open", "tapped"))
 checks = [
     ("a double tap selects the word", selection("word") == [53, 56], selection("word")),
-    ("a selection handle takes a finger where the word is tapped", kind_under_the_tap() == ["SelectionHandle"], kind_under_the_tap()),
+    ("a selection handle takes a finger where the word is tapped", kind_under_the_tap() == "SelectionHandle", kind_under_the_tap()),
     ("the toolbar shows with its menu closed", closed == 50.0, closed),
     ("a tap on More opens its menu", opened > closed + 30.0, opened),
     ("a tap on the word closes it and leaves the toolbar shown", tapped == closed, tapped),

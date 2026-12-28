@@ -145,6 +145,7 @@ impl Action {
             | Self::FocusNotebookView(_)
             | Self::SettleSidebars(_)
             | Self::Search(_)
+            | Self::LeaveSearch
             | Self::OpenSearchHit(_)
             | Self::SetWrittenDay { .. }
             | Self::CloseSettingsPane
@@ -192,7 +193,8 @@ impl NamedAction {
             | Self::ShowNotes
             | Self::ToggleSettingsPane
             | Self::ToggleCheckSpelling
-            | Self::ToggleCorrectSpelling => false,
+            | Self::ToggleCorrectSpelling
+            | Self::ToggleCapitalizeSentences => false,
         }
     }
 }

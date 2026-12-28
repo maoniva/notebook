@@ -12,6 +12,7 @@ use crate::theme::Theme;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::node::{Node, reaches_every_scroll_view};
+use crate::view_tree::sent::Sent;
 use crate::view_tree::view::Drag;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
@@ -92,41 +93,59 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 .any(|overlay| overlay.view_of_path_lets_go(path))
     }
 
-    pub(super) fn offer_to_scrollers(&self, event: &HostEvent) -> bool {
+    pub(super) fn offer_to_scrollers(&mut self, event: &HostEvent) -> bool {
+        let mut sent = Vec::new();
+        let taken = self.offer_to_the_scrollers_it_reaches(event, &mut sent);
+        for action in sent {
+            self.requests.send(action);
+        }
+        taken
+    }
+
+    fn offer_to_the_scrollers_it_reaches(
+        &self,
+        event: &HostEvent,
+        sent: &mut Vec<Sent<A>>,
+    ) -> bool {
         match &event.kind {
-            HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Down => {
-                self.views_at(pointer.position).offer_to_scrollers(event)
-            }
+            HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Down => self
+                .views_at(pointer.position)
+                .offer_to_scrollers(event, sent),
             HostEventKind::Pointer(pointer) => {
-                self.offer_to_the_scrollers_at_first(pointer.position, event)
+                self.offer_to_the_scrollers_at_first(pointer.position, event, sent)
             }
-            HostEventKind::Scroll(scroll) => {
-                self.views_at(scroll.position).offer_to_scrollers(event)
-            }
+            HostEventKind::Scroll(scroll) => self
+                .views_at(scroll.position)
+                .offer_to_scrollers(event, sent),
             HostEventKind::ScrollerMoved { .. } => {
-                self.tree.offer_to_scrollers(event)
+                self.tree.offer_to_scrollers(event, sent)
                     || self
                         .open_overlays_of_views()
                         .into_iter()
-                        .any(|overlay| overlay.offer_to_scrollers(event))
+                        .any(|overlay| overlay.offer_to_scrollers(event, sent))
             }
-            _ if reaches_every_scroll_view(event) => self
-                .open_overlays_of_views()
-                .into_iter()
-                .fold(self.tree.offer_to_scrollers(event), |taken, overlay| {
-                    overlay.offer_to_scrollers(event) || taken
-                }),
-            _ => self.tree.offer_to_scrollers(event),
+            _ if reaches_every_scroll_view(event) => {
+                self.open_overlays_of_views().into_iter().fold(
+                    self.tree.offer_to_scrollers(event, sent),
+                    |taken, overlay| overlay.offer_to_scrollers(event, sent) || taken,
+                )
+            }
+            _ => self.tree.offer_to_scrollers(event, sent),
         }
     }
 
-    fn offer_to_the_scrollers_at_first(&self, point: Point, event: &HostEvent) -> bool {
+    fn offer_to_the_scrollers_at_first(
+        &self,
+        point: Point,
+        event: &HostEvent,
+        sent: &mut Vec<Sent<A>>,
+    ) -> bool {
         let at_point = self.views_at(point);
-        at_point.offer_to_scrollers(event)
+        at_point.offer_to_scrollers(event, sent)
             || once(&self.tree)
                 .chain(self.open_overlays_of_views())
                 .filter(|views| !ptr::eq(*views, at_point))
-                .any(|views| views.offer_to_scrollers(event))
+                .any(|views| views.offer_to_scrollers(event, sent))
     }
 
     pub(super) fn show_focus_in_overlay_of_views(&self, ring_theme: &Theme) {

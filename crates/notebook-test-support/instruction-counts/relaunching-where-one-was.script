@@ -1,0 +1,14 @@
+# A launch on a library of the small recipe less than five minutes after quitting, where it was, to its first frame.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-27 09:00:00
+sidebars at first launch of the app
+
+refresh
+close window
+device sleeps for 299999 ms
+count instructions from here
+launch again
+refresh
+expect frame

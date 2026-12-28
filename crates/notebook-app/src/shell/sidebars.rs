@@ -35,13 +35,15 @@ pub struct ShownSidebars {
     pub(super) notes_sidebar_put_away: bool,
     pub(super) notebook_switcher: Option<notebook_notes_sidebar::NotebookSwitcher>,
     pub(super) notes_header: Option<notebook_notes_sidebar::NotesSidebarHeader>,
-    pub(super) search_field: Option<notebook_notes_sidebar::SearchFieldPlace>,
-    pub(super) strip_keyboard: Option<interface_kit::Eased>,
+    pub(super) controls: Option<notebook_notes_sidebar::NotesSidebarControls>,
+    pub(super) controls_moving: super::notes_sidebar_controls::ControlsMoving,
     laid_out_column: Option<TextColumn>,
     pub(super) info: Option<notebook_info_sidebar::InfoSidebar>,
     pub(super) info_sidebar_notes: Vec<notebook_info_sidebar::HeaderNote>,
     pub(super) info_sidebar_look: notebook_info_sidebar::InfoSidebarLook,
     pub(super) note_actions: Option<notebook_info_sidebar::NoteActionsOverlay>,
+    pub(super) pressed_switch_label: Option<notebook_info_sidebar::PressedSwitchLabel>,
+    pub(super) settings_pane_after_slide: super::info_sidebar_controls::SettingsPaneAfterSlide,
     pub(super) note_actions_asks: Option<notebook_notes_sidebar::NoteDialogAsks>,
     pub(super) chrome: super::chrome_fading::ChromeFading,
     pub(super) note_row_menu: Option<notebook_notes_sidebar::NoteRowMenu>,
@@ -284,6 +286,7 @@ impl NotebookShell {
             panels.advance(time);
         }
         self.follow_text_column();
+        self.open_settings_pane_once_the_strip_rests(time);
     }
 
     pub(super) fn follow_text_column(&mut self) {

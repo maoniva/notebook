@@ -1,0 +1,32 @@
+# A menu of a misspelled word that is put away while a keyboard rises late is carried over a remote change before its
+# word, as an open one is, and opens on that word once the keyboard stands still.
+
+devices A B
+note
+  body "I recieve it"
+host ios that finds misspelled words
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+on A: refresh
+on A: refresh
+on B: refresh
+on B: platform selects 0 to 0
+on A: tap at 60 376
+on A: wait 400 ms
+on A: refresh
+on A: expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+on B: type "Now "
+on B: wait 800 ms
+on A: keyboard shows 200 pixels tall
+on A: refresh
+on A: expect no menu "recieve"
+sync all
+on A: refresh
+on A: expect note 1 blocks body "Now I recieve it"
+on A: wait 100 ms
+on A: refresh
+on A: expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+on A: expect selection from note 1 block 1 offset 6 to note 1 block 1 offset 13
+on B: wait 400 ms
+on B: refresh

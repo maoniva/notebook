@@ -4,9 +4,17 @@
 # and dismisses the keyboard's first-use sheet if one shows; with SCENARIO_KEYBOARD_DOWN set it leaves out the tap, so
 # the scenario starts with the keyboard down, as a person finds it at launch.
 #
-# kinds:<name>[:<across>] saves what lies under each point down a line of the window: its middle, or <across> points from
-# its left, or with @<offset> through the text offset's place. labels:<name> saves the accessibility labels and frames
-# of what is on the upper part of the screen, as hid.sh's menu prints them.
+# kinds:<name>[:<across>] saves what lies under each point down a line of the window: its middle, or <across> points
+# from its left, or with @<offset> through the text offset's place. labels:<name> saves the accessibility labels and
+# frames of what is on the upper part of the screen, as hid.sh's menu prints them. away:<seconds> puts Safari in front
+# of the app that long, then brings the app, still running, back.
+# drift:<name>:<offset>:<from>:<to> taps the place of an offset, the finger going down <from> points under its middle
+# and lifting <to> points under it. Before the tap it saves both places to <mode>-drift-<name>.txt, and what lies down
+# the line through them as kinds:<name> does.
+# row:<kind>:<n>:<down> taps the nth run of that kind down the middle of the window, <down> of its height from its top,
+# from 0 to 1, as for a row of a menu of the app's.
+# panacross:<kind>:<n>:<across>:<dy>:<timing> pans <dy> points from <across> points from the window's left, at the height
+# of that run's middle.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -51,7 +59,17 @@ chosen = [run for run in runs if run[0] == sys.argv[2]]
 if not chosen:
     raise SystemExit(f"nothing of kind {sys.argv[2]} down the middle: {runs}")
 _, x, top, bottom = chosen[int(sys.argv[3])]
-print(f"{float(x):.1f},{(float(top) + float(bottom)) / 2:.1f}")' "$data/Documents/kinds.txt" "$1" "$2"
+print(f"{float(x):.1f},{float(top) + (float(bottom) - float(top)) * float(sys.argv[4]):.1f}")' "$data/Documents/kinds.txt" "$1" "$2" "${3:-0.5}"
+}
+save_kinds() {
+  bash "$scenario" notify kinds "$2"; sleep 0.6
+  [ -e "$data/Documents/kinds.txt" ] || { echo "the app wrote no kinds.txt for step $step" >&2; exit 1; }
+  cp "$data/Documents/kinds.txt" "$out/$mode-kinds-$1.txt"
+}
+place_across() {
+  local place
+  place="$(place_of_kind "$1" "$2")" || return
+  echo "$3,${place#*,}"
 }
 shifted() {
   python3 -I -c "import sys; x, y = map(float, sys.argv[1].split(',')); print(f'{x:.1f},{y + float(sys.argv[2]):.1f}')" "$1" "${2:-0}"
@@ -71,10 +89,25 @@ for step in "$@"; do
     undo | redo) flush; bash "$scenario" notify "$verb"; sleep 0.6 ;;
     shake) flush; xcrun simctl spawn "$SCENARIO_UDID" notifyutil -p com.apple.UIKit.SimulatorShake; sleep 1 ;;
     sleep) flush; sleep "$argument" ;;
+    away)
+      flush
+      xcrun simctl launch "$SCENARIO_UDID" com.apple.mobilesafari >/dev/null
+      sleep "$argument"
+      xcrun simctl launch "$SCENARIO_UDID" "$SCENARIO_BUNDLE" >/dev/null
+      sleep 1.5 ;;
     at)
       flush
       IFS=: read -r offset gesture extra <<<"$argument"
       pending+=("$gesture:$(point "$offset")${extra:+,$extra}") ;;
+    drift)
+      flush
+      IFS=: read -r name offset from to <<<"$argument"
+      start="$(point "$offset")"
+      down="$(shifted "$start" "$from")"
+      lift="$(shifted "$start" "$to")"
+      echo "$down $lift" > "$out/$mode-drift-$name.txt"
+      save_kinds "$name" "${start%%,*}"
+      pending+=("drag:0.03,0.05,0.02,$down,$lift") ;;
     dragto)
       flush
       IFS=: read -r from to timing dy <<<"$argument"
@@ -142,6 +175,10 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
       IFS=: read -r from dy timing <<<"$argument"
       start="$(point "$from")"
       pending+=("drag:$timing,$start,$(shifted "$start" "$dy")") ;;
+    row)
+      flush
+      IFS=: read -r kind index down <<<"$argument"
+      pending+=("tap:$(place_of_kind "$kind" "$index" "$down")") ;;
     on)
       flush
       IFS=: read -r kind index gesture extra <<<"$argument"
@@ -154,8 +191,13 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
     tapacross)
       flush
       IFS=: read -r kind index across <<<"$argument"
-      start="$(place_of_kind "$kind" "$index")"
-      pending+=("tap:$across,${start#*,}") ;;
+      start="$(place_across "$kind" "$index" "$across")"
+      pending+=("tap:$start") ;;
+    panacross)
+      flush
+      IFS=: read -r kind index across dy timing <<<"$argument"
+      start="$(place_across "$kind" "$index" "$across")"
+      pending+=("drag:$timing,$start,$(shifted "$start" "$dy")") ;;
     sidewayson)
       flush
       IFS=: read -r kind index dx timing <<<"$argument"
@@ -173,9 +215,7 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
       flush
       IFS=: read -r name across <<<"$argument"
       case "$across" in @*) across="$(placed "${across#@}" | cut -d, -f1)" ;; esac
-      bash "$scenario" notify kinds "$across"; sleep 0.6
-      [ -e "$data/Documents/kinds.txt" ] || { echo "the app wrote no kinds.txt for step $step" >&2; exit 1; }
-      cp "$data/Documents/kinds.txt" "$out/$mode-kinds-$name.txt" ;;
+      save_kinds "$name" "$across" ;;
     labels) flush; bash "$here/hid.sh" menu: > "$out/$mode-labels-$argument.txt" ;;
     keyson) flush; bash "$here/hid.sh" keys > "$out/$mode-keys-$argument.txt" ;;
     shot) flush; sleep 0.4; bash "$scenario" shot "$out/$mode-$argument.png" ;;

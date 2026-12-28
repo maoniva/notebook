@@ -1,0 +1,16 @@
+# A launch on a library of the small recipe five minutes after quitting, at a new note, to its first frame.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-27 09:00:00
+sidebars at first launch of the app
+
+refresh
+close window
+device sleeps for 300000 ms
+count instructions from here
+launch again
+refresh
+expect frame
+expect caret at note 5 block 1 offset 0
+expect text input requests start, changed text and selection and geometry, start, changed text and selection, raise keyboard, changed geometry

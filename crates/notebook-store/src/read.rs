@@ -6,7 +6,7 @@ use crate::error::StoreError;
 use crate::library_file::{in_read_transaction, in_write_transaction};
 use crate::list_numbering_above::list_numbering_above;
 use crate::requests::{
-    BlocksAround, BlocksRead, BlocksRequest, Direction, LaunchAnchor, LaunchRequest,
+    BlocksAround, BlocksRead, BlocksRequest, Direction, LaunchAnchor, LaunchPlace, LaunchRequest,
     LaunchedNotebook, NoteBlock, NotePart, NoteRequest, NoteSummary, NotebookSummary,
 };
 use crate::rows::{
@@ -56,7 +56,7 @@ pub fn read_at_launch(
             note_order,
         };
         let notes = note_summaries(database, read_notes)?;
-        let anchor = launch_anchor(database, read_notes)?;
+        let anchor = launch_anchor(database, read_notes, request.opens_at)?;
         let (blocks, list_numbering) = match &anchor {
             Some((_, start)) => {
                 let around = blocks_around(
@@ -274,13 +274,16 @@ const fn column_count(columns: &str) -> usize {
 fn launch_anchor(
     database: &mut impl Database,
     read_notes: ReadNotes,
+    opens_at: LaunchPlace,
 ) -> Result<Option<(LaunchAnchor, WalkStart)>, StoreError> {
+    if opens_at == LaunchPlace::NotebookEnd {
+        return last_block_of_notebook(database, read_notes);
+    }
     let ReadNotes {
         notebook_row,
         environment_row,
-        note_order,
+        ..
     } = read_notes;
-    let notebook = [(":notebook_row", Value::Integer(notebook_row))];
     let saved = database.run(
         &format!(
             "SELECT b.id, {WALK_START_COLUMNS}, a.distance_below_viewport_top, a.height_above_in_note, \
@@ -289,7 +292,7 @@ fn launch_anchor(
              JOIN blocks AS b ON b.block_row = a.block_row JOIN notes AS n ON n.note_row = b.note_row \
              WHERE a.notebook_row = :notebook_row AND n.notebook_row = :notebook_row AND n.deleted IS NULL"
         ),
-        &notebook,
+        &[(":notebook_row", Value::Integer(notebook_row))],
     )?;
     if let Some(row) = saved.first() {
         let measured_here = optional_integer(row, ENVIRONMENT_ROW_COLUMN)? == Some(environment_row);
@@ -299,6 +302,18 @@ fn launch_anchor(
         let anchor = anchor_from_row(row, Some(distance), height_above)?;
         return Ok(Some(anchor));
     }
+    last_block_of_notebook(database, read_notes)
+}
+
+fn last_block_of_notebook(
+    database: &mut impl Database,
+    read_notes: ReadNotes,
+) -> Result<Option<(LaunchAnchor, WalkStart)>, StoreError> {
+    let ReadNotes {
+        notebook_row,
+        note_order,
+        ..
+    } = read_notes;
     let last_note = order_columns_from_last(note_order);
     let last = database.run(
         &format!(
@@ -306,7 +321,7 @@ fn launch_anchor(
              WHERE n.notebook_row = :notebook_row AND n.deleted IS NULL \
              ORDER BY {last_note}, b.order_key DESC LIMIT 1"
         ),
-        &notebook,
+        &[(":notebook_row", Value::Integer(notebook_row))],
     )?;
     last.first()
         .map(|row| anchor_from_row(row, None, None))

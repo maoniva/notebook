@@ -1,0 +1,46 @@
+# A press on a row of Recently Deleted right after a note order was chosen, before a frame shows the rows in that order,
+# restores the note of the row pressed, not the one that took its place.
+note modified at 2026-01-05 09:00:00
+  body "Alpha"
+note modified at 2026-01-03 09:00:00
+  body "Bravo"
+note
+  body "Charlie"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+refresh
+right click list row "Alpha"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+wait 300 ms
+refresh
+right click list row "Bravo"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+wait 300 ms
+refresh
+click menu button "Note List Filter"
+refresh
+click menu item "Recently Deleted"
+wait 300 ms
+refresh
+expect list "Note List" holds list row "Alpha", list row "Bravo"
+
+click menu button "Note List Filter"
+refresh
+click menu item "Edited"
+click button "Restore" in list row "Alpha"
+refresh
+expect library notebooks "Notebook written in a script" with 2 notes
+expect list "Note List" holds list row "Charlie", list row "Alpha" marked
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

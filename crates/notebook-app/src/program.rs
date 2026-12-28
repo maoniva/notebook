@@ -101,7 +101,7 @@ impl ProgramApp {
         let app = if fixed_launch_time.is_some() {
             app.with_clock_standing_still()
         } else {
-            app
+            app.with_wall_clock(|_| wall_clock())
         };
         let app = match places.emoji_font {
             Some(emoji_font) => app.with_emoji_font(emoji_font),

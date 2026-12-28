@@ -2,7 +2,7 @@
 # window with an empty toolbar in the unified style. The sidebars' buttons, 28 by 26, sit level with them, centred on
 # their height, at 19 + (14 - 26) / 2 = 13 from the top: the notes sidebar's 8 to the right of them, at
 # 19 + 60 + 8 = 87, and the info sidebar's as far from the right edge as the close button is from the left, at
-# 1200 - 19 - 28 = 1153. The notes sidebar's header buttons are level with them, New Note ending 8 in from the
+# 1200 - 19 - 28 = 1153. The notes sidebar's filter button is level with them, ending 8 in from the
 # sidebar's edge. They stay there while the sidebars open and close, and a click there toggles the sidebar.
 library small
 host macos desktop
@@ -16,8 +16,7 @@ expect button "Show Notes Sidebar" at 87 13, 28 by 26
 expect button "Show Notes Sidebar" is on
 expect button "Show Info Sidebar" at 1153 13, 28 by 26
 expect button "Show Info Sidebar" is plain
-expect button "New Note" at 214 13, 28 by 26
-expect menu button "Note Order" at 182 13, 28 by 26
+expect menu button "Note List Filter" at 214 13, 28 by 26
 
 click at 101 26
 expect handled

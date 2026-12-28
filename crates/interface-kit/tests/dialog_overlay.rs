@@ -2,8 +2,8 @@ use std::cell::RefCell;
 
 use geometry::{Point, Size};
 use host_contract::{
-    App, EventOutcome, HostEvent, HostEventKind, Key, KeyEvent, KeyState, ModifierKey, Modifiers,
-    NamedKey,
+    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostState, InputOffset, Key, KeyEvent,
+    KeyState, ModifierKey, Modifiers, NamedKey, PointerPhase,
 };
 use interface_kit::{
     ControlId, DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent,
@@ -12,7 +12,7 @@ use interface_kit::{
 use reactive_values::{Reactive, derived, set_time_limit_clock};
 
 use crate::leaf_platform_events::{PlatformTaker, TAKEN};
-use crate::support::press_key_with_text;
+use crate::support::{finger_event_of, press_key_with_text};
 use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,6 +55,10 @@ fn rename_field_dialog(_: RenameDialogProps) -> View<Action> {
         label: "Name".to_owned(),
     })
 }
+
+const START_OF_MILK: Point = Point::new(131.0, 134.0);
+const END_OF_MILK: Point = Point::new(155.0, 134.0);
+const BESIDE_THE_DIALOG: Point = Point::new(10.0, 10.0);
 
 fn dialog_with_body(body: fn() -> DialogBody) -> View<Action> {
     rename_dialog_of(body, |answer| Action::Answered(answer.button))
@@ -137,6 +141,10 @@ fn started() -> KitApp<Model, Values, Action> {
 }
 
 fn started_with(root: fn(&Values) -> View<Action>) -> KitApp<Model, Values, Action> {
+    started_on(state(Size::new(500.0, 300.0), 1.0), root)
+}
+
+fn started_on(host: HostState, root: fn(&Values) -> View<Action>) -> KitApp<Model, Values, Action> {
     set_time_limit_clock(stopped_clock);
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: Model,
@@ -149,10 +157,7 @@ fn started_with(root: fn(&Values) -> View<Action>) -> KitApp<Model, Values, Acti
         other_events: left_under_the_dialog,
         keeps_last_frame: never_kept,
     });
-    app.handle_event(at(
-        0,
-        HostEventKind::Started(state(Size::new(500.0, 300.0), 1.0)),
-    ));
+    app.handle_event(at(0, HostEventKind::Started(host)));
     app.draw_frame(frame_at(0));
     app
 }
@@ -318,4 +323,75 @@ fn assert_a_key_reaches_nothing_under_the_dialog(root: fn(&Values) -> View<Actio
         LEFT_UNDER_THE_DIALOG.with(|left| left.borrow().clone()),
         Vec::new()
     );
+}
+
+#[test]
+fn a_finger_on_the_text_of_a_dialogs_field_is_left_to_the_platform_that_runs_the_gestures() {
+    let mut host = state(Size::new(500.0, 300.0), 1.0);
+    host.abilities.handles_selection_gestures = true;
+    let mut app = started_on(host, root_with_field_dialog);
+    LEFT_UNDER_THE_DIALOG.with(|left| left.borrow_mut().clear());
+    let mut finger = |millis, phase, point: Point| {
+        app.handle_event(at(
+            millis,
+            HostEventKind::Pointer(finger_event_of(1, phase, point.x, point.y)),
+        ))
+    };
+
+    finger(10, PointerPhase::Down, END_OF_MILK);
+    let moved = finger(20, PointerPhase::Move, START_OF_MILK);
+    finger(30, PointerPhase::Up, START_OF_MILK);
+    finger(1000, PointerPhase::Down, BESIDE_THE_DIALOG);
+    let moved_beside = finger(1010, PointerPhase::Move, START_OF_MILK);
+
+    let selection = app
+        .text_input()
+        .expect("the dialog's field has the focus")
+        .selection();
+    assert_eq!(
+        (moved, moved_beside),
+        (EventOutcome::Ignored, EventOutcome::Handled)
+    );
+    assert_eq!(
+        (selection.anchor, selection.head),
+        (InputOffset(0), InputOffset(4))
+    );
+    assert_eq!(
+        [END_OF_MILK, BESIDE_THE_DIALOG].map(|point| app.hit_kind(point)),
+        [HitKind::SelectionHandle, HitKind::Control]
+    );
+    assert_eq!(
+        LEFT_UNDER_THE_DIALOG.with(|left| left.borrow().clone()),
+        Vec::new()
+    );
+}
+
+#[test]
+fn each_finger_on_the_text_of_a_dialogs_field_is_left_to_the_platform_until_it_lifts_or_is_cancelled()
+ {
+    let mut host = state(Size::new(500.0, 300.0), 1.0);
+    host.abilities.handles_selection_gestures = true;
+    let mut app = started_on(host, root_with_field_dialog);
+    let mut finger = |pointer_id, millis, phase, point: Point| {
+        app.handle_event(at(
+            millis,
+            HostEventKind::Pointer(finger_event_of(pointer_id, phase, point.x, point.y)),
+        ))
+    };
+
+    finger(1, 10, PointerPhase::Down, END_OF_MILK);
+    finger(2, 20, PointerPhase::Down, START_OF_MILK);
+    let both_down = [
+        finger(1, 30, PointerPhase::Move, START_OF_MILK),
+        finger(2, 40, PointerPhase::Move, END_OF_MILK),
+    ];
+    let cancelled = finger(1, 50, PointerPhase::Cancel, START_OF_MILK);
+    let one_left = [
+        finger(1, 60, PointerPhase::Move, END_OF_MILK),
+        finger(2, 70, PointerPhase::Move, START_OF_MILK),
+    ];
+
+    assert_eq!(both_down, [EventOutcome::Ignored, EventOutcome::Ignored]);
+    assert_eq!(cancelled, EventOutcome::Ignored);
+    assert_eq!(one_left, [EventOutcome::Handled, EventOutcome::Ignored]);
 }

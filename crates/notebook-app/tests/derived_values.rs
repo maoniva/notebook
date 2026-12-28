@@ -112,7 +112,7 @@ fn the_notes_sidebar_look_runs_only_when_a_source_changes_counted_by_the_app_as_
         type_key(&mut host, "n", Modifiers::NONE);
     }
     let runs_after_typing = host.app().derived_value_runs(NOTES_SIDEBAR_LOOK);
-    let button = middle_of_control(&host, "notes sidebar note order");
+    let button = middle_of_control(&host, "notes sidebar note list filter");
     host.send_pointer(mouse(PointerPhase::Down, button.x, button.y));
     host.send_pointer(mouse(PointerPhase::Up, button.x, button.y));
     host.refresh();
@@ -220,12 +220,7 @@ fn what_is_drawn_on_the_strip_runs_only_when_a_source_changes_counted_by_the_app
 
     let runs = runs_at_the_start_after_typing_and_after(
         &mut host,
-        [
-            "covered top fade",
-            "strip bottom fade",
-            "strip paper",
-            "strip list fades",
-        ],
+        ["covered top fade", "strip bottom fade", "strip paper"],
         |host| {
             let mut covered = host.state().clone();
             covered.area.covered.top = 47.0;
@@ -240,7 +235,6 @@ fn what_is_drawn_on_the_strip_runs_only_when_a_source_changes_counted_by_the_app
             ("covered top fade", [Some(1), Some(1), Some(2)]),
             ("strip bottom fade", [Some(1), Some(1), Some(2)]),
             ("strip paper", [Some(1), Some(1), Some(2)]),
-            ("strip list fades", [Some(1), Some(1), Some(2)]),
         ]
     );
 }

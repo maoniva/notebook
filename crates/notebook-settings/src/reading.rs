@@ -13,6 +13,9 @@ fn default_value(setting: &Setting, device_facts: &SettingsDeviceFacts) -> Setti
         SettingDefault::ReplacesMisspelledWords => {
             SettingValue::Number(i64::from(device_facts.replaces_misspelled_words))
         }
+        SettingDefault::CapitalizesSentences => {
+            SettingValue::Number(i64::from(device_facts.capitalizes_sentences))
+        }
     }
 }
 

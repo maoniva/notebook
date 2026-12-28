@@ -11,8 +11,8 @@ use super::ScrollerHost;
 use host_contract::ServiceResult;
 
 use host_shared::{
-    PlatformClipboard, PlatformHaptics, PlatformKeyStore, PlatformMisspelledWordFinder,
-    PlatformServices, PlatformSpellChecker, service_result,
+    PlatformClipboard, PlatformHaptics, PlatformKeyStore, PlatformServices, PlatformSpellChecker,
+    PlatformSpellingSuggester, ReplacementsAskedFor, capital_at_sentence_start, service_result,
 };
 
 #[derive(Debug, Default)]
@@ -39,15 +39,15 @@ pub(super) struct PlatformRequests {
 enum PlatformSpelling {
     #[default]
     None,
-    FindsWords(Box<dyn PlatformMisspelledWordFinder>),
+    FindsAndSuggests(Box<dyn PlatformSpellingSuggester>),
     FindsAndReplaces(Box<dyn PlatformSpellChecker>),
 }
 
 impl PlatformSpelling {
-    fn finder(&mut self) -> Option<&mut dyn PlatformMisspelledWordFinder> {
+    fn suggester(&mut self) -> Option<&mut dyn PlatformSpellingSuggester> {
         match self {
             Self::None => None,
-            Self::FindsWords(finder) => Some(finder.as_mut()),
+            Self::FindsAndSuggests(suggester) => Some(suggester.as_mut()),
             Self::FindsAndReplaces(checker) => Some(checker.as_mut()),
         }
     }
@@ -130,11 +130,12 @@ impl<A: App> ScrollerHost<A> {
         self.platform.spelling = PlatformSpelling::FindsAndReplaces(spell_checker);
     }
 
-    /// Has `finder` find misspelled words from now on, on a platform that suggests spellings and replaces typed text by
-    /// itself, and answers every other request about spelling as unavailable. Each answer reaches the app as one of
-    /// [`Self::use_spell_checker`] does.
-    pub fn use_misspelled_word_finder(&mut self, finder: Box<dyn PlatformMisspelledWordFinder>) {
-        self.platform.spelling = PlatformSpelling::FindsWords(finder);
+    /// Has `suggester` find misspelled words and suggest spellings from now on, on a platform that replaces typed text
+    /// by itself. A request for capitals in text just typed is answered with the one at a sentence's start, and every
+    /// other request about spelling as unavailable. Each answer reaches the app as one of [`Self::use_spell_checker`]
+    /// does.
+    pub fn use_spelling_suggester(&mut self, suggester: Box<dyn PlatformSpellingSuggester>) {
+        self.platform.spelling = PlatformSpelling::FindsAndSuggests(suggester);
     }
 
     /// The time the app last asked to be woken at, if it is waiting for one.
@@ -272,53 +273,32 @@ impl<A: App> ScrollerHost<A> {
             late_answers.keep(id, result);
             wakes.signal_host();
         };
-        if let ServiceRequest::FindMisspelledWords { text } = service {
-            let Some(finder) = self.platform.spelling.finder() else {
-                return false;
-            };
-            finder.find_misspelled_words(
-                text.clone(),
-                Box::new(move |words| answer(ServiceResult::MisspelledWordsFound(words))),
-            );
-            return true;
-        }
-        let PlatformSpelling::FindsAndReplaces(spell_checker) = &mut self.platform.spelling else {
-            return false;
-        };
-        match service {
-            ServiceRequest::SuggestSpellings { text, word } => spell_checker.suggest_spellings(
-                text.clone(),
-                word.clone(),
-                Box::new(move |spellings| answer(ServiceResult::SpellingsSuggested(spellings))),
-            ),
-            ServiceRequest::ReplaceTyped {
-                text,
-                replaceable,
-                with_corrected_words,
-            } => spell_checker.replace_typed(
-                text.clone(),
-                replaceable.clone(),
-                *with_corrected_words,
-                Box::new(move |replacements| answer(ServiceResult::TypedReplaced(replacements))),
-            ),
-            ServiceRequest::LearnSpelling { word } => {
-                spell_checker.learn_spelling(word.clone());
-                answer(ServiceResult::SpellingLearned);
+        match (&mut self.platform.spelling, service) {
+            (
+                spelling,
+                ServiceRequest::FindMisspelledWords { .. }
+                | ServiceRequest::SuggestSpellings { .. },
+            ) => spelling
+                .suggester()
+                .is_some_and(|suggester| ask_spelling_suggester(suggester, service, answer)),
+            (PlatformSpelling::FindsAndReplaces(spell_checker), _) => {
+                ask_spell_checker(spell_checker.as_mut(), service, answer)
             }
-            ServiceRequest::IgnoreSpelling { word } => {
-                spell_checker.ignore_spelling(word.clone());
-                answer(ServiceResult::SpellingIgnored);
+            (
+                PlatformSpelling::FindsAndSuggests(_),
+                ServiceRequest::ReplaceTyped {
+                    text,
+                    replaceable,
+                    with_capitals: true,
+                    ..
+                },
+            ) => {
+                let capital = capital_at_sentence_start(text, replaceable);
+                answer(ServiceResult::TypedReplaced(capital));
+                true
             }
-            ServiceRequest::FindMisspelledWords { .. }
-            | ServiceRequest::WriteClipboard(_)
-            | ServiceRequest::ReadClipboard { .. }
-            | ServiceRequest::PlayHaptic(_)
-            | ServiceRequest::CheckClipboard { .. }
-            | ServiceRequest::ReadSecrets { .. }
-            | ServiceRequest::WriteSecret { .. }
-            | ServiceRequest::DeleteSecret { .. } => return false,
+            _ => false,
         }
-        true
     }
 
     fn answer_services(&mut self, now: HostTime) {
@@ -342,4 +322,61 @@ impl<A: App> ScrollerHost<A> {
             self.deliver(now, HostEventKind::ServiceReply { id, result });
         }
     }
+}
+
+fn ask_spelling_suggester(
+    suggester: &mut dyn PlatformSpellingSuggester,
+    service: &ServiceRequest,
+    answer: impl FnOnce(ServiceResult) + Send + 'static,
+) -> bool {
+    match service {
+        ServiceRequest::FindMisspelledWords { text } => suggester.find_misspelled_words(
+            text.clone(),
+            Box::new(move |words| answer(ServiceResult::MisspelledWordsFound(words))),
+        ),
+        ServiceRequest::SuggestSpellings { text, word } => suggester.suggest_spellings(
+            text.clone(),
+            word.clone(),
+            Box::new(move |spellings| answer(ServiceResult::SpellingsSuggested(spellings))),
+        ),
+        _ => return false,
+    }
+    true
+}
+
+fn ask_spell_checker(
+    spell_checker: &mut dyn PlatformSpellChecker,
+    service: &ServiceRequest,
+    answer: impl FnOnce(ServiceResult) + Send + 'static,
+) -> bool {
+    match service {
+        ServiceRequest::ReplaceTyped {
+            text,
+            replaceable,
+            corrected_words,
+            with_capitals,
+        } => spell_checker.replace_typed(
+            text.clone(),
+            replaceable.clone(),
+            ReplacementsAskedFor {
+                corrected_words: corrected_words.clone(),
+                capitals: *with_capitals,
+            },
+            Box::new(move |replacements| answer(ServiceResult::TypedReplaced(replacements))),
+        ),
+        ServiceRequest::LearnSpelling { word } => {
+            spell_checker.learn_spelling(word.clone());
+            answer(ServiceResult::SpellingLearned);
+        }
+        ServiceRequest::FindMisspelledWords { .. }
+        | ServiceRequest::SuggestSpellings { .. }
+        | ServiceRequest::WriteClipboard(_)
+        | ServiceRequest::ReadClipboard { .. }
+        | ServiceRequest::PlayHaptic(_)
+        | ServiceRequest::CheckClipboard { .. }
+        | ServiceRequest::ReadSecrets { .. }
+        | ServiceRequest::WriteSecret { .. }
+        | ServiceRequest::DeleteSecret { .. } => return false,
+    }
+    true
 }

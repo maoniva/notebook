@@ -1,5 +1,4 @@
-use crate::theme::{NOTE_LIST_HEADER_BAND, NOTE_LIST_ROOM_ABOVE_ROWS, NOTE_LIST_ROOM_BELOW_ROWS};
-use drawing::DisplayList;
+use crate::theme::{NOTE_LIST_HEADER_BAND, NOTE_LIST_ROOM_ABOVE_ROWS};
 use geometry::{Point, Rect, Size};
 use host_contract::{HostTime, KeyConventions, PointerKind, ScrollerName};
 use interface_kit::{ListRooms, RowGlide, RowReveal, Theme};
@@ -23,8 +22,6 @@ use rows_given::RowsGiven;
 pub use views::{NoteListLook, NoteListProps, note_list};
 
 use crate::note_list_rows::NoteListRows;
-use crate::notebook_switcher::NOTEBOOK_SWITCHER_BAND;
-use crate::search_field::search_band;
 use crate::sidebar_words::SidebarWords;
 
 const NO_NOTES: &str = "No Notes";
@@ -53,11 +50,14 @@ pub struct NoteListPlace {
 /// What lies above and below the note list in the notes sidebar.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum NoteListBands {
-    /// Beside the notebook view: the header and the search field above the list, the notebook switcher below it.
-    Beside,
-    /// On a phone's strip: the list fills the sidebar, and its rows scroll under the notebook's title at the top and
-    /// the search field and New Note at the foot, which keep the room given clear above its first row and below its
-    /// last.
+    /// Beside the notebook view: the list starts under the header and runs to the sidebar's foot, where its rows
+    /// scroll under the controls, which keep the room given clear below its last row.
+    Beside {
+        /// The room below the last row, from the sidebar's foot.
+        below: f32,
+    },
+    /// On a phone's strip: the list fills the sidebar, and its rows scroll under the header's button at the top and
+    /// the controls at the foot, which keep the room given clear above its first row and below its last.
     Strip {
         /// The room above the first row, from the sidebar's top.
         above: f32,
@@ -135,7 +135,8 @@ pub enum NoteListAsk {
     },
 }
 
-/// The list of the current notebook's notes in the notes sidebar, above the notebook switcher, as its views show it.
+/// The list of the current notebook's notes in the notes sidebar, under the notes sidebar controls, as its views show
+/// it.
 ///
 /// It has a row for each note, earliest first, with its note preview, or "New Note" for a blank note, over the day
 /// it was created. The row of the note being read is marked and revealed, and an empty notebook says "No Notes" with
@@ -201,13 +202,7 @@ impl NoteList {
         }
     }
 
-    /// Where the search field goes: the top of the room below the notes sidebar's header, for `content`.
-    #[must_use]
-    pub const fn search_field_top(content: Rect) -> f32 {
-        content.origin.y + NOTE_LIST_HEADER_BAND
-    }
-
-    /// Puts it in the notes sidebar where `place` says, below the search field, with a row for each of `note_count`
+    /// Puts it in the notes sidebar where `place` says, with a row for each of `note_count`
     /// notes.
     pub fn place(&mut self, place: NoteListPlace, note_count: usize) {
         if self.place != Some(place) || self.count != note_count {
@@ -232,23 +227,19 @@ impl NoteList {
         let place = self.place?;
         let content = place.content;
         Some(match place.bands {
-            NoteListBands::Beside => {
-                let above = NOTE_LIST_HEADER_BAND + search_band(&self.theme);
-                let region = Rect::new(
-                    Point::new(content.origin.x, content.origin.y + above),
+            NoteListBands::Beside { below } => (
+                Rect::new(
+                    Point::new(content.origin.x, content.origin.y + NOTE_LIST_HEADER_BAND),
                     Size::new(
                         content.size.width,
-                        (content.size.height - above - NOTEBOOK_SWITCHER_BAND).max(0.0),
+                        (content.size.height - NOTE_LIST_HEADER_BAND).max(0.0),
                     ),
-                );
-                (
-                    region,
-                    ListRooms {
-                        above: NOTE_LIST_ROOM_ABOVE_ROWS,
-                        below: NOTE_LIST_ROOM_BELOW_ROWS,
-                    },
-                )
-            }
+                ),
+                ListRooms {
+                    above: NOTE_LIST_ROOM_ABOVE_ROWS,
+                    below,
+                },
+            ),
             NoteListBands::Strip { above, below } => (content, ListRooms { above, below }),
         })
     }
@@ -304,19 +295,25 @@ impl NoteList {
             return false;
         }
         self.marked = marked;
-        if let Some(key) = marked {
+        self.reveal_marked_row();
+        true
+    }
+
+    /// Asks its views to reveal the marked row, if there is one, wherever the list is scrolled to.
+    pub fn reveal_marked_row(&mut self) {
+        if let Some(key) = self.marked {
             self.revealed = Some(RowReveal {
                 key,
                 asked: self.revealed.map_or(1, |revealed| revealed.asked + 1),
             });
         }
-        true
     }
 
     /// Names the action a press on a row of the notebook's notes makes, going to its note or opening its search hit,
-    /// or what a row's action, its swipe or its menu asks, among `rows`, the rows it was given.
+    /// or what a row's action, its swipe or its menu asks, among `rows`, the notes there are now, which may have moved
+    /// since its rows were given.
     #[must_use]
-    pub fn answer(&self, press: NoteRowPress, rows: NoteListRows<'_>) -> NoteListAnswer {
+    pub fn answer(press: NoteRowPress, rows: NoteListRows<'_>) -> NoteListAnswer {
         let key = match press {
             NoteRowPress::Row(row)
             | NoteRowPress::Swiped(row)
@@ -324,16 +321,7 @@ impl NoteList {
             | NoteRowPress::Menu { row, .. } => row,
         };
         let mut answer = NoteListAnswer::default();
-        let row = if rows.is_searched() {
-            rows.found_shown()
-                .position(|found| row_key(found.note) == key)
-        } else {
-            self.rows.iter().position(|row| row.row.key == key)
-        };
-        let Some(row) = row else {
-            return answer;
-        };
-        let Some(note) = rows.summary(row).map(|summary| summary.id) else {
+        let Some((row, note)) = rows.row_with_key(key) else {
             return answer;
         };
         match press {
@@ -420,18 +408,12 @@ impl NoteList {
         self.glided
     }
 
-    /// How it shows, while its rows can be swiped as `swipes` says, with `over_list` drawn
-    /// over it, such as the strip's fades, and the notes found that are `found_gone` from the notebook left out of
-    /// its rows found, for its views.
+    /// How it shows, while its rows can be swiped as `swipes` says, and the notes found that are
+    /// `found_gone` from the notebook left out of its rows found, for its views.
     #[must_use]
-    pub fn look(
-        &self,
-        swipes: bool,
-        over_list: DisplayList,
-        found_gone: Vec<NoteId>,
-    ) -> NoteListLook {
+    pub fn look(&self, swipes: bool, found_gone: Vec<NoteId>) -> NoteListLook {
         let Some(((region, rooms), place)) = self.region_and_rooms().zip(self.place) else {
-            return NoteListLook::hidden(&self.theme, over_list);
+            return NoteListLook::hidden(&self.theme);
         };
         let shown = place.shown;
         let from_shown = |rect: Rect| {
@@ -456,7 +438,6 @@ impl NoteList {
                 .collect(),
             searched: self.searched,
             found_gone,
-            over_list,
             row_menu: None,
             menu: None,
             dialog: None,

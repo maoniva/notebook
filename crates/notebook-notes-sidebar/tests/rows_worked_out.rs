@@ -54,7 +54,7 @@ impl PlacedNoteList {
             NoteListPlace {
                 content,
                 shown: content,
-                bands: NoteListBands::Beside,
+                bands: NoteListBands::Beside { below: 70.0 },
             },
             3,
         );

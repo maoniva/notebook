@@ -30,7 +30,7 @@ on A: click button "Delete"
 on A: refresh
 on A: wait 300 ms
 on A: refresh
-on A: click menu button "Note Order"
+on A: click menu button "Note List Filter"
 on A: refresh
 on A: click menu item "Recently Deleted"
 on A: refresh
@@ -38,9 +38,9 @@ on A: click button "Delete Permanently" in list row "Plan the launch"
 on A: refresh
 on A: click button "Delete Permanently"
 on A: refresh
-on A: click menu button "Note Order"
+on A: click menu button "Note List Filter"
 on A: refresh
-on A: click menu item "Back to Notes"
+on A: click menu item "Recently Deleted"
 on A: refresh
 on A: wait 800 ms
 
