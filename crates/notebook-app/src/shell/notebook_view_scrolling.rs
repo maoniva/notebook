@@ -91,9 +91,7 @@ impl NotebookShell {
     }
 
     pub(super) fn owns_scroller(&self) -> bool {
-        self.host_state
-            .as_ref()
-            .is_some_and(|state| state.abilities.scrolling == Scrolling::HostScroller)
+        self.host_is(|host| host.abilities.scrolling == Scrolling::HostScroller)
     }
 
     pub(super) fn bounced_picture(&self, state: &HostState) -> ViewportPicture {

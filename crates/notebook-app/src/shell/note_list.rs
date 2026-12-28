@@ -169,10 +169,7 @@ impl NotebookShell {
     }
 
     fn notebook_scroller_comes_first(&self) -> bool {
-        self.view.is_none()
-            && self.host_state.as_ref().is_some_and(|state| {
-                state.abilities.scrolling == host_contract::Scrolling::HostScroller
-            })
+        self.view.is_none() && self.owns_scroller()
     }
 
     /// Takes a press on the note list, which its views sent: going to a note, or what a row's action, swipe or menu

@@ -457,7 +457,8 @@ they do from one the kit draws, so a script may name a host of each kind. The te
   since which item the platform highlights is its own (`docs/not-yet.md`).
 - A submenu's items are always there, inside the line that opens it, and are named with it where two would read the
   same, such as `menu item "Work" in menu item "Move to Notebook"`.
-- An item has no place, so where a menu opens is not checked.
+- An item has no place. The menu is described with no size at the point it opens at, or at the top left corner of the
+  control it opens from, as in `expect menu "recieve" at 160 262, 0 by 0`. Where the platform then puts it is not checked.
 
 ### The menu bar
 

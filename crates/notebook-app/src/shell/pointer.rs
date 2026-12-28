@@ -1,7 +1,7 @@
 use geometry::Point;
 use host_contract::{
-    EventOutcome, HitKind, HostRequest, HostTime, PointerButton, PointerEvent, PointerId,
-    PointerKind, PointerPhase, PointerShape,
+    EventOutcome, HitKind, HostRequest, HostState, HostTime, PointerButton, PointerEvent,
+    PointerId, PointerKind, PointerPhase, PointerShape,
 };
 
 use notebook_editor::{Action, ToolbarShowing};
@@ -285,9 +285,7 @@ impl NotebookShell {
     }
 
     pub(super) fn keyboard_is_up(&self) -> bool {
-        self.host_state
-            .as_ref()
-            .is_some_and(|state| state.area.keyboard.is_some())
+        self.host_is(|host| host.area.keyboard.is_some())
     }
 
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {
@@ -359,10 +357,12 @@ impl NotebookShell {
             .map_or(PointerKind::Mouse, |state| state.abilities.primary_pointer)
     }
 
+    pub(super) fn host_is(&self, such: impl FnOnce(&HostState) -> bool) -> bool {
+        self.host_state.as_deref().is_some_and(such)
+    }
+
     pub(super) fn platform_runs_selection_gestures(&self) -> bool {
-        self.host_state
-            .as_ref()
-            .is_some_and(|state| state.abilities.handles_selection_gestures)
+        self.host_is(|host| host.abilities.handles_selection_gestures)
     }
 
     fn platform_takes_finger_on_text(&self, point: Point) -> bool {

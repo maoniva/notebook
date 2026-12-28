@@ -126,11 +126,9 @@ impl NotebookShell {
     }
 
     pub(super) fn advance_list_drag(&mut self, time: HostTime) {
-        self.list_drag.dragging.reduce_motion(
-            self.host_state
-                .as_ref()
-                .is_some_and(|state| state.preferences.reduce_motion),
-        );
+        self.list_drag
+            .dragging
+            .reduce_motion(self.host_is(|host| host.preferences.reduce_motion));
         let keyboard_top = self
             .host_state
             .as_ref()
@@ -196,11 +194,9 @@ impl NotebookShell {
 
     fn move_list_drag(&mut self, point: Point, time: HostTime) -> bool {
         let was_lifted = self.list_drag.dragging.is_lifted();
-        self.list_drag.dragging.reduce_motion(
-            self.host_state
-                .as_ref()
-                .is_some_and(|state| state.preferences.reduce_motion),
-        );
+        self.list_drag
+            .dragging
+            .reduce_motion(self.host_is(|host| host.preferences.reduce_motion));
         let indent_step = self.typography().indent_step;
         let run = self.library.loaded_run();
         let Some(view) = self.view.as_mut() else {

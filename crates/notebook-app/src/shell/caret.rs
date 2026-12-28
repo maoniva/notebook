@@ -56,9 +56,7 @@ impl NotebookShell {
     }
 
     pub(super) fn app_draws_caret(&self) -> bool {
-        self.host_state
-            .as_ref()
-            .is_some_and(|state| !state.abilities.draws_caret)
+        self.host_is(|host| !host.abilities.draws_caret)
     }
 
     pub(super) fn drawn_selection(&self) -> Option<ViewportSelection> {

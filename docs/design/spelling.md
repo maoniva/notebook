@@ -175,8 +175,9 @@ With `FindsAndReplaces`, a right-click with the pointer on an underlined word:
 
 1. selects the word and hides the toolbar, by an action of its own, `SelectMisspelledWord`, and asks
    `SuggestSpellings` with the block's text;
-2. opens the kit's menu at the word when the answer comes, with up to five suggestions, best first, or a disabled "No
-   Suggestions", then a separator, Learn Spelling and Ignore Spelling.
+2. opens the menu when the answer comes, with up to five suggestions, best first, or a disabled "No Suggestions", then a
+   separator, Learn Spelling and Ignore Spelling. On a host whose `menus` is `Platform`, as the Mac's is, it is the
+   platform's own and opens where the pointer was pressed, as the Mac's context menus do. The kit's opens under the word.
 
 On a host with `FindsAndSuggests` a finger's tap opens the menu instead ("The iPhone").
 

@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use geometry::{Point, Vector};
 use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, KeyState, PointerPhase, RequestId,
+    HostEvent, HostEventKind, HostRequest, HostTime, KeyState, Menus, PointerPhase, RequestId,
     ScrollDelta, ServiceRequest, ServiceResult,
 };
 use interface_kit::{ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown};
@@ -27,8 +27,9 @@ pub enum SpellingMenuItem {
     IgnoreSpelling,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) struct PressedWord {
+    at: Point,
     block: BlockId,
     word: Range<usize>,
     line: usize,
@@ -88,7 +89,12 @@ impl NotebookShell {
                 .text_rects(block, &word)
                 .iter()
                 .position(|rect| rect.contains(point))?;
-            Some(PressedWord { block, word, line })
+            Some(PressedWord {
+                at: point,
+                block,
+                word,
+                line,
+            })
         })
     }
 
@@ -210,20 +216,32 @@ impl NotebookShell {
             return false;
         };
         let suggestions = std::mem::take(suggestions);
-        let PressedWord { block, word, line } = &menu.pressed;
+        let PressedWord {
+            at,
+            block,
+            word,
+            line,
+        } = &menu.pressed;
         let Some(rect) = self
             .placing_caret()
             .and_then(|placing| placing.text_rects(*block, word).get(*line).copied())
         else {
             return false;
         };
+        let right_clicked = self.checker_finds_and_replaces();
+        let from = if right_clicked && self.host_is(|host| host.abilities.menus == Menus::Platform)
+        {
+            MenuFrom::Point(*at)
+        } else {
+            MenuFrom::Control(rect)
+        };
         let shown = MenuShown {
             content: MenuContent {
                 id: SPELLING_MENU,
                 label: menu.block_text[word.clone()].to_owned(),
-                items: menu_items(&suggestions, self.checker_finds_and_replaces()),
+                items: menu_items(&suggestions, right_clicked),
             },
-            from: MenuFrom::Control(rect),
+            from,
             opened_by: MenuOpenedBy::Release,
         };
         menu.stage = SpellingMenuStage::Open { suggestions, shown };
