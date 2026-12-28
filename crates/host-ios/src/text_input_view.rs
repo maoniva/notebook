@@ -129,8 +129,7 @@ define_class!(
             _range: &UITextRange,
             _suggested: &NSArray<UIMenuElement>,
         ) -> Option<Retained<UIMenu>> {
-            self.tell_edit_menu_wanted();
-            Some(self.menu_shown_by_itself())
+            self.menu_beside_selection()
         }
 
         #[unsafe(method(gestureRecognizerShouldBegin:))]

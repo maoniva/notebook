@@ -130,7 +130,7 @@ pub enum CoveredTop {
     TextOnly,
 }
 
-/// Who draws and takes the press of the toolbar's Paste control.
+/// Who draws a Paste control, the toolbar's or one beside a field in the platform sheet, and takes the press on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PasteControl {
     /// The app draws it, and a press on it reads the clipboard through the app.
@@ -160,7 +160,8 @@ pub enum EditMenu {
     None,
     /// The host shows the platform's edit menu only when the app sends
     /// [`HostRequest::ShowEditMenu`](crate::HostRequest::ShowEditMenu), never by itself, and the app offers it under
-    /// this name, such as "Open iOS Menu".
+    /// this name, such as "Open iOS Menu". Beside a field in the platform sheet, where the app has no toolbar, the host
+    /// shows it by itself.
     OnRequest(&'static str),
 }
 

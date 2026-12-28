@@ -315,12 +315,13 @@ impl TextInputView {
         let has_text = selected.1 > 0;
         if action == sel!(cut:) || action == sel!(copy:) {
             has_range
-        } else if action == sel!(paste:)
-            || action == sel!(toggleBoldface:)
+        } else if action == sel!(paste:) {
+            true
+        } else if action == sel!(toggleBoldface:)
             || action == sel!(toggleItalics:)
             || action == sel!(toggleUnderline:)
         {
-            true
+            !self.place().host_shows_edit_menu_by_itself()
         } else if action == sel!(select:) || action == sel!(selectAll:) {
             has_text && !has_range
         } else if action == sel!(delete:) {

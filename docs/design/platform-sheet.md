@@ -172,11 +172,28 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   the keyboard moves. So the scroll by which the kit keeps the field in view goes along with the keyboard. When a drag
   of the sheet that takes the keyboard along is let go, the guide may jump to the keyboard's end, and nothing smooths
   that in the sheet, as the announced move does over the app area.
-- The keyboard's floating caret takes the text input to places in what `SheetArea::covered` leaves of the sheet
-  (`TextShown::in_sheet`). It is itself drawn where the keyboard's point is, also over the keyboard, as in the notebook.
-- Selecting and pasting in the sheet's field are not built (#1063), nor are the platform's own views in it, such as the
-  paste control: `ScrollerHost::slots` gives the slots of both areas, each with its area, and the host places those of
-  the app area alone (#1063).
+- From back to front, `SheetView` holds the layer drawn under the platform's selection views, the text input view that
+  shows them, the sheet's scroll views, a view with the layer for what the app draws after the selection views' slot,
+  and the platform's paste control. So the sheet's list is drawn in two stretches, as the app area's is
+  (`LayerDrawing::draw_sheet`).
+- The paste control lies where the slot of `SlotArea::Sheet` says (`ScrollerHost::paste_control`). A press on it is
+  `PlatformPasteControlPressed`, which a focused field of the kit's takes as Paste. A pan from it, either way, pastes
+  nothing. Both text input views take from the platform's paste the formats the app last asked the clipboard for, and
+  the sheet's starts with those of the notebook's.
+- A finger on a selection handle, or on the loupe, keeps the sheet and its scrollers from panning (`SheetFingers`,
+  `SheetView`).
+- A handle or the keyboard's floating caret held at an edge scrolls the sheet's scroller that the field lies in, by the
+  notebook's rules (`ScrollerHost::scroller_of_text_input_in_sheet`). That is the innermost one that scrolls up and down
+  where the caret stood as text input started, and it stays that one while the field scrolls out of sight, such as under
+  a header that stays in place. If none held the caret then, or that one has gone, it is the one that holds the caret
+  when the host next asks. Its edges are its own, or those of what `SheetArea::covered` leaves of the sheet
+  (`SeenSpan::of_sheet_scroller`).
+- While the keyboard floats the caret, the caret in the text stays between those same edges, or in a field that no
+  scroller scrolls, in what `SheetArea::covered` leaves of the sheet (`TextShown::in_sheet`). The floating caret is
+  itself drawn where the keyboard's point is, also over the keyboard, as in the notebook.
+- Beside a field in the sheet the host shows `UIKit`'s own edit menu by itself, whole but for bold, italic and
+  underline, after a selection and after a tap on the caret. The app has no toolbar there, so the host sends no
+  `EditMenuWanted`, which would otherwise go on to the notebook behind the sheet.
 - The sheet's own pan begins only while no finger has gone across, or went down where the app keeps pans
   (`SheetFingers`). A scroller that scrolls up and down leaves a control the finger that has gone across it, so a slider
   dragged across and then down scrolls nothing. On plain content the platform judges the finger's travel as the pan
@@ -193,6 +210,8 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   `s48-keyboard-over-the-sheet.sh` is written to check that the app hears of the keyboard in the sheet area alone, that
   the field stays above it, that the notebook stays where it is and where the floating caret goes. It has not been run
   either, so the layout guide in a sheet that grows has not been seen at work (#972).
+  `s49-selecting-in-the-sheet.sh` is written to check the double tap, the handles, scrolling at the edges, the edit menu
+  and the paste control, and has not been run (#972).
 
 ## On the test host
 

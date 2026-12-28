@@ -2,8 +2,8 @@ use drawing::DisplayList;
 use geometry::{Point, Rect};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostTime, Lifecycle, ScrollerName, SheetArea, TextInputDocument, TextInputRequest, ThreadWaker,
-    WindowPlace,
+    HostTime, Lifecycle, RequestId, ScrollerName, SheetArea, TextInputDocument, TextInputRequest,
+    ThreadWaker, WindowPlace,
 };
 use host_test_apps::{ControlsApp, ControlsPage, OPEN_SHEET_BUTTON, finger_tap};
 
@@ -12,9 +12,9 @@ use host_test_apps::{ControlsApp, ControlsPage, OPEN_SHEET_BUTTON, finger_tap};
 ///
 /// The sheet opens as the app starts, and again as it comes back to the screen. Everything in the sheet area is the
 /// page's, and everything else the app's, but for text input, which is the page's while its field has the focus and the
-/// app's again afterwards. Each action of the page, each sheet area the host tells of, and each move of
-/// what the sheet scrolls, is a line on standard error that starts with `sheet page`. Each keyboard the host tells of
-/// over the app area is one that starts with `app behind`.
+/// app's again afterwards. The answer to a host service goes to the one that asked. Each action of the page, each sheet
+/// area the host tells of, and each move of what the sheet scrolls, is a line on standard error that starts with
+/// `sheet page`. Each keyboard the host tells of over the app area is one that starts with `app behind`.
 #[derive(Debug)]
 pub struct AppBehindSheet<A> {
     behind: A,
@@ -143,12 +143,19 @@ impl<A: App> AppBehindSheet<A> {
     }
 }
 
+const MARK_OF_THE_PAGES_REQUESTS: u64 = 1 << 63;
+
+const fn is_of_page(id: RequestId) -> bool {
+    id.0 & MARK_OF_THE_PAGES_REQUESTS != 0
+}
+
 const fn is_of_text_input(kind: &HostEventKind) -> bool {
     matches!(
         kind,
         HostEventKind::Key(_)
             | HostEventKind::TextCommand(_)
             | HostEventKind::EditMenuWanted { .. }
+            | HostEventKind::PlatformPasteControlPressed
             | HostEventKind::PlatformSelectionDragStarted
             | HostEventKind::PlatformSelectionDragEnded
             | HostEventKind::KeyboardCaretFloatStarted
@@ -196,6 +203,13 @@ impl<A: App> App for AppBehindSheet<A> {
             } if self.sheet_scrollers.contains(scroller) => {
                 eprintln!("sheet page scrolled to {scroller_offset:.1} {motion:?}");
                 self.page.handle_event(event)
+            }
+            HostEventKind::ServiceReply { id, result } if is_of_page(*id) => {
+                let kind = HostEventKind::ServiceReply {
+                    id: RequestId(id.0 & !MARK_OF_THE_PAGES_REQUESTS),
+                    result: result.clone(),
+                };
+                self.page.handle_event(HostEvent { time, kind })
             }
             kind if self.page_takes_text && is_of_text_input(kind) => self.page.handle_event(event),
             _ => self.behind.handle_event(event),
@@ -272,6 +286,10 @@ impl<A: App> App for AppBehindSheet<A> {
                     self.sheet_scrollers.retain(|kept| *kept != name);
                     requests.push(request);
                 }
+                HostRequest::Service { id, service } => requests.push(HostRequest::Service {
+                    id: RequestId(id.0 | MARK_OF_THE_PAGES_REQUESTS),
+                    service,
+                }),
                 HostRequest::Frame | HostRequest::ShowSheet { .. } | HostRequest::CloseSheet => {
                     requests.push(request);
                 }

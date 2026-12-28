@@ -79,6 +79,9 @@ toolbar and shows it again. A finger on the text leaves the toolbar to what the 
 selection, an ask for the edit menu or a drag of the scroller; a touch the platform cancels leaves it as it was
 (`docs/research/ios-text-input.md` has why).
 
+Beside a field in the platform sheet, where there is no toolbar, the host shows the platform's own menu by itself
+instead and sends nothing (`docs/design/platform-sheet.md`, "On iOS").
+
 **While a finger drags the selection** by a gesture of the platform's, the toolbar hides and shows again when the
 drag ends, as the owner asked on 22 November 2026 ("when the selection is being dragged, can we have the toolbar
 hide, then reappear on drag end"), and as iOS hides its edit menu while a handle or the loupe moves. A host whose
@@ -254,7 +257,8 @@ where the cut text was, and Paste a caret after what it put in. The toolbar come
 next moment the platform would show its edit menu, such as a tap on the selection or on the caret in place. The keys
 for cut, copy and paste are not presses on the toolbar, and leave a shown toolbar shown. So that the app can tell the
 platform's paste control from the platform's paste command, the host sends a press on the control as
-`HostEventKind::PlatformPasteControlPressed`, not as `TextCommand::Paste`.
+`HostEventKind::PlatformPasteControlPressed`, not as `TextCommand::Paste`. A text field of the kit's that has the focus
+takes that press itself, as Paste.
 
 ## Copy as Markdown
 
@@ -476,7 +480,7 @@ bar and pressable.
 - `HostAbilities::edit_menu` is `EditMenu::None` on a host with no edit menu of the platform's to show, and
   `EditMenu::OnRequest(name)` on a host that shows it only when asked, under that name.
 - **A host whose ability is `OnRequest` never shows the platform's edit menu by itself**, beside a selection or on a
-  tap: the toolbar is what shows. On iOS that means the edit menu `UITextInteraction` would present is not presented.
+  tap in the app area: the toolbar is what shows. On iOS that means the edit menu `UITextInteraction` would present is not presented.
 - `HostRequest::ShowEditMenu` asks the host to show the platform's edit menu at the selection, **without cut, copy,
   paste and select all**, which the toolbar holds. The app hides its toolbar as it sends it; the toolbar shows again
   at the next moment the platform would show its edit menu.

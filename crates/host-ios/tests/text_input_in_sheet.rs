@@ -1,6 +1,9 @@
 use geometry::{Point, Rect, Size};
 use host_apple::{ScrollViewPlace, ScrollerHost};
-use host_contract::{ScrollerMotion, ScrollerName, SheetArea, TextInputRequest};
+use host_contract::{
+    Key, KeyEvent, KeyState, Modifiers, NamedKey, ScrollerMotion, ScrollerName, SheetArea,
+    TextInputRequest,
+};
 use host_test_apps::{
     ControlsApp, ControlsPage, POINT_IN_SHEET_CLOSE_BUTTON, POINT_IN_SHEET_FIELD, finger_tap,
 };
@@ -217,4 +220,62 @@ fn a_keyboard_that_moves_after_the_sheet_is_gone_brings_no_sheet_back() {
         assert_eq!(host.state().sheet, None);
         assert_eq!(host.state().area.keyboard, None);
     }
+}
+
+#[test]
+fn the_sheets_scroller_scrolls_the_field_there_that_has_the_focus() {
+    let mut host = with_the_focus_in_the_sheets_field();
+
+    let scroller = host.scroller_of_text_input_in_sheet();
+
+    assert_eq!(
+        scroller.map(|scroller| scroller.name),
+        Some(ScrollerName("page sheet"))
+    );
+}
+
+#[test]
+fn the_sheets_scroller_scrolls_its_field_also_once_the_caret_is_scrolled_out_of_sight() {
+    let mut host = with_the_focus_in_the_sheets_field();
+    let place = ScrollViewPlace {
+        scroller: ScrollerName("page sheet"),
+        scroller_offset: 186.0,
+        motion: ScrollerMotion::Settled,
+    };
+    host.move_scroller(place, LATER);
+    lay_out(&mut host);
+
+    let scroller = host.scroller_of_text_input_in_sheet();
+
+    assert_eq!(
+        scroller.map(|scroller| (scroller.name, scroller.scroller_offset)),
+        Some((ScrollerName("page sheet"), 186.0))
+    );
+}
+
+#[test]
+fn no_scroller_of_the_sheets_scrolls_a_field_of_the_app_area() {
+    let mut host = with_the_focus_in_the_sheets_field();
+
+    tap(&mut host, POINT_IN_SHEET_CLOSE_BUTTON);
+
+    assert_eq!(host.scroller_of_text_input_in_sheet(), None);
+}
+
+#[test]
+fn no_scroller_scrolls_the_text_once_the_focus_left_the_sheets_field() {
+    let mut host = with_the_focus_in_the_sheets_field();
+    let tab = KeyEvent {
+        key: Key::Named(NamedKey::Tab),
+        state: KeyState::Pressed,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+        text: None,
+    };
+
+    host.send_key(tab, LATER);
+    host.frame(LATER);
+
+    assert_eq!(host.take_text_input_requests(), [TextInputRequest::Stop]);
+    assert_eq!(host.scroller_of_text_input_in_sheet(), None);
 }

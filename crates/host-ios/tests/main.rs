@@ -13,6 +13,7 @@ mod scroller_host_keyboard;
 mod scroller_host_sheet;
 mod scroller_host_slots;
 mod scroller_host_text_input;
+mod scroller_of_text_input_in_sheet;
 mod sheet_fingers;
 mod sheet_presence;
 mod support;
