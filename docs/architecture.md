@@ -477,7 +477,7 @@ Time and randomness are passed in from outside, so a test can run the whole path
     `WindowDrawing::warm_up`, the call to `RendererPreparation::for_warm_up` in `WindowDrawingPreparation::start`
     and the `programs built from memory` line of `log_compiled_programs`; `host-apple`'s `warm_up_steps.rs`, `warm_up_thread.rs`,
     `LayerDrawing::warm_up`, `LayerDrawing::warm_up_step` and `WarmUpStep`; `host-macos`'s `host_view/warming_up.rs`; `host-ios`'s `scroll_view/warming_up.rs`,
-    `scroll_view_activity.rs` (`ScrollViewActivity`, `ScrollViewMotion`), `FrameDrawing::warm_up_step` and
+    `scroll_view_activity.rs` (`ScrollViewActivity`, `ScrollViewMotion`, `PlatformMenuPresence`), `FrameDrawing::warm_up_step` and
     `has_app_frame_on_screen`, `Running::warm_up`, `ScrollViewIvars::warm_up_step`, `Launch::first_use`,
     `IosOptions::first_use` and `tests/warm_up.rs`; and `host-driving`'s `linux/driven_window/warming_up.rs` with
     its `checks_the_warm_up` option, which the script driver sets from `NOTEBOOK_WARM_UP_CHECK`.
@@ -496,8 +496,9 @@ Time and randomness are passed in from outside, so a test can run the whole path
 
 ## The interface kit
 
-The kit's menus are the platform's own on macOS. Most menus on iOS are to be too, which is not built yet (ADR 0024). A
-sheet of the platform's holds views of the kit's on the iPhone (`docs/design/platform-sheet.md`).
+The kit's menus are the platform's own on macOS and iOS, but for a menu from text, such as the iPhone's on a misspelled
+word, which the kit draws on every host (ADR 0024). A sheet of the platform's holds views of the kit's on the iPhone
+(`docs/design/platform-sheet.md`).
 
 - **A tree of views set up by functions** (ADR 0021, `docs/design/components.md`). A screen, a component or a row is
   a plain function that runs once, its set-up, and returns a view built from the kit's builders. The kit keeps the

@@ -8,7 +8,7 @@ use host_contract::{
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
-use super::shown_by_platform::MenuShownByPlatform;
+use super::shown_by_platform::{MenuShownByPlatform, platform_anchor};
 use super::{Menu, MenuContent, MenuFrom, MenuItemKey, MenuOpenedBy, MenuOpening, MenuResponse};
 use crate::animation::current_event_time;
 use crate::describing::ControlDescriptions;
@@ -81,7 +81,8 @@ struct MenuLeaf<K, A> {
 /// value turns false and it fades as a bar of controls does.
 ///
 /// On a host whose menus are the platform's ([`Menus::Platform`]) it draws nothing: it hands the host what it shows, and
-/// sends the same actions when the host says what was chosen or that it closed.
+/// sends the same actions when the host says what was chosen or that it closed. A menu from text is the kit's there too
+/// ([`MenuFrom::Text`]).
 #[must_use]
 pub fn menu<A: 'static, K: MenuItemKey + 'static>(
     shown: impl Property<MenuShown<K>>,
@@ -103,6 +104,19 @@ pub fn menu<A: 'static, K: MenuItemKey + 'static>(
 }
 
 impl<K: MenuItemKey + 'static, A> MenuLeaf<K, A> {
+    fn hand_over_and_say_if_the_platforms(&self, state: &HostState, theme: &Theme) -> bool {
+        if state.abilities.menus != Menus::Platform || self.opened.borrow().is_some() {
+            return false;
+        }
+        let mut by_platform = self.by_platform.borrow_mut();
+        if by_platform.is_none() {
+            let MenuShown { content, from, .. } = self.shown.get();
+            *by_platform = platform_anchor(from, f32::from(theme.sizes.menu_gap))
+                .map(|anchor| MenuShownByPlatform::ToAsk { content, anchor });
+        }
+        by_platform.is_some()
+    }
+
     fn opened_menu(&self) -> Option<RefMut<'_, Menu<K>>> {
         let (theme, within) = self.host.get()?;
         let mut opened = self.opened.borrow_mut();
@@ -244,13 +258,7 @@ impl<K: MenuItemKey + 'static, A: 'static> Leaf<A> for MenuLeaf<K, A> {
 
     fn follow_host(&self, state: &HostState) {
         let theme = Theme::for_host(state);
-        if state.abilities.menus == Menus::Platform && self.opened.borrow().is_none() {
-            self.by_platform
-                .borrow_mut()
-                .get_or_insert_with(|| MenuShownByPlatform::ToAsk {
-                    shown: self.shown.get(),
-                    gap: f32::from(theme.sizes.menu_gap),
-                });
+        if self.hand_over_and_say_if_the_platforms(state, &theme) {
             return;
         }
         let within = room_above_keyboard(&state.area);

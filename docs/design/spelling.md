@@ -497,6 +497,8 @@ whatever the platform says. No notebook holds a value of it.
     suggestions have come, a remote change carries a menu that waits for the keyboard over it, as it does an open one.
     Before that, a change to the block's text drops the menu. The notebook scrolls to keep the word in sight meanwhile,
     and that scroll drops no answer.
+  - **The menu is the kit's**, below the word, though the iPhone's other menus are iOS's own: iOS opens a menu over what
+    it opens from, so its menu hid the word (seen in the simulator, 28 December 2026).
   - **The menu stays above the keyboard**: the kit gives a menu the room the on-screen keyboard leaves.
 - **iOS's menu is kept away** by the hit kind `TextTakingTaps` (`docs/design/host-contract.md`), which the app answers
   over such a word. There the iOS host refuses `UITextInteraction`'s single tap, by the recognizer's public name

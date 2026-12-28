@@ -4,7 +4,7 @@ use objc2::{DefinedClass, MainThreadOnly};
 
 use super::child_scroll_views::UiKitChildScrollViews;
 use super::{HostScrollView, Running};
-use crate::scroll_view_activity::{ScrollViewActivity, ScrollViewMotion};
+use crate::scroll_view_activity::{PlatformMenuPresence, ScrollViewActivity, ScrollViewMotion};
 
 impl HostScrollView {
     pub(super) fn install_warm_up_step_wake(&self) {
@@ -17,7 +17,7 @@ impl HostScrollView {
         let _ = self.ivars().warm_up_step.set(wake);
     }
 
-    fn wake_warm_up_step(&self) {
+    pub(super) fn wake_warm_up_step(&self) {
         if let Some(warm_up_step) = self.ivars().warm_up_step.get() {
             warm_up_step.wake();
         }
@@ -41,6 +41,11 @@ impl HostScrollView {
                 frame_or_layout_wanted: host.wants_layout() || host.wants_frame(),
                 frame_owed: running.drawing.frame_owed(),
                 frames_held_back: running.drawing.holds_frames_back(),
+                platform_menu: if host.has_platform_menu() {
+                    PlatformMenuPresence::WaitingOrOpen
+                } else {
+                    PlatformMenuPresence::None
+                },
                 motion: ScrollViewMotion {
                     scroll_view: self.motion(),
                     child_held_or_moving: self.ivars().children.borrow().any_held_or_moving(),

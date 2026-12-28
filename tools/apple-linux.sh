@@ -56,7 +56,7 @@ choose_apple_platform() {
             sdk_prefix=iPhoneOS
             sdk_link=$ios_sdk_link
             icon_folder=$(ios_icon_folder)
-            actool_arguments="--platform iphoneos --minimum-deployment-target 17.0 --target-device iphone \
+            actool_arguments="--platform iphoneos --minimum-deployment-target 17.4 --target-device iphone \
 --target-device ipad"
             ;;
         macos)

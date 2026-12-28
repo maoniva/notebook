@@ -64,7 +64,7 @@ fn cargo_given_to_livetree_or_in_a_queued_script_passes() {
         .file(".ltconf", TASKS)
         .file(
             "tools/sync-check.sh",
-            "#!/bin/sh\nlivetree task --heavy -- cargo build --locked\nIPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task \
+            "#!/bin/sh\nlivetree task --heavy -- cargo build --locked\nIPHONEOS_DEPLOYMENT_TARGET=17.4 livetree task \
              --medium -- \\\n    cargo build --release\nlivetree task --heavy -- tools/apple.sh ios\n",
         )
         .file("tools/verify.sh", "#!/bin/sh\nrun_step clippy cargo clippy --workspace\n")

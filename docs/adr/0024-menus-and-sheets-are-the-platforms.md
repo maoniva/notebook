@@ -6,10 +6,12 @@ holds the app's own views. The owner decided this on 26 December 2026, because m
 platform's matter more to them than menus that are the same everywhere. It narrows ADR 0009 and ADR 0021: the kit stays
 our own and goes on drawing every other control, the toolbar and its more menu among them, and Linux's menus.
 
-The Mac's menus are built (#966, #967), through the host ability `menus` (`docs/design/host-contract.md`, "Menus the
-platform shows"), and so is the sheet (`docs/design/platform-sheet.md`), which no screen of the app uses yet. iOS's
-menus are not. Both prototypes the iOS half waited on are done: iOS opens its own menus from our drawn buttons and rows
-(`docs/research/ios-native-menus.md`), and the sheet's findings are in `docs/research/ios-native-sheet.md`.
+The Mac's menus (#966, #967) and iOS's (#968) are built, through the host ability `menus`
+(`docs/design/host-contract.md`, "Menus the platform shows"). The iPhone's menu of a misspelled word (#961), which came
+after the decision, stays the kit's: iOS opens a menu over what it opens from, which hid the word. The sheet is built
+(`docs/design/platform-sheet.md`), and no screen of the app uses it yet. Both prototypes the iOS half waited on are
+done: iOS opens its own menus from our drawn buttons and rows (`docs/research/ios-native-menus.md`), and the sheet's
+findings are in `docs/research/ios-native-sheet.md`.
 
 - **A menu** is already described as data. The app hands that to a host that says it shows menus (ADR 0006), and hears
   what was chosen.
@@ -33,7 +35,7 @@ menus are not. Both prototypes the iOS half waited on are done: iOS opens its ow
 ## Consequences
 
 - What a native menu looks like cannot be checked in a script, only what it offers and what choosing does.
-- The least iOS version becomes 17.4, the first with `performPrimaryAction`. The prototype ran on iOS 26.5 alone, so 17.4
+- The least iOS version is 17.4, the first with `performPrimaryAction`. The prototype ran on iOS 26.5 alone, so 17.4
   itself is still to be tried.
 - Later parts of the app, such as transcription's dialog and viewer, can use the sheet.
 - The menus' speed is measured against the kit's, and goes to the owner if it is noticeably worse. The prototype's menus

@@ -237,7 +237,7 @@ impl NotebookShell {
             .pressed
             .right_clicked_at
             .filter(|_| self.platform_shows_menus())
-            .map_or(MenuFrom::Control(rect), MenuFrom::Point);
+            .map_or(MenuFrom::Text(rect), MenuFrom::Point);
         let shown = MenuShown {
             content: MenuContent {
                 id: SPELLING_MENU,

@@ -65,7 +65,7 @@ if [ "${1:-}" = --simulator ]; then
     runs=${1:-1}
     refuse_runs_that_are_not_a_count "$runs"
     for engine in ganesh graphite; do
-        IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --medium -- cargo build --locked --release -j 2 \
+        IPHONEOS_DEPLOYMENT_TARGET=17.4 livetree task --medium -- cargo build --locked --release -j 2 \
             -p notebook-ios-measuring --no-default-features --features "$engine-comparison" \
             --target aarch64-apple-ios-sim --target-dir "target/graphite-comparison-ios-$engine"
     done

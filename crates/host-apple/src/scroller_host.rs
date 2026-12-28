@@ -17,6 +17,7 @@ mod sheet;
 mod slots;
 mod text_input;
 
+pub use platform_menus::MenusToFollow;
 use platform_requests::PlatformRequests;
 pub use platform_requests::WindowChange;
 pub use sheet::SheetChange;

@@ -1,4 +1,4 @@
-use host_apple::{ScrollViewPlace, ScrollerHost, SheetChange, SlotArea};
+use host_apple::{MenusToFollow, ScrollViewPlace, ScrollerHost, SheetChange, SlotArea};
 use host_contract::{App, AppearanceAsked, HostTime, TextInputRequest};
 use host_shared::FrameLog;
 use objc2::DefinedClass;
@@ -20,6 +20,7 @@ struct AfterLayout {
     pasted_formats: Option<Vec<String>>,
     sheet: Option<SheetChange>,
     content_moved: bool,
+    menus: MenusToFollow,
     wake_at: Option<HostTime>,
     now: HostTime,
 }
@@ -37,7 +38,12 @@ fn waits_for_next_refresh(
 }
 
 impl AfterLayout {
-    const fn waiting(content_moved: bool, wake_at: Option<HostTime>, now: HostTime) -> Self {
+    const fn waiting(
+        content_moved: bool,
+        menus: MenusToFollow,
+        wake_at: Option<HostTime>,
+        now: HostTime,
+    ) -> Self {
         Self {
             text_input: Vec::new(),
             text_input_place: TextInputPlace::AppArea,
@@ -46,6 +52,7 @@ impl AfterLayout {
             pasted_formats: None,
             sheet: None,
             content_moved,
+            menus,
             wake_at,
             now,
         }
@@ -76,6 +83,7 @@ impl HostScrollView {
         if let Some(change) = after.sheet {
             self.change_sheet(change);
         }
+        self.follow_menus(after.menus);
         if let Some(appearance) = after.appearance {
             self.draw_window_in(appearance);
         }
@@ -112,6 +120,7 @@ impl HostScrollView {
             host.end_layout_pass(now);
             return Some(AfterLayout::waiting(
                 notebook_moved_under_field,
+                host.take_menus_to_follow(),
                 host.wake_at(),
                 now,
             ));
@@ -143,6 +152,7 @@ impl HostScrollView {
             pasted_formats: host.take_pasted_formats(),
             sheet: host.take_sheet_change(),
             content_moved: notebook_moved_under_field || notebook_scroller_set,
+            menus: host.take_menus_to_follow(),
             wake_at: host.wake_at(),
             now,
         })

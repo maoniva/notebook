@@ -32,10 +32,15 @@ mod keyboard_tops;
 mod layout_pass_work;
 #[cfg(target_os = "ios")]
 mod line_tokenizer;
+#[cfg(target_os = "ios")]
+mod menu_button;
+mod menu_shape;
 mod misspelled_in_every_language;
 mod one_present_per_commit;
 #[cfg(target_os = "ios")]
 mod paste_control;
+#[cfg(target_os = "ios")]
+mod platform_menu;
 #[cfg(target_os = "ios")]
 mod platform_services;
 #[cfg(target_os = "ios")]
@@ -78,6 +83,7 @@ pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_store_check::check_key_store;
 pub use keyboard_tops::{KeyboardTops, height_covered, height_covered_of_moving_view};
 pub use layout_pass_work::LayoutPassWork;
+pub use menu_shape::{entries_between_lines, menu_button_rect};
 pub use misspelled_in_every_language::{
     languages_checked, misspelled_in_every_language, spellings_in_turn,
 };
@@ -88,7 +94,7 @@ pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
 #[cfg(target_os = "ios")]
 pub use scene_watcher::AppScene;
 pub use scene_watcher::SceneWatcher;
-pub use scroll_view_activity::{ScrollViewActivity, ScrollViewMotion};
+pub use scroll_view_activity::{PlatformMenuPresence, ScrollViewActivity, ScrollViewMotion};
 pub use sheet_fingers::SheetFingers;
 pub use sheet_presence::{SheetPresence, SheetStep};
 use std::path::PathBuf;
@@ -112,7 +118,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     key_conventions: KeyConventions::CommandKey,
     haptics: Haptics::Played,
     edit_menu: EditMenu::OnRequest("Open iOS Menu"),
-    menus: host_contract::Menus::Drawn,
+    menus: host_contract::Menus::Platform,
     paste_control: host_contract::PasteControl::Platform,
     covered_top: host_contract::CoveredTop::TextOnly,
     secrets: host_contract::Secrets::Shared,

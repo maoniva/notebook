@@ -6,7 +6,8 @@
 #
 # kinds:<name>[:<across>] saves what lies under each point down a line of the window: its middle, or <across> points
 # from its left, or with @<offset> through the text offset's place. labels:<name> saves the accessibility labels and
-# frames of what is on the upper part of the screen, as hid.sh's menu prints them. away:<seconds> puts Safari in front
+# frames of what is on the upper part of the screen, as hid.sh's menu prints them, and everylabel:<name> those of the whole
+# screen. away:<seconds> puts Safari in front
 # of the app that long, then brings the app, still running, back.
 # drift:<name>:<offset>:<from>:<to> taps the place of an offset, the finger going down <from> points under its middle
 # and lifting <to> points under it. Before the tap it saves both places to <mode>-drift-<name>.txt, and what lies down
@@ -232,6 +233,7 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
       case "$across" in @*) across="$(placed "${across#@}" | cut -d, -f1)" ;; esac
       save_kinds "$name" "$across" ;;
     labels) flush; bash "$here/hid.sh" menu: > "$out/$mode-labels-$argument.txt" ;;
+    everylabel) flush; bash "$here/hid.sh" labels > "$out/$mode-every-label-$argument.txt" ;;
     keyson) flush; bash "$here/hid.sh" keys > "$out/$mode-keys-$argument.txt" ;;
     shot) flush; sleep 0.4; bash "$scenario" shot "$out/$mode-$argument.png" ;;
     dump) flush; bash "$scenario" dump "$out/$mode-$argument" ;;

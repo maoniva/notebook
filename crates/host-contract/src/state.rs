@@ -149,7 +149,8 @@ pub enum Menus {
     /// The app draws them.
     Drawn,
     /// The host shows them as the platform's own, each asked for with
-    /// [`ServiceRequest::ShowMenu`](crate::ServiceRequest::ShowMenu).
+    /// [`ServiceRequest::ShowMenu`](crate::ServiceRequest::ShowMenu). A menu from text, as on a misspelled word the
+    /// person taps, is never asked for: the app draws it on every host.
     Platform,
 }
 

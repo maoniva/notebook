@@ -54,8 +54,8 @@ pub use pasteboard_types::pasteboard_type;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use platform_ranges::{bytes_of_platform_range, platform_range};
 pub use scroller_host::{
-    ScrollViewPlace, ScrollerChange, ScrollerHost, SheetChange, SlotArea, SlotInArea,
-    StartingState, ViewSize, WindowChange,
+    MenusToFollow, ScrollViewPlace, ScrollerChange, ScrollerHost, SheetChange, SlotArea,
+    SlotInArea, StartingState, ViewSize, WindowChange,
 };
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use synced_keychain::SyncedKeychain;
