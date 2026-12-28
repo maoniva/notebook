@@ -236,7 +236,6 @@ impl TextInputView {
             PointerPhase::Up
         };
         tell_watcher_of_touch(event);
-        self.tell_sheet_of_fingers(touches, phase);
         let tapped_caret = self
             .ivars()
             .tap_watch

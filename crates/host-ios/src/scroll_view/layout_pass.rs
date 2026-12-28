@@ -78,7 +78,8 @@ impl HostScrollView {
         if let Some(appearance) = after.appearance {
             self.draw_window_in(appearance);
         }
-        if let (Some(formats), Some(view)) = (after.pasted_formats, self.text_input_view()) {
+        let paste_control_target = self.text_input_view();
+        if let (Some(formats), Some(view)) = (after.pasted_formats, paste_control_target) {
             view.accept_pasted_formats(&formats);
         }
         if after.edit_menu_wanted

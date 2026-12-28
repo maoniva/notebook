@@ -93,7 +93,7 @@ pub use sheet_fingers::SheetFingers;
 pub use sheet_presence::{SheetPresence, SheetStep};
 use std::path::PathBuf;
 use std::time::Instant;
-pub use text_input_place::{Handover, TextInputAnswering, TextInputPlace, ViewOffset};
+pub use text_input_place::{TextInputAnswering, TextInputHandover, TextInputPlace, ViewOffset};
 pub use typing_turn::TypingTurn;
 
 use host_contract::{

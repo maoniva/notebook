@@ -162,13 +162,21 @@ impl TextInputView {
 
     pub(super) fn tell_text_input_ended_unless_the_sheet_moves_away(&self) {
         if let Some(scroll_view) = self.ivars().scroll_view.load() {
-            if self.sheet().is_some_and(|sheet| sheet.moves_away()) {
+            let weak_scroll_view = Weak::new(&*scroll_view);
+            let stayed = move || {
+                if let Some(scroll_view) = weak_scroll_view.load() {
+                    scroll_view.tell_text_input_ended_if_the_sheet_kept_no_keyboard();
+                }
+            };
+            if self
+                .sheet()
+                .is_some_and(|sheet| sheet.is_gone_or_closed() || sheet.follow_drag_away(stayed))
+            {
                 scroll_view.note_happening("keyboard left with the sheet", "");
                 scroll_view.note_keyboard_left_with_the_sheet();
                 return;
             }
-            scroll_view.note_happening("text input ended", "");
-            scroll_view.with_host(ScrollerHost::send_text_input_ended);
+            scroll_view.tell_text_input_ended();
         }
     }
 

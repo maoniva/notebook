@@ -14,7 +14,7 @@ mod undo_manager;
 
 pub use touches::{finger_event, tell_watcher_of_touch, touch_id};
 
-use host_contract::{TextCommand, TextDirection, TextUnit};
+use host_contract::{PointerPhase, TextCommand, TextDirection, TextUnit};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject, Sel};
 use objc2::{DefinedClass, MainThreadOnly, define_class, msg_send};
@@ -162,11 +162,13 @@ define_class!(
         #[unsafe(method(touchesEnded:withEvent:))]
         fn touches_ended(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
             self.touches_up(touches, event, false);
+            self.tell_sheet_of_fingers(touches, PointerPhase::Up);
         }
 
         #[unsafe(method(touchesCancelled:withEvent:))]
         fn touches_cancelled(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
             self.touches_up(touches, event, true);
+            self.tell_sheet_of_fingers(touches, PointerPhase::Cancel);
         }
 
         #[unsafe(method(showPlatformCaret:))]

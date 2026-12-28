@@ -3,14 +3,13 @@ use std::time::Duration;
 use geometry::{Insets, Point, Size};
 use host_apple::{ScrollerHost, StartingState, Utf16Range, ViewSize};
 use host_contract::{
-    Appearance, Capitalize, HostEventKind, HostRequest, HostTime, InputContentType, Modifiers,
-    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ReturnKey, SheetArea,
-    TextCommand, TextDirection, TextInputRequest, TextUnit,
+    Appearance, Capitalize, HostEventKind, HostRequest, HostTime, InputContentType, ReturnKey,
+    SheetArea, TextCommand, TextDirection, TextInputRequest, TextUnit,
 };
 use host_ios::IOS_ABILITIES;
 use host_ios_scenarios::AppBehindSheet;
 use host_shared::fallback_preferences;
-use host_test_apps::DocumentApp;
+use host_test_apps::{DocumentApp, POINT_IN_SHEET_CLOSE_BUTTON, POINT_IN_SHEET_FIELD, finger_tap};
 
 const AT_START: HostTime = HostTime(Duration::ZERO);
 const LATER: HostTime = HostTime(Duration::from_millis(16));
@@ -19,8 +18,6 @@ const SHEET: SheetArea = SheetArea {
     size: Size::new(402.0, 234.0),
     covered: Insets::new(0.0, 0.0, 34.0, 0.0),
 };
-const SHEET_FIELD: Point = Point::new(100.0, 8192.0 + 168.0);
-const SHEET_CLOSE_BUTTON: Point = Point::new(190.0, 8192.0 + 44.0);
 
 const NOTE_TEXT: InputContentType = InputContentType {
     multiline: true,
@@ -65,16 +62,7 @@ fn note_behind_the_sheet() -> Host {
 }
 
 fn tap(host: &mut Host, position: Point) {
-    for phase in [PointerPhase::Down, PointerPhase::Up] {
-        let finger = PointerEvent {
-            pointer: PointerId(1),
-            kind: PointerKind::Finger,
-            phase,
-            position,
-            button: Some(PointerButton::Primary),
-            modifiers: Modifiers::NONE,
-            told_late_by: Duration::ZERO,
-        };
+    for finger in finger_tap(position) {
         host.send_pointer(finger, LATER);
     }
     host.frame(LATER);
@@ -99,7 +87,7 @@ fn text_input_is_the_apps_until_the_pages_field_has_the_focus() {
     assert_eq!(host.take_text_input_requests(), [NOTE_STARTS]);
     assert_eq!(text(&mut host).as_deref(), Some("note"));
 
-    tap(&mut host, SHEET_FIELD);
+    tap(&mut host, POINT_IN_SHEET_FIELD);
     let requests = host.take_text_input_requests();
     type_text(&mut host, "word");
 
@@ -111,7 +99,7 @@ fn text_input_is_the_apps_until_the_pages_field_has_the_focus() {
 #[test]
 fn a_command_of_the_keyboard_reaches_the_pages_field_and_not_the_app() {
     let mut host = note_behind_the_sheet();
-    tap(&mut host, SHEET_FIELD);
+    tap(&mut host, POINT_IN_SHEET_FIELD);
     type_text(&mut host, "word");
 
     let delete = TextCommand::Delete {
@@ -126,10 +114,10 @@ fn a_command_of_the_keyboard_reaches_the_pages_field_and_not_the_app() {
 #[test]
 fn text_input_is_the_apps_again_after_the_sheet_closed() {
     let mut host = note_behind_the_sheet();
-    tap(&mut host, SHEET_FIELD);
+    tap(&mut host, POINT_IN_SHEET_FIELD);
     host.take_text_input_requests();
 
-    tap(&mut host, SHEET_CLOSE_BUTTON);
+    tap(&mut host, POINT_IN_SHEET_CLOSE_BUTTON);
 
     assert_eq!(
         host.take_text_input_requests(),
@@ -142,7 +130,7 @@ fn text_input_is_the_apps_again_after_the_sheet_closed() {
 #[test]
 fn text_input_is_the_apps_again_after_the_person_dismissed_the_sheet() {
     let mut host = note_behind_the_sheet();
-    tap(&mut host, SHEET_FIELD);
+    tap(&mut host, POINT_IN_SHEET_FIELD);
     host.take_text_input_requests();
 
     host.dismiss_sheet(LATER);

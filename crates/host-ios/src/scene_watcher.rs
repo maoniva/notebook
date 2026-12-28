@@ -37,8 +37,8 @@ pub trait SceneWatcher {
     fn app_shown(&mut self, scene: AppScene);
 }
 
-/// The app's scene as the host shows it: its scroll view, and the text input view that answers the platform now, which lies
-/// inside the scroll view or in the platform sheet.
+/// The app's scene as the host shows it: its scroll view, and the text input view that answers the platform now, which
+/// lies inside the scroll view or in the platform sheet.
 ///
 /// A scene watcher reads and acts on it as the platform would. It holds them weakly, so each call does nothing once
 /// they are gone.
@@ -114,7 +114,8 @@ impl AppScene {
     }
 
     /// What the app says each point down the window is, `across` from its left or down its middle: how far across that
-    /// is, and each run of one kind with its top and bottom, in the window's points.
+    /// is, and each run of one kind with its top and bottom, in the window's points. Where a platform
+    /// sheet lies it is what the app says of the app area behind the sheet.
     #[must_use]
     pub fn hit_kinds_down_a_line(&self, across: Option<f64>) -> Option<HitKindsDownALine> {
         let scroll_view = self.scroll_view.load()?;

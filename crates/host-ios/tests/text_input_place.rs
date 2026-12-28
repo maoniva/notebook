@@ -1,7 +1,7 @@
 use geometry::{Point, Rect, Size};
-use host_ios::{Handover, TextInputAnswering, TextInputPlace, ViewOffset};
+use host_ios::{TextInputAnswering, TextInputHandover, TextInputPlace, ViewOffset};
 
-const NO_HANDOVER: Option<Handover> = None;
+const NO_HANDOVER: Option<TextInputHandover> = None;
 
 #[test]
 fn a_place_in_the_sheet_area_is_counted_from_the_corner_of_the_sheets_view() {
@@ -33,16 +33,15 @@ fn the_notebooks_view_answers_until_the_text_input_lies_in_the_sheet() {
     let mut answering = TextInputAnswering::default();
     assert_eq!(answering.place(), TextInputPlace::AppArea);
     assert_eq!(
-        answering.text_input_lies(TextInputPlace::AppArea, true),
+        answering.follow_text_input_to(TextInputPlace::AppArea, true),
         NO_HANDOVER
     );
 
-    let handover = answering.text_input_lies(TextInputPlace::SheetArea, false);
+    let handover = answering.follow_text_input_to(TextInputPlace::SheetArea, false);
 
     assert_eq!(
         handover,
-        Some(Handover {
-            from: TextInputPlace::AppArea,
+        Some(TextInputHandover {
             with_keyboard: false
         })
     );
@@ -53,20 +52,18 @@ fn the_notebooks_view_answers_until_the_text_input_lies_in_the_sheet() {
 fn the_keyboard_goes_with_the_text_input_to_the_sheet_and_back() {
     let mut answering = TextInputAnswering::default();
 
-    let to_the_sheet = answering.text_input_lies(TextInputPlace::SheetArea, true);
-    let back = answering.text_input_lies(TextInputPlace::AppArea, true);
+    let to_the_sheet = answering.follow_text_input_to(TextInputPlace::SheetArea, true);
+    let back = answering.follow_text_input_to(TextInputPlace::AppArea, true);
 
     assert_eq!(
         to_the_sheet,
-        Some(Handover {
-            from: TextInputPlace::AppArea,
+        Some(TextInputHandover {
             with_keyboard: true
         })
     );
     assert_eq!(
         back,
-        Some(Handover {
-            from: TextInputPlace::SheetArea,
+        Some(TextInputHandover {
             with_keyboard: true
         })
     );
@@ -75,15 +72,14 @@ fn the_keyboard_goes_with_the_text_input_to_the_sheet_and_back() {
 #[test]
 fn the_notebook_gets_the_keyboard_back_that_the_platform_took_from_a_sheet_it_moved_away() {
     let mut answering = TextInputAnswering::default();
-    answering.text_input_lies(TextInputPlace::SheetArea, true);
+    answering.follow_text_input_to(TextInputPlace::SheetArea, true);
 
-    answering.keyboard_left_with_the_sheet();
-    let back = answering.text_input_lies(TextInputPlace::AppArea, false);
+    answering.note_keyboard_left_with_the_sheet();
+    let back = answering.follow_text_input_to(TextInputPlace::AppArea, false);
 
     assert_eq!(
         back,
-        Some(Handover {
-            from: TextInputPlace::SheetArea,
+        Some(TextInputHandover {
             with_keyboard: true
         })
     );
@@ -92,16 +88,15 @@ fn the_notebook_gets_the_keyboard_back_that_the_platform_took_from_a_sheet_it_mo
 #[test]
 fn a_keyboard_that_left_with_a_sheet_is_not_raised_for_text_input_started_later() {
     let mut answering = TextInputAnswering::default();
-    answering.text_input_lies(TextInputPlace::SheetArea, true);
-    answering.keyboard_left_with_the_sheet();
-    answering.text_input_lies(TextInputPlace::AppArea, false);
+    answering.follow_text_input_to(TextInputPlace::SheetArea, true);
+    answering.note_keyboard_left_with_the_sheet();
+    answering.follow_text_input_to(TextInputPlace::AppArea, false);
 
-    let to_the_next_sheet = answering.text_input_lies(TextInputPlace::SheetArea, false);
+    let to_the_next_sheet = answering.follow_text_input_to(TextInputPlace::SheetArea, false);
 
     assert_eq!(
         to_the_next_sheet,
-        Some(Handover {
-            from: TextInputPlace::AppArea,
+        Some(TextInputHandover {
             with_keyboard: false
         })
     );
@@ -110,17 +105,44 @@ fn a_keyboard_that_left_with_a_sheet_is_not_raised_for_text_input_started_later(
 #[test]
 fn a_sheet_dragged_down_and_let_go_back_keeps_its_keyboard_and_leaves_none_for_later() {
     let mut answering = TextInputAnswering::default();
-    answering.text_input_lies(TextInputPlace::SheetArea, true);
-    answering.keyboard_left_with_the_sheet();
+    answering.follow_text_input_to(TextInputPlace::SheetArea, true);
+    answering.note_keyboard_left_with_the_sheet();
 
-    answering.keyboard_came_up();
-    let back = answering.text_input_lies(TextInputPlace::AppArea, false);
+    answering.note_keyboard_came_up();
+    let back = answering.follow_text_input_to(TextInputPlace::AppArea, false);
 
     assert_eq!(
         back,
-        Some(Handover {
-            from: TextInputPlace::SheetArea,
+        Some(TextInputHandover {
             with_keyboard: false
         })
     );
+}
+
+#[test]
+fn a_sheet_that_went_back_without_its_keyboard_ends_text_input_and_leaves_none_for_the_notebook() {
+    let mut answering = TextInputAnswering::default();
+    answering.follow_text_input_to(TextInputPlace::SheetArea, true);
+    answering.note_keyboard_left_with_the_sheet();
+
+    let tells_the_app_that_text_input_ended = answering.note_sheet_stayed();
+    let back = answering.follow_text_input_to(TextInputPlace::AppArea, false);
+
+    assert!(tells_the_app_that_text_input_ended);
+    assert_eq!(
+        back,
+        Some(TextInputHandover {
+            with_keyboard: false
+        })
+    );
+}
+
+#[test]
+fn a_sheet_that_went_back_with_its_keyboard_goes_on_taking_text_input() {
+    let mut answering = TextInputAnswering::default();
+    answering.follow_text_input_to(TextInputPlace::SheetArea, true);
+    answering.note_keyboard_left_with_the_sheet();
+    answering.note_keyboard_came_up();
+
+    assert!(!answering.note_sheet_stayed());
 }

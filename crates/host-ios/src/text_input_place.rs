@@ -1,7 +1,8 @@
 use geometry::{Point, pixels_from_f64};
 use host_contract::SheetArea;
 
-/// Where the text input document's field lies, which says which of the host's two text input views answers the platform.
+/// Where the text input document's field lies, which says which of the host's two text input views answers the
+/// platform.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TextInputPlace {
     /// In the app area. The view in the notebook's scroll view answers, for the notebook as for a field of the kit's.
@@ -60,9 +61,7 @@ impl ViewOffset {
 
 /// The text input passing from one text input view to the other.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Handover {
-    /// Where the view lies that answered until now.
-    pub from: TextInputPlace,
+pub struct TextInputHandover {
     /// Whether the view that answers from now on takes the keyboard.
     pub with_keyboard: bool,
 }
@@ -86,26 +85,31 @@ impl TextInputAnswering {
 
     /// Follows the app starting or stopping text input that lies at `place`, while the view that answered has the
     /// keyboard or not. It gives what passes to the other view, or `None` when the same one goes on answering.
-    pub fn text_input_lies(
+    pub fn follow_text_input_to(
         &mut self,
         place: TextInputPlace,
         has_keyboard: bool,
-    ) -> Option<Handover> {
+    ) -> Option<TextInputHandover> {
         let left_with_the_sheet = std::mem::take(&mut self.keyboard_left_with_the_sheet);
         let from = std::mem::replace(&mut self.place, place);
-        (from != place).then_some(Handover {
-            from,
+        (from != place).then_some(TextInputHandover {
             with_keyboard: has_keyboard || left_with_the_sheet,
         })
     }
 
     /// Notes that the platform took the keyboard from the sheet's view because the sheet moves away.
-    pub const fn keyboard_left_with_the_sheet(&mut self) {
+    pub const fn note_keyboard_left_with_the_sheet(&mut self) {
         self.keyboard_left_with_the_sheet = true;
     }
 
     /// Notes that a text input view took the keyboard, as when a sheet dragged down is let go and rises again.
-    pub const fn keyboard_came_up(&mut self) {
+    pub const fn note_keyboard_came_up(&mut self) {
         self.keyboard_left_with_the_sheet = false;
+    }
+
+    /// Notes that the sheet the person dragged away went back, and says whether the app is to hear that text input ended:
+    /// the platform took the keyboard as the drag began, and no view has it again.
+    pub const fn note_sheet_stayed(&mut self) -> bool {
+        std::mem::replace(&mut self.keyboard_left_with_the_sheet, false)
     }
 }

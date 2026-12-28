@@ -2,14 +2,13 @@ use drawing::DisplayList;
 use geometry::{Point, Rect};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostTime, Lifecycle, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind,
-    PointerPhase, ScrollerName, SheetArea, TextInputDocument, TextInputRequest, ThreadWaker,
+    HostTime, Lifecycle, ScrollerName, SheetArea, TextInputDocument, TextInputRequest, ThreadWaker,
     WindowPlace,
 };
-use host_test_apps::{ControlsApp, ControlsPage, OPEN_SHEET_BUTTON};
+use host_test_apps::{ControlsApp, ControlsPage, OPEN_SHEET_BUTTON, finger_tap};
 
-/// An app with a platform sheet over it that holds the kit's sheet page's button, slider and text field, for a scenario to check
-/// the sheet on its platform before a screen of the app shows one.
+/// An app with a platform sheet over it that holds the kit's sheet page's button, slider and text field, for a scenario
+/// to check the sheet on its platform before a screen of the app shows one.
 ///
 /// The sheet opens as the app starts, and again as it comes back to the screen. Everything in the sheet area is the
 /// page's, and everything else the app's, but for text input, which is the page's while its field has the focus and the
@@ -44,16 +43,7 @@ impl<A: App> AppBehindSheet<A> {
     }
 
     fn open_sheet(&mut self, time: HostTime) {
-        for phase in [PointerPhase::Down, PointerPhase::Up] {
-            let press = PointerEvent {
-                pointer: PointerId(0),
-                kind: PointerKind::Finger,
-                phase,
-                position: middle(OPEN_SHEET_BUTTON),
-                button: Some(PointerButton::Primary),
-                modifiers: Modifiers::NONE,
-                told_late_by: std::time::Duration::ZERO,
-            };
+        for press in finger_tap(middle(OPEN_SHEET_BUTTON)) {
             self.page.handle_event(HostEvent {
                 time,
                 kind: HostEventKind::Pointer(press),
@@ -78,6 +68,14 @@ impl<A: App> AppBehindSheet<A> {
             self.behind.handle_event(event);
         }
         EventOutcome::Handled
+    }
+
+    fn app_taking_text(&mut self) -> &mut dyn App {
+        if self.page_takes_text {
+            &mut self.page
+        } else {
+            &mut self.behind
+        }
     }
 
     fn pass_on_text_input(
@@ -198,19 +196,11 @@ impl<A: App> App for AppBehindSheet<A> {
     }
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
-        if self.page_takes_text {
-            self.page.text_input()
-        } else {
-            self.behind.text_input()
-        }
+        self.app_taking_text().text_input()
     }
 
     fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {
-        if self.page_takes_text {
-            self.page.text_input_at(now)
-        } else {
-            self.behind.text_input_at(now)
-        }
+        self.app_taking_text().text_input_at(now)
     }
 
     fn takes_keys_before_text_input(&self) -> bool {

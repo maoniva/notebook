@@ -150,10 +150,12 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   the field, the kit tells of its new place and the caret is drawn there.
 - The keyboard goes with the text input from one view to the other, so typing goes on in the notebook after the sheet
   closes. `UIKit` may take the keyboard from the sheet's view as the person drags the sheet away. The app is not told
-  that text input ended then, and the notebook's view takes the keyboard once the app has the text input back there.
+  that text input ended then, and the notebook's view takes the keyboard once the app has the text input back there. If
+  the person lets the sheet go back and the keyboard stays away, the app is told that text input ended after all.
 - The sheet's text input view takes only the fingers that go down on text, as the app's `hit_kind` says, and its scroll
-  views leave it those. It passes them to the app and to the platform's text gestures, and tells `SheetFingers` of them.
-  No scroller's pan begins on text there, as in the app area.
+  views leave it those. It passes them to the app and to the platform's text gestures, and tells `SheetFingers` of them,
+  so that `SheetView`, which `UIKit` hands them on to, does not pass them to the app again. No scroller's pan begins on
+  text there, as in the app area.
 - The keyboard over the sheet is still told as one over the app area (`docs/not-yet.md`, #1062). Selecting and pasting
   in the sheet's field, and the platform's own views in it, such as the paste control, are not built (#1060, #1063).
 - The sheet's own pan begins only while no finger has gone across, or went down where the app keeps pans
@@ -168,7 +170,7 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   `s46-scrolling-in-the-sheet.sh` is written to check its scrolling, bounce included, and what closes it. It has not
   been run yet, nor has the first since the sheet's content scrolls (#972). `s47-typing-in-the-sheet.sh` is written to
   check typing and composing in the sheet's field and the way back to the notebook, and has not been run either. Until
-  it is, nobody has seen that a sheet dragged down and let go gets its keyboard back.
+  it is, nobody has seen when `UIKit` takes the keyboard from a sheet that is dragged.
 
 ## On the test host
 

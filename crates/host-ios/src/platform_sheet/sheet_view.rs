@@ -1,14 +1,17 @@
 use std::cell::{Cell, OnceCell, RefCell};
+use std::ptr::NonNull;
 
+use block2::RcBlock;
 use geometry::{Point, Size, pixels_from_f64};
 use host_contract::{HitKind, PointerPhase, ScrollAxis, SheetArea};
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::AnyObject;
+use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_foundation::{NSObject, NSSet};
 use objc2_ui_kit::{
     UIColor, UIEvent, UIGestureRecognizer, UIPanGestureRecognizer, UIResponder, UITouch, UIView,
-    UIViewAutoresizing, UIViewController,
+    UIViewAutoresizing, UIViewController, UIViewControllerTransitionCoordinator,
+    UIViewControllerTransitionCoordinatorContext,
 };
 
 use crate::scroll_view::{HostScrollView, insets, pan_is_across};
@@ -76,8 +79,8 @@ define_class!(
 
 impl SheetView {
     /// The view inside the platform sheet that `scroll_view`'s app draws in. Each of its layout passes tells the app
-    /// how large the sheet area is, and every finger on it is the app's. A text input view covers it, for the text in the
-    /// sheet. The scroll views of the sheet's scrollers lie over both, and pass it their fingers.
+    /// how large the sheet area is, and every finger on it is the app's. A text input view covers it, for the text in
+    /// the sheet. The scroll views of the sheet's scrollers lie over both, and pass it their fingers.
     pub fn new(mtm: MainThreadMarker, scroll_view: &HostScrollView) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(SheetViewIvars {
             scroll_view: Weak::from(scroll_view),
@@ -104,16 +107,38 @@ impl SheetView {
         self.ivars().text_input_view.get().map(|view| &**view)
     }
 
-    /// Whether the sheet leaves the screen or has left it, as the app closed it or the person drags it away. The person
-    /// may still let it go back.
-    pub fn moves_away(&self) -> bool {
-        let dismissed = self.nextResponder().is_some_and(|responder| {
+    /// Whether the sheet is gone, or goes because the app closed it.
+    pub fn is_gone_or_closed(&self) -> bool {
+        self.ivars().leaving.get() || self.window().is_none()
+    }
+
+    /// If the person drags the sheet away now, sees to it that `stayed` is called should they let it go back. It says
+    /// whether they do.
+    pub fn follow_drag_away(&self, stayed: impl Fn() + 'static) -> bool {
+        let coordinator = self.nextResponder().and_then(|responder| {
             let object: &AnyObject = responder.as_ref();
             object
                 .downcast_ref::<UIViewController>()
-                .is_some_and(UIViewController::isBeingDismissed)
+                .filter(|controller| controller.isBeingDismissed())
+                .and_then(UIViewController::transitionCoordinator)
         });
-        self.ivars().leaving.get() || self.window().is_none() || dismissed
+        let Some(coordinator) = coordinator else {
+            return false;
+        };
+        let ended = RcBlock::new(
+            move |context: NonNull<
+                ProtocolObject<dyn UIViewControllerTransitionCoordinatorContext>,
+            >| {
+                // SAFETY: `UIKit` calls the block with the transition's context, which lives through the call.
+                if unsafe { context.as_ref() }.isCancelled() {
+                    stayed();
+                }
+            },
+        );
+        let nothing_moves_along = RcBlock::new(
+            |_: NonNull<ProtocolObject<dyn UIViewControllerTransitionCoordinatorContext>>| {},
+        );
+        coordinator.animateAlongsideTransition_completion(Some(&nothing_moves_along), Some(&ended))
     }
 
     /// Tells the app nothing more of this view, which leaves the screen.
@@ -155,24 +180,31 @@ impl SheetView {
         self.ivars().fingers.borrow().let_a_scroller_pan(axis)
     }
 
-    /// Passes the app the fingers on this view, or on a scroll view in it.
+    /// Passes the app the fingers on this view, or on a scroll view in it, but for those that the text input view passes
+    /// to the app itself and hands on to this view after that.
     pub fn pass_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>, phase: PointerPhase) {
         tell_watcher_of_touch(event);
         let Some(scroll_view) = self.ivars().scroll_view.load() else {
             return;
         };
         for touch in touches {
+            if !(self.ivars().fingers.borrow()).sheet_passes_on(touch_id(&touch)) {
+                continue;
+            }
             self.follow_touch(&touch, phase);
             let pointer = finger_event(&touch, phase, self.place_of(&touch));
             let _ = scroll_view.with_host(|host, now| host.send_pointer(pointer, now));
         }
     }
 
-    /// Notes where fingers on this view, or on a view in it that passes them to the app itself, are, for the pans of the
-    /// sheet and of its scrollers.
-    pub fn follow_fingers(&self, touches: &NSSet<UITouch>, phase: PointerPhase) {
+    /// Notes where the fingers on the text input view are, which passes them to the app itself, for the pans of the sheet
+    /// and of its scrollers.
+    pub fn follow_fingers_on_text(&self, touches: &NSSet<UITouch>, phase: PointerPhase) {
         for touch in touches {
             self.follow_touch(&touch, phase);
+            if phase == PointerPhase::Down {
+                (self.ivars().fingers.borrow_mut()).note_on_the_text(touch_id(&touch));
+            }
         }
     }
 

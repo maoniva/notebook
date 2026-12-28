@@ -20,7 +20,7 @@ impl TextInputView {
 
     pub(super) fn tell_sheet_of_fingers(&self, touches: &NSSet<UITouch>, phase: PointerPhase) {
         if let Some(sheet) = self.sheet() {
-            sheet.follow_fingers(touches, phase);
+            sheet.follow_fingers_on_text(touches, phase);
         }
     }
 }

@@ -130,3 +130,25 @@ fn a_finger_that_drifted_across_plain_content_leaves_a_scroller_that_scrolls_dow
     assert!(!fingers.let_the_sheet_be_dragged());
     assert!(fingers.let_a_scroller_pan(ScrollAxis::Vertical));
 }
+
+#[test]
+fn a_finger_on_the_text_is_not_passed_to_the_app_by_the_sheet_too_until_it_lifted() {
+    let mut fingers = SheetFingers::default();
+    assert!(fingers.sheet_passes_on(FINGER));
+
+    fingers.went_down(FINGER, Point::new(100.0, 168.0), HitKind::Text, true);
+    fingers.note_on_the_text(FINGER);
+    fingers.went_down(
+        OTHER_FINGER,
+        Point::new(100.0, 40.0),
+        HitKind::Control,
+        true,
+    );
+    assert!(!fingers.sheet_passes_on(FINGER));
+    assert!(fingers.sheet_passes_on(OTHER_FINGER));
+    fingers.moved(FINGER, Point::new(100.0, 180.0));
+    assert!(!fingers.sheet_passes_on(FINGER));
+
+    fingers.lifted(FINGER);
+    assert!(fingers.sheet_passes_on(FINGER));
+}
