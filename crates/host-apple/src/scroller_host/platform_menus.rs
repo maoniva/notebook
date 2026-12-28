@@ -32,7 +32,12 @@ impl PlatformMenus {
 impl<A: App> ScrollerHost<A> {
     /// Sends the app a pointer's event, but for the end of a press a menu of the platform's took from it.
     pub fn send_pointer(&mut self, pointer: PointerEvent, now: HostTime) -> EventOutcome {
-        if self.platform.menus.presses.takes(&pointer) {
+        if self
+            .platform
+            .menus
+            .presses
+            .follow_and_say_if_taken(&pointer)
+        {
             return EventOutcome::Handled;
         }
         self.deliver(now, HostEventKind::Pointer(pointer))

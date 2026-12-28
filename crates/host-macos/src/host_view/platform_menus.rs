@@ -62,6 +62,7 @@ impl HostContentView {
 
     fn open_next_menu(&self) {
         let Some(described) = self.with_host(ScrollerHost::take_menu_to_open).flatten() else {
+            self.go_on_warming_up();
             return;
         };
         // SAFETY: the content view is borrowed until the menu has closed and is let go.
@@ -84,16 +85,21 @@ impl HostContentView {
         if told.is_none() {
             eprintln!("notebook: the app was not told a menu closed: the window was busy");
         }
-        if let Some(warm_up_step) = self.ivars().warm_up_step.get() {
-            warm_up_step.wake();
-        }
+        self.go_on_warming_up();
         if self.has_ended() {
             stop_application(self.mtm());
         }
     }
 
+    fn go_on_warming_up(&self) {
+        if let Some(warm_up_step) = self.ivars().warm_up_step.get() {
+            warm_up_step.wake();
+        }
+    }
+
     fn menu_top_left(&self, menu: &NSMenu, anchor: MenuAnchor) -> Option<NSPoint> {
         let window = self.window()?;
+        let screen = window.screen()?.visibleFrame();
         let on_the_screen =
             |area: NSRect| window.convertRectToScreen(self.convertRect_toView(area, None));
         match anchor {
@@ -109,7 +115,6 @@ impl HostContentView {
                         f64::from(control.size.height),
                     ),
                 ));
-                let screen = window.screen()?.visibleFrame();
                 let placed = MenuByControl {
                     control_top: control.origin.y + control.size.height,
                     control_foot: control.origin.y,

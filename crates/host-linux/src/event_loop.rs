@@ -33,7 +33,13 @@ mod warming_up;
 use keys::{is_key_press, modifiers_of, pass_key};
 use warming_up::warm_up_step;
 
-const NO_MENU_IS_OPEN_AS_THE_KIT_DRAWS_THEM: bool = false;
+const NO_MENU_IS_OPEN_AS_THE_KIT_DRAWS_THEM: bool = {
+    assert!(matches!(
+        crate::HOST_ABILITIES.menus,
+        host_contract::Menus::Drawn
+    ));
+    false
+};
 
 /// Opens one window and runs `app` in it until the app closes it.
 ///

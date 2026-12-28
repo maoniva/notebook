@@ -13,7 +13,7 @@ pub struct PressesUnderMenus {
 impl PressesUnderMenus {
     /// Follows a pointer's event on its way to the app, and says whether it goes no further, as the end of a press a
     /// menu took.
-    pub fn takes(&mut self, pointer: &PointerEvent) -> bool {
+    pub fn follow_and_say_if_taken(&mut self, pointer: &PointerEvent) -> bool {
         let ends = matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel);
         if !ends && pointer.phase != PointerPhase::Down {
             return false;
@@ -26,7 +26,8 @@ impl PressesUnderMenus {
         ends && was_taken
     }
 
-    /// Notes that an open menu took this press, which the app never hears of.
+    /// Notes that an open menu took this press, which the app never hears of. The test host says so itself,
+    /// where a real platform's menu keeps such a press in a loop of its own.
     pub fn take_press(&mut self, pointer: PointerId) {
         self.taken.insert(pointer);
     }

@@ -120,13 +120,13 @@ impl<A: App> TestHost<A> {
     pub(super) fn platform_menu_takes_pointer(&mut self, pointer: &PointerEvent) -> bool {
         let menus = &mut self.platform_menus;
         if menus.asked_for.is_empty() {
-            return menus.presses.takes(pointer);
+            return menus.presses.follow_and_say_if_taken(pointer);
         }
         if pointer.phase == PointerPhase::Down {
             menus.presses.take_press(pointer.pointer);
             self.close_platform_menu();
         } else {
-            menus.presses.takes(pointer);
+            menus.presses.follow_and_say_if_taken(pointer);
         }
         true
     }

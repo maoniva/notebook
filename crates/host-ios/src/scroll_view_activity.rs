@@ -44,7 +44,13 @@ impl ScrollViewMotion {
 
 const NO_WAKE_IS_DUE_AS_RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN: bool = false;
 
-const NO_MENU_IS_OPEN_AS_THE_KIT_DRAWS_THEM: bool = false;
+const NO_MENU_IS_OPEN_AS_THE_KIT_DRAWS_THEM: bool = {
+    assert!(matches!(
+        crate::IOS_ABILITIES.menus,
+        host_contract::Menus::Drawn
+    ));
+    false
+};
 
 impl ScrollViewActivity {
     /// What the app waits for, for [`host_shared::WarmUp::steps_now`]. The iOS host's wakes are run loop timers,
