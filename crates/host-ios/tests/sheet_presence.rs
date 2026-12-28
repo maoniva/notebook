@@ -201,3 +201,56 @@ fn a_sheet_closed_and_asked_for_again_at_once_stays_when_it_still_shows() {
         None
     );
 }
+
+fn with_a_sheet_that_waits_to_be_presented() -> SheetPresence {
+    let mut presence = SheetPresence::default();
+    presence.asked(SHOW);
+    presence.asked(SheetChange::Close);
+    presence.asked(SHOW_TALLER);
+    presence.left(1);
+    presence.presenting_waits();
+    presence
+}
+
+#[test]
+fn a_sheet_the_busy_host_could_not_present_is_presented_when_it_is_free() {
+    let mut presence = with_a_sheet_that_waits_to_be_presented();
+
+    assert_eq!(
+        presence.waiting(),
+        Some(SheetStep::Present {
+            height: 300.0,
+            number: 3
+        })
+    );
+    assert_eq!(presence.waiting(), None);
+}
+
+#[test]
+fn a_sheet_closed_while_it_waits_to_be_presented_is_never_presented_and_makes_way_for_the_next() {
+    let mut presence = with_a_sheet_that_waits_to_be_presented();
+
+    assert_eq!(presence.asked(SheetChange::Close), None);
+    assert_eq!(presence.waiting(), None);
+    assert_eq!(
+        presence.asked(SHOW),
+        Some(SheetStep::Present {
+            height: 200.0,
+            number: 3
+        })
+    );
+}
+
+#[test]
+fn a_sheet_that_waits_to_be_presented_is_presented_at_the_height_asked_for_last() {
+    let mut presence = with_a_sheet_that_waits_to_be_presented();
+
+    assert_eq!(
+        presence.asked(SHOW),
+        Some(SheetStep::Present {
+            height: 200.0,
+            number: 3
+        })
+    );
+    assert_eq!(presence.waiting(), None);
+}

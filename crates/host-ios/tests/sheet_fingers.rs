@@ -118,3 +118,15 @@ fn a_finger_that_went_across_and_turned_down_keeps_a_scroller_that_scrolls_down_
 
     assert!(!fingers.let_a_scroller_pan(ScrollAxis::Vertical));
 }
+
+#[test]
+fn a_finger_that_drifted_across_plain_content_leaves_a_scroller_that_scrolls_down_its_pan() {
+    let mut fingers = SheetFingers::default();
+    fingers.went_down(FINGER, Point::new(100.0, 100.0), HitKind::Background, true);
+
+    fingers.moved(FINGER, Point::new(107.0, 104.0));
+    fingers.moved(FINGER, Point::new(107.5, 130.0));
+
+    assert!(!fingers.let_the_sheet_be_dragged());
+    assert!(fingers.let_a_scroller_pan(ScrollAxis::Vertical));
+}

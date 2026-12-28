@@ -31,6 +31,7 @@ run closed timeddrag:0.1,0.5,0.5,320,820,320,720 sleep:1 timeddrag:0.1,0.4,0.5,3
   timeddrag:0.1,0.4,0,320,665,320,865 sleep:1.5 shot:after
 run slider timeddrag:0.2,0.8,0.5,100,751,200,751,200,865 sleep:1 shot:after
 run turned timeddrag:0.2,0.6,0.5,100,751,107,755,108,865 sleep:1 shot:after
+run drifted timeddrag:0.2,0.6,0.5,320,820,327,816,328,716 sleep:1 shot:after
 run button timeddrag:0.1,0.5,0.5,75,686,75,656 sleep:1 shot:after
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
 import os, re, sys
@@ -84,10 +85,12 @@ check("a drag down scrolls it back while it can", farthest > 120 and offset is n
 for moment in ("slider", "turned"):
     moved = [at for at, _ in moves(moment) if abs(at) > 0.5]
     check(f"a finger across the slider and then down scrolls nothing in {moment}", not moved, moved)
+offset, motion = last("drifted")
+check("a finger that drifts across plain content and then goes up scrolls it", offset is not None and offset > 50, (offset, motion))
 pressed = sum("FirstPressed" in line for line in log("button"))
 offset, motion = last("button")
 check("a drag from the button scrolls and presses nothing", pressed == 0 and offset is not None and offset > 10, (pressed, offset))
-for moment in ("followed", "flicked", "bounced", "back", "returned", "slider", "turned", "button"):
+for moment in ("followed", "flicked", "bounced", "back", "returned", "slider", "turned", "drifted", "button"):
     check(f"the sheet stays in {moment}", dismissals(moment) == 0, dismissals(moment))
 farthest = max((at for at, _ in moves("returned")), default=0)
 offset, motion = last("returned")

@@ -223,14 +223,16 @@ fn a_pan_down_on_a_sheet_dismisses_it_but_where_its_scroller_can_go_back() {
 }
 
 #[test]
-fn a_control_over_a_sheet_s_scroller_is_told_of_a_finger_and_that_the_pan_took_it() {
-    for (letter, movement) in [
-        ("0", Vector::new(0.0, 120.0)),
-        ("5", Vector::new(0.0, 120.0)),
-        ("0", Vector::new(0.0, -120.0)),
+fn the_app_is_told_of_a_finger_on_the_sheet_and_that_the_pan_took_it() {
+    for (kind, letter, movement) in [
+        (HitKind::Background, "0", Vector::new(0.0, 120.0)),
+        (HitKind::Background, "5", Vector::new(0.0, 120.0)),
+        (HitKind::Control, "0", Vector::new(0.0, 120.0)),
+        (HitKind::Control, "5", Vector::new(0.0, 120.0)),
+        (HitKind::Control, "0", Vector::new(0.0, -120.0)),
     ] {
         let mut app = app_asking_by_letter();
-        app.hit_kind_everywhere = Some(HitKind::Control);
+        app.hit_kind_everywhere = Some(kind);
         let mut host = TestHost::new(app, ios_state(PHONE));
         host.send_key(key("s"));
         host.send_key(key(letter));
@@ -245,6 +247,27 @@ fn a_control_over_a_sheet_s_scroller_is_told_of_a_finger_and_that_the_pan_took_i
             .collect();
         assert_eq!(phases, [PointerPhase::Down, PointerPhase::Cancel]);
     }
+}
+
+#[test]
+fn a_pan_down_from_a_toolbar_in_the_sheet_is_the_app_s() {
+    let mut app = app_asking_by_letter();
+    app.hit_kind_everywhere = Some(HitKind::Toolbar);
+    let mut host = TestHost::new(app, ios_state(PHONE));
+    host.send_key(key("s"));
+    host.send_key(key("5"));
+
+    host.pan_platform_finger(OVER_THE_SCROLLER, Vector::new(0.0, 120.0));
+
+    let lifted = host.app().event_kinds().last().is_some_and(
+        |kind| matches!(kind, HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Up),
+    );
+    assert!(lifted);
+    assert!(host.state().sheet.is_some());
+    assert_eq!(
+        host.scroller(IN_SHEET).map(|kept| kept.scroller_offset),
+        Some(50.0)
+    );
 }
 
 #[test]

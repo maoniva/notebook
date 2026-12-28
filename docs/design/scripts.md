@@ -492,7 +492,7 @@ The steps about a platform sheet (`docs/design/platform-sheet.md`) are for a sce
 
 | Step | Meaning |
 |---|---|
-| `finger pans <n> pixels down at <x> <y> in sheet` | The step of the scrollers' section, from a place in the sheet area. Mostly down, it dismisses the sheet as `person dismisses sheet` does, unless a scroller under the place can go back, which moves instead. It leaves the sheet there where the app answers `HitKind::Toolbar` or `HitKind::KeepsPans`, or `HitKind::Control` with no scroller under the place. A control over a scroller of the sheet's lets the pan begin: the app is sent the finger's `Down` and then its `Cancel`. |
+| `finger pans <n> pixels down at <x> <y> in sheet` | The step of the scrollers' section, from a place in the sheet area. Mostly down, it dismisses the sheet as `person dismisses sheet` does, unless a scroller under the place can go back, which moves instead. Where the app answers `HitKind::Toolbar` or `HitKind::KeepsPans`, or `HitKind::Control` with no scroller under the place, no pan begins and the touch goes to the app. When a pan begins, the app is sent the finger's `Down` and then its `Cancel`, whatever lies under the finger. |
 | `person dismisses sheet` | The person drags the platform sheet down until it is gone: a `StateChanged` without it and then a `SheetDismissed`. It fails while no sheet shows. Only the test host can. |
 
 | Expectation | What it checks |

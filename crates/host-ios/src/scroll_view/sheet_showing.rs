@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use host_apple::{ScrollerHost, SheetChange};
+use host_contract::HostTime;
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, Message};
 
@@ -8,13 +9,11 @@ use super::HostScrollView;
 use crate::platform_sheet::{PlatformSheet, SheetView};
 use crate::sheet_presence::{SheetPresence, SheetStep};
 
-/// The platform sheet that shows or still moves away, if any, what the app asked of it since, and a step that waits for
-/// the next layout pass because the host was busy.
+/// The platform sheet that shows or still moves away, if any, what the app asked of it since.
 #[derive(Default)]
 pub struct SheetShowing {
     presence: SheetPresence,
     sheet: Option<Rc<PlatformSheet>>,
-    waiting_step: Option<SheetStep>,
 }
 
 impl HostScrollView {
@@ -36,7 +35,7 @@ impl HostScrollView {
     }
 
     pub(super) fn take_waiting_sheet_step(&self) {
-        let step = self.ivars().sheet.borrow_mut().waiting_step.take();
+        let step = self.ivars().sheet.borrow_mut().presence.waiting();
         self.take_sheet_step(step);
     }
 
@@ -85,8 +84,7 @@ impl HostScrollView {
 
     fn present_sheet(&self, height: f32, number: u64) {
         let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
-            self.ivars().sheet.borrow_mut().waiting_step =
-                Some(SheetStep::Present { height, number });
+            self.ivars().sheet.borrow_mut().presence.presenting_waits();
             self.need_layout();
             return;
         };
@@ -100,8 +98,12 @@ impl HostScrollView {
             return;
         };
         running.drawing.draw_sheet_in(sheet.view());
+        let now = HostTime(running.timing.started.elapsed());
+        if let Some(host) = running.host.as_mut() {
+            host.next_sheet_is_presented(now);
+        }
         drop(running);
-        let _ = self.with_host(ScrollerHost::next_sheet_is_presented);
+        self.need_layout();
         let sheet = Rc::new(sheet);
         self.ivars().sheet.borrow_mut().sheet = Some(Rc::clone(&sheet));
         sheet.present(&presenting);

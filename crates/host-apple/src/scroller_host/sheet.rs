@@ -85,9 +85,7 @@ impl<A: App> ScrollerHost<A> {
             self.sheet.app_wants_sheet = false;
             self.sheet.change = None;
         }
-        if self.state.sheet.take().is_some() {
-            self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
-        }
+        self.tell_that_the_sheet_is_gone(now);
         if !next_was_asked_for {
             self.deliver(now, HostEventKind::SheetDismissed);
         }
@@ -97,6 +95,10 @@ impl<A: App> ScrollerHost<A> {
     /// closed a sheet and asked for one again before the close was handed over still has the one it closed, which the
     /// person may have dismissed meanwhile. It is told the next one's area by [`Self::set_sheet`].
     pub fn next_sheet_is_presented(&mut self, now: HostTime) {
+        self.tell_that_the_sheet_is_gone(now);
+    }
+
+    fn tell_that_the_sheet_is_gone(&mut self, now: HostTime) {
         if self.state.sheet.take().is_some() {
             self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
         }

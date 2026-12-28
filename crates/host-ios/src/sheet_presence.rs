@@ -23,6 +23,9 @@ pub enum SheetStep {
 enum LastSheet {
     #[default]
     Gone,
+    WaitingToBePresented {
+        height: f32,
+    },
     Shown {
         height: f32,
     },
@@ -58,7 +61,10 @@ impl SheetPresence {
             self.dismissal_untold = false;
         }
         match (self.last, change) {
-            (LastSheet::Gone, SheetChange::Show { height, .. }) => Some(self.present(height)),
+            (
+                LastSheet::Gone | LastSheet::WaitingToBePresented { .. },
+                SheetChange::Show { height, .. },
+            ) => Some(self.present(height)),
             (LastSheet::Shown { height: before }, SheetChange::Show { height, .. }) => {
                 self.last = LastSheet::Shown { height };
                 (before.total_cmp(&height).is_ne()).then_some(SheetStep::GiveHeight { height })
@@ -77,7 +83,26 @@ impl SheetPresence {
                 self.last = LastSheet::Leaving { then_present: None };
                 None
             }
-            (LastSheet::Gone, SheetChange::Close) => None,
+            (LastSheet::Gone | LastSheet::WaitingToBePresented { .. }, SheetChange::Close) => {
+                self.last = LastSheet::Gone;
+                None
+            }
+        }
+    }
+
+    /// Notes that the host was too busy to present the sheet it was just given the step for, which [`Self::waiting`] gives
+    /// again unless the app closes that sheet first.
+    pub const fn presenting_waits(&mut self) {
+        if let LastSheet::Shown { height } = self.last {
+            self.last = LastSheet::WaitingToBePresented { height };
+        }
+    }
+
+    /// The step that presents the sheet that waits, if one does.
+    pub const fn waiting(&mut self) -> Option<SheetStep> {
+        match self.last {
+            LastSheet::WaitingToBePresented { height } => Some(self.present(height)),
+            _ => None,
         }
     }
 

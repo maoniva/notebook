@@ -122,20 +122,24 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
 - A dismissal the host is too busy to tell is told before the next layout pass, and another height the app asked for
   before that is dropped with the sheet. The end of a sheet the app closed itself is not told, though the person was
   dragging it away (`SheetPresence`).
-- A sheet asked for after a close is always presented. A close drops the untold dismissal of the sheet it closes, also
-  when it and the next request are handed over as one change; the app is then told the old sheet is gone as the next is
-  presented. A dismissal told before the close is handed over tells the app only that the sheet is gone, with no
-  `SheetDismissed`, and keeps the request (`ScrollerHost::dismiss_sheet`).
-- A step that finds the host busy waits for the next layout pass (`scroll_view/sheet_showing.rs`).
+- A sheet asked for after a close is presented when the one closed is gone or leaving. One that still shows is kept, and
+  if the person's dismissal of it comes only after the change was handed over, the app is told `SheetDismissed` and no
+  other follows. A close drops the untold dismissal of the sheet it closes, also when it and the next request are handed
+  over as one change; the app is then told the old sheet is gone as the next is presented. A dismissal told before the
+  close is handed over tells the app only that the sheet is gone, with no `SheetDismissed`, and keeps the request
+  (`ScrollerHost::dismiss_sheet`).
+- A sheet the host is too busy to present waits for the next layout pass, unless the app closes it first
+  (`SheetPresence`).
 - A scroller in the sheet area gets a child scroll view inside the sheet's view (`ChildScrollViews`), never the window's
   first scroll view. It hands its touches to the sheet's view, so the sheet's fingers are followed in one place. `UIKit`
   finds it there and hands a finger that goes down from its top over to the sheet's drag. The app has no part in that.
 - Text input and the keyboard in the sheet are not built on iOS yet (`docs/not-yet.md`, #1061, #1062, #1063), nor are
   the platform's own views in it, such as the paste control (#1060, #1063).
 - The sheet's own pan begins only while no finger has gone across, or went down where the app keeps pans
-  (`SheetFingers`). A vertical scroller's pan follows the same rule, so a finger that drags a slider
-  across and then turns down scrolls nothing. A control keeps its finger from both pans only where no scroller lies under it: over one, a pan takes
-  the finger and the app is told it was cancelled, as in a list of buttons.
+  (`SheetFingers`). A scroller that scrolls up and down leaves a control the finger that has gone across it, so a slider
+  dragged across and then down scrolls nothing. On plain content the platform judges the finger's travel as the pan
+  begins. A control keeps its finger from both pans only where no scroller lies under it: over one, a pan takes the
+  finger and the app is told it was cancelled, as in a list of buttons.
 - While a sheet shows, `UIKit` adds a gesture of its own to a finger on the app area. Only a gesture on the text input
   view, or on a view inside it, is one over the text (`TapWatch`), so that this one leaves the notebook its pan.
 - `tools/ios-scenarios/s45-platform-sheet.sh` checks in the simulator that a button and a slider work in the
