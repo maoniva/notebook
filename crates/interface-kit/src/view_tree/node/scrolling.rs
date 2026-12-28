@@ -123,7 +123,7 @@ impl NodeScroller {
         self.kit_scroller.borrow().motion() == ScrollerMotion::Settled
     }
 
-    fn is_dragged(&self) -> bool {
+    pub fn is_dragged(&self) -> bool {
         self.kit_scroller.borrow().motion() == ScrollerMotion::Dragging
     }
 

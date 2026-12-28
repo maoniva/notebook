@@ -296,6 +296,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
             self.follow_host_state(state);
         }
+        if event.kind == HostEventKind::TextInputEnded {
+            self.note_platform_ended_text_input();
+        }
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {
             self.want_frame();
         }
@@ -333,7 +336,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 self.lay_out_after_event(area);
             }
         }
-        if self.tree.take_reveals(event.time) {
+        if self.tree.take_reveals(event.time) || self.lets_the_scroll_to_focus_go_on(event) {
             self.want_frame();
         }
         outcome

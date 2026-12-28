@@ -19,6 +19,8 @@
 # offset as it stands, timed as hid.sh's timeddrag is.
 # logged:<name> saves what the app has written to SCENARIO_STDERR since it was launched, so that a check can tell what a
 # later step brought.
+# labelleft:<across>,<label> taps what has that accessibility label with its middle less than <across> points from the
+# window's left, and fails where nothing does.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"

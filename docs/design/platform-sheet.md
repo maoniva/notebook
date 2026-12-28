@@ -169,17 +169,24 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   when the notebook has the text input, and not before.
 - `SheetView` reads what the keyboard covers of it from the keyboard's layout guide in its own view
   (`KeyboardGuideView`), as the root view does for the app area, at each of its layouts and at each screen refresh while
-  the keyboard moves. So the scroll by which the kit keeps the field in view goes along with the keyboard. When a drag
-  of the sheet that takes the keyboard along is let go, the guide may jump to the keyboard's end, and nothing smooths
-  that in the sheet, as the announced move does over the app area.
+  the keyboard moves. So the scroll by which the kit keeps the field in view goes along with the keyboard. As the sheet
+  grows, shrinks or springs back from a drag, the guide shows its place against a sheet that is not yet, or no longer,
+  as tall as its view. What is covered is then measured from the taller of the two (`height_covered_of_moving_view`),
+  so a sheet that grows with no keyboard up counts nothing of what it grew by as covered, and one let go counts no more
+  than the keyboard covers.
+- `UIKit` makes the sheet taller by the keyboard's full height. A drag down with the keyboard up puts the keyboard away
+  and leaves the sheet, and a second one closes it. While the finger drags, the kit scrolls nothing to its focus, since
+  a scroller off its top would take the finger from the sheet's drag; it does so once the finger lets go. The app is
+  told that text input ended, the field keeps the focus, and the next press on it asks for the keyboard again, also a
+  press beside its text, which the platform's text gestures leave to the app.
 - From back to front, `SheetView` holds the layer drawn under the platform's selection views, the text input view that
   shows them, the sheet's scroll views, a view with the layer for what the app draws after the selection views' slot,
   and the platform's paste control. So the sheet's list is drawn in two stretches, as the app area's is
   (`LayerDrawing::draw_sheet`).
 - The paste control lies where the slot of `SlotArea::Sheet` says (`ScrollerHost::paste_control`). A press on it is
   `PlatformPasteControlPressed`, which a focused field of the kit's takes as Paste. A pan from it, either way, pastes
-  nothing. Both text input views take from the platform's paste the formats the app last asked the clipboard for, and
-  the sheet's starts with those of the notebook's.
+  nothing and scrolls nothing. Both text input views take from the platform's paste the formats the app last asked the
+  clipboard for, and the sheet's starts with those of the notebook's.
 - A finger on a selection handle, or on the loupe, keeps the sheet and its scrollers from panning (`SheetFingers`,
   `SheetView`).
 - A handle or the keyboard's floating caret held at an edge scrolls the sheet's scroller that the field lies in, by the
@@ -203,15 +210,12 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   view, or on a view inside it, is one over the text (`TapWatch`), so that this one leaves the notebook its pan.
 - `tools/ios-scenarios/s45-platform-sheet.sh` checks in the simulator that a button and a slider work in the
   sheet, that the notebook behind it scrolls, and that the sheet is dismissed, closed and opened again.
-  `s46-scrolling-in-the-sheet.sh` is written to check its scrolling, bounce included, and what closes it. It has not
-  been run yet, nor has the first since the sheet's content scrolls (#972). `s47-typing-in-the-sheet.sh` is written to
-  check typing and composing in the sheet's field and the way back to the notebook, and has not been run either. Until
-  it is, nobody has seen when `UIKit` takes the keyboard from a sheet that is dragged.
-  `s48-keyboard-over-the-sheet.sh` is written to check that the app hears of the keyboard in the sheet area alone, that
-  the field stays above it, that the notebook stays where it is and where the floating caret goes. It has not been run
-  either, so the layout guide in a sheet that grows has not been seen at work (#972).
-  `s49-selecting-in-the-sheet.sh` is written to check the double tap, the handles, scrolling at the edges, the edit menu
-  and the paste control, and has not been run (#972).
+  `s46-scrolling-in-the-sheet.sh` checks its scrolling, bounce included, and what closes it.
+  `s47-typing-in-the-sheet.sh` checks typing and composing in the sheet's field, the way back to the notebook, and the
+  field after a drag put the keyboard away. `s48-keyboard-over-the-sheet.sh` checks that the app hears of the keyboard
+  in the sheet area alone, that the field stays above it, that the notebook stays where it is and where the floating
+  caret goes. `s49-selecting-in-the-sheet.sh` checks the double tap, the handles, scrolling at the edges, the edit menu
+  and the paste control.
 
 ## On the test host
 

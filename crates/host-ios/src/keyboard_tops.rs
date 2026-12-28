@@ -15,6 +15,16 @@ pub fn height_covered(view_height: f64, keyboard_top: f64) -> f64 {
     }
 }
 
+/// How much of a view that may itself be moving the on-screen keyboard covers, as [`height_covered`] counts it.
+///
+/// The keyboard's top is `shown` points from the view's top on screen now, and `laid_out` points once the view and the
+/// keyboard are where they go. The view is told of as laid out, so while it is still on its way up to that place, as a
+/// sheet let go of after a drag is, the part of it that is under the keyboard only for now does not count.
+#[must_use]
+pub fn height_covered_of_moving_view(view_height: f64, shown: f64, laid_out: f64) -> f64 {
+    height_covered(view_height, shown.max(laid_out))
+}
+
 /// Where the on-screen keyboard's top is, in points from the top of the app area, as two hidden views show it.
 ///
 /// One view is tied to the keyboard layout guide, which follows the keyboard as UIKit animates it and as an

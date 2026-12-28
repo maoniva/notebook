@@ -6,11 +6,11 @@
 # Only the app runs it, on a library made by `generate-library --text short-note.txt`, with the sheet that
 # NOTEBOOK_SCENARIO_SHEET puts over the notebook. The first tap's place is that of an iPhone 17 Pro. The later ones are
 # counted from the field's text: the paste control's middle is 290 points to the right of its first character, and the
-# sheet shows about 26 points under the text's middle. Each move is a launch of its own, and the sheet's scrolling is
-# counted from the gesture on, without what kept the field above the rising keyboard. The last line says whether every
-# check is as expected. For looking at: selected.png, with the highlight and both handles in the sheet, menu.png, with the
-# platform's own menu, Paste in it, and the paste control beside the field, and controlled.png, with no question of iOS's
-# about pasting.
+# sheet shows about 54 points under the text's middle, past whose foot a handle must be another 23 to scroll. Each move
+# is a launch of its own, and the sheet's scrolling is counted from the gesture on, without what kept the field above the
+# rising keyboard. The last line says whether every check is as expected. For looking at: selected.png, with the
+# highlight and both handles in the sheet, menu.png, with the platform's own menu, Paste in it, and the paste control
+# beside the field, and controlled.png, with no question of iOS's about pasting.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -30,34 +30,15 @@ start() {
 finish() {
   cp "$errors-app.txt" "$out/$1/log.txt"
 }
-tap_paste_in_the_menu() {
-  bash "$here/hid.sh" labels: > "$out/$1/labels.txt"
-  local place
-  place="$(python3 -I - "$out/$1/labels.txt" <<'PY'
-import json, sys
-
-pastes = [frame for label, _, frame in json.load(open(sys.argv[1])) if label == "Paste"]
-in_the_menu = [frame for frame in pastes if frame["x"] + frame["width"] / 2 < 270]
-if len(pastes) < 2 or not in_the_menu:
-    raise SystemExit(f"no Paste of the menu's beside the paste control: {pastes}")
-frame = in_the_menu[0]
-print(f"{frame['x'] + frame['width'] / 2:.1f},{frame['y'] + frame['height'] / 2:.1f}")
-PY
-)"
-  bash "$here/hid.sh" "tap:$place"
-  sleep 1.5
-  bash "$here/scenario.sh" dump "$out/$1/app-pasted"
-}
 printf 'pasted' | xcrun simctl pbcopy "$SCENARIO_UDID"
 word=("soft:lorem" sleep:1 placeat:2:dtap sleep:1.5 dump:selected)
 start dragged "${word[@]}" shot:selected logged:before handledrag:handle:5:0,14:0.3,0.6,0.3:-25,20 scrolled:after
 finish dragged
-start held "${word[@]}" logged:before dragnear:5:0:14:0.3,0.5,2:60 sleep:1 dump:after scrolled:after shot:after
+start held "${word[@]}" logged:before dragnear:5:0:14:0.3,0.5,2:100 sleep:1 dump:after scrolled:after shot:after
 finish held
 start floated "soft:lorem" sleep:1 logged:before "spaceglide:1.0,0.8,3,1,0.1,0,60" sleep:1 dump:after scrolled:after shot:after
 finish floated
-start menu "soft:lorem" sleep:1 placeat:5:tap sleep:1.5 shot:menu
-tap_paste_in_the_menu menu
+start menu "soft:lorem" sleep:1 placeat:5:tap sleep:1.5 shot:menu labelleft:270,Paste sleep:1.5 dump:pasted
 finish menu
 start control "${word[@]}" near:0:290:0:tap sleep:1.5 dump:pasted scrolled:after shot:controlled
 finish control

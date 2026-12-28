@@ -24,6 +24,7 @@ use crate::view_tree::view::{DragStart, PressSends};
 pub(super) struct TextInputTaker {
     control: ControlId,
     first_caret_rect_told: Option<Rect>,
+    platform_ended_input: bool,
 }
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
@@ -69,6 +70,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let Some(control) = self.views_at(point).focus_taker_at(point) {
             self.focus.move_to(control, FocusCause::Pointer);
             self.follow_text_input();
+            self.raise_keyboard_the_platform_put_away_from(control);
         }
         let drag = self.begin_drag(pointer, time);
         if drag == Some(DragStart::OnPress) {
@@ -352,8 +354,25 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.text_input_taker = taking.map(|control| TextInputTaker {
             control,
             first_caret_rect_told: None,
+            platform_ended_input: false,
         });
         self.lent_document = None;
+    }
+
+    pub(super) const fn note_platform_ended_text_input(&mut self) {
+        if let Some(taker) = &mut self.text_input_taker {
+            taker.platform_ended_input = true;
+        }
+    }
+
+    fn raise_keyboard_the_platform_put_away_from(&mut self, pressed: ControlId) {
+        if let Some(taker) = &mut self.text_input_taker
+            && taker.control == pressed
+            && std::mem::take(&mut taker.platform_ended_input)
+        {
+            self.requests
+                .request(HostRequest::TextInput(TextInputRequest::RaiseKeyboard));
+        }
     }
 
     fn end_composition_of(&mut self, leaving: ControlId) {

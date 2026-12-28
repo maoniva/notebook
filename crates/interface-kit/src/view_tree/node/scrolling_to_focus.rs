@@ -9,7 +9,7 @@ use crate::view_tree::node::scrolling::NodeScroller;
 const LAYOUT_TOLERANCE: f64 = 0.01;
 
 /// What the scroll views inside a view did to show a control: nothing, or one waits to scroll until some of it shows,
-/// which only its place now keeps it from, or one moved, so that the views are laid out and the control asked for
+/// which only its place now keeps it from, or until the finger that drags it lets it go, or one moved, so that the views are laid out and the control asked for
 /// again. Of two scroll views' outcomes the later one here is the outcome of both.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ScrollOutcome {
@@ -84,7 +84,7 @@ impl NodeScroller {
             .least_offset_that_shows_it(is_first_stop);
         let (after, outcome) = if wanted.total_cmp(&before).is_eq() {
             (before, ScrollOutcome::Nothing)
-        } else if self.is_placed() {
+        } else if self.is_placed() && !self.is_dragged() {
             self.jump_to(wanted);
             let after = self.offset();
             if after.total_cmp(&before).is_eq() {
@@ -108,7 +108,8 @@ impl<A: Clone + 'static> Node<A> {
     /// whole control, or its start where it is longer than the scroll view, and to the content's start for the first
     /// of its `stops` where that shows it whole. One that an outer scroll view cuts away wholly moves only once it is
     /// laid out again where the outer one shows it, so the caller lays out and asks again until nothing moves, and one
-    /// that lies out of the app area on its way to its place waits until some of it shows. A scroll view that another
+    /// that lies out of the app area on its way to its place waits until some of it shows. One that a finger drags waits
+    /// until the finger lets it go. A scroll view that another
     /// clipping view cuts off in part shows the control in the part of it left in sight, and one cut off wholly stays
     /// as it is.
     pub fn scroll_to_control(

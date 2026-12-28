@@ -14,7 +14,7 @@ use objc2_ui_kit::{
     UIViewAnimationOptions,
 };
 
-use super::keyboard_tops::{KeyboardTops, height_covered};
+use super::keyboard_tops::{KeyboardTops, height_covered, height_covered_of_moving_view};
 use super::refresh_rate::moving_display_link;
 
 const STILL_REFRESHES_TO_STOP: u8 = 2;
@@ -98,10 +98,13 @@ impl KeyboardGuideView {
         Self { spacer }
     }
 
-    /// How far from the top of the covered view the keyboard's top is on screen now, or that view's height when no
-    /// keyboard covers it.
-    pub fn top_on_screen(&self) -> f64 {
+    fn top_on_screen(&self) -> f64 {
         shown_top(&self.spacer.layer())
+    }
+
+    /// How much of the covered view, `height` tall as laid out, the keyboard covers, while either may be moving.
+    pub fn height_covered_of(&self, height: f64) -> f64 {
+        height_covered_of_moving_view(height, self.top_on_screen(), self.top_laid_out())
     }
 
     fn top_laid_out(&self) -> f64 {

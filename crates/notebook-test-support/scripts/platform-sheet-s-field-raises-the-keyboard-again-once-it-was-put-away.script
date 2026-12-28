@@ -1,0 +1,37 @@
+# On the iPhone a drag down of a sheet of the platform's with the keyboard up may put the keyboard away and leave the
+# sheet, whose field keeps the focus. A tap on the field raises the keyboard again, also a tap beside its text, which
+# the platform's text gestures leave to the app. While the keyboard is up such a tap only moves the caret.
+controls sheet
+host ios
+app area 390 by 600
+
+refresh
+click button "Open Sheet"
+refresh
+finger down at 100 174 in sheet
+finger up at 100 174 in sheet
+keyboard covers 120 pixels of sheet and makes it 120 pixels taller
+type "lorem"
+refresh
+expect text input requests start, raise keyboard
+
+finger down at 25 174 in sheet
+finger up at 25 174 in sheet
+refresh
+expect text input requests changed selection and geometry
+
+keyboard uncovers sheet
+platform ends text input
+wait 1000 ms
+refresh
+expect focus on text field "Word"
+expect text input requests none
+finger down at 25 174 in sheet
+finger up at 25 174 in sheet
+refresh
+expect text input requests raise keyboard, changed selection and geometry
+keyboard covers 120 pixels of sheet and makes it 120 pixels taller
+type "x"
+refresh
+expect text field "Word" reads "xlorem"
+expect text input requests none

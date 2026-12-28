@@ -16,7 +16,6 @@ use objc2_ui_kit::{
 };
 
 use crate::keyboard_following::KeyboardGuideView;
-use crate::keyboard_tops::height_covered;
 use crate::paste_control::PasteControlView;
 use crate::scroll_view::{HostScrollView, insets, pan_is_across};
 use crate::sheet_fingers::SheetFingers;
@@ -228,8 +227,7 @@ impl SheetView {
 
     fn height_under_keyboard(&self) -> f64 {
         let height = self.bounds().size.height;
-        (self.ivars().keyboard_guide.get())
-            .map_or(0.0, |guide| height_covered(height, guide.top_on_screen()))
+        (self.ivars().keyboard_guide.get()).map_or(0.0, |guide| guide.height_covered_of(height))
     }
 
     /// Tells the app how much of the sheet the on-screen keyboard covers as it is on screen now, if that changed since
