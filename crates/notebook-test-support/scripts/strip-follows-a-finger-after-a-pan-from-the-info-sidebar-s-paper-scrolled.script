@@ -1,4 +1,4 @@
-# On the iPhone the info sidebar's empty paper takes no press, so a finger's pan up and down from it scrolls the notebook
+# On the iPhone the info sidebar's bare paper takes no press, so a finger's pan up and down from it scrolls the notebook
 # view, and the app is told that the finger is gone. The strip then follows the next finger, 80 for the 100 it moves less
 # the 20 of its first move, which starts the pan.
 

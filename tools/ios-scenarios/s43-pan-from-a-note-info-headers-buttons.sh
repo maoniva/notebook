@@ -14,13 +14,13 @@ name="s43-pan-from-a-note-info-headers-buttons"
 out="$SCENARIO_RESULTS/$name"
 rm -rf "$out"
 to_info_sidebar="timeddrag:0.02,0.15,0,330,128,30,128"
-header_to_the_middle="timeddrag:0.2,0.6,0.5,300,600,300,350"
+note_info_header_to_the_middle="timeddrag:0.2,0.6,0.5,300,600,300,350"
 timing="0.2,0.6,4"
 run() {
   local moment="$1" data
   shift
   SCENARIO_KEYBOARD_DOWN=1 bash "$here/drive.sh" "$out/$moment" app sleep:1 show:middle "$to_info_sidebar" sleep:1.5 \
-    "$header_to_the_middle" sleep:1.5 scrolled:before bgscrolled:3,during "$@" sleep:1.5 shot:after away:2 >/dev/null
+    "$note_info_header_to_the_middle" sleep:1.5 scrolled:before bgscrolled:3,during "$@" sleep:1.5 shot:after away:2 >/dev/null
   data="$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data)"
   sqlite3 "$data/Documents/scenario.sqlite" \
     "SELECT count(*) FROM saved_choices WHERE dates_read_as_relative = 1" > "$out/$moment/dates-switched.txt"

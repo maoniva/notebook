@@ -62,7 +62,7 @@ print(f"{float(x):.1f},{float(top) + (float(bottom) - float(top)) * float(sys.ar
 }
 place_across() {
   local place
-  place="$(place_of_kind "$1" "$2")"
+  place="$(place_of_kind "$1" "$2")" || return
   echo "$3,${place#*,}"
 }
 shifted() {
@@ -180,7 +180,8 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
     tapacross)
       flush
       IFS=: read -r kind index across <<<"$argument"
-      pending+=("tap:$(place_across "$kind" "$index" "$across")") ;;
+      start="$(place_across "$kind" "$index" "$across")"
+      pending+=("tap:$start") ;;
     panacross)
       flush
       IFS=: read -r kind index across dy timing <<<"$argument"
