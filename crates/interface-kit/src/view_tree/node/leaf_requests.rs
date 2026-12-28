@@ -32,6 +32,9 @@ impl<A: Clone + 'static> Node<A> {
             .as_ref()
             .filter(|_| !self.is_hidden_until_its_row_is_hovered())
         {
+            leaf.ask_unprompted(&mut |service| {
+                kit_requests.ask_for(leaf, self.drawn_place, service)
+            });
             let first_new = requests.len();
             leaf.drain_requests(requests);
             kit_requests.drained_by(leaf, self.drawn_place, &requests[first_new..]);

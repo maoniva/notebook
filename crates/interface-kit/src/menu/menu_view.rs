@@ -3,10 +3,12 @@ use std::cell::{Cell, RefCell, RefMut};
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    EventOutcome, HitKind, HostEvent, HostEventKind, HostState, HostTime, KeyEvent, PointerEvent,
+    EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostState, HostTime, KeyEvent,
+    Menus, PointerEvent, RequestId, ServiceRequest, ServiceResult,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
+use super::shown_by_platform::MenuShownByPlatform;
 use super::{Menu, MenuContent, MenuFrom, MenuItemKey, MenuOpenedBy, MenuOpening, MenuResponse};
 use crate::animation::current_event_time;
 use crate::describing::ControlDescriptions;
@@ -63,6 +65,7 @@ impl<K, A> Copy for MenuEvents<K, A> {}
 struct MenuLeaf<K, A> {
     shown: Derived<MenuShown<K>>,
     opened: RefCell<Option<(MenuShown<K>, Menu<K>)>>,
+    by_platform: RefCell<Option<MenuShownByPlatform<K>>>,
     host: Cell<Option<(Theme, Rect)>>,
     drawn_changes: Reactive<u64>,
     events: MenuEvents<K, A>,
@@ -76,6 +79,9 @@ struct MenuLeaf<K, A> {
 /// pointer while it is open, since a press outside it closes it, and its keys, and it takes no keyboard's focus. It
 /// sends `events.chosen` with the key of an item chosen and `events.closed` when it closes, after which its opener's
 /// value turns false and it fades as a bar of controls does.
+///
+/// On a host whose menus are the platform's ([`Menus::Platform`]) it draws nothing: it hands the host what it shows, and
+/// sends the same actions when the host says what was chosen or that it closed.
 #[must_use]
 pub fn menu<A: 'static, K: MenuItemKey + 'static>(
     shown: impl Property<MenuShown<K>>,
@@ -86,6 +92,7 @@ pub fn menu<A: 'static, K: MenuItemKey + 'static>(
         MenuLeaf {
             shown: derived_for_kit("menu shown", move || shown.read_with(Clone::clone)),
             opened: RefCell::new(None),
+            by_platform: RefCell::new(None),
             host: Cell::new(None),
             drawn_changes: Reactive::new_for_kit("menu drawn changes", 0),
             events,
@@ -187,6 +194,13 @@ impl<K: MenuItemKey + 'static, A: 'static> Leaf<A> for MenuLeaf<K, A> {
         time: HostTime,
         context: &mut LeafContext<'_, A>,
     ) -> EventOutcome {
+        if let Some(menu) = self.by_platform.borrow().as_ref() {
+            return if menu.is_open() {
+                EventOutcome::Handled
+            } else {
+                EventOutcome::Ignored
+            };
+        }
         let event = HostEvent {
             time,
             kind: HostEventKind::Pointer(*pointer),
@@ -204,8 +218,41 @@ impl<K: MenuItemKey + 'static, A: 'static> Leaf<A> for MenuLeaf<K, A> {
         }
     }
 
+    fn ask_unprompted(&self, ask: &mut dyn FnMut(ServiceRequest) -> RequestId) {
+        if let Some(menu) = self.by_platform.borrow_mut().as_mut() {
+            menu.ask(ask);
+        }
+    }
+
+    fn unmount(&self, requests: &mut Vec<HostRequest>) {
+        if let Some(menu) = self.by_platform.borrow_mut().as_mut() {
+            menu.close_unanswered(requests);
+        }
+    }
+
+    fn reply(&self, id: RequestId, result: &ServiceResult, context: &mut LeafContext<'_, A>) {
+        let closed = (self.by_platform.borrow_mut().as_mut())
+            .and_then(|menu| menu.closed_by_reply(id, result));
+        let Some(closed) = closed else {
+            return;
+        };
+        if let Some(chosen) = closed.chosen {
+            context.send((self.events.chosen)(chosen));
+        }
+        context.send((self.events.closed)());
+    }
+
     fn follow_host(&self, state: &HostState) {
         let theme = Theme::for_host(state);
+        if state.abilities.menus == Menus::Platform && self.opened.borrow().is_none() {
+            self.by_platform
+                .borrow_mut()
+                .get_or_insert_with(|| MenuShownByPlatform::ToAsk {
+                    shown: self.shown.get(),
+                    gap: f32::from(theme.sizes.menu_gap),
+                });
+            return;
+        }
         let within = room_above_keyboard(&state.area);
         self.host.set(Some((theme, within)));
         drop(self.opened_menu());

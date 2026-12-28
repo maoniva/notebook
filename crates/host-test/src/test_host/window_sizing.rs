@@ -28,6 +28,22 @@ pub(super) fn check_window_chrome_opacity(opacity: f32) {
 }
 
 impl<A: App> TestHost<A> {
+    /// The least size of the window's inside the app last asked for, or `None` before it asked for one.
+    pub const fn least_window_size(&self) -> Option<Size> {
+        self.window_size.least
+    }
+
+    /// Every growth of the window the app asked for since the last call, in order.
+    pub fn take_window_growths(&mut self) -> Vec<WindowGrowthAsked> {
+        std::mem::take(&mut self.window_size.growths)
+    }
+
+    /// The widest the app area may grow to when the app asks, as the screen's width bounds a window's, or `None`
+    /// for no bound. It changes nothing now: a growth or a least size is cut to it from the next.
+    pub const fn set_widest_area(&mut self, widest: Option<f32>) {
+        self.window_size.widest = widest;
+    }
+
     fn area_now(&self) -> Size {
         self.window_size
             .area_to_report

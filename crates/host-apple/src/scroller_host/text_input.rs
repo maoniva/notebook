@@ -1,7 +1,7 @@
 use geometry::Point;
 use host_contract::{
     App, EventOutcome, HitKind, HostEvent, HostEventKind, HostTime, InputChanges, KeyEvent,
-    PointerEvent, ScrollerName, TextCommand, TextInputRequest,
+    ScrollerName, TextCommand, TextInputRequest,
 };
 
 use super::{ScrollerChange, ScrollerHost};
@@ -111,11 +111,6 @@ impl<A: App> ScrollerHost<A> {
     /// Sends the app a key going down or up.
     pub fn send_key(&mut self, key: KeyEvent, now: HostTime) -> EventOutcome {
         self.deliver(now, HostEventKind::Key(key))
-    }
-
-    /// Sends the app what a finger, a mouse or a pen did.
-    pub fn send_pointer(&mut self, pointer: PointerEvent, now: HostTime) -> EventOutcome {
-        self.deliver(now, HostEventKind::Pointer(pointer))
     }
 
     /// What lies under a point of the app area, as the app last drew it.

@@ -1,3 +1,4 @@
+mod described_steps_on_a_page;
 mod platform_steps_on_a_page;
 
 use std::time::Duration;
@@ -15,9 +16,7 @@ use reactive_values::{CheckSwitch, set_check_switch, set_time_limit_clock};
 use stored_images::{DrawnOn, StoredImages};
 
 use crate::script::clipboard_steps::ClipboardStep;
-use crate::script::described_steps::DescribedStep;
 use crate::script::drawn_in_steps::check_drawn_in;
-use crate::script::focus_ring_checks::{check_focus_drawn, check_focus_not_drawn};
 use crate::script::frame_checks::{
     check_actions_applied, check_layer_groups_covering, compare_with_stored_image,
     no_frame_to_compare, said_drawn_again,
@@ -25,9 +24,6 @@ use crate::script::frame_checks::{
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
-use crate::script::run::described_checks::{
-    check_described, check_field_selection, middle_of, one_control,
-};
 use crate::script::run::repeating::{RepeatedSteps, repeat_rounds, repeat_until_no_frame};
 use crate::script::run::{CountingStart, counted_step, let_the_setup_finish};
 use crate::script::scene::{HostKind, Scene};
@@ -101,18 +97,6 @@ impl ControlsRun {
         };
         self.answer_clipboard();
         taken.and_then(|()| self.check_every_control_labelled())
-    }
-
-    fn with_place_found(&self, step: &Step) -> Result<Step, String> {
-        let Step::Described(DescribedStep::Mouse(pointer_step, name)) = step else {
-            return Ok(step.clone());
-        };
-        let descriptions = self.host.app().control_descriptions();
-        let at = middle_of(one_control(descriptions.as_slice(), name)?, name)?;
-        Ok(Step::Input(InputStep::Pointer(
-            *pointer_step,
-            PointerPlace::At(at),
-        )))
     }
 
     fn take_one(&mut self, step: &Step) -> Result<(), String> {
@@ -197,34 +181,6 @@ impl ControlsRun {
         };
         self.last_outcome = Some(outcome);
         Ok(())
-    }
-
-    fn take_described(&mut self, step: &DescribedStep) -> Result<(), String> {
-        let descriptions = self.host.app().control_descriptions();
-        let described = descriptions.as_slice();
-        match step {
-            DescribedStep::Mouse(pointer_step, name) => {
-                let at = middle_of(one_control(described, name)?, name)?;
-                let outcome = self.use_mouse(*pointer_step, at);
-                self.last_outcome = Some(outcome);
-                Ok(())
-            }
-            DescribedStep::Expect(expectation) => check_described(described, expectation),
-            DescribedStep::ExpectFocusDrawn(name) => check_focus_drawn(
-                described,
-                name,
-                self.host.last_frame(),
-                self.host.state().preferences.appearance,
-            ),
-            DescribedStep::ExpectFocusNotDrawn(name) => {
-                check_focus_not_drawn(described, name, self.host.last_frame())
-            }
-            DescribedStep::ExpectFieldSelection { anchor, head } => {
-                let selection = self.host.text_input().map(|document| document.selection());
-                check_field_selection(selection, *anchor, *head)
-            }
-            DescribedStep::Tap(_) | DescribedStep::FingerDown(_) => Err(not_on_a_page()),
-        }
     }
 
     fn check(&mut self, expectation: &Expectation) -> Result<(), String> {

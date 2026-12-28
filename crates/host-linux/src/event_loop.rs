@@ -33,6 +33,14 @@ mod warming_up;
 use keys::{is_key_press, modifiers_of, pass_key};
 use warming_up::warm_up_step;
 
+const NO_MENU_IS_OPEN_AS_THE_KIT_DRAWS_THEM: bool = {
+    assert!(matches!(
+        crate::HOST_ABILITIES.menus,
+        host_contract::Menus::Drawn
+    ));
+    false
+};
+
 /// Opens one window and runs `app` in it until the app closes it.
 ///
 /// The graphics card is made ready on a thread of its own while the window opens, and the app is started once the
@@ -295,6 +303,7 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
             let app = AppActivity {
                 frame_or_layout_wanted: open.host.wants_frame(),
                 wake_due: open.host.wake_is_due(now),
+                platform_menu_open: NO_MENU_IS_OPEN_AS_THE_KIT_DRAWS_THEM,
             };
             if self.warm_up.steps_now(app) {
                 warm_up_step(open, &mut self.warm_up, self.frame_log.as_ref());

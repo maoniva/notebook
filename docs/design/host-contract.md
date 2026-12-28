@@ -889,6 +889,7 @@ Phase 1 needs two services, the clipboard and haptics, and Phase 3 adds the key 
 | `SuggestSpellings { text, word }` | `SpellingsSuggested(Vec<String>)` | The spellings suggested for one word of a block's text, best first, or none. Sent only to a host whose `spell_checker` is not `None`. |
 | `ReplaceTyped { text, replaceable: Range<usize>, corrected_words: CorrectedWords, with_capitals: bool }` | `TypedReplaced(Vec<PlatformReplacement>)` | What the platform puts in place of the text just typed, `replaceable` of a block's text: each a range within it and the text put there, in order and not overlapping. A corrected word is among them only where `corrected_words` allow it: `NoWord`, or `AllBut` the words named, each matched as it is written. A capital at a sentence's start is among them only `with_capitals`. Every other kind follows the platform's own switch, which the host reads as it answers (`docs/design/spelling.md`, "Platform replacements"). Sent to a host with `FindsAndSuggests` too, only while the person has chosen capitals on, which answers with the capital at a sentence's start alone ("The capitals switch" there). |
 | `LearnSpelling { word }` | `SpellingLearned` | The word is put in the person's own dictionary. Sent only to a host whose `spell_checker` is `FindsAndReplaces`. Every `FindMisspelledWords` sent after it knows of it. |
+| `ShowMenu(PlatformMenu)` | `MenuClosed { chosen: Option<usize> }` | A menu of the platform's, answered when it closes. Sent only to a host whose `menus` is `Platform` (under "Menus the platform shows"). |
 
 ```
 ClipboardContent        { representations: Vec<ClipboardRepresentation> }
@@ -944,6 +945,57 @@ its platform gives that moment:
 Opening a link and the primary selection on Linux will be services of the same shape, each a row in
 `docs/not-yet.md`.
 
+### Menus the platform shows
+
+ADR 0024 gives iOS and macOS their own menus. The app describes every menu as data already, for the kit's menu view
+(`docs/design/components.md`, "The menu"). On a host whose `menus` is `Platform`, that view hands the data over
+instead of drawing it:
+
+```
+ServiceRequest::ShowMenu(PlatformMenu)
+PlatformMenu { label: String, entries: Vec<PlatformMenuEntry>, anchor: MenuAnchor }
+PlatformMenuEntry::Item(PlatformMenuItem) | Submenu { label, entries } | Separator
+PlatformMenuItem { label: String, second_line: Option<String>, checked: bool, enabled: bool, destructive: bool }
+MenuAnchor::Control { rect: Rect, gap: f32 } | Point(Point)
+ServiceResult::MenuClosed { chosen: Option<usize> }
+HostRequest::CloseMenu(RequestId)
+```
+
+- **It is a service** because it has the shape of one: asked once, answered once, later. The reply comes when the
+  menu closes, however long that takes. `chosen` is the place of the item among all the menu's items, from 0, counted
+  top to bottom with a submenu's in the place of the line that opens it (`PlatformMenu::items`). It is `None` when the
+  menu closed with nothing chosen. A place, and not a name, since two items may read the same, as two notebooks may.
+- **The menu opens after the host's call has returned.** `AppKit` runs a loop of its own inside the call that opens a
+  menu, until it closes. Opened while the host still holds the app, it would keep every wake, reply and frame waiting.
+  So the host keeps the request, and opens the menu from a turn of its main loop in which it holds nothing.
+- **Everything but the menu's own input goes on while it is open**: wakes, thread wakes, replies, frames and changes of
+  state all reach the app, so saving and sync go on.
+- **The menu's input is the platform's.** The pointer and the keys the menu takes are not sent, nor is the press outside
+  that closes it. Which item is highlighted at the start, which keys move and what a letter finds are the platform's too.
+- **A press that is down as the menu opens ends with a pointer `Cancel`**, since the platform follows it into the menu
+  from then on: UIKit takes the app's touch away, and `AppKit` keeps the mouse's release. The app takes the
+  `Cancel` as the end of its press, as it takes any other. The app keeps deciding when a press or a hold opens a menu.
+- **`CloseMenu`** closes a menu whose opener is gone, such as a note row a sync removed. The request is still answered, with
+  `chosen: None`. A menu that waits to open is then never opened. One for a menu that closed already does nothing, since the
+  two can cross, and the app ignores a reply about a menu whose opener is gone.
+- **One menu is open at a time.** A host asked for a second opens it once the first closed.
+- **The warm-up waits** while a menu waits or is open (`AppActivity::platform_menu_open`), since a warm-up's view that
+  shows other sidebars drops the menu's opener, which would close the menu under the person's pointer.
+- **A menu the host cannot place**, as with no window or no screen, is answered `Failed(Unavailable)`, which the kit takes
+  as closed with nothing chosen.
+- **`anchor`** lies in the app area. The platform places the menu beside a control's rectangle or at the point, and may
+  let it leave the window. `gap` is how far the kit's theme keeps a menu from its control, so that the host holds no
+  size of its own. On iOS the same rectangle is where the empty `UIButton` goes whose `performPrimaryAction`
+  opens the menu, and a held row gives the finger's point (`docs/research/ios-native-menus.md`). There the close is
+  heard from `willEndForConfiguration`, after a chosen item's own handler, so the host knows then what to answer.
+- **A host whose `menus` is `Drawn`** gets no `ShowMenu`, and the kit draws the menu.
+
+| | Linux desktop | macOS | iOS | Test host |
+|---|---|---|---|---|
+| `menus` | `Drawn` | `Platform`: `NSMenu` | `Drawn` until #968 | either; a script's host line says which |
+| A ticked, greyed and destructive item | | the item's `state`, `isEnabled` false, and its label in `systemRedColor`, but over the highlight in the colour of every label there | | kept for a script to read |
+| A second line | | the item's `subtitle`, from macOS 14.4; left out before | | kept for a script to read |
+
 ### Requests that are not services
 
 | Request | What it asks |
@@ -959,6 +1011,7 @@ Opening a link and the primary selection on Linux will be services of the same s
 | `ShowSheet { height }`, `CloseSheet` | Show a platform sheet for views of the app, and close it (`docs/design/platform-sheet.md`). Sent only to a host whose `sheets` is `Shown`. |
 | `ShowEditMenu` | Show the platform's edit menu at the selection, without cut, copy, paste and select all. Sent only to a host whose `edit_menu` is `OnRequest` (below, and `docs/design/toolbar.md`). |
 | `SetMenuBar(MenuBar)` | As under "The menu bar" |
+| `CloseMenu(RequestId)` | Close the menu this `ShowMenu` asked for (under "Menus the platform shows"). Its reply still comes. |
 | `SetAppearance(AppearanceAsked)` | As under "The appearance the platform draws in" |
 
 None of these has a reply. Their effect shows in later events.
@@ -1117,6 +1170,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `scrolling: Scrolling` | `AppMomentum`, `HostScroller` | `AppMomentum` | `HostScroller` | `HostScroller` | As under "Scrolling" |
 | `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `Played`: `NSHapticFeedbackManager` | `Played`: `UIImpactFeedbackGenerator` and `UISelectionFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms, and as a list drag lifts and changes where it would land (under "Haptics") |
 | `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame gives in the slot for it, and a press on it comes as `PlatformPasteControlPressed`, which the app takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
+| `menus: Menus` | `Drawn`, `Platform` | `Drawn` | `Platform` | `Drawn` | When `Platform`, the kit's menu view draws nothing and asks for the menu with `ShowMenu` (under "Menus the platform shows") |
 | `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
 | `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |
 | `secrets: Secrets` | `Shared`, `DeviceOnly`, `Unavailable` | `DeviceOnly`: files in the data folder | `Unavailable` until it is signed with a profile | `Shared`: iCloud Keychain | When `Unavailable`, the app starts no sync and holds no sync status (`docs/design/sync.md`, "The host's key store") |
@@ -1531,6 +1585,14 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
   set as the cursor at once, as the cursor of the clip view, and again at `cursorUpdate:`.
 - **Wakes.** `ScrollerHost` keeps the last `WakeAt`, and the content view sets one `NSTimer` for it on the main run
   loop in its common modes, so a wake comes during a live scroll too.
+- **Menus.** `ScrollerHost` keeps each `ShowMenu` until the content view opens it, from a run loop source of its own,
+  when it holds nothing of the app's. `popUpMenuPositioningItem:atLocation:inView:` then runs the menu's loop, in
+  which the wake timer, the thread wakes and the layout passes go on, since each is in the run loop's common modes. The
+  menu goes the anchor's gap below its control, or as far above it where the part of the screen windows may cover has no room below
+  and has it above, with the control's leading edge as its own; a context menu's corner is at its point. It takes the
+  window's appearance. Each item's tag is its place, which `platformMenuItemChosen:` gives the content view before the
+  call returns, and `CloseMenu` calls `cancelTracking`. On macOS 26.6 the wakes and frames went on at their pace
+  while a menu was open, and the arrows, a letter, Return and Escape did as in every menu of the Mac's.
 - **The clipboard** is the general `NSPasteboard`, answered when the layout pass ends: plain text is
   `public.utf8-plain-text`, and every other format the pasteboard type of the same name.
 - **The window's place.** The host asks the app where to open the window before it makes it, and gives the window's
@@ -1723,6 +1785,11 @@ against the same promises a real host keeps:
   `drawing-skia`'s processor target on the calling thread alone, is drawn only when a test asks, at one image pixel per pixel.
 - **Requests out:** every request the app made, in order, for the test to read. Services are answered when the test
   answers them; the key store's, from a `TestKeyStore` the test gives it, when the test asks it to answer them.
+- **Menus of the platform's:** on a state whose `menus` is `Platform` it holds the menu a `ShowMenu` asked for as open
+  until the test chooses an item or closes it, or the app sends `CloseMenu`. As on a real platform, a press outside it or
+  Escape closes it, no pointer or key reaches the app while it is open, and a mouse button or finger that was down when
+  it opened is cancelled. It opens as the call that asked for it is over. A `ShowMenu` on a state whose `menus` is
+  `Drawn` panics.
 - **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a unit
   boundary lies strictly on the side asked for, a `Frame`'s size and scale match the state last sent, a service request
   id is never used twice, `Close` comes only after `CloseRequested`, a change made through the document is never

@@ -1,0 +1,43 @@
+# On a host that shows menus, the menu a button opens is the platform's, with its ticked, greyed and destructive items
+# and the second line of one. An item of a submenu is chosen as any other, and a context menu opens at a secondary
+# press. A press on the greyed item chooses nothing and leaves the menu open. A press outside closes the menu, and the press after that acts again.
+controls menu
+host macos desktop showing the platform's menus
+app area 600 by 400
+
+refresh
+click menu button "Fruit"
+expect handled
+refresh
+expect menu button "Fruit" is expanded
+expect menu "Fruit" holds menu item "Apples" on, menu item "Apricots", menu item "Bananas" disabled, menu item "Berries", menu item "Throw Away" destructive
+expect menu item "Apricots" reads "Dried or fresh"
+expect menu item "Berries" holds menu item "Blackberries", menu item "Blueberries"
+click menu item "Bananas"
+refresh
+expect menu item "Bananas" is disabled
+click menu item "Berries"
+click menu item "Blueberries"
+refresh
+expect no menu "Fruit"
+expect menu button "Fruit" is plain
+expect text "Chose Blueberries" is plain
+
+right click at 300 300
+refresh
+click menu item "Throw Away"
+refresh
+expect text "Chose Throw Away" is plain
+
+click menu button "Low Fruit"
+refresh
+click at 300 300
+refresh
+expect no menu "Low Fruit"
+click menu button "Low Fruit"
+refresh
+press menu item "Apples"
+expect menu "Low Fruit" holds menu item "Apples" on, menu item "Apricots", menu item "Bananas" disabled, menu item "Berries", menu item "Throw Away" destructive
+release on menu item "Apples"
+refresh
+expect text "Chose Apples" is plain

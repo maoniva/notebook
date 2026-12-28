@@ -5,10 +5,11 @@ use geometry::{Insets, Rect, Scale, Size, device_pixels, pixels_from_f64};
 use host_contract::{
     App, AppArea, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, Lifecycle, Preferences, Scroller, ScrollerMotion,
-    ScrollerName, ServiceRequest,
+    ScrollerName,
 };
 use host_shared::{ThreadWakes, offer_thread_working_time_to_time_limit};
 
+mod platform_menus;
 mod platform_requests;
 mod scroller_changes;
 mod sheet;
@@ -375,13 +376,9 @@ impl<A: App> ScrollerHost<A> {
             match request {
                 HostRequest::Frame => self.frame_wanted = true,
                 HostRequest::Service { id, service } => {
-                    if let ServiceRequest::ReadClipboard { formats }
-                    | ServiceRequest::CheckClipboard { formats } = &service
-                    {
-                        self.platform.pasted_formats = Some(formats.clone());
-                    }
-                    self.platform.services_to_answer.push((id, service));
+                    self.platform.keep_service_to_answer(id, service);
                 }
+                HostRequest::CloseMenu(id) => self.platform.close_menu(id),
                 HostRequest::SetScroller(scroller) => self.keep_scroller_change(scroller),
                 HostRequest::RemoveScroller(name) => self.keep_scroller_removal(name),
                 HostRequest::Close => self.close_wanted = self.close_requested,
