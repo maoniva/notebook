@@ -71,7 +71,6 @@ SheetFrame { size: Size, display_list: DisplayList }
 - **The app draws nothing while the platform moves the sheet.** The host sends no event for such a move, and a layout
   pass that finds the sheet area as it was asks for no frame. When the size changes, as when the keyboard comes, the
   state changes and a frame is drawn.
-- Slots for the platform's views may lie in the sheet's display list, by the rules for the app area's.
 
 ## Fingers
 
@@ -116,7 +115,11 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   size and the safe area (`platform_sheet/sheet_view.rs`).
 - The layer in it is drawn by the app area's renderer, in the same layout pass and commit (`frame_drawing.rs`). Of the
   two, only the one whose display list changed is drawn.
-- `UIKit` presents no sheet while the last one leaves, so one asked for then waits for it (`SheetSteps`).
+- `UIKit` presents no sheet while the last one leaves, so one asked for then waits for it (`SheetPresence`).
+- An app that closes a sheet and asks for one again before the host's layout pass keeps the sheet it had, and is told
+  its area again (`ScrollerHost`). A sheet `UIKit` could not show is told as dismissed.
+- Scrollers, text input and the keyboard in the sheet are not built on iOS yet (`docs/not-yet.md`, #972), nor are the
+  platform's own views in it, such as the paste control.
 - The sheet's own pan begins only while no finger has gone across, or went down where the app keeps pans
   (`SheetFingers`).
 - While a sheet shows, `UIKit` adds a gesture of its own to a finger on the app area. Only a gesture on the text input

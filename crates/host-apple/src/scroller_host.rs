@@ -1,9 +1,7 @@
 use std::sync::Arc;
 
 use drawing::FrameSize;
-use geometry::{
-    Insets, Rect, Scale, Size, pixels_from_f64, whole_pixels_nearest, whole_pixels_u16,
-};
+use geometry::{Insets, Rect, Scale, Size, device_pixels, pixels_from_f64};
 use host_contract::{
     App, AppArea, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, Lifecycle, Preferences, Scroller, ScrollerMotion,
@@ -430,8 +428,4 @@ fn app_area(view: ViewSize) -> AppArea {
         keyboard: None,
         window_buttons: view.window_buttons,
     }
-}
-
-fn device_pixels(points: f64, scale: f64) -> u16 {
-    whole_pixels_u16(u32::try_from(whole_pixels_nearest(points * scale)).unwrap_or(0))
 }

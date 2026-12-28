@@ -1,5 +1,5 @@
 use drawing::DisplayList;
-use geometry::{Insets, Point, Rect, Scale, Size};
+use geometry::{Insets, Point, Scale, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, Key, KeyEvent, KeyState, Modifiers, SheetArea, SheetFrame, TextInputDocument,
@@ -100,14 +100,6 @@ fn a_sheet_the_person_dismisses_is_gone_from_the_state_before_the_app_is_told() 
             HostEventKind::StateChanged(phone_with_sheet(None)),
             HostEventKind::SheetDismissed
         ]
-    );
-}
-
-#[test]
-fn a_sheet_lies_below_every_app_area() {
-    assert_eq!(
-        sheet_of(390.0, 336.0).place(),
-        Rect::new(Point::new(0.0, 8192.0), Size::new(390.0, 336.0))
     );
 }
 

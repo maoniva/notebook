@@ -20,7 +20,7 @@ pub enum SheetStep {
 /// The one platform sheet from being presented to being gone. `UIKit` presents none while the last one still moves
 /// away, so one the app asks for meanwhile waits until that one is gone.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub enum SheetSteps {
+pub enum SheetPresence {
     /// None shows.
     #[default]
     Gone,
@@ -36,7 +36,7 @@ pub enum SheetSteps {
     },
 }
 
-impl SheetSteps {
+impl SheetPresence {
     /// The step to take now for what the app asked, if any.
     pub fn asked(&mut self, change: SheetChange) -> Option<SheetStep> {
         match (*self, change) {

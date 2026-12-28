@@ -40,23 +40,24 @@ pub const SHEET_STEPS: &[(&str, ReadStep)] = &[
 ];
 
 /// Reads `in sheet` where a place ends with it, and gives how far the place lies from the same one in the app area.
-pub fn area_of_place(values: &mut Values) -> Result<Vector, String> {
+pub fn corner_of_named_area(values: &mut Values) -> Result<Vector, String> {
     if !values.next_is("in") {
         return Ok(Vector::new(0.0, 0.0));
     }
     values.exactly("in")?;
     values.exactly("sheet")?;
-    Ok(Vector::new(SheetArea::CORNER.x, SheetArea::CORNER.y))
+    let corner = SheetArea::in_app_area_coordinates(Point::new(0.0, 0.0));
+    Ok(Vector::new(corner.x, corner.y))
 }
 
 /// `point`, read before the words `in sheet` where it ends with them, in app area coordinates.
 pub fn point_in_its_area(point: Point, values: &mut Values) -> Result<Point, String> {
-    area_of_place(values).map(|corner| point.moved_by(corner))
+    corner_of_named_area(values).map(|corner| point.moved_by(corner))
 }
 
 /// `rect`, read before the words `in sheet` where it ends with them, in app area coordinates.
 pub fn rect_in_its_area(rect: Rect, values: &mut Values) -> Result<Rect, String> {
-    area_of_place(values).map(|corner| rect.moved_by(corner))
+    corner_of_named_area(values).map(|corner| rect.moved_by(corner))
 }
 
 /// Takes `step` on `host`.

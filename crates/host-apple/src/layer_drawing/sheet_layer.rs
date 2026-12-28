@@ -1,5 +1,5 @@
 use drawing::FrameSize;
-use geometry::{Scale, whole_pixels_nearest, whole_pixels_u16};
+use geometry::{Scale, device_pixels};
 use host_contract::SheetFrame;
 use objc2::rc::Retained;
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
@@ -43,8 +43,8 @@ impl LayerDrawing {
         layer: &CAMetalLayer,
     ) -> Result<(), NotPresented> {
         let size = FrameSize {
-            width: device_pixels(sheet.size.width, scale),
-            height: device_pixels(sheet.size.height, scale),
+            width: device_pixels(f64::from(sheet.size.width), f64::from(scale.0)),
+            height: device_pixels(f64::from(sheet.size.height), f64::from(scale.0)),
         };
         fit_layer(layer, scale, size);
         let (drawable, mut texture) = next_texture(layer)?;
@@ -56,9 +56,4 @@ impl LayerDrawing {
         ));
         Ok(())
     }
-}
-
-fn device_pixels(points: f32, scale: Scale) -> u16 {
-    let pixels = f64::from(points) * f64::from(scale.0);
-    whole_pixels_u16(u32::try_from(whole_pixels_nearest(pixels)).unwrap_or(0))
 }

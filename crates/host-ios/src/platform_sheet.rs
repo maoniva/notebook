@@ -24,6 +24,7 @@ const DETENT: &str = "the app's height";
 
 struct DelegateIvars {
     scroll_view: Weak<HostScrollView>,
+    number: u64,
 }
 
 define_class!(
@@ -39,7 +40,7 @@ define_class!(
         #[unsafe(method(presentationControllerDidDismiss:))]
         fn did_dismiss(&self, _controller: &UIPresentationController) {
             if let Some(scroll_view) = self.ivars().scroll_view.load() {
-                scroll_view.person_dismissed_sheet();
+                scroll_view.person_dismissed_sheet(self.ivars().number);
             }
         }
     }
@@ -59,9 +60,9 @@ pub struct PlatformSheet {
 }
 
 impl PlatformSheet {
-    /// A sheet for `scroll_view`'s app, with this `height` inside, which [`Self::present`] shows. It is `None` where
+    /// The sheet numbered `number` for `scroll_view`'s app, with this `height` inside, which [`Self::present`] shows. It is `None` where
     /// `UIKit` gives no sheet.
-    pub fn new(scroll_view: &HostScrollView, height: f32) -> Option<Self> {
+    pub fn new(scroll_view: &HostScrollView, height: f32, number: u64) -> Option<Self> {
         let mtm = scroll_view.mtm();
         let controller = UIViewController::new(mtm);
         let view = SheetView::new(mtm, scroll_view);
@@ -74,6 +75,7 @@ impl PlatformSheet {
         presentation.setLargestUndimmedDetentIdentifier(Some(&identifier));
         let delegate = SheetDelegate::alloc(mtm).set_ivars(DelegateIvars {
             scroll_view: Weak::from(scroll_view),
+            number,
         });
         // SAFETY: `init` is NSObject's initialiser, which takes no arguments.
         let delegate: Retained<SheetDelegate> = unsafe { msg_send![super(delegate), init] };

@@ -127,10 +127,10 @@ impl SheetView {
         };
         for touch in touches {
             let in_view = touch.locationInView(Some(self));
-            let place = Point::new(
-                pixels_from_f64(in_view.x) + SheetArea::CORNER.x,
-                pixels_from_f64(in_view.y) + SheetArea::CORNER.y,
-            );
+            let place = SheetArea::in_app_area_coordinates(Point::new(
+                pixels_from_f64(in_view.x),
+                pixels_from_f64(in_view.y),
+            ));
             let kind = scroll_view.with_host(|host, _| host.hit_kind(place));
             self.follow_finger(touch_id(&touch), place, phase, kind);
             let pointer = finger_event(&touch, phase, place);
@@ -146,7 +146,7 @@ impl SheetView {
                     kind,
                     Some(HitKind::Control | HitKind::Toolbar | HitKind::KeepsPans)
                 );
-                fingers.went_down(id, place, !keeps_pans);
+                fingers.went_down(id, place, keeps_pans);
             }
             PointerPhase::Move => fingers.moved(id, place),
             PointerPhase::Up | PointerPhase::Cancel | PointerPhase::Leave => fingers.lifted(id),

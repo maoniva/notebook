@@ -20,14 +20,14 @@ struct SheetFinger {
 }
 
 impl SheetFingers {
-    /// Notes finger `id` going down at `place`, where the app lets a pan begin or keeps it, as `lets_pans_begin` says.
-    pub fn went_down(&mut self, id: usize, place: Point, lets_pans_begin: bool) {
+    /// Notes finger `id` going down at `place`, where the app keeps pans from beginning, as `keeps_pans` says, or lets them.
+    pub fn went_down(&mut self, id: usize, place: Point, keeps_pans: bool) {
         self.lifted(id);
         self.fingers.push(SheetFinger {
             id,
             went_down_at: place,
             way_told: false,
-            keeps_sheet: !lets_pans_begin,
+            keeps_sheet: keeps_pans,
         });
     }
 

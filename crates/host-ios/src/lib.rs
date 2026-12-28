@@ -45,7 +45,7 @@ mod scene_watcher;
 mod scroll_view;
 mod scroll_view_activity;
 mod sheet_fingers;
-mod sheet_steps;
+mod sheet_presence;
 #[cfg(target_os = "ios")]
 mod system_text_checker;
 #[cfg(target_os = "ios")]
@@ -88,7 +88,7 @@ pub use scene_watcher::AppScene;
 pub use scene_watcher::SceneWatcher;
 pub use scroll_view_activity::{ScrollViewActivity, ScrollViewMotion};
 pub use sheet_fingers::SheetFingers;
-pub use sheet_steps::{SheetStep, SheetSteps};
+pub use sheet_presence::{SheetPresence, SheetStep};
 use std::path::PathBuf;
 use std::time::Instant;
 pub use typing_turn::TypingTurn;

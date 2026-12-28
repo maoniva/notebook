@@ -99,10 +99,6 @@ const fn middle(rect: Rect) -> Point {
     )
 }
 
-fn lies_in_sheet(point: Point) -> bool {
-    point.y >= SheetArea::CORNER.y
-}
-
 impl<A: App> App for AppBehindSheet<A> {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
         let time = event.time;
@@ -124,7 +120,7 @@ impl<A: App> App for AppBehindSheet<A> {
                 eprintln!("sheet page was dismissed");
                 self.page.handle_event(event)
             }
-            HostEventKind::Pointer(pointer) if lies_in_sheet(pointer.position) => {
+            HostEventKind::Pointer(pointer) if SheetArea::is_place_of(pointer.position) => {
                 self.page.handle_event(event)
             }
             _ => self.behind.handle_event(event),
@@ -153,7 +149,7 @@ impl<A: App> App for AppBehindSheet<A> {
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
-        if lies_in_sheet(point) {
+        if SheetArea::is_place_of(point) {
             self.page.hit_kind(point)
         } else {
             self.behind.hit_kind(point)

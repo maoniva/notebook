@@ -3,7 +3,7 @@ use std::time::Duration;
 use geometry::{Insets, Size};
 use host_apple::{ScrollerHost, SheetChange, StartingState, ViewSize};
 use host_contract::{HostEventKind, HostRequest, HostTime, Lifecycle, SheetArea, Sheets};
-use host_ios::IOS_ABILITIES;
+use host_ios::{IOS_ABILITIES, SheetPresence};
 use host_shared::fallback_preferences;
 use host_test_apps::RecordingApp;
 
@@ -149,4 +149,76 @@ fn of_several_requests_about_the_sheet_before_a_layout_pass_the_last_is_handed_o
         host.take_sheet_change(),
         Some(SheetChange::Show { height: 300.0 })
     );
+}
+
+fn closing_in_the_background_and_asking_again_in_the_foreground() -> ScrollerHost<RecordingApp> {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) | HostEventKind::Lifecycle(Lifecycle::Foreground) => {
+            vec![HostRequest::ShowSheet { height: 200.0 }]
+        }
+        HostEventKind::Lifecycle(Lifecycle::Background) => vec![HostRequest::CloseSheet],
+        _ => Vec::new(),
+    });
+    host.take_sheet_change();
+    host.set_sheet(SHEET, LATER);
+    host
+}
+
+#[test]
+fn a_sheet_closed_and_asked_for_again_before_a_layout_pass_is_told_as_there_again() {
+    let mut host = closing_in_the_background_and_asking_again_in_the_foreground();
+
+    host.set_lifecycle(Lifecycle::Background, LATER);
+    host.set_lifecycle(Lifecycle::Foreground, LATER);
+
+    assert_eq!(sheets_told(&host), [None, Some(SHEET), None, Some(SHEET)]);
+    let mut presence = SheetPresence::Shown { height: 200.0 };
+    let change = host.take_sheet_change().expect("the app asked for a sheet");
+    assert_eq!(presence.asked(change), None);
+    host.dismiss_sheet(LATER);
+    assert_eq!(dismissals(&host), 1);
+}
+
+#[test]
+fn a_sheet_asked_for_again_after_the_platform_was_told_to_close_the_last_waits_for_its_own_area() {
+    let mut host = closing_in_the_background_and_asking_again_in_the_foreground();
+
+    host.set_lifecycle(Lifecycle::Background, LATER);
+    host.take_sheet_change();
+    host.set_lifecycle(Lifecycle::Foreground, LATER);
+
+    assert_eq!(sheets_told(&host), [None, Some(SHEET), None]);
+}
+
+#[test]
+fn a_sheet_the_app_closed_is_not_told_as_there_when_it_is_laid_out_once_more() {
+    let mut host = showing_a_sheet_closed_in_the_background();
+
+    host.set_lifecycle(Lifecycle::Background, LATER);
+    host.set_sheet(SHEET, LATER);
+
+    assert_eq!(sheets_told(&host), [None, Some(SHEET), None]);
+}
+
+#[test]
+fn a_sheet_the_platform_could_not_show_is_told_as_dismissed() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![HostRequest::ShowSheet { height: 200.0 }],
+        _ => Vec::new(),
+    });
+    host.take_sheet_change();
+
+    host.dismiss_sheet(LATER);
+
+    assert_eq!(dismissals(&host), 1);
+}
+
+#[test]
+fn a_height_asked_for_before_the_person_dismissed_the_sheet_does_not_bring_it_back() {
+    let mut host = closing_in_the_background_and_asking_again_in_the_foreground();
+    host.set_lifecycle(Lifecycle::Foreground, LATER);
+
+    host.dismiss_sheet(LATER);
+
+    assert_eq!(host.take_sheet_change(), None);
 }

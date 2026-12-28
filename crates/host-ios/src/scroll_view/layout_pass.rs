@@ -53,6 +53,7 @@ impl HostScrollView {
         let after = self.lay_out_pass();
         tell_frame_watcher(|watcher| watcher.layout_pass_ended(pass_started.elapsed()));
         self.after_lay_out_pass();
+        self.tell_of_untold_sheet_dismissal();
         let Some(after) = after else {
             return;
         };

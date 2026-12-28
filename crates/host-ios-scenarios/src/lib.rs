@@ -4,8 +4,8 @@
 //! `UITextView` shown in place of the app, for the scenario to compare with, and a platform sheet over the app.
 //!
 //! It is a test-only crate: the iPhone program that ships never depends on it, so none of this is in it (ADR 0016).
-//! `notebook-ios-scenarios` hands [`scene_watcher`] to the host. Every part is built for iOS alone; on every other
-//! platform the watcher does nothing.
+//! `notebook-ios-scenarios` hands [`scene_watcher`] to the host. Every part is built for iOS alone but the app
+//! with the sheet over it, [`AppBehindSheet`]; on every other platform the watcher does nothing.
 
 mod app_behind_sheet;
 #[cfg(target_os = "ios")]

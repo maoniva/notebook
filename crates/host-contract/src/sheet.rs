@@ -33,6 +33,19 @@ impl SheetArea {
     pub const fn place(self) -> Rect {
         Rect::new(Self::CORNER, self.size)
     }
+
+    /// Where `point` of the sheet area, counted from its top left corner, lies in app area coordinates.
+    #[must_use]
+    pub const fn in_app_area_coordinates(point: Point) -> Point {
+        Point::new(point.x + Self::CORNER.x, point.y + Self::CORNER.y)
+    }
+
+    /// Whether `point`, in app area coordinates, is one of the sheet area and not of the app area. The sheet area is
+    /// taken as reaching down without end, and up as far as half the way to the app area's top, for a finger that has left it.
+    #[must_use]
+    pub const fn is_place_of(point: Point) -> bool {
+        point.y >= Self::CORNER.y / 2.0
+    }
 }
 
 /// What a frame draws in the sheet area.
