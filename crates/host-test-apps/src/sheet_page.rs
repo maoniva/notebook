@@ -39,8 +39,7 @@ pub const SHEET_FIELD_ORIGIN: Point = Point::new(20.0, 156.0);
 /// How wide the text field "Word" and the page's own text field "Page Word" are.
 pub const SHEET_FIELD_WIDTH: f32 = 240.0;
 
-/// Where the platform's paste control lies in the sheet, beside its text field, on a host that lays one.
-pub const SHEET_PASTE_PLACE: Rect = Rect::new(Point::new(280.0, 156.0), Size::new(80.0, 36.0));
+const SHEET_PASTE_PLACE: Rect = Rect::new(Point::new(280.0, 156.0), Size::new(80.0, 36.0));
 
 /// Where the page's own text field "Page Word" begins, behind the sheet.
 pub const SHEET_PAGE_FIELD_ORIGIN: Point = Point::new(20.0, 20.0);

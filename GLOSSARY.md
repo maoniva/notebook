@@ -351,7 +351,8 @@ _Not in code_: list button, list toggle
 
 **Edit menu**:
 The platform's own menu of editing commands beside a selection, such as the one iOS shows. Notebook shows it only when
-the person asks for it from the toolbar. The Edit menu of the Mac's menu bar is always "the menu bar's Edit menu".
+the person asks for it from the toolbar, but for a field in the platform sheet, beside which it shows by itself. The
+Edit menu of the Mac's menu bar is always "the menu bar's Edit menu".
 _Avoid_: Callout, context menu (for this menu)
 
 **Menu bar**:

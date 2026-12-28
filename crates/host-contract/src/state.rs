@@ -129,7 +129,7 @@ pub enum CoveredTop {
     TextOnly,
 }
 
-/// Who draws and takes the press of the toolbar's Paste control.
+/// Who draws a Paste control, the toolbar's or one beside a field in the platform sheet, and takes the press on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PasteControl {
     /// The app draws it, and a press on it reads the clipboard through the app.

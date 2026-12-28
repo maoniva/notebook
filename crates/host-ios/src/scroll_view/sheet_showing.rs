@@ -98,10 +98,10 @@ impl HostScrollView {
             return;
         };
         running.drawing.draw_sheet_in(sheet.view());
-        if let (Some(notebooks), Some(sheets)) =
+        if let (Some(in_notebook), Some(in_sheet)) =
             (self.text_input_view(), sheet.view().text_input_view())
         {
-            sheets.accept_the_formats_of(notebooks);
+            in_sheet.accept_the_formats_of(in_notebook);
         }
         let now = HostTime(running.timing.started.elapsed());
         if let Some(host) = running.host.as_mut() {

@@ -159,14 +159,14 @@ impl HostScrollView {
     }
 
     fn accept_pasted_formats(&self, formats: &[String]) {
-        if let Some(notebooks) = self.text_input_view() {
-            notebooks.accept_pasted_formats(formats);
+        if let Some(in_notebook) = self.text_input_view() {
+            in_notebook.accept_pasted_formats(formats);
         }
-        if let Some(sheets) = (self.sheet_view())
+        if let Some(in_sheet) = (self.sheet_view())
             .as_deref()
             .and_then(SheetView::text_input_view)
         {
-            sheets.accept_pasted_formats(formats);
+            in_sheet.accept_pasted_formats(formats);
         }
     }
 

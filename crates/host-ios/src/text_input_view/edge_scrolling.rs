@@ -43,6 +43,14 @@ impl Default for HandleDrag {
     }
 }
 
+impl HandleDrag {
+    fn let_go(&self) {
+        self.scrolling.borrow_mut().finger_lifted();
+        self.floating_caret_scrolling.borrow_mut().finger_lifted();
+        self.taken_over.set(None);
+    }
+}
+
 impl TextInputView {
     /// Starts or stops scrolling at an edge as the finger that drags the selection moves, lifts or comes to an edge,
     /// and moves the selection with the finger once the host has taken the drag over.
@@ -79,11 +87,7 @@ impl TextInputView {
                 drag.scrolling.borrow_mut().finger_lifted();
                 drag.taken_over.set(None);
             }
-            _ => {
-                drag.scrolling.borrow_mut().finger_lifted();
-                drag.floating_caret_scrolling.borrow_mut().finger_lifted();
-                drag.taken_over.set(None);
-            }
+            _ => drag.let_go(),
         }
         if drag.scrolling.borrow().is_scrolling()
             || drag.floating_caret_scrolling.borrow().is_scrolling()
@@ -130,6 +134,8 @@ impl TextInputView {
         let Some(scrolling) =
             scroll_view.and_then(|scroll_view| scroll_view.text_scrolling(self.place()))
         else {
+            drag.let_go();
+            self.stop_edge_refreshes();
             return;
         };
         if finger.is_none() && self.ivars().floating.is_floating() {

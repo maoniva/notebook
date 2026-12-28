@@ -81,7 +81,7 @@ define_class!(
     }
 );
 
-fn fill(sheet: &SheetView, view: &UIView) {
+fn add_filling(sheet: &SheetView, view: &UIView) {
     view.setFrame(sheet.bounds());
     view.setAutoresizingMask(
         UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight,
@@ -109,10 +109,10 @@ impl SheetView {
         view.setBackgroundColor(Some(&UIColor::systemBackgroundColor()));
         view.setMultipleTouchEnabled(true);
         let text_input_view = TextInputView::in_sheet(mtm, scroll_view, &view);
-        fill(&view, &text_input_view);
+        add_filling(&view, &text_input_view);
         let over_selection_view = &view.ivars().over_selection_view;
         over_selection_view.setUserInteractionEnabled(false);
-        fill(&view, over_selection_view);
+        add_filling(&view, over_selection_view);
         let paste_control = PasteControlView::on(&view, &text_input_view, mtm);
         let _ = view.ivars().paste_control.set(paste_control);
         let _ = view.ivars().text_input_view.set(text_input_view);

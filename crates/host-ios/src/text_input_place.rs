@@ -13,6 +13,13 @@ pub enum TextInputPlace {
 }
 
 impl TextInputPlace {
+    /// Whether the host shows the platform's own edit menu by itself for a field here. In the app area the app shows
+    /// its toolbar instead, which also holds bold, italic and underline.
+    #[must_use]
+    pub const fn shows_platform_menu_by_itself(self) -> bool {
+        matches!(self, Self::SheetArea)
+    }
+
     /// How far the points of the view here lie from the same points of the app, while the notebook is scrolled by
     /// `notebook_scrolled`. The notebook's view scrolls with it, and the sheet's view covers the sheet area.
     #[must_use]

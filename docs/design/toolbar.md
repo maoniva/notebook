@@ -257,7 +257,8 @@ where the cut text was, and Paste a caret after what it put in. The toolbar come
 next moment the platform would show its edit menu, such as a tap on the selection or on the caret in place. The keys
 for cut, copy and paste are not presses on the toolbar, and leave a shown toolbar shown. So that the app can tell the
 platform's paste control from the platform's paste command, the host sends a press on the control as
-`HostEventKind::PlatformPasteControlPressed`, not as `TextCommand::Paste`.
+`HostEventKind::PlatformPasteControlPressed`, not as `TextCommand::Paste`. A text field of the kit's that has the focus
+takes that press itself, as Paste.
 
 ## Copy as Markdown
 

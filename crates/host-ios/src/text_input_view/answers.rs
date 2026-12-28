@@ -14,7 +14,7 @@ use objc2_ui_kit::{
 
 use super::TextInputView;
 use crate::scroll_view::moved_rect;
-use crate::text_input_place::{TextInputPlace, ViewOffset};
+use crate::text_input_place::ViewOffset;
 use crate::text_positions::{SelectionRectIvars, TextPosition, TextRange, TextSelectionRect};
 use host_apple::{Utf16Document, Utf16Range};
 
@@ -321,7 +321,7 @@ impl TextInputView {
             || action == sel!(toggleItalics:)
             || action == sel!(toggleUnderline:)
         {
-            self.place() == TextInputPlace::AppArea
+            !self.place().shows_platform_menu_by_itself()
         } else if action == sel!(select:) || action == sel!(selectAll:) {
             has_text && !has_range
         } else if action == sel!(delete:) {
