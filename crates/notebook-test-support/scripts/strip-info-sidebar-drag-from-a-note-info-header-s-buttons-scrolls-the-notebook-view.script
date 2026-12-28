@@ -1,5 +1,5 @@
-# On the iPhone a drag up and down that starts on a note header's date lines or on its Note Actions button scrolls the
-# notebook view, as one from the empty paper beside them does. The button lets go of the finger as the drag begins, so
+# On the iPhone a drag up and down that starts on a note info header's date lines or on its Note Actions button scrolls
+# the notebook view, as one from the empty paper beside them does. The button lets go of the finger as the drag begins, so
 # the dates read as they did and no menu opens. A tap on each still does what it does.
 
 note

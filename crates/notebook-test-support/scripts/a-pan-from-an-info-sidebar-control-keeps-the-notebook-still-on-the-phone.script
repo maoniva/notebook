@@ -1,0 +1,34 @@
+# On the iPhone the info sidebar controls float over the sidebar and keep the finger whose press they take, so a pan
+# that starts on one scrolls the notebook view nowhere. Let go away from the control, it does nothing.
+
+note
+  body "The first note."
+note
+  body "The second note."
+note
+  body "The third note."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 200 pixels left at 300 600
+wait 1000 ms
+refresh
+expect strip offset -240
+expect hit kind at 199 763 control
+
+finger pans 100 pixels up at 199 763
+refresh
+expect strip offset -240
+expect scroller notebook at 1602 of 2402
+wait 1000 ms
+refresh
+expect no dialog "Appearance"
+
+finger pans 100 pixels down at 300 600
+refresh
+expect scroller notebook at 1502 of 2402
+finger pans 100 pixels up at 199 763
+refresh
+expect scroller notebook at 1502 of 2402

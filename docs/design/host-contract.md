@@ -1081,12 +1081,12 @@ the app takes reaches it as `PointerEvent`s with a pointer of its own; a second 
 first holds a list item puts the item back, as a `Cancel` of the first does.
 
 The app answers `ControlLettingPans` over a control that scrolls with the content of the scroller it lies in, as a note
-header's date lines and its Note Actions button do in the info sidebar, whose drag up and down scrolls the notebook
+info header's date lines and its Note Actions button do in the info sidebar, whose drag up and down scrolls the notebook
 view. The control takes the finger's press as on `Control`, but the scroller's pan may still begin, and the app is then
 sent the finger's `Cancel`, so the control does nothing, as a button in a `UIScrollView` lets go. On iOS the app's hold
 of a touch otherwise keeps every pan of the notebook's scroll view from beginning, so a drag from a date line scrolled
-nothing (#1039); `s43-pan-from-a-note-headers-buttons` in `tools/ios-scenarios/` shows it. The rows of the note list
-need no such answer: a child scroll view's pan takes a touch the app holds.
+nothing (#1039); `s43-pan-from-a-note-info-headers-buttons` in `tools/ios-scenarios/` shows it. The rows of the note
+list need no such answer: a child scroll view's pan takes a touch the app holds.
 
 A host whose title bar lies over the app area, the macOS one, asks `is_bare_paper` whether a drag from a point may move
 the window. It is a question of its own since `hit_kind` says more of some bare points: the paper beside the text is

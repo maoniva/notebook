@@ -14,7 +14,7 @@ use super::{PlatformSelectionDrag, TestHost};
 pub const PLATFORM_WHEEL_LINE: f32 = 10.0;
 
 const PAN_PASSED_ON_AFTER: f32 = 12.0;
-const PANNING_FINGER: u64 = 900;
+const PANNING_FINGER: PointerId = PointerId(900);
 
 impl<A: App> TestHost<A> {
     /// The scrollers that live, in the order the app first set each, as the platform's scrollers hold them: the app
@@ -155,8 +155,8 @@ impl<A: App> TestHost<A> {
     ///
     /// Nor does the first scroller's pan begin for one that starts where the app answers `HitKind::Control`, over no
     /// child scroller, and takes the finger as it goes down: the finger stays the app's, moving and lifting as above.
-    /// Where the app answers `HitKind::ControlLettingPans` the pan begins: the app is sent the finger's `Down` and then
-    /// its `Cancel`, and the scroller moves.
+    /// Where the app does not take that `Down`, or answers `HitKind::ControlLettingPans`, the pan begins: the app is
+    /// sent the finger's `Down` and then its `Cancel`, and the scroller moves.
     ///
     /// The platform's selection gestures keep a pan that starts where the app answers `HitKind::SelectionHandle`, and
     /// any while the platform drags the selection: it sends nothing and gives `Ignored`.
@@ -184,15 +184,14 @@ impl<A: App> TestHost<A> {
         if hands_on_to_parent && !self.scroller_pan_begins(start, content_moves) {
             return self.pass_on_pan(start, movement);
         }
-        if kind == HitKind::Control
-            && self.first_scroller_lies_bare_at(start)
-            && self.send_panning_finger(PointerPhase::Down, start) == EventOutcome::Handled
-        {
-            self.move_and_lift_panning_finger(start, movement);
-            return EventOutcome::Handled;
-        }
-        if kind == HitKind::ControlLettingPans {
-            self.send_panning_finger(PointerPhase::Down, start);
+        let may_keep_finger =
+            kind == HitKind::Control && self.only_the_first_scroller_lies_at(start);
+        if may_keep_finger || kind == HitKind::ControlLettingPans {
+            let down = self.send_panning_finger(PointerPhase::Down, start);
+            if may_keep_finger && down == EventOutcome::Handled {
+                self.move_and_lift_panning_finger(start, movement);
+                return EventOutcome::Handled;
+            }
             self.send_panning_finger(PointerPhase::Cancel, start);
         }
         let Some((name, offset)) = self.scroller_taking(start, content_moves, hands_on_to_parent)
@@ -226,10 +225,11 @@ impl<A: App> TestHost<A> {
         false
     }
 
-    fn first_scroller_lies_bare_at(&self, position: Point) -> bool {
-        let mut under =
-            (self.scrollers.iter()).filter(|scroller| scroller.region.contains(position));
-        under.next().is_some() && under.next().is_none()
+    fn only_the_first_scroller_lies_at(&self, position: Point) -> bool {
+        self.scrollers.split_first().is_some_and(|(first, others)| {
+            first.region.contains(position)
+                && !others.iter().any(|other| other.region.contains(position))
+        })
     }
 
     fn pass_on_pan(&mut self, start: Point, movement: Vector) -> EventOutcome {
@@ -269,7 +269,7 @@ impl<A: App> TestHost<A> {
 
     fn send_panning_finger(&mut self, phase: PointerPhase, position: Point) -> EventOutcome {
         self.send_pointer(PointerEvent {
-            pointer: PointerId(PANNING_FINGER),
+            pointer: PANNING_FINGER,
             kind: PointerKind::Finger,
             phase,
             position,
