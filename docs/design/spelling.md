@@ -442,10 +442,12 @@ whatever the platform says. No notebook holds a value of it.
   `capital_at_sentence_start`. So it is an undo step of its own, and it goes over a word the keyboard has just
   corrected too. The host that finds words has no language to go by, so an "i" gets a capital from it only where a
   sentence starts, and there in any language.
-- **iOS's own switch**, Auto-Capitalization, is not known to be readable by an app, so the iOS host reports
-  `capitalizes_sentences` as `true` and the button shows on until it is pressed. The scenario s39 tries it: it writes
-  down what the app reads of `KeyboardAutocapitalization` while the switch is on and off. It waits for the Mac, as a row
-  in `docs/not-yet.md`.
+- **iOS's own switch**, Auto-Capitalization, is what the button shows until it is pressed (#1036). UIKit tells an app
+  nothing of it, and the app's own defaults never hold it, but the keyboard's, the suite
+  `com.apple.keyboard.preferences`, hold `KeyboardAutocapitalization` as `false` once it is off. The iOS host reads them
+  at launch and each time the app comes back to the screen. With the switch on or never touched there is no such key, so
+  nothing read there means on. The scenario s39 showed it in the simulator on 27 December 2026 (iOS 26.5). A real iPhone
+  may refuse the read, which gives nothing too, so the button then shows on until it is pressed.
 - **A letter put back in lower case stays.** `CapitalsTakenOut` of `notebook-editor` remembers where a word's first
   letter was a capital that the person took out: by Backspace, by typing over it, or by an Undo that gave the word back
   in lower case. A word that ends there, starting with the same letter in lower case, is asked about with
@@ -548,7 +550,7 @@ whatever the platform says. No notebook holds a value of it.
 | Suggesting | `guessesForWordRange:` | `guessesForWordRange:` in each of the person's languages: the best of each, then the second of each, each spelling once | | the list |
 | Language | found out by the checker from the text | below | | English |
 | `replaces_misspelled_words` | `automaticSpellingCorrectionEnabled`, sent again on its notification | `false`, and nothing reads it | `false` | what the script says |
-| `capitalizes_sentences` | `automaticCapitalizationEnabled`, sent again on its notification | `true`, since iOS's switch cannot be read as far as is known | `false` | what the script says; under `host ios`, `true` until it does |
+| `capitalizes_sentences` | `automaticCapitalizationEnabled`, sent again on its notification | from the keyboard's own defaults, at launch and on each return to the screen; `true` where nothing can be read | `false` | what the script says; under `host ios`, `true` until it does |
 
 - **No checker's work is on the main thread.** A corrected word took up to 13.5 ms there and suggestions up to 45, and a
   frame has 16. Each Apple host asks its checker from one thread of its own, one text at a time, and

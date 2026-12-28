@@ -1222,8 +1222,35 @@ in milliseconds, the median with the fastest and the slowest:
 So opening at a new note takes no longer, and each is within the first launch's budget, 125 ms. Instruction counts on
 the test host agree: `relaunching-at-a-new-note` takes 60,829,296 and `relaunching-where-one-was` 62,210,035, since a
 viewport with a blank note in it holds fewer glyphs, and `launch-to-first-frame` is 0.8% under its baseline. A
-script sees the keyboard asked for in the first frame (`phone-back-after-five-minutes-opens-at-a-new-note`). The Mac and
-the simulator are not measured yet: the commands are on #1020.
+script sees the keyboard asked for in the first frame (`phone-back-after-five-minutes-opens-at-a-new-note`).
+
+**On the Mac and in the simulator too, opening at a new note takes no longer than opening where one was** (#1020, 27
+December 2026). Before is `15f06317f` of `main` and after is `39cd512e2` of `spec-sidebars`, with all of the sidebars'
+work (#939) up to there and not #962 alone. The fixes of #1035 and #1036 came later and were not measured. On the M1 Mac `tools/speed-mac.sh` ran on each, and for a new note a copy
+of `docs/research/macos-scrolling/cold-open.py` that wrote the row above into each copy of the library, on the display
+marked for agents, leased alone, at load averages of 1.4 to 3.2, with nothing else of ours building or testing. Medians
+in milliseconds, two runs of each:
+
+| | After an install, 6 launches, within 1000 | Later launch, 10 launches, within 300 |
+|---|---|---|
+| Before, where one was | 443.2 and 431.1 | 220.5 and 218.6 |
+| After, where one was | 487.1 and 490.6 | 218.8 and 219.8 |
+| After, at a new note | 468.2 and 472.3 | 218.1 and 215.9 |
+
+**The first launch after an install takes about 50 ms longer than on `main`**, well within its budget. All of it lies
+between the graphics card being ready and the first frame presented: about 255 ms before and 300 after. A later launch
+takes no longer, so it is likely the Metal shaders of what the sidebars now draw, which are compiled once after an
+install. That was not traced.
+
+In the simulator `tools/measuring-simulator.sh 3 later` ran on each, and once with a copy of the tool that wrote the
+row into the library in the app's container before each launch. Three launches each, in milliseconds. Every run held
+both of the simulator's frame budgets:
+
+| | Cold open |
+|---|---|
+| Before, where one was | 541.4, 557.6 and 542.4 |
+| After, where one was | 542.5, 545.1 and 539.5 |
+| After, at a new note | 546.3, 549.8 and 528.4 |
 
 ### What made a save slower
 
@@ -2545,5 +2572,12 @@ runs on Linux.
   refresh without a frame of 300 in each note order, so 19 in 100 is loose now. #870 and #921, which held these two
   budgets, are closed on that one run of each: a later run over either budget opens its issue again. A second round the
   same day does not count, since the display marked for agents had been unplugged.
+- Later on 27 December 2026, on `spec-sidebars` at `39cd512e2` (#1014), both tools ran three times more on the same Mac
+  and display, leased alone, at load averages of 1.1 to 4.2 with nothing else of ours building or testing, and every
+  budget held in every run. The figures of the first run were lost. In the other two the frames late, the app's against
+  `NSTextView`'s, were 1 and 1 in a trackpad drag, 1 and 1 in a wheel, 10 and 11 past the start, 11 and 11 past the end,
+  and 22 and 25, then 27 and 31, in a drag of the scroll bar. The notebook view's scrolls had 1 refresh without a frame
+  of 300 in all six. On `main` (`15f06317f`), the same evening, one scroll of six had 19 of 318, 6 in 100, and the
+  others 1.
 - The bounce is compared with `NSScrollView` over a plain document view, which it equals after every input;
   `NSTextView` goes 6 to 11 points further (`docs/research/macos-scrolling.md`, "The bounce").

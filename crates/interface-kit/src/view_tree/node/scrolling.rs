@@ -37,11 +37,10 @@ impl NodeScroller {
     pub const fn new(parts: ScrollerParts) -> Self {
         let options = parts.options;
         Self {
-            kit_scroller: RefCell::new(KitScroller::new(
-                options.scroller,
-                options.axis,
-                options.scroll_bar,
-            )),
+            kit_scroller: RefCell::new(
+                KitScroller::new(options.scroller, options.axis, options.scroll_bar)
+                    .holding_end_under_motion(),
+            ),
             offset: parts.offset,
             kept_in: parts.kept_in,
             opens_where_left: Cell::new(parts.opens_where_left),

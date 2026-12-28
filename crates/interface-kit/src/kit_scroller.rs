@@ -8,9 +8,11 @@ use crate::animation::DragAxis;
 
 mod app_scrolling;
 pub mod axis;
+mod end_held;
 pub mod momentum;
 
 use axis::AlongAxis;
+use end_held::EndHeld;
 use momentum::{MOMENTUM_REFRESH_INTERVAL, Momentum, SpeedTrack};
 
 /// How far a finger moves along a scroller's region before its touch becomes a drag of it.
@@ -82,6 +84,8 @@ pub struct KitScroller {
     finger: Option<FingerDrag>,
     pixels_carried: f32,
     kept_within_ends: bool,
+    holds_end_under_motion: bool,
+    end_held: Option<EndHeld>,
     frame_wanted: bool,
     wake: Option<HostTime>,
 }
@@ -97,7 +101,7 @@ pub struct KitScrollerPlace {
     pub line_length: f32,
 }
 
-/// How far a scroll view's content is scrolled, and the farthest it can be.
+/// How far a scroll view's content is scrolled, and the farthest it can be, an end held under a motion included.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScrolledRange {
     axis: ScrollAxis,
@@ -165,9 +169,17 @@ impl KitScroller {
             finger: None,
             pixels_carried: 0.0,
             kept_within_ends: false,
+            holds_end_under_motion: false,
+            end_held: None,
             frame_wanted: false,
             wake: None,
         }
+    }
+
+    #[must_use]
+    pub(crate) const fn holding_end_under_motion(mut self) -> Self {
+        self.holds_end_under_motion = true;
+        self
     }
 
     pub(crate) const fn name(&self) -> ScrollerName {
@@ -183,10 +195,17 @@ impl KitScroller {
     /// Puts it where `place` says, keeping its offset within its ends while nothing moves it. Called again whenever
     /// any of it changes; the next drain tells the host.
     pub fn place(&mut self, place: KitScrollerPlace) {
+        let farthest_before = self.farthest_offset();
         self.place = Some(place);
+        self.hold_end_under_motion(farthest_before);
+        self.keep_offset_within_ends_at_rest();
+    }
+
+    fn keep_offset_within_ends_at_rest(&mut self) {
         if self.motion == ScrollerMotion::Settled {
             let kept = self.offset.clamp(0.0, self.farthest_offset());
             if kept.total_cmp(&self.offset).is_ne() {
+                self.carry_motion_by(kept - self.offset);
                 self.offset = kept;
                 self.kept_within_ends = true;
             }
@@ -196,6 +215,7 @@ impl KitScroller {
     /// It stops taking input, stops moving, and the host's scroller is removed, until the next [`Self::place`].
     pub const fn hide(&mut self) {
         self.place = None;
+        self.end_held = None;
         self.stop();
     }
 
@@ -207,7 +227,7 @@ impl KitScroller {
         ScrolledRange {
             axis: self.axis,
             offset: self.offset,
-            farthest_offset: self.farthest_offset_in(region, content_length),
+            farthest_offset: self.farthest_offset_with_end_held(region, content_length),
         }
     }
 
@@ -288,11 +308,16 @@ impl KitScroller {
 
     /// Moves its own momentum on to `time`, the time of the frame about to be drawn, in whole pixels. It asks for
     /// the next frame when its next whole pixel comes within a refresh, and otherwise waits for that pixel with a
-    /// wake, so that no frame is drawn in which it did not move; it stops at either end and after its last pixel.
+    /// wake, so that no frame is drawn in which it did not move; it stops at either end and after its last pixel. An end
+    /// held under a motion that is over eases on to the content's own, whichever way the host scrolls.
     pub fn advance(&mut self, time: HostTime) {
-        let Some(momentum) = self.momentum else {
-            return;
-        };
+        if let Some(momentum) = self.momentum {
+            self.follow_momentum(momentum, time);
+        }
+        self.ease_to_own_end_once_settled(time);
+    }
+
+    fn follow_momentum(&mut self, momentum: Momentum, time: HostTime) {
         self.wake = None;
         let farthest = self.farthest_offset();
         let offset = momentum.offset_at(time);
@@ -339,10 +364,10 @@ impl KitScroller {
     }
 
     /// The requests it has for the host: its scroller, set or removed, with [`Scrolling::HostScroller`], and a
-    /// frame while its own momentum moves it. A move by input or by the host's scroller is the user's to draw, as
+    /// frame while its own momentum moves it or an end held under a motion that is over eases to the content's own. A move by input or by the host's scroller is the user's to draw, as
     /// [`KitScrollerResponse::moved`] says.
     pub fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        if std::mem::take(&mut self.frame_wanted) {
+        if std::mem::take(&mut self.frame_wanted) || self.held_end_is_at_rest() {
             requests.push(HostRequest::Frame);
         }
         if self.scrolling != Some(Scrolling::HostScroller) {
@@ -366,7 +391,7 @@ impl KitScroller {
             name: self.name,
             axis: self.axis,
             region: place.region,
-            extent: place.content_length,
+            extent: self.extent_with_end_held(place.region.size, place.content_length),
             scroller_offset: self.offset,
             scroll_bar: self.scroll_bar,
             moved: moved.unwrap_or_else(|| {
@@ -403,8 +428,12 @@ impl KitScroller {
 
     fn farthest_offset(&self) -> f64 {
         self.place.map_or(0.0, |place| {
-            self.farthest_offset_in(place.region.size, place.content_length)
+            self.farthest_offset_with_end_held(place.region.size, place.content_length)
         })
+    }
+
+    fn farthest_offset_with_end_held(&self, region: Size, content_length: f64) -> f64 {
+        self.farthest_offset_in(region, self.extent_with_end_held(region, content_length))
     }
 
     fn farthest_offset_in(&self, region: Size, content_length: f64) -> f64 {

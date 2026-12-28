@@ -1,0 +1,128 @@
+# Where the app makes the scrolling itself, search hits that get fewer while the fingers drag them past what is left stay
+# where they are until the fingers lift. Then the note list eases to its own end, also under fingers that come down again
+# and rest, and a wheel scrolls it no further.
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+note
+  body "Note 9"
+note
+  body "Note 10"
+note
+  body "Note 11"
+note
+  body "Note 12"
+note
+  body "Note 13"
+note
+  body "Note 14"
+note
+  body "Note 15"
+note
+  body "Note 16"
+note
+  body "Note 17"
+note
+  body "Note 18"
+note
+  body "Note 19"
+note
+  body "Note 20"
+note
+  body "Note 21"
+note
+  body "Note 22"
+note
+  body "Note 23"
+note
+  body "Note 24"
+note
+  body "Note 25"
+note
+  body "Note 26"
+note
+  body "Note 27"
+note
+  body "Note 28"
+note
+  body "Note 29"
+note
+  body "Note 30"
+note
+  body "Note 31"
+note
+  body "Note 32"
+note
+  body "Note 33"
+note
+  body "Note 34"
+note
+  body "Note 35"
+note
+  body "Note 36"
+note
+  body "Note 37"
+note
+  body "Note 38"
+note
+  body "Note 39"
+note
+  body "Note 40"
+host linux desktop
+app area 1200 by 400
+launched at 2026-12-27 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for "search"
+refresh
+type "note"
+refresh
+wait 1000 ms
+refresh
+fingers down at 100 200
+fingers move 20 pixels down
+fingers move 3000 pixels down
+refresh
+type " 1"
+refresh
+wait 500 ms
+refresh
+expect list "Note List" counts 0 rows
+fingers up
+refresh
+wait 50 ms
+refresh
+expect list "Note List" counts 0 rows
+fingers down at 100 200
+refresh
+wait 2000 ms
+refresh
+refresh
+expect text "11 results" is plain
+expect list "Note List" counts 11 rows
+fingers up
+scroll 20 lines down at 100 200
+refresh
+expect list "Note List" counts 11 rows
+
+type "0"
+refresh
+wait 2000 ms
+refresh
+expect text "1 result" is plain
+expect list "Note List" counts 1 rows
+expect no frame
