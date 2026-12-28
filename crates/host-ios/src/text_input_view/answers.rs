@@ -5,7 +5,7 @@ use host_contract::{Capitalize, InputContentType, ReturnKey, TextDirection, Text
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Sel};
 use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, msg_send, sel};
-use objc2_core_foundation::{CGPoint, CGRect, CGSize};
+use objc2_core_foundation::{CGPoint, CGRect};
 use objc2_foundation::{NSArray, NSComparisonResult, NSInteger, NSString};
 use objc2_ui_kit::{
     UIReturnKeyType, UITextAutocapitalizationType, UITextAutocorrectionType, UITextLayoutDirection,
@@ -13,6 +13,7 @@ use objc2_ui_kit::{
 };
 
 use super::TextInputView;
+use crate::scroll_view::moved_rect;
 use crate::text_positions::{SelectionRectIvars, TextPosition, TextRange, TextSelectionRect};
 use host_apple::{Utf16Document, Utf16Range};
 
@@ -64,10 +65,7 @@ fn signed(units: usize) -> NSInteger {
 }
 
 fn view_rect(rect: Rect, offset: f64) -> CGRect {
-    CGRect::new(
-        CGPoint::new(f64::from(rect.origin.x), f64::from(rect.origin.y) + offset),
-        CGSize::new(f64::from(rect.size.width), f64::from(rect.size.height)),
-    )
+    moved_rect(rect, CGPoint::new(0.0, offset))
 }
 
 fn app_point(point: CGPoint, offset: f64) -> Point {

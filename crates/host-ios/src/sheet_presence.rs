@@ -7,6 +7,8 @@ pub enum SheetStep {
     Present {
         /// The height the app wants, in points.
         height: f32,
+        /// The sheet's own number, by which its end is told.
+        number: u64,
     },
     /// Give the sheet that shows this height.
     GiveHeight {
@@ -21,6 +23,9 @@ pub enum SheetStep {
 enum LastSheet {
     #[default]
     Gone,
+    WaitingToBePresented {
+        height: f32,
+    },
     Shown {
         height: f32,
     },
@@ -41,21 +46,26 @@ pub struct SheetPresence {
 }
 
 impl SheetPresence {
-    /// The number of the sheet presented last.
-    #[must_use]
-    pub const fn number(&self) -> u64 {
-        self.number
-    }
-
-    /// The step to take now for what the app asked, if any. What it asked before it is told that its sheet was dismissed
-    /// was about that sheet, and is dropped.
+    /// The step to take now for what the app asked, if any. A height it asked before it is told that its sheet was
+    /// dismissed was for that sheet, and is dropped. A sheet it closes needs no word of its dismissal any more, so
+    /// that the next it asks for is presented, also when both come as one change.
     pub fn asked(&mut self, change: SheetChange) -> Option<SheetStep> {
         if self.dismissal_untold {
-            return None;
+            let after_a_close = match change {
+                SheetChange::Show { after_a_close, .. } => after_a_close,
+                SheetChange::Close => true,
+            };
+            if !after_a_close {
+                return None;
+            }
+            self.dismissal_untold = false;
         }
         match (self.last, change) {
-            (LastSheet::Gone, SheetChange::Show { height }) => Some(self.present(height)),
-            (LastSheet::Shown { height: before }, SheetChange::Show { height }) => {
+            (
+                LastSheet::Gone | LastSheet::WaitingToBePresented { .. },
+                SheetChange::Show { height, .. },
+            ) => Some(self.present(height)),
+            (LastSheet::Shown { height: before }, SheetChange::Show { height, .. }) => {
                 self.last = LastSheet::Shown { height };
                 (before.total_cmp(&height).is_ne()).then_some(SheetStep::GiveHeight { height })
             }
@@ -63,7 +73,7 @@ impl SheetPresence {
                 self.last = LastSheet::Leaving { then_present: None };
                 Some(SheetStep::Dismiss)
             }
-            (LastSheet::Leaving { .. }, SheetChange::Show { height }) => {
+            (LastSheet::Leaving { .. }, SheetChange::Show { height, .. }) => {
                 self.last = LastSheet::Leaving {
                     then_present: Some(height),
                 };
@@ -73,7 +83,26 @@ impl SheetPresence {
                 self.last = LastSheet::Leaving { then_present: None };
                 None
             }
-            (LastSheet::Gone, SheetChange::Close) => None,
+            (LastSheet::Gone | LastSheet::WaitingToBePresented { .. }, SheetChange::Close) => {
+                self.last = LastSheet::Gone;
+                None
+            }
+        }
+    }
+
+    /// Notes that the host was too busy to present the sheet it was just given the step for, which [`Self::waiting`] gives
+    /// again unless the app closes that sheet first.
+    pub const fn presenting_waits(&mut self) {
+        if let LastSheet::Shown { height } = self.last {
+            self.last = LastSheet::WaitingToBePresented { height };
+        }
+    }
+
+    /// The step that presents the sheet that waits, if one does.
+    pub const fn waiting(&mut self) -> Option<SheetStep> {
+        match self.last {
+            LastSheet::WaitingToBePresented { height } => Some(self.present(height)),
+            _ => None,
         }
     }
 
@@ -83,6 +112,7 @@ impl SheetPresence {
         if number == self.number && matches!(self.last, LastSheet::Shown { .. }) {
             self.last = LastSheet::Gone;
             self.dismissal_untold = true;
+            return None;
         }
         self.left(number)
     }
@@ -117,6 +147,9 @@ impl SheetPresence {
     const fn present(&mut self, height: f32) -> SheetStep {
         self.last = LastSheet::Shown { height };
         self.number += 1;
-        SheetStep::Present { height }
+        SheetStep::Present {
+            height,
+            number: self.number,
+        }
     }
 }

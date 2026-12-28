@@ -16,6 +16,10 @@ fn the_sheet_area_lies_below_every_app_area() {
         SheetArea::in_app_area_coordinates(Point::new(20.0, 24.0)),
         Point::new(20.0, 8216.0)
     );
+    assert_eq!(
+        SheetArea::from_app_area_coordinates(Point::new(20.0, 8216.0)),
+        Point::new(20.0, 24.0)
+    );
 }
 
 #[test]

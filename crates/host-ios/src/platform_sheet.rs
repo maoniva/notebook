@@ -11,14 +11,14 @@ use objc2_foundation::{NSArray, NSObject, NSObjectProtocol, NSString};
 use objc2_ui_kit::{
     UIAdaptivePresentationControllerDelegate, UIPresentationController,
     UISheetPresentationControllerDelegate, UISheetPresentationControllerDetent,
-    UISheetPresentationControllerDetentResolutionContext, UIView, UIViewController,
+    UISheetPresentationControllerDetentResolutionContext, UIViewController,
 };
 
 use super::scroll_view::HostScrollView;
 
 mod sheet_view;
 
-use sheet_view::SheetView;
+pub use sheet_view::SheetView;
 
 const DETENT: &str = "the app's height";
 
@@ -56,6 +56,7 @@ pub struct PlatformSheet {
     controller: Retained<UIViewController>,
     view: Retained<SheetView>,
     height: Rc<Cell<f64>>,
+    number: u64,
     _delegate: Retained<SheetDelegate>,
 }
 
@@ -86,12 +87,18 @@ impl PlatformSheet {
             controller,
             view,
             height,
+            number,
             _delegate: delegate,
         })
     }
 
+    /// The number it was made with.
+    pub const fn number(&self) -> u64 {
+        self.number
+    }
+
     /// The view inside the sheet that the app draws in.
-    pub fn view(&self) -> &UIView {
+    pub fn view(&self) -> &SheetView {
         &self.view
     }
 

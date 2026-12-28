@@ -3,7 +3,7 @@ use geometry::{Point, Rect};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostTime, Lifecycle, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind,
-    PointerPhase, SheetArea, TextInputDocument, ThreadWaker, WindowPlace,
+    PointerPhase, ScrollerName, SheetArea, TextInputDocument, ThreadWaker, WindowPlace,
 };
 use host_test_apps::{ControlsApp, ControlsPage, OPEN_SHEET_BUTTON};
 
@@ -11,13 +11,14 @@ use host_test_apps::{ControlsApp, ControlsPage, OPEN_SHEET_BUTTON};
 /// the sheet on its platform before a screen of the app shows one.
 ///
 /// The sheet opens as the app starts, and again as it comes back to the screen. Everything in the sheet area is the
-/// page's, and everything else the app's. Each action of the page, and each sheet area the host tells of, is a line on
-/// standard error that starts with `sheet page`.
+/// page's, and everything else the app's. Each action of the page, each sheet area the host tells of, and each move of
+/// what the sheet scrolls, is a line on standard error that starts with `sheet page`.
 #[derive(Debug)]
 pub struct AppBehindSheet<A> {
     behind: A,
     page: ControlsApp,
     sheet_told: Option<SheetArea>,
+    sheet_scrollers: Vec<ScrollerName>,
     page_wakes_at: Option<HostTime>,
     behind_wakes_at: Option<HostTime>,
 }
@@ -30,6 +31,7 @@ impl<A: App> AppBehindSheet<A> {
             behind,
             page: ControlsApp::new(ControlsPage::Sheet),
             sheet_told: None,
+            sheet_scrollers: Vec::new(),
             page_wakes_at: None,
             behind_wakes_at: None,
         }
@@ -123,6 +125,14 @@ impl<A: App> App for AppBehindSheet<A> {
             HostEventKind::Pointer(pointer) if SheetArea::is_place_of(pointer.position) => {
                 self.page.handle_event(event)
             }
+            HostEventKind::ScrollerMoved {
+                scroller,
+                scroller_offset,
+                motion,
+            } if self.sheet_scrollers.contains(scroller) => {
+                eprintln!("sheet page scrolled to {scroller_offset:.1} {motion:?}");
+                self.page.handle_event(event)
+            }
             _ => self.behind.handle_event(event),
         }
     }
@@ -178,6 +188,16 @@ impl<A: App> App for AppBehindSheet<A> {
                 HostRequest::WakeAt(at) => {
                     self.page_wakes_at = Some(at);
                     wakes_asked = true;
+                }
+                HostRequest::SetScroller(scroller) if scroller.lies_in_sheet_area() => {
+                    if !self.sheet_scrollers.contains(&scroller.name) {
+                        self.sheet_scrollers.push(scroller.name);
+                    }
+                    requests.push(request);
+                }
+                HostRequest::RemoveScroller(name) if self.sheet_scrollers.contains(&name) => {
+                    self.sheet_scrollers.retain(|kept| *kept != name);
+                    requests.push(request);
                 }
                 HostRequest::Frame | HostRequest::ShowSheet { .. } | HostRequest::CloseSheet => {
                     requests.push(request);

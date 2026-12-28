@@ -107,12 +107,13 @@ impl TextInputView {
                 .load()
                 .and_then(|scroll_view| {
                     scroll_view.with_host(|host, _| {
-                        let scrollers = host.scrollers();
+                        let mut scrollers = (host.scrollers().into_iter())
+                            .filter(|scroller| !scroller.lies_in_sheet_area());
                         let outside = scrollers
-                            .first()
+                            .next()
                             .is_some_and(|first| !first.region.contains(point));
                         outside
-                            || scrollers.iter().skip(1).any(|child| {
+                            || scrollers.any(|child| {
                                 child.axis == ScrollAxis::Vertical && child.region.contains(point)
                             })
                     })

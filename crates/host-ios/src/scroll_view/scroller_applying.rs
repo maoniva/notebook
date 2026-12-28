@@ -26,11 +26,17 @@ impl HostScrollView {
 
     pub(super) fn apply(&self, change: ScrollerChange, frame_log: Option<&FrameLog>) -> bool {
         let own = self.ivars().scroller.get();
+        let becomes_own = |scroller: Scroller| {
+            own.map_or_else(
+                || !scroller.lies_in_sheet_area(),
+                |name| name == scroller.name,
+            )
+        };
         match change {
             ScrollerChange::Set {
                 scroller,
                 offset_moved,
-            } if own.is_none_or(|name| name == scroller.name) => {
+            } if becomes_own(scroller) => {
                 self.ivars().scroller.set(Some(scroller.name));
                 self.apply_set(scroller, offset_moved, frame_log);
                 true
