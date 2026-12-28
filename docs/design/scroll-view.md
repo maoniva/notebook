@@ -244,11 +244,12 @@ pub struct KitScrollerResponse { pub taken: bool, pub moved: bool, pub only_roun
   such a move is `only_rounded` when it is settled and less than a point from that offset, so a user such as a list
   does not take it for a scroll by the person.
 - **A scroll view of the tree stays under the finger as its content gets shorter.** When a drag or a momentum has it
-  further than its content now reaches, as when a scroll lowers the keyboard at the end of the search hits, it leaves its
-  farthest offset where it was. Once the motion has ended, whichever way the host scrolls, the farthest offset eases to
-  the content's own over 250 ms. With `HostScroller` it stops on its way while the host reports a drag. On the Mac that
-  includes fingers that only rest on the trackpad. On the iPhone it does not include a finger that only rests, since a
-  tree scroll view's `UIScrollView` counts as dragged only once the finger moves it. With `AppMomentum` only a drag
+  further than its content now reaches, as when a scroll lowers the keyboard at the end of the search hits, it leaves
+  its farthest offset where it was. Once the motion has ended, whichever way the host scrolls, the farthest offset eases to
+  the content's own over 250 ms. With `HostScroller` it stops on its way while the host reports a motion. The Mac's
+  host reports a drag for fingers that only rest on the trackpad. The iPhone's reports none for a finger that only
+  rests, by its code, which asks a tree scroll view's `UIScrollView` whether it `isDragging`; this was not tried in the
+  simulator. With `AppMomentum` only a drag
   stops it, and it eases on under a finger that rests: the lift of a finger that never dragged may go to another view,
   and an end that waited for it could stay held. The notebook's kit scroller holds no end: the notebook eases its
   own heights (below).

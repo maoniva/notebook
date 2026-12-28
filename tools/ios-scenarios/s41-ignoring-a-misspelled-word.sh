@@ -2,9 +2,11 @@
 # Ignore in the menu a tap on a misspelled word opens takes the word's underline away, while the keyboard goes on
 # correcting another word. iOS's own menu never shows for a word the app underlines: not at a tap, at a double tap, at a
 # tap on a word selected by the one before, or at a tap with the keyboard down, where the app's menu comes once the
-# keyboard is up. A finger held on such a word still moves the caret, as on any text. Only the app runs it, on a library
-# made by `generate-library --text misspelled-note.txt`. The last line says whether every check is as expected; the
-# pictures *.png show which menu is open.
+# keyboard is up. A finger held on such a word still moves the caret, as on any text. A tap has the keyboard make the
+# correction it holds back for the word before the caret, and then selects the word tapped, also where the finger went
+# down on that word and lifted on the text just under it. Only the app runs it, on a library made by `generate-library
+# --text misspelled-note.txt`. The last line says whether every check is as expected; the pictures *.png show which menu
+# is open.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -33,8 +35,8 @@ bash "$here/drive.sh" "$out" app sleep:1 "select:$line_end" "soft: teh" sleep:1 
   "at:$(within xqzvk):tap" sleep:1.5 shot:corrected-by-tap dump:corrected-by-tap kinds:corrected-by-tap >/dev/null
 bash "$here/drive.sh" "$out" app sleep:1 "select:$line_end" "soft: teh" sleep:1 \
   "at:$(within recieve):tap" sleep:1.5 dump:corrected-elsewhere kinds:corrected-elsewhere >/dev/null
-bash "$here/drive.sh" "$out" app sleep:1 "select:$line_end" "soft: teh" sleep:1 show:start \
-  "kinds:before-drift:@$(within xqzvk)" "drift:$(within xqzvk):6:14" sleep:1.5 \
+bash "$here/drive.sh" "$out" app sleep:1 "select:$line_end" "soft: teh" sleep:1 show:start sleep:1 \
+  dump:held-back-before-drift "drift:off-the-word:$(within xqzvk):6:14" sleep:1.5 \
   dump:corrected-by-drift kinds:corrected-by-drift labels:corrected-by-drift >/dev/null
 SCENARIO_KEYBOARD_DOWN=1 bash "$here/drive.sh" "$out" app sleep:1 "at:$(within recieve):hold:1" sleep:2 \
   dump:held-keyboard-down kinds:held-keyboard-down >/dev/null
@@ -46,9 +48,11 @@ SCENARIO_KEYBOARD_DOWN=1 bash "$here/drive.sh" "$out" app sleep:1 "at:$(within x
 for picture in opened ignored; do
   echo "$picture: $(python3 -I "$here/underlined-words.py" "$out/app-$picture.png")"
 done >"$out/underlined.txt"
-python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
+python3 -I -B - "$out" "$here" <<'PY' | tee "$out/checks.txt"
 import json, os, sys
 out = sys.argv[1]
+sys.path.insert(0, sys.argv[2])
+from hit_kinds import kind_at
 def dumped(name):
     return json.load(open(os.path.join(out, f"app-{name}.json")))
 def selected(name):
@@ -62,11 +66,9 @@ def platform_menu_open(name):
 def menu_open(name):
     kinds = open(os.path.join(out, f"app-kinds-{name}.txt")).read().split()
     return any(line.startswith("Control,") for line in kinds)
-def kind_at_drift(end):
-    places = dict(part.split("=") for part in open(os.path.join(out, "app-drifts.txt")).read().split()[1:])
-    y = float(places[end].split(",")[1])
-    runs = [run.split(",") for run in open(os.path.join(out, "app-kinds-before-drift.txt")).read().split()]
-    return next((kind for kind, _, top, bottom in runs if float(top) <= y < float(bottom) + 1), None)
+def kinds_drifted_over(name):
+    places = open(os.path.join(out, f"app-drift-{name}.txt")).read().split()
+    return [kind_at(os.path.join(out, f"app-kinds-{name}.txt"), float(place.split(",")[1])) for place in places]
 underlined = dict(entry.rstrip("\n").split(": ") for entry in open(os.path.join(out, "underlined.txt")))
 checks = [
     ("three words and four of German are underlined", underlined["opened"], "7 underlined, 0 uneven"),
@@ -87,8 +89,8 @@ checks = [
     ("the same with a word of another block", line("corrected-elsewhere", 4), "An xqzvk is no word at all. The"),
     ("whose word is selected", selected("corrected-elsewhere"), "recieve"),
     ("and has its menu", menu_open("corrected-elsewhere"), True),
-    ("a finger goes down on a word that takes taps", kind_at_drift("down"), "TextTakingTaps"),
-    ("and lifts on text just off it", kind_at_drift("lift"), "Text"),
+    ("the correction is still held back before a finger drifts", line("held-back-before-drift", 4), "An xqzvk is no word at all. Teh"),
+    ("the finger goes down on a word that takes taps and lifts on text", kinds_drifted_over("off-the-word"), ["TextTakingTaps", "Text"]),
     ("which has the keyboard correct the word too", line("corrected-by-drift", 4), "An xqzvk is no word at all. The"),
     ("whose word is selected too", selected("corrected-by-drift"), "xqzvk"),
     ("and has its menu too", menu_open("corrected-by-drift"), True),
