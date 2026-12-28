@@ -1,8 +1,9 @@
 use drawing::DisplayList;
-use geometry::{Insets, Point, Scale, Size};
+use geometry::{Insets, Point, Rect, Scale, Size, Vector};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, Key, KeyEvent, KeyState, Modifiers, SheetArea, SheetFrame, TextInputDocument,
+    HostState, Key, KeyEvent, KeyState, Modifiers, ScrollAxis, ScrollBar, Scroller, ScrollerMove,
+    ScrollerName, SheetArea, SheetFrame, TextInputDocument,
 };
 use host_test::{TestHost, ios_state, linux_desktop_state};
 
@@ -20,11 +21,27 @@ fn key(letter: &str) -> KeyEvent {
     }
 }
 
+const IN_SHEET: ScrollerName = ScrollerName("in sheet");
+
+const fn scroller_in_sheet(scroller_offset: f64) -> HostRequest {
+    HostRequest::SetScroller(Scroller {
+        name: IN_SHEET,
+        region: Rect::new(Point::new(0.0, 8292.0), Size::new(390.0, 236.0)),
+        axis: ScrollAxis::Vertical,
+        extent: 900.0,
+        scroller_offset,
+        moved: ScrollerMove::Jump,
+        scroll_bar: ScrollBar::Shown,
+    })
+}
+
 fn asked_by(letter: &str) -> Vec<HostRequest> {
     match letter {
         "s" => vec![HostRequest::ShowSheet { height: 336.0 }],
         "t" => vec![HostRequest::ShowSheet { height: 200.0 }],
         "c" => vec![HostRequest::CloseSheet],
+        "0" => vec![scroller_in_sheet(0.0)],
+        "5" => vec![scroller_in_sheet(50.0)],
         _ => Vec::new(),
     }
 }
@@ -172,4 +189,64 @@ fn a_test_fails_whose_app_draws_a_sheet_that_does_not_show() {
 #[should_panic(expected = "the app drew a sheet of Some")]
 fn a_test_fails_whose_app_draws_the_sheet_at_another_size() {
     draw(true, Some(Size::new(390.0, 200.0)));
+}
+
+fn panned(letters: &[&str], start: Point, movement: Vector) -> (bool, Option<f64>) {
+    let mut host = TestHost::new(app_asking_by_letter(), ios_state(PHONE));
+    for letter in letters {
+        host.send_key(key(letter));
+    }
+    host.pan_platform_finger(start, movement);
+    let offset = host.scroller(IN_SHEET).map(|kept| kept.scroller_offset);
+    (host.state().sheet.is_some(), offset)
+}
+
+const OVER_THE_SCROLLER: Point = Point::new(200.0, 8392.0);
+const ABOVE_THE_SCROLLER: Point = Point::new(200.0, 8242.0);
+
+#[test]
+fn a_pan_down_on_a_sheet_dismisses_it_but_where_its_scroller_can_go_back() {
+    let down = Vector::new(10.0, 120.0);
+
+    assert_eq!(
+        panned(&["s", "0"], ABOVE_THE_SCROLLER, down),
+        (false, Some(0.0))
+    );
+    assert_eq!(
+        panned(&["s", "0"], OVER_THE_SCROLLER, down),
+        (false, Some(0.0))
+    );
+    assert_eq!(
+        panned(&["s", "5"], OVER_THE_SCROLLER, down),
+        (true, Some(0.0))
+    );
+}
+
+#[test]
+fn a_pan_up_or_across_a_sheet_leaves_it_there() {
+    let up = Vector::new(10.0, -120.0);
+    let across = Vector::new(120.0, 10.0);
+
+    assert_eq!(
+        panned(&["s", "0"], OVER_THE_SCROLLER, up),
+        (true, Some(120.0))
+    );
+    assert_eq!(
+        panned(&["s", "0"], ABOVE_THE_SCROLLER, up),
+        (true, Some(0.0))
+    );
+    assert_eq!(
+        panned(&["s", "0"], OVER_THE_SCROLLER, across),
+        (true, Some(0.0))
+    );
+}
+
+#[test]
+fn a_pan_down_on_the_app_area_leaves_the_sheet_there() {
+    let on_the_app = Point::new(200.0, 100.0);
+
+    assert_eq!(
+        panned(&["s"], on_the_app, Vector::new(0.0, 120.0)),
+        (true, None)
+    );
 }

@@ -74,7 +74,7 @@ define_class!(
 
 impl SheetView {
     /// The view inside the platform sheet that `scroll_view`'s app draws in. Each of its layout passes tells the app
-    /// how large the sheet area is, and every finger on it is the app's.
+    /// how large the sheet area is, and every finger on it is the app's. The scroll views of the sheet's scrollers lie over it, and pass it their fingers.
     pub fn new(mtm: MainThreadMarker, scroll_view: &HostScrollView) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(SheetViewIvars {
             scroll_view: Weak::from(scroll_view),
@@ -113,14 +113,22 @@ impl SheetView {
         }
     }
 
-    fn lets_pan_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
+    /// Whether the platform's gesture `recognizer`, such as its drag of the sheet, may begin with the fingers that are on
+    /// this view or on a scroll view in it.
+    pub fn lets_pan_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
         let object: &AnyObject = recognizer.as_ref();
         object.downcast_ref::<UIPanGestureRecognizer>().is_none()
             || (self.ivars().fingers.borrow().let_the_sheet_be_dragged()
                 && !pan_is_across(recognizer, self, ScrollAxis::Vertical))
     }
 
-    fn pass_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>, phase: PointerPhase) {
+    /// Whether a scroll view in this view may pan with the fingers on it.
+    pub fn lets_scroller_pan(&self) -> bool {
+        self.ivars().fingers.borrow().let_a_scroller_pan()
+    }
+
+    /// Passes the app the fingers on this view, or on a scroll view in it.
+    pub fn pass_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>, phase: PointerPhase) {
         tell_watcher_of_touch(event);
         let Some(scroll_view) = self.ivars().scroll_view.load() else {
             return;
@@ -131,26 +139,30 @@ impl SheetView {
                 pixels_from_f64(in_view.x),
                 pixels_from_f64(in_view.y),
             ));
-            let kind = scroll_view.with_host(|host, _| host.hit_kind(place));
-            self.follow_finger(touch_id(&touch), place, phase, kind);
+            if phase == PointerPhase::Down {
+                let (kind, over_scroller) = scroll_view
+                    .with_host(|host, _| {
+                        let mut scrollers = host.scrollers().into_iter();
+                        let over_scroller = scrollers.any(|kept| kept.region.contains(place));
+                        (host.hit_kind(place), over_scroller)
+                    })
+                    .unwrap_or((HitKind::Background, false));
+                let mut fingers = self.ivars().fingers.borrow_mut();
+                fingers.went_down(touch_id(&touch), place, kind, over_scroller);
+            } else {
+                self.follow_finger(touch_id(&touch), place, phase);
+            }
             let pointer = finger_event(&touch, phase, place);
             let _ = scroll_view.with_host(|host, now| host.send_pointer(pointer, now));
         }
     }
 
-    fn follow_finger(&self, id: usize, place: Point, phase: PointerPhase, kind: Option<HitKind>) {
+    fn follow_finger(&self, id: usize, place: Point, phase: PointerPhase) {
         let mut fingers = self.ivars().fingers.borrow_mut();
         match phase {
-            PointerPhase::Down => {
-                let keeps_pans = matches!(
-                    kind,
-                    Some(HitKind::Control | HitKind::Toolbar | HitKind::KeepsPans)
-                );
-                fingers.went_down(id, place, keeps_pans);
-            }
             PointerPhase::Move => fingers.moved(id, place),
             PointerPhase::Up | PointerPhase::Cancel | PointerPhase::Leave => fingers.lifted(id),
-            PointerPhase::Enter => {}
+            PointerPhase::Down | PointerPhase::Enter => {}
         }
     }
 }

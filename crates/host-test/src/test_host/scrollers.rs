@@ -4,7 +4,7 @@ use geometry::{Point, Rect, Vector};
 use host_contract::{
     App, EventOutcome, HitKind, HostEventKind, Modifiers, PointerButton, PointerEvent, PointerId,
     PointerKind, PointerPhase, ScrollAxis, ScrollDelta, ScrollEvent, ScrollPhase, Scroller,
-    ScrollerMotion, ScrollerName, Scrolling,
+    ScrollerMotion, ScrollerName, Scrolling, SheetArea,
 };
 
 use super::{PlatformSelectionDrag, TestHost};
@@ -163,6 +163,11 @@ impl<A: App> TestHost<A> {
     /// The platform's selection gestures keep a pan that starts where the app answers `HitKind::SelectionHandle`, and
     /// any while the platform drags the selection: it sends nothing and gives `Ignored`.
     ///
+    /// A pan that starts on the sheet and goes mostly down dismisses the sheet, as [`dismiss_sheet`](Self::dismiss_sheet)
+    /// does, unless a scroller under it can go back, which then moves instead. The sheet stays for one that starts where
+    /// the app answers `HitKind::Toolbar` or `HitKind::KeepsPans`, or `HitKind::Control` with no scroller there. A pan
+    /// begins over any other control in the sheet that lies over a scroller, and the app is sent nothing of its finger.
+    ///
     /// # Panics
     ///
     /// Panics unless the host owns its scrollers.
@@ -183,11 +188,14 @@ impl<A: App> TestHost<A> {
         }
         let hands_on_to_parent = kind != HitKind::Toolbar;
         let content_moves = Vector::new(-movement.x, -movement.y);
+        if hands_on_to_parent && self.pan_dismisses_sheet(start, movement, kind) {
+            return self.dismiss_sheet();
+        }
         if hands_on_to_parent && !self.scroller_pan_begins(start, content_moves) {
             return self.pass_on_pan(start, movement);
         }
         let may_keep_finger =
-            kind == HitKind::Control && self.only_the_first_scroller_lies_at(start);
+            kind == HitKind::Control && self.only_the_app_area_s_first_scroller_lies_at(start);
         if may_keep_finger || kind == HitKind::ControlLettingPans {
             let down = self.send_panning_finger(PointerPhase::Down, start);
             if may_keep_finger && down == EventOutcome::Handled {
@@ -227,7 +235,26 @@ impl<A: App> TestHost<A> {
         false
     }
 
-    fn only_the_first_scroller_lies_at(&self, position: Point) -> bool {
+    fn pan_dismisses_sheet(&self, start: Point, movement: Vector, kind: HitKind) -> bool {
+        let mut under = self
+            .scrollers
+            .iter()
+            .filter(|scroller| scroller.region.contains(start))
+            .peekable();
+        let finger_is_the_app_s = kind == HitKind::Control && under.peek().is_none();
+        self.state.sheet.is_some()
+            && SheetArea::is_place_of(start)
+            && movement.y > movement.x.abs()
+            && !finger_is_the_app_s
+            && under.all(|scroller| {
+                scroller.axis == ScrollAxis::Horizontal || scroller.scroller_offset <= 0.0
+            })
+    }
+
+    fn only_the_app_area_s_first_scroller_lies_at(&self, position: Point) -> bool {
+        if SheetArea::is_place_of(position) {
+            return false;
+        }
         self.scrollers.split_first().is_some_and(|(first, others)| {
             first.region.contains(position)
                 && !others.iter().any(|other| other.region.contains(position))

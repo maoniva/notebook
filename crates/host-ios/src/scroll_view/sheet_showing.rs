@@ -1,11 +1,11 @@
 use std::rc::Rc;
 
 use host_apple::{ScrollerHost, SheetChange};
-use objc2::DefinedClass;
-use objc2::rc::Weak;
+use objc2::rc::{Retained, Weak};
+use objc2::{DefinedClass, Message};
 
 use super::HostScrollView;
-use crate::platform_sheet::PlatformSheet;
+use crate::platform_sheet::{PlatformSheet, SheetView};
 use crate::sheet_presence::{SheetPresence, SheetStep};
 
 /// The platform sheet that shows or still moves away, if any, what the app asked of it since, and a step that waits for
@@ -49,6 +49,11 @@ impl HostScrollView {
         } else {
             self.need_layout();
         }
+    }
+
+    pub(super) fn sheet_view(&self) -> Option<Retained<SheetView>> {
+        let showing = self.ivars().sheet.borrow();
+        showing.sheet.as_ref().map(|sheet| sheet.view().retain())
     }
 
     fn drop_sheet(&self, number: u64) -> bool {

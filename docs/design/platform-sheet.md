@@ -41,7 +41,8 @@ HostRequest::ShowSheet { height: f32 }        // the height the app wants inside
 HostRequest::CloseSheet
 HostEventKind::SheetDismissed
 HostState::sheet: Option<SheetArea>
-SheetArea { size: Size, covered: Insets }     // CORNER, place(), in_app_area_coordinates(), is_place_of()
+SheetArea { size: Size, covered: Insets }     // CORNER, place(), in_app_area_coordinates(),
+                                              // from_app_area_coordinates(), is_place_of()
 Frame::sheet: Option<SheetFrame>
 SheetFrame { size: Size, display_list: DisplayList }
 ```
@@ -121,18 +122,23 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
 - A dismissal the host is too busy to tell is told before the next layout pass, and what the app asked of its sheet
   before that is dropped with the sheet. The end of a sheet the app closed itself is not told, though the person was
   dragging it away (`SheetPresence`).
-- Scrollers, text input and the keyboard in the sheet are not built on iOS yet (`docs/not-yet.md`, #972), nor are the
-  platform's own views in it, such as the paste control.
+- A scroller in the sheet area gets a child scroll view inside the sheet's view (`ChildScrollViews`), never the window's
+  first scroll view. It hands its touches to the sheet's view, so the sheet's fingers are followed in one place. `UIKit`
+  finds it there and hands a finger that goes down from its top over to the sheet's drag. The app has no part in that.
+- Text input and the keyboard in the sheet are not built on iOS yet (`docs/not-yet.md`, #972), nor are the platform's own
+  views in it, such as the paste control.
 - The sheet's own pan begins only while no finger has gone across, or went down where the app keeps pans
-  (`SheetFingers`).
+  (`SheetFingers`). A control keeps its finger from both pans only where no scroller lies under it: over one, a pan takes
+  the finger and the app is told it was cancelled, as in a list of buttons.
 - While a sheet shows, `UIKit` adds a gesture of its own to a finger on the app area. Only a gesture on the text input
   view, or on a view inside it, is one over the text (`TapWatch`), so that this one leaves the notebook its pan.
 - `tools/ios-scenarios/s45-platform-sheet.sh` checks in the simulator that a button and a slider work in the
   sheet, that the notebook behind it scrolls, and that the sheet is dismissed, closed and opened again.
+  `s46-scrolling-in-the-sheet.sh` checks its scrolling, bounce included, and what closes it.
 
 ## On the test host
 
 The test host reports the sheet at the width of the app area and the height asked, with nothing covered, as soon as it
-is asked. A test dismisses it with `TestHost::dismiss_sheet`. It fails a test whose app asks for a sheet on a host
+is asked. A test dismisses it with `TestHost::dismiss_sheet`, or with a finger's pan down that no scroller under it takes (`TestHost::pan_platform_finger`). It fails a test whose app asks for a sheet on a host
 without the ability, or draws a frame for a sheet that is not there or has another size. The steps of scripts are in
 `docs/design/scripts.md`, "The platform sheet".
