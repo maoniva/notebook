@@ -3,10 +3,10 @@ use std::time::Duration;
 use drawing_skia::Image;
 use geometry::{Insets, Point, Rect, Size, Vector};
 use host_contract::{
-    Appearance, EventOutcome, Frame, HostRequest, HostState, InputOffset, InputRange,
-    InputSelection, KeyEvent, Lifecycle, Modifiers, PointerButton, PointerEvent, PointerId,
-    PointerKind, PointerPhase, RequestId, ScrollEvent, Scroller, ScrollerMotion, ScrollerName,
-    ServiceResult, TextCommand, WindowPlace,
+    Appearance, EventOutcome, Frame, HostRequest, HostState, InputOffset, InputSelection, KeyEvent,
+    Lifecycle, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
+    RequestId, ScrollEvent, Scroller, ScrollerMotion, ScrollerName, ServiceResult, TextCommand,
+    WindowPlace,
 };
 use host_test::{
     PlatformReplacementKind, TestHost, TestKeyStore, draw_device_image, draw_image,
@@ -20,6 +20,7 @@ use crate::script::mouse_phase::MousePhase;
 use crate::script::platform_steps::{
     change_appearance, change_time_zone, press_platform_paste_control,
 };
+use crate::script::text_input_checks::selection_rects_answered_on;
 use crate::script::touch_steps::finger_event;
 
 use super::ScriptHost;
@@ -34,18 +35,7 @@ impl ScriptHost for TestHost<NotebookApp> {
     }
 
     fn selection_rects_answered(&mut self) -> Option<Vec<Rect>> {
-        Self::text_input(self).map(|document| {
-            let selection = document.selection();
-            let range = InputRange {
-                start: selection.anchor.min(selection.head),
-                end: selection.anchor.max(selection.head),
-            };
-            document
-                .line_rects(range)
-                .into_iter()
-                .map(|line| line.rect)
-                .collect()
-        })
+        selection_rects_answered_on(self)
     }
 
     fn state(&self) -> &HostState {

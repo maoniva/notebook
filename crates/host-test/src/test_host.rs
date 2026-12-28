@@ -30,7 +30,8 @@ mod window_sizing;
 use platform_menus::PlatformMenus;
 pub use scrollers::PLATFORM_WHEEL_LINE;
 use selection_drags::PlatformSelectionDrag;
-use sheet::check_sheet_drawn;
+pub use sheet::KeyboardOverSheet;
+use sheet::{SheetHeightAndKeyboard, check_sheet_drawn};
 use slots_laid::SlotsLaid;
 pub use window_sizing::WindowGrowthAsked;
 use window_sizing::{WindowSizing, check_window_chrome_opacity};
@@ -74,6 +75,7 @@ pub struct TestHost<A: App> {
     key_store_requests: Vec<(RequestId, ServiceRequest)>,
     window_size: WindowSizing,
     sheet_reported: Option<SheetArea>,
+    sheet_height_and_keyboard: SheetHeightAndKeyboard,
     state_before_full_screen: Option<HostState>,
     menu_bar: host_contract::MenuBar,
     platform_menus: PlatformMenus,
@@ -122,6 +124,7 @@ impl<A: App> TestHost<A> {
             key_store_requests: Vec::new(),
             window_size: WindowSizing::default(),
             sheet_reported: state.sheet,
+            sheet_height_and_keyboard: SheetHeightAndKeyboard::default(),
             state_before_full_screen: None,
             menu_bar: host_contract::MenuBar::default(),
             platform_menus: PlatformMenus::default(),
@@ -487,7 +490,7 @@ impl<A: App> TestHost<A> {
             HostRequest::CloseMenu(id) => self.keep_platform_menu_to_close(*id),
             HostRequest::ShowEditMenu => self.show_edit_menu(),
             HostRequest::ShowSheet { height } => self.show_sheet(*height),
-            HostRequest::CloseSheet => self.state.sheet = None,
+            HostRequest::CloseSheet => self.take_sheet_away(),
         }
     }
 }

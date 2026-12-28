@@ -111,12 +111,14 @@ pub enum ControlsPage {
     /// A button labelled "Open Sheet" at [`crate::OPEN_SHEET_BUTTON`], named `open sheet button`, whose press opens a
     /// sheet of the platform's, on a host that shows them, [`crate::SHEET_HEIGHT`] tall. The sheet holds a button
     /// "First" at [`crate::SHEET_FIRST_BUTTON`], named `first button`, a button "Close" at
-    /// [`crate::SHEET_CLOSE_BUTTON`], named `close button`, which closes it, and a slider "Amount" at
-    /// [`crate::SHEET_SLIDER_ORIGIN`], [`crate::SHEET_SLIDER_WIDTH`] wide, from 0 to 100 and at 60 at first, and
-    /// scrolls them, [`crate::SHEET_CONTENT_HEIGHT`] tall, down to the words "The End", named `sheet end words`. Words
-    /// beside the button that opens it say how many times "First" was pressed and the slider's amount, as "First 0,
-    /// Amount 60". From [`crate::SHEET_PAGE_LIST_TOP`] down, a list labelled "Rows" of the list page's rows spans the
-    /// app area.
+    /// [`crate::SHEET_CLOSE_BUTTON`], named `close button`, which closes it, a slider "Amount" at
+    /// [`crate::SHEET_SLIDER_ORIGIN`], [`crate::SHEET_SLIDER_WIDTH`] wide, from 0 to 100 and at 60 at first, and a
+    /// rounded text field "Word" at [`crate::SHEET_FIELD_ORIGIN`], [`crate::SHEET_FIELD_WIDTH`] wide, named `sheet
+    /// field`, and scrolls them, [`crate::SHEET_CONTENT_HEIGHT`] tall, down to the words "The End", named `sheet end
+    /// words`. Words beside the button that opens it say how many times "First" was pressed and the slider's amount, as
+    /// "First 0, Amount 60". A text field of the page's own, labelled "Page Word", as wide and named `sheet page
+    /// field`, lies at [`crate::SHEET_PAGE_FIELD_ORIGIN`]. From [`crate::SHEET_PAGE_LIST_TOP`] down, a list labelled
+    /// "Rows" of the list page's rows spans the app area.
     Sheet,
 }
 

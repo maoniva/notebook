@@ -1,0 +1,54 @@
+# A sheet of the platform's that closes, by the app or by the person, while its field has the focus gives the text input
+# back to the page's field that had it, and asks for the keyboard there: typing goes there as before.
+controls sheet
+host ios
+app area 390 by 600
+
+refresh
+finger down at 100 38
+finger up at 100 38
+keyboard shows 260 pixels tall
+type "a"
+refresh
+expect text field "Page Word" reads "a"
+expect caret rect at 0 answered at 29 27 2 by 22
+
+click button "Open Sheet"
+refresh
+finger down at 100 174 in sheet
+finger up at 100 174 in sheet
+keyboard covers 120 pixels of sheet and makes it 120 pixels taller
+type "b"
+refresh
+expect focus on text field "Word"
+expect text input requests start, raise keyboard, stop, start, raise keyboard
+expect text field "Word" reads "b"
+expect text field "Page Word" reads "a"
+click button "Close"
+refresh
+expect text input requests stop, start, raise keyboard
+expect no sheet
+expect focus on text field "Page Word"
+expect caret rect at 0 answered at 29 27 2 by 22
+type "c"
+refresh
+expect text field "Page Word" reads "ac"
+
+click button "Open Sheet"
+refresh
+finger down at 100 174 in sheet
+finger up at 100 174 in sheet
+keyboard covers 120 pixels of sheet and makes it 120 pixels taller
+input method composes "に"
+refresh
+expect focus on text field "Word"
+expect text input requests stop, start, raise keyboard
+person dismisses sheet
+refresh
+expect text input requests stop, start, raise keyboard
+expect focus on text field "Page Word"
+expect no composing range
+expect caret rect at 0 answered at 29 27 2 by 22
+type "d"
+refresh
+expect text field "Page Word" reads "acd"

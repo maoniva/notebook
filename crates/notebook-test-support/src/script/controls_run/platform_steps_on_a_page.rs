@@ -16,6 +16,10 @@ impl ControlsRun {
             self.set_app_area(area_after)
         } else if *step == ToolbarStep::PlatformSendsSelectAll {
             self.host.send_text_command(TextCommand::SelectAll)
+        } else if let ToolbarStep::PlatformSelects(selection) = *step {
+            self.with_text_input()?;
+            self.host.set_selection(selection);
+            EventOutcome::Handled
         } else {
             return Err(not_on_a_page());
         };

@@ -3,7 +3,7 @@ use host_contract::{Frame, HostRequest, SheetFrame, Sheets};
 
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::layer::FrameDrawing;
-use crate::view_tree::node::ParentPlace;
+use crate::view_tree::node::{Node, ParentPlace};
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn ask_for_the_sheet_wanted(&mut self) {
@@ -32,6 +32,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.requests.send(close);
         }
         true
+    }
+
+    pub(super) fn text_input_leaf_lies_in_sheet(&self) -> bool {
+        self.overlay_with_text_input_leaf()
+            .is_some_and(Node::lies_in_sheet)
     }
 
     pub(super) fn draw_sheet(&mut self, app_area: &FrameDrawing) -> Option<SheetFrame> {
