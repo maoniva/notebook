@@ -21,7 +21,10 @@ impl HostScrollView {
             view.toolbar_holds_notebook_pan(&self.panGestureRecognizer(), recognizer)
                 || view.selection_keeps_notebook_pan(&self.panGestureRecognizer(), recognizer)
                 || view.app_keeps_pan(&self.panGestureRecognizer(), recognizer)
-                || view.pan_starts_outside_notebook_region(&self.panGestureRecognizer(), recognizer)
+                || view.pan_starts_where_notebook_does_not_scroll(
+                    &self.panGestureRecognizer(),
+                    recognizer,
+                )
         });
         // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on UIScrollView as
         // here, and is called with the argument UIKit passed.

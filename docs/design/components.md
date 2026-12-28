@@ -1606,8 +1606,8 @@ pub struct DialogEvents<A> { pub answered: fn(DialogAnswer) -> A }
   `Default` button otherwise. In a dialog the focus is drawn from the start, since no press put it there.
 - **The pointer.** A press on a button holds it and its release presses it. A press anywhere else in the app area,
   on the panel or on the scrim, is taken and does nothing. While it shows, the dialog answers the hit kind `Text` over
-  its field's text, `SelectionHandle` as its field does, and `Control` everywhere else. Where the app makes the scrolling, no scroll view is given a scroll
-  while a dialog shows.
+  its field's text, `SelectionHandle` as its field does, and `Control` everywhere else. Where the app makes the
+  scrolling, no scroll view is given a scroll while a dialog shows.
 - **A press on a button** sends `answered`. The dialog closes when its opener's value turns false, so an app whose
   storage refuses a rename can keep it open.
 - **How it comes and goes.** The scrim and the panel fade in together over 150 ms and out over 200 ms

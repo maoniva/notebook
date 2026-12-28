@@ -365,3 +365,33 @@ fn a_finger_on_the_text_of_a_dialogs_field_is_left_to_the_platform_that_runs_the
         Vec::new()
     );
 }
+
+#[test]
+fn each_finger_on_the_text_of_a_dialogs_field_is_left_to_the_platform_until_it_lifts_or_is_cancelled()
+ {
+    let mut host = state(Size::new(500.0, 300.0), 1.0);
+    host.abilities.handles_selection_gestures = true;
+    let mut app = started_on(host, root_with_field_dialog);
+    let mut finger = |pointer_id, millis, phase, point: Point| {
+        app.handle_event(at(
+            millis,
+            HostEventKind::Pointer(finger_event_of(pointer_id, phase, point.x, point.y)),
+        ))
+    };
+
+    finger(1, 10, PointerPhase::Down, END_OF_MILK);
+    finger(2, 20, PointerPhase::Down, START_OF_MILK);
+    let both_down = [
+        finger(1, 30, PointerPhase::Move, START_OF_MILK),
+        finger(2, 40, PointerPhase::Move, END_OF_MILK),
+    ];
+    let cancelled = finger(1, 50, PointerPhase::Cancel, START_OF_MILK);
+    let one_left = [
+        finger(1, 60, PointerPhase::Move, END_OF_MILK),
+        finger(2, 70, PointerPhase::Move, START_OF_MILK),
+    ];
+
+    assert_eq!(both_down, [EventOutcome::Ignored, EventOutcome::Ignored]);
+    assert_eq!(cancelled, EventOutcome::Ignored);
+    assert_eq!(one_left, [EventOutcome::Handled, EventOutcome::Ignored]);
+}

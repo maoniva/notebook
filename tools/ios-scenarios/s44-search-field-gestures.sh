@@ -49,10 +49,16 @@ def field(run, moment):
     return state["text"], state["selection"]
 
 
-def offsets(run, moment):
+def notebook_offset(run, moment):
+    return float(read(run, f"scrolled-{moment}.txt").split(",")[0])
+
+
+def note_list_offset(run, moment):
     reading = read(run, f"scrolled-{moment}.txt")
     note_list = re.search(r"note list=(-?[0-9.]+)", reading)
-    return float(reading.split(",")[0]), float(note_list.group(1)) if note_list else None
+    if note_list is None:
+        sys.exit(f"{run}: no note list in the scrollers read at {moment}: {reading}")
+    return float(note_list.group(1))
 
 
 def kinds(run, moment):
@@ -70,7 +76,7 @@ def check(run, what, good, seen):
 
 
 for run in ("top", "scrolled"):
-    notebook, note_list = offsets(run, "opened")
+    notebook, note_list = notebook_offset(run, "opened"), note_list_offset(run, "opened")
     check(run, "the notebook is where the run wants it", (notebook > 1000) == (run == "scrolled"), notebook)
     for moment, what, expected in (
         ("typed", "the typed text is the field's, the caret after it", [8, 8]),
@@ -82,16 +88,17 @@ for run in ("top", "scrolled"):
     ):
         check(run, what, field(run, moment) == ("rust pro", expected), field(run, moment))
     check(run, "the clear button empties the field", field(run, "cleared") == ("", [0, 0]), field(run, "cleared"))
-    still = [offsets(run, f"{end}-{when}") for end in ("end", "start") for when in ("before", "after")]
+    drags = [f"{end}-{when}" for end in ("end", "start") for when in ("before", "after")]
+    still = [(notebook_offset(run, moment), note_list_offset(run, moment)) for moment in drags]
     check(run, "no drag of a handle scrolls the notebook or the note list", len(set(still)) == 1, still)
     keys = keyboard_up(run, "searching"), keyboard_up(run, "closed")
     check(run, "Close Search lowers the keyboard", keys == (True, False), keys)
     searched = kinds(run, "end-before"), kinds(run, "closed")
     check(run, "Close Search takes the search field away", "Text" in searched[0] and searched[1] == {"Control"}, searched)
-    hits, closed = offsets(run, "hits")[1], offsets(run, "closed-hits")[1]
+    hits, closed = note_list_offset(run, "hits"), note_list_offset(run, "closed-hits")
     check(run, "Close Search over scrolled hits puts the note list back", hits != note_list == closed,
           f"{note_list} to {hits} to {closed}")
-    before, after = offsets(run, "before-row")[0], offsets(run, "row")[0]
+    before, after = notebook_offset(run, "before-row"), notebook_offset(run, "row")
     shown = kinds(run, "row")
     check(run, "a tap on a row goes to its note", before != after and "Text" in shown and "Control" not in shown,
           f"{before} to {after}, {shown}")

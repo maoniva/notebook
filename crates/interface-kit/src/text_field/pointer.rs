@@ -59,9 +59,7 @@ impl TextField {
         }
     }
 
-    /// Whether `pointer` is a finger where the platform's selection gestures may take it, which the field then leaves the
-    /// selection to.
-    pub fn leaves_finger_to_platform(&self, pointer: &PointerEvent) -> bool {
+    pub(crate) fn leaves_finger_to_platform(&self, pointer: &PointerEvent) -> bool {
         pointer.kind == PointerKind::Finger
             && self.platform_runs_selection_gestures()
             && self

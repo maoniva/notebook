@@ -89,7 +89,7 @@ impl TextInputView {
     /// the window's first scroller, as over a phone's notes sidebar, where an up-and-down pan belongs to the note list
     /// or to nothing, or over a child scroller that scrolls up and down, as from a field on a sheet's page, whose text
     /// leaves the finger to this view.
-    pub fn pan_starts_outside_notebook_region(
+    pub fn pan_starts_where_notebook_does_not_scroll(
         &self,
         notebook_pan: &UIPanGestureRecognizer,
         recognizer: &UIGestureRecognizer,

@@ -140,7 +140,7 @@ pub struct Dialog {
     touched: bool,
     focused: DialogPart,
     held: Option<usize>,
-    finger_left_to_platform: Option<PointerId>,
+    fingers_left_to_platform: Vec<PointerId>,
     fade: Fade,
 }
 
@@ -182,7 +182,7 @@ impl Dialog {
             touched: false,
             focused,
             held: None,
-            finger_left_to_platform: None,
+            fingers_left_to_platform: Vec::new(),
             fade,
         }
     }
@@ -318,20 +318,24 @@ impl Dialog {
         response
     }
 
-    pub(crate) fn leaves_to_platform(&mut self, pointer: &PointerEvent) -> bool {
+    pub(crate) fn follow_finger_left_to_platform(&mut self, pointer: &PointerEvent) -> bool {
+        let left = self.fingers_left_to_platform.contains(&pointer.pointer);
+        if matches!(
+            pointer.phase,
+            PointerPhase::Down | PointerPhase::Up | PointerPhase::Cancel
+        ) {
+            self.fingers_left_to_platform
+                .retain(|finger| *finger != pointer.pointer);
+        }
         if pointer.phase == PointerPhase::Down {
             if self
                 .field
                 .as_ref()
                 .is_some_and(|field| field.leaves_finger_to_platform(pointer))
             {
-                self.finger_left_to_platform = Some(pointer.pointer);
+                self.fingers_left_to_platform.push(pointer.pointer);
             }
             return false;
-        }
-        let left = self.finger_left_to_platform == Some(pointer.pointer);
-        if left && matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel) {
-            self.finger_left_to_platform = None;
         }
         left
     }

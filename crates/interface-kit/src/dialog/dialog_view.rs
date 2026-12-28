@@ -168,7 +168,7 @@ impl<A> DialogLeaf<A> {
             return EventOutcome::Ignored;
         };
         if let HostEventKind::Pointer(pointer) = &event.kind
-            && dialog.leaves_to_platform(pointer)
+            && dialog.follow_finger_left_to_platform(pointer)
         {
             return EventOutcome::Ignored;
         }
