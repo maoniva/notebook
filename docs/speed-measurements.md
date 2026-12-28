@@ -2485,7 +2485,8 @@ simulator three of `tools/measuring-simulator.sh`. Where runs differ, the worst 
 
 On 28 December 2026 (#963), at `a1b5fbbf6` of `spec-sidebars`, with the large generated library. Linux is one run of
 `livetree task speed` and two more of the note list, the strip's pan, the sidebars' slide and saving while a pull is
-applied. The Mac is two runs of `tools/speed-mac.sh`, and the simulator three of `tools/measuring-simulator.sh 3 later`.
+applied. The Mac is two runs of `tools/speed-mac.sh`, and the simulator the three runs of one
+`tools/measuring-simulator.sh 3 later`.
 Where runs differ, the worst is given.
 
 | What | Linux | Budget | Mac | Budget |
@@ -2499,9 +2500,14 @@ Where runs differ, the worst is given.
 | The work for one keystroke, 95 in 100 | 0.81 ms | 3 ms | 2.40 ms | 3 ms |
 | A key press to its frame, 99 in 100 | 13.46 ms | 20 ms | 9.35 ms | 20 ms |
 | Saving 3 unsaved blocks, 95 in 100 | 0.76 ms | 3 ms | 2.33 ms | 3 ms |
+| Drawing a frame, typing, 95 in 100 | not timed | none | 8.58 ms | 9 ms |
 
 - Every other budget of `livetree task speed` held but the one known not to: saving while a pull is applied took 35.54,
-  34.46 and 4.43 ms (#271).
+  34.46 and 4.43 ms (#271). The 7.31 ms of the last record was one run. A run is slow when two or more of its about 40
+  saves meet a checkpoint of storage's log, 28 to 53 ms long, and earlier runs gave 42.75 and 36.36 ms too, so these
+  show no change.
+- Opening at a new note was not timed again. Its figures at `39cd512e2` ("Opening at a new note") stand: nothing merged
+  since was to it, and the instruction count of `relaunching-at-a-new-note` held on the same tree.
 - In the simulator 95 in 100 frames drew within 3.55 to 4.00 ms, against 6, and at most 1 of 2,110 refreshes that wanted
   a frame got none. The cold open of a later launch was 599.0, 569.3 and 551.5 ms.
 - **Whether the Mac's scrolls are within the budget for a frame's drawing is not shown by these runs**, and #1047 asks
@@ -2509,8 +2515,9 @@ Where runs differ, the worst is given.
   `tools/speed-mac.sh` gave 3.04 to 3.55 ms, but the tool could not see its scrolls' windows on the display, so they do
   not count. In the second, 95 in 100 frames of the notebook view's scroll drew within 9.93, 8.83 and 8.91 ms, and of the
   note list's within 7.72, 9.64 and 9.75.
-- `main` before the sidebars (`15f06317f`) missed the budget there too. The two were measured in turn, 7 scrolls of each
-  on each, 95 in 100 within, in milliseconds, with the median of the 7 and their range:
+- On this Mac, so loaded, some scrolls of `main` before the sidebars (`15f06317f`) missed the budget and some held it,
+  and so with the branch. The two were measured in turn, 7 scrolls of each on each, 95 in 100 within, in milliseconds, with
+  the median of the 7 and their range:
 
 | | Notebook view | Note list |
 |---|---|---|
@@ -2518,9 +2525,9 @@ Where runs differ, the worst is given.
 | `spec-sidebars` | 9.48 (5.41 to 10.12) | 8.68 (5.30 to 9.46) |
 
 - One note list scroll of `spec-sidebars` had 62 of 242 refreshes without a frame, over 19 in 100. The other 6 had 1 or
-  2. Every budget had held in three runs at `39cd512e2` the day before ("Scrolling on the Mac", below).
-- `tools/compare-scrolling-mac.sh` held but in a drag of the scroll bar, 28 frames late against 8 for `NSTextView`, which
-  #474 holds.
+  2. It does not open #870 again, which held that budget, since the Mac was on battery and in use; #1047 measures it
+  again and opens #870 if it is missed there. Every budget had held in three runs at `39cd512e2` the day before.
+- `tools/compare-scrolling-mac.sh` held but in a drag of the scroll bar ("Scrolling on the Mac", below).
 
 ## Frame layers
 
@@ -2620,5 +2627,8 @@ runs on Linux.
   and 22 and 25, then 27 and 31, in a drag of the scroll bar. The notebook view's scrolls had 1 refresh without a frame
   of 300 in all six. On `main` (`15f06317f`), the same evening, one scroll of six had 19 of 318, 6 in 100, and the
   others 1.
+- On 28 December 2026, on `spec-sidebars` at `a1b5fbbf6` (#963), with the Mac on battery and in use, one run of
+  `tools/compare-scrolling-mac.sh` counted 1 and 1 frames late in a trackpad drag, 1 and 1 in a wheel, 10 and 11 past
+  the start, 11 and 11 past the end, and 28 and 8 in a drag of the scroll bar, over the budget, which #474 holds.
 - The bounce is compared with `NSScrollView` over a plain document view, which it equals after every input;
   `NSTextView` goes 6 to 11 points further (`docs/research/macos-scrolling.md`, "The bounce").

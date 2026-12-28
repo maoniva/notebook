@@ -16,6 +16,8 @@
 # Run it at the top level, not inside another livetree task: it builds, then leases the display alone for itself, and
 # a lease asked from inside another livetree task is not granted, so the tool stops.
 #
+# A Mac on battery draws slower, so the tool warns of one at the start and at the end.
+#
 # Usage: tools/speed-mac.sh
 set -eu
 
@@ -37,6 +39,13 @@ if [ -z "${NOTEBOOK_AGENT_DISPLAY_ASKED:-}" ]; then
         --bin notebook-script-driver --bin xtask
 fi
 on_agent_display --exclusive "$0" "$@"
+
+warn_when_on_battery() {
+    case $(pmset -g batt) in
+    *"'Battery Power'"*) echo "WARNING: the Mac is on battery, so a missed budget may be the Mac's and not the app's" ;;
+    esac
+}
+warn_when_on_battery
 
 large_library=$(target/release/generate-library large --if-missing | tail -n 1)
 rm -rf "$logs_folder"
@@ -97,4 +106,5 @@ echo
 hold_cold_open mac-cold-open-after-install "$cold_open_launches_after_install" after-install --first
 echo
 hold_cold_open mac-cold-open-later-launch "$cold_open_launches" later-launch
+warn_when_on_battery
 exit "$over"
