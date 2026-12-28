@@ -649,14 +649,14 @@ ScrollerMove { KeepMotion, Animate, Jump }
     so the touch is not cancelled and its moves keep coming. On iOS the scroll view's
     `gestureRecognizerShouldBegin:` refuses its pan when the finger's travel so far is further across the axis
     than along it, the notebook's as each child's, and the notebook's also where it starts outside the region the
-    app gave it or over a child scroller that scrolls up and down. A touch on the text or the paper goes to the platform and to the app both; the first move the app
-    answers `Handled` makes it the app's, and the platform is told it was cancelled (#140). The host also ends
-    each of the platform's gestures over the text that the touch is in, for every finger it follows, by turning it
-    off and on: the tap recognizer would take a touch that goes some 40 points for a tap and cancel it as the finger
-    lifts, so that the app heard `Cancel` and not `Up` (#988). So it is for any move the app takes, and
-    no drag of the selection begins with a finger the app has taken. Where the platform runs the selection gestures, a
-    text field of the kit, a dialog's too, takes a finger's `Down` on its text or a selection handle, for the focus,
-    and ignores its moves and its lift, which are the platform's (#1010).
+    app gave it or over a child scroller that scrolls up and down. A touch on the text or the paper goes to the
+    platform and to the app both; the first move the app answers `Handled` makes it the app's, and the platform is told
+    it was cancelled (#140). The host also ends each of the platform's gestures over the text that the touch is in, for
+    every finger it follows, by turning it off and on: the tap recognizer would take a touch that goes some 40 points
+    for a tap and cancel it as the finger lifts, so that the app heard `Cancel` and not `Up` (#988). So it is for any
+    move the app takes, and no drag of the selection begins with a finger the app has taken. Where the platform runs
+    the selection gestures, a text field of the kit, a dialog's too, takes a finger's `Down` on its text or a selection
+    handle, for the focus, and ignores its moves and its lift, which are the platform's (#1010).
   - The app answers `EventOutcome` as for any event, and an ignored one goes nowhere else.
   - The test host plays this rule with the nesting rule: scrolling input and a finger's pan that no scroller of
     its own takes are passed to the app.
@@ -1220,10 +1220,10 @@ code units with the platforms' way of placing inserted and marked text, and the 
   over a field of the kit lies as far down the view as the notebook is scrolled (#1010). While the scroll view
   bounces, the offset lies outside `0..extent` and the app draws the notes moved by the bounce, and answers the
   rectangles from the same picture, so the two agree. A caret or a selection the viewport does not show is answered
-  where its laid out block lies, above or below the app area. The app draws the notes at the scroller's offset floored to a device
-  pixel while the host adds the offset with its fraction, so the app asks for `Changed { geometry }` on every move of
-  the scroller, including one within a device pixel that draws no frame: the platform's caret then steps with the
-  drawn text and does not slide against it by the fraction.
+  where its laid out block lies, above or below the app area. The app draws the notes at the scroller's offset floored
+  to a device pixel while the host adds the offset with its fraction, so the app asks for `Changed { geometry }` on
+  every move of the scroller, including one within a device pixel that draws no frame: the platform's caret then steps
+  with the drawn text and does not slide against it by the fraction.
 - **Telling UIKit about the app's own changes.** The host tells UIKit after the change, never before:
   `Changed { text }` becomes `textWillChange:` and `textDidChange:` sent together around `selectionWillChange:` and
   `selectionDidChange:` sent together; `Changed { selection }` becomes the selection pair alone; and every `Changed`
