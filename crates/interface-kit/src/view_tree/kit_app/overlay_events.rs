@@ -51,6 +51,15 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         (taken || leaf.is_modal()).then_some(outcome)
     }
 
+    pub(super) fn action_of_the_app_for(&self, event: &HostEvent) -> Option<A> {
+        let kept_by_a_modal_overlay =
+            matches!(event.kind, HostEventKind::Pointer(_)) && self.a_modal_overlay_is_open();
+        if kept_by_a_modal_overlay {
+            return None;
+        }
+        (self.other_events)(self.model(), event)
+    }
+
     pub(super) fn topmost_overlay_leaf_takes_keys_before_text_input(&self) -> bool {
         self.tree
             .open_overlay_leaf()

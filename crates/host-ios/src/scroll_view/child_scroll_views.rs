@@ -27,6 +27,17 @@ define_class!(
     pub struct HostChildScrollView;
 
     impl HostChildScrollView {
+        #[unsafe(method_id(hitTest:withEvent:))]
+        fn hit_test(&self, point: CGPoint, event: Option<&UIEvent>) -> Option<Retained<UIView>> {
+            if self.lies_over_text_at(point) {
+                None
+            } else {
+                // SAFETY: `hitTest:withEvent:` takes a point and an optional event and returns an optional view, on
+                // UIView as here, and is called with the arguments UIKit passed.
+                unsafe { msg_send![super(self), hitTest: point, withEvent: event] }
+            }
+        }
+
         #[unsafe(method(gestureRecognizerShouldBegin:))]
         fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
             let own_pan: &UIGestureRecognizer = &self.panGestureRecognizer();
@@ -95,6 +106,12 @@ define_class!(
 );
 
 impl HostChildScrollView {
+    fn lies_over_text_at(&self, point: CGPoint) -> bool {
+        (self.ivars().text_input_view.load()).is_some_and(|view| {
+            view.text_gestures_may_begin_at(view.convertPoint_fromView(point, Some(self.as_ref())))
+        })
+    }
+
     fn pan_may_follow(&self, touch: &UITouch) -> bool {
         let view: &UIView = self.as_ref();
         let within = view.pointInside_withEvent(touch.locationInView(Some(view)), None);
@@ -109,9 +126,11 @@ impl HostChildScrollView {
 /// The scroll views of the scrollers inside the window's first scroll view, one for each child scroller the app sets: a
 /// subview of the parent, put at its region plus the parent's offset in each layout pass, so that UIKit gives the
 /// parent a pan across the child's axis. A touch on one reaches the app as a touch on the text input view does, and
-/// its pan, once it begins, cancels it. The pan of one that scrolls sideways follows a finger that goes down on a view
-/// laid over every scroll view too, as the platform's paste control is over the toolbar's row. Each one's pan begins on
-/// a `UIControl` as on any other view.
+/// its pan, once it begins, cancels it. Where the app draws text over one, as the search field over the note list, the
+/// touch goes to the text input view under it, whose text gestures see only its own touches, and no pan of the child's
+/// begins there. The pan of one that scrolls sideways follows a finger that goes down on a view laid over every scroll
+/// view too, as the platform's paste control is over the toolbar's row. Each one's pan begins on a `UIControl` as on
+/// any other view.
 pub type ChildScrollViews = host_apple::ChildScrollViews<UiKitChild>;
 
 /// The `UIScrollView` of one child scroller, with the axis it scrolls along.

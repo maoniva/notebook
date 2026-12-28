@@ -87,7 +87,7 @@ expect scroller "note list" at 800 of 1633
 tap text field "Search"
 refresh
 expect focus on text field "Search"
-expect text input requests start, raise keyboard, changed selection and geometry
+expect text input requests start, raise keyboard
 keyboard shows 300 pixels tall
 wait 1000 ms
 refresh

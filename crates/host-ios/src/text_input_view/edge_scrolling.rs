@@ -59,6 +59,11 @@ impl TextInputView {
         let seen = scroll_view
             .as_ref()
             .filter(|scroll_view| !scroll_view.isDragging())
+            .filter(|scroll_view| {
+                scroll_view
+                    .with_host(|host, _| scroll_view.scrolls_the_text_input(host))
+                    .unwrap_or(false)
+            })
             .map(|scroll_view| {
                 let from_top = |in_window: CGPoint| {
                     scroll_view.convertPoint_fromView(in_window, None).y

@@ -167,6 +167,11 @@ impl<A> DialogLeaf<A> {
         let Some((mut dialog, host)) = self.opened_dialog() else {
             return EventOutcome::Ignored;
         };
+        if let HostEventKind::Pointer(pointer) = &event.kind
+            && dialog.follow_finger_left_to_platform(pointer)
+        {
+            return EventOutcome::Ignored;
+        }
         let response = dialog.handle_event(event, host.field);
         let answer = response.pressed.map(|button| DialogAnswer {
             button,
@@ -292,11 +297,7 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
     fn hit_kind(&self, point: Point) -> Option<HitKind> {
         let opened = self.opened.borrow();
         let dialog = opened.as_ref().filter(|dialog| dialog.is_open())?;
-        Some(if dialog.text_contains(point) {
-            HitKind::Text
-        } else {
-            HitKind::Control
-        })
+        Some(dialog.hit_kind_on_field(point).unwrap_or(HitKind::Control))
     }
 
     fn is_bare_paper(&self, point: Point) -> Option<bool> {

@@ -66,7 +66,7 @@ impl TextInputView {
         let scroll_view = self.ivars().scroll_view.load()?;
         scroll_view
             .with_host(|host, now| {
-                let offset = host.text_input_scroller_offset();
+                let offset = scroll_view.text_input_view_offset(host);
                 host.with_text_input_at(now, |document| call(document, offset))
             })
             .flatten()
