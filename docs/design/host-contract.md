@@ -1407,22 +1407,22 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   `Lifecycle(Background)` and `Lifecycle(Foreground)` the host draws nothing: a frame the app asks for then is owed,
   and drawn once at the first layout pass after the scene is back, as is one the graphics card gave no drawable for.
 - **The keyboard.** A hidden view in the root view reaches from the top of the root's `keyboardLayoutGuide`, with
-  `usesBottomSafeArea` off, to the root's bottom. From `UIKeyboardWillChangeFrameNotification`, and from the moment
-  the person starts to drag the scroll view, a `CADisplayLink` reads that view's presentation layer at each refresh,
-  and the host reports `AppArea::keyboard` in a `StateChanged` whenever its top moved, until it has stayed still for
-  two refreshes (and the drag has ended). A keyboard raised for a field in the platform sheet is not reported there,
-  where it is `None`, but in `SheetArea::covered` (`docs/design/platform-sheet.md`, "On iOS"). The `Reveal` the app asks for in that frame is applied in the same pass, so
-  the caret stays 108 px above the keyboard's top as it rises. The scroll view lowers the keyboard interactively
-  (`UIScrollViewKeyboardDismissModeInteractive`), and the guide follows the finger frame by frame while it drags. When
-  a drag that stopped part way is let go, UIKit lays the guide out at the keyboard's end at once, with no animation,
-  and animates only the keyboard the rest of the way, so the guide alone would jump (#507). A second hidden view
-  therefore animates, at each notification, from where the keyboard shows to the end the notification gives, with its
-  duration and curve; it is read in place of the guide's view while it runs and the guide's view is laid out where it
-  shows, and the guide's view is read otherwise (`KeyboardTops`). A notification with no end or no duration, and the
-  start of a drag, stop that animation. The app reveals the caret only when the keyboard rises and no finger drags the
-  text: a keyboard going down, or rising under a finger as it moves back up, leaves the text where the finger holds
-  it, and so does a keyboard rising back over a caret that was already under it before the rise, as when a stopped
-  drag is let go. Ending a drag does not reveal the caret by itself; typing does. Once the last
+  `usesBottomSafeArea` off, to the root's bottom. From `UIKeyboardWillChangeFrameNotification`, and from the moment the
+  person starts to drag the scroll view, a `CADisplayLink` reads that view's presentation layer at each refresh, and the
+  host reports `AppArea::keyboard` in a `StateChanged` whenever its top moved, until it has stayed still for two
+  refreshes (and the drag has ended). A keyboard raised for a field in the platform sheet is not reported there, where
+  it is `None`, but in `SheetArea::covered` (`docs/design/platform-sheet.md`, "On iOS"). The `Reveal` the app asks for
+  in that frame is applied in the same pass, so the caret stays 108 px above the keyboard's top as it rises. The scroll
+  view lowers the keyboard interactively (`UIScrollViewKeyboardDismissModeInteractive`), and the guide follows the
+  finger frame by frame while it drags. When a drag that stopped part way is let go, UIKit lays the guide out at the
+  keyboard's end at once, with no animation, and animates only the keyboard the rest of the way, so the guide alone
+  would jump (#507). A second hidden view therefore animates, at each notification, from where the keyboard shows to the
+  end the notification gives, with its duration and curve; it is read in place of the guide's view while it runs and the
+  guide's view is laid out where it shows, and the guide's view is read otherwise (`KeyboardTops`). A notification with
+  no end or no duration, and the start of a drag, stop that animation. The app reveals the caret only when the keyboard
+  rises and no finger drags the text: a keyboard going down, or rising under a finger as it moves back up, leaves the
+  text where the finger holds it, and so does a keyboard rising back over a caret that was already under it before the
+  rise, as when a stopped drag is let go. Ending a drag does not reveal the caret by itself; typing does. Once the last
   finger has lifted, the text eases to where it lies without the keyboard (`docs/design/scroll-view.md`).
 - **Paste.** No `UIPasteControl`: the toolbar has no paste control (spec question 9). Paste comes only through
   UIKit's `paste:`, from the platform's edit menu, which `UITextInteraction` shows beside the caret or a selection,

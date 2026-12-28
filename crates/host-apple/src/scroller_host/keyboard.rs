@@ -25,7 +25,7 @@ impl<A: App> ScrollerHost<A> {
     /// alone, by [`Self::set_sheet_under_keyboard`], and of none in the app area.
     pub fn set_keyboard(&mut self, keyboard: Option<Rect>, now: HostTime) -> EventOutcome {
         self.keyboard_over_app_area = keyboard;
-        self.tell_of_keyboard_where_text_input_started(now)
+        self.tell_of_areas_if_changed(now)
     }
 
     /// Tells the app of the on-screen keyboard in the area it belongs to, if it has not been told of it there: the one
@@ -33,6 +33,10 @@ impl<A: App> ScrollerHost<A> {
     /// ([`Self::take_text_input_requests`]), which may have moved the text input from one area to the other while the
     /// keyboard stayed up.
     pub fn tell_of_keyboard_where_text_input_started(&mut self, now: HostTime) -> EventOutcome {
+        self.tell_of_areas_if_changed(now)
+    }
+
+    pub(super) fn tell_of_areas_if_changed(&mut self, now: HostTime) -> EventOutcome {
         let over_app_area =
             (self.keyboard_over_app_area).filter(|_| !self.text_input.started_in_sheet());
         let sheet = self.sheet_area_as_told();
@@ -42,10 +46,5 @@ impl<A: App> ScrollerHost<A> {
         self.state.area.keyboard = over_app_area;
         self.state.sheet = sheet;
         self.deliver(now, HostEventKind::StateChanged(self.state.clone()))
-    }
-
-    pub(super) fn sheet_area_as_told(&self) -> Option<SheetArea> {
-        let laid_out = self.sheet.laid_out?;
-        Some(laid_out.as_told(self.text_input.started_in_sheet()))
     }
 }

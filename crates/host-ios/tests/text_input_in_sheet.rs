@@ -197,3 +197,24 @@ fn a_dismissed_sheets_keyboard_is_told_in_the_app_area_once_the_page_has_the_tex
     lay_out(&mut host);
     assert_eq!(host.state().area.keyboard, Some(KEYBOARD));
 }
+
+#[test]
+fn a_keyboard_that_moves_after_the_sheet_is_gone_brings_no_sheet_back() {
+    let leave_sheet: [fn(&mut ScrollerHost<ControlsApp>); 2] = [
+        |host| tap(host, POINT_IN_SHEET_CLOSE_BUTTON),
+        |host| {
+            host.dismiss_sheet(LATER);
+            lay_out(host);
+        },
+    ];
+    for leave in leave_sheet {
+        let mut host = with_the_focus_in_the_sheets_field();
+        raise_keyboard_over_sheet(&mut host);
+        leave(&mut host);
+
+        host.set_keyboard(None, LATER);
+
+        assert_eq!(host.state().sheet, None);
+        assert_eq!(host.state().area.keyboard, None);
+    }
+}

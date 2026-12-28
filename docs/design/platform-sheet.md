@@ -23,8 +23,9 @@ while one shows.
   covered }`. The app asks for a height, and the platform may give more: iOS adds the home indicator's 34 points, and
   grows the sheet while the keyboard is up. The scale is the app area's.
 - **The safe area** is `SheetArea::covered`, how far in from each edge the platform covers the sheet area or makes it
-  unsafe. An on-screen keyboard over the sheet counts at the foot. The app fills the whole sheet area with its own
-  paper, covered or not, since what it leaves out shows black.
+  unsafe. An on-screen keyboard raised for text in the sheet counts at the foot, and one raised for text in the app
+  area does not, though it may lie over the sheet. The app fills the whole sheet area with its own paper, covered or
+  not, since what it leaves out shows black.
 
 Weighed and set aside:
 

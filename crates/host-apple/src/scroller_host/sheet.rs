@@ -86,7 +86,7 @@ impl<A: App> ScrollerHost<A> {
             self.sheet.closed_but_still_there = Some(laid_out);
         } else if self.sheet.app_wants_sheet {
             self.sheet.laid_out = Some(laid_out);
-            self.tell_of_keyboard_where_text_input_started(now);
+            self.tell_of_areas_if_changed(now);
         }
     }
 
@@ -121,6 +121,11 @@ impl<A: App> ScrollerHost<A> {
         if self.take_sheet_and_forget_its_slots().is_some() {
             self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
         }
+    }
+
+    pub(super) fn sheet_area_as_told(&self) -> Option<SheetArea> {
+        let laid_out = self.sheet.laid_out?;
+        Some(laid_out.as_told(self.text_input.started_in_sheet()))
     }
 
     fn take_sheet_and_forget_its_slots(&mut self) -> Option<SheetUnderKeyboard> {
