@@ -29,9 +29,9 @@ impl PlatformViewSlot {
 
     /// The platform's paste control the slot is for, if it is for that.
     #[must_use]
-    pub const fn paste_control(self) -> Option<PlatformPasteControl> {
+    pub const fn paste_control(&self) -> Option<PlatformPasteControl> {
         match self {
-            Self::PasteControl(control) => Some(control),
+            Self::PasteControl(control) => Some(*control),
             Self::SelectionViews(_) => None,
         }
     }
@@ -155,7 +155,7 @@ impl DisplayList {
     #[must_use]
     pub fn paste_control_slot(&self) -> Option<PlatformPasteControl> {
         self.slots()
-            .into_iter()
+            .iter()
             .find_map(PlatformViewSlot::paste_control)
     }
 

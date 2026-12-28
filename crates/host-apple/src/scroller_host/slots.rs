@@ -62,6 +62,6 @@ impl<A: App> ScrollerHost<A> {
 
     /// Where and how the slot in `area` for the platform's paste control lays it, among [`Self::slots`], or `None`.
     pub fn paste_control(&self, area: SlotArea) -> Option<PlatformPasteControl> {
-        (self.slots.in_area(area).iter()).find_map(|slot| slot.paste_control())
+        (self.slots.in_area(area).iter()).find_map(PlatformViewSlot::paste_control)
     }
 }

@@ -94,16 +94,12 @@ impl App for SlotGiver {
     }
 }
 
-const fn giver_asking_for_a_sheet(asks_for_sheet: bool) -> SlotGiver {
+const fn giver() -> SlotGiver {
     SlotGiver {
         state: None,
         requests: Vec::new(),
-        asks_for_sheet,
+        asks_for_sheet: false,
     }
-}
-
-const fn giver() -> SlotGiver {
-    giver_asking_for_a_sheet(false)
 }
 
 #[test]
@@ -136,7 +132,11 @@ fn a_host_without_the_platform_s_views_records_no_slot_and_one_surface() {
 fn a_slot_in_the_sheet_for_a_view_the_host_does_not_lay_fails_the_test() {
     let mut without_paste_control = ios_state(Size::new(390.0, 600.0));
     without_paste_control.abilities.paste_control = PasteControl::Drawn;
-    let mut host = TestHost::new(giver_asking_for_a_sheet(true), without_paste_control);
+    let asking_for_a_sheet = SlotGiver {
+        asks_for_sheet: true,
+        ..giver()
+    };
+    let mut host = TestHost::new(asking_for_a_sheet, without_paste_control);
 
     host.force_frame();
 }

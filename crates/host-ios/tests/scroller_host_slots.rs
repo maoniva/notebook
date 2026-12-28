@@ -1,19 +1,15 @@
 use std::collections::VecDeque;
-use std::time::Duration;
 
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Scale, Scaling, Size};
 use host_apple::{ScrollerHost, SlotArea, SlotInArea};
 use host_contract::{
     App, ClippedPlace, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostTime, Lifecycle, PlatformPasteControl, PlatformViewSlot, SheetFrame,
-    TextInputDocument,
+    HostRequest, Lifecycle, PlatformPasteControl, PlatformViewSlot, SheetFrame, TextInputDocument,
 };
 
-use crate::scroller_host_sheet::{SHEET, starting_on_a_phone};
+use crate::support::{AT_START, LATER, SHEET, starting_on_a_phone};
 
-const AT_START: HostTime = HostTime(Duration::ZERO);
-const LATER: HostTime = HostTime(Duration::from_millis(16));
 const AREA: Size = Size::new(375.0, 812.0);
 
 struct FrameGiver {

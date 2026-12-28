@@ -20,8 +20,8 @@ struct Clip {
 impl<A: Clone + 'static> Node<A> {
     /// The slot for the platform's paste control of the first view, in tree order, that places one or lies under one,
     /// where the last frame drew that view, on a host whose paste control is the platform's.
-    pub fn paste_control_slot(&self, of_the_host: PasteControl) -> Option<PlatformViewSlot> {
-        if of_the_host != PasteControl::Platform {
+    pub fn paste_control_slot(&self, host_paste_control: PasteControl) -> Option<PlatformViewSlot> {
+        if host_paste_control != PasteControl::Platform {
             return None;
         }
         self.paste_control_within(AroundPasteControl::default())
