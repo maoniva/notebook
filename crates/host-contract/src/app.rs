@@ -140,8 +140,13 @@ pub enum HitKind {
     /// The platform's selection gestures may take a finger there, and nothing else does: no scroller's pan begins there.
     /// The app is still sent the touch, as it is one on [`HitKind::Text`], so that what a press elsewhere closes closes.
     SelectionHandle,
-    /// A control of the app, such as a list marker, which takes a press and a hold but lets a swipe scroll.
+    /// A control of the app, such as a list marker, which keeps the finger whose press it takes: the pan of the scroller
+    /// under it does not begin.
     Control,
+    /// A control of the app that scrolls with the content it lies in, such as a date line of a note header, and keeps
+    /// no finger from its scroller: a finger's pan that starts there scrolls as one from the content beside it does,
+    /// and the press the control had taken is cancelled.
+    ControlLettingPans,
     /// The toolbar, which the platform's text gestures leave alone, and from which a finger's pan scrolls only a
     /// scroller laid over it, such as its row's, along its axis: never the notebook's under it.
     Toolbar,

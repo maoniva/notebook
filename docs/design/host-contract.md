@@ -1036,7 +1036,8 @@ HostEventKind::MenuBarItemChosen { action: String }
 ## What lies under a point
 
 ```
-App::hit_kind(&self, point: Point) -> HitKind       // Text, TextTakingTaps, SelectionHandle, Control, Toolbar, KeepsPans or Background
+App::hit_kind(&self, point: Point) -> HitKind       // Text, TextTakingTaps, SelectionHandle, Control,
+                                                    // ControlLettingPans, Toolbar, KeepsPans or Background
 App::is_bare_paper(&self, point: Point) -> bool     // by default, whether hit_kind answers Background
 ```
 
@@ -1078,6 +1079,13 @@ The app answers `Control` over the new note control and over a list marker, whic
 list item, and `Text` over any other part of a block, both where the last frame drew them, a bounce included. A finger
 the app takes reaches it as `PointerEvent`s with a pointer of its own; a second finger that touches down while the
 first holds a list item puts the item back, as a `Cancel` of the first does.
+
+The app answers `ControlLettingPans` over a control that scrolls with the content of the scroller it lies in, as a note
+header's date lines and its Note Actions button do in the info sidebar, whose drag up and down scrolls the notebook
+view. The control takes the finger's press as on `Control`, but the scroller's pan may still begin, and the app is then
+sent the finger's `Cancel`, so the control does nothing, as a button in a `UIScrollView` lets go. On iOS the app's hold
+of a touch otherwise keeps every pan of the notebook's scroll view from beginning, so a drag from a date line scrolled
+nothing (#1039). The rows of the note list need no such answer: a child scroll view's pan takes a touch the app holds.
 
 A host whose title bar lies over the app area, the macOS one, asks `is_bare_paper` whether a drag from a point may move
 the window. It is a question of its own since `hit_kind` says more of some bare points: the paper beside the text is
@@ -1246,20 +1254,21 @@ code units with the platforms' way of placing inserted and marked text, and the 
   answers `Text`, `TextTakingTaps` or `SelectionHandle` at the place the finger went down, and on `TextTakingTaps` not
   the one for a single tap. The scroll view's pan begins anywhere, on text as on a note's margin, a note separator or
   the paper below the last note, except where `hit_kind` answers `Toolbar` or `SelectionHandle` at the place the finger
-  went down, while a gesture of the platform's drags the selection, and while the app holds a touch it took. UIKit asks
-  about a pan once the finger has moved, so the host looks where it started. A touch that starts where `hit_kind`
-  answers `Control` goes to the app as `PointerEvent`s with `PointerKind::Finger` and a `PointerId` per touch; when the
-  app ignores its `Down`, the touch goes on to UIKit. A touch that UIKit's gestures take from the view arrives as
-  `touchesCancelled:` and reaches the app as `Cancel`. So does the lift of a touch on the text that tapped the caret in
-  place, since the host answers that tap itself by asking for the edit menu (`docs/design/toolbar.md`, "A tap on the
-  caret"). Before the lift of a watched touch that went down on `TextTakingTaps` the host has the keyboard make the
-  correction it holds (`docs/design/spelling.md`, "The iPhone"). A touch that starts where `hit_kind` answers
-  `Background` goes on to UIKit and also reaches the app, as its `Down` and then its `Up`, or its `Cancel` when the
-  scroll view's pan takes it: the app takes the tap as a click in a note view's margin, which puts the caret at the
-  note's start or end and so removes the selection (`tap-beside-notes-removes-the-selection`), and sends
-  `RaiseKeyboard`, since UIKit's text gestures, which would raise the keyboard, do not begin there
-  (`tap-beside-a-note-raises-the-keyboard-on-ios`). A lifted list item holds the scroll view still with nothing more
-  from the host: the touch the app took never begins the scroll view's pan (under "Settled by the iOS editor").
+  went down, while a gesture of the platform's drags the selection, and while the app holds a touch it took, but for one
+  that went down on `ControlLettingPans`. UIKit asks about a pan once the finger has moved, so the host looks where it
+  started. A touch that starts where `hit_kind` answers `Control` or `ControlLettingPans` goes to the app as
+  `PointerEvent`s with `PointerKind::Finger` and a `PointerId` per touch; when the app ignores its `Down`, the touch
+  goes on to UIKit. A touch that UIKit's gestures take from the view arrives as `touchesCancelled:` and reaches the app
+  as `Cancel`. So does the lift of a touch on the text that tapped the caret in place, since the host answers that tap
+  itself by asking for the edit menu (`docs/design/toolbar.md`, "A tap on the caret"). Before the lift of a watched
+  touch that went down on `TextTakingTaps` the host has the keyboard make the correction it holds
+  (`docs/design/spelling.md`, "The iPhone"). A touch that starts where `hit_kind` answers `Background` goes on to UIKit
+  and also reaches the app, as its `Down` and then its `Up`, or its `Cancel` when the scroll view's pan takes it: the
+  app takes the tap as a click in a note view's margin, which puts the caret at the note's start or end and so removes
+  the selection (`tap-beside-notes-removes-the-selection`), and sends `RaiseKeyboard`, since UIKit's text gestures,
+  which would raise the keyboard, do not begin there (`tap-beside-a-note-raises-the-keyboard-on-ios`). A lifted list
+  item holds the scroll view still with nothing more from the host: the touch the app took never begins the scroll
+  view's pan (under "Settled by the iOS editor").
 - **When the keyboard rises.** `Start` lets the text input view become first responder and gives UIKit the content
   type, but does not make it first responder: the keyboard rises when the person taps the text and
   `UITextInteraction` makes the view first responder, as the old app did, or when the app sends `RaiseKeyboard`,

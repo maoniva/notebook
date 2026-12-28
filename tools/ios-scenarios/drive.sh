@@ -12,6 +12,8 @@
 # <to> points under it.
 # row:<kind>:<n>:<down> taps the nth run of that kind down the middle of the window, <down> of its height from its top,
 # from 0 to 1, as for a row of a menu of the app's.
+# panacross:<kind>:<n>:<across>:<dy>:<timing> pans <dy> points from <across> points from the window's left, at the height
+# of that run's middle.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -175,6 +177,12 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
       IFS=: read -r kind index across <<<"$argument"
       start="$(place_of_kind "$kind" "$index")"
       pending+=("tap:$across,${start#*,}") ;;
+    panacross)
+      flush
+      IFS=: read -r kind index across dy timing <<<"$argument"
+      start="$(place_of_kind "$kind" "$index")"
+      start="$across,${start#*,}"
+      pending+=("drag:$timing,$start,$(shifted "$start" "$dy")") ;;
     sidewayson)
       flush
       IFS=: read -r kind index dx timing <<<"$argument"
