@@ -1,10 +1,9 @@
 use drawing::DisplayList;
 use geometry::{Point, Scale};
 use host_contract::{Frame, Menus, PointerPhase};
+use host_test::{ios_state, macos_desktop_state};
 use interface_kit::DescribesControls;
 use notebook_test_support::{DrawnShape, drawn_items};
-
-use host_test::{ios_state, macos_desktop_state};
 
 use crate::support::{
     WIDE_WINDOW, WINDOW, middle_of_control, mouse, new_test_folder, open_library_file,
@@ -16,6 +15,7 @@ fn frame_of(display_list: &DisplayList) -> Frame {
         size: WINDOW,
         scale: Scale(1.0),
         display_list: display_list.clone(),
+        sheet: None,
     }
 }
 

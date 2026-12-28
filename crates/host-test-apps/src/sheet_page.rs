@@ -1,0 +1,200 @@
+use geometry::{Insets, Point, Rect, Size};
+use interface_kit::{
+    Length, Placing, PlatformSheet, Role, SliderAmounts, SliderChange, SliderEvents, Style, View,
+    column, slider,
+};
+use reactive_values::{Derived, Reactive, Readable, derived};
+
+use crate::controls_app::ControlsAction;
+use crate::list_page::{ListPageRow, rows_list};
+use crate::menu_page::{WHOLE_AREA, fill_paper, page_button, page_line};
+
+/// Where the sheet page's Open Sheet button lies.
+pub const OPEN_SHEET_BUTTON: Rect = Rect::new(Point::new(20.0, 66.0), Size::new(120.0, 28.0));
+
+/// How far below the top of the app area the sheet page's list begins.
+pub const SHEET_PAGE_LIST_TOP: f32 = 104.0;
+
+/// The height the sheet page asks for its sheet.
+pub const SHEET_HEIGHT: f32 = 200.0;
+
+/// Where the button "First" lies in the sheet.
+pub const SHEET_FIRST_BUTTON: Rect = Rect::new(Point::new(20.0, 24.0), Size::new(100.0, 40.0));
+
+/// Where the button "Close" lies in the sheet.
+pub const SHEET_CLOSE_BUTTON: Rect = Rect::new(Point::new(140.0, 24.0), Size::new(100.0, 40.0));
+
+/// Where the slider "Amount" begins in the sheet.
+pub const SHEET_SLIDER_ORIGIN: Point = Point::new(20.0, 96.0);
+
+/// How wide the slider "Amount" is.
+pub const SHEET_SLIDER_WIDTH: f32 = 240.0;
+
+const WORDS: Point = Point::new(160.0, 71.0);
+const WORDS_WIDTH: f32 = 220.0;
+
+/// Something on the sheet page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SheetAction {
+    /// The sheet opens.
+    Open,
+    /// The sheet closes.
+    Close,
+    /// The sheet's button "First" was pressed.
+    FirstPressed,
+    /// The sheet's slider asks for this change.
+    AmountSet(SliderChange),
+}
+
+/// What the sheet page keeps: whether its sheet is open, how many times "First" was pressed, and the slider's amount.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SheetPageModel {
+    open: bool,
+    first_presses: u32,
+    amount: i64,
+}
+
+impl Default for SheetPageModel {
+    fn default() -> Self {
+        Self {
+            open: false,
+            first_presses: 0,
+            amount: 60,
+        }
+    }
+}
+
+impl SheetPageModel {
+    /// The page after `action`.
+    #[must_use]
+    pub const fn apply(mut self, action: SheetAction) -> Self {
+        match action {
+            SheetAction::Open => self.open = true,
+            SheetAction::Close => self.open = false,
+            SheetAction::FirstPressed => self.first_presses += 1,
+            SheetAction::AmountSet(change) => self.amount = change.value,
+        }
+        self
+    }
+}
+
+/// The sheet page's values: whether its sheet is open, how many times "First" was pressed, and the slider's amount.
+#[derive(Clone, Copy, Debug)]
+pub struct SheetPageValues {
+    open: Reactive<bool>,
+    first_presses: Reactive<u32>,
+    amount: Reactive<i64>,
+}
+
+impl SheetPageValues {
+    /// The values of `model`.
+    #[must_use]
+    pub fn new(model: SheetPageModel) -> Self {
+        Self {
+            open: Reactive::new("sheet open", model.open),
+            first_presses: Reactive::new("sheet first presses", model.first_presses),
+            amount: Reactive::new("sheet amount", model.amount),
+        }
+    }
+
+    /// Sets the values to `model`'s.
+    pub fn stamp(self, model: SheetPageModel) {
+        self.open.set(model.open);
+        self.first_presses.set(model.first_presses);
+        self.amount.set(model.amount);
+    }
+}
+
+fn sheet_button(
+    name: &'static str,
+    label: &'static str,
+    rect: Rect,
+    pressed: SheetAction,
+) -> View<ControlsAction> {
+    page_button(name, label, rect)
+        .describe(Role::Button, label)
+        .on_press(ControlsAction::Sheet(pressed))
+}
+
+fn page_sheet(values: SheetPageValues) -> View<ControlsAction> {
+    let amount = slider(
+        "sheet slider",
+        "Amount",
+        values.amount,
+        SliderAmounts {
+            least: 0,
+            most: 100,
+            step: 1,
+            default: 40,
+        },
+        SliderEvents {
+            words: |amount| format!("{amount}%"),
+            changed: |change| ControlsAction::Sheet(SheetAction::AmountSet(change)),
+        },
+    );
+    column((
+        sheet_button(
+            "first button",
+            "First",
+            SHEET_FIRST_BUTTON,
+            SheetAction::FirstPressed,
+        ),
+        sheet_button(
+            "close button",
+            "Close",
+            SHEET_CLOSE_BUTTON,
+            SheetAction::Close,
+        ),
+        column((amount,)).style(Style {
+            placing: Placing::At(SHEET_SLIDER_ORIGIN),
+            width: Length::Fixed(SHEET_SLIDER_WIDTH),
+            ..Style::COLUMN
+        }),
+    ))
+    .style(WHOLE_AREA)
+    .draw(fill_paper)
+}
+
+/// The sheet page: a button "Open Sheet" that opens a sheet of the platform's, over a list of `rows`, marked as `marked`
+/// says, across the app area. The sheet holds a button "First", a button "Close" and a slider "Amount"; a line beside
+/// the button that opens it says how many times "First" was pressed and the slider's amount.
+pub fn sheet_page(
+    values: SheetPageValues,
+    rows: Derived<Vec<ListPageRow>>,
+    marked: Reactive<Option<u64>>,
+) -> View<ControlsAction> {
+    let words = derived("sheet page words", move || {
+        format!(
+            "First {}, Amount {}",
+            values.first_presses.get(),
+            values.amount.get()
+        )
+    });
+    column((
+        rows_list(rows, marked).style(Style {
+            grow: 1.0,
+            shrinks_past_content: true,
+            ..Style::COLUMN
+        }),
+        page_line("sheet page words", words, WORDS, WORDS_WIDTH),
+        page_button("open sheet button", "Open Sheet", OPEN_SHEET_BUTTON)
+            .describe(Role::Button, "Open Sheet")
+            .on_press(ControlsAction::Sheet(SheetAction::Open))
+            .platform_sheet(
+                values.open,
+                "page sheet",
+                values,
+                PlatformSheet {
+                    set_up: page_sheet,
+                    height: SHEET_HEIGHT,
+                    close: ControlsAction::Sheet(SheetAction::Close),
+                },
+            ),
+    ))
+    .named("sheet page")
+    .style(Style {
+        padding: Insets::new(SHEET_PAGE_LIST_TOP, 0.0, 0.0, 0.0),
+        ..WHOLE_AREA
+    })
+    .draw(fill_paper)
+}

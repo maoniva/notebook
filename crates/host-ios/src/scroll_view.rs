@@ -7,10 +7,10 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSNotification, NSObject, NSObjectProtocol, NSTimer};
+use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSTimer};
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
-    UIColor, UIGestureRecognizer, UIResponder, UIScrollView,
+    UIColor, UIGestureRecognizer, UIKeyboardWillChangeFrameNotification, UIResponder, UIScrollView,
     UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate,
     UIScrollViewKeyboardDismissMode, UIView, UIViewAutoresizing,
 };
@@ -24,6 +24,7 @@ mod platform_following;
 mod platform_menus;
 mod root_view;
 mod scroller_applying;
+mod sheet_showing;
 mod warming_up;
 
 use super::IOS_ABILITIES;
@@ -45,7 +46,9 @@ use host_shared::{FirstUse, FrameLog, WarmUp};
 use moving_refreshes::MovingRefreshes;
 pub use notebook_pan::pan_is_across;
 use platform_following::SystemPreferences;
+pub use platform_following::insets;
 use root_view::HostRootView;
+use sheet_showing::SheetShowing;
 
 /// The app, waiting for the scroll view's first layout pass, and what the host needs to start it.
 pub struct Launch {
@@ -85,6 +88,7 @@ pub struct ScrollViewIvars {
     before_commits: OnceCell<CommitEnds>,
     warm_up_step: OnceCell<MainThreadWake>,
     system_preferences: RefCell<SystemPreferences>,
+    sheet: RefCell<SheetShowing>,
 }
 
 define_class!(
@@ -206,6 +210,7 @@ impl HostScrollView {
             before_commits: OnceCell::new(),
             warm_up_step: OnceCell::new(),
             system_preferences: RefCell::new(SystemPreferences::read()),
+            sheet: RefCell::new(SheetShowing::default()),
         });
         // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -225,16 +230,30 @@ impl HostScrollView {
         root.insertSubview_atIndex(&scroll_view, 1);
         root.insertSubview_aboveSubview(&over_selection_view, &scroll_view);
         root.lay_out_with(&scroll_view);
-        let paste_control = PasteControlView::on(&root, &text_input_view, mtm);
-        let _ = scroll_view.ivars().paste_control.set(paste_control);
+        let ivars = scroll_view.ivars();
+        let _ = (ivars.paste_control).set(PasteControlView::on(&root, &text_input_view, mtm));
         scroll_view.open_menus_over(&root);
-        let _ = scroll_view.ivars().text_input_view.set(text_input_view);
+        let _ = ivars.text_input_view.set(text_input_view);
         scroll_view.install_warm_up_step_wake();
         scroll_view.present_frames_held_at_commit_ends(mtm);
         scroll_view.lay_out_typing_turns_before_commit(mtm);
-        scroll_view.watch_announced_keyboard_moves();
-        scroll_view.follow_system_time_zone_changes();
+        scroll_view.follow_system_changes();
         (Retained::into_super(root), scroll_view)
+    }
+
+    fn follow_system_changes(&self) {
+        self.hear_of_keyboard_moves();
+        self.follow_system_time_zone_changes();
+    }
+
+    fn hear_of_keyboard_moves(&self) {
+        let center = NSNotificationCenter::defaultCenter();
+        let (observer, selector) = (self, sel!(keyboardWillChangeFrame:));
+        // SAFETY: the name is a constant string that UIKit defines and never frees.
+        let name = unsafe { UIKeyboardWillChangeFrameNotification };
+        // SAFETY: the notification centre holds its observer weakly and stops calling it once it is freed, and the
+        // scroll view defines `keyboardWillChangeFrame:`, taking the notification as its one argument.
+        unsafe { center.addObserver_selector_name_object(observer, selector, Some(name), None) };
     }
 
     /// Writes `happening` with `details` to the frame log, if there is one.

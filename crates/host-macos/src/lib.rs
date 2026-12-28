@@ -74,7 +74,8 @@ use std::time::Instant;
 
 use geometry::{Insets, pixels_from_f64};
 use host_contract::{
-    App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling, SpellChecker,
+    App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling, Sheets,
+    SpellChecker,
 };
 
 pub use host_shared::{FirstUse, FirstUseArrangement};
@@ -119,6 +120,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     secrets: host_contract::Secrets::Unavailable,
     window_growth: host_contract::WindowGrowth::EitherSide,
     spell_checker: SpellChecker::FindsAndReplaces,
+    sheets: Sheets::NotShown,
     settings_platform: "macos",
 };
 

@@ -1,0 +1,122 @@
+use host_apple::SheetChange;
+
+/// What the iOS host does to `UIKit`'s sheet for what the app asked.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SheetStep {
+    /// Present a sheet with this much height inside.
+    Present {
+        /// The height the app wants, in points.
+        height: f32,
+    },
+    /// Give the sheet that shows this height.
+    GiveHeight {
+        /// The height the app wants, in points.
+        height: f32,
+    },
+    /// Dismiss the sheet that shows.
+    Dismiss,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum LastSheet {
+    #[default]
+    Gone,
+    Shown {
+        height: f32,
+    },
+    Leaving {
+        then_present: Option<f32>,
+    },
+}
+
+/// The one platform sheet from being presented to being gone, and a dismissal the app has yet to be told of.
+///
+/// `UIKit` presents none while the last one still moves away, so one the app asks for meanwhile waits until that one is
+/// gone. Each sheet has a number of its own, so that word of one that is gone is not taken for word of the next.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SheetPresence {
+    last: LastSheet,
+    number: u64,
+    dismissal_untold: bool,
+}
+
+impl SheetPresence {
+    /// The number of the sheet presented last.
+    #[must_use]
+    pub const fn number(&self) -> u64 {
+        self.number
+    }
+
+    /// The step to take now for what the app asked, if any. What it asked before it is told that its sheet was dismissed
+    /// was about that sheet, and is dropped.
+    pub fn asked(&mut self, change: SheetChange) -> Option<SheetStep> {
+        if self.dismissal_untold {
+            return None;
+        }
+        match (self.last, change) {
+            (LastSheet::Gone, SheetChange::Show { height }) => Some(self.present(height)),
+            (LastSheet::Shown { height: before }, SheetChange::Show { height }) => {
+                self.last = LastSheet::Shown { height };
+                (before.total_cmp(&height).is_ne()).then_some(SheetStep::GiveHeight { height })
+            }
+            (LastSheet::Shown { .. }, SheetChange::Close) => {
+                self.last = LastSheet::Leaving { then_present: None };
+                Some(SheetStep::Dismiss)
+            }
+            (LastSheet::Leaving { .. }, SheetChange::Show { height }) => {
+                self.last = LastSheet::Leaving {
+                    then_present: Some(height),
+                };
+                None
+            }
+            (LastSheet::Leaving { .. }, SheetChange::Close) => {
+                self.last = LastSheet::Leaving { then_present: None };
+                None
+            }
+            (LastSheet::Gone, SheetChange::Close) => None,
+        }
+    }
+
+    /// Notes that the person dismissed the sheet of this number, or that `UIKit` could not show it, which the app is to
+    /// be told of unless it closed that sheet itself. Gives the step to take then, as [`Self::left`] does.
+    pub const fn dismissed(&mut self, number: u64) -> Option<SheetStep> {
+        if number == self.number && matches!(self.last, LastSheet::Shown { .. }) {
+            self.last = LastSheet::Gone;
+            self.dismissal_untold = true;
+        }
+        self.left(number)
+    }
+
+    /// Notes that the sheet of this number, which the app closed, is off the screen, and gives the step to take then:
+    /// presenting the one asked for meanwhile.
+    pub const fn left(&mut self, number: u64) -> Option<SheetStep> {
+        let LastSheet::Leaving { then_present } = self.last else {
+            return None;
+        };
+        if number != self.number {
+            return None;
+        }
+        self.last = LastSheet::Gone;
+        match then_present {
+            Some(height) => Some(self.present(height)),
+            None => None,
+        }
+    }
+
+    /// Whether the app has yet to be told that its sheet was dismissed.
+    #[must_use]
+    pub const fn dismissal_is_untold(&self) -> bool {
+        self.dismissal_untold
+    }
+
+    /// Notes that the app has been told that its sheet was dismissed.
+    pub const fn dismissal_told(&mut self) {
+        self.dismissal_untold = false;
+    }
+
+    const fn present(&mut self, height: f32) -> SheetStep {
+        self.last = LastSheet::Shown { height };
+        self.number += 1;
+        SheetStep::Present { height }
+    }
+}

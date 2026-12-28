@@ -3,11 +3,11 @@ use host_contract::{Appearance, AppearanceAsked, Frame, HostTime, Preferences, T
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadOnly, sel};
-use objc2_foundation::{NSNotification, NSNotificationCenter};
+use objc2_foundation::NSNotification;
 
 use objc2_ui_kit::{
-    UIEdgeInsets, UIKeyboardWillChangeFrameNotification, UIScrollView, UIScrollViewDelegate,
-    UITraitEnvironment, UIUserInterfaceStyle, UIView,
+    UIEdgeInsets, UIScrollView, UIScrollViewDelegate, UITraitEnvironment, UIUserInterfaceStyle,
+    UIView,
 };
 
 use super::HostScrollView;
@@ -65,18 +65,6 @@ impl HostScrollView {
 
     pub(super) fn root(&self) -> Option<Retained<UIView>> {
         self.superview()
-    }
-
-    pub(super) fn watch_announced_keyboard_moves(&self) {
-        // SAFETY: the name is a constant string that UIKit defines and never frees.
-        let name = unsafe { UIKeyboardWillChangeFrameNotification };
-        let (center, selector) = (
-            NSNotificationCenter::defaultCenter(),
-            sel!(keyboardWillChangeFrame:),
-        );
-        // SAFETY: the notification centre holds its observer weakly and stops calling it once it is freed, and the
-        // scroll view defines `keyboardWillChangeFrame:`, taking the notification as its one argument.
-        unsafe { center.addObserver_selector_name_object(self, selector, Some(name), None) };
     }
 
     pub(super) fn follow_system_time_zone_changes(&self) {
@@ -243,7 +231,8 @@ impl HostScrollView {
     }
 }
 
-fn insets(edges: UIEdgeInsets) -> Insets {
+/// The insets UIKit gives as `edges`, in points.
+pub fn insets(edges: UIEdgeInsets) -> Insets {
     Insets {
         top: pixels_from_f64(edges.top),
         right: pixels_from_f64(edges.right),

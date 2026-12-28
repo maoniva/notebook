@@ -1,0 +1,35 @@
+# A button of the page opens a sheet of the platform's, which holds a button and a slider of the app's own. The host
+# says how much room the sheet has as soon as it is asked, and the next frame draws the sheet. A finger presses the
+# button and drags the slider there, and goes on dragging it once it has left the sheet over its top edge.
+controls sheet
+host ios
+app area 390 by 600
+
+refresh
+expect no sheet
+expect no sheet drawn
+finger down at 80 80
+finger up at 80 80
+expect sheet 390 by 200
+refresh
+expect sheet drawn
+expect button "First" at 20 24, 100 by 40 in sheet
+expect button "Close" at 140 24, 100 by 40 in sheet
+expect slider "Amount" at 20 96, 240 by 36 in sheet
+
+finger down at 70 44 in sheet
+finger up at 70 44 in sheet
+refresh
+expect text "First 1, Amount 60" is plain
+
+finger down at 100 110 in sheet
+finger moves to 124 110 in sheet
+refresh
+expect slider "Amount" reads "70%"
+finger moves to 148 -60 in sheet
+refresh
+expect slider "Amount" reads "80%"
+finger up at 148 -60 in sheet
+refresh
+expect text "First 1, Amount 80" is plain
+expect sheet 390 by 200

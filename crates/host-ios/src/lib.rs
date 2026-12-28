@@ -1,7 +1,8 @@
 //! The host for iOS, written in Rust on `UIKit`.
 //!
 //! [`run`] runs an app in the app's one scene, in a `UIScrollView` that the host owns and whose place it reports to
-//! the app through a `host_apple::ScrollerHost`.
+//! the app through a `host_apple::ScrollerHost`. Views the app asks to show in a sheet lie in `UIKit`'s own, over that
+//! scroll view.
 //!
 //! The crate is built on every platform, not only on iOS, so that its logic is compiled and tested on Linux with the
 //! rest of the workspace; only the parts that talk to `UIKit` are built for iOS alone. That is a decision, and its
@@ -42,11 +43,15 @@ mod paste_control;
 mod platform_menu;
 #[cfg(target_os = "ios")]
 mod platform_services;
+#[cfg(target_os = "ios")]
+mod platform_sheet;
 mod refresh_rate;
 mod scene_watcher;
 #[cfg(target_os = "ios")]
 mod scroll_view;
 mod scroll_view_activity;
+mod sheet_fingers;
+mod sheet_presence;
 #[cfg(target_os = "ios")]
 mod system_text_checker;
 #[cfg(target_os = "ios")]
@@ -89,12 +94,15 @@ pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
 pub use scene_watcher::AppScene;
 pub use scene_watcher::SceneWatcher;
 pub use scroll_view_activity::{PlatformMenuPresence, ScrollViewActivity, ScrollViewMotion};
+pub use sheet_fingers::SheetFingers;
+pub use sheet_presence::{SheetPresence, SheetStep};
 use std::path::PathBuf;
 use std::time::Instant;
 pub use typing_turn::TypingTurn;
 
 use host_contract::{
-    App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling, SpellChecker,
+    App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling, Sheets,
+    SpellChecker,
 };
 
 /// What the iOS host does itself: the platform draws the caret and the selection and runs the selection gestures,
@@ -114,6 +122,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     secrets: host_contract::Secrets::Shared,
     window_growth: host_contract::WindowGrowth::Never,
     spell_checker: SpellChecker::FindsAndSuggests,
+    sheets: Sheets::Shown,
     settings_platform: "ios",
 };
 

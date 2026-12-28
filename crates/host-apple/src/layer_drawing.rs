@@ -7,6 +7,8 @@ use geometry::Scale;
 use host_contract::Frame;
 use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
 
+mod sheet_layer;
+
 use crate::warm_up_thread::WarmUpThread;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;

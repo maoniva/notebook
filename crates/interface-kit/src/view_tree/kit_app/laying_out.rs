@@ -22,7 +22,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let mounting = Mounting {
             frame: self.frame,
             time: self.now,
-            host_state: self.host_state.kept_state(),
+            host_state: self.host_state.clone(),
         };
         let root = time_part(VIEW_TREE_UPDATE, || {
             self.tree.update_layout_tree(&mut self.layouts, &mounting)
@@ -39,21 +39,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.laid_out_area = Some(area);
         }
         compute_layout(&mut self.layouts, root, area);
-        let origin = Point::new(0.0, 0.0);
-        let place = ParentPlace {
-            origin,
-            in_layer: origin,
-            layer_drawn: origin,
-            shown: Rect::new(origin, area),
-            in_sight: Rect::new(origin, area),
-            scale,
-            host_state: self.host_state.clone(),
-            out_of_reach: false,
-        };
+        let app_area = Rect::new(Point::new(0.0, 0.0), area);
+        let place = ParentPlace::of_area(app_area, scale, self.host_state.clone());
+        let place_in_sheet = self.place_in_sheet(scale);
         self.tree.read_layout(&mut self.layouts, &place);
         self.overlays_mounted = OverlaysMounted::default();
         self.tree.visit_mounted_overlays_mut(&mut |overlay| {
-            overlay.lay_out_overlay(&mut self.layouts, area, place.clone());
+            let place = (place_in_sheet.as_ref())
+                .filter(|_| overlay.lies_in_sheet())
+                .unwrap_or(&place);
+            overlay.lay_out_overlay(&mut self.layouts, place);
             self.overlays_mounted.add_mounted(overlay);
         });
     }

@@ -1,12 +1,13 @@
 //! The iPhone's text input scenarios: the hooks a scenario script drives the app through, by Darwin notifications
 //! named the scenario's notification prefix and a verb (`tools/ios-scenarios/`), the recording of how the scroll view
 //! moves and of the fingers on the screen, what the app reads of iOS's switch for capitals, and the platform's own
-//! `UITextView` shown in place of the app, for the scenario to compare with.
+//! `UITextView` shown in place of the app, for the scenario to compare with, and a platform sheet over the app.
 //!
 //! It is a test-only crate: the iPhone program that ships never depends on it, so none of this is in it (ADR 0016).
-//! `notebook-ios-scenarios` hands [`scene_watcher`] to the host. Every part is built for iOS alone; on every other
-//! platform the watcher does nothing.
+//! `notebook-ios-scenarios` hands [`scene_watcher`] to the host. Every part is built for iOS alone but the app
+//! with the sheet over it, [`AppBehindSheet`]; on every other platform the watcher does nothing.
 
+mod app_behind_sheet;
 #[cfg(target_os = "ios")]
 mod capitals_switch;
 #[cfg(target_os = "ios")]
@@ -22,6 +23,7 @@ mod recording;
 #[cfg(target_os = "ios")]
 mod text_view_reference;
 
+pub use app_behind_sheet::AppBehindSheet;
 use host_ios::SceneWatcher;
 
 /// How the program runs a text input scenario.

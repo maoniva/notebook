@@ -1,7 +1,9 @@
 use drawing::DisplayList;
 use geometry::{Point, Scale, Size};
 
-use crate::{HostEvent, HostRequest, HostTime, TextInputDocument, ThreadWaker, WindowPlace};
+use crate::{
+    HostEvent, HostRequest, HostTime, SheetFrame, TextInputDocument, ThreadWaker, WindowPlace,
+};
 
 /// The app's side of the contract, which a host runs.
 ///
@@ -193,4 +195,6 @@ pub struct Frame {
     pub scale: Scale,
     /// What to draw, starting with the background over the whole app area, with the slots of the platform's views.
     pub display_list: DisplayList,
+    /// What to draw in the sheet area while a platform sheet shows. `None` leaves the sheet the picture it has.
+    pub sheet: Option<SheetFrame>,
 }

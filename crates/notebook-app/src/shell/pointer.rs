@@ -285,9 +285,7 @@ impl NotebookShell {
     }
 
     pub(super) fn keyboard_is_up(&self) -> bool {
-        self.host_state
-            .as_ref()
-            .is_some_and(|state| state.area.keyboard.is_some())
+        self.host_state_is(|host| host.area.keyboard.is_some())
     }
 
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {
@@ -360,9 +358,7 @@ impl NotebookShell {
     }
 
     pub(super) fn platform_runs_selection_gestures(&self) -> bool {
-        self.host_state
-            .as_ref()
-            .is_some_and(|state| state.abilities.handles_selection_gestures)
+        self.host_state_is(|host| host.abilities.handles_selection_gestures)
     }
 
     fn platform_takes_finger_on_text(&self, point: Point) -> bool {

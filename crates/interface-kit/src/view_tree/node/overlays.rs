@@ -1,7 +1,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use geometry::{Point, Rect, Size};
+use geometry::Point;
 use host_contract::{HostRequest, HostTime};
 use reactive_values::{GatheredReads, Readable, set_up_in_scope_for_kit};
 use taffy::prelude::length;
@@ -10,7 +10,7 @@ use crate::describing::{ControlDescriptions, ControlId};
 use crate::view_tree::layer::{FrameDrawing, LayerContent, LayerKind, child_path};
 use crate::view_tree::leaf::{Leaf, is_same_leaf};
 use crate::view_tree::node::{
-    KeyboardAndWindowFocus, Layouts, Mounting, Node, ParentPlace, compute_layout,
+    HostStateSeen, KeyboardAndWindowFocus, Layouts, Mounting, Node, ParentPlace, compute_layout,
 };
 use crate::view_tree::sent::Sent;
 use crate::view_tree::view::OverlayOpening;
@@ -22,6 +22,7 @@ const OVERLAY_INPUT_PART: u64 = u64::MAX;
 /// What a view that opens an overlay keeps: how to set it up, and the overlay while it is mounted, going once the
 /// value that shows it turned false, or once the overlay its opener lies in is going.
 pub struct NodeOverlay<A> {
+    path: u64,
     opening: OverlayOpening<A>,
     mounted: Option<Box<Node<A>>>,
     going: bool,
@@ -39,8 +40,18 @@ pub struct OverlayWithFocus {
 }
 
 impl<A> NodeOverlay<A> {
-    pub const fn new(opening: OverlayOpening<A>) -> Self {
+    /// What the view at `opener_path` keeps of each overlay it opens.
+    pub fn all_of(openings: Vec<OverlayOpening<A>>, opener_path: u64) -> Vec<Self> {
+        (openings.into_iter().enumerate())
+            .map(|(place, opening)| {
+                Self::new(opening, child_path(opener_path, OVERLAY_STEP - place))
+            })
+            .collect()
+    }
+
+    const fn new(opening: OverlayOpening<A>, path: u64) -> Self {
         Self {
+            path,
             opening,
             mounted: None,
             going: false,
@@ -76,6 +87,44 @@ impl<A> NodeOverlay<A> {
 }
 
 impl<A: Clone + 'static> NodeOverlay<A> {
+    pub const fn path(&self) -> u64 {
+        self.path
+    }
+
+    /// The height of the platform sheet its views lie in, or `None` when they lie over the area their opener is in.
+    pub const fn sheet_height(&self) -> Option<f32> {
+        self.opening.sheet_height
+    }
+
+    /// Whether the value that shows it is true, and the overlay its opener lies in is not going.
+    pub fn is_wanted(&self) -> bool {
+        self.opening.shown_when.shown.get() && !self.opener_is_going
+    }
+
+    /// Whether its views wait for the host to show a sheet, which arrives with nothing they read changed.
+    pub fn waits_for_a_sheet(&self) -> bool {
+        self.sheet_height().is_some() && self.mounted.is_none() && self.is_wanted()
+    }
+
+    pub fn closing_action(&self) -> Option<Sent<A>> {
+        self.opening.close.clone()
+    }
+
+    fn host_state_inside(&self, around: &HostStateSeen) -> Option<HostStateSeen> {
+        match self.opening.sheet_height {
+            Some(_) => around.in_sheet_asked_for(self.path),
+            None => Some(around.clone()),
+        }
+    }
+
+    pub fn follow_host(&self, around: &HostStateSeen) {
+        if let Some(mounted) = self.mounted()
+            && let Some(inside) = self.host_state_inside(around)
+        {
+            mounted.follow_host(&inside);
+        }
+    }
+
     fn unmount(&mut self, layouts: &mut Layouts, requests: &mut Vec<HostRequest>) {
         if let Some(gone) = self.mounted.take() {
             gone.forget_layout(layouts, requests);
@@ -99,17 +148,32 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     fn update_overlay(&mut self, place: usize, layouts: &mut Layouts, mounting: &Mounting) {
-        let (scope, path) = (self.scope, child_path(self.path, OVERLAY_STEP - place));
+        let scope = self.scope;
         let overlay = &mut self.overlays[place];
-        let shown = overlay.opening.shown_when.shown.get() && !overlay.opener_is_going;
+        let shown = overlay.is_wanted();
+        let in_sheet;
+        let mounting = if overlay.sheet_height().is_none() {
+            mounting
+        } else if let Some(host_state) = (mounting.host_state)
+            .in_sheet_asked_for(overlay.path)
+            .filter(|_| shown)
+        {
+            in_sheet = Mounting {
+                host_state,
+                ..mounting.clone()
+            };
+            &in_sheet
+        } else {
+            overlay.unmount(layouts, &mut self.requests_of_views_gone);
+            return;
+        };
         if shown && (overlay.mounted.is_none() || overlay.going) {
             overlay.unmount(layouts, &mut self.requests_of_views_gone);
             let view = set_up_in_scope_for_kit(scope, || (overlay.opening.shown_when.set_up)())
                 .layer(LayerKind::Overlay);
-            let mounted = Self::mount(view, mounting.frame, path);
-            if let Some(state) = &mounting.host_state {
-                mounted.follow_host(state);
-            }
+            let mut mounted = Self::mount(view, mounting.frame, overlay.path);
+            mounted.lies_in_sheet = mounting.host_state.lies_in_sheet();
+            mounted.follow_host(&mounting.host_state);
             overlay.mounted = Some(Box::new(mounted));
             overlay.going = false;
         } else if !shown {
@@ -185,7 +249,7 @@ impl<A: Clone + 'static> Node<A> {
         self.topmost_open()?.open()
     }
 
-    fn topmost_open(&self) -> Option<&NodeOverlay<A>> {
+    pub(super) fn topmost_open(&self) -> Option<&NodeOverlay<A>> {
         let mut topmost = None;
         self.visit_overlays(&mut |overlay| {
             if overlay.open().is_some() {
@@ -195,7 +259,10 @@ impl<A: Clone + 'static> Node<A> {
         topmost
     }
 
-    fn visit_overlays<'tree>(&'tree self, visit: &mut impl FnMut(&'tree NodeOverlay<A>)) {
+    pub(super) fn visit_overlays<'tree>(
+        &'tree self,
+        visit: &mut impl FnMut(&'tree NodeOverlay<A>),
+    ) {
         if self.holds.only_plain_views {
             return;
         }
@@ -402,8 +469,9 @@ impl<A: Clone + 'static> Node<A> {
         ))
     }
 
-    /// Lays out this overlay over the whole app area, `area`, as a tree of its own.
-    pub fn lay_out_overlay(&mut self, layouts: &mut Layouts, area: Size, mut place: ParentPlace) {
+    /// Lays out this overlay as a tree of its own, over the whole area `place` shows.
+    pub fn lay_out_overlay(&mut self, layouts: &mut Layouts, place: &ParentPlace) {
+        let area = place.shown.size;
         let id = self
             .layout_id
             .expect("an overlay is synced before it is laid out");
@@ -418,18 +486,12 @@ impl<A: Clone + 'static> Node<A> {
             .set_style(id, style)
             .expect("an overlay's layout node is in the layout tree");
         compute_layout(layouts, id, area);
-        let origin = Point::new(0.0, 0.0);
-        place.origin = origin;
-        place.in_layer = origin;
-        place.layer_drawn = origin;
-        place.shown = Rect::new(origin, area);
-        place.in_sight = place.shown;
-        self.read_layout(layouts, &place);
+        self.read_layout(layouts, place);
     }
 
-    /// This overlay's group, a layer of its own drawn over everything.
+    /// This overlay's group, a layer of its own drawn over everything in the area `frame` shows.
     pub fn overlay_group(&mut self, frame: &FrameDrawing) -> drawing::Group {
-        let origin = Point::new(0.0, 0.0);
-        self.group(frame, origin, &mut LayerContent::new(origin))
+        let content = &mut LayerContent::new(frame.shown_area.origin);
+        self.group(frame, Point::new(0.0, 0.0), content)
     }
 }

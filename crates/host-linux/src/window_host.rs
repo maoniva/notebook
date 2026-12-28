@@ -121,6 +121,7 @@ impl<A: App> WindowHost<A> {
             area: app_area(surface),
             abilities,
             preferences: fallback_preferences(Appearance::Light),
+            sheet: None,
         };
         let mut host = Self {
             app,

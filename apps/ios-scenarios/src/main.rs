@@ -5,7 +5,8 @@
 //! `NOTEBOOK_SCENARIO` set, a text input scenario drives it through Darwin notifications, and with
 //! `NOTEBOOK_TEXT_VIEW_REFERENCE` naming a text file as well, it shows that text in the platform's own `UITextView`
 //! in place of the notebook, for the scenario to compare with; with `NOTEBOOK_TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD` set
-//! too, that text view ends at the top of the keyboard. With `NOTEBOOK_SYNC_SERVER` naming a sync server's address,
+//! too, that text view ends at the top of the keyboard. With `NOTEBOOK_SCENARIO_SHEET` set, a platform sheet with a
+//! button and a slider shows over the notebook. With `NOTEBOOK_SYNC_SERVER` naming a sync server's address,
 //! in any build, it syncs its library with that server on a sync thread of its own through the test key stores
 //! `com.maoniva.notebook.test-library-key` and `…test-device-key`, never the app's, so that the iPhone can be
 //! checked syncing beside the app. With `NOTEBOOK_MEASURE_SLICE_WRITING` set, it opens no window: it times writing
@@ -22,7 +23,7 @@ use host_ios::{
     FirstUse, FirstUseArrangement, IosOptions, NotIos, bundle_folder, data_folder, emoji_font, run,
     system_font_files,
 };
-use host_ios_scenarios::{Scenario, scene_watcher};
+use host_ios_scenarios::{AppBehindSheet, Scenario, scene_watcher};
 use notebook_app::{
     APP_IDENTIFIER, KeyStoreServices, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME,
 };
@@ -40,6 +41,7 @@ const TEXT_VIEW_REFERENCE_VARIABLE: &str = "NOTEBOOK_TEXT_VIEW_REFERENCE";
 const TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD_VARIABLE: &str =
     "NOTEBOOK_TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD";
 const MEASURE_SLICE_WRITING_VARIABLE: &str = "NOTEBOOK_MEASURE_SLICE_WRITING";
+const SHEET_VARIABLE: &str = "NOTEBOOK_SCENARIO_SHEET";
 const FIRST_USE_VARIABLE: &str = "NOTEBOOK_FIRST_USE";
 
 fn main() -> ExitCode {
@@ -91,6 +93,9 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
         scene_watcher: scenario()?.map(scene_watcher),
         first_use,
     };
+    if std::env::var_os(SHEET_VARIABLE).is_some() {
+        return Ok(run(AppBehindSheet::new(opened.app), options));
+    }
     Ok(run(opened.app, options))
 }
 

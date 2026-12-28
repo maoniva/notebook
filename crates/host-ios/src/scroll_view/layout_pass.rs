@@ -1,4 +1,4 @@
-use host_apple::{MenusToFollow, ScrollViewPlace, ScrollerHost};
+use host_apple::{MenusToFollow, ScrollViewPlace, ScrollerHost, SheetChange};
 use host_contract::{App, AppearanceAsked, HostTime, TextInputRequest};
 use host_shared::FrameLog;
 use objc2::DefinedClass;
@@ -14,6 +14,7 @@ struct AfterLayout {
     edit_menu_wanted: bool,
     appearance: Option<AppearanceAsked>,
     pasted_formats: Option<Vec<String>>,
+    sheet: Option<SheetChange>,
     content_moved: bool,
     menus: MenusToFollow,
     wake_at: Option<HostTime>,
@@ -44,6 +45,7 @@ impl AfterLayout {
             edit_menu_wanted: false,
             appearance: None,
             pasted_formats: None,
+            sheet: None,
             content_moved,
             menus,
             wake_at,
@@ -54,6 +56,7 @@ impl AfterLayout {
 
 impl HostScrollView {
     pub fn lay_out(&self) {
+        self.tell_of_untold_sheet_dismissal();
         let pass_started = std::time::Instant::now();
         let after = self.lay_out_pass();
         tell_frame_watcher(|watcher| watcher.layout_pass_ended(pass_started.elapsed()));
@@ -65,6 +68,9 @@ impl HostScrollView {
         self.follow_menus(after.menus);
         if let Some(appearance) = after.appearance {
             self.draw_window_in(appearance);
+        }
+        if let Some(sheet) = after.sheet {
+            self.change_sheet(sheet);
         }
         if let Some(view) = self.text_input_view() {
             if after.content_moved {
@@ -135,6 +141,7 @@ impl HostScrollView {
             edit_menu_wanted: host.take_edit_menu_wanted(),
             appearance: host.take_appearance(),
             pasted_formats: host.take_pasted_formats(),
+            sheet: host.take_sheet_change(),
             content_moved,
             menus: host.take_menus_to_follow(),
             wake_at: host.wake_at(),

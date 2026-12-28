@@ -33,6 +33,8 @@ These are words for how the code is built. They are defined here and kept out of
 - **Test host**: a host with no window. A test feeds it input and reads back what the app drew and asked for.
 - **Scroller**: a region of the app area that scrolls along one axis, named by the app. A host that has its own
   momentum scrolling keeps a platform scroller for it, such as a `UIScrollView`.
+- **Platform sheet**: a container the platform draws and moves over the app area, such as iOS's sheet, whose inside, the
+  **sheet area**, holds views of the app's own (`docs/design/platform-sheet.md`).
 - **Kit scroller**: the part of the interface kit that turns scrolling into the motion of one scroller, through the
   host's scroller where there is one and with our own momentum where there is not. It draws and describes nothing; a
   scroll view holds it, or the shell for the notebook view's leaf.
@@ -112,13 +114,13 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
 | `host` | `window`, the one window of a desktop program on its platform's host: `host-linux` on Linux and `host-macos` on macOS, so that the program never checks the platform | Notebook types |
 | `host-apple` | What the macOS and iOS hosts share: `ScrollerHost`, the rules for an app in a scroll view the host owns; the UTF-16 document; the key rule; child scroll views; drawing onto a Metal layer, and onto a second over the platform's selection views on iOS; the main thread's wake and the wake timer; the system's time zone, walked from 1970 to 2100, and the watch for its changes | Notebook types |
-| `host-ios` | The host for iOS, on UIKit: its scene and `UIScrollView`, the platform's text input and gestures, the pasteboard and haptics, the system's checker of spelling (`UITextChecker`) and the thread it is asked on, the scene watcher a scenario tool is told of the scene by, and the frame watcher the measuring build is told of each frame by | Notebook types |
+| `host-ios` | The host for iOS, on UIKit: its scene and `UIScrollView`, the platform's text input and gestures, the pasteboard and haptics, the system's checker of spelling (`UITextChecker`) and the thread it is asked on, the platform sheet the app's own views lie in, the scene watcher a scenario tool is told of the scene by, and the frame watcher the measuring build is told of each frame by | Notebook types |
 | `host-linux` | The host for Linux, on winit: its window, drawn with Skia on the graphics card through `drawing-skia`'s Vulkan swapchain, the window's input and input methods, and the X11 clipboard. With part timing's switch on, as in the speed measurement's build or through its own feature `part-timing` for its tests, it times its own work around the app as parts of their own: taking the app's requests after each event and frame and after text it writes through the text input document, typing a key's text over the selection, its check for a wake from a thread, and `after_events` after each window event (rule 29; what it leaves untimed is in "What part timing leaves untimed" of `docs/speed-measurements.md`) | Notebook types |
 | `host-macos` | The host for macOS, on AppKit (ADR 0011): its window and `NSScrollView`, keys and text input, the pasteboard, the system's checker of spelling (`NSSpellChecker`) and the thread it is asked on | Notebook types |
 | `host-shared` | What every host shares: the frame log, what a host does for a first use (`FirstUse`: a warm-up with the app's views, which `WarmUp` schedules one a step while the app is idle, and pipelines kept in the app's cache folder), the data folder rules, where each platform keeps its emoji font and its own font, the fallback preferences, the offsets from UTC from 1970 to 2100 a compiled zone file (TZif) gives, its listed changes and then its footer rule carried on, the same offsets of a zone the platform answers one time at a time, the clipboard, haptics, key store and spell checker traits, what a platform puts in place of text just typed out of what its checker gives, with the capital at a sentence's start and the full stop for two spaces, input method events and wheel deltas, the presses a menu of the platform's takes from the app (`PressesUnderMenus`), wakes from another thread, and the time a thread itself has worked, read from the thread's processor clock through `rustix`, which each host offers its interface thread for the time limit on derived values through one function of its own (`offer_thread_working_time_to_time_limit`) | A platform's libraries but the thread's processor clock, through `rustix` |
 | `host-test` | The test host | A window |
 | `host-driving` | Driving a real host's window from a program: the driven windows of the Linux and macOS hosts, built from each host's `parts`, and on macOS recording, playing and comparing scroll traces, with the platform's own `NSTextView` to compare with | Shipped code |
-| `host-ios-scenarios` | The iPhone's text input scenarios: the hooks a scenario script drives the app through, by the host's scene watcher, the recording of the scroll view, and the platform's own `UITextView` to compare with | Shipped code |
+| `host-ios-scenarios` | The iPhone's text input scenarios: the hooks a scenario script drives the app through, by the host's scene watcher, the recording of the scroll view, the platform's own `UITextView` to compare with, and a platform sheet over the app | Shipped code |
 | `notebook-measuring-build` | The measuring build of the iPhone app: a pass that drives the app itself and one by hand, the records of each frame the host draws, told by the host's frame watcher, the frame a test draw gives the host in place of the app's, and the posts to a listener | Shipped code |
 | `notebook-graphite-comparison` | The Graphite comparison off the screen: the app's real frame of a library on the test host, in a desktop window and on an iPhone's screen, drawn into a texture with the engine its feature names, Ganesh or Graphite, and timed; a program of its own, `graphite-comparison`, and a section of the measuring build. Empty without one of its features, so no build of the workspace builds it | Shipped code |
 | `host-test-apps` | The small apps the hosts' tests run: one that records what its host sends it, one with a text document | A host |
@@ -494,8 +496,8 @@ Time and randomness are passed in from outside, so a test can run the whole path
 
 ## The interface kit
 
-The kit's menus are the platform's own on macOS. Most menus on iOS, and a sheet on the iPhone, are to be too, which is
-not built yet (ADR 0024).
+The kit's menus are the platform's own on macOS. Most menus on iOS are to be too, which is not built yet (ADR 0024). A
+sheet of the platform's holds views of the kit's on the iPhone (`docs/design/platform-sheet.md`).
 
 - **A tree of views set up by functions** (ADR 0021, `docs/design/components.md`). A screen, a component or a row is
   a plain function that runs once, its set-up, and returns a view built from the kit's builders. The kit keeps the
