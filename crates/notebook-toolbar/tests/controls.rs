@@ -22,6 +22,7 @@ fn toolbar_for(pointer: PointerKind, edit_menu: EditMenu, width: f32) -> (Toolba
         key_conventions: KeyConventions::ControlKey,
         haptics: Haptics::NotPlayed,
         edit_menu,
+        menus: host_contract::Menus::Drawn,
         paste_control: PasteControl::Drawn,
         covered_top: host_contract::CoveredTop::Backed,
         secrets: host_contract::Secrets::Unavailable,

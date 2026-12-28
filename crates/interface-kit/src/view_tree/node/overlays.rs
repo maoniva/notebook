@@ -103,7 +103,7 @@ impl<A: Clone + 'static> Node<A> {
         let overlay = &mut self.overlays[place];
         let shown = overlay.opening.shown_when.shown.get() && !overlay.opener_is_going;
         if shown && (overlay.mounted.is_none() || overlay.going) {
-            overlay.unmount(layouts, &mut self.removed_scroller_requests);
+            overlay.unmount(layouts, &mut self.requests_of_views_gone);
             let view = set_up_in_scope_for_kit(scope, || (overlay.opening.shown_when.set_up)())
                 .layer(LayerKind::Overlay);
             let mounted = Self::mount(view, mounting.frame, path);
@@ -121,7 +121,7 @@ impl<A: Clone + 'static> Node<A> {
                 .as_ref()
                 .is_some_and(|mounted| mounted.is_still())
         {
-            overlay.unmount(layouts, &mut self.removed_scroller_requests);
+            overlay.unmount(layouts, &mut self.requests_of_views_gone);
         }
         if let Some(mounted) = &mut overlay.mounted {
             mounted.update_layout_tree(layouts, mounting);
@@ -147,7 +147,7 @@ impl<A: Clone + 'static> Node<A> {
             child.forget_going_overlays(layouts);
         }
         for overlay in self.overlays.iter_mut().filter(|overlay| overlay.going) {
-            overlay.unmount(layouts, &mut self.removed_scroller_requests);
+            overlay.unmount(layouts, &mut self.requests_of_views_gone);
         }
     }
 

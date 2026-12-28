@@ -1,0 +1,67 @@
+# On a host that shows menus, as the Mac's does, the notebook switcher and the note list filter button open the
+# platform's own menus, with the items, ticks and deletion the kit's menus have, and nothing of them is drawn by the app.
+# Choosing an item acts as it does in the kit's menu, and Escape or a press outside closes the menu and does nothing
+# else. The app goes on while a menu is open: a wait and a refresh reach it.
+notebook "Journal"
+note modified at 2026-01-05 09:00:00
+  body "Monday"
+note modified at 2026-01-04 09:00:00
+  body "Tuesday"
+notebook "Work"
+note
+  body "Plan the launch"
+# `drive` skips it, since the script driver's window draws the kit's menus.
+host macos desktop showing the platform's menus
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+refresh
+click menu button "Journal"
+expect handled
+refresh
+expect menu button "Journal" is expanded
+expect menu "Journal" holds menu item "Journal" on, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
+wait 2000 ms
+refresh
+expect menu "Journal" holds menu item "Journal" on, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
+press key escape
+expect handled
+refresh
+expect no menu "Journal"
+expect menu button "Journal" is plain
+
+click menu button "Journal"
+refresh
+click at 800 700
+refresh
+expect no menu "Journal"
+expect menu button "Journal" reads "2 notes"
+
+click menu button "Journal"
+refresh
+click menu item "Work"
+expect handled
+refresh
+expect no menu "Journal"
+expect menu button "Work" reads "1 note"
+expect list "Note List" holds list row "Plan the launch" marked
+click menu button "Work"
+refresh
+click menu item "Journal"
+refresh
+expect menu button "Journal" reads "2 notes"
+
+click menu button "Note List Filter"
+refresh
+expect menu "Note List Filter" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted"
+click menu item "Edited"
+refresh
+expect no menu "Note List Filter"
+expect list "Note List" holds list row "Tuesday" marked, list row "Monday"
+click menu button "Note List Filter"
+refresh
+expect menu "Note List Filter" holds menu item "Written", menu item "Created", menu item "Edited" on, menu item "Recently Deleted"
+press key escape
+wait 400 ms
+refresh

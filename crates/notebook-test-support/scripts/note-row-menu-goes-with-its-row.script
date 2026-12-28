@@ -11,7 +11,7 @@ note
 notebook "Work"
 note
   body "Monday"
-host linux desktop
+host linux desktop, macos desktop signed for the keychain showing the platform's menus
 app area 1200 by 800
 launched at 2026-01-01 12:00:00
 sidebars at first launch of the app

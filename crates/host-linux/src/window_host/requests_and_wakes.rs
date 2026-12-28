@@ -60,6 +60,7 @@ impl<A: App> WindowHost<A> {
                 | HostRequest::SetScroller(_)
                 | HostRequest::RemoveScroller(_)
                 | HostRequest::SetMenuBar(_)
+                | HostRequest::CloseMenu(_)
                 | HostRequest::SetWindowButtonsOpacity(_)
                 | HostRequest::SetWindowEdgeOpacity(_)
                 | HostRequest::ShowEditMenu => {}

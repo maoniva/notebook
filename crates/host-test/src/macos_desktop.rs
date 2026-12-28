@@ -41,6 +41,7 @@ pub fn macos_desktop_state(size: Size) -> HostState {
             key_conventions: KeyConventions::CommandKey,
             haptics: Haptics::Played,
             edit_menu: EditMenu::None,
+            menus: host_contract::Menus::Drawn,
             paste_control: host_contract::PasteControl::Drawn,
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::Unavailable,

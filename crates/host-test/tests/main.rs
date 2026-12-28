@@ -3,6 +3,7 @@
 mod events;
 mod key_store;
 mod moving_rectangle;
+mod platform_menus;
 mod recording_app;
 mod requests;
 mod slots;

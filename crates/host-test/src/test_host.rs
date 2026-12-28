@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use geometry::{Point, Size};
+use geometry::Point;
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PointerEvent,
@@ -18,12 +18,14 @@ use crate::TestKeyStore;
 mod full_screen;
 mod key_store;
 mod menu_bar;
+mod platform_menus;
 mod scrollers;
 mod selection_drags;
 mod slots_laid;
 mod warming_up;
 mod window_sizing;
 
+use platform_menus::PlatformMenus;
 pub use scrollers::PLATFORM_WHEEL_LINE;
 use selection_drags::PlatformSelectionDrag;
 use slots_laid::SlotsLaid;
@@ -70,6 +72,7 @@ pub struct TestHost<A: App> {
     window_size: WindowSizing,
     state_before_full_screen: Option<HostState>,
     menu_bar: host_contract::MenuBar,
+    platform_menus: PlatformMenus,
     fingers_passed_on: Option<bool>,
     selection_drag: PlatformSelectionDrag,
     fingers_at: Point,
@@ -116,6 +119,7 @@ impl<A: App> TestHost<A> {
             window_size: WindowSizing::default(),
             state_before_full_screen: None,
             menu_bar: host_contract::MenuBar::default(),
+            platform_menus: PlatformMenus::default(),
             fingers_passed_on: None,
             selection_drag: PlatformSelectionDrag::Ended,
             fingers_at: Point::new(0.0, 0.0),
@@ -180,22 +184,6 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::StateChanged(self.state.clone()))
     }
 
-    /// The least size of the window's inside the app last asked for, or `None` before it asked for one.
-    pub const fn least_window_size(&self) -> Option<Size> {
-        self.window_size.least
-    }
-
-    /// Every growth of the window the app asked for since the last call, in order.
-    pub fn take_window_growths(&mut self) -> Vec<WindowGrowthAsked> {
-        std::mem::take(&mut self.window_size.growths)
-    }
-
-    /// The widest the app area may grow to when the app asks, as the screen's width bounds a window's, or `None`
-    /// for no bound. It changes nothing now: a growth or a least size is cut to it from the next.
-    pub const fn set_widest_area(&mut self, widest: Option<f32>) {
-        self.window_size.widest = widest;
-    }
-
     /// What the app answered when asked where to open its window.
     pub const fn window_place_at_open(&self) -> Option<WindowPlace> {
         self.window_place_at_open
@@ -219,17 +207,24 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::WindowFocus(focused))
     }
 
-    /// Sends a pointer event.
+    /// Sends a pointer event, unless a menu of the platform's takes it.
     pub fn send_pointer(&mut self, pointer: PointerEvent) -> EventOutcome {
+        if self.platform_menu_takes_pointer(&pointer) {
+            return EventOutcome::Handled;
+        }
         self.deliver(HostEventKind::Pointer(pointer))
     }
 
-    /// Sends a key going down or up, or drops a release whose press was never sent and gives `None`.
+    /// Sends a key going down or up, unless a menu of the platform's takes it, or drops a release whose press was
+    /// never sent and gives `None`.
     ///
     /// A pressed key the app ignores, with text, is typed through the text input document over the selection when
     /// text input is started, as on a real host, and dropped otherwise. As on a real host too, text that cannot be
     /// typed, such as a control character, is left out of the event.
     pub fn send_key(&mut self, mut key: KeyEvent) -> Option<EventOutcome> {
+        if self.platform_menu_takes_key(&key) {
+            return Some(EventOutcome::Handled);
+        }
         let pressed = key.state == KeyState::Pressed;
         if pressed {
             self.pressed_keys.insert(key.key.clone());
@@ -310,6 +305,7 @@ impl<A: App> TestHost<A> {
             .position(|unanswered| *unanswered == id)
             .unwrap_or_else(|| panic!("the app has no unanswered service request {id:?}"));
         self.unanswered_request_ids.remove(place);
+        self.platform_menus.forget(id);
         self.deliver(HostEventKind::ServiceReply { id, result })
     }
 
@@ -386,6 +382,11 @@ impl<A: App> TestHost<A> {
     }
 
     pub(crate) fn take_app_requests(&mut self) {
+        self.take_requests_and_thread_wakes();
+        self.close_and_open_platform_menus();
+    }
+
+    fn take_requests_and_thread_wakes(&mut self) {
         let mut wakes_in_a_row = 0;
         loop {
             self.take_requests_of_one_call();
@@ -451,6 +452,7 @@ impl<A: App> TestHost<A> {
                     "the app used the service request id {id:?} twice"
                 );
                 self.unanswered_request_ids.push(*id);
+                self.keep_platform_menu(*id, service);
                 if matches!(
                     service,
                     ServiceRequest::ReadSecrets { .. }
@@ -482,18 +484,8 @@ impl<A: App> TestHost<A> {
             HostRequest::SetMinimumWindowSize(size) => self.keep_least_window_size(*size),
             HostRequest::GrowWindow { left, right, .. } => self.grow_window(*left, *right),
             HostRequest::SetMenuBar(menu_bar) => self.menu_bar.clone_from(menu_bar),
+            HostRequest::CloseMenu(id) => self.keep_platform_menu_to_close(*id),
             HostRequest::ShowEditMenu => self.show_edit_menu(),
         }
-    }
-
-    fn show_edit_menu(&mut self) {
-        assert!(
-            matches!(
-                self.state.abilities.edit_menu,
-                host_contract::EditMenu::OnRequest(_)
-            ),
-            "the app asked for the platform's edit menu of a host that has none"
-        );
-        self.edit_menus_shown += 1;
     }
 }
