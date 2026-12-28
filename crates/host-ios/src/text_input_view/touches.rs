@@ -253,9 +253,7 @@ impl TextInputView {
             .take_while(|y| *y < size.height);
         for y in rows {
             let place = self.convertPoint_fromView(CGPoint::new(across, y), None);
-            let kind = self
-                .app_point_of(place)
-                .and_then(|point| self.hit_kind_at(point));
+            let kind = self.hit_kind_in_view(place);
             match (runs.last_mut(), kind) {
                 (_, None) => {}
                 (Some((last, _, bottom)), Some(kind)) if *last == kind => *bottom = y,
@@ -430,9 +428,7 @@ impl TextInputView {
             return None;
         }
         let in_view = self.convertPoint_fromView(finger_in_window, None);
-        let kind = self
-            .app_point_of(in_view)
-            .and_then(|point| self.hit_kind_at(point));
+        let kind = self.hit_kind_in_view(in_view);
         if !matches!(kind, Some(HitKind::Text | HitKind::TextTakingTaps)) {
             return None;
         }

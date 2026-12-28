@@ -246,10 +246,12 @@ pub struct KitScrollerResponse { pub taken: bool, pub moved: bool, pub only_roun
 - **A scroll view of the tree stays under the finger as its content gets shorter.** When a drag or a momentum has it
   further than its content now reaches, as when a scroll lowers the keyboard at the end of the search hits, it leaves its
   farthest offset where it was. Once the motion has ended, whichever way the host scrolls, the farthest offset eases to
-  the content's own over 250 ms. With `HostScroller` a finger that catches it on its way stops it there. With
-  `AppMomentum` only a drag does, and it eases on under a finger that rests: the lift of a finger that never dragged may
-  go to another view, and an end that waited for it could stay held. The notebook's kit scroller holds no end: the
-  notebook eases its own heights (below).
+  the content's own over 250 ms. With `HostScroller` it stops on its way while the host reports a drag. On the Mac that
+  includes fingers that only rest on the trackpad. On the iPhone it does not include a finger that only rests, since a
+  tree scroll view's `UIScrollView` counts as dragged only once the finger moves it. With `AppMomentum` only a drag
+  stops it, and it eases on under a finger that rests: the lift of a finger that never dragged may go to another view,
+  and an end that waited for it could stay held. The notebook's kit scroller holds no end: the notebook eases its
+  own heights (below).
 - **With `AppMomentum`** it is the notebook view's old `ViewportScrolling`, made general and moved into the kit: it
   turns lines into pixels, moves in whole pixels and carries the fraction of a pixel to the next scroll, tracks the fingers' speed and makes the momentum after they lift,
   at frames while its next whole pixel is within a refresh and at a wake for that pixel otherwise, so that no frame

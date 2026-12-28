@@ -8,8 +8,8 @@
 # its left, or with @<offset> through the text offset's place. labels:<name> saves the accessibility labels and frames
 # of what is on the upper part of the screen, as hid.sh's menu prints them. away:<seconds> puts Safari in front of the
 # app that long, then brings the app, still running, back.
-# drift:<offset>:<from>:<to> taps the place of an offset, the finger going down <from> points under its middle and lifting
-# <to> points under it.
+# drift:<offset>:<from>:<to> taps the place of an offset, the finger going down <from> points under its middle and
+# lifting <to> points under it, and adds a line to <mode>-drifts.txt with both places.
 # row:<kind>:<n>:<down> taps the nth run of that kind down the middle of the window, <down> of its height from its top,
 # from 0 to 1, as for a row of a menu of the app's.
 set -euo pipefail
@@ -89,7 +89,11 @@ for step in "$@"; do
     drift)
       flush
       IFS=: read -r offset from to <<<"$argument"
-      pending+=("drag:0.03,0.05,0.02,$(shifted "$(point "$offset")" "$from"),$(shifted "$(point "$offset")" "$to")") ;;
+      start="$(point "$offset")"
+      down="$(shifted "$start" "$from")"
+      lift="$(shifted "$start" "$to")"
+      echo "$offset down=$down lift=$lift" >> "$out/$mode-drifts.txt"
+      pending+=("drag:0.03,0.05,0.02,$down,$lift") ;;
     dragto)
       flush
       IFS=: read -r from to timing dy <<<"$argument"

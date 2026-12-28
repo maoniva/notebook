@@ -33,8 +33,9 @@ bash "$here/drive.sh" "$out" app sleep:1 "select:$line_end" "soft: teh" sleep:1 
   "at:$(within xqzvk):tap" sleep:1.5 shot:corrected-by-tap dump:corrected-by-tap kinds:corrected-by-tap >/dev/null
 bash "$here/drive.sh" "$out" app sleep:1 "select:$line_end" "soft: teh" sleep:1 \
   "at:$(within recieve):tap" sleep:1.5 dump:corrected-elsewhere kinds:corrected-elsewhere >/dev/null
-bash "$here/drive.sh" "$out" app sleep:1 "select:$line_end" "soft: teh" sleep:1 kinds:before-drift:@$(within xqzvk) \
-  "drift:$(within xqzvk):6:14" sleep:1.5 dump:corrected-by-drift kinds:corrected-by-drift >/dev/null
+bash "$here/drive.sh" "$out" app sleep:1 "select:$line_end" "soft: teh" sleep:1 show:start \
+  "kinds:before-drift:@$(within xqzvk)" "drift:$(within xqzvk):6:14" sleep:1.5 \
+  dump:corrected-by-drift kinds:corrected-by-drift labels:corrected-by-drift >/dev/null
 SCENARIO_KEYBOARD_DOWN=1 bash "$here/drive.sh" "$out" app sleep:1 "at:$(within recieve):hold:1" sleep:2 \
   dump:held-keyboard-down kinds:held-keyboard-down >/dev/null
 bash "$here/drive.sh" "$out" app sleep:1 "at:$(within recieve):hold:0.4" sleep:1.5 dump:rested kinds:rested >/dev/null
@@ -61,6 +62,11 @@ def platform_menu_open(name):
 def menu_open(name):
     kinds = open(os.path.join(out, f"app-kinds-{name}.txt")).read().split()
     return any(line.startswith("Control,") for line in kinds)
+def kind_at_drift(end):
+    places = dict(part.split("=") for part in open(os.path.join(out, "app-drifts.txt")).read().split()[1:])
+    y = float(places[end].split(",")[1])
+    runs = [run.split(",") for run in open(os.path.join(out, "app-kinds-before-drift.txt")).read().split()]
+    return next((kind for kind, _, top, bottom in runs if float(top) <= y < float(bottom) + 1), None)
 underlined = dict(entry.rstrip("\n").split(": ") for entry in open(os.path.join(out, "underlined.txt")))
 checks = [
     ("three words and four of German are underlined", underlined["opened"], "7 underlined, 0 uneven"),
@@ -81,9 +87,12 @@ checks = [
     ("the same with a word of another block", line("corrected-elsewhere", 4), "An xqzvk is no word at all. The"),
     ("whose word is selected", selected("corrected-elsewhere"), "recieve"),
     ("and has its menu", menu_open("corrected-elsewhere"), True),
-    ("the same with a finger that lifts just off the word", line("corrected-by-drift", 4), "An xqzvk is no word at all. The"),
+    ("a finger goes down on a word that takes taps", kind_at_drift("down"), "TextTakingTaps"),
+    ("and lifts on text just off it", kind_at_drift("lift"), "Text"),
+    ("which has the keyboard correct the word too", line("corrected-by-drift", 4), "An xqzvk is no word at all. The"),
     ("whose word is selected too", selected("corrected-by-drift"), "xqzvk"),
     ("and has its menu too", menu_open("corrected-by-drift"), True),
+    ("and not iOS's", platform_menu_open("corrected-by-drift"), False),
     ("a finger that rests less than the loupe asks taps", selected("rested"), "recieve"),
     ("and opens the menu", menu_open("rested"), True),
     ("a double tap selects the word", selected("double-tapped"), "recieve"),

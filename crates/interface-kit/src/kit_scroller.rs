@@ -308,8 +308,8 @@ impl KitScroller {
 
     /// Moves its own momentum on to `time`, the time of the frame about to be drawn, in whole pixels. It asks for
     /// the next frame when its next whole pixel comes within a refresh, and otherwise waits for that pixel with a
-    /// wake, so that no frame is drawn in which it did not move; it stops at either end and after its last pixel. An end
-    /// held under a motion that is over eases on to the content's own, whichever way the host scrolls.
+    /// wake, so that no frame is drawn in which it did not move; it stops at either end and after its last pixel. An
+    /// end held under a motion that is over eases on to the content's own, whichever way the host scrolls.
     pub fn advance(&mut self, time: HostTime) {
         if let Some(momentum) = self.momentum {
             self.follow_momentum(momentum, time);
@@ -364,8 +364,8 @@ impl KitScroller {
     }
 
     /// The requests it has for the host: its scroller, set or removed, with [`Scrolling::HostScroller`], and a
-    /// frame while its own momentum moves it or an end held under a motion that is over eases to the content's own. A move by input or by the host's scroller is the user's to draw, as
-    /// [`KitScrollerResponse::moved`] says.
+    /// frame while its own momentum moves it, or while a held end eases to the content's own once the motion is over. A
+    /// move by input or by the host's scroller is the user's to draw, as [`KitScrollerResponse::moved`] says.
     pub fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         if std::mem::take(&mut self.frame_wanted) || self.held_end_is_at_rest() {
             requests.push(HostRequest::Frame);
