@@ -55,6 +55,7 @@ pub enum HostEventKind {
     /// The platform would show its own edit menu now, as it does when the person selects text or taps the caret
     /// where it already is. A host whose [`HostAbilities::edit_menu`](crate::HostAbilities) is
     /// [`EditMenu::OnRequest`](crate::EditMenu::OnRequest) sends this in place of showing it.
+    /// Beside a field in the platform sheet it shows the menu and sends nothing.
     EditMenuWanted {
         /// It follows a short tap that left the selection as it was, such as a tap on the caret in place.
         after_tap_in_place: bool,

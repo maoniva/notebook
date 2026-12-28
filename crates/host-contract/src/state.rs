@@ -159,7 +159,8 @@ pub enum EditMenu {
     None,
     /// The host shows the platform's edit menu only when the app sends
     /// [`HostRequest::ShowEditMenu`](crate::HostRequest::ShowEditMenu), never by itself, and the app offers it under
-    /// this name, such as "Open iOS Menu".
+    /// this name, such as "Open iOS Menu". Beside a field in the platform sheet, where the app has no toolbar, the host
+    /// shows it by itself.
     OnRequest(&'static str),
 }
 

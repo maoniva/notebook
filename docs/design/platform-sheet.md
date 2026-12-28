@@ -161,10 +161,23 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   views leave it those. It passes them to the app and to the platform's text gestures, and tells `SheetFingers` of them,
   so that `SheetView`, which `UIKit` hands them on to, does not pass them to the app again. No scroller's pan begins on
   text there, as in the app area.
-- The keyboard over the sheet is still told as one over the app area (`docs/not-yet.md`, #1062). Selecting and pasting
-  in the sheet's field are not built (#1063), nor are the platform's own views in it, such as the paste control:
-  `ScrollerHost::slots` gives the slots of both areas, each with its area, and the host places those of the app area
-  alone (#1063).
+- The keyboard over the sheet is still told as one over the app area (`docs/not-yet.md`, #1062).
+- From back to front, `SheetView` holds the layer drawn under the platform's selection views, the text input view that
+  shows them, the sheet's scroll views, a view with the layer for what the app draws after the selection views' slot,
+  and the platform's paste control. So the sheet's list is drawn in two stretches, as the app area's is
+  (`LayerDrawing::draw_sheet`).
+- The paste control lies where the slot of `SlotArea::Sheet` says (`ScrollerHost::paste_control`). A press on it is
+  `PlatformPasteControlPressed`, which a focused field of the kit's takes as Paste. A pan from it, either way, pastes
+  nothing. Both text input views take from the platform's paste the formats the app last asked the clipboard for, and
+  the sheet's starts with those of the notebook's.
+- A finger on a selection handle, or on the loupe, keeps the sheet and its scrollers from panning (`SheetFingers`,
+  `SheetView`).
+- A handle or the keyboard's floating caret held at an edge scrolls the innermost scroller of the sheet that scrolls up
+  and down where the caret stands (`ScrollerHost::scroller_of_text_input_in_sheet`), by the notebook's rules. Its edges
+  are its own, or the keyboard's top or the home indicator's where those cover it (`SeenSpan::of_sheet_scroller`).
+- Beside a field in the sheet the host shows `UIKit`'s own edit menu by itself, whole but for bold, italic and
+  underline, after a selection and after a tap on the caret. The app has no toolbar there, so the host sends no
+  `EditMenuWanted`, which would otherwise go on to the notebook behind the sheet.
 - The sheet's own pan begins only while no finger has gone across, or went down where the app keeps pans
   (`SheetFingers`). A scroller that scrolls up and down leaves a control the finger that has gone across it, so a slider
   dragged across and then down scrolls nothing. On plain content the platform judges the finger's travel as the pan
@@ -177,7 +190,9 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   `s46-scrolling-in-the-sheet.sh` is written to check its scrolling, bounce included, and what closes it. It has not
   been run yet, nor has the first since the sheet's content scrolls (#972). `s47-typing-in-the-sheet.sh` is written to
   check typing and composing in the sheet's field and the way back to the notebook, and has not been run either. Until
-  it is, nobody has seen when `UIKit` takes the keyboard from a sheet that is dragged.
+  it is, nobody has seen when `UIKit` takes the keyboard from a sheet that is dragged. `s49-selecting-in-the-sheet.sh`
+  is written to check the double tap, the handles, scrolling at the edges, the edit menu and the paste control, and has
+  not been run (#972).
 
 ## On the test host
 

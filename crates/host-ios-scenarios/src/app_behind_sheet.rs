@@ -12,8 +12,8 @@ use host_test_apps::{ControlsApp, ControlsPage, OPEN_SHEET_BUTTON, finger_tap};
 ///
 /// The sheet opens as the app starts, and again as it comes back to the screen. Everything in the sheet area is the
 /// page's, and everything else the app's, but for text input, which is the page's while its field has the focus and the
-/// app's again afterwards, and so are the host services each asks for. Each action of the page, each sheet area the host tells of, and each move of
-/// what the sheet scrolls, is a line on standard error that starts with `sheet page`.
+/// app's again afterwards. The answer to a host service goes to the one that asked. Each action of the page, each sheet
+/// area the host tells of, and each move of what the sheet scrolls, is a line on standard error that starts with `sheet page`.
 #[derive(Debug)]
 pub struct AppBehindSheet<A> {
     behind: A,
