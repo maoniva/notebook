@@ -22,7 +22,10 @@ and is ticket #300's for Skia (Phase 3.1); it applies ADR 0020 to the Linux host
   makes the instance and the device on a thread of its own from the first line of `host_linux::run`, while winit
   connects to the window system, opens the window and the storage thread reads the first screen. The host waits for
   it once the window is open, makes Skia's context on the device, and asks whether the device's queue can present to
-  the window.
+  the window. Where the program ends before that, as when no window can be opened, dropping the preparation waits for
+  the thread, since a program that exits while the thread still loads a driver can crash. The Metal preparation has no
+  such wait: no macOS or iOS program returns from `main` with one unfinished. One quit before its launch ends exits
+  through the platform, which drops nothing, so a wait there would not run.
 - **The choice of card.** The device is the fastest one Vulkan lists that draws, offers a swapchain and Vulkan 1.1: a
   graphics card of its own before one built into the processor's package, and never one whose device type is the
   processor's (`VK_PHYSICAL_DEVICE_TYPE_CPU`), which is the software driver.
