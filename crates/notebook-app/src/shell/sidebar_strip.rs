@@ -52,6 +52,8 @@ const STRIP_NOTES_SIDEBAR: usize = 0;
 const STRIP_NOTEBOOK_VIEW: usize = 1;
 const STRIP_INFO_SIDEBAR: usize = 2;
 
+const STRIP_RESTS_WITHIN_PIXELS: f32 = 0.5;
+
 impl NotebookShell {
     /// How far right the strip of the notes sidebar, the notebook view and the info sidebar lies of where the notebook
     /// view fills the screen, or `None` where the sidebars lie beside the notebook view.
@@ -67,7 +69,9 @@ impl NotebookShell {
         self.sidebars
             .laid_out_strip()
             .is_some_and(PanesPlace::is_still)
-            && self.strip_offset().is_some_and(|offset| offset.abs() < 0.5)
+            && self
+                .strip_offset()
+                .is_some_and(|offset| offset.abs() < STRIP_RESTS_WITHIN_PIXELS)
     }
 
     /// Keeps `place`, the strip's panes' place, made with the root's values, for the strip to move once the host says

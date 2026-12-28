@@ -2,7 +2,6 @@ use notebook_editing::{LoadedRun, StepJoining, UndoOrRedo};
 use notebook_model::{
     BlockId, Formats, NoteBlock, Selection, SelectionEnd, TextPosition, TextSelection,
 };
-
 use notebook_settings::{CAPITALIZE_SENTENCES, CHECK_SPELLING, CORRECT_SPELLING};
 
 use super::applying::Applying;
