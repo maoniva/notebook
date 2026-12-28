@@ -72,6 +72,7 @@ define_class!(
                     animator: animator
                 ];
             };
+            self.setIsAccessibilityElement(false, self.mtm());
             if self.ivars().menu_shows.replace(false)
                 && let Some(scroll_view) = self.ivars().scroll_view.load()
             {
@@ -97,6 +98,7 @@ impl MenuButton {
         let button: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: CGRect::ZERO] };
         button.setShowsMenuAsPrimaryAction(true);
         button.setPreferredMenuElementOrder(UIContextMenuConfigurationElementOrder::Fixed);
+        button.setIsAccessibilityElement(false, mtm);
         root.addSubview(&button);
         button
     }
@@ -114,12 +116,16 @@ impl MenuButton {
 
     /// Opens `menu` from where the button was put, and answers whether `UIKit` shows it.
     pub fn open(&self, menu: &PlatformMenu) -> bool {
-        self.setAccessibilityLabel(Some(&NSString::from_str(&menu.label)), self.mtm());
         let chosen = &self.ivars().chosen;
         chosen.set(None);
         self.setMenu(Some(&new_platform_menu(self.mtm(), menu, chosen)));
         self.performPrimaryAction();
-        self.ivars().menu_shows.get()
+        let shows = self.ivars().menu_shows.get();
+        if shows {
+            self.setAccessibilityLabel(Some(&NSString::from_str(&menu.label)), self.mtm());
+            self.setIsAccessibilityElement(true, self.mtm());
+        }
+        shows
     }
 
     /// Closes the menu that is open, if one is, with nothing chosen.

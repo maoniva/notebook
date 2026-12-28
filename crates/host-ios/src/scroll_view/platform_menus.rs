@@ -1,5 +1,4 @@
 use host_apple::{MainThreadWake, MenusToFollow, ScrollerHost};
-use host_contract::MenuAnchor;
 use objc2::rc::Weak;
 use objc2::{DefinedClass, MainThreadOnly};
 use objc2_ui_kit::UIView;
@@ -12,12 +11,12 @@ impl HostScrollView {
         let button = MenuButton::on(root, self, self.mtm());
         let _ = self.ivars().menu_button.set(button);
         let scroll_view = Weak::new(self);
-        let open_next = MainThreadWake::new(self.mtm(), move || {
+        let next_menu_wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(scroll_view) = scroll_view.load() {
                 scroll_view.open_next_menu();
             }
         });
-        let _ = self.ivars().next_menu_wake.set(open_next);
+        let _ = self.ivars().next_menu_wake.set(next_menu_wake);
     }
 
     pub(super) fn follow_menus(&self, menus: MenusToFollow) {
@@ -27,9 +26,9 @@ impl HostScrollView {
             button.close_menu();
         }
         if menus.opens_next
-            && let Some(open_next) = self.ivars().next_menu_wake.get()
+            && let Some(next_menu_wake) = self.ivars().next_menu_wake.get()
         {
-            open_next.wake();
+            next_menu_wake.wake();
         }
     }
 
@@ -37,8 +36,8 @@ impl HostScrollView {
         let Some(button) = self.ivars().menu_button.get() else {
             return;
         };
-        self.place_for_next_menu(button);
-        if let Some(menu) = self.with_host(ScrollerHost::take_menu_to_open).flatten()
+        if self.places_button_for_next_menu(button)
+            && let Some(menu) = self.with_host(ScrollerHost::take_menu_to_open).flatten()
             && !button.open(&menu)
         {
             self.note_happening("menu not shown", &menu.label);
@@ -47,18 +46,13 @@ impl HostScrollView {
         self.wake_warm_up_step();
     }
 
-    fn place_for_next_menu(&self, button: &MenuButton) {
-        let mut placed = None;
-        while let next @ Some(anchor) = self.next_menu_anchor()
-            && next != placed
-        {
-            button.place(anchor);
-            placed = next;
-        }
-    }
-
-    fn next_menu_anchor(&self) -> Option<MenuAnchor> {
-        self.with_host(|host, _| host.next_menu_anchor()).flatten()
+    fn places_button_for_next_menu(&self, button: &MenuButton) -> bool {
+        let next = || self.with_host(|host, _| host.next_menu_to_open()).flatten();
+        let Some((id, anchor)) = next() else {
+            return false;
+        };
+        button.place(anchor);
+        next().is_some_and(|(still_next, _)| still_next == id)
     }
 
     /// Tells the app the platform's menu closed, with the item at the place `chosen` chosen, or none.

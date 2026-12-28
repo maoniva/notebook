@@ -162,11 +162,14 @@ fn a_menu_the_app_closes_while_the_caller_makes_ready_for_it_is_answered_and_nev
         HostEventKind::WindowFocus(false) => vec![HostRequest::CloseMenu(RequestId(1))],
         _ => Vec::new(),
     });
-    assert_eq!(host.next_menu_anchor(), Some(menu("Fruit").anchor));
+    assert_eq!(
+        host.next_menu_to_open(),
+        Some((RequestId(1), MenuAnchor::Point(Point::new(10.0, 10.0))))
+    );
 
     host.set_focus(false, AT_100);
 
-    assert_eq!(host.next_menu_anchor(), None);
+    assert_eq!(host.next_menu_to_open(), None);
     assert_eq!(host.take_menu_to_open(AT_100), None);
     assert_eq!(host.app().event_kinds()[2..], [closed(1, None)]);
 }
@@ -179,7 +182,7 @@ fn no_menu_is_next_while_one_is_open() {
     });
     host.take_menu_to_open(AT_100);
 
-    assert_eq!(host.next_menu_anchor(), None);
+    assert_eq!(host.next_menu_to_open(), None);
 }
 
 #[test]
@@ -197,6 +200,25 @@ fn a_menu_the_app_closes_as_its_press_ends_is_answered_and_never_opened() {
 
     assert_eq!(host.take_menu_to_open(AT_100), None);
     assert_eq!(host.app().event_kinds()[3..], [closed(1, None)]);
+}
+
+#[test]
+fn a_menu_the_caller_did_not_make_ready_for_is_not_given_in_place_of_one_the_app_closed() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Down => {
+            vec![show(1, "Fruit"), show(2, "Low Fruit")]
+        }
+        HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Cancel => {
+            vec![HostRequest::CloseMenu(RequestId(1))]
+        }
+        _ => Vec::new(),
+    });
+    host.send_pointer(PRESS, AT_100);
+
+    assert_eq!(host.take_menu_to_open(AT_100), None);
+    assert_eq!(host.app().event_kinds()[3..], [closed(1, None)]);
+    assert!(host.take_menus_to_follow().opens_next);
+    assert_eq!(host.take_menu_to_open(AT_100), Some(menu("Low Fruit")));
 }
 
 #[test]

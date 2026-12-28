@@ -64,37 +64,39 @@ impl<A: App> ScrollerHost<A> {
     /// Whether a menu waits to be opened with [`Self::take_menu_to_open`], which the caller calls from a turn of its
     /// main loop in which it holds nothing of the app's.
     pub fn wants_menu_opened(&self) -> bool {
-        self.platform.menus.open.is_none() && !self.platform.menus.waiting.is_empty()
+        self.next_menu_to_open().is_some()
     }
 
-    /// Where the menu [`Self::take_menu_to_open`] gives next opens from, or `None` when one is open or none waits. A
-    /// caller that has to make ready for a menu does so before it takes it: a menu the app closes meanwhile still waits,
-    /// so it is answered and never given.
-    pub fn next_menu_anchor(&self) -> Option<MenuAnchor> {
+    /// The menu [`Self::take_menu_to_open`] is to give next, by its request and where it opens from, or `None` when one is
+    /// open or none waits. A caller that has to make ready for a menu does so before it takes it, since a menu the app
+    /// closes while it still waits is answered and never given.
+    pub fn next_menu_to_open(&self) -> Option<(RequestId, MenuAnchor)> {
         let menus = &self.platform.menus;
         if menus.open.is_some() {
             return None;
         }
-        menus.waiting.front().map(|(_, menu)| menu.anchor)
+        (menus.waiting.front()).map(|(id, menu)| (*id, menu.anchor))
     }
 
-    /// The next menu to open, or `None` when one is open or none waits. The presses that are down are cancelled, since
-    /// the platform follows them into the menu. The caller opens it at once, and calls [`Self::menu_closed`] once it
-    /// closed.
+    /// Takes the menu [`Self::next_menu_to_open`] says, which the caller opens at once, and calls [`Self::menu_closed`]
+    /// once it closed. The presses that are down are cancelled, since the platform follows them into the menu. When the
+    /// app closes the menu as they end, it is answered and `None` given, and one that waits behind it is left for
+    /// another turn, which [`Self::take_menus_to_follow`] asks for.
     pub fn take_menu_to_open(&mut self, now: HostTime) -> Option<PlatformMenu> {
-        while self.platform.menus.open.is_none() {
-            let (id, menu) = self.platform.menus.waiting.pop_front()?;
-            self.platform.menus.open = Some(id);
-            self.platform.menus.close_open = false;
-            for end in self.platform.menus.presses.taken_by_opening_menu() {
-                self.deliver(now, HostEventKind::Pointer(end));
-            }
-            if !self.take_open_menu_to_close() {
-                return Some(menu);
-            }
-            self.menu_closed(None, now);
+        if self.platform.menus.open.is_some() {
+            return None;
         }
-        None
+        let (id, menu) = self.platform.menus.waiting.pop_front()?;
+        self.platform.menus.open = Some(id);
+        self.platform.menus.close_open = false;
+        for end in self.platform.menus.presses.taken_by_opening_menu() {
+            self.deliver(now, HostEventKind::Pointer(end));
+        }
+        if self.take_open_menu_to_close() {
+            self.menu_closed(None, now);
+            return None;
+        }
+        Some(menu)
     }
 
     /// Whether the app closed the open menu since the last call, which the caller then closes.
