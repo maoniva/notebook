@@ -42,11 +42,43 @@ impl RendererSettings {
     }
 }
 
+type DeviceOrRefusal = Result<(VulkanDevice, Duration), String>;
+
+#[derive(Debug)]
+struct DeviceThread(Option<JoinHandle<DeviceOrRefusal>>);
+
+impl DeviceThread {
+    fn start(choice: CardChoice) -> Self {
+        Self(Some(std::thread::spawn(move || {
+            let started = Instant::now();
+            VulkanDevice::new(choice).map(|device| (device, started.elapsed()))
+        })))
+    }
+
+    fn finish(mut self) -> DeviceOrRefusal {
+        self.join()
+            .unwrap_or_else(|| Err("making the graphics card ready panicked".to_owned()))
+    }
+
+    fn join(&mut self) -> Option<DeviceOrRefusal> {
+        self.0.take()?.join().ok()
+    }
+}
+
+impl Drop for DeviceThread {
+    fn drop(&mut self) {
+        let _unused_device = self.join();
+    }
+}
+
 /// The graphics card being made ready on a thread of its own: Vulkan's instance and device, which Skia's context is
 /// made on once [`RendererPreparation::finish`] is called.
+///
+/// Dropped unfinished, such as where the window cannot be opened, it waits for that thread to end: a program that
+/// exits while the thread still loads a driver can crash, since its exit handlers then run beside the loading.
 #[derive(Debug)]
 pub struct RendererPreparation {
-    thread: JoinHandle<Result<(VulkanDevice, Duration), String>>,
+    device_thread: DeviceThread,
     pipeline_folder: Option<PathBuf>,
     settings: RendererSettings,
 }
@@ -58,10 +90,7 @@ impl RendererPreparation {
     #[must_use]
     pub fn start(choice: CardChoice, pipeline_folder: Option<PathBuf>) -> Self {
         Self {
-            thread: std::thread::spawn(move || {
-                let started = Instant::now();
-                VulkanDevice::new(choice).map(|device| (device, started.elapsed()))
-            }),
+            device_thread: DeviceThread::start(choice),
             pipeline_folder,
             settings: RendererSettings::default(),
         }
@@ -106,11 +135,7 @@ impl RendererPreparation {
     ///
     /// Returns [`GraphicsCardUnavailable`] when Vulkan offers no device of the choice, or Vulkan or Skia refused it.
     pub fn finish(self) -> Result<GraphicsCardRenderer, GraphicsCardUnavailable> {
-        let (device, device_time) = self
-            .thread
-            .join()
-            .unwrap_or_else(|_| Err("making the graphics card ready panicked".to_owned()))
-            .map_err(unavailable)?;
+        let (device, device_time) = self.device_thread.finish().map_err(unavailable)?;
         let started = Instant::now();
         let context = graphics_card_context(
             &device,
