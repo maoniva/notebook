@@ -69,28 +69,24 @@ impl<A: App> ScrollerHost<A> {
         self.set_sheet_under_keyboard(sheet, 0.0, now);
     }
 
-    /// Does as [`Self::set_sheet`] for a sheet of which an on-screen keyboard covers the lowest `keyboard_covers` points.
-    /// `sheet` says what else covers it. The keyboard counts as covering it only while it belongs to the sheet, for text
-    /// input that started there.
+    /// Does as [`Self::set_sheet`] for a sheet of which an on-screen keyboard covers the lowest `height_under_keyboard`
+    /// points. `sheet` says what else covers it. The keyboard counts as covering it only while it belongs to the sheet,
+    /// for text input that started there.
     pub fn set_sheet_under_keyboard(
         &mut self,
         sheet: SheetArea,
-        keyboard_covers: f32,
+        height_under_keyboard: f32,
         now: HostTime,
     ) {
         let laid_out = SheetUnderKeyboard {
             area: sheet,
-            keyboard_covers,
+            height_under_keyboard,
         };
         if self.sheet.close_is_yet_to_be_handed_over() {
             self.sheet.closed_but_still_there = Some(laid_out);
         } else if self.sheet.app_wants_sheet {
             self.sheet.laid_out = Some(laid_out);
-            let told = laid_out.as_told(self.text_input.started_in_sheet());
-            if self.state.sheet != Some(told) {
-                self.state.sheet = Some(told);
-                self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
-            }
+            self.tell_of_keyboard_where_text_input_started(now);
         }
     }
 
@@ -127,9 +123,10 @@ impl<A: App> ScrollerHost<A> {
         }
     }
 
-    fn take_sheet_and_forget_its_slots(&mut self) -> Option<SheetArea> {
+    fn take_sheet_and_forget_its_slots(&mut self) -> Option<SheetUnderKeyboard> {
         self.slots.forget_sheet();
-        self.state.sheet.take()
+        self.state.sheet = None;
+        self.sheet.laid_out.take()
     }
 
     pub(super) fn tell_of_sheet_closed_or_asked_for_again(&mut self, now: HostTime) {
@@ -138,12 +135,12 @@ impl<A: App> ScrollerHost<A> {
                 .then(|| self.take_sheet_and_forget_its_slots())
                 .flatten();
             if closed.is_some() {
-                self.sheet.closed_but_still_there = self.sheet.laid_out;
+                self.sheet.closed_but_still_there = closed;
             } else if self.sheet.app_wants_sheet
                 && let Some(still_there) = self.sheet.closed_but_still_there.take()
             {
                 self.sheet.laid_out = Some(still_there);
-                self.state.sheet = Some(still_there.as_told(self.text_input.started_in_sheet()));
+                self.state.sheet = self.sheet_area_as_told();
             } else {
                 return;
             }

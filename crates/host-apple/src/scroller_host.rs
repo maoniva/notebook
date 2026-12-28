@@ -17,7 +17,6 @@ mod sheet;
 mod slots;
 mod text_input;
 
-use keyboard::KeyboardFollowing;
 use platform_requests::PlatformRequests;
 pub use platform_requests::WindowChange;
 pub use sheet::SheetChange;
@@ -113,7 +112,7 @@ pub struct ScrollerHost<A: App> {
     close_requested: bool,
     close_wanted: bool,
     text_input: TextInputFollowing,
-    keyboard: KeyboardFollowing,
+    keyboard_over_app_area: Option<Rect>,
     sheet: SheetFollowing,
     slots: SlotsFollowing,
     thread_wakes: Arc<ThreadWakes>,
@@ -163,7 +162,7 @@ impl<A: App> ScrollerHost<A> {
             close_requested: false,
             close_wanted: false,
             text_input: TextInputFollowing::default(),
-            keyboard: KeyboardFollowing::default(),
+            keyboard_over_app_area: None,
             sheet: SheetFollowing::default(),
             slots: SlotsFollowing::default(),
             thread_wakes: Arc::new(ThreadWakes::default()),

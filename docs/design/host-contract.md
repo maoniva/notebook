@@ -92,7 +92,7 @@ HostState
 | `size: Size` | The size given to the app: the window's inside on the desktop, the whole screen or the app's part of it on iOS. It may be fractional when the scale is. | winit's inner size divided by the scale | the window's content view's bounds, which reach the top of the window | the root view's bounds |
 | `scale: Scale` | The screen's density | winit's scale factor | the window's `backingScaleFactor` | `UIScreen` and trait collection scale |
 | `covered: Insets` | How far in from each edge the platform draws over the app area or makes it unsafe to use: the status bar, the home indicator, a notch, rounded corners, window controls drawn over the content. The app may draw there, but nothing a person must reach or read goes there. | zero | the title bar's band at the top, where the window's buttons sit over the content: the content view's height less the height of the window's `contentLayoutRect` | the safe area insets |
-| `keyboard: Option<Rect>` | The part of the app area that an on-screen keyboard covers, clipped to the area. `None` when no on-screen keyboard shows, which includes a hardware keyboard. A floating keyboard on a large screen is a rectangle that touches no edge. | always `None` | always `None` | from `keyboardLayoutGuide`, read at each screen refresh while the keyboard moves (under "Settled by the iOS editor") |
+| `keyboard: Option<Rect>` | The part of the app area that an on-screen keyboard covers, clipped to the area. `None` when no on-screen keyboard shows, which includes a hardware keyboard, and while the one that shows belongs to the platform sheet: that one is told in `SheetArea::covered` (`docs/design/platform-sheet.md`). A floating keyboard on a large screen is a rectangle that touches no edge. | always `None` | always `None` | from `keyboardLayoutGuide`, read at each screen refresh while the keyboard moves (under "Settled by the iOS editor") |
 
 - **`window_buttons: Option<Rect>`**, a fifth field, is the rectangle of the window's own buttons where the platform
   draws them over the app area: the three buttons at the top left of a macOS window, and `None` in full screen,
@@ -1410,7 +1410,8 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   `usesBottomSafeArea` off, to the root's bottom. From `UIKeyboardWillChangeFrameNotification`, and from the moment
   the person starts to drag the scroll view, a `CADisplayLink` reads that view's presentation layer at each refresh,
   and the host reports `AppArea::keyboard` in a `StateChanged` whenever its top moved, until it has stayed still for
-  two refreshes (and the drag has ended). The `Reveal` the app asks for in that frame is applied in the same pass, so
+  two refreshes (and the drag has ended). A keyboard raised for a field in the platform sheet is not reported there,
+  where it is `None`, but in `SheetArea::covered` (`docs/design/platform-sheet.md`, "On iOS"). The `Reveal` the app asks for in that frame is applied in the same pass, so
   the caret stays 108 px above the keyboard's top as it rises. The scroll view lowers the keyboard interactively
   (`UIScrollViewKeyboardDismissModeInteractive`), and the guide follows the finger frame by frame while it drags. When
   a drag that stopped part way is let go, UIKit lays the guide out at the keyboard's end at once, with no animation,

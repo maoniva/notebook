@@ -25,8 +25,8 @@ pub struct SheetViewIvars {
     fingers: RefCell<SheetFingers>,
     leaving: Cell<bool>,
     text_input_view: OnceCell<Retained<TextInputView>>,
-    keyboard: OnceCell<KeyboardGuideView>,
-    keyboard_covers_as_told: Cell<f64>,
+    keyboard_guide: OnceCell<KeyboardGuideView>,
+    height_under_keyboard_as_told: Cell<f64>,
 }
 
 define_class!(
@@ -92,8 +92,8 @@ impl SheetView {
             fingers: RefCell::new(SheetFingers::default()),
             leaving: Cell::new(false),
             text_input_view: OnceCell::new(),
-            keyboard: OnceCell::new(),
-            keyboard_covers_as_told: Cell::new(0.0),
+            keyboard_guide: OnceCell::new(),
+            height_under_keyboard_as_told: Cell::new(0.0),
         });
         // SAFETY: `init` is UIView's initialiser that takes no arguments, and gives a view with an empty frame.
         let view: Retained<Self> = unsafe { msg_send![super(this), init] };
@@ -106,7 +106,7 @@ impl SheetView {
         );
         view.addSubview(&text_input_view);
         let _ = view.ivars().text_input_view.set(text_input_view);
-        let _ = (view.ivars().keyboard).set(KeyboardGuideView::install(&view));
+        let _ = (view.ivars().keyboard_guide).set(KeyboardGuideView::install(&view));
         view
     }
 
@@ -176,30 +176,32 @@ impl SheetView {
             size: Size::new(pixels_from_f64(size.width), pixels_from_f64(size.height)),
             covered: insets(self.safeAreaInsets()),
         };
-        let keyboard_covers = self.keyboard_covers();
-        self.ivars().keyboard_covers_as_told.set(keyboard_covers);
+        let height_under_keyboard = self.height_under_keyboard();
+        self.ivars()
+            .height_under_keyboard_as_told
+            .set(height_under_keyboard);
         let told = scroll_view.with_host(|host, now| {
-            host.set_sheet_under_keyboard(area, pixels_from_f64(keyboard_covers), now);
+            host.set_sheet_under_keyboard(area, pixels_from_f64(height_under_keyboard), now);
         });
         if told.is_none() {
             self.setNeedsLayout();
         }
-        if keyboard_covers > 0.0 {
+        if height_under_keyboard > 0.0 {
             scroll_view.start_following_keyboard();
         }
     }
 
-    fn keyboard_covers(&self) -> f64 {
+    fn height_under_keyboard(&self) -> f64 {
         let height = self.bounds().size.height;
-        (self.ivars().keyboard.get())
+        (self.ivars().keyboard_guide.get())
             .map_or(0.0, |guide| height_covered(height, guide.top_on_screen()))
     }
 
     /// Tells the app how much of the sheet the on-screen keyboard covers as it is on screen now, if that changed since
     /// it was last told. While it changes, the scroll view goes on reading the keyboard at each screen refresh.
     pub fn report_keyboard(&self) {
-        let told = self.ivars().keyboard_covers_as_told.get();
-        if self.keyboard_covers().total_cmp(&told).is_ne() {
+        let told = self.ivars().height_under_keyboard_as_told.get();
+        if self.height_under_keyboard().total_cmp(&told).is_ne() {
             self.report_area();
         }
     }

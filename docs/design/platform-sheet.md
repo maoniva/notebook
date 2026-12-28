@@ -164,7 +164,7 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
 - The keyboard belongs to the area where text input last started. `ScrollerHost` is given both what it covers of the
   app area (`set_keyboard`) and what it covers of the sheet (`set_sheet_under_keyboard`), and tells the app of the one
   it belongs to. It asks again once the text input may have gone from one area to the other
-  (`tell_of_keyboard_where_text_input_lies`), so a keyboard still up after the sheet closed is told over the app area
+  (`tell_of_keyboard_where_text_input_started`), so a keyboard still up after the sheet closed is told over the app area
   when the notebook has the text input, and not before.
 - `SheetView` reads what the keyboard covers of it from the keyboard's layout guide in its own view
   (`KeyboardGuideView`), as the root view does for the app area, at each of its layouts and at each screen refresh while
@@ -172,7 +172,7 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   of the sheet that takes the keyboard along is let go, the guide may jump to the keyboard's end, and nothing smooths
   that in the sheet, as the announced move does over the app area.
 - The keyboard's floating caret takes the text input to places in what `SheetArea::covered` leaves of the sheet
-  (`TextShown::in_sheet`).
+  (`TextShown::in_sheet`). It is itself drawn where the keyboard's point is, also over the keyboard, as in the notebook.
 - Selecting and pasting in the sheet's field are not built (#1063), nor are the platform's own views in it, such as the
   paste control: `ScrollerHost::slots` gives the slots of both areas, each with its area, and the host places those of
   the app area alone (#1063).

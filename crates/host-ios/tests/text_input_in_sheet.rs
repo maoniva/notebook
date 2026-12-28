@@ -11,7 +11,7 @@ const PAGE_FIELD: Point = Point::new(100.0, 32.0);
 const OPEN_BUTTON: Point = Point::new(80.0, 80.0);
 
 const KEYBOARD: Rect = Rect::new(Point::new(0.0, 476.0), Size::new(375.0, 336.0));
-const KEYBOARD_COVERS_OF_SHEET: f32 = 336.0;
+const HEIGHT_OF_SHEET_UNDER_KEYBOARD: f32 = 336.0;
 const SHEET_GROWN_FOR_THE_KEYBOARD: SheetArea = SheetArea {
     size: Size::new(375.0, 536.0),
     ..SHEET
@@ -27,7 +27,7 @@ fn tap(host: &mut ScrollerHost<ControlsApp>, position: Point) {
 fn lay_out(host: &mut ScrollerHost<ControlsApp>) {
     host.frame(LATER);
     host.take_text_input_requests();
-    host.tell_of_keyboard_where_text_input_lies(LATER);
+    host.tell_of_keyboard_where_text_input_started(LATER);
 }
 
 fn opening_the_sheet_from_the_pages_field() -> ScrollerHost<ControlsApp> {
@@ -60,7 +60,7 @@ fn raise_keyboard_over_sheet(host: &mut ScrollerHost<ControlsApp>) {
     host.set_keyboard(Some(KEYBOARD), LATER);
     host.set_sheet_under_keyboard(
         SHEET_GROWN_FOR_THE_KEYBOARD,
-        KEYBOARD_COVERS_OF_SHEET,
+        HEIGHT_OF_SHEET_UNDER_KEYBOARD,
         LATER,
     );
     lay_out(host);
@@ -145,17 +145,19 @@ fn a_keyboard_lower_than_the_home_indicator_leaves_the_sheets_foot_as_unsafe_as_
 fn the_sheets_field_stays_above_the_keyboard_as_it_rises() {
     let mut host = with_the_focus_in_the_sheets_field();
 
-    for covers in [60.0, 120.0, 180.0] {
-        host.set_sheet_under_keyboard(SHEET, covers, LATER);
+    let feet_of_the_caret = [60.0, 120.0, 180.0].map(|height_under_keyboard| {
+        host.set_sheet_under_keyboard(SHEET, height_under_keyboard, LATER);
         lay_out(&mut host);
+        host.with_text_input_at(LATER, |document| {
+            let caret = document.caret_rect(0);
+            caret.origin.y + caret.size.height
+        })
+    });
 
-        let caret = host.with_text_input_at(LATER, |document| document.caret_rect(0));
-        let foot = caret.map(|caret| caret.origin.y + caret.size.height);
-        assert!(
-            foot.is_some_and(|foot| foot <= SheetArea::CORNER.y + 234.0 - covers),
-            "the caret's foot is at {foot:?} with {covers} covered"
-        );
-    }
+    assert_eq!(
+        feet_of_the_caret,
+        [Some(8359.0), Some(8299.0), Some(8239.0)]
+    );
 }
 
 #[test]
