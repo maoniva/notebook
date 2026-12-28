@@ -3,13 +3,16 @@ use host_contract::{
     ServiceRequest, ServiceResult,
 };
 
-use super::{MenuFrom, MenuItem, MenuItemKey, MenuShown};
+use super::{MenuContent, MenuFrom, MenuItem, MenuItemKey};
 
 /// A menu the host's platform shows, from the view's mounting until the platform says it closed.
 #[derive(Debug)]
 pub enum MenuShownByPlatform<K> {
-    /// Not yet asked for, with how far the theme keeps a menu from its control.
-    ToAsk { shown: MenuShown<K>, gap: f32 },
+    /// Not yet asked for.
+    ToAsk {
+        content: MenuContent<K>,
+        anchor: MenuAnchor,
+    },
     /// Asked for with this id, with the key of each item in the order the reply counts them.
     Asked { id: RequestId, keys: Vec<K> },
     /// Closed, or told to close.
@@ -22,25 +25,30 @@ pub struct ClosedMenu<K> {
     pub chosen: Option<K>,
 }
 
+/// Where a platform's menu opens from, with `gap` between a control and its menu, or `None` for a menu from text, which
+/// is the kit's on every host.
+pub const fn platform_anchor(from: MenuFrom, gap: f32) -> Option<MenuAnchor> {
+    match from {
+        MenuFrom::Control(rect) => Some(MenuAnchor::Control { rect, gap }),
+        MenuFrom::Point(point) => Some(MenuAnchor::Point(point)),
+        MenuFrom::Text(_) => None,
+    }
+}
+
 impl<K: MenuItemKey> MenuShownByPlatform<K> {
     pub const fn is_open(&self) -> bool {
         !matches!(self, Self::Closed)
     }
 
     pub fn ask(&mut self, ask: &mut dyn FnMut(ServiceRequest) -> RequestId) {
-        let Self::ToAsk { shown, gap } = self else {
+        let Self::ToAsk { content, anchor } = self else {
             return;
         };
         let mut keys = Vec::new();
         let menu = PlatformMenu {
-            label: shown.content.label.clone(),
-            entries: platform_entries(&shown.content.items, &mut keys),
-            anchor: match shown.from {
-                MenuFrom::Control(rect) | MenuFrom::Text(rect) => {
-                    MenuAnchor::Control { rect, gap: *gap }
-                }
-                MenuFrom::Point(point) => MenuAnchor::Point(point),
-            },
+            label: content.label.clone(),
+            entries: platform_entries(&content.items, &mut keys),
+            anchor: *anchor,
         };
         *self = Self::Asked {
             id: ask(ServiceRequest::ShowMenu(menu)),

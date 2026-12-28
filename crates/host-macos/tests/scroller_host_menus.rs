@@ -156,6 +156,33 @@ fn the_app_closes_a_menu_that_is_open_and_one_that_waits_never_opens() {
 }
 
 #[test]
+fn a_menu_the_app_closes_while_the_caller_makes_ready_for_it_is_answered_and_never_opened() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![show(1, "Fruit")],
+        HostEventKind::WindowFocus(false) => vec![HostRequest::CloseMenu(RequestId(1))],
+        _ => Vec::new(),
+    });
+    assert_eq!(host.next_menu_anchor(), Some(menu("Fruit").anchor));
+
+    host.set_focus(false, AT_100);
+
+    assert_eq!(host.next_menu_anchor(), None);
+    assert_eq!(host.take_menu_to_open(AT_100), None);
+    assert_eq!(host.app().event_kinds()[2..], [closed(1, None)]);
+}
+
+#[test]
+fn no_menu_is_next_while_one_is_open() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![show(1, "Fruit"), show(2, "Low Fruit")],
+        _ => Vec::new(),
+    });
+    host.take_menu_to_open(AT_100);
+
+    assert_eq!(host.next_menu_anchor(), None);
+}
+
+#[test]
 fn a_menu_the_app_closes_as_its_press_ends_is_answered_and_never_opened() {
     let mut host = asking(|kind| match kind {
         HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Down => {

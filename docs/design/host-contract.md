@@ -993,6 +993,9 @@ HostRequest::CloseMenu(RequestId)
   answer. UIKit puts the menu over its button or beside it, so iOS leaves `gap` out, and the entries keep the app's
   order also where the menu opens upwards, in place of iOS's own, which puts the first nearest the finger. UIKit opens the
   menu from the button's place as Core Animation last committed it, so the host commits the new place before it opens one.
+  The commit may lay out, and the app may close the menu in that pass, so the host takes the menu only after it
+  (`ScrollerHost::next_menu_anchor`). UIKit says that a menu displays before `performPrimaryAction` returns, on iOS 26.5
+  in the simulator, and the host relies on it: a menu not said to display by then is answered as not shown.
 - **A menu from text** is never asked for: the kit draws it on every host (`docs/design/components.md`, "The menu").
 - **A host whose `menus` is `Drawn`** gets no `ShowMenu`, and the kit draws the menu.
 

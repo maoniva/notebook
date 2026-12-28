@@ -8,7 +8,7 @@ use host_contract::{
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
-use super::shown_by_platform::MenuShownByPlatform;
+use super::shown_by_platform::{MenuShownByPlatform, platform_anchor};
 use super::{Menu, MenuContent, MenuFrom, MenuItemKey, MenuOpenedBy, MenuOpening, MenuResponse};
 use crate::animation::current_event_time;
 use crate::describing::ControlDescriptions;
@@ -104,10 +104,17 @@ pub fn menu<A: 'static, K: MenuItemKey + 'static>(
 }
 
 impl<K: MenuItemKey + 'static, A> MenuLeaf<K, A> {
-    fn is_the_platforms(&self, state: &HostState) -> bool {
-        state.abilities.menus == Menus::Platform
-            && self.opened.borrow().is_none()
-            && !matches!(self.shown.get().from, MenuFrom::Text(_))
+    fn is_handed_to_platform(&self, state: &HostState, theme: &Theme) -> bool {
+        if state.abilities.menus != Menus::Platform || self.opened.borrow().is_some() {
+            return false;
+        }
+        let mut by_platform = self.by_platform.borrow_mut();
+        if by_platform.is_none() {
+            let MenuShown { content, from, .. } = self.shown.get();
+            *by_platform = platform_anchor(from, f32::from(theme.sizes.menu_gap))
+                .map(|anchor| MenuShownByPlatform::ToAsk { content, anchor });
+        }
+        by_platform.is_some()
     }
 
     fn opened_menu(&self) -> Option<RefMut<'_, Menu<K>>> {
@@ -251,13 +258,7 @@ impl<K: MenuItemKey + 'static, A: 'static> Leaf<A> for MenuLeaf<K, A> {
 
     fn follow_host(&self, state: &HostState) {
         let theme = Theme::for_host(state);
-        if self.is_the_platforms(state) {
-            self.by_platform
-                .borrow_mut()
-                .get_or_insert_with(|| MenuShownByPlatform::ToAsk {
-                    shown: self.shown.get(),
-                    gap: f32::from(theme.sizes.menu_gap),
-                });
+        if self.is_handed_to_platform(state, &theme) {
             return;
         }
         let within = room_above_keyboard(&state.area);

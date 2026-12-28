@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 
 use host_contract::{
-    App, EventOutcome, HostEventKind, HostTime, PlatformMenu, PointerEvent, RequestId,
+    App, EventOutcome, HostEventKind, HostTime, MenuAnchor, PlatformMenu, PointerEvent, RequestId,
     ServiceFailure, ServiceResult,
 };
 use host_shared::PressesUnderMenus;
@@ -65,6 +65,17 @@ impl<A: App> ScrollerHost<A> {
     /// main loop in which it holds nothing of the app's.
     pub fn wants_menu_opened(&self) -> bool {
         self.platform.menus.open.is_none() && !self.platform.menus.waiting.is_empty()
+    }
+
+    /// Where the menu [`Self::take_menu_to_open`] gives next opens from, or `None` when one is open or none waits. A
+    /// caller that has to make ready for a menu does so before it takes it: a menu the app closes meanwhile still waits,
+    /// so it is answered and never given.
+    pub fn next_menu_anchor(&self) -> Option<MenuAnchor> {
+        let menus = &self.platform.menus;
+        if menus.open.is_some() {
+            return None;
+        }
+        menus.waiting.front().map(|(_, menu)| menu.anchor)
     }
 
     /// The next menu to open, or `None` when one is open or none waits. The presses that are down are cancelled, since

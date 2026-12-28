@@ -80,7 +80,7 @@ pub struct ScrollViewIvars {
     text_input_answering: Cell<TextInputAnswering>,
     paste_control: OnceCell<PasteControlView>,
     menu_button: OnceCell<Retained<MenuButton>>,
-    open_next_menu: OnceCell<MainThreadWake>,
+    next_menu_wake: OnceCell<MainThreadWake>,
     keyboard: KeyboardFollowing,
     wake_timer: RefCell<WakeTimer>,
     scroller: Cell<Option<ScrollerName>>,
@@ -203,7 +203,7 @@ impl HostScrollView {
             text_input_answering: Cell::new(TextInputAnswering::default()),
             paste_control: OnceCell::new(),
             menu_button: OnceCell::new(),
-            open_next_menu: OnceCell::new(),
+            next_menu_wake: OnceCell::new(),
             keyboard,
             wake_timer: RefCell::new(WakeTimer::default()),
             scroller: Cell::new(None),
@@ -233,7 +233,7 @@ impl HostScrollView {
         root.lay_out_with(&scroll_view);
         let ivars = scroll_view.ivars();
         let _ = (ivars.paste_control).set(PasteControlView::on(&root, &text_input_view, mtm));
-        scroll_view.open_menus_over(&root);
+        scroll_view.install_menu_button(&root);
         let _ = ivars.text_input_view.set(text_input_view);
         scroll_view.install_warm_up_step_wake();
         scroll_view.present_frames_held_at_commit_ends(mtm);

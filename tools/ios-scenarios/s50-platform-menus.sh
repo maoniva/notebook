@@ -24,7 +24,11 @@ bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 dump:before \
   "$filter" sleep:1.5 everylabel:filter-again "label:Edited" sleep:1.5 everylabel:filter-chosen shot:filter-chosen \
   "tap:39,803" sleep:1.5 "soft:lorem" sleep:1 dump:searching keyson:searching \
   "$filter" sleep:1.5 everylabel:filter-over-keyboard shot:filter-over-keyboard \
-  "tap:150,300" sleep:1.5 dump:searched keyson:searched >/dev/null
+  "tap:150,300" sleep:1.5 dump:searched keyson:searched away:2 >/dev/null
+data="$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data)"
+sqlite3 "$data/Documents/scenario.sqlite" "SELECT note_order FROM saved_choices" > "$out/note-order-saved.txt"
+bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 \
+  "$filter" sleep:1.5 "tap:150,500" wait:0.1 "$filter" sleep:1.5 everylabel:filter-soon-again >/dev/null
 bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 \
   "tap:200,803" sleep:1.5 everylabel:switcher shot:switcher \
   "label:New Notebook…" sleep:2 dump:new-notebook shot:new-notebook >/dev/null
@@ -52,6 +56,7 @@ out, today_in_words, today = sys.argv[1:]
 FILTER, SWITCHER, ACTIONS, FORMAT = (346, 74, 390, 118), (74, 781, 328, 825), (366, 83, 394, 109), (220, 300, 382, 340)
 SCREEN_WIDTH, SCREEN_HEIGHT = 402, 874
 ORDERS = ["Written", "Created", "Edited", "Recently Deleted"]
+EDITED_NOTE_ORDER = "2"
 NOTEBOOK_ACTIONS = ["New Notebook…", "Rename Notebook…"]
 NOTE_ACTIONS = ["Set Written Date", "Delete Note"]
 FORMATS = [today_in_words, today, "Custom"]
@@ -61,6 +66,8 @@ def keys(name):
     return len(json.load(open(os.path.join(out, f"app-keys-{name}.txt"))))
 def kinds(name):
     return {line.split(",")[0] for line in open(os.path.join(out, f"app-kinds-{name}.txt")).read().split()}
+def saved(name):
+    return open(os.path.join(out, f"{name}-saved.txt")).read().strip()
 def items(name, labels):
     shown = json.load(open(os.path.join(out, f"app-every-label-{name}.txt")))
     return sorted((frame["y"], frame["x"], frame["y"] + frame["height"], frame["x"] + frame["width"], label)
@@ -78,7 +85,6 @@ def opens_over(found, button):
             and found[0][0] < bottom + 20 and found[-1][2] > top - 20)
 filter_menu, switcher_menu = items("filter", ORDERS), items("switcher", NOTEBOOK_ACTIONS)
 actions_menu, format_menu = items("actions", NOTE_ACTIONS), items("format", FORMATS)
-format_saved = open(os.path.join(out, "format-saved.txt")).read().strip()
 searching, searched = state("searching"), state("searched")
 checks = [
     ("the filter's menu holds its items in the app's order", in_order(filter_menu, ORDERS), filter_menu),
@@ -87,6 +93,8 @@ checks = [
     ("and reaches nothing under it", state("filter-closed") == state("before"), state("filter-closed")["selection"]),
     ("the filter button then opens it again", in_order(items("filter-again", ORDERS), ORDERS), items("filter-again", ORDERS)),
     ("a choice closes it", items("filter-chosen", ORDERS) == [], items("filter-chosen", ORDERS)),
+    ("and is saved as the note order", saved("note-order") == EDITED_NOTE_ORDER, saved("note-order")),
+    ("a tap on the button as the menu closes opens it again", in_order(items("filter-soon-again", ORDERS), ORDERS), items("filter-soon-again", ORDERS)),
     ("it opens over the keyboard", in_order(items("filter-over-keyboard", ORDERS), ORDERS), items("filter-over-keyboard", ORDERS)),
     ("which stays up once it closes", keys("searched") == keys("searching") > 20, (keys("searching"), keys("searched"))),
     ("with the field's text and caret as they were", searching["text"] == "lorem" and searched == searching, searched),
@@ -100,7 +108,7 @@ checks = [
     ("the date format's menu holds its items in the app's order", in_order(format_menu, FORMATS), format_menu),
     ("it opens over its row", opens_over(format_menu, FORMAT), format_menu),
     ("a format chosen closes it", items("format-chosen", FORMATS) == [], items("format-chosen", FORMATS)),
-    ("and is saved", format_saved != "", format_saved),
+    ("and is saved", saved("format") == "yyyy-MM-dd", saved("format")),
 ]
 for name, passed, seen in checks:
     print(f"{'pass' if passed else 'FAIL'}: {name} ({seen})")
