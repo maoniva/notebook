@@ -34,6 +34,10 @@ reason line. Decided on 26 December 2026 (#932).
   is then set, from that run's counts, with the spec's reason (`cargo xtask instruction-counts --measured <file>
   --write "<why>"`).
 
+- **A push that makes a branch is held to `baseline.txt`,** as `main` is, since it replaces no commit. It was held to
+  the first parent of its commit until `spec-native` was made on 28 December 2026 from the merge of a whole spec
+  into `main` (#939): the spec's growth of `switching-notebooks` over eighteen tickets, 0.52%, was taken for one
+  change's, and the new branch started red.
 - **A count starts and ends with the other threads done.** The storage thread merges the search index after it has
   answered a save. That merge, about 46,000 instructions, fell in the count or after it by how the threads took turns,
   mostly the same way through a whole job, so `saving` came out up to 1.4% apart on the same code (#981). The script

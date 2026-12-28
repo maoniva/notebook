@@ -206,7 +206,8 @@ jobs:
           BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
         run: |
           case "$BEFORE" in
-            ""|0000000000000000000000000000000000000000) echo "commit=$(git rev-parse HEAD^1)" >>"$GITHUB_OUTPUT" ;;
+            "") echo "commit=$(git rev-parse HEAD^1)" >>"$GITHUB_OUTPUT" ;;
+            0000000000000000000000000000000000000000) echo "commit=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT" ;;
             *) echo "commit=$BEFORE" >>"$GITHUB_OUTPUT" ;;
           esac
       - name: The counts that commit's run saved
