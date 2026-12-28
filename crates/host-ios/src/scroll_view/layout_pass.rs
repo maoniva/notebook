@@ -1,4 +1,4 @@
-use host_apple::{ScrollViewPlace, ScrollerHost, SheetChange};
+use host_apple::{ScrollViewPlace, ScrollerHost, SheetChange, SlotArea};
 use host_contract::{App, AppearanceAsked, HostTime, TextInputRequest};
 use host_shared::FrameLog;
 use objc2::DefinedClass;
@@ -124,7 +124,7 @@ impl HostScrollView {
         if let Some(paste_control) = self.ivars().paste_control.get()
             && !running.drawing.frame_owed()
         {
-            paste_control.place(host.paste_control());
+            paste_control.place(host.paste_control(SlotArea::App));
         }
         Some(AfterLayout {
             text_input,

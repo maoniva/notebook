@@ -27,6 +27,15 @@ impl PlatformViewSlot {
         }
     }
 
+    /// The platform's paste control the slot is for, if it is for that.
+    #[must_use]
+    pub const fn paste_control(&self) -> Option<PlatformPasteControl> {
+        match self {
+            Self::PasteControl(control) => Some(*control),
+            Self::SelectionViews(_) => None,
+        }
+    }
+
     /// The slot with its view `by` further right and down.
     #[must_use]
     pub const fn moved_by(self, by: Vector) -> Self {
@@ -145,10 +154,9 @@ impl DisplayList {
     /// The slot for the platform's own paste control, if the list has one, in the coordinates of its top level.
     #[must_use]
     pub fn paste_control_slot(&self) -> Option<PlatformPasteControl> {
-        self.slots().into_iter().find_map(|slot| match slot {
-            PlatformViewSlot::PasteControl(control) => Some(control),
-            PlatformViewSlot::SelectionViews(_) => None,
-        })
+        self.slots()
+            .iter()
+            .find_map(PlatformViewSlot::paste_control)
     }
 
     /// The list split at its platform view slots.

@@ -99,15 +99,20 @@ impl<A: App> ScrollerHost<A> {
     }
 
     fn tell_that_the_sheet_is_gone(&mut self, now: HostTime) {
-        if self.state.sheet.take().is_some() {
+        if self.take_sheet_and_forget_its_slots().is_some() {
             self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
         }
+    }
+
+    fn take_sheet_and_forget_its_slots(&mut self) -> Option<SheetArea> {
+        self.slots.forget_sheet();
+        self.state.sheet.take()
     }
 
     pub(super) fn tell_of_sheet_closed_or_asked_for_again(&mut self, now: HostTime) {
         loop {
             let closed = std::mem::take(&mut self.sheet.closed_untold)
-                .then(|| self.state.sheet.take())
+                .then(|| self.take_sheet_and_forget_its_slots())
                 .flatten();
             if closed.is_some() {
                 self.sheet.closed_but_still_there = closed;

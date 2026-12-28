@@ -1,5 +1,5 @@
 use drawing::{DisplayItem, DisplayList};
-use host_contract::{Frame, HostRequest, SheetFrame, Sheets};
+use host_contract::{Frame, HostRequest, PasteControl, SheetArea, SheetFrame, Sheets};
 
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::layer::FrameDrawing;
@@ -39,18 +39,31 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .is_some_and(Node::lies_in_sheet)
     }
 
-    pub(super) fn draw_sheet(&mut self, app_area: &FrameDrawing) -> Option<SheetFrame> {
+    pub(super) fn draw_sheet(
+        &mut self,
+        app_area: &FrameDrawing,
+        paste_control: PasteControl,
+    ) -> Option<SheetFrame> {
         let area = self.host_state.sheet()?;
         let frame = FrameDrawing {
             shown_area: area.place(),
             ..*app_area
         };
         let mut display_list = DisplayList::new();
+        let mut paste_control_slot = None;
         self.tree.visit_mounted_overlays_mut(&mut |overlay| {
             if overlay.lies_in_sheet() {
                 display_list.push(DisplayItem::Group(overlay.overlay_group(&frame)));
+                if paste_control_slot.is_none() {
+                    paste_control_slot = overlay.paste_control_slot(paste_control);
+                }
             }
         });
+        if let Some(slot) = paste_control_slot {
+            display_list.push(DisplayItem::PlatformViewSlot(
+                SheetArea::slot_from_app_area_coordinates(slot),
+            ));
+        }
         (!display_list.items().is_empty()).then_some(SheetFrame {
             size: area.size,
             display_list,

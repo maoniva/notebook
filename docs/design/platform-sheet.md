@@ -42,7 +42,8 @@ HostRequest::CloseSheet
 HostEventKind::SheetDismissed
 HostState::sheet: Option<SheetArea>
 SheetArea { size: Size, covered: Insets }     // CORNER, place(), in_app_area_coordinates(),
-                                              // from_app_area_coordinates(), is_place_of()
+                                              // from_app_area_coordinates(),
+                                              // slot_from_app_area_coordinates(), is_place_of()
 Frame::sheet: Option<SheetFrame>
 SheetFrame { size: Size, display_list: DisplayList }
 ```
@@ -66,6 +67,9 @@ SheetFrame { size: Size, display_list: DisplayList }
   origin. It is there only while `HostState::sheet` is, for the size reported there. A frame with none while a sheet
   shows leaves the sheet the picture it has: before its views are set up, and for a frame drawn last that the app
   hands out again (`KitParts::keeps_last_frame`) whose sheet had another size.
+- **A platform view slot** lies in the display list of the area its view lies in, so each area can have a paste control,
+  and the selection views' slot is in the sheet's list while a field of the sheet has the text input. In the sheet it
+  is in that list's own coordinates. A frame with no sheet leaves the sheet its slots with its picture.
 - The host draws it onto a layer inside the sheet, and presents that in the commit that presents the app area's. So
   there is at most one presented frame in each commit, as without a sheet. A layer whose display list did not change
   is not drawn again, so scrolling the notebook behind the sheet draws no sheet.
@@ -142,7 +146,8 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   first scroll view. It hands its touches to the sheet's view, so the sheet's fingers are followed in one place. `UIKit`
   finds it there and hands a finger that goes down from its top over to the sheet's drag. The app has no part in that.
 - Text input and the keyboard in the sheet are not built on iOS yet (`docs/not-yet.md`, #1061, #1062, #1063), nor are
-  the platform's own views in it, such as the paste control (#1060, #1063).
+  the platform's own views in it, such as the paste control: `ScrollerHost::slots` gives the slots of both areas, each
+  with its area, and the host places those of the app area alone (#1063).
 - The sheet's own pan begins only while no finger has gone across, or went down where the app keeps pans
   (`SheetFingers`). A scroller that scrolls up and down leaves a control the finger that has gone across it, so a slider
   dragged across and then down scrolls nothing. On plain content the platform judges the finger's travel as the pan
@@ -162,4 +167,5 @@ is asked. A test dismisses it with `TestHost::dismiss_sheet`, or with a finger's
 takes (`TestHost::pan_platform_finger`). `TestHost::set_keyboard_over_sheet` raises a keyboard over the sheet: it covers
 the sheet's foot, may make the sheet taller, and is never told in `AppArea::keyboard`. It goes with the sheet. The test
 host fails a test whose app asks for a sheet on a host without the ability, or draws a frame for a sheet that is not
-there or has another size. The steps of scripts are in `docs/design/scripts.md`, "The platform sheet".
+there or has another size, or gives a slot in it for a view of the platform's the host does not have. The steps of
+scripts are in `docs/design/scripts.md`, "The platform sheet".
