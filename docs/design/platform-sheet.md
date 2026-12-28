@@ -159,6 +159,5 @@ The test host reports the sheet at the width of the app area and the height aske
 is asked. A test dismisses it with `TestHost::dismiss_sheet`, or with a finger's pan down that no scroller under it
 takes (`TestHost::pan_platform_finger`). `TestHost::set_keyboard_over_sheet` raises a keyboard over the sheet: it covers
 the sheet's foot, may make the sheet taller, and is never told in `AppArea::keyboard`. It goes with the sheet. The test
-host fails a test whose app asks for a sheet on a host without the ability, or
-draws a frame for a sheet that is not there or has another size. The steps of scripts are in
-`docs/design/scripts.md`, "The platform sheet".
+host fails a test whose app asks for a sheet on a host without the ability, or draws a frame for a sheet that is not
+there or has another size. The steps of scripts are in `docs/design/scripts.md`, "The platform sheet".

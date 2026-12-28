@@ -55,16 +55,14 @@ impl HostStateSeen {
         self.state()?.sheet
     }
 
-    /// How far in from the foot of the sheet area the platform covers it, an on-screen keyboard over the sheet
-    /// included, as the views in the platform sheet see it: none for the views over the app area, which keep clear of
-    /// what covers that by themselves.
     fn covered_foot_of_sheet(&self) -> f32 {
         self.area()
             .filter(|_| self.lies_in_sheet)
             .map_or(0.0, |area| area.covered.bottom)
     }
 
-    /// The part of `area`, the whole area the views lie in, above what covers the foot of the sheet.
+    /// The part of `area`, the whole area the views lie in, above what covers the foot of the sheet, a keyboard over it
+    /// included. All of it over the app area, whose views keep clear of what covers that by themselves.
     pub fn above_covered_foot(&self, area: Rect) -> Rect {
         let height = (area.size.height - self.covered_foot_of_sheet()).max(0.0);
         Rect::new(area.origin, Size::new(area.size.width, height))

@@ -12,7 +12,6 @@ pub struct KeyboardOverSheet {
     pub makes_sheet_taller_by: f32,
 }
 
-/// The height the app asked its sheet for, and the keyboard over the sheet.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct SheetAsked {
     height: f32,

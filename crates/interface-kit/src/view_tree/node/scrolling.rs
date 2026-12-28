@@ -197,8 +197,6 @@ impl NodeScroller {
         kit_scroller.drain_requests(requests);
     }
 
-    /// Places it in `region`, and lets it scroll on by what covers `region`'s foot, so that its content's end can come
-    /// above that.
     fn place(&self, region: Rect, covered_foot: f32) {
         self.kit_scroller.borrow_mut().place(KitScrollerPlace {
             region,

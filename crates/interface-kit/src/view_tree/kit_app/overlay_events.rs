@@ -75,7 +75,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         leaf.text_input().map(|document| document.selection())
     }
 
-    /// Where the text field that has the focus lies, in app area coordinates.
     pub(super) fn focused_field_place(&self) -> Option<Point> {
         self.focused_field().map(|(_, place)| place)
     }
