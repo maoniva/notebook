@@ -245,3 +245,19 @@ fn a_sheet_closed_before_its_area_was_known_is_told_as_there_only_when_asked_for
     host.set_lifecycle(Lifecycle::Foreground, LATER);
     assert_eq!(sheets_told(&host), [None, Some(SHEET)]);
 }
+
+#[test]
+fn a_sheet_closed_and_asked_for_again_outlives_the_person_s_dismissal_of_the_closed_one() {
+    let mut host = closing_in_the_background_and_asking_again_in_the_foreground();
+    host.set_lifecycle(Lifecycle::Background, LATER);
+    host.set_lifecycle(Lifecycle::Foreground, LATER);
+
+    host.dismiss_sheet(LATER);
+
+    assert_eq!(dismissals(&host), 0);
+    assert_eq!(sheets_told(&host).last(), Some(&None));
+    assert_eq!(
+        host.take_sheet_change(),
+        Some(SheetChange::Show { height: 200.0 })
+    );
+}

@@ -56,6 +56,7 @@ pub struct PlatformSheet {
     controller: Retained<UIViewController>,
     view: Retained<SheetView>,
     height: Rc<Cell<f64>>,
+    number: u64,
     _delegate: Retained<SheetDelegate>,
 }
 
@@ -86,8 +87,14 @@ impl PlatformSheet {
             controller,
             view,
             height,
+            number,
             _delegate: delegate,
         })
+    }
+
+    /// The number it was made with.
+    pub const fn number(&self) -> u64 {
+        self.number
     }
 
     /// The view inside the sheet that the app draws in.

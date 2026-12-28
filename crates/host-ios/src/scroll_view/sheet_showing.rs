@@ -8,11 +8,13 @@ use super::HostScrollView;
 use crate::platform_sheet::PlatformSheet;
 use crate::sheet_presence::{SheetPresence, SheetStep};
 
-/// The platform sheet that shows or still moves away, if any, with its number, and what the app asked of it since.
+/// The platform sheet that shows or still moves away, if any, what the app asked of it since, and a step that waits for
+/// the next layout pass because the host was busy.
 #[derive(Default)]
 pub struct SheetShowing {
     presence: SheetPresence,
-    sheet: Option<(u64, Rc<PlatformSheet>)>,
+    sheet: Option<Rc<PlatformSheet>>,
+    waiting_step: Option<SheetStep>,
 }
 
 impl HostScrollView {
@@ -33,6 +35,11 @@ impl HostScrollView {
         self.take_sheet_step(step);
     }
 
+    pub(super) fn take_waiting_sheet_step(&self) {
+        let step = self.ivars().sheet.borrow_mut().waiting_step.take();
+        self.take_sheet_step(step);
+    }
+
     pub(super) fn tell_of_untold_sheet_dismissal(&self) {
         if !self.ivars().sheet.borrow().presence.dismissal_is_untold() {
             return;
@@ -46,7 +53,7 @@ impl HostScrollView {
 
     fn drop_sheet(&self, number: u64) -> bool {
         let mut showing = self.ivars().sheet.borrow_mut();
-        let dropped = showing.sheet.take_if(|(shown, _)| *shown == number);
+        let dropped = showing.sheet.take_if(|sheet| sheet.number() == number);
         drop(showing);
         dropped.is_some()
     }
@@ -54,11 +61,13 @@ impl HostScrollView {
     fn take_sheet_step(&self, step: Option<SheetStep>) {
         let sheet = self.ivars().sheet.borrow().sheet.clone();
         match (step, sheet) {
-            (Some(SheetStep::Present { height }), _) => self.present_sheet(height),
-            (Some(SheetStep::GiveHeight { height }), Some((_, sheet))) => sheet.give_height(height),
-            (Some(SheetStep::Dismiss), Some((number, sheet))) => {
+            (Some(SheetStep::Present { height, number }), _) => {
+                self.present_sheet(height, number);
+            }
+            (Some(SheetStep::GiveHeight { height }), Some(sheet)) => sheet.give_height(height),
+            (Some(SheetStep::Dismiss), Some(sheet)) => {
                 self.leave_sheet_drawing();
-                let scroll_view = Weak::new(self);
+                let (scroll_view, number) = (Weak::new(self), sheet.number());
                 sheet.dismiss(move || {
                     if let Some(scroll_view) = scroll_view.load() {
                         scroll_view.closed_sheet_left(number);
@@ -69,21 +78,26 @@ impl HostScrollView {
         }
     }
 
-    fn present_sheet(&self, height: f32) {
-        let number = self.ivars().sheet.borrow().presence.number();
+    fn present_sheet(&self, height: f32, number: u64) {
+        let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
+            self.ivars().sheet.borrow_mut().waiting_step =
+                Some(SheetStep::Present { height, number });
+            self.need_layout();
+            return;
+        };
         let presenting = self.window().and_then(|window| window.rootViewController());
         let sheet = PlatformSheet::new(self, height, number);
         let (Some(presenting), Some(sheet)) = (presenting, sheet) else {
+            drop(running);
             self.note_happening("sheet not presented", "");
             let _ = self.ivars().sheet.borrow_mut().presence.dismissed(number);
             self.tell_of_untold_sheet_dismissal();
             return;
         };
-        if let Ok(mut running) = self.ivars().running.try_borrow_mut() {
-            running.drawing.draw_sheet_in(sheet.view());
-        }
+        running.drawing.draw_sheet_in(sheet.view());
+        drop(running);
         let sheet = Rc::new(sheet);
-        self.ivars().sheet.borrow_mut().sheet = Some((number, Rc::clone(&sheet)));
+        self.ivars().sheet.borrow_mut().sheet = Some(Rc::clone(&sheet));
         sheet.present(&presenting);
     }
 

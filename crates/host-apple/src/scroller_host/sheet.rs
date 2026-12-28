@@ -20,6 +20,7 @@ pub(super) struct SheetFollowing {
     app_wants_sheet: bool,
     closed_untold: bool,
     closed_but_still_there: Option<SheetArea>,
+    closed_since_handed_over: bool,
 }
 
 impl SheetFollowing {
@@ -36,6 +37,11 @@ impl SheetFollowing {
         self.change = Some(SheetChange::Close);
         self.app_wants_sheet = false;
         self.closed_untold = true;
+        self.closed_since_handed_over = true;
+    }
+
+    const fn close_is_yet_to_be_handed_over(&self) -> bool {
+        !self.app_wants_sheet && self.has_change()
     }
 }
 
@@ -45,16 +51,16 @@ impl<A: App> ScrollerHost<A> {
     /// its area again.
     pub const fn take_sheet_change(&mut self) -> Option<SheetChange> {
         self.sheet.closed_but_still_there = None;
+        self.sheet.closed_since_handed_over = false;
         self.sheet.change.take()
     }
 
-    /// Tells the app the area of the sheet that shows, if that changed, but not of one it closed.
+    /// Tells the app the area of the sheet that shows, if that changed and the app wants a sheet. The area of one it
+    /// closed is kept while the close is yet to be handed over, and told once the app asks for a sheet again.
     pub fn set_sheet(&mut self, sheet: SheetArea, now: HostTime) {
-        if !self.sheet.app_wants_sheet {
-            if self.sheet.has_change() {
-                self.sheet.closed_but_still_there = Some(sheet);
-            }
-        } else if self.state.sheet != Some(sheet) {
+        if self.sheet.close_is_yet_to_be_handed_over() {
+            self.sheet.closed_but_still_there = Some(sheet);
+        } else if self.sheet.app_wants_sheet && self.state.sheet != Some(sheet) {
             self.state.sheet = Some(sheet);
             self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
         }
@@ -62,17 +68,24 @@ impl<A: App> ScrollerHost<A> {
 
     /// Tells the app the person dismissed the sheet, or that the platform could not show it: a state without it, if one
     /// showed, and then that it was dismissed. It tells nothing when the app wants no sheet, as when it closed it
-    /// meanwhile.
+    /// meanwhile. When it closed it and asked for one again before the close was handed over, it is told only that the
+    /// sheet is gone, and the one it asked for is still handed over.
     pub fn dismiss_sheet(&mut self, now: HostTime) {
         self.sheet.closed_but_still_there = None;
-        if !std::mem::take(&mut self.sheet.app_wants_sheet) {
+        if !self.sheet.app_wants_sheet {
             return;
         }
-        self.sheet.change = None;
+        let asked_for_the_next = self.sheet.closed_since_handed_over;
+        if !asked_for_the_next {
+            self.sheet.app_wants_sheet = false;
+            self.sheet.change = None;
+        }
         if self.state.sheet.take().is_some() {
             self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
         }
-        self.deliver(now, HostEventKind::SheetDismissed);
+        if !asked_for_the_next {
+            self.deliver(now, HostEventKind::SheetDismissed);
+        }
     }
 
     pub(super) fn tell_of_sheet_closed_or_asked_for_again(&mut self, now: HostTime) {

@@ -7,6 +7,8 @@ pub enum SheetStep {
     Present {
         /// The height the app wants, in points.
         height: f32,
+        /// The sheet's own number, by which its end is told.
+        number: u64,
     },
     /// Give the sheet that shows this height.
     GiveHeight {
@@ -41,16 +43,12 @@ pub struct SheetPresence {
 }
 
 impl SheetPresence {
-    /// The number of the sheet presented last.
-    #[must_use]
-    pub const fn number(&self) -> u64 {
-        self.number
-    }
-
-    /// The step to take now for what the app asked, if any. What it asked before it is told that its sheet was dismissed
-    /// was about that sheet, and is dropped.
+    /// The step to take now for what the app asked, if any. A height it asked before it is told that its sheet was
+    /// dismissed was for that sheet, and is dropped. A sheet it closes needs no word of its dismissal any more, so
+    /// that the next it asks for is presented.
     pub fn asked(&mut self, change: SheetChange) -> Option<SheetStep> {
         if self.dismissal_untold {
+            self.dismissal_untold = change != SheetChange::Close;
             return None;
         }
         match (self.last, change) {
@@ -83,6 +81,7 @@ impl SheetPresence {
         if number == self.number && matches!(self.last, LastSheet::Shown { .. }) {
             self.last = LastSheet::Gone;
             self.dismissal_untold = true;
+            return None;
         }
         self.left(number)
     }
@@ -117,6 +116,9 @@ impl SheetPresence {
     const fn present(&mut self, height: f32) -> SheetStep {
         self.last = LastSheet::Shown { height };
         self.number += 1;
-        SheetStep::Present { height }
+        SheetStep::Present {
+            height,
+            number: self.number,
+        }
     }
 }

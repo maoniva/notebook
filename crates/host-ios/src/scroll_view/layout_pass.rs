@@ -50,9 +50,13 @@ impl AfterLayout {
 impl HostScrollView {
     pub fn lay_out(&self) {
         self.tell_of_untold_sheet_dismissal();
+        self.take_waiting_sheet_step();
         let pass_started = std::time::Instant::now();
-        let after = self.lay_out_pass();
+        let mut after = self.lay_out_pass();
         tell_frame_watcher(|watcher| watcher.layout_pass_ended(pass_started.elapsed()));
+        if let Some(change) = after.as_mut().and_then(|after| after.sheet.take()) {
+            self.change_sheet(change);
+        }
         self.after_lay_out_pass();
         let Some(after) = after else {
             return;
@@ -60,9 +64,6 @@ impl HostScrollView {
         self.set_wake_timer(after.wake_at, after.now);
         if let Some(appearance) = after.appearance {
             self.draw_window_in(appearance);
-        }
-        if let Some(sheet) = after.sheet {
-            self.change_sheet(sheet);
         }
         if let Some(view) = self.text_input_view() {
             if after.content_moved {

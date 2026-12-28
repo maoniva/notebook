@@ -88,7 +88,8 @@ pub enum HostEventKind {
     /// command.
     PlatformPasteControlPressed,
     /// The person dismissed the platform sheet, or the platform took it away or could not show it, and it is gone: the
-    /// state the app was sent last has none. It does not follow the app's own [`HostRequest::CloseSheet`](crate::HostRequest::CloseSheet).
+    /// state the app was sent last has none. It does not follow the app's own
+    /// [`HostRequest::CloseSheet`](crate::HostRequest::CloseSheet).
     SheetDismissed,
     /// The reply to a host service request.
     ServiceReply {

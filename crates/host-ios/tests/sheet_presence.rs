@@ -10,7 +10,10 @@ fn a_sheet_is_presented_given_another_height_and_dismissed_as_the_app_asks() {
 
     assert_eq!(
         presence.asked(SHOW),
-        Some(SheetStep::Present { height: 200.0 })
+        Some(SheetStep::Present {
+            height: 200.0,
+            number: 1
+        })
     );
     assert_eq!(presence.asked(SHOW), None);
     assert_eq!(
@@ -27,7 +30,13 @@ fn a_sheet_asked_for_while_the_last_one_leaves_is_presented_once_that_one_is_gon
     presence.asked(SheetChange::Close);
 
     assert_eq!(presence.asked(SHOW_TALLER), None);
-    assert_eq!(presence.left(1), Some(SheetStep::Present { height: 300.0 }));
+    assert_eq!(
+        presence.left(1),
+        Some(SheetStep::Present {
+            height: 300.0,
+            number: 2
+        })
+    );
     assert_eq!(presence.asked(SheetChange::Close), Some(SheetStep::Dismiss));
 }
 
@@ -42,7 +51,10 @@ fn a_sheet_asked_for_and_closed_while_the_last_one_leaves_is_never_presented() {
     assert_eq!(presence.left(1), None);
     assert_eq!(
         presence.asked(SHOW),
-        Some(SheetStep::Present { height: 200.0 })
+        Some(SheetStep::Present {
+            height: 200.0,
+            number: 2
+        })
     );
 }
 
@@ -57,7 +69,10 @@ fn closing_does_nothing_with_no_sheet_and_after_the_person_dismissed_it() {
     assert_eq!(presence.asked(SheetChange::Close), None);
     assert_eq!(
         presence.asked(SHOW),
-        Some(SheetStep::Present { height: 200.0 })
+        Some(SheetStep::Present {
+            height: 200.0,
+            number: 2
+        })
     );
 }
 
@@ -85,7 +100,10 @@ fn what_the_app_asked_before_it_is_told_of_the_dismissal_brings_no_sheet() {
 
     assert_eq!(
         presence.asked(SHOW),
-        Some(SheetStep::Present { height: 200.0 })
+        Some(SheetStep::Present {
+            height: 200.0,
+            number: 2
+        })
     );
 }
 
@@ -99,7 +117,10 @@ fn a_sheet_the_app_closed_as_the_person_dragged_it_away_is_not_told_as_dismissed
 
     assert_eq!(
         presence.dismissed(1),
-        Some(SheetStep::Present { height: 300.0 })
+        Some(SheetStep::Present {
+            height: 300.0,
+            number: 2
+        })
     );
     assert!(!presence.dismissal_is_untold());
 }
@@ -110,11 +131,33 @@ fn late_word_of_a_sheet_that_is_gone_changes_nothing_of_the_next() {
     presence.asked(SHOW);
     presence.asked(SheetChange::Close);
     presence.asked(SHOW_TALLER);
-    presence.dismissed(1);
+    assert_eq!(
+        presence.dismissed(1),
+        Some(SheetStep::Present {
+            height: 300.0,
+            number: 2
+        })
+    );
 
     assert_eq!(presence.left(1), None);
     assert_eq!(presence.dismissed(1), None);
     assert!(!presence.dismissal_is_untold());
-    assert_eq!(presence.number(), 2);
     assert_eq!(presence.asked(SHOW_TALLER), None);
+}
+
+#[test]
+fn a_sheet_asked_for_after_the_app_closed_the_last_is_presented_though_its_dismissal_was_untold() {
+    let mut presence = SheetPresence::default();
+    presence.asked(SHOW);
+    presence.dismissed(1);
+
+    assert_eq!(presence.asked(SheetChange::Close), None);
+    assert!(!presence.dismissal_is_untold());
+    assert_eq!(
+        presence.asked(SHOW_TALLER),
+        Some(SheetStep::Present {
+            height: 300.0,
+            number: 2
+        })
+    );
 }
