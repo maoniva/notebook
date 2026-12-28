@@ -1,7 +1,8 @@
 use std::time::{Duration, Instant};
 
 use host_contract::{
-    AppearanceAsked, HostTime, PointerShape, TextInputRequest, WindowGrowthMotion, WindowPlace,
+    AppearanceAsked, HostTime, Lifecycle, PointerShape, TextInputRequest, WindowGrowthMotion,
+    WindowPlace,
 };
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
@@ -17,20 +18,22 @@ use crate::{WindowGrowing, WindowMoving};
 
 use super::HostContentView;
 use super::input::unmark;
+use super::platform_menus::OpenMenu;
 use host_apple::{
     ScrollerHost, WakeTimer, WindowChange, system_time_zone_offsets, watch_system_time_zone,
 };
 
 /// What the content view keeps of what the app asked of the platform: whether text input is started, the timer
 /// that wakes the app and the pointer's shape, with the window's place before it was zoomed, what tells a drag that
-/// moves the window from the app's presses, the number of the press that activates the window, and a growth of the
-/// window under way with the timer that steps it.
+/// moves the window from the app's presses, the number of the press that activates the window, the menu that is open,
+/// and a growth of the window under way with the timer that steps it.
 #[derive(Debug, Default)]
 pub struct Following {
     pub text_input_started: bool,
     pub before_zoomed: Option<WindowPlace>,
     pub window_moving: WindowMoving<Retained<NSEvent>>,
     pub activating_press: Option<isize>,
+    pub open_menu: OpenMenu,
     wake_timer: WakeTimer,
     pointer_shape: Option<PointerShape>,
     growing: Option<(WindowGrowing, Instant)>,
@@ -43,6 +46,30 @@ impl HostContentView {
     pub(super) fn follow_system_changes(&self) {
         self.follow_system_time_zone_changes();
         self.follow_typing_switches();
+        self.open_menus_from_the_run_loop();
+    }
+
+    /// Tells the app the window became hidden or visible, if that changed.
+    pub fn set_visible(&self, visible: bool) {
+        let changed = {
+            let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
+                return;
+            };
+            let changed = running.visible != visible;
+            running.visible = visible;
+            changed
+        };
+        if changed {
+            let lifecycle = if visible {
+                Lifecycle::Foreground
+            } else {
+                Lifecycle::Background
+            };
+            self.with_host(|host, now| host.set_lifecycle(lifecycle, now));
+            if visible {
+                self.setNeedsLayout(true);
+            }
+        }
     }
 
     fn follow_system_time_zone_changes(&self) {
@@ -68,8 +95,14 @@ impl HostContentView {
     }
 
     pub(super) fn follow_app(&self) {
-        let Some((requests, pointer_shape, (window_changes, appearance), menu_bar, (wake_at, now))) =
-            self.take_what_to_follow()
+        let Some((
+            requests,
+            pointer_shape,
+            (window_changes, appearance),
+            menu_bar,
+            menus,
+            (wake_at, now),
+        )) = self.take_what_to_follow()
         else {
             return;
         };
@@ -95,6 +128,7 @@ impl HostContentView {
             self.ivars().following.borrow_mut().pointer_shape = Some(shape);
             self.show_pointer_shape();
         }
+        self.follow_menus(menus);
         self.set_wake_timer(wake_at, now);
     }
 
@@ -252,6 +286,7 @@ impl HostContentView {
             host.take_pointer_shape(),
             (host.take_window_changes(), host.take_appearance()),
             host.take_menu_bar(),
+            (host.take_open_menu_to_close(), host.wants_menu_opened()),
             (host.wake_at(), now),
         ))
     }
@@ -303,6 +338,7 @@ type WhatToFollow = (
     Option<PointerShape>,
     (Vec<WindowChange>, Option<AppearanceAsked>),
     Option<host_contract::MenuBar>,
+    (bool, bool),
     (Option<HostTime>, HostTime),
 );
 

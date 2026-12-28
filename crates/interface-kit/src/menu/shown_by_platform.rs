@@ -16,6 +16,12 @@ pub enum MenuShownByPlatform<K> {
     Closed,
 }
 
+/// What the platform said when a menu closed: the key of the item chosen, or none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ClosedMenu<K> {
+    pub chosen: Option<K>,
+}
+
 impl<K: MenuItemKey> MenuShownByPlatform<K> {
     pub const fn is_open(&self) -> bool {
         !matches!(self, Self::Closed)
@@ -47,9 +53,12 @@ impl<K: MenuItemKey> MenuShownByPlatform<K> {
         *self = Self::Closed;
     }
 
-    /// Takes the reply to the menu it asked for, and gives the key of the item chosen, if any, or `None` when `id` is
-    /// not that menu's.
-    pub fn closed_by_reply(&mut self, id: RequestId, result: &ServiceResult) -> Option<Option<K>> {
+    /// Takes the reply to the menu it asked for, and gives how it closed, or `None` when `id` is not that menu's.
+    pub fn closed_by_reply(
+        &mut self,
+        id: RequestId,
+        result: &ServiceResult,
+    ) -> Option<ClosedMenu<K>> {
         let Self::Asked { id: asked, keys } = self else {
             return None;
         };
@@ -62,7 +71,7 @@ impl<K: MenuItemKey> MenuShownByPlatform<K> {
         }
         .copied();
         *self = Self::Closed;
-        Some(chosen)
+        Some(ClosedMenu { chosen })
     }
 }
 

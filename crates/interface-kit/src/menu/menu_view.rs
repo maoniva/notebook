@@ -233,10 +233,10 @@ impl<K: MenuItemKey + 'static, A: 'static> Leaf<A> for MenuLeaf<K, A> {
     fn reply(&self, id: RequestId, result: &ServiceResult, context: &mut LeafContext<'_, A>) {
         let closed = (self.by_platform.borrow_mut().as_mut())
             .and_then(|menu| menu.closed_by_reply(id, result));
-        let Some(chosen) = closed else {
+        let Some(closed) = closed else {
             return;
         };
-        if let Some(chosen) = chosen {
+        if let Some(chosen) = closed.chosen {
             context.send((self.events.chosen)(chosen));
         }
         context.send((self.events.closed)());

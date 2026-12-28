@@ -2,9 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
 use drawing_skia::GraphicsCardRenderer;
-use host_contract::{
-    App, HostAbilities, HostTime, Lifecycle, PointerButton, PointerPhase, TimeZoneOffsets,
-};
+use host_contract::{App, HostAbilities, HostTime, PointerButton, PointerPhase, TimeZoneOffsets};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
@@ -29,6 +27,7 @@ mod input;
 mod menu_bar_items;
 mod mouse;
 mod placing;
+mod platform_menus;
 mod platform_services;
 mod warming_up;
 
@@ -180,6 +179,11 @@ define_class!(
             self.choose_menu_bar_item(item);
         }
 
+        #[unsafe(method(platformMenuItemChosen:))]
+        fn platform_menu_item_chosen(&self, item: &NSMenuItem) {
+            self.choose_platform_menu_item(item);
+        }
+
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             self.menu_bar_item_is_enabled(item)
@@ -329,29 +333,6 @@ impl HostContentView {
         });
     }
 
-    /// Tells the app the window became hidden or visible, if that changed.
-    pub fn set_visible(&self, visible: bool) {
-        let changed = {
-            let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
-                return;
-            };
-            let changed = running.visible != visible;
-            running.visible = visible;
-            changed
-        };
-        if changed {
-            let lifecycle = if visible {
-                Lifecycle::Foreground
-            } else {
-                Lifecycle::Background
-            };
-            self.with_host(|host, now| host.set_lifecycle(lifecycle, now));
-            if visible {
-                self.setNeedsLayout(true);
-            }
-        }
-    }
-
     fn with_host<R>(
         &self,
         change: impl FnOnce(&mut ScrollerHost<Box<dyn App>>, HostTime) -> R,
@@ -487,6 +468,7 @@ impl HostContentView {
         } else {
             eprintln!("notebook: the frames left to finish went uncounted: the window was busy");
         }
+        self.close_open_menu();
         if let Some(window) = self.window() {
             window.close();
         }
