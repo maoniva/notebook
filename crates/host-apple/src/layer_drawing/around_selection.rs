@@ -8,13 +8,11 @@ use objc2_quartz_core::CAMetalLayer;
 
 use super::{CommandBuffer, DrawnInStretches, LayerDrawing, NotPresented, fit_layer, next_texture};
 
-/// The layer under the platform's selection views, and the one over them where there is one.
 pub(super) struct LayersAroundSelection {
     pub under: Retained<CAMetalLayer>,
     pub over: Option<Retained<CAMetalLayer>>,
 }
 
-/// A display list drawn and presented on the layers of a [`LayersAroundSelection`].
 pub(super) struct Presented {
     pub command_buffer: CommandBuffer,
     pub under_texture: MetalTexture,

@@ -67,9 +67,6 @@ impl TextInputView {
         interaction.presentEditMenuWithConfiguration(&configuration);
     }
 
-    /// The menu to show beside selected text that `UIKit` asks for: `None` for its own. Beside a field in the platform
-    /// sheet, which has no toolbar, that is its own menu, with Paste in it. In the app area it is an empty one, and the
-    /// app is told that a menu is wanted.
     pub(super) fn menu_beside_selection(&self) -> Option<Retained<UIMenu>> {
         let dropped = self.reason_to_show_no_menu();
         if let Some(reason) = dropped {
