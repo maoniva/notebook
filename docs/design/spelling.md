@@ -200,8 +200,8 @@ such an event drops the answer. Until then it sends no `ShowToolbar` on a move o
 shows none either, since `PointerSelecting` gives `ReleasePress` for a primary press alone. The model holds nothing for
 it: the action only hides the toolbar. `docs/design/toolbar.md` points here for this.
 
-- **The keys go to the menu while it is open.** On a host whose `menus` is `Platform` they are the platform's, and the
-  app is sent none of them (`docs/design/host-contract.md`, "Menus the platform shows"). The rest of this bullet is of
+- **The keys go to the menu while it is open.** On a host whose `menus` is `Platform` they are the platform's, and those
+  the menu takes are not sent (`docs/design/host-contract.md`, "Menus the platform shows"). The rest of this bullet is of
   the kit's menu, which the Mac's driven window draws. An arrow, a letter and Return choose in it and type nothing over
   the word. The macOS host gives a key that types to the text input system first, so it asks the app whether something
   over the text takes it (`docs/design/host-contract.md`, "Keys"). A key the menu has no use for, such as a full stop

@@ -344,7 +344,7 @@ impl NotebookShell {
     }
 
     fn text_column_spans(&self, x: f32) -> bool {
-        self.host_state_is(|state| {
+        self.host_state.as_ref().is_some_and(|state| {
             let picture = self.picture(state);
             let left = geometry::pixels_from_whole(picture.text_left);
             (left..left + f32::from(picture.text_width)).contains(&x)
