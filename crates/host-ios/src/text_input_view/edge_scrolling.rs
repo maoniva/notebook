@@ -11,6 +11,7 @@ use super::TextInputView;
 use super::tap_watch::FingerPlaces;
 use crate::edge_scrolling::{EdgeScrolling, FLOATING_CARET_EDGE_RULES, HANDLE_EDGE_RULES};
 use crate::refresh_rate::moving_display_link;
+use crate::text_input_place::TextInputPlace;
 use crate::text_positions::TextPosition;
 use host_apple::Utf16Range;
 
@@ -58,6 +59,7 @@ impl TextInputView {
         self.tell_app_of_selection_drag(finger.is_some());
         let seen = scroll_view
             .as_ref()
+            .filter(|_| self.place() == TextInputPlace::AppArea)
             .filter(|scroll_view| !scroll_view.isDragging())
             .filter(|scroll_view| {
                 scroll_view

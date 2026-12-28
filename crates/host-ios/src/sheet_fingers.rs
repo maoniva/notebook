@@ -12,14 +12,20 @@ pub struct SheetFingers {
     fingers: Vec<SheetFinger>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Way {
+    Across,
+    Along,
+}
+
 #[derive(Debug)]
 struct SheetFinger {
     id: usize,
     went_down_at: Point,
-    way_told: bool,
-    went_across: bool,
+    way: Option<Way>,
     kind: HitKind,
     keeps_every_pan: bool,
+    on_the_text: bool,
 }
 
 impl SheetFingers {
@@ -30,15 +36,30 @@ impl SheetFingers {
         self.fingers.push(SheetFinger {
             id,
             went_down_at: place,
-            way_told: false,
-            went_across: false,
+            way: None,
             kind,
             keeps_every_pan: match kind {
                 HitKind::Toolbar | HitKind::KeepsPans => true,
                 HitKind::Control => !over_scroller,
                 _ => false,
             },
+            on_the_text: false,
         });
+    }
+
+    /// Notes that finger `id`, which is down, went down on the sheet's text input view, which passes it to the app
+    /// itself.
+    pub fn note_on_the_text(&mut self, id: usize) {
+        if let Some(finger) = self.fingers.iter_mut().find(|finger| finger.id == id) {
+            finger.on_the_text = true;
+        }
+    }
+
+    /// Whether the sheet's view passes finger `id` to the app as `UIKit` tells of it. A view hands what it does not
+    /// take on to the view around it, so `UIKit` tells the sheet's view of a finger on the text as well.
+    #[must_use]
+    pub fn sheet_passes_on(&self, id: usize) -> bool {
+        !(self.fingers.iter()).any(|finger| finger.id == id && finger.on_the_text)
     }
 
     /// Notes finger `id` at `place`.
@@ -48,9 +69,12 @@ impl SheetFingers {
         };
         let across = (place.x - finger.went_down_at.x).abs();
         let along = (place.y - finger.went_down_at.y).abs();
-        if !finger.way_told && across.max(along) >= TRAVEL_THAT_TELLS {
-            finger.way_told = true;
-            finger.went_across = across > along;
+        if finger.way.is_none() && across.max(along) >= TRAVEL_THAT_TELLS {
+            finger.way = Some(if across > along {
+                Way::Across
+            } else {
+                Way::Along
+            });
         }
     }
 
@@ -62,7 +86,8 @@ impl SheetFingers {
     /// Whether the platform's drag of the sheet may begin now.
     #[must_use]
     pub fn let_the_sheet_be_dragged(&self) -> bool {
-        !(self.fingers.iter()).any(|finger| finger.keeps_every_pan || finger.went_across)
+        !(self.fingers.iter())
+            .any(|finger| finger.keeps_every_pan || finger.way == Some(Way::Across))
     }
 
     /// Whether the pan of a scroller in the sheet that scrolls along `axis` may begin now. One that scrolls up and down
@@ -71,7 +96,7 @@ impl SheetFingers {
     pub fn let_a_scroller_pan(&self, axis: ScrollAxis) -> bool {
         !self.fingers.iter().any(|finger| {
             let on_control = matches!(finger.kind, HitKind::Control | HitKind::ControlLettingPans);
-            let drags_control_across = on_control && finger.went_across;
+            let drags_control_across = on_control && finger.way == Some(Way::Across);
             finger.keeps_every_pan || (axis == ScrollAxis::Vertical && drags_control_across)
         })
     }

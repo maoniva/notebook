@@ -30,6 +30,9 @@ impl TextInputView {
         } else {
             self.kind_where_gesture_started(recognizer) != Some(HitKind::Toolbar)
                 && self.app_touches_let_pans_begin()
+                && self
+                    .sheet()
+                    .is_none_or(|sheet| sheet.lets_pan_begin(recognizer))
         };
         // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on the superclass as
         // here, and is called with the arguments UIKit passed.
@@ -153,6 +156,7 @@ impl TextInputView {
     /// app is told it was cancelled.
     pub fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         tell_watcher_of_touch(event);
+        self.tell_sheet_of_fingers(touches, PointerPhase::Down);
         let mut passed_on = Vec::new();
         for touch in touches {
             let kind = self.hit_kind_in_view(touch.locationInView(Some(self.as_ref())));
@@ -209,6 +213,7 @@ impl TextInputView {
     /// over the text let go of it. The app hears first of a drag of the selection the platform began with the same move.
     pub fn touches_moved_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         tell_watcher_of_touch(event);
+        self.tell_sheet_of_fingers(touches, PointerPhase::Move);
         if let Some(watch) = self.ivars().tap_watch.get() {
             watch.see_finger(touches);
         }

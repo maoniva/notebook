@@ -1,7 +1,7 @@
 use geometry::Point;
 use host_contract::{
-    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostTime, InputChanges, KeyEvent,
-    ScrollerName, TextCommand, TextInputRequest,
+    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostTime, InputChanges, InputOffset,
+    KeyEvent, ScrollerName, SheetArea, TextCommand, TextInputRequest,
 };
 
 use super::{ScrollerChange, ScrollerHost};
@@ -13,6 +13,7 @@ pub(super) struct TextInputFollowing {
     requests: Vec<TextInputRequest>,
     from_platform: bool,
     scroller: Option<ScrollerName>,
+    lies_in_sheet: bool,
 }
 use crate::Utf16Document;
 
@@ -22,9 +23,25 @@ impl<A: App> ScrollerHost<A> {
         !self.text_input.requests.is_empty()
     }
 
-    /// What the app asked of text input since the last call, in order, with changes in a row merged into one.
+    /// What the app asked of text input since the last call, in order, with changes in a row merged into one. The
+    /// caller asks once the app has drawn the frame it wanted, so that text input just started has its place.
     pub fn take_text_input_requests(&mut self) -> Vec<TextInputRequest> {
-        std::mem::take(&mut self.text_input.requests)
+        let requests = std::mem::take(&mut self.text_input.requests);
+        let started =
+            |request: &TextInputRequest| matches!(request, TextInputRequest::Start { .. });
+        if requests.iter().any(started) {
+            self.text_input.lies_in_sheet = self.state.sheet.is_some()
+                && self.app.text_input().is_some_and(|document| {
+                    SheetArea::is_place_of(document.caret_rect(InputOffset(0)).origin)
+                });
+        }
+        requests
+    }
+
+    /// Whether the text the app takes input for lay in the sheet area as the last requests were taken, and the sheet
+    /// still shows.
+    pub const fn text_input_lies_in_sheet(&self) -> bool {
+        self.text_input.lies_in_sheet && self.state.sheet.is_some()
     }
 
     /// Lets the platform read and change the app's text input document, counted in UTF-16 code units, at `now`: a

@@ -10,6 +10,7 @@ use super::floating::FloatingCaretState;
 use super::tap_watch::TapWatch;
 use super::undo_manager::AppUndoManager;
 use crate::line_tokenizer::LineTokenizer;
+use crate::platform_sheet::SheetView;
 use crate::scroll_view::HostScrollView;
 
 /// A touch that went to the platform and that the app watches, and what lay under it as it went down, which decides
@@ -30,6 +31,7 @@ pub struct AppTouch {
 /// What the text input view keeps between UIKit's calls.
 pub struct TextInputIvars {
     pub(super) scroll_view: Weak<HostScrollView>,
+    pub(super) sheet: Option<Weak<SheetView>>,
     pub(super) input_delegate: RefCell<Option<Weak<ProtocolObject<dyn UITextInputDelegate>>>>,
     pub(super) tokenizer: OnceCell<Retained<LineTokenizer>>,
     pub(super) content_type: Cell<Option<InputContentType>>,

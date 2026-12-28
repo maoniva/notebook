@@ -49,6 +49,7 @@ mod sheet_fingers;
 mod sheet_presence;
 #[cfg(target_os = "ios")]
 mod system_text_checker;
+mod text_input_place;
 #[cfg(target_os = "ios")]
 mod text_input_view;
 
@@ -92,6 +93,7 @@ pub use sheet_fingers::SheetFingers;
 pub use sheet_presence::{SheetPresence, SheetStep};
 use std::path::PathBuf;
 use std::time::Instant;
+pub use text_input_place::{TextInputAnswering, TextInputHandover, TextInputPlace, ViewOffset};
 pub use typing_turn::TypingTurn;
 
 use host_contract::{
