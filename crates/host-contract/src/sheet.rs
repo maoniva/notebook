@@ -19,7 +19,9 @@ pub struct SheetArea {
     /// The size given to the app, which may be more than the height it asked for.
     pub size: Size,
     /// How far in from each edge the platform covers the sheet area or makes it unsafe to use, an on-screen keyboard
-    /// over it included. The app draws there, but nothing a person must reach or read goes there.
+    /// raised for text in the sheet included. One raised for text in the app area is told in
+    /// [`AppArea::keyboard`](crate::AppArea::keyboard) alone. The app draws there, but nothing a person must reach or
+    /// read goes there.
     pub covered: Insets,
 }
 

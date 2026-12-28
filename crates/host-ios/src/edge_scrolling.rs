@@ -81,11 +81,11 @@ pub struct SeenSpan {
 
 impl SeenSpan {
     /// The part seen of a scroller of the platform sheet's, whose `region` lies in `sheet` in app area coordinates, in
-    /// points from the scroller's top, with the keyboard's top `keyboard_top` points below the sheet's.
+    /// points from the scroller's top: what the platform and its on-screen keyboard leave of it.
     #[must_use]
-    pub fn of_sheet_scroller(region: Rect, sheet: SheetArea, keyboard_top: f64) -> Self {
+    pub fn of_sheet_scroller(region: Rect, sheet: SheetArea) -> Self {
         let scroller_top = f64::from(SheetArea::from_app_area_coordinates(region.origin).y);
-        let covered_from = f64::from(sheet.size.height - sheet.covered.bottom).min(keyboard_top);
+        let covered_from = f64::from(sheet.size.height - sheet.covered.bottom);
         let top = (f64::from(sheet.covered.top) - scroller_top).max(0.0);
         Self {
             top,

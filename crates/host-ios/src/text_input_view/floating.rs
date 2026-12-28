@@ -215,23 +215,20 @@ impl TextInputView {
     }
 
     fn text_shown_in_sheet(&self, scroll_view: &HostScrollView) -> TextShown {
-        scroll_view
-            .text_scrolling(TextInputPlace::SheetArea)
-            .map_or_else(
-                || TextShown {
-                    top: 0.0,
-                    bottom: self.bounds().size.height,
-                },
-                |scrolling| {
-                    let scroller: &UIView = &scrolling.scroll_view;
-                    let scroller_top =
-                        scroller.convertPoint_toView(scroller.bounds().origin, Some(self));
-                    TextShown {
-                        top: scroller_top.y + scrolling.seen.top,
-                        bottom: scroller_top.y + scrolling.seen.bottom,
-                    }
-                },
-            )
+        if let Some(scrolling) = scroll_view.text_scrolling(TextInputPlace::SheetArea) {
+            let scroller: &UIView = &scrolling.scroll_view;
+            let scroller_top = scroller.convertPoint_toView(scroller.bounds().origin, Some(self));
+            return TextShown {
+                top: scroller_top.y + scrolling.seen.top,
+                bottom: scroller_top.y + scrolling.seen.bottom,
+            };
+        }
+        let whole_view = TextShown {
+            top: 0.0,
+            bottom: self.bounds().size.height,
+        };
+        let sheet = scroll_view.with_host(|host, _| host.state().sheet);
+        sheet.flatten().map_or(whole_view, TextShown::in_sheet)
     }
 
     /// Shows the caret in the text faded or as a ghost again after UIKit laid out its selection views, which puts the

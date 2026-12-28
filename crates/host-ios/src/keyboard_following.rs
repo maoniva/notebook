@@ -14,7 +14,7 @@ use objc2_ui_kit::{
     UIViewAnimationOptions,
 };
 
-use super::keyboard_tops::KeyboardTops;
+use super::keyboard_tops::{KeyboardTops, height_covered};
 use super::refresh_rate::moving_display_link;
 
 const STILL_REFRESHES_TO_STOP: u8 = 2;
@@ -58,17 +58,67 @@ pub enum AnnouncedMoveFollowing {
     NotAnnounced { reason: &'static str },
 }
 
+/// A hidden view that reaches from the on-screen keyboard's top to the bottom of the view it was installed in.
+///
+/// It is tied to that view's `keyboardLayoutGuide`, so its layer's presentation follows the keyboard frame by frame as
+/// `UIKit` animates it, and as an interactive dismissal drags it.
+pub struct KeyboardGuideView {
+    spacer: Retained<UIView>,
+}
+
+impl KeyboardGuideView {
+    /// Follows the keyboard over `covered_view`.
+    pub fn install(covered_view: &UIView) -> Self {
+        let mtm = covered_view.mtm();
+        let spacer = UIView::new(mtm);
+        spacer.setHidden(true);
+        spacer.setUserInteractionEnabled(false);
+        spacer.setTranslatesAutoresizingMaskIntoConstraints(false);
+        covered_view.addSubview(&spacer);
+        let guide = covered_view.keyboardLayoutGuide();
+        guide.setUsesBottomSafeArea(false);
+        let constraints = [
+            spacer
+                .leadingAnchor()
+                .constraintEqualToAnchor(&covered_view.leadingAnchor()),
+            spacer
+                .trailingAnchor()
+                .constraintEqualToAnchor(&covered_view.trailingAnchor()),
+            spacer
+                .topAnchor()
+                .constraintEqualToAnchor(&guide.topAnchor()),
+            spacer
+                .bottomAnchor()
+                .constraintEqualToAnchor(&covered_view.bottomAnchor()),
+        ];
+        objc2_ui_kit::NSLayoutConstraint::activateConstraints(
+            &NSArray::from_retained_slice(&constraints),
+            mtm,
+        );
+        Self { spacer }
+    }
+
+    /// How far from the top of the covered view the keyboard's top is on screen now, or that view's height when no
+    /// keyboard covers it.
+    pub fn top_on_screen(&self) -> f64 {
+        shown_top(&self.spacer.layer())
+    }
+
+    fn top_laid_out(&self) -> f64 {
+        self.spacer.layer().frame().origin.y
+    }
+}
+
 /// Where the on-screen keyboard is, read at each screen refresh while it moves.
 ///
-/// A hidden view in the root view reaches from the top of the root's `keyboardLayoutGuide` to the root's bottom, so
-/// its layer's presentation follows the keyboard frame by frame as UIKit animates it, and as an interactive dismissal
-/// drags it. A second hidden view animates to the end of each move UIKit announces, for the move after an
-/// interactive dismissal is let go, which the guide jumps over ([`KeyboardTops`]). A display link reads them at each
-/// refresh from the moment the keyboard is about to move, or a drag of the scroll view begins, until the keyboard has
-/// stayed still for two refreshes.
+/// One hidden view in the root view follows the keyboard's layout guide ([`KeyboardGuideView`]). Another animates to the
+/// end of each move UIKit announces, for the move after an interactive dismissal is let go, which the guide jumps over
+/// ([`KeyboardTops`]). A display link reads them at each refresh from the moment the keyboard is about to move, or a drag
+/// of the scroll view begins, until the keyboard has stayed still for two refreshes. The keyboard over the sheet is read
+/// at the same refreshes.
 pub struct KeyboardFollowing {
     root: Retained<UIView>,
-    spacer: Retained<UIView>,
+    guide: KeyboardGuideView,
     announced_move_view: Retained<UIView>,
     display_link: RefCell<Option<Retained<CADisplayLink>>>,
     still_refreshes: Cell<u8>,
@@ -79,38 +129,14 @@ impl KeyboardFollowing {
     /// Follows the keyboard over `root`, whose bounds are the app area.
     pub fn install(root: &UIView) -> Self {
         let mtm = root.mtm();
-        let spacer = UIView::new(mtm);
-        spacer.setHidden(true);
-        spacer.setUserInteractionEnabled(false);
-        spacer.setTranslatesAutoresizingMaskIntoConstraints(false);
-        root.addSubview(&spacer);
-        let guide = root.keyboardLayoutGuide();
-        guide.setUsesBottomSafeArea(false);
-        let constraints = [
-            spacer
-                .leadingAnchor()
-                .constraintEqualToAnchor(&root.leadingAnchor()),
-            spacer
-                .trailingAnchor()
-                .constraintEqualToAnchor(&root.trailingAnchor()),
-            spacer
-                .topAnchor()
-                .constraintEqualToAnchor(&guide.topAnchor()),
-            spacer
-                .bottomAnchor()
-                .constraintEqualToAnchor(&root.bottomAnchor()),
-        ];
-        objc2_ui_kit::NSLayoutConstraint::activateConstraints(
-            &NSArray::from_retained_slice(&constraints),
-            mtm,
-        );
+        let guide = KeyboardGuideView::install(root);
         let announced_move_view = UIView::new(mtm);
         announced_move_view.setHidden(true);
         announced_move_view.setUserInteractionEnabled(false);
         root.addSubview(&announced_move_view);
         Self {
             root: root.retain(),
-            spacer,
+            guide,
             announced_move_view,
             display_link: RefCell::new(None),
             still_refreshes: Cell::new(0),
@@ -247,14 +273,13 @@ impl KeyboardFollowing {
     /// How far from the top of the app area the keyboard's top is on screen now: the app area's height when no
     /// keyboard is up.
     pub fn top_on_screen(&self) -> f64 {
-        let guide = self.spacer.layer();
         let announced = self.announced_move_view.layer();
         let announced_runs = announced
             .animationKeys()
             .is_some_and(|keys| keys.count() > 0);
         KeyboardTops {
-            guide_shown: shown_top(&guide),
-            guide_laid_out: guide.frame().origin.y,
+            guide_shown: self.guide.top_on_screen(),
+            guide_laid_out: self.guide.top_laid_out(),
             announced_shown: announced_runs.then(|| shown_top(&announced)),
         }
         .on_screen()
@@ -262,8 +287,8 @@ impl KeyboardFollowing {
 
     fn covered(&self, top: f64) -> Option<Rect> {
         let size = self.root.bounds().size;
-        let height = size.height - top.max(0.0);
-        (height >= 1.0).then(|| {
+        let height = height_covered(size.height, top);
+        (height > 0.0).then(|| {
             Rect::new(
                 Point::new(0.0, pixels_from_f64(top.max(0.0))),
                 Size::new(pixels_from_f64(size.width), pixels_from_f64(height)),

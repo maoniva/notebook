@@ -13,12 +13,14 @@ use host_test_apps::{ControlsApp, ControlsPage, OPEN_SHEET_BUTTON, finger_tap};
 /// The sheet opens as the app starts, and again as it comes back to the screen. Everything in the sheet area is the
 /// page's, and everything else the app's, but for text input, which is the page's while its field has the focus and the
 /// app's again afterwards. The answer to a host service goes to the one that asked. Each action of the page, each sheet
-/// area the host tells of, and each move of what the sheet scrolls, is a line on standard error that starts with `sheet page`.
+/// area the host tells of, and each move of what the sheet scrolls, is a line on standard error that starts with
+/// `sheet page`. Each keyboard the host tells of over the app area is one that starts with `app behind`.
 #[derive(Debug)]
 pub struct AppBehindSheet<A> {
     behind: A,
     page: ControlsApp,
     sheet_told: Option<SheetArea>,
+    keyboard_told: Option<Rect>,
     sheet_scrollers: Vec<ScrollerName>,
     page_wakes_at: Option<HostTime>,
     behind_wakes_at: Option<HostTime>,
@@ -34,6 +36,7 @@ impl<A: App> AppBehindSheet<A> {
             behind,
             page: ControlsApp::new(ControlsPage::Sheet),
             sheet_told: None,
+            keyboard_told: None,
             sheet_scrollers: Vec::new(),
             page_wakes_at: None,
             behind_wakes_at: None,
@@ -126,6 +129,18 @@ impl<A: App> AppBehindSheet<A> {
             }
         }
     }
+
+    fn tell_of_keyboard(&mut self, keyboard: Option<Rect>) {
+        if keyboard != self.keyboard_told {
+            self.keyboard_told = keyboard;
+            match keyboard {
+                Some(keyboard) => {
+                    eprintln!("app behind has a keyboard from {}", keyboard.origin.y);
+                }
+                None => eprintln!("app behind has no keyboard"),
+            }
+        }
+    }
 }
 
 const MARK_OF_THE_PAGES_REQUESTS: u64 = 1 << 63;
@@ -169,6 +184,7 @@ impl<A: App> App for AppBehindSheet<A> {
             }
             HostEventKind::StateChanged(state) => {
                 self.tell_of_sheet(state.sheet);
+                self.tell_of_keyboard(state.area.keyboard);
                 self.tell_both(event)
             }
             HostEventKind::Lifecycle(_) | HostEventKind::WindowFocus(_) => self.tell_both(event),

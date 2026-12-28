@@ -65,15 +65,10 @@ impl HostScrollView {
                     .zip(host.state().sheet)
             })
             .flatten()?;
-        let root = self.root()?;
-        let keyboard_top = CGPoint::new(0.0, self.ivars().keyboard.top_on_screen());
-        let in_sheet = self
-            .sheet_view()?
-            .convertPoint_fromView(keyboard_top, Some(&root));
         let scroll_view = (self.ivars().children.borrow()).scroll_view_named(scroller.name)?;
         Some(TextScrolling {
             scroll_view,
-            seen: SeenSpan::of_sheet_scroller(scroller.region, area, in_sheet.y),
+            seen: SeenSpan::of_sheet_scroller(scroller.region, area),
         })
     }
 }

@@ -15,6 +15,8 @@ use objc2_ui_kit::{
     UIViewControllerTransitionCoordinatorContext,
 };
 
+use crate::keyboard_following::KeyboardGuideView;
+use crate::keyboard_tops::height_covered;
 use crate::paste_control::PasteControlView;
 use crate::scroll_view::{HostScrollView, insets, pan_is_across};
 use crate::sheet_fingers::SheetFingers;
@@ -27,6 +29,8 @@ pub struct SheetViewIvars {
     text_input_view: OnceCell<Retained<TextInputView>>,
     over_selection_view: Retained<UIView>,
     paste_control: OnceCell<PasteControlView>,
+    keyboard_guide: OnceCell<KeyboardGuideView>,
+    height_under_keyboard_as_told: Cell<f64>,
 }
 
 define_class!(
@@ -91,10 +95,10 @@ fn add_filling(sheet: &SheetView, view: &UIView) {
 
 impl SheetView {
     /// The view inside the platform sheet that `scroll_view`'s app draws in. Each of its layout passes tells the app
-    /// how large the sheet area is, and every finger on it is the app's. A text input view covers it, for the text in
-    /// the sheet. The scroll views of the sheet's scrollers lie over both, and pass it their fingers. Over them lies a view
-    /// for what the app draws over the platform's selection views, which takes no finger, and then the platform's paste
-    /// control.
+    /// how large the sheet area is and how much of it the keyboard covers, and every finger on it is the app's. A text
+    /// input view covers it, for the text in the sheet. The scroll views of the sheet's scrollers lie over both, and pass
+    /// it their fingers. Over them lies a view for what the app draws over the platform's selection views, which takes
+    /// no finger, and then the platform's paste control.
     pub fn new(mtm: MainThreadMarker, scroll_view: &HostScrollView) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(SheetViewIvars {
             scroll_view: Weak::from(scroll_view),
@@ -103,6 +107,8 @@ impl SheetView {
             text_input_view: OnceCell::new(),
             over_selection_view: UIView::new(mtm),
             paste_control: OnceCell::new(),
+            keyboard_guide: OnceCell::new(),
+            height_under_keyboard_as_told: Cell::new(0.0),
         });
         // SAFETY: `init` is UIView's initialiser that takes no arguments, and gives a view with an empty frame.
         let view: Retained<Self> = unsafe { msg_send![super(this), init] };
@@ -116,6 +122,7 @@ impl SheetView {
         let paste_control = PasteControlView::on(&view, &text_input_view, mtm);
         let _ = view.ivars().paste_control.set(paste_control);
         let _ = view.ivars().text_input_view.set(text_input_view);
+        let _ = (view.ivars().keyboard_guide).set(KeyboardGuideView::install(&view));
         view
     }
 
@@ -204,9 +211,33 @@ impl SheetView {
             size: Size::new(pixels_from_f64(size.width), pixels_from_f64(size.height)),
             covered: insets(self.safeAreaInsets()),
         };
-        let told = scroll_view.with_host(|host, now| host.set_sheet(area, now));
+        let height_under_keyboard = self.height_under_keyboard();
+        self.ivars()
+            .height_under_keyboard_as_told
+            .set(height_under_keyboard);
+        let told = scroll_view.with_host(|host, now| {
+            host.set_sheet_under_keyboard(area, pixels_from_f64(height_under_keyboard), now);
+        });
         if told.is_none() {
             self.setNeedsLayout();
+        }
+        if height_under_keyboard > 0.0 {
+            scroll_view.start_following_keyboard();
+        }
+    }
+
+    fn height_under_keyboard(&self) -> f64 {
+        let height = self.bounds().size.height;
+        (self.ivars().keyboard_guide.get())
+            .map_or(0.0, |guide| height_covered(height, guide.top_on_screen()))
+    }
+
+    /// Tells the app how much of the sheet the on-screen keyboard covers as it is on screen now, if that changed since
+    /// it was last told. While it changes, the scroll view goes on reading the keyboard at each screen refresh.
+    pub fn report_keyboard(&self) {
+        let told = self.ivars().height_under_keyboard_as_told.get();
+        if self.height_under_keyboard().total_cmp(&told).is_ne() {
+            self.report_area();
         }
     }
 

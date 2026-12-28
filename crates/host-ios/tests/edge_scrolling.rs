@@ -222,7 +222,7 @@ const fn region_in_sheet(top: f32, height: f32) -> Rect {
 
 #[test]
 fn a_scroller_that_fills_the_sheet_is_seen_down_to_what_is_covered_at_its_foot() {
-    let seen = SeenSpan::of_sheet_scroller(region_in_sheet(0.0, 234.0), SHEET, 600.0);
+    let seen = SeenSpan::of_sheet_scroller(region_in_sheet(0.0, 234.0), SHEET);
 
     assert_eq!(
         seen,
@@ -235,7 +235,11 @@ fn a_scroller_that_fills_the_sheet_is_seen_down_to_what_is_covered_at_its_foot()
 
 #[test]
 fn a_scroller_in_the_sheet_is_seen_down_to_the_keyboard_counted_from_its_own_top() {
-    let seen = SeenSpan::of_sheet_scroller(region_in_sheet(40.0, 194.0), SHEET, 150.0);
+    let under_a_keyboard = SheetArea {
+        covered: Insets::new(0.0, 0.0, 84.0, 0.0),
+        ..SHEET
+    };
+    let seen = SeenSpan::of_sheet_scroller(region_in_sheet(40.0, 194.0), under_a_keyboard);
 
     assert_eq!(
         seen,
@@ -248,7 +252,7 @@ fn a_scroller_in_the_sheet_is_seen_down_to_the_keyboard_counted_from_its_own_top
 
 #[test]
 fn a_short_scroller_in_the_sheet_is_seen_down_to_its_own_foot() {
-    let seen = SeenSpan::of_sheet_scroller(region_in_sheet(40.0, 60.0), SHEET, 600.0);
+    let seen = SeenSpan::of_sheet_scroller(region_in_sheet(40.0, 60.0), SHEET);
 
     assert_eq!(
         seen,

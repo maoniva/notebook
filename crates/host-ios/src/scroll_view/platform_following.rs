@@ -119,7 +119,9 @@ impl HostScrollView {
         }
     }
 
-    pub(super) fn start_following_keyboard(&self) {
+    /// Reads the on-screen keyboard at each screen refresh from now until it stays still, over the app area and over the
+    /// sheet.
+    pub fn start_following_keyboard(&self) {
         let target: &AnyObject = self.as_ref();
         self.ivars().keyboard.start(target, sel!(followKeyboard:));
     }
@@ -148,6 +150,9 @@ impl HostScrollView {
     }
 
     pub(super) fn report_keyboard(&self) {
+        if let Some(sheet) = self.sheet_view() {
+            sheet.report_keyboard();
+        }
         let keyboard = &self.ivars().keyboard;
         if let Some(KeyboardMove { covered }) = keyboard.moved(self.isTracking()) {
             self.note_happening("keyboard moved", &format!("covered={covered:?}"));
