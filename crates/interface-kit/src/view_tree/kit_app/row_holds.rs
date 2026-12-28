@@ -136,8 +136,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     && target == hold.target;
                 hold.show_action_held(hold.over);
                 hold.finger_still = hold.finger_still.filter(|(down_at, _)| {
-                    (pointer.position.x - down_at.x).hypot(pointer.position.y - down_at.y)
-                        <= FINGER_STILL_DISTANCE
+                    down_at.distance_to(pointer.position) <= FINGER_STILL_DISTANCE
                 });
                 self.row_hold = Some(hold);
                 true

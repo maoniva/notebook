@@ -11,6 +11,7 @@ pub struct Wakes {
     pub close_retry_until: Option<HostTime>,
     pub relative_dates: Option<HostTime>,
     pub spelling_pause: Option<HostTime>,
+    pub spelling_menu: Option<HostTime>,
     pub pressed_switch_label: Option<HostTime>,
     pub settings_pane_after_slide: Option<HostTime>,
     asked: Option<HostTime>,
@@ -45,6 +46,10 @@ impl Wakes {
         take_due(&mut self.spelling_pause, now)
     }
 
+    pub fn spelling_menu_is_due(&mut self, now: HostTime) -> bool {
+        take_due(&mut self.spelling_menu, now)
+    }
+
     pub fn pressed_switch_label_is_due(&mut self, now: HostTime) -> bool {
         take_due(&mut self.pressed_switch_label, now)
     }
@@ -63,6 +68,7 @@ impl Wakes {
             self.close_retry,
             self.relative_dates,
             self.spelling_pause,
+            self.spelling_menu,
             self.pressed_switch_label,
             self.settings_pane_after_slide,
         ]

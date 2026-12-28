@@ -1,9 +1,6 @@
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use notebook_store::app_data_folders_holding;
-
-use crate::program_words::{UnknownOption, program_words};
 
 /// The app's identifier, which names its data folder on every platform.
 pub const APP_IDENTIFIER: &str = "com.maoniva.notebook";
@@ -89,37 +86,6 @@ impl std::fmt::Display for LibraryFileRefused {
 }
 
 impl std::error::Error for LibraryFileRefused {}
-
-/// The library file named by a program's `arguments`, which start with the program itself as it was run, the way
-/// `std::env::args_os` gives them: none, or the one argument after the program.
-///
-/// # Errors
-///
-/// Refuses arguments that name more than one library file, or that hold a word starting `--`.
-pub fn named_library_file(
-    arguments: impl IntoIterator<Item = OsString>,
-) -> Result<Option<PathBuf>, LibraryFileRefused> {
-    let mut arguments = arguments.into_iter();
-    let program = arguments.next().map(PathBuf::from).unwrap_or_default();
-    let program = program
-        .file_name()
-        .unwrap_or(program.as_os_str())
-        .to_string_lossy()
-        .into_owned();
-    let named: Vec<OsString> = arguments.collect();
-    if let Err(UnknownOption(option)) = program_words(
-        named.iter().map(|word| word.to_string_lossy().into_owned()),
-        &[],
-    ) {
-        return Err(LibraryFileRefused::UnknownOption { program, option });
-    }
-    let mut named = named.into_iter();
-    let first = named.next().map(PathBuf::from);
-    if named.next().is_some() {
-        return Err(LibraryFileRefused::MoreThanOneNamed { program });
-    }
-    Ok(first)
-}
 
 /// Chooses the library file the app opens, and makes the folder that holds it.
 ///

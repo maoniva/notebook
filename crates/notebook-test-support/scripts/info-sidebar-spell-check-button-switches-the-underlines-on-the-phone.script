@@ -73,3 +73,4 @@ wait 1000 ms
 refresh
 expect strip offset 0
 expect misspelled words underlined none
+expect hit kind at 115 358 text

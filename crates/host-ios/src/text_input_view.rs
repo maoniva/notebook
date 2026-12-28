@@ -4,14 +4,14 @@ mod edge_scrolling;
 mod edit_menu;
 mod floating;
 mod following;
+mod ivars;
+mod presses;
 mod suggestion_choice;
 mod tap_watch;
 mod touches;
 mod undo_manager;
 
-use std::cell::{Cell, OnceCell, RefCell};
-
-use host_contract::{InputContentType, TextCommand, TextDirection, TextUnit};
+use host_contract::{TextCommand, TextDirection, TextUnit};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject, Sel};
 use objc2::{DefinedClass, MainThreadOnly, define_class, msg_send};
@@ -30,31 +30,9 @@ use objc2_ui_kit::{
     UITextSelectionRect, UITextSpellCheckingType, UITextStorageDirection, UITouch, UIView,
 };
 
-use super::line_tokenizer::LineTokenizer;
-use super::scroll_view::HostScrollView;
 use super::text_positions::{TextPosition, TextRange};
-use edge_scrolling::HandleDrag;
-use floating::FloatingCaretState;
 use host_apple::Utf16Range;
-use tap_watch::TapWatch;
-use undo_manager::AppUndoManager;
-
-/// What the text input view keeps between UIKit's calls.
-pub struct TextInputIvars {
-    scroll_view: Weak<HostScrollView>,
-    input_delegate: RefCell<Option<Weak<ProtocolObject<dyn UITextInputDelegate>>>>,
-    tokenizer: OnceCell<Retained<LineTokenizer>>,
-    content_type: Cell<Option<InputContentType>>,
-    app_touches: RefCell<Vec<usize>>,
-    toolbar_touches: RefCell<Vec<usize>>,
-    watched_touches: RefCell<Vec<usize>>,
-    app_keys: RefCell<Vec<isize>>,
-    edit_menu: OnceCell<Retained<UIEditMenuInteraction>>,
-    tap_watch: OnceCell<Retained<TapWatch>>,
-    handle_drag: HandleDrag,
-    floating: FloatingCaretState,
-    undo_manager: OnceCell<Retained<AppUndoManager>>,
-}
+use ivars::TextInputIvars;
 
 define_class!(
     #[unsafe(super(UIView, UIResponder, NSObject))]

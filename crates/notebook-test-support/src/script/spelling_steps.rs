@@ -262,10 +262,10 @@ impl ScriptSpellChecker {
             SpellChecker::FindsAndReplaces => {
                 self.checker.replace_typed(text, replaceable, asked_for)
             }
-            SpellChecker::FindsWords if asked_for.capitals => {
+            SpellChecker::FindsAndSuggests if asked_for.capitals => {
                 capital_at_sentence_start(text, replaceable)
             }
-            SpellChecker::FindsWords | SpellChecker::None => Vec::new(),
+            SpellChecker::FindsAndSuggests | SpellChecker::None => Vec::new(),
         }
     }
 

@@ -1,4 +1,4 @@
-# A tap on an underlined word on the iPhone selects it, and iOS shows its own menu of suggestions: the app shows no
+# A tap that iOS takes on a misspelled word selects it, and iOS shows its own menu of suggestions: the app shows no
 # toolbar and asks for no suggestions. Each suggestion chosen goes in place of the word, in the word's own formats, as an
 # undo step of its own, with no underline left and the platform told nothing it does not know. Undo gives the word back
 # selected, and what is typed after a choice is a step apart from it. A tap on any other word places the caret and shows

@@ -1,0 +1,82 @@
+# A tap on a misspelled word on the iPhone selects it and opens a menu of the app's own under it: the spellings the
+# platform suggests, best first, then Ignore. The platform's tap does not begin there, so its own menu, which has no
+# Ignore, stays away. A suggestion goes in place of the word, in the word's formats, as one undo step. Ignore takes the
+# underline from the word at once, wherever it is written so, and keeps it as an ignored word, also once the app has
+# closed and is open again. The keyboard is up all along.
+
+note
+  body "Did you recieve it?" bold 8 to 10
+  body "They recieve xqzvk too"
+host ios that finds misspelled words
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+keyboard shows 336 pixels tall
+refresh
+refresh
+expect text input requests start, changed text and selection and geometry
+expect hit kind at 115 362 text-taking-taps
+expect hit kind at 40 362 text
+spell checker holds answers
+
+tap at 115 362
+expect handled
+expect selection from note 1 block 1 offset 8 to note 1 block 1 offset 15
+expect text input requests changed selection, raise keyboard
+refresh
+expect no menu "recieve"
+spell checker answers
+refresh
+expect no toolbar
+expect misspelled words underlined "recieve" at 89.83,370.33 width 58.67, "recieve" at 68.94,404.33 width 54.67, "xqzvk" at 132.29,404.33 width 46.67
+expect menu "recieve" at 89.825195 191, 220 by 155
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+tap menu item "receive"
+refresh
+expect no menu "recieve"
+expect note 1 blocks body "Did you receive it?" bold 8 to 15, body "They recieve xqzvk too"
+expect caret at note 1 block 1 offset 15
+expect no toolbar
+press keys for undo
+expect note 1 blocks body "Did you recieve it?" bold 8 to 10, body "They recieve xqzvk too"
+expect selection from note 1 block 1 offset 8 to note 1 block 1 offset 15
+
+# The word is selected again, so a tap on it or its handles is the platform's, and the other "recieve" opens the menu.
+wait 400 ms
+refresh
+spell checker answers
+refresh
+expect hit kind at 115 362 selection-handle
+tap at 90 396
+spell checker answers
+refresh
+tap menu item "Ignore"
+refresh
+expect no menu "recieve"
+expect misspelled words underlined "xqzvk" at 132.29,404.33 width 46.67
+expect spelling learned none
+expect note 1 blocks body "Did you recieve it?" bold 8 to 10, body "They recieve xqzvk too"
+expect hit kind at 115 362 text
+
+# A word with no suggestion says so, and can be ignored too. However long the finger rests, it taps while the
+# platform has not taken it for the loupe, also when it drifts a few pixels off the word before it lifts.
+expect hit kind at 172 415 text
+finger down at 172 406
+wait 450 ms
+finger moves to 172 415
+finger up at 172 415
+spell checker answers
+refresh
+expect menu "xqzvk" holds menu item "No Suggestions" disabled, menu item "Ignore"
+tap at 200 700
+refresh
+expect no menu "xqzvk"
+
+wait 800 ms
+refresh
+launch again
+refresh
+spell checker answers
+spell checker answers
+refresh
+expect misspelled words underlined "xqzvk" at 132.29,404.33 width 46.67

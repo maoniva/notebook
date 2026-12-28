@@ -117,6 +117,7 @@ pub const TOUCH_STEPS: &[(&str, ReadStep)] = &[
 
 const HIT_KINDS: &[(&str, HitKind)] = &[
     ("text", HitKind::Text),
+    ("text-taking-taps", HitKind::TextTakingTaps),
     ("selection-handle", HitKind::SelectionHandle),
     ("control", HitKind::Control),
     ("toolbar", HitKind::Toolbar),

@@ -37,6 +37,12 @@ impl Point {
         Self::new(self.x + by.x, self.y + by.y)
     }
 
+    /// How far this point is from `other`, in a straight line.
+    #[must_use]
+    pub fn distance_to(self, other: Self) -> f32 {
+        (other.x - self.x).hypot(other.y - self.y)
+    }
+
     /// The point rounded to the nearest whole device pixel, of which a pixel holds `scale`, halves away from zero.
     #[must_use]
     pub fn rounded_to_device_pixels(self, scale: f32) -> Self {
