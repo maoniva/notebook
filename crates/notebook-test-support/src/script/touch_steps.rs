@@ -120,6 +120,7 @@ const HIT_KINDS: &[(&str, HitKind)] = &[
     ("text-taking-taps", HitKind::TextTakingTaps),
     ("selection-handle", HitKind::SelectionHandle),
     ("control", HitKind::Control),
+    ("control-letting-pans", HitKind::ControlLettingPans),
     ("toolbar", HitKind::Toolbar),
     ("keeps-pans", HitKind::KeepsPans),
     ("background", HitKind::Background),

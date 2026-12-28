@@ -20,13 +20,20 @@ pub struct WatchedTouch {
     pub(super) went_down_on: HitKind,
 }
 
+/// A touch the app took, and whether a scroll view's pan may still take it from the app.
+#[derive(Clone, Copy, Debug)]
+pub struct AppTouch {
+    pub(super) id: usize,
+    pub(super) lets_pans_begin: bool,
+}
+
 /// What the text input view keeps between UIKit's calls.
 pub struct TextInputIvars {
     pub(super) scroll_view: Weak<HostScrollView>,
     pub(super) input_delegate: RefCell<Option<Weak<ProtocolObject<dyn UITextInputDelegate>>>>,
     pub(super) tokenizer: OnceCell<Retained<LineTokenizer>>,
     pub(super) content_type: Cell<Option<InputContentType>>,
-    pub(super) app_touches: RefCell<Vec<usize>>,
+    pub(super) app_touches: RefCell<Vec<AppTouch>>,
     pub(super) toolbar_touches: RefCell<Vec<usize>>,
     pub(super) watched_touches: RefCell<Vec<WatchedTouch>>,
     pub(super) app_keys: RefCell<Vec<isize>>,

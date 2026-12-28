@@ -10,8 +10,9 @@ dialog"). Should a wheel or a trackpad over its scrim also scroll nothing?
 
 - On Linux, where the app makes the scrolling, the app takes the scroll events and gives none to a scroll view while
   a dialog shows.
-- On iOS the dialog answers `HitKind::Control` everywhere but over its field's text, and that kind lets a finger's
-  swipe scroll what lies under it, so the notebook's scroll view may scroll under the scrim. It was not tried.
+- On iOS the dialog answers `HitKind::Control` everywhere but over its field's text. A press the app takes there keeps
+  the notebook's pan from beginning, but not a child scroller's, such as the note list's, which may scroll under the
+  scrim. It was not tried.
 - On the Mac the platform's scroll views take a wheel's and a trackpad's events before the app sees them, so the
   notebook and the note list still scroll under the scrim. Nothing can be pressed or typed there, and the dialog
   does not move.

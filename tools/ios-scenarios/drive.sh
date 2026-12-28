@@ -13,6 +13,8 @@
 # the line through them as kinds:<name> does.
 # row:<kind>:<n>:<down> taps the nth run of that kind down the middle of the window, <down> of its height from its top,
 # from 0 to 1, as for a row of a menu of the app's.
+# panacross:<kind>:<n>:<across>:<dy>:<timing> pans <dy> points from <across> points from the window's left, at the height
+# of that run's middle.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -63,6 +65,11 @@ save_kinds() {
   bash "$scenario" notify kinds "$2"; sleep 0.6
   [ -e "$data/Documents/kinds.txt" ] || { echo "the app wrote no kinds.txt for step $step" >&2; exit 1; }
   cp "$data/Documents/kinds.txt" "$out/$mode-kinds-$1.txt"
+}
+place_across() {
+  local place
+  place="$(place_of_kind "$1" "$2")" || return
+  echo "$3,${place#*,}"
 }
 shifted() {
   python3 -I -c "import sys; x, y = map(float, sys.argv[1].split(',')); print(f'{x:.1f},{y + float(sys.argv[2]):.1f}')" "$1" "${2:-0}"
@@ -184,8 +191,13 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
     tapacross)
       flush
       IFS=: read -r kind index across <<<"$argument"
-      start="$(place_of_kind "$kind" "$index")"
-      pending+=("tap:$across,${start#*,}") ;;
+      start="$(place_across "$kind" "$index" "$across")"
+      pending+=("tap:$start") ;;
+    panacross)
+      flush
+      IFS=: read -r kind index across dy timing <<<"$argument"
+      start="$(place_across "$kind" "$index" "$across")"
+      pending+=("drag:$timing,$start,$(shifted "$start" "$dy")") ;;
     sidewayson)
       flush
       IFS=: read -r kind index dx timing <<<"$argument"
