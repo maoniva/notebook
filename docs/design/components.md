@@ -982,12 +982,15 @@ opener of an overlay a press shut or the control an overlay a press opened start
 for the move decides, so a leaf's focus request made in a press scrolls nothing when it is carried out in a later event
 or frame, and one made in a key's event scrolls though the pointer moved since. The kit scrolls once the views are laid
 out (`view_tree/node/scrolling_to_focus.rs`), and lays them out again where one scrolled, all within the event that moved
-the focus, or within the frame when the focus moves in the frame's own layout.
+the focus, or within the frame when the focus moves in the frame's own layout. Only a scroll view that a finger drags, on
+the screen or on a trackpad, holds that scroll back, so that it stays where the finger has it (#972): it goes on in the
+first frame after the finger lets go.
 
 An on-screen keyboard that comes up or moves while a text field has the focus scrolls to the field in the same way,
 since a scroll view that makes room for the keyboard, as a sheet's body does, may no longer show it (#710). One that goes
 away scrolls nothing, and neither does one that comes while no field has the focus. In a platform sheet every change of
-the sheet's size or of what covers it scrolls to its focused field (#1059, `docs/design/platform-sheet.md`).
+the sheet's size or of what covers it scrolls to its focused field (#1059, `docs/design/platform-sheet.md`), once no
+finger drags the sheet's scroll view.
 
 **Which keys move it.**
 

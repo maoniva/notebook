@@ -4,15 +4,17 @@ use geometry::{Insets, Point};
 use host_apple::{ScrollViewPlace, ScrollerHost, StartingState, Utf16Range, ViewSize};
 use host_contract::{
     App, Appearance, Capitalize, CorrectedWords, EventOutcome, HitKind, HostEventKind, HostRequest,
-    HostTime, InputChanges, InputContentType, Key, KeyEvent, KeyState, Modifiers, NamedKey,
-    PlatformReplacement, Preferences, RequestId, ReturnKey, ScrollAxis, ScrollBar, Scroller,
-    ScrollerMotion, ScrollerMove, ScrollerName, ServiceFailure, ServiceRequest, ServiceResult,
-    TextCommand, TextDirection, TextInputRequest, TextUnit,
+    HostTime, InputChanges, InputContentType, NamedKey, PlatformReplacement, Preferences,
+    RequestId, ReturnKey, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerMove,
+    ScrollerName, ServiceFailure, ServiceRequest, ServiceResult, TextCommand, TextDirection,
+    TextInputRequest, TextUnit,
 };
 use host_ios::IOS_ABILITIES;
 use host_shared::{MisspelledWordsFound, PlatformSpellingSuggester, SpellingsSuggested};
 
 use host_test_apps::{DocumentApp, RecordingApp};
+
+use crate::support::press_of;
 
 const AT_START: HostTime = HostTime(Duration::ZERO);
 const LATER: HostTime = HostTime(Duration::from_millis(16));
@@ -70,16 +72,6 @@ fn hosting<A: App>(app: A) -> ScrollerHost<A> {
     )
 }
 
-const fn arrow_left() -> KeyEvent {
-    KeyEvent {
-        key: Key::Named(NamedKey::ArrowLeft),
-        state: KeyState::Pressed,
-        repeat: false,
-        modifiers: Modifiers::NONE,
-        text: None,
-    }
-}
-
 #[test]
 fn what_the_app_asks_of_text_input_is_handed_over_in_order_with_changes_in_a_row_as_one() {
     let mut host = hosting(
@@ -102,7 +94,7 @@ fn what_the_app_asks_of_text_input_is_handed_over_in_order_with_changes_in_a_row
         }),
     );
 
-    let outcome = host.send_key(arrow_left(), LATER);
+    let outcome = host.send_key(press_of(NamedKey::ArrowLeft), LATER);
 
     assert_eq!(outcome, EventOutcome::Handled);
     assert!(host.wants_text_input_followed() && host.wants_layout());
@@ -244,7 +236,7 @@ fn a_scroller_s_offset_for_the_app_is_the_move_the_app_asked_for_before_the_move
 
     host.move_scroller(place(NOTEBOOK, 120.0, ScrollerMotion::Dragging), LATER);
     let after_move = host.app_scroller_offset(NOTEBOOK);
-    host.send_key(arrow_left(), LATER);
+    host.send_key(press_of(NamedKey::ArrowLeft), LATER);
     let after_request = host.app_scroller_offset(NOTEBOOK);
     host.take_scroller_changes();
 

@@ -24,6 +24,7 @@ wait 300 ms
 refresh
 press keys for search
 expect focus on text field "Search"
+expect slots selection views at 0 0 390 by 844, paste control at 148 305 60 by 38
 platform paste control pressed
 expect handled
 clipboard answers

@@ -29,6 +29,7 @@ cp "$errors-app.txt" "$out/log.txt"
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
 import json, os, re, sys
 
+SCREEN_HEIGHT = 874
 out = sys.argv[1]
 
 
@@ -65,8 +66,8 @@ over_sheet = [line for at, line in behind if at < closed and "no keyboard" not i
 check("the app hears of no keyboard over the app area while the sheet shows", not over_sheet, over_sheet)
 field = [line for line in read("app-points.txt").splitlines() if line.startswith("0: ")][0]
 middle, height = map(float, field[3:].split(",")[1:3])
-keys = key_heights("risen")
-check("the field stands above the keyboard's keys", bool(keys) and middle + height / 2 < min(keys), (field, min(keys, default=None)))
+keyboard_top = SCREEN_HEIGHT - max((area[2] for area in areas), default=SCREEN_HEIGHT)
+check("the field stands above the keyboard", middle + height / 2 < keyboard_top, (field, keyboard_top))
 offsets = [notebook_offset(name) for name in ("before", "risen", "floated")]
 check("the notebook behind does not move", len(set(offsets)) == 1, offsets)
 floated = json.loads(read("app-floated.json"))

@@ -1,6 +1,8 @@
 # On the iPhone a drag down of a sheet of the platform's with the keyboard up may put the keyboard away and leave the
-# sheet, whose field keeps the focus. A tap on the field raises the keyboard again, also a tap beside its text, which
-# the platform's text gestures leave to the app. While the keyboard is up such a tap only moves the caret.
+# sheet, whose field keeps the focus. A tap on the field raises the keyboard again, also a tap beside its text, which the
+# platform's text gestures leave to the app. A finger that goes down on the field and scrolls the sheet, is taken away or
+# lifts elsewhere raises nothing, and a tap after it still does. While the app has not been told that text input ended,
+# such a tap only moves the caret.
 controls sheet
 host ios
 app area 390 by 600
@@ -26,12 +28,37 @@ wait 1000 ms
 refresh
 expect focus on text field "Word"
 expect text input requests none
+
+finger down at 25 174 in sheet
+finger cancelled at 25 174 in sheet
+wait 1000 ms
+finger down at 100 174 in sheet
+finger moves to 100 60 in sheet
+finger up at 100 60 in sheet
+refresh
+expect text input requests changed selection and geometry
+finger pans 30 pixels up at 100 174 in sheet
+refresh
+expect text input requests changed geometry
+finger pans 30 pixels down at 100 144 in sheet
+refresh
+expect text input requests changed geometry
+
+wait 1000 ms
 finger down at 25 174 in sheet
 finger up at 25 174 in sheet
 refresh
-expect text input requests raise keyboard, changed selection and geometry
+expect text input requests changed selection and geometry, raise keyboard
 keyboard covers 120 pixels of sheet and makes it 120 pixels taller
 type "x"
 refresh
 expect text field "Word" reads "xlorem"
 expect text input requests none
+
+keyboard uncovers sheet
+platform ends text input
+refresh
+finger pans 120 pixels down at 100 174 in sheet
+refresh
+expect no sheet
+expect text input requests stop

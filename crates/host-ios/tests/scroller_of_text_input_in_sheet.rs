@@ -1,14 +1,13 @@
 use geometry::Point;
 use host_apple::{ScrollViewPlace, ScrollerHost};
 use host_contract::{
-    Capitalize, HostEventKind, HostRequest, InputContentType, Key, KeyEvent, KeyState, Modifiers,
-    NamedKey, ReturnKey, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerMove,
-    ScrollerName, SheetArea, TextInputRequest,
+    Capitalize, HostEventKind, HostRequest, InputContentType, NamedKey, ReturnKey, ScrollAxis,
+    ScrollBar, Scroller, ScrollerMotion, ScrollerMove, ScrollerName, SheetArea, TextInputRequest,
 };
 use host_test_apps::{DocumentApp, POINT_IN_SHEET_CLOSE_BUTTON};
 
 use crate::support::{
-    AT_START, LATER, SHEET, lay_out, region_in_sheet, starting_on_a_phone, tap,
+    AT_START, LATER, SHEET, lay_out, press_of, region_in_sheet, starting_on_a_phone, tap,
     with_the_focus_in_the_sheets_field,
 };
 
@@ -24,16 +23,6 @@ const fn scroller_from(name: ScrollerName, top: f32, height: f32) -> Scroller {
         scroller_offset: 0.0,
         scroll_bar: ScrollBar::Shown,
         moved: ScrollerMove::Jump,
-    }
-}
-
-const fn press_of(key: NamedKey) -> KeyEvent {
-    KeyEvent {
-        key: Key::Named(key),
-        state: KeyState::Pressed,
-        repeat: false,
-        modifiers: Modifiers::NONE,
-        text: None,
     }
 }
 
@@ -71,6 +60,10 @@ fn with_text_in_sheet(
     host.take_text_input_requests();
     host.take_scroller_changes();
     host
+}
+
+fn remove_the_lower_scroller(host: &mut ScrollerHost<DocumentApp>) {
+    host.send_key(press_of(NamedKey::Escape), LATER);
 }
 
 fn scroller_once_scrolled_to(
@@ -150,7 +143,7 @@ fn a_field_whose_scroller_has_gone_is_scrolled_by_the_one_that_then_holds_its_ca
         Some(LOWER)
     );
 
-    host.send_key(press_of(NamedKey::Escape), LATER);
+    remove_the_lower_scroller(&mut host);
 
     let found = host.scroller_of_text_input_in_sheet();
     assert_eq!(found.map(|scroller| scroller.name), Some(UPPER));

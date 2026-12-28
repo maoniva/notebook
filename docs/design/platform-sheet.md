@@ -177,8 +177,8 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
 - `UIKit` makes the sheet taller by the keyboard's full height. A drag down with the keyboard up puts the keyboard away
   and leaves the sheet, and a second one closes it. While the finger drags, the kit scrolls nothing to its focus, since
   a scroller off its top would take the finger from the sheet's drag; it does so once the finger lets go. The app is
-  told that text input ended, the field keeps the focus, and the next press on it asks for the keyboard again, also a
-  press beside its text, which the platform's text gestures leave to the app.
+  told that text input ended, the field keeps the focus, and the next tap on it asks for the keyboard again, also a tap
+  beside its text, which the platform's text gestures leave to the app.
 - From back to front, `SheetView` holds the layer drawn under the platform's selection views, the text input view that
   shows them, the sheet's scroll views, a view with the layer for what the app draws after the selection views' slot,
   and the platform's paste control. So the sheet's list is drawn in two stretches, as the app area's is

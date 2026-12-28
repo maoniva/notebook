@@ -152,7 +152,7 @@ pub enum TextInputRequest {
     /// The app needs the composition to end, keeping its text.
     EndComposing,
     /// The person is to type now, as in a note just made, one whose paper they tapped above or below, or a field they
-    /// pressed after the platform put the keyboard away: a host whose platform raises an on-screen keyboard only when
+    /// tapped after the platform put the keyboard away: a host whose platform raises an on-screen keyboard only when
     /// the person taps the text raises it, as that tap would. Sent only while text input is started.
     RaiseKeyboard,
 }

@@ -1,5 +1,6 @@
 use host_contract::{
-    AppArea, Haptics, HostEvent, HostEventKind, HostState, PointerPhase, ScrollerMotion,
+    AppArea, Haptics, HostEvent, HostEventKind, HostState, PointerPhase, ScrollPhase,
+    ScrollerMotion,
 };
 
 use crate::keyboard_focus::KeyboardFocus;
@@ -30,15 +31,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         state.area.keyboard.is_some() && state.area.keyboard != keyboard_before
     }
 
-    pub(super) fn lets_the_scroll_to_focus_go_on(&self, event: &HostEvent) -> bool {
-        let finger_may_let_go = match &event.kind {
+    pub(super) fn waiting_scroll_to_focus_may_go_on_after(&self, event: &HostEvent) -> bool {
+        let a_scroller_may_be_let_go = match &event.kind {
             HostEventKind::ScrollerMoved { motion, .. } => *motion != ScrollerMotion::Dragging,
+            HostEventKind::Scroll(scroll) => scroll.phase != ScrollPhase::FingerMove,
             HostEventKind::Pointer(pointer) => {
                 matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel)
             }
             _ => false,
         };
-        finger_may_let_go && self.focus.scroll_to_focus_waits()
+        a_scroller_may_be_let_go && self.focus.scroll_to_focus_waits()
     }
 
     pub(super) fn scroll_to_moved_focus(&mut self, area: AppArea) {

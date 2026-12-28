@@ -48,6 +48,7 @@ mod overlays_mounted;
 
 use overlays_mounted::OverlaysMounted;
 mod panes_fingers;
+mod raising_the_keyboard_again;
 mod readers;
 mod routing;
 mod row_holds;
@@ -296,9 +297,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
             self.follow_host_state(state);
         }
-        if event.kind == HostEventKind::TextInputEnded {
-            self.note_platform_ended_text_input();
-        }
+        self.follow_takers_keyboard(event);
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {
             self.want_frame();
         }
@@ -336,7 +335,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 self.lay_out_after_event(area);
             }
         }
-        if self.tree.take_reveals(event.time) || self.lets_the_scroll_to_focus_go_on(event) {
+        if self.tree.take_reveals(event.time) || self.waiting_scroll_to_focus_may_go_on_after(event)
+        {
             self.want_frame();
         }
         outcome

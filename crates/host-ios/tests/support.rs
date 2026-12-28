@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use geometry::{Insets, Point, Rect, Size};
 use host_apple::{ScrollerHost, StartingState, ViewSize};
-use host_contract::{HostTime, SheetArea};
+use host_contract::{HostTime, Key, KeyEvent, KeyState, Modifiers, NamedKey, SheetArea};
 use host_ios::IOS_ABILITIES;
 use host_shared::fallback_preferences;
 use host_test_apps::{ControlsApp, ControlsPage, POINT_IN_SHEET_FIELD, finger_tap};
@@ -17,6 +17,16 @@ pub const SHEET: SheetArea = SheetArea {
 
 const PAGE_FIELD: Point = Point::new(100.0, 32.0);
 const OPEN_BUTTON: Point = Point::new(80.0, 80.0);
+
+pub const fn press_of(key: NamedKey) -> KeyEvent {
+    KeyEvent {
+        key: Key::Named(key),
+        state: KeyState::Pressed,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+        text: None,
+    }
+}
 
 pub const fn region_in_sheet(top: f32, height: f32) -> Rect {
     Rect::new(

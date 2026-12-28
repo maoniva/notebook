@@ -1,9 +1,10 @@
 #!/bin/bash
-# A field in a platform sheet over the notebook takes the on-screen keyboard (#1061): a tap raises it, letters, a Delete
-# and a composition go into the field, and nothing of them into the notebook. After the sheet's own button closed it, the
-# keyboard types in the notebook at once. A drag down with the keyboard up puts the keyboard away and leaves the sheet:
-# in `put-away` a tap at the start of the field raises it again, and in `dismissed` a second drag closes the sheet, after
-# which a tap on the note types there. `let-go` drags a little and taps the field again before it types.
+# A field in a platform sheet over the notebook takes the on-screen keyboard (#1061): a tap raises it, letters, a
+# Delete and a composition go into the field, and nothing of them into the notebook. After the sheet's own button
+# closed it, the keyboard types in the notebook at once. A drag down with the keyboard up puts the keyboard away and
+# leaves the sheet: in `put-away` a short drag that starts on the field raises no keyboard and a tap at its start does,
+# and in `dismissed` a second drag closes the sheet, after which a tap on the note types there. `let-go` drags a little
+# and taps the field again before it types.
 # Only the app runs it, on a library made by `generate-library --text short-note.txt`, with the sheet that
 # NOTEBOOK_SCENARIO_SHEET puts over the notebook. The first tap's place is that of an iPhone 17 Pro. The sheet moves as
 # the keyboard rises, so the later places are counted from the field's first character, 126 points under the sheet's
@@ -30,7 +31,7 @@ run() {
 run typed "soft:lorem" sleep:1 shot:typed dump:typed "soft:⌫" sleep:1 dump:deleted
 run closed "soft:lorem" sleep:1 near:0:160:-126:tap sleep:1.5 dump:back "soft:x" sleep:1 dump:after shot:after
 put_away=("soft:lorem" sleep:1 dragnear:0:250:-126:0.1,0.4,0:300 sleep:2 keyson:dragged)
-run put-away "${put_away[@]}" placeat:0:tap sleep:2 keyson:tapped "soft:x" sleep:1 dump:after shot:after
+run put-away "${put_away[@]}" dragnear:0:120:0:0.1,0.4,0.6:30 sleep:2 keyson:pulled placeat:0:tap sleep:2 keyson:tapped "soft:x" sleep:1 dump:after shot:after
 run dismissed "${put_away[@]}" timeddrag:0.1,0.4,0,320,665,320,865 sleep:2 dump:back placeat:0:tap sleep:1.5 \
   "soft:x" sleep:1 dump:after shot:after
 run let-go "soft:lorem" sleep:1 dragnear:0:250:-126:0.1,0.6,0.6:30 sleep:1.5 dump:back placeat:0:tap \
@@ -81,6 +82,7 @@ for moment, count in (("closed", 0), ("dismissed", 1)):
 for moment in ("put-away", "dismissed"):
     check(f"a drag down with the keyboard up puts it away in {moment}", not keyboard_is_up(moment, "dragged"), "")
 check("and leaves the sheet", dismissals("put-away") == 0, dismissals("put-away"))
+check("a short drag from the field raises none", not keyboard_is_up("put-away", "pulled"), "")
 check("a tap at the start of the field raises the keyboard again", keyboard_is_up("put-away", "tapped"), "")
 after = state("put-away", "after")
 check("which types there", after["text"].lower() == "xlorem", after)
