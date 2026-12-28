@@ -1,0 +1,132 @@
+# On a host that shows menus, as the iPhone's does, a finger held still on a row of the note list for 500 ms opens the
+# platform's menu where it went down, with the items the kit's has: Move to Notebook and Copy to Notebook, each a
+# submenu, and in Recently Deleted Restore and Delete Permanently. The app plays no haptic for it, so that none comes
+# twice where the platform plays its own. The menu takes the finger, which then swipes no row. A finger that swiped or
+# scrolled first opens no menu.
+notebook "Journal"
+note
+  body "Monday"
+note
+  body "Tuesday"
+note
+  body "Wednesday"
+notebook "Work"
+note
+  body "Plan the launch"
+# `drive` skips it, since the script driver's window draws the kit's menus.
+host ios showing the platform's menus
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+
+finger down at 200 86
+wait 499 ms
+refresh
+expect no menu "Monday"
+wait 1 ms
+refresh
+expect menu "Monday" at 200 86, 0 by 0
+expect menu "Monday" holds menu item "Move to Notebook", menu item "Copy to Notebook", menu item "Duplicate", menu item "Delete" destructive
+expect menu item "Move to Notebook" holds menu item "Work"
+expect menu item "Copy to Notebook" holds menu item "Work"
+expect haptics none
+
+# The row stays where it is as the finger that opened the menu goes on, and past 92 it deletes nothing.
+finger moves to 230 86
+finger moves to 330 86
+refresh
+expect list row 1 at 12 54, 376 by 64
+expect no text "Delete Note"
+finger up at 330 86
+refresh
+expect haptics none
+expect strip offset 400
+expect no dialog "Delete “Monday”?"
+expect menu "Monday" holds menu item "Move to Notebook", menu item "Copy to Notebook", menu item "Duplicate", menu item "Delete" destructive
+
+# A press outside closes the menu and does not go to the note under it.
+tap at 200 156
+refresh
+expect no menu "Monday"
+expect strip offset 400
+expect list "Note List" holds list row "Monday", list row "Tuesday", list row "Wednesday" marked
+
+# A finger that swipes the row before the 500 ms are up opens no menu, however long it then stays.
+finger down at 200 86
+wait 300 ms
+finger moves to 212 86
+finger moves to 260 86
+wait 600 ms
+refresh
+expect no menu "Monday"
+expect list row 1 at 60 54, 340 by 64
+finger up at 260 86
+wait 1000 ms
+refresh
+expect list row 1 at 12 54, 376 by 64
+
+# Nor does one whose touch the platform takes for a scroll of the note list.
+finger down at 200 156
+wait 300 ms
+finger moves to 200 150
+finger cancelled at 200 150
+wait 600 ms
+refresh
+expect no menu "Tuesday"
+
+finger down at 200 156
+wait 500 ms
+refresh
+tap menu item "Work" in menu item "Copy to Notebook"
+refresh
+expect no menu "Tuesday"
+expect library notebooks "Journal" with 3 notes, "Work" with 2 notes
+
+finger down at 200 156
+wait 500 ms
+refresh
+tap menu item "Work" in menu item "Move to Notebook"
+refresh
+expect library notebooks "Journal" with 2 notes, "Work" with 3 notes
+expect list "Note List" holds list row "Monday", list row "Wednesday" marked
+
+finger down at 200 86
+wait 500 ms
+refresh
+tap menu item "Delete"
+refresh
+expect dialog "Delete “Monday”?" is modal
+tap button "Delete"
+wait 400 ms
+refresh
+
+tap menu button "Note List Filter"
+refresh
+tap menu item "Recently Deleted"
+wait 400 ms
+refresh
+expect list "Note List" holds list row "Monday"
+finger down at 200 86
+wait 500 ms
+refresh
+expect menu "Monday" holds menu item "Restore", menu item "Delete Permanently…" destructive
+expect haptics none
+tap menu item "Delete Permanently…"
+refresh
+expect no menu "Monday"
+expect dialog "Permanently Delete “Monday”?" is modal
+tap button "Cancel"
+wait 400 ms
+refresh
+finger down at 200 86
+wait 500 ms
+refresh
+tap menu item "Restore"
+wait 1000 ms
+refresh
+expect library notebooks "Journal" with 2 notes, "Work" with 3 notes
