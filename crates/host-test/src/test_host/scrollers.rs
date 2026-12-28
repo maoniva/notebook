@@ -147,7 +147,7 @@ impl<A: App> TestHost<A> {
     /// answers `HitKind::Toolbar` goes to no parent, so only a child scroller over the toolbar, such as its row, takes
     /// one, along its axis. The scroller moves, kept between its ends, and the move is sent dragging and then settled;
     /// a pan that moves no scroller sends nothing but what is said below, and gives `Ignored` unless the app is sent
-    /// the whole touch and handles it.
+    /// the whole touch and handles any of it.
     ///
     /// Off the toolbar, no scroller's pan begins for a pan across the axis of every scroller it could go to, for one
     /// that starts where no scroller lies, or for any that starts where the app answers `HitKind::KeepsPans`. The touch
