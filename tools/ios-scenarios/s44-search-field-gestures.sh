@@ -1,7 +1,7 @@
 #!/bin/bash
 # In the search field a tap places the caret, a double tap selects a word, a drag of a selection handle moves that end
-# alone, the clear button empties it, Close Search ends the search and a tap on the second row goes to its note, with the
-# notebook at its top and with it scrolled to its middle (#1010). A search is also ended with its hits scrolled. The
+# alone, the clear button empties it, Close Search ends the search and a tap on the second row goes to its note, with
+# the notebook at its top and with it scrolled to its middle (#1010). A search is also ended with its hits scrolled. The
 # places are those of an iPhone 17 Pro: Search at 39,803, the clear button at 312,531 and Close Search at 364,532 over
 # the keyboard and 364,803 without it. Only the app runs it, on a library whose notes are more than the list shows and
 # hold "Rust Proto": one made by `generate-library` with `--text note.txt` given 40 times, 40 notes. The last line says
