@@ -127,10 +127,8 @@ impl HostScrollView {
             self.need_layout();
         }
         self.cover_content_with_text_input_view();
-        if let Some(paste_control) = self.ivars().paste_control.get()
-            && !running.drawing.frame_owed()
-        {
-            paste_control.place(host.paste_control());
+        if !running.drawing.frame_owed() {
+            self.place_paste_control(host);
         }
         Some(AfterLayout {
             text_input,
@@ -142,6 +140,12 @@ impl HostScrollView {
             wake_at: host.wake_at(),
             now,
         })
+    }
+
+    fn place_paste_control(&self, host: &ScrollerHost<Box<dyn App>>) {
+        if let Some(paste_control) = self.ivars().paste_control.get() {
+            paste_control.place(host.paste_control());
+        }
     }
 
     fn report_scrollers(
