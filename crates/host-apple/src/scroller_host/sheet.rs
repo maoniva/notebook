@@ -50,8 +50,10 @@ impl<A: App> ScrollerHost<A> {
 
     /// Tells the app the area of the sheet that shows, if that changed, but not of one it closed.
     pub fn set_sheet(&mut self, sheet: SheetArea, now: HostTime) {
-        if self.sheet.closed_but_still_there.is_some() {
-            self.sheet.closed_but_still_there = Some(sheet);
+        if !self.sheet.app_wants_sheet {
+            if self.sheet.has_change() {
+                self.sheet.closed_but_still_there = Some(sheet);
+            }
         } else if self.state.sheet != Some(sheet) {
             self.state.sheet = Some(sheet);
             self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
@@ -73,7 +75,7 @@ impl<A: App> ScrollerHost<A> {
         self.deliver(now, HostEventKind::SheetDismissed);
     }
 
-    pub(super) fn tell_of_closed_sheet(&mut self, now: HostTime) {
+    pub(super) fn tell_of_sheet_closed_or_asked_for_again(&mut self, now: HostTime) {
         loop {
             let closed = std::mem::take(&mut self.sheet.closed_untold)
                 .then(|| self.state.sheet.take())

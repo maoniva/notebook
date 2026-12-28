@@ -46,8 +46,7 @@ pub fn corner_of_named_area(values: &mut Values) -> Result<Vector, String> {
     }
     values.exactly("in")?;
     values.exactly("sheet")?;
-    let corner = SheetArea::in_app_area_coordinates(Point::new(0.0, 0.0));
-    Ok(Vector::new(corner.x, corner.y))
+    Ok(Vector::new(SheetArea::CORNER.x, SheetArea::CORNER.y))
 }
 
 /// `point`, read before the words `in sheet` where it ends with them, in app area coordinates.

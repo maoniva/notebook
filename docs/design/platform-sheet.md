@@ -41,7 +41,7 @@ HostRequest::ShowSheet { height: f32 }        // the height the app wants inside
 HostRequest::CloseSheet
 HostEventKind::SheetDismissed
 HostState::sheet: Option<SheetArea>
-SheetArea { size: Size, covered: Insets }     // CORNER, place()
+SheetArea { size: Size, covered: Insets }     // CORNER, place(), in_app_area_coordinates(), is_place_of()
 Frame::sheet: Option<SheetFrame>
 SheetFrame { size: Size, display_list: DisplayList }
 ```
@@ -54,7 +54,7 @@ SheetFrame { size: Size, display_list: DisplayList }
 - **The person dismisses it** by dragging it down. Once it is gone, and not while the drag may still let it go back,
   the host reports a state without the sheet and then sends `SheetDismissed`. On iOS that is
   `presentationControllerDidDismiss`; `WillDismiss` may be taken back. A sheet the platform closes for a reason of its
-  own counts as dismissed.
+  own counts as dismissed, and so does one it could not show, for which no state comes first.
 - A host without sheets reports `NotShown` and `None`, and nothing else of it changes. What the app shows there
   instead is the app's choice: Appearance is a floating panel.
 
@@ -117,14 +117,18 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   two, only the one whose display list changed is drawn.
 - `UIKit` presents no sheet while the last one leaves, so one asked for then waits for it (`SheetPresence`).
 - An app that closes a sheet and asks for one again before the host's layout pass keeps the sheet it had, and is told
-  its area again (`ScrollerHost`). A sheet `UIKit` could not show is told as dismissed.
+  its area again (`ScrollerHost`).
+- A dismissal the host is too busy to tell is told before the next layout pass, and what the app asked of its sheet
+  before that is dropped with the sheet. The end of a sheet the app closed itself is not told, though the person was
+  dragging it away (`SheetPresence`).
 - Scrollers, text input and the keyboard in the sheet are not built on iOS yet (`docs/not-yet.md`, #972), nor are the
   platform's own views in it, such as the paste control.
 - The sheet's own pan begins only while no finger has gone across, or went down where the app keeps pans
   (`SheetFingers`).
 - While a sheet shows, `UIKit` adds a gesture of its own to a finger on the app area. Only a gesture on the text input
   view, or on a view inside it, is one over the text (`TapWatch`), so that this one leaves the notebook its pan.
-- `tools/ios-scenarios/s45-platform-sheet.sh` checks all of this in the simulator.
+- `tools/ios-scenarios/s45-platform-sheet.sh` checks in the simulator that a button and a slider work in the
+  sheet, that the notebook behind it scrolls, and that the sheet is dismissed, closed and opened again.
 
 ## On the test host
 

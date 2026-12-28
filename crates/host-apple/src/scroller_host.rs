@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use drawing::FrameSize;
-use geometry::{Insets, Rect, Scale, Size, device_pixels, pixels_from_f64};
+use geometry::{Insets, Rect, Scale, Size, device_pixels_nearest, pixels_from_f64};
 use host_contract::{
     App, AppArea, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, Lifecycle, Preferences, Scroller, ScrollerMotion,
@@ -185,7 +185,7 @@ impl<A: App> ScrollerHost<A> {
                 kind: HostEventKind::WokenByThread,
             });
             self.take_app_requests();
-            self.tell_of_closed_sheet(now);
+            self.tell_of_sheet_closed_or_asked_for_again(now);
         }
         self.pass_late_answers(now);
     }
@@ -343,7 +343,7 @@ impl<A: App> ScrollerHost<A> {
         let frame = self.app.draw_frame(FrameRequest { time: now });
         self.platform.paste_control = frame.display_list.paste_control_slot();
         self.take_app_requests();
-        self.tell_of_closed_sheet(now);
+        self.tell_of_sheet_closed_or_asked_for_again(now);
         self.pass_thread_wakes(now);
         frame
     }
@@ -353,15 +353,15 @@ impl<A: App> ScrollerHost<A> {
     /// A frame drawn for an earlier size is drawn as it is, clipped or with nothing beyond it, and never stretched.
     pub fn frame_size(&self) -> FrameSize {
         FrameSize {
-            width: device_pixels(self.view.width, self.view.scale),
-            height: device_pixels(self.view.height, self.view.scale),
+            width: device_pixels_nearest(self.view.width, self.view.scale),
+            height: device_pixels_nearest(self.view.height, self.view.scale),
         }
     }
 
     fn deliver(&mut self, now: HostTime, kind: HostEventKind) -> EventOutcome {
         let outcome = self.app.handle_event(HostEvent { time: now, kind });
         self.take_app_requests();
-        self.tell_of_closed_sheet(now);
+        self.tell_of_sheet_closed_or_asked_for_again(now);
         self.pass_thread_wakes(now);
         outcome
     }

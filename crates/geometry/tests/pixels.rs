@@ -1,5 +1,5 @@
 use geometry::{
-    Scale, device_pixels, pixels_from_f64, pixels_from_whole, pixels_from_whole_u32,
+    Scale, device_pixels_nearest, pixels_from_f64, pixels_from_whole, pixels_from_whole_u32,
     pixels_on_whole_device_pixels, whole_pixels_at_least, whole_pixels_at_most,
     whole_pixels_covering, whole_pixels_nearest, whole_pixels_toward_zero, whole_pixels_u16,
 };
@@ -99,7 +99,8 @@ fn a_length_rounds_to_the_nearest_whole_device_pixel_at_its_scale() {
 
 #[test]
 fn a_length_in_points_covers_the_nearest_whole_number_of_device_pixels() {
-    assert_eq!(device_pixels(402.0, 3.0), 1206);
-    assert_eq!(device_pixels(100.2, 2.0), 200);
-    assert_eq!(device_pixels(-1.0, 2.0), 0);
+    assert_eq!(device_pixels_nearest(402.0, 3.0), 1206);
+    assert_eq!(device_pixels_nearest(100.2, 2.0), 200);
+    assert_eq!(device_pixels_nearest(-1.0, 2.0), 0);
+    assert_eq!(device_pixels_nearest(70_000.0, 2.0), 65_535);
 }

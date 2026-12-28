@@ -1,5 +1,5 @@
 use drawing::FrameSize;
-use geometry::{Scale, device_pixels};
+use geometry::{Scale, device_pixels_nearest};
 use host_contract::SheetFrame;
 use objc2::rc::Retained;
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
@@ -43,8 +43,8 @@ impl LayerDrawing {
         layer: &CAMetalLayer,
     ) -> Result<(), NotPresented> {
         let size = FrameSize {
-            width: device_pixels(f64::from(sheet.size.width), f64::from(scale.0)),
-            height: device_pixels(f64::from(sheet.size.height), f64::from(scale.0)),
+            width: device_pixels_nearest(f64::from(sheet.size.width), f64::from(scale.0)),
+            height: device_pixels_nearest(f64::from(sheet.size.height), f64::from(scale.0)),
         };
         fit_layer(layer, scale, size);
         let (drawable, mut texture) = next_texture(layer)?;

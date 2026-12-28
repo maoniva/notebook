@@ -3,7 +3,7 @@ use std::time::Duration;
 use geometry::{Insets, Size};
 use host_apple::{ScrollerHost, SheetChange, StartingState, ViewSize};
 use host_contract::{HostEventKind, HostRequest, HostTime, Lifecycle, SheetArea, Sheets};
-use host_ios::{IOS_ABILITIES, SheetPresence};
+use host_ios::IOS_ABILITIES;
 use host_shared::fallback_preferences;
 use host_test_apps::RecordingApp;
 
@@ -88,7 +88,10 @@ fn a_sheet_the_app_asks_for_is_handed_over_once_in_a_layout_pass_and_not_told_as
 
 #[test]
 fn the_sheets_area_is_told_once_until_it_changes() {
-    let mut host = asking(|_| Vec::new());
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![HostRequest::ShowSheet { height: 200.0 }],
+        _ => Vec::new(),
+    });
 
     host.set_sheet(SHEET, LATER);
     host.set_sheet(SHEET, LATER);
@@ -172,9 +175,10 @@ fn a_sheet_closed_and_asked_for_again_before_a_layout_pass_is_told_as_there_agai
     host.set_lifecycle(Lifecycle::Foreground, LATER);
 
     assert_eq!(sheets_told(&host), [None, Some(SHEET), None, Some(SHEET)]);
-    let mut presence = SheetPresence::Shown { height: 200.0 };
-    let change = host.take_sheet_change().expect("the app asked for a sheet");
-    assert_eq!(presence.asked(change), None);
+    assert_eq!(
+        host.take_sheet_change(),
+        Some(SheetChange::Show { height: 200.0 })
+    );
     host.dismiss_sheet(LATER);
     assert_eq!(dismissals(&host), 1);
 }
@@ -221,4 +225,23 @@ fn a_height_asked_for_before_the_person_dismissed_the_sheet_does_not_bring_it_ba
     host.dismiss_sheet(LATER);
 
     assert_eq!(host.take_sheet_change(), None);
+}
+
+#[test]
+fn a_sheet_closed_before_its_area_was_known_is_told_as_there_only_when_asked_for_again() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) | HostEventKind::Lifecycle(Lifecycle::Foreground) => {
+            vec![HostRequest::ShowSheet { height: 200.0 }]
+        }
+        HostEventKind::Lifecycle(Lifecycle::Background) => vec![HostRequest::CloseSheet],
+        _ => Vec::new(),
+    });
+    host.take_sheet_change();
+    host.set_lifecycle(Lifecycle::Background, LATER);
+
+    host.set_sheet(SHEET, LATER);
+    assert_eq!(sheets_told(&host), [None]);
+
+    host.set_lifecycle(Lifecycle::Foreground, LATER);
+    assert_eq!(sheets_told(&host), [None, Some(SHEET)]);
 }

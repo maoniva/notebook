@@ -154,7 +154,7 @@ gains a trackpad, a laptop's touch screen is touched.
 | `Lifecycle(CloseRequested)` | The person asked to close the window | Saves, with when it was left, and sends `HostRequest::Close` once the save is done. The host closes only then. iOS never sends it. |
 | `WindowFocus(bool)` | The window gained or lost the keyboard's focus. A window has no focus until the first `WindowFocus(true)`, so a host sends one when its window opens with the focus, also when the platform reports that focus before the app has started, as AppKit can. | Draws and blinks the caret only while focused, and hides it while unfocused, as the platforms' own text views do; the selection is drawn either way. A host that draws the caret (`draws_caret`) shows or hides its own. |
 | `Wake` | The time the app asked for with `WakeAt` has come | Runs its timers: the caret blink, a delayed save, the end of a double click |
-| `SheetDismissed` | The person dismissed the platform sheet, and it is gone (`docs/design/platform-sheet.md`). The state before it has no sheet. | Takes the sheet's views away, as if it had closed the sheet |
+| `SheetDismissed` | The person dismissed the platform sheet, or the platform took it away or could not show it, and it is gone (`docs/design/platform-sheet.md`). The state sent last before it has no sheet. | Takes the sheet's views away, as if it had closed the sheet |
 | `WokenByThread` | A thread of the app's called the `ThreadWaker` the host gave it (below) | Takes in what its threads left, such as replies from storage, and asks for a frame if that changes what it draws |
 
 - **`WakeAt(HostTime)`** asks for one `Wake` event at or after that time. The app keeps its own timers and asks only
@@ -1696,7 +1696,7 @@ pub enum HostEventKind {
 pub enum EventOutcome { Handled, Ignored }
 
 pub struct HostState { pub area: AppArea, pub abilities: HostAbilities, pub preferences: Preferences, pub sheet: Option<SheetArea> }
-pub struct SheetArea { pub size: Size, pub covered: Insets }   // CORNER, place()
+pub struct SheetArea { pub size: Size, pub covered: Insets }   // CORNER, place(), in_app_area_coordinates(), is_place_of()
 pub struct AppArea { pub size: Size, pub scale: Scale, pub covered: Insets, pub keyboard: Option<Rect> }
 pub struct HostAbilities {
     pub primary_pointer: PointerKind,
