@@ -42,10 +42,10 @@ impl RendererSettings {
     }
 }
 
-type MadeDevice = Result<(VulkanDevice, Duration), String>;
+type DeviceOrRefusal = Result<(VulkanDevice, Duration), String>;
 
 #[derive(Debug)]
-struct DeviceThread(Option<JoinHandle<MadeDevice>>);
+struct DeviceThread(Option<JoinHandle<DeviceOrRefusal>>);
 
 impl DeviceThread {
     fn start(choice: CardChoice) -> Self {
@@ -55,12 +55,12 @@ impl DeviceThread {
         })))
     }
 
-    fn finish(mut self) -> MadeDevice {
+    fn finish(mut self) -> DeviceOrRefusal {
         self.join()
             .unwrap_or_else(|| Err("making the graphics card ready panicked".to_owned()))
     }
 
-    fn join(&mut self) -> Option<MadeDevice> {
+    fn join(&mut self) -> Option<DeviceOrRefusal> {
         self.0.take()?.join().ok()
     }
 }
