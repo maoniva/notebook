@@ -28,6 +28,7 @@ expect caret rect at 0 answered at 29 8355 2 by 22
 platform selects 0 to 3
 refresh
 expect field selection 0 to 3
+expect selection rects answered 30 8355 25.018555 by 22
 press key command "c"
 expect clipboard plain text "tea"
 platform selects 10 to 10

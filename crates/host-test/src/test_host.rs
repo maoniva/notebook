@@ -31,7 +31,7 @@ use platform_menus::PlatformMenus;
 pub use scrollers::PLATFORM_WHEEL_LINE;
 use selection_drags::PlatformSelectionDrag;
 pub use sheet::KeyboardOverSheet;
-use sheet::{SheetAsked, check_sheet_drawn};
+use sheet::{SheetHeightAndKeyboard, check_sheet_drawn};
 use slots_laid::SlotsLaid;
 pub use window_sizing::WindowGrowthAsked;
 use window_sizing::{WindowSizing, check_window_chrome_opacity};
@@ -75,7 +75,7 @@ pub struct TestHost<A: App> {
     key_store_requests: Vec<(RequestId, ServiceRequest)>,
     window_size: WindowSizing,
     sheet_reported: Option<SheetArea>,
-    sheet_asked: SheetAsked,
+    sheet_height_and_keyboard: SheetHeightAndKeyboard,
     state_before_full_screen: Option<HostState>,
     menu_bar: host_contract::MenuBar,
     platform_menus: PlatformMenus,
@@ -124,7 +124,7 @@ impl<A: App> TestHost<A> {
             key_store_requests: Vec::new(),
             window_size: WindowSizing::default(),
             sheet_reported: state.sheet,
-            sheet_asked: SheetAsked::default(),
+            sheet_height_and_keyboard: SheetHeightAndKeyboard::default(),
             state_before_full_screen: None,
             menu_bar: host_contract::MenuBar::default(),
             platform_menus: PlatformMenus::default(),

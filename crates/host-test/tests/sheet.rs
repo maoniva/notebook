@@ -121,8 +121,8 @@ fn a_sheet_the_person_dismisses_is_gone_from_the_state_before_the_app_is_told() 
 }
 
 const KEYBOARD: KeyboardOverSheet = KeyboardOverSheet {
-    covers: 120.0,
-    makes_sheet_taller_by: 80.0,
+    covered_height: 120.0,
+    added_sheet_height: 80.0,
 };
 
 const fn sheet_under_keyboard(height: f32) -> SheetArea {

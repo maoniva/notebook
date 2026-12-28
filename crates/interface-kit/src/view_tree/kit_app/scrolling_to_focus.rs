@@ -1,4 +1,4 @@
-use host_contract::{AppArea, Haptics, HostState, SheetArea};
+use host_contract::{AppArea, Haptics, HostState};
 
 use crate::keyboard_focus::KeyboardFocus;
 use crate::view_tree::kit_app::KitApp;
@@ -6,22 +6,22 @@ use crate::view_tree::node::ScrollOutcome;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn follow_host_state(&mut self, state: &HostState) {
-        let room_taken = self.focused_field_room_taken_by(state);
+        let scrolls_to_field = self.focused_field_surroundings_change_with(state);
         self.host_state.follow(state.clone());
         self.requests
             .set_plays_haptics(state.abilities.haptics == Haptics::Played);
         self.tree.follow_host(&self.host_state);
         self.want_frame();
-        if room_taken {
+        if scrolls_to_field {
             self.focus.want_scroll_to_focus();
         }
     }
 
-    fn focused_field_room_taken_by(&self, state: &HostState) -> bool {
-        let Some(place) = self.focused_field_place() else {
+    fn focused_field_surroundings_change_with(&self, state: &HostState) -> bool {
+        if self.focused_field_selection().is_none() {
             return false;
-        };
-        if SheetArea::is_place_of(place) {
+        }
+        if self.text_input_leaf_lies_in_sheet() {
             return state.sheet.is_some() && state.sheet != self.host_state.sheet();
         }
         let keyboard_before = self.host_state.area().and_then(|area| area.keyboard);

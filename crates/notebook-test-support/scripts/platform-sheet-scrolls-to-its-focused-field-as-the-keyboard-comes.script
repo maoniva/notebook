@@ -7,6 +7,8 @@ host ios
 app area 390 by 600
 
 refresh
+scroll 100 pixels down at 200 300
+refresh
 click button "Open Sheet"
 refresh
 keyboard covers 120 pixels of sheet
@@ -19,6 +21,7 @@ finger up at 100 174 in sheet
 refresh
 expect text field "Word" at 20 156, 240 by 36 in sheet
 
+expect list row "Row 4" at 8 186, 374 by 52
 keyboard covers 340 pixels of sheet and makes it 340 pixels taller
 refresh
 expect sheet 390 by 540
@@ -31,7 +34,7 @@ expect caret rect at 0 answered at 29 8283 2 by 22
 keyboard covers 380 pixels of sheet and makes it 260 pixels taller
 refresh
 expect text field "Word" at 20 44, 240 by 36 in sheet
-expect list row "Row 1" at 8 112, 374 by 52
+expect list row "Row 4" at 8 186, 374 by 52
 expect text field "Page Word" at 20 20, 240 by 36
 
 finger pans 300 pixels up at 320 70 in sheet

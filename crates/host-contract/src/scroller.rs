@@ -49,7 +49,8 @@ pub struct Scroller {
     pub axis: ScrollAxis,
     /// Where it lies in the app area, and takes the gestures that start there.
     pub region: Rect,
-    /// The full length that scrolls, along its axis.
+    /// The full length that scrolls, along its axis. In the sheet area it holds what is covered of the region's foot
+    /// too, so that the content's end can come above it: the host adds no inset of its own.
     pub extent: f64,
     /// How far it is moved from its start.
     pub scroller_offset: f64,

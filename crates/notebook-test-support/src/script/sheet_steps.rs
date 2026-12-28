@@ -45,11 +45,11 @@ pub const SHEET_STEPS: &[(&str, ReadStep)] = &[
 ];
 
 fn read_keyboard_covers(values: &mut Values) -> Result<Step, String> {
-    let covers = values.number("a height in pixels")?;
+    let covered_height = values.number("a height in pixels")?;
     for word in ["pixels", "of", "sheet"] {
         values.exactly(word)?;
     }
-    let makes_sheet_taller_by = if values.next_is("and") {
+    let added_sheet_height = if values.next_is("and") {
         for word in ["and", "makes", "it"] {
             values.exactly(word)?;
         }
@@ -61,8 +61,8 @@ fn read_keyboard_covers(values: &mut Values) -> Result<Step, String> {
         0.0
     };
     Ok(Step::Sheet(SheetStep::Keyboard(Some(KeyboardOverSheet {
-        covers,
-        makes_sheet_taller_by,
+        covered_height,
+        added_sheet_height,
     }))))
 }
 

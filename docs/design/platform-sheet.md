@@ -110,7 +110,9 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   whole field shows above the covered foot. It moves nothing of the page behind, also when the page's field has the
   focus.
 - A scroller that reaches under the covered foot scrolls on by as much as is covered, so that the end of its content can
-  come above the home indicator or the keyboard. Its extent, as told to the host, holds that much more.
+  come above the home indicator or the keyboard. Its extent, as told to the host, holds that much more. One inside
+  another is given only what lies under the covered foot where the outer one has it, so its extent changes as the outer
+  one scrolls.
 - Once the sheet is gone, closed or dismissed, the text input goes back to the field that had it, as after any overlay.
 - On a host whose `sheets` is `NotShown` it shows nothing.
 - One is shown at a time: the first in tree order whose value is true.

@@ -7,13 +7,13 @@ use super::TestHost;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct KeyboardOverSheet {
     /// How much of the sheet area it covers, from the foot up, in pixels.
-    pub covers: f32,
+    pub covered_height: f32,
     /// How much taller than it was asked for the platform makes the sheet while the keyboard is up, in pixels.
-    pub makes_sheet_taller_by: f32,
+    pub added_sheet_height: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
-pub(super) struct SheetAsked {
+pub(super) struct SheetHeightAndKeyboard {
     height: f32,
     keyboard: Option<KeyboardOverSheet>,
 }
@@ -35,8 +35,9 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::SheetDismissed)
     }
 
-    /// Raises `keyboard` over the sheet that shows, changes it, or takes it away, and sends the state with the sheet area
-    /// it leaves. The keyboard belongs to the sheet, so the app area is told of none.
+    /// Raises `keyboard` over the sheet that shows, changes it, or takes it away, and sends the state with the sheet
+    /// area it leaves. The keyboard belongs to the sheet, so the app area is told of none, also once the sheet is gone,
+    /// until the test sends a state with one.
     ///
     /// # Panics
     ///
@@ -46,7 +47,7 @@ impl<A: App> TestHost<A> {
             self.state.sheet.is_some(),
             "no sheet shows for a keyboard to cover"
         );
-        self.sheet_asked.keyboard = keyboard;
+        self.sheet_height_and_keyboard.keyboard = keyboard;
         self.state.area.keyboard = None;
         self.give_sheet_its_area();
         self.deliver_state()
@@ -58,23 +59,23 @@ impl<A: App> TestHost<A> {
             Sheets::Shown,
             "the app asked for a sheet of a host that shows none"
         );
-        self.sheet_asked.height = height;
+        self.sheet_height_and_keyboard.height = height;
         self.give_sheet_its_area();
     }
 
     pub(super) fn take_sheet_away(&mut self) {
         self.state.sheet = None;
-        self.sheet_asked = SheetAsked::default();
+        self.sheet_height_and_keyboard = SheetHeightAndKeyboard::default();
     }
 
     fn give_sheet_its_area(&mut self) {
-        let SheetAsked { height, keyboard } = self.sheet_asked;
-        let (covers, taller_by) = keyboard.map_or((0.0, 0.0), |keyboard| {
-            (keyboard.covers, keyboard.makes_sheet_taller_by)
+        let SheetHeightAndKeyboard { height, keyboard } = self.sheet_height_and_keyboard;
+        let (covered_height, taller_by) = keyboard.map_or((0.0, 0.0), |keyboard| {
+            (keyboard.covered_height, keyboard.added_sheet_height)
         });
         self.state.sheet = Some(SheetArea {
             size: Size::new(self.state.area.size.width, height + taller_by),
-            covered: Insets::new(0.0, 0.0, covers, 0.0),
+            covered: Insets::new(0.0, 0.0, covered_height, 0.0),
         });
     }
 }

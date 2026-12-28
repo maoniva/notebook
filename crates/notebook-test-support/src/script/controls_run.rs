@@ -32,6 +32,7 @@ use crate::script::sheet_steps::take_sheet_step;
 use crate::script::steps::{Expectation, InputStep, Step};
 use crate::script::text_input_checks::{
     ScriptTextInputRequests, check_caret_rect_answered, check_composing_range,
+    check_selection_rects_answered, selection_rects_answered_on,
 };
 use crate::script::touch_steps::{TouchStep, finger_event};
 
@@ -228,6 +229,10 @@ impl ControlsRun {
                 let answered = document.map(|document| document.caret_rect(*offset));
                 check_caret_rect_answered(answered, *offset, *rect)
             }
+            Expectation::SelectionRectsAnswered(expected) => check_selection_rects_answered(
+                selection_rects_answered_on(&mut self.host),
+                expected,
+            ),
             Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
             Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
