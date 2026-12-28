@@ -2,7 +2,7 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Scaling, Size};
 use host_contract::{
     App, ClippedPlace, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, PasteControl, PlatformPasteControl, PlatformViewSlot,
+    HostRequest, HostState, PasteControl, PlatformPasteControl, PlatformViewSlot, SheetFrame,
     TextInputDocument,
 };
 use host_test::{TestHost, ios_state, linux_desktop_state};
@@ -29,9 +29,16 @@ struct SlotGiver {
 
 impl App for SlotGiver {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
-        if let HostEventKind::Started(state) = event.kind {
-            self.state = Some(state);
-            self.requests.push(HostRequest::Frame);
+        match event.kind {
+            HostEventKind::Started(state) => {
+                self.state = Some(state);
+                self.requests.push(HostRequest::Frame);
+            }
+            HostEventKind::StateChanged(state) => self.state = Some(state),
+            HostEventKind::WindowFocus(true) => {
+                self.requests.push(HostRequest::ShowSheet { height: 200.0 });
+            }
+            _ => {}
         }
         EventOutcome::Handled
     }
@@ -60,7 +67,16 @@ impl App for SlotGiver {
             size: state.area.size,
             scale: state.area.scale,
             display_list,
-            sheet: None,
+            sheet: state.sheet.map(|sheet| {
+                let mut display_list = DisplayList::new();
+                display_list.push(DisplayItem::PlatformViewSlot(
+                    PlatformViewSlot::PasteControl(PASTE_CONTROL),
+                ));
+                SheetFrame {
+                    size: sheet.size,
+                    display_list,
+                }
+            }),
         }
     }
 
@@ -107,4 +123,15 @@ fn a_host_without_the_platform_s_views_records_no_slot_and_one_surface() {
 
     assert_eq!(host.last_slots(), []);
     assert_eq!(host.last_surfaces_drawn(), 1);
+}
+
+#[test]
+#[should_panic(expected = "a view of the platform's that this host does not lay")]
+fn a_slot_in_the_sheet_for_a_view_the_host_does_not_lay_fails_the_test() {
+    let mut without_paste_control = ios_state(Size::new(390.0, 600.0));
+    without_paste_control.abilities.paste_control = PasteControl::Drawn;
+    let mut host = TestHost::new(giver(), without_paste_control);
+    host.set_window_focus(true);
+
+    host.force_frame();
 }

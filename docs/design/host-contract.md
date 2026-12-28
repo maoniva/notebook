@@ -351,7 +351,8 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
   scaled, turned or faded, since a host lays its view unscaled, unturned and unfaded, and inside no layer group but one
   at the top level, the root's, which a renderer that keeps layers keeps per stretch. The display list refuses any
   other place in debug builds, as an item is pushed. A slot's place is in the coordinates of what holds it, and
-  `DisplayList::slots` and the split give each slot in the app area.
+  `DisplayList::slots` and the split give each slot in the coordinates of the list's top level: the app area's, or for
+  the sheet's list those of the sheet from its own corner (`docs/design/platform-sheet.md`).
 - **Only a host with the view is given its slot.** The app emits a slot only where `HostAbilities` say the host has
   the view: the selection views where `draws_selection` is `true`, and the paste control where `paste_control` is
   `Platform`. On the Mac and Linux a frame holds no slot, and the host draws it onto one surface. The test host fails
@@ -365,14 +366,14 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
   selection views, it draws onto the layer under them alone, toolbar and all. It takes only the slot's depth: UIKit
   places its selection views itself, from the geometry the text input reports, and the slot's place waits for a host
   that lays them by it.
-- **The paste control's slot** ends the root's list, over everything, where a host whose `paste_control` is
-  `Platform` lays the platform's own paste control over the toolbar's Paste control. Its `ClippedPlace` is the
-  control's whole rectangle in the app area and the rounded rectangle that clips it, the toolbar's bar, so that a
-  control scrolled partly out of the bar shows only its part inside, as the toolbar's own controls do. `ink` and
-  `fill` are the colours the app draws its own words in and behind, `fill` opaque, so the platform's control follows
-  the app's appearance rather than resolving the platform's colours itself. Since a slot sits in no group that fades
-  or scales, it carries the toolbar's own: `opacity`, from 0 to 255, is how much of the toolbar under it shows as it
-  fades, and the host shows that much of the platform's control, so that it fades with the bar; `scaling` is how the
+- **The paste control's slot** ends the root's list, or the sheet's for one in a platform sheet, over everything, where
+  a host whose `paste_control` is `Platform` lays the platform's own paste control over the toolbar's Paste control. Its
+  `ClippedPlace` is the control's whole rectangle in the app area and the rounded rectangle that clips it, the toolbar's
+  bar, so that a control scrolled partly out of the bar shows only its part inside, as the toolbar's own controls do.
+  `ink` and `fill` are the colours the app draws its own words in and behind, `fill` opaque, so the platform's control
+  follows the app's appearance rather than resolving the platform's colours itself. Since a slot sits in no group that
+  fades or scales, it carries the toolbar's own: `opacity`, from 0 to 255, is how much of the toolbar under it shows as
+  it fades, and the host shows that much of the platform's control, so that it fades with the bar; `scaling` is how the
   toolbar is scaled about a point as it grows in or shrinks away, with a finger (`docs/design/toolbar.md`), and the
   place and the clip are at the toolbar's whole size, and the host scales the platform's control, clip and all, about
   that point, so that it stays on the bar. `takes_presses` is `false` until the toolbar has come wholly and while it

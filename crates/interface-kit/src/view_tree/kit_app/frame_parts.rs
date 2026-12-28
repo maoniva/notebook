@@ -51,7 +51,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let root_group = self.root_group_with_overlays(&frame, abilities.paste_control);
         let mut display_list = DisplayList::new();
         display_list.push(DisplayItem::Group(root_group));
-        let sheet = self.draw_sheet(&frame);
+        let sheet = self.draw_sheet(&frame, abilities.paste_control);
         self.drawn_again.clear();
         time_part(GATHER_DRAWN_AGAIN, || {
             self.tree.gather_drawn_again(&mut self.drawn_again);

@@ -13,12 +13,15 @@ mod platform_menus;
 mod platform_requests;
 mod scroller_changes;
 mod sheet;
+mod slots;
 mod text_input;
 
 use platform_requests::PlatformRequests;
 pub use platform_requests::WindowChange;
 pub use sheet::SheetChange;
 use sheet::SheetFollowing;
+use slots::SlotsFollowing;
+pub use slots::{SlotArea, SlotInArea};
 use text_input::TextInputFollowing;
 
 /// The size of the view the app draws into, in points, how many device pixels make one point, and how far in from
@@ -109,6 +112,7 @@ pub struct ScrollerHost<A: App> {
     close_wanted: bool,
     text_input: TextInputFollowing,
     sheet: SheetFollowing,
+    slots: SlotsFollowing,
     thread_wakes: Arc<ThreadWakes>,
 }
 
@@ -157,6 +161,7 @@ impl<A: App> ScrollerHost<A> {
             close_wanted: false,
             text_input: TextInputFollowing::default(),
             sheet: SheetFollowing::default(),
+            slots: SlotsFollowing::default(),
             thread_wakes: Arc::new(ThreadWakes::default()),
         };
         offer_thread_working_time_to_time_limit();
@@ -341,7 +346,7 @@ impl<A: App> ScrollerHost<A> {
     pub fn frame(&mut self, now: HostTime) -> Frame {
         self.frame_wanted = false;
         let frame = self.app.draw_frame(FrameRequest { time: now });
-        self.platform.paste_control = frame.display_list.paste_control_slot();
+        self.slots.follow(&frame);
         self.take_app_requests();
         self.tell_of_sheet_closed_or_asked_for_again(now);
         self.pass_thread_wakes(now);
