@@ -211,6 +211,10 @@ none of which is on an `ssh` command's `PATH`.
   with Skia on Metal and glyphs by Core Text, so every comparison with a stored image, which holds FreeType's glyphs,
   is skipped there and counted in the last line (`docs/design/scripts.md`, "Stored images"). A script whose app area
   is taller than about 860 points fails there: the display has 900, and `AppKit` keeps the window inside it.
+- `host-ios`'s tests have to be started inside the simulator, or they stop with "DYLD_ROOT_PATH not set": `livetree
+  simulator run --light --wait -- sh -c 'CARGO_TARGET_AARCH64_APPLE_IOS_SIM_RUNNER="xcrun simctl spawn
+  $LIVETREE_SIMULATOR_UDID" cargo nextest run --locked -p host-ios --target aarch64-apple-ios-sim'`.
+- The iPhone app's own controls have no accessibility labels in the simulator, so a scenario presses them by place.
 - 8 of `drawing-skia`'s processor tests fail on the Mac, on the commit before #302 and after it alike: the stored
   image tests of glyphs, the variable font tests, a scaled group's shadow and two Noto Color Emoji tests, which
   hold pixels drawn on Linux. Read those 8 failures as known; the tests of drawing on Metal are
