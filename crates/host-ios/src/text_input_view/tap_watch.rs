@@ -143,8 +143,10 @@ impl TapWatch {
         })
     }
 
-    /// Where the one finger on the text input view touched down in the window, until it lifts.
-    pub fn finger_down_in_window(&self) -> Option<CGPoint> {
+    /// Where the last finger on the text input view touched down in the window, also once it has lifted, since UIKit
+    /// asks whether its tap may begin before or after this recognizer is told of the lift. `None` before the first, and
+    /// after two at once.
+    pub fn last_finger_down_in_window(&self) -> Option<CGPoint> {
         self.ivars().down_in_window.get()
     }
 
@@ -249,7 +251,6 @@ impl TapWatch {
     fn lift_finger(&self) {
         self.ivars().touching.set(false);
         self.ivars().finger_in_window.set(None);
-        self.ivars().down_in_window.set(None);
         self.ivars().text_gesture_began.set(false);
         self.tell_text_input_view();
     }

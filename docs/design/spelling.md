@@ -490,9 +490,10 @@ whatever the platform says. No notebook holds a value of it.
   - **Not a word selected already**, whose tap is the platform's, nor one in a block with an open composition.
   - **The menu waits for the keyboard.** Where the keyboard was down, the menu opens 100 ms after its last move, or 400
     ms after the tap where it never moves, as with a hardware keyboard. A keyboard that starts to rise later puts the
-    open menu away until it stands still, and one that is still waited for goes on waiting. A remote change carries a
-    menu that waits for the keyboard over it, as it does an open one. The notebook scrolls to keep the word in sight
-    meanwhile, and that scroll drops no answer.
+    open menu away until it stands still, and one that is still waited for goes on waiting. Once its
+    suggestions have come, a remote change carries a menu that waits for the keyboard over it, as it does an open one.
+    Before that, a change to the block's text drops the menu. The notebook scrolls to keep the word in sight meanwhile,
+    and that scroll drops no answer.
   - **The menu stays above the keyboard**: the kit gives a menu the room the on-screen keyboard leaves.
 - **iOS's menu is kept away** by the hit kind `TextTakingTaps` (`docs/design/host-contract.md`), which the app answers
   over such a word. There the iOS host refuses `UITextInteraction`'s single tap, by the recognizer's public name

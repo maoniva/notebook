@@ -122,9 +122,9 @@ impl NotebookShell {
         word.is_some() && self.model.text_selection() == word
     }
 
-    /// Drops the menu waited for on a misspelled word when `event` presses a key or a button, scrolls, runs a command or takes the
-    /// keyboard's focus from the window, before it is handled, so that it does not open over what the person has
-    /// gone on to.
+    /// Drops the menu waited for on a misspelled word when `event` presses a key or a button, scrolls, runs a command
+    /// or takes the keyboard's focus from the window, before it is handled, so that it does not open over what the
+    /// person has gone on to.
     pub fn drop_spelling_menu_awaited_at(&mut self, event: &HostEvent) {
         if goes_on_to_something_else(&event.kind) {
             self.drop_spelling_menu_awaited();
@@ -243,7 +243,8 @@ impl NotebookShell {
         }
     }
 
-    /// Closes the menu on a misspelled word, or drops the suggestions it waits for.
+    /// Closes the menu on a misspelled word, or drops the one waited for, whether it waits for its suggestions or for
+    /// the keyboard.
     pub fn forget_spelling_menu(&mut self) {
         if let Some(menu) = self.spelling.menu.take() {
             self.wakes.spelling_menu = None;
