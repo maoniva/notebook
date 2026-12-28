@@ -87,6 +87,9 @@ pub enum HostEventKind {
     /// platform lets the app read the clipboard for this paste without asking the person, as for its own paste
     /// command.
     PlatformPasteControlPressed,
+    /// The person dismissed the platform sheet, or the platform took it away, and it is gone: the state sent just before
+    /// has none. It does not follow the app's own [`HostRequest::CloseSheet`](crate::HostRequest::CloseSheet).
+    SheetDismissed,
     /// The reply to a host service request.
     ServiceReply {
         /// The id the request was sent with.

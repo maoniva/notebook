@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use geometry::{Insets, Rect, Scale, Size};
 
-use crate::TimeZoneOffsets;
+use crate::{SheetArea, Sheets, TimeZoneOffsets};
 
 /// Everything the host reports about the room the app has, what the host does itself, and what the person chose.
 ///
@@ -16,6 +16,8 @@ pub struct HostState {
     pub abilities: HostAbilities,
     /// Settings the person chose on the platform.
     pub preferences: Preferences,
+    /// The inside of the platform sheet, or `None` while none shows.
+    pub sheet: Option<SheetArea>,
 }
 
 /// The room the app has, in app area coordinates: the origin is its top left corner.
@@ -68,6 +70,8 @@ pub struct HostAbilities {
     pub window_growth: WindowGrowth,
     /// Whether the platform has a checker that finds misspelled words, and what else the app may ask of it.
     pub spell_checker: SpellChecker,
+    /// Whether the host shows a sheet of the platform's that holds views of the app's own.
+    pub sheets: Sheets,
     /// The name of the platform that a setting's value travels under when it goes only to the devices of one platform,
     /// such as `macos`: at most 16 characters of `a-z0-9`, never empty, and the same on every device of the platform.
     /// Shared code stores it and compares it with stored names, and never with a name of its own.

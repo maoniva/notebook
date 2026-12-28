@@ -10,7 +10,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.host_state.follow(state.clone());
         self.requests
             .set_plays_haptics(state.abilities.haptics == Haptics::Played);
-        self.tree.follow_host(state);
+        self.tree.follow_host(&self.host_state);
         self.want_frame();
         let keyboard_moved =
             state.area.keyboard.is_some() && state.area.keyboard != keyboard_before;

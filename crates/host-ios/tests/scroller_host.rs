@@ -138,6 +138,7 @@ fn starts_the_app_with_the_ios_state_for_the_view() {
                 replaces_misspelled_words: false,
                 capitalizes_sentences: false,
             },
+            sheet: None,
         })]
     );
 }

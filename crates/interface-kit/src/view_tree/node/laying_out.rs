@@ -1,7 +1,5 @@
-use std::rc::Rc;
-
 use geometry::{Point, Rect, Size};
-use host_contract::{AppArea, HostRequest, HostState};
+use host_contract::HostRequest;
 use reactive_values::{Readable, set_up_in_scope_for_kit};
 use taffy::NodeId;
 
@@ -11,7 +9,7 @@ use crate::kit_scroller::axis::AlongAxis;
 use crate::view_tree::layer::MovingGroupNumbers;
 
 use crate::view_tree::layer::child_path;
-use crate::view_tree::node::{Layouts, Mounting, Node};
+use crate::view_tree::node::{HostStateSeen, Layouts, Mounting, Node};
 
 /// Where a view's parent lies, which its own place is read from: its corner in the app area, the place its children
 /// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
@@ -31,40 +29,21 @@ pub struct ParentPlace {
     pub out_of_reach: bool,
 }
 
-/// The host's state, once the host has started the app, and how many times it has changed, which tells two apart.
-#[derive(Clone, Debug, Default)]
-pub struct HostStateSeen {
-    state: Option<Rc<HostState>>,
-    changes: u64,
-}
-
-impl PartialEq for HostStateSeen {
-    fn eq(&self, other: &Self) -> bool {
-        self.changes == other.changes
-    }
-}
-
-impl HostStateSeen {
-    pub fn state(&self) -> Option<&HostState> {
-        self.state.as_deref()
-    }
-
-    pub fn area(&self) -> Option<AppArea> {
-        self.state().map(|state| state.area)
-    }
-
-    /// The state, shared, for a caller to hold.
-    pub fn kept_state(&self) -> Option<Rc<HostState>> {
-        self.state.clone()
-    }
-
-    pub fn follow(&mut self, state: HostState) {
-        self.state = Some(Rc::new(state));
-        self.changes += 1;
-    }
-}
-
 impl ParentPlace {
+    /// The place of a tree of views laid out over a whole area: the app area or the sheet area, `area`.
+    pub const fn of_area(area: Rect, scale: f32, host_state: HostStateSeen) -> Self {
+        Self {
+            origin: area.origin,
+            in_layer: Point::new(0.0, 0.0),
+            layer_drawn: area.origin,
+            shown: area,
+            in_sight: area,
+            scale,
+            host_state,
+            out_of_reach: false,
+        }
+    }
+
     /// The place `by` further along, for a view placed by its parent rather than by the layout, as a list's row.
     pub fn moved_by(&self, by: Point) -> Self {
         Self {
@@ -89,9 +68,7 @@ impl<A: Clone + 'static> Node<A> {
             let view = set_up_in_scope_for_kit(self.scope, || (shown_when.set_up)());
             let mut child = Self::mount(view, mounting.frame, child_path(self.path, 0));
             child.set_part(self.part);
-            if let Some(state) = &mounting.host_state {
-                child.follow_host(state);
-            }
+            child.follow_host(&mounting.host_state);
             self.children.push(child);
         } else if !shown && let Some(child) = self.children.pop() {
             child.forget_layout(layouts, &mut self.removed_scroller_requests);

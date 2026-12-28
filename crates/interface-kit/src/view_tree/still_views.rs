@@ -57,7 +57,7 @@ impl<A: Clone + 'static> StillViews<A> {
             mounting: Mounting {
                 frame,
                 time,
-                host_state: None,
+                host_state: HostStateSeen::default(),
             },
             _scope: scope,
         };

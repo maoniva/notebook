@@ -94,6 +94,7 @@ fn failure_on_planted_frame(step: &str, display_list: DisplayList) -> Result<(),
         size: Size::new(480.0, 360.0),
         scale: Scale(1.0),
         display_list,
+        sheet: None,
     };
     let planted = Some(frame);
     run_script_on(

@@ -91,6 +91,7 @@ impl App for ComposingApp {
             size: Size::new(800.0, 600.0),
             scale: geometry::Scale(1.0),
             display_list: DisplayList::default(),
+            sheet: None,
         }
     }
 

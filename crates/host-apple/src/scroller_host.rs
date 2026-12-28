@@ -138,6 +138,7 @@ impl<A: App> ScrollerHost<A> {
             area: app_area(view),
             abilities,
             preferences,
+            sheet: None,
         };
         let mut host = Self {
             app,
@@ -404,6 +405,7 @@ impl<A: App> ScrollerHost<A> {
                 }
                 HostRequest::SetAppearance(appearance) => self.platform.set_appearance(appearance),
                 HostRequest::SetMenuBar(menu_bar) => self.platform.set_menu_bar(menu_bar),
+                HostRequest::ShowSheet { .. } | HostRequest::CloseSheet => {}
             }
         }
     }

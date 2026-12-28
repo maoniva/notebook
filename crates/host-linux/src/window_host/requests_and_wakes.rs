@@ -62,7 +62,9 @@ impl<A: App> WindowHost<A> {
                 | HostRequest::SetMenuBar(_)
                 | HostRequest::SetWindowButtonsOpacity(_)
                 | HostRequest::SetWindowEdgeOpacity(_)
-                | HostRequest::ShowEditMenu => {}
+                | HostRequest::ShowEditMenu
+                | HostRequest::ShowSheet { .. }
+                | HostRequest::CloseSheet => {}
             }
         }
         if end_composing {

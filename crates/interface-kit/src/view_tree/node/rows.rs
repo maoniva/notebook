@@ -339,7 +339,7 @@ impl<A: Clone + 'static> Node<A> {
         let mounting = Mounting {
             frame: self.frame,
             time: self.frame.time.get_untracked_for_kit(),
-            host_state: inside.host_state.kept_state(),
+            host_state: inside.host_state.clone(),
         };
         let mut kept: HashMap<u64, Self> = self
             .children
@@ -398,9 +398,7 @@ impl<A: Clone + 'static> Node<A> {
         let mut row = Self::mount(view, mounting.frame, row_path(self.path, key));
         row.row_key = Some(key);
         row.set_part(key);
-        if let Some(state) = &mounting.host_state {
-            row.follow_host(state);
-        }
+        row.follow_host(&mounting.host_state);
         row
     }
 

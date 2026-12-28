@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host_contract::{HostRequest, HostState, HostTime};
+use host_contract::{HostRequest, HostTime};
 use part_timing::{time_part_and_its_steps, time_step};
 use reactive_values::{
     Derived, Reactive, Readable, ScopeId, ScopeOwner, derived_for_kit, set_up_in_scope_for_kit,
@@ -28,6 +28,7 @@ mod drag_handles;
 mod focus_and_keys;
 mod following;
 mod hit_kinds;
+mod host_state_seen;
 mod hovering;
 mod kept_branches;
 mod keyed_views;
@@ -38,6 +39,7 @@ mod leaf_requests;
 mod overlays;
 mod panned_panes;
 mod paste_control;
+mod platform_sheet;
 mod pointer_takers;
 mod pressing;
 mod reach;
@@ -55,12 +57,14 @@ mod views_held;
 
 use focus_and_keys::ShownFocus;
 pub use focus_and_keys::{KeyTaken, KeyboardAndWindowFocus, ShownFocusRing};
+pub use host_state_seen::HostStateSeen;
 use kept_branches::{KeptBranch, keeps_branch};
 use layering::{NodeLayering, draw_view};
 use laying_out::with_glide;
-pub use laying_out::{HostStateSeen, ParentPlace, compute_layout};
+pub use laying_out::{ParentPlace, compute_layout};
 use overlays::NodeOverlay;
 pub use overlays::OverlayWithFocus;
+pub use platform_sheet::SheetWanted;
 use reach::NodeReach;
 pub use rows::NodeList;
 use rows::NodeRows;
@@ -73,7 +77,7 @@ pub type Layouts = TaffyTree<Size>;
 pub struct Mounting {
     pub frame: FrameValues,
     pub time: HostTime,
-    pub host_state: Option<Rc<HostState>>,
+    pub host_state: HostStateSeen,
 }
 
 /// The kit's side of one mounted view, kept between frames.
@@ -107,6 +111,7 @@ pub struct Node<A> {
     paste_control_look: Option<Derived<Option<PasteControlLook>>>,
     shown_when: Option<ShownWhen<A>>,
     overlays: Vec<NodeOverlay<A>>,
+    lies_in_sheet: bool,
     motion: ViewMotion<A>,
     scroller: Option<NodeScroller>,
     panes: Option<PanesParts<A>>,
@@ -296,7 +301,8 @@ impl<A: Clone + 'static> Node<A> {
             reach: NodeReach::new(view.out_of_reach),
             paste_control_look: view.paste_control_look,
             shown_when: view.shown_when,
-            overlays: view.overlays.into_iter().map(NodeOverlay::new).collect(),
+            overlays: NodeOverlay::all_of(view.overlays, path),
+            lies_in_sheet: false,
             scroller: view.scroller.map(NodeScroller::new),
             panes: view.panes.filter(|panes| panes.finger_pan.is_some()),
             list: view.list.map(NodeList::new),

@@ -88,7 +88,8 @@ use std::time::Instant;
 pub use typing_turn::TypingTurn;
 
 use host_contract::{
-    App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling, SpellChecker,
+    App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling, Sheets,
+    SpellChecker,
 };
 
 /// What the iOS host does itself: the platform draws the caret and the selection and runs the selection gestures,
@@ -107,6 +108,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     secrets: host_contract::Secrets::Shared,
     window_growth: host_contract::WindowGrowth::Never,
     spell_checker: SpellChecker::FindsAndSuggests,
+    sheets: Sheets::NotShown,
     settings_platform: "ios",
 };
 
