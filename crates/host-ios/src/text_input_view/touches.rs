@@ -10,7 +10,7 @@ use objc2_foundation::NSSet;
 use objc2_ui_kit::{UIEvent, UIGestureRecognizer, UIPanGestureRecognizer, UITouch, UIView};
 
 use super::TextInputView;
-use super::ivars::WatchedTouch;
+use super::ivars::{AppTouch, WatchedTouch};
 use super::tap_watch::TapWatch;
 use crate::caret_tap::CaretPlace;
 use crate::frame_watcher::{FrameCause, tell_frame_watcher};
@@ -28,11 +28,15 @@ impl TextInputView {
             }
         } else {
             self.kind_where_gesture_started(recognizer) != Some(HitKind::Toolbar)
-                && self.ivars().app_touches.borrow().is_empty()
+                && self.app_touches_let_pans_begin()
         };
         // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on the superclass as
         // here, and is called with the arguments UIKit passed.
         allowed && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
+    }
+
+    fn app_touches_let_pans_begin(&self) -> bool {
+        (self.ivars().app_touches.borrow().iter()).all(|touch| touch.lets_pans_begin)
     }
 
     fn is_text_gesture(&self, recognizer: &UIGestureRecognizer) -> bool {
@@ -136,7 +140,8 @@ impl TextInputView {
     /// (`HitKind::KeepsPans`), and the rest on to the platform. A touch on the text, a selection handle or the paper, or
     /// one on a control or where the app keeps pans that the app did not take, goes to the platform and is watched by
     /// the app as well, which may take it for a pan of its own as it moves, such as the phone's strip of sidebars, but
-    /// not from a selection handle. A touch on the toolbar that the app did not take goes to the platform alone, and the
+    /// not from a selection handle. A touch the app took on `HitKind::ControlLettingPans` is still a scroll view's to pan
+    /// with, which cancels it. A touch on the toolbar that the app did not take goes to the platform alone, and the
     /// app is told it was cancelled.
     pub fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         tell_watcher_of_touch(event);
@@ -145,10 +150,18 @@ impl TextInputView {
             let kind = self.hit_kind_in_view(touch.locationInView(Some(self.as_ref())));
             let on_control = matches!(
                 kind,
-                Some(HitKind::Control | HitKind::Toolbar | HitKind::KeepsPans)
+                Some(
+                    HitKind::Control
+                        | HitKind::ControlLettingPans
+                        | HitKind::Toolbar
+                        | HitKind::KeepsPans
+                )
             );
             if on_control && self.send_touch(&touch, PointerPhase::Down) == EventOutcome::Handled {
-                self.ivars().app_touches.borrow_mut().push(touch_id(&touch));
+                self.ivars().app_touches.borrow_mut().push(AppTouch {
+                    id: touch_id(&touch),
+                    lets_pans_begin: kind == Some(HitKind::ControlLettingPans),
+                });
                 if kind == Some(HitKind::Toolbar) {
                     self.ivars()
                         .toolbar_touches
@@ -294,7 +307,10 @@ impl TextInputView {
                     .watched_touches
                     .borrow_mut()
                     .retain(|kept| kept.id != id);
-                self.ivars().app_touches.borrow_mut().push(id);
+                self.ivars().app_touches.borrow_mut().push(AppTouch {
+                    id,
+                    lets_pans_begin: false,
+                });
                 self.end_text_gestures_of(&touch);
                 taken.push(touch);
             } else {
@@ -347,14 +363,14 @@ impl TextInputView {
         let mut rest = Vec::new();
         for touch in touches {
             let id = touch_id(&touch);
-            let taken = self.ivars().app_touches.borrow().contains(&id);
+            let taken = (self.ivars().app_touches.borrow().iter()).any(|kept| kept.id == id);
             if taken {
                 self.send_touch(&touch, phase);
                 if ending {
                     self.ivars()
                         .app_touches
                         .borrow_mut()
-                        .retain(|kept| *kept != id);
+                        .retain(|kept| kept.id != id);
                     self.ivars()
                         .toolbar_touches
                         .borrow_mut()

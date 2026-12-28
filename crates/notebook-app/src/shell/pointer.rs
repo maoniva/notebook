@@ -337,9 +337,11 @@ impl NotebookShell {
         match self.kind_of_hit_on_notebook_view(point) {
             HitKind::Background => !self.a_note_date_lies_at(point),
             HitKind::Text | HitKind::TextTakingTaps => !self.text_column_spans(point.x),
-            HitKind::SelectionHandle | HitKind::Control | HitKind::Toolbar | HitKind::KeepsPans => {
-                false
-            }
+            HitKind::SelectionHandle
+            | HitKind::Control
+            | HitKind::ControlLettingPans
+            | HitKind::Toolbar
+            | HitKind::KeepsPans => false,
         }
     }
 
@@ -373,13 +375,10 @@ impl NotebookShell {
             self.ask_for_pointer_shape(PointerShape::ResizeSideways);
             return;
         }
-        let shape = match self.kind_of_hit(point) {
-            HitKind::Text | HitKind::TextTakingTaps | HitKind::SelectionHandle => {
-                PointerShape::Text
-            }
-            HitKind::Control | HitKind::Toolbar | HitKind::KeepsPans | HitKind::Background => {
-                PointerShape::Arrow
-            }
+        let shape = if self.kind_of_hit(point).lets_text_gestures_begin() {
+            PointerShape::Text
+        } else {
+            PointerShape::Arrow
         };
         self.ask_for_pointer_shape(shape);
     }
