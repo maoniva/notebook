@@ -60,9 +60,7 @@ impl Spelling {
 
 impl NotebookShell {
     pub(super) fn has_spell_checker(&self) -> bool {
-        self.host_state
-            .as_ref()
-            .is_some_and(|state| state.abilities.spell_checker != SpellChecker::None)
+        self.host_state_is(|host| host.abilities.spell_checker != SpellChecker::None)
     }
 
     pub(super) fn checks_spelling(&self) -> bool {
@@ -74,15 +72,13 @@ impl NotebookShell {
     }
 
     pub(super) fn checker_finds_and_replaces(&self) -> bool {
-        self.host_state
-            .as_ref()
-            .is_some_and(|state| state.abilities.spell_checker == SpellChecker::FindsAndReplaces)
+        self.host_state_is(|host| host.abilities.spell_checker == SpellChecker::FindsAndReplaces)
     }
 
     pub(super) fn taps_open_spelling_menu(&self) -> bool {
         self.platform_runs_selection_gestures()
-            && self.host_state.as_ref().is_some_and(|state| {
-                state.abilities.spell_checker == SpellChecker::FindsAndSuggests
+            && self.host_state_is(|host| {
+                host.abilities.spell_checker == SpellChecker::FindsAndSuggests
             })
     }
 

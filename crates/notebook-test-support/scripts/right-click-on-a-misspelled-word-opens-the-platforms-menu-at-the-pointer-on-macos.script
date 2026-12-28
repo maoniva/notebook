@@ -1,0 +1,43 @@
+# On a host that shows menus, as the Mac's does, the menu of a misspelled word is the platform's and opens at the
+# pointer, wherever in the word it is, as every context menu of the Mac's does. Learn Spelling and Ignore Spelling work
+# from it. A right-click elsewhere in the text shows the toolbar and opens no menu.
+
+note
+  body "I recieve teh post"
+  body "They recieve teh too"
+# `drive` skips it, since the script driver's window draws the kit's menus.
+host macos desktop with a spell checker showing the platform's menus
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+refresh
+right click at 160 262
+expect handled
+refresh
+expect menu "recieve" at 160 262, 0 by 0
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling"
+expect selection from note 1 block 1 offset 2 to note 1 block 1 offset 9
+expect no toolbar
+click menu item "Learn Spelling"
+refresh
+expect no menu "recieve"
+expect spelling learned "recieve"
+
+right click at 210 262
+refresh
+expect menu "teh" at 210 262, 0 by 0
+click menu item "Ignore Spelling"
+refresh
+expect no menu "teh"
+expect misspelled words underlined none
+expect note 1 blocks body "I recieve teh post", body "They recieve teh too"
+
+right click at 250 262
+refresh
+expect toolbar at 88 208 326 by 36
+expect caret at note 1 block 1 offset 16
+expect no menu "post"
+wait 400 ms
+refresh
