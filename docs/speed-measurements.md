@@ -2500,24 +2500,27 @@ Where runs differ, the worst is given.
 | The work for one keystroke, 95 in 100 | 0.81 ms | 3 ms | 2.40 ms | 3 ms |
 | A key press to its frame, 99 in 100 | 13.46 ms | 20 ms | 9.35 ms | 20 ms |
 | Saving 3 unsaved blocks, 95 in 100 | 0.76 ms | 3 ms | 2.33 ms | 3 ms |
-| Drawing a frame, typing, 95 in 100 | not timed | none | 8.58 ms | 9 ms |
+| Drawing a frame, typing, 95 in 100 | not timed apart | none | 8.58 ms | 9 ms |
 
 - Every other budget of `livetree task speed` held but the one known not to: saving while a pull is applied took 35.54,
-  34.46 and 4.43 ms (#271). The 7.31 ms of the last record was one run. A run is slow when two or more of its about 40
-  saves meet a checkpoint of storage's log, 28 to 53 ms long, and earlier runs gave 42.75 and 36.36 ms too, so these
-  show no change.
-- Opening at a new note was not timed again. Its figures at `39cd512e2` ("Opening at a new note") stand: nothing merged
-  since was to it, and the instruction count of `relaunching-at-a-new-note` held on the same tree.
+  34.46 and 4.43 ms (#271). The last record, 7.31 ms, was the worst of three runs, but earlier runs gave 42.75 and
+  36.36 ms too, so these show no change. A run is likely slow when two or more of its about 40 saves meet a checkpoint
+  of storage's log, 28 to 53 ms long, a cause #271 has not confirmed.
+- Opening at a new note was not timed again. Its figures at `39cd512e2` ("Opening at a new note") stand on
+  Linux and the Mac: nothing merged since changed what a launch does there, and the instruction count of
+  `relaunching-at-a-new-note` held on the same tree. On the iPhone #1036 added one step that was not timed at a new
+  note: the host reads iOS's capitals switch at launch and at each return, one value of the keyboard's defaults, which
+  is expected to cost little.
 - In the simulator 95 in 100 frames drew within 3.55 to 4.00 ms, against 6, and at most 1 of 2,110 refreshes that wanted
   a frame got none. The cold open of a later launch was 599.0, 569.3 and 551.5 ms.
 - **Whether the Mac's scrolls are within the budget for a frame's drawing is not shown by these runs**, and #1047 asks
   for them again. The Mac ran on battery, in use, with a browser busy on its only display. The first run of
   `tools/speed-mac.sh` gave 3.04 to 3.55 ms, but the tool could not see its scrolls' windows on the display, so they do
-  not count. In the second, 95 in 100 frames of the notebook view's scroll drew within 9.93, 8.83 and 8.91 ms, and of the
-  note list's within 7.72, 9.64 and 9.75.
+  not count. In the second, 95 in 100 frames of the notebook view's scroll drew within 9.93, 8.83 and 8.91 ms, and of
+  the note list's within 7.72, 9.64 and 9.75.
 - On this Mac, so loaded, some scrolls of `main` before the sidebars (`15f06317f`) missed the budget and some held it,
-  and so with the branch. The two were measured in turn, 7 scrolls of each on each, 95 in 100 within, in milliseconds, with
-  the median of the 7 and their range:
+  and so with the branch. The two were measured in turn, 7 scrolls of each on each, 95 in 100 within, in milliseconds,
+  with the median of the 7 and their range:
 
 | | Notebook view | Note list |
 |---|---|---|
@@ -2618,8 +2621,9 @@ runs on Linux.
   drag 1 and 1, a wheel 1 and 1, past the start 10 and 11, past the end 11 and 11, and a drag of the scroll bar 28 and
   27, which held its budget for the first time (#474). In `tools/speed-mac.sh` the notebook view's scrolls had 1
   refresh without a frame of 300 in each note order, so 19 in 100 is loose now. #870 and #921, which held these two
-  budgets, are closed on that one run of each: a later run over either budget opens its issue again. A second round the
-  same day does not count, since the display marked for agents had been unplugged.
+  budgets, are closed on that one run of each: a later run over either budget opens its issue again, unless the
+  Mac was on battery or in use, when the run is taken again first. A second round the same day does not count, since the
+  display marked for agents had been unplugged.
 - Later on 27 December 2026, on `spec-sidebars` at `39cd512e2` (#1014), both tools ran three times more on the same Mac
   and display, leased alone, at load averages of 1.1 to 4.2 with nothing else of ours building or testing, and every
   budget held in every run. The figures of the first run were lost. In the other two the frames late, the app's against

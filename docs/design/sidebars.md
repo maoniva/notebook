@@ -709,18 +709,18 @@ Scrolling up and down in the info sidebar is under "The info sidebar follows the
 ## Opening at a new note
 
 Built by #962 (spec #939). After a time away of five minutes the app opens the current notebook at a new note, or at an
-untouched one the notebook already ends with, with the caret in it. Otherwise it opens where it was. What this means for
-the sidebars:
+untouched one the notebook already ends with, with the caret in it and the notebook view focused. A library nothing was
+ever typed in opens at its one untouched note. Otherwise the app opens where it was. What this means for the sidebars:
 
 - **With a finger** any return counts, whether or not the platform had closed the app. The notebook view fills the
-  screen, and whatever was open closes: search, Recently Deleted, the settings pane, a menu, a dialog and the info
-  sidebar.
+  screen, the keyboard is asked for in the first layout, and whatever was open closes: search, Recently Deleted, the
+  settings pane, a menu, a dialog and the info sidebar.
 - **With a mouse or a pen** only a launch counts, and the sidebars open as the device last had them. The running app
   moves nobody, however long they were in another one.
 
 What the time away is counted from is in `docs/design/storage.md` ("Reading when the library was last in use"), the
-clock it goes by, and one set back, in `docs/design/host-contract.md` ("Time"), and what becomes of a new note left
-untouched under "Blank notes".
+clock it goes by, and one set back, in `docs/design/host-contract.md` ("Lifecycle and time", "Time"), and what becomes
+of a new note left untouched under "Blank notes".
 
 ## What the host does
 
