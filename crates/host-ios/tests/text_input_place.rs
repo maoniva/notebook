@@ -125,7 +125,7 @@ fn a_sheet_that_went_back_without_its_keyboard_ends_text_input_and_leaves_none_f
     answering.follow_text_input_to(TextInputPlace::SheetArea, true);
     answering.note_keyboard_left_with_the_sheet();
 
-    let tells_the_app_that_text_input_ended = answering.note_sheet_stayed();
+    let tells_the_app_that_text_input_ended = answering.end_if_the_sheet_kept_no_keyboard();
     let back = answering.follow_text_input_to(TextInputPlace::AppArea, false);
 
     assert!(tells_the_app_that_text_input_ended);
@@ -144,5 +144,5 @@ fn a_sheet_that_went_back_with_its_keyboard_goes_on_taking_text_input() {
     answering.note_keyboard_left_with_the_sheet();
     answering.note_keyboard_came_up();
 
-    assert!(!answering.note_sheet_stayed());
+    assert!(!answering.end_if_the_sheet_kept_no_keyboard());
 }

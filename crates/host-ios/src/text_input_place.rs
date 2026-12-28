@@ -107,9 +107,9 @@ impl TextInputAnswering {
         self.keyboard_left_with_the_sheet = false;
     }
 
-    /// Notes that the sheet the person dragged away went back, and says whether the app is to hear that text input ended:
-    /// the platform took the keyboard as the drag began, and no view has it again.
-    pub const fn note_sheet_stayed(&mut self) -> bool {
+    /// Ends text input once the sheet the person dragged away went back, if the platform took the keyboard as the drag
+    /// began and no view has it again. It gives whether text input ended, which the app is then to hear.
+    pub const fn end_if_the_sheet_kept_no_keyboard(&mut self) -> bool {
         std::mem::replace(&mut self.keyboard_left_with_the_sheet, false)
     }
 }

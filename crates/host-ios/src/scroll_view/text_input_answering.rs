@@ -93,9 +93,12 @@ impl HostScrollView {
         self.change_answering(TextInputAnswering::note_keyboard_came_up);
     }
 
-    /// Tells the app the platform ended text input, once a sheet the person dragged away went back without the keyboard.
-    pub fn tell_text_input_ended_if_the_sheet_kept_no_keyboard(&self) {
-        if self.change_answering(TextInputAnswering::note_sheet_stayed) {
+    /// Tells the app the platform ended text input, once a sheet the person dragged away went back without the
+    /// keyboard.
+    pub fn end_text_input_if_the_sheet_kept_no_keyboard(&self) {
+        let ends = self.change_answering(TextInputAnswering::end_if_the_sheet_kept_no_keyboard);
+        self.note_happening("sheet went back", &format!("text_input_ends={ends}"));
+        if ends {
             self.tell_text_input_ended();
         }
     }

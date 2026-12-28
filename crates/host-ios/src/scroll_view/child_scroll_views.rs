@@ -165,9 +165,9 @@ impl HostChildScrollView {
 /// view too, as the platform's paste control is over the toolbar's row. Each one's pan begins on a `UIControl` as on
 /// any other view.
 ///
-/// The scroll view of a scroller in the sheet area lies in the platform sheet's view instead, which takes its touches and
-/// says which pans may begin. A touch on text there goes to the sheet's own text input view. `UIKit` scrolls it, and drags
-/// the sheet with a finger that goes down from its top.
+/// The scroll view of a scroller in the sheet area lies in the platform sheet's view instead, which takes its touches
+/// and says which pans may begin. A touch on text there goes to the sheet's own text input view. `UIKit` scrolls it,
+/// and drags the sheet with a finger that goes down from its top.
 pub type ChildScrollViews = host_apple::ChildScrollViews<UiKitChild>;
 
 /// The `UIScrollView` of one child scroller, with the axis it scrolls along.

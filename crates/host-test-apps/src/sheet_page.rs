@@ -1,5 +1,5 @@
 use geometry::{Insets, Point, Rect, Size};
-use host_contract::{ScrollAxis, ScrollBar, ScrollerName};
+use host_contract::{ScrollAxis, ScrollBar, ScrollerName, SheetArea};
 use interface_kit::{
     Length, Placing, PlatformSheet, Role, ScrollViewOptions, SliderAmounts, SliderChange,
     SliderEvents, Style, TextFieldEvents, TextFieldLook, TextFieldShape, View, column, scroll_view,
@@ -45,10 +45,16 @@ pub const SHEET_PAGE_FIELD_ORIGIN: Point = Point::new(20.0, 20.0);
 pub const SHEET_CONTENT_HEIGHT: f32 = 420.0;
 
 /// A point in the sheet's text field "Word", in app area coordinates.
-pub const POINT_IN_SHEET_FIELD: Point = Point::new(100.0, 8360.0);
+pub const POINT_IN_SHEET_FIELD: Point = SheetArea::in_app_area_coordinates(Point::new(
+    SHEET_FIELD_ORIGIN.x + 80.0,
+    SHEET_FIELD_ORIGIN.y + 12.0,
+));
 
 /// A point in the sheet's button "Close", in app area coordinates.
-pub const POINT_IN_SHEET_CLOSE_BUTTON: Point = Point::new(190.0, 8236.0);
+pub const POINT_IN_SHEET_CLOSE_BUTTON: Point = SheetArea::in_app_area_coordinates(Point::new(
+    SHEET_CLOSE_BUTTON.origin.x + SHEET_CLOSE_BUTTON.size.width / 2.0,
+    SHEET_CLOSE_BUTTON.origin.y + SHEET_CLOSE_BUTTON.size.height / 2.0,
+));
 
 const END_WORDS: Point = Point::new(20.0, 382.0);
 const SHEET_WHEEL_LINE: f32 = 20.0;

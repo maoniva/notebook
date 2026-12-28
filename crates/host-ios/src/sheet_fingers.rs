@@ -47,15 +47,16 @@ impl SheetFingers {
         });
     }
 
-    /// Notes that finger `id`, which is down, went down on the sheet's text input view, which passes it to the app itself.
+    /// Notes that finger `id`, which is down, went down on the sheet's text input view, which passes it to the app
+    /// itself.
     pub fn note_on_the_text(&mut self, id: usize) {
         if let Some(finger) = self.fingers.iter_mut().find(|finger| finger.id == id) {
             finger.on_the_text = true;
         }
     }
 
-    /// Whether the sheet's view passes finger `id` to the app as `UIKit` tells of it. A view hands what it does not take
-    /// on to the view around it, so `UIKit` tells the sheet's view of a finger on the text as well.
+    /// Whether the sheet's view passes finger `id` to the app as `UIKit` tells of it. A view hands what it does not
+    /// take on to the view around it, so `UIKit` tells the sheet's view of a finger on the text as well.
     #[must_use]
     pub fn sheet_passes_on(&self, id: usize) -> bool {
         !(self.fingers.iter()).any(|finger| finger.id == id && finger.on_the_text)

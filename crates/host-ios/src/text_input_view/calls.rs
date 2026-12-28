@@ -20,6 +20,18 @@ use crate::text_input_place::{TextInputPlace, ViewOffset};
 use crate::text_positions::TextRange;
 use host_apple::{ScrollerHost, Utf16Document, Utf16Range};
 
+fn follow_drag_away(sheet: &SheetView, scroll_view: &HostScrollView) {
+    let weak_scroll_view = Weak::new(scroll_view);
+    let is_followed = sheet.follow_drag_away(move || {
+        if let Some(scroll_view) = weak_scroll_view.load() {
+            scroll_view.end_text_input_if_the_sheet_kept_no_keyboard();
+        }
+    });
+    if !is_followed {
+        scroll_view.note_happening("end of the sheet's drag is not told", "");
+    }
+}
+
 impl TextInputView {
     /// A view for the text in `scroll_view`'s content, with `UITextInteraction` on it.
     pub fn new(mtm: MainThreadMarker, scroll_view: &HostScrollView) -> Retained<Self> {
@@ -162,18 +174,14 @@ impl TextInputView {
 
     pub(super) fn tell_text_input_ended_unless_the_sheet_moves_away(&self) {
         if let Some(scroll_view) = self.ivars().scroll_view.load() {
-            let weak_scroll_view = Weak::new(&*scroll_view);
-            let stayed = move || {
-                if let Some(scroll_view) = weak_scroll_view.load() {
-                    scroll_view.tell_text_input_ended_if_the_sheet_kept_no_keyboard();
-                }
-            };
-            if self
-                .sheet()
-                .is_some_and(|sheet| sheet.is_gone_or_closed() || sheet.follow_drag_away(stayed))
+            if let Some(sheet) = self.sheet()
+                && (sheet.is_gone_or_closed() || sheet.is_dragged_away())
             {
                 scroll_view.note_happening("keyboard left with the sheet", "");
                 scroll_view.note_keyboard_left_with_the_sheet();
+                if !sheet.is_gone_or_closed() {
+                    follow_drag_away(&sheet, &scroll_view);
+                }
                 return;
             }
             scroll_view.tell_text_input_ended();

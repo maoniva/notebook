@@ -152,6 +152,7 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   closes. `UIKit` may take the keyboard from the sheet's view as the person drags the sheet away. The app is not told
   that text input ended then, and the notebook's view takes the keyboard once the app has the text input back there. If
   the person lets the sheet go back and the keyboard stays away, the app is told that text input ended after all.
+  When `UIKit` gives no way to follow the drag to its end, the sheet counts as going away.
 - The sheet's text input view takes only the fingers that go down on text, as the app's `hit_kind` says, and its scroll
   views leave it those. It passes them to the app and to the platform's text gestures, and tells `SheetFingers` of them,
   so that `SheetView`, which `UIKit` hands them on to, does not pass them to the app again. No scroller's pan begins on

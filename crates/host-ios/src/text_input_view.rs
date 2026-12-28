@@ -161,14 +161,12 @@ define_class!(
 
         #[unsafe(method(touchesEnded:withEvent:))]
         fn touches_ended(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
-            self.touches_up(touches, event, false);
-            self.tell_sheet_of_fingers(touches, PointerPhase::Up);
+            self.send_ends_then_tell_sheet_they_lifted(touches, event, PointerPhase::Up);
         }
 
         #[unsafe(method(touchesCancelled:withEvent:))]
         fn touches_cancelled(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
-            self.touches_up(touches, event, true);
-            self.tell_sheet_of_fingers(touches, PointerPhase::Cancel);
+            self.send_ends_then_tell_sheet_they_lifted(touches, event, PointerPhase::Cancel);
         }
 
         #[unsafe(method(showPlatformCaret:))]

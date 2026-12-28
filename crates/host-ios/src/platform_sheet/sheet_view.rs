@@ -112,16 +112,24 @@ impl SheetView {
         self.ivars().leaving.get() || self.window().is_none()
     }
 
-    /// If the person drags the sheet away now, sees to it that `stayed` is called should they let it go back. It says
-    /// whether they do.
+    /// Whether the person drags the sheet away. They may still let it go back.
+    pub fn is_dragged_away(&self) -> bool {
+        self.controller_dragged_away().is_some()
+    }
+
+    fn controller_dragged_away(&self) -> Option<Retained<UIViewController>> {
+        self.nextResponder()?
+            .downcast::<UIViewController>()
+            .ok()
+            .filter(|controller| controller.isBeingDismissed())
+    }
+
+    /// Calls `stayed` if the person, who drags the sheet away now, lets it go back. It gives whether `UIKit` will tell
+    /// how the drag ends.
     pub fn follow_drag_away(&self, stayed: impl Fn() + 'static) -> bool {
-        let coordinator = self.nextResponder().and_then(|responder| {
-            let object: &AnyObject = responder.as_ref();
-            object
-                .downcast_ref::<UIViewController>()
-                .filter(|controller| controller.isBeingDismissed())
-                .and_then(UIViewController::transitionCoordinator)
-        });
+        let coordinator = self
+            .controller_dragged_away()
+            .and_then(|controller| controller.transitionCoordinator());
         let Some(coordinator) = coordinator else {
             return false;
         };
@@ -166,8 +174,8 @@ impl SheetView {
         }
     }
 
-    /// Whether the platform's gesture `recognizer`, such as its drag of the sheet, may begin with the fingers that are on
-    /// this view or on a scroll view in it.
+    /// Whether the platform's gesture `recognizer`, such as its drag of the sheet, may begin with the fingers that are
+    /// on this view or on a scroll view in it.
     pub fn lets_pan_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
         let object: &AnyObject = recognizer.as_ref();
         object.downcast_ref::<UIPanGestureRecognizer>().is_none()
@@ -180,25 +188,28 @@ impl SheetView {
         self.ivars().fingers.borrow().let_a_scroller_pan(axis)
     }
 
-    /// Passes the app the fingers on this view, or on a scroll view in it, but for those that the text input view passes
-    /// to the app itself and hands on to this view after that.
+    /// Passes the app the fingers on this view, or on a scroll view in it, but for those that the text input view
+    /// passes to the app itself and hands on to this view after that.
     pub fn pass_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>, phase: PointerPhase) {
+        let passed_on: Vec<_> = (touches.iter())
+            .filter(|touch| (self.ivars().fingers.borrow()).sheet_passes_on(touch_id(touch)))
+            .collect();
+        if passed_on.is_empty() {
+            return;
+        }
         tell_watcher_of_touch(event);
         let Some(scroll_view) = self.ivars().scroll_view.load() else {
             return;
         };
-        for touch in touches {
-            if !(self.ivars().fingers.borrow()).sheet_passes_on(touch_id(&touch)) {
-                continue;
-            }
+        for touch in passed_on {
             self.follow_touch(&touch, phase);
             let pointer = finger_event(&touch, phase, self.place_of(&touch));
             let _ = scroll_view.with_host(|host, now| host.send_pointer(pointer, now));
         }
     }
 
-    /// Notes where the fingers on the text input view are, which passes them to the app itself, for the pans of the sheet
-    /// and of its scrollers.
+    /// Notes where the fingers on the text input view are, which passes them to the app itself, for the pans of the
+    /// sheet and of its scrollers.
     pub fn follow_fingers_on_text(&self, touches: &NSSet<UITouch>, phase: PointerPhase) {
         for touch in touches {
             self.follow_touch(&touch, phase);
