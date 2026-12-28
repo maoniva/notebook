@@ -1,9 +1,9 @@
 use drawing::DisplayList;
-use geometry::{Point, Rect, Scale, Size};
+use geometry::{Point, Rect, Scale, Size, pixels_from_f64};
 use host_contract::{
     App, ComposingClause, Composition, EventOutcome, Frame, FrameRequest, HitKind, HostEvent,
-    HostEventKind, HostRequest, InputOffset, InputRange, InputSelection, RangeRect, TextDirection,
-    TextInputDocument, TextUnit, WritingDirection,
+    HostEventKind, HostRequest, InputOffset, InputRange, InputSelection, RangeRect, ScrollerName,
+    TextDirection, TextInputDocument, TextUnit, WritingDirection,
 };
 
 const CHARACTER_WIDTH: f32 = 10.0;
@@ -34,6 +34,9 @@ pub struct DocumentApp {
     event_outcome: EventOutcome,
     response: Response,
     queued: Vec<HostRequest>,
+    text_top: f32,
+    scrolls_with: Option<ScrollerName>,
+    scrolled: f32,
     /// The clauses of the composing text the host last set.
     pub clauses: Vec<ComposingClause>,
     /// Each text the host put in as an undo step of its own, in order.
@@ -69,6 +72,9 @@ impl DocumentApp {
             event_outcome: EventOutcome::Handled,
             response: Box::new(|_| Vec::new()),
             queued: Vec::new(),
+            text_top: 0.0,
+            scrolls_with: None,
+            scrolled: 0.0,
             clauses: Vec::new(),
             put_in_as_own_steps: Vec::new(),
         }
@@ -95,6 +101,14 @@ impl DocumentApp {
     #[must_use]
     pub const fn ignoring_events(mut self) -> Self {
         self.event_outcome = EventOutcome::Ignored;
+        self
+    }
+
+    /// The same app, its text `text_top` points down the app area while `scroller` is at its start, and scrolling with it.
+    #[must_use]
+    pub const fn scrolling_with(mut self, scroller: ScrollerName, text_top: f32) -> Self {
+        self.scrolls_with = Some(scroller);
+        self.text_top = text_top;
         self
     }
 
@@ -128,7 +142,7 @@ impl DocumentApp {
     fn rect_between(&self, start: InputOffset, end: InputOffset) -> Rect {
         let left = self.x_at(start);
         Rect::new(
-            Point::new(left, 0.0),
+            Point::new(left, self.text_top - self.scrolled),
             Size::new(self.x_at(end) - left, LINE_HEIGHT),
         )
     }
@@ -136,6 +150,15 @@ impl DocumentApp {
 
 impl App for DocumentApp {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+        if let HostEventKind::ScrollerMoved {
+            scroller,
+            scroller_offset,
+            ..
+        } = &event.kind
+            && self.scrolls_with == Some(*scroller)
+        {
+            self.scrolled = pixels_from_f64(*scroller_offset);
+        }
         let requests = (self.response)(&event.kind);
         self.queued.extend(requests);
         self.events.push(event.kind);
@@ -198,7 +221,7 @@ impl TextInputDocument for DocumentApp {
 
     fn caret_rect(&self, offset: InputOffset) -> Rect {
         Rect::new(
-            Point::new(self.x_at(offset), 0.0),
+            Point::new(self.x_at(offset), self.text_top - self.scrolled),
             Size::new(2.0, LINE_HEIGHT),
         )
     }

@@ -172,9 +172,13 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   the sheet's starts with those of the notebook's.
 - A finger on a selection handle, or on the loupe, keeps the sheet and its scrollers from panning (`SheetFingers`,
   `SheetView`).
-- A handle or the keyboard's floating caret held at an edge scrolls the innermost scroller of the sheet that scrolls up
-  and down where the caret stands (`ScrollerHost::scroller_of_text_input_in_sheet`), by the notebook's rules. Its edges
-  are its own, or the keyboard's top or the home indicator's where those cover it (`SeenSpan::of_sheet_scroller`).
+- A handle or the keyboard's floating caret held at an edge scrolls the sheet's scroller that the field lies in, by the
+  notebook's rules. That is the innermost one that scrolls up and down where the caret stood as text input started, and
+  it stays that one while the field scrolls out of sight, such as under a header that stays in place
+  (`ScrollerHost::scroller_of_text_input_in_sheet`). Its edges are its own, or the keyboard's top or the home
+  indicator's where those cover it (`SeenSpan::of_sheet_scroller`).
+- The floating caret stays between those same edges. In a field that no scroller of the sheet scrolls it can go
+  anywhere in the sheet, also under the keyboard (`docs/not-yet.md`, #1062).
 - Beside a field in the sheet the host shows `UIKit`'s own edit menu by itself, whole but for bold, italic and
   underline, after a selection and after a tap on the caret. The app has no toolbar there, so the host sends no
   `EditMenuWanted`, which would otherwise go on to the notebook behind the sheet.

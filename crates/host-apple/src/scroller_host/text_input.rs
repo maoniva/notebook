@@ -14,6 +14,7 @@ pub(super) struct TextInputFollowing {
     from_platform: bool,
     scroller: Option<ScrollerName>,
     lies_in_sheet: bool,
+    scroller_in_sheet: Option<ScrollerName>,
 }
 use crate::Utf16Document;
 
@@ -34,6 +35,8 @@ impl<A: App> ScrollerHost<A> {
                 && self.app.text_input().is_some_and(|document| {
                     SheetArea::is_place_of(document.caret_rect(InputOffset(0)).origin)
                 });
+            self.text_input.scroller_in_sheet = None;
+            self.scroller_of_text_input_in_sheet();
         }
         requests
     }
@@ -45,22 +48,31 @@ impl<A: App> ScrollerHost<A> {
     }
 
     /// The scroller in the platform sheet that scrolls the text up and down that the app takes input for there: the
-    /// innermost under its caret, or under the place in the sheet nearest a caret that is scrolled out of sight.
+    /// innermost whose region held the caret when text input started, or when first asked after it with the caret in
+    /// one. It stays that one until text input starts again, wherever it scrolls the caret, and is `None` for text
+    /// that lies in none, such as a field in a header of the sheet that stays in place.
     pub fn scroller_of_text_input_in_sheet(&mut self) -> Option<Scroller> {
-        let sheet = (self.state.sheet)
-            .filter(|_| self.text_input.lies_in_sheet)?
-            .place();
+        if !self.text_input_lies_in_sheet() {
+            return None;
+        }
+        let mut in_sheet = self.scrollers();
+        in_sheet.retain(|scroller| {
+            scroller.lies_in_sheet_area() && scroller.axis == ScrollAxis::Vertical
+        });
+        let kept = (self.text_input.scroller_in_sheet)
+            .and_then(|kept| in_sheet.iter().find(|scroller| scroller.name == kept));
+        if let Some(kept) = kept {
+            return Some(*kept);
+        }
         let document = self.app.text_input()?;
-        let caret = document.caret_rect(document.selection().head).origin;
-        let seen = Point::new(
-            nearest_inside(caret.x, sheet.origin.x, sheet.size.width),
-            nearest_inside(caret.y, sheet.origin.y, sheet.size.height),
+        let caret = document.caret_rect(document.selection().head);
+        let middle = Point::new(
+            caret.origin.x + caret.size.width / 2.0,
+            caret.origin.y + caret.size.height / 2.0,
         );
-        self.scrollers().into_iter().rfind(|scroller| {
-            scroller.lies_in_sheet_area()
-                && scroller.axis == ScrollAxis::Vertical
-                && scroller.region.contains(seen)
-        })
+        let found = (in_sheet.into_iter()).rfind(|scroller| scroller.region.contains(middle));
+        self.text_input.scroller_in_sheet = found.map(|scroller| scroller.name);
+        found
     }
 
     /// Lets the platform read and change the app's text input document, counted in UTF-16 code units, at `now`: a
@@ -204,10 +216,6 @@ impl<A: App> ScrollerHost<A> {
             _ => self.text_input.requests.push(request),
         }
     }
-}
-
-fn nearest_inside(place: f32, start: f32, length: f32) -> f32 {
-    place.clamp(start, start + (length - 1.0).max(0.0))
 }
 
 const fn merged(first: InputChanges, second: InputChanges) -> InputChanges {
