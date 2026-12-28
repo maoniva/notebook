@@ -1429,7 +1429,9 @@ On a host whose `menus` is `Platform`, the Mac's and the iPhone's, the view draw
 what lies under it: it hands its content to the host with `ShowMenu` as it is mounted, and sends `chosen` and `closed`
 when the host answers
 (`docs/design/host-contract.md`, "Menus the platform shows"). It sends `CloseMenu` when it goes before the answer. So
-whoever shows a menu says the same on every host, and what follows is of the menu the kit draws.
+whoever shows a menu says the same on every host, and what follows is of the menu the kit draws. A menu from text, such as
+the iPhone's on a misspelled word, is the kit's on every host: iOS opens its own over what it opens from, which would hide
+the word the menu is about.
 
 ```rust
 pub enum MenuItem<K> {
@@ -1442,7 +1444,7 @@ pub struct MenuContent<K> { pub id: ControlId, pub label: String, pub items: Vec
 pub struct MenuShown<K> { pub content: MenuContent<K>, pub from: MenuFrom, pub opened_by: MenuOpenedBy }
 pub struct MenuEvents<K, A> { pub chosen: fn(K) -> A, pub closed: fn() -> A }
 
-pub enum MenuFrom { Control(Rect), Point(Point) }
+pub enum MenuFrom { Control(Rect), Text(Rect), Point(Point) }
 pub enum MenuOpenedBy { Key, Press, Release }    // only a press still down may be let go on an item to choose it
 ```
 
@@ -1465,7 +1467,7 @@ enum of its choices, so that no two items can share a key by arithmetic.
   and never chosen, and the keys still stop on it, so that its second line can be read. A destructive item's label
   is in the destructive colour.
 - **Where it opens.** The room is the app area less 8 on every side.
-  - From a control: 4 below it, its leading edge at the control's; 4 above it when it does not fit below and fits
+  - From a control or from text: 4 below it, its leading edge at the control's; 4 above it when it does not fit below and fits
     above; otherwise on the side with more room, as tall as that room.
   - At a point, as a context menu: its top leading corner at the point; when it does not fit below the point, its
     bottom corner there.

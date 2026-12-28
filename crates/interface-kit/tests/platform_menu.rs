@@ -119,6 +119,15 @@ fn a_context_menu_is_handed_over_with_the_point_it_opens_at() {
     );
 }
 
+#[test]
+fn a_menu_from_text_is_the_kits_below_the_text_on_a_host_that_shows_menus_too() {
+    let mut app = open_on(MenuFrom::Text(BUTTON), showing_platform_menus(), false);
+
+    assert_eq!(menu_requests(&mut app), []);
+    assert_eq!(app.hit_kind(Point::new(60.0, 30.0)), HitKind::Background);
+    assert_eq!(app.hit_kind(Point::new(60.0, 70.0)), HitKind::Control);
+}
+
 fn draws_nothing(display_list: &DisplayList) -> bool {
     display_list.items().iter().all(|item| match item {
         DisplayItem::Group(group) => draws_nothing(&group.items),

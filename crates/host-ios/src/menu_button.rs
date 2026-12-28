@@ -7,6 +7,7 @@ use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::NSObject;
+use objc2_quartz_core::CATransaction;
 use objc2_ui_kit::{
     UIButton, UIContextMenuConfiguration, UIContextMenuConfigurationElementOrder,
     UIContextMenuInteraction, UIContextMenuInteractionAnimating, UIControl, UIEvent, UIResponder,
@@ -100,7 +101,8 @@ impl MenuButton {
         button
     }
 
-    /// Opens `menu` from where the app says, and answers whether `UIKit` shows it.
+    /// Opens `menu` from where the app says, and answers whether `UIKit` shows it. `UIKit` opens it from the place
+    /// Core Animation last committed for the button, so the new place is committed first.
     pub fn open(&self, menu: &PlatformMenu) -> bool {
         let place = menu_button_rect(menu.anchor);
         self.setFrame(CGRect::new(
@@ -110,6 +112,7 @@ impl MenuButton {
         let chosen = &self.ivars().chosen;
         chosen.set(None);
         self.setMenu(Some(&new_platform_menu(self.mtm(), menu, chosen)));
+        CATransaction::flush();
         self.performPrimaryAction();
         self.ivars().menu_shows.get()
     }

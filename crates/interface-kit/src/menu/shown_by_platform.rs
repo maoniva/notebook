@@ -36,7 +36,9 @@ impl<K: MenuItemKey> MenuShownByPlatform<K> {
             label: shown.content.label.clone(),
             entries: platform_entries(&shown.content.items, &mut keys),
             anchor: match shown.from {
-                MenuFrom::Control(rect) => MenuAnchor::Control { rect, gap: *gap },
+                MenuFrom::Control(rect) | MenuFrom::Text(rect) => {
+                    MenuAnchor::Control { rect, gap: *gap }
+                }
                 MenuFrom::Point(point) => MenuAnchor::Point(point),
             },
         };

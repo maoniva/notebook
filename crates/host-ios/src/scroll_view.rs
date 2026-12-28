@@ -221,11 +221,7 @@ impl HostScrollView {
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
         scroll_view.setAutoresizingMask(filling);
         scroll_view.setBackgroundColor(Some(&UIColor::clearColor()));
-        scroll_view.setAlwaysBounceVertical(true);
-        scroll_view.setDelaysContentTouches(false);
-        scroll_view.setKeyboardDismissMode(UIScrollViewKeyboardDismissMode::Interactive);
-        scroll_view
-            .setContentInsetAdjustmentBehavior(UIScrollViewContentInsetAdjustmentBehavior::Never);
+        scroll_view.scroll_as_the_app_expects();
         // SAFETY: the scroll view holds its delegate weakly, so the delegate must live as long as the scroll view
         // uses it. Here the delegate is the scroll view itself, so the two are one object and live exactly as long.
         unsafe { scroll_view.setDelegate(Some(ProtocolObject::from_ref(&*scroll_view))) };
@@ -244,6 +240,13 @@ impl HostScrollView {
         scroll_view.lay_out_typing_turns_before_commit(mtm);
         scroll_view.follow_system_changes();
         (Retained::into_super(root), scroll_view)
+    }
+
+    fn scroll_as_the_app_expects(&self) {
+        self.setAlwaysBounceVertical(true);
+        self.setDelaysContentTouches(false);
+        self.setKeyboardDismissMode(UIScrollViewKeyboardDismissMode::Interactive);
+        self.setContentInsetAdjustmentBehavior(UIScrollViewContentInsetAdjustmentBehavior::Never);
     }
 
     fn follow_system_changes(&self) {

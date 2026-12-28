@@ -991,7 +991,9 @@ HostRequest::CloseMenu(RequestId)
   opens the menu, and a point gets a button 2 points wide around it (`docs/research/ios-native-menus.md`). There the
   close is heard from `willEndForConfiguration`, after a chosen item's own handler, so the host knows then what to
   answer. UIKit puts the menu over its button or beside it, so iOS leaves `gap` out, and the entries keep the app's
-  order also where the menu opens upwards, in place of iOS's own, which puts the first nearest the finger.
+  order also where the menu opens upwards, in place of iOS's own, which puts the first nearest the finger. UIKit opens the
+  menu from the button's place as Core Animation last committed it, so the host commits the new place before it opens one.
+- **A menu from text** is never asked for: the kit draws it on every host (`docs/design/components.md`, "The menu").
 - **A host whose `menus` is `Drawn`** gets no `ShowMenu`, and the kit draws the menu.
 
 | | Linux desktop | macOS | iOS | Test host |
@@ -1174,7 +1176,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `scrolling: Scrolling` | `AppMomentum`, `HostScroller` | `AppMomentum` | `HostScroller` | `HostScroller` | As under "Scrolling" |
 | `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `Played`: `NSHapticFeedbackManager` | `Played`: `UIImpactFeedbackGenerator` and `UISelectionFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms, and as a list drag lifts and changes where it would land (under "Haptics") |
 | `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame gives in the slot for it, and a press on it comes as `PlatformPasteControlPressed`, which a focused text field of the kit's takes as Paste, in the app area or the platform sheet, and which the app otherwise takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
-| `menus: Menus` | `Drawn`, `Platform` | `Drawn` | `Platform` | `Drawn` | When `Platform`, the kit's menu view draws nothing and asks for the menu with `ShowMenu` (under "Menus the platform shows") |
+| `menus: Menus` | `Drawn`, `Platform` | `Drawn` | `Platform` | `Platform` | When `Platform`, the kit's menu view draws nothing and asks for the menu with `ShowMenu`, but for a menu from text (under "Menus the platform shows") |
 | `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself in the app area, only beside a field in the platform sheet, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
 | `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |
 | `secrets: Secrets` | `Shared`, `DeviceOnly`, `Unavailable` | `DeviceOnly`: files in the data folder | `Unavailable` until it is signed with a profile | `Shared`: iCloud Keychain | When `Unavailable`, the app starts no sync and holds no sync status (`docs/design/sync.md`, "The host's key store") |

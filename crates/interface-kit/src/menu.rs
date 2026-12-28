@@ -135,6 +135,9 @@ pub struct MenuContent<K> {
 pub enum MenuFrom {
     /// Below a control, or above it where there is no room below.
     Control(Rect),
+    /// Below text the menu is about, or above it where there is no room below. The kit draws it on every host, since
+    /// a platform's menu may open over what it opens from and hide the text.
+    Text(Rect),
     /// At a point, as a context menu: its top leading corner there, or its bottom one where there is no room below.
     Point(Point),
 }

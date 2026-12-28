@@ -81,7 +81,8 @@ struct MenuLeaf<K, A> {
 /// value turns false and it fades as a bar of controls does.
 ///
 /// On a host whose menus are the platform's ([`Menus::Platform`]) it draws nothing: it hands the host what it shows, and
-/// sends the same actions when the host says what was chosen or that it closed.
+/// sends the same actions when the host says what was chosen or that it closed. A menu from text is the kit's there too
+/// ([`MenuFrom::Text`]).
 #[must_use]
 pub fn menu<A: 'static, K: MenuItemKey + 'static>(
     shown: impl Property<MenuShown<K>>,
@@ -103,6 +104,12 @@ pub fn menu<A: 'static, K: MenuItemKey + 'static>(
 }
 
 impl<K: MenuItemKey + 'static, A> MenuLeaf<K, A> {
+    fn is_the_platforms(&self, state: &HostState) -> bool {
+        state.abilities.menus == Menus::Platform
+            && self.opened.borrow().is_none()
+            && !matches!(self.shown.get().from, MenuFrom::Text(_))
+    }
+
     fn opened_menu(&self) -> Option<RefMut<'_, Menu<K>>> {
         let (theme, within) = self.host.get()?;
         let mut opened = self.opened.borrow_mut();
@@ -244,7 +251,7 @@ impl<K: MenuItemKey + 'static, A: 'static> Leaf<A> for MenuLeaf<K, A> {
 
     fn follow_host(&self, state: &HostState) {
         let theme = Theme::for_host(state);
-        if state.abilities.menus == Menus::Platform && self.opened.borrow().is_none() {
+        if self.is_the_platforms(state) {
             self.by_platform
                 .borrow_mut()
                 .get_or_insert_with(|| MenuShownByPlatform::ToAsk {
