@@ -35,15 +35,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn text_input_leaf_lies_in_sheet(&self) -> bool {
-        if self.tree.overlay_text_input_leaf().is_some() {
-            return (self.tree.topmost_open_overlay()).is_some_and(Node::lies_in_sheet);
-        }
-        let focused = self.focus.focused();
-        self.overlays_mounted
-            .open_overlays_of_views_that_may_hold(&self.tree, &self.focus, focused)
-            .into_iter()
-            .rev()
-            .find(|overlay| overlay.focused_leaf(focused).is_some())
+        self.overlay_with_text_input_leaf()
             .is_some_and(Node::lies_in_sheet)
     }
 

@@ -219,7 +219,7 @@ fn a_page_s_focused_field_scrolled_far_out_of_sight_comes_back_as_the_app_area_s
 
     assert_eq!(focused_in_sight, rect(0.0, 100.0, 100.0, 20.0));
     assert_eq!(scrolled_away, rect(0.0, 120.0, 100.0, 0.0));
-    assert_eq!(rect_of(&app, "page field"), focused_in_sight);
+    assert_eq!(rect_of(&app, "page field"), rect(0.0, 100.0, 100.0, 20.0));
 }
 
 #[test]

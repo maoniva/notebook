@@ -18,7 +18,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn focused_field_surroundings_change_with(&self, state: &HostState) -> bool {
-        if self.focused_field_selection().is_none() {
+        if !self.a_field_takes_typing() {
             return false;
         }
         if self.text_input_leaf_lies_in_sheet() {

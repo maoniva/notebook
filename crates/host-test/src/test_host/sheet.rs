@@ -70,11 +70,11 @@ impl<A: App> TestHost<A> {
 
     fn give_sheet_its_area(&mut self) {
         let SheetHeightAndKeyboard { height, keyboard } = self.sheet_height_and_keyboard;
-        let (covered_height, taller_by) = keyboard.map_or((0.0, 0.0), |keyboard| {
+        let (covered_height, added_height) = keyboard.map_or((0.0, 0.0), |keyboard| {
             (keyboard.covered_height, keyboard.added_sheet_height)
         });
         self.state.sheet = Some(SheetArea {
-            size: Size::new(self.state.area.size.width, height + taller_by),
+            size: Size::new(self.state.area.size.width, height + added_height),
             covered: Insets::new(0.0, 0.0, covered_height, 0.0),
         });
     }
