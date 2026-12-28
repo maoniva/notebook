@@ -1,4 +1,4 @@
-use host_apple::{ScrollViewPlace, ScrollerHost};
+use host_apple::{MenusToFollow, ScrollViewPlace, ScrollerHost};
 use host_contract::{App, AppearanceAsked, HostTime, TextInputRequest};
 use host_shared::FrameLog;
 use objc2::DefinedClass;
@@ -15,6 +15,7 @@ struct AfterLayout {
     appearance: Option<AppearanceAsked>,
     pasted_formats: Option<Vec<String>>,
     content_moved: bool,
+    menus: MenusToFollow,
     wake_at: Option<HostTime>,
     now: HostTime,
 }
@@ -32,13 +33,19 @@ fn waits_for_next_refresh(
 }
 
 impl AfterLayout {
-    const fn waiting(content_moved: bool, wake_at: Option<HostTime>, now: HostTime) -> Self {
+    const fn waiting(
+        content_moved: bool,
+        menus: MenusToFollow,
+        wake_at: Option<HostTime>,
+        now: HostTime,
+    ) -> Self {
         Self {
             text_input: Vec::new(),
             edit_menu_wanted: false,
             appearance: None,
             pasted_formats: None,
             content_moved,
+            menus,
             wake_at,
             now,
         }
@@ -55,6 +62,7 @@ impl HostScrollView {
             return;
         };
         self.set_wake_timer(after.wake_at, after.now);
+        self.follow_menus(after.menus);
         if let Some(appearance) = after.appearance {
             self.draw_window_in(appearance);
         }
@@ -95,6 +103,7 @@ impl HostScrollView {
             host.end_layout_pass(now);
             return Some(AfterLayout::waiting(
                 notebook_moved_under_field,
+                host.take_menus_to_follow(),
                 host.wake_at(),
                 now,
             ));
@@ -129,6 +138,7 @@ impl HostScrollView {
             appearance: host.take_appearance(),
             pasted_formats: host.take_pasted_formats(),
             content_moved,
+            menus: host.take_menus_to_follow(),
             wake_at: host.wake_at(),
             now,
         })

@@ -983,15 +983,17 @@ HostRequest::CloseMenu(RequestId)
 - **`anchor`** lies in the app area. The platform places the menu beside a control's rectangle or at the point, and may
   let it leave the window. `gap` is how far the kit's theme keeps a menu from its control, so that the host holds no
   size of its own. On iOS the same rectangle is where the empty `UIButton` goes whose `performPrimaryAction`
-  opens the menu, and a held row gives the finger's point (`docs/research/ios-native-menus.md`). There the close is
-  heard from `willEndForConfiguration`, after a chosen item's own handler, so the host knows then what to answer.
+  opens the menu, and a point gets a button 2 points wide around it (`docs/research/ios-native-menus.md`). There the
+  close is heard from `willEndForConfiguration`, after a chosen item's own handler, so the host knows then what to
+  answer. UIKit puts the menu over its button or beside it, so iOS leaves `gap` out, and the entries keep the app's
+  order also where the menu opens upwards, in place of iOS's own, which puts the first nearest the finger.
 - **A host whose `menus` is `Drawn`** gets no `ShowMenu`, and the kit draws the menu.
 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
-| `menus` | `Drawn` | `Platform`: `NSMenu` | `Drawn` until #968 | either; a script's host line says which |
-| A ticked, greyed and destructive item | | the item's `state`, `isEnabled` false, and its label in `systemRedColor`, but over the highlight in the colour of every label there | | kept for a script to read |
-| A second line | | the item's `subtitle`, from macOS 14.4; left out before | | kept for a script to read |
+| `menus` | `Drawn` | `Platform`: `NSMenu` | `Platform`: `UIMenu` | either; a script's host line says which |
+| A ticked, greyed and destructive item | | the item's `state`, `isEnabled` false, and its label in `systemRedColor`, but over the highlight in the colour of every label there | the action's `state`, and its `Disabled` and `Destructive` attributes | kept for a script to read |
+| A second line | | the item's `subtitle`, from macOS 14.4; left out before | the action's `subtitle` | kept for a script to read |
 
 ### Requests that are not services
 

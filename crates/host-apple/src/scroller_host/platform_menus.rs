@@ -29,7 +29,25 @@ impl PlatformMenus {
     }
 }
 
+/// What the app's last calls left the caller to do about the platform's menus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MenusToFollow {
+    /// Whether to close the open menu, which the app closed.
+    pub closes_open: bool,
+    /// Whether to open the next one with [`ScrollerHost::take_menu_to_open`], from a turn of the main loop in which the
+    /// caller holds nothing of the app's.
+    pub opens_next: bool,
+}
+
 impl<A: App> ScrollerHost<A> {
+    /// What is left to do about the menus since the last call.
+    pub fn take_menus_to_follow(&mut self) -> MenusToFollow {
+        MenusToFollow {
+            closes_open: self.take_open_menu_to_close(),
+            opens_next: self.wants_menu_opened(),
+        }
+    }
+
     /// Sends the app a pointer's event, but for the end of a press a menu of the platform's took from it.
     pub fn send_pointer(&mut self, pointer: PointerEvent, now: HostTime) -> EventOutcome {
         if self

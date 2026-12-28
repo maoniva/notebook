@@ -1,4 +1,4 @@
-use host_apple::{MainThreadWake, ScrollerHost};
+use host_apple::{MainThreadWake, MenusToFollow, ScrollerHost};
 use host_contract::MenuAnchor;
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadOnly};
@@ -17,13 +17,6 @@ pub struct OpenMenu {
     open_next: Option<MainThreadWake>,
     menu: Option<Retained<NSMenu>>,
     chosen: Option<usize>,
-}
-
-/// What the app's last call left to do about its menus.
-#[derive(Clone, Copy, Debug)]
-pub struct MenusToFollow {
-    pub closes_open: bool,
-    pub opens_next: bool,
 }
 
 impl HostContentView {

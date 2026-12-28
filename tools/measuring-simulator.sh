@@ -50,7 +50,7 @@ if [ "${1:-}" != --in-simulator ]; then
     esac
     livetree task --medium -- cargo build --locked --release -j 2 -p notebook-test-support -p xtask \
         --bin generate-library --bin xtask
-    IPHONEOS_DEPLOYMENT_TARGET=17.0 NOTEBOOK_MEASURING_BUILD="simulator $(git rev-parse --short HEAD 2>/dev/null || echo build)" \
+    IPHONEOS_DEPLOYMENT_TARGET=17.4 NOTEBOOK_MEASURING_BUILD="simulator $(git rev-parse --short HEAD 2>/dev/null || echo build)" \
         livetree task --medium -- cargo build --locked --release -j 2 -p notebook-ios-measuring \
         --target aarch64-apple-ios-sim
     large_library=$(target/release/generate-library large --if-missing | tail -n 1)

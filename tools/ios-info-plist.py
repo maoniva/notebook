@@ -24,7 +24,7 @@ def main():
         "CFBundleShortVersionString": "0.0.0",
         "CFBundleSupportedPlatforms": [supported_platform],
         "LSRequiresIPhoneOS": True,
-        "MinimumOSVersion": "17.0",
+        "MinimumOSVersion": "17.4",
         "UIDeviceFamily": [1, 2],
         "UIRequiredDeviceCapabilities": ["arm64"],
         "UILaunchScreen": {},

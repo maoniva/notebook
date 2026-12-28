@@ -14,7 +14,7 @@ app, data folder or container.
 ```sh
 livetree task --medium -- cargo build --locked --release -j 2 -p notebook-desktop -p notebook-test-support \
     --bin notebook-desktop --bin generate-library
-IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --medium -- cargo build --locked --release -j 2 -p notebook-ios \
+IPHONEOS_DEPLOYMENT_TARGET=17.4 livetree task --medium -- cargo build --locked --release -j 2 -p notebook-ios \
     --target aarch64-apple-ios
 target/release/generate-library large --path /var/tmp/notebook-rust/generated-libraries/large.sqlite
 

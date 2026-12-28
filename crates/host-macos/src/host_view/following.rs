@@ -18,9 +18,10 @@ use crate::{WindowGrowing, WindowMoving};
 
 use super::HostContentView;
 use super::input::unmark;
-use super::platform_menus::{MenusToFollow, OpenMenu};
+use super::platform_menus::OpenMenu;
 use host_apple::{
-    ScrollerHost, WakeTimer, WindowChange, system_time_zone_offsets, watch_system_time_zone,
+    MenusToFollow, ScrollerHost, WakeTimer, WindowChange, system_time_zone_offsets,
+    watch_system_time_zone,
 };
 
 /// What the content view keeps of what the app asked of the platform: whether text input is started, the timer
@@ -286,10 +287,7 @@ impl HostContentView {
             host.take_pointer_shape(),
             (host.take_window_changes(), host.take_appearance()),
             host.take_menu_bar(),
-            MenusToFollow {
-                closes_open: host.take_open_menu_to_close(),
-                opens_next: host.wants_menu_opened(),
-            },
+            host.take_menus_to_follow(),
             (host.wake_at(), now),
         ))
     }

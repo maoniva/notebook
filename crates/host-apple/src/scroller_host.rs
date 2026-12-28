@@ -15,6 +15,7 @@ mod platform_menus;
 mod platform_requests;
 mod text_input;
 
+pub use platform_menus::MenusToFollow;
 use platform_requests::PlatformRequests;
 pub use platform_requests::WindowChange;
 use text_input::TextInputFollowing;

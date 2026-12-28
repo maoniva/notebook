@@ -21,6 +21,7 @@ mod layout_pass;
 mod moving_refreshes;
 mod notebook_pan;
 mod platform_following;
+mod platform_menus;
 mod root_view;
 mod scroller_applying;
 mod warming_up;
@@ -30,6 +31,7 @@ use super::commit_ends::CommitEnds;
 use super::frame_drawing::FrameDrawing;
 use super::frame_watcher::{FrameCause, tell_frame_watcher};
 use super::keyboard_following::KeyboardFollowing;
+use super::menu_button::MenuButton;
 use super::paste_control::PasteControlView;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
 use super::system_text_checker::SystemTextChecker;
@@ -70,6 +72,8 @@ pub struct ScrollViewIvars {
     running: RefCell<Running>,
     text_input_view: OnceCell<Retained<TextInputView>>,
     paste_control: OnceCell<PasteControlView>,
+    menu_button: OnceCell<Retained<MenuButton>>,
+    open_next_menu: OnceCell<MainThreadWake>,
     keyboard: KeyboardFollowing,
     wake_timer: RefCell<WakeTimer>,
     scroller: Cell<Option<ScrollerName>>,
@@ -189,6 +193,8 @@ impl HostScrollView {
             running: RefCell::new(running),
             text_input_view: OnceCell::new(),
             paste_control: OnceCell::new(),
+            menu_button: OnceCell::new(),
+            open_next_menu: OnceCell::new(),
             keyboard,
             wake_timer: RefCell::new(WakeTimer::default()),
             scroller: Cell::new(None),
@@ -221,6 +227,7 @@ impl HostScrollView {
         root.lay_out_with(&scroll_view);
         let paste_control = PasteControlView::on(&root, &text_input_view, mtm);
         let _ = scroll_view.ivars().paste_control.set(paste_control);
+        scroll_view.open_menus_over(&root);
         let _ = scroll_view.ivars().text_input_view.set(text_input_view);
         scroll_view.install_warm_up_step_wake();
         scroll_view.present_frames_held_at_commit_ends(mtm);
@@ -353,8 +360,10 @@ impl HostScrollView {
             self.need_layout();
         }
         let wake_at = host.wake_at();
+        let menus = host.take_menus_to_follow();
         drop(running);
         self.set_wake_timer(wake_at, now);
+        self.follow_menus(menus);
         Some(answer)
     }
 

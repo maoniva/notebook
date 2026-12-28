@@ -75,7 +75,7 @@ mkdir -p "$bundle/Licences"
 cp "$repository_root"/assets/licences/*.txt "$bundle/Licences/"
 [ -z "$starter_library" ] || cp "$starter_library" "$bundle/starter-library.sqlite"
 xcrun actool "$repository_root/assets/icon/AppIcon.icon" --compile "$bundle" --platform "$actool_platform" \
-    --minimum-deployment-target 17.0 --target-device iphone --target-device ipad --app-icon AppIcon \
+    --minimum-deployment-target 17.4 --target-device iphone --target-device ipad --app-icon AppIcon \
     --output-partial-info-plist "$scratch/icon.plist" >/dev/null
 python3 "$repository_root/tools/ios-info-plist.py" "$bundle/Info.plist" "$app_identifier" "$build_number" \
     "$supported_platform" "$scratch/icon.plist"

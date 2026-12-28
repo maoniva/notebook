@@ -17,8 +17,19 @@ pub struct ScrollViewActivity {
     pub frame_owed: bool,
     /// Whether frames are held back, because the scene cannot be seen or the graphics card is not ready.
     pub frames_held_back: bool,
+    /// Whether a menu of the platform's waits to open or is open.
+    pub platform_menu: PlatformMenuPresence,
     /// What moves the scroll view, its children or the toolbar.
     pub motion: ScrollViewMotion,
+}
+
+/// Whether the platform has a menu of the app's to show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlatformMenuPresence {
+    /// None waits and none is open.
+    None,
+    /// One waits to open or is open.
+    WaitingOrOpen,
 }
 
 /// What a finger or a deceleration moves in the iOS host's scroll view.
@@ -44,14 +55,6 @@ impl ScrollViewMotion {
 
 const NO_WAKE_IS_DUE_AS_RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN: bool = false;
 
-const NO_MENU_IS_OPEN_AS_THE_KIT_DRAWS_THEM: bool = {
-    assert!(matches!(
-        crate::IOS_ABILITIES.menus,
-        host_contract::Menus::Drawn
-    ));
-    false
-};
-
 impl ScrollViewActivity {
     /// What the app waits for, for [`host_shared::WarmUp::steps_now`]. The iOS host's wakes are run loop timers,
     /// which fire on their own between steps, so none is ever found due.
@@ -63,7 +66,7 @@ impl ScrollViewActivity {
                 || self.frames_held_back
                 || !self.motion.settled(),
             wake_due: NO_WAKE_IS_DUE_AS_RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN,
-            platform_menu_open: NO_MENU_IS_OPEN_AS_THE_KIT_DRAWS_THEM,
+            platform_menu_open: matches!(self.platform_menu, PlatformMenuPresence::WaitingOrOpen),
         }
     }
 }
