@@ -2,7 +2,7 @@
 # of its menu, checked. Choosing it changes nothing, and choosing one of the seven checks that one.
 note written 2025-12-20
   body "Milk"
-host linux desktop
+host linux desktop, macos desktop showing the platform's menus
 app area 1000 by 1000
 launched at 2026-12-24 09:00:00
 setting note_date_shown "written"

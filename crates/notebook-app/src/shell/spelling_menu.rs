@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use geometry::{Point, Vector};
 use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, KeyState, PointerPhase, RequestId,
+    HostEvent, HostEventKind, HostRequest, HostTime, KeyState, Menus, PointerPhase, RequestId,
     ScrollDelta, ServiceRequest, ServiceResult,
 };
 use interface_kit::{ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown};
@@ -27,8 +27,9 @@ pub enum SpellingMenuItem {
     IgnoreSpelling,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) struct PressedWord {
+    right_clicked_at: Option<Point>,
     block: BlockId,
     word: Range<usize>,
     line: usize,
@@ -73,7 +74,15 @@ impl NotebookShell {
         if !self.checker_finds_and_replaces() {
             return None;
         }
-        self.misspelled_word_at(point, |block| self.underlined_words(block))
+        let word = self.misspelled_word_at(point, |block| self.underlined_words(block))?;
+        Some(PressedWord {
+            right_clicked_at: Some(point),
+            ..word
+        })
+    }
+
+    fn platform_shows_menus(&self) -> bool {
+        self.host_state_is(|host| host.abilities.menus == Menus::Platform)
     }
 
     pub(super) fn misspelled_word_at(
@@ -88,7 +97,12 @@ impl NotebookShell {
                 .text_rects(block, &word)
                 .iter()
                 .position(|rect| rect.contains(point))?;
-            Some(PressedWord { block, word, line })
+            Some(PressedWord {
+                right_clicked_at: None,
+                block,
+                word,
+                line,
+            })
         })
     }
 
@@ -210,20 +224,27 @@ impl NotebookShell {
             return false;
         };
         let suggestions = std::mem::take(suggestions);
-        let PressedWord { block, word, line } = &menu.pressed;
+        let PressedWord {
+            block, word, line, ..
+        } = &menu.pressed;
         let Some(rect) = self
             .placing_caret()
             .and_then(|placing| placing.text_rects(*block, word).get(*line).copied())
         else {
             return false;
         };
+        let from = menu
+            .pressed
+            .right_clicked_at
+            .filter(|_| self.platform_shows_menus())
+            .map_or(MenuFrom::Control(rect), MenuFrom::Point);
         let shown = MenuShown {
             content: MenuContent {
                 id: SPELLING_MENU,
                 label: menu.block_text[word.clone()].to_owned(),
                 items: menu_items(&suggestions, self.checker_finds_and_replaces()),
             },
-            from: MenuFrom::Control(rect),
+            from,
             opened_by: MenuOpenedBy::Release,
         };
         menu.stage = SpellingMenuStage::Open { suggestions, shown };
