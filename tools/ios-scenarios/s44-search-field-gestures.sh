@@ -1,6 +1,6 @@
 #!/bin/bash
 # In the search field a tap places the caret, a double tap selects a word, a drag of a selection handle moves that end
-# alone, the clear button empties it, Close Search ends the search and a tap on a row goes to its note, with the
+# alone, the clear button empties it, Close Search ends the search and a tap on the second row goes to its note, with the
 # notebook at its top and with it scrolled to its middle (#1010). A search is also ended with its hits scrolled. The
 # places are those of an iPhone 17 Pro: Search at 39,803, the clear button at 312,531 and Close Search at 364,532 over
 # the keyboard and 364,803 without it. Only the app runs it, on a library whose notes are more than the list shows and
@@ -28,7 +28,7 @@ use_the_field() {
     keyson:searching "tap:364,532" sleep:2 keyson:closed kinds:closed shot:closed \
     "${search[@]}" "soft:rust" sleep:1.5 "timeddrag:0.1,1,0.5,200,450,200,200" sleep:1.5 scrolled:hits shot:hits \
     "tap:364,803" sleep:2 scrolled:closed-hits shot:closed-hits \
-    "${search[@]}" "soft:rust" sleep:1.5 scrolled:before-row "tap:200,150" sleep:2.5 scrolled:row kinds:row shot:row \
+    "${search[@]}" "soft:rust" sleep:1.5 scrolled:before-row "tap:200,220" sleep:2.5 scrolled:row kinds:row shot:row \
     "$open_sidebar" sleep:2 "${search[@]}" >/dev/null
 }
 use_the_field top start
