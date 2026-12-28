@@ -1,7 +1,7 @@
 use geometry::Point;
 use host_contract::{
     App, EventOutcome, HitKind, HostEvent, HostEventKind, HostTime, InputChanges, InputOffset,
-    KeyEvent, ScrollerName, SheetArea, TextCommand, TextInputRequest,
+    KeyEvent, ScrollAxis, Scroller, ScrollerName, SheetArea, TextCommand, TextInputRequest,
 };
 
 use super::{ScrollerChange, ScrollerHost};
@@ -42,6 +42,25 @@ impl<A: App> ScrollerHost<A> {
     /// still shows.
     pub const fn text_input_lies_in_sheet(&self) -> bool {
         self.text_input.lies_in_sheet && self.state.sheet.is_some()
+    }
+
+    /// The scroller in the platform sheet that scrolls the text up and down that the app takes input for there: the
+    /// innermost under its caret, or under the place in the sheet nearest a caret that is scrolled out of sight.
+    pub fn scroller_of_text_input_in_sheet(&mut self) -> Option<Scroller> {
+        let sheet = (self.state.sheet)
+            .filter(|_| self.text_input.lies_in_sheet)?
+            .place();
+        let document = self.app.text_input()?;
+        let caret = document.caret_rect(document.selection().head).origin;
+        let seen = Point::new(
+            nearest_inside(caret.x, sheet.origin.x, sheet.size.width),
+            nearest_inside(caret.y, sheet.origin.y, sheet.size.height),
+        );
+        self.scrollers().into_iter().rfind(|scroller| {
+            scroller.lies_in_sheet_area()
+                && scroller.axis == ScrollAxis::Vertical
+                && scroller.region.contains(seen)
+        })
     }
 
     /// Lets the platform read and change the app's text input document, counted in UTF-16 code units, at `now`: a
@@ -185,6 +204,10 @@ impl<A: App> ScrollerHost<A> {
             _ => self.text_input.requests.push(request),
         }
     }
+}
+
+fn nearest_inside(place: f32, start: f32, length: f32) -> f32 {
+    place.clamp(start, start + (length - 1.0).max(0.0))
 }
 
 const fn merged(first: InputChanges, second: InputChanges) -> InputChanges {

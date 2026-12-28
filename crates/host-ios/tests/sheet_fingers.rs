@@ -98,6 +98,26 @@ fn a_view_over_a_scroller_that_keeps_pans_keeps_them_from_it_too() {
 }
 
 #[test]
+fn a_finger_on_a_selection_handle_keeps_the_sheet_and_its_scroller_from_panning() {
+    let mut fingers = SheetFingers::default();
+    fingers.went_down(
+        FINGER,
+        Point::new(100.0, 170.0),
+        HitKind::SelectionHandle,
+        true,
+    );
+    fingers.note_on_the_text(FINGER);
+
+    fingers.moved(FINGER, Point::new(101.0, 230.0));
+    assert!(!fingers.let_the_sheet_be_dragged());
+    assert!(!fingers.let_a_scroller_pan(ScrollAxis::Vertical));
+
+    fingers.lifted(FINGER);
+    assert!(fingers.let_the_sheet_be_dragged());
+    assert!(fingers.let_a_scroller_pan(ScrollAxis::Vertical));
+}
+
+#[test]
 fn a_finger_that_went_across_leaves_a_scroller_that_scrolls_sideways_its_pan() {
     let mut fingers = SheetFingers::default();
     fingers.went_down(FINGER, Point::new(100.0, 100.0), HitKind::Background, true);

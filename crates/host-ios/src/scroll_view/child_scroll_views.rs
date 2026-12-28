@@ -1,7 +1,9 @@
 use std::cell::RefCell;
 
 use geometry::Rect;
-use host_contract::{PointerPhase, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, SheetArea};
+use host_contract::{
+    PointerPhase, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerName, SheetArea,
+};
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
@@ -215,6 +217,8 @@ pub trait UiKitChildScrollViews {
     fn any_held_or_moving(&self) -> bool;
     /// The scroll view of each that scrolls up and down, with its height in points.
     fn vertical_scroll_views(&self) -> Vec<(Retained<UIScrollView>, f64)>;
+    /// The scroll view of the scroller `name`, if there is one.
+    fn scroll_view_named(&self, name: ScrollerName) -> Option<Retained<UIScrollView>>;
 }
 
 impl UiKitChildScrollViews for ChildScrollViews {
@@ -270,6 +274,11 @@ impl UiKitChildScrollViews for ChildScrollViews {
                 )
             })
             .collect()
+    }
+
+    fn scroll_view_named(&self, name: ScrollerName) -> Option<Retained<UIScrollView>> {
+        self.scroll_view(name)
+            .map(|child| Retained::into_super(child.view.clone()))
     }
 }
 

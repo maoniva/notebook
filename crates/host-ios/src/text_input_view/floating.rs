@@ -17,6 +17,7 @@ use crate::floating_caret::{
     CaretBox, FloatingCaret, GHOST_CARET_FADE_SECONDS, TEXT_CARET_LAYER_NAME, TextCaretLook,
     TextShown,
 };
+use crate::scroll_view::HostScrollView;
 use crate::text_input_place::TextInputPlace;
 use crate::text_positions::TextPosition;
 
@@ -201,19 +202,36 @@ impl TextInputView {
     }
 
     fn text_shown(&self) -> Option<TextShown> {
-        if self.place() == TextInputPlace::SheetArea {
-            return Some(TextShown {
-                top: 0.0,
-                bottom: self.bounds().size.height,
-            });
-        }
         let scroll_view = self.ivars().scroll_view.load()?;
+        if self.place() == TextInputPlace::SheetArea {
+            return Some(self.text_shown_in_sheet(&scroll_view));
+        }
         let seen = scroll_view.seen_span();
         let offset = scroll_view.contentOffset().y;
         Some(TextShown {
             top: offset + seen.top,
             bottom: offset + seen.bottom,
         })
+    }
+
+    fn text_shown_in_sheet(&self, scroll_view: &HostScrollView) -> TextShown {
+        scroll_view
+            .text_scrolling(TextInputPlace::SheetArea)
+            .map_or_else(
+                || TextShown {
+                    top: 0.0,
+                    bottom: self.bounds().size.height,
+                },
+                |scrolling| {
+                    let scroller: &UIView = &scrolling.scroll_view;
+                    let scroller_top =
+                        scroller.convertPoint_toView(scroller.bounds().origin, Some(self));
+                    TextShown {
+                        top: scroller_top.y + scrolling.seen.top,
+                        bottom: scroller_top.y + scrolling.seen.bottom,
+                    }
+                },
+            )
     }
 
     /// Shows the caret in the text faded or as a ghost again after UIKit laid out its selection views, which puts the

@@ -180,12 +180,17 @@ impl SheetView {
         let object: &AnyObject = recognizer.as_ref();
         object.downcast_ref::<UIPanGestureRecognizer>().is_none()
             || (self.ivars().fingers.borrow().let_the_sheet_be_dragged()
+                && !self.selection_has_a_finger()
                 && !pan_is_across(recognizer, self, ScrollAxis::Vertical))
     }
 
     /// Whether a scroll view in this view that scrolls along `axis` may pan with the fingers on it.
     pub fn lets_scroller_pan(&self, axis: ScrollAxis) -> bool {
-        self.ivars().fingers.borrow().let_a_scroller_pan(axis)
+        self.ivars().fingers.borrow().let_a_scroller_pan(axis) && !self.selection_has_a_finger()
+    }
+
+    fn selection_has_a_finger(&self) -> bool {
+        (self.text_input_view()).is_some_and(TextInputView::finger_drags_selection)
     }
 
     /// Passes the app the fingers on this view, or on a scroll view in it, but for those that the text input view

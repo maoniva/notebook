@@ -1,3 +1,6 @@
+use geometry::Rect;
+use host_contract::SheetArea;
+
 /// How far below the top of what the scroll view shows a finger dragging a selection handle scrolls it up, in
 /// points.
 ///
@@ -74,6 +77,23 @@ pub struct SeenSpan {
     pub top: f64,
     /// Where it ends: the top of the band the platform covers at the bottom, or of the keyboard.
     pub bottom: f64,
+}
+
+impl SeenSpan {
+    /// The part seen of a scroller of the platform sheet's, whose `region` lies in `sheet` in app area coordinates, in
+    /// points from the scroller's top, with the keyboard's top `keyboard_top` points below the sheet's.
+    #[must_use]
+    pub fn of_sheet_scroller(region: Rect, sheet: SheetArea, keyboard_top: f64) -> Self {
+        let scroller_top = f64::from(SheetArea::from_app_area_coordinates(region.origin).y);
+        let covered_from = f64::from(sheet.size.height - sheet.covered.bottom).min(keyboard_top);
+        let top = (f64::from(sheet.covered.top) - scroller_top).max(0.0);
+        Self {
+            top,
+            bottom: (covered_from - scroller_top)
+                .min(f64::from(region.size.height))
+                .max(top),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -39,7 +39,7 @@ impl SheetFingers {
             way: None,
             kind,
             keeps_every_pan: match kind {
-                HitKind::Toolbar | HitKind::KeepsPans => true,
+                HitKind::Toolbar | HitKind::KeepsPans | HitKind::SelectionHandle => true,
                 HitKind::Control => !over_scroller,
                 _ => false,
             },

@@ -89,3 +89,43 @@ fn the_platform_hears_that_the_caret_moved_as_the_sheets_scroller_scrolls_the_fi
     let moved_up_by = before - caret(&mut host).unwrap_or_default();
     assert!((moved_up_by - 30.0).abs() < 0.01, "{moved_up_by}");
 }
+
+#[test]
+fn the_sheets_scroller_scrolls_the_field_there_that_has_the_focus() {
+    let mut host = with_the_focus_in_the_sheets_field();
+
+    let scroller = host.scroller_of_text_input_in_sheet();
+
+    assert_eq!(
+        scroller.map(|scroller| scroller.name),
+        Some(ScrollerName("page sheet"))
+    );
+}
+
+#[test]
+fn the_sheets_scroller_scrolls_its_field_also_once_the_caret_is_scrolled_out_of_sight() {
+    let mut host = with_the_focus_in_the_sheets_field();
+    let place = ScrollViewPlace {
+        scroller: ScrollerName("page sheet"),
+        scroller_offset: 186.0,
+        motion: ScrollerMotion::Settled,
+    };
+    host.move_scroller(place, LATER);
+    lay_out(&mut host);
+
+    let scroller = host.scroller_of_text_input_in_sheet();
+
+    assert_eq!(
+        scroller.map(|scroller| (scroller.name, scroller.scroller_offset)),
+        Some((ScrollerName("page sheet"), 186.0))
+    );
+}
+
+#[test]
+fn no_scroller_of_the_sheets_scrolls_a_field_of_the_app_area() {
+    let mut host = with_the_focus_in_the_sheets_field();
+
+    tap(&mut host, POINT_IN_SHEET_CLOSE_BUTTON);
+
+    assert_eq!(host.scroller_of_text_input_in_sheet(), None);
+}

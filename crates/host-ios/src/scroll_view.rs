@@ -25,6 +25,7 @@ mod root_view;
 mod scroller_applying;
 mod sheet_showing;
 mod text_input_answering;
+mod text_scrolling;
 mod warming_up;
 
 use super::IOS_ABILITIES;
