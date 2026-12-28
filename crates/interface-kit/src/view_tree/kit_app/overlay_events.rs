@@ -71,10 +71,19 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     /// overlay of one leaf lies over, else the tree's focused field.
     #[must_use]
     pub fn focused_field_selection(&self) -> Option<InputSelection> {
-        let (_, leaf, _) = self
-            .text_input_leaf()
-            .filter(|(_, leaf, _)| holds_text_input(leaf.as_ref()))?;
+        let (leaf, _) = self.focused_field()?;
         leaf.text_input().map(|document| document.selection())
+    }
+
+    /// Where the text field that has the focus lies, in app area coordinates.
+    pub(super) fn focused_field_place(&self) -> Option<Point> {
+        self.focused_field().map(|(_, place)| place)
+    }
+
+    fn focused_field(&self) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        self.text_input_leaf()
+            .filter(|(_, leaf, _)| holds_text_input(leaf.as_ref()))
+            .map(|(_, leaf, place)| (leaf, place))
     }
 
     pub(super) fn text_input_leaf(&self) -> Option<(ControlId, Rc<dyn Leaf<A>>, Point)> {

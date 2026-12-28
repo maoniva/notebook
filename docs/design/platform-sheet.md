@@ -106,6 +106,12 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
 - `SheetDismissed` sends the closing action. So does Escape. A press on the app area does not: the notebook behind can
   be scrolled while the sheet shows.
 - It goes at once when its value turns false, since the platform moves the sheet away with its last picture.
+- When the sheet's size or what covers it changes while a field in it has the focus, the kit scrolls the sheet until the
+  whole field shows above the covered foot. It moves nothing of the page behind, also when the page's field has the
+  focus.
+- A scroller that reaches under the covered foot scrolls on by as much as is covered, so that the end of its content can
+  come above the home indicator or the keyboard. Its extent, as told to the host, holds that much more.
+- Once the sheet is gone, closed or dismissed, the text input goes back to the field that had it, as after any overlay.
 - On a host whose `sheets` is `NotShown` it shows nothing.
 - One is shown at a time: the first in tree order whose value is true.
 
@@ -151,6 +157,8 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
 
 The test host reports the sheet at the width of the app area and the height asked, with nothing covered, as soon as it
 is asked. A test dismisses it with `TestHost::dismiss_sheet`, or with a finger's pan down that no scroller under it
-takes (`TestHost::pan_platform_finger`). It fails a test whose app asks for a sheet on a host without the ability, or
+takes (`TestHost::pan_platform_finger`). `TestHost::set_keyboard_over_sheet` raises a keyboard over the sheet: it covers
+the sheet's foot, may make the sheet taller, and is never told in `AppArea::keyboard`. It goes with the sheet. The test
+host fails a test whose app asks for a sheet on a host without the ability, or
 draws a frame for a sheet that is not there or has another size. The steps of scripts are in
 `docs/design/scripts.md`, "The platform sheet".

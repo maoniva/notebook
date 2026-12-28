@@ -5,7 +5,7 @@ use host_contract::{
     HostState, Key, KeyEvent, KeyState, Modifiers, PointerPhase, ScrollAxis, ScrollBar, Scroller,
     ScrollerMove, ScrollerName, SheetArea, SheetFrame, TextInputDocument,
 };
-use host_test::{TestHost, ios_state, linux_desktop_state};
+use host_test::{KeyboardOverSheet, TestHost, ios_state, linux_desktop_state};
 
 use crate::recording_app::RecordingApp;
 
@@ -118,6 +118,63 @@ fn a_sheet_the_person_dismisses_is_gone_from_the_state_before_the_app_is_told() 
             HostEventKind::SheetDismissed
         ]
     );
+}
+
+const KEYBOARD: KeyboardOverSheet = KeyboardOverSheet {
+    covers: 120.0,
+    makes_sheet_taller_by: 80.0,
+};
+
+const fn sheet_under_keyboard(height: f32) -> SheetArea {
+    SheetArea {
+        size: Size::new(390.0, height),
+        covered: Insets::new(0.0, 0.0, 120.0, 0.0),
+    }
+}
+
+#[test]
+fn a_keyboard_over_the_sheet_covers_its_foot_makes_it_taller_and_is_none_of_the_app_area_s() {
+    let mut host = TestHost::new(app_asking_by_letter(), ios_state(PHONE));
+    host.send_key(key("s"));
+    host.set_keyboard_over_sheet(Some(KEYBOARD));
+    let raised = host.app().event_kinds().last().cloned();
+    host.send_key(key("t"));
+    let at_another_height = host.state().sheet;
+    host.set_keyboard_over_sheet(None);
+
+    assert_eq!(
+        raised,
+        Some(HostEventKind::StateChanged(phone_with_sheet(Some(
+            sheet_under_keyboard(416.0)
+        ))))
+    );
+    assert_eq!(at_another_height, Some(sheet_under_keyboard(280.0)));
+    assert_eq!(
+        host.state(),
+        &phone_with_sheet(Some(sheet_of(390.0, 200.0)))
+    );
+}
+
+#[test]
+fn a_keyboard_over_the_sheet_goes_with_it() {
+    let mut host = TestHost::new(app_asking_by_letter(), ios_state(PHONE));
+    host.send_key(key("s"));
+    host.set_keyboard_over_sheet(Some(KEYBOARD));
+    host.send_key(key("c"));
+    host.send_key(key("s"));
+    let after_a_close = host.state().sheet;
+    host.set_keyboard_over_sheet(Some(KEYBOARD));
+    host.dismiss_sheet();
+    host.send_key(key("s"));
+
+    assert_eq!(after_a_close, Some(sheet_of(390.0, 336.0)));
+    assert_eq!(host.state().sheet, Some(sheet_of(390.0, 336.0)));
+}
+
+#[test]
+#[should_panic(expected = "no sheet shows for a keyboard to cover")]
+fn a_test_fails_that_raises_a_keyboard_over_a_sheet_that_is_not_there() {
+    TestHost::new(app_asking_by_letter(), ios_state(PHONE)).set_keyboard_over_sheet(Some(KEYBOARD));
 }
 
 #[test]

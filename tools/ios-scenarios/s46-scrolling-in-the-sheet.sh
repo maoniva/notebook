@@ -3,8 +3,8 @@
 # on after a flick, bounces past its end and comes back. A drag down scrolls it back while it can, and closes the sheet from
 # its top. A finger that goes across its slider, by far or by a few points, and then down neither scrolls nor closes.
 # Only the app runs it, on any generated library, with the sheet that NOTEBOOK_SCENARIO_SHEET puts over the notebook. The
-# places are those of an iPhone 17 Pro. The sheet has 234 points for 420 points of content, so its end is at 186. Each move
-# is a launch of its own, and the checks read what the app wrote to standard error. The last line says whether every check
+# places are those of an iPhone 17 Pro. The sheet has 234 points for 420 points of content, whose end
+# comes above the 34 points of the home indicator, so its end is at 220. Each move is a launch of its own, and the checks read what the app wrote to standard error. The last line says whether every check
 # is as expected.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -37,7 +37,7 @@ python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
 import os, re, sys
 
 out = sys.argv[1]
-END = 186.0
+END = 220.0
 
 
 def log(moment):

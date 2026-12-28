@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use geometry::{Rect, Size};
 use host_contract::{AppArea, HostState, SheetArea};
 
 use crate::view_tree::node::SheetWanted;
@@ -52,6 +53,30 @@ impl HostStateSeen {
 
     pub fn sheet(&self) -> Option<SheetArea> {
         self.state()?.sheet
+    }
+
+    /// How far in from the foot of the sheet area the platform covers it, an on-screen keyboard over the sheet
+    /// included, as the views in the platform sheet see it: none for the views over the app area, which keep clear of
+    /// what covers that by themselves.
+    fn covered_foot_of_sheet(&self) -> f32 {
+        self.area()
+            .filter(|_| self.lies_in_sheet)
+            .map_or(0.0, |area| area.covered.bottom)
+    }
+
+    /// The part of `area`, the whole area the views lie in, above what covers the foot of the sheet.
+    pub fn above_covered_foot(&self, area: Rect) -> Rect {
+        let height = (area.size.height - self.covered_foot_of_sheet()).max(0.0);
+        Rect::new(area.origin, Size::new(area.size.width, height))
+    }
+
+    /// How much of the height of `region`, a part of the sheet area, lies under what covers the foot of the sheet.
+    pub fn height_under_covered_foot(&self, region: Rect) -> f32 {
+        let covered_foot = self.covered_foot_of_sheet();
+        let foot_of_area = (self.area()).map_or(0.0, |area| SheetArea::CORNER.y + area.size.height);
+        let foot_of_region = region.origin.y + region.size.height;
+        (foot_of_region - (foot_of_area - covered_foot))
+            .clamp(0.0, covered_foot.min(region.size.height))
     }
 
     pub fn sheet_asked(&self) -> Option<SheetWanted> {

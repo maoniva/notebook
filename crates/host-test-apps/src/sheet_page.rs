@@ -2,7 +2,8 @@ use geometry::{Insets, Point, Rect, Size};
 use host_contract::{ScrollAxis, ScrollBar, ScrollerName};
 use interface_kit::{
     Length, Placing, PlatformSheet, Role, ScrollViewOptions, SliderAmounts, SliderChange,
-    SliderEvents, Style, View, column, scroll_view, slider,
+    SliderEvents, Style, TextFieldEvents, TextFieldLook, TextFieldShape, View, column, scroll_view,
+    slider, text_field,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
@@ -31,6 +32,15 @@ pub const SHEET_SLIDER_ORIGIN: Point = Point::new(20.0, 96.0);
 /// How wide the slider "Amount" is.
 pub const SHEET_SLIDER_WIDTH: f32 = 240.0;
 
+/// Where the text field "Word" begins in the sheet, which is [`SHEET_FIELD_WIDTH`] wide.
+pub const SHEET_FIELD_ORIGIN: Point = Point::new(20.0, 156.0);
+
+/// How wide the text field "Word" and the page's own text field "Page Word" are.
+pub const SHEET_FIELD_WIDTH: f32 = 240.0;
+
+/// Where the page's own text field "Page Word" begins, behind the sheet.
+pub const SHEET_PAGE_FIELD_ORIGIN: Point = Point::new(20.0, 20.0);
+
 /// How tall what the sheet scrolls is.
 pub const SHEET_CONTENT_HEIGHT: f32 = 420.0;
 
@@ -51,6 +61,8 @@ pub enum SheetAction {
     FirstPressed,
     /// The sheet's slider asks for this change.
     AmountSet(SliderChange),
+    /// One of the page's two text fields was edited or asked to finish, which the page keeps nothing of.
+    FieldUsed,
 }
 
 /// What the sheet page keeps: whether its sheet is open, how many times "First" was pressed, and the slider's amount.
@@ -80,6 +92,7 @@ impl SheetPageModel {
             SheetAction::Close => self.open = false,
             SheetAction::FirstPressed => self.first_presses += 1,
             SheetAction::AmountSet(change) => self.amount = change.value,
+            SheetAction::FieldUsed => {}
         }
         self
     }
@@ -123,6 +136,27 @@ fn sheet_button(
         .on_press(ControlsAction::Sheet(pressed))
 }
 
+fn word_field(name: &'static str, label: &'static str, origin: Point) -> View<ControlsAction> {
+    text_field(
+        name,
+        label,
+        TextFieldLook {
+            shape: TextFieldShape::Rounded,
+            leading: None,
+            placeholder: String::new(),
+        },
+        TextFieldEvents {
+            edited: |_| ControlsAction::Sheet(SheetAction::FieldUsed),
+            finished: |_| ControlsAction::Sheet(SheetAction::FieldUsed),
+        },
+    )
+    .style(Style {
+        placing: Placing::At(origin),
+        width: Length::Fixed(SHEET_FIELD_WIDTH),
+        ..Style::COLUMN
+    })
+}
+
 fn page_sheet(values: SheetPageValues) -> View<ControlsAction> {
     let amount = slider(
         "sheet slider",
@@ -157,6 +191,7 @@ fn page_sheet(values: SheetPageValues) -> View<ControlsAction> {
             width: Length::Fixed(SHEET_SLIDER_WIDTH),
             ..Style::COLUMN
         }),
+        word_field("sheet field", "Word", SHEET_FIELD_ORIGIN),
         page_line("sheet end words", "The End", END_WORDS, SHEET_SLIDER_WIDTH),
     ))
     .style(Style {
@@ -180,9 +215,9 @@ fn page_sheet(values: SheetPageValues) -> View<ControlsAction> {
 }
 
 /// The sheet page: a button "Open Sheet" that opens a sheet of the platform's, over a list of `rows`, marked as `marked`
-/// says, across the app area. The sheet scrolls a button "First", a button "Close", a slider "Amount" and, out of
-/// sight at its end, the words "The End"; a line beside the button that opens it says how many times "First" was
-/// pressed and the slider's amount.
+/// says, across the app area. The sheet scrolls a button "First", a button "Close", a slider "Amount", a text field
+/// "Word" and, out of sight at its end, the words "The End"; a line beside the button that opens it says how many times
+/// "First" was pressed and the slider's amount, and above them the page has a text field "Page Word" of its own.
 pub fn sheet_page(
     values: SheetPageValues,
     rows: Derived<Vec<ListPageRow>>,
@@ -201,6 +236,7 @@ pub fn sheet_page(
             shrinks_past_content: true,
             ..Style::COLUMN
         }),
+        word_field("sheet page field", "Page Word", SHEET_PAGE_FIELD_ORIGIN),
         page_line("sheet page words", words, WORDS, WORDS_WIDTH),
         page_button("open sheet button", "Open Sheet", OPEN_SHEET_BUTTON)
             .describe(Role::Button, "Open Sheet")

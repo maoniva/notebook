@@ -3,6 +3,22 @@ use host_contract::{App, EventOutcome, Frame, HostEventKind, HostState, SheetAre
 
 use super::TestHost;
 
+/// An on-screen keyboard over the platform sheet, as iOS raises one for a field of the sheet.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct KeyboardOverSheet {
+    /// How much of the sheet area it covers, from the foot up, in pixels.
+    pub covers: f32,
+    /// How much taller than it was asked for the platform makes the sheet while the keyboard is up, in pixels.
+    pub makes_sheet_taller_by: f32,
+}
+
+/// The height the app asked its sheet for, and the keyboard over the sheet.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct SheetAsked {
+    height: f32,
+    keyboard: Option<KeyboardOverSheet>,
+}
+
 impl<A: App> TestHost<A> {
     /// Dismisses the sheet that shows, as a person does by dragging it down: sends a state without it, and then
     /// tells the app.
@@ -12,11 +28,29 @@ impl<A: App> TestHost<A> {
     /// Panics if no sheet shows.
     pub fn dismiss_sheet(&mut self) -> EventOutcome {
         assert!(
-            self.state.sheet.take().is_some(),
+            self.state.sheet.is_some(),
             "no sheet shows for the person to dismiss"
         );
+        self.take_sheet_away();
         self.deliver_state();
         self.deliver(HostEventKind::SheetDismissed)
+    }
+
+    /// Raises `keyboard` over the sheet that shows, changes it, or takes it away, and sends the state with the sheet area
+    /// it leaves. The keyboard belongs to the sheet, so the app area is told of none.
+    ///
+    /// # Panics
+    ///
+    /// Panics if no sheet shows.
+    pub fn set_keyboard_over_sheet(&mut self, keyboard: Option<KeyboardOverSheet>) -> EventOutcome {
+        assert!(
+            self.state.sheet.is_some(),
+            "no sheet shows for a keyboard to cover"
+        );
+        self.sheet_asked.keyboard = keyboard;
+        self.state.area.keyboard = None;
+        self.give_sheet_its_area();
+        self.deliver_state()
     }
 
     pub(super) fn show_sheet(&mut self, height: f32) {
@@ -25,9 +59,23 @@ impl<A: App> TestHost<A> {
             Sheets::Shown,
             "the app asked for a sheet of a host that shows none"
         );
+        self.sheet_asked.height = height;
+        self.give_sheet_its_area();
+    }
+
+    pub(super) fn take_sheet_away(&mut self) {
+        self.state.sheet = None;
+        self.sheet_asked = SheetAsked::default();
+    }
+
+    fn give_sheet_its_area(&mut self) {
+        let SheetAsked { height, keyboard } = self.sheet_asked;
+        let (covers, taller_by) = keyboard.map_or((0.0, 0.0), |keyboard| {
+            (keyboard.covers, keyboard.makes_sheet_taller_by)
+        });
         self.state.sheet = Some(SheetArea {
-            size: Size::new(self.state.area.size.width, height),
-            covered: Insets::ZERO,
+            size: Size::new(self.state.area.size.width, height + taller_by),
+            covered: Insets::new(0.0, 0.0, covers, 0.0),
         });
     }
 }
