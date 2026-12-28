@@ -22,8 +22,8 @@ use crate::sidebar_menus::NotesSidebarMenuItem;
 use crate::sidebar_views::NOTES_SIDEBAR;
 use crate::sidebar_words::SidebarWords;
 
-/// How the note list shows, as its views draw it: where it lies inside the part of the sidebar that shows, and what it says
-/// in place of rows.
+/// How the note list shows, as its views draw it: where it lies inside the part of the sidebar that shows, and what it
+/// says in place of rows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NoteListLook {
     pub(super) shown: Rect,
@@ -113,7 +113,7 @@ pub struct NoteListProps<A> {
     /// The action of the person beginning to drag the rows, with a finger or on a trackpad.
     pub drag_begun: fn() -> A,
     /// The action of an item chosen in a menu of the notes sidebar: a row's, the notebook switcher's or the note
-    /// order menu.
+    /// list filter menu.
     pub menu_chosen: fn(NotesSidebarMenuItem) -> A,
     /// The action of a menu of the notes sidebar closing.
     pub menu_closed: fn() -> A,

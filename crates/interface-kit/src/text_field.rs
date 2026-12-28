@@ -333,8 +333,8 @@ impl TextField {
         self.rect.contains(point)
     }
 
-    /// What lies under `point`, or `None` where it does not lie: its clear button, a selection handle of a platform that
-    /// runs the selection gestures, its text, or the rest of it.
+    /// What lies under `point`, or `None` where it does not lie: its clear button, a selection handle of a platform
+    /// that runs the selection gestures, its text, or the rest of it.
     #[must_use]
     pub fn hit_kind(&self, point: Point) -> Option<HitKind> {
         if !self.contains(point) {

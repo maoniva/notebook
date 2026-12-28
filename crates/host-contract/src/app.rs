@@ -144,9 +144,9 @@ pub enum HitKind {
     /// the window's first scroller, the notebook's, does not begin. On the platform a child scroller's pan, such
     /// as the note list's, still takes the finger, and the press is then cancelled.
     Control,
-    /// A control of the app that scrolls with the content it lies in, such as a date line of a note info header, and keeps
-    /// no finger from its scroller: a finger's pan that starts there scrolls as one from the content beside it does,
-    /// and the press the control had taken is cancelled.
+    /// A control of the app that scrolls with the content it lies in, such as a date line of a note info header, and
+    /// keeps no finger from its scroller: a finger's pan that starts there scrolls as one from the content beside it
+    /// does, and the press the control had taken is cancelled.
     ControlLettingPans,
     /// The toolbar, which the platform's text gestures leave alone, and from which a finger's pan scrolls only a
     /// scroller laid over it, such as its row's, along its axis: never the notebook's under it.

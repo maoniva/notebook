@@ -254,8 +254,8 @@ pub enum ServiceRequest {
     },
     /// Say what the platform puts in place of text just typed: corrected words and capitals, as the request says, and
     /// text replacements, smart quotes and dashes and a full stop for two spaces, by the platform's own switches. A
-    /// host whose checker only [finds and suggests](crate::SpellChecker::FindsAndSuggests) leaves all but the capital at a
-    /// sentence's start to its keyboard. Answered with [`ServiceResult::TypedReplaced`].
+    /// host whose checker only [finds and suggests](crate::SpellChecker::FindsAndSuggests) leaves all but the capital
+    /// at a sentence's start to its keyboard. Answered with [`ServiceResult::TypedReplaced`].
     ReplaceTyped {
         /// The whole text of the block typed in, which tells the language, where words start and which way a quote
         /// opens.

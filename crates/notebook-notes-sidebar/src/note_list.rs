@@ -135,7 +135,8 @@ pub enum NoteListAsk {
     },
 }
 
-/// The list of the current notebook's notes in the notes sidebar, under the notes sidebar controls, as its views show it.
+/// The list of the current notebook's notes in the notes sidebar, under the notes sidebar controls, as its views show
+/// it.
 ///
 /// It has a row for each note, earliest first, with its note preview, or "New Note" for a blank note, over the day
 /// it was created. The row of the note being read is marked and revealed, and an empty notebook says "No Notes" with

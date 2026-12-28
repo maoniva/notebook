@@ -130,10 +130,10 @@ impl<A: App> ScrollerHost<A> {
         self.platform.spelling = PlatformSpelling::FindsAndReplaces(spell_checker);
     }
 
-    /// Has `suggester` find misspelled words and suggest spellings from now on, on a platform that replaces typed text by
-    /// itself. A request for capitals in text just typed is answered with the one at a sentence's start, and every other
-    /// request about spelling as unavailable. Each answer reaches the app as one of
-    /// [`Self::use_spell_checker`] does.
+    /// Has `suggester` find misspelled words and suggest spellings from now on, on a platform that replaces typed text
+    /// by itself. A request for capitals in text just typed is answered with the one at a sentence's start, and every
+    /// other request about spelling as unavailable. Each answer reaches the app as one of [`Self::use_spell_checker`]
+    /// does.
     pub fn use_spelling_suggester(&mut self, suggester: Box<dyn PlatformSpellingSuggester>) {
         self.platform.spelling = PlatformSpelling::FindsAndSuggests(suggester);
     }

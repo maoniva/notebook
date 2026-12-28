@@ -15,8 +15,8 @@ const IGNORED_WORDS_PAYLOAD_FORMAT: u8 = 4;
 /// The newest payload format this client writes and reads, in a payload's first byte.
 ///
 /// Each payload is written in the oldest format that holds its content, so that an older build still reads all it can:
-/// the library's ignored words in format 4, its settings and a notebook that holds a synced value in format 3, a block that is a dash in format 2,
-/// and everything else in format 1.
+/// the library's ignored words in format 4, its settings and a notebook that holds a synced value in format 3, a block
+/// that is a dash in format 2, and everything else in format 1.
 pub const NEWEST_PAYLOAD_FORMAT: u8 = IGNORED_WORDS_PAYLOAD_FORMAT;
 
 const WRITTEN_IS_SET: u8 = 1;

@@ -69,7 +69,8 @@ impl<A> Clone for InfoSidebarProps<A> {
 
 impl<A> Copy for InfoSidebarProps<A> {}
 
-/// The info sidebar's headers and the controls over its foot as views over the whole of the pane or panel it lies in, in its own coordinates.
+/// The info sidebar's headers and the controls over its foot as views over the whole of the pane or panel it lies in,
+/// in its own coordinates.
 ///
 /// They fade with the chrome: a header beside each note while any of the header is in view, cut to the part of the
 /// sidebar that shows below the look's cut at the top, over what backs it on a phone's strip.

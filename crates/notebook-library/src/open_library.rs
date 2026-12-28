@@ -303,9 +303,10 @@ impl OpenLibrary {
     }
 
     /// Applies a planned patch made at `time` to the loaded blocks, and keeps the summaries of their notes in step
-    /// with them: the block count, the text bytes, the heading counts and the note preview, no saved note height, since the one saved
-    /// is no longer the note's, and `time` as when the note was modified. The blocks and notes it changes, puts or
-    /// removes are unsaved until a save is answered, but for those of an untouched note, which no save holds.
+    /// with them: the block count, the text bytes, the heading counts and the note preview, no saved note height, since
+    /// the one saved is no longer the note's, and `time` as when the note was modified. The blocks and notes it
+    /// changes, puts or removes are unsaved until a save is answered, but for those of an untouched note, which no save
+    /// holds.
     ///
     /// The summary of a note the patch removes is kept aside, so that a patch that puts the note back restores it to
     /// its place among the notes.
@@ -347,10 +348,10 @@ impl OpenLibrary {
         }
     }
 
-    /// When the next save is due: a short delay after the last edit, settled change of a setting or word ignored, or later when
-    /// storage refused a save and it waits to be tried again. A refused save keeps it due until it is tried again,
-    /// whatever it held: blocks, the window's place, the sidebars, the person's choices, note heights or the viewport
-    /// anchor. `None` when nothing is unsaved and no refused save waits.
+    /// When the next save is due: a short delay after the last edit, settled change of a setting or word ignored, or
+    /// later when storage refused a save and it waits to be tried again. A refused save keeps it due until it is tried
+    /// again, whatever it held: blocks, the window's place, the sidebars, the person's choices, note heights or the
+    /// viewport anchor. `None` when nothing is unsaved and no refused save waits.
     #[must_use]
     pub fn save_due(&self) -> Option<Time> {
         self.saving.due()
