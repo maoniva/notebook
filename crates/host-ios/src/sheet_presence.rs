@@ -45,15 +45,21 @@ pub struct SheetPresence {
 impl SheetPresence {
     /// The step to take now for what the app asked, if any. A height it asked before it is told that its sheet was
     /// dismissed was for that sheet, and is dropped. A sheet it closes needs no word of its dismissal any more, so
-    /// that the next it asks for is presented.
+    /// that the next it asks for is presented, also when both come as one change.
     pub fn asked(&mut self, change: SheetChange) -> Option<SheetStep> {
         if self.dismissal_untold {
-            self.dismissal_untold = change != SheetChange::Close;
-            return None;
+            let after_a_close = match change {
+                SheetChange::Show { after_a_close, .. } => after_a_close,
+                SheetChange::Close => true,
+            };
+            if !after_a_close {
+                return None;
+            }
+            self.dismissal_untold = false;
         }
         match (self.last, change) {
-            (LastSheet::Gone, SheetChange::Show { height }) => Some(self.present(height)),
-            (LastSheet::Shown { height: before }, SheetChange::Show { height }) => {
+            (LastSheet::Gone, SheetChange::Show { height, .. }) => Some(self.present(height)),
+            (LastSheet::Shown { height: before }, SheetChange::Show { height, .. }) => {
                 self.last = LastSheet::Shown { height };
                 (before.total_cmp(&height).is_ne()).then_some(SheetStep::GiveHeight { height })
             }
@@ -61,7 +67,7 @@ impl SheetPresence {
                 self.last = LastSheet::Leaving { then_present: None };
                 Some(SheetStep::Dismiss)
             }
-            (LastSheet::Leaving { .. }, SheetChange::Show { height }) => {
+            (LastSheet::Leaving { .. }, SheetChange::Show { height, .. }) => {
                 self.last = LastSheet::Leaving {
                     then_present: Some(height),
                 };

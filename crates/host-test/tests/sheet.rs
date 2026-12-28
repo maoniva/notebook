@@ -2,8 +2,8 @@ use drawing::DisplayList;
 use geometry::{Insets, Point, Rect, Scale, Size, Vector};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, Key, KeyEvent, KeyState, Modifiers, ScrollAxis, ScrollBar, Scroller, ScrollerMove,
-    ScrollerName, SheetArea, SheetFrame, TextInputDocument,
+    HostState, Key, KeyEvent, KeyState, Modifiers, PointerPhase, ScrollAxis, ScrollBar, Scroller,
+    ScrollerMove, ScrollerName, SheetArea, SheetFrame, TextInputDocument,
 };
 use host_test::{TestHost, ios_state, linux_desktop_state};
 
@@ -220,6 +220,31 @@ fn a_pan_down_on_a_sheet_dismisses_it_but_where_its_scroller_can_go_back() {
         panned(&["s", "5"], OVER_THE_SCROLLER, down),
         (true, Some(0.0))
     );
+}
+
+#[test]
+fn a_control_over_a_sheet_s_scroller_is_told_of_a_finger_and_that_the_pan_took_it() {
+    for (letter, movement) in [
+        ("0", Vector::new(0.0, 120.0)),
+        ("5", Vector::new(0.0, 120.0)),
+        ("0", Vector::new(0.0, -120.0)),
+    ] {
+        let mut app = app_asking_by_letter();
+        app.hit_kind_everywhere = Some(HitKind::Control);
+        let mut host = TestHost::new(app, ios_state(PHONE));
+        host.send_key(key("s"));
+        host.send_key(key(letter));
+
+        host.pan_platform_finger(OVER_THE_SCROLLER, movement);
+
+        let phases: Vec<PointerPhase> = (host.app().event_kinds().into_iter())
+            .filter_map(|kind| match kind {
+                HostEventKind::Pointer(pointer) => Some(pointer.phase),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(phases, [PointerPhase::Down, PointerPhase::Cancel]);
+    }
 }
 
 #[test]

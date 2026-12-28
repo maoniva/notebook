@@ -101,6 +101,7 @@ impl HostScrollView {
         };
         running.drawing.draw_sheet_in(sheet.view());
         drop(running);
+        let _ = self.with_host(ScrollerHost::next_sheet_is_presented);
         let sheet = Rc::new(sheet);
         self.ivars().sheet.borrow_mut().sheet = Some(Rc::clone(&sheet));
         sheet.present(&presenting);

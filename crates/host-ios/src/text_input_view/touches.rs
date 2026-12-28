@@ -1,7 +1,7 @@
 use geometry::Point;
 use host_contract::{
     EventOutcome, HitKind, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind,
-    PointerPhase, ScrollAxis, SheetArea,
+    PointerPhase, ScrollAxis,
 };
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
@@ -108,7 +108,7 @@ impl TextInputView {
                 .and_then(|scroll_view| {
                     scroll_view.with_host(|host, _| {
                         let mut scrollers = (host.scrollers().into_iter())
-                            .filter(|scroller| !SheetArea::is_place_of(scroller.region.origin));
+                            .filter(|scroller| !scroller.lies_in_sheet_area());
                         let outside = scrollers
                             .next()
                             .is_some_and(|first| !first.region.contains(point));

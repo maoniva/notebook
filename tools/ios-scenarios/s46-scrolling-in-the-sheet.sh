@@ -1,7 +1,7 @@
 #!/bin/bash
 # What a platform sheet over the notebook holds scrolls by the platform's own scroll view (#972): it follows a finger, goes
 # on after a flick, bounces past its end and comes back. A drag down scrolls it back while it can, and closes the sheet from
-# its top. A finger that goes across its slider and then down neither scrolls nor closes.
+# its top. A finger that goes across its slider, by far or by a few points, and then down neither scrolls nor closes.
 # Only the app runs it, on any generated library, with the sheet that NOTEBOOK_SCENARIO_SHEET puts over the notebook. The
 # places are those of an iPhone 17 Pro. The sheet has 234 points for 420 points of content, so its end is at 186. Each move
 # is a launch of its own, and the checks read what the app wrote to standard error. The last line says whether every check
@@ -26,9 +26,11 @@ run followed scrolled:before timeddrag:0.1,0.5,0.5,320,820,320,720 sleep:1 scrol
 run flicked timeddrag:0,0.1,0,320,820,320,760 sleep:2 shot:after
 run bounced timeddrag:0.1,0.5,0.5,320,860,320,560 sleep:1.5 shot:after
 run back timeddrag:0.1,0.5,0.5,320,820,320,660 sleep:1 timeddrag:0.1,0.5,0.5,320,700,320,760 sleep:1 shot:after
+run returned timeddrag:0.1,0.5,0.5,320,820,320,720 sleep:1 timeddrag:0.1,0.4,0.5,320,660,320,860 sleep:1.5 shot:after
 run closed timeddrag:0.1,0.5,0.5,320,820,320,720 sleep:1 timeddrag:0.1,0.4,0.5,320,660,320,860 sleep:1 \
   timeddrag:0.1,0.4,0,320,665,320,865 sleep:1.5 shot:after
 run slider timeddrag:0.2,0.8,0.5,100,751,200,751,200,865 sleep:1 shot:after
+run turned timeddrag:0.2,0.6,0.5,100,751,107,755,108,865 sleep:1 shot:after
 run button timeddrag:0.1,0.5,0.5,75,686,75,656 sleep:1 shot:after
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
 import os, re, sys
@@ -79,13 +81,17 @@ check("it goes past its end and comes back", farthest > END + 10 and offset is n
 farthest = max((at for at, _ in moves("back")), default=0)
 offset, motion = last("back")
 check("a drag down scrolls it back while it can", farthest > 120 and offset is not None and 60 < offset < farthest - 40, (farthest, offset))
-moved = [at for at, _ in moves("slider") if abs(at) > 0.5]
-check("a finger across the slider and then down scrolls nothing", not moved, moved)
+for moment in ("slider", "turned"):
+    moved = [at for at, _ in moves(moment) if abs(at) > 0.5]
+    check(f"a finger across the slider and then down scrolls nothing in {moment}", not moved, moved)
 pressed = sum("FirstPressed" in line for line in log("button"))
 offset, motion = last("button")
 check("a drag from the button scrolls and presses nothing", pressed == 0 and offset is not None and offset > 10, (pressed, offset))
-for moment in ("followed", "flicked", "bounced", "back", "slider", "button"):
+for moment in ("followed", "flicked", "bounced", "back", "returned", "slider", "turned", "button"):
     check(f"the sheet stays in {moment}", dismissals(moment) == 0, dismissals(moment))
+farthest = max((at for at, _ in moves("returned")), default=0)
+offset, motion = last("returned")
+check("a longer drag down brings it to its top", farthest > 50 and offset is not None and abs(offset) < 1, (farthest, offset))
 check("a drag down from its top closes the sheet once", dismissals("closed") == 1, dismissals("closed"))
 print("ALL AS EXPECTED" if all(checks) else "NOT AS EXPECTED")
 PY

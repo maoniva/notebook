@@ -118,27 +118,35 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   two, only the one whose display list changed is drawn.
 - `UIKit` presents no sheet while the last one leaves, so one asked for then waits for it (`SheetPresence`).
 - An app that closes a sheet and asks for one again before the host's layout pass keeps the sheet it had, and is told
-  its area again (`ScrollerHost`).
-- A dismissal the host is too busy to tell is told before the next layout pass, and what the app asked of its sheet
+  its area again (`ScrollerHost`). The change handed over says that a close came first (`SheetChange::Show`).
+- A dismissal the host is too busy to tell is told before the next layout pass, and another height the app asked for
   before that is dropped with the sheet. The end of a sheet the app closed itself is not told, though the person was
   dragging it away (`SheetPresence`).
+- A sheet asked for after a close is always presented. A close drops the untold dismissal of the sheet it closes, also
+  when it and the next request are handed over as one change; the app is then told the old sheet is gone as the next is
+  presented. A dismissal told before the close is handed over tells the app only that the sheet is gone, with no
+  `SheetDismissed`, and keeps the request (`ScrollerHost::dismiss_sheet`).
+- A step that finds the host busy waits for the next layout pass (`scroll_view/sheet_showing.rs`).
 - A scroller in the sheet area gets a child scroll view inside the sheet's view (`ChildScrollViews`), never the window's
   first scroll view. It hands its touches to the sheet's view, so the sheet's fingers are followed in one place. `UIKit`
   finds it there and hands a finger that goes down from its top over to the sheet's drag. The app has no part in that.
-- Text input and the keyboard in the sheet are not built on iOS yet (`docs/not-yet.md`, #972), nor are the platform's own
-  views in it, such as the paste control.
+- Text input and the keyboard in the sheet are not built on iOS yet (`docs/not-yet.md`, #1061, #1062, #1063), nor are
+  the platform's own views in it, such as the paste control (#1060, #1063).
 - The sheet's own pan begins only while no finger has gone across, or went down where the app keeps pans
-  (`SheetFingers`). A control keeps its finger from both pans only where no scroller lies under it: over one, a pan takes
+  (`SheetFingers`). A vertical scroller's pan follows the same rule, so a finger that drags a slider
+  across and then turns down scrolls nothing. A control keeps its finger from both pans only where no scroller lies under it: over one, a pan takes
   the finger and the app is told it was cancelled, as in a list of buttons.
 - While a sheet shows, `UIKit` adds a gesture of its own to a finger on the app area. Only a gesture on the text input
   view, or on a view inside it, is one over the text (`TapWatch`), so that this one leaves the notebook its pan.
 - `tools/ios-scenarios/s45-platform-sheet.sh` checks in the simulator that a button and a slider work in the
   sheet, that the notebook behind it scrolls, and that the sheet is dismissed, closed and opened again.
-  `s46-scrolling-in-the-sheet.sh` checks its scrolling, bounce included, and what closes it.
+  `s46-scrolling-in-the-sheet.sh` is written to check its scrolling, bounce included, and what closes it. It has not
+  been run yet, nor has the first since the sheet's content scrolls (#972).
 
 ## On the test host
 
 The test host reports the sheet at the width of the app area and the height asked, with nothing covered, as soon as it
-is asked. A test dismisses it with `TestHost::dismiss_sheet`, or with a finger's pan down that no scroller under it takes (`TestHost::pan_platform_finger`). It fails a test whose app asks for a sheet on a host
-without the ability, or draws a frame for a sheet that is not there or has another size. The steps of scripts are in
+is asked. A test dismisses it with `TestHost::dismiss_sheet`, or with a finger's pan down that no scroller under it
+takes (`TestHost::pan_platform_finger`). It fails a test whose app asks for a sheet on a host without the ability, or
+draws a frame for a sheet that is not there or has another size. The steps of scripts are in
 `docs/design/scripts.md`, "The platform sheet".

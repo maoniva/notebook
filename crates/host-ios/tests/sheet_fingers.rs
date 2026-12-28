@@ -1,5 +1,5 @@
 use geometry::Point;
-use host_contract::HitKind;
+use host_contract::{HitKind, ScrollAxis};
 use host_ios::SheetFingers;
 
 const FINGER: usize = 1;
@@ -76,11 +76,11 @@ fn a_finger_on_a_control_keeps_every_pan_unless_a_scroller_lies_under_it() {
 
     fingers.went_down(FINGER, place, HitKind::Control, false);
     assert!(!fingers.let_the_sheet_be_dragged());
-    assert!(!fingers.let_a_scroller_pan());
+    assert!(!fingers.let_a_scroller_pan(ScrollAxis::Vertical));
 
     fingers.went_down(FINGER, place, HitKind::Control, true);
     assert!(fingers.let_the_sheet_be_dragged());
-    assert!(fingers.let_a_scroller_pan());
+    assert!(fingers.let_a_scroller_pan(ScrollAxis::Vertical));
 }
 
 #[test]
@@ -90,7 +90,10 @@ fn a_view_over_a_scroller_that_keeps_pans_keeps_them_from_it_too() {
         fingers.went_down(FINGER, Point::new(100.0, 100.0), kind, true);
 
         assert!(!fingers.let_the_sheet_be_dragged(), "{kind:?}");
-        assert!(!fingers.let_a_scroller_pan(), "{kind:?}");
+        assert!(
+            !fingers.let_a_scroller_pan(ScrollAxis::Vertical),
+            "{kind:?}"
+        );
     }
 }
 
@@ -102,5 +105,16 @@ fn a_finger_that_went_across_leaves_a_scroller_that_scrolls_sideways_its_pan() {
     fingers.moved(FINGER, Point::new(112.0, 103.0));
 
     assert!(!fingers.let_the_sheet_be_dragged());
-    assert!(fingers.let_a_scroller_pan());
+    assert!(fingers.let_a_scroller_pan(ScrollAxis::Horizontal));
+}
+
+#[test]
+fn a_finger_that_went_across_and_turned_down_keeps_a_scroller_that_scrolls_down_from_panning() {
+    let mut fingers = SheetFingers::default();
+    fingers.went_down(FINGER, Point::new(100.0, 100.0), HitKind::Control, true);
+
+    fingers.moved(FINGER, Point::new(107.0, 104.0));
+    fingers.moved(FINGER, Point::new(107.5, 109.0));
+
+    assert!(!fingers.let_a_scroller_pan(ScrollAxis::Vertical));
 }

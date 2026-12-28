@@ -74,7 +74,8 @@ define_class!(
 
 impl SheetView {
     /// The view inside the platform sheet that `scroll_view`'s app draws in. Each of its layout passes tells the app
-    /// how large the sheet area is, and every finger on it is the app's. The scroll views of the sheet's scrollers lie over it, and pass it their fingers.
+    /// how large the sheet area is, and every finger on it is the app's. The scroll views of the sheet's scrollers lie
+    /// over it, and pass it their fingers.
     pub fn new(mtm: MainThreadMarker, scroll_view: &HostScrollView) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(SheetViewIvars {
             scroll_view: Weak::from(scroll_view),
@@ -122,9 +123,9 @@ impl SheetView {
                 && !pan_is_across(recognizer, self, ScrollAxis::Vertical))
     }
 
-    /// Whether a scroll view in this view may pan with the fingers on it.
-    pub fn lets_scroller_pan(&self) -> bool {
-        self.ivars().fingers.borrow().let_a_scroller_pan()
+    /// Whether a scroll view in this view that scrolls along `axis` may pan with the fingers on it.
+    pub fn lets_scroller_pan(&self, axis: ScrollAxis) -> bool {
+        self.ivars().fingers.borrow().let_a_scroller_pan(axis)
     }
 
     /// Passes the app the fingers on this view, or on a scroll view in it.

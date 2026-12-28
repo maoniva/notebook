@@ -1,4 +1,4 @@
-use host_contract::{App, Scroller, ScrollerMove, SheetArea};
+use host_contract::{App, Scroller, ScrollerMove};
 use objc2::DefinedClass;
 use objc2_core_foundation::{CGPoint, CGSize};
 
@@ -28,7 +28,7 @@ impl HostScrollView {
         let own = self.ivars().scroller.get();
         let becomes_own = |scroller: Scroller| {
             own.map_or_else(
-                || !SheetArea::is_place_of(scroller.region.origin),
+                || !scroller.lies_in_sheet_area(),
                 |name| name == scroller.name,
             )
         };

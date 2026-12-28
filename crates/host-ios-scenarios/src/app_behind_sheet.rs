@@ -189,9 +189,7 @@ impl<A: App> App for AppBehindSheet<A> {
                     self.page_wakes_at = Some(at);
                     wakes_asked = true;
                 }
-                HostRequest::SetScroller(scroller)
-                    if SheetArea::is_place_of(scroller.region.origin) =>
-                {
+                HostRequest::SetScroller(scroller) if scroller.lies_in_sheet_area() => {
                     if !self.sheet_scrollers.contains(&scroller.name) {
                         self.sheet_scrollers.push(scroller.name);
                     }

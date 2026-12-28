@@ -1,5 +1,5 @@
 use geometry::Point;
-use host_contract::HitKind;
+use host_contract::{HitKind, ScrollAxis};
 
 const TRAVEL_THAT_TELLS: f32 = 6.0;
 
@@ -63,9 +63,13 @@ impl SheetFingers {
         !(self.fingers.iter()).any(|finger| finger.keeps_every_pan || finger.went_across)
     }
 
-    /// Whether the pan of a scroller in the sheet may begin now, along that scroller's axis.
+    /// Whether the pan of a scroller in the sheet that scrolls along `axis` may begin now. One that scrolls up and down
+    /// leaves the app a finger that has gone across, as the sheet does.
     #[must_use]
-    pub fn let_a_scroller_pan(&self) -> bool {
-        !self.fingers.iter().any(|finger| finger.keeps_every_pan)
+    pub fn let_a_scroller_pan(&self, axis: ScrollAxis) -> bool {
+        match axis {
+            ScrollAxis::Vertical => self.let_the_sheet_be_dragged(),
+            ScrollAxis::Horizontal => !self.fingers.iter().any(|finger| finger.keeps_every_pan),
+        }
     }
 }

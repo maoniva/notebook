@@ -1,8 +1,14 @@
 use host_apple::SheetChange;
 use host_ios::{SheetPresence, SheetStep};
 
-const SHOW: SheetChange = SheetChange::Show { height: 200.0 };
-const SHOW_TALLER: SheetChange = SheetChange::Show { height: 300.0 };
+const SHOW: SheetChange = SheetChange::Show {
+    height: 200.0,
+    after_a_close: false,
+};
+const SHOW_TALLER: SheetChange = SheetChange::Show {
+    height: 300.0,
+    after_a_close: false,
+};
 
 #[test]
 fn a_sheet_is_presented_given_another_height_and_dismissed_as_the_app_asks() {
@@ -159,5 +165,39 @@ fn a_sheet_asked_for_after_the_app_closed_the_last_is_presented_though_its_dismi
             height: 300.0,
             number: 2
         })
+    );
+}
+
+#[test]
+fn a_sheet_closed_and_asked_for_again_at_once_is_presented_though_the_dismissal_of_the_last_was_untold()
+ {
+    let mut presence = SheetPresence::default();
+    presence.asked(SHOW);
+    presence.dismissed(1);
+
+    assert_eq!(
+        presence.asked(SheetChange::Show {
+            height: 300.0,
+            after_a_close: true
+        }),
+        Some(SheetStep::Present {
+            height: 300.0,
+            number: 2
+        })
+    );
+    assert!(!presence.dismissal_is_untold());
+}
+
+#[test]
+fn a_sheet_closed_and_asked_for_again_at_once_stays_when_it_still_shows() {
+    let mut presence = SheetPresence::default();
+    presence.asked(SHOW);
+
+    assert_eq!(
+        presence.asked(SheetChange::Show {
+            height: 200.0,
+            after_a_close: true
+        }),
+        None
     );
 }

@@ -44,7 +44,7 @@ use host_shared::{FirstUse, FrameLog, WarmUp};
 use moving_refreshes::MovingRefreshes;
 pub use notebook_pan::pan_is_across;
 use platform_following::SystemPreferences;
-pub use platform_following::insets;
+pub use platform_following::{insets, moved_rect};
 use root_view::HostRootView;
 use sheet_showing::SheetShowing;
 
