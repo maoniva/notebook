@@ -16,7 +16,7 @@ impl TextInputPlace {
     /// Whether the host shows the platform's own edit menu by itself for a field here. In the app area the app shows
     /// its toolbar instead, which also holds bold, italic and underline.
     #[must_use]
-    pub const fn shows_platform_menu_by_itself(self) -> bool {
+    pub const fn host_shows_edit_menu_by_itself(self) -> bool {
         matches!(self, Self::SheetArea)
     }
 

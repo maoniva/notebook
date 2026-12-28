@@ -72,7 +72,7 @@ impl TextInputView {
             if let Some(scroll_view) = self.ivars().scroll_view.load() {
                 scroll_view.note_happening("edit menu wanted", reason);
             }
-        } else if self.place().shows_platform_menu_by_itself() {
+        } else if self.place().host_shows_edit_menu_by_itself() {
             return None;
         } else {
             self.tell_edit_menu_wanted();
@@ -109,7 +109,7 @@ impl TextInputView {
     pub(super) fn tell_caret_tapped(&self) {
         if let Some(scroll_view) = self.ivars().scroll_view.load() {
             scroll_view.note_happening("edit menu wanted", "after a tap on the caret");
-            if self.place().shows_platform_menu_by_itself() {
+            if self.place().host_shows_edit_menu_by_itself() {
                 self.show_edit_menu();
                 return;
             }
@@ -118,7 +118,7 @@ impl TextInputView {
     }
 
     pub(super) fn menu_asked_for(&self, suggested: &NSArray<UIMenuElement>) -> Retained<UIMenu> {
-        if self.place().shows_platform_menu_by_itself() {
+        if self.place().host_shows_edit_menu_by_itself() {
             return UIMenu::menuWithChildren(suggested, self.mtm());
         }
         UIMenu::menuWithChildren(&without_toolbar_actions(suggested), self.mtm())

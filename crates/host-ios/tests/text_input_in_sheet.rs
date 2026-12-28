@@ -1,8 +1,9 @@
 use geometry::{Point, Rect, Size};
 use host_apple::{ScrollViewPlace, ScrollerHost};
 use host_contract::{
-    Capitalize, HostEventKind, HostRequest, InputContentType, ReturnKey, ScrollAxis, ScrollBar,
-    Scroller, ScrollerMotion, ScrollerMove, ScrollerName, SheetArea, TextInputRequest,
+    Capitalize, HostEventKind, HostRequest, InputContentType, Key, KeyEvent, KeyState, Modifiers,
+    NamedKey, ReturnKey, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerMove,
+    ScrollerName, SheetArea, TextInputRequest,
 };
 use host_test_apps::{
     ControlsApp, ControlsPage, DocumentApp, POINT_IN_SHEET_CLOSE_BUTTON, POINT_IN_SHEET_FIELD,
@@ -134,6 +135,24 @@ fn no_scroller_of_the_sheets_scrolls_a_field_of_the_app_area() {
     assert_eq!(host.scroller_of_text_input_in_sheet(), None);
 }
 
+#[test]
+fn no_scroller_scrolls_the_text_once_the_focus_left_the_sheets_field() {
+    let mut host = with_the_focus_in_the_sheets_field();
+    let tab = KeyEvent {
+        key: Key::Named(NamedKey::Tab),
+        state: KeyState::Pressed,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+        text: None,
+    };
+
+    host.send_key(tab, LATER);
+    host.frame(LATER);
+
+    assert_eq!(host.take_text_input_requests(), [TextInputRequest::Stop]);
+    assert_eq!(host.scroller_of_text_input_in_sheet(), None);
+}
+
 const UPPER: ScrollerName = ScrollerName("upper");
 const LOWER: ScrollerName = ScrollerName("lower");
 
@@ -237,4 +256,14 @@ fn no_scroller_scrolls_a_field_in_the_sheets_fixed_header() {
     let mut host = with_text_in_sheet(10.0, UPPER, vec![scroller_from(LOWER, 40.0, 160.0)]);
 
     assert_eq!(scroller_once_scrolled_to(&mut host, LOWER, 50.0), None);
+}
+
+#[test]
+fn a_field_that_took_the_text_input_out_of_sight_keeps_the_scroller_that_brought_it_into_sight() {
+    let mut host = with_text_in_sheet(220.0, LOWER, vec![scroller_from(LOWER, 40.0, 160.0)]);
+
+    let found =
+        [0.0, 100.0, 200.0].map(|offset| scroller_once_scrolled_to(&mut host, LOWER, offset));
+
+    assert_eq!(found, [None, Some(LOWER), Some(LOWER)]);
 }

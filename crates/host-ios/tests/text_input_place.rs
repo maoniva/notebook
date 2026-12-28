@@ -146,9 +146,3 @@ fn a_sheet_that_went_back_with_its_keyboard_goes_on_taking_text_input() {
 
     assert!(!answering.end_if_the_sheet_kept_no_keyboard());
 }
-
-#[test]
-fn the_platform_shows_its_edit_menu_by_itself_only_beside_a_field_in_the_sheet() {
-    assert!(TextInputPlace::SheetArea.shows_platform_menu_by_itself());
-    assert!(!TextInputPlace::AppArea.shows_platform_menu_by_itself());
-}

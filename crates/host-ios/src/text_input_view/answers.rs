@@ -321,7 +321,7 @@ impl TextInputView {
             || action == sel!(toggleItalics:)
             || action == sel!(toggleUnderline:)
         {
-            !self.place().shows_platform_menu_by_itself()
+            !self.place().host_shows_edit_menu_by_itself()
         } else if action == sel!(select:) || action == sel!(selectAll:) {
             has_text && !has_range
         } else if action == sel!(delete:) {
