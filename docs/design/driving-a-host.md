@@ -62,6 +62,8 @@ replaces, and shares everything else with it.
   the host's layout pass, the same function the content view's `layout` runs, and presents to the drawing layer, a
   `CAMetalLayer` drawn on the graphics card. The driven window keeps each frame readable, so the image it hands the
   driver is the frame presented, read back from the graphics card (ADR 0010).
+  It reports `menus: Drawn` where the program reports `Platform`, since the loop of an open `NSMenu` would hold the
+  driver, so its scripts run with the kit's menus.
   Since the host owns its scrollers, a move of a scroller puts the scroll view of that name where the step says, with
   the motion it names, and the host tells the app as its layout pass does. A scroll event is made as the system makes
   one, in both axes, and given to the `scrollWheel:` of the scroll view under the mouse. Keys, the mouse and text input go to the host's own handling, the

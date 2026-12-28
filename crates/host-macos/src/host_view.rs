@@ -6,7 +6,9 @@ use host_contract::{App, HostAbilities, HostTime, PointerButton, PointerPhase, T
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
-use objc2_app_kit::{NSEvent, NSMenuItem, NSResponder, NSTextInputClient, NSView};
+use objc2_app_kit::{
+    NSEvent, NSMenu, NSMenuDelegate, NSMenuItem, NSResponder, NSTextInputClient, NSView,
+};
 use objc2_foundation::{
     NSArray, NSAttributedString, NSAttributedStringKey, NSObject, NSPoint, NSRange, NSRect, NSTimer,
 };
@@ -15,6 +17,7 @@ use super::application::stop_application;
 use super::host_input::KeysToApp;
 use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of, window_growth_of};
 use super::macos_abilities;
+use super::platform_menu::show_highlight;
 use super::scroll_view::HostScrollView;
 use super::text_input_client::marked_text_attributes;
 use host_apple::{
@@ -191,6 +194,13 @@ define_class!(
     }
 
     unsafe impl NSObjectProtocol for HostContentView {}
+
+    unsafe impl NSMenuDelegate for HostContentView {
+        #[unsafe(method(menu:willHighlightItem:))]
+        fn menu_will_highlight_item(&self, menu: &NSMenu, item: Option<&NSMenuItem>) {
+            show_highlight(menu, item);
+        }
+    }
 
     unsafe impl NSTextInputClient for HostContentView {
         #[unsafe(method(insertText:replacementRange:))]

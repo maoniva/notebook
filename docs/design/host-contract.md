@@ -985,7 +985,7 @@ HostRequest::CloseMenu(RequestId)
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
 | `menus` | `Drawn` | `Platform`: `NSMenu` | `Drawn` until #968 | either; a script's host line says which |
-| A ticked, greyed and destructive item | | the item's `state`, `isEnabled` false, and its label in `systemRedColor` | | kept for a script to read |
+| A ticked, greyed and destructive item | | the item's `state`, `isEnabled` false, and its label in `systemRedColor`, but over the highlight in the colour of every label there | | kept for a script to read |
 | A second line | | the item's `subtitle`, from macOS 14.4; left out before | | kept for a script to read |
 
 ### Requests that are not services
@@ -1575,6 +1575,14 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
   set as the cursor at once, as the cursor of the clip view, and again at `cursorUpdate:`.
 - **Wakes.** `ScrollerHost` keeps the last `WakeAt`, and the content view sets one `NSTimer` for it on the main run
   loop in its common modes, so a wake comes during a live scroll too.
+- **Menus.** `ScrollerHost` keeps each `ShowMenu` until the content view opens it, from a run loop source of its own,
+  when it holds nothing of the app's. `popUpMenuPositioningItem:atLocation:inView:` then runs the menu's loop, in
+  which the wake timer, the thread wakes and the layout passes go on, since each is in the run loop's common modes. The
+  menu goes 4 points below its control, or 4 above it where the part of the screen windows may cover has no room below
+  and has it above, with the control's leading edge as its own; a context menu's corner is at its point. It takes the
+  window's appearance. Each item's tag is its place, which `platformMenuItemChosen:` gives the content view before the
+  call returns, and `CloseMenu` calls `cancelTracking`. On macOS 26.6 the wakes and frames went on at their pace
+  while a menu was open, and the arrows, a letter, Return and Escape did as in every menu of the Mac's.
 - **The clipboard** is the general `NSPasteboard`, answered when the layout pass ends: plain text is
   `public.utf8-plain-text`, and every other format the pasteboard type of the same name.
 - **The window's place.** The host asks the app where to open the window before it makes it, and gives the window's

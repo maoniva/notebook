@@ -705,7 +705,8 @@ drawing, group numbers or shown-when value read, and after a frame while any lea
 view keeps is moving (#345), or when a worker value took in an answer on the host's wake. A value nothing in the tree reads, such as a field of the model that only a
 leaf that shares it uses, asks for no frame; the leaf asks for its own. The frame's time is a reactive value,
 written before each frame, that a view's drawing reads through its context. `drain_requests` gives the kit's requests,
-the leaves' and the scroll views'.
+the leaves' and the scroll views'. A leaf that needs a service no event led it to ask for, such as a menu the platform
+shows, asks through `ask_unprompted` as the requests are taken, and ends it in `unmount` when the kit drops the leaf.
 
 **Running the app (#331).** The notebook's model is state that its views and the notebook view's leaf share, in an
 `Rc<RefCell<..>>`, which the leaf holds through `LeafSharedState`, a value whose handle a set-up passes in its props
@@ -1422,6 +1423,11 @@ sidebars' views place it as a `ShownHeaderButton`, clipped to the part of the ap
 ## The menu
 
 The `menu` view shows a column of items in a panel that floats over everything but a dialog.
+
+On a host whose `menus` is `Platform`, such as the Mac, the view draws and describes nothing and takes no event: it
+hands its content to the host with `ShowMenu` as it is mounted, and sends `chosen` and `closed` when the host answers
+(`docs/design/host-contract.md`, "Menus the platform shows"). It sends `CloseMenu` when it goes before the answer. So
+whoever shows a menu says the same on every host, and what follows is of the menu the kit draws.
 
 ```rust
 pub enum MenuItem<K> {

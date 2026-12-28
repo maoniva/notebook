@@ -1,7 +1,6 @@
 use host_apple::{MainThreadWake, ScrollerHost};
 use host_contract::MenuAnchor;
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadOnly};
 use objc2_app_kit::{NSAppearanceCustomization, NSMenu, NSMenuItem};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
@@ -55,10 +54,8 @@ impl HostContentView {
         let Some(described) = self.with_host(ScrollerHost::take_menu_to_open).flatten() else {
             return;
         };
-        let target: &AnyObject = self.as_ref();
-        // SAFETY: the content view answers `platformMenuItemChosen:` with the item as its one argument on the main
-        // thread, and is borrowed until the menu has closed.
-        let menu = unsafe { new_platform_menu(self.mtm(), &described, target) };
+        // SAFETY: the content view is borrowed until the menu has closed and is let go.
+        let menu = unsafe { new_platform_menu(self.mtm(), &described, self) };
         menu.setAppearance(Some(&self.effectiveAppearance()));
         self.ivars().following.borrow_mut().open_menu.menu = Some(menu.clone());
         if let Some(top_left) = self.menu_top_left(&menu, described.anchor) {
