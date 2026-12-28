@@ -8,8 +8,8 @@ use super::{MenuFrom, MenuItem, MenuItemKey, MenuShown};
 /// A menu the host's platform shows, from the view's mounting until the platform says it closed.
 #[derive(Debug)]
 pub enum MenuShownByPlatform<K> {
-    /// Not yet asked for.
-    ToAsk(MenuShown<K>),
+    /// Not yet asked for, with how far the theme keeps a menu from its control.
+    ToAsk { shown: MenuShown<K>, gap: f32 },
     /// Asked for with this id, with the key of each item in the order the reply counts them.
     Asked { id: RequestId, keys: Vec<K> },
     /// Closed, or told to close.
@@ -28,7 +28,7 @@ impl<K: MenuItemKey> MenuShownByPlatform<K> {
     }
 
     pub fn ask(&mut self, ask: &mut dyn FnMut(ServiceRequest) -> RequestId) {
-        let Self::ToAsk(shown) = self else {
+        let Self::ToAsk { shown, gap } = self else {
             return;
         };
         let mut keys = Vec::new();
@@ -36,7 +36,7 @@ impl<K: MenuItemKey> MenuShownByPlatform<K> {
             label: shown.content.label.clone(),
             entries: platform_entries(&shown.content.items, &mut keys),
             anchor: match shown.from {
-                MenuFrom::Control(rect) => MenuAnchor::Control(rect),
+                MenuFrom::Control(rect) => MenuAnchor::Control { rect, gap: *gap },
                 MenuFrom::Point(point) => MenuAnchor::Point(point),
             },
         };

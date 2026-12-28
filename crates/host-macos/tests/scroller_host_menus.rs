@@ -4,8 +4,8 @@ use geometry::Point;
 use host_apple::{ScrollerHost, StartingState};
 use host_contract::{
     HostEventKind, HostRequest, HostTime, MenuAnchor, Modifiers, PlatformMenu, PlatformMenuEntry,
-    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId, ServiceRequest,
-    ServiceResult,
+    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId, ServiceFailure,
+    ServiceRequest, ServiceResult,
 };
 use host_macos::MACOS_ABILITIES;
 use host_test_apps::RecordingApp;
@@ -170,4 +170,29 @@ fn a_menu_the_app_closes_as_its_press_ends_is_answered_and_never_opened() {
 
     assert_eq!(host.take_menu_to_open(AT_100), None);
     assert_eq!(host.app().event_kinds()[3..], [closed(1, None)]);
+}
+
+#[test]
+fn a_menu_is_the_platform_s_from_the_app_s_asking_until_it_closed_or_could_not_be_shown() {
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![show(1, "Fruit")],
+        _ => Vec::new(),
+    });
+    let waiting = host.has_platform_menu();
+    host.take_menu_to_open(AT_100);
+    let open = host.has_platform_menu();
+
+    host.menu_not_shown(AT_500);
+
+    assert_eq!(
+        (waiting, open, host.has_platform_menu()),
+        (true, true, false)
+    );
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [HostEventKind::ServiceReply {
+            id: RequestId(1),
+            result: ServiceResult::Failed(ServiceFailure::Unavailable),
+        }]
+    );
 }

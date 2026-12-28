@@ -18,7 +18,7 @@ use crate::{WindowGrowing, WindowMoving};
 
 use super::HostContentView;
 use super::input::unmark;
-use super::platform_menus::OpenMenu;
+use super::platform_menus::{MenusToFollow, OpenMenu};
 use host_apple::{
     ScrollerHost, WakeTimer, WindowChange, system_time_zone_offsets, watch_system_time_zone,
 };
@@ -100,7 +100,7 @@ impl HostContentView {
             pointer_shape,
             (window_changes, appearance),
             menu_bar,
-            (closes_menu, opens_menu),
+            menus,
             (wake_at, now),
         )) = self.take_what_to_follow()
         else {
@@ -128,7 +128,7 @@ impl HostContentView {
             self.ivars().following.borrow_mut().pointer_shape = Some(shape);
             self.show_pointer_shape();
         }
-        self.follow_menus(closes_menu, opens_menu);
+        self.follow_menus(menus);
         self.set_wake_timer(wake_at, now);
     }
 
@@ -286,7 +286,10 @@ impl HostContentView {
             host.take_pointer_shape(),
             (host.take_window_changes(), host.take_appearance()),
             host.take_menu_bar(),
-            (host.take_open_menu_to_close(), host.wants_menu_opened()),
+            MenusToFollow {
+                closes_open: host.take_open_menu_to_close(),
+                opens_next: host.wants_menu_opened(),
+            },
             (host.wake_at(), now),
         ))
     }
@@ -338,7 +341,7 @@ type WhatToFollow = (
     Option<PointerShape>,
     (Vec<WindowChange>, Option<AppearanceAsked>),
     Option<host_contract::MenuBar>,
-    (bool, bool),
+    MenusToFollow,
     (Option<HostTime>, HostTime),
 );
 

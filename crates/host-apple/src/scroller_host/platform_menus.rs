@@ -1,9 +1,10 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 
 use host_contract::{
-    App, EventOutcome, HostEventKind, HostTime, PlatformMenu, PointerEvent, PointerId,
-    PointerPhase, RequestId, ServiceResult,
+    App, EventOutcome, HostEventKind, HostTime, PlatformMenu, PointerEvent, RequestId,
+    ServiceFailure, ServiceResult,
 };
+use host_shared::PressesUnderMenus;
 
 use super::ScrollerHost;
 
@@ -12,8 +13,7 @@ pub(super) struct PlatformMenus {
     waiting: VecDeque<(RequestId, PlatformMenu)>,
     open: Option<RequestId>,
     close_open: bool,
-    presses: Vec<PointerEvent>,
-    releases_taken: HashSet<PointerId>,
+    presses: PressesUnderMenus,
 }
 
 impl PlatformMenus {
@@ -27,28 +27,12 @@ impl PlatformMenus {
         self.waiting.retain(|(waiting, _)| *waiting != id);
         self.waiting.len() < waiting_before
     }
-
-    fn takes_release_of(&mut self, pointer: &PointerEvent) -> bool {
-        match pointer.phase {
-            PointerPhase::Down => {
-                self.releases_taken.remove(&pointer.pointer);
-                self.presses.push(*pointer);
-            }
-            PointerPhase::Up | PointerPhase::Cancel => {
-                self.presses
-                    .retain(|press| press.pointer != pointer.pointer);
-                return self.releases_taken.remove(&pointer.pointer);
-            }
-            _ => {}
-        }
-        false
-    }
 }
 
 impl<A: App> ScrollerHost<A> {
     /// Sends the app a pointer's event, but for the end of a press a menu of the platform's took from it.
     pub fn send_pointer(&mut self, pointer: PointerEvent, now: HostTime) -> EventOutcome {
-        if self.platform.menus.takes_release_of(&pointer) {
+        if self.platform.menus.presses.takes(&pointer) {
             return EventOutcome::Handled;
         }
         self.deliver(now, HostEventKind::Pointer(pointer))
@@ -68,16 +52,8 @@ impl<A: App> ScrollerHost<A> {
             let (id, menu) = self.platform.menus.waiting.pop_front()?;
             self.platform.menus.open = Some(id);
             self.platform.menus.close_open = false;
-            for press in std::mem::take(&mut self.platform.menus.presses) {
-                self.platform.menus.releases_taken.insert(press.pointer);
-                self.deliver(
-                    now,
-                    HostEventKind::Pointer(PointerEvent {
-                        phase: PointerPhase::Cancel,
-                        button: None,
-                        ..press
-                    }),
-                );
+            for end in self.platform.menus.presses.taken_by_opening_menu() {
+                self.deliver(now, HostEventKind::Pointer(end));
             }
             if !self.take_open_menu_to_close() {
                 return Some(menu);
@@ -95,8 +71,21 @@ impl<A: App> ScrollerHost<A> {
     /// Tells the app the open menu closed, with the item at the place `chosen` among [`PlatformMenu::items`] chosen, or
     /// none.
     pub fn menu_closed(&mut self, chosen: Option<usize>, now: HostTime) {
+        self.answer_open_menu(ServiceResult::MenuClosed { chosen }, now);
+    }
+
+    /// Tells the app the platform could not show the menu [`Self::take_menu_to_open`] gave.
+    pub fn menu_not_shown(&mut self, now: HostTime) {
+        self.answer_open_menu(ServiceResult::Failed(ServiceFailure::Unavailable), now);
+    }
+
+    /// Whether a menu waits to open or is open.
+    pub fn has_platform_menu(&self) -> bool {
+        self.platform.menus.open.is_some() || !self.platform.menus.waiting.is_empty()
+    }
+
+    fn answer_open_menu(&mut self, result: ServiceResult, now: HostTime) {
         if let Some(id) = self.platform.menus.open.take() {
-            let result = ServiceResult::MenuClosed { chosen };
             self.deliver(now, HostEventKind::ServiceReply { id, result });
         }
     }

@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use geometry::{Point, Size};
+use geometry::Size;
 use host_contract::{
     Appearance, InputOffset, InputSelection, KeyState, ModifierKey, Modifiers, PointerPhase,
     ServiceResult,
@@ -10,7 +10,7 @@ use notebook_app::NotebookApp;
 use notebook_editor::OpenSidebars;
 
 use crate::support::{
-    WIDE_WINDOW, WINDOW, character_key, described_control, mouse, open_small_library_on,
+    WIDE_WINDOW, WINDOW, character_key, middle_of_control, mouse, open_small_library_on,
     open_small_library_with,
 };
 
@@ -125,14 +125,6 @@ fn the_notes_sidebar_look_runs_only_when_a_source_changes_counted_by_the_app_as_
         ),
         (Some(1), Some(1), Some(2))
     );
-}
-
-fn middle_of_control(host: &TestHost<NotebookApp>, control: &str) -> Point {
-    let rect = described_control(host, control).rect;
-    Point::new(
-        rect.origin.x + rect.size.width / 2.0,
-        rect.origin.y + rect.size.height / 2.0,
-    )
 }
 
 #[test]

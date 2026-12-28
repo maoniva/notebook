@@ -1,10 +1,10 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 
 use host_contract::{
     App, EventOutcome, HostEventKind, Key, KeyEvent, KeyState, Menus, NamedKey, PlatformMenu,
-    PlatformMenuItem, PointerEvent, PointerId, PointerPhase, RequestId, ServiceRequest,
-    ServiceResult,
+    PlatformMenuItem, PointerEvent, PointerPhase, RequestId, ServiceRequest, ServiceResult,
 };
+use host_shared::PressesUnderMenus;
 
 use super::TestHost;
 
@@ -13,8 +13,7 @@ pub(super) struct PlatformMenus {
     asked_for: VecDeque<(RequestId, PlatformMenu)>,
     opened: Option<RequestId>,
     to_close: Vec<RequestId>,
-    presses: Vec<PointerEvent>,
-    releases_taken: HashSet<PointerId>,
+    presses: PressesUnderMenus,
 }
 
 impl PlatformMenus {
@@ -27,21 +26,6 @@ impl PlatformMenus {
             .front()
             .map(|(id, _)| *id)
             .filter(|id| self.opened != Some(*id))
-    }
-
-    fn follow_presses(&mut self, pointer: &PointerEvent) {
-        let begins_or_ends_a_press = matches!(
-            pointer.phase,
-            PointerPhase::Down | PointerPhase::Up | PointerPhase::Cancel
-        );
-        if !begins_or_ends_a_press {
-            return;
-        }
-        self.presses
-            .retain(|press| press.pointer != pointer.pointer);
-        if pointer.phase == PointerPhase::Down {
-            self.presses.push(*pointer);
-        }
     }
 }
 
@@ -128,29 +112,21 @@ impl<A: App> TestHost<A> {
     }
 
     fn cancel_presses_the_menu_takes(&mut self) {
-        for press in std::mem::take(&mut self.platform_menus.presses) {
-            self.platform_menus.releases_taken.insert(press.pointer);
-            self.deliver(HostEventKind::Pointer(PointerEvent {
-                phase: PointerPhase::Cancel,
-                button: None,
-                ..press
-            }));
+        for end in self.platform_menus.presses.taken_by_opening_menu() {
+            self.deliver(HostEventKind::Pointer(end));
         }
     }
 
     pub(super) fn platform_menu_takes_pointer(&mut self, pointer: &PointerEvent) -> bool {
         let menus = &mut self.platform_menus;
-        let is_release = matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel);
-        if is_release && menus.releases_taken.remove(&pointer.pointer) {
-            return true;
-        }
         if menus.asked_for.is_empty() {
-            menus.follow_presses(pointer);
-            return false;
+            return menus.presses.takes(pointer);
         }
         if pointer.phase == PointerPhase::Down {
-            menus.releases_taken.insert(pointer.pointer);
+            menus.presses.take_press(pointer.pointer);
             self.close_platform_menu();
+        } else {
+            menus.presses.takes(pointer);
         }
         true
     }

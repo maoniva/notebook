@@ -953,7 +953,7 @@ ServiceRequest::ShowMenu(PlatformMenu)
 PlatformMenu { label: String, entries: Vec<PlatformMenuEntry>, anchor: MenuAnchor }
 PlatformMenuEntry::Item(PlatformMenuItem) | Submenu { label, entries } | Separator
 PlatformMenuItem { label: String, second_line: Option<String>, checked: bool, enabled: bool, destructive: bool }
-MenuAnchor::Control(Rect) | Point(Point)
+MenuAnchor::Control { rect: Rect, gap: f32 } | Point(Point)
 ServiceResult::MenuClosed { chosen: Option<usize> }
 HostRequest::CloseMenu(RequestId)
 ```
@@ -976,8 +976,13 @@ HostRequest::CloseMenu(RequestId)
   `chosen: None`. A menu that waits to open is then never opened. One for a menu that closed already does nothing, since the
   two can cross, and the app ignores a reply about a menu whose opener is gone.
 - **One menu is open at a time.** A host asked for a second opens it once the first closed.
+- **The warm-up waits** while a menu waits or is open (`AppActivity::platform_menu_open`), since a warm-up's view that
+  shows other sidebars drops the menu's opener, which would close the menu under the person's pointer.
+- **A menu the host cannot place**, as with no window or no screen, is answered `Failed(Unavailable)`, which the kit takes
+  as closed with nothing chosen.
 - **`anchor`** lies in the app area. The platform places the menu beside a control's rectangle or at the point, and may
-  let it leave the window. On iOS the same rectangle is where the empty `UIButton` goes whose `performPrimaryAction`
+  let it leave the window. `gap` is how far the kit's theme keeps a menu from its control, so that the host holds no
+  size of its own. On iOS the same rectangle is where the empty `UIButton` goes whose `performPrimaryAction`
   opens the menu, and a held row gives the finger's point (`docs/research/ios-native-menus.md`). There the close is
   heard from `willEndForConfiguration`, after a chosen item's own handler, so the host knows then what to answer.
 - **A host whose `menus` is `Drawn`** gets no `ShowMenu`, and the kit draws the menu.
@@ -1578,7 +1583,7 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
 - **Menus.** `ScrollerHost` keeps each `ShowMenu` until the content view opens it, from a run loop source of its own,
   when it holds nothing of the app's. `popUpMenuPositioningItem:atLocation:inView:` then runs the menu's loop, in
   which the wake timer, the thread wakes and the layout passes go on, since each is in the run loop's common modes. The
-  menu goes 4 points below its control, or 4 above it where the part of the screen windows may cover has no room below
+  menu goes the anchor's gap below its control, or as far above it where the part of the screen windows may cover has no room below
   and has it above, with the control's leading edge as its own; a context menu's corner is at its point. It takes the
   window's appearance. Each item's tag is its place, which `platformMenuItemChosen:` gives the content view before the
   call returns, and `CloseMenu` calls `cancelTracking`. On macOS 26.6 the wakes and frames went on at their pace

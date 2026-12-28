@@ -51,10 +51,14 @@ impl WarmUp {
     }
 
     /// Whether the host takes a step now, which it does only while the app is idle: a step waits, the app wants no
-    /// frame or layout pass, and no wake the app asked for is due, each of which comes before the warm-up.
+    /// frame or layout pass, no wake the app asked for is due, and no menu of the platform's waits or is open, which a
+    /// view of the warm-up would close with its opener.
     #[must_use]
     pub const fn steps_now(&self, app: AppActivity) -> bool {
-        self.has_step_waiting() && !app.frame_or_layout_wanted && !app.wake_due
+        self.has_step_waiting()
+            && !app.frame_or_layout_wanted
+            && !app.wake_due
+            && !app.platform_menu_open
     }
 }
 
@@ -66,4 +70,6 @@ pub struct AppActivity {
     /// Whether the time the app asked to be woken at has come and it is not woken yet. A host whose timers fire on
     /// their own between steps never finds one due.
     pub wake_due: bool,
+    /// Whether a menu the app asked the platform to show waits to open or is open.
+    pub platform_menu_open: bool,
 }

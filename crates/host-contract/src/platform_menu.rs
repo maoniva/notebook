@@ -47,7 +47,12 @@ pub struct PlatformMenuItem {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum MenuAnchor {
     /// A control, which the platform places the menu beside.
-    Control(Rect),
+    Control {
+        /// Where the control lies.
+        rect: Rect,
+        /// How far the menu keeps from it, on a platform that lets the app say.
+        gap: f32,
+    },
     /// A point, as a context menu's.
     Point(Point),
 }

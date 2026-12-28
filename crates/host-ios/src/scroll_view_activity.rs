@@ -44,6 +44,8 @@ impl ScrollViewMotion {
 
 const NO_WAKE_IS_DUE_AS_RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN: bool = false;
 
+const NO_MENU_IS_OPEN_AS_THE_KIT_DRAWS_THEM: bool = false;
+
 impl ScrollViewActivity {
     /// What the app waits for, for [`host_shared::WarmUp::steps_now`]. The iOS host's wakes are run loop timers,
     /// which fire on their own between steps, so none is ever found due.
@@ -55,6 +57,7 @@ impl ScrollViewActivity {
                 || self.frames_held_back
                 || !self.motion.settled(),
             wake_due: NO_WAKE_IS_DUE_AS_RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN,
+            platform_menu_open: NO_MENU_IS_OPEN_AS_THE_KIT_DRAWS_THEM,
         }
     }
 }

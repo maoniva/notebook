@@ -7,6 +7,7 @@ use objc2_foundation::{NSPoint, NSRect, NSSize};
 
 use super::HostContentView;
 use crate::MenuByControl;
+use crate::application::stop_application;
 use crate::platform_menu::new_platform_menu;
 
 /// The menu of `AppKit`'s that is open, the item chosen in it, and what opens the next one from the main run loop, in a
@@ -16,6 +17,13 @@ pub struct OpenMenu {
     open_next: Option<MainThreadWake>,
     menu: Option<Retained<NSMenu>>,
     chosen: Option<usize>,
+}
+
+/// What the app's last call left to do about its menus.
+#[derive(Clone, Copy, Debug)]
+pub struct MenusToFollow {
+    pub closes_open: bool,
+    pub opens_next: bool,
 }
 
 impl HostContentView {
@@ -29,12 +37,14 @@ impl HostContentView {
         self.ivars().following.borrow_mut().open_menu.open_next = Some(open_next);
     }
 
-    pub(super) fn follow_menus(&self, closes: bool, opens: bool) {
-        if closes {
+    pub(super) fn follow_menus(&self, menus: MenusToFollow) {
+        if menus.closes_open {
             self.close_open_menu();
         }
         let open_next = self.ivars().following.borrow().open_menu.open_next;
-        if opens && let Some(open_next) = open_next {
+        if menus.opens_next
+            && let Some(open_next) = open_next
+        {
             open_next.wake();
         }
     }
@@ -58,7 +68,8 @@ impl HostContentView {
         let menu = unsafe { new_platform_menu(self.mtm(), &described, self) };
         menu.setAppearance(Some(&self.effectiveAppearance()));
         self.ivars().following.borrow_mut().open_menu.menu = Some(menu.clone());
-        if let Some(top_left) = self.menu_top_left(&menu, described.anchor) {
+        let top_left = self.menu_top_left(&menu, described.anchor);
+        if let Some(top_left) = top_left {
             menu.popUpMenuPositioningItem_atLocation_inView(None, top_left, None);
         }
         let chosen = {
@@ -66,7 +77,19 @@ impl HostContentView {
             following.open_menu.menu = None;
             following.open_menu.chosen.take()
         };
-        self.with_host(|host, now| host.menu_closed(chosen, now));
+        let told = self.with_host(|host, now| match top_left {
+            Some(_) => host.menu_closed(chosen, now),
+            None => host.menu_not_shown(now),
+        });
+        if told.is_none() {
+            eprintln!("notebook: the app was not told a menu closed: the window was busy");
+        }
+        if let Some(warm_up_step) = self.ivars().warm_up_step.get() {
+            warm_up_step.wake();
+        }
+        if self.has_ended() {
+            stop_application(self.mtm());
+        }
     }
 
     fn menu_top_left(&self, menu: &NSMenu, anchor: MenuAnchor) -> Option<NSPoint> {
@@ -78,7 +101,7 @@ impl HostContentView {
                 let point = NSPoint::new(f64::from(point.x), f64::from(point.y));
                 Some(on_the_screen(NSRect::new(point, NSSize::ZERO)).origin)
             }
-            MenuAnchor::Control(control) => {
+            MenuAnchor::Control { rect: control, gap } => {
                 let control = on_the_screen(NSRect::new(
                     NSPoint::new(f64::from(control.origin.x), f64::from(control.origin.y)),
                     NSSize::new(
@@ -90,6 +113,7 @@ impl HostContentView {
                 let placed = MenuByControl {
                     control_top: control.origin.y + control.size.height,
                     control_foot: control.origin.y,
+                    gap: f64::from(gap),
                     menu_height: menu.size().height,
                     screen_foot: screen.origin.y,
                     screen_top: screen.origin.y + screen.size.height,

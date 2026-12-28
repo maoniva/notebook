@@ -1424,8 +1424,9 @@ sidebars' views place it as a `ShownHeaderButton`, clipped to the part of the ap
 
 The `menu` view shows a column of items in a panel that floats over everything but a dialog.
 
-On a host whose `menus` is `Platform`, such as the Mac, the view draws and describes nothing and takes no event: it
-hands its content to the host with `ShowMenu` as it is mounted, and sends `chosen` and `closed` when the host answers
+On a host whose `menus` is `Platform`, such as the Mac, the view draws and describes nothing, and keeps the pointer from
+what lies under it: it hands its content to the host with `ShowMenu` as it is mounted, and sends `chosen` and `closed`
+when the host answers
 (`docs/design/host-contract.md`, "Menus the platform shows"). It sends `CloseMenu` when it goes before the answer. So
 whoever shows a menu says the same on every host, and what follows is of the menu the kit draws.
 

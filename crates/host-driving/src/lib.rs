@@ -26,7 +26,7 @@ pub mod driven {
     #[cfg(target_os = "macos")]
     pub use crate::macos::{DrivenWindow, DrivenWindowError, DrivenWindowOptions};
     /// What the macOS host does itself in a window a script drives: all but the menus, which the kit draws there, since
-    /// a script cannot press an item of an `NSMenu`.
+    /// the loop of an open `NSMenu` would hold the driver.
     #[cfg(target_os = "macos")]
     pub const HOST_ABILITIES: host_contract::HostAbilities = host_contract::HostAbilities {
         menus: host_contract::Menus::Drawn,

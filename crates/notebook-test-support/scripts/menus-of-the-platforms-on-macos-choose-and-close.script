@@ -1,7 +1,7 @@
 # On a host that shows menus, as the Mac's does, the notebook switcher and the note list filter button open the
-# platform's own menus, with the items, ticks and deletion the kit's menus have, and nothing of them is drawn by the app.
+# platform's own menus, with the items, ticks and deletion the kit's menus have.
 # Choosing an item acts as it does in the kit's menu, and Escape or a press outside closes the menu and does nothing
-# else. The app goes on while a menu is open: a wait and a refresh reach it.
+# else. A menu stays open while time passes.
 notebook "Journal"
 note modified at 2026-01-05 09:00:00
   body "Monday"
@@ -65,3 +65,4 @@ expect menu "Note List Filter" holds menu item "Written", menu item "Created", m
 press key escape
 wait 400 ms
 refresh
+expect no menu "Note List Filter"

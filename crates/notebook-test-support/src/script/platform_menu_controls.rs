@@ -31,7 +31,7 @@ pub fn with_platform_menu(
     if let Some(menu) = menu {
         let id = ControlId::new(PLATFORM_MENU, 0);
         let corner = match menu.anchor {
-            MenuAnchor::Control(rect) => rect.origin,
+            MenuAnchor::Control { rect, .. } => rect.origin,
             MenuAnchor::Point(point) => point,
         };
         let nowhere = Rect::new(corner, Size::new(0.0, 0.0));

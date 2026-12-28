@@ -1,3 +1,4 @@
+use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, HitKind, HostEventKind, HostRequest, HostState, MenuAnchor, Menus,
@@ -93,7 +94,10 @@ fn a_menu_is_handed_to_a_host_that_shows_menus_as_the_app_describes_it_and_only_
                     ..item("Throw Away")
                 }),
             ],
-            anchor: MenuAnchor::Control(BUTTON),
+            anchor: MenuAnchor::Control {
+                rect: BUTTON,
+                gap: 4.0,
+            },
         }
     );
     app.handle_event(at(50, HostEventKind::Wake));
@@ -115,9 +119,17 @@ fn a_context_menu_is_handed_over_with_the_point_it_opens_at() {
     );
 }
 
+fn draws_nothing(display_list: &DisplayList) -> bool {
+    display_list.items().iter().all(|item| match item {
+        DisplayItem::Group(group) => draws_nothing(&group.items),
+        _ => false,
+    })
+}
+
 #[test]
 fn a_menu_the_platform_shows_is_not_drawn_or_described_and_lies_under_no_point() {
-    let app = below_a_button();
+    let mut app = below_a_button();
+    let while_open = app.draw_frame(frame_at(50)).display_list;
 
     assert!(
         described(&app)
@@ -125,6 +137,7 @@ fn a_menu_the_platform_shows_is_not_drawn_or_described_and_lies_under_no_point()
             .all(|control| !matches!(control.role, Role::Menu | Role::MenuItem))
     );
     assert_eq!(app.hit_kind(Point::new(60.0, 70.0)), HitKind::Background);
+    assert!(draws_nothing(&while_open));
 }
 
 #[test]

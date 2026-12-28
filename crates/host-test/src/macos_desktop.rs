@@ -16,7 +16,8 @@ const MACOS_WINDOW_BUTTONS: Rect = Rect::new(Point::new(19.0, 19.0), Size::new(6
 /// where the host reports them for its window with an empty toolbar in the unified style, in its light appearance and
 /// with the fallback preferences it reports.
 ///
-/// It has no checker of spelling, unlike the macOS host, until a script's host line names one.
+/// Unlike the macOS host, it has no checker of spelling and leaves the menus to the kit, until a script's host line
+/// says otherwise.
 ///
 /// The host owns its scroller, so the app is sent where the scroller is instead of scrolling input.
 #[must_use]

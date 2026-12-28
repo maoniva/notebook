@@ -243,13 +243,16 @@ impl<K: MenuItemKey + 'static, A: 'static> Leaf<A> for MenuLeaf<K, A> {
     }
 
     fn follow_host(&self, state: &HostState) {
+        let theme = Theme::for_host(state);
         if state.abilities.menus == Menus::Platform && self.opened.borrow().is_none() {
             self.by_platform
                 .borrow_mut()
-                .get_or_insert_with(|| MenuShownByPlatform::ToAsk(self.shown.get()));
+                .get_or_insert_with(|| MenuShownByPlatform::ToAsk {
+                    shown: self.shown.get(),
+                    gap: f32::from(theme.sizes.menu_gap),
+                });
             return;
         }
-        let theme = Theme::for_host(state);
         let within = room_above_keyboard(&state.area);
         self.host.set(Some((theme, within)));
         drop(self.opened_menu());
