@@ -49,9 +49,11 @@ def dates_switched(moment):
 def red_pixels(moment):
     data = open(os.path.join(out, moment, "after.bmp"), "rb").read()
     start, = struct.unpack_from("<I", data, 10)
+    width, height = struct.unpack_from("<ii", data, 18)
     bits, = struct.unpack_from("<H", data, 28)
-    step = bits // 8
-    pixels = zip(data[start + 2::step], data[start + 1::step], data[start::step])
+    step, stride = bits // 8, (width * bits + 31) // 32 * 4
+    rows = (data[place:place + width * step] for place in range(start, start + abs(height) * stride, stride))
+    pixels = (pixel for row in rows for pixel in zip(row[2::step], row[1::step], row[0::step]))
     return sum(red > 170 and green < 90 and blue < 90 for red, green, blue in pixels)
 
 
