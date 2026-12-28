@@ -286,7 +286,7 @@ fn put_in_sheet(child: &HostChildScrollView, sheet: &SheetView) {
     let lies_there = (child.superview()).is_some_and(|parent| parent.isEqual(Some(sheet)));
     if !lies_there {
         *child.ivars().sheet.borrow_mut() = Weak::from(sheet);
-        sheet.addSubview(child);
+        sheet.hold_scroll_view(child);
     }
 }
 

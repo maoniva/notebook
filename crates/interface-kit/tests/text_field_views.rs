@@ -1,7 +1,8 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, Composition, HostEvent, HostEventKind, HostRequest, HostState, InputOffset, InputRange,
-    Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, PointerPhase,
+    App, ClipboardContent, ClipboardRepresentation, Composition, EventOutcome, HostEvent,
+    HostEventKind, HostRequest, HostState, InputOffset, InputRange, Key, KeyEvent, KeyState,
+    ModifierKey, Modifiers, NamedKey, PointerPhase, ServiceResult,
 };
 use interface_kit::{
     ControlId, ControlState, DescribesControls, FieldEnd, KitApp, KitParts, Role, Style,
@@ -395,4 +396,33 @@ fn tab_passes_over_the_clear_button_of_a_field_that_holds_text() {
     type_into_focused(&mut app, "fig");
     press_key(&mut app, 20, tab());
     assert_eq!(focused(&app), [ControlId::new("second field", 0)]);
+}
+
+#[test]
+fn a_press_on_the_platforms_paste_control_pastes_into_the_focused_field() {
+    let mut app = started();
+    press(&mut app, 10, 200.0, 14.0);
+
+    let outcome = app.handle_event(at(20, HostEventKind::PlatformPasteControlPressed));
+    let asked = drained(&mut app)
+        .into_iter()
+        .find_map(|request| match request {
+            HostRequest::Service { id, .. } => Some(id),
+            _ => None,
+        });
+    let result = ServiceResult::ClipboardRead(ClipboardContent {
+        representations: vec![ClipboardRepresentation::plain_text("pear")],
+    });
+    app.handle_event(at(
+        30,
+        HostEventKind::ServiceReply {
+            id: asked.expect("the field asks for the clipboard"),
+            result,
+        },
+    ));
+    app.draw_frame(frame_at(40));
+
+    assert_eq!(outcome, EventOutcome::Handled);
+    assert_eq!(field_text(&app, "second field"), "pear");
+    assert_eq!(field_text(&app, "first field"), "");
 }

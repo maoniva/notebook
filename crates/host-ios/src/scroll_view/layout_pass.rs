@@ -9,6 +9,7 @@ use super::text_input_answering::place_of_text_input;
 use crate::frame_drawing::FrameDrawing;
 use crate::frame_watcher::tell_frame_watcher;
 use crate::layout_pass_work::LayoutPassWork;
+use crate::platform_sheet::SheetView;
 use crate::text_input_place::TextInputPlace;
 
 struct AfterLayout {
@@ -78,9 +79,8 @@ impl HostScrollView {
         if let Some(appearance) = after.appearance {
             self.draw_window_in(appearance);
         }
-        let notebook_text_input_view = self.text_input_view();
-        if let (Some(formats), Some(view)) = (after.pasted_formats, notebook_text_input_view) {
-            view.accept_pasted_formats(&formats);
+        if let Some(formats) = after.pasted_formats {
+            self.accept_pasted_formats(&formats);
         }
         if after.edit_menu_wanted
             && let Some(view) = self.answering_text_input_view()
@@ -131,10 +131,8 @@ impl HostScrollView {
             self.need_layout();
         }
         self.cover_content_with_text_input_view();
-        if let Some(paste_control) = self.ivars().paste_control.get()
-            && !running.drawing.frame_owed()
-        {
-            paste_control.place(host.paste_control(SlotArea::App));
+        if !running.drawing.frame_owed() {
+            self.place_paste_controls(host);
         }
         Some(AfterLayout {
             text_input,
@@ -147,6 +145,29 @@ impl HostScrollView {
             wake_at: host.wake_at(),
             now,
         })
+    }
+
+    fn place_paste_controls(&self, host: &ScrollerHost<Box<dyn App>>) {
+        if let Some(paste_control) = self.ivars().paste_control.get() {
+            paste_control.place(host.paste_control(SlotArea::App));
+        }
+        if host.state().sheet.is_some()
+            && let Some(sheet) = self.sheet_view()
+        {
+            sheet.place_paste_control(host.paste_control(SlotArea::Sheet));
+        }
+    }
+
+    fn accept_pasted_formats(&self, formats: &[String]) {
+        if let Some(notebooks) = self.text_input_view() {
+            notebooks.accept_pasted_formats(formats);
+        }
+        if let Some(sheets) = (self.sheet_view())
+            .as_deref()
+            .and_then(SheetView::text_input_view)
+        {
+            sheets.accept_pasted_formats(formats);
+        }
     }
 
     fn apply_scroller_changes(

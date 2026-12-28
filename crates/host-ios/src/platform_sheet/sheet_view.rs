@@ -3,17 +3,19 @@ use std::ptr::NonNull;
 
 use block2::RcBlock;
 use geometry::{Point, Size, pixels_from_f64};
-use host_contract::{HitKind, PointerPhase, ScrollAxis, SheetArea};
+use host_contract::{HitKind, PlatformPasteControl, PointerPhase, ScrollAxis, SheetArea};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_foundation::{NSObject, NSSet};
+use objc2_quartz_core::CAMetalLayer;
 use objc2_ui_kit::{
     UIColor, UIEvent, UIGestureRecognizer, UIPanGestureRecognizer, UIResponder, UITouch, UIView,
     UIViewAutoresizing, UIViewController, UIViewControllerTransitionCoordinator,
     UIViewControllerTransitionCoordinatorContext,
 };
 
+use crate::paste_control::PasteControlView;
 use crate::scroll_view::{HostScrollView, insets, pan_is_across};
 use crate::sheet_fingers::SheetFingers;
 use crate::text_input_view::{TextInputView, finger_event, tell_watcher_of_touch, touch_id};
@@ -23,6 +25,8 @@ pub struct SheetViewIvars {
     fingers: RefCell<SheetFingers>,
     leaving: Cell<bool>,
     text_input_view: OnceCell<Retained<TextInputView>>,
+    over_selection_view: Retained<UIView>,
+    paste_control: OnceCell<PasteControlView>,
 }
 
 define_class!(
@@ -77,27 +81,40 @@ define_class!(
     }
 );
 
+fn fill(sheet: &SheetView, view: &UIView) {
+    view.setFrame(sheet.bounds());
+    view.setAutoresizingMask(
+        UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight,
+    );
+    sheet.addSubview(view);
+}
+
 impl SheetView {
     /// The view inside the platform sheet that `scroll_view`'s app draws in. Each of its layout passes tells the app
     /// how large the sheet area is, and every finger on it is the app's. A text input view covers it, for the text in
-    /// the sheet. The scroll views of the sheet's scrollers lie over both, and pass it their fingers.
+    /// the sheet. The scroll views of the sheet's scrollers lie over both, and pass it their fingers. Over them lies a view
+    /// for what the app draws over the platform's selection views, which takes no finger, and then the platform's paste
+    /// control.
     pub fn new(mtm: MainThreadMarker, scroll_view: &HostScrollView) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(SheetViewIvars {
             scroll_view: Weak::from(scroll_view),
             fingers: RefCell::new(SheetFingers::default()),
             leaving: Cell::new(false),
             text_input_view: OnceCell::new(),
+            over_selection_view: UIView::new(mtm),
+            paste_control: OnceCell::new(),
         });
         // SAFETY: `init` is UIView's initialiser that takes no arguments, and gives a view with an empty frame.
         let view: Retained<Self> = unsafe { msg_send![super(this), init] };
         view.setBackgroundColor(Some(&UIColor::systemBackgroundColor()));
         view.setMultipleTouchEnabled(true);
         let text_input_view = TextInputView::in_sheet(mtm, scroll_view, &view);
-        text_input_view.setFrame(view.bounds());
-        text_input_view.setAutoresizingMask(
-            UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight,
-        );
-        view.addSubview(&text_input_view);
+        fill(&view, &text_input_view);
+        let over_selection_view = &view.ivars().over_selection_view;
+        over_selection_view.setUserInteractionEnabled(false);
+        fill(&view, over_selection_view);
+        let paste_control = PasteControlView::on(&view, &text_input_view, mtm);
+        let _ = view.ivars().paste_control.set(paste_control);
         let _ = view.ivars().text_input_view.set(text_input_view);
         view
     }
@@ -105,6 +122,25 @@ impl SheetView {
     /// The text input view for the text in the sheet.
     pub fn text_input_view(&self) -> Option<&TextInputView> {
         self.ivars().text_input_view.get().map(|view| &**view)
+    }
+
+    /// Holds `layer`, onto which the app draws what goes over the platform's selection views.
+    pub fn hold_over_selection(&self, layer: &CAMetalLayer) {
+        let over_selection_view = &self.ivars().over_selection_view;
+        over_selection_view.layer().addSublayer(layer);
+    }
+
+    /// Puts `scroll_view`, of a scroller of the sheet's, over the text input view and under what goes over the
+    /// selection views.
+    pub fn hold_scroll_view(&self, scroll_view: &UIView) {
+        self.insertSubview_belowSubview(scroll_view, &self.ivars().over_selection_view);
+    }
+
+    /// Lays the platform's paste control in the sheet as `laid` says, or hides it.
+    pub fn place_paste_control(&self, laid: Option<PlatformPasteControl>) {
+        if let Some(paste_control) = self.ivars().paste_control.get() {
+            paste_control.place(laid);
+        }
     }
 
     /// Whether the sheet is gone, or goes because the app closed it.
