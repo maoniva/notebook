@@ -99,9 +99,10 @@ What the prototype ran is in `docs/research/scroll-view-prototype.md`. Each poin
   the part of the frame drawn over the selection lies in the notebook's scroll view, over the text input view and the
   child scroll views, and is put back over the screen in the scroll view's own `layoutSubviews` as it moves. Laid over
   the whole scroll view, as it was until then, it hid the bar behind the info sidebar, which the frame draws after the
-  notebook view. The bar now lies over everything
-  else the frame draws there too: the toolbar, and a dialog of the kit's that opens before the bar has faded.
-  `s57-notebook-scroll-bar` in `tools/ios-scenarios/` shows the bar on the strip and over the info sidebar.
+  notebook view. The bar
+  now lies over everything else the frame draws there too, such as a dialog of the kit's that opens before the bar has
+  faded. The toolbar ends 10 points short of it. `s57-notebook-scroll-bar` in `tools/ios-scenarios/` shows the bar on the
+  strip and over the info sidebar.
 - **A new `contentSize` leaves the scroll view where it is.** `setContentSize:` puts a `UIScrollView` that is past an
   end back at that end at once, even while it decelerates, which cut the bounce at the top of a notebook short by its
   last 10 points as the margins of a short note were given up (#949). The host sets the offset again after the size, for
