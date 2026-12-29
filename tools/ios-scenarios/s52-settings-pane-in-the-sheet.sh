@@ -44,7 +44,7 @@ custom="$back_to_the_format tap:270,633 sleep:1.5 everylabel:menu shot:menu labe
 drag_while_typing="timeddrag:0.1,0.3,0,300,430,300,700 sleep:1.5"
 drag_from_the_top="timeddrag:0.1,0.3,0,200,600,200,860 sleep:1.5"
 drag_up="timeddrag:0.1,0.3,0,200,430,200,130 sleep:1.5"
-run changed $(read_as open) $drag_up $drag_up scrolled:end shot:end timeddrag:0.1,0.5,0.5,200,430,200,700 sleep:1.5 scrolled:behind shot:behind \
+run changed $(read_as open) $drag_up $drag_up scrolled:end shot:end timeddrag:0.1,0.5,0.5,200,430,200,700 sleep:1.5 scrolled:behind shot:behind scrolled:rested \
   tap:200,300 sleep:1 dtap:200,300 sleep:1 scrolled:tapped $(read_as tapped) \
   drag:0.05,0.4,0.2,100,845,200,845 sleep:1.5 scrolled:slid shot:slid away:1 \
   "$tick" sleep:1.5 $(read_as closed)
@@ -94,10 +94,11 @@ def check(what, passed, seen):
 opened = sheet("changed", "open")
 check("the settings open in a sheet about as tall as the keyboard", len(opened) == 1 and 290 <= SCREEN_HEIGHT - opened[0]["y"] <= 345, opened)
 check("the keyboard is down", keys("changed", "open") == 0, keys("changed", "open"))
-before, end, behind, tapped, slid = (scrolled(name) for name in ("before", "end", "behind", "tapped", "slid"))
+before, end, behind, rested, tapped, slid = (scrolled(name) for name in ("before", "end", "behind", "rested", "tapped", "slid"))
 check("the end of the notebook scrolls up above the sheet", 80 < end[0] - before[0] < 400, (before, end))
 check("a drag on the notebook behind scrolls it", end[0] - behind[0] > 200, (end, behind))
-check("a tap and a double tap there scroll nothing", tapped == behind, tapped)
+check("it has come to rest", rested == behind, (behind, rested))
+check("a tap and a double tap there scroll nothing", tapped == rested, (rested, tapped))
 check("close nothing", len(sheet("changed", "tapped")) == 1, sheet("changed", "tapped"))
 check("and raise no keyboard", keys("changed", "tapped") == 0, keys("changed", "tapped"))
 check("a drag of the line height lays the notebook out anew", slid[1] > behind[1] * 1.1, (behind, slid))
