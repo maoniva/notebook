@@ -991,8 +991,9 @@ HostRequest::CloseMenu(RequestId)
   as closed with nothing chosen.
 - **`anchor`** lies in the app area. The platform places the menu beside a control's rectangle or at the point, and may
   let it leave the window. `gap` is how far the kit's theme keeps a menu from its control, so that the host holds no
-  size of its own. On iOS the same rectangle is where the empty `UIButton` goes whose `performPrimaryAction`
-  opens the menu, and a point gets a button 2 points wide around it (`docs/research/ios-native-menus.md`). There the
+  size of its own. On iOS the same rectangle is where an empty `UIButton` goes whose `performPrimaryAction`
+  opens the menu, a new one for each opening, which leaves its view once its menu has gone from the screen: one button
+  moved to the next place while its last menu still closes takes that menu along, and the next flies in from there (#1086), and a point gets a button 2 points wide around it (`docs/research/ios-native-menus.md`). There the
   close is heard from `willEndForConfiguration`, after a chosen item's own handler, so the host knows then what to
   answer. UIKit puts the menu over its button or beside it, so iOS leaves `gap` out, and the entries keep the app's
   order also where the menu opens upwards, in place of iOS's own, which puts the first nearest the finger. UIKit opens the

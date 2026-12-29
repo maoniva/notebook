@@ -488,7 +488,7 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
   inside the group "Notes Sidebar". It is there only outside search mode.
 - **Its menu** opens from it, above it since there is no room below, labelled with the name, and lists every notebook by
   name without regard to case, each a `MenuItem` labelled with its name, the current one checked. A press of a mouse on
-  it, or a finger lifted from it, opens the menu, as do Return, Space, Down and Up while it has the keyboard's focus.
+  it, or a finger lifted from it or, where the platform shows the menus, resting on it for 150 ms, opens the menu, as do Return, Space, Down and Up while it has the keyboard's focus.
   Choosing another notebook sends `SwitchNotebook`. A section line follows the notebooks, then New Notebook…, Rename
   Notebook… and, while there is more than one notebook, Delete Notebook…, each opening its dialog (#130, below).
 - **The notebook dialogs** (#130) are the kit's dialog, shown as an overlay of the notebook switcher from the
@@ -526,8 +526,8 @@ their places from the sidebar's content, and the switcher takes the width the tw
   count, which 28 has no room for, and the three are one height.
 - **They look alike**, each with the shadow, see-through fill and hairline of a bar (`draw_glass`). The search button,
   New Note and Close Search are the kit's floating controls (`FloatingControlDrawing`), with the held fill while
-  pressed. The notebook switcher is a capsule that draws itself (`SwitcherLook`), with the on fill while its menu is
-  open, and the grown search field is the kit's text field, in a capsule.
+  pressed. The notebook switcher is a capsule that draws itself (`SwitcherLook`), with the held fill while
+  pressed and the on fill while its menu is open, and the grown search field is the kit's text field, in a capsule.
 - **They take every press on them**, a right click too, so a note row under one opens no menu through it.
 - **The note list fades under them**: the paper is drawn over it from clear 24 above the controls to whole at their
   foot, and whole below it.
@@ -664,7 +664,8 @@ moved sideways, and so are the rectangles the text input document gives the plat
   - where the finger went down on a view's press that took it, which sends its action as the touch goes
     down (#567). New Note, the note list filter button and the info sidebar's buttons send
     theirs on the lift, so a pan may start on them, and since #956 so does the switcher with a finger, as it fills most
-    of the sidebar's foot.
+    of the sidebar's foot. Where the platform shows the menus, a finger that rests on a menu's button opens the menu, and
+    the strip lets go of it then (#1086).
 
   As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fifth. For the fourth, the
   strip's panes view lets go of the finger before it becomes a pan once the list's `finger_leans_into_swipe` says the

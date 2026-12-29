@@ -1,5 +1,5 @@
 use host_apple::{MainThreadWake, MenusToFollow, ScrollerHost};
-use objc2::rc::Weak;
+use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadOnly};
 
 use super::HostScrollView;
@@ -7,9 +7,7 @@ use crate::menu_button::MenuButton;
 use crate::menu_shape::{MenuButtonPlace, menu_button_place};
 
 impl HostScrollView {
-    pub(super) fn install_menu_button(&self) {
-        let button = MenuButton::new(self, self.mtm());
-        let _ = self.ivars().menu_button.set(button);
+    pub(super) fn install_next_menu_wake(&self) {
         let scroll_view = Weak::new(self);
         let next_menu_wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(scroll_view) = scroll_view.load() {
@@ -21,7 +19,7 @@ impl HostScrollView {
 
     pub(super) fn follow_menus(&self, menus: MenusToFollow) {
         if menus.closes_open
-            && let Some(button) = self.ivars().menu_button.get()
+            && let Some(button) = self.button_of_open_menu()
         {
             button.close_menu();
         }
@@ -32,16 +30,26 @@ impl HostScrollView {
         }
     }
 
+    fn button_of_open_menu(&self) -> Option<Retained<MenuButton>> {
+        self.ivars().button_of_open_menu.borrow().clone()
+    }
+
     fn open_next_menu(&self) {
-        let Some(button) = self.ivars().menu_button.get() else {
-            return;
+        let button = MenuButton::new(self, self.mtm());
+        let menu = if self.places_button_for_next_menu(&button) {
+            self.with_host(ScrollerHost::take_menu_to_open).flatten()
+        } else {
+            None
         };
-        if self.places_button_for_next_menu(button)
-            && let Some(menu) = self.with_host(ScrollerHost::take_menu_to_open).flatten()
-            && !button.open(&menu)
-        {
-            self.note_happening("menu not shown", &menu.label);
-            self.with_host(ScrollerHost::menu_not_shown);
+        if let Some(menu) = menu {
+            *self.ivars().button_of_open_menu.borrow_mut() = Some(button.clone());
+            if !button.open(&menu) {
+                button.removeFromSuperview();
+                self.note_happening("menu not shown", &menu.label);
+                self.with_host(ScrollerHost::menu_not_shown);
+            }
+        } else {
+            button.removeFromSuperview();
         }
         self.wake_warm_up_step();
     }
@@ -70,6 +78,7 @@ impl HostScrollView {
 
     /// Tells the app the platform's menu closed, with the item at the place `chosen` chosen, or none.
     pub fn platform_menu_closed(&self, chosen: Option<usize>) {
+        self.ivars().button_of_open_menu.take();
         if self
             .with_host(|host, now| host.menu_closed(chosen, now))
             .is_none()

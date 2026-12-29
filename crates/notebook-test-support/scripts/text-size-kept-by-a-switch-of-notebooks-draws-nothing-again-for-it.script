@@ -27,7 +27,7 @@ click menu item "Work"
 refresh
 expect menu button "Work" reads "1 note"
 expect text size 18
-expect drawn again note list row 12448004389795630806, shown when, shown when, shown when, note list delete, notebook switcher drawing, notes sidebar menu
+expect drawn again note list row 12448004389795630806, shown when, shown when, shown when, note list delete, notebook switcher drawing, notebook switcher, notes sidebar menu
 
 wait 1000 ms
 refresh

@@ -35,7 +35,8 @@ mod press_views;
 mod reach_views;
 
 pub use press_views::{
-    Clipping, FingerPresses, PressSends, PressTaking, SecondaryPresses, ViewPressParts,
+    Clipping, FingerPresses, FingerRestForMenu, PressSends, PressTaking, SecondaryPresses,
+    ViewPressParts,
 };
 mod timed_views;
 

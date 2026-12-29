@@ -3,7 +3,7 @@ use std::rc::Rc;
 use geometry::{Point, Rect};
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, InputChanges, InputOffset,
-    KeyEvent, PointerButton, PointerEvent, PointerKind, PointerPhase, TextCommand,
+    KeyEvent, Menus, PointerButton, PointerEvent, PointerKind, PointerPhase, TextCommand,
     TextInputDocument, TextInputRequest,
 };
 use part_timing::time_part;
@@ -11,7 +11,7 @@ use reactive_values::revision;
 
 use crate::describing::{ControlId, moved_from_place, moved_to_place};
 use crate::keyboard_focus::FocusCause;
-use crate::view_tree::kit_app::held_presses::{HeldPress, HeldView, ReleasePress};
+use crate::view_tree::kit_app::held_presses::{HeldPress, HeldView, ReleasePress, RestingFinger};
 use crate::view_tree::kit_app::raising_the_keyboard_again::TakersKeyboard;
 use crate::view_tree::kit_app::routing::cancelled;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
@@ -86,7 +86,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         {
             return true;
         }
-        self.press_view_at(pointer, point) || self.mouse_press_taken_at(pointer) || drag.is_some()
+        self.press_view_at(pointer, point, time)
+            || self.mouse_press_taken_at(pointer)
+            || drag.is_some()
     }
 
     fn show_views_of_hovered_row_unless_a_release_press_is_held(
@@ -150,12 +152,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 .takes_pointer_at_but_for_pointer_leaves(pointer.position)
     }
 
-    fn press_view_at(&mut self, pointer: &PointerEvent, point: Point) -> bool {
+    fn press_view_at(&mut self, pointer: &PointerEvent, point: Point, time: HostTime) -> bool {
         let Some(press) = self.views_at(point).press_at(point, pointer.kind) else {
             return false;
         };
         let (action, haptic, held) = (press.action.clone(), press.haptic, press.held);
         let (sends_when, path, enabled) = (press.sends_when, press.path, press.enabled);
+        let rest = (press.finger_rest_for_menu).filter(|_| self.the_platform_shows_menus());
         self.let_go_of_held_press();
         self.let_go_of_release_press();
         if !enabled {
@@ -164,6 +167,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         held.set(true);
         if sends_when == PressSends::OnRelease {
+            let resting_finger = rest.map(|rest| RestingFinger {
+                went_down_at: point,
+                opens_menu_at: HostTime(time.0 + rest.duration()),
+            });
+            if let Some(finger) = resting_finger {
+                (self.requests).request(HostRequest::WakeAt(finger.opens_menu_at));
+            }
             self.release_press = Some(ReleasePress {
                 pointer: pointer.pointer,
                 view: Some(HeldView {
@@ -171,6 +181,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     haptic,
                     held,
                     path,
+                    resting_finger,
                 }),
             });
             return true;
@@ -181,6 +192,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             held,
         });
         true
+    }
+
+    fn the_platform_shows_menus(&self) -> bool {
+        (self.host_state.state()).is_some_and(|state| state.abilities.menus == Menus::Platform)
     }
 
     pub(super) fn let_go_when_the_pressing_pointer_lifts(&mut self, event: &HostEvent) {

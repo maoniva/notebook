@@ -117,13 +117,48 @@ down**, which open as the finger goes down and are timed from there. A row's is 
 
 ## What the build should take from it
 
-- The host keeps one empty `UIButton` for menus, puts it over the anchor the app gives, sets its menu and calls
+- (Since #1086 a new button for each opening, below.) The host keeps one empty `UIButton` for menus, puts it over the anchor the app gives, sets its menu and calls
   `performPrimaryAction`. The same path serves buttons and rows, and the app keeps its own press and hold.
 - Open a button's menu as the finger goes down, as `UIButton` does. It gives pressing and sliding, and the finger's
   own time on the glass covers part of the wait.
 - For a row, try the anchor that puts the menu where the kit's opens, such as the row's own rectangle.
 - The first opening in a launch costs more, about 60 to 160 ms for **action**. Whether that can be paid ahead of time
   is not known.
+
+## How long iOS's own buttons wait
+
+Measured on 29 December 2026 for #1086, in the iPhone 17 Pro simulator on iOS 26.5, with a small app of its own that holds
+three plain `UIButton`s with a menu as their primary action: one on a plain view, one in a scroll view, and one in a
+scroll view with `delaysContentTouches` off. From the finger's touch to `willDisplayMenu`, two runs each:
+
+| | On a plain view | In a scroll view | In a scroll view that delays no touches |
+|---|---|---|---|
+| Looks pressed | 5, 16 ms | 160, 167 ms | 3, 10 ms |
+| Held still, the menu displays | 177, 168 ms | 311, 318 ms | 307, 311 ms |
+| Tapped, lifted after 54 to 75 ms | 1 ms after the lift | 1 to 3 ms after it | 2 to 3 ms after it |
+| Dragged after 30 ms | no menu | no menu | no menu |
+| Dragged after 150 ms | a menu | no menu | no menu |
+
+So iOS waits 150 ms, and 300 ms where the finger may be about to scroll, and not at all for a tap. The app does the same with
+its own press and `performPrimaryAction` (`docs/design/components.md`, "The menu row"), and the finger slides on into the
+menu and chooses by lifting. No native button takes the touch, so the strip's pan and the scrollers keep theirs. On
+films of the screen, from the button looking pressed until its menu was seen, with a finger held still:
+
+| Waits 150 ms | | Waits 300 ms | |
+|---|---|---|---|
+| plain `UIButton` | 397, 323 ms | plain `UIButton`, in a scroll view | 495, 510 ms |
+| note list filter button | 343 ms | Note Actions | 487 ms |
+| notebook switcher | 270 ms | | |
+
+`tools/ios-scenarios/s54-menu-button-held.sh` films the app's.
+
+## A menu that flew in from the last one
+
+The host first kept one empty button for every menu, as this note advised. Filmed on 29 December 2026 for #1086, the
+switcher's menu opened 0.1 s after a tap closed the filter's came out of the filter's, shrinking in the top right corner, and
+crossed the screen to the foot, and the filter's likewise from the foot. Opened once the other had wholly gone, each grew from its own
+button. With a button for each opening, taken away once its menu has gone, each grows from its own either way
+(`tools/ios-scenarios/s53-menus-grow-from-their-buttons.sh`).
 
 ## What it did not test
 

@@ -1808,6 +1808,12 @@ opened with.
 - **Its button** is a `bar_button` showing the chosen value's words, as a worded button is drawn, at the theme of a
   form row's sizes it shares with the choice (`host_theme_at_form_row_sizes` in `form.rs`), so `choice_height`,
   28 / 36, tall, in the host's theme.
+- **A finger that rests** on a button whose press opens a menu opens it while it is still down, on a host whose
+  `menus` is `Platform` (`opens_menu_under_a_resting_finger`, #1086): after 150 ms on a button that stays where it is,
+  the note list filter button and the notebook switcher, and after 300 ms on one that scrolls with what is around it,
+  this row and Note Actions, as iOS's own menu buttons do (`docs/research/ios-native-menus.md`, "How long iOS's own
+  buttons wait"). The platform then follows the finger into the menu, and its lift sends nothing. A finger that moves
+  further than 10 first, or off the button, opens nothing by resting. Where the kit draws the menus, the lift opens them.
 - **Its menu** is the kit's `menu`, an overlay of the button set up in the row's scope, labelled by the row's label,
   its check mark on the value chosen. It opens from where the button is drawn, below it or above it where there is no
   room below, also in the body of a scroll view that has scrolled (#831). A mouse's press on the button opens it as the

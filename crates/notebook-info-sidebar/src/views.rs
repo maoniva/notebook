@@ -2,9 +2,9 @@ use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
-    ControlId, ControlState, ControlStates, DrawContext, GroupNumbers, HeaderButtonDrawing,
-    HeaderButtonLook, Length, ListRows, Picture, PictureStep, PlaceInSet, Placing, Role, Style,
-    Theme, View, column, opens_menu, views_by_key, with_kit_fonts,
+    ControlId, ControlState, ControlStates, DrawContext, FingerRestForMenu, GroupNumbers,
+    HeaderButtonDrawing, HeaderButtonLook, Length, ListRows, Picture, PictureStep, PlaceInSet,
+    Placing, Role, Style, Theme, View, column, opens_menu, views_by_key, with_kit_fonts,
 };
 use notebook_model::NoteId;
 use reactive_values::{Reactive, Readable, derived};
@@ -225,6 +225,7 @@ fn note_actions_button<A: Clone + 'static>(
             .draw_from(button_shown, draw_note_actions)
             .hit_kind(HitKind::ControlLettingPans)
             .on_release((props.note_actions_pressed)(note))
+            .opens_menu_under_a_resting_finger(FingerRestForMenu::OnAScrolledButton)
             .on_keys(opens_menu, (props.note_actions_used_by_key)(note))
             .describe(Role::MenuButton, NOTE_ACTIONS)
             .described_where_shown()
