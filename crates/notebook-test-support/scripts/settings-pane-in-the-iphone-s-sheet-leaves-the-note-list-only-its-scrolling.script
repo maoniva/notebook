@@ -1,6 +1,6 @@
 # On the iPhone the note list, when it is what shows as the settings pane's key is pressed, lies above the pane's sheet. A
 # finger scrolls it there, and a tap on a note, a finger held on one and a sideways pan open, move, delete and slide
-# nothing.
+# nothing. A sideways pan that starts on the sheet slides no sidebar either, and once the pane has closed it does again.
 note
   body "Note 1"
 note
@@ -68,3 +68,18 @@ expect scroller region "note list" 0 0 400 800
 expect strip offset 400
 expect caret at note 12 block 1 offset 7
 expect dialog "Appearance" is focused
+
+finger pans 300 pixels left at 340 80 in sheet
+wait 1000 ms
+refresh
+expect scroller region "note list" 0 0 400 800
+expect sheet 400 by 300
+
+tap button "Done"
+wait 1000 ms
+refresh
+expect no sheet
+finger pans 300 pixels left at 340 450
+wait 1000 ms
+refresh
+expect no scroller "note list"

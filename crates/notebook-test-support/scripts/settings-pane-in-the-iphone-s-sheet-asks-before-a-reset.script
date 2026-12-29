@@ -1,5 +1,6 @@
 # In the iPhone's sheet, Reset Appearance asks inside the sheet, and the question hears a finger and the keys: Cancel and
-# Escape leave the settings and the pane as they are, and Reset puts each setting back at its default.
+# Escape leave the settings and the pane as they are, a tap on the notebook behind does nothing, and Reset puts each
+# setting back at its default.
 note
   body "Milk"
 host ios
@@ -19,6 +20,9 @@ refresh
 expect dialog "Reset Appearance?" is modal
 expect dialog "Reset Appearance?" at 25 61, 340 by 178 in sheet
 expect dialog "Reset Appearance?" holds text "Every setting here goes back to its default.", button "Cancel" focused, button "Reset" destructive
+tap at 200 200
+refresh
+expect dialog "Reset Appearance?" is modal
 tap button "Cancel"
 wait 400 ms
 refresh

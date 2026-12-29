@@ -670,8 +670,11 @@ that returns the same form for the iPhone's sheet.
   - The tick, Escape and a drag down that finds the page at its top close it. With the keyboard up for the custom
     format's field, `UIKit` takes a first drag down to put the keyboard away, and the next closes the pane.
   - The page behind it can only be scrolled (`PageBehindSheet::OnlyScrolls`): a press there edits, selects, opens and
-    closes nothing, and leaves the focus in the pane, so the keyboard stays down. The strip takes no pan, as while any
+    closes nothing, and leaves the focus in the pane, so the keyboard stays down. While the custom
+    format's field has the keyboard, `UIKit` dims the page and it can't be scrolled either. The strip takes no pan, as while any
     settings pane or dialog shows, and a pull of the notebook past its end makes no new note.
+  - The notebook view keeps room for the sheet below its last note (`docs/design/scroll-view.md`), so the end of the
+    notebook can be read above it.
   - The place kept as a setting changes the layout is the caret's block only where the caret shows above the sheet.
     A caret hidden under it is out of sight, so the viewport anchor's block is kept then ("What a saved note height is keyed by").
   - `notebook-app` chooses by `HostAbilities::sheets` (`settings_pane_views.rs`), so a host without sheets shows the

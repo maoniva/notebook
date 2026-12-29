@@ -73,7 +73,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn lies_on_a_page_that_only_scrolls(&self, point: Point) -> bool {
-        self.overlays_mounted.has_overlay()
+        self.host_state.sheet_asked().is_some()
             && !SheetArea::is_place_of(point)
             && self.tree.page_behind_the_sheet() == Some(PageBehindSheet::OnlyScrolls)
             && !self.overlay_of_views_holds(point)

@@ -280,6 +280,20 @@ fn a_press_on_a_page_that_only_scrolls_reaches_no_view_until_the_sheet_closes() 
 }
 
 #[test]
+fn a_press_while_the_sheet_is_on_its_way_reaches_no_view_of_a_page_that_only_scrolls() {
+    let mut app = started_on_a_phone(page_that_only_scrolls);
+    click(&mut app, 10, 5.0, 5.0);
+    app.draw_frame(frame_at(11));
+    click(&mut app, 12, 5.0, 25.0);
+
+    assert_eq!(logged(&app), r#"Pressed("open")"#);
+    assert_eq!(
+        app.hit_kind(Point::new(5.0, 25.0)),
+        HitKind::ControlLettingPans
+    );
+}
+
+#[test]
 fn a_press_on_the_sheet_s_own_paper_reaches_nothing() {
     let mut app = with_the_sheet_open(page);
     let outcome = mouse_at(&mut app, 30, PointerPhase::Down, 300.0, 8192.0 + 10.0);

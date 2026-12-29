@@ -1,6 +1,7 @@
 # On the iPhone the settings pane lies in a sheet of the platform's, under a tick and with no title in sight, and the
 # keyboard is down. The notebook over it scrolls under a finger, and a tap there edits, selects and closes nothing,
-# whether it falls on text or beside it. The tick closes the pane, and so does a drag down.
+# whether it falls on text or beside it, nor does a finger held on the text. The tick closes the pane, and
+# so does a drag down.
 library small
 host ios
 app area 390 by 800
@@ -33,6 +34,10 @@ tap at 200 200
 expect ignored
 tap at 380 480
 expect ignored
+finger down at 200 200
+expect ignored
+wait 1000 ms
+finger up at 200 200
 refresh
 expect no frame
 expect caret at note 4 block 12 offset 518

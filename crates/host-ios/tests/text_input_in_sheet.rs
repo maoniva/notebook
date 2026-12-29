@@ -1,5 +1,8 @@
+use std::cell::Cell;
+use std::rc::Rc;
+
 use geometry::{Point, Rect, Size};
-use host_apple::{ScrollViewPlace, ScrollerHost};
+use host_apple::{ChildScrollView, ChildScrollViews, ScrollViewPlace, ScrollerHost};
 use host_contract::{ScrollerMotion, ScrollerName, SheetArea, TextInputRequest};
 use host_test_apps::{ControlsApp, POINT_IN_SHEET_CLOSE_BUTTON, POINT_IN_SHEET_FIELD};
 
@@ -9,11 +12,35 @@ use crate::support::{
 };
 
 const KEYBOARD: Rect = Rect::new(Point::new(0.0, 476.0), Size::new(375.0, 336.0));
+const SHEET_SCROLLER: ScrollerName = ScrollerName("page sheet");
 const HEIGHT_OF_SHEET_UNDER_KEYBOARD: f32 = 336.0;
 const SHEET_GROWN_FOR_THE_KEYBOARD: SheetArea = SheetArea {
     size: Size::new(375.0, 536.0),
     ..SHEET
 };
+
+struct ScrollViewAtItsTop {
+    motion: Rc<Cell<ScrollerMotion>>,
+}
+
+impl ChildScrollView for ScrollViewAtItsTop {
+    fn scroller_offset(&self) -> f64 {
+        0.0
+    }
+
+    fn motion(&self) -> ScrollerMotion {
+        self.motion.get()
+    }
+
+    fn take_away(&self) {}
+}
+
+fn offset_of_sheet_scroller(host: &mut ScrollerHost<ControlsApp>) -> Option<f64> {
+    host.take_scroller_changes();
+    (host.scrollers().into_iter())
+        .find(|scroller| scroller.name == SHEET_SCROLLER)
+        .map(|scroller| scroller.scroller_offset)
+}
 
 fn covered_foot_of_sheet(host: &ScrollerHost<ControlsApp>) -> Option<f32> {
     host.state().sheet.map(|sheet| sheet.covered.bottom)
@@ -64,7 +91,7 @@ fn the_platform_hears_that_the_caret_moved_as_the_sheets_scroller_scrolls_the_fi
     let before = caret(&mut host).unwrap_or_default();
 
     let place = ScrollViewPlace {
-        scroller: ScrollerName("page sheet"),
+        scroller: SHEET_SCROLLER,
         scroller_offset: 30.0,
         motion: ScrollerMotion::Dragging,
     };
@@ -180,4 +207,31 @@ fn a_keyboard_that_moves_after_the_sheet_is_gone_brings_no_sheet_back() {
         assert_eq!(host.state().sheet, None);
         assert_eq!(host.state().area.keyboard, None);
     }
+}
+
+#[test]
+fn a_sheet_dragged_down_from_its_scrollers_top_with_the_keyboard_up_leaves_the_scroller_at_its_top()
+{
+    let mut host = with_the_focus_in_the_sheets_field();
+    host.set_sheet_under_keyboard(SHEET, 120.0, LATER);
+    lay_out(&mut host);
+    assert!(offset_of_sheet_scroller(&mut host).is_some_and(|offset| offset > 0.0));
+    let motion = Rc::new(Cell::new(ScrollerMotion::Settled));
+    let mut children = ChildScrollViews::default();
+    for scroller in host.scrollers() {
+        if scroller.name == SHEET_SCROLLER {
+            let _ = children.set(&scroller, || ScrollViewAtItsTop {
+                motion: Rc::clone(&motion),
+            });
+        }
+    }
+    children.report(&mut host, LATER);
+    lay_out(&mut host);
+    assert_eq!(offset_of_sheet_scroller(&mut host), Some(0.0));
+
+    motion.set(ScrollerMotion::Dragging);
+    children.report_with_sheet(&mut host, SHEET, 130.0, LATER);
+    lay_out(&mut host);
+
+    assert_eq!(offset_of_sheet_scroller(&mut host), Some(0.0));
 }

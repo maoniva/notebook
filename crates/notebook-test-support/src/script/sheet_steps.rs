@@ -100,6 +100,7 @@ pub fn rect_in_its_area(rect: Rect, values: &mut Values) -> Result<Rect, String>
 pub fn take_sheet_step<A: App>(host: &mut TestHost<A>, step: SheetStep) -> Result<(), String> {
     match step {
         SheetStep::PersonDismisses => {
+            check_a_sheet_shows(host.state())?;
             host.dismiss_sheet();
         }
         SheetStep::Keyboard(keyboard) => {

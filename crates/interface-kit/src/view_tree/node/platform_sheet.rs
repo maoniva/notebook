@@ -43,11 +43,11 @@ impl<A: Clone + 'static> Node<A> {
             .is_some_and(|topmost| topmost.sheet().is_some())
     }
 
-    /// What the person can do on the page behind the platform sheet that shows, or `None` while none does.
+    /// What the person can do on the page behind the platform sheet that shows or is wanted, or `None` without one.
     pub fn page_behind_the_sheet(&self) -> Option<PageBehindSheet> {
         let mut page_behind = None;
         self.visit_overlays(&mut |overlay| {
-            if overlay.open().is_some()
+            if (overlay.open().is_some() || overlay.is_wanted())
                 && let Some(sheet) = overlay.sheet()
             {
                 page_behind = Some(sheet.page_behind);

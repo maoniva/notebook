@@ -349,6 +349,7 @@ impl NotebookShell {
         }
         self.follow_appearance(before.as_deref(), state);
         self.follow_keyboard(before.as_deref(), state, time);
+        self.follow_sheet(before.as_deref(), state, time);
         self.follow_platforms_typing_switches(state);
         self.requests.push(HostRequest::Frame);
     }

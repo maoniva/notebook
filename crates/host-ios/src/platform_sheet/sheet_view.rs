@@ -214,10 +214,8 @@ impl SheetView {
         self.ivars()
             .height_under_keyboard_as_told
             .set(height_under_keyboard);
-        let told = scroll_view.with_host(|host, now| {
-            host.set_sheet_under_keyboard(area, pixels_from_f64(height_under_keyboard), now);
-        });
-        if told.is_none() {
+        let told = scroll_view.tell_of_sheet(area, pixels_from_f64(height_under_keyboard));
+        if !told {
             self.setNeedsLayout();
         }
         if height_under_keyboard > 0.0 {

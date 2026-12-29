@@ -180,7 +180,8 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   than the keyboard covers.
 - `UIKit` makes the sheet taller by the keyboard's full height. A drag down with the keyboard up puts the keyboard away
   and leaves the sheet, and a second one closes it. While the finger drags, the kit scrolls nothing to its focus, since
-  a scroller off its top would take the finger from the sheet's drag; it does so once the finger lets go. The app is
+  a scroller off its top would take the finger from the sheet's drag; it does so once the finger lets go. So the host
+  tells how the scrollers move before it tells what covers the sheet (`ChildScrollViews::report_with_sheet`). The app is
   told that text input ended, the field keeps the focus, and the next tap on it asks for the keyboard again, also a tap
   beside its text, which the platform's text gestures leave to the app.
 - From back to front, `SheetView` holds the layer drawn under the platform's selection views, the text input view that
@@ -218,7 +219,7 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
 - With the keyboard up over the sheet, `UIKit` dims what is behind it, whichever detent is named as the largest undimmed
   one, and a tap there would dismiss the sheet. While the sheet's field has the keyboard its delegate lets nothing
   dismiss it, so such a tap does nothing. A drag down puts the keyboard away first in any case, and the next closes the
-  sheet.
+  sheet. The notebook can't be scrolled meanwhile either, since `UIKit` keeps the fingers on what it dims.
 - On an iPhone held sideways the sheet keeps to the foot of the screen at its height, with the notebook above it
   (`prefersEdgeAttachedInCompactHeight`), in place of the whole screen.
 - While a sheet shows, `UIKit` adds a gesture of its own to a finger on the app area. Only a gesture on the text input

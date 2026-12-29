@@ -19,9 +19,11 @@ mod setting_segment;
 mod setting_sliders;
 mod settings_pane;
 mod settings_pane_in_sheet;
+mod theme;
 
 pub use settings_pane::{
     SETTINGS_PANE, SETTINGS_PANE_SCROLLER, SettingsPaneAction, SettingsPaneProps, ShownSettings,
     settings_pane,
 };
-pub use settings_pane_in_sheet::{SETTINGS_PANE_HEIGHT_IN_SHEET, settings_pane_in_sheet};
+pub use settings_pane_in_sheet::settings_pane_in_sheet;
+pub use theme::SETTINGS_PANE_HEIGHT_IN_SHEET;

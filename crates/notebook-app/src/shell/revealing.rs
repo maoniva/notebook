@@ -80,6 +80,22 @@ impl NotebookShell {
         }
     }
 
+    pub(super) fn follow_sheet(
+        &mut self,
+        before: Option<&HostState>,
+        state: &HostState,
+        time: HostTime,
+    ) {
+        if before.map_or(0, sheet_height) == sheet_height(state) {
+            return;
+        }
+        let room_below_last_note = self.room_below_last_note();
+        if let Some(view) = self.view.as_mut() {
+            self.easing_text
+                .follow_room_below_last_note(view, room_below_last_note, time);
+        }
+    }
+
     fn caret_under_keyboard(&mut self, state: Option<&HostState>) -> bool {
         let Some(state) = state.filter(|state| state.area.keyboard.is_some()) else {
             return false;
@@ -126,6 +142,12 @@ const fn caret_below_height_seen_above_keyboard(
     seen_height: u64,
 ) -> bool {
     caret_bottom > viewport_offset + seen_height
+}
+
+pub(super) fn sheet_height(state: &HostState) -> u32 {
+    state
+        .sheet
+        .map_or(0, |sheet| whole_pixels_covering(sheet.size.height))
 }
 
 fn keyboard_covered_height(state: &HostState) -> f32 {

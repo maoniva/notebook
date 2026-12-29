@@ -8,12 +8,9 @@ use interface_kit::{
 
 use crate::appearance_page::appearance_page;
 use crate::settings_pane::{
-    APPEARANCE, SETTINGS_PANE, SETTINGS_PANE_SCROLLER, SettingsPaneAction, SettingsPaneProps,
+    SETTINGS_PANE, SETTINGS_PANE_SCROLLER, SETTINGS_PANE_TITLE, SettingsPaneAction,
+    SettingsPaneProps,
 };
-
-/// How tall the settings pane is in a platform sheet, in pixels, without what the platform adds: about as tall as the
-/// iPhone's keyboard.
-pub const SETTINGS_PANE_HEIGHT_IN_SHEET: f32 = 300.0;
 
 const TICK: Picture = Picture {
     steps: &[
@@ -22,7 +19,6 @@ const TICK: Picture = Picture {
         PictureStep::LineTo(19.5, 6.8),
     ],
 };
-const ROOM_AROUND_THE_TICK: f32 = 10.0;
 
 const WHOLE_SHEET: Style = Style {
     width: Length::Fill,
@@ -34,7 +30,7 @@ const WHOLE_SHEET: Style = Style {
 /// The settings pane in a sheet of the platform's: the page of theme settings, which scrolls, under a tick at the top
 /// right that closes it, with no title in sight.
 ///
-/// Its user opens it as a platform sheet [`SETTINGS_PANE_HEIGHT_IN_SHEET`] tall, and turns each
+/// Its user opens it as a platform sheet [`SETTINGS_PANE_HEIGHT_IN_SHEET`](crate::SETTINGS_PANE_HEIGHT_IN_SHEET) tall, and turns each
 /// [`SettingsPaneAction`] into an action of its own.
 #[must_use]
 pub fn settings_pane_in_sheet<A: Clone + From<SettingsPaneAction> + 'static>(
@@ -55,7 +51,7 @@ pub fn settings_pane_in_sheet<A: Clone + From<SettingsPaneAction> + 'static>(
         .style(WHOLE_SHEET)
         .draw_from(props.theme, fill_with_the_panels_colour)
         .hit_kind(HitKind::Control)
-        .describe(Role::Dialog, APPEARANCE)
+        .describe(Role::Dialog, SETTINGS_PANE_TITLE)
         .focused_at_start()
 }
 
@@ -84,12 +80,15 @@ fn tick<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPaneProps)
         .on_release(SettingsPaneAction::Close.into())
         .on_keys(presses_button, SettingsPaneAction::Close.into())
         .describe(Role::Button, "Done");
-    column((button,)).style(Style {
-        width: Length::Fill,
-        placing: Placing::At(Point::new(0.0, 0.0)),
-        padding: Insets::new(ROOM_AROUND_THE_TICK, ROOM_AROUND_THE_TICK, 0.0, 0.0),
-        align_children: Alignment::End,
-        ..Style::COLUMN
+    column((button,)).style_from(props.theme, |theme| {
+        let room_around = f32::from(theme.sizes.panel_header_side_room);
+        Style {
+            width: Length::Fill,
+            placing: Placing::At(Point::new(0.0, 0.0)),
+            padding: Insets::new(room_around, room_around, 0.0, 0.0),
+            align_children: Alignment::End,
+            ..Style::COLUMN
+        }
     })
 }
 

@@ -14,7 +14,7 @@ pub const SETTINGS_PANE: &str = "settings pane";
 /// The scroller the settings pane's page scrolls in.
 pub const SETTINGS_PANE_SCROLLER: ScrollerName = ScrollerName("settings pane");
 
-pub const APPEARANCE: &str = "Appearance";
+pub const SETTINGS_PANE_TITLE: &str = "Appearance";
 
 /// What a control of the settings pane asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -74,7 +74,7 @@ pub fn settings_pane<A: Clone + From<SettingsPaneAction> + 'static>(
 ) -> View<A> {
     panel(PanelContent {
         name: SETTINGS_PANE,
-        title: APPEARANCE,
+        title: SETTINGS_PANE_TITLE,
         scroller: SETTINGS_PANE_SCROLLER,
         line_length: f32::from(ControlSizes::MOUSE.form_row_height),
         close: SettingsPaneAction::Close.into(),

@@ -7,15 +7,19 @@ use reactive_values::{Derived, Readable, derived};
 use super::RootValues;
 use super::app_news::AppNews;
 
-fn open_on_a_host_with_sheets(
-    values: &RootValues,
-    name: &'static str,
-    with_sheets: bool,
-) -> Derived<bool> {
+fn settings_pane_floats(values: &RootValues) -> Derived<bool> {
     let open = values.interface.settings_pane_open;
     let shows_sheets = values.host.shows_sheets;
-    derived(name, move || {
-        open.get() && shows_sheets.get() == with_sheets
+    derived("settings pane floats", move || {
+        open.get() && !shows_sheets.get()
+    })
+}
+
+fn settings_pane_lies_in_a_sheet(values: &RootValues) -> Derived<bool> {
+    let open = values.interface.settings_pane_open;
+    let shows_sheets = values.host.shows_sheets;
+    derived("settings pane lies in a sheet", move || {
+        open.get() && shows_sheets.get()
     })
 }
 
@@ -26,7 +30,7 @@ pub(super) fn settings_pane_over(views: View<AppNews>, values: &RootValues) -> V
     let close = AppNews::SettingsPane(SettingsPaneAction::Close);
     views
         .overlay_of_views(
-            open_on_a_host_with_sheets(values, "settings pane floats", false),
+            settings_pane_floats(values),
             "settings pane overlay",
             props,
             OverlayOfViews {
@@ -35,7 +39,7 @@ pub(super) fn settings_pane_over(views: View<AppNews>, values: &RootValues) -> V
             },
         )
         .platform_sheet(
-            open_on_a_host_with_sheets(values, "settings pane lies in a sheet", true),
+            settings_pane_lies_in_a_sheet(values),
             "settings pane sheet",
             props,
             PlatformSheet {
