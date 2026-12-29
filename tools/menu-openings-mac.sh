@@ -4,10 +4,12 @@
 # dismisses it with Escape eleven times (`notebook-script-driver trace menu-openings`), with the platform's menus and
 # with the kit's in turn, in the same window on the same host. For each of the two it prints, over every launch, the
 # time from the click to the menu's first sight and from Escape until it had gone, with the refreshes of the display
-# missed meanwhile, and before and after the runs the Mac's load and what builds or runs a simulator there.
+# missed meanwhile, and before and after the runs the Mac's load and what builds, tests or keeps a
+# simulator booted there.
 #
 # A menu of the platform's is seen when the window server lists its window, which a thread asks for about every
-# millisecond, and a menu of the kit's when Core Animation has committed the first frame that draws it.
+# millisecond, and a menu of the kit's when Core Animation has committed the first frame that draws it. A click that
+# opens no menu of the platform's is still followed by Escape, which the app then takes.
 #
 # The windows open on the display marked for agents, leased alone, as tools/mac-agent-display.sh does. The traces stay
 # in /var/tmp/notebook-rust/menu-openings. Run it at the top level, not inside another livetree task.
@@ -46,7 +48,7 @@ trap remove_libraries EXIT
 
 print_other_work() {
     uptime
-    pgrep -fl 'cargo |rustc|xcodebuild|ios-scenarios|simctl' | cut -c 1-150 || true
+    pgrep -fl 'cargo|nextest|rustc|xcodebuild|launchd_sim|simctl|idb' | cut -c 1-150 || true
 }
 print_other_work
 launch=1

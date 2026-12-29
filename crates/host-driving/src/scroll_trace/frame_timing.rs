@@ -1,11 +1,11 @@
 use super::trace_entries::ScrollTraceEntry;
 
-const GAP_IN_REFRESHES: f64 = 1.5;
+const LATE_BY_REFRESHES_WHEN_ONE_IS_MISSED: f64 = 2.0 / 3.0;
 
 pub fn refreshes_missed(gap_ms: f64, interval_ms: f64) -> usize {
     let mut missed = 0;
     let mut left_ms = gap_ms - interval_ms;
-    while interval_ms > 0.0 && left_ms > interval_ms / GAP_IN_REFRESHES {
+    while interval_ms > 0.0 && left_ms > interval_ms * LATE_BY_REFRESHES_WHEN_ONE_IS_MISSED {
         missed += 1;
         left_ms -= interval_ms;
     }

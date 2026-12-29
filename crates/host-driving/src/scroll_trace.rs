@@ -12,7 +12,7 @@ mod trace_entries;
 use geometry::Point;
 use host_contract::App;
 
-pub use awaited_menu_window::AwaitedMenuWindow;
+pub use awaited_menu_window::{AwaitedMenuWindow, MenuInput};
 pub use comparison::{
     MacScrollingBudgets, ScrollComparison, ScrollTraceSummary, compare, summarize,
 };

@@ -1,6 +1,6 @@
 use host_driving::scroll_trace::{
-    AwaitedMenuWindow, MenuMoment, MenuOpening, MenuOpenings, MenuOpeningsReport, ScrollInputStep,
-    ScrollTrace, ScrollTraceEntry, named_scroll,
+    AwaitedMenuWindow, MenuInput, MenuMoment, MenuOpening, MenuOpenings, MenuOpeningsReport,
+    ScrollInputStep, ScrollTrace, ScrollTraceEntry, named_scroll,
 };
 
 const TWO_OPENINGS: &str = "\
@@ -146,12 +146,12 @@ fn a_menu_s_window_is_seen_to_go_only_after_it_was_seen_to_show() {
     let mut awaited = AwaitedMenuWindow::default();
     assert!(!awaited.waits());
 
-    awaited.input_given(MenuMoment::Asked);
+    awaited.input_given(MenuInput::Asked);
     assert_eq!(awaited.looked(Some(false)), None);
     assert_eq!(awaited.looked(Some(true)), Some(MenuMoment::Shown));
     assert!(!awaited.waits());
 
-    awaited.input_given(MenuMoment::Dismissed);
+    awaited.input_given(MenuInput::Dismissed);
     assert_eq!(awaited.looked(Some(true)), None);
     assert_eq!(awaited.looked(Some(false)), Some(MenuMoment::Gone));
     assert!(!awaited.waits());
@@ -160,21 +160,51 @@ fn a_menu_s_window_is_seen_to_go_only_after_it_was_seen_to_show() {
 #[test]
 fn a_menu_dismissed_before_its_window_was_seen_is_waited_for_no_longer() {
     let mut awaited = AwaitedMenuWindow::default();
-    awaited.input_given(MenuMoment::Asked);
+    awaited.input_given(MenuInput::Asked);
     awaited.looked(Some(false));
 
-    awaited.input_given(MenuMoment::Dismissed);
+    awaited.input_given(MenuInput::Dismissed);
 
     assert!(!awaited.waits());
     assert_eq!(awaited.looked(Some(false)), None);
 }
 
 #[test]
+fn the_window_of_an_earlier_menu_that_still_shows_is_not_taken_for_the_next() {
+    let mut awaited = AwaitedMenuWindow::default();
+    awaited.input_given(MenuInput::Asked);
+    awaited.looked(Some(true));
+    awaited.input_given(MenuInput::Dismissed);
+    awaited.looked(Some(true));
+
+    awaited.input_given(MenuInput::Asked);
+
+    assert_eq!(awaited.looked(Some(true)), None);
+    assert_eq!(awaited.looked(Some(false)), None);
+    assert_eq!(awaited.looked(Some(true)), Some(MenuMoment::Shown));
+}
+
+#[test]
+fn a_refresh_is_missed_when_the_next_comes_two_thirds_of_one_late() {
+    let missed = |second_refresh: &str| {
+        MenuOpenings::of(&trace(&format!(
+            "refresh 0.000 every 10.000\nrefresh {second_refresh} every 10.000\n"
+        )))
+        .refreshes_missed_at_rest
+    };
+
+    assert_eq!(missed("16.000"), 0);
+    assert_eq!(missed("17.000"), 1);
+    assert_eq!(missed("26.000"), 1);
+    assert_eq!(missed("27.000"), 2);
+}
+
+#[test]
 fn a_look_that_failed_sees_no_menu_go() {
     let mut awaited = AwaitedMenuWindow::default();
-    awaited.input_given(MenuMoment::Asked);
+    awaited.input_given(MenuInput::Asked);
     awaited.looked(Some(true));
-    awaited.input_given(MenuMoment::Dismissed);
+    awaited.input_given(MenuInput::Dismissed);
 
     assert_eq!(awaited.looked(None), None);
     assert!(awaited.waits());

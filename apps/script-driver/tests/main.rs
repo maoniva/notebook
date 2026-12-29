@@ -291,29 +291,59 @@ fn the_openings_of_a_menu_over_two_traces_are_reported_with_the_first_of_each_ap
          at rest before them: 0 of 4 refreshes missed\n\
          A time to the kit's menu ends at the commit of its frame, up to a refresh before the screen shows it, and a \
          time to the platform's when the window server lists its window. The refreshes missed are the main thread's, \
-         not frames of the menu's own.\n"
+         not frames of the menu's own: they leave out a frame of the kit's that the graphics card finished late \
+         or lost, and any stutter in the platform's own animation.\n"
+    );
+}
+
+fn assert_menus_refused(trace: &Path, why: &str) {
+    let output = run_driver(&[Path::new("menus"), trace]);
+
+    assert_eq!(output.status.code(), Some(1));
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        said.starts_with(&format!("notebook-script-driver: {why}")),
+        "{said}"
     );
 }
 
 #[test]
-fn a_trace_in_which_no_menu_was_opened_or_that_cannot_be_read_is_no_result() {
+fn a_trace_in_which_no_menu_was_opened_is_no_result() {
     let trace = Path::new(SCROLL_TRACES_FOLDER).join("app-drag-towards-the-end.txt");
+
+    assert_menus_refused(
+        &trace,
+        &format!("no menu was opened in {}\n", trace.display()),
+    );
+}
+
+#[test]
+fn a_trace_in_which_no_menu_showed_is_no_result() {
+    let folder = new_output_folder("no-menu-showed");
+    std::fs::create_dir_all(&folder).expect("the trace's folder is made");
+    let trace = folder.join("trace.txt");
+    std::fs::write(&trace, "menu 12.000 asked\nmenu 61.000 dismissed\n")
+        .expect("the trace is written");
+
+    assert_menus_refused(
+        &trace,
+        &format!("no menu that was asked for showed in {}\n", trace.display()),
+    );
+    std::fs::remove_dir_all(&folder).expect("the trace's folder is removed");
+}
+
+#[test]
+fn a_trace_of_menus_that_is_not_there_is_named() {
     let missing = Path::new(SCROLL_TRACES_FOLDER).join("missing.txt");
 
-    let of_no_menu = run_driver(&[Path::new("menus"), &trace]);
-    let of_no_file = run_driver(&[Path::new("menus"), &missing]);
-    let of_nothing = run_driver(&[Path::new("menus")]);
+    assert_menus_refused(&missing, &format!("{} cannot be read: ", missing.display()));
+}
 
-    assert_eq!(of_no_menu.status.code(), Some(1));
-    assert_eq!(
-        String::from_utf8_lossy(&of_no_menu.stderr),
-        format!(
-            "notebook-script-driver: no menu was opened in {}\n",
-            trace.display()
-        )
-    );
-    assert_eq!(of_no_file.status.code(), Some(1));
-    assert_eq!(of_nothing.status.code(), Some(2));
+#[test]
+fn menus_with_no_trace_prints_the_usage() {
+    let output = run_driver(&[Path::new("menus")]);
+
+    assert_eq!(output.status.code(), Some(2));
 }
 
 #[test]

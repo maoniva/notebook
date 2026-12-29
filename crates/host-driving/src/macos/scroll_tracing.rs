@@ -19,7 +19,9 @@ use super::keep_in_sight;
 use super::menu_window_watch::MenuWindowWatch;
 use super::scroll_playing::knob_middle;
 use super::trace_steps::play;
-use crate::scroll_trace::{FrameContents, FrameMenu, MenuMoment, ScrollTrace, ScrollTraceEntry};
+use crate::scroll_trace::{
+    FrameContents, FrameMenu, MenuInput, MenuMoment, ScrollTrace, ScrollTraceEntry,
+};
 use crate::scroll_trace::{RefreshPlay, ScrollInputStep, ScrollPlayback, ScrollTraceOptions};
 use host_apple::FinishedFrame;
 use host_contract::Menus;
@@ -52,7 +54,7 @@ pub(super) struct Tracing {
 }
 
 pub(super) struct TracedMenu {
-    pub(super) menus: Menus,
+    pub(super) shown_by: Menus,
     asked: bool,
     pub(super) button_middle: Option<Point>,
     drawn_by_the_kit: bool,
@@ -152,7 +154,7 @@ pub fn start(
         turn_started_s: None,
         frame_log,
         menu: TracedMenu {
-            menus: options.menus,
+            shown_by: options.menus,
             asked: false,
             button_middle: None,
             drawn_by_the_kit: false,
@@ -364,24 +366,28 @@ impl Tracing {
 
     pub(super) fn note_menu_asked(&mut self) {
         self.menu.asked = true;
-        self.note_menu_input(MenuMoment::Asked);
+        self.note_menu_input(MenuInput::Asked);
     }
 
     pub(super) fn note_menu_dismissed(&mut self) -> bool {
         let was_asked = std::mem::take(&mut self.menu.asked);
         if was_asked {
-            self.note_menu_input(MenuMoment::Dismissed);
+            self.note_menu_input(MenuInput::Dismissed);
         }
         was_asked
     }
 
-    fn note_menu_input(&mut self, moment: MenuMoment) {
+    fn note_menu_input(&mut self, input: MenuInput) {
+        let moment = match input {
+            MenuInput::Asked => MenuMoment::Asked,
+            MenuInput::Dismissed => MenuMoment::Dismissed,
+        };
         let at_ms = self.ms_now();
         self.trace
             .entries
             .push(ScrollTraceEntry::Menu { at_ms, moment });
         if let Some(watch) = &self.menu.window_watch {
-            watch.input_given(moment);
+            watch.input_given(input);
         }
     }
 

@@ -154,7 +154,9 @@ fn click_menu_button(window: &NSWindow) {
 fn dismiss_menu(window: &NSWindow) {
     let mut shown_by = None;
     with_tracing(|tracing| {
-        shown_by = tracing.note_menu_dismissed().then_some(tracing.menu.menus);
+        shown_by = tracing
+            .note_menu_dismissed()
+            .then_some(tracing.menu.shown_by);
     });
     match shown_by {
         Some(menus) => press_escape(window, menus),

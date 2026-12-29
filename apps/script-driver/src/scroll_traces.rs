@@ -54,14 +54,16 @@ pub fn trace(scroll: &str, traced: &Traced<'_>, trace_file: &Path) -> ExitCode {
         eprintln!("notebook-script-driver: the native text view has no menu for {scroll} to open");
         return ExitCode::from(2);
     }
-    let options = ScrollTraceOptions {
+    let options_with = |menus| ScrollTraceOptions {
         scroll: steps,
         trace_file: PathBuf::from(trace_file),
-        menus: Menus::Platform,
+        menus,
     };
     let traced_result = match *traced {
-        Traced::App(library_file) => trace_app(scroll, library_file, options),
-        Traced::Native(recipe_name) => trace_native(recipe_name, options),
+        Traced::App(library_file) => {
+            traced_menus().and_then(|menus| trace_app(scroll, library_file, options_with(menus)))
+        }
+        Traced::Native(recipe_name) => trace_native(recipe_name, options_with(Menus::Platform)),
     };
     match traced_result {
         Ok(()) => {
@@ -177,10 +179,11 @@ fn trace_native(recipe_name: &str, options: ScrollTraceOptions) -> Result<(), Un
 const WHAT_MENU_TIMES_SAY: &str = "\
 A time to the kit's menu ends at the commit of its frame, up to a refresh before the screen shows it, and a time to \
 the platform's when the window server lists its window. The refreshes missed are the main thread's, not frames of the \
-menu's own.";
+menu's own: they leave out a frame of the kit's that the graphics card finished late or lost, and any stutter in the \
+platform's own animation.";
 
 /// Prints how long the menu took to show and to go, and the refreshes missed meanwhile, over several traces of
-/// `menu-openings`, and fails when no menu was opened in one of them.
+/// `menu-openings`, and fails when no menu was opened in one of them, or none showed.
 pub fn print_menu_openings(trace_files: &[&str]) -> ExitCode {
     let read: Result<Vec<MenuOpenings>, String> = trace_files
         .iter()
@@ -188,6 +191,13 @@ pub fn print_menu_openings(trace_files: &[&str]) -> ExitCode {
             let found = MenuOpenings::of(&read_trace(Path::new(file))?);
             if found.openings.is_empty() {
                 return Err(format!("no menu was opened in {file}"));
+            }
+            if found
+                .openings
+                .iter()
+                .all(|opening| opening.shown_after_ms.is_none())
+            {
+                return Err(format!("no menu that was asked for showed in {file}"));
             }
             Ok(found)
         })
@@ -218,10 +228,9 @@ fn traced_menus() -> Result<Menus, Untraced> {
 fn trace_app(
     scroll: &str,
     library_file: &Path,
-    mut options: ScrollTraceOptions,
+    options: ScrollTraceOptions,
 ) -> Result<(), Untraced> {
     let program_started = Instant::now();
-    options.menus = traced_menus()?;
     refuse_protected_data_folder(library_file).map_err(Untraced::Setup)?;
     let library_file = prepare_library_file(None, Some(library_file))
         .map_err(|error| Untraced::Setup(error.to_string()))?;

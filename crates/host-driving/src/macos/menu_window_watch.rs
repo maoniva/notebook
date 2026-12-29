@@ -8,7 +8,7 @@ use objc2_core_graphics::{
 };
 use objc2_quartz_core::CACurrentMediaTime;
 
-use crate::scroll_trace::{AwaitedMenuWindow, MenuMoment};
+use crate::scroll_trace::{AwaitedMenuWindow, MenuInput, MenuMoment};
 
 const LAYER_OF_AN_OPEN_MENU: i32 = 101;
 const BETWEEN_LOOKS: Duration = Duration::from_millis(1);
@@ -18,7 +18,7 @@ type WindowInfo = CFDictionary<CFString, CFType>;
 /// Watches the screen for a window of an open `NSMenu` of this program's from a thread of its own, since the main
 /// thread is inside the menu's own loop while one is open.
 pub struct MenuWindowWatch {
-    inputs: Sender<MenuMoment>,
+    inputs: Sender<MenuInput>,
     seen: Receiver<(f64, MenuMoment)>,
 }
 
@@ -32,7 +32,7 @@ impl MenuWindowWatch {
     }
 
     /// Looks for what follows `input` from now until it is seen, as [`AwaitedMenuWindow`] says.
-    pub fn input_given(&self, input: MenuMoment) {
+    pub fn input_given(&self, input: MenuInput) {
         if self.inputs.send(input).is_err() {
             eprintln!("the thread that looks for a menu's window has ended");
         }
@@ -45,12 +45,17 @@ impl MenuWindowWatch {
     }
 }
 
-fn look_after_each(inputs: &Receiver<MenuMoment>, saw: &Sender<(f64, MenuMoment)>) {
+fn look_after_each(inputs: &Receiver<MenuInput>, saw: &Sender<(f64, MenuMoment)>) {
     let mut awaited = AwaitedMenuWindow::default();
+    let mut said_a_look_failed = false;
     while let Ok(input) = inputs.recv() {
         awaited.input_given(input);
         while awaited.waits() {
-            if let Some(moment) = awaited.looked(menu_window_shows())
+            let window_shows = menu_window_shows();
+            if window_shows.is_none() && !std::mem::replace(&mut said_a_look_failed, true) {
+                eprintln!("a look for the menu's window failed: the window server gave no list");
+            }
+            if let Some(moment) = awaited.looked(window_shows)
                 && saw.send((CACurrentMediaTime(), moment)).is_err()
             {
                 return;
