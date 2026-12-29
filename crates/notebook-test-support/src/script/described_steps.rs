@@ -84,6 +84,7 @@ pub const ROLE_WORDS: &[(&str, Role)] = &[
     ("dialog", Role::Dialog),
     ("calendar", Role::Calendar),
     ("day", Role::Day),
+    ("heading", Role::Heading),
     ("text", Role::Text),
     ("text area", Role::TextArea),
 ];

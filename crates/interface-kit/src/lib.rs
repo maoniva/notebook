@@ -113,7 +113,7 @@ pub use menu::{
 pub use menu_row::{MenuRowValue, menu_row};
 pub use one_line::{cut_to_width, width_of};
 pub use outline::rounded_path;
-pub use panel::{PanelContent, panel};
+pub use panel::{PanelContent, panel, panel_title};
 pub use panes::{Pane, PanePlace, PanesPlace, PanesRoom, panes, panes_place};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use room::uncovered_room;

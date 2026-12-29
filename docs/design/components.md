@@ -881,6 +881,7 @@ pub struct ControlDescriptions(Vec<ControlDescription>);
 | `Dialog` | `dialog` | A dialog | `Modal` |
 | `Calendar` | `calendar` | A calendar's month | `Focused` |
 | `Day` | `day` | One day of a calendar, labelled in full, as "22 November 2026" | `Marked` for the chosen day, `On` for today, `Focused` |
+| `Heading` | `heading` | The title of what lies below it, such as "Appearance" over the settings in the iPhone's sheet | |
 | `Text` | `text` | Words a person reads and cannot press: a count line, a dialog's message, a field's problem line | |
 | `TextArea` | `text area` | Text of many lines that a person edits: the notebook view | `Focused` |
 

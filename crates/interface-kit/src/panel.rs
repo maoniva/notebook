@@ -19,6 +19,7 @@ use placing::{
     FILLING_ITS_ROOM, PanelHost, behind_sheet_style, moved_style, panel_parts_style, room_style,
     scrolled_body_style,
 };
+pub use sheet_parts::panel_title;
 use sheet_parts::{dragging_the_sheet, pulling_the_sheet, sheet_header};
 
 /// What a [`panel`] holds and is called.

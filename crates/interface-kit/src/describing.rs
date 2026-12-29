@@ -94,6 +94,8 @@ pub enum Role {
     Calendar,
     /// One day of a calendar.
     Day,
+    /// The title of what lies below it, which a screen reader can go to.
+    Heading,
     /// Words a person reads and cannot press.
     Text,
     /// Text of many lines that a person edits, such as the notebook view.

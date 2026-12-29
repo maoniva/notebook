@@ -1,7 +1,6 @@
-# On the iPhone the settings pane lies in a sheet of the platform's, under a tick and with no title in sight, and the
-# keyboard is down. The notebook over it scrolls under a finger, and a tap there edits, selects and closes nothing,
-# whether it falls on text or beside it, nor does a finger held on the text. The tick closes the pane, and
-# so does a drag down.
+# On the iPhone the settings pane lies in a sheet of the platform's, under a tick, and the keyboard is down. The notebook
+# over it scrolls under a finger, and a tap there edits, selects and closes nothing, whether it falls on text or beside
+# it, nor does a finger held on the text. The tick closes the pane, and so does a drag down.
 library small
 host ios
 app area 390 by 800
