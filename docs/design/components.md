@@ -539,14 +539,14 @@ of every pointer ends a selection still going, while when a leaf holds the point
 the shell does not remember the selection's note for a cancel with no hold on, which changes no selection. A press of
 another button than the primary and the secondary, and a release of any button with no hold on, as the secondary's after
 a press no view used or the primary's after a press the leaf did not use, reach nothing and answer the host `Ignored`
-(#582). While the spelling bar is open the app gives the kit each button of a mouse as the primary one
+(#582). A mouse's button pressed while the spelling bar is open goes down and is let go as the primary one
 (`docs/design/spelling.md`). The root's news of every pointer ends a selection still going for a mouse's primary
 release, which matters only for a hold the kit dropped with no cancel to the leaf, as when an open overlay takes an
 event of the held pointer. So a right click during the leaf's hold of the primary press reaches nothing, its release
 too, and leaves the drag to the primary button. A finger's drag over the toolbar's row, where the app scrolls its own
-views, goes to the toolbar's bar,
-whose scroll view hears only the presses on it, so a second finger's press over the notebook view leaves a first
-finger's drag on the row going. A host scroller's moves, with the new note pull that follows the notebook view's
+views, goes to the toolbar's bar, whose scroll view hears only the presses on it, so a second finger's press over the
+notebook view leaves a first finger's drag on the row going. A host scroller's moves, with the new note pull that
+follows the notebook view's
 scroller, go to the app's other events, which offer them to the notebook view's scroller (#583); a script sees one
 applied as the app's own action, `expect actions applied`. The notebook view describes itself since #568: a column named
 `notebook view` around its component, whose name is the shell's `NOTEBOOK_VIEW`, is described as a text area labelled
@@ -1204,6 +1204,9 @@ by the ticket that builds it.
     when `pace` is `RevealPace::AtOnce`, once the row is among the rows and the list has been laid out; asking again for the same row counts up `asked`. A scroll by the person
     ends a reveal where it is. A list set up again, as under `shown_when`, takes the value it is given as newly asked
     for, so it opens eased to that row, unless it opens where it was left, below.
+  - **Its rooms**, through `.rooms_from(property)`, may change while it shows. A list at rest at its end, and not at its
+    start too, moves to its new end as the room below them grows, so its last rows go up by that room (#1090). Anywhere
+    else, and under a finger, it stays where it is.
   - **A heading**, through `.headed_by(view)` (#1099): a view that scrolls with the rows and is described before them,
     such as the notebook's name over the note list. It is placed by its own style in the content that scrolls and takes no
     room of its own, so it goes in the room the list keeps above its first row.

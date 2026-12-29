@@ -145,9 +145,10 @@ fn a_sidebar_without_room_pushes_the_middle_part_and_asks_for_the_rest_on_its_ow
             HostRequest::SetMinimumWindowSize(Size::new(690.0, 360.0))
         ]
     );
-    sidebars
+    let set_a_width = sidebars
         .place
         .lay_out(room(938.0, WindowGrowth::EitherSide), at(10));
+    assert!(!set_a_width);
     assert_eq!(sidebars.places().middle, rect(144.0, 688.0));
     sidebars.advance(at(100));
     assert_eq!(sidebars.places().middle, rect(161.0, 688.0));
@@ -162,9 +163,10 @@ fn a_host_that_grows_only_on_the_right_is_asked_for_the_room_there() {
     sidebars.window_requests();
     sidebars.place.set_open(LEFT_OPEN, at(0));
     assert_eq!(sidebars.window_requests()[0], opening_growth(0.0, 38.0));
-    sidebars
+    let set_a_width = sidebars
         .place
         .lay_out(room(938.0, WindowGrowth::RightSide), at(10));
+    assert!(!set_a_width);
     sidebars.advance(at(600));
     assert_eq!(sidebars.places().middle, rect(250.0, 688.0));
 }
@@ -271,9 +273,10 @@ fn a_drag_with_nowhere_to_push_the_middle_part_asks_for_room_on_the_far_side() {
             HostRequest::SetMinimumWindowSize(Size::new(752.0, 360.0))
         ]
     );
-    sidebars
+    let set_a_width = sidebars
         .place
         .lay_out(room(1038.0, WindowGrowth::EitherSide), at(30));
+    assert!(set_a_width);
     assert_eq!(sidebars.place.widths().left, 350.0);
     assert_eq!(sidebars.places().middle, rect(350.0, 688.0));
 }
@@ -426,10 +429,12 @@ fn without_the_window_buttons_as_in_full_screen_the_buttons_go_back_to_the_corne
         window_buttons: Some(Rect::new(Point::new(7.0, 6.0), Size::new(54.0, 16.0))),
         ..room(1200.0, WindowGrowth::EitherSide)
     };
-    sidebars.place.lay_out(beside, at(0));
-    sidebars
-        .place
-        .lay_out(room(1200.0, WindowGrowth::Never), at(10));
+    assert!(!sidebars.place.lay_out(beside, at(0)));
+    assert!(
+        !sidebars
+            .place
+            .lay_out(room(1200.0, WindowGrowth::Never), at(10))
+    );
     assert_eq!(
         [SidebarSide::Left, SidebarSide::Right].map(|side| sidebars.place.button_place(side)),
         [

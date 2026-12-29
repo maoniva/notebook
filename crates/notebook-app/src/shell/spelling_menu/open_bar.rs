@@ -30,7 +30,9 @@ impl NotebookShell {
         event: HostEvent,
     ) -> HostEvent {
         let is_open = self.spelling_bar_is_open();
-        self.spelling.buttons_taken_as_primary.take(event, is_open)
+        self.spelling
+            .buttons_taken_as_primary
+            .with_primary_button(event, is_open)
     }
 
     pub(in crate::shell) fn offer_key_to_spelling_bar(&mut self, key: &KeyEvent) -> EventOutcome {
