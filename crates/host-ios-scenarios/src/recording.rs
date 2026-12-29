@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
@@ -9,7 +9,6 @@ use objc2_foundation::{NSObject, NSObjectProtocol, NSRunLoop, NSRunLoopCommonMod
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::UIScrollView;
 
-use super::finger_answers::{start_noting_answers, take_answers};
 use super::finger_recording::FingerRecording;
 
 /// Where a recording goes: the scroll view's offsets, and the fingers on its window.
@@ -18,19 +17,6 @@ pub struct RecordingFiles {
     pub offsets: PathBuf,
     /// A line for each touch.
     pub fingers: PathBuf,
-    /// A line for each touch the app was told of, each frame and each menu.
-    pub answers: PathBuf,
-}
-
-impl RecordingFiles {
-    /// The files `scrolled-recording.txt`, `scrolled-fingers.txt` and `scrolled-answers.txt` in `folder`.
-    pub fn in_folder(folder: &Path) -> Self {
-        Self {
-            offsets: folder.join("scrolled-recording.txt"),
-            fingers: folder.join("scrolled-fingers.txt"),
-            answers: folder.join("scrolled-answers.txt"),
-        }
-    }
 }
 
 struct Recording {
@@ -65,7 +51,7 @@ define_class!(
 
 /// Records where `scroll_view` is scrolled to at each refresh of the screen for `seconds`, then writes a line for
 /// each refresh, its time on the system's clock in seconds, the offset and what `text_reading` gives then, and one for
-/// each touch on its window, to `files`, and how the app answered the touches.
+/// each touch on its window, to `files`.
 pub fn record_scrolling(
     scroll_view: &UIScrollView,
     seconds: f64,
@@ -73,7 +59,6 @@ pub fn record_scrolling(
     text_reading: Box<dyn Fn() -> String>,
 ) {
     let mtm = MainThreadMarker::from(scroll_view);
-    start_noting_answers();
     let target = RecordingTarget::alloc(mtm).set_ivars(());
     // SAFETY: `init` is NSObject's initialiser, which takes no arguments.
     let target: Retained<RecordingTarget> = unsafe { msg_send![super(target), init] };
@@ -115,7 +100,6 @@ fn refreshed(at_s: f64) {
     if let Some(recording) = finished {
         recording.display_link.invalidate();
         let _ = std::fs::write(&recording.files.offsets, recording.lines);
-        let _ = std::fs::write(&recording.files.answers, take_answers());
         if let Some(fingers) = recording.fingers {
             let _ = std::fs::write(&recording.files.fingers, fingers.take_lines());
         }

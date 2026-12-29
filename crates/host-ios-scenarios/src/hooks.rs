@@ -16,15 +16,30 @@ use objc2_ui_kit::{UIScrollView, UITextInput, UITextPosition, UITextRange, UITex
 use super::Scenario;
 use super::caret_views::caret_views_on_screen;
 use super::child_readings::{child_readings, children_across};
+use super::json_text::quoted;
 use super::recording::{RecordingFiles, record_scrolling};
+use super::touch_timing::{end_touch_timing, start_touch_timing};
 use host_apple::Utf16Range;
 use host_ios::AppScene;
 
 const CARET_TOP_AFTER_SELECT: f64 = 200.0;
 const TEXT_READING_Y_BELOW_STATUS_BAR: f64 = 120.0;
-const VERBS: [&str; 14] = [
-    "dump", "focus", "select", "locate", "place", "caret", "nearest", "showat", "show", "kinds",
-    "scrolled", "record", "undo", "redo",
+const VERBS: [&str; 15] = [
+    "dump",
+    "focus",
+    "select",
+    "locate",
+    "place",
+    "caret",
+    "nearest",
+    "showat",
+    "show",
+    "kinds",
+    "scrolled",
+    "record",
+    "undo",
+    "redo",
+    "touchtiming",
 ];
 
 /// What the scenario hooks act on: the app's scroll view, or the platform's own `UITextView` that a scenario
@@ -232,6 +247,8 @@ fn act_on_app_scrolling(scene: &AppScene, scroll_view: &UIScrollView, verb: &str
             write_scrolled(scroll_view, argument, &children);
         }
         "record" => record_app(scene, scroll_view, argument),
+        "touchtiming" if argument == "start" => start_touch_timing(scroll_view),
+        "touchtiming" => end_touch_timing(&documents()),
         _ => {}
     }
 }
@@ -373,7 +390,10 @@ fn record(scroll_view: &UIScrollView, argument: &str, text_reading: Box<dyn Fn()
     record_scrolling(
         scroll_view,
         seconds,
-        RecordingFiles::in_folder(&documents()),
+        RecordingFiles {
+            offsets: documents().join("scrolled-recording.txt"),
+            fingers: documents().join("scrolled-fingers.txt"),
+        },
         text_reading,
     );
 }
@@ -476,22 +496,4 @@ fn write_state(state: &InputState) {
         quoted(&state.text)
     );
     let _ = std::fs::write(documents().join("state.json"), json);
-}
-
-fn quoted(text: &str) -> String {
-    let mut quoted = String::with_capacity(text.len() + 2);
-    quoted.push('"');
-    for character in text.chars() {
-        match character {
-            '"' => quoted.push_str("\\\""),
-            '\\' => quoted.push_str("\\\\"),
-            '\n' => quoted.push_str("\\n"),
-            character if u32::from(character) < 0x20 => {
-                let _ = write!(quoted, "\\u{:04x}", u32::from(character));
-            }
-            character => quoted.push(character),
-        }
-    }
-    quoted.push('"');
-    quoted
 }

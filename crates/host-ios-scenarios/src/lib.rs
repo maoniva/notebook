@@ -1,6 +1,6 @@
 //! The iPhone's text input scenarios: the hooks a scenario script drives the app through, by Darwin notifications
 //! named the scenario's notification prefix and a verb (`tools/ios-scenarios/`), the recording of how the scroll view
-//! moves and of the fingers on the screen, what the app reads of iOS's switch for capitals, and the platform's own
+//! moves and of the fingers on the screen, the timing of how soon the app is told of them, draws and opens a menu, what the app reads of iOS's switch for capitals, and the platform's own
 //! `UITextView` shown in place of the app, for the scenario to compare with, and a platform sheet over the app.
 //!
 //! It is a test-only crate: the iPhone program that ships never depends on it, so none of this is in it (ADR 0016).
@@ -15,15 +15,17 @@ mod caret_views;
 #[cfg(target_os = "ios")]
 mod child_readings;
 #[cfg(target_os = "ios")]
-mod finger_answers;
-#[cfg(target_os = "ios")]
 mod finger_recording;
 #[cfg(target_os = "ios")]
 mod hooks;
 #[cfg(target_os = "ios")]
+mod json_text;
+#[cfg(target_os = "ios")]
 mod recording;
 #[cfg(target_os = "ios")]
 mod text_view_reference;
+#[cfg(target_os = "ios")]
+mod touch_timing;
 
 pub use app_behind_sheet::AppBehindSheet;
 use host_ios::SceneWatcher;

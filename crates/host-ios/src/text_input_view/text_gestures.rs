@@ -20,9 +20,10 @@ impl TextInputView {
         }
     }
 
-    pub(super) fn end_text_gestures_not_begun_of(&self, touch: &UITouch) {
+    pub(super) fn end_waiting_text_gestures_of(&self, touch: &UITouch) {
         for recognizer in self.text_gestures_of(touch) {
-            if recognizer.state() == UIGestureRecognizerState::Possible {
+            let other_finger_on_it = recognizer.numberOfTouches() > 1;
+            if recognizer.state() == UIGestureRecognizerState::Possible && !other_finger_on_it {
                 end_gesture(&recognizer);
             }
         }

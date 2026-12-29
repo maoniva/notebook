@@ -1164,7 +1164,8 @@ list need no such answer: a child scroll view's pan takes a touch the app holds.
 
 On iOS a view that holds text input has gestures of `UITextInteraction`, and those that wait for a second tap keep a
 finger's lift from the view for 0.3 s. A finger the app takes over that view, as on the info sidebar's buttons, is
-taken from them as it goes down, so the app hears of the lift at once (#1089); `s56-finger-answers` in
+taken from them as it goes down, so the app hears of the lift at once (#1089). A gesture that has begun, such as a drag
+of the selection, or that has another finger on it, goes on; `s56-finger-answers` in
 `tools/ios-scenarios/` measures it. A control over a child scroll view, such as the new note control over the note
 list, never had them.
 

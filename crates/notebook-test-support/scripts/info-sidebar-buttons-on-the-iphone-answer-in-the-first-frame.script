@@ -1,6 +1,7 @@
 # On the iPhone a finger on Spell Check, Auto-Caps or Note Actions in the info sidebar shows the button held in the
 # first frame after it goes down. The first frame after it lifts shows the switch turned, and Note Actions asks for the
-# platform's menu at the lift, before any frame (#1089).
+# platform's menu at the lift, before any frame (#1089). It holds what those frames show: that iOS tells the app of the
+# lift at once is s56-finger-answers's to show, in the simulator.
 library large
 host ios that finds misspelled words showing the platform's menus
 app area 400 by 800
@@ -35,4 +36,3 @@ refresh
 expect drawn in 364 21 28 by 26 rounded rect held fill 364 21 28 by 26 radius 6
 finger up at 378 34
 expect menu "Note Actions" holds menu item "Set Written Date", menu item "Delete Note" destructive, menu item "Created" disabled, menu item "Written" disabled, menu item "Edited" disabled
-refresh

@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use host_apple::{MainThreadWake, MenusToFollow, ScrollerHost};
 use objc2::rc::Weak;
 use objc2::{DefinedClass, MainThreadOnly};
@@ -37,13 +39,17 @@ impl HostScrollView {
         let Some(button) = self.ivars().menu_button.get() else {
             return;
         };
-        tell_frame_watcher(|watcher| watcher.platform_menu_opens());
+        let turned_to_menu = Instant::now();
         if self.places_button_for_next_menu(button)
             && let Some(menu) = self.with_host(ScrollerHost::take_menu_to_open).flatten()
-            && !button.open(&menu)
         {
-            self.note_happening("menu not shown", &menu.label);
-            self.with_host(ScrollerHost::menu_not_shown);
+            if button.open(&menu) {
+                let took = turned_to_menu.elapsed();
+                tell_frame_watcher(|watcher| watcher.platform_menu_shown(took));
+            } else {
+                self.note_happening("menu not shown", &menu.label);
+                self.with_host(ScrollerHost::menu_not_shown);
+            }
         }
         self.wake_warm_up_step();
     }

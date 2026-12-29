@@ -20,6 +20,8 @@
 # offset as it stands, timed as hid.sh's timeddrag is.
 # logged:<name> saves what the app has written to SCENARIO_STDERR since it was launched, so that a check can tell what a
 # later step brought.
+# touchtiming:start starts timing the fingers, when the app is told of them, its frames and the platform's menus, and
+# touchtiming:end writes them to <mode>-scrolled-fingers.txt and <mode>-scrolled-touch-timing.txt.
 # labelleft:<across>,<label> taps what has that accessibility label with its middle less than <across> points from the
 # window's left, and fails where nothing does.
 set -euo pipefail
@@ -223,6 +225,7 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
     scrolled) flush; bash "$scenario" notify scrolled "$argument"; sleep 0.4 ;;
     logged) flush; cp "$SCENARIO_STDERR-$mode.txt" "$out/$mode-logged-$argument.txt" ;;
     record) flush; bash "$scenario" notify record "$argument" ;;
+    touchtiming) flush; bash "$scenario" notify touchtiming "$argument"; sleep 0.6 ;;
     bgscrolled)
       flush
       IFS=, read -r delay name <<<"$argument"
