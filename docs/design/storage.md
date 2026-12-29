@@ -1503,7 +1503,8 @@ reply in when it comes, and waits only where it cannot act until it has the answ
   at either end reads one screen of blocks there and waits for it, and reads on while every block that came is removed
   and not saved; the keys for the start and the end of the notebook and Select All read the note they go to and wait
   for it, and so does Undo or Redo of a step whose note is not loaded, and the new note action reading the newest
-  note. A wait takes in every reply that comes before the one waited for, in the order they were sent, and lays out
+  note. Going to a note reads its first screen and waits for it, when the loaded blocks do not hold its start or end
+  before that screen does (#1084). A wait takes in every reply that comes before the one waited for, in the order they were sent, and lays out
   every block they brought, since the key acts on them.
 - **For a remote change**, where the interface thread takes one in from the sync engine: it waits for
   `ApplyRemoteChange`, and first for the save of any unsaved edit the change meets, so that no save is sent between

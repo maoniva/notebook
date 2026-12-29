@@ -93,6 +93,15 @@ What the prototype ran is in `docs/research/scroll-view-prototype.md`. Each poin
   on a sideways child to the parent: in the prototype, pans straight up and slanted up that started on the row scrolled
   the notebook, with no code of ours, and sideways pans scrolled the row. A scroller laid beside the notebook's,
   not inside it, swallowed every up-and-down pan that started on it.
+- **The notebook's bar lies at the right edge of its region, over the app's frame** (#1088). The notebook's scroll view
+  fills the window whatever its region is, so the host moves its indicator by `verticalScrollIndicatorInsets`, to beside
+  the screen while the note list fills it. `UIKit` keeps a scroll view's indicators over its subviews, so the view with
+  the part of the frame drawn over the selection lies in the notebook's scroll view, over the text input view and the
+  child scroll views, and is put back over the screen in the scroll view's own `layoutSubviews` as it moves. Laid over
+  the whole scroll view, as it was until then, it hid the bar behind the info sidebar, which the frame draws after the
+  notebook view. The bar now lies over everything else the frame draws there too, such as a dialog of the kit's that
+  opens before the bar has faded. The toolbar ends short of the bar. `s57-notebook-scroll-bar` in `tools/ios-scenarios/`
+  shows the bar on the strip and over the info sidebar.
 - **A new `contentSize` leaves the scroll view where it is.** `setContentSize:` puts a `UIScrollView` that is past an
   end back at that end at once, even while it decelerates, which cut the bounce at the top of a notebook short by its
   last 10 points as the margins of a short note were given up (#949). The host sets the offset again after the size, for
@@ -286,8 +295,10 @@ own tests in `interface-kit`'s test program feed it events and read its requests
 The shell (`NotebookShell`) holds one `KitScroller` for the notebook view's leaf, which shares the shell
 (`LeafSharedState`), and places, advances and drains it. The leaf does not hold it itself because the leaf is set up
 again whenever the sidebars move between the desktop's places and the strip, and the scroller's motion and place
-outlive it. It is named `notebook`, vertical, with its scroll bar shown; its region is the app area and its content
-length the notebook height with its margins. On top of it, the notebook's own:
+outlive it. It is named `notebook`, vertical, with its scroll bar shown. Its region is the app area, and on a phone's
+strip one of that size from the notebook view's left edge, never left of the screen's (the table in
+`docs/design/sidebars.md`). Its content length is the notebook height with its margins. On top of it, the
+notebook's own:
 
 - **The viewport anchor.** `notebook-view` still keeps the viewport offset and the anchor, and `notebook-app` turns
   the kit scroller's offset into the viewport offset and back (`notebook_view_scrolling.rs`): a change of the viewport
