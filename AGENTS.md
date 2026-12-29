@@ -71,8 +71,9 @@ setting up a machine, and building, installing and sharing the Mac and iPhone ap
   `livetree task --heavy -- cargo test`. It queues work so the machine stays usable. `docs/machines.md` has the rest.
 - An agent whose session has a virtual machine of its own, such as Claude Code's cloud (`CLAUDE_CODE_REMOTE` is
   `true`), uses no `livetree`: it runs the command behind the task (`.ltconf`) through `tools/cloud-agent.sh run`, for
-  example `tools/cloud-agent.sh run tools/precheck.sh`. It leaves the Mac, the iPhone and speed measurements to the
-  Linux machine's agents.
+  example `tools/cloud-agent.sh run tools/precheck.sh`. `target` is inside that container, so read a log there with
+  `tools/cloud-agent.sh run cat <path>`. It leaves the Mac, the iPhone and speed measurements to the Linux machine's
+  agents, and the `sync-worker` tasks to them or to GitHub, since the image has no Node.
 - iOS means the simulator, but for the iPhone checks of `docs/installing.md`, such as `tools/sync-check-iphone.sh`,
   which drive the paired iPhone.
 - Scratch data and generated libraries go under `/var/tmp`.
