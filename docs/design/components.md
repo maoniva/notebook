@@ -1437,7 +1437,7 @@ sidebars' views place it as a `ShownHeaderButton`, clipped to the part of the ap
 
 The `menu` view shows a column of items in a panel that floats over everything but a dialog.
 
-On a host whose `menus` is `Platform`, the Mac's and the iPhone's, the view draws and describes nothing, and keeps the pointer from
+On a host whose menus are the platform's, the Mac's and the iPhone's, the view draws and describes nothing, and keeps the pointer from
 what lies under it: it hands its content to the host with `ShowMenu` as it is mounted, and sends `chosen` and `closed`
 when the host answers
 (`docs/design/host-contract.md`, "Menus the platform shows"). It sends `CloseMenu` when it goes before the answer. So
@@ -1447,10 +1447,13 @@ iPhone's choices for a misspelled word are no menu of the kit's but a bar (`docs
 
 ```rust
 pub enum MenuItem<K> {
-    Item { key: K, label: String, second_line: Option<String>, checked: bool, enabled: bool, destructive: bool },
+    Item { key: K, label: String, second_line: Option<String>, picture: Option<MenuPicture>, button: Option<MenuButton>,
+           checked: bool, enabled: bool, destructive: bool },
     Submenu { label: String, items: Vec<MenuItem<K>> },    // one level: a submenu's items hold no submenu
     Section,                                            // a line between two sections
 }
+
+MenuButton::new(short_label)                            // .destructive_in_a_row(), .left_out_of_a_list()
 
 pub struct MenuContent<K> { pub id: ControlId, pub label: String, pub items: Vec<MenuItem<K>> }
 pub struct MenuShown<K> { pub content: MenuContent<K>, pub from: MenuFrom, pub opened_by: MenuOpenedBy }
@@ -1463,6 +1466,12 @@ pub enum MenuOpenedBy { Key, Press, Release }    // only a press still down may 
 Items are made with `MenuItem::item(key, label)` and `checked`, `enabled`, `destructive` and `with_second_line`. A
 menu's user tells its items apart by a key of its own type, any `Copy + Eq + Debug` type (`MenuItemKey`), such as an
 enum of its choices, so that no two items can share a key by arithmetic.
+
+An item may also have a picture (`with_picture`) and say how it shows as a button (`as_button`), with a short word to go
+under the picture (#1105). Buttons next to each other are one row on a host whose `menus` is `PlatformWithButtonRows`.
+Everywhere else, in the menu the kit draws too, each is an item of the list where it stands, by its whole label. A button
+`left_out_of_a_list` is not there, for one that is greyed only so that its row keeps its shape. The lines beside it stay, so
+a section, or a submenu, needs an item that a list keeps. `destructive_in_a_row` of a button is its look in a row alone. The kit draws no picture (`docs/not-yet.md`).
 
 - **Items.** An item is 26 / 44 tall, and 40 / 58 with a second line. Its label is at 13 on 18 / 17 on 22, its
   second line at 11 on 14 / 13 on 16 in the secondary ink. From its leading side: 8 / 12, a column 16 / 20 wide for

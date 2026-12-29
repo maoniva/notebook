@@ -1,6 +1,6 @@
 use host_contract::{
-    HostRequest, MenuAnchor, PlatformMenu, PlatformMenuEntry, PlatformMenuItem, RequestId,
-    ServiceRequest, ServiceResult,
+    HostRequest, MenuAnchor, Menus, PlatformMenu, PlatformMenuButton, PlatformMenuEntry,
+    PlatformMenuItem, RequestId, ServiceRequest, ServiceResult,
 };
 
 use super::{MenuContent, MenuFrom, MenuItem, MenuItemKey};
@@ -11,6 +11,7 @@ pub enum MenuShownByPlatform<K> {
     /// Not yet asked for.
     ToAsk {
         content: MenuContent<K>,
+        menus: Menus,
         anchor: MenuAnchor,
     },
     /// Asked for with this id, with the key of each item in the order the reply counts them.
@@ -42,13 +43,18 @@ impl<K: MenuItemKey> MenuShownByPlatform<K> {
     }
 
     pub fn ask(&mut self, ask: &mut dyn FnMut(ServiceRequest) -> RequestId) {
-        let Self::ToAsk { content, anchor } = self else {
+        let Self::ToAsk {
+            content,
+            menus,
+            anchor,
+        } = self
+        else {
             return;
         };
         let mut keys = Vec::new();
         let menu = PlatformMenu {
             label: content.label.clone(),
-            entries: platform_entries(&content.items, &mut keys),
+            entries: platform_entries(&content.items, *menus, &mut keys),
             anchor: *anchor,
         };
         *self = Self::Asked {
@@ -88,33 +94,61 @@ impl<K: MenuItemKey> MenuShownByPlatform<K> {
 
 fn platform_entries<K: MenuItemKey>(
     items: &[MenuItem<K>],
+    menus: Menus,
     keys: &mut Vec<K>,
 ) -> Vec<PlatformMenuEntry> {
-    items
-        .iter()
-        .map(|item| match item {
+    let mut entries = Vec::new();
+    for item in items {
+        match item {
             MenuItem::Item {
                 key,
                 label,
                 second_line,
+                picture,
+                button,
                 checked,
                 enabled,
                 destructive,
             } => {
+                let button = button.as_ref().filter(|_| menus.have_button_rows());
+                if button.is_none() && !item.is_in_a_list() {
+                    continue;
+                }
                 keys.push(*key);
-                PlatformMenuEntry::Item(PlatformMenuItem {
+                let item = PlatformMenuItem {
                     label: label.clone(),
                     second_line: second_line.clone(),
+                    picture: *picture,
                     checked: *checked,
                     enabled: *enabled,
-                    destructive: *destructive,
-                })
+                    destructive: *destructive
+                        || button.is_some_and(|button| button.destructive_in_a_row),
+                };
+                match button {
+                    Some(button) => push_in_row(
+                        &mut entries,
+                        PlatformMenuButton {
+                            item,
+                            short_label: button.short_label.clone(),
+                        },
+                    ),
+                    None => entries.push(PlatformMenuEntry::Item(item)),
+                }
             }
-            MenuItem::Submenu { label, items } => PlatformMenuEntry::Submenu {
+            MenuItem::Submenu { label, items } => entries.push(PlatformMenuEntry::Submenu {
                 label: label.clone(),
-                entries: platform_entries(items, keys),
-            },
-            MenuItem::Section => PlatformMenuEntry::Separator,
-        })
-        .collect()
+                entries: platform_entries(items, menus, keys),
+            }),
+            MenuItem::Section => entries.push(PlatformMenuEntry::Separator),
+        }
+    }
+    entries
+}
+
+fn push_in_row(entries: &mut Vec<PlatformMenuEntry>, button: PlatformMenuButton) {
+    if let Some(PlatformMenuEntry::ButtonRow(row)) = entries.last_mut() {
+        row.push(button);
+    } else {
+        entries.push(PlatformMenuEntry::ButtonRow(vec![button]));
+    }
 }

@@ -1,6 +1,6 @@
 use geometry::{Point, Rect};
 use host_contract::{
-    EventOutcome, HostRequest, HostTime, Menus, RequestId, ServiceRequest, ServiceResult,
+    EventOutcome, HostRequest, HostTime, RequestId, ServiceRequest, ServiceResult,
 };
 use interface_kit::{ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown};
 use notebook_editor::{Action, NamedAction, PasteStyle, RightClicked, ToolbarShowing};
@@ -166,7 +166,7 @@ impl NotebookShell {
         spelling: Option<&SpellingChoices>,
     ) -> MenuFrom {
         let platform_shows_menus =
-            self.host_state_is(|host| host.abilities.menus == Menus::Platform);
+            self.host_state_is(|host| host.abilities.menus.are_the_platforms());
         spelling
             .filter(|_| !platform_shows_menus)
             .map_or(MenuFrom::PointOverText(right_clicked_at), |choices| {

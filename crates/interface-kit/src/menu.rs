@@ -1,17 +1,20 @@
 use geometry::{Point, Rect};
-use host_contract::{HostEvent, HostEventKind, HostTime};
+use host_contract::{HostEvent, HostEventKind, HostTime, MenuPicture};
 use text_layout::{Fonts, ParagraphLayout};
 
 use crate::{BarAppearance, ControlId, Theme};
 
+mod button;
 mod describing;
 mod drawing;
 mod keys;
 mod menu_view;
 mod placing;
 mod pointer;
+mod rekeying;
 mod shown_by_platform;
 
+pub use button::MenuButton;
 pub use menu_view::{MenuEvents, MenuShown, menu};
 pub use placing::room_inside;
 
@@ -31,6 +34,11 @@ pub enum MenuItem<K> {
         label: String,
         /// A line under the label, in the secondary ink.
         second_line: Option<String>,
+        /// A picture beside the label, which only a platform's menu shows.
+        picture: Option<MenuPicture>,
+        /// How it shows as a button, or `None` for an item that is only ever one of a list. Buttons next to each other
+        /// make one row on a host whose menus have such rows; every other host lists them where they stand.
+        button: Option<MenuButton>,
         /// Whether it shows a check mark.
         checked: bool,
         /// Whether it can be chosen. A disabled item is never highlighted by the mouse, and the keys still stop on
@@ -58,6 +66,8 @@ impl<K: MenuItemKey> MenuItem<K> {
             key,
             label: label.to_owned(),
             second_line: None,
+            picture: None,
+            button: None,
             checked: false,
             enabled: true,
             destructive: false,
@@ -91,6 +101,24 @@ impl<K: MenuItemKey> MenuItem<K> {
         self
     }
 
+    /// The same item, with `picture` beside its label.
+    #[must_use]
+    pub const fn with_picture(mut self, picture: MenuPicture) -> Self {
+        if let Self::Item { picture: held, .. } = &mut self {
+            *held = Some(picture);
+        }
+        self
+    }
+
+    /// The same item, shown as `button` where the host's menus have rows of buttons.
+    #[must_use]
+    pub fn as_button(mut self, button: MenuButton) -> Self {
+        if let Self::Item { button: held, .. } = &mut self {
+            *held = Some(button);
+        }
+        self
+    }
+
     /// The same item, with `second_line` under its label.
     #[must_use]
     pub fn with_second_line(mut self, second_line: &str) -> Self {
@@ -103,37 +131,20 @@ impl<K: MenuItemKey> MenuItem<K> {
         self
     }
 
-    /// The same item, or the same submenu of items, answering what `key` makes of its key.
-    #[must_use]
-    pub fn with_key<L>(self, key: impl Fn(K) -> L + Copy) -> MenuItem<L> {
-        match self {
-            Self::Item {
-                key: held,
-                label,
-                second_line,
-                checked,
-                enabled,
-                destructive,
-            } => MenuItem::Item {
-                key: key(held),
-                label,
-                second_line,
-                checked,
-                enabled,
-                destructive,
-            },
-            Self::Submenu { label, items } => MenuItem::Submenu {
-                label,
-                items: items.into_iter().map(|item| item.with_key(key)).collect(),
-            },
-            Self::Section => MenuItem::Section,
-        }
-    }
-
     fn label(&self) -> Option<&str> {
         match self {
             Self::Item { label, .. } | Self::Submenu { label, .. } => Some(label),
             Self::Section => None,
+        }
+    }
+
+    const fn is_in_a_list(&self) -> bool {
+        match self {
+            Self::Item {
+                button: Some(button),
+                ..
+            } => button.in_a_list,
+            _ => true,
         }
     }
 

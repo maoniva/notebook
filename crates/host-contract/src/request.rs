@@ -296,7 +296,7 @@ pub enum ServiceRequest {
         word: String,
     },
     /// Show a menu of the platform's, once the call that made this request has returned. Asked only of a host whose
-    /// [`HostAbilities::menus`](crate::HostAbilities) is [`Menus::Platform`](crate::Menus::Platform). Answered with
+    /// [`HostAbilities::menus`](crate::HostAbilities) says the menus are the platform's ([`Menus`](crate::Menus)). Answered with
     /// [`ServiceResult::MenuClosed`] when the menu closes, and events go on reaching the app until then.
     ShowMenu(PlatformMenu),
 }

@@ -28,6 +28,15 @@ impl HostPlatform {
         }
     }
 
+    const fn menus_of_its_own(self) -> Menus {
+        match self {
+            Self::LinuxDesktop | Self::MacosDesktop | Self::MacosDesktopSigned => Menus::Platform,
+            Self::Ios | Self::IosWithoutHaptics | Self::IosLeavingScrollingToTheApp => {
+                Menus::PlatformWithButtonRows
+            }
+        }
+    }
+
     fn words(self) -> &'static str {
         HOSTS
             .iter()
@@ -64,7 +73,10 @@ impl HostKind {
             .iter()
             .find(|(_, checker)| *checker == self.spell_checker)
             .map(|(words, _)| *words);
-        let menus = (self.menus == Menus::Platform).then_some(SHOWING_PLATFORM_MENUS);
+        let menus = self
+            .menus
+            .are_the_platforms()
+            .then_some(SHOWING_PLATFORM_MENUS);
         let look_up = (self.text_look_up == TextLookUp::Panel).then_some(LOOKING_TEXT_UP);
         [Some(self.platform.words()), spell_checker, menus, look_up]
             .into_iter()
@@ -149,7 +161,7 @@ pub fn read_host(values: &mut Values<'_>) -> Result<HostKind, String> {
     let menus = if values.next_is("showing") {
         values.one_of(
             SHOWING_PLATFORM_MENUS,
-            &[(SHOWING_PLATFORM_MENUS, Menus::Platform)],
+            &[(SHOWING_PLATFORM_MENUS, platform.menus_of_its_own())],
         )?
     } else {
         Menus::Drawn

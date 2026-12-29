@@ -104,6 +104,15 @@ fn open(from: MenuFrom, app_area: Size, by_key: bool) -> MenuApp {
 }
 
 pub fn open_on(from: MenuFrom, host_state: HostState, by_key: bool) -> MenuApp {
+    open_holding(fruit(), from, host_state, by_key)
+}
+
+pub fn open_holding(
+    items: Vec<MenuItem<u32>>,
+    from: MenuFrom,
+    host_state: HostState,
+    by_key: bool,
+) -> MenuApp {
     set_time_limit_clock(stopped_clock);
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: Model {
@@ -111,7 +120,7 @@ pub fn open_on(from: MenuFrom, host_state: HostState, by_key: bool) -> MenuApp {
                 content: MenuContent {
                     id: ControlId::new("fruit", 0),
                     label: "Fruit".to_owned(),
-                    items: fruit(),
+                    items,
                 },
                 from,
                 opened_by: MenuOpenedBy::key_or_press(by_key),
