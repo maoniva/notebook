@@ -74,7 +74,7 @@ def saved(name):
 def items(name, labels):
     shown = json.load(open(os.path.join(out, f"app-every-label-{name}.txt")))
     return sorted((frame["y"], frame["x"], frame["y"] + frame["height"], frame["x"] + frame["width"], label)
-                  for label, _, frame in shown if label and label.split(", ")[0] in labels)
+                  for label, _, frame in shown if label in labels or (label or "").startswith(f"{NOTEBOOK}, ") and NOTEBOOK in labels)
 def in_order(found, labels):
     return [label for *_, label in found] == labels
 def on_the_screen(found):
