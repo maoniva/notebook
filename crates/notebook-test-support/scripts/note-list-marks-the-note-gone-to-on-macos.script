@@ -1,0 +1,81 @@
+# On the Mac the row of the note a press went to stays marked while the platform's scroller reveals what the app asked
+# it to, and until the person scrolls the notebook view, also when they only push it on past its end.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "Delta"
+note
+  body "Echo"
+host macos desktop
+app area 1200 by 800
+launched at 2026-04-01 09:00:00
+sidebars at first launch of the app
+setting note_spacing 5000
+
+refresh
+window gains focus
+refresh
+wait 400 ms
+refresh
+scroll 900 pixels down at 700 200
+refresh
+expect list row "Echo" is marked
+click list row "Echo"
+refresh
+expect viewport offset 1419
+click at 700 110
+refresh
+wait 400 ms
+refresh
+expect list row "Delta" is marked
+move scroller notebook to 1400 animating
+refresh
+move scroller notebook to 1419 settled
+refresh
+expect list row "Delta" is marked
+move scroller notebook to 1430 dragging
+refresh
+expect list row "Echo" is marked
+move scroller notebook to 1419 settled
+refresh
+expect list row "Echo" is marked
+click list row "Bravo"
+refresh
+expect list row "Bravo" is marked
+move scroller notebook to 1019 dragging
+refresh
+move scroller notebook to 1019 settled
+refresh
+expect list row "Delta" is marked
+click list row "Bravo"
+refresh
+expect list row "Bravo" is marked
+app area 1200 by 700
+refresh
+expect list row "Bravo" is marked
+app area 1200 by 800
+refresh
+expect list row "Bravo" is marked
+move scroller notebook to 1419 dragging
+refresh
+expect list row "Echo" is marked
+move scroller notebook to 1019 dragging
+refresh
+expect list row "Delta" is marked
+move scroller notebook to 719 dragging
+refresh
+expect list row "Charlie" is marked
+move scroller notebook to 319 dragging
+refresh
+expect list row "Bravo" is marked
+move scroller notebook to 0 dragging
+refresh
+move scroller notebook to 0 settled
+refresh
+expect list row "Alpha" is marked
+wait 1000 ms
+refresh
