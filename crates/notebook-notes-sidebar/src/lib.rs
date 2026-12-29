@@ -33,7 +33,6 @@ mod theme;
 pub use controls::{CLOSE_SEARCH_BUTTON, NEW_NOTE_BUTTON, NotesSidebarControls};
 pub use header::{
     NOTE_LIST_FILTER_BUTTON, NoteListFilterMenuOffers, NotesSidebarHeader, NotesSidebarHeaderPlace,
-    strip_room_above_rows,
 };
 pub use note_dialogs::{NOTE_DIALOG, NoteDialogAsks};
 pub use note_list::{

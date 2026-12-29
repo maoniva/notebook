@@ -1,6 +1,10 @@
-# On the iPhone a press on a note list row brings the note's first line just below the status bar, 47 tall, where a note
-# spacing of 0% leaves a top margin of 26, which is shorter. The first note's block lies at 26 and its note view ends at
-# 86, so the second's block lies at 113, and the viewport goes to 113 - 47 = 66 in place of its note view's top, 87.
+# On the iPhone a press on a note list row leaves one line, 26, between the status bar, 47 tall, and the note's first
+# line, whether the note fits or not. At a note spacing of 0% that line is the note's whole top margin, so the note view
+# starts right where the status bar ends and nothing of the note above shows below it.
+# - The first note's block lies at 26 and its note view ends at 86, where the separator, 1 tall, lies. So the second's note
+#   view starts at 87 and its block lies at 113, and the viewport goes to 113 - 47 - 26 = 40, where 40 + 47 = 87.
+# - The third note does not fit. Its note view starts at 174 and its first block lies at 200, so the viewport goes to
+#   200 - 47 - 26 = 127, where 127 + 47 = 174.
 note
   body "Milk"
 note
@@ -61,5 +65,15 @@ wait 1000 ms
 refresh
 expect strip offset 0
 expect caret at note 2 block 1 offset 0
-expect viewport offset 66
-expect block tops 113 200 234 268 302 336 370 404 438 472 506 540 574 608 642 676 710 744 778 812 846
+expect viewport offset 40
+expect block tops 26 113 200 234 268 302 336 370 404 438 472 506 540 574 608 642 676 710 744 778 812
+
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap list row 3
+wait 1000 ms
+refresh
+expect caret at note 3 block 1 offset 0
+expect viewport offset 127
+expect block tops 113 200 234 268 302 336 370 404 438 472 506 540 574 608 642 676 710 744 778 812 846 880 914

@@ -1,5 +1,5 @@
 # Under the edited order, a note taller than the viewport moves to the end when its save lands, as a note that fits does.
-# It opens with its first line at the viewport top, and the block under the caret keeps its place on screen.
+# It opens with one line above its first line, and the block under the caret keeps its place on screen.
 note
   body "Old 1"
   body "Old 2"
@@ -64,11 +64,11 @@ press keys for "move down"
 press keys for "move down"
 refresh
 expect caret at note 1 block 3 offset 0
-expect caret drawn at 327 68
+expect caret drawn at 327 94
 type "Typed "
 refresh
 expect list "Note List" holds list row "Old 1" marked, list row "Middle", list row "Newest"
-expect caret drawn at 382 68
+expect caret drawn at 382 94
 
 wait 800 ms
 refresh
@@ -79,7 +79,7 @@ expect caret at note 3 block 3 offset 6
 # The caret blinks back on, 500 ms after it went off.
 wait 200 ms
 refresh
-expect caret drawn at 382 68
+expect caret drawn at 382 94
 
 # The chrome finishes fading, so that the script ends with the app at rest.
 wait 400 ms
