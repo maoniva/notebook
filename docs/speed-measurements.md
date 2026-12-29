@@ -2599,7 +2599,11 @@ one is longer because Metal's compiler has to start again is a guess.
 With them the only program compiled after the warm-up, in six launches, was one of 4 to 9 ms before the first search.
 After an install the first two frames of a launch still take about 400 and 60 to 80 ms, before the warm-up.
 
-S58ROWS
+Three runs of `s58-search-field-on-the-keyboard`, each after an install, with full speed first, were as expected. The
+longest frame drawn in any move at full speed took 8.6, 7.6 and 5.6 ms. The field was at most 31.0, 32.6 and 39.7 points
+off its place in the first Close Search, against 162.7 with the stall and 60 allowed. A fourth run gave no result, since
+the app did not answer when asked for its final state while the Mac was busy, and in the first of the three a scroll of
+the list came to 49.0 points off.
 
 ## Frame layers
 

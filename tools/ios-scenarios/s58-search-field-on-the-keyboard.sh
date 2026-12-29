@@ -153,12 +153,11 @@ def moves_of_keyboard(video):
 def whole_moves(moves):
     # Close Search is as grey as the keyboard while it is pressed, and reads as a top between the two keyboards'.
     of_keyboard = [[frame for frame in move if not TOP_OF_EMOJI + 1 < frame[1] < TOP_OF_LETTERS - 1] for move in moves]
-    whole, top_before = [], None
+    whole, end_before = [], "gone"
     for move in filter(None, of_keyboard):
-        top = move[-1][1]
-        if end_of(move) and top != top_before and any(foot for _, _, foot in move):
+        if end_of(move) not in (None, end_before) and any(foot for _, _, foot in move):
             whole.append(move)
-            top_before = top
+            end_before = end_of(move)
     return whole
 
 
