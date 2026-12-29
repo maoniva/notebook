@@ -1,9 +1,10 @@
 use geometry::{Point, Size};
 use host_contract::{
     AlertAnswer, AlertButton, AlertButtonKind, AlertField, AlertFieldCheck, Alerts, App,
-    EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostState, Key, KeyEvent,
-    KeyState, Lifecycle, Modifiers, NamedKey, PlatformAlert, PointerPhase, RequestId,
-    ServiceFailure, ServiceRequest, ServiceResult, TextInputRequest,
+    Capitalize, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostState,
+    InputChanges, InputContentType, Key, KeyEvent, KeyState, Lifecycle, Modifiers, NamedKey,
+    PlatformAlert, PointerPhase, RequestId, ReturnKey, ServiceFailure, ServiceRequest,
+    ServiceResult, TextInputRequest,
 };
 use interface_kit::{
     CalendarContent, CalendarDay, CalendarWords, ControlId, DescribesControls, DialogAnswer,
@@ -183,11 +184,27 @@ fn root_with_a_search_field(values: &Values) -> View<Action> {
     .overlay(values.open, "fruit dialog", values.asks, fruit_dialog)
 }
 
-const fn asked_or_closed_from_outside(_: &Model, event: &HostEvent) -> Option<Action> {
-    match event.kind {
-        HostEventKind::Lifecycle(Lifecycle::Foreground) => Some(Action::AskedFromOutside),
-        HostEventKind::Lifecycle(Lifecycle::Background) => Some(Action::ClosedFromOutside),
-        _ => None,
+const SEARCH_FIELD_STARTS: HostRequest = HostRequest::TextInput(TextInputRequest::Start {
+    content_type: InputContentType {
+        multiline: false,
+        autocorrect: false,
+        spellcheck: false,
+        capitalize: Capitalize::None,
+        return_key: ReturnKey::Done,
+    },
+    scroller: None,
+});
+
+const ASKED_FROM_OUTSIDE: HostEventKind = HostEventKind::Lifecycle(Lifecycle::Foreground);
+const CLOSED_FROM_OUTSIDE: HostEventKind = HostEventKind::Lifecycle(Lifecycle::Background);
+
+fn asked_or_closed_from_outside(_: &Model, event: &HostEvent) -> Option<Action> {
+    if event.kind == ASKED_FROM_OUTSIDE {
+        Some(Action::AskedFromOutside)
+    } else if event.kind == CLOSED_FROM_OUTSIDE {
+        Some(Action::ClosedFromOutside)
+    } else {
+        None
     }
 }
 
@@ -508,33 +525,53 @@ fn an_alert_takes_text_input_from_the_field_under_it_and_is_closed_before_the_fi
     mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 10.0);
     mouse_at(&mut app, 11, PointerPhase::Up, 20.0, 10.0);
     app.draw_frame(frame_at(12));
-    let starts = |request: &HostRequest| {
-        matches!(
-            request,
-            HostRequest::TextInput(TextInputRequest::Start { .. })
-        )
-    };
-    assert!(alert_requests(&mut app).iter().any(starts));
+    assert_eq!(
+        alert_requests(&mut app),
+        [
+            SEARCH_FIELD_STARTS,
+            HostRequest::TextInput(TextInputRequest::RaiseKeyboard),
+            HostRequest::TextInput(TextInputRequest::Changed(InputChanges {
+                text: false,
+                selection: true,
+                geometry: true,
+            })),
+        ]
+    );
 
-    app.handle_event(at(20, HostEventKind::Lifecycle(Lifecycle::Foreground)));
+    app.handle_event(at(20, ASKED_FROM_OUTSIDE));
     app.draw_frame(frame_at(21));
     let asked = alert_requests(&mut app);
-    assert!(asked.contains(&HostRequest::TextInput(TextInputRequest::Stop)));
-    let id = asked
-        .iter()
-        .find_map(|request| match request {
+    let [_, HostRequest::Service { id: alert, .. }] = asked[..] else {
+        panic!("an alert is asked for after one other request, not {asked:?}");
+    };
+    assert_eq!(
+        asked,
+        [
+            HostRequest::TextInput(TextInputRequest::Stop),
             HostRequest::Service {
-                id,
-                service: ServiceRequest::ShowAlert(_),
-            } => Some(*id),
-            _ => None,
-        })
-        .expect("the app asks for an alert");
+                id: alert,
+                service: ServiceRequest::ShowAlert(Box::new(PlatformAlert {
+                    title: "Throw Away Apples?".to_owned(),
+                    message: Some("It cannot be brought back.".to_owned()),
+                    field: None,
+                    buttons: vec![
+                        alert_button("Cancel", AlertButtonKind::Cancel),
+                        alert_button("Throw Away", AlertButtonKind::Destructive),
+                    ],
+                })),
+            },
+        ]
+    );
 
-    app.handle_event(at(30, HostEventKind::Lifecycle(Lifecycle::Background)));
+    app.handle_event(at(30, CLOSED_FROM_OUTSIDE));
     app.draw_frame(frame_at(31));
 
-    let closed = alert_requests(&mut app);
-    assert_eq!(closed[0], HostRequest::CloseAlert(id));
-    assert!(starts(&closed[1]));
+    assert_eq!(
+        alert_requests(&mut app),
+        [
+            HostRequest::CloseAlert(alert),
+            SEARCH_FIELD_STARTS,
+            HostRequest::TextInput(TextInputRequest::RaiseKeyboard)
+        ]
+    );
 }

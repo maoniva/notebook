@@ -1065,20 +1065,20 @@ HostRequest::CloseAlert(RequestId)
   wakes, replies, frames and changes of state reach the app, so saving and sync go on. The host never runs an alert in a
   loop of its own.
 - **The alert's input is the platform's.** While it is open no pointer or key reaches the app, and the app takes no text
-  input: it sends `Stop` in the call it asks in, or before. Which of the two comes first in that call's requests does not
-  matter, since the alert opens after the call has returned. A press that is down as the alert opens ends with a pointer `Cancel`. A press
-  outside the alert does nothing.
+  input: it sends `Stop` in the call it asks in, or before. Which of the two comes first in that call's requests does
+  not matter, since the alert opens after the call has returned. A press that is down as the alert opens ends with a
+  pointer `Cancel`. A press outside the alert does nothing.
 - **Which key presses what:** Escape presses the `Cancel` button. Return presses a `Default` button that is not
   disabled, and never a `Destructive` one. In an alert with no `Default` button UIKit's Return would press the
   `Destructive` one, so `host-ios` makes `Cancel` the preferred action there, which Return then presses and iOS draws
   as the emphasized one. `host-macos` gives `AppKit` the keys itself, and gives Return to no button there; Space presses
-  the focused button, which is `Cancel`. Return and Escape typed in the field press the same buttons. The kit's own dialog differs: there Return on a focused `Destructive` button presses it.
+  the focused button, which is `Cancel`. Return and Escape typed in the field press the same buttons. The kit's own
+  dialog differs: there Return on a focused `Destructive` button presses it.
 - **The field** opens with the keyboard's focus and `text` selected. The host sends `AlertTextChanged` with all the text
   the field holds each time it changes, however it was changed: typed, composed, pasted or dictated. The app answers
   with `AlertFieldChecked` among the requests of that same call, so the host never shows a check of older text. An
-  Apple host shows a check only as that answer, and one sent in any other call shows nothing. While
-  it is `Refused` the `Default` button is disabled (`PlatformAlert::disables`), and `problem`, when there is one, shows
-  in the alert.
+  Apple host shows a check only as that answer, and one sent in any other call shows nothing. While it is `Refused` the
+  `Default` button is disabled (`PlatformAlert::disables`), and `problem`, when there is one, shows in the alert.
   `AlertField::check` is the check of the text it opens with: a dialog may open refusing its text with no problem to
   show yet. The app checks what it is answered once more, and trusts no host to have disabled a button.
 - **The Mac's menu bar** stays in reach while an alert is open. Cut, Copy, Paste, Select All, Undo and Redo then act on

@@ -5,9 +5,9 @@
 //! is written in there; the plain values of a setting that storage, the merge and a record share, with the rows of the
 //! settings' tables that storage reads and a save writes; and the words the person ignored.
 //!
-//! Every value here is pure: nothing reads the clock, makes random numbers or does input or output. Ids and times
-//! are made from values passed in from outside, so a test with a fixed clock and fixed random bytes gets fixed
-//! values.
+//! Every value here is pure: nothing reads the clock, asks the system for randomness or does input or output. The time
+//! of a new id is passed in, and its random part follows from a seed passed in, so a test with a fixed clock and a
+//! fixed seed gets fixed ids.
 
 mod block;
 mod civil_day;

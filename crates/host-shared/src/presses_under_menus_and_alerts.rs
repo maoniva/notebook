@@ -34,7 +34,7 @@ impl PressesUnderMenusAndAlerts {
 
     /// Gives the menu or alert that opens every press that is down, and answers with the end the app is told of for each.
     #[must_use]
-    pub fn taken_as_one_opens(&mut self) -> Vec<PointerEvent> {
+    pub fn cancel_those_down(&mut self) -> Vec<PointerEvent> {
         let presses = std::mem::take(&mut self.down);
         self.taken.extend(presses.iter().map(|press| press.pointer));
         presses

@@ -3,8 +3,8 @@ use host_contract::App;
 
 /// Takes from `host` what is left to do about the menus and the alerts.
 ///
-/// The caller took the requests of text input first. A sheet the app asked for is dropped, since the Mac shows none, so that
-/// no alert waits for it.
+/// The caller took the requests of text input first. A sheet the app asked for is dropped, since the Mac shows none, so
+/// that no alert waits for it.
 pub fn take_menus_and_alerts_dropping_the_sheet<A: App>(
     host: &mut ScrollerHost<A>,
 ) -> MenusAndAlertsToFollow {

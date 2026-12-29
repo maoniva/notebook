@@ -2,6 +2,7 @@
 
 mod macos_alert_buttons;
 mod macos_control_click;
+mod macos_field_editing;
 mod macos_host;
 mod macos_key_routes;
 mod macos_keys;

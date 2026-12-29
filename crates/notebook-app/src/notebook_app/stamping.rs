@@ -5,7 +5,7 @@ use crate::interface_values::stamp_interface_values;
 use crate::shell::NotebookShell;
 
 pub(super) fn stamp_values(shell: &SharedShell, values: &RootValues) {
-    shell.borrow_mut().forget_overlays_of_openers_gone();
+    shell.borrow_mut().follow_openers_gone();
     shell.borrow_mut().draw_notebook_view_when_due();
     stamp_shell_values(&shell.borrow(), values);
     values.notes_found.with(|_| ());

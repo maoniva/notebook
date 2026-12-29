@@ -20,7 +20,7 @@ impl<A: App> TestHost<A> {
     }
 
     pub(super) fn cancel_presses_that_are_down(&mut self) {
-        for end in self.presses.taken_as_one_opens() {
+        for end in self.presses.cancel_those_down() {
             self.deliver(HostEventKind::Pointer(end));
         }
     }
