@@ -8,8 +8,8 @@ use notebook_drawing::NotesShift;
 use notebook_editor::{Action, PasteStyle, TextUnitsAt, ToolbarShowing, formats_throughout};
 use notebook_model::{BlockId, Selection, SelectionEnd, TextPosition, TextSelection};
 use notebook_toolbar::{
-    SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState,
-    placement_input, toolbar_grows_from, toolbar_reach_below_caret, width_for_toolbar,
+    BarToPlace, PlacedBar, SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement,
+    ToolbarRoom, ToolbarState, placement_input, toolbar_reach_below_caret, width_for_toolbar,
 };
 use reactive_values::{Reactive, Readable};
 
@@ -35,17 +35,6 @@ pub struct ShownToolbar {
     clipboard_holds_paste: bool,
     hidden_over: Option<Selection>,
     pub(super) row_offset: Option<Reactive<f64>>,
-}
-
-pub(super) struct BarToPlace {
-    pub(super) selection: Selection,
-    pub(super) size: Size,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(super) struct PlacedBar {
-    pub(super) top_left: Point,
-    pub(super) grows_from: Point,
 }
 
 /// A toolbar control as the last frame drew it: the name of its action and the state it showed.
@@ -312,11 +301,7 @@ impl NotebookShell {
             input_room(state),
             bar.size,
         );
-        let top_left = placement.place(&input)?;
-        Some(PlacedBar {
-            top_left,
-            grows_from: toolbar_grows_from(Rect::new(top_left, bar.size), rect),
-        })
+        placement.place_bar(&input)
     }
 
     fn toolbar_state(&self, selection: Selection) -> ToolbarState {

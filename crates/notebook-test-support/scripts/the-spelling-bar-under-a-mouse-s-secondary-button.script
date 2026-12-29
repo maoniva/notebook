@@ -1,0 +1,47 @@
+# A secondary press on a choice of the spelling bar chooses it, as a primary one does, but not No Suggestions. A secondary
+# press beside the bar only closes it.
+
+note
+  body "Did you recieve it?"
+  body "Or was it xqzvk?"
+host ios that finds misspelled words showing the platform's menus
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+window gains focus
+keyboard shows 336 pixels tall
+refresh
+refresh
+tap at 115 362
+refresh
+wait 300 ms
+refresh
+right click at 300 450
+expect handled
+refresh
+expect no menu "recieve"
+expect selection from note 1 block 1 offset 8 to note 1 block 1 offset 15
+expect no toolbar
+wait 300 ms
+refresh
+platform selects 0 to 0
+refresh
+tap at 115 362
+refresh
+wait 300 ms
+refresh
+right click menu item "relieve"
+refresh
+expect no menu "recieve"
+expect note 1 blocks body "Did you relieve it?", body "Or was it xqzvk?"
+wait 300 ms
+refresh
+platform selects 0 to 0
+refresh
+tap at 125 396
+refresh
+wait 300 ms
+refresh
+right click menu item "No Suggestions"
+refresh
+expect menu "xqzvk" holds menu item "No Suggestions" disabled, menu item "Ignore"

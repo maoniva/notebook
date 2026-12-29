@@ -508,9 +508,14 @@ whatever the platform says. No notebook holds a value of it.
     frame: above the word, or below it where there is no room above, never over the word and never under the keyboard.
   - **A row wider than the room scrolls sideways** inside the bar, and a press on it takes the choice nearest the finger,
     both as in the toolbar.
-  - **It closes** at a choice, at a press beside it, at Escape and at Tab, and whenever the word goes or the
-    selection moves. Where that press is a tap on the word, which stays selected, iOS then asks for the toolbar, as at
-    any tap on a selection. A hardware keyboard's other keys go to the text.
+  - **It closes** at a choice, at a press of any button beside it, at Escape and at Tab, and whenever the word goes, is
+    scrolled off the screen or is no longer selected; it does not come back with the word. Where that press is a tap on the word, which stays selected, iOS then asks for the toolbar, as at
+    any tap on a selection.
+  - **A hardware keyboard's keys go to it**, as they go to a menu, and change nothing in the note. The arrows, Home and
+    End move among the choices, the one the keys are on filled as a control shown on is, and Return and Space choose it.
+    Letters and digits do nothing. A key it has no use for, such as Backspace, goes on to the text. On the iPhone itself
+    UIKit gives letters, Return and Space to the text (`docs/not-yet.md`).
+  - **A mouse's secondary button** chooses as its primary one does, at the press.
   - **For VoiceOver** it is described as a menu labelled with the word, each choice an item of it, "No Suggestions" as
     one that is disabled. No host gives the platform's screen reader the kit's descriptions yet (`docs/not-yet.md`).
   - **To the host** all of the bar is `HitKind::Toolbar`.
@@ -655,7 +660,12 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
 - #1087's scripts look at the spelling bar beside the toolbar's size, fill and type and see it grow in and shrink away
   (`the-spelling-bar-looks-and-moves-as-the-toolbar`), scroll a row wider than the screen
   (`the-spelling-bar-scrolls-sideways`), and tap words at the top of the screen and just above the keyboard
-  (`the-spelling-bar-keeps-clear-of-its-word`).
+  (`the-spelling-bar-keeps-clear-of-its-word`). They press the keys of a hardware keyboard
+  (`the-spelling-bar-takes-the-keys-of-a-hardware-keyboard`) and a mouse's secondary button
+  (`the-spelling-bar-under-a-mouse-s-secondary-button`), slide a finger off a choice
+  (`a-finger-that-leaves-a-choice-of-the-spelling-bar-chooses-nothing`), scroll the word away
+  (`the-spelling-bar-closes-when-its-word-leaves-the-screen`) and turn the platform dark
+  (`the-spelling-bar-changes-with-the-appearance`).
 - #716's scripts tap an underlined word on iOS's host, choose each suggestion and undo it, and have the keyboard
   correct a word, which leaves no underline and is undone in one step.
 - #961's scripts tap a misspelled word on iOS's host, choose a suggestion and Ignore

@@ -1118,13 +1118,13 @@ A host whose platform runs its own gestures over the text (`handles_selection_ge
 `UITextInteraction`) asks this before letting such a gesture begin, so a tap on the toolbar reaches the app and a
 tap on a note reaches the platform's selection gestures. Hosts that run no gestures of their own never ask.
 
-The app answers `TextTakingTaps` over a misspelled word whose tap opens its spelling menu (`docs/design/spelling.md`,
+The app answers `TextTakingTaps` over a misspelled word whose tap opens its spelling bar (`docs/design/spelling.md`,
 "The iPhone"). It is text, and the platform's gestures begin there but for its single tap, which the host refuses, so
 the tap is the app's and brings no menu of the platform's. The host tells by the recognizer's name.
 
-The app answers `Toolbar` over the toolbar and its menu, so a host lets no text gesture of the platform begin there,
+The app answers `Toolbar` over the toolbar and its menu, and over the spelling bar, so a host lets no text gesture of the platform begin there,
 and a finger's pan that starts there scrolls the notebook nothing, whatever its direction (the owner's rule, 21
-November 2026). Over the toolbar's row, a scroller of its own, the row takes a pan along its axis and none goes on to
+November 2026). Over the toolbar's row or the spelling bar's, a scroller of its own, the row takes a pan along its axis and none goes on to
 its parent; over the parts of the toolbar no scroller covers, such as its menu, the scroller under it lets no pan
 begin. On iOS the notebook's scroll view refuses its own pan wherever one starts over `Toolbar`. A wheel's or a
 trackpad's scroll over the toolbar keeps the nesting rule under "Scrolling".

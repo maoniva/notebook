@@ -1,0 +1,64 @@
+# While the spelling bar is open a hardware keyboard's keys go to it and change nothing in the note. The arrows, Home and
+# End move among its choices, round from the last to the first, and Return or Space chooses the one the keys are on. A
+# letter and a digit do nothing, as do Return and Space with the keys on no choice. A key that the bar has no use for, such
+# as Backspace, goes on to the text.
+
+note
+  body "Did you recieve it?"
+  body "Or was it xqzvk?"
+host ios that finds misspelled words showing the platform's menus
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+window gains focus
+keyboard shows 336 pixels tall
+refresh
+refresh
+tap at 115 362
+refresh
+wait 300 ms
+refresh
+press key space
+press key return
+press key "x"
+press key "7"
+refresh
+expect note 1 blocks body "Did you recieve it?", body "Or was it xqzvk?"
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+press key down
+refresh
+expect menu "recieve" holds menu item "receive" focused, menu item "relieve", menu item "Ignore"
+press key right
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve" focused, menu item "Ignore"
+expect frame like spelling-bar-with-the-keys-on-a-choice
+press key end
+press key down
+refresh
+expect menu "recieve" holds menu item "receive" focused, menu item "relieve", menu item "Ignore"
+press key left
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore" focused
+press key home
+press key return
+refresh
+expect no menu "recieve"
+expect note 1 blocks body "Did you receive it?", body "Or was it xqzvk?"
+wait 300 ms
+refresh
+
+# The keys may be on No Suggestions, which they do not choose.
+platform selects 0 to 0
+refresh
+tap at 125 396
+refresh
+wait 300 ms
+refresh
+press key down
+press key space
+refresh
+expect menu "xqzvk" holds menu item "No Suggestions" disabled focused, menu item "Ignore"
+press key backspace
+refresh
+expect no menu "xqzvk"
+expect note 1 blocks body "Did you receive it?", body "Or was it ?"

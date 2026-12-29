@@ -100,6 +100,9 @@ impl NotebookShell {
         time: HostTime,
     ) -> EventOutcome {
         self.take_notebook_view_input(time, |shell| {
+            if shell.press_beside_spelling_bar_closes_it(&pointer) {
+                return EventOutcome::Handled;
+            }
             shell.handle_notebook_view_pointer(pointer, time)
         })
     }
@@ -109,7 +112,10 @@ impl NotebookShell {
         key: &KeyEvent,
         time: HostTime,
     ) -> EventOutcome {
-        self.take_notebook_view_input(time, |shell| shell.handle_key(key, time))
+        self.take_notebook_view_input(time, |shell| match shell.offer_key_to_spelling_bar(key) {
+            EventOutcome::Handled => EventOutcome::Handled,
+            EventOutcome::Ignored => shell.handle_key(key, time),
+        })
     }
 
     pub(crate) fn take_notebook_view_text_command(

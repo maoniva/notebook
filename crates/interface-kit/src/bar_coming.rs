@@ -48,7 +48,7 @@ impl BarComing {
         if self.is_shown() == shown {
             return;
         }
-        self.see_where_it_is_before_it_moves();
+        self.settle_where_the_next_move_starts();
         let place = if shown { 1.0 } else { 0.0 };
         self.goal.set(Goal {
             place,
@@ -56,7 +56,7 @@ impl BarComing {
         });
     }
 
-    fn see_where_it_is_before_it_moves(self) {
+    fn settle_where_the_next_move_starts(self) {
         let _ = self.come.place();
     }
 

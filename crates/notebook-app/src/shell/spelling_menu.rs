@@ -2,22 +2,22 @@ use std::ops::Range;
 
 use geometry::{Point, Vector};
 use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostState, HostTime, Key, KeyState, Menus, NamedKey,
-    PointerPhase, RequestId, ScrollDelta, ServiceRequest, ServiceResult,
+    HostEvent, HostEventKind, HostRequest, HostTime, KeyState, Menus, PointerPhase, RequestId,
+    ScrollDelta, ServiceRequest, ServiceResult,
 };
 use interface_kit::{ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, Theme};
-use notebook_drawing::NotesShift;
 use notebook_editor::{Action, CaretAfterReplacements, Replacement, TextRange, carried_over};
-use notebook_model::{BlockId, Selection, TextOffset, TextPosition, TextSelection};
-use notebook_toolbar::{SpellingBar, ToolbarPlacement};
+use notebook_model::{BlockId, TextOffset, TextPosition, TextSelection};
+use notebook_toolbar::{SpellingBar, closes_spelling_bar};
 
 use super::NotebookShell;
-use super::toolbar::{BarToPlace, toolbar_width};
 use crate::settings::{MOST_SPELLINGS_SUGGESTED, WAIT_FOR_THE_KEYBOARD_TO_STAND_STILL};
+
+mod open_bar;
 
 const SPELLING_MENU: ControlId = ControlId::new("spelling menu", 0);
 
-/// An item of the menu a right-click on a misspelled word opens, or a finger's tap on one.
+/// A choice for a misspelled word: an item of the menu a right-click on it opens, or of the bar a tap on it opens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SpellingMenuItem {
     /// The suggestion at this place, best first.
@@ -60,14 +60,7 @@ enum SpellingMenuStage {
 #[derive(Clone, Debug)]
 enum OpenSpellingMenu {
     Menu(MenuShown<SpellingMenuItem>),
-    Bar(Box<OpenSpellingBar>),
-}
-
-#[derive(Clone, Debug)]
-struct OpenSpellingBar {
-    bar: SpellingBar<SpellingMenuItem>,
-    placement: ToolbarPlacement,
-    placed: bool,
+    Bar(Box<SpellingBar<SpellingMenuItem>>),
 }
 
 impl PressedWord {
@@ -163,14 +156,14 @@ impl NotebookShell {
         word.is_some() && self.model.text_selection() == word
     }
 
-    /// Drops the menu waited for on a misspelled word when `event` presses a key or a button, scrolls, runs a command
-    /// or takes the keyboard's focus from the window, before it is handled, so that it does not open over what the
-    /// person has gone on to. A press of Tab closes the open bar of the word's spellings too.
-    pub fn drop_spelling_menu_awaited_at(&mut self, event: &HostEvent) {
+    /// Leaves the choices for a misspelled word at `event`, before it is handled: closes the open spelling bar at Tab,
+    /// and drops the menu or the bar waited for on such a word when `event` presses a key or a button, scrolls, runs a command
+    /// or takes the keyboard's focus from the window, so that it does not open over what the person has gone on to.
+    pub fn leave_spelling_choices_at(&mut self, event: &HostEvent) {
         if goes_on_to_something_else(&event.kind) {
             self.drop_spelling_menu_awaited();
         }
-        if self.placed_spelling_bar().is_some() && presses_tab(&event.kind) {
+        if self.spelling_bar_takes_keys() && closes_spelling_bar(&event.kind) {
             self.forget_spelling_menu();
         }
     }
@@ -275,11 +268,7 @@ impl NotebookShell {
         };
         let shown = match self.host_state.as_ref().map(|state| Theme::for_host(state)) {
             Some(theme) if self.taps_open_spelling_menu() => {
-                OpenSpellingMenu::Bar(Box::new(OpenSpellingBar {
-                    bar: SpellingBar::new(&mut self.fonts, theme, &content),
-                    placement: ToolbarPlacement::default(),
-                    placed: false,
-                }))
+                OpenSpellingMenu::Bar(Box::new(SpellingBar::new(&mut self.fonts, theme, &content)))
             }
             _ => OpenSpellingMenu::Menu(MenuShown {
                 content,
@@ -302,47 +291,7 @@ impl NotebookShell {
         }
     }
 
-    /// The bar a finger's tap opened on a misspelled word, if one is open and has a place beside the word.
-    #[must_use]
-    pub fn placed_spelling_bar(&self) -> Option<&SpellingBar<SpellingMenuItem>> {
-        match self.spelling.menu.as_ref()?.open()? {
-            OpenSpellingMenu::Bar(open) => open.placed.then_some(&open.bar),
-            OpenSpellingMenu::Menu(_) => None,
-        }
-    }
-
-    pub(super) fn place_spelling_bar_for_frame(&mut self, state: &HostState, shift: NotesShift) {
-        let Some(mut menu) = self.spelling.menu.take() else {
-            return;
-        };
-        let word = selection_of(menu.pressed.block, &menu.block_text, &menu.pressed.word);
-        if let SpellingMenuStage::Open {
-            shown: OpenSpellingMenu::Bar(open),
-            ..
-        } = &mut menu.stage
-        {
-            let OpenSpellingBar {
-                bar,
-                placement,
-                placed,
-            } = open.as_mut();
-            bar.set_theme(Theme::for_host(state));
-            bar.arrange_within(toolbar_width(state));
-            let place = word.and_then(|word| {
-                let selection = Selection::of_text(word);
-                let size = bar.size();
-                let beside = BarToPlace { selection, size };
-                self.place_bar_beside(state, shift, &beside, placement)
-            });
-            *placed = place.is_some();
-            if let Some(place) = place {
-                bar.place_at(place.top_left, place.grows_from);
-            }
-        }
-        self.spelling.menu = Some(menu);
-    }
-
-    /// Closes the menu on a misspelled word, or drops the one waited for, whether it waits for its suggestions or for
+    /// Closes the menu or the bar on a misspelled word, or drops the one waited for, whether it waits for its suggestions or for
     /// the keyboard.
     pub fn forget_spelling_menu(&mut self) {
         if let Some(menu) = self.spelling.menu.take() {
@@ -397,7 +346,7 @@ impl NotebookShell {
         self.spelling.menu = menu;
     }
 
-    /// Carries out the item chosen in the menu on a misspelled word, which closes it.
+    /// Carries out the item chosen in the menu or the bar on a misspelled word, which closes it.
     pub fn choose_in_spelling_menu(&mut self, item: SpellingMenuItem) {
         let Some(menu) = self.spelling.menu.take() else {
             return;
@@ -475,11 +424,6 @@ fn selection_of(block: BlockId, text: &str, word: &Range<usize>) -> Option<TextS
         anchor: position(word.start)?,
         head: position(word.end)?,
     })
-}
-
-fn presses_tab(kind: &HostEventKind) -> bool {
-    matches!(kind, HostEventKind::Key(key)
-        if key.state == KeyState::Pressed && key.key == Key::Named(NamedKey::Tab))
 }
 
 fn goes_on_to_something_else(kind: &HostEventKind) -> bool {

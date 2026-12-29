@@ -1,12 +1,17 @@
 use geometry::{Point, Rect, Size};
-use host_contract::{HitKind, ScrollerName};
+use host_contract::{
+    HitKind, HostEventKind, Key, KeyEvent, KeyState, ModifierKey, NamedKey, ScrollerName,
+};
 use interface_kit::{
-    BarButtonContent, BarComing, BarItemSized, BarMotion, BarScroll, Length, ListRows, MenuContent,
-    MenuItem, OverlayOfViews, Placing, Role, Style, Theme, View, animation_with, bar_button,
-    bar_coming, bar_divider, bar_group_numbers, bar_items_by_key, bar_size, column, scrolled_bar,
+    BarButtonContent, BarComing, BarItemSized, BarMotion, BarScroll, ControlState, ControlStates,
+    Length, ListRows, MenuContent, MenuItem, OverlayOfViews, Placing, Role, Style, Theme, View,
+    animation_with, bar_button, bar_coming, bar_divider, bar_group_numbers, bar_items_by_key,
+    bar_size, column, scrolled_bar,
 };
 use reactive_values::{Reactive, Readable, derived};
 use text_layout::Fonts;
+
+use crate::placement::{PlacedBar, ToolbarPlacement};
 
 /// The name of the scroller of the spelling bar's row.
 pub const SPELLING_BAR_SCROLLER: ScrollerName = ScrollerName("spelling bar");
@@ -22,9 +27,10 @@ pub struct SpellingBar<K> {
     theme: Theme,
     label: String,
     items: Vec<SpellingBarItem<K>>,
+    keys_are_on: Option<u64>,
     room_width: f32,
-    top_left: Point,
-    grows_from: Point,
+    placement: ToolbarPlacement,
+    placed: Option<PlacedBar>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -44,8 +50,7 @@ enum ItemShown<K> {
 }
 
 impl<K: Copy> SpellingBar<K> {
-    /// The bar of the items of `menu`, whose words are laid out with `fonts`, at the app area's top left corner until it
-    /// is placed.
+    /// The bar of the items of `menu`, whose words are laid out with `fonts`, not placed yet.
     #[must_use]
     pub fn new(fonts: &mut Fonts, theme: Theme, menu: &MenuContent<K>) -> Self {
         let mut items = Vec::new();
@@ -81,17 +86,128 @@ impl<K: Copy> SpellingBar<K> {
             ..Self::empty()
         }
     }
+
+    /// Takes a hardware keyboard's `key` as a menu does: the arrows, Home and End move among the choices, Return and
+    /// Space choose the one the keys are on, and letters and digits do nothing.
+    pub fn take_key(&mut self, key: &KeyEvent) -> SpellingBarKey<K> {
+        let Some(bar_key) = bar_key(key) else {
+            return SpellingBarKey::NotTaken;
+        };
+        if key.state == KeyState::Pressed {
+            match bar_key {
+                BarKey::MovesTo(to) => self.move_keys(to),
+                BarKey::Chooses => {
+                    if let Some(choice) = self.enabled_choice_the_keys_are_on() {
+                        return SpellingBarKey::Chose(choice);
+                    }
+                }
+                BarKey::DoesNothing => {}
+            }
+        }
+        SpellingBarKey::Taken
+    }
+
+    fn move_keys(&mut self, to: KeysMoveTo) {
+        let choices: Vec<u64> = (self.items.iter())
+            .filter(|item| item.shown.is_choice())
+            .map(|item| item.key)
+            .collect();
+        let place = (choices.iter()).position(|key| self.keys_are_on == Some(*key));
+        let first = choices.first();
+        let last = choices.last();
+        self.keys_are_on = match (to, place) {
+            (KeysMoveTo::First, _) | (KeysMoveTo::Next, None) => first,
+            (KeysMoveTo::Last, _) | (KeysMoveTo::Previous, None | Some(0)) => last,
+            (KeysMoveTo::Next, Some(place)) => choices.get(place + 1).or(first),
+            (KeysMoveTo::Previous, Some(place)) => choices.get(place - 1),
+        }
+        .copied();
+    }
+
+    fn enabled_choice_the_keys_are_on(&self) -> Option<K> {
+        (self.items.iter())
+            .filter(|item| self.keys_are_on == Some(item.key))
+            .find_map(|item| match item.shown {
+                ItemShown::Choice {
+                    choice,
+                    enabled: true,
+                    ..
+                } => Some(choice),
+                ItemShown::Choice { .. } | ItemShown::Divider => None,
+            })
+    }
+}
+
+/// What a key did to the spelling bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SpellingBarKey<K> {
+    /// The bar has no use for it.
+    NotTaken,
+    /// The bar took it, and nothing was chosen.
+    Taken,
+    /// It chose this.
+    Chose(K),
+}
+
+/// Whether an event of this kind closes the spelling bar and then goes on to what else takes it, as a press of Tab does.
+#[must_use]
+pub fn closes_spelling_bar(kind: &HostEventKind) -> bool {
+    matches!(kind, HostEventKind::Key(key)
+        if key.state == KeyState::Pressed && key.key == Key::Named(NamedKey::Tab))
+}
+
+#[derive(Clone, Copy)]
+enum BarKey {
+    MovesTo(KeysMoveTo),
+    Chooses,
+    DoesNothing,
+}
+
+#[derive(Clone, Copy)]
+enum KeysMoveTo {
+    First,
+    Previous,
+    Next,
+    Last,
+}
+
+fn bar_key(key: &KeyEvent) -> Option<BarKey> {
+    let of_a_shortcut = [ModifierKey::Command, ModifierKey::Control, ModifierKey::Alt]
+        .into_iter()
+        .any(|modifier| key.modifiers.contains(modifier));
+    if of_a_shortcut {
+        return None;
+    }
+    Some(match &key.key {
+        Key::Named(NamedKey::ArrowDown | NamedKey::ArrowRight) => BarKey::MovesTo(KeysMoveTo::Next),
+        Key::Named(NamedKey::ArrowUp | NamedKey::ArrowLeft) => {
+            BarKey::MovesTo(KeysMoveTo::Previous)
+        }
+        Key::Named(NamedKey::Home) => BarKey::MovesTo(KeysMoveTo::First),
+        Key::Named(NamedKey::End) => BarKey::MovesTo(KeysMoveTo::Last),
+        Key::Named(NamedKey::Enter) => BarKey::Chooses,
+        Key::Character(text) if text == " " => BarKey::Chooses,
+        Key::Character(text) if text.chars().all(char::is_alphanumeric) => BarKey::DoesNothing,
+        _ => return None,
+    })
+}
+
+impl<K> ItemShown<K> {
+    const fn is_choice(&self) -> bool {
+        matches!(self, Self::Choice { .. })
+    }
 }
 
 impl<K> SpellingBar<K> {
-    const fn empty() -> Self {
+    fn empty() -> Self {
         Self {
             theme: Theme::LIGHT,
             label: String::new(),
             items: Vec::new(),
+            keys_are_on: None,
             room_width: 0.0,
-            top_left: Point::new(0.0, 0.0),
-            grows_from: Point::new(0.0, 0.0),
+            placement: ToolbarPlacement::default(),
+            placed: None,
         }
     }
 
@@ -105,10 +221,23 @@ impl<K> SpellingBar<K> {
         self.room_width = room_width;
     }
 
-    /// Puts the bar's top left corner at `top_left`, in the app area, growing from the point `grows_from` there.
-    pub const fn place_at(&mut self, top_left: Point, grows_from: Point) {
-        self.top_left = top_left;
-        self.grows_from = grows_from;
+    /// Puts the bar where `place` places it, by the placement the bar has kept, or takes its place away.
+    pub fn place_by(
+        &mut self,
+        place: impl FnOnce(&mut ToolbarPlacement, Size) -> Option<PlacedBar>,
+    ) {
+        let size = self.size();
+        self.placed = place(&mut self.placement, size);
+    }
+
+    /// Whether it has a place in the app area.
+    #[must_use]
+    pub const fn is_placed(&self) -> bool {
+        self.placed.is_some()
+    }
+
+    fn top_left(&self) -> Point {
+        (self.placed).map_or(Point::new(0.0, 0.0), |placed| placed.top_left)
     }
 
     /// The bar's width and height.
@@ -127,16 +256,15 @@ impl<K> SpellingBar<K> {
     }
 
     fn rect(&self) -> Rect {
-        Rect::new(self.top_left, self.size())
+        Rect::new(self.top_left(), self.size())
     }
 
     fn growth(&self) -> BarGrowth {
+        let top_left = self.top_left();
+        let grows_from = self.placed.map_or(top_left, |placed| placed.grows_from);
         BarGrowth {
             motion: self.theme.bar_motion,
-            grows_from: Point::new(
-                self.grows_from.x - self.top_left.x,
-                self.grows_from.y - self.top_left.y,
-            ),
+            grows_from: Point::new(grows_from.x - top_left.x, grows_from.y - top_left.y),
         }
     }
 }
@@ -313,9 +441,20 @@ fn item_view<K: Copy + PartialEq + Send + 'static, A: Clone + 'static>(
             content,
             enabled,
         } => {
-            let shown_on = false;
-            bar_button("spelling choice", theme, content, shown_on, enabled)
-                .on_release((props.chosen)(choice))
+            let key = item.with(|item| item.key);
+            let keys_are_on_it = derived("the keys are on the spelling choice", move || {
+                bar.with(|bar| bar.keys_are_on == Some(key))
+            });
+            let button = bar_button("spelling choice", theme, content, keys_are_on_it, enabled)
+                .describe_states_from(keys_are_on_it, |keys_are_on_it| {
+                    ControlStates::NONE.with_if(ControlState::Focused, *keys_are_on_it)
+                })
+                .on_release((props.chosen)(choice));
+            if enabled {
+                button.on_secondary_press_anywhere((props.chosen)(choice))
+            } else {
+                button
+            }
         }
     }
 }

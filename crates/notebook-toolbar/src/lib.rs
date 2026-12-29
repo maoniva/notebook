@@ -30,11 +30,14 @@ pub use controls::{
 };
 pub use new_note_bar::{NEW_NOTE_BAR_BUTTON, NewNoteBar, NewNoteBarValues, new_note_bar_size};
 pub use placement::{
-    PlacementInput, SelectionOnScreen, ToolbarPlacement, ToolbarRoom, placement_input,
-    selection_keeps_toolbar_place, toolbar_grows_from, toolbar_reach_below_caret,
+    BarToPlace, PlacedBar, PlacementInput, SelectionOnScreen, ToolbarPlacement, ToolbarRoom,
+    placement_input, selection_keeps_toolbar_place, toolbar_grows_from, toolbar_reach_below_caret,
     width_for_toolbar,
 };
-pub use spelling_bar::{SPELLING_BAR_SCROLLER, SpellingBar, SpellingBarEvents, SpellingBarValues};
+pub use spelling_bar::{
+    SPELLING_BAR_SCROLLER, SpellingBar, SpellingBarEvents, SpellingBarKey, SpellingBarValues,
+    closes_spelling_bar,
+};
 pub use toolbar::{MoreMenu, SelectionHolds, Toolbar, ToolbarState};
 pub use toolbar_bar::{
     PasteControlComing, TOOLBAR_ROW_SCROLLER, ToolbarBarValues, still_toolbar_bar,
