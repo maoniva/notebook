@@ -39,8 +39,6 @@ impl NotebookShell {
         }
     }
 
-    /// Keeps room below the last note while the info sidebar is open on the strip, so that the last header can be
-    /// scrolled clear above the controls however close the notes are, and gives it up once the sidebar closes.
     pub(super) fn follow_room_for_last_header(&mut self, time: HostTime) {
         let room = self.room_for_last_header_now();
         if std::mem::replace(&mut self.sidebars.room_for_last_header, room) == room {
