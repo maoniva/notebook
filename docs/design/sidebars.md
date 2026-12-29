@@ -1062,7 +1062,8 @@ the sidebar's chrome:
   buttons, fading in over 120 ms. It looks like plain words of the sidebar (#1100): they are in the ink of the headers'
   dates, and the capsule is filled with the sidebar's own background colour at 90% (`PRESSED_SWITCH_LABEL_FILL_PERCENT`),
   with no hairline and no shadow. So over bare background the capsule cannot be seen, and over a note's header it sets
-  the words off, with the header showing through only faintly. The headers neither move nor fade for it. A renderer
+  the words off, with the header showing through only faintly. The headers neither move nor fade for it. It lies under the
+  buttons, so that their shadows fall over it as over the background and it cuts none of them off. A renderer
   rounds a see-through fill to whole steps of a channel, so in the light a pixel of the capsule may be one step of 255
   off the background. Two seconds after the press it fades out over 300 ms. Another press puts its words in
   and starts the two seconds again. A choice in the menu bar shows none, and takes away one that shows, since its words

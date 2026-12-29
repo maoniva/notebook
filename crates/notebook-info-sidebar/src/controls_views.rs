@@ -53,7 +53,7 @@ impl<A> Clone for ControlProps<A> {
 impl<A> Copy for ControlProps<A> {}
 
 /// The info sidebar controls over the sidebar's foot, with the paper the headers fade into under them and, above them,
-/// the label of the switch pressed last.
+/// the label of the switch pressed last, which their shadows fall over.
 pub fn info_sidebar_controls<A: Clone + 'static>(
     look: Reactive<InfoSidebarLook>,
     pressed: fn(InfoSidebarControl) -> A,
@@ -85,13 +85,13 @@ fn controls_over_the_foot<A: Clone + 'static>(props: ControlsProps<A>) -> View<A
     });
     column((
         controls_fade(look),
+        pressed_switch_label(look),
         shown_when(switches_show, "info sidebar switches", props, switches).style(WHOLE_AREA),
         control_button(ControlProps {
             look,
             control: InfoSidebarControl::Appearance,
             pressed,
         }),
-        pressed_switch_label(look),
     ))
     .style(WHOLE_AREA)
 }
