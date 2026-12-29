@@ -1162,6 +1162,12 @@ of a touch otherwise keeps every pan of the notebook's scroll view from beginnin
 nothing (#1039); `s43-pan-from-a-note-info-headers-buttons` in `tools/ios-scenarios/` shows it. The rows of the note
 list need no such answer: a child scroll view's pan takes a touch the app holds.
 
+On iOS a view that holds text input has gestures of `UITextInteraction`, and those that wait for a second tap keep a
+finger's lift from the view for 0.3 s. A finger the app takes over that view, as on the info sidebar's buttons, is
+taken from them as it goes down, so the app hears of the lift at once (#1089); `s56-finger-answers` in
+`tools/ios-scenarios/` measures it. A control over a child scroll view, such as the new note control over the note
+list, never had them.
+
 A host whose title bar lies over the app area, the macOS one, asks `is_bare_paper` whether a drag from a point may move
 the window. It is a question of its own since `hit_kind` says more of some bare points: the paper beside the text is
 `Text`, as a tap there places the caret, and an open sidebar is `Control` all over, as it keeps the pointer from the

@@ -373,11 +373,7 @@ fn record(scroll_view: &UIScrollView, argument: &str, text_reading: Box<dyn Fn()
     record_scrolling(
         scroll_view,
         seconds,
-        RecordingFiles {
-            offsets: documents().join("scrolled-recording.txt"),
-            fingers: documents().join("scrolled-fingers.txt"),
-            answers: documents().join("scrolled-answers.txt"),
-        },
+        RecordingFiles::in_folder(&documents()),
         text_reading,
     );
 }

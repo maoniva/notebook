@@ -12,10 +12,8 @@ use objc2_ui_kit::{UIEvent, UIGestureRecognizer, UIPanGestureRecognizer, UITouch
 
 use super::TextInputView;
 use super::ivars::{AppTouch, WatchedTouch};
-use super::tap_watch::TapWatch;
 use crate::caret_tap::CaretPlace;
 use crate::frame_watcher::{FrameCause, tell_frame_watcher};
-use crate::gesture_ending::end_gesture;
 use crate::scroll_view::is_pan_of_the_window;
 use host_apple::time_since_event;
 
@@ -43,13 +41,6 @@ impl TextInputView {
 
     fn app_touches_let_pans_begin(&self) -> bool {
         (self.ivars().app_touches.borrow().iter()).all(|touch| touch.lets_pans_begin)
-    }
-
-    fn is_text_gesture(&self, recognizer: &UIGestureRecognizer) -> bool {
-        let view: &UIView = self.as_ref();
-        recognizer
-            .view()
-            .is_some_and(|recognizer_view| std::ptr::eq(&raw const *recognizer_view, view))
     }
 
     /// Whether `recognizer` is `notebook_pan`, the notebook scroll view's pan, starting where the app answers
@@ -155,7 +146,9 @@ impl TextInputView {
     /// the app as well, which may take it for a pan of its own as it moves, such as the phone's strip of sidebars, but
     /// not from a selection handle. A touch the app took on `HitKind::ControlLettingPans` is still a scroll view's to
     /// pan with, which cancels it. A touch on the toolbar that the app did not take goes to the platform alone, and the
-    /// app is told it was cancelled.
+    /// app is told it was cancelled. The platform's gestures over the text let go of a touch the app took, since those
+    /// that wait for a second tap would keep its lift from the app for 0.3 s; one that has begun is another finger's,
+    /// such as a drag of the selection, and goes on.
     pub fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         tell_watcher_of_touch(event);
         self.tell_sheet_of_fingers(touches, PointerPhase::Down);
@@ -176,6 +169,7 @@ impl TextInputView {
                     id: touch_id(&touch),
                     lets_pans_begin: kind == Some(HitKind::ControlLettingPans),
                 });
+                self.end_text_gestures_not_begun_of(&touch);
                 if kind == Some(HitKind::Toolbar) {
                     self.ivars()
                         .toolbar_touches
@@ -345,17 +339,6 @@ impl TextInputView {
             let () = unsafe { msg_send![super(self), touchesCancelled: &*taken, withEvent: event] };
         }
         rest
-    }
-
-    fn end_text_gestures_of(&self, touch: &UITouch) {
-        let recognizers = touch.gestureRecognizers();
-        for recognizer in recognizers.iter().flat_map(|all| all.iter()) {
-            let object: &AnyObject = recognizer.as_ref();
-            let is_tap_watch = object.downcast_ref::<TapWatch>().is_some();
-            if self.is_text_gesture(&recognizer) && !is_tap_watch && recognizer.isEnabled() {
-                end_gesture(&recognizer);
-            }
-        }
     }
 
     fn send_watched_touch_ends(&self, touches: &NSSet<UITouch>, phase: PointerPhase) {

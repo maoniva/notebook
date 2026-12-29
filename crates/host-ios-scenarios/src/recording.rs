@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use std::fmt::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
@@ -20,6 +20,17 @@ pub struct RecordingFiles {
     pub fingers: PathBuf,
     /// A line for each touch the app was told of, each frame and each menu.
     pub answers: PathBuf,
+}
+
+impl RecordingFiles {
+    /// The files `scrolled-recording.txt`, `scrolled-fingers.txt` and `scrolled-answers.txt` in `folder`.
+    pub fn in_folder(folder: &Path) -> Self {
+        Self {
+            offsets: folder.join("scrolled-recording.txt"),
+            fingers: folder.join("scrolled-fingers.txt"),
+            answers: folder.join("scrolled-answers.txt"),
+        }
+    }
 }
 
 struct Recording {

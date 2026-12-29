@@ -9,6 +9,7 @@ mod ivars;
 mod presses;
 mod suggestion_choice;
 mod tap_watch;
+mod text_gestures;
 mod touches;
 mod undo_manager;
 
