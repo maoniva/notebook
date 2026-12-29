@@ -21,7 +21,8 @@ use sheet_drawing::SheetDrawing;
 
 /// The app's frames drawn on the graphics card onto a `CAMetalLayer` that lies over the drawing view, presented with
 /// the commit that also moves the scroll view, and the stretches of each frame after its slot for the selection views
-/// onto a second one in the view laid over the scroll view, over UIKit's selection views. While a platform sheet shows,
+/// onto a second one in a view that lies in the scroll view's content, over UIKit's selection views and under the
+/// notebook's scroll bar, and stays where the screen shows it as the scroll view moves. While a platform sheet shows,
 /// what the frame draws in it goes onto a layer in the sheet, with the same commit. Of the app area and the sheet, only
 /// what changed is drawn.
 ///
