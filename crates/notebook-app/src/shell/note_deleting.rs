@@ -7,7 +7,6 @@ use notebook_notes_sidebar::{
     NoteDialogAsks, NoteListAsk, NoteRowMenu, NoteRowMenuItem, NoteRowMenuOffers,
     NotesSidebarDialog,
 };
-use notebook_store::NoteSummary;
 
 use super::NotebookShell;
 use super::view::note_entry;
@@ -26,6 +25,7 @@ impl NotebookShell {
         self.end_composition_for_own_change();
         match ask {
             NoteListAsk::Delete(note) => match self
+                .library
                 .note_summary(note)
                 .map(|summary| summary.preview.clone())
             {
@@ -42,9 +42,7 @@ impl NotebookShell {
             NoteListAsk::DeletePermanently(note) => {
                 let preview = self
                     .library
-                    .deleted_notes()
-                    .iter()
-                    .find(|deleted| deleted.summary.id == note)
+                    .deleted_note(note)
                     .map(|deleted| deleted.summary.preview.clone());
                 if let Some(preview) = preview {
                     self.show_notes_sidebar_dialog(dialog_that_asks(
@@ -90,14 +88,6 @@ impl NotebookShell {
         self.requests.push(HostRequest::Frame);
     }
 
-    pub(super) fn note_summary(&self, note: NoteId) -> Option<&NoteSummary> {
-        self.library
-            .notebook()?
-            .notes
-            .iter()
-            .find(|summary| summary.id == note)
-    }
-
     pub(super) fn delete_note(&mut self, note: NoteId, time: HostTime) {
         let before = self.selection_with_its_notes();
         self.take_note_out(note, time, |shell, wall_time| {
@@ -115,11 +105,11 @@ impl NotebookShell {
         time: HostTime,
         take_out: impl FnOnce(&mut Self, Time) -> bool,
     ) {
-        let Some(summary) = self.note_summary(note) else {
+        let Some(summary) = self.library.note_summary(note) else {
             return;
         };
         let is_blank = summary.preview.is_none();
-        let neighbour = self.neighbour_of(note);
+        let neighbour = self.library.neighbour_of_note(note);
         if neighbour.is_none() && is_blank {
             return;
         }
@@ -131,15 +121,6 @@ impl NotebookShell {
             self.follow_note_taken_out(note, neighbour, time);
         }
         self.after_notes_changed(time);
-    }
-
-    pub(super) fn neighbour_of(&self, note: NoteId) -> Option<NoteId> {
-        let notes = &self.library.notebook()?.notes;
-        let place = notes.iter().position(|summary| summary.id == note)?;
-        let neighbour = notes
-            .get(place + 1)
-            .or_else(|| notes.get(place.checked_sub(1)?));
-        neighbour.map(|summary| summary.id)
     }
 
     pub(super) fn follow_note_taken_out(
@@ -177,20 +158,14 @@ impl NotebookShell {
     }
 
     pub(super) fn put_note_in_view(&mut self, note: NoteId, time: HostTime) -> bool {
-        let placed = self.library.notebook().and_then(|notebook| {
-            let index = notebook
-                .notes
-                .iter()
-                .position(|summary| summary.id == note)?;
-            Some((index, notebook.notes[index].clone()))
-        });
+        let placed = (self.library.place_of_note(note)).zip(self.library.note_summary(note));
         let (Some((index, summary)), Some(state)) = (placed, self.host_state.as_ref()) else {
             return false;
         };
         let environment = self.text_layout_environment(state);
         let saved_heights_hold = self.launch_environment == Some(environment);
         if let Some(view) = self.view.as_mut() {
-            view.insert_note_entry(index, note_entry(&summary, environment, saved_heights_hold));
+            view.insert_note_entry(index, note_entry(summary, environment, saved_heights_hold));
         }
         self.let_go_of_layouts_not_loaded();
         self.bring_view_up_to_date();
@@ -241,12 +216,11 @@ impl NotebookShell {
         };
         let preview = if deleted {
             self.library
-                .deleted_notes()
-                .iter()
-                .find(|deleted| deleted.summary.id == note)
+                .deleted_note(note)
                 .map(|deleted| deleted.summary.preview.clone())
         } else {
-            self.note_summary(note)
+            self.library
+                .note_summary(note)
                 .map(|summary| summary.preview.clone())
         };
         let Some(preview) = preview else {

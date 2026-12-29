@@ -87,8 +87,7 @@ impl LoadedNotebook for AppNotebook<'_> {
     }
 
     fn note_date_words(&self, note: NoteId) -> Option<String> {
-        let notes = &self.library.notebook()?.notes;
-        let summary = notes.iter().find(|summary| summary.id == note)?;
+        let summary = self.library.note_summary(note)?;
         self.note_date_wording?.words(summary)
     }
 
