@@ -52,7 +52,7 @@ steps "$notes_sidebar_from_note" wait:1.5
 held filter 368,96 "tap:150,560"
 held switcher 200,803 "tap:150,300"
 edited="$(place_of filter-held Edited)"
-new_notebook="$(place_of switcher-held "New Notebook…")"
+new_notebook="$(place_of switcher-held "New Notebook")"
 steps "timeddrag:0.6,0.3,0.1,368,96,$edited" wait:1.5
 labels filter-slid
 steps "timeddrag:0.6,0.3,0.1,200,803,$new_notebook" wait:2
@@ -92,7 +92,7 @@ PLACES_OF_A_PRESS, PLACES_OF_A_MENU = 8, 60
 EDITED_NOTE_ORDER = "2"
 ISO_DATE_FORMAT = "yyyy-MM-dd"
 OPENS_WITHIN_MS = {"filter": 600, "switcher": 600, "actions": 750, "format": 750}
-MENUS = {"filter": (FILTER, "Recently Deleted"), "switcher": (SWITCHER, "New Notebook…"),
+MENUS = {"filter": (FILTER, "Recently Deleted"), "switcher": (SWITCHER, "New Notebook"),
          "actions": (ACTIONS, "Set Written Date"), "format": (FORMAT, today)}
 def shows(name, label):
     return any(shown == label for shown, _, _ in json.load(open(os.path.join(out, f"{name}.json"))))
@@ -128,12 +128,12 @@ format_saved = open(os.path.join(out, "date-format-saved.txt")).read().strip()
 saved = open(os.path.join(out, "note-order-saved.txt")).read().strip()
 checks += [
     ("a finger slid on to Edited chooses it", saved == EDITED_NOTE_ORDER and not shows("filter-slid", "Recently Deleted"), saved),
-    ("a finger slid on to New Notebook… chooses it, whose dialog raises the keyboard", shows("switcher-slid", "q") and not shows("switcher-slid", "Rename Notebook…"), "q"),
+    ("a finger slid on to New Notebook chooses it, whose dialog raises the keyboard", shows("switcher-slid", "q") and not shows("switcher-slid", "Rename Notebook"), "q"),
     ("a finger slid on to Set Written Date chooses it, whose calendar dims the screen, more of it than a menu covers", (dimmed := share_changed("actions-slid")) > 0.4, dimmed),
     ("a slide from Note Actions scrolls no notebook", notebook_offset("actions-slid") == notebook_offset("actions-before-the-slide"), notebook_offset("actions-slid")),
     ("a finger slid on to a date format chooses it", format_saved == ISO_DATE_FORMAT, format_saved),
     ("a pan from the filter button opens nothing", not shows("filter-panned", "Recently Deleted"), ""),
-    ("a pan from the switcher opens nothing", not shows("switcher-panned", "New Notebook…"), ""),
+    ("a pan from the switcher opens nothing", not shows("switcher-panned", "New Notebook"), ""),
     ("a scroll from Note Actions opens nothing", not shows("actions-scrolled", "Set Written Date"), ""),
     ("a scroll from Note Actions scrolls the notebook", notebook_offset("actions-scrolled") > notebook_offset("actions-before-the-slide"), notebook_offset("actions-scrolled")),
     ("a scroll from the date format's row opens nothing", not shows("format-scrolled", today), ""),

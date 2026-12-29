@@ -233,9 +233,11 @@ impl NotebookShell {
         self.make_note_list(time);
     }
 
-    pub(super) fn follow_room_with_sidebars(&self, state: &HostState, time: HostTime) {
-        if let Some(panels) = self.sidebars.started_side_panels() {
-            panels.lay_out(room(state), time);
+    pub(super) fn follow_room_with_sidebars(&mut self, state: &HostState, time: HostTime) {
+        if let Some(panels) = self.sidebars.started_side_panels()
+            && panels.lay_out(room(state), time)
+        {
+            self.keep_sidebars_for_saving();
         }
         self.follow_room_with_strip(state);
     }

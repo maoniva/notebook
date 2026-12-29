@@ -3,7 +3,7 @@ use std::rc::Rc;
 use geometry::{Point, Rect};
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, InputChanges, InputOffset,
-    KeyEvent, Menus, PointerButton, PointerEvent, PointerKind, PointerPhase, TextCommand,
+    KeyEvent, PointerButton, PointerEvent, PointerKind, PointerPhase, TextCommand,
     TextInputDocument, TextInputRequest,
 };
 use part_timing::time_part;
@@ -193,7 +193,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn the_platform_shows_menus(&self) -> bool {
-        (self.host_state.state()).is_some_and(|state| state.abilities.menus == Menus::Platform)
+        (self.host_state.state()).is_some_and(|state| state.abilities.menus.are_the_platforms())
     }
 
     pub(super) fn let_go_when_the_pressing_pointer_lifts(&mut self, event: &HostEvent) {

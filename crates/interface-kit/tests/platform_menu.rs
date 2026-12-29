@@ -1,18 +1,24 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, EventOutcome, HitKind, HostEventKind, HostRequest, MenuAnchor, PlatformMenu,
-    PlatformMenuEntry, PlatformMenuItem, PointerPhase, RequestId, ServiceFailure, ServiceRequest,
-    ServiceResult,
+    App, EventOutcome, HitKind, HostEventKind, HostRequest, HostState, MenuAnchor, MenuPicture,
+    Menus, PlatformMenu, PlatformMenuButton, PlatformMenuEntry, PlatformMenuItem, PointerPhase,
+    RequestId, ServiceFailure, ServiceRequest, ServiceResult,
 };
-use interface_kit::{MenuFrom, Role};
+use interface_kit::{MenuButton, MenuFrom, MenuItem, Role};
 
-use crate::menu::{MenuApp, chosen, closed_from_outside, described, open_on};
+use crate::menu::{MenuApp, chosen, closed_from_outside, described, open_holding, open_on};
 use crate::support::{mouse_at, showing_platform_menus};
-use crate::view_tree::{at, frame_at};
+use crate::view_tree::{at, frame_at, state};
 
 const APP_AREA: Size = Size::new(400.0, 300.0);
 const BUTTON: Rect = Rect::new(Point::new(20.0, 20.0), Size::new(100.0, 26.0));
+
+fn showing_button_rows() -> HostState {
+    let mut state = showing_platform_menus(APP_AREA);
+    state.abilities.menus = Menus::PlatformWithButtonRows;
+    state
+}
 
 fn below_a_button() -> MenuApp {
     open_on(
@@ -54,6 +60,7 @@ fn item(label: &str) -> PlatformMenuItem {
     PlatformMenuItem {
         label: label.to_owned(),
         second_line: None,
+        picture: None,
         checked: false,
         enabled: true,
         destructive: false,
@@ -196,4 +203,129 @@ fn a_menu_whose_opener_closes_it_is_closed_by_the_host_and_its_late_reply_choose
     assert_eq!(menu_requests(&mut app), [HostRequest::CloseMenu(id)]);
     reply(&mut app, id, ServiceResult::MenuClosed { chosen: Some(0) });
     assert_eq!(chosen(&app), "nothing");
+}
+
+fn with_buttons() -> Vec<MenuItem<u32>> {
+    vec![
+        MenuItem::item(1, "Apples"),
+        MenuItem::Section,
+        MenuItem::item(2, "Pick Fruit…")
+            .with_picture(MenuPicture::Plus)
+            .as_button(MenuButton::new("Pick")),
+        MenuItem::item(3, "Throw Fruit Away…")
+            .with_picture(MenuPicture::TrashCan)
+            .as_button(
+                MenuButton::new("Throw")
+                    .destructive_in_a_row()
+                    .left_out_of_a_list(),
+            )
+            .enabled(false),
+        MenuItem::item(4, "Wash Fruit…").as_button(MenuButton::new("Wash")),
+        MenuItem::Section,
+        MenuItem::item(5, "Pears"),
+    ]
+}
+
+fn holding_buttons(host_state: HostState) -> MenuApp {
+    open_holding(with_buttons(), MenuFrom::Control(BUTTON), host_state, false)
+}
+
+#[test]
+fn buttons_next_to_each_other_are_one_row_on_a_host_whose_menus_have_rows() {
+    let mut app = holding_buttons(showing_button_rows());
+    let (id, menu) = menu_asked_for(&mut app);
+
+    assert_eq!(
+        menu.entries,
+        [
+            PlatformMenuEntry::Item(item("Apples")),
+            PlatformMenuEntry::Separator,
+            PlatformMenuEntry::ButtonRow(vec![
+                PlatformMenuButton {
+                    item: PlatformMenuItem {
+                        picture: Some(MenuPicture::Plus),
+                        ..item("Pick Fruit…")
+                    },
+                    short_label: "Pick".to_owned(),
+                },
+                PlatformMenuButton {
+                    item: PlatformMenuItem {
+                        picture: Some(MenuPicture::TrashCan),
+                        enabled: false,
+                        destructive: true,
+                        ..item("Throw Fruit Away…")
+                    },
+                    short_label: "Throw".to_owned(),
+                },
+                PlatformMenuButton {
+                    item: item("Wash Fruit…"),
+                    short_label: "Wash".to_owned(),
+                },
+            ]),
+            PlatformMenuEntry::Separator,
+            PlatformMenuEntry::Item(item("Pears")),
+        ]
+    );
+    reply(&mut app, id, ServiceResult::MenuClosed { chosen: Some(3) });
+    assert_eq!(chosen(&app), "4");
+}
+
+#[test]
+fn buttons_are_a_list_with_their_pictures_on_a_platform_whose_menus_have_no_rows() {
+    let mut app = holding_buttons(showing_platform_menus(APP_AREA));
+    let (id, menu) = menu_asked_for(&mut app);
+
+    assert_eq!(
+        menu.entries,
+        [
+            PlatformMenuEntry::Item(item("Apples")),
+            PlatformMenuEntry::Separator,
+            PlatformMenuEntry::Item(PlatformMenuItem {
+                picture: Some(MenuPicture::Plus),
+                ..item("Pick Fruit…")
+            }),
+            PlatformMenuEntry::Item(item("Wash Fruit…")),
+            PlatformMenuEntry::Separator,
+            PlatformMenuEntry::Item(item("Pears")),
+        ]
+    );
+    reply(&mut app, id, ServiceResult::MenuClosed { chosen: Some(2) });
+    assert_eq!(chosen(&app), "4");
+}
+
+#[test]
+fn buttons_are_a_list_in_the_menu_the_kit_draws() {
+    let app = holding_buttons(state(Size::new(400.0, 300.0), 1.0));
+
+    let labels: Vec<String> = described(&app)
+        .into_iter()
+        .filter(|control| control.role == Role::MenuItem)
+        .map(|control| control.label)
+        .collect();
+
+    assert_eq!(labels, ["Apples", "Pick Fruit…", "Wash Fruit…", "Pears"]);
+}
+
+#[test]
+fn a_destructive_item_is_destructive_in_a_row_too() {
+    let throw_away = MenuItem::item(1, "Throw Away")
+        .destructive()
+        .as_button(MenuButton::new("Throw"));
+    let mut app = open_holding(
+        vec![throw_away],
+        MenuFrom::Control(BUTTON),
+        showing_button_rows(),
+        false,
+    );
+
+    assert_eq!(
+        menu_asked_for(&mut app).1.entries,
+        [PlatformMenuEntry::ButtonRow(vec![PlatformMenuButton {
+            item: PlatformMenuItem {
+                destructive: true,
+                ..item("Throw Away")
+            },
+            short_label: "Throw".to_owned(),
+        }])]
+    );
 }

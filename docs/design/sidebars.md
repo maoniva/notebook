@@ -209,10 +209,10 @@ the model has open and 0 for a closed one, and C is the text column's width.
 4. **While an edge is dragged**, the sidebar's width is the pointer's distance from the sidebar's outer edge, less
    where in the handle it was pressed, kept within the sidebar's limits. The column is pushed aside when the edge
    reaches it. When the column has nowhere left to go, the app asks the host to grow the window on the far side
-   from the sidebar, at once, by what is lacking, and the width follows as the room arrives; the far side, because
-   then the pointer and the edge under it stay together in the app area. A drag of the info sidebar's edge
-   therefore asks for growth on the left, and only of a host that can grow there. Where the host cannot grow, the
-   drag narrows the column down to 440 and widens the sidebar no further.
+   from the sidebar, at once, by what is lacking; the far side, because then the pointer and the edge under it stay
+   together in the app area. The width follows as the room arrives, and the width it then has is the one kept. A
+   drag of the info sidebar's edge therefore asks for growth on the left, and only of a host that can grow there.
+   Where the host cannot grow, the drag narrows the column down to 440 and widens the sidebar no further.
 
 The text width follows C: `C - 48`, at least 1. It changes only under rules 1 and 2, never frame by frame while a
 sidebar moves, so a sidebar's motion never lays the notebook out again more than once.
@@ -520,6 +520,11 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
   Return, Space, Down and Up while it has the keyboard's focus.
   Choosing another notebook sends `SwitchNotebook`. A section line follows the notebooks, then New Notebook…, Rename
   Notebook… and, while there is more than one notebook, Delete Notebook…, each opening its dialog (#130, below).
+- **On the iPhone the three are a row of buttons** (#1105) at the menu's top, with a line between them and the notebooks:
+  New under a plus sign, Rename under a pencil and Delete under a trash can, in the platform's destructive look. Delete
+  is greyed while there is one notebook, so that the row keeps its three. VoiceOver reads New Notebook, Rename Notebook
+  and Delete Notebook. The switcher says once what the three are, each an item with a picture and a `MenuButton`, and
+  the host's `menus` decides between the row and the list.
 - **The counts in the menu** (#1098) are of the notes each notebook's note list shows, so never of Recently Deleted. An
   untouched note counts in the open notebook, as its row shows there, and in no other, since it is let go of as the
   person leaves. They are worked out from what the open library holds in memory (`OpenLibrary::notebooks`): the open

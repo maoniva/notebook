@@ -5,9 +5,10 @@ use crate::theme::{
 };
 use drawing::{DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect, Size, whole_pixels_at_most};
+use host_contract::MenuPicture;
 use interface_kit::{
-    ControlId, ControlState, ControlStates, MenuContent, MenuFrom, MenuItem, MenuOpenedBy,
-    MenuShown, Picture, PictureStep, Theme, draw_glass,
+    ControlId, ControlState, ControlStates, MenuButton, MenuContent, MenuFrom, MenuItem,
+    MenuOpenedBy, MenuShown, Picture, PictureStep, Theme, draw_glass,
 };
 use notebook_editor::SearchMode;
 use notebook_model::{NotebookId, NotebookSummary};
@@ -64,8 +65,8 @@ struct Shown {
 /// The name is cut to its width, so it keeps one size whatever the notebook is called.
 ///
 /// It opens a menu of every notebook by name over how many notes it holds, with a check mark on the current one, then
-/// the items that make, rename and delete a notebook. Delete Notebook… is there only while there is more than one
-/// notebook.
+/// the items that make, rename and delete a notebook, which are a row of buttons where the host's menus have such rows.
+/// With one notebook Delete is greyed in the row, and left out of a list.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NotebookSwitcher {
     theme: Theme,
@@ -129,20 +130,7 @@ impl NotebookSwitcher {
             })
             .collect();
         items.push(MenuItem::Section);
-        items.push(MenuItem::item(
-            NotesSidebarMenuItem::NewNotebook,
-            "New Notebook…",
-        ));
-        items.push(MenuItem::item(
-            NotesSidebarMenuItem::RenameNotebook,
-            "Rename Notebook…",
-        ));
-        if notebooks.all.len() > 1 {
-            items.push(MenuItem::item(
-                NotesSidebarMenuItem::DeleteNotebook,
-                "Delete Notebook…",
-            ));
-        }
+        items.extend(notebook_changes(notebooks.all.len() > 1));
         Some(NotesSidebarMenu {
             opener: NotesSidebarMenuOpener::NotebookSwitcher,
             shown: MenuShown {
@@ -305,6 +293,26 @@ const fn name_style(theme: &Theme) -> ParagraphStyle {
         bold_weight: SWITCHER_NAME_BOLD_WEIGHT,
         ..theme.sizes.list_first_line
     }
+}
+
+fn notebook_changes(can_delete: bool) -> [MenuItem<NotesSidebarMenuItem>; 3] {
+    let delete = MenuButton::new("Delete").destructive_in_a_row();
+    [
+        MenuItem::item(NotesSidebarMenuItem::NewNotebook, "New Notebook…")
+            .with_picture(MenuPicture::Plus)
+            .as_button(MenuButton::new("New")),
+        MenuItem::item(NotesSidebarMenuItem::RenameNotebook, "Rename Notebook…")
+            .with_picture(MenuPicture::Pencil)
+            .as_button(MenuButton::new("Rename")),
+        MenuItem::item(NotesSidebarMenuItem::DeleteNotebook, "Delete Notebook…")
+            .with_picture(MenuPicture::TrashCan)
+            .as_button(if can_delete {
+                delete
+            } else {
+                delete.left_out_of_a_list()
+            })
+            .enabled(can_delete),
+    ]
 }
 
 fn note_count_words(count: u64) -> String {

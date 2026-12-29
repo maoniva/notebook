@@ -107,7 +107,8 @@ pub use kit_scroller::{
     FINGER_DRAG_DISTANCE, KitScroller, KitScrollerPlace, KitScrollerResponse, is_host_scroller_move,
 };
 pub use menu::{
-    MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuOpenedBy, MenuShown, menu,
+    MenuButton, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuOpenedBy, MenuShown,
+    menu,
 };
 pub use menu_row::{MenuRowValue, menu_row};
 pub use one_line::{cut_to_width, width_of};
