@@ -15,7 +15,7 @@
 # before each run: the first opening after an install is the one that has most to ready (#1121). The list is scrolled to
 # its end before the last search, so that the tap on a hit lands on a row and not between two. The last tap, on the
 # opened note's text, gives the app a text input for its final state, and brings the keyboard up once more, with no
-# search field to measure.
+# search field to measure and no frame of the app's, since iOS draws the caret.
 # Only the app runs it, on a library made by `generate-library` with `--text note.txt` given 40 times, in the simulator
 # of an iPhone 17 Pro, whose places the touches and the measuring go by. It needs `ffmpeg`. The last line says whether
 # every check is as expected. The pictures are for looking at: the list's last rows above the field, and a hit opened.
@@ -102,6 +102,7 @@ STILL_BETWEEN_MOVES_IN_SECONDS = 1
 FARTHEST_OFF = {"full-speed": 60, "slowed": 10, "slowed-reduced-motion": 10}
 LONGEST_BETWEEN_REFRESHES_READ_IN_MS, LATE_ALLOWED_IN_A_MOVE, LATE_ALLOWED_SHARE = 25, 2, 0.05
 LONGEST_UNTOLD_IN_MS, LONGEST_DRAWING_IN_MS = 100, 50
+MOVE_THE_PLATFORM_ALONE_DRAWS = "the tap on the opened note"
 TIMES_AS_LONG = {"full-speed": 1, "slowed": 10, "slowed-reduced-motion": 10}
 TYPING = "the typing of a search"
 ANNOUNCED = MOVES[:5] + [TYPING] + MOVES[5:]
@@ -258,7 +259,8 @@ for recording in ("full-speed", "slowed", "slowed-reduced-motion"):
             check(f"{recording}, {what}: the app is told of the keyboard at each refresh, but for a few", move.followed(), move)
         if recording == "full-speed":
             longest = max(move.drawings, default=0)
+            drawn = bool(move.drawings) or what == MOVE_THE_PLATFORM_ALONE_DRAWS
             check(f"{recording}, {what}: frames are drawn, none taking over {LONGEST_DRAWING_IN_MS} ms",
-                  0 < longest <= LONGEST_DRAWING_IN_MS, f"{len(move.drawings)} frames, at most {longest:.1f} ms")
+                  drawn and longest <= LONGEST_DRAWING_IN_MS, f"{len(move.drawings)} frames, at most {longest:.1f} ms")
 print("ALL AS EXPECTED" if all(checks) else "NOT AS EXPECTED")
 PY
