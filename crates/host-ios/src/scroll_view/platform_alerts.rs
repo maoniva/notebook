@@ -2,8 +2,8 @@ use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
 
 use block2::RcBlock;
-use host_apple::{AlertsToFollow, MainThreadWake, MenusToFollow, ScrollerHost};
-use host_contract::{AlertAnswer, App};
+use host_apple::{AlertsToFollow, MainThreadWake, MenusAndAlertsToFollow, ScrollerHost};
+use host_contract::AlertAnswer;
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadOnly};
 use objc2_quartz_core::CATransaction;
@@ -18,25 +18,11 @@ use crate::platform_alert::AlertOnScreen;
 pub struct AlertShowing {
     open: RefCell<Option<Rc<AlertOnScreen>>>,
     untold_answer: RefCell<Option<AlertAnswer>>,
-    alert_wake: OnceCell<MainThreadWake>,
-}
-
-pub struct MenusAndAlertsToFollow {
-    pub(super) menus: MenusToFollow,
-    pub(super) alerts: AlertsToFollow,
-}
-
-impl MenusAndAlertsToFollow {
-    pub fn of(host: &mut ScrollerHost<Box<dyn App>>) -> Self {
-        Self {
-            menus: host.take_menus_to_follow(),
-            alerts: host.take_alerts_to_follow(),
-        }
-    }
+    wake: OnceCell<MainThreadWake>,
 }
 
 impl HostScrollView {
-    pub(super) fn follow_menus_and_alerts(&self, to_follow: &MenusAndAlertsToFollow) {
+    pub(super) fn follow_menus_and_alerts(&self, to_follow: MenusAndAlertsToFollow) {
         self.follow_menus(to_follow.menus);
         self.follow_alerts(to_follow.alerts);
     }
@@ -48,7 +34,7 @@ impl HostScrollView {
                 scroll_view.tell_of_closed_and_open_next_alert();
             }
         });
-        let _ = self.ivars().alert.alert_wake.set(alert_wake);
+        let _ = self.ivars().alert.wake.set(alert_wake);
     }
 
     pub(super) fn follow_alerts(&self, alerts: AlertsToFollow) {
@@ -63,7 +49,7 @@ impl HostScrollView {
     }
 
     fn wake_for_alerts(&self) {
-        if let Some(alert_wake) = self.ivars().alert.alert_wake.get() {
+        if let Some(alert_wake) = self.ivars().alert.wake.get() {
             alert_wake.wake();
         }
     }

@@ -1,11 +1,10 @@
-use host_apple::{ScrollViewPlace, ScrollerHost, SheetChange, SlotArea};
+use host_apple::{MenusAndAlertsToFollow, ScrollViewPlace, ScrollerHost, SheetChange, SlotArea};
 use host_contract::{App, AppearanceAsked, HostTime, TextInputRequest};
 use host_shared::FrameLog;
 use objc2::DefinedClass;
 
 use super::HostScrollView;
 use super::child_scroll_views::UiKitChildScrollViews;
-use super::platform_alerts::MenusAndAlertsToFollow;
 use super::text_input_answering::place_of_text_input;
 use crate::frame_drawing::FrameDrawing;
 use crate::frame_watcher::tell_frame_watcher;
@@ -124,7 +123,7 @@ impl HostScrollView {
             host.end_layout_pass(now);
             return Some(AfterLayout::waiting(
                 notebook_moved_under_field,
-                MenusAndAlertsToFollow::of(host),
+                host.take_menus_and_alerts_to_follow(),
                 host.wake_at(),
                 now,
             ));
@@ -156,7 +155,7 @@ impl HostScrollView {
             pasted_formats: host.take_pasted_formats(),
             sheet: host.take_sheet_change(),
             content_moved: notebook_moved_under_field || notebook_scroller_set,
-            menus_and_alerts: MenusAndAlertsToFollow::of(host),
+            menus_and_alerts: host.take_menus_and_alerts_to_follow(),
             wake_at: host.wake_at(),
             now,
         })

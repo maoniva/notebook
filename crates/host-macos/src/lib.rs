@@ -6,11 +6,13 @@
 //! covers, is built on every platform and tested on Linux, as the iOS host's is. On other platforms [`run`] returns
 //! [`RunError::NotMacos`] at once, and [`data_folder`] gives `None`.
 
+mod alert_buttons;
 #[cfg(target_os = "macos")]
 mod application;
 #[cfg(target_os = "macos")]
 mod child_scroll_views;
 mod control_click;
+mod field_editing;
 mod host_input;
 #[cfg(target_os = "macos")]
 mod host_view;
@@ -24,8 +26,11 @@ mod key_store_check;
 mod menu_bar;
 mod menu_pictures;
 mod menu_placing;
+mod menus_and_alerts;
 #[cfg(target_os = "macos")]
 mod pasteboard;
+#[cfg(target_os = "macos")]
+mod platform_alert;
 #[cfg(target_os = "macos")]
 mod platform_menu;
 mod screen_region;
@@ -80,7 +85,9 @@ use host_contract::{
     SpellChecker,
 };
 
+pub use alert_buttons::{AlertButtonKey, AlertButtonsPlaced, PlacedAlertButton};
 pub use control_click::MainButton;
+pub use field_editing::FieldEditing;
 pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_presses::{
     KeyTaker, PlatformKey, key_code_of, key_event, modifier_flags, modifiers_of_flags,
@@ -88,6 +95,7 @@ pub use key_presses::{
 pub use key_store_check::check_key_store;
 pub use menu_pictures::pictures_in_menu;
 pub use menu_placing::MenuByControl;
+pub use menus_and_alerts::take_menus_and_alerts_dropping_the_sheet;
 #[cfg(target_os = "macos")]
 pub use pasteboard::Pasteboard;
 pub use screen_region::{ScreenRegion, WINDOW_REGION_VARIABLE};
@@ -119,7 +127,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     haptics: Haptics::Played,
     edit_menu: EditMenu::None,
     menus: host_contract::Menus::Platform,
-    alerts: host_contract::Alerts::Drawn,
+    alerts: host_contract::Alerts::Platform,
     paste_control: host_contract::PasteControl::Drawn,
     covered_top: host_contract::CoveredTop::Backed,
     secrets: host_contract::Secrets::Unavailable,

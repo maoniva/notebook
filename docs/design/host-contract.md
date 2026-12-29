@@ -1109,7 +1109,8 @@ HostRequest::CloseAlert(RequestId)
 - **Which key presses what:** Escape presses the `Cancel` button. Return presses a `Default` button that is not
   disabled, and never a `Destructive` one. In an alert with no `Default` button UIKit's Return would press the
   `Destructive` one, so `host-ios` makes `Cancel` the preferred action there, which Return then presses and iOS draws
-  as the emphasized one. The kit's own dialog differs: there Return on a focused `Destructive` button presses it.
+  as the emphasized one. `host-macos` gives `AppKit` the keys itself, and gives Return to no button there; Space presses
+  the focused button, which is `Cancel`. Return and Escape typed in the field press the same buttons. The kit's own dialog differs: there Return on a focused `Destructive` button presses it.
 - **The field** opens with the keyboard's focus and `text` selected. The host sends `AlertTextChanged` with all the text
   the field holds each time it changes, however it was changed: typed, composed, pasted or dictated. The app answers
   with `AlertFieldChecked` among the requests of that same call, so the host never shows a check of older text. An
@@ -1118,6 +1119,8 @@ HostRequest::CloseAlert(RequestId)
   in the alert.
   `AlertField::check` is the check of the text it opens with: a dialog may open refusing its text with no problem to
   show yet. The app checks what it is answered once more, and trusts no host to have disabled a button.
+- **The Mac's menu bar** stays in reach while an alert is open. Cut, Copy, Paste, Select All, Undo and Redo then act on
+  the alert's field, and every other item of the app's is greyed, but for Quit, which closes the alert and quits.
 - **`CloseAlert`** closes an alert whose opener is gone, as when a sync takes the note or the notebook away, or the app
   comes back after long away. The request is still answered, with `button: None`. The app asks for it
   before it starts text input again in the same call. An alert that waits to open is then
@@ -1140,10 +1143,10 @@ HostRequest::CloseAlert(RequestId)
 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
-| `alerts` | `Drawn` | `Drawn`; to be `Platform`: `NSAlert` as a sheet on the window (#1108) | `Platform`: `UIAlertController`, over whatever shows then, such as the platform sheet | either; a script's host line says which |
-| The field | | one `NSTextField` as the alert's `accessoryView` | the alert's own, from `addTextFieldWithConfigurationHandler:`, with no capitals, correction or spelling of the platform's, as the kit's | its text, and whether it is all selected |
-| The problem with the text | | to be decided with its alerts | in place of the alert's message | kept for a script to read |
-| `CloseAlert` | | to be decided with its alerts | closes it with no animation, so that a sheet the app closes in the same call can go too | closed at once |
+| `alerts` | `Drawn` | `Platform`: `NSAlert` as a sheet on the window, `Cancel` left of the other button, and under it where a label is too long for half the alert | `Platform`: `UIAlertController`, over whatever shows then, such as the platform sheet | either; a script's host line says which |
+| The field | | one `NSTextField` as the alert's `accessoryView`, in its single-line mode, so that a line break pasted becomes a space, as in the kit's. The host also follows its editor's selection, since `AppKit` tells of no change made by composing text or by undo | the alert's own, from `addTextFieldWithConfigurationHandler:`, with no capitals, correction or spelling of the platform's, as the kit's | its text, and whether it is all selected |
+| The problem with the text | | in place of the alert's message, and the alert grows to hold it | in place of the alert's message | kept for a script to read |
+| `CloseAlert` | | ends the sheet, as a press of `Cancel` does | closes it with no animation, so that a sheet the app closes in the same call can go too | closed at once |
 
 ### Requests that are not services
 
@@ -1331,7 +1334,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame gives in the slot for it, and a press on it comes as `PlatformPasteControlPressed`, which a focused text field of the kit's takes as Paste, in the app area or the platform sheet, and which the app otherwise takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
 | `menus: Menus` | `Drawn`, `Platform`, `PlatformWithButtonRows` | `Drawn` | `Platform` | `PlatformWithButtonRows` | When not `Drawn`, the kit's menu view draws nothing and asks for the menu with `ShowMenu`, but for a menu from text (under "Menus the platform shows") |
 | `held_rows: HeldRows` | `TimedByApp`, `LiftedByPlatform` | `TimedByApp` | `TimedByApp` | `LiftedByPlatform`: a `UIContextMenuInteraction` | When `LiftedByPlatform`, a list times no finger's hold itself, and opens a row's menu when the host says the row is lifted (under "Rows the platform lifts") |
-| `alerts: Alerts` | `Drawn`, `Platform` | `Drawn` | `Drawn` until its alerts are built (#1108) | `Platform` | When `Platform`, the kit's dialog view draws nothing and asks for the alert with `ShowAlert`, but for a dialog that holds a calendar (under "Alerts the platform shows") |
+| `alerts: Alerts` | `Drawn`, `Platform` | `Drawn` | `Platform` | `Platform` | When `Platform`, the kit's dialog view draws nothing and asks for the alert with `ShowAlert`, but for a dialog that holds a calendar (under "Alerts the platform shows") |
 | `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself in the app area, only beside a field in the platform sheet, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
 | `text_look_up: TextLookUp` | `None`, `Panel` | `None` | `Panel`: `showDefinitionForAttributedString:atPoint:` | `None` | When `Panel`, the context menu offers Look Up, which sends `LookUp` (`docs/design/toolbar.md`, "The context menu") |
 | `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |

@@ -117,7 +117,7 @@ impl HostContentView {
         )
     }
 
-    fn go_on_warming_up(&self) {
+    pub(super) fn go_on_warming_up(&self) {
         if let Some(warm_up_step) = self.ivars().warm_up_step.get() {
             warm_up_step.wake();
         }

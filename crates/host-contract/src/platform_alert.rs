@@ -20,6 +20,14 @@ impl PlatformAlert {
         button.kind == AlertButtonKind::Default
             && (self.field.as_ref()).is_some_and(|field| field.check != AlertFieldCheck::Accepted)
     }
+
+    /// The words under its title: what is wrong with the text in the field, in place of its message, or its message.
+    #[must_use]
+    pub fn words_under_title(&self) -> Option<&str> {
+        (self.field.as_ref())
+            .and_then(|field| field.check.problem())
+            .or(self.message.as_deref())
+    }
 }
 
 /// The text field of an alert the platform shows.

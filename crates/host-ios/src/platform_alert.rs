@@ -85,9 +85,7 @@ impl AlertOnScreen {
         for (button, action) in described.buttons.iter().zip(&self.actions) {
             action.setEnabled(!described.disables(button));
         }
-        let shown = (described.field.as_ref())
-            .and_then(|field| field.check.problem())
-            .or(described.message.as_deref());
+        let shown = described.words_under_title();
         self.controller
             .setMessage(shown.map(NSString::from_str).as_deref());
     }
