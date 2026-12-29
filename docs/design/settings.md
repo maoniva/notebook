@@ -191,6 +191,8 @@ and rounded once, at the end:
     that is 7 pixels for item 20, which then stands out of line with item 19. A whole number was chosen over the usual
     place, since a number cut short reads as another number. A child block of such an item does not move with it
     (`docs/not-yet.md`).
+  - A tap on the paper beside the text does what it does at 24, but beside a checkbox: its reach goes as far left of it
+    as ever, which at 4 is all the paper there is, so a tap there checks the checkbox.
   - Where the room beside the text is narrower than 24, the caret stops at the end of it after spaces typed on past the
     end of a full line. Elsewhere, as on the desktop, it goes on past the text with each space.
   - The text is laid out again when only what the platform covers at the sides changes, as when an iPhone turns and

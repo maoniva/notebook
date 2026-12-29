@@ -1,6 +1,6 @@
 use geometry::{Insets, whole_pixels_at_most, whole_pixels_covering, whole_pixels_u16};
 
-use crate::DEFAULT_SIDE_MARGIN;
+use crate::{DEFAULT_SIDE_MARGIN, TextLayoutEnvironment, TypeSettings};
 
 /// The part of the app area the notebook view lays its text in, with the side margin on each side: the whole area
 /// with no sidebars beside it, and the middle part between them with.
@@ -69,12 +69,14 @@ impl TextColumn {
         (room < DEFAULT_SIDE_MARGIN).then_some(room)
     }
 
-    /// Whether blocks laid out in `other` can stay as they are in this one.
+    /// The text layout environment of this column with `type_settings`.
     #[must_use]
-    pub fn lays_out_as(self, other: Self) -> bool {
-        self.width == other.width
-            && self.text_width() == other.text_width()
-            && self.narrow_room_beside_text() == other.narrow_room_beside_text()
+    pub fn text_layout_environment(self, type_settings: TypeSettings) -> TextLayoutEnvironment {
+        TextLayoutEnvironment {
+            text_width: self.text_width(),
+            narrow_room_beside_text: self.narrow_room_beside_text(),
+            type_settings,
+        }
     }
 
     /// The left edge of the text in the app area, in whole pixels.

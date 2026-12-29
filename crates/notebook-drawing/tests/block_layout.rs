@@ -312,5 +312,5 @@ fn a_caret_after_spaces_that_run_past_a_full_line_stops_only_at_the_end_of_a_nar
     };
 
     assert_eq!(caret_left(Some(4)), 362.0);
-    assert!(caret_left(None) > 480.0);
+    assert_eq!(caret_left(None), 573.0);
 }

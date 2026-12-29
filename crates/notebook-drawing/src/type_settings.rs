@@ -100,8 +100,9 @@ pub struct TextLayoutEnvironment {
     /// The width given to text, in whole pixels.
     pub text_width: u16,
     /// The room on the screen between the text and each side of the app area, in whole pixels, where it is narrower
-    /// than [`DEFAULT_SIDE_MARGIN`](crate::DEFAULT_SIDE_MARGIN), or `None` where it is not. A list item whose number reaches further left of the
-    /// text moves right, and the caret stops at its end after spaces that run on past the end of a full line.
+    /// than [`DEFAULT_SIDE_MARGIN`](crate::DEFAULT_SIDE_MARGIN), or `None` where it is not. A list item whose number
+    /// reaches further left of the text moves right, and the caret stops at its end after spaces that run on past the
+    /// end of a full line.
     pub narrow_room_beside_text: Option<u16>,
     /// The settings of its type and spacing.
     pub type_settings: TypeSettings,

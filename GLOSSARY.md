@@ -541,8 +541,8 @@ _Not in code_: note width
 
 **Side margin**:
 The least room between a note's text and each side of the screen, which a person chooses where the primary pointer is a
-finger; elsewhere it is always the default. On screen its setting is labelled "Margin". Where the platform covers more
-of a side, the text keeps clear of what is covered instead.
+finger; elsewhere it is always the default. On screen its setting is labelled "Margin". With a finger, where the
+platform covers more of a side, the text keeps clear of what is covered instead.
 _Avoid_: Margin (on its own, in code), padding, gutter
 
 ### Sync

@@ -82,14 +82,15 @@ fn moved_right_for_number(
     typography: &Typography,
     environment: TextLayoutEnvironment,
 ) -> u16 {
-    let (Look::Numbered { marker, .. }, Some(room)) = (look, environment.narrow_room_beside_text)
+    let (Look::Numbered { marker, .. }, Some(room_beside_text)) =
+        (look, environment.narrow_room_beside_text)
     else {
         return 0;
     };
     let reach = whole_pixels_covering(marker.width()) + u32::from(typography.marker_gap);
     whole_pixels_u16(reach.saturating_sub(u32::from(indent)))
         .min(DEFAULT_SIDE_MARGIN)
-        .saturating_sub(room)
+        .saturating_sub(room_beside_text)
 }
 
 fn look_of(

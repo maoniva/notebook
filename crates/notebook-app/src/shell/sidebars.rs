@@ -138,12 +138,8 @@ impl NotebookShell {
     }
 
     pub(super) fn text_layout_environment(&self, state: &HostState) -> TextLayoutEnvironment {
-        let column = self.text_column(state);
-        TextLayoutEnvironment {
-            text_width: column.text_width(),
-            narrow_room_beside_text: column.narrow_room_beside_text(),
-            type_settings: self.type_settings(),
-        }
+        self.text_column(state)
+            .text_layout_environment(self.type_settings())
     }
 
     pub(super) fn text_layout_environment_now(&self) -> Option<TextLayoutEnvironment> {
@@ -302,8 +298,13 @@ impl NotebookShell {
             return;
         };
         let column = self.text_column(state);
+        let type_settings = self.type_settings();
+        let environment = column.text_layout_environment(type_settings);
         let before = self.sidebars.laid_out_column.replace(column);
-        if before.is_some_and(|before| !column.lays_out_as(before)) {
+        if before.is_some_and(|before| {
+            before.width != column.width
+                || before.text_layout_environment(type_settings) != environment
+        }) {
             let kept: Option<ViewportAnchor> = self
                 .view
                 .as_ref()
