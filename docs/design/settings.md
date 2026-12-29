@@ -195,9 +195,16 @@ and rounded once, at the end:
     starts at 26, so its header ends at 70 and 16 of the 44 pixels show; two lines lose 4 pixels. Any other note that
     short is cut the same once it is scrolled that near the top. Another note's header comes whole again by scrolling
     up; the first note's does at a wider spacing or once the note is longer.
-  - Going to a note puts its note view's top at the top of the viewport. Where the platform covers more of the top than
-    the top margin, as an iPhone's status bar or a Mac window's title bar does, the viewport stops earlier, so the first line lies just below the
-    covered part.
+  - Going to a note shows as much of it as fits between what the platform covers at the top of the viewport, as an
+    iPhone's status bar or a Mac window's title bar does, and at its foot, as the home indicator does (#1084). An
+    on-screen keyboard does not count. The margins stay as they are, there to be scrolled to:
+    - Its note view's top goes to the top of the viewport while the note's last block then ends clear of what is
+      covered at the foot. Where the covered top is taller than the top margin, the viewport stops earlier, so the
+      note's first line, or its note date where it has one, lies just below it.
+    - A note whose end that would push off the screen is scrolled on until its last block ends just clear of what is
+      covered at the foot, so all of it shows.
+    - A note too tall for the room is scrolled on only until its first line, or its note date, lies just below the
+      covered top.
 - **The note separator** is drawn at `note_separator_opacity` / 10000 of its colour's opacity, and `40 +
   note_separator_width / 10000 × (text column − 40)` wide, centred in the text column. At an opacity of 0 nothing is
   drawn and its space stays. A section break is drawn as it is today.

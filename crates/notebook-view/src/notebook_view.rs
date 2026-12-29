@@ -283,16 +283,28 @@ impl NotebookView {
         )
     }
 
-    /// The viewport offset that goes to `note`: its note view's top, or less where its top margin is shorter than the
-    /// `covered_top` pixels at the top of the viewport, so that its note date, or its first block when no note date
-    /// shows, lies just below them. `None` when the view holds no such note.
+    /// The viewport offset that goes to `note`, with `covered_top` pixels at the top of the viewport and
+    /// `covered_bottom` at its foot covered, so that as much of the note as fits shows between them. `None` when the
+    /// view holds no such note.
+    ///
+    /// That is its note view's top, or less where its top margin is shorter than `covered_top`. A note whose last
+    /// block would then end below the room between them is scrolled on until it ends there, but no further than its
+    /// note date, or its first block when no note date shows, just below `covered_top`.
     #[must_use]
-    pub fn viewport_offset_at_note(&self, note: NoteId, covered_top: u32) -> Option<u64> {
+    pub fn viewport_offset_at_note(
+        &self,
+        note: NoteId,
+        covered_top: u32,
+        covered_bottom: u32,
+    ) -> Option<u64> {
         let content = self.placed.note_content(note)?;
-        let clear = content
+        let first_line_clear = content
             .note_date_top()
             .saturating_sub(u64::from(covered_top));
-        Some(self.note_view_top(note)?.min(clear))
+        let end_clear = (content.bottom() + u64::from(covered_bottom))
+            .saturating_sub(u64::from(self.viewport_height));
+        let with_top_margin = self.note_view_top(note)?.min(first_line_clear);
+        Some(end_clear.clamp(with_top_margin, first_line_clear))
     }
 
     /// The top of each note separator, in notebook order.
