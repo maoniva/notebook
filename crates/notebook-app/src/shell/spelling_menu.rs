@@ -1,9 +1,7 @@
 use std::ops::Range;
 
 use geometry::Point;
-use host_contract::{
-    HostEvent, HostRequest, HostTime, Menus, RequestId, ServiceRequest, ServiceResult,
-};
+use host_contract::{HostEvent, HostRequest, HostTime, RequestId, ServiceRequest, ServiceResult};
 use interface_kit::{ControlId, MenuContent, MenuFrom, MenuOpenedBy, MenuShown, Theme};
 use notebook_editor::{Action, CaretAfterReplacements, Replacement, TextRange, carried_over};
 use notebook_model::{BlockId, TextOffset, TextPosition, TextSelection};
@@ -91,7 +89,7 @@ impl NotebookShell {
     }
 
     fn platform_shows_menus(&self) -> bool {
-        self.host_state_is(|host| host.abilities.menus == Menus::Platform)
+        self.host_state_is(|host| host.abilities.menus.are_the_platforms())
     }
 
     pub(super) fn misspelled_word_at(

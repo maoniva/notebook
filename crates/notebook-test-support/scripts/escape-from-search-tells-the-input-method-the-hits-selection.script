@@ -1,0 +1,39 @@
+# After a search hit is opened, the search field keeps the keyboard's focus. Escape empties it, and a second Escape ends
+# the search and gives the focus back to the notebook view, whose text input starts with the hit's word selected.
+note
+  body "Groceries"
+  body "Eggs and milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+click button "Search"
+wait 250 ms
+refresh
+type "eggs"
+refresh
+click list row "Groceries"
+refresh
+expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 4
+expect focus on text field "Search"
+expect text input requests start, changed text and selection and geometry, start, raise keyboard
+
+press key escape
+refresh
+expect text field "Search" reads ""
+expect focus on text field "Search"
+expect text input requests changed text and selection and geometry
+press key escape
+refresh
+expect focus on text area "Notebook"
+expect text input requests stop, start
+expect input text "Groceries\nEggs and milk"
+expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 4
+expect selection rects answered 327 366 40 by 26
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

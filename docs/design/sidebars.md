@@ -209,10 +209,10 @@ the model has open and 0 for a closed one, and C is the text column's width.
 4. **While an edge is dragged**, the sidebar's width is the pointer's distance from the sidebar's outer edge, less
    where in the handle it was pressed, kept within the sidebar's limits. The column is pushed aside when the edge
    reaches it. When the column has nowhere left to go, the app asks the host to grow the window on the far side
-   from the sidebar, at once, by what is lacking, and the width follows as the room arrives; the far side, because
-   then the pointer and the edge under it stay together in the app area. A drag of the info sidebar's edge
-   therefore asks for growth on the left, and only of a host that can grow there. Where the host cannot grow, the
-   drag narrows the column down to 440 and widens the sidebar no further.
+   from the sidebar, at once, by what is lacking; the far side, because then the pointer and the edge under it stay
+   together in the app area. The width follows as the room arrives, and the width it then has is the one kept. A
+   drag of the info sidebar's edge therefore asks for growth on the left, and only of a host that can grow there.
+   Where the host cannot grow, the drag narrows the column down to 440 and widens the sidebar no further.
 
 The text width follows C: `C - 48`, at least 1. It changes only under rules 1 and 2, never frame by frame while a
 sidebar moves, so a sidebar's motion never lays the notebook out again more than once.
@@ -528,6 +528,11 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
   it, or a finger lifted from it, opens the menu, as do Return, Space, Down and Up while it has the keyboard's focus.
   Choosing another notebook sends `SwitchNotebook`. A section line follows the notebooks, then New Notebook…, Rename
   Notebook… and, while there is more than one notebook, Delete Notebook…, each opening its dialog (#130, below).
+- **On the iPhone the three are a row of buttons** (#1105) at the menu's top, with a line between them and the notebooks:
+  New under a plus sign, Rename under a pencil and Delete under a trash can, in the platform's destructive look. Delete
+  is greyed while there is one notebook, so that the row keeps its three. VoiceOver reads New Notebook, Rename Notebook
+  and Delete Notebook. The switcher says once what the three are, each an item with a picture and a `MenuButton`, and
+  the host's `menus` decides between the row and the list.
 - **The counts in the menu** (#1098) are of the notes each notebook's note list shows, so never of Recently Deleted. An
   untouched note counts in the open notebook, as its row shows there, and in no other, since it is let go of as the
   person leaves. They are worked out from what the open library holds in memory (`OpenLibrary::notebooks`): the open
@@ -594,7 +599,13 @@ their places from the sidebar's content, and the switcher takes the width the tw
   the list once a host publishes the descriptions ("What publishing them would need" there). A search that finds nothing
   shows "No Matches" in the list.
 - **While the sidebar is put away** nothing of them moves, so it comes back with them where they go.
-- **They rise with the keyboard** over its own 250 ms, easing out, and sink as it goes.
+- **They move with the on-screen keyboard** (#1090), with no easing of their own: in each frame they stand 12 above
+  where the host says its top is, from where it reaches them at their place over the foot, as it rises, changes its
+  height and sinks. The iOS host says where the keyboard will be when the frame is shown (`docs/design/host-contract.md`,
+  "Settled by the iOS editor", "The keyboard"). The search button goes on growing into the field meanwhile.
+- **The note list's last rows move with them.** At rest at its end, the list keeps its last row clear of them as the
+  keyboard rises. Away from its end it stays where it is, and so does a list short enough to stand at its start: moving
+  it would take its first rows out of sight, and a drag brings its last ones up.
 
 ## The motion
 

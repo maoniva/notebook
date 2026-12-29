@@ -24,8 +24,32 @@ pub enum PlatformMenuEntry {
         /// What its menu holds, top to bottom.
         entries: Vec<Self>,
     },
+    /// Items the platform shows side by side in one row of buttons. Handed only to a host whose
+    /// [`HostAbilities::menus`](crate::HostAbilities) is
+    /// [`Menus::PlatformWithButtonRows`](crate::Menus::PlatformWithButtonRows).
+    ButtonRow(Vec<PlatformMenuButton>),
     /// A line between two groups of entries.
     Separator,
+}
+
+/// An item of a menu the platform shows as a button in a row.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlatformMenuButton {
+    /// The item, whose label a screen reader reads.
+    pub item: PlatformMenuItem,
+    /// The word under its picture.
+    pub short_label: String,
+}
+
+/// A picture of an item of a menu, named by what it shows. A host that shows it chooses the drawing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum MenuPicture {
+    /// A plus sign.
+    Plus,
+    /// A pencil.
+    Pencil,
+    /// A trash can.
+    TrashCan,
 }
 
 /// An item of a menu the platform shows.
@@ -35,6 +59,8 @@ pub struct PlatformMenuItem {
     pub label: String,
     /// A quieter line under them.
     pub second_line: Option<String>,
+    /// A picture beside them.
+    pub picture: Option<MenuPicture>,
     /// Whether it shows a check mark.
     pub checked: bool,
     /// Whether it can be chosen; one that cannot is greyed.
@@ -59,7 +85,8 @@ pub enum MenuAnchor {
 
 impl PlatformMenu {
     /// Its items in the order [`ServiceResult::MenuClosed`](crate::ServiceResult::MenuClosed) counts them: top to
-    /// bottom, a submenu's in the place of the line that opens it.
+    /// bottom as `entries` lists them, wherever the platform shows them, a submenu's in the place of the line that opens
+    /// it.
     #[must_use]
     pub fn items(&self) -> Vec<&PlatformMenuItem> {
         let mut items = Vec::new();
@@ -76,6 +103,9 @@ fn gather_items<'menu>(
         match entry {
             PlatformMenuEntry::Item(item) => items.push(item),
             PlatformMenuEntry::Submenu { entries, .. } => gather_items(entries, items),
+            PlatformMenuEntry::ButtonRow(buttons) => {
+                items.extend(buttons.iter().map(|button| &button.item));
+            }
             PlatformMenuEntry::Separator => {}
         }
     }
