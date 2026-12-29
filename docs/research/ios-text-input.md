@@ -297,7 +297,7 @@ field's foot to the keyboard's top, 13 points at rest with the field's edge.
 | s58, the emoji keyboard and back | at its place in the first frame |
 | s58 at full speed, rising | never covered; 6.0 to 24.3, within a point in about 16 of 23 frames |
 | s58 at full speed, a scroll of the list | never covered; 1.0 to 30.7 |
-| s58 at full speed, the first Close Search | never covered; up to 175.7, as drawing one frame took 389 ms, so its check fails |
+| s58 at full speed, the first Close Search | never covered; up to 175.7, as drawing one frame took 389 ms, so its check fails (#1121) |
 
 Two losses of the app's own were found in its frame log and mended. UIKit laid the view out in a refresh before the
 keyboard's display link called and then left the link out of it, so a frame showed the field where the keyboard was a

@@ -9,6 +9,8 @@
 # that it is told of the keyboard at each refresh of a move, but for a few on a busy Mac. The foot is measured down the
 # middle of Close Search, which stands level with the field, and where New Note stands once the search is closed; as a hit
 # opens it slides out from under the measure, so that move is recorded for looking at and only its frame log is checked.
+# The owner accepted these distances on 29 December 2026. The first Close Search at full speed can still fail its own, when
+# drawing one frame stalls (#1121).
 # Only the app runs it, on a library made by `generate-library` with `--text note.txt` given 40 times, in the simulator
 # of an iPhone 17 Pro, whose places the touches and the measuring go by. It needs `ffmpeg`. The last line says whether
 # every check is as expected. The pictures are for looking at: the list's last rows above the field, and a hit opened.
