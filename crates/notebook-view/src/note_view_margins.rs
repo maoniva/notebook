@@ -34,6 +34,10 @@ impl NoteSpacing {
         share: WHOLE_SHARE,
     };
 
+    pub(crate) fn line(self) -> u64 {
+        Self { share: 0, ..self }.margin(0)
+    }
+
     pub(crate) fn margin(self, widest: u64) -> u64 {
         if self.share >= WHOLE_SHARE {
             return widest;

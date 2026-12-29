@@ -295,19 +295,25 @@ impl NotebookView {
     /// The viewport offset that goes to `note`, so that as much of it as fits shows between the `covered` ends of the
     /// viewport. `None` when the view holds no such note.
     ///
-    /// That is its note view's top, or less where its top margin is shorter than the covered top. A note whose last
-    /// block would then end below the room between them is scrolled on until it ends there, but no further than its
-    /// note date, or its first block when no note date shows, just below the covered top.
+    /// That is its note view's top. A note whose last block would then end below the room between them is scrolled on
+    /// until it ends there, but no further than one line of body text below the covered top to its note date, or to its
+    /// first block when no note date shows. Where its top margin is shorter than the covered top and that line, the
+    /// viewport stops before the note view's top, with the line above the note whatever its height.
     #[must_use]
     pub fn viewport_offset_at_note(&self, note: NoteId, covered: CoveredEnds) -> Option<u64> {
         let content = self.placed.note_content(note)?;
-        let offset_with_note_start_clear = content
+        let offset_with_a_line_above_note_start = content
             .note_date_top()
-            .saturating_sub(u64::from(covered.top));
+            .saturating_sub(u64::from(covered.top) + self.margins.spacing.line());
         let offset_with_note_end_clear = (content.bottom() + u64::from(covered.bottom))
             .saturating_sub(u64::from(self.viewport_height));
-        let offset_with_top_margin = self.note_view_top(note)?.min(offset_with_note_start_clear);
-        Some(offset_with_note_end_clear.clamp(offset_with_top_margin, offset_with_note_start_clear))
+        let offset_with_top_margin = self
+            .note_view_top(note)?
+            .min(offset_with_a_line_above_note_start);
+        Some(
+            offset_with_note_end_clear
+                .clamp(offset_with_top_margin, offset_with_a_line_above_note_start),
+        )
     }
 
     /// The top of each note separator, in notebook order.
