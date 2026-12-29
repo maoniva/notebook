@@ -2607,11 +2607,22 @@ The new view alone took no stall away, as the table shows. It stays because no o
 the notes sidebar's controls or a turned group. The build with all the changes was not measured without it. Its step
 took 9.7 to 12.4 ms on the main thread, of 95 to 109 ms for all 29 steps.
 
-Three runs of `s58-search-field-on-the-keyboard` at `18dffbee8`, each after an install, with full speed first, were as
-expected; their recordings and logs were read once more after a last change to the script's checks. At full speed the
-longest frame from the first rise of the keyboard to the last took 36.4, 36.1 and 36.0 ms, and was drawn as a hit was
-opened, before the keyboard sank for it; every other took at most 7.8 ms. The field was at most 37.3, 25.0 and 36.4 points
-off its place in the first Close Search, against 162.7 with the stall and 60 allowed, and at most 54.0 in any move.
+Three runs of `s58-search-field-on-the-keyboard` at `18dffbee8`, each after an install, kept to every bound on the
+drawing. The app was not run again for the script's last change to its checks, `c17e5d47e`, which read the recordings
+and logs once more and printed these numbers: the longest frame from the first rise of the keyboard to the last took
+36.4, 36.1 and 36.0 ms at full speed, and every other at most 7.8 ms.
+
+Three more runs at `38272b2ef`, after the controls over the sidebars lost their hairline (#1102), each after an
+install, were read with the script as #1121 leaves it. The longest frame took 38.2, 37.3 and 46.9 ms, drawn once in
+each run as a hit was opened and begun before the keyboard's sinking was announced; every other took at most 7.7 ms.
+What that frame waits for is not known (`docs/not-yet.md`, the row on every view in the warm-up). The field was at
+most 18.0, 51.7 and 40.4 points off its place in the first Close Search, against 162.7 with the stall and 60 allowed,
+and at most 53.0 as the keyboard sank in any move.
+
+All three failed one check: at full speed the rising keyboard covered part of the field in some frames, by at most
+2.0, 26.7 and 23.7 points (#1144). The script had taken the foot of the cross in Close Search for the field's when
+that was covered, so the "never covered" of earlier runs at full speed does not show that it was not. At a tenth of
+the speed it was never covered.
 
 ## Frame layers
 

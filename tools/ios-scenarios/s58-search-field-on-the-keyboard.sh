@@ -1,22 +1,23 @@
 #!/bin/bash
 # The search field stays on the keyboard's top as it rises and sinks (#1090). The first rise after a launch, Close
 # Search, a second rise, the emoji keyboard and back, which change its height while it is up, a scroll of the note list,
-# which lowers it, a third rise and the opening of a hit, which lowers it as the sidebar slides away, are recorded. In no
-# frame is the field covered. At a tenth of UIKit's speed its foot is as far above the keyboard's top as at rest, within a
-# point, in the middle one of the distances from where the keyboard reaches it, and at most 10 points off in the others.
-# The same again with Reduce Motion. At full speed it is at most 60 points off: the simulator shows the keyboard up to
-# twice between two frames of the app's, and in one refresh the keyboard goes up to 45 points. The app's frame log says
-# that it is told of the keyboard soon after a move is announced and at each refresh of it, but for a few on a busy Mac,
-# and at full speed that a frame begins within each move the keyboard slides in, and that no frame from one move's
-# announcement to the next one's takes over 50 ms to draw. The foot is measured down the middle of Close Search, which
-# stands level with the field, and where New Note stands once the search is closed; as a hit opens it slides out from
-# under the measure, so that move is recorded for looking at and only its frame log is checked.
-# The owner accepted these distances on 29 December 2026.
-# The app readies the graphics card as the one shipped does. Full speed is recorded first, so install the app afresh
-# before each run: the first opening after an install is the one that has most to ready (#1121). The list is scrolled to
-# its end before the last search, so that the tap on a hit lands on a row and not between two. The last tap, on the
-# opened note's text, gives the app a text input for its final state, and brings the keyboard up once more, with no
-# search field to measure and no frame of the app's, since iOS draws the caret.
+# which lowers it, a third rise and the opening of a hit, which lowers it as the sidebar slides away, are recorded. In
+# no frame is the field covered at a tenth of the speed; at full speed the check of that fails, since the rising
+# keyboard covers part of it in some frames of the simulator (#1144). At a tenth of UIKit's speed its foot is as far
+# above the keyboard's top as at rest, within a point, in the middle one of the distances from where the keyboard
+# reaches it, and at most 10 points off in the others. The same again with Reduce Motion. At full speed it is at most 60
+# points off: the simulator shows the keyboard up to twice between two frames of the app's, and in one refresh the
+# keyboard goes up to 45 points. The app's frame log says that it is told of the keyboard soon after a move is announced
+# and at each refresh of it, but for a few on a busy Mac, and at full speed that a frame begins within each move the
+# keyboard slides in but the last two, and that no frame from one move's announcement to the next one's takes over 50 ms
+# to draw. The foot is measured down the middle of Close Search, which stands level with the field, and where New Note
+# stands once the search is closed; as a hit opens it slides out from under the measure, so that move is recorded for
+# looking at and only its frame log is checked: the app draws the opened note before the keyboard sinks. The owner
+# accepted these distances on 29 December 2026. The app readies the graphics card as the one shipped does. Full speed is
+# recorded first, so install the app afresh before each run: the first opening after an install is the one that has most
+# to ready (#1121). The list is scrolled to its end before the last search, so that the tap on a hit lands on a row and
+# not between two. The last tap, on the opened note's text, gives the app a text input for its final state, and brings
+# the keyboard up once more, with no search field to measure and no frame of the app's in it, since iOS draws the caret.
 # Only the app runs it, on a library made by `generate-library` with `--text note.txt` given 40 times, in the simulator
 # of an iPhone 17 Pro, whose places the touches and the measuring go by. It needs `ffmpeg`. The last line says whether
 # every check is as expected. The pictures are for looking at: the list's last rows above the field, and a hit opened.
@@ -93,17 +94,16 @@ import os, re, subprocess, sys
 out = sys.argv[1]
 PIXELS_A_POINT = 3
 ACROSS, FIRST_ROW, ROWS = 1089, 1300, 1322
-FOOT_AT_REST, ABOVE_KEYBOARD = 825, 13
+FOOT_AT_REST, ABOVE_KEYBOARD, CONTROL_HEIGHT = 826, 12, 46
 MOVES = ["the first rise", "Close Search", "the second rise", "the emoji keyboard", "the letters again", "a scroll of the list",
          "the rise before a hit", "opening a hit", "the tap on the opened note"]
 TOP_OF_LETTERS, TOP_OF_EMOJI, LEAST_TOP_WHEN_GONE = 566, 486, 850
 ENDS_OF_MOVES = ["letters", "gone", "letters", "emoji", "letters", "gone", "letters", "gone", "letters"]
-MOVES_WITH_NO_FIELD_TO_MEASURE = MOVES[-2:]
+MOVES_WITH_NO_FIELD_IN_SIGHT = MOVES[-2:]
 STILL_BETWEEN_MOVES_IN_SECONDS = 1
 FARTHEST_OFF = {"full-speed": 60, "slowed": 10, "slowed-reduced-motion": 10}
 REFRESH_IN_MS, MISSED_ALLOWED_IN_A_MOVE, MISSED_ALLOWED_SHARE = 1000 / 60, 2, 0.05
 LONGEST_UNTOLD_IN_MS, LONGEST_DRAWING_IN_MS = 100, 50
-MOVE_THE_PLATFORM_ALONE_DRAWS = MOVES[-1]
 TIMES_AS_LONG = {"full-speed": 1, "slowed": 10, "slowed-reduced-motion": 10}
 TYPING = "the typing of a search"
 ANNOUNCED = MOVES[:5] + [TYPING] + MOVES[5:]
@@ -132,9 +132,14 @@ def keyboard_top(column):
 
 
 def button_foot(column, above):
-    for row in range(above - 1, 3, -1):
-        if column[row - 3] >= 248 and column[row - 2] >= 248 and column[row] <= 236:
-            return row - 1
+    # The control has no edge line: its light fill ends at a shadow that grows lighter slowly.
+    for row in range(above - 4, 3, -1):
+        if min(column[row - 3:row - 1]) >= 248 and all(236 <= grey <= 243 for grey in column[row:row + 4]):
+            return row
+    # With the shadow under it behind the keyboard, its top is as far above its foot as it is high.
+    for row in range(above - 2, 3, -1):
+        if all(244 <= grey <= 249 for grey in column[row - 4:row]) and min(column[row + 1:row + 3]) >= 252:
+            return row + CONTROL_HEIGHT * PIXELS_A_POINT
     return None
 
 
@@ -161,7 +166,7 @@ def whole_moves(moves):
     of_keyboard = [[frame for frame in move if not TOP_OF_EMOJI + 1 < frame[1] < TOP_OF_LETTERS - 1] for move in moves]
     whole, left_out, end_before = [], [], "gone"
     for move in filter(None, of_keyboard):
-        if end_of(move) not in (None, end_before) and any(foot for _, _, foot in move):
+        if end_of(move) not in (None, end_before):
             whole.append(move)
             end_before = end_of(move)
         else:
@@ -258,7 +263,7 @@ for recording in ("full-speed", "slowed", "slowed-reduced-motion"):
         gaps = sorted(round(top - foot, 1) for top, foot in reached if foot)
         near = sum(abs(gap - ABOVE_KEYBOARD) <= 1 for gap in gaps)
         seen = f"{near} of {len(reached)} within a point, {gaps[0]} to {gaps[-1]}" if gaps else f"none of {len(reached)}"
-        if what in MOVES_WITH_NO_FIELD_TO_MEASURE:
+        if what in MOVES_WITH_NO_FIELD_IN_SIGHT:
             continue
         check(f"{recording}, {what}: never covered", bool(gaps) and len(gaps) == len(reached) and gaps[0] > 0, seen)
         off = max((abs(gap - ABOVE_KEYBOARD) for gap in gaps), default=0)
@@ -274,7 +279,7 @@ for recording in ("full-speed", "slowed", "slowed-reduced-motion"):
         if what not in AT_ONCE:
             check(f"{recording}, {what}: the app is told of the keyboard at each refresh, but for a few", move.followed(), move)
         if recording == "full-speed":
-            drawn = move.drawn_in_the_move() > 0 or what == MOVE_THE_PLATFORM_ALONE_DRAWS
+            drawn = move.drawn_in_the_move() > 0 or what in MOVES_WITH_NO_FIELD_IN_SIGHT
             quick = all(took <= LONGEST_DRAWING_IN_MS for took, _ in move.drawings)
             check(f"{recording}, {what}: frames are drawn in it, none to the next move taking over {LONGEST_DRAWING_IN_MS} ms",
                   drawn and quick, move.said_of_drawings())
