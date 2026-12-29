@@ -9,6 +9,7 @@ use crate::view_tree::layer::{
 use crate::view_tree::leaf::{DrawContext, Leaf, leaf_identity};
 use crate::view_tree::node::Node;
 use crate::view_tree::node::ShownFocusRing;
+use crate::view_tree::node::rows::NodeRows;
 use crate::view_tree::view::Look;
 use std::rc::Rc;
 
@@ -117,6 +118,14 @@ impl NodeLayering {
         } else {
             laid_out_in_layer
         }
+    }
+
+    /// A group of `items` scaled, turned and faded by the view's group numbers.
+    pub const fn with_group_numbers(&self, items: DisplayList) -> Group {
+        Group::new(items)
+            .scaled(self.group_numbers_now.scaling)
+            .turned(self.group_numbers_now.turn)
+            .faded(self.group_numbers_now.opacity)
     }
 
     /// Declares no layer from now on.
@@ -273,10 +282,7 @@ impl<A: Clone + 'static> Node<A> {
             content.cover(Rect::new(place_in_content, self.rect.size));
         }
         self.push_children_groups(frame, content, &mut items);
-        Group::new(items)
-            .scaled(self.layering.group_numbers_now.scaling)
-            .turned(self.layering.group_numbers_now.turn)
-            .faded(self.layering.group_numbers_now.opacity)
+        self.layering.with_group_numbers(items)
     }
 
     fn push_children_groups(
@@ -291,8 +297,13 @@ impl<A: Clone + 'static> Node<A> {
         };
         if !self.clips_children() {
             items.make_room_for(self.children.len());
+            let lifted = self.rows.as_ref().and_then(NodeRows::lifted_row);
             for child in &mut self.children {
-                child.push_group_and_selection_views_slot(frame, parent, content, items);
+                if lifted.is_some() && child.row_key == lifted {
+                    let _laid_out_and_not_drawn = child.group(frame, parent.in_layer, content);
+                } else {
+                    child.push_group_and_selection_views_slot(frame, parent, content, items);
+                }
             }
             return;
         }
@@ -313,11 +324,18 @@ impl<A: Clone + 'static> Node<A> {
                 &mut clipped_items,
             );
         }
-        items.push(DisplayItem::Clip {
+        items.push(self.clipped_to_itself(clipped_items));
+    }
+
+    pub(in crate::view_tree::node) const fn clipped_to_itself(
+        &self,
+        items: DisplayList,
+    ) -> DisplayItem {
+        DisplayItem::Clip {
             rect: Rect::new(Point::new(0.0, 0.0), self.rect.size),
             corner_radius: self.clip_corner_radius(),
-            items: clipped_items,
-        });
+            items,
+        }
     }
 
     /// The item check: for each view that shows inside a layer whose content number is the last frame's, its items,

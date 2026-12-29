@@ -35,6 +35,7 @@ use super::IOS_ABILITIES;
 use super::commit_ends::CommitEnds;
 use super::frame_drawing::FrameDrawing;
 use super::frame_watcher::{FrameCause, tell_frame_watcher};
+use super::held_row_lifting::HeldRowLifting;
 use super::keyboard_following::KeyboardFollowing;
 use super::menu_button::MenuButton;
 use super::paste_control::PasteControlView;
@@ -84,6 +85,7 @@ pub struct ScrollViewIvars {
     text_input_answering: Cell<TextInputAnswering>,
     paste_control: OnceCell<PasteControlView>,
     button_of_open_menu: RefCell<Option<Retained<MenuButton>>>,
+    held_row_lifting: OnceCell<Retained<HeldRowLifting>>,
     next_menu_wake: OnceCell<MainThreadWake>,
     alert: AlertShowing,
     keyboard: KeyboardFollowing,
@@ -220,6 +222,7 @@ impl HostScrollView {
             text_input_answering: Cell::new(TextInputAnswering::default()),
             paste_control: OnceCell::new(),
             button_of_open_menu: RefCell::default(),
+            held_row_lifting: OnceCell::new(),
             next_menu_wake: OnceCell::new(),
             alert: AlertShowing::default(),
             keyboard,
@@ -251,14 +254,19 @@ impl HostScrollView {
         root.lay_out_with(&scroll_view);
         let ivars = scroll_view.ivars();
         let _ = (ivars.paste_control).set(PasteControlView::on(&root, &text_input_view, mtm));
-        scroll_view.install_next_menu_wake();
-        scroll_view.install_alert_wake();
+        let _ = (ivars.held_row_lifting).set(HeldRowLifting::on(&root, &scroll_view, mtm));
+        scroll_view.install_menu_and_alert_wakes();
         let _ = ivars.text_input_view.set(text_input_view);
         scroll_view.install_warm_up_step_wake();
         scroll_view.present_frames_held_at_commit_ends(mtm);
         scroll_view.lay_out_typing_turns_before_commit(mtm);
         scroll_view.follow_system_changes();
         (Retained::into_super(root), scroll_view)
+    }
+
+    fn install_menu_and_alert_wakes(&self) {
+        self.install_next_menu_wake();
+        self.install_alert_wake();
     }
 
     fn scroll_as_the_app_expects(&self) {

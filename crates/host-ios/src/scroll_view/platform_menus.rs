@@ -1,8 +1,10 @@
 use std::time::Instant;
 
 use host_apple::{MainThreadWake, MenusToFollow, ScrollerHost};
+use host_contract::HeldRow;
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadOnly};
+use objc2_ui_kit::UIImage;
 
 use super::HostScrollView;
 use crate::frame_watcher::tell_frame_watcher;
@@ -21,16 +23,65 @@ impl HostScrollView {
     }
 
     pub(super) fn follow_menus(&self, menus: MenusToFollow) {
-        if menus.closes_open
-            && let Some(button) = self.button_of_open_menu()
-        {
-            button.close_menu();
+        if menus.closes_open {
+            self.close_open_menu();
         }
         if menus.opens_next
             && let Some(next_menu_wake) = self.ivars().next_menu_wake.get()
         {
             next_menu_wake.wake();
         }
+    }
+
+    fn close_open_menu(&self) {
+        if let Some(button) = self.button_of_open_menu() {
+            button.close_menu();
+        } else {
+            self.close_menu_of_lifted_row();
+        }
+    }
+
+    /// Closes the menu of the row the platform lifted, if one is open, so that the row goes back.
+    pub fn close_menu_of_lifted_row(&self) {
+        if let Some(lifting) = self.ivars().held_row_lifting.get()
+            && lifting.menu_is_open()
+        {
+            lifting.close_menu();
+        }
+    }
+
+    /// The row a finger rests on, with a picture of what the app draws for it, or `None` when the platform may lift no row
+    /// or the graphics card gave no picture of it.
+    pub fn held_row_with_its_picture(&self) -> Option<(HeldRow, Retained<UIImage>)> {
+        let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
+            eprintln!("notebook: a held row was not looked for: the host was busy");
+            return None;
+        };
+        let running = &mut *running;
+        let host = running.host.as_ref()?;
+        let row = host.held_row()?;
+        match (running.drawing).picture_of_held_row(&row, host.state().area.scale) {
+            Ok(image) => Some((row, image)),
+            Err(reason) => {
+                eprintln!("notebook: a held row was not lifted, with no picture of it: {reason}");
+                None
+            }
+        }
+    }
+
+    pub(super) fn carry_lifted_row(&self) {
+        let Some(lifting) = self.ivars().held_row_lifting.get() else {
+            return;
+        };
+        let Some(row) = lifting.row_carried() else {
+            return;
+        };
+        let Ok(running) = self.ivars().running.try_borrow() else {
+            return;
+        };
+        let place = (running.host.as_ref()).and_then(|host| host.place_of_row(row));
+        drop(running);
+        lifting.carry_row_to(place);
     }
 
     fn button_of_open_menu(&self) -> Option<Retained<MenuButton>> {

@@ -24,7 +24,8 @@ There are two sides and three paths between them.
    host service, a change to text input, a move of a scroller the host owns.
 3. **Queries in.** A few questions need an answer at once, because the platform asks them and waits: everything the
    platform's input system asks of the text (`App::text_input`, which hands out a `TextInputDocument`), the frame
-   itself (`App::draw_frame`), what lies under a point (`App::hit_kind`) and, once before the window opens, where to
+   itself (`App::draw_frame`), what lies under a point (`App::hit_kind`), which row a finger rests on and where a
+   row lies (`App::held_row`, `App::place_of_row`) and, once before the window opens, where to
    open it (`App::window_place_at_open`). The host is the only one that asks.
 
 Everything runs on the host's main thread, which is the interface thread of `docs/architecture.md`. The app need not
@@ -994,9 +995,10 @@ HostRequest::CloseMenu(RequestId)
   that closes it. Which item is highlighted at the start, which keys move and what a letter finds are the platform's too.
 - **A press that is down as the menu opens ends with a pointer `Cancel`**, since the platform follows it into the menu
   from then on: UIKit takes the app's touch away, and `AppKit` keeps the mouse's release. The app takes the
-  `Cancel` as the end of its press, as it takes any other. The app keeps deciding when a press or a hold opens a menu.
-- **The app plays no haptic for a menu**, also not for one a held finger opens, so that none comes twice should
-  the platform play its own. Whether iOS does is not known, since a simulator plays none (#1075).
+  `Cancel` as the end of its press, as it takes any other. The app keeps deciding when a press or a hold opens a menu,
+  except for a held row, where a platform that lifts it decides (under "Rows the platform lifts").
+- **The app plays no haptic for a menu**, also not for one a held finger opens, so that none comes twice. iOS plays
+  its own as it lifts a held row. That is not checked here, since a simulator plays none (#1075).
 - **`CloseMenu`** closes a menu whose opener is gone, such as a note row a sync removed. The request is still answered, with
   `chosen: None`. A menu that waits to open is then never opened. One for a menu that closed already does nothing, since the
   two can cross, and the app ignores a reply about a menu whose opener is gone.
@@ -1036,6 +1038,42 @@ HostRequest::CloseMenu(RequestId)
 | A second line | | the item's `subtitle`, from macOS 14.4; left out before. `AppKit` puts it after the label in the item's accessibility label, as "Journal, 3 notes": seen once on macOS 26.6.2, in a program outside Notebook | the action's `subtitle`, which `UIKit` puts after the title in the accessibility label, as "Journal, 3 notes" (`tools/ios-scenarios/s50-platform-menus.sh` checks it) | kept for a script to read |
 | A row of buttons | | never handed one | an inline `UIMenu` whose `preferredElementSize` is `Medium`, each action titled with the short label, its `accessibilityLabel` the whole one without its ellipsis | kept for a script to read, on a host that shows rows |
 | An item's picture | | the item's `image`, the system's symbol `plus`, `pencil` or `trash`, which `AppKit` draws in the ink of the menu's words, over the highlight too; the host colours only the words of a deletion red. In a menu with a picture, each line without one has an empty `image` of the widest one's size, since `AppKit` lines words up only between two separators | the action's `image`, the system's symbol `plus`, `pencil` or `trash` | kept for a script to read in a row of buttons |
+
+### Rows the platform lifts
+
+On a host whose `held_rows` is `LiftedByPlatform`, the platform times a finger held on a row of a list, raises the row
+and opens its menu beside it (#1092, ADR 0024). The app keeps saying which row that is, what it looks like and what its
+menu holds:
+
+```
+App::held_row() -> Option<HeldRow>
+App::place_of_row(HeldRowId) -> Option<Rect>
+HeldRow { id: HeldRowId, rect: Rect, corner_radius: f32, display_list: DisplayList }
+HostEventKind::HeldRowLifted { id: HeldRowId, at: Point }
+HostEventKind::LiftedRowBack
+```
+
+- **`held_row`** is the row a finger rests on whose menu would open, and `None` once the finger has scrolled, swiped or
+  panned. The host asks as the platform starts to follow the finger, before anything is lifted. The host keeps the rule
+  that one menu opens at a time: it lifts nothing while a menu or an alert of the platform's is open or waits to open,
+  and looks again just before it sends `HeldRowLifted`, since another finger may have opened one meanwhile. The display
+  list holds what the app draws for the row, with its background.
+- **`HeldRowLifted`** comes as the platform opens the menu. The app takes the finger's press as ended, asks for the
+  menu with `ShowMenu`, in this call or in the frame the host draws right after it, and leaves the row out of its
+  frames. The host shows that menu beside the row and passes over the menu's anchor. When the app asks for none, as
+  when the row has gone, the host opens nothing and sends `LiftedRowBack` at once.
+- **`LiftedRowBack`** comes as the platform puts the row back, after `MenuClosed`, and the app draws the row again. What the
+  platform still shows of the row fades over it.
+- **`place_of_row`** says where the row lies as of the last frame, for the platform to put it back there and to keep it
+  over its place while the strip or the list still moves. It is `None` once the row has left its list, or lies so far
+  out of sight that the list keeps no view of it.
+- **The iOS host** has one `UIContextMenuInteraction` on the root view. UIKit copies no Metal layer into what it lifts,
+  so the host draws the row off the screen, reads the picture back, and gives UIKit an image view that lies over the
+  row's place. As the menu closes that view goes behind the app's drawing, the app draws its row again, and UIKit is
+  given an empty view in the row's place to fade to (`docs/research/ios-native-menus.md`, "The row lifted by iOS").
+  It closes the menu as the app goes to the background, where UIKit would leave the row up. A row held while the last
+  one still fades is lifted as any other: the host ends the last lift then. The last row's picture stays behind the app's
+  drawing until UIKit is done, and no longer follows the list or the strip.
 
 ### Alerts the platform shows
 
@@ -1295,6 +1333,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `Played`: `NSHapticFeedbackManager` | `Played`: `UIImpactFeedbackGenerator` and `UISelectionFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms, and as a list drag lifts and changes where it would land (under "Haptics") |
 | `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame gives in the slot for it, and a press on it comes as `PlatformPasteControlPressed`, which a focused text field of the kit's takes as Paste, in the app area or the platform sheet, and which the app otherwise takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
 | `menus: Menus` | `Drawn`, `Platform`, `PlatformWithButtonRows` | `Drawn` | `Platform` | `PlatformWithButtonRows` | When not `Drawn`, the kit's menu view draws nothing and asks for the menu with `ShowMenu`, but for a menu from text (under "Menus the platform shows") |
+| `held_rows: HeldRows` | `TimedByApp`, `LiftedByPlatform` | `TimedByApp` | `TimedByApp` | `LiftedByPlatform`: a `UIContextMenuInteraction` | When `LiftedByPlatform`, a list times no finger's hold itself, and opens a row's menu when the host says the row is lifted (under "Rows the platform lifts") |
 | `alerts: Alerts` | `Drawn`, `Platform` | `Drawn` | `Platform` | `Platform` | When `Platform`, the kit's dialog view draws nothing and asks for the alert with `ShowAlert`, but for a dialog that holds a calendar (under "Alerts the platform shows") |
 | `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself in the app area, only beside a field in the platform sheet, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
 | `text_look_up: TextLookUp` | `None`, `Panel` | `None` | `Panel`: `showDefinitionForAttributedString:atPoint:` | `None` | When `Panel`, the context menu offers Look Up, which sends `LookUp` (`docs/design/toolbar.md`, "The context menu") |
@@ -1932,6 +1971,9 @@ against the same promises a real host keeps:
   Escape closes it, no pointer or key reaches the app while it is open, and a mouse button or finger that was down when
   it opened is cancelled. It opens as the call that asked for it is over. A `ShowMenu` on a state whose `menus` is
   `Drawn` panics, and so does one that holds a `ButtonRow` on a state whose `menus` is `Platform`.
+- **Rows of the platform's lifting:** on a state whose `held_rows` is `LiftedByPlatform` it lifts the row `held_row`
+  gives once the first finger down has rested for 500 ms, takes the menu asked for in that call or in the frame after
+  it, and sends `LiftedRowBack` once that menu has closed.
 - **Alerts of the platform's:** on a state whose `alerts` is `Platform` it holds the alert a `ShowAlert` asked for as
   open until the test presses a button of it, or the app sends `CloseAlert`. No pointer or key reaches the app
   meanwhile: Escape and Return press what "Alerts the platform shows" says, and text, Backspace and select all go to its

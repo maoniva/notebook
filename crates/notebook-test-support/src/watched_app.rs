@@ -1,7 +1,8 @@
-use geometry::Point;
+use geometry::{Point, Rect};
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostAbilities, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Menus, TextInputDocument, ThreadWaker, WindowPlace,
+    App, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HeldRows, HitKind, HostAbilities,
+    HostEvent, HostEventKind, HostRequest, HostState, HostTime, Menus, TextInputDocument,
+    ThreadWaker, WindowPlace,
 };
 use notebook_app::{DriftLog, NotebookApp};
 
@@ -87,6 +88,7 @@ impl<W: FrameWatch> App for WatchedApp<W> {
                 &mut event.kind
         {
             state.abilities.menus = Menus::Drawn;
+            state.abilities.held_rows = HeldRows::TimedByApp;
         }
         self.running_mut().handle_event(event)
     }
@@ -115,6 +117,14 @@ impl<W: FrameWatch> App for WatchedApp<W> {
 
     fn is_bare_paper(&self, point: Point) -> bool {
         self.running().is_bare_paper(point)
+    }
+
+    fn held_row(&self) -> Option<HeldRow> {
+        self.running().held_row()
+    }
+
+    fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
+        self.running().place_of_row(row)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

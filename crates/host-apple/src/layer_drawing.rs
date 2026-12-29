@@ -8,6 +8,7 @@ use host_contract::Frame;
 use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation, LayerDrawingParts};
 
 mod around_selection;
+mod held_row;
 mod sheet_layers;
 
 use around_selection::{LayersAroundSelection, Presented};

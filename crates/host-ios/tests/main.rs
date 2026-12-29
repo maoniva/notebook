@@ -11,6 +11,7 @@ mod one_present_per_commit;
 mod refresh_rates;
 mod scroller_host;
 mod scroller_host_alerts;
+mod scroller_host_held_rows;
 mod scroller_host_keyboard;
 mod scroller_host_sheet;
 mod scroller_host_slots;

@@ -30,7 +30,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .or(self.requests.wakes_asked.by_leaves_and_scrollers);
         let earliest = [
             self.requests.wakes_asked.by_leaves_and_scrollers,
-            self.finger_on_held_row().map(|finger| finger.opens_menu_at),
+            self.finger_waiting_for_a_row_s_menu()
+                .map(|finger| finger.opens_menu_at),
             self.finger_resting_on_a_menu_button()
                 .map(|finger| finger.opens_menu_at),
         ]

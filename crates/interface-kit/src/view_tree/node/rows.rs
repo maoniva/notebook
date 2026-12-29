@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use geometry::{Point, Rect, Size, pixels_from_f64};
 use host_contract::{HostTime, Key, KeyEvent, KeyState, Modifiers, NamedKey};
-use reactive_values::{GatheredReads, set_up_in_scope_for_kit};
+use reactive_values::{GatheredReads, Reactive, set_up_in_scope_for_kit};
 
 use crate::describing::{ControlDescriptions, ControlState, PlaceInSet};
 use crate::eased::{Ease, Eased};
@@ -23,6 +23,7 @@ use crate::view_tree::row_swipe::RowSwiping;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::view::{PressSends, ViewPressParts};
 
+mod lifting;
 mod opening;
 
 /// What the view that places a list's rows keeps: where they come from and their sizes.
@@ -30,6 +31,7 @@ pub struct NodeRows<A> {
     source: Rc<dyn RowSource<A>>,
     sizes: Rc<ListSizing>,
     swiping: Rc<RowSwiping>,
+    lifted: Reactive<Option<u64>>,
 }
 
 impl<A> Clone for NodeRows<A> {
@@ -38,6 +40,7 @@ impl<A> Clone for NodeRows<A> {
             source: Rc::clone(&self.source),
             sizes: Rc::clone(&self.sizes),
             swiping: Rc::clone(&self.swiping),
+            lifted: self.lifted,
         }
     }
 }
@@ -48,6 +51,7 @@ impl<A> NodeRows<A> {
             source: parts.source,
             sizes: parts.sizes,
             swiping: parts.swiping,
+            lifted: parts.lifted,
         }
     }
 

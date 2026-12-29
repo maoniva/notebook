@@ -1,8 +1,8 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, AppArea, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
-    HostRequest, TextInputDocument, ThreadWaker,
+    App, AppArea, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HitKind, HostEvent,
+    HostEventKind, HostRequest, TextInputDocument, ThreadWaker,
 };
 
 type Response = Box<dyn FnMut(&HostEventKind) -> Vec<HostRequest>>;
@@ -19,6 +19,10 @@ pub struct RecordingApp {
     pub frame_times: Vec<std::time::Duration>,
     /// The waker the host handed the app, once it has.
     pub thread_waker: Option<ThreadWaker>,
+    /// The row it says a finger rests on, or `None`.
+    pub held_row: Option<HeldRow>,
+    /// What it asks for as it draws its next frame.
+    pub requests_in_next_frame: Vec<HostRequest>,
     area: Option<AppArea>,
     response: Response,
     queued: Vec<HostRequest>,
@@ -39,6 +43,8 @@ impl RecordingApp {
             events: Vec::new(),
             frame_times: Vec::new(),
             thread_waker: None,
+            held_row: None,
+            requests_in_next_frame: Vec::new(),
             area: None,
             response: Box::new(response),
             queued: Vec::new(),
@@ -69,6 +75,7 @@ impl App for RecordingApp {
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
         self.frame_times.push(request.time.0);
+        self.queued.append(&mut self.requests_in_next_frame);
         let area = self.area.unwrap();
         let mut display_list = DisplayList::new();
         display_list.push(DisplayItem::FillRect {
@@ -93,6 +100,17 @@ impl App for RecordingApp {
 
     fn hit_kind(&self, _point: Point) -> HitKind {
         HitKind::Background
+    }
+
+    fn held_row(&self) -> Option<HeldRow> {
+        self.held_row.clone()
+    }
+
+    fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
+        self.held_row
+            .as_ref()
+            .filter(|held| held.id == row)
+            .map(|held| held.rect)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

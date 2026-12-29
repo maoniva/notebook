@@ -1,7 +1,8 @@
 # On a host that shows menus, as the iPhone's does, a finger held still on a row of the note list for 500 ms opens the
 # platform's menu where it went down, with the items the kit's has: Move to Notebook and Copy to Notebook, each a
 # submenu, Duplicate and Delete, and in Recently Deleted Restore and Delete Permanently…. The app asks for no haptic as
-# it opens, and the row has no outline, which rows have on the desktop alone. A finger that swiped or
+# it opens, and leaves the row out of the list while the platform shows it lifted, so that nothing shows twice, until
+# the menu closes. A finger that swiped or
 # scrolled first opens no menu. While the menu is open the platform takes the finger, so that it then swipes no row is
 # checked in the simulator (s51 in `tools/ios-scenarios/`) and not here.
 notebook "Journal"
@@ -32,16 +33,17 @@ expect no menu "Monday"
 wait 1 ms
 refresh
 expect menu "Monday" at 200 86, 0 by 0
-expect drawn in 12 80 4 by 4 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800 and no others
 expect menu "Monday" holds menu item "Move to Notebook", menu item "Copy to Notebook", menu item "Duplicate", menu item "Delete" destructive
 expect menu item "Move to Notebook" holds menu item "Work"
 expect menu item "Copy to Notebook" holds menu item "Work"
+expect drawn in 12 54 376 by 64 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800 and no others
 expect haptics none
 
 finger up at 200 86
 tap at 200 156
 refresh
 expect no menu "Monday"
+expect drawn in 12 54 376 by 64 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, text ink 25.32 71.09 55.51 by 14.03 "Inter Regular" size 15 baseline 82, text secondary ink 24.63 92.54 29.57 by 9.62 "Inter Regular" size 13 baseline 102 and no others
 
 # A finger that swipes the row before the 500 ms are up opens no menu, however long it then stays.
 finger down at 200 86
@@ -82,6 +84,28 @@ refresh
 expect library notebooks "Journal" with 2 notes, "Work" with 3 notes
 expect list "Note List" holds list row "Monday", list row "Wednesday" marked
 
+# The marked row leaves the list as another does, with the fill that marks it.
+finger down at 200 156
+wait 500 ms
+refresh
+expect menu "Wednesday" at 200 156, 0 by 0
+expect drawn in 12 124 376 by 64 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800 and no others
+tap at 200 400
+refresh
+expect no menu "Wednesday"
+expect drawn in 20 128 4 by 4 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, filled path marked row fill 12 124 376 by 64 and no others
+
+finger down at 200 86
+wait 500 ms
+refresh
+tap menu item "Delete"
+refresh
+expect dialog "Delete “Monday”?" is modal
+tap button "Cancel"
+wait 400 ms
+refresh
+expect no menu "Monday"
+expect drawn in 12 54 376 by 64 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, text ink 25.32 71.09 55.51 by 14.03 "Inter Regular" size 15 baseline 82, text secondary ink 24.63 92.54 29.57 by 9.62 "Inter Regular" size 13 baseline 102 and no others
 finger down at 200 86
 wait 500 ms
 refresh
@@ -102,6 +126,7 @@ finger down at 200 86
 wait 500 ms
 refresh
 expect menu "Monday" holds menu item "Restore", menu item "Delete Permanently…" destructive
+expect drawn in 12 54 376 by 64 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800 and no others
 expect haptics none
 tap menu item "Delete Permanently…"
 refresh
