@@ -1,6 +1,6 @@
 # The spelling bar is placed as the toolbar is with a finger: above the word where it fits below what the platform
-# covers, and else below the word. It lies across from the word's middle, but no nearer than 16 to the screen's sides, and
-# never under the keyboard. Escape and Tab close it.
+# covers, and else below the word. It lies across from the word's middle, but no nearer than 16 to the screen's sides,
+# and never under the keyboard. Escape and Tab close it.
 
 note
   body "recieve"

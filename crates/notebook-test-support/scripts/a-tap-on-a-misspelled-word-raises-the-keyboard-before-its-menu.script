@@ -1,7 +1,7 @@
-# A tap on a misspelled word on the iPhone while the keyboard is down raises the keyboard, as a tap on any text does. The
-# menu of its spellings waits until the keyboard stands still, 100 ms after its last move, so that it opens beside the
-# word where the word has come to and clear of the keyboard. Where no keyboard comes, as with a hardware one, it opens
-# 400 ms after the tap.
+# A tap on a misspelled word on the iPhone while the keyboard is down raises the keyboard, as a tap on any text does.
+# The menu of its spellings waits until the keyboard stands still, 100 ms after its last move, so that it opens beside
+# the word where the word has come to and clear of the keyboard. Where no keyboard comes, as with a hardware one, it
+# opens 400 ms after the tap.
 
 note
   body "Line 1"

@@ -157,8 +157,9 @@ impl NotebookShell {
     }
 
     /// Leaves the choices for a misspelled word at `event`, before it is handled: closes the open spelling bar at Tab,
-    /// and drops the menu or the bar waited for on such a word when `event` presses a key or a button, scrolls, runs a command
-    /// or takes the keyboard's focus from the window, so that it does not open over what the person has gone on to.
+    /// and drops the menu or the bar waited for on such a word when `event` presses a key or a button, scrolls, runs a
+    /// command or takes the keyboard's focus from the window, so that it does not open over what the person has gone on
+    /// to.
     pub fn leave_spelling_choices_at(&mut self, event: &HostEvent) {
         if goes_on_to_something_else(&event.kind) {
             self.drop_spelling_menu_awaited();
@@ -291,8 +292,8 @@ impl NotebookShell {
         }
     }
 
-    /// Closes the menu or the bar on a misspelled word, or drops the one waited for, whether it waits for its suggestions or for
-    /// the keyboard.
+    /// Closes the menu or the bar on a misspelled word, or drops the one waited for, whether it waits for its
+    /// suggestions or for the keyboard.
     pub fn forget_spelling_menu(&mut self) {
         if let Some(menu) = self.spelling.menu.take() {
             self.wakes.spelling_menu = None;

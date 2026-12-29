@@ -1,21 +1,18 @@
 use std::time::Duration;
 
-use host_contract::{HostTime, Key, KeyEvent, KeyState, ModifierKey, NamedKey};
+use host_contract::{HostTime, Key, KeyEvent, KeyState, NamedKey};
+
+use crate::keys_among_choices::{KeyAmongChoices, MoveAmongChoices, is_of_a_shortcut};
 
 use super::{Menu, MenuItem, MenuItemKey, MenuResponse, Panel, TypedToFind};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum MenuKey {
-    Next,
-    Previous,
-    First,
-    Last,
-    Choose,
+    AmongItems(KeyAmongChoices),
     OpenSubmenu,
     CloseSubmenu,
     Close,
     Leave,
-    Find,
 }
 
 fn stops<K: MenuItemKey>(panel: &Panel<K>) -> impl DoubleEndedIterator<Item = usize> + '_ {
@@ -32,25 +29,15 @@ pub fn first_stop<K: MenuItemKey>(panel: &Panel<K>) -> Option<usize> {
 }
 
 fn menu_key(key: &KeyEvent) -> Option<MenuKey> {
-    let shortcut = key.modifiers.contains(ModifierKey::Command)
-        || key.modifiers.contains(ModifierKey::Control)
-        || key.modifiers.contains(ModifierKey::Alt);
-    if shortcut {
+    if is_of_a_shortcut(key) {
         return None;
     }
     match &key.key {
-        Key::Named(NamedKey::ArrowDown) => Some(MenuKey::Next),
-        Key::Named(NamedKey::ArrowUp) => Some(MenuKey::Previous),
-        Key::Named(NamedKey::Home) => Some(MenuKey::First),
-        Key::Named(NamedKey::End) => Some(MenuKey::Last),
-        Key::Named(NamedKey::Enter) => Some(MenuKey::Choose),
         Key::Named(NamedKey::ArrowRight) => Some(MenuKey::OpenSubmenu),
         Key::Named(NamedKey::ArrowLeft) => Some(MenuKey::CloseSubmenu),
         Key::Named(NamedKey::Escape) => Some(MenuKey::Close),
         Key::Named(NamedKey::Tab) => Some(MenuKey::Leave),
-        Key::Character(text) if text == " " => Some(MenuKey::Choose),
-        Key::Character(text) if text.chars().all(char::is_alphanumeric) => Some(MenuKey::Find),
-        _ => None,
+        _ => KeyAmongChoices::of(key).map(MenuKey::AmongItems),
     }
 }
 
@@ -71,10 +58,8 @@ impl<K: MenuItemKey> Menu<K> {
         }
         let top = self.top_panel();
         match menu_key {
-            MenuKey::Next | MenuKey::Previous | MenuKey::First | MenuKey::Last => {
-                self.move_highlight(top, menu_key);
-            }
-            MenuKey::Choose => return self.choose_highlighted(),
+            MenuKey::AmongItems(KeyAmongChoices::Moves(to)) => self.move_highlight(top, to),
+            MenuKey::AmongItems(KeyAmongChoices::Chooses) => return self.choose_highlighted(),
             MenuKey::OpenSubmenu => {
                 if top == 0
                     && let Some(item) = self.panels[0].highlighted
@@ -96,7 +81,7 @@ impl<K: MenuItemKey> Menu<K> {
                     ..MenuResponse::default()
                 };
             }
-            MenuKey::Find => {
+            MenuKey::AmongItems(KeyAmongChoices::Finds) => {
                 if let Key::Character(text) = &key.key {
                     self.find_typed(top, text, time);
                 }
@@ -105,26 +90,12 @@ impl<K: MenuItemKey> Menu<K> {
         taken
     }
 
-    fn move_highlight(&mut self, panel_index: usize, menu_key: MenuKey) {
+    fn move_highlight(&mut self, panel_index: usize, to: MoveAmongChoices) {
         let panel = &self.panels[panel_index];
         let all: Vec<usize> = stops(panel).collect();
-        let (Some(&first), Some(&last)) = (all.first(), all.last()) else {
-            return;
-        };
-        let place = panel
-            .highlighted
-            .and_then(|highlighted| all.iter().position(|&stop| stop == highlighted));
-        let to = match (menu_key, place) {
-            (MenuKey::First, _) | (_, None)
-                if menu_key != MenuKey::Previous && menu_key != MenuKey::Last =>
-            {
-                first
-            }
-            (MenuKey::Last, _) | (_, None) => last,
-            (MenuKey::Next, Some(place)) => all.get(place + 1).copied().unwrap_or(first),
-            (_, Some(place)) => place.checked_sub(1).map_or(last, |previous| all[previous]),
-        };
-        self.highlight(panel_index, to);
+        if let Some(to) = to.among(&all, panel.highlighted) {
+            self.highlight(panel_index, to);
+        }
     }
 
     pub(super) fn highlight(&mut self, panel_index: usize, item: usize) {

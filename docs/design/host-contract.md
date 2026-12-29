@@ -1122,11 +1122,11 @@ The app answers `TextTakingTaps` over a misspelled word whose tap opens its spel
 "The iPhone"). It is text, and the platform's gestures begin there but for its single tap, which the host refuses, so
 the tap is the app's and brings no menu of the platform's. The host tells by the recognizer's name.
 
-The app answers `Toolbar` over the toolbar and its menu, and over the spelling bar, so a host lets no text gesture of the platform begin there,
-and a finger's pan that starts there scrolls the notebook nothing, whatever its direction (the owner's rule, 21
-November 2026). Over the toolbar's row or the spelling bar's, a scroller of its own, the row takes a pan along its axis and none goes on to
-its parent; over the parts of the toolbar no scroller covers, such as its menu, the scroller under it lets no pan
-begin. On iOS the notebook's scroll view refuses its own pan wherever one starts over `Toolbar`. A wheel's or a
+The app answers `Toolbar` over the toolbar and its menu, and over the spelling bar, so a host lets no text gesture
+of the platform begin there, and a finger's pan that starts there scrolls the notebook nothing, whatever its direction
+(the owner's rule, 21 November 2026). Over the toolbar's row or the spelling bar's, a scroller of its own, the row takes
+a pan along its axis and none goes on to its parent; over the parts of the toolbar no scroller covers, such as its menu,
+the scroller under it lets no pan begin. On iOS the notebook's scroll view refuses its own pan wherever one starts over `Toolbar`. A wheel's or a
 trackpad's scroll over the toolbar keeps the nesting rule under "Scrolling".
 
 The app answers `KeepsPans` over a surface of its own that lies over scrollers and scrolls none of them, as the header
@@ -1588,9 +1588,9 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
   goes to the app as a `KeyEvent` first, and to the text input system when the app ignores it, or back to `AppKit`
   while text input is stopped, so the menu's ⌘Q still quits; its release follows it to the app. The keys that type go
   to the app first too while it answers `takes_keys_before_text_input`, unless text is composed: the kit answers so
-  while a menu or a calendar is open, since the text under it goes on holding text input, and Return would otherwise
-  put a line break over the word selected under the menu (#717). The rest is the iOS
-  host's rule (under "Settled by the iOS text input"), and the two share the text input part of `ScrollerHost` and
+  while a menu or a calendar is open, and the app while the spelling bar is, since the text under it goes on holding
+  text input, and Return would otherwise put a line break over the word selected under the menu (#717). The rest is the
+  iOS host's rule (under "Settled by the iOS text input"), and the two share the text input part of `ScrollerHost` and
   `Utf16Document`. A key held with ⌘ or ⌃ has no `text`.
 - **The mouse.** The content view takes `mouseDown:`, `mouseDragged:`, `mouseUp:`, the right button's and, through
   a tracking area over its visible rectangle while the window is the key window, `mouseMoved:`, `mouseEntered:` and

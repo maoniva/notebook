@@ -495,10 +495,9 @@ Time and randomness are passed in from outside, so a test can run the whole path
 
 ## The interface kit
 
-The kit's menus are the platform's own on macOS and iOS, but for a menu from text, which
-the kit draws on every host (ADR 0024). The iPhone's choices for a misspelled word are no menu but the spelling bar, in
-`notebook-toolbar`. A sheet of the platform's holds views of the kit's on the iPhone
-(`docs/design/platform-sheet.md`).
+The kit's menus are the platform's own on macOS and iOS, but for a menu from text, which the kit draws on every host
+(ADR 0024). The iPhone's choices for a misspelled word are no menu but the spelling bar, in `notebook-toolbar`. A sheet
+of the platform's holds views of the kit's on the iPhone (`docs/design/platform-sheet.md`).
 
 - **A tree of views set up by functions** (ADR 0021, `docs/design/components.md`). A screen, a component or a row is
   a plain function that runs once, its set-up, and returns a view built from the kit's builders. The kit keeps the

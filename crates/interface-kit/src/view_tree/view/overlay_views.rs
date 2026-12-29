@@ -160,17 +160,6 @@ impl<A> View<A> {
         self.on_secondary_press = Some(Rc::new(move |point| Sent::Action(on_press(point))));
         self
     }
-
-    /// The view sending `action` at a secondary press on it, wherever on it that is, unless a view over it takes the
-    /// secondary press first, as an item of a menu does, which either button chooses.
-    #[must_use]
-    pub fn on_secondary_press_anywhere(mut self, action: A) -> Self
-    where
-        A: Clone + 'static,
-    {
-        self.on_secondary_press = Some(Rc::new(move |_| Sent::Action(action.clone())));
-        self
-    }
 }
 
 fn overlay_shown_when<P: Copy + 'static, A: 'static>(

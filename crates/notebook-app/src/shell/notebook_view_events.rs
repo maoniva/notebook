@@ -100,9 +100,6 @@ impl NotebookShell {
         time: HostTime,
     ) -> EventOutcome {
         self.take_notebook_view_input(time, |shell| {
-            if shell.press_beside_spelling_bar_closes_it(&pointer) {
-                return EventOutcome::Handled;
-            }
             shell.handle_notebook_view_pointer(pointer, time)
         })
     }

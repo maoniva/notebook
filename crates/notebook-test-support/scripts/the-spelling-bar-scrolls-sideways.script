@@ -1,6 +1,6 @@
-# Suggestions wider than the screen scroll sideways in the spelling bar, as the toolbar's row does, in a scroller of their
-# own inside the bar, which is then as wide as the toolbar, 16 in from the screen's sides. A finger's drag along it
-# chooses nothing. Ignore is the last of them, and every bar starts at its first suggestion.
+# Suggestions wider than the screen scroll sideways in the spelling bar, as the toolbar's row does, in a scroller of
+# their own inside the bar, which is then as wide as the toolbar, 16 in from the screen's sides. A finger's drag along
+# it chooses nothing. Ignore is the last of them, and every bar starts at its first suggestion.
 
 note
   body "Try another somethign now"

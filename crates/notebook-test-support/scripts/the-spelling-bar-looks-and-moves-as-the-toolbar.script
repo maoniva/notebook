@@ -1,6 +1,6 @@
 # A tap on a misspelled word on the iPhone shows the spellings the platform suggests in a bar that looks as toolbar
-# does: side by side, best first, with a divider between each two, and Ignore last. It is as tall as the toolbar, 50, and
-# as wide as what it holds, floats 15 above the word, across from its middle, and grows in and shrinks away as the
+# does: side by side, best first, with a divider between each two, and Ignore last. It is as tall as the toolbar, 50,
+# and as wide as what it holds, floats 15 above the word, across from its middle, and grows in and shrinks away as the
 # toolbar does: 60 ms in it is drawn at 0.7139 of its size (`toolbar-grows-and-shrinks-with-a-finger`).
 
 note

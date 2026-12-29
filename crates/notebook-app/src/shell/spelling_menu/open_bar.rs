@@ -1,4 +1,6 @@
-use host_contract::{EventOutcome, HostRequest, HostState, KeyEvent, PointerEvent, PointerPhase};
+use host_contract::{
+    EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, KeyEvent, PointerButton,
+};
 use interface_kit::Theme;
 use notebook_drawing::NotesShift;
 use notebook_model::Selection;
@@ -28,6 +30,18 @@ impl NotebookShell {
         )
     }
 
+    /// `event` with the primary button in place of any other, while the spelling bar is open, since each button of a
+    /// mouse does the same to it.
+    #[must_use]
+    pub fn with_one_button_over_spelling_bar(&self, mut event: HostEvent) -> HostEvent {
+        if let HostEventKind::Pointer(pointer) = &mut event.kind
+            && self.spelling_bar_takes_keys()
+        {
+            pointer.button = pointer.button.map(|_| PointerButton::Primary);
+        }
+        event
+    }
+
     pub(in crate::shell) fn offer_key_to_spelling_bar(&mut self, key: &KeyEvent) -> EventOutcome {
         let taken = self
             .open_spelling_bar()
@@ -38,17 +52,6 @@ impl NotebookShell {
             SpellingBarKey::Chose(choice) => self.choose_in_spelling_menu(choice),
         }
         EventOutcome::Handled
-    }
-
-    pub(in crate::shell) fn press_beside_spelling_bar_closes_it(
-        &mut self,
-        pointer: &PointerEvent,
-    ) -> bool {
-        let closes = pointer.phase == PointerPhase::Down && self.spelling_bar_takes_keys();
-        if closes {
-            self.forget_spelling_menu();
-        }
-        closes
     }
 
     /// The bar a finger's tap opened on a misspelled word, if one is open and has a place beside the word.
@@ -80,11 +83,10 @@ impl NotebookShell {
                 let selection = Selection::of_text(word?);
                 self.place_bar_beside(state, shift, &BarToPlace { selection, size }, placement)
             });
-            if !bar.is_placed() {
-                self.requests.push(HostRequest::Frame);
-                return;
-            }
         }
         self.spelling.menu = Some(menu);
+        if self.spelling_bar_takes_keys() && self.placed_spelling_bar().is_none() {
+            self.forget_spelling_menu();
+        }
     }
 }

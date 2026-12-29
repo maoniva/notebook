@@ -1,7 +1,7 @@
-# While the spelling bar is open a hardware keyboard's keys go to it and change nothing in the note. The arrows, Home and
-# End move among its choices, round from the last to the first, and Return or Space chooses the one the keys are on. A
-# letter and a digit do nothing, as do Return and Space with the keys on no choice. A key that the bar has no use for, such
-# as Backspace, goes on to the text.
+# While the spelling bar is open a hardware keyboard's keys go to it and change nothing in the note. The arrows, Home
+# and End move among its choices, round from the last to the first, and Return or Space chooses the one the keys are on.
+# A letter and a digit do nothing, as do Return and Space with the keys on no choice. A key that the bar has no use for,
+# such as Backspace, goes on to the text.
 
 note
   body "Did you recieve it?"

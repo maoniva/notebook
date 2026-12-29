@@ -393,6 +393,7 @@ impl App for NotebookApp {
                     .choice_in_place_of_key_over_settings_pane(&event)
             })
             .unwrap_or(event);
+        let event = self.shell().with_one_button_over_spelling_bar(event);
         self.shell.borrow_mut().leave_spelling_choices_at(&event);
         self.shell
             .borrow_mut()

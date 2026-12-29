@@ -1,12 +1,10 @@
 use geometry::{Point, Rect, Size};
-use host_contract::{
-    HitKind, HostEventKind, Key, KeyEvent, KeyState, ModifierKey, NamedKey, ScrollerName,
-};
+use host_contract::{HitKind, HostEventKind, Key, KeyEvent, KeyState, NamedKey, ScrollerName};
 use interface_kit::{
     BarButtonContent, BarComing, BarItemSized, BarMotion, BarScroll, ControlState, ControlStates,
-    Length, ListRows, MenuContent, MenuItem, OverlayOfViews, Placing, Role, Style, Theme, View,
-    animation_with, bar_button, bar_coming, bar_divider, bar_group_numbers, bar_items_by_key,
-    bar_size, column, scrolled_bar,
+    KeyAmongChoices, Length, ListRows, MenuContent, MenuItem, OverlayOfViews, Placing, Role, Style,
+    Theme, View, animation_with, bar_button, bar_coming, bar_divider, bar_group_numbers,
+    bar_items_by_key, bar_size, column, scrolled_bar,
 };
 use reactive_values::{Reactive, Readable, derived};
 use text_layout::Fonts;
@@ -90,38 +88,30 @@ impl<K: Copy> SpellingBar<K> {
     /// Takes a hardware keyboard's `key` as a menu does: the arrows, Home and End move among the choices, Return and
     /// Space choose the one the keys are on, and letters and digits do nothing.
     pub fn take_key(&mut self, key: &KeyEvent) -> SpellingBarKey<K> {
-        let Some(bar_key) = bar_key(key) else {
+        let Some(asked) = KeyAmongChoices::of_a_row(key) else {
             return SpellingBarKey::NotTaken;
         };
         if key.state == KeyState::Pressed {
-            match bar_key {
-                BarKey::MovesTo(to) => self.move_keys(to),
-                BarKey::Chooses => {
+            match asked {
+                KeyAmongChoices::Moves(to) => {
+                    self.keys_are_on = to.among(&self.keys_of_choices(), self.keys_are_on);
+                }
+                KeyAmongChoices::Chooses => {
                     if let Some(choice) = self.enabled_choice_the_keys_are_on() {
                         return SpellingBarKey::Chose(choice);
                     }
                 }
-                BarKey::DoesNothing => {}
+                KeyAmongChoices::Finds => {}
             }
         }
         SpellingBarKey::Taken
     }
 
-    fn move_keys(&mut self, to: KeysMoveTo) {
-        let choices: Vec<u64> = (self.items.iter())
-            .filter(|item| item.shown.is_choice())
+    fn keys_of_choices(&self) -> Vec<u64> {
+        (self.items.iter())
+            .filter(|item| matches!(item.shown, ItemShown::Choice { .. }))
             .map(|item| item.key)
-            .collect();
-        let place = (choices.iter()).position(|key| self.keys_are_on == Some(*key));
-        let first = choices.first();
-        let last = choices.last();
-        self.keys_are_on = match (to, place) {
-            (KeysMoveTo::First, _) | (KeysMoveTo::Next, None) => first,
-            (KeysMoveTo::Last, _) | (KeysMoveTo::Previous, None | Some(0)) => last,
-            (KeysMoveTo::Next, Some(place)) => choices.get(place + 1).or(first),
-            (KeysMoveTo::Previous, Some(place)) => choices.get(place - 1),
-        }
-        .copied();
+            .collect()
     }
 
     fn enabled_choice_the_keys_are_on(&self) -> Option<K> {
@@ -149,53 +139,12 @@ pub enum SpellingBarKey<K> {
     Chose(K),
 }
 
-/// Whether an event of this kind closes the spelling bar and then goes on to what else takes it, as a press of Tab does.
+/// Whether an event of this kind closes the spelling bar and then goes on to what else takes it, as a press of Tab
+/// does.
 #[must_use]
 pub fn closes_spelling_bar(kind: &HostEventKind) -> bool {
     matches!(kind, HostEventKind::Key(key)
         if key.state == KeyState::Pressed && key.key == Key::Named(NamedKey::Tab))
-}
-
-#[derive(Clone, Copy)]
-enum BarKey {
-    MovesTo(KeysMoveTo),
-    Chooses,
-    DoesNothing,
-}
-
-#[derive(Clone, Copy)]
-enum KeysMoveTo {
-    First,
-    Previous,
-    Next,
-    Last,
-}
-
-fn bar_key(key: &KeyEvent) -> Option<BarKey> {
-    let of_a_shortcut = [ModifierKey::Command, ModifierKey::Control, ModifierKey::Alt]
-        .into_iter()
-        .any(|modifier| key.modifiers.contains(modifier));
-    if of_a_shortcut {
-        return None;
-    }
-    Some(match &key.key {
-        Key::Named(NamedKey::ArrowDown | NamedKey::ArrowRight) => BarKey::MovesTo(KeysMoveTo::Next),
-        Key::Named(NamedKey::ArrowUp | NamedKey::ArrowLeft) => {
-            BarKey::MovesTo(KeysMoveTo::Previous)
-        }
-        Key::Named(NamedKey::Home) => BarKey::MovesTo(KeysMoveTo::First),
-        Key::Named(NamedKey::End) => BarKey::MovesTo(KeysMoveTo::Last),
-        Key::Named(NamedKey::Enter) => BarKey::Chooses,
-        Key::Character(text) if text == " " => BarKey::Chooses,
-        Key::Character(text) if text.chars().all(char::is_alphanumeric) => BarKey::DoesNothing,
-        _ => return None,
-    })
-}
-
-impl<K> ItemShown<K> {
-    const fn is_choice(&self) -> bool {
-        matches!(self, Self::Choice { .. })
-    }
 }
 
 impl<K> SpellingBar<K> {
@@ -445,16 +394,11 @@ fn item_view<K: Copy + PartialEq + Send + 'static, A: Clone + 'static>(
             let keys_are_on_it = derived("the keys are on the spelling choice", move || {
                 bar.with(|bar| bar.keys_are_on == Some(key))
             });
-            let button = bar_button("spelling choice", theme, content, keys_are_on_it, enabled)
+            bar_button("spelling choice", theme, content, keys_are_on_it, enabled)
                 .describe_states_from(keys_are_on_it, |keys_are_on_it| {
                     ControlStates::NONE.with_if(ControlState::Focused, *keys_are_on_it)
                 })
-                .on_release((props.chosen)(choice));
-            if enabled {
-                button.on_secondary_press_anywhere((props.chosen)(choice))
-            } else {
-                button
-            }
+                .on_release((props.chosen)(choice))
         }
     }
 }

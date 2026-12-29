@@ -1,4 +1,5 @@
-# The spelling bar goes with its word when that is scrolled off the screen, and does not come back with it.
+# The spelling bar goes with its word when that is scrolled off the screen, and does not come back with it. A key then
+# goes to the text again, over the word that is still selected.
 
 note
   body "Line 1"
@@ -66,3 +67,6 @@ wait 300 ms
 refresh
 expect no menu "recieve"
 expect no toolbar
+type "x"
+refresh
+expect caret at note 1 block 40 offset 9
