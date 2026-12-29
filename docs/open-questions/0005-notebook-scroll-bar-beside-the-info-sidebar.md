@@ -4,6 +4,10 @@
 Mac and wants it beside the text; or the interface kit draws scroll bars of its own, which
 `docs/design/scroll-view.md` leaves to the platform.
 
+**Settled for the iPhone:** on 28 December 2026 the owner chose the screen's right edge for the bar with the info sidebar
+open, shown while the notebook or the info sidebar is scrolled, and a bar that slides away to the right with the notebook
+view as the note list comes in (#1088, `docs/design/sidebars.md`). The question is open for the Mac alone.
+
 **The idea:** the notebook's scroller covers only the text column, or the column and what lies left of the info
 sidebar, so that the platform draws its scroll bar where the text ends and not at the window's right edge.
 
@@ -26,4 +30,4 @@ region, which is the right edge of the window.
 - The headers scroll with the notes, so the sidebar is part of the same scrolled surface, and a bar at its far edge
   is at the edge of what moves.
 - On macOS the bar shows only while scrolling, for most people's settings.
-- Nothing has been seen yet: no sidebar is built.
+- On the iPhone the owner asked for the bar at the far edge.

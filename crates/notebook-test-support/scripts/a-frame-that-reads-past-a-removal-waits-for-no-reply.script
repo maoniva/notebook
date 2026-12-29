@@ -90,7 +90,7 @@ note
   body "Block 42."
   body "Block 43."
   body "Block 44."
-  body "Block 45."
+  body "Block 45 is taller than the viewport, so that going to its note reads nothing after it. The river ran past the mill and the old stone bridge. The river ran past the mill and the old stone bridge. The river ran past the mill and the old stone bridge. The river ran past the mill and the old stone bridge. The river ran past the mill and the old stone bridge. The river ran past the mill and the old stone bridge. The river ran past the mill and the old stone bridge. The river ran past the mill and the old stone bridge. The river ran past the mill and the old stone bridge."
   body "Block 46."
   body "Block 47."
   body "Block 48."

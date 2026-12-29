@@ -23,5 +23,5 @@ pub use far_places::EstimatedPlace;
 pub use note_contents_overlapping::NoteContentPlace;
 pub use note_view_margins::{NoteSpacing, NoteViewMargins};
 pub use notebook_view::{
-    LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, PlacedBlock, ViewportAnchor,
+    CoveredEnds, LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, PlacedBlock, ViewportAnchor,
 };
