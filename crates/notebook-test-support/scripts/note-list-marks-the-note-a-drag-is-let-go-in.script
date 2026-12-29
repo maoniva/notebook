@@ -1,0 +1,38 @@
+# While a drag held still past the bottom of the viewport scrolls the notebook view, the note scrolled to is marked.
+# Letting go of it marks the note the selection head is in.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "Delta"
+note
+  body "Echo"
+host linux desktop
+app area 1200 by 800
+launched at 2026-04-01 09:00:00
+sidebars at first launch of the app
+setting note_spacing 5000
+
+refresh
+window gains focus
+refresh
+wait 400 ms
+refresh
+click list row "Alpha"
+refresh
+wait 400 ms
+refresh
+expect list row "Alpha" is marked
+press at 700 280
+move pointer to 700 900
+repeat 20 times, wait 16 ms, refresh
+expect list row "Bravo" is marked
+release at 700 900
+refresh
+expect selection from note 1 block 1 offset 5 to note 3 block 1 offset 7
+expect list row "Charlie" is marked
+wait 1000 ms
+refresh

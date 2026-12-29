@@ -1,10 +1,12 @@
 use geometry::{Rect, Scale, pixels_from_f64, whole_pixels_as_f64, whole_pixels_at_most};
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, ScrollAxis,
-    ScrollBar, ScrollEvent, ScrollPhase, ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
+    ScrollBar, ScrollDelta, ScrollEvent, ScrollPhase, ScrollerMotion, ScrollerMove, ScrollerName,
+    Scrolling,
 };
 use interface_kit::{KitScroller, KitScrollerPlace};
 use notebook_drawing::ViewportPicture;
+use notebook_model::NoteId;
 use notebook_view::NotebookView;
 
 use super::NotebookShell;
@@ -18,6 +20,7 @@ pub(super) struct NotebookViewScrolling {
     kit_scroller: KitScroller,
     place: Option<KitScrollerPlace>,
     followed_viewport_offset: Option<u64>,
+    note_gone_to: Option<NoteId>,
 }
 
 impl Default for NotebookViewScrolling {
@@ -30,8 +33,15 @@ impl Default for NotebookViewScrolling {
             ),
             place: None,
             followed_viewport_offset: None,
+            note_gone_to: None,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ScrolledBy {
+    Person,
+    App,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,6 +52,22 @@ enum ViewportMove {
 }
 
 impl NotebookViewScrolling {
+    pub(super) const fn note_gone_to(&self) -> Option<NoteId> {
+        self.note_gone_to
+    }
+
+    pub(super) const fn remember_note_gone_to(&mut self, note: NoteId) {
+        self.note_gone_to = Some(note);
+    }
+
+    pub(super) const fn put_back_note_gone_to(&mut self, before: Option<NoteId>) {
+        self.note_gone_to = before;
+    }
+
+    pub(super) const fn forget_note_gone_to(&mut self) {
+        self.note_gone_to = None;
+    }
+
     fn bounce(&self, view: &NotebookView) -> i32 {
         self.bounce_at(self.kit_scroller.offset(), view)
     }
@@ -207,15 +233,23 @@ impl NotebookShell {
 
     fn notebook_view_scroller_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         let offset_before = self.notebook_view_scrolling.kit_scroller.offset();
-        if !self
+        let motion_before = self.notebook_view_scrolling.kit_scroller.motion();
+        let response = self
             .notebook_view_scrolling
             .kit_scroller
-            .handle_event(event)
-            .taken
-        {
+            .handle_event(event);
+        if !response.taken {
             return None;
         }
         let motion = self.notebook_view_scrolling.kit_scroller.motion();
+        let ends_a_reveal =
+            motion_before == ScrollerMotion::Animating && motion == ScrollerMotion::Settled;
+        let scrolled_by =
+            if motion == ScrollerMotion::Animating || ends_a_reveal || response.only_rounded {
+                ScrolledBy::App
+            } else {
+                ScrolledBy::Person
+            };
         self.hide_toolbar_for_scroller(motion);
         if matches!(
             motion,
@@ -223,7 +257,7 @@ impl NotebookShell {
         ) {
             self.rest_chrome_for_scroll(event.time);
         }
-        self.follow_notebook_view_scrolling(offset_before);
+        self.follow_notebook_view_scrolling(offset_before, scrolled_by);
         self.ask_for_a_frame_while_text_eases();
         Some(self.follow_new_note_pull(motion, event.time))
     }
@@ -249,11 +283,24 @@ impl NotebookShell {
             .kit_scroller
             .handle_event(&event);
         if response.moved {
-            self.follow_notebook_view_scrolling(offset_before);
+            self.follow_notebook_view_scrolling(offset_before, ScrolledBy::Person);
+        } else if response.taken && wheel_goes_down(&scroll) {
+            self.forget_note_gone_to_when_pushed_past_end();
         }
         if !response.taken {
             let line_length = self.notebook_scroll_line_length();
             self.sidebars_take_scroll(&scroll, line_length, time);
+        }
+    }
+
+    fn forget_note_gone_to_when_pushed_past_end(&mut self) {
+        let is_at_end = self
+            .view
+            .as_ref()
+            .is_some_and(|view| view.viewport_bottom() >= view.notebook_height());
+        if is_at_end && self.notebook_view_scrolling.note_gone_to().is_some() {
+            self.notebook_view_scrolling.forget_note_gone_to();
+            self.requests.push(HostRequest::Frame);
         }
     }
 
@@ -269,7 +316,7 @@ impl NotebookShell {
         self.place_notebook_view_scrolling();
         let offset_before = self.notebook_view_scrolling.kit_scroller.offset();
         self.notebook_view_scrolling.kit_scroller.advance(time);
-        let _ = self.move_viewport_with_notebook_view_scrolling(offset_before);
+        let _ = self.move_viewport_with_notebook_view_scrolling(offset_before, ScrolledBy::Person);
     }
 
     pub(super) fn ease_text(&mut self, time: HostTime) {
@@ -295,8 +342,8 @@ impl NotebookShell {
         }
     }
 
-    fn follow_notebook_view_scrolling(&mut self, offset_before: f64) {
-        match self.move_viewport_with_notebook_view_scrolling(offset_before) {
+    fn follow_notebook_view_scrolling(&mut self, offset_before: f64, scrolled_by: ScrolledBy) {
+        match self.move_viewport_with_notebook_view_scrolling(offset_before, scrolled_by) {
             ViewportMove::NeedsFrame => self.requests.push(HostRequest::Frame),
             ViewportMove::WithinADevicePixel => {
                 self.place_input_again_after_a_move_within_a_device_pixel();
@@ -305,7 +352,11 @@ impl NotebookShell {
         }
     }
 
-    fn move_viewport_with_notebook_view_scrolling(&mut self, offset_before: f64) -> ViewportMove {
+    fn move_viewport_with_notebook_view_scrolling(
+        &mut self,
+        offset_before: f64,
+        scrolled_by: ScrolledBy,
+    ) -> ViewportMove {
         let scroller_offset = self.notebook_view_scrolling.kit_scroller.offset();
         if scroller_offset.total_cmp(&offset_before).is_ne() {
             self.drop_menu_awaited_at_a_scroll();
@@ -331,11 +382,14 @@ impl NotebookShell {
         let scrolled = view.scrolled_distance() != scrolled_before;
         self.notebook_view_scrolling.followed_viewport_offset =
             Some(view.viewport_offset() + paper_put_right);
+        let bounce = self.notebook_view_scrolling.bounce(view);
+        if scrolled_by == ScrolledBy::Person && (scrolled || bounce > 0) {
+            self.notebook_view_scrolling.forget_note_gone_to();
+        }
         let fraction_moved = fraction_before
             .total_cmp(&self.notebook_view_scrolling.scroller_fraction(scale))
             .is_ne();
-        if scrolled || bounce_before != self.notebook_view_scrolling.bounce(view) || fraction_moved
-        {
+        if scrolled || bounce_before != bounce || fraction_moved {
             ViewportMove::NeedsFrame
         } else if offset_before.total_cmp(&scroller_offset).is_ne() {
             ViewportMove::WithinADevicePixel
@@ -343,6 +397,11 @@ impl NotebookShell {
             ViewportMove::None
         }
     }
+}
+
+fn wheel_goes_down(scroll: &ScrollEvent) -> bool {
+    let (ScrollDelta::Lines(delta) | ScrollDelta::Pixels(delta)) = scroll.delta;
+    delta.y > 0.0
 }
 
 fn moved_only_sideways(from: Rect, to: Rect) -> bool {

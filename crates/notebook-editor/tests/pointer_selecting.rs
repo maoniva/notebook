@@ -380,8 +380,40 @@ fn releasing_a_press_gives_the_release_and_releasing_none_gives_nothing() {
     let released = selecting.release();
     let released_again = selecting.release();
 
-    assert_eq!(released, Some(Action::ReleasePress));
+    assert_eq!(released, Some(Action::ReleasePress { after_drag: false }));
     assert_eq!(released_again, None);
+}
+
+#[test]
+fn a_release_says_whether_its_own_press_dragged_the_selection() {
+    let mut selecting = PointerSelecting::default();
+    let _ = selecting.press(
+        press_at(52.0, 0, Modifiers::NONE),
+        None,
+        &LineOfTenPixelCharacters,
+    );
+    selecting.follow(Point::new(82.0, 10.0));
+    let _ = selecting.selection_under_pointer(
+        Some(from_to(5, 5)),
+        &LineOfTenPixelCharacters,
+        VIEWPORT_HEIGHT,
+    );
+    let after_the_drag = selecting.release();
+    let _ = selecting.press(
+        press_at(52.0, 2000, Modifiers::NONE),
+        Some(from_to(5, 8)),
+        &LineOfTenPixelCharacters,
+    );
+    let after_the_next_click = selecting.release();
+
+    assert_eq!(
+        after_the_drag,
+        Some(Action::ReleasePress { after_drag: true })
+    );
+    assert_eq!(
+        after_the_next_click,
+        Some(Action::ReleasePress { after_drag: false })
+    );
 }
 
 #[test]

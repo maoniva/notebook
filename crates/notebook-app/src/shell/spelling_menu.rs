@@ -354,7 +354,7 @@ impl NotebookShell {
     fn select_with_spelling_menu_kept(&mut self, word: TextSelection, time: HostTime) {
         let menus = (self.context_menu.take(), self.spelling.menu.take());
         let toolbar_held_back = self.toolbar_is_held_back_over_selection();
-        self.apply_action(Action::SelectMisspelledWord(word), time);
+        self.apply_action_keeping_note_gone_to(Action::SelectMisspelledWord(word), time);
         if toolbar_held_back {
             self.hold_toolbar_back_over_selection();
         }

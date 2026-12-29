@@ -80,7 +80,7 @@ refresh
 expect list row 1 at 12 101, 376 by 64
 move scroller "note list" to -60 dragging
 refresh
-expect drawn in 30 118 1 by 75 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, text ink 25.32 178.09 55.51 by 14.03 "Inter Regular" size 15 baseline 189 and no others
+expect drawn in 30 118 1 by 75 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, text ink 25.32 178.09 55.51 by 14.03 "Inter Regular" size 15 baseline 189, text ink 25.07 122.99 78.19 by 16.29 "Inter Regular" opsz 14 wght 700 size 22 baseline 139 and no others
 move scroller "note list" to -33 decelerating
 refresh
 expect drawn in 30 118 1 by 75 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, text ink 25.32 151.09 55.51 by 14.03 "Inter Regular" size 15 baseline 162, text secondary ink 24.63 172.54 29.57 by 9.62 "Inter Regular" size 13 baseline 182 and no others

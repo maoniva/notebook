@@ -146,7 +146,7 @@ fn releasing_a_press_over_characters_shows_the_toolbar() {
     let mut notebook = FixedNotebook::of(&[(1, "ab cd")]);
     let mut model = model_with(from_to(at(1, "ab cd", 0), at(1, "ab cd", 2)));
 
-    let applied = model.apply(Action::ReleasePress, &mut notebook);
+    let applied = model.apply(Action::ReleasePress { after_drag: false }, &mut notebook);
 
     assert_eq!(
         applied,
@@ -163,7 +163,7 @@ fn releasing_a_press_at_a_caret_shows_nothing_and_is_not_taken() {
     let mut notebook = FixedNotebook::of(&[(1, "ab cd")]);
     let mut model = model_with(caret(1, "ab cd", 2));
 
-    let applied = model.apply(Action::ReleasePress, &mut notebook);
+    let applied = model.apply(Action::ReleasePress { after_drag: false }, &mut notebook);
 
     assert_eq!(applied, Ok(Applied::default()));
     assert_eq!(model.toolbar(), ToolbarShowing::Hidden);

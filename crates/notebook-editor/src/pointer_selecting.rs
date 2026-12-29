@@ -80,6 +80,7 @@ struct Pressed {
     pointer: Point,
     scrolling: DragScrolling,
     clicked_note_date_at: Option<Point>,
+    dragged: bool,
 }
 
 impl PointerSelecting {
@@ -131,6 +132,7 @@ impl PointerSelecting {
             pointer: press.point,
             scrolling: DragScrolling::new(SELECTION_DRAG_SCROLL_SPEED),
             clicked_note_date_at: clicks_a_note_date.then_some(press.point),
+            dragged: false,
         });
         (!clicks_a_note_date).then_some(Action::Press {
             selection,
@@ -163,14 +165,14 @@ impl PointerSelecting {
     /// the press is a click on a note date.
     #[must_use]
     pub fn selection_under_pointer(
-        &self,
+        &mut self,
         selection: Option<Selection>,
         units: &impl TextUnitsAt,
         viewport_height: u32,
     ) -> Option<Action> {
         let pressed = self
             .pressed
-            .as_ref()
+            .as_mut()
             .filter(|pressed| pressed.clicked_note_date_at.is_none())?;
         let bottom = pixels_from_whole_u32(viewport_height.saturating_sub(1));
         let point = Point::new(pressed.pointer.x, pressed.pointer.y.clamp(0.0, bottom));
@@ -186,7 +188,9 @@ impl PointerSelecting {
                 head: unit.end,
             }
         };
-        (selection != Some(under_pointer)).then_some(Action::DragSelection(under_pointer))
+        let moves = selection != Some(under_pointer);
+        pressed.dragged |= moves;
+        moves.then_some(Action::DragSelection(under_pointer))
     }
 
     /// Scrolls the viewport of `view` toward the pointer at `time` while it is past an edge with a press down.
@@ -238,7 +242,9 @@ impl PointerSelecting {
     /// The press is released, and gives [`Action::ReleasePress`] when one was down that selected something.
     pub const fn release(&mut self) -> Option<Action> {
         match self.pressed.take() {
-            Some(pressed) if pressed.clicked_note_date_at.is_none() => Some(Action::ReleasePress),
+            Some(pressed) if pressed.clicked_note_date_at.is_none() => Some(Action::ReleasePress {
+                after_drag: pressed.dragged,
+            }),
             _ => None,
         }
     }

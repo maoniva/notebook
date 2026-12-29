@@ -166,7 +166,7 @@ pub enum Ask {
     /// Jump the viewport to the start or the end of the notebook.
     JumpToNotebookEnd(NotebookEnd),
     /// Jump the viewport so that as much of the note as fits shows between what the platform covers at its top and at its
-    /// foot, with as much of the note's top margin as that leaves room for.
+    /// foot, with as much of the note's top margin as that leaves room for, and at least one line of it.
     JumpToNoteView(NoteId),
     /// Write the content to the clipboard, and for a cut, delete the selection once it is written.
     WriteClipboard { content: ClipboardContent, cut: Option<TextSelection> },
@@ -666,10 +666,10 @@ what it depends on:
   selects the word under it or puts a caret there and hides it. `PointerSelecting` says whether a secondary
   press lay on the selection, which then stays, with `HideToolbar` alone applied. The context menu it opens is the
   shell's (`docs/design/toolbar.md`, "The context menu"). `ReleasePress`, which `PointerSelecting` gives when a press
-  is released, shows the toolbar when the selection holds characters. A mouse move with no button held is not an
-  action yet, so the shell applies `ShowToolbar` for it while a selection holds characters and is not one the
-  toolbar is held back over, but for a move after a remote change ended a drag (`docs/design/toolbar.md`, "When it
-  shows with a mouse"). The shell keeps the selection it is held back over, the one Escape last hid the toolbar over
+  is released, shows the toolbar when the selection holds characters, and says whether the press dragged the selection
+  (#1083). A mouse move with no button held is not an action yet, so the shell applies `ShowToolbar` for it while a
+  selection holds characters and is not one the toolbar is held back over, but for a move after a remote change ended
+  a drag (`docs/design/toolbar.md`, "When it shows with a mouse"). The shell keeps the selection it is held back over, the one Escape last hid the toolbar over
   or a right-click selected, until the selection changes; a toolbar hidden any other way shows again on the next mouse
   move. Escape puts a dragged list item back when there is one, and otherwise applies `Cancel`, which hides the
   toolbar.

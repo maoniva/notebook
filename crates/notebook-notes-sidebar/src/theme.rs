@@ -1,3 +1,5 @@
+use text_layout::{FontFamily, ParagraphStyle};
+
 pub const NOTE_LIST_HEADER_BAND: f32 = 42.0;
 
 pub const NOTE_LIST_ROOM_ABOVE_ROWS: f32 = 4.0;
@@ -29,5 +31,16 @@ pub const STRIP_HEADER_SIDE_ROOM: f32 = 12.0;
 pub const STRIP_HEADER_BUTTON_BELOW_COVERED_TOP: f32 = 2.0;
 
 pub const STRIP_ROWS_BELOW_HEADER_BUTTON: f32 = 8.0;
+
+/// The type of the note list's heading on a phone's strip.
+pub const STRIP_HEADING: ParagraphStyle = ParagraphStyle {
+    family: FontFamily::System,
+    font_size: 22,
+    line_height: 28,
+    weight: 700,
+    bold_weight: 750,
+};
+
+pub const STRIP_HEADING_GAP_TO_BUTTON: f32 = 12.0;
 
 pub const SEARCH_PICTURE_ROUND: f32 = 3.31;

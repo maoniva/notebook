@@ -1,0 +1,37 @@
+# Where several short notes share the last screen the info sidebar shows the header of the marked note level with its
+# text, whichever of them it is.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "Delta"
+note
+  body "Echo"
+host linux desktop
+app area 1400 by 800
+launched at 2026-04-01 09:00:00
+sidebars at first launch of the app
+setting note_spacing 5000
+
+refresh
+window gains focus
+refresh
+wait 400 ms
+refresh
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+scroll 9000 pixels down at 700 200
+refresh
+expect list row "Echo" is marked
+expect block tops 1518 1962
+expect group 5 "Note Dates" at 1170 543, 230 by 44
+click at 700 110
+refresh
+expect list row "Delta" is marked
+expect group 4 "Note Dates" at 1170 99, 230 by 44
+wait 1000 ms
+refresh

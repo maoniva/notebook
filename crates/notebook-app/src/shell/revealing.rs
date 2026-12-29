@@ -45,6 +45,7 @@ impl NotebookShell {
         {
             view.scroll_to(offset);
             self.jumped();
+            self.notebook_view_scrolling.remember_note_gone_to(note);
         }
     }
 
