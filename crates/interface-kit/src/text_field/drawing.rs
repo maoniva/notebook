@@ -3,8 +3,7 @@ use geometry::{Point, Rect, Size};
 use text_layout::TextColours;
 
 use super::{TextField, TextFieldShape};
-use crate::bar_drawing::draw_floating_glass;
-use crate::outline::{inset, rounded_path};
+use crate::bar_drawing::{draw_edge, draw_floating_glass, draw_floating_glass_with_edge};
 
 impl TextField {
     /// Adds it to a display list: its look, its leading picture, its text or placeholder with the selection behind
@@ -37,38 +36,27 @@ impl TextField {
     }
 
     fn draw_look(&self, display_list: &mut DisplayList) {
-        let theme = &self.theme;
-        let radius = match self.look.shape {
-            TextFieldShape::Capsule => {
-                draw_floating_glass(theme, self.rect, display_list);
-                self.rect.size.height / 2.0
+        let (theme, rect) = (&self.theme, self.rect);
+        match (self.look.shape, self.has_problem) {
+            (TextFieldShape::Capsule, false) => draw_floating_glass(theme, rect, display_list),
+            (TextFieldShape::Capsule, true) => {
+                draw_floating_glass_with_edge(theme, rect, theme.destructive, display_list);
             }
-            TextFieldShape::Rounded => {
-                let radius = f32::from(theme.sizes.text_field_corner_radius);
+            (TextFieldShape::Rounded, has_problem) => {
+                let corner_radius = f32::from(theme.sizes.text_field_corner_radius);
+                let edge_colour = if has_problem {
+                    theme.destructive
+                } else {
+                    theme.row_edge
+                };
                 display_list.push(DisplayItem::FillRoundedRect {
-                    rect: self.rect,
-                    corner_radius: radius,
+                    rect,
+                    corner_radius,
                     colour: theme.field_fill,
                 });
-                radius
+                draw_edge(theme, rect, corner_radius, edge_colour, display_list);
             }
-        };
-        match (self.has_problem, self.look.shape) {
-            (true, _) => self.draw_edge(radius, theme.destructive, display_list),
-            (false, TextFieldShape::Rounded) => {
-                self.draw_edge(radius, theme.row_edge, display_list);
-            }
-            (false, TextFieldShape::Capsule) => {}
         }
-    }
-
-    fn draw_edge(&self, corner_radius: f32, colour: Colour, display_list: &mut DisplayList) {
-        let width = f32::from(self.theme.sizes.row_edge_width);
-        display_list.push(DisplayItem::StrokePath {
-            path: rounded_path(inset(self.rect, width / 2.0), corner_radius - width / 2.0),
-            width,
-            colour,
-        });
     }
 
     fn draw_text(&self, display_list: &mut DisplayList) {

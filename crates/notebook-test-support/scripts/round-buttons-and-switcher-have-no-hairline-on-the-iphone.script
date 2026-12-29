@@ -1,6 +1,7 @@
 # On the iPhone the note list filter button, the search button, the notebook switcher, New Note and the info sidebar
-# controls are set off by their fill and their shadow alone. None has a hairline: at rest, held, switched on, with its
-# menu open, and while the search button grows into the search field and New Note turns into Close Search.
+# controls are set off by their fill and their shadow alone, in either appearance. None has a hairline: at rest, held,
+# switched on, with its menu open, and while the search button grows into the search field and New Note turns into Close
+# Search.
 notebook "Journal"
 note
   body "Monday"
@@ -62,9 +63,17 @@ finger up at 366 71
 refresh
 expect menu button "Note List Filter" is expanded
 expect drawn in 344 70 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 344 49 44 by 44 radius 22 drop 6 blur 16, rounded rect floating control fill 344 49 44 by 44 radius 22, fill fading down paper 0 0 400 by 70.5 and no others
-tap at 200 300
+tap menu item "Recently Deleted"
 wait 300 ms
 refresh
+expect menu button "Note List Filter" is on
+expect drawn in 344 70 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 344 49 44 by 44 radius 22 drop 6 blur 16, rounded rect floating control fill 344 49 44 by 44 radius 22, rounded rect on fill 344 49 44 by 44 radius 22, fill fading down paper 0 0 400 by 70.5 and no others
+tap menu button "Note List Filter"
+refresh
+tap menu item "Recently Deleted"
+wait 300 ms
+refresh
+expect menu button "Note List Filter" is plain
 
 appearance changes to dark
 refresh
@@ -89,4 +98,8 @@ expect drawn in 176 728 1 by 2 fill paper 0 0 400 by 800, fill paper 160 0 240 b
 finger up at 199 729
 refresh
 expect button "Spell Check" is plain
+expect drawn in 176 728 1 by 2 fill paper 0 0 400 by 800, fill paper 160 0 240 by 800, shadow row shadow 176 706 46 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 176 706 46 by 46 radius 23 and no others
+
+appearance changes to dark
+refresh
 expect drawn in 176 728 1 by 2 fill paper 0 0 400 by 800, fill paper 160 0 240 by 800, shadow row shadow 176 706 46 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 176 706 46 by 46 radius 23 and no others

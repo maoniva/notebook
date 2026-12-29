@@ -1,7 +1,7 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 
-use crate::bar_drawing::{draw_floating_glass, draw_floating_glass_with_hairline};
+use crate::bar_drawing::{draw_floating_glass, draw_floating_glass_with_edge};
 use crate::{Picture, Theme};
 
 /// The sizes of the round controls that float over a sidebar's foot, in pixels, for one kind of pointer.
@@ -48,7 +48,7 @@ impl FloatingControlDrawing {
     /// Adds it to a display list as [`Self::draw`] does, with a hairline whatever the theme gives the controls over a
     /// sidebar.
     pub fn draw_with_hairline(&self, theme: &Theme, display_list: &mut DisplayList) {
-        draw_floating_glass_with_hairline(theme, self.place(), display_list);
+        draw_floating_glass_with_edge(theme, self.place(), theme.row_edge, display_list);
         self.draw_state_and_picture(theme, display_list);
     }
 
