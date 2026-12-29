@@ -372,7 +372,7 @@ fn a_warm_up_asks_for_no_alert_of_the_platform_s_and_waits_until_an_open_one_clo
         app.with_sidebars_at_first_launch(sidebars_open(true, false))
     });
     host.refresh();
-    assert_eq!(host.warm_up().len(), 30);
+    assert_eq!(host.warm_up().len(), 31);
     assert!(host.platform_alert().is_none());
 
     let middle = middle_of_control(&host, "notebook switcher");
@@ -386,7 +386,7 @@ fn a_warm_up_asks_for_no_alert_of_the_platform_s_and_waits_until_an_open_one_clo
     assert_eq!(host.warm_up(), []);
     assert!(host.platform_alert().is_some());
     host.press_platform_alert_button(0);
-    assert_eq!(host.warm_up().len(), 30);
+    assert_eq!(host.warm_up().len(), 31);
 }
 
 fn place_of_menu_item(host: &TestHost<NotebookApp>, label: &str) -> usize {
