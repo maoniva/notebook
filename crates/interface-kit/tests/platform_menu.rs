@@ -1,26 +1,25 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, EventOutcome, HitKind, HostEventKind, HostRequest, HostState, MenuAnchor, Menus,
-    PlatformMenu, PlatformMenuEntry, PlatformMenuItem, PointerPhase, RequestId, ServiceFailure,
-    ServiceRequest, ServiceResult,
+    App, EventOutcome, HitKind, HostEventKind, HostRequest, MenuAnchor, PlatformMenu,
+    PlatformMenuEntry, PlatformMenuItem, PointerPhase, RequestId, ServiceFailure, ServiceRequest,
+    ServiceResult,
 };
 use interface_kit::{MenuFrom, Role};
 
 use crate::menu::{MenuApp, chosen, closed_from_outside, described, open_on};
-use crate::support::mouse_at;
-use crate::view_tree::{at, frame_at, state};
+use crate::support::{mouse_at, showing_platform_menus};
+use crate::view_tree::{at, frame_at};
 
+const APP_AREA: Size = Size::new(400.0, 300.0);
 const BUTTON: Rect = Rect::new(Point::new(20.0, 20.0), Size::new(100.0, 26.0));
 
-fn showing_platform_menus() -> HostState {
-    let mut state = state(Size::new(400.0, 300.0), 1.0);
-    state.abilities.menus = Menus::Platform;
-    state
-}
-
 fn below_a_button() -> MenuApp {
-    open_on(MenuFrom::Control(BUTTON), showing_platform_menus(), false)
+    open_on(
+        MenuFrom::Control(BUTTON),
+        showing_platform_menus(APP_AREA),
+        false,
+    )
 }
 
 fn menu_requests(app: &mut MenuApp) -> Vec<HostRequest> {
@@ -109,7 +108,7 @@ fn a_menu_is_handed_to_a_host_that_shows_menus_as_the_app_describes_it_and_only_
 fn a_context_menu_is_handed_over_with_the_point_it_opens_at() {
     let mut app = open_on(
         MenuFrom::Point(Point::new(70.0, 90.0)),
-        showing_platform_menus(),
+        showing_platform_menus(APP_AREA),
         false,
     );
 
@@ -121,7 +120,11 @@ fn a_context_menu_is_handed_over_with_the_point_it_opens_at() {
 
 #[test]
 fn a_menu_from_text_is_the_kits_below_the_text_on_a_host_that_shows_menus_too() {
-    let mut app = open_on(MenuFrom::Text(BUTTON), showing_platform_menus(), false);
+    let mut app = open_on(
+        MenuFrom::Text(BUTTON),
+        showing_platform_menus(APP_AREA),
+        false,
+    );
 
     assert_eq!(menu_requests(&mut app), []);
     assert_eq!(app.hit_kind(Point::new(60.0, 30.0)), HitKind::Background);

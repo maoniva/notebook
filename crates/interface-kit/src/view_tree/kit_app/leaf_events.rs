@@ -168,9 +168,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         held.set(press_shows_held);
         if sends_when == PressSends::OnRelease {
-            let resting_finger = rest.map(|rest| FingerHeldStill {
+            let finger_still = rest.map(|rest| FingerHeldStill {
                 went_down_at: point,
-                until: HostTime(time.0 + rest.duration()),
+                opens_menu_at: HostTime(time.0 + rest.duration()),
             });
             self.release_press = Some(ReleasePress {
                 pointer: pointer.pointer,
@@ -179,7 +179,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     haptic,
                     held,
                     path,
-                    resting_finger,
+                    finger_still,
                 }),
             });
             return true;

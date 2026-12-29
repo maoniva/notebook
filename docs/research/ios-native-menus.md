@@ -152,7 +152,7 @@ films of the screen, from the button looking pressed until its menu was seen, wi
 | note list filter button | 343 ms | Note Actions | 487 ms |
 | notebook switcher | 270 ms | | |
 
-`tools/ios-scenarios/s54-menu-button-held.sh` films the app's. It also slides the finger on from each of the four buttons to an
+`tools/ios-scenarios/s55-menu-button-held.sh` films the app's. It also slides the finger on from each of the four buttons to an
 item, which lifting there chooses; a slide from Note Actions scrolls no notebook.
 
 ## A menu that flew in from the last one

@@ -11,7 +11,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
-out="$SCENARIO_RESULTS/s54-menu-button-held"
+out="$SCENARIO_RESULTS/s55-menu-button-held"
 rm -rf "$out"
 mkdir -p "$out"
 notes_sidebar_from_note="drag:0.05,0.4,0.2,10,450,330,450"
@@ -26,6 +26,13 @@ held() {
   labels "$name-held"
   steps "$outside" wait:1.5
   labels "$name-closed"
+}
+saved_in_the_library() {
+  xcrun simctl launch "$SCENARIO_UDID" com.apple.mobilesafari >/dev/null
+  sleep 2
+  local data
+  data="$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data)"
+  sqlite3 "$data/Documents/scenario.sqlite" "$1"
 }
 place_of() {
   python3 -I -c '
@@ -51,10 +58,7 @@ labels filter-slid
 steps "timeddrag:0.6,0.3,0.1,200,803,$new_notebook" wait:2
 labels switcher-slid
 bash "$here/scenario.sh" shot "$out/switcher-slid.png"
-xcrun simctl launch "$SCENARIO_UDID" com.apple.mobilesafari >/dev/null
-sleep 2
-data="$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data)"
-sqlite3 "$data/Documents/scenario.sqlite" "SELECT note_order FROM saved_choices" > "$out/note-order-saved.txt"
+saved_in_the_library "SELECT note_order FROM saved_choices" > "$out/note-order-saved.txt"
 launch_past_the_keyboards_tip
 steps "$notes_sidebar_from_note" wait:1.5
 not_opened filter-panned "drag:0.03,0.3,0.3,368,96,300,96"
@@ -76,20 +80,17 @@ iso_date="$(place_of format-held "$(date +%F)")"
 film "$out/format-scrolled" "drag:0.03,0.3,0.3,270,583,270,720"
 labels format-scrolled
 steps "$to_the_settings_end" wait:3 "timeddrag:0.6,0.3,0.1,270,583,$iso_date" wait:1.5
-xcrun simctl launch "$SCENARIO_UDID" com.apple.mobilesafari >/dev/null
-sleep 2
-data="$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data)"
-sqlite3 "$data/Documents/scenario.sqlite" "SELECT value FROM synced_settings WHERE setting = 'note_date_format'" > "$out/date-format-saved.txt"
+saved_in_the_library "SELECT value FROM synced_settings WHERE setting = 'note_date_format'" > "$out/date-format-saved.txt"
 xcrun simctl terminate "$SCENARIO_UDID" "$SCENARIO_BUNDLE" 2>/dev/null || true
 python3 -I - "$here" "$out" "$(date +%F)" <<'PY' | tee "$out/checks.txt"
 import json, os, sys
 here, out, today = sys.argv[1:]
 sys.path.insert(0, here)
-from film_frames import ACTIONS, EVERY, FILTER, FORMAT, HEIGHT, STATUS_BAR_BOTTOM, SWITCHER, WIDTH, changed_places, frames
+from film_frames import ACTIONS, EVERY, FILTER, FORMAT, HEIGHT, SHEET_TOP, STATUS_BAR_BOTTOM, SWITCHER, WIDTH, changed_places, frames
 PRESS_DIFFERS_BY, MENU_DIFFERS_BY = 6, 16
 PLACES_OF_A_PRESS, PLACES_OF_A_MENU = 8, 60
 EDITED_NOTE_ORDER = "2"
-SHEET_TOP = 545
+ISO_DATE_FORMAT = "yyyy-MM-dd"
 OPENS_WITHIN_MS = {"filter": 600, "switcher": 600, "actions": 750, "format": 750}
 MENUS = {"filter": (FILTER, "Recently Deleted"), "switcher": (SWITCHER, "New Notebook…"),
          "actions": (ACTIONS, "Set Written Date"), "format": (FORMAT, today)}
@@ -130,7 +131,7 @@ checks += [
     ("a finger slid on to New Notebook… chooses it, whose dialog raises the keyboard", shows("switcher-slid", "q") and not shows("switcher-slid", "Rename Notebook…"), "q"),
     ("a finger slid on to Set Written Date chooses it, whose calendar dims the screen, more of it than a menu covers", (dimmed := share_changed("actions-slid")) > 0.4, dimmed),
     ("a slide from Note Actions scrolls no notebook", notebook_offset("actions-slid") == notebook_offset("actions-before-the-slide"), notebook_offset("actions-slid")),
-    ("a finger slid on to a date format chooses it", format_saved != "", format_saved),
+    ("a finger slid on to a date format chooses it", format_saved == ISO_DATE_FORMAT, format_saved),
     ("a pan from the filter button opens nothing", not shows("filter-panned", "Recently Deleted"), ""),
     ("a pan from the switcher opens nothing", not shows("switcher-panned", "New Notebook…"), ""),
     ("a scroll from Note Actions opens nothing", not shows("actions-scrolled", "Set Written Date"), ""),

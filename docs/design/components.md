@@ -1817,8 +1817,8 @@ opened with.
   wait. A second finger elsewhere leaves the first resting. Where the kit draws the menus, the lift opens them. The
   switcher shows it is held under a finger only (`shown_held_by_a_finger_only`): a mouse's press opens its menu at once.
 - **The waits do not displace each other.** The host keeps only the last `WakeAt`, so the kit asks for the earliest of
-  its leaves' wakes, a held row's and a resting finger's, and asks again for what is left after each `Wake`
-  (`kit_app/hold_wakes.rs`).
+  the wake its leaves and scrollers asked for last, a held row's and a resting finger's, and asks again for what is
+  left after each `Wake` (`kit_app/hold_wakes.rs`).
 - **Its menu** is the kit's `menu`, an overlay of the button set up in the row's scope, labelled by the row's label,
   its check mark on the value chosen. It opens from where the button is drawn, below it or above it where there is no
   room below, also in the body of a scroll view that has scrolled (#831). A mouse's press on the button opens it as the

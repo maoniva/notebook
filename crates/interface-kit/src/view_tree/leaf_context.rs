@@ -12,7 +12,7 @@ use crate::view_tree::sent::{Sent, SentMap};
 const FIRST_KIT_REQUEST_ID: u64 = 1 << 32;
 
 /// What the views asked for while the kit handled an event: actions for the app or a store between a view and the root, and requests for the host, each
-/// service's reply owed to the leaf that asked.
+/// service's reply owed to the leaf that asked. It also keeps, from event to event, which wakes the kit has asked for.
 pub struct KitRequests<A> {
     pub(crate) wakes_asked: WakesAsked,
     actions: Vec<Sent<A>>,

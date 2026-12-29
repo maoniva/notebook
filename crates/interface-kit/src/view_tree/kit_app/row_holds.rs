@@ -98,7 +98,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             held_action,
             finger_still: finger.then(|| FingerHeldStill {
                 went_down_at: point,
-                until: HostTime(time.0 + FINGER_HELD_FOR_MENU),
+                opens_menu_at: HostTime(time.0 + FINGER_HELD_FOR_MENU),
             }),
         };
         hold.show_action_held(true);
@@ -196,7 +196,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some(hold) = self.row_hold else {
             return;
         };
-        let Some(finger) = hold.finger_still.filter(|finger| finger.until <= time) else {
+        let Some(finger) = hold
+            .finger_still
+            .filter(|finger| finger.opens_menu_at <= time)
+        else {
             return;
         };
         self.take_row_hold();

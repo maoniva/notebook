@@ -32,11 +32,7 @@ bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 \
 bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 \
   "tap:200,803" sleep:1.5 everylabel:switcher shot:switcher \
   "label:New Notebook…" sleep:2 dump:new-notebook shot:new-notebook >/dev/null
-written="$out/note-dates-shown.sqlite"
-cp "$SCENARIO_LIBRARY" "$written"
-sqlite3 "$written" "INSERT INTO synced_settings (notebook_row, setting, platform, value, changed)
-  VALUES (NULL, 'note_date_shown', '', 'written', 1)"
-export SCENARIO_LIBRARY="$written"
+show_note_dates_in_a_copy_at "$out/note-dates-shown.sqlite"
 to_info_sidebar="timeddrag:0.02,0.15,0,330,128,30,128"
 bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 kinds:info-sidebar \
   "tap:380,96" sleep:1.5 everylabel:actions shot:actions \

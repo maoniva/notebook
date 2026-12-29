@@ -108,7 +108,7 @@ pub struct PressTaking {
     pub finger_presses: FingerPresses,
     pub secondary_presses: SecondaryPresses,
     pub finger_rest_for_menu: Option<FingerRestForMenu>,
-    pub held_by_a_finger_only: bool,
+    pub shown_held_by_a_finger_only: bool,
 }
 
 impl PressTaking {
@@ -118,7 +118,7 @@ impl PressTaking {
         finger_presses: FingerPresses::UnderTheFinger,
         secondary_presses: SecondaryPresses::Kept,
         finger_rest_for_menu: None,
-        held_by_a_finger_only: false,
+        shown_held_by_a_finger_only: false,
     };
 }
 
@@ -177,10 +177,10 @@ impl<A> View<A> {
     }
 
     /// The view shown held ([`DrawContext::held`](crate::DrawContext::held)) only under a finger's press, and not under a
-    /// mouse's.
+    /// mouse's. It is for a view whose mouse press sends its action as it goes down.
     #[must_use]
     pub const fn shown_held_by_a_finger_only(mut self) -> Self {
-        self.press_taking.held_by_a_finger_only = true;
+        self.press_taking.shown_held_by_a_finger_only = true;
         self
     }
 

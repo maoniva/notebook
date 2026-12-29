@@ -50,10 +50,9 @@ python3 -I - "$here" "$out" <<'PY' | tee "$out/checks.txt"
 import os, sys
 here, out = sys.argv[1:]
 sys.path.insert(0, here)
-from film_frames import ACTIONS, FILTER, FORMAT, HEIGHT, SWITCHER, changed_places, frames
+from film_frames import ACTIONS, FILTER, FORMAT, HEIGHT, SHEET_TOP, SWITCHER, changed_places, frames
 CELL, NEAR, DIFFERS_BY = 6, 72, 16
 HELD_ROW = (148, 318, 152, 322)
-SHEET_TOP = 540
 def changed(frame, before, down_to):
     cells = {(x // CELL, y // CELL) for x, y in changed_places(frame, before, DIFFERS_BY) if y < down_to}
     beside = [(across, down) for across in (-1, 0, 1) for down in (-1, 0, 1) if (across, down) != (0, 0)]

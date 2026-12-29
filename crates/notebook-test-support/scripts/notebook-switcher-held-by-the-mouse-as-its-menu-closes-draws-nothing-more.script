@@ -3,7 +3,7 @@
 notebook "Journal"
 note
   body "Monday"
-host linux desktop
+host linux desktop, macos desktop
 app area 1200 by 800
 sidebars at first launch of the app
 launched at 2026-01-06 12:00:00

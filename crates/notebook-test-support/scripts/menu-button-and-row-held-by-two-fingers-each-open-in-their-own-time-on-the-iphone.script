@@ -1,5 +1,6 @@
 # On a host that shows menus, a finger resting on a button that opens a menu and one held on a row of the note list each
-# keep their own wait, whichever went down last: the button's menu opens after 150 ms and the row's after 500 ms.
+# keep their own wait, whichever went down last: the button's menu opens after 150 ms and the row's after 500 ms, unless
+# another menu is open by then.
 notebook "Journal"
 note modified at 2026-01-05 09:00:00
   body "Monday"
@@ -44,3 +45,7 @@ expect no menu "Note List Filter"
 wait 1 ms
 refresh
 expect menu "Note List Filter" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted"
+wait 1000 ms
+refresh
+expect menu "Note List Filter" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted"
+expect no menu "Monday"

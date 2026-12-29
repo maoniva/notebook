@@ -92,7 +92,8 @@ impl<A: Clone + 'static> Node<A> {
                 sends_when,
                 path: self.path,
                 enabled: self.is_enabled(),
-                shows_held: !self.press_taking.held_by_a_finger_only || kind == PointerKind::Finger,
+                shows_held: !self.press_taking.shown_held_by_a_finger_only
+                    || kind == PointerKind::Finger,
                 finger_rest_for_menu: (self.press_taking.finger_rest_for_menu)
                     .filter(|_| kind == PointerKind::Finger),
             }
