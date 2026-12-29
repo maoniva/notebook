@@ -16,8 +16,8 @@ use host_driving::driven::{
 };
 use notebook_app::NotebookApp;
 use notebook_test_support::{
-    ButtonGoing, DrawnOn, InputMethodInput, LastFrameKept, MousePhase, PlatformMenusHost,
-    PlatformSheetsHost, ScriptHost, WatchedApp, WatchedNotebook,
+    ButtonGoing, DrawnOn, InputMethodInput, LastFrameKept, MousePhase, PlatformMenusAndSheetsHost,
+    ScriptHost, WatchedApp, WatchedNotebook,
 };
 
 use crate::driven_report::DrivenReport;
@@ -149,9 +149,7 @@ impl Drop for DrivenHost {
     }
 }
 
-impl PlatformMenusHost for DrivenHost {}
-
-impl PlatformSheetsHost for DrivenHost {}
+impl PlatformMenusAndSheetsHost for DrivenHost {}
 
 impl ScriptHost for DrivenHost {
     fn app(&self) -> &NotebookApp {
