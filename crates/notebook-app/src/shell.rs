@@ -105,7 +105,6 @@ pub use settings_in_effect::type_settings_in;
 pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};
 use sidebars::ShownSidebars;
 pub use sidebars::{side_of, side_panels_sizes};
-pub use spelling_menu::SpellingMenuItem;
 use text_input::InputStretch;
 pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;

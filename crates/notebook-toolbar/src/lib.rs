@@ -9,8 +9,8 @@
 //! formats. [`still_toolbar_bar`] is the bar's views mounted apart from the app's.
 //!
 //! [`NewNoteBar`] is the bar of one button that makes a new note, and [`NewNoteBarValues`] the values its views read.
-//! [`SpellingBar`] is the bar of the choices for a misspelled word a finger tapped, and [`SpellingBarValues`] the values
-//! its views read.
+//! [`spelling_menu_items`] are the choices for a misspelled word, [`SpellingBar`] the bar of them where a finger tapped
+//! the word, and [`SpellingChoicesValues`] the values that the views of the bar and of the menu read.
 
 mod bar_controls;
 mod controls;
@@ -18,6 +18,7 @@ mod new_note_bar;
 mod pictures;
 mod placement;
 mod spelling_bar;
+mod spelling_choices;
 mod toolbar;
 mod toolbar_bar;
 mod toolbar_items;
@@ -34,10 +35,8 @@ pub use placement::{
     placement_input, selection_keeps_toolbar_place, toolbar_grows_from, toolbar_reach_below_caret,
     width_for_toolbar,
 };
-pub use spelling_bar::{
-    SPELLING_BAR_SCROLLER, SpellingBar, SpellingBarEvents, SpellingBarKey, SpellingBarValues,
-    closes_spelling_bar,
-};
+pub use spelling_bar::{SPELLING_BAR_SCROLLER, SpellingBar, SpellingBarKey, closes_spelling_bar};
+pub use spelling_choices::{SpellingChoicesValues, SpellingMenuItem, spelling_menu_items};
 pub use toolbar::{MoreMenu, SelectionHolds, Toolbar, ToolbarState};
 pub use toolbar_bar::{
     PasteControlComing, TOOLBAR_ROW_SCROLLER, ToolbarBarValues, still_toolbar_bar,

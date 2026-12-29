@@ -4,9 +4,9 @@ use host_contract::{
 use interface_kit::Theme;
 use notebook_drawing::NotesShift;
 use notebook_model::Selection;
-use notebook_toolbar::{BarToPlace, SpellingBar, SpellingBarKey};
+use notebook_toolbar::{BarToPlace, SpellingBar, SpellingBarKey, SpellingMenuItem};
 
-use super::{OpenSpellingMenu, SpellingMenu, SpellingMenuItem, SpellingMenuStage, selection_of};
+use super::{OpenSpellingMenu, SpellingMenu, SpellingMenuStage, selection_of};
 use crate::shell::NotebookShell;
 use crate::shell::toolbar::toolbar_width;
 

@@ -5,10 +5,10 @@ use host_contract::{
     HostEvent, HostEventKind, HostRequest, HostTime, KeyState, Menus, PointerPhase, RequestId,
     ScrollDelta, ServiceRequest, ServiceResult,
 };
-use interface_kit::{ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, Theme};
+use interface_kit::{ControlId, MenuContent, MenuFrom, MenuOpenedBy, MenuShown, Theme};
 use notebook_editor::{Action, CaretAfterReplacements, Replacement, TextRange, carried_over};
 use notebook_model::{BlockId, TextOffset, TextPosition, TextSelection};
-use notebook_toolbar::{SpellingBar, closes_spelling_bar};
+use notebook_toolbar::{SpellingBar, SpellingMenuItem, closes_spelling_bar, spelling_menu_items};
 
 use super::NotebookShell;
 use crate::settings::{MOST_SPELLINGS_SUGGESTED, WAIT_FOR_THE_KEYBOARD_TO_STAND_STILL};
@@ -16,19 +16,6 @@ use crate::settings::{MOST_SPELLINGS_SUGGESTED, WAIT_FOR_THE_KEYBOARD_TO_STAND_S
 mod open_bar;
 
 const SPELLING_MENU: ControlId = ControlId::new("spelling menu", 0);
-
-/// A choice for a misspelled word: an item of the menu a right-click on it opens, or of the bar a tap on it opens.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SpellingMenuItem {
-    /// The suggestion at this place, best first.
-    Suggestion(usize),
-    /// No Suggestions, which cannot be chosen.
-    NoSuggestions,
-    /// Learn Spelling, only where the platform's checker learns words.
-    LearnSpelling,
-    /// Ignore Spelling, or Ignore with a finger.
-    IgnoreSpelling,
-}
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct PressedWord {
@@ -265,7 +252,7 @@ impl NotebookShell {
         let content = MenuContent {
             id: SPELLING_MENU,
             label: menu.block_text[word.clone()].to_owned(),
-            items: menu_items(&suggestions, self.checker_finds_and_replaces()),
+            items: spelling_menu_items(&suggestions, self.checker_finds_and_replaces()),
         };
         let shown = match self.host_state.as_ref().map(|state| Theme::for_host(state)) {
             Some(theme) if self.taps_open_spelling_menu() => {
@@ -390,28 +377,6 @@ impl NotebookShell {
             }
         }
     }
-}
-
-fn menu_items(suggestions: &[String], learns_words: bool) -> Vec<MenuItem<SpellingMenuItem>> {
-    let mut items: Vec<_> = suggestions
-        .iter()
-        .enumerate()
-        .map(|(place, spelling)| MenuItem::item(SpellingMenuItem::Suggestion(place), spelling))
-        .collect();
-    if items.is_empty() {
-        items
-            .push(MenuItem::item(SpellingMenuItem::NoSuggestions, "No Suggestions").enabled(false));
-    }
-    items.push(MenuItem::Section);
-    if learns_words {
-        items.extend([
-            MenuItem::item(SpellingMenuItem::LearnSpelling, "Learn Spelling"),
-            MenuItem::item(SpellingMenuItem::IgnoreSpelling, "Ignore Spelling"),
-        ]);
-    } else {
-        items.push(MenuItem::item(SpellingMenuItem::IgnoreSpelling, "Ignore"));
-    }
-    items
 }
 
 fn selection_of(block: BlockId, text: &str, word: &Range<usize>) -> Option<TextSelection> {
