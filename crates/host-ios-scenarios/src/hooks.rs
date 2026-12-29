@@ -14,9 +14,8 @@ use objc2_quartz_core::CACurrentMediaTime;
 use objc2_ui_kit::{UIScrollView, UITextInput, UITextPosition, UITextRange, UITextView, UIView};
 
 use super::Scenario;
-use super::bar_readings::bars_across;
 use super::caret_views::caret_views_on_screen;
-use super::child_readings::{child_readings, children_across};
+use super::child_readings::{child_readings, children_and_bars_across};
 use super::recording::{RecordingFiles, record_scrolling};
 use host_apple::Utf16Range;
 use host_ios::AppScene;
@@ -315,10 +314,9 @@ fn record_app(scene: &AppScene, scroll_view: &UIScrollView, argument: &str) {
         let mut places = child_readings(&scene, 3);
         places.push(format!("first character={first_character}"));
         let places = places.join(",");
-        let across = children_across(&scene);
-        let bars = bars_across(&scene);
+        let across = children_and_bars_across(&scene);
         format!(
-            "{} {carets} |{places} {across} {bars}",
+            "{} {carets} |{places} {across}",
             text_reading(selection, shown)
         )
     };

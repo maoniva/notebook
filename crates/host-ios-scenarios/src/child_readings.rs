@@ -1,3 +1,4 @@
+use super::bar_readings::bars_across;
 use host_ios::AppScene;
 use objc2_ui_kit::UIView;
 
@@ -11,8 +12,9 @@ pub fn child_readings(scene: &AppScene, decimals: usize) -> Vec<String> {
 }
 
 /// Where the left and right edges of each child scroll view that scrolls up and down lie in the window, as
-/// `across=left..right`, joined by a space. The note list's follow the strip of sidebars.
-pub fn children_across(scene: &AppScene) -> String {
+/// `across=left..right`, then the scroll bars as [`bars_across`] gives them, all joined by a space. The note list's
+/// follow the strip of sidebars.
+pub fn children_and_bars_across(scene: &AppScene) -> String {
     scene
         .vertical_child_scroll_views()
         .iter()
@@ -22,6 +24,7 @@ pub fn children_across(scene: &AppScene) -> String {
             let left = frame.origin.x;
             format!("across={left:.2}..{:.2}", left + frame.size.width)
         })
+        .chain([bars_across(scene)])
         .collect::<Vec<_>>()
         .join(" ")
 }
