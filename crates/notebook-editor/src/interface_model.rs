@@ -48,6 +48,7 @@ pub use ask::{Ask, PasteStyle, Pasted, TextInputChange};
 pub use chrome::{ChromeLevel, ChromeRegion, ChromeRegionSight, ChromeShowing};
 pub use composing::Composition;
 pub use fields::InterfaceFields;
+pub use following::GoesToNote;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
 pub use platform_selection_drag::PlatformSelectionDrag;
 pub use read_first::{BlockInNote, ReadFirst};
@@ -57,6 +58,7 @@ pub use selection_ending::SelectionShowing;
 pub use settings_pane::SettingsPaneShowing;
 pub use sidebars::{DatesRead, NoteListShows, OpenSidebars, SidebarArrangement};
 pub use toolbar::ToolbarShowing;
+pub use typing::TypingFormat;
 pub use window_focus::WindowFocus;
 
 /// The interface model: what the app holds about what the person is doing that is not content.
@@ -87,15 +89,6 @@ pub struct InterfaceModel {
     search_text: String,
     settings_pane: SettingsPaneShowing,
     custom_note_date_format: Option<String>,
-}
-
-/// The formats the next typed character takes, set by a format action at `caret`, which typing moves along.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TypingFormat {
-    /// The caret the formats were set at, or typing has moved them to.
-    pub caret: TextSelection,
-    /// The formats.
-    pub formats: Formats,
 }
 
 /// Something the interface asks the app to do: a named action, or one that carries what input made.
@@ -135,7 +128,10 @@ pub enum Action {
     SelectMisspelledWord(TextSelection),
     /// The press that began selecting is released. It shows the toolbar when the selection holds characters, and is
     /// taken only then.
-    ReleasePress,
+    ReleasePress {
+        /// It moved the selection head since it was pressed.
+        after_drag: bool,
+    },
     /// Moves the selection head as a drag after a press moves the pointer, or scrolls the text under it.
     DragSelection(Selection),
     /// Moves the selection's ends at note dates after a remote change put other blocks first in their notes.
@@ -208,6 +204,9 @@ pub enum Action {
     /// Goes to the note, as a press on its note list row does, with the caret at its start and the toolbar hidden. On
     /// the strip it closes the notes sidebar, and raises the keyboard for a blank note.
     GoToNote(NoteId),
+    /// Goes to the note from one just taken out of the notebook, as [`Self::GoToNote`] does, but on the strip with the
+    /// notes sidebar open leaves it open and the keyboard down.
+    GoFromNoteTakenOut(NoteId),
     /// Opens another notebook in the notebook view and the note list, reading it first: lets go of the selection,
     /// the typing format and a dragged list item and hides the toolbar, so that a caret is placed as at launch.
     SwitchNotebook(NotebookId),
@@ -373,12 +372,6 @@ impl InterfaceModel {
         self.dragged_list_item
     }
 
-    /// Whether the window has the keyboard's focus.
-    #[must_use]
-    pub const fn window_focused(&self) -> bool {
-        self.window_focused
-    }
-
     /// The blocks of the composition and the selection to keep loaded when the person scrolls far from them: the
     /// composing block, whose text is not in the library until the composition ends, and the ends of a selection that
     /// holds characters. A caret's block is let go of like any other, so that the loaded blocks do not stretch from a
@@ -453,7 +446,7 @@ impl InterfaceModel {
             Action::HideToolbar => self.set_toolbar(ToolbarShowing::Hidden),
             Action::Press { selection, button } => self.press(selection, button, applying),
             Action::SelectMisspelledWord(word) => self.select_misspelled_word(word, applying),
-            Action::ReleasePress => self.release_press(),
+            Action::ReleasePress { .. } => self.release_press(),
             Action::DragSelection(selection) => self.drag_selection(selection),
             Action::MoveNoteDateEnds(moved) => self.move_note_date_ends(moved, applying),
             Action::ToggleCheckedAt(item) => self.toggle_checked_at(item, applying)?,
@@ -479,6 +472,7 @@ impl InterfaceModel {
             | Action::EndKeyboardCaretFloat => self.apply_platform_gesture(&action),
             Action::EndSelection => self.end_selection(applying)?,
             Action::GoToNote(note) => self.go_to_note(note, applying)?,
+            Action::GoFromNoteTakenOut(note) => self.go_from_note_taken_out(note, applying)?,
             Action::SwitchNotebook(notebook) => self.switch_notebook(notebook, applying)?,
             Action::FocusNotebookView(focused) => self.focus_notebook_view(focused),
             Action::Search(text) => self.search(text),

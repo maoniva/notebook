@@ -1,5 +1,6 @@
-use host_contract::{HostRequest, HostTime};
-use interface_kit::{RowReveal, SidebarSide};
+use geometry::Insets;
+use host_contract::{HostRequest, HostState, HostTime};
+use interface_kit::{RevealPace, RowReveal, SidebarSide};
 use notebook_editor::{NamedAction, NoteListShows};
 use notebook_library::OpenLibrary;
 use notebook_model::NoteId;
@@ -14,6 +15,13 @@ use reactive_values::{Reactive, Readable};
 use super::NotebookShell;
 
 use super::toolbar::theme_for;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum NoteListAwaits {
+    #[default]
+    Nothing,
+    FirstCoveredParts,
+}
 
 impl NotebookShell {
     /// The note list's scrolled place, or `None` while the notes sidebar shows none of it.
@@ -128,7 +136,7 @@ impl NotebookShell {
         self.place_notes_header(place, shows);
         let bands = self.note_list_bands();
         let now = self.wall_time(self.last_event_time);
-        let note_read = self.note_read();
+        let row_read = self.row_of_note_being_read();
         let search_found = self.search_found();
         let rows = sample_notes.map_or_else(
             || {
@@ -165,7 +173,25 @@ impl NotebookShell {
             &self.sidebars.time_zone,
             &mut self.fonts,
         );
-        note_list.follow_note_read(note_read, rows)
+        note_list.follow_note_read(row_read, rows)
+    }
+
+    pub(super) fn keep_marked_row_clear_of_the_first_covered_parts(
+        &mut self,
+        state: &HostState,
+        time: HostTime,
+    ) {
+        if state.area.covered == Insets::ZERO {
+            return;
+        }
+        let awaited = std::mem::take(&mut self.sidebars.note_list_awaits);
+        if awaited != NoteListAwaits::FirstCoveredParts {
+            return;
+        }
+        self.keep_note_list_in_place(time);
+        if let Some(note_list) = self.sidebars.note_list.as_mut() {
+            note_list.reveal_marked_row(RevealPace::AtOnce);
+        }
     }
 
     fn notebook_scroller_comes_first(&self) -> bool {
@@ -347,9 +373,8 @@ impl NotebookShell {
             .is_some_and(|place| place.shows())
     }
 
-    fn note_read(&self) -> Option<usize> {
-        let anchor = self.view.as_ref()?.viewport_anchor()?;
-        let note = self.library.loaded_note_block(anchor.block)?.note;
+    fn row_of_note_being_read(&self) -> Option<usize> {
+        let note = self.note_being_read()?;
         self.library
             .notebook()?
             .notes

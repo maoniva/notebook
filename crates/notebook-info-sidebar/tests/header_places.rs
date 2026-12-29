@@ -52,7 +52,7 @@ fn the_header_of_a_note_shorter_than_it_is_level_with_the_note_s_top() {
 }
 
 #[test]
-fn the_header_of_the_note_being_read_stays_pinned_below_the_top() {
+fn the_header_of_a_note_whose_text_runs_on_stays_pinned_below_the_top() {
     assert_eq!(
         place_headers(&[content(1, -400.0, 500.0)], ROOM),
         [header(1, 54.0)]

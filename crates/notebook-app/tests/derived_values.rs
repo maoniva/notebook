@@ -89,13 +89,16 @@ fn the_notebook_switcher_look_runs_only_when_a_source_changes_counted_by_the_app
     for _ in 0..3 {
         type_key(&mut host, "n", Modifiers::NONE);
     }
-    let runs_after_typing = host.app().derived_value_runs(NOTEBOOK_SWITCHER_LOOK);
     type_key(&mut host, "n", Modifiers::NONE.with(ModifierKey::Control));
+    let runs_after_a_new_note = host.app().derived_value_runs(NOTEBOOK_SWITCHER_LOOK);
+    let switcher = middle_of_control(&host, "notebook switcher");
+    host.send_pointer(mouse(PointerPhase::Down, switcher.x, switcher.y));
+    host.refresh();
 
     assert_eq!(
         (
             runs_at_the_start,
-            runs_after_typing,
+            runs_after_a_new_note,
             host.app().derived_value_runs(NOTEBOOK_SWITCHER_LOOK)
         ),
         (Some(2), Some(2), Some(3))

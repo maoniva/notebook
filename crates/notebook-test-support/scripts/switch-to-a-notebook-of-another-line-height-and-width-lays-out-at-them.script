@@ -24,14 +24,16 @@ expect block tops 332 366
 click menu button "Journal"
 click menu item "Work"
 refresh
-expect menu button "Work" reads "1 note"
+expect menu button "Work" is plain
+expect list "Note List" counts 1 rows
 expect text column 376 0 448 by 800
 expect block tops 315 371
 
 click menu button "Work"
 click menu item "Journal"
 refresh
-expect menu button "Journal" reads "1 note"
+expect menu button "Journal" is plain
+expect list "Note List" counts 1 rows
 expect text column 304 0 592 by 800
 expect block tops 332 366
 wait 1000 ms

@@ -365,7 +365,7 @@ impl NotebookView {
         self.viewport_offset + u64::from(self.viewport_height)
     }
 
-    fn largest_viewport_offset(&self) -> u64 {
+    pub(crate) fn largest_viewport_offset(&self) -> u64 {
         self.placed
             .notebook_height
             .saturating_sub(u64::from(self.viewport_height))

@@ -1,6 +1,6 @@
 # On the iPhone, coming back less than five minutes after leaving finds the app where it was, here with the notes
-# sidebar open over the strip and a search in it, whether the app was only off the screen or iOS had closed it. Launched
-# again, it opens at the viewport anchor saved, with no keyboard asked for.
+# sidebar open over the strip and a search in it, while the app was only off the screen. Launched again after iOS had
+# closed it, it opens at the note list too, with the search ended and no keyboard asked for.
 note
   body "Milk 1"
   body "Milk 2"
@@ -91,6 +91,7 @@ app goes to background
 device sleeps for 299999 ms
 launch again
 refresh
-expect strip offset 0
+expect strip offset 400
+expect no text field "Search"
 expect note count 2
 expect text input requests start, changed geometry

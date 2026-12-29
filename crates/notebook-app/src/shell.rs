@@ -13,11 +13,10 @@ use notebook_editor::{CaretBlink, EasingText, InterfaceModel, NoteDateHold, Poin
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, Storage};
-use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
+use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock, ScrollSpeed};
 use text_layout::Fonts;
 
 use crate::new_ids::NewIds;
-use crate::scroll_speed::ScrollSpeed;
 use crate::service_ids::ServiceIds;
 use crate::settings::BLOCKS_LAID_OUT_IN_A_FRAME;
 use crate::wakes::Wakes;
@@ -48,6 +47,7 @@ mod new_note;
 mod new_note_control;
 mod new_note_pull;
 mod note_actions;
+mod note_being_read;
 mod note_copying;
 mod note_date_selecting;
 mod note_dates;
@@ -305,6 +305,8 @@ impl NotebookShell {
         self.host_state = Some(Rc::new(state.clone()));
         self.caret_blink = CaretBlink::new(state.preferences.caret_blink_interval);
         self.follow_time_zone(None, state);
+        let now = self.wall_time(self.last_event_time);
+        let opens_at = self.choose_launch_place(now);
         self.open_sidebars(state, HostTime::default());
         self.take_dates_read_at_open();
         self.take_note_order_at_open();
@@ -314,8 +316,6 @@ impl NotebookShell {
         self.open_new_note_control(state);
         self.open_new_note_pull(state);
         let blocks_per_screen = self.blocks_per_screen();
-        let now = self.wall_time(self.last_event_time);
-        let opens_at = self.choose_launch_place(now);
         self.library.read_at_launch(LaunchRequest {
             opens_at,
             notebook: None,
@@ -340,6 +340,7 @@ impl NotebookShell {
             .set_interval(state.preferences.caret_blink_interval);
         self.follow_time_zone(before.as_deref(), state);
         self.follow_room_with_sidebars(state, time);
+        self.keep_marked_row_clear_of_the_first_covered_parts(state, time);
         if before.as_ref().map(|before| before.area.size) == Some(state.area.size) {
             self.follow_text_column();
         } else {

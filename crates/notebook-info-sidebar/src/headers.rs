@@ -43,7 +43,7 @@ pub struct InfoSidebarLook {
     pub content: Rect,
     /// The part of the app area the sidebar covers now.
     pub shown: Rect,
-    /// The highest a header of a note being read rises.
+    /// The highest a header rises while its note's text runs on below it.
     pub pin_top: f32,
     /// Where the headers are cut at the top: the pin top below a header band, or the top of the app area on a phone's
     /// strip, where the paper fades them out.

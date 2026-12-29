@@ -124,7 +124,7 @@ impl Action {
             | Self::Press { .. }
             | Self::SelectMisspelledWord(_)
             | Self::MakeReplacements { .. }
-            | Self::ReleasePress
+            | Self::ReleasePress { .. }
             | Self::DragSelection(_)
             | Self::MoveNoteDateEnds(_)
             | Self::ToggleCheckedAt(_)
@@ -141,6 +141,7 @@ impl Action {
             | Self::RestChrome
             | Self::KeepSidebarInFull(_)
             | Self::GoToNote(_)
+            | Self::GoFromNoteTakenOut(_)
             | Self::SwitchNotebook(_)
             | Self::FocusNotebookView(_)
             | Self::SettleSidebars(_)

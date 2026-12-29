@@ -24,11 +24,14 @@ tap menu button "Journal"
 expect handled
 refresh
 expect menu "Journal" holds menu item "Journal" on, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
+expect menu item "Journal" reads "2 notes"
+expect menu item "Work" reads "1 note"
 tap at 200 300
 refresh
 expect no menu "Journal"
 expect strip offset 400
-expect menu button "Journal" reads "2 notes"
+expect menu button "Journal" is plain
+expect list "Note List" counts 2 rows
 tap menu button "Journal"
 refresh
 tap menu item "Work"
@@ -36,7 +39,8 @@ expect handled
 refresh
 expect no menu "Journal"
 expect strip offset 400
-expect menu button "Work" reads "1 note"
+expect menu button "Work" is plain
+expect list "Note List" counts 1 rows
 tap menu button "Work"
 refresh
 tap menu item "Journal"

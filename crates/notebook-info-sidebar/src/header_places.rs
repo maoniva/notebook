@@ -16,7 +16,7 @@ pub struct NoteContentOnScreen {
 /// The room the headers are placed in, on screen.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HeaderRoom {
-    /// The highest a header of a note being read rises.
+    /// The highest a header rises while its note's text runs on below it.
     pub pin_top: f32,
     /// Where the headers are cut at the top.
     pub cut_top: f32,
@@ -36,7 +36,7 @@ pub struct HeaderPlace {
 /// Where the header of each note in `notes`, in notebook order, lies, for the headers any part of which lies between
 /// the room's cut at the top and its bottom.
 ///
-/// A header's top is level with its note's. It is held at the pin top while its note is being read, until its note's
+/// A header's top is level with its note's. It is held at the pin top while its note's text runs on below it, until the
 /// last line takes it up, and gives way upwards to the next note's header where the two would overlap.
 #[must_use]
 pub fn place_headers(notes: &[NoteContentOnScreen], room: HeaderRoom) -> Vec<HeaderPlace> {
