@@ -48,11 +48,16 @@ impl BarComing {
         if self.is_shown() == shown {
             return;
         }
+        self.settle_where_the_next_move_starts();
         let place = if shown { 1.0 } else { 0.0 };
         self.goal.set(Goal {
             place,
             motion: motion_for(shown, motion),
         });
+    }
+
+    fn settle_where_the_next_move_starts(self) {
+        let _ = self.come.place();
     }
 
     /// Puts it where a gone bar is at once, hidden and still, so that it comes afresh when next shown.

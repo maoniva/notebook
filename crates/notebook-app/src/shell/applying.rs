@@ -9,13 +9,14 @@ use notebook_editor::{
     NoteBlockCount, NotebookEnd, ReadFirst, StepPatch, TextInputChange, ToolbarShowing,
 };
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, ListNumbering, NewIds, NoteId, TextSelection, Time};
+use notebook_model::{BlockId, ListNumbering, NoteId, TextSelection, Time};
 use notebook_settings::Settings;
 use notebook_store::NotePart;
 use notebook_view::ViewportAnchor;
 
 use super::NotebookShell;
 use super::note_dates::NoteDateWording;
+use notebook_model::NewIds;
 
 struct AppNotebook<'a> {
     library: &'a OpenLibrary,

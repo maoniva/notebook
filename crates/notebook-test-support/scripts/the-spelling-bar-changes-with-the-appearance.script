@@ -1,0 +1,21 @@
+# An open spelling bar is drawn in the platform's new appearance once that changes.
+
+note
+  body "Did you recieve it?"
+  body "Or was it xqzvk?"
+host ios that finds misspelled words showing the platform's menus
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+window gains focus
+keyboard shows 336 pixels tall
+refresh
+refresh
+tap at 115 362
+refresh
+wait 300 ms
+refresh
+appearance changes to dark
+refresh
+expect menu "recieve" at 16 285, 241 by 50
+expect frame like spelling-bar-in-the-dark

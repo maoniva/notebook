@@ -1,0 +1,28 @@
+# A finger that goes down on a choice of the spelling bar and lifts beside the bar, or that the platform takes, chooses
+# nothing and leaves the bar open.
+
+note
+  body "Did you recieve it?"
+  body "Or was it xqzvk?"
+host ios that finds misspelled words showing the platform's menus
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+window gains focus
+keyboard shows 336 pixels tall
+refresh
+refresh
+tap at 115 362
+refresh
+wait 300 ms
+refresh
+finger down at 57 310
+finger moves to 350 150
+finger up at 350 150
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+finger down at 57 310
+finger cancelled at 57 310
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+expect note 1 blocks body "Did you recieve it?", body "Or was it xqzvk?"

@@ -1,6 +1,6 @@
-use crate::id::{BlockId, Id, NoteId, NotebookId, Time};
+use crate::{BlockId, Id, NoteId, NotebookId, Time};
 
-/// The ids of what is made next, each from the time it is made at and a random part that follows from the seed passed in.
+/// Makes the ids of new blocks, notes and notebooks, each from the time it is made at and a random part.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NewIds {
     state: u64,
@@ -8,7 +8,7 @@ pub struct NewIds {
 }
 
 impl NewIds {
-    /// New ids whose random parts all follow from `random_seed`.
+    /// New ids whose random part follows from `random_seed`.
     #[must_use]
     pub const fn new(random_seed: u64) -> Self {
         Self {
