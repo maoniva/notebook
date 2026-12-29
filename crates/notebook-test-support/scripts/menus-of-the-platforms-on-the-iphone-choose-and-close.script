@@ -76,7 +76,7 @@ wait 1000 ms
 refresh
 wait 1000 ms
 refresh
-finger pans 640 pixels up at 100 200 in sheet
+finger pans 688 pixels up at 100 200 in sheet
 wait 1000 ms
 refresh
 expect menu button "Format" at 242 170, 138 by 36 in sheet

@@ -34,6 +34,26 @@ fn a_number_outside_its_range_reads_as_the_nearest_end() {
 }
 
 #[test]
+fn a_side_margin_reads_from_4_to_48_pixels() {
+    for (stored, read) in [(-1, 4), (0, 4), (4, 4), (5, 5), (48, 48), (49, 48)] {
+        let settings = settings_of(
+            vec![],
+            vec![device(
+                SettingsHolder::Library,
+                "side_margin",
+                number(stored),
+            )],
+            &[],
+        );
+        assert_eq!(
+            settings.in_effect(notebook(1)).side_margin,
+            read,
+            "stored {stored}"
+        );
+    }
+}
+
+#[test]
 fn a_weight_not_offered_reads_as_the_nearest_offered_and_the_lower_of_two_as_near() {
     for (stored, read) in [(325, 300), (330, 350), (375, 350), (1000, 400), (0, 300)] {
         let settings = settings_of(

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::hash::BuildHasher;
 use std::ops::Range;
 
-use drawing::{DisplayItem, DisplayList, GlyphRun};
+use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector, pixels_from_whole, pixels_from_whole_u32};
 use notebook_model::{BlockId, TextPosition, TextSelection};
 use notebook_view::NotebookView;
@@ -243,13 +243,11 @@ fn push_placed_and_labelled(
     let label = glyph_run_label(block);
     let right_and_down = Vector::new(left_top.x, left_top.y);
     for item in block_list.items() {
-        display_list.push(match item.clone().moved_by(right_and_down) {
-            DisplayItem::GlyphRun(run) => DisplayItem::GlyphRun(GlyphRun {
-                label: Some(label),
-                ..run
-            }),
-            other => other,
-        });
+        let mut placed = item.clone().moved_by(right_and_down);
+        if let DisplayItem::GlyphRun(run) = &mut placed {
+            run.label = Some(label);
+        }
+        display_list.push(placed);
     }
 }
 

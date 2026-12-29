@@ -22,8 +22,9 @@ Every length is in pixels of the app area, which do not depend on the screen's d
 ## Words this note uses
 
 - **Text column**: the part of the app area the notebook view lays its text in, with the side margin on each side.
-  It is the whole app area's width up to the text width in effect, 544 by default, and a side margin of 24 twice
-  (`docs/design/settings.md`, "How an amount becomes pixels", and `notebook-drawing`'s `SIDE_MARGIN`).
+  It is the whole app area's width up to the text width in effect, 544 by default, and the side margin twice: 24 with
+  a mouse, and with a finger the 4 to 48 a person chooses, or what the platform covers at a side where that is more
+  (`docs/design/settings.md`, "How an amount becomes pixels", and `notebook-drawing`'s `TextColumn`).
 - **Progress**: how far a sidebar is open, from 0, closed, to 1, open.
 - **Chrome**: the sidebars, with their headers, the two buttons that open them, and the window chrome. The
   toolbar is not chrome: its own rules are in `docs/design/toolbar.md`.

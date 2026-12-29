@@ -158,6 +158,17 @@ pub const TEXT_WIDTH: Setting = every_device(
         highest: 1200,
     },
 );
+/// The side margin, in whole pixels.
+pub const SIDE_MARGIN: Setting = Setting {
+    name: "side_margin",
+    reach: Reach::ThisDevice,
+    default: SettingDefault::Number(24),
+    range: SettingRange::Between {
+        lowest: 4,
+        highest: 48,
+    },
+    notebook_may_hold: true,
+};
 /// The space below a body block, in ten-thousandths of a line.
 pub const BLOCK_SPACING: Setting = ten_thousandths("block_spacing", 3077, 10000);
 /// The indent of a body block's first line, in ten-thousandths of the width of the digit 0.
@@ -230,13 +241,14 @@ pub const CAPITALIZE_SENTENCES: Setting =
     typing_switch("capitalize_sentences", SettingDefault::CapitalizesSentences);
 
 /// Every setting of the Appearance panel, in the pane's order.
-pub const APPEARANCE_SETTINGS: [&Setting; 17] = [
+pub const APPEARANCE_SETTINGS: [&Setting; 18] = [
     &APPEARANCE_MODE,
     &FONT,
     &FONT_WEIGHT,
     &TEXT_SIZE,
     &LINE_HEIGHT,
     &TEXT_WIDTH,
+    &SIDE_MARGIN,
     &BLOCK_SPACING,
     &FIRST_LINE_INDENT,
     &LIST_ITEM_SPACING,

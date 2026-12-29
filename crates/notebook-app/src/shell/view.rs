@@ -64,9 +64,7 @@ impl NotebookShell {
         FingerprintedTextLayoutEnvironment {
             text_width: u32::from(environment.text_width),
             text_size: u32::from(environment.type_settings.text_size),
-            layout_fingerprint: environment
-                .type_settings
-                .fingerprint(self.layout_fingerprint.bytes),
+            layout_fingerprint: environment.fingerprint(self.layout_fingerprint.bytes),
         }
     }
 
