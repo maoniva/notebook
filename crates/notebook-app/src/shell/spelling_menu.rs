@@ -309,14 +309,10 @@ impl NotebookShell {
         if let Some(carried) = carried
             && self.model.text_selection() != Some(carried)
         {
-            self.select_with_spelling_menu_kept(carried, time);
+            let menu = self.spelling.menu.take();
+            self.apply_action_keeping_note_gone_to(Action::SelectMisspelledWord(carried), time);
+            self.spelling.menu = menu;
         }
-    }
-
-    fn select_with_spelling_menu_kept(&mut self, word: TextSelection, time: HostTime) {
-        let menu = self.spelling.menu.take();
-        self.apply_action(Action::SelectMisspelledWord(word), time);
-        self.spelling.menu = menu;
     }
 
     /// Carries out the item chosen in the menu on a misspelled word, which closes it.

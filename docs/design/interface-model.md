@@ -166,7 +166,7 @@ pub enum Ask {
     /// Jump the viewport to the start or the end of the notebook.
     JumpToNotebookEnd(NotebookEnd),
     /// Jump the viewport so that as much of the note as fits shows between what the platform covers at its top and at its
-    /// foot, with as much of the note's top margin as that leaves room for.
+    /// foot, with as much of the note's top margin as that leaves room for, and at least one line of it.
     JumpToNoteView(NoteId),
     /// Write the content to the clipboard, and for a cut, delete the selection once it is written.
     WriteClipboard { content: ClipboardContent, cut: Option<TextSelection> },
@@ -663,7 +663,7 @@ what it depends on:
   the toolbar and one that selects characters leaves it as it was, and a secondary press puts a caret there and
   shows it. `PointerSelecting` gives `ShowToolbar` for a secondary press inside a selection that holds characters,
   which keeps the selection. `ReleasePress`, which `PointerSelecting` gives when a press is released, shows the
-  toolbar when the selection holds characters. A mouse move with no button held is not an action yet, so the shell
+  toolbar when the selection holds characters, and says whether the press dragged the selection (#1083). A mouse move with no button held is not an action yet, so the shell
   applies `ShowToolbar` for it while a selection holds characters and is not the one Escape last hid the toolbar
   over, which the shell keeps, but for a move after a remote change ended a drag (`docs/design/toolbar.md`, "When it
   shows with a mouse"); a toolbar hidden any other way shows again on the next mouse move. Escape puts a dragged list item back when there is one, and otherwise applies `Cancel`,

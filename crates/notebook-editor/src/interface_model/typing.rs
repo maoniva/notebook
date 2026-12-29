@@ -13,6 +13,15 @@ use super::{
 };
 use crate::typing::{TypedPiece, typed_pieces};
 
+/// The formats the next typed character takes, set by a format action at `caret`, which typing moves along.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TypingFormat {
+    /// The caret the formats were set at, or typing has moved them to.
+    pub caret: TextSelection,
+    /// The formats.
+    pub formats: Formats,
+}
+
 impl InterfaceModel {
     pub(super) fn keep_typing_format_at(&mut self, typed_at: TextSelection) {
         if let (Some(held), Some(selection)) = (self.typing_format.as_mut(), self.selection)

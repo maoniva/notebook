@@ -13,11 +13,10 @@ use notebook_editor::{CaretBlink, EasingText, InterfaceModel, NoteDateHold, Poin
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, Storage};
-use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
+use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock, ScrollSpeed};
 use text_layout::Fonts;
 
 use crate::new_ids::NewIds;
-use crate::scroll_speed::ScrollSpeed;
 use crate::service_ids::ServiceIds;
 use crate::settings::BLOCKS_LAID_OUT_IN_A_FRAME;
 use crate::wakes::Wakes;
@@ -48,6 +47,7 @@ mod new_note;
 mod new_note_control;
 mod new_note_pull;
 mod note_actions;
+mod note_being_read;
 mod note_copying;
 mod note_date_selecting;
 mod note_dates;

@@ -1,0 +1,33 @@
+# A notebook renamed on the Mac shows its new name at the head of the iPhone's note list as the change comes in.
+devices Mac Phone
+notebook "Journal"
+note
+  body "Groceries"
+host ios
+host of Mac macos desktop signed for the keychain
+app area 400 by 800
+app area of Mac 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on Mac: refresh
+on Phone: refresh
+on Phone: finger pans 300 pixels right at 50 400
+on Phone: wait 1000 ms
+on Phone: refresh
+on Phone: expect heading "Journal" at 24 10, 82 by 28
+on Mac: expect no heading "Journal"
+on Mac: click menu button "Journal"
+on Mac: refresh
+on Mac: click menu item "Rename Notebook…"
+on Mac: refresh
+on Mac: type "Travel"
+on Mac: press key return
+on Mac: refresh
+on Mac: wait 800 ms
+sync all
+on Phone: refresh
+on Phone: expect heading "Travel" at 24 10, 67 by 28
+on Phone: expect no heading "Journal"
+on Mac: wait 400 ms
+on Mac: refresh
