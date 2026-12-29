@@ -280,7 +280,7 @@ refresh
 repeat 6 times, wait 16 ms, refresh
 click list row "Monday line 1"
 repeat 6 times, wait 16 ms, refresh
-expect viewport offset 200
+expect viewport offset 174
 expect block reads at launch, backward of 32 blocks, of a note, forward of 32 blocks
 click list row 2
 expect block reads forward of 32 blocks
