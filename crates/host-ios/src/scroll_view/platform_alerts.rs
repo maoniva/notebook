@@ -12,13 +12,13 @@ use objc2_ui_kit::{UIViewController, UIViewControllerTransitionCoordinator as _}
 use super::HostScrollView;
 use crate::platform_alert::AlertOnScreen;
 
-/// The alert that is open, if any, how the last one closed until the app was told, and the wake that opens the next one
-/// from a turn of the main loop of its own.
+/// The alert that is open, if any, how the last one closed until the app was told, and the wake whose turn of the
+/// main loop tells the app so and opens the next one.
 #[derive(Default)]
 pub struct AlertShowing {
     open: RefCell<Option<Rc<AlertOnScreen>>>,
     untold_answer: RefCell<Option<AlertAnswer>>,
-    next_alert_wake: OnceCell<MainThreadWake>,
+    alert_wake: OnceCell<MainThreadWake>,
 }
 
 pub struct MenusAndAlertsToFollow {
@@ -41,14 +41,14 @@ impl HostScrollView {
         self.follow_alerts(to_follow.alerts);
     }
 
-    pub(super) fn install_next_alert_wake(&self) {
+    pub(super) fn install_alert_wake(&self) {
         let scroll_view = Weak::new(self);
-        let next_alert_wake = MainThreadWake::new(self.mtm(), move || {
+        let alert_wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(scroll_view) = scroll_view.load() {
-                scroll_view.open_next_alert();
+                scroll_view.tell_of_closed_and_open_next_alert();
             }
         });
-        let _ = self.ivars().alert.next_alert_wake.set(next_alert_wake);
+        let _ = self.ivars().alert.alert_wake.set(alert_wake);
     }
 
     pub(super) fn follow_alerts(&self, alerts: AlertsToFollow) {
@@ -58,13 +58,13 @@ impl HostScrollView {
             self.close_alert(&alert);
         }
         if alerts.opens_next {
-            self.wake_next_alert();
+            self.wake_for_alerts();
         }
     }
 
-    fn wake_next_alert(&self) {
-        if let Some(next_alert_wake) = self.ivars().alert.next_alert_wake.get() {
-            next_alert_wake.wake();
+    fn wake_for_alerts(&self) {
+        if let Some(alert_wake) = self.ivars().alert.alert_wake.get() {
+            alert_wake.wake();
         }
     }
 
@@ -72,7 +72,7 @@ impl HostScrollView {
         self.ivars().alert.open.borrow().clone()
     }
 
-    fn open_next_alert(&self) {
+    fn tell_of_closed_and_open_next_alert(&self) {
         self.tell_of_closed_alert();
         CATransaction::flush();
         let top = self.topmost_controller();
@@ -82,7 +82,7 @@ impl HostScrollView {
             let scroll_view = Weak::new(self);
             once_settled(top, move || {
                 if let Some(scroll_view) = scroll_view.load() {
-                    scroll_view.wake_next_alert();
+                    scroll_view.wake_for_alerts();
                 }
             });
             return;
@@ -170,7 +170,7 @@ impl HostScrollView {
         let told = self.with_host(|host, now| host.alert_closed(answer.clone(), now));
         if told.is_none() {
             *self.ivars().alert.untold_answer.borrow_mut() = Some(answer);
-            self.wake_next_alert();
+            self.wake_for_alerts();
         }
         self.wake_warm_up_step();
     }

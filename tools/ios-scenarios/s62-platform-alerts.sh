@@ -3,10 +3,11 @@
 # whose Cancel looks as Cancel does and whose Delete is red; Cancel keeps the note and Delete deletes it, and the
 # keyboard stays down; over a search the search field has its keyboard and text back after it. A press outside the alert
 # does nothing, and another app in front for 2 seconds leaves it as it was. In Recently Deleted, Delete Permanently…
-# and Delete All… ask so too, and the switcher's Delete Notebook. Reset Appearance asks over the settings pane's sheet, which stays
-# open behind the alert, and with the app set to dark while iOS is in light the alert is dark. Another app in front for
-# 301 seconds closes both the alert over the sheet and the sheet, and the app opens at a new note that takes typing, so
-# it takes over five minutes; SCENARIO_LEAVE_OUT_AWAY leaves that part out. Return on a hardware keyboard cancels.
+# and Delete All… ask so too, and the switcher's Delete Notebook. Reset Appearance asks over the settings
+# pane's sheet, which stays open behind the alert, and with the app set to dark while iOS is in light the alert is dark.
+# Another app in front for 301 seconds closes both the alert over the sheet and the sheet, and the app opens at a new
+# note that takes typing, so it takes over five minutes; SCENARIO_LEAVE_OUT_AWAY leaves that part out. Return on a
+# hardware keyboard cancels.
 # Only the app runs it, on a library made by `generate-library` with `--text note.txt` given 20 times, to a copy of which
 # it adds a notebook, "Work", in the simulator of an iPhone 17 Pro, where rows and buttons lie under its touches. The last
 # line says whether every check is as expected; the pictures are for looking at.

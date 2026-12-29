@@ -252,7 +252,7 @@ impl HostScrollView {
         let ivars = scroll_view.ivars();
         let _ = (ivars.paste_control).set(PasteControlView::on(&root, &text_input_view, mtm));
         scroll_view.install_next_menu_wake();
-        scroll_view.install_next_alert_wake();
+        scroll_view.install_alert_wake();
         let _ = ivars.text_input_view.set(text_input_view);
         scroll_view.install_warm_up_step_wake();
         scroll_view.present_frames_held_at_commit_ends(mtm);
