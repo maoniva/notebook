@@ -78,7 +78,7 @@ pub use floating_caret::{
     CaretBox, FLOATING_CARET_WIDTH, FloatingCaret, GHOST_CARET_DISTANCE, GHOST_CARET_FADE_SECONDS,
     TEXT_CARET_LAYER_NAME, TextCaretLook, TextShown,
 };
-pub use frame_watcher::{FrameCause, FrameTimes, FrameWatcher, watch_frames};
+pub use frame_watcher::{FrameCause, FrameTimes, FrameWatcher, stop_watching_frames, watch_frames};
 pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_store_check::check_key_store;
 pub use keyboard_tops::{KeyboardTops, height_covered, height_covered_of_moving_view};
