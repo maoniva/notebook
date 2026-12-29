@@ -8,6 +8,8 @@
 //! `notebook-ios-scenarios` hands [`scene_watcher`] to the host. Every part is built for iOS alone but the app
 //! with the sheet over it, [`AppBehindSheet`]; on every other platform the watcher does nothing.
 
+#[cfg(target_os = "ios")]
+mod alert_reading;
 mod app_behind_sheet;
 #[cfg(target_os = "ios")]
 mod bar_readings;

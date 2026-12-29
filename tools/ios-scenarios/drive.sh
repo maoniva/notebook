@@ -20,6 +20,8 @@
 # offset as it stands, timed as hid.sh's timeddrag is.
 # logged:<name> saves what the app has written to SCENARIO_STDERR since it was launched, so that a check can tell what a
 # later step brought.
+# alert:<name> saves what iOS's alert on the screen holds to <mode>-alert-<name>.json, null when none shows, and
+# alertreplace:<text> puts text over the selection of its field, as dictation does, with no key.
 # touchtiming:start starts timing the fingers, when the app is told of them, its frames and the platform's menus, and
 # touchtiming:end writes them to <mode>-scrolled-touch-timing-fingers.txt and <mode>-scrolled-touch-timing.txt.
 # labelleft:<across>,<label> taps what has that accessibility label with its middle less than <across> points from the
@@ -230,6 +232,12 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
       flush
       IFS=, read -r delay name <<<"$argument"
       (sleep "$delay"; bash "$scenario" notify scrolled "$name") & ;;
+    alert)
+      flush
+      rm -f "$data/Documents/alert.json"
+      bash "$scenario" notify alert; sleep 0.6
+      cp "$data/Documents/alert.json" "$out/$mode-alert-$argument.json" ;;
+    alertreplace) flush; bash "$scenario" notify alertreplace "$argument"; sleep 0.6 ;;
     kinds)
       flush
       IFS=: read -r name across <<<"$argument"

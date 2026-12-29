@@ -13,6 +13,7 @@ use objc2_foundation::NSRange;
 use objc2_quartz_core::CACurrentMediaTime;
 use objc2_ui_kit::{UIScrollView, UITextInput, UITextPosition, UITextRange, UITextView, UIView};
 
+use super::alert_reading::{alert_reading, replace_selection_in_alert_field};
 use super::caret_views::caret_views_on_screen;
 use super::child_readings::{child_readings, children_across};
 use super::json_text::quoted;
@@ -24,7 +25,7 @@ use host_ios::AppScene;
 
 const CARET_TOP_AFTER_SELECT: f64 = 200.0;
 const TEXT_READING_Y_BELOW_STATUS_BAR: f64 = 120.0;
-const VERBS: [&str; 15] = [
+const VERBS: [&str; 17] = [
     "dump",
     "focus",
     "select",
@@ -40,6 +41,8 @@ const VERBS: [&str; 15] = [
     "undo",
     "redo",
     "touchtiming",
+    "alert",
+    "alertreplace",
 ];
 
 /// What the scenario hooks act on: the app's scroll view, or the platform's own `UITextView` that a scenario
@@ -247,6 +250,10 @@ fn act_on_app_scrolling(scene: &AppScene, scroll_view: &UIScrollView, verb: &str
             write_scrolled(scroll_view, argument, &children);
         }
         "record" => record_app(scene, scroll_view, argument),
+        "alert" => {
+            let _ = std::fs::write(documents().join("alert.json"), alert_reading(scroll_view));
+        }
+        "alertreplace" => replace_selection_in_alert_field(scroll_view, argument),
         "touchtiming" if argument == "start" => start_touch_timing(scroll_view),
         "touchtiming" if argument == "end" => end_touch_timing(&documents()),
         _ => {}
