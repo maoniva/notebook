@@ -61,7 +61,10 @@ impl NotebookShell {
                 })
             }
             NotesSidebarMenuItem::DeleteAll => {
-                return self.open_note_dialog(NoteDialogAsks::DeleteAll);
+                if let Some(notebook) = self.model.current_notebook() {
+                    self.open_note_dialog(NoteDialogAsks::DeleteAll { notebook });
+                }
+                return;
             }
         };
         self.end_composition_for_own_change();

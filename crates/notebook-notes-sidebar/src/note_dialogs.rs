@@ -1,5 +1,5 @@
 use interface_kit::ControlId;
-use notebook_model::NoteId;
+use notebook_model::{NoteId, NotebookId};
 
 /// The id the note dialogs are described with.
 pub const NOTE_DIALOG: ControlId = ControlId::new("note dialog", 0);
@@ -21,6 +21,9 @@ pub enum NoteDialogAsks {
         /// Its note preview, `None` for a blank note.
         preview: Option<String>,
     },
-    /// Whether to delete every note in Recently Deleted for good.
-    DeleteAll,
+    /// Whether to delete every note in a notebook's Recently Deleted for good.
+    DeleteAll {
+        /// The notebook.
+        notebook: NotebookId,
+    },
 }

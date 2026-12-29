@@ -11,7 +11,7 @@ use super::note_list::note_list_rows;
 
 impl NotebookShell {
     /// Forgets a menu, calendar or dialog of the sidebars once the control it opened from has gone, as its views drop
-    /// it then, and gives the notebook view its text input back once a dialog went so.
+    /// it then, or the notebook it asks about, and gives the notebook view its text input back once a dialog went so.
     pub fn follow_openers_gone(&mut self) {
         let dialog_showed = self.sidebar_dialog_shows();
         self.forget_overlays_of_openers_gone();
@@ -46,6 +46,7 @@ impl NotebookShell {
 
     fn notes_sidebar_dialog_opener_shows(&self, opener: NotesSidebarDialogOpener) -> bool {
         self.notes_sidebar_shows()
+            && self.notes_sidebar_dialog_is_about_notebook_shown()
             && match opener {
                 NotesSidebarDialogOpener::NotebookSwitcher => self.notebook_switcher_shows(),
                 NotesSidebarDialogOpener::NoteListFilter => self.note_list_filter_button_shows(),
@@ -55,6 +56,12 @@ impl NotebookShell {
                         .is_some_and(|note| self.row_shows_note(key, note))
                 }
             }
+    }
+
+    fn notes_sidebar_dialog_is_about_notebook_shown(&self) -> bool {
+        (self.sidebars.notes_sidebar_dialog.as_ref())
+            .and_then(NotesSidebarDialog::asks_about_notebook)
+            .is_none_or(|notebook| self.model.current_notebook() == Some(notebook))
     }
 
     fn notebook_switcher_shows(&self) -> bool {
