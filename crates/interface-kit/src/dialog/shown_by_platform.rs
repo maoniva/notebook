@@ -68,7 +68,7 @@ impl DialogShownByPlatform {
                 })
                 .collect(),
         };
-        self.progress = AlertProgress::Asked(ask(ServiceRequest::ShowAlert(alert)));
+        self.progress = AlertProgress::Asked(ask(ServiceRequest::ShowAlert(Box::new(alert))));
     }
 
     fn field(

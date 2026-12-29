@@ -899,7 +899,7 @@ Phase 1 needs two services, the clipboard and haptics, and Phase 3 adds the key 
 | `ReplaceTyped { text, replaceable: Range<usize>, corrected_words: CorrectedWords, with_capitals: bool }` | `TypedReplaced(Vec<PlatformReplacement>)` | What the platform puts in place of the text just typed, `replaceable` of a block's text: each a range within it and the text put there, in order and not overlapping. A corrected word is among them only where `corrected_words` allow it: `NoWord`, or `AllBut` the words named, each matched as it is written. A capital at a sentence's start is among them only `with_capitals`. Every other kind follows the platform's own switch, which the host reads as it answers (`docs/design/spelling.md`, "Platform replacements"). Sent to a host with `FindsAndSuggests` too, only while the person has chosen capitals on, which answers with the capital at a sentence's start alone ("The capitals switch" there). |
 | `LearnSpelling { word }` | `SpellingLearned` | The word is put in the person's own dictionary. Sent only to a host whose `spell_checker` is `FindsAndReplaces`. Every `FindMisspelledWords` sent after it knows of it. |
 | `ShowMenu(PlatformMenu)` | `MenuClosed { chosen: Option<usize> }` | A menu of the platform's, answered when it closes. Sent only to a host whose `menus` is `Platform` or `PlatformWithButtonRows` (under "Menus the platform shows"). |
-| `ShowAlert(PlatformAlert)` | `AlertAnswered(AlertAnswer)` | An alert of the platform's, answered when it closes. Sent only to a host whose `alerts` is `Platform` (under "Alerts the platform shows"). |
+| `ShowAlert(Box<PlatformAlert>)` | `AlertAnswered(AlertAnswer)` | An alert of the platform's, answered when it closes. Sent only to a host whose `alerts` is `Platform` (under "Alerts the platform shows"). |
 
 ```
 ClipboardContent        { representations: Vec<ClipboardRepresentation> }
@@ -1035,7 +1035,7 @@ view (`docs/design/components.md`, "The dialog"). On a host whose `alerts` is `P
 instead of drawing it, as the menu view does:
 
 ```
-ServiceRequest::ShowAlert(PlatformAlert)
+ServiceRequest::ShowAlert(Box<PlatformAlert>)
 PlatformAlert { title: String, message: Option<String>, field: Option<AlertField>, buttons: Vec<AlertButton> }
 AlertField { text: String, placeholder: String, label: String, check: AlertFieldCheck }
 AlertFieldCheck::Accepted | Refused { problem: Option<String> }

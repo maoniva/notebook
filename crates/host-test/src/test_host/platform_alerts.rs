@@ -82,7 +82,7 @@ impl<A: App> TestHost<A> {
                 Alerts::Platform,
                 "the app asked a host that shows no alerts for one"
             );
-            self.platform_alerts.shown.keep(id, alert.clone());
+            self.platform_alerts.shown.keep(id, alert.as_ref().clone());
         }
     }
 

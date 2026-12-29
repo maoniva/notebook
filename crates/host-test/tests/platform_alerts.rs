@@ -33,7 +33,7 @@ fn show_alert(confirm: AlertButtonKind, field: Option<AlertField>) -> HostReques
     };
     HostRequest::Service {
         id: RequestId(1),
-        service: ServiceRequest::ShowAlert(PlatformAlert {
+        service: ServiceRequest::ShowAlert(Box::new(PlatformAlert {
             title: "Fruit".to_owned(),
             message: None,
             field,
@@ -41,7 +41,7 @@ fn show_alert(confirm: AlertButtonKind, field: Option<AlertField>) -> HostReques
                 button("Cancel", AlertButtonKind::Cancel),
                 button("Go On", confirm),
             ],
-        }),
+        })),
     }
 }
 

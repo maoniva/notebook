@@ -262,7 +262,7 @@ fn alert_asked_for(app: &mut FruitApp) -> (RequestId, PlatformAlert) {
         Some(HostRequest::Service {
             id,
             service: ServiceRequest::ShowAlert(alert),
-        }) => (id, alert),
+        }) => (id, *alert),
         other => panic!("an alert is asked for, not {other:?}"),
     }
 }

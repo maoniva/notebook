@@ -306,8 +306,9 @@ pub enum ServiceRequest {
     ShowMenu(PlatformMenu),
     /// Show an alert of the platform's, once the call that made this request has returned. Asked only of a host whose
     /// [`HostAbilities::alerts`](crate::HostAbilities) is [`Alerts::Platform`](crate::Alerts::Platform). Answered with
-    /// [`ServiceResult::AlertAnswered`] when the alert closes.
-    ShowAlert(PlatformAlert),
+    /// [`ServiceResult::AlertAnswered`] when the alert closes. It is boxed, since a request is as large as its largest
+    /// kind and an alert is twice the size of any other.
+    ShowAlert(Box<PlatformAlert>),
 }
 
 /// Which misspelled words of text just typed the platform may correct. Every other kind of replacement comes all the
