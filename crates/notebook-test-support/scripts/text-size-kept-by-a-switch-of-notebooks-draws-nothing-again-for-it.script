@@ -25,7 +25,8 @@ expect drawn again notebook view
 click menu button "Journal"
 click menu item "Work"
 refresh
-expect menu button "Work" reads "1 note"
+expect menu button "Work" is plain
+expect list "Note List" counts 1 rows
 expect text size 18
 expect drawn again note list row 12448004389795630806, shown when, shown when, notebook switcher drawing, notes sidebar menu
 

@@ -59,7 +59,6 @@ expect menu "Note List Filter" holds menu item "Written" on, menu item "Created"
 click menu item "Recently Deleted"
 refresh
 expect list "Note List" holds list row "Plan the launch"
-expect menu button "Notebook written in a script" reads "1 deleted note"
 expect note count 2
 
 # The chrome finishes fading, so that the script ends with the app at rest.

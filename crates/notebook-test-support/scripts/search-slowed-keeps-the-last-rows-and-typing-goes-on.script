@@ -1,5 +1,5 @@
 # With the search slowed, typing never waits for it: each letter shows in the field in the next frame while the
-# search for it is still out, and the note list keeps the last rows found, with the switcher's count of them, until
+# search for it is still out, and the note list keeps the last rows found, with the count of the search hits, until
 # the answer for what the field holds comes.
 note
   body "Apple pie"

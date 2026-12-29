@@ -49,7 +49,6 @@ refresh
 click menu item "Recently Deleted"
 refresh
 expect list "Note List" holds list row "Plan the launch", list row "Groceries"
-expect menu button "Notebook written in a script" reads "2 deleted notes"
 expect note count 1
 
 # The chrome finishes fading, so that the script ends with the app at rest.

@@ -57,6 +57,7 @@ impl Action {
             | Self::RestChrome
             | Self::KeepSidebarInFull(_)
             | Self::GoToNote(_)
+            | Self::GoFromNoteTakenOut(_)
             | Self::SwitchNotebook(_)
             | Self::FocusNotebookView(_)
             | Self::SettleSidebars(_)
@@ -114,6 +115,7 @@ impl Action {
             | Self::PasteArrived(_)
             | Self::CutWritten(_)
             | Self::GoToNote(_)
+            | Self::GoFromNoteTakenOut(_)
             | Self::SwitchNotebook(_)
             | Self::FocusNotebookView(_)
             | Self::SettleSidebars(_)

@@ -1,5 +1,5 @@
-# Deleting a note permanently from Recently Deleted is no undo step: Undo after it goes on to the step before,
-# typing in another note, and the deleted count stays as the delete left it.
+# Deleting a note permanently from Recently Deleted is no undo step: Undo after it goes on to the step before, typing
+# in another note, and Recently Deleted stays as the delete left it.
 
 note
   body "Eggs"
@@ -30,16 +30,15 @@ click menu button "Note List Filter"
 refresh
 click menu item "Recently Deleted"
 refresh
-expect menu button "Notebook written in a script" reads "1 deleted note"
+expect list "Note List" counts 1 rows
 click button "Delete Permanently" in list row "Milk"
 refresh
 click button "Delete Permanently"
 refresh
-expect menu button "Notebook written in a script" reads "0 deleted notes"
+expect list "Note List" counts 0 rows
 press keys for undo
 expect handled
 refresh
-expect menu button "Notebook written in a script" reads "0 deleted notes"
 expect list "Note List" counts 0 rows
 
 click menu button "Note List Filter"

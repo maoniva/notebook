@@ -39,12 +39,20 @@ pub fn control_rect(
     what: &str,
     is_it: impl Fn(&ControlDescription) -> bool,
 ) -> Result<Rect, String> {
+    described_control(host, what, is_it).map(|description| description.rect)
+}
+
+pub fn described_control(
+    host: &TestHost<NotebookApp>,
+    what: &str,
+    is_it: impl Fn(&ControlDescription) -> bool,
+) -> Result<ControlDescription, String> {
     host.app()
         .control_descriptions()
         .as_slice()
         .iter()
         .find(|description| is_it(description))
-        .map(|description| description.rect)
+        .cloned()
         .ok_or_else(|| format!("no {what} shows"))
 }
 
