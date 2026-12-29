@@ -1051,11 +1051,10 @@ Rewritten by #335 (spec #308, the component kit). `notebook-info-sidebar`'s `inf
 under the toolbar, the keyboard's focus, the menus and the dialogs.
 
 - **Its props**, `InfoSidebarProps`: two reactive values that `notebook-app` stamps after each action, event and
-  frame's advance, `InfoSidebarLook` (where the content is laid out, what of the sidebar shows, the pin top,
-  the wall clock's time now, how dates read, the theme, the opacity the chrome fades it to and how the controls
-  over its foot show) and the notes whose headers may show, each where its content lies on screen, its place in the
-  notebook and its dates; and the plain functions that make the actions a press on a date line and on a Note Actions
-  button send.
+  frame's advance, `InfoSidebarLook` (where the content is laid out, what of the sidebar shows, the pin top, the wall
+  clock's time now, how dates read, the theme, the opacity the chrome fades it to and how the controls over its foot
+  show) and the notes whose headers may show, each where its content lies on screen, its place in the notebook and its
+  dates; and the plain functions that make the actions a press on a date line and on a Note Actions button send.
 - **The headers are a derived value** of the look and the notes, `shown_headers`: where each header lies, by the rule
   below, and its two lines in words, worked out against the look's time now, so dates read as they did. As the notebook
   view scrolls the shell stamps the notes' new places, the derived value moves the headers, and only a header that

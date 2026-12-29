@@ -30,8 +30,8 @@ pub const WHOLE_AREA: Style = Style {
 
 /// How the notes sidebar shows, as its views draw it, in its own coordinates.
 ///
-/// It holds its header's button, its controls, how much of it shows while the chrome fades, and the paper it is filled
-/// with on a phone's strip.
+/// It holds its header's button, its controls, how much of it shows while the chrome fades, the height of its header
+/// band, and the paper it is filled with on a phone's strip.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NotesSidebarLook {
     /// The note list filter button, while it is placed.
