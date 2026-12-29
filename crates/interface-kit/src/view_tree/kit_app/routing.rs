@@ -52,7 +52,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.remember_pointer_with_taken_press(event, true);
             return EventOutcome::Handled;
         }
-        if self.take_reply_of_a_leaf(event) {
+        if self.take_reply_of_a_leaf(event) || self.take_text_of_an_alert(event) {
             return EventOutcome::Handled;
         }
         if self.goes_down_on_a_page_that_only_scrolls(event) {
@@ -139,6 +139,17 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 result,
                 &mut LeafContext::new(&mut self.requests, &leaf, place),
             );
+        }
+        true
+    }
+
+    fn take_text_of_an_alert(&mut self, event: &HostEvent) -> bool {
+        let HostEventKind::AlertTextChanged { alert, .. } = &event.kind else {
+            return false;
+        };
+        if let Some((leaf, place)) = self.requests.asker_still_waiting(*alert) {
+            let mut context = LeafContext::new(&mut self.requests, &leaf, place);
+            leaf.platform_event(event, &mut context);
         }
         true
     }

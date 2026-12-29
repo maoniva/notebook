@@ -1,0 +1,41 @@
+# On the iPhone with alerts of its own, Reset Appearance asks in one over the sheet, which stays open behind it: Cancel
+# leaves the settings and the pane as they are, a tap beside the alert does nothing, and Reset puts each setting back at
+# its default.
+note
+  body "Milk"
+# `drive` skips it, since the script driver's window draws the kit's dialogs.
+host ios showing the platform's menus and alerts
+app area 390 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for appearance
+refresh
+tap segment "Dark"
+expect setting appearance_mode "dark"
+finger pans 2000 pixels up at 20 200 in sheet
+refresh
+tap button "Reset Appearance"
+wait 400 ms
+refresh
+expect dialog "Reset Appearance?" holds text "Every setting here goes back to its default.", button "Cancel", button "Reset" destructive
+expect sheet 390 by 300
+tap at 200 200
+refresh
+expect dialog "Reset Appearance?" is modal
+tap button "Cancel"
+wait 400 ms
+refresh
+expect no dialog "Reset Appearance?"
+expect dialog "Appearance" at 0 0, 390 by 300 in sheet
+expect setting appearance_mode "dark"
+
+tap button "Reset Appearance"
+wait 400 ms
+refresh
+tap button "Reset"
+wait 400 ms
+refresh
+expect library setting appearance_mode cleared
+expect button "Reset Appearance" is disabled
+expect sheet 390 by 300

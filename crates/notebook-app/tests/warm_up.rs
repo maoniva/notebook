@@ -1,8 +1,9 @@
 use drawing::DisplayList;
 use geometry::{Point, Scale};
-use host_contract::{Frame, Menus, PointerPhase};
-use host_test::{ios_state, macos_desktop_state};
+use host_contract::{Alerts, Frame, Menus, PointerPhase};
+use host_test::{TestHost, ios_state, macos_desktop_state};
 use interface_kit::DescribesControls;
+use notebook_app::NotebookApp;
 use notebook_test_support::{DrawnShape, drawn_items};
 
 use crate::support::{
@@ -336,4 +337,38 @@ fn an_open_menu_of_the_platform_s_stays_through_a_warm_up_which_waits_until_it_c
         host.close_platform_menu();
         assert_eq!(host.warm_up().len(), 30);
     }
+}
+
+#[test]
+fn a_warm_up_asks_for_no_alert_of_the_platform_s_and_waits_until_an_open_one_closed() {
+    let mut state = macos_desktop_state(WIDE_WINDOW);
+    state.abilities.menus = Menus::Platform;
+    state.abilities.alerts = Alerts::Platform;
+    let (mut host, _library_folder) = open_small_library_on_with(state, |app| {
+        app.with_sidebars_at_first_launch(sidebars_open(true, false))
+    });
+    host.refresh();
+    assert_eq!(host.warm_up().len(), 30);
+    assert!(host.platform_alert().is_none());
+
+    let middle = middle_of_control(&host, "notebook switcher");
+    host.send_pointer(mouse(PointerPhase::Down, middle.x, middle.y));
+    host.send_pointer(mouse(PointerPhase::Up, middle.x, middle.y));
+    let new_notebook = place_of_menu_item(&host, "New Notebook…");
+    host.choose_platform_menu_item(new_notebook);
+    host.refresh();
+    assert!(host.platform_alert().is_some());
+
+    assert_eq!(host.warm_up(), []);
+    assert!(host.platform_alert().is_some());
+    host.press_platform_alert_button(0);
+    assert_eq!(host.warm_up().len(), 30);
+}
+
+fn place_of_menu_item(host: &TestHost<NotebookApp>, label: &str) -> usize {
+    let menu = host.platform_menu().expect("a menu is open");
+    menu.items()
+        .iter()
+        .position(|item| item.label == label)
+        .expect("the menu has the item")
 }

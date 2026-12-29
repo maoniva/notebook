@@ -23,6 +23,21 @@ pub enum SyncStatus {
     NewerFormat,
 }
 
+impl SyncStatus {
+    /// The name the frame log and the scripts give it, such as `up to date` or `some unreadable`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::UpToDate => "up to date",
+            Self::Syncing => "syncing",
+            Self::Offline => "offline",
+            Self::Unavailable => "unavailable",
+            Self::SomeUnreadable => "some unreadable",
+            Self::NewerFormat => "newer format",
+        }
+    }
+}
+
 /// A message from the app to the engine.
 #[derive(Debug, PartialEq, Eq)]
 pub enum ToEngine {
