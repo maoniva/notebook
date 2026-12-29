@@ -20,11 +20,8 @@ name="s52-settings-pane-in-the-sheet"
 out="$SCENARIO_RESULTS/$name"
 rm -rf "$out"
 mkdir -p "$out"
-library="$out/note-dates-shown.sqlite"
-cp "$SCENARIO_LIBRARY" "$library"
-sqlite3 "$library" "INSERT INTO synced_settings (notebook_row, setting, platform, value, changed)
-  VALUES (NULL, 'note_date_shown', '', 'written', 1)"
-export SCENARIO_LIBRARY="$library" SCENARIO_KEYBOARD_DOWN=1
+show_note_dates_in_a_copy_at "$out/note-dates-shown.sqlite"
+export SCENARIO_KEYBOARD_DOWN=1
 run() {
   local moment="$1"
   shift
