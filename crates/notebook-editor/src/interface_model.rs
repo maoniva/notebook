@@ -376,12 +376,6 @@ impl InterfaceModel {
         self.dragged_list_item
     }
 
-    /// Whether the window has the keyboard's focus.
-    #[must_use]
-    pub const fn window_focused(&self) -> bool {
-        self.window_focused
-    }
-
     /// The blocks of the composition and the selection to keep loaded when the person scrolls far from them: the
     /// composing block, whose text is not in the library until the composition ends, and the ends of a selection that
     /// holds characters. A caret's block is let go of like any other, so that the loaded blocks do not stretch from a
