@@ -24,10 +24,14 @@ prototypes the iOS half waited on are done: iOS opens its own menus from our dra
   A prototype held with the keyboard down, given one rule: the sheet's own pan is refused once a finger has gone across.
   Typing in it works, but while the keyboard is up the sheet is taller, and the notebook view behind it is dimmed and
   does not scroll (`docs/research/ios-native-sheet.md`).
-- **On iOS a menu opens by `performPrimaryAction`**, on an empty native button over the drawn one or over the held row,
-  so the app keeps taking its own presses and holds. `UIContextMenuInteraction`, which iOS has for held rows, is set
-  aside: it works beside the swipe and the scroll, but dims the whole screen and opens later
-  (`docs/research/ios-native-menus.md`).
+- **On iOS a button's menu opens by `performPrimaryAction`**, on an empty native button over the drawn one, so the app
+  keeps taking its own presses.
+- **On iOS a held note list row is lifted by the platform** (#1092, December 2026), as in iOS's own apps: a
+  `UIContextMenuInteraction` times the hold, raises the row, dims the list behind it, plays its haptic and opens the
+  menu beside the row. The first build (#969) had set that interaction aside because it dims the screen and opens later,
+  and opened a held row's menu as a button's. The dimming is what shows which note the menu is for, so the owner chose
+  the lift. The host shows the platform a picture of what the app drew for the row, and the app draws the row's place
+  empty while it is lifted (`docs/design/host-contract.md`, "Rows the platform lifts").
 
 ## Considered options
 

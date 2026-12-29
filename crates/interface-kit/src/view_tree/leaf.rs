@@ -33,6 +33,16 @@ pub struct FrameValues {
     pub device_scale: Reactive<f32>,
 }
 
+impl FrameValues {
+    /// The values before the first frame, held by the scope being set up.
+    pub fn before_the_first_frame() -> Self {
+        Self {
+            time: Reactive::new_for_kit("frame time", HostTime::default()),
+            device_scale: Reactive::new_for_kit("device pixel scale", 1.0_f32),
+        }
+    }
+}
+
 impl DrawContext {
     /// The view's laid-out size, read when its drawing runs.
     #[must_use]

@@ -125,6 +125,7 @@ impl<A: App> TestHost<A> {
     }
 
     fn cancel_presses_the_menu_takes(&mut self) {
+        self.forget_finger_on_a_row();
         for end in self.platform_menus.presses.taken_by_opening_menu() {
             self.deliver(HostEventKind::Pointer(end));
         }

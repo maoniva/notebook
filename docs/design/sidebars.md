@@ -348,8 +348,15 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
   Recently Deleted. The marked row keeps its fill under it, and the menu marks no other row and opens no note. It stays
   on its note as the list changes under the open menu, and goes with a row that goes. It goes as the menu closes, but
   for an item that opens a dialog over the row, such as Delete, where it stays until the dialog closes; a dialog that
-  a row's button in Recently Deleted opened brings none. With a finger's sizes no row has it: on the iPhone the held
-  row is to lift instead (#1092).
+  a row's button in Recently Deleted opened brings none. With a finger's sizes no row has it.
+- **On the iPhone a held row lifts instead** (#1092), as in iOS's own apps, on rows of the notebook's notes, of search
+  hits and of Recently Deleted. iOS raises the row over the dimmed list, with the marked row's rounded corners
+  (`list_marked_corner_radius`) and a shadow, and opens the menu beside it. The lifted row is what the list showed, over
+  the paper or, for the marked row, over its fill, and its place in the list is empty until it is back. It goes back as
+  the menu closes: by a tap anywhere, the lifted row too, by a choice, or as the app goes to the background. The list
+  shows it again at once, under what iOS still shows of it and under what a choice opens, such as Delete's dialog. A row whose note goes while its menu
+  is open closes the menu and does not come back. Swiping the row, scrolling the list and panning the strip from a row
+  are as they were, and a finger that began one of them lifts nothing.
 - **A press on a row** sends `GoToNote` for its note. The note list takes the wheel and its scroller's moves over
   it, and a press on a row, before the sidebars and the notebook view.
 - **Going to a note shows as much of it as fits** between what the platform covers at the top and at the foot (#1084;

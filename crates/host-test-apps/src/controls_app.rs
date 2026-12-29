@@ -1,7 +1,7 @@
-use geometry::Point;
+use geometry::{Point, Rect};
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostTime, TextInputDocument,
+    App, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HitKind, HostEvent, HostEventKind,
+    HostRequest, HostTime, TextInputDocument,
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
@@ -453,6 +453,14 @@ impl App for ControlsApp {
 
     fn is_bare_paper(&self, point: geometry::Point) -> bool {
         self.kit.is_bare_paper(point)
+    }
+
+    fn held_row(&self) -> Option<HeldRow> {
+        self.kit.held_row()
+    }
+
+    fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
+        self.kit.place_of_row(row)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

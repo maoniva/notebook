@@ -125,6 +125,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     window_growth: host_contract::WindowGrowth::EitherSide,
     spell_checker: SpellChecker::FindsAndReplaces,
     sheets: Sheets::NotShown,
+    held_rows: host_contract::HeldRows::TimedByApp,
     text_look_up: host_contract::TextLookUp::Panel,
     settings_platform: "macos",
 };

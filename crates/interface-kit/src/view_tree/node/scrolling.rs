@@ -403,6 +403,8 @@ const fn event_reach(event: &HostEvent) -> EventReach {
         | HostEventKind::TextInputEnded
         | HostEventKind::PlatformPasteControlPressed
         | HostEventKind::SheetDismissed
+        | HostEventKind::HeldRowLifted { .. }
+        | HostEventKind::LiftedRowBack
         | HostEventKind::ServiceReply { .. }
         | HostEventKind::MenuBarItemChosen { .. } => EventReach::NoScrollView,
     }

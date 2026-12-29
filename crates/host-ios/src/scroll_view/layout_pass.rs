@@ -70,6 +70,7 @@ impl HostScrollView {
         if let Some(after) = after {
             self.do_what_the_app_asked(after);
         }
+        self.carry_lifted_row();
         self.after_lay_out_pass();
     }
 

@@ -17,6 +17,7 @@ use crate::TestKeyStore;
 
 mod edit_menu;
 mod full_screen;
+mod held_rows;
 mod key_store;
 mod menu_bar;
 mod platform_menus;
@@ -24,9 +25,11 @@ mod scrollers;
 mod selection_drags;
 mod sheet;
 mod slots_laid;
+mod time_passing;
 mod warming_up;
 mod window_sizing;
 
+use held_rows::HeldRowGesture;
 use platform_menus::PlatformMenus;
 pub use scrollers::PLATFORM_WHEEL_LINE;
 use selection_drags::PlatformSelectionDrag;
@@ -36,7 +39,6 @@ use slots_laid::SlotsLaid;
 pub use window_sizing::WindowGrowthAsked;
 use window_sizing::{WindowSizing, check_window_chrome_opacity};
 
-const WAKES_AT_ONE_TIME_LIMIT: usize = 100;
 const THREAD_WAKES_IN_A_ROW_LIMIT: usize = 100;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +81,7 @@ pub struct TestHost<A: App> {
     state_before_full_screen: Option<HostState>,
     menu_bar: host_contract::MenuBar,
     platform_menus: PlatformMenus,
+    held_row_gesture: HeldRowGesture,
     fingers_passed_on: Option<bool>,
     selection_drag: PlatformSelectionDrag,
     fingers_at: Point,
@@ -128,6 +131,7 @@ impl<A: App> TestHost<A> {
             state_before_full_screen: None,
             menu_bar: host_contract::MenuBar::default(),
             platform_menus: PlatformMenus::default(),
+            held_row_gesture: HeldRowGesture::default(),
             fingers_passed_on: None,
             selection_drag: PlatformSelectionDrag::Ended,
             fingers_at: Point::new(0.0, 0.0),
@@ -149,32 +153,6 @@ impl<A: App> TestHost<A> {
     /// The state last sent to the app.
     pub const fn state(&self) -> &HostState {
         &self.state
-    }
-
-    /// Moves the clock on by `duration`, delivering a [`HostEventKind::Wake`] at each time the app asked for on the
-    /// way, the last one included.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the app asks to be woken at one time again and again, which would never let the clock move.
-    pub fn advance_time(&mut self, duration: Duration) {
-        let target = HostTime(self.time.0 + duration);
-        let mut wakes_at_one_time = 0;
-        while let Some(wake_at) = self.wake_at.filter(|wake_at| *wake_at <= target) {
-            self.wake_at = None;
-            if wake_at > self.time {
-                self.time = wake_at;
-                wakes_at_one_time = 0;
-            }
-            wakes_at_one_time += 1;
-            assert!(
-                wakes_at_one_time <= WAKES_AT_ONE_TIME_LIMIT,
-                "the app asked to be woken at {:?} more than {WAKES_AT_ONE_TIME_LIMIT} times",
-                self.time
-            );
-            self.deliver(HostEventKind::Wake);
-        }
-        self.time = target;
     }
 
     /// Sends a new state, as when the window is resized or an ability changes.
@@ -216,6 +194,7 @@ impl<A: App> TestHost<A> {
         if self.platform_menu_takes_pointer(&pointer) {
             return EventOutcome::Handled;
         }
+        self.follow_finger_on_a_row(&pointer);
         self.deliver(HostEventKind::Pointer(pointer))
     }
 
@@ -304,7 +283,9 @@ impl<A: App> TestHost<A> {
             .unwrap_or_else(|| panic!("the app has no unanswered service request {id:?}"));
         self.unanswered_request_ids.remove(place);
         self.platform_menus.forget(id);
-        self.deliver(HostEventKind::ServiceReply { id, result })
+        let outcome = self.deliver(HostEventKind::ServiceReply { id, result });
+        self.put_back_row_of_closed_menu();
+        outcome
     }
 
     /// Every request the app made since the last call, in order.

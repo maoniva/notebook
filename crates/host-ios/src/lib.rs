@@ -24,6 +24,8 @@ mod frame_watcher;
 #[cfg(target_os = "ios")]
 mod gesture_ending;
 #[cfg(target_os = "ios")]
+mod held_row_lifting;
+#[cfg(target_os = "ios")]
 mod key_presses;
 mod key_store_check;
 #[cfg(target_os = "ios")]
@@ -129,6 +131,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     window_growth: host_contract::WindowGrowth::Never,
     spell_checker: SpellChecker::FindsAndSuggests,
     sheets: Sheets::Shown,
+    held_rows: host_contract::HeldRows::LiftedByPlatform,
     text_look_up: host_contract::TextLookUp::None,
     settings_platform: "ios",
 };

@@ -1154,7 +1154,8 @@ by the ticket that builds it.
     them only until the panes let go of it. A pan starts once the finger has gone 12 from where it went down, further
     sideways than up or down. A finger that leans into a list row's swipe before the pan starts is the row's: the panes
     let go of its touch. So is a finger held still on a row, or on a button that opens a menu, until the menu opens: the panes let go of its touch as
-    the menu's action is sent, and its later moves pan nothing (#564, #1086). Panes that were settling when the touch went down
+    the menu's action is sent, and its later moves pan nothing (#564, #1086). Where the platform lifts a held row it takes the touch, which comes to the
+    panes as a cancel. Panes that were settling when the touch went down
     settle on under the menu, as after a lift without a pan. Once the host says the platform drags the selection
     (`PlatformSelectionDragStarted`), the panes let go of the finger, whichever way it has moved: panes it had panned go
     back to the pane they showed, sending `on_settled` of it, and its later moves pan nothing (#947).
@@ -1222,7 +1223,10 @@ by the ticket that builds it.
     secondary press sends `on_menu(key, point)`. A press of the primary button or a finger on a row is held until it is
     let go, and goes to the view it went down on, the row or an action in it, only when it is let go over that view
     (#334). A finger held still on a row, within 10 of where it went down, for 500 ms sends `on_menu(key, point)` where
-    it went down, and lifting it then presses nothing. A view that lies over the list and takes the pointer, such as a
+    it went down, and lifting it then presses nothing. On a host whose `held_rows` is `LiftedByPlatform` the platform
+    times a finger's hold instead: the list tells the row a finger rests on when asked (`App::held_row`), sends
+    `on_menu` as the host says the row is lifted, and leaves the row out of what it draws until the host says it is back
+    (#1092). A view that lies over the list and takes the pointer, such as a
     floating control, keeps every press on it from the row under it (#956).
   - **A swipe** (#334), through `.row_swipe(RowSwipe { label, picture, action }, swipes)`, while the property `swipes`
     is true: a finger down on a row, not on an action in it, that moves 12 to the right, further sideways than up or

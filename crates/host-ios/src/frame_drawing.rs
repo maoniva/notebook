@@ -2,11 +2,12 @@ use std::time::Instant;
 
 use drawing::{DisplayList, FrameSize};
 use drawing_skia::GraphicsCardRenderer;
-use host_contract::{App, Frame, HostTime};
+use host_contract::{App, Frame, HeldRow, HostTime};
 use objc2::rc::Retained;
 use objc2_core_foundation::CGRect;
+use objc2_foundation::NSData;
 use objc2_quartz_core::CATransaction;
-use objc2_ui_kit::UIView;
+use objc2_ui_kit::{UIImage, UIView};
 
 use super::frame_watcher::{FrameCause, FrameTimes, frames_watched, tell_frame_watcher};
 use super::layout_pass_work::LayoutPassWork;
@@ -117,6 +118,20 @@ impl FrameDrawing {
     ) -> Option<WarmUpStep> {
         let layer_drawing = self.layer_drawing.as_mut()?;
         Some(layer_drawing.warm_up_step(next_view, scale, size, readied))
+    }
+
+    /// A picture of what the app draws for `row` at `scale`, or `None` with no renderer or when the graphics card drew
+    /// nothing.
+    pub fn picture_of_held_row(
+        &mut self,
+        row: &HeldRow,
+        scale: Scale,
+    ) -> Option<Retained<UIImage>> {
+        let picture = self
+            .layer_drawing
+            .as_mut()?
+            .picture_of_held_row(row, scale)?;
+        UIImage::imageWithData_scale(&NSData::with_bytes(&picture.into_png()), f64::from(scale.0))
     }
 
     /// Whether the frame on screen is behind the app's: one is owed, so what the app last laid out is not yet shown.

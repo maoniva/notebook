@@ -1,8 +1,10 @@
 use std::time::Duration;
 
+use geometry::Point;
+
 use crate::{
-    HostState, KeyEvent, PointerEvent, RequestId, ScrollEvent, ScrollerName, ServiceResult,
-    TextCommand, WindowPlace,
+    HeldRowId, HostState, KeyEvent, PointerEvent, RequestId, ScrollEvent, ScrollerName,
+    ServiceResult, TextCommand, WindowPlace,
 };
 
 /// A time on the host's clock: how long since the host started. It is monotonic and never the wall clock.
@@ -92,6 +94,20 @@ pub enum HostEventKind {
     /// state the app was sent last has none. It does not follow the app's own
     /// [`HostRequest::CloseSheet`](crate::HostRequest::CloseSheet).
     SheetDismissed,
+    /// The platform lifts the row [`App::held_row`](crate::App::held_row) gave from its list, since the finger stayed on
+    /// it, and shows its menu beside it. The app asks for that menu with
+    /// [`ServiceRequest::ShowMenu`](crate::ServiceRequest::ShowMenu) in this call or in the frame the host draws right
+    /// after it, and leaves the row out of what it draws until [`HostEventKind::LiftedRowBack`]. When it asks for none,
+    /// no menu shows and the row goes back.
+    HeldRowLifted {
+        /// Which row it is.
+        id: HeldRowId,
+        /// Where in the app area the finger is held.
+        at: Point,
+    },
+    /// The platform puts the lifted row back in its list, or the row is gone with it, so the app draws it again. What the
+    /// platform still shows of it fades over what the app draws.
+    LiftedRowBack,
     /// The reply to a host service request.
     ServiceReply {
         /// The id the request was sent with.

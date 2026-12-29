@@ -34,6 +34,7 @@ use super::IOS_ABILITIES;
 use super::commit_ends::CommitEnds;
 use super::frame_drawing::FrameDrawing;
 use super::frame_watcher::{FrameCause, tell_frame_watcher};
+use super::held_row_lifting::HeldRowLifting;
 use super::keyboard_following::KeyboardFollowing;
 use super::menu_button::MenuButton;
 use super::paste_control::PasteControlView;
@@ -82,6 +83,7 @@ pub struct ScrollViewIvars {
     text_input_answering: Cell<TextInputAnswering>,
     paste_control: OnceCell<PasteControlView>,
     button_of_open_menu: RefCell<Option<Retained<MenuButton>>>,
+    held_row_lifting: OnceCell<Retained<HeldRowLifting>>,
     next_menu_wake: OnceCell<MainThreadWake>,
     keyboard: KeyboardFollowing,
     wake_timer: RefCell<WakeTimer>,
@@ -212,6 +214,7 @@ impl HostScrollView {
             text_input_answering: Cell::new(TextInputAnswering::default()),
             paste_control: OnceCell::new(),
             button_of_open_menu: RefCell::default(),
+            held_row_lifting: OnceCell::new(),
             next_menu_wake: OnceCell::new(),
             keyboard,
             wake_timer: RefCell::new(WakeTimer::default()),
@@ -242,6 +245,7 @@ impl HostScrollView {
         root.lay_out_with(&scroll_view);
         let ivars = scroll_view.ivars();
         let _ = (ivars.paste_control).set(PasteControlView::on(&root, &text_input_view, mtm));
+        let _ = (ivars.held_row_lifting).set(HeldRowLifting::on(&root, &scroll_view, mtm));
         scroll_view.install_next_menu_wake();
         let _ = ivars.text_input_view.set(text_input_view);
         scroll_view.install_warm_up_step_wake();

@@ -244,6 +244,7 @@ fn rows_parts_across<B: 'static, A: 'static>(
         source: rows_across(rows.source, map),
         sizes: rows.sizes,
         swiping: rows.swiping,
+        lifted: rows.lifted,
     }
 }
 
@@ -392,6 +393,7 @@ fn list_across<B: 'static, A: 'static>(list: ListParts<B>, map: &SentMap<B, A>) 
         marked: list.marked,
         revealed: list.revealed,
         swiping: list.swiping,
+        lifted: list.lifted,
         swipe: list.swipe.map(|RowSwipeParts { action, swipes }| {
             let map = map.clone();
             RowSwipeParts {

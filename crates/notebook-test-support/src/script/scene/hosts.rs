@@ -1,6 +1,7 @@
 use geometry::Size;
 use host_contract::{
-    Haptics, HostAbilities, HostState, Menus, Scrolling, Secrets, SpellChecker, TextLookUp,
+    Haptics, HeldRows, HostAbilities, HostState, Menus, Scrolling, Secrets, SpellChecker,
+    TextLookUp,
 };
 use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
 
@@ -37,6 +38,17 @@ impl HostPlatform {
         }
     }
 
+    const fn held_rows_showing(self, menus: Menus) -> HeldRows {
+        match self {
+            Self::Ios | Self::IosWithoutHaptics | Self::IosLeavingScrollingToTheApp
+                if menus.are_the_platforms() =>
+            {
+                HeldRows::LiftedByPlatform
+            }
+            _ => HeldRows::TimedByApp,
+        }
+    }
+
     fn words(self) -> &'static str {
         HOSTS
             .iter()
@@ -64,6 +76,7 @@ impl HostKind {
         let mut state = self.platform.state(size);
         state.abilities.spell_checker = self.spell_checker;
         state.abilities.menus = self.menus;
+        state.abilities.held_rows = self.platform.held_rows_showing(self.menus);
         state.abilities.text_look_up = self.text_look_up;
         state
     }
@@ -114,7 +127,7 @@ const HOSTS: &[(&str, HostPlatform)] = &[
 ];
 
 /// Whether a scene can name a host with `abilities`, whatever checker of spelling it is given and whoever shows its
-/// menus, and whether it looks text up.
+/// menus and lifts its held rows, and whether it looks text up.
 pub fn scripts_name_a_host_with(abilities: HostAbilities) -> bool {
     HOSTS.iter().any(|(_, platform)| {
         let named = platform.state(Size::new(0.0, 0.0)).abilities;
@@ -122,6 +135,7 @@ pub fn scripts_name_a_host_with(abilities: HostAbilities) -> bool {
             == HostAbilities {
                 spell_checker: abilities.spell_checker,
                 menus: abilities.menus,
+                held_rows: abilities.held_rows,
                 text_look_up: abilities.text_look_up,
                 ..named
             }

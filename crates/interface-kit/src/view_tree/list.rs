@@ -216,6 +216,7 @@ pub struct RowsParts<A> {
     pub source: Rc<dyn RowSource<A>>,
     pub sizes: Rc<ListSizing>,
     pub swiping: Rc<RowSwiping>,
+    pub lifted: Reactive<Option<u64>>,
 }
 
 /// A list's swipe of a row, and whether its rows can be swiped now.
@@ -231,6 +232,7 @@ pub struct ListParts<A> {
     pub marked: Option<Box<dyn Fn() -> Option<u64>>>,
     pub revealed: Option<Box<dyn Fn() -> Option<RowReveal>>>,
     pub swiping: Rc<RowSwiping>,
+    pub lifted: Reactive<Option<u64>>,
     pub swipe: Option<RowSwipeParts<A>>,
     pub drag_begun: Option<Box<dyn Fn() -> Sent<A>>>,
 }
@@ -267,12 +269,15 @@ where
         glided: Cell::new(None),
     });
     let swiping = Rc::new(RowSwiping::new());
+    let lifted = Reactive::new_for_kit("lifted row", None);
     let mut content = View::new("placed rows", Style::COLUMN, Vec::new())
-        .draw_from(swiping.shown(), draw_swipe_picture);
+        .draw_from(swiping.shown(), draw_swipe_picture)
+        .draw_from(lifted, |_, _, _| {});
     content.rows = Some(RowsParts {
         source: Rc::clone(&source),
         sizes: Rc::clone(&sizing),
         swiping: Rc::clone(&swiping),
+        lifted,
     });
     let options = ScrollViewOptions {
         scroller: look.scroller,
@@ -287,6 +292,7 @@ where
         marked: None,
         revealed: None,
         swiping,
+        lifted,
         swipe: None,
         drag_begun: None,
     });

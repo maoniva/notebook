@@ -115,6 +115,9 @@ define_class!(
 
         #[unsafe(method(sceneDidEnterBackground:))]
         fn did_enter_background(&self, _scene: &UIScene) {
+            if let Some(scroll_view) = self.ivars().scroll_view.get() {
+                scroll_view.close_menu_of_lifted_row();
+            }
             self.set_lifecycle(Lifecycle::Background);
         }
 

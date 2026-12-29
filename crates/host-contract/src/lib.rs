@@ -6,6 +6,7 @@
 mod app;
 mod emoji_font;
 mod event;
+mod held_row;
 mod input;
 mod menu_bar;
 mod platform_menu;
@@ -25,6 +26,7 @@ pub use app::{App, EventOutcome, Frame, FrameRequest, HitKind};
 pub use drawing::{ClippedPlace, PlatformPasteControl, PlatformViewSlot};
 pub use emoji_font::{EmojiFont, EmojiFontSizing};
 pub use event::{HostEvent, HostEventKind, HostTime, Lifecycle, ScrollerMotion};
+pub use held_row::{HeldRow, HeldRowId};
 pub use input::{
     Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, PointerButton, PointerEvent,
     PointerId, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase, TextCommand, can_be_typed,
@@ -44,9 +46,9 @@ pub use request::{
 pub use scroller::{ScrollAxis, ScrollBar, Scroller, ScrollerMove, ScrollerName};
 pub use sheet::{SheetArea, SheetFrame, Sheets};
 pub use state::{
-    AppArea, Appearance, CoveredTop, EditMenu, Haptics, HostAbilities, HostState, KeyConventions,
-    Menus, PasteControl, PointerKind, Preferences, Scrolling, Secrets, SpellChecker, TextLookUp,
-    WindowGrowth,
+    AppArea, Appearance, CoveredTop, EditMenu, Haptics, HeldRows, HostAbilities, HostState,
+    KeyConventions, Menus, PasteControl, PointerKind, Preferences, Scrolling, Secrets,
+    SpellChecker, TextLookUp, WindowGrowth,
 };
 pub use system_font::SystemFontFiles;
 pub use text_input::{

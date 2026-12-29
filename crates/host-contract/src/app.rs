@@ -1,8 +1,9 @@
 use drawing::DisplayList;
-use geometry::{Point, Scale, Size};
+use geometry::{Point, Rect, Scale, Size};
 
 use crate::{
-    HostEvent, HostRequest, HostTime, SheetFrame, TextInputDocument, ThreadWaker, WindowPlace,
+    HeldRow, HeldRowId, HostEvent, HostRequest, HostTime, SheetFrame, TextInputDocument,
+    ThreadWaker, WindowPlace,
 };
 
 /// The app's side of the contract, which a host runs.
@@ -47,6 +48,25 @@ pub trait App {
     /// [`HitKind::Background`].
     fn is_bare_paper(&self, point: Point) -> bool {
         self.hit_kind(point) == HitKind::Background
+    }
+
+    /// The row the platform may lift from its list, on a host whose [`HostAbilities::held_rows`] is
+    /// [`HeldRows::LiftedByPlatform`]: the one a finger rests on, whose menu opens if the finger stays. `None` when there
+    /// is none, as once the finger has moved away, and by default. The host follows it with [`Self::place_of_row`] and
+    /// tells of it with [`HostEventKind::HeldRowLifted`] and [`HostEventKind::LiftedRowBack`].
+    ///
+    /// [`HostAbilities::held_rows`]: crate::HostAbilities::held_rows
+    /// [`HeldRows::LiftedByPlatform`]: crate::HeldRows::LiftedByPlatform
+    /// [`HostEventKind::HeldRowLifted`]: crate::HostEventKind::HeldRowLifted
+    /// [`HostEventKind::LiftedRowBack`]: crate::HostEventKind::LiftedRowBack
+    fn held_row(&self) -> Option<HeldRow> {
+        None
+    }
+
+    /// Where a row that [`Self::held_row`] gave lies in the app area as of the last frame, whether or not the frame drew
+    /// it, or `None` once it has left its list, and by default.
+    fn place_of_row(&self, _row: HeldRowId) -> Option<Rect> {
+        None
     }
 
     /// Moves every request the app queued since the last drain onto the end of `requests`, oldest first.
@@ -101,6 +121,14 @@ impl<T: App + ?Sized> App for Box<T> {
 
     fn is_bare_paper(&self, point: Point) -> bool {
         (**self).is_bare_paper(point)
+    }
+
+    fn held_row(&self) -> Option<HeldRow> {
+        (**self).held_row()
+    }
+
+    fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
+        (**self).place_of_row(row)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
