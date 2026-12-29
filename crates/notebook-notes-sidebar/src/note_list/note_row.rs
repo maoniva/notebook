@@ -63,17 +63,21 @@ impl PartialEq for NoteRow {
 
 pub(super) fn row_actions(deleted: bool) -> Vec<RowAction> {
     if deleted {
-        NoteRowAction::IN_A_ROW.map(NoteRowAction::shown).to_vec()
+        NoteRowAction::OF_A_DELETED_ROW
+            .map(NoteRowAction::shown)
+            .to_vec()
     } else {
         Vec::new()
     }
 }
 
 impl NoteRowAction {
-    const IN_A_ROW: [Self; 2] = [Self::Restore, Self::DeletePermanently];
+    const OF_A_DELETED_ROW: [Self; 2] = [Self::Restore, Self::DeletePermanently];
 
     pub(super) fn place_in_row(self) -> usize {
-        usize::from(self == Self::DeletePermanently)
+        (Self::OF_A_DELETED_ROW.into_iter())
+            .take_while(|&action| action != self)
+            .count()
     }
 
     fn shown(self) -> RowAction {

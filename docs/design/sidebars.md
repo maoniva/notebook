@@ -325,8 +325,8 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
   Recently Deleted. The marked row keeps its fill under it, and the menu marks no other row and opens no note. It stays
   on its note as the list changes under the open menu, and goes with a row that goes. It goes as the menu closes, but
   for an item that opens a dialog over the row, such as Delete, where it stays until the dialog closes; a dialog that
-  something else opened there, such as Note Actions or a button in Recently Deleted, brings none. With a finger's sizes
-  no row has it: on the iPhone the held row is to lift instead (#1092).
+  a row's button in Recently Deleted opened brings none. With a finger's sizes no row has it: on the iPhone the held
+  row is to lift instead (#1092).
 - **A press on a row** sends `GoToNote` for its note. The note list takes the wheel and its scroller's moves over
   it, and a press on a row, before the sidebars and the notebook view.
 - **Going to a note shows as much of it as fits** between what the platform covers at the top and at the foot (#1084;
@@ -396,7 +396,8 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
   menu, the `NoteRowMenu` of `notebook-notes-sidebar`, at the point: Delete on a note's row; Restore and Delete
   Permanently… on a row of Recently Deleted. A row of the notebook's notes has no button of its own, under the mouse or
   away from it: the × it had there went, and its room to the row's words, at the owner's word (#1095). A note header's
-  Note Actions menu in the info sidebar (#132) holds Delete Note too. Every one of them asks the same thing of the app, `NoteListAsk::Delete(note)`.
+  Note Actions menu in the info sidebar (#132) holds Delete Note too. A row asks `NoteListAsk::Delete(note)` of the
+  app; Note Actions asks the same question in a dialog of its own, in the info sidebar.
 - **Asking first.** A note that holds text asks first, in a dialog over the note's row, a `NotesSidebarDialog` of
   `notebook-notes-sidebar`: “Delete “<note preview>”?”, "You can restore it from Recently Deleted.", Cancel and a
   destructive Delete, with the focus on Cancel. A blank note is deleted at once, without asking, and for good, as an
