@@ -261,6 +261,7 @@ fn notebook_switcher<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
         })
         .hit_kind(HitKind::Control)
         .on_press_or_finger_release((props.pressed)(NotesSidebarButton::NotebookSwitcher))
+        .shown_held_by_a_finger_only()
         .opens_menu_under_a_resting_finger(FingerRestForMenu::OnAStillButton)
         .on_keys(
             opens_menu,

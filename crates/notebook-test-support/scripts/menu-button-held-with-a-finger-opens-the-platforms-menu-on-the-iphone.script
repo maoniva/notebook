@@ -93,6 +93,20 @@ wait 1000 ms
 refresh
 expect no menu "Journal"
 
+# A second finger that goes down elsewhere leaves the first resting, and the menu opens under it.
+finger down at 200 763
+wait 100 ms
+second finger down at 200 300
+wait 50 ms
+refresh
+expect menu "Journal" holds menu item "Journal" on, menu item "New Notebook…", menu item "Rename Notebook…"
+second finger up at 200 300
+finger up at 200 763
+tap at 200 300
+wait 1000 ms
+refresh
+expect no menu "Journal"
+
 finger pans 300 pixels left at 350 400
 wait 1000 ms
 refresh

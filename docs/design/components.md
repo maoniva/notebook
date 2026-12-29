@@ -1153,8 +1153,8 @@ by the ticket that builds it.
     goes down, so a pan may start from it. A touch while the panes settle holds them, and a touch a press takes holds
     them only until the panes let go of it. A pan starts once the finger has gone 12 from where it went down, further
     sideways than up or down. A finger that leans into a list row's swipe before the pan starts is the row's: the panes
-    let go of its touch. So is a finger held still on a row until the row's menu opens: the panes let go of its touch as
-    the menu's action is sent, and its later moves pan nothing (#564). Panes that were settling when the touch went down
+    let go of its touch. So is a finger held still on a row, or on a button that opens a menu, until the menu opens: the panes let go of its touch as
+    the menu's action is sent, and its later moves pan nothing (#564, #1086). Panes that were settling when the touch went down
     settle on under the menu, as after a lift without a pan. Once the host says the platform drags the selection
     (`PlatformSelectionDragStarted`), the panes let go of the finger, whichever way it has moved: panes it had panned go
     back to the pane they showed, sending `on_settled` of it, and its later moves pan nothing (#947).
@@ -1813,7 +1813,12 @@ opened with.
   the note list filter button and the notebook switcher, and after 300 ms on one that scrolls with what is around it,
   this row and Note Actions, as iOS's own menu buttons do (`docs/research/ios-native-menus.md`, "How long iOS's own
   buttons wait"). The platform then follows the finger into the menu, and its lift sends nothing. A finger that moves
-  further than 10 first, or off the button, opens nothing by resting. Where the kit draws the menus, the lift opens them.
+  further than 10 first, or off the button, opens nothing by resting, also where the app is told of it only after the
+  wait. A second finger elsewhere leaves the first resting. Where the kit draws the menus, the lift opens them. The
+  switcher shows it is held under a finger only (`shown_held_by_a_finger_only`): a mouse's press opens its menu at once.
+- **The waits do not displace each other.** The host keeps only the last `WakeAt`, so the kit asks for the earliest of
+  its leaves' wakes, a held row's and a resting finger's, and asks again for what is left after each `Wake`
+  (`kit_app/hold_wakes.rs`).
 - **Its menu** is the kit's `menu`, an overlay of the button set up in the row's scope, labelled by the row's label,
   its check mark on the value chosen. It opens from where the button is drawn, below it or above it where there is no
   room below, also in the body of a scroll view that has scrolled (#831). A mouse's press on the button opens it as the

@@ -17,6 +17,8 @@ pub struct ViewPress<'tree, A> {
     pub path: u64,
     /// Whether the view takes its press now.
     pub enabled: bool,
+    /// Whether the view shows it is held while the press lasts.
+    pub shows_held: bool,
     /// How long a finger rests on the view before the menu its press opens does.
     pub finger_rest_for_menu: Option<FingerRestForMenu>,
 }
@@ -90,6 +92,7 @@ impl<A: Clone + 'static> Node<A> {
                 sends_when,
                 path: self.path,
                 enabled: self.is_enabled(),
+                shows_held: !self.press_taking.held_by_a_finger_only || kind == PointerKind::Finger,
                 finger_rest_for_menu: (self.press_taking.finger_rest_for_menu)
                     .filter(|_| kind == PointerKind::Finger),
             }

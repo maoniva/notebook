@@ -117,10 +117,12 @@ down**, which open as the finger goes down and are timed from there. A row's is 
 
 ## What the build should take from it
 
-- (Since #1086 a new button for each opening, below.) The host keeps one empty `UIButton` for menus, puts it over the anchor the app gives, sets its menu and calls
-  `performPrimaryAction`. The same path serves buttons and rows, and the app keeps its own press and hold.
-- Open a button's menu as the finger goes down, as `UIButton` does. It gives pressing and sliding, and the finger's
-  own time on the glass covers part of the wait.
+- The host makes an empty `UIButton` for each opening, puts it over the anchor the app gives, sets its menu, calls
+  `performPrimaryAction`, and takes it away once the menu has left the screen: one kept for every menu let a menu fly in
+  from the last one (#1086, below). The same path serves buttons and rows, and the app keeps its own press and hold.
+- Open a button's menu under the finger still down, once it has rested as long as `UIButton` waits: 150 ms, or 300 ms
+  on a button that scrolls (#1086, below). It gives pressing and sliding, and the finger's own time on the glass covers
+  part of the wait.
 - For a row, try the anchor that puts the menu where the kit's opens, such as the row's own rectangle.
 - The first opening in a launch costs more, about 60 to 160 ms for **action**. Whether that can be paid ahead of time
   is not known.
@@ -150,7 +152,8 @@ films of the screen, from the button looking pressed until its menu was seen, wi
 | note list filter button | 343 ms | Note Actions | 487 ms |
 | notebook switcher | 270 ms | | |
 
-`tools/ios-scenarios/s54-menu-button-held.sh` films the app's.
+`tools/ios-scenarios/s54-menu-button-held.sh` films the app's. It also slides the finger on from each of the four buttons to an
+item, which lifting there chooses; a slide from Note Actions scrolls no notebook.
 
 ## A menu that flew in from the last one
 

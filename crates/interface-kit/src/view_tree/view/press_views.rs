@@ -100,13 +100,15 @@ pub enum SecondaryPresses {
 }
 
 /// How a view takes presses: the haptic its press plays, whether it takes one now, and where a finger's press and a
-/// secondary press on it go, and how long a finger rests on it before the menu it opens does.
+/// secondary press on it go, how long a finger rests on it before the menu it opens does, and whether only a finger's press
+/// shows it held.
 pub struct PressTaking {
     pub haptic: Option<Haptic>,
     pub enabled_from: Option<Box<dyn Fn() -> bool>>,
     pub finger_presses: FingerPresses,
     pub secondary_presses: SecondaryPresses,
     pub finger_rest_for_menu: Option<FingerRestForMenu>,
+    pub held_by_a_finger_only: bool,
 }
 
 impl PressTaking {
@@ -116,6 +118,7 @@ impl PressTaking {
         finger_presses: FingerPresses::UnderTheFinger,
         secondary_presses: SecondaryPresses::Kept,
         finger_rest_for_menu: None,
+        held_by_a_finger_only: false,
     };
 }
 
@@ -170,6 +173,14 @@ impl<A> View<A> {
     #[must_use]
     pub const fn opens_menu_under_a_resting_finger(mut self, rest: FingerRestForMenu) -> Self {
         self.press_taking.finger_rest_for_menu = Some(rest);
+        self
+    }
+
+    /// The view shown held ([`DrawContext::held`](crate::DrawContext::held)) only under a finger's press, and not under a
+    /// mouse's.
+    #[must_use]
+    pub const fn shown_held_by_a_finger_only(mut self) -> Self {
+        self.press_taking.held_by_a_finger_only = true;
         self
     }
 

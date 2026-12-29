@@ -11,7 +11,7 @@ use reactive_values::revision;
 
 use crate::describing::{ControlId, moved_from_place, moved_to_place};
 use crate::keyboard_focus::FocusCause;
-use crate::view_tree::kit_app::held_presses::{HeldPress, HeldView, ReleasePress, RestingFinger};
+use crate::view_tree::kit_app::held_presses::{FingerHeldStill, HeldPress, HeldView, ReleasePress};
 use crate::view_tree::kit_app::raising_the_keyboard_again::TakersKeyboard;
 use crate::view_tree::kit_app::routing::cancelled;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
@@ -158,6 +158,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         let (action, haptic, held) = (press.action.clone(), press.haptic, press.held);
         let (sends_when, path, enabled) = (press.sends_when, press.path, press.enabled);
+        let press_shows_held = press.shows_held;
         let rest = (press.finger_rest_for_menu).filter(|_| self.the_platform_shows_menus());
         self.let_go_of_held_press();
         self.let_go_of_release_press();
@@ -165,15 +166,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.release_press = Some(ReleasePress::holding_nothing(pointer.pointer));
             return true;
         }
-        held.set(true);
+        held.set(press_shows_held);
         if sends_when == PressSends::OnRelease {
-            let resting_finger = rest.map(|rest| RestingFinger {
+            let resting_finger = rest.map(|rest| FingerHeldStill {
                 went_down_at: point,
-                opens_menu_at: HostTime(time.0 + rest.duration()),
+                until: HostTime(time.0 + rest.duration()),
             });
-            if let Some(finger) = resting_finger {
-                (self.requests).request(HostRequest::WakeAt(finger.opens_menu_at));
-            }
             self.release_press = Some(ReleasePress {
                 pointer: pointer.pointer,
                 view: Some(HeldView {

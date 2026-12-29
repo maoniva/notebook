@@ -44,6 +44,7 @@ impl HostScrollView {
         if let Some(menu) = menu {
             *self.ivars().button_of_open_menu.borrow_mut() = Some(button.clone());
             if !button.open(&menu) {
+                self.ivars().button_of_open_menu.take();
                 button.removeFromSuperview();
                 self.note_happening("menu not shown", &menu.label);
                 self.with_host(ScrollerHost::menu_not_shown);

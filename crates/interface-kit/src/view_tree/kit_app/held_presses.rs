@@ -41,14 +41,21 @@ pub struct HeldView<A> {
     pub(super) haptic: Option<Haptic>,
     pub(super) held: Reactive<bool>,
     pub(super) path: u64,
-    pub(super) resting_finger: Option<RestingFinger>,
+    pub(super) resting_finger: Option<FingerHeldStill>,
 }
 
-/// A finger resting on a view whose press opens a menu: where it went down, and when the menu opens under it.
-#[derive(Clone, Copy)]
-pub struct RestingFinger {
+/// A finger held still since it went down, on a list's row or a menu's button, whose menu opens under it: where it went
+/// down, and until when it is held.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FingerHeldStill {
     pub(super) went_down_at: Point,
-    pub(super) opens_menu_at: HostTime,
+    pub(super) until: HostTime,
+}
+
+impl FingerHeldStill {
+    pub(super) fn is_still_at(&self, position: Point) -> bool {
+        self.went_down_at.distance_to(position) <= FINGER_DRAG_DISTANCE
+    }
 }
 
 impl<A> ReleasePress<A> {
@@ -119,17 +126,19 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn end_rest_of_a_finger_that_moved_off(&mut self, position: Point, over: bool) {
         if let Some(view) = (self.release_press.as_mut()).and_then(|press| press.view.as_mut()) {
-            view.resting_finger = view.resting_finger.filter(|finger| {
-                over && finger.went_down_at.distance_to(position) <= FINGER_DRAG_DISTANCE
-            });
+            view.resting_finger =
+                (view.resting_finger).filter(|finger| over && finger.is_still_at(position));
         }
     }
 
-    pub(super) fn open_menu_under_a_resting_finger(&mut self, time: HostTime) {
-        let rested_enough = (self.release_press.as_ref())
-            .and_then(|press| press.view.as_ref()?.resting_finger)
-            .is_some_and(|finger| finger.opens_menu_at <= time);
-        if !rested_enough {
+    pub(super) fn finger_resting_on_a_menu_button(&self) -> Option<FingerHeldStill> {
+        self.release_press.as_ref()?.view.as_ref()?.resting_finger
+    }
+
+    pub(super) fn open_menu_under_a_resting_finger(&mut self, event: &HostEvent) {
+        let rested_enough = (self.finger_resting_on_a_menu_button())
+            .is_some_and(|finger| finger.until <= event.time);
+        if !rested_enough || self.resting_finger_leaves_by(event) {
             return;
         }
         let Some(press) = &mut self.release_press else {
@@ -141,6 +150,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.requests.press(view.action, view.haptic);
             self.let_panes_go_of_unpanned_touch(pointer);
         }
+    }
+
+    fn resting_finger_leaves_by(&self, event: &HostEvent) -> bool {
+        let HostEventKind::Pointer(pointer) = &event.kind else {
+            return false;
+        };
+        self.release_press_held_by(pointer.pointer)
+            && (matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel)
+                || (self.finger_resting_on_a_menu_button())
+                    .is_some_and(|finger| !finger.is_still_at(pointer.position)))
     }
 
     pub(super) fn let_go_of_release_press(&mut self) {

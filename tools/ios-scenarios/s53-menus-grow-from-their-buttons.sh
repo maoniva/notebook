@@ -7,6 +7,7 @@
 # button, or, over a menu still closing, near that one: a menu that flies in from elsewhere changes the screen between.
 # Near is 72 points, since a menu of iOS's swings past its place as it settles. For the date format's only what lies
 # above the sheet counts, since iOS makes the whole sheet a little larger under a finger.
+# A place of 6 points that changes alone is the noise of the film.
 # Only the app runs it, on a library made by `generate-library` with `--text note.txt` given 20 times, in the simulator of
 # an iPhone 17 Pro, where the buttons lie under its touches. It needs `ffmpeg`. The last line says whether every check is
 # as expected; the films are for looking at.
@@ -24,60 +25,39 @@ outside_switcher="tap:150,300"
 notes_sidebar_from_note="drag:0.05,0.4,0.2,10,450,330,450"
 info_sidebar_from_note="timeddrag:0.02,0.15,0,330,128,30,128"
 to_the_settings_end="drag:0.05,0.4,0.2,90,830,90,570"
-steps() {
-  bash "$here/hid.sh" "$@" >/dev/null
-}
-launch() {
-  bash "$here/scenario.sh" launch app
-  steps maybe:Continue wait:1
-}
-film() {
-  local name="$1" log
-  shift
-  log="$out/$name.log"
-  xcrun simctl io "$SCENARIO_UDID" recordVideo --codec h264 --force "$out/$name.mp4" >/dev/null 2>"$log" &
-  local video=$!
-  until grep -q "Recording started" "$log"; do sleep 0.1; done
-  steps wait:0.7 "$@" wait:1.5
-  kill -INT "$video"
-  wait "$video" || true
-}
-written="$out/note-dates-shown.sqlite"
-cp "$SCENARIO_LIBRARY" "$written"
-sqlite3 "$written" "INSERT INTO synced_settings (notebook_row, setting, platform, value, changed)
-  VALUES (NULL, 'note_date_shown', '', 'written', 1)"
-export SCENARIO_LIBRARY="$written"
+show_note_dates_in_a_copy_at "$out/note-dates-shown.sqlite"
 bash "$here/scenario.sh" keyboards "en_US@sw=QWERTY;hw=Automatic" "emoji@sw=Emoji"
-launch
+launch_past_the_keyboards_tip
 steps "$notes_sidebar_from_note" wait:1.5 "$filter" wait:1.5 "$outside_filter" wait:1.5
-film switcher-after-filter "$switcher"
+film "$out/switcher-after-filter" "$switcher"
 steps "$outside_switcher" wait:1.5
-film filter-after-switcher "$filter"
+film "$out/filter-after-switcher" "$filter"
 steps "$outside_filter" wait:1.5 "$switcher" wait:1.5 "$outside_switcher" wait:1.5
-film row-after-switcher "$hold_a_row"
+film "$out/row-after-switcher" "$hold_a_row"
 steps "tap:30,700" wait:1.5
-film switcher-after-row "$switcher"
+film "$out/switcher-after-row" "$switcher"
 steps "$outside_switcher" wait:1.5 "$hold_a_row" wait:1.5 "tap:30,700" wait:1.5
-film filter-after-row "$filter"
+film "$out/filter-after-row" "$filter"
 steps "$outside_filter" wait:1.5 "$filter" wait:1.5
-film switcher-while-filter-closes "$outside_filter" wait:0.1 "$switcher"
-film filter-while-switcher-closes "$outside_switcher" wait:0.1 "$filter"
+film "$out/switcher-while-filter-closes" "$outside_filter" wait:0.1 "$switcher"
+film "$out/filter-while-switcher-closes" "$outside_switcher" wait:0.1 "$filter"
 steps "$outside_filter" wait:1.5 "drag:0.05,0.4,0.2,390,450,60,450" wait:1.5 "$info_sidebar_from_note" wait:1.5
-film actions-after-filter "tap:380,96"
+film "$out/actions-after-filter" "tap:380,96"
 steps "tap:200,560" wait:1.5 "tap:315,803" wait:2 "$to_the_settings_end" wait:1.5 "$to_the_settings_end" wait:1.5 "$to_the_settings_end" wait:3
-film format-after-actions "tap:270,583"
+film "$out/format-after-actions" "tap:270,583"
 xcrun simctl terminate "$SCENARIO_UDID" "$SCENARIO_BUNDLE" 2>/dev/null || true
 python3 -I - "$here" "$out" <<'PY' | tee "$out/checks.txt"
 import os, sys
 here, out = sys.argv[1:]
 sys.path.insert(0, here)
-from film_frames import HEIGHT, changed_places, frames
+from film_frames import ACTIONS, FILTER, FORMAT, HEIGHT, SWITCHER, changed_places, frames
 CELL, NEAR, DIFFERS_BY = 6, 72, 16
-FILTER, SWITCHER, ACTIONS, FORMAT = (346, 74, 390, 118), (74, 781, 328, 825), (366, 83, 394, 109), (219, 565, 382, 601)
 HELD_ROW = (148, 318, 152, 322)
 SHEET_TOP = 540
 def changed(frame, before, down_to):
-    return {(x // CELL, y // CELL) for x, y in changed_places(frame, before, DIFFERS_BY) if y < down_to}
+    cells = {(x // CELL, y // CELL) for x, y in changed_places(frame, before, DIFFERS_BY) if y < down_to}
+    beside = [(across, down) for across in (-1, 0, 1) for down in (-1, 0, 1) if (across, down) != (0, 0)]
+    return {(x, y) for x, y in cells if any((x + across, y + down) in cells for across, down in beside)}
 def around(rects):
     return (min(r[0] for r in rects), min(r[1] for r in rects), max(r[2] for r in rects), max(r[3] for r in rects))
 def rect_of(cells):
