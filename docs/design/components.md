@@ -265,7 +265,8 @@ own result. It holds exactly what its view shows.
   dialogs over the switcher, the note list filter menu and Delete All over the note list filter button, a row's menu and its
   Delete dialogs over the row, and the note actions menu, the written day's calendar or its dialog, and Delete Note's
   dialog over the Note Actions button of the note's header. The shell keeps which one is open, and forgets it once its
-  opener no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view.
+  opener no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view. A dialog that
+  goes so gives the notebook view its text input back, as an answered one does.
 - No script switches the notebook while a row's menu is open, as #339 asked, since nothing can switch it then. A
   press anywhere outside an open menu closes the menu and reaches nothing under it, and no key or menu bar item
   switches notebooks. Another device deleting the open notebook does not switch it either, menu or not
@@ -1645,6 +1646,14 @@ pub struct DialogEvents<A> { pub answered: fn(DialogAnswer) -> A }
 - **Described** as a `Dialog` that is `Modal`, labelled by its title, holding its message as `Text`, its field, its
   problem line as the field's `problem`, and its buttons. While one shows, the script runner and a later screen
   reader take only its parts as reachable.
+
+**On a host whose alerts are the platform's** (`HostAbilities::alerts`, ADR 0024) the view draws and describes nothing,
+and holds no text input. It hands the host its title, message, field and buttons as an alert and sends `answered` with
+what the host answers, by the same `DialogAnswer` (`docs/design/host-contract.md`, "Alerts the platform shows"). It
+checks the field's text with the same `problem` function each time the host says it changed, and shows the problem from
+the first change on. While it is open it is still modal: it takes every event the host may send. No view under it
+takes the host's text input then, and the one that had it, such as the search field, takes it again afterwards. A dialog
+that holds a calendar, or has no `Cancel` button, is the kit's on every host.
 
 A wheel or a trackpad over the scrim still scrolls the notebook on a host that owns its scrollers
 (`docs/open-questions/0004-scrolling-behind-a-dialog.md`).

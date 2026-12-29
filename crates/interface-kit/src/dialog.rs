@@ -14,6 +14,7 @@ mod dialog_view;
 mod drawing;
 mod keys;
 mod placing;
+mod shown_by_platform;
 
 pub use dialog_view::{DialogAnswer, DialogEvents, dialog, dialog_checking};
 pub use drawing::draw_panel_surface;

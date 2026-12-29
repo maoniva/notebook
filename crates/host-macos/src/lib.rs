@@ -119,6 +119,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     haptics: Haptics::Played,
     edit_menu: EditMenu::None,
     menus: host_contract::Menus::Platform,
+    alerts: host_contract::Alerts::Drawn,
     paste_control: host_contract::PasteControl::Drawn,
     covered_top: host_contract::CoveredTop::Backed,
     secrets: host_contract::Secrets::Unavailable,

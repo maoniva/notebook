@@ -47,12 +47,12 @@ impl TextColumnSides {
 }
 
 impl TextColumn {
-    /// The whole of an app area `width` wide.
+    /// The whole of an app area `area_width` pixels wide.
     #[must_use]
-    pub const fn whole_area(width: u16, widest_text: u16, sides: TextColumnSides) -> Self {
+    pub const fn whole_area(area_width: u16, widest_text: u16, sides: TextColumnSides) -> Self {
         Self {
             left: 0.0,
-            width,
+            width: area_width,
             widest_text,
             sides,
         }
