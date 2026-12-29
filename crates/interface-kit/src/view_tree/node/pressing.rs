@@ -5,7 +5,7 @@ use reactive_values::Reactive;
 use crate::nearest_control::nearest_control;
 use crate::view_tree::node::Node;
 use crate::view_tree::sent::Sent;
-use crate::view_tree::view::{FingerPresses, PressSends};
+use crate::view_tree::view::{FingerPresses, FingerRestForMenu, PressSends};
 
 /// What a press of the pointer on a view does: the action it sends, the haptic it plays with it, and the view's held
 /// value, which the press sets until the pointer lets go, when it sends its action, and where the view is.
@@ -17,6 +17,10 @@ pub struct ViewPress<'tree, A> {
     pub path: u64,
     /// Whether the view takes its press now.
     pub enabled: bool,
+    /// Whether the view shows it is held while the press lasts.
+    pub shows_held: bool,
+    /// How long a finger rests on the view before the menu its press opens does.
+    pub finger_rest_for_menu: Option<FingerRestForMenu>,
 }
 
 impl<A: Clone + 'static> Node<A> {
@@ -88,6 +92,10 @@ impl<A: Clone + 'static> Node<A> {
                 sends_when,
                 path: self.path,
                 enabled: self.is_enabled(),
+                shows_held: !self.press_taking.shown_held_by_a_finger_only
+                    || kind == PointerKind::Finger,
+                finger_rest_for_menu: (self.press_taking.finger_rest_for_menu)
+                    .filter(|_| kind == PointerKind::Finger),
             }
         })
     }

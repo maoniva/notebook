@@ -1,8 +1,11 @@
+use geometry::Point;
 use host_contract::{
-    Haptic, HostEvent, HostEventKind, PointerButton, PointerEvent, PointerId, PointerPhase,
+    Haptic, HostEvent, HostEventKind, HostTime, PointerButton, PointerEvent, PointerId,
+    PointerPhase,
 };
 use reactive_values::Reactive;
 
+use crate::kit_scroller::FINGER_DRAG_DISTANCE;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::routing::ends_press;
 use crate::view_tree::sent::Sent;
@@ -38,6 +41,27 @@ pub struct HeldView<A> {
     pub(super) haptic: Option<Haptic>,
     pub(super) held: Reactive<bool>,
     pub(super) path: u64,
+    pub(super) finger_still: Option<FingerHeldStill>,
+}
+
+/// A finger held still since it went down, on a list's row or a menu's button, whose menu opens under it: where it went
+/// down, and when the menu opens.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FingerHeldStill {
+    pub(super) went_down_at: Point,
+    pub(super) opens_menu_at: HostTime,
+}
+
+impl FingerHeldStill {
+    pub(super) fn is_still_at(&self, position: Point) -> bool {
+        self.went_down_at.distance_to(position) <= FINGER_DRAG_DISTANCE
+    }
+}
+
+impl<A> HeldView<A> {
+    fn finger_still_resting_at(&self, position: Point, over: bool) -> Option<FingerHeldStill> {
+        (self.finger_still).filter(|finger| over && finger.is_still_at(position))
+    }
 }
 
 impl<A> ReleasePress<A> {
@@ -74,13 +98,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         else {
             return false;
         };
-        let over = press.view.as_ref().is_some_and(|view| {
-            self.press_of_path_is_over(view.path, pointer.position, pointer.kind)
-                .unwrap_or(false)
-        });
+        let over = (press.view.as_ref()).is_some_and(|view| self.is_over_held_view(view, pointer));
         match pointer.phase {
             PointerPhase::Enter | PointerPhase::Move => {
                 press.show_held(over);
+                self.end_rest_of_a_finger_that_moved_off(pointer.position, over);
                 true
             }
             PointerPhase::Leave => {
@@ -103,6 +125,53 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             }
             PointerPhase::Down | PointerPhase::Up => false,
         }
+    }
+
+    fn end_rest_of_a_finger_that_moved_off(&mut self, position: Point, over: bool) {
+        if let Some(view) = (self.release_press.as_mut()).and_then(|press| press.view.as_mut()) {
+            view.finger_still = view.finger_still_resting_at(position, over);
+        }
+    }
+
+    pub(super) fn finger_resting_on_a_menu_button(&self) -> Option<FingerHeldStill> {
+        self.release_press.as_ref()?.view.as_ref()?.finger_still
+    }
+
+    pub(super) fn open_menu_under_a_resting_finger(&mut self, event: &HostEvent) {
+        let rested_enough = (self.finger_resting_on_a_menu_button())
+            .is_some_and(|finger| finger.opens_menu_at <= event.time);
+        if !rested_enough || self.resting_finger_leaves_by(event) {
+            return;
+        }
+        let Some(press) = &mut self.release_press else {
+            return;
+        };
+        press.show_held(false);
+        let (pointer, view) = (press.pointer, press.view.take());
+        if let Some(view) = view.filter(|view| view.held.is_live()) {
+            self.requests.press(view.action, view.haptic);
+            self.let_panes_go_of_unpanned_touch(pointer);
+        }
+    }
+
+    fn resting_finger_leaves_by(&self, event: &HostEvent) -> bool {
+        let HostEventKind::Pointer(pointer) = &event.kind else {
+            return false;
+        };
+        let Some(view) = (self.release_press.as_ref())
+            .filter(|press| press.holds(pointer.pointer))
+            .and_then(|press| press.view.as_ref())
+        else {
+            return false;
+        };
+        let over = self.is_over_held_view(view, pointer);
+        pointer.phase == PointerPhase::Cancel
+            || (view.finger_still_resting_at(pointer.position, over)).is_none()
+    }
+
+    fn is_over_held_view(&self, view: &HeldView<A>, pointer: &PointerEvent) -> bool {
+        self.press_of_path_is_over(view.path, pointer.position, pointer.kind)
+            .unwrap_or(false)
     }
 
     pub(super) fn let_go_of_release_press(&mut self) {
