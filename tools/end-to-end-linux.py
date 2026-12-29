@@ -846,7 +846,7 @@ def searched(session, places):
     session.expect("the note list lists the one note with the word", [FIRST_LINE], session.note_list_rows)
     session.expect_frame("searched")
     # The search field keeps the keyboard's focus, so the input method is told of the field and not of the hit's
-    # selection in the notebook view, until the note order is chosen (note_order_changed). Typing the word hid the
+    # selection in the notebook view, until Escape in the emptied field ends the search. Typing the word hid the
     # chrome, so the frame shows the word selected with no toolbar; a pointer move shows the toolbar over it.
     hit_row = session.control_place("ListRow", FIRST_LINE)
     session.click(hit_row)
@@ -859,6 +859,11 @@ def searched(session, places):
     )
     session.press_control("TextField", "Search")
     session.keys("ctrl+a", "BackSpace", "Escape")
+    session.expect(
+        "the notebook view has the keyboard's focus again and tells the input method the hit's selection, Eggs",
+        (41, 45, "Eggs"),
+        lambda: selected_text(session),
+    )
 
 
 def written_day_set(session, places):
@@ -882,11 +887,6 @@ def note_order_changed(session, places):
         "the edited order is saved, with no notebook chosen yet",
         [(EDITED_ORDER, None)],
         lambda: read_saved_choices(session.library),
-    )
-    session.expect(
-        "the notebook view has the keyboard's focus again and tells the input method the hit's selection, Eggs",
-        (41, 45, "Eggs"),
-        lambda: selected_text(session),
     )
     session.expect_frame("note-order-changed")
 
