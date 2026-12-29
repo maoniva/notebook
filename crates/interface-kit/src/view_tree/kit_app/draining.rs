@@ -21,9 +21,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 request => self.requests.request(request),
             }
         }
-        if let Some(at) = wake {
-            self.requests.request(HostRequest::WakeAt(at));
-        }
+        self.ask_for_the_earliest_wake(wake);
     }
 }
 

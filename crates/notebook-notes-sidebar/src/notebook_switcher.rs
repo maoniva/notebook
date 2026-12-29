@@ -234,7 +234,7 @@ impl SwitcherLook {
             });
         }
         let mut inside = DisplayList::new();
-        self.draw_name_and_chevrons(shown, &mut inside);
+        self.draw_name_and_chevrons(shown, rect, &mut inside);
         items.push(DisplayItem::Clip {
             rect,
             corner_radius: rect.size.height / 2.0,
@@ -242,9 +242,23 @@ impl SwitcherLook {
         });
     }
 
-    fn draw_name_and_chevrons(&self, shown: &Shown, items: &mut DisplayList) {
+    /// Adds the capsule as it looks while a press holds it, over how [`Self::draw`] shows it, from the display list's
+    /// own corner: the held fill, the name and the chevrons. While its menu is open it keeps the look of that.
+    pub fn draw_held(&self, display_list: &mut DisplayList) {
+        let Some(shown) = self.shown.as_ref().filter(|_| !self.menu_open) else {
+            return;
+        };
+        let rect = Rect::new(Point::new(0.0, 0.0), shown.rect.size);
+        display_list.push(DisplayItem::FillRoundedRect {
+            rect,
+            corner_radius: rect.size.height / 2.0,
+            colour: self.theme.held_fill,
+        });
+        self.draw_name_and_chevrons(shown, rect, display_list);
+    }
+
+    fn draw_name_and_chevrons(&self, shown: &Shown, rect: Rect, items: &mut DisplayList) {
         let theme = &self.theme;
-        let rect = shown.rect;
         let name_height = f32::from(name_style(theme).line_height);
         let left = rect.origin.x + SWITCHER_INSET;
         let top = rect.origin.y + ((rect.size.height - name_height) / 2.0).round();

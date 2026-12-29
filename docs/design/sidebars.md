@@ -526,7 +526,8 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
 - **Its menu** opens from it, above it since there is no room below, labelled with the name, and lists every notebook by
   name without regard to case, each a `MenuItem` labelled with its name, the current one checked. Its count of notes is
   its second line, "No notes", "1 note" or "<n> notes", which a screen reader reads after the name. A press of a mouse on
-  it, or a finger lifted from it, opens the menu, as do Return, Space, Down and Up while it has the keyboard's focus.
+  it, or a finger lifted from it or, where the platform shows the menus, resting on it for 150 ms, opens the menu, as do
+  Return, Space, Down and Up while it has the keyboard's focus.
   Choosing another notebook sends `SwitchNotebook`. A section line follows the notebooks, then New Notebook…, Rename
   Notebook… and, while there is more than one notebook, Delete Notebook…, each opening its dialog (#130, below).
 - **On the iPhone the three are a row of buttons** (#1105) at the menu's top, with a line between them and the notebooks:
@@ -579,8 +580,9 @@ their places from the sidebar's content, and the switcher takes the width the tw
   The fill is the paper's colour at 92%, as a bar's is, and at 98% with a finger, where the rows under them are not
   faded and at 92% showed through the words of the switcher and the search field. The search
   button, New Note and Close Search are the kit's floating controls (`FloatingControlDrawing`), with the held fill
-  while pressed. The notebook switcher is a capsule that draws itself (`SwitcherLook`), with the on fill while its menu is
-  open, and the grown search field is the kit's text field, in a capsule.
+  while pressed. The notebook switcher is a capsule that draws itself (`SwitcherLook`), with the held fill while
+  a finger presses it and the on fill while its menu is open, and the grown search field is the kit's text field, in a
+  capsule.
 - **They take every press on them**, a right click too, so a note row under one opens no menu through it.
 - **The note list fades under them** beside the notebook view: the paper is drawn over it from clear 24 above the
   controls to whole at their foot, and whole below it. On a phone's strip it fades at the screen's bottom instead ("The
@@ -729,7 +731,8 @@ moved sideways, and so are the rectangles the text input document gives the plat
   - where the finger went down on a view's press that took it, which sends its action as the touch goes
     down (#567). New Note, the note list filter button and the info sidebar's buttons send
     theirs on the lift, so a pan may start on them, and since #956 so does the switcher with a finger, as it fills most
-    of the sidebar's foot.
+    of the sidebar's foot. Where the platform shows the menus, a finger that rests on a menu's button opens the menu, and
+    the strip lets go of it then (#1086).
 
   As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fifth. For the fourth, the
   strip's panes view lets go of the finger before it becomes a pan once the list's `finger_leans_into_swipe` says the
