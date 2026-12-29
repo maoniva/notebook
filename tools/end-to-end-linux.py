@@ -888,6 +888,11 @@ def note_order_changed(session, places):
         [(EDITED_ORDER, None)],
         lambda: read_saved_choices(session.library),
     )
+    session.expect(
+        "the input method is still told the hit's selection, Eggs, after the calendar and the menu close",
+        (41, 45, "Eggs"),
+        lambda: selected_text(session),
+    )
     session.expect_frame("note-order-changed")
 
 

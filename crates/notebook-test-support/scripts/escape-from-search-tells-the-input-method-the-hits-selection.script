@@ -20,15 +20,20 @@ click list row "Groceries"
 refresh
 expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 4
 expect focus on text field "Search"
+expect text input requests start, changed text and selection and geometry, start, raise keyboard
 
 press key escape
 refresh
+expect text field "Search" reads ""
 expect focus on text field "Search"
-expect text input requests start, changed text and selection and geometry, start, raise keyboard, changed text and selection and geometry
+expect text input requests changed text and selection and geometry
 press key escape
 refresh
 expect focus on text area "Notebook"
 expect text input requests stop, start
 expect input text "Groceries\nEggs and milk"
+expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 4
+expect selection rects answered 327 366 40 by 26
+# The chrome finishes fading, so that the script ends with the app at rest.
 wait 400 ms
 refresh
