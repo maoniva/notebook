@@ -2554,7 +2554,8 @@ open the menu.
 - The finger going down was never late: the app was told within 2.1 ms, and a button drawn held within 8.4 ms more.
 - The wait for a second tap was the whole delay. Whatever a switch sets going, such as saving it or checking the text,
   its frame came within 6.1 ms of the app hearing of the lift.
-- The app asks for Note Actions' menu as it is told of the lift. The host opens it from a later turn of the main loop,
+- The app asks for Note Actions' menu as it is told of the lift. (Since #1086 a finger that has rested on it for 300 ms
+  opens it before the lift, so the scenario now holds it for 0.1 s.) The host opens it from a later turn of the main loop,
   since iOS may call the app as it opens one, and the frame with the button let go is drawn first, 5.9 ms after the app
   is told. In an earlier run of the build without the change it opened 1.2 ms after, before a frame. iOS showed it 98 ms
   after the app was told, and 107 ms before the change, by when `performPrimaryAction` had returned.

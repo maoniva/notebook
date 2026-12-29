@@ -565,7 +565,7 @@ their places from the sidebar's content, and the switcher takes the width the tw
 - **They look alike**, each with the shadow, see-through fill and hairline of a bar (`draw_glass`). The search button,
   New Note and Close Search are the kit's floating controls (`FloatingControlDrawing`), with the held fill while
   pressed. The notebook switcher is a capsule that draws itself (`SwitcherLook`), with the held fill while
-  pressed and the on fill while its menu is open, and the grown search field is the kit's text field, in a capsule.
+  a finger presses it and the on fill while its menu is open, and the grown search field is the kit's text field, in a capsule.
 - **They take every press on them**, a right click too, so a note row under one opens no menu through it.
 - **The note list fades under them**: the paper is drawn over it from clear 24 above the controls to whole at their
   foot, and whole below it.

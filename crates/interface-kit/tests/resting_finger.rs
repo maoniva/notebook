@@ -17,10 +17,10 @@ const BUTTON: Style = Style {
 type MenusOpened = KitApp<u32, (), ()>;
 
 fn menu_button_held_from_0_ms() -> MenusOpened {
-    menu_button_held_from_0_ms_at(50.0)
+    menu_button_held_from_0_ms_with_the_finger_at(50.0)
 }
 
-fn menu_button_held_from_0_ms_at(x: f32) -> MenusOpened {
+fn menu_button_held_from_0_ms_with_the_finger_at(finger_x: f32) -> MenusOpened {
     set_time_limit_clock(stopped_clock);
     let root = |&(): &()| -> View<()> {
         column(vec![
@@ -45,7 +45,11 @@ fn menu_button_held_from_0_ms_at(x: f32) -> MenusOpened {
     ));
     app.draw_frame(frame_at(0));
     app.keep_actions_applied();
-    finger(&mut app, 0, finger_event_of(1, PointerPhase::Down, x, 20.0));
+    finger(
+        &mut app,
+        0,
+        finger_event_of(1, PointerPhase::Down, finger_x, 20.0),
+    );
     app
 }
 
@@ -53,7 +57,7 @@ fn finger(app: &mut MenusOpened, millis: u64, event: PointerEvent) {
     app.handle_event(at(millis, HostEventKind::Pointer(event)));
 }
 
-fn menus_opened_by(millis: u64, app: &mut MenusOpened) -> usize {
+fn menus_opened_until(millis: u64, app: &mut MenusOpened) -> usize {
     app.draw_frame(frame_at(millis));
     app.actions_applied().len()
 }
@@ -69,12 +73,12 @@ fn a_finger_seen_to_move_off_only_after_its_rest_opens_no_menu() {
     );
     app.handle_event(at(400, HostEventKind::Wake));
 
-    assert_eq!(menus_opened_by(400, &mut app), 0);
+    assert_eq!(menus_opened_until(400, &mut app), 0);
 }
 
 #[test]
 fn a_finger_seen_only_after_its_rest_to_have_left_the_button_by_a_little_opens_no_menu() {
-    let mut app = menu_button_held_from_0_ms_at(98.0);
+    let mut app = menu_button_held_from_0_ms_with_the_finger_at(98.0);
 
     finger(
         &mut app,
@@ -83,7 +87,7 @@ fn a_finger_seen_only_after_its_rest_to_have_left_the_button_by_a_little_opens_n
     );
     app.handle_event(at(400, HostEventKind::Wake));
 
-    assert_eq!(menus_opened_by(400, &mut app), 0);
+    assert_eq!(menus_opened_until(400, &mut app), 0);
 }
 
 #[test]
@@ -97,7 +101,7 @@ fn a_finger_seen_to_be_cancelled_only_after_its_rest_opens_no_menu() {
     );
     app.handle_event(at(400, HostEventKind::Wake));
 
-    assert_eq!(menus_opened_by(400, &mut app), 0);
+    assert_eq!(menus_opened_until(400, &mut app), 0);
 }
 
 #[test]
@@ -111,7 +115,7 @@ fn a_finger_seen_to_lift_only_after_its_rest_opens_one_menu() {
     );
     app.handle_event(at(400, HostEventKind::Wake));
 
-    assert_eq!(menus_opened_by(400, &mut app), 1);
+    assert_eq!(menus_opened_until(400, &mut app), 1);
 }
 
 #[test]

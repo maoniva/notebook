@@ -1819,7 +1819,7 @@ opened with.
   this row and Note Actions, as iOS's own menu buttons do (`docs/research/ios-native-menus.md`, "How long iOS's own
   buttons wait"). The platform then follows the finger into the menu, and its lift sends nothing. A finger that moves
   further than 10 first, or off the button, opens nothing by resting, also where the app is told of it only after the
-  wait. A second finger elsewhere leaves the first resting. Where the kit draws the menus, the lift opens them. The
+  wait. A second finger elsewhere leaves the first resting, but a held row opens no menu once a button's is open. Where the kit draws the menus, the lift opens them. The
   switcher shows it is held under a finger only (`shown_held_by_a_finger_only`): a mouse's press opens its menu at once.
 - **The waits do not displace each other.** The host keeps only the last `WakeAt`, so the kit asks for the earliest of
   the wake its leaves and scrollers asked for last, a held row's and a resting finger's, and asks again for what is

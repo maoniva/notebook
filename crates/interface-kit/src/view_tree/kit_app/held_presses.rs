@@ -58,6 +58,12 @@ impl FingerHeldStill {
     }
 }
 
+impl<A> HeldView<A> {
+    fn finger_still_resting_at(&self, position: Point, over: bool) -> Option<FingerHeldStill> {
+        (self.finger_still).filter(|finger| over && finger.is_still_at(position))
+    }
+}
+
 impl<A> ReleasePress<A> {
     pub(super) const fn holding_nothing(pointer: PointerId) -> Self {
         Self {
@@ -92,7 +98,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         else {
             return false;
         };
-        let over = self.is_over_pressed_view(press, pointer);
+        let over = (press.view.as_ref()).is_some_and(|view| self.is_over_held_view(view, pointer));
         match pointer.phase {
             PointerPhase::Enter | PointerPhase::Move => {
                 press.show_held(over);
@@ -123,8 +129,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn end_rest_of_a_finger_that_moved_off(&mut self, position: Point, over: bool) {
         if let Some(view) = (self.release_press.as_mut()).and_then(|press| press.view.as_mut()) {
-            view.finger_still =
-                (view.finger_still).filter(|finger| over && finger.is_still_at(position));
+            view.finger_still = view.finger_still_resting_at(position, over);
         }
     }
 
@@ -153,22 +158,20 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let HostEventKind::Pointer(pointer) = &event.kind else {
             return false;
         };
-        let Some((press, view)) = (self.release_press.as_ref())
+        let Some(view) = (self.release_press.as_ref())
             .filter(|press| press.holds(pointer.pointer))
-            .and_then(|press| Some((press, press.view.as_ref()?)))
+            .and_then(|press| press.view.as_ref())
         else {
             return false;
         };
+        let over = self.is_over_held_view(view, pointer);
         pointer.phase == PointerPhase::Cancel
-            || !self.is_over_pressed_view(press, pointer)
-            || !(view.finger_still).is_some_and(|finger| finger.is_still_at(pointer.position))
+            || (view.finger_still_resting_at(pointer.position, over)).is_none()
     }
 
-    fn is_over_pressed_view(&self, press: &ReleasePress<A>, pointer: &PointerEvent) -> bool {
-        press.view.as_ref().is_some_and(|view| {
-            self.press_of_path_is_over(view.path, pointer.position, pointer.kind)
-                .unwrap_or(false)
-        })
+    fn is_over_held_view(&self, view: &HeldView<A>, pointer: &PointerEvent) -> bool {
+        self.press_of_path_is_over(view.path, pointer.position, pointer.kind)
+            .unwrap_or(false)
     }
 
     pub(super) fn let_go_of_release_press(&mut self) {

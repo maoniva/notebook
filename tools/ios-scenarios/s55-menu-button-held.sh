@@ -27,7 +27,7 @@ held() {
   steps "$outside" wait:1.5
   labels "$name-closed"
 }
-saved_in_the_library() {
+saved_once_the_app_is_left() {
   xcrun simctl launch "$SCENARIO_UDID" com.apple.mobilesafari >/dev/null
   sleep 2
   local data
@@ -58,7 +58,7 @@ labels filter-slid
 steps "timeddrag:0.6,0.3,0.1,200,803,$new_notebook" wait:2
 labels switcher-slid
 bash "$here/scenario.sh" shot "$out/switcher-slid.png"
-saved_in_the_library "SELECT note_order FROM saved_choices" > "$out/note-order-saved.txt"
+saved_once_the_app_is_left "SELECT note_order FROM saved_choices" > "$out/note-order-saved.txt"
 launch_past_the_keyboards_tip
 steps "$notes_sidebar_from_note" wait:1.5
 not_opened filter-panned "drag:0.03,0.3,0.3,368,96,300,96"
@@ -80,7 +80,7 @@ iso_date="$(place_of format-held "$(date +%F)")"
 film "$out/format-scrolled" "drag:0.03,0.3,0.3,270,583,270,720"
 labels format-scrolled
 steps "$to_the_settings_end" wait:3 "timeddrag:0.6,0.3,0.1,270,583,$iso_date" wait:1.5
-saved_in_the_library "SELECT value FROM synced_settings WHERE setting = 'note_date_format'" > "$out/date-format-saved.txt"
+saved_once_the_app_is_left "SELECT value FROM synced_settings WHERE setting = 'note_date_format'" > "$out/date-format-saved.txt"
 xcrun simctl terminate "$SCENARIO_UDID" "$SCENARIO_BUNDLE" 2>/dev/null || true
 python3 -I - "$here" "$out" "$(date +%F)" <<'PY' | tee "$out/checks.txt"
 import json, os, sys
