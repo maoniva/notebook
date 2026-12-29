@@ -21,7 +21,7 @@ impl<A: App> TestHost<A> {
 
     pub(super) fn cancel_presses_that_are_down(&mut self) {
         self.forget_finger_on_a_row();
-        for end in self.presses.taken_as_one_opens() {
+        for end in self.presses.take_cancels_of_presses_down() {
             self.deliver(HostEventKind::Pointer(end));
         }
     }

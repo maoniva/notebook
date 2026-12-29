@@ -291,10 +291,12 @@ the dialogs over it. The sections below say what each part shows; this one says 
   focus goes from the notebook view to the search field the shell sends no stop, since the field's start, which goes
   first, replaces the session. A dialog is a kit overlay: while one with a field shows, the
   shell hands the text input to the dialog's field, and while one without a field shows, it stops the text input.
-- **What stays the shell's.** Where each part lies, the note list's rows, the easing of the controls and which
-  menu or dialog is open. The menus the note list filter button, a row and the notebook switcher open, and the notebook
-  and note dialogs, are kit overlays of their openers (#339), so each closes when its opener goes. The views lay out
-  at whole pixels, so each part lies at the whole pixel nearest the place the shell gives it.
+- **What stays the shell's.** Where each part lies, the note list's rows, the easing of the controls and which menu or
+  dialog is open. The menus the note list filter button, a row and the notebook switcher open, and the notebook and
+  note dialogs, are kit overlays of their openers (#339), so each closes when its opener goes. Rename Notebook, Delete
+  Notebook and Delete All close too once the notebook they ask about is no longer the current notebook, as when
+  another device deletes it, so an answer never falls on the notebook that is current in its place (#1096). The views
+  lay out at whole pixels, so each part lies at the whole pixel nearest the place the shell gives it.
 
 ### The header
 

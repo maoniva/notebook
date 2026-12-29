@@ -1,0 +1,66 @@
+# On the iPhone the notebook switcher's Delete Notebook… and Rename Notebook… go when another device deletes the notebook
+# they are about, drawn by the kit or shown by the platform, and the notebook that is current in its place stays as it is.
+devices Phone Mac
+notebook "Journal"
+note
+  body "Plan the launch"
+notebook "Travel"
+note
+  body "Pack"
+notebook "Work"
+note
+  body "Monday"
+host ios showing the platform's menus, ios showing the platform's menus and alerts
+host of Mac macos desktop signed for the keychain
+app area 400 by 800
+app area of Mac 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+on Mac: refresh
+on Phone: refresh
+on Phone: finger pans 300 pixels right at 50 400
+on Phone: wait 1000 ms
+on Phone: refresh
+on Phone: tap menu button "Journal"
+on Phone: refresh
+on Phone: tap menu item "Delete Notebook…"
+on Phone: refresh
+on Phone: expect dialog "Delete “Journal”?" is modal
+on Mac: click menu button "Journal"
+on Mac: click menu item "Delete Notebook…"
+on Mac: refresh
+on Mac: click button "Delete"
+on Mac: refresh
+on Mac: wait 800 ms
+sync Mac
+sync Phone
+on Phone: refresh
+on Phone: wait 400 ms
+on Phone: refresh
+on Phone: expect no dialog "Delete “Journal”?"
+on Phone: expect library notebooks "Travel" with 1 note, "Work" with 1 note
+
+on Phone: tap menu button "Travel"
+on Phone: refresh
+on Phone: tap menu item "Rename Notebook…"
+on Phone: refresh
+on Phone: expect dialog "Rename Notebook" is modal
+on Phone: type "Trips"
+on Mac: click menu button "Travel"
+on Mac: click menu item "Delete Notebook…"
+on Mac: refresh
+on Mac: click button "Delete"
+on Mac: refresh
+on Mac: wait 800 ms
+sync Mac
+sync Phone
+on Phone: refresh
+on Phone: wait 400 ms
+on Phone: refresh
+on Phone: expect no dialog "Rename Notebook"
+on Phone: expect library notebooks "Work" with 1 note
+on Phone: expect menu button "Work" is plain
+on Phone: wait 1000 ms
+on Phone: refresh
+on Mac: refresh

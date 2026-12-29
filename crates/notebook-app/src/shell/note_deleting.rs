@@ -63,7 +63,7 @@ impl NotebookShell {
             NoteDialogAsks::DeletePermanently { note, .. } => {
                 self.delete_notes_for_good(&[note], time);
             }
-            NoteDialogAsks::DeleteAll => {
+            NoteDialogAsks::DeleteAll { .. } => {
                 let every: Vec<NoteId> = self
                     .library
                     .deleted_notes()

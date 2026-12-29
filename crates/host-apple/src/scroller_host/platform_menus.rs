@@ -85,7 +85,7 @@ impl<A: App> ScrollerHost<A> {
     }
 
     pub(super) fn cancel_presses_that_are_down(&mut self, now: HostTime) {
-        for end in self.platform.presses.taken_as_one_opens() {
+        for end in self.platform.presses.take_cancels_of_presses_down() {
             self.deliver(now, HostEventKind::Pointer(end));
         }
     }

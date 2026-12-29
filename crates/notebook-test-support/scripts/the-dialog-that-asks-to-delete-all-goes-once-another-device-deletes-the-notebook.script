@@ -1,0 +1,69 @@
+# Delete All… is about the Recently Deleted of the current notebook, so its dialog goes when another device deletes that
+# notebook, drawn by the kit or shown by the platform, and the notes in the Recently Deleted of the notebook that is
+# current in its place stay.
+devices A B
+notebook "Journal"
+note
+  body "Plan the launch"
+note
+  body "Other"
+notebook "Work"
+note
+  body "Monday"
+note
+  body "Tuesday"
+host macos desktop signed for the keychain showing the platform's menus, macos desktop signed for the keychain showing the platform's menus and alerts
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on B: window gains focus
+on B: right click list row "Plan the launch"
+on B: click menu item "Delete"
+on B: refresh
+on B: click button "Delete"
+on B: refresh
+on B: wait 800 ms
+on B: refresh
+sync B
+sync A
+on A: refresh
+on B: click menu button "Note List Filter"
+on B: click menu item "Recently Deleted"
+on B: refresh
+on B: click menu button "Note List Filter"
+on B: click menu item "Delete All…"
+on B: refresh
+on B: expect dialog "Permanently Delete All?" is modal
+on A: click menu button "Journal"
+on A: click menu item "Work"
+on A: refresh
+on A: right click list row "Tuesday"
+on A: click menu item "Delete"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: click menu button "Work"
+on A: click menu item "Journal"
+on A: refresh
+on A: click menu button "Journal"
+on A: click menu item "Delete Notebook…"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: wait 800 ms
+sync A
+sync B
+on B: refresh
+on B: wait 400 ms
+on B: refresh
+on B: expect no dialog "Permanently Delete All?"
+on B: expect library notebooks "Work" with 1 note
+on B: click menu button "Note List Filter"
+on B: click menu item "Recently Deleted"
+on B: refresh
+on B: expect list "Note List" holds list row "Tuesday"
+on B: wait 800 ms
+on B: refresh

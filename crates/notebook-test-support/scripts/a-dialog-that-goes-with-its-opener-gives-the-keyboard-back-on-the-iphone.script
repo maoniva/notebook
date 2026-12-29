@@ -1,0 +1,79 @@
+# On the iPhone a dialog that asks whether to delete a note a search found goes when another device deletes that note.
+# The search field under it then has the keyboard's typing again, as it does once a dialog is answered, whether the kit
+# drew the dialog or the platform showed it. With the keyboard down as the dialog opened, the notebook view gets its
+# text input again and nothing raises the keyboard.
+devices Phone Mac
+notebook "Journal"
+note
+  body "Recipe for bread"
+note
+  body "Recipe for soup"
+note
+  body "Recipe for rice"
+host ios showing the platform's menus, ios showing the platform's menus and alerts
+host of Mac macos desktop signed for the keychain
+app area 400 by 800
+app area of Mac 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+on Mac: refresh
+on Phone: refresh
+on Phone: finger pans 300 pixels right at 50 400
+on Phone: wait 1000 ms
+on Phone: refresh
+on Phone: finger down at 200 86
+on Phone: finger moves to 212 86
+on Phone: finger moves to 320 86
+on Phone: finger up at 320 86
+on Phone: wait 400 ms
+on Phone: refresh
+on Phone: expect dialog "Delete “Recipe for bread”?" is modal
+on Phone: expect text input requests start, changed geometry, stop, start, changed geometry, stop
+on Mac: right click list row "Recipe for bread"
+on Mac: click menu item "Delete"
+on Mac: refresh
+on Mac: click button "Delete"
+on Mac: refresh
+on Mac: wait 800 ms
+on Mac: refresh
+sync Mac
+sync Phone
+on Phone: refresh
+on Phone: wait 400 ms
+on Phone: refresh
+on Phone: expect no dialog "Delete “Recipe for bread”?"
+on Phone: expect text input requests start, changed geometry
+on Phone: expect list "Note List" counts 2 rows
+
+on Phone: tap button "Search"
+on Phone: wait 400 ms
+on Phone: refresh
+on Phone: type "recip"
+on Phone: refresh
+on Phone: finger down at 200 86
+on Phone: finger moves to 212 86
+on Phone: finger moves to 320 86
+on Phone: finger up at 320 86
+on Phone: wait 400 ms
+on Phone: refresh
+on Phone: expect dialog "Delete “Recipe for soup”?" is modal
+on Mac: right click list row "Recipe for soup"
+on Mac: click menu item "Delete"
+on Mac: refresh
+on Mac: click button "Delete"
+on Mac: refresh
+on Mac: wait 800 ms
+on Mac: refresh
+sync Mac
+sync Phone
+on Phone: refresh
+on Phone: wait 400 ms
+on Phone: refresh
+on Phone: expect no dialog "Delete “Recipe for soup”?"
+on Phone: expect list "Note List" counts 1 rows
+on Phone: type "e"
+on Phone: refresh
+on Phone: expect text field "Search" reads "recipe"
+on Phone: wait 1000 ms
+on Phone: refresh

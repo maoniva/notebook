@@ -57,7 +57,7 @@ mod note_order;
 mod notebook_view_events;
 mod notebook_view_scrolling;
 mod notes_sidebar_controls;
-mod openers_gone;
+mod outdated_overlays;
 mod placed_notes_sidebar;
 mod platform_replacements;
 mod pointer;

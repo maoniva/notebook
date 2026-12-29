@@ -2,7 +2,7 @@ use interface_kit::{
     DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent, DialogEvents, View,
     dialog_checking,
 };
-use notebook_model::{NoteId, notebook_name};
+use notebook_model::{NoteId, NotebookId, notebook_name};
 use reactive_values::{Derived, Readable, derived};
 
 use crate::note_list::{NoteListLook, row_key};
@@ -83,10 +83,8 @@ impl NotesSidebarDialog {
     #[must_use]
     pub fn notebook(scene: NotebookDialogScene<'_>) -> Self {
         let kind = scene.kind;
-        let other_names = (scene.notebooks.all.iter())
-            .filter(|notebook| {
-                kind == NotebookDialogKind::New || Some(notebook.id) != scene.notebooks.current
-            })
+        let other_names = (scene.notebooks.iter())
+            .filter(|notebook| Some(notebook.id) != kind.notebook())
             .map(|notebook| notebook.name.clone())
             .collect();
         Self {
@@ -117,7 +115,7 @@ impl NotesSidebarDialog {
         let opener = match asks {
             NoteDialogAsks::Delete { note, .. }
             | NoteDialogAsks::DeletePermanently { note, .. } => opener_of_row(row_key(note)),
-            NoteDialogAsks::DeleteAll => NotesSidebarDialogOpener::NoteListFilter,
+            NoteDialogAsks::DeleteAll { .. } => NotesSidebarDialogOpener::NoteListFilter,
         };
         Self {
             opener,
@@ -145,6 +143,16 @@ impl NotesSidebarDialog {
         }
     }
 
+    /// The notebook it asks about as a whole: the one to rename or delete, or whose Recently Deleted to empty.
+    #[must_use]
+    pub const fn asks_about_notebook(&self) -> Option<NotebookId> {
+        match &self.asks {
+            NotesSidebarDialogAsks::Notebook { kind, .. } => kind.notebook(),
+            NotesSidebarDialogAsks::Note(NoteDialogAsks::DeleteAll { notebook }) => Some(*notebook),
+            NotesSidebarDialogAsks::Note(_) => None,
+        }
+    }
+
     /// What the button pressed in it answers, with the name typed, or nothing for a name that is not allowed.
     #[must_use]
     pub fn answer_of(&self, answer: &DialogAnswer) -> Option<NotesSidebarDialogAnswer> {
@@ -157,7 +165,7 @@ impl NotesSidebarDialog {
                 NotesSidebarDialogAnswer::Notebook(NotebookDialogAnswer::Cancel)
             }
             NotesSidebarDialogAsks::Notebook {
-                kind: NotebookDialogKind::Delete,
+                kind: NotebookDialogKind::Delete(_),
                 ..
             } => NotesSidebarDialogAnswer::Notebook(NotebookDialogAnswer::Delete),
             NotesSidebarDialogAsks::Notebook { kind, other_names } => {
@@ -268,7 +276,7 @@ pub fn note_dialog_content(asks: &NoteDialogAsks) -> DialogContent {
             "This cannot be undone.",
             "Delete Permanently",
         ),
-        NoteDialogAsks::DeleteAll => (
+        NoteDialogAsks::DeleteAll { .. } => (
             "Permanently Delete All?".to_owned(),
             "This cannot be undone.",
             "Delete All",
