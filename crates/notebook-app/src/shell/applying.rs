@@ -414,16 +414,7 @@ impl NotebookShell {
                 }
                 self.jumped();
             }
-            Ask::JumpToNoteView(note) => {
-                let covered_top = self.covered_top();
-                if let Some(view) = self.view.as_mut()
-                    && let Some(offset) = view.viewport_offset_at_note(note, covered_top)
-                {
-                    view.scroll_to(offset);
-                    self.scroller_move = Some(ScrollerMove::Jump);
-                    self.notebook_view_scrolling.remember_note_gone_to(note);
-                }
-            }
+            Ask::JumpToNoteView(note) => self.jump_to_note_view(note),
             Ask::WriteClipboard { content, cut } => self.write_clipboard(content, cut),
             Ask::ReadClipboard(style) => self.read_clipboard(style),
             Ask::ShowEditMenu => self.requests.push(HostRequest::ShowEditMenu),
@@ -470,7 +461,7 @@ impl NotebookShell {
         }
     }
 
-    const fn jumped(&mut self) {
+    pub(super) const fn jumped(&mut self) {
         self.scroller_move = Some(ScrollerMove::Jump);
     }
 
