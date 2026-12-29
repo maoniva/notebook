@@ -1,6 +1,5 @@
-use geometry::Rect;
 use objc2::DefinedClass;
-use objc2_ui_kit::{UIEdgeInsets, UIView};
+use objc2_ui_kit::UIView;
 
 use super::HostScrollView;
 
@@ -19,17 +18,5 @@ impl HostScrollView {
     /// Adds the scroll view of a child scroller to the content, under what the app's frame draws over the selection.
     pub fn add_child_scroll_view(&self, child: &UIView) {
         self.insertSubview_belowSubview(child, &self.ivars().over_selection_view);
-    }
-
-    /// Puts the bar at the right edge of `region`, the notebook's scroller's, also where that lies beside the screen.
-    pub fn put_bar_at_right_edge_of(&self, region: Rect) {
-        let edge = f64::from(region.origin.x + region.size.width);
-        let insets = UIEdgeInsets {
-            right: self.bounds().size.width - edge,
-            ..self.verticalScrollIndicatorInsets()
-        };
-        if insets != self.verticalScrollIndicatorInsets() {
-            self.setVerticalScrollIndicatorInsets(insets);
-        }
     }
 }

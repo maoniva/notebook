@@ -99,7 +99,9 @@ What the prototype ran is in `docs/research/scroll-view-prototype.md`. Each poin
   the part of the frame drawn over the selection lies in the notebook's scroll view, over the text input view and the
   child scroll views, and is put back over the screen in the scroll view's own `layoutSubviews` as it moves. Laid over
   the whole scroll view, as it was until then, it hid the bar behind the info sidebar, which the frame draws after the
-  notebook view. `s57-notebook-scroll-bar` in `tools/ios-scenarios/` shows both.
+  notebook view. The bar now lies over everything
+  else the frame draws there too: the toolbar, and a dialog of the kit's that opens before the bar has faded.
+  `s57-notebook-scroll-bar` in `tools/ios-scenarios/` shows the bar on the strip and over the info sidebar.
 - **A new `contentSize` leaves the scroll view where it is.** `setContentSize:` puts a `UIScrollView` that is past an
   end back at that end at once, even while it decelerates, which cut the bounce at the top of a notebook short by its
   last 10 points as the margins of a short note were given up (#949). The host sets the offset again after the size, for
@@ -293,7 +295,8 @@ own tests in `interface-kit`'s test program feed it events and read its requests
 The shell (`NotebookShell`) holds one `KitScroller` for the notebook view's leaf, which shares the shell
 (`LeafSharedState`), and places, advances and drains it. The leaf does not hold it itself because the leaf is set up
 again whenever the sidebars move between the desktop's places and the strip, and the scroller's motion and place
-outlive it. It is named `notebook`, vertical, with its scroll bar shown; its region is the app area and its content
+outlive it. It is named `notebook`, vertical, with its scroll bar shown; its region is the app area, or on a phone's
+strip the notebook view's place (the table in `docs/design/sidebars.md`), and its content
 length the notebook height with its margins. On top of it, the notebook's own:
 
 - **The viewport anchor.** `notebook-view` still keeps the viewport offset and the anchor, and `notebook-app` turns

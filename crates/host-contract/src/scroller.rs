@@ -19,8 +19,9 @@ pub enum ScrollAxis {
 /// Whether a scroller shows a scroll bar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ScrollBar {
-    /// The platform's own bar, following the person's setting for when it shows. It lies at the right edge of an
-    /// upright scroller's region, also where that edge is beside the app area and the bar cannot be seen.
+    /// The platform's own bar, following the person's setting for when it shows. On iOS the bar of a
+    /// scroller that scrolls up and down lies at the right edge of its region, also where that edge is beside the app
+    /// area and the bar cannot be seen. A host without scrollers shows none.
     Shown,
     /// None.
     Hidden,

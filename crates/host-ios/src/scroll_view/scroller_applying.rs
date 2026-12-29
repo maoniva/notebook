@@ -1,3 +1,4 @@
+use geometry::Rect;
 use host_contract::{App, Scroller, ScrollerMove};
 use objc2::DefinedClass;
 use objc2_core_foundation::{CGPoint, CGSize};
@@ -6,7 +7,7 @@ use super::HostScrollView;
 use super::child_scroll_views::UiKitChildScrollViews;
 use host_apple::{ScrollerChange, ScrollerHost};
 use host_shared::FrameLog;
-use objc2_ui_kit::UIScrollView;
+use objc2_ui_kit::{UIEdgeInsets, UIScrollView};
 
 impl HostScrollView {
     /// How far a point of the text input view lies down from the same point of the app area: the view lies in this
@@ -59,6 +60,19 @@ impl HostScrollView {
                 self.ivars().children.borrow_mut().remove(name);
                 false
             }
+        }
+    }
+
+    fn put_bar_at_right_edge_of(&self, region: Rect) {
+        let edge = f64::from(region.origin.x + region.size.width);
+        let insets = UIEdgeInsets {
+            top: 0.0,
+            left: 0.0,
+            bottom: 0.0,
+            right: self.bounds().size.width - edge,
+        };
+        if insets != self.verticalScrollIndicatorInsets() {
+            self.setVerticalScrollIndicatorInsets(insets);
         }
     }
 
