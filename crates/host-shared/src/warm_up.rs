@@ -58,7 +58,7 @@ impl WarmUp {
         self.has_step_waiting()
             && !app.frame_or_layout_wanted
             && !app.wake_due
-            && !app.platform_menu_open
+            && !app.platform_menu_or_alert_open
     }
 }
 
@@ -70,6 +70,6 @@ pub struct AppActivity {
     /// Whether the time the app asked to be woken at has come and it is not woken yet. A host whose timers fire on
     /// their own between steps never finds one due.
     pub wake_due: bool,
-    /// Whether a menu the app asked the platform to show waits to open or is open.
-    pub platform_menu_open: bool,
+    /// Whether a menu or an alert the app asked the platform to show waits to open or is open.
+    pub platform_menu_or_alert_open: bool,
 }

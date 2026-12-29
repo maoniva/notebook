@@ -19,6 +19,8 @@ mod edit_menu;
 mod full_screen;
 mod key_store;
 mod menu_bar;
+mod platform_alerts;
+mod platform_editing;
 mod platform_menus;
 mod scrollers;
 mod selection_drags;
@@ -27,6 +29,7 @@ mod slots_laid;
 mod warming_up;
 mod window_sizing;
 
+use platform_alerts::PlatformAlerts;
 use platform_menus::PlatformMenus;
 pub use scrollers::PLATFORM_WHEEL_LINE;
 use selection_drags::PlatformSelectionDrag;
@@ -79,6 +82,7 @@ pub struct TestHost<A: App> {
     state_before_full_screen: Option<HostState>,
     menu_bar: host_contract::MenuBar,
     platform_menus: PlatformMenus,
+    platform_alerts: PlatformAlerts,
     fingers_passed_on: Option<bool>,
     selection_drag: PlatformSelectionDrag,
     fingers_at: Point,
@@ -128,6 +132,7 @@ impl<A: App> TestHost<A> {
             state_before_full_screen: None,
             menu_bar: host_contract::MenuBar::default(),
             platform_menus: PlatformMenus::default(),
+            platform_alerts: PlatformAlerts::default(),
             fingers_passed_on: None,
             selection_drag: PlatformSelectionDrag::Ended,
             fingers_at: Point::new(0.0, 0.0),
@@ -211,22 +216,23 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::WindowFocus(focused))
     }
 
-    /// Sends a pointer event, unless a menu of the platform's takes it.
+    /// Sends a pointer event, unless a menu or an alert of the platform's takes it.
     pub fn send_pointer(&mut self, pointer: PointerEvent) -> EventOutcome {
-        if self.platform_menu_takes_pointer(&pointer) {
+        if self.platform_menu_takes_pointer(&pointer) || self.platform_alert_takes_pointer(&pointer)
+        {
             return EventOutcome::Handled;
         }
         self.deliver(HostEventKind::Pointer(pointer))
     }
 
-    /// Sends a key going down or up, unless a menu of the platform's takes it, or drops a release whose press was
+    /// Sends a key going down or up, unless a menu or an alert of the platform's takes it, or drops a release whose press was
     /// never sent and gives `None`.
     ///
     /// A pressed key the app ignores, with text, is typed through the text input document over the selection when
     /// text input is started, as on a real host, and dropped otherwise. As on a real host too, text that cannot be
     /// typed, such as a control character, is left out of the event.
     pub fn send_key(&mut self, mut key: KeyEvent) -> Option<EventOutcome> {
-        if self.platform_menu_takes_key(&key) {
+        if self.platform_menu_takes_key(&key) || self.platform_alert_takes_key(&key) {
             return Some(EventOutcome::Handled);
         }
         let pressed = key.state == KeyState::Pressed;
@@ -266,26 +272,6 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::TextCommand(command))
     }
 
-    /// Tells the app the person pressed the platform's own paste control.
-    pub fn send_platform_paste_control_press(&mut self) -> EventOutcome {
-        self.deliver(HostEventKind::PlatformPasteControlPressed)
-    }
-
-    /// Tells the app the keyboard began floating the caret (`true`), as the person holds its space bar and drags, or
-    /// that the finger lifted.
-    pub fn send_keyboard_caret_float(&mut self, started: bool) -> EventOutcome {
-        self.deliver(if started {
-            HostEventKind::KeyboardCaretFloatStarted
-        } else {
-            HostEventKind::KeyboardCaretFloatEnded
-        })
-    }
-
-    /// Tells the app the platform ended the text input it started, as when the person dismisses the on-screen keyboard.
-    pub fn send_text_input_ended(&mut self) -> EventOutcome {
-        self.deliver(HostEventKind::TextInputEnded)
-    }
-
     /// The host service requests the app made that have no reply yet, oldest first.
     pub fn unanswered_services(&self) -> &[RequestId] {
         &self.unanswered_request_ids
@@ -304,6 +290,7 @@ impl<A: App> TestHost<A> {
             .unwrap_or_else(|| panic!("the app has no unanswered service request {id:?}"));
         self.unanswered_request_ids.remove(place);
         self.platform_menus.forget(id);
+        self.platform_alerts.forget(id);
         self.deliver(HostEventKind::ServiceReply { id, result })
     }
 
@@ -383,6 +370,7 @@ impl<A: App> TestHost<A> {
     pub(crate) fn take_app_requests(&mut self) {
         self.take_requests_and_thread_wakes();
         self.close_and_open_platform_menus();
+        self.close_and_open_platform_alerts();
     }
 
     fn take_requests_and_thread_wakes(&mut self) {
@@ -456,6 +444,7 @@ impl<A: App> TestHost<A> {
                 );
                 self.unanswered_request_ids.push(*id);
                 self.keep_platform_menu(*id, service);
+                self.keep_platform_alert(*id, service);
                 if matches!(
                     service,
                     ServiceRequest::ReadSecrets { .. }
@@ -488,6 +477,8 @@ impl<A: App> TestHost<A> {
             HostRequest::GrowWindow { left, right, .. } => self.grow_window(*left, *right),
             HostRequest::SetMenuBar(menu_bar) => self.menu_bar.clone_from(menu_bar),
             HostRequest::CloseMenu(id) => self.keep_platform_menu_to_close(*id),
+            HostRequest::CloseAlert(id) => self.keep_platform_alert_to_close(*id),
+            HostRequest::AlertFieldChecked(id, check) => self.show_alert_field_check(*id, check),
             HostRequest::ShowEditMenu => self.show_edit_menu(),
             HostRequest::ShowSheet { height } => self.show_sheet(*height),
             HostRequest::CloseSheet => self.take_sheet_away(),

@@ -3,7 +3,10 @@ use std::time::Duration;
 
 use geometry::Size;
 
-use crate::{Appearance, HostTime, MenuBar, PlatformMenu, Scroller, ScrollerName};
+use crate::{
+    AlertAnswer, AlertFieldCheck, Appearance, HostTime, MenuBar, PlatformAlert, PlatformMenu,
+    Scroller, ScrollerName,
+};
 
 /// Something the app asks of the host. The host takes requests after every call it makes to the app.
 #[derive(Clone, Debug, PartialEq)]
@@ -79,6 +82,11 @@ pub enum HostRequest {
     /// Close the menu this [`ServiceRequest::ShowMenu`] asked for, or never open it when it waits still. The request is
     /// answered as for any menu closed with nothing chosen. A menu that closed already is left alone.
     CloseMenu(RequestId),
+    /// Close the alert this [`ServiceRequest::ShowAlert`] asked for, by the rules of [`CloseMenu`](Self::CloseMenu).
+    CloseAlert(RequestId),
+    /// What the app says of the text in this alert's field, in answer to each
+    /// [`HostEventKind::AlertTextChanged`](crate::HostEventKind::AlertTextChanged).
+    AlertFieldChecked(RequestId, AlertFieldCheck),
 }
 
 /// The appearance the app asks the host to draw what the platform draws in.
@@ -296,6 +304,10 @@ pub enum ServiceRequest {
     /// [`HostAbilities::menus`](crate::HostAbilities) is [`Menus::Platform`](crate::Menus::Platform). Answered with
     /// [`ServiceResult::MenuClosed`] when the menu closes, and events go on reaching the app until then.
     ShowMenu(PlatformMenu),
+    /// Show an alert of the platform's, once the call that made this request has returned. Asked only of a host whose
+    /// [`HostAbilities::alerts`](crate::HostAbilities) is [`Alerts::Platform`](crate::Alerts::Platform). Answered with
+    /// [`ServiceResult::AlertAnswered`] when the alert closes.
+    ShowAlert(PlatformAlert),
 }
 
 /// Which misspelled words of text just typed the platform may correct. Every other kind of replacement comes all the
@@ -414,6 +426,8 @@ pub enum ServiceResult {
         /// The place of the item chosen among [`PlatformMenu::items`], from 0, or `None` when none was.
         chosen: Option<usize>,
     },
+    /// The alert closed.
+    AlertAnswered(AlertAnswer),
     /// The service did nothing.
     Failed(ServiceFailure),
 }

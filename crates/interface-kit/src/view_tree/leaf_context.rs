@@ -119,6 +119,11 @@ impl<A> KitRequests<A> {
         live_leaf_of(&mut self.drainers, id)
     }
 
+    pub(crate) fn asker_still_waiting(&self, id: RequestId) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        let (leaf, place) = self.askers.get(&id)?;
+        leaf.upgrade().map(|leaf| (leaf, *place))
+    }
+
     pub(crate) fn take_asker(&mut self, id: RequestId) -> Option<(Rc<dyn Leaf<A>>, Point)> {
         live_leaf_of(&mut self.askers, id)
     }

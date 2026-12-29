@@ -1,9 +1,9 @@
-use host_contract::{EventOutcome, PlatformMenu};
+use host_contract::{EventOutcome, InputSelection, PlatformAlert, PlatformMenu};
 use host_test::{KeyboardOverSheet, TestHost};
 use notebook_app::NotebookApp;
 
-/// The part of a [`ScriptHost`](super::ScriptHost) that shows menus and sheets of the platform's. A host that shows
-/// none, such as a driven window, whose menus the kit draws, keeps every answer as it is here.
+/// The part of a [`ScriptHost`](super::ScriptHost) that shows menus, alerts and sheets of the platform's. A host that shows
+/// none, such as a driven window, whose menus and dialogs the kit draws, keeps every answer as it is here.
 pub trait PlatformMenusAndSheetsHost {
     /// The menu of the platform's that is open, or `None`.
     fn platform_menu(&self) -> Option<&PlatformMenu> {
@@ -18,6 +18,27 @@ pub trait PlatformMenusAndSheetsHost {
     fn choose_platform_menu_item(&mut self, place: usize) -> Result<EventOutcome, String> {
         Err(format!(
             "this host shows no menu of the platform's to choose item {place} of"
+        ))
+    }
+
+    /// The alert of the platform's that is open, or `None`.
+    fn platform_alert(&self) -> Option<&PlatformAlert> {
+        None
+    }
+
+    /// The selection of the open alert's field, or `None` when no alert with a field is open.
+    fn platform_alert_field_selection(&self) -> Option<InputSelection> {
+        None
+    }
+
+    /// Presses the button at `place` of the open alert.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as one that shows no alerts of the platform's.
+    fn press_platform_alert_button(&mut self, place: usize) -> Result<EventOutcome, String> {
+        Err(format!(
+            "this host shows no alert of the platform's to press button {place} of"
         ))
     }
 
@@ -51,6 +72,18 @@ impl PlatformMenusAndSheetsHost for TestHost<NotebookApp> {
 
     fn choose_platform_menu_item(&mut self, place: usize) -> Result<EventOutcome, String> {
         Ok(Self::choose_platform_menu_item(self, place))
+    }
+
+    fn platform_alert(&self) -> Option<&PlatformAlert> {
+        Self::platform_alert(self)
+    }
+
+    fn platform_alert_field_selection(&self) -> Option<InputSelection> {
+        Self::platform_alert_field_selection(self)
+    }
+
+    fn press_platform_alert_button(&mut self, place: usize) -> Result<EventOutcome, String> {
+        Ok(Self::press_platform_alert_button(self, place))
     }
 
     fn dismiss_sheet(&mut self) -> Result<EventOutcome, String> {

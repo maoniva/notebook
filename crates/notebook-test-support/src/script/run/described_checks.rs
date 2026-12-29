@@ -12,10 +12,10 @@ use crate::script::described_steps::{
     ControlName, DescribedExpectation, DescribedStep, HeldControl, role_word, state_word,
 };
 use crate::script::focus_ring_checks::{check_focus_drawn, check_focus_not_drawn};
-use crate::script::platform_menu_controls::{
-    StepOnPlatformMenu, step_on_platform_menu, with_platform_menu,
-};
 use crate::script::pointer_place::PointerPlace;
+use crate::script::shown_by_platform_controls::{
+    StepOnShownByPlatform, step_on_shown_by_platform, with_shown_by_platform,
+};
 use crate::script::steps::{InputStep, Step};
 use crate::script::touch_steps::{Finger, TouchStep};
 
@@ -23,8 +23,8 @@ impl ScriptRun {
     pub(super) fn take_described_step(&mut self, step: &DescribedStep) -> Result<(), String> {
         let descriptions = self.described_controls();
         let described = descriptions.as_slice();
-        if let Some(on_menu) = step_on_platform_menu(step, described) {
-            return self.take_step_on_platform_menu(on_menu);
+        if let Some(on_shown) = step_on_shown_by_platform(step, described) {
+            return self.take_step_on_shown_by_platform(on_shown);
         }
         match step {
             DescribedStep::Mouse(..) | DescribedStep::Tap(_) | DescribedStep::FingerDown(_) => {
@@ -42,22 +42,33 @@ impl ScriptRun {
                 check_focus_not_drawn(described, name, self.host.last_frame())
             }
             DescribedStep::ExpectFieldSelection { anchor, head } => {
-                check_field_selection(self.host.app().dialog_field_selection(), *anchor, *head)
+                let selection = (self.host.platform_alert_field_selection())
+                    .or_else(|| self.host.app().dialog_field_selection());
+                check_field_selection(selection, *anchor, *head)
             }
         }
     }
 
     fn described_controls(&self) -> ControlDescriptions {
-        with_platform_menu(
+        with_shown_by_platform(
             self.host.app().control_descriptions(),
             self.host.platform_menu(),
+            self.host.platform_alert(),
         )
     }
 
-    fn take_step_on_platform_menu(&mut self, step: StepOnPlatformMenu) -> Result<(), String> {
+    fn take_step_on_shown_by_platform(
+        &mut self,
+        step: StepOnShownByPlatform,
+    ) -> Result<(), String> {
         self.last_outcome = Some(match step {
-            StepOnPlatformMenu::Chooses(place) => self.host.choose_platform_menu_item(place)?,
-            StepOnPlatformMenu::ChoosesNothing => EventOutcome::Handled,
+            StepOnShownByPlatform::ChoosesMenuItem(place) => {
+                self.host.choose_platform_menu_item(place)?
+            }
+            StepOnShownByPlatform::PressesAlertButton(place) => {
+                self.host.press_platform_alert_button(place)?
+            }
+            StepOnShownByPlatform::Nothing => EventOutcome::Handled,
         });
         Ok(())
     }
@@ -65,7 +76,7 @@ impl ScriptRun {
     pub(super) fn described_step_at_its_place(&self, step: &DescribedStep) -> Result<Step, String> {
         let descriptions = self.described_controls();
         let described = descriptions.as_slice();
-        if step_on_platform_menu(step, described).is_some() {
+        if step_on_shown_by_platform(step, described).is_some() {
             return Ok(Step::Described(step.clone()));
         }
         let middle = |name: &ControlName| middle_of(one_control(described, name)?, name);

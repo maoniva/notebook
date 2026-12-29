@@ -30,6 +30,7 @@ pub mod driven {
     #[cfg(target_os = "macos")]
     pub const HOST_ABILITIES: host_contract::HostAbilities = host_contract::HostAbilities {
         menus: host_contract::Menus::Drawn,
+        alerts: host_contract::Alerts::Drawn,
         ..host_macos::MACOS_ABILITIES
     };
 

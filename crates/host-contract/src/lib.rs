@@ -8,6 +8,7 @@ mod emoji_font;
 mod event;
 mod input;
 mod menu_bar;
+mod platform_alert;
 mod platform_menu;
 mod request;
 mod scroller;
@@ -31,6 +32,9 @@ pub use input::{
 pub use menu_bar::{
     MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarKey, MenuBarMenu,
 };
+pub use platform_alert::{
+    AlertAnswer, AlertButton, AlertButtonKind, AlertField, AlertFieldCheck, PlatformAlert,
+};
 pub use platform_menu::{MenuAnchor, PlatformMenu, PlatformMenuEntry, PlatformMenuItem};
 pub use request::{
     AppearanceAsked, Capitalize, ClipboardContent, ClipboardRepresentation, CorrectedWords, Haptic,
@@ -41,8 +45,9 @@ pub use request::{
 pub use scroller::{ScrollAxis, ScrollBar, Scroller, ScrollerMove, ScrollerName};
 pub use sheet::{SheetArea, SheetFrame, Sheets};
 pub use state::{
-    AppArea, Appearance, CoveredTop, EditMenu, Haptics, HostAbilities, HostState, KeyConventions,
-    Menus, PasteControl, PointerKind, Preferences, Scrolling, Secrets, SpellChecker, WindowGrowth,
+    Alerts, AppArea, Appearance, CoveredTop, EditMenu, Haptics, HostAbilities, HostState,
+    KeyConventions, Menus, PasteControl, PointerKind, Preferences, Scrolling, Secrets,
+    SpellChecker, WindowGrowth,
 };
 pub use system_font::SystemFontFiles;
 pub use text_input::{

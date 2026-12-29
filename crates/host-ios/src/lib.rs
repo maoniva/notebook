@@ -119,6 +119,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     haptics: Haptics::Played,
     edit_menu: EditMenu::OnRequest("Open iOS Menu"),
     menus: host_contract::Menus::Platform,
+    alerts: host_contract::Alerts::Drawn,
     paste_control: host_contract::PasteControl::Platform,
     covered_top: host_contract::CoveredTop::TextOnly,
     secrets: host_contract::Secrets::Shared,
