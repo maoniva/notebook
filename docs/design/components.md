@@ -1200,6 +1200,9 @@ by the ticket that builds it.
     rows and the list has been laid out; asking again for the same row counts up `asked`. A scroll by the person
     ends a reveal where it is. A list set up again, as under `shown_when`, takes the value it is given as newly asked
     for, so it opens eased to that row, unless it opens where it was left, below.
+  - **Its rooms**, through `.rooms_from(property)`, may change while it shows. A list at rest at its end, and not at its
+    start too, moves to its new end as the room below them grows, so its last rows go up by that room (#1090). Anywhere else, and under a finger, it stays
+    where it is.
   - **A drag of its content**, through `.on_drag_begun(action)` (#957): the person beginning to drag the rows, with a
     finger or on a trackpad, sends `action` once, whether the host's scroller or the kit's own scrolling follows the drag.
     Momentum, a wheel that clicks and the app's own moves send nothing.

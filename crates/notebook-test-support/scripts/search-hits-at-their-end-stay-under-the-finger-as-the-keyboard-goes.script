@@ -59,9 +59,7 @@ type "Note"
 refresh
 wait 1000 ms
 refresh
-expect scroller "note list" at 833 of 1897
-move scroller "note list" to 1097 settled
-refresh
+expect scroller "note list" at 1097 of 1897
 
 move scroller "note list" to 1090 dragging
 refresh

@@ -69,21 +69,14 @@ tap at 200 400
 wait 300 ms
 refresh
 
-# With the search field focused and the keyboard up, the controls rise to 12 above the keyboard over the keyboard's own
-# 250 ms, easing out: most of its 264 by halfway, where moving at one speed would have gone half.
+# With the search field focused and the keyboard up, the controls are 12 above the keyboard in the first frame that
+# has it, with no motion of their own.
 tap button "Search"
 wait 250 ms
 refresh
 keyboard shows 300 pixels tall
 refresh
 expect focus on text field "Search"
-expect button "Close Search" at 338 706, 46 by 46
-wait 125 ms
-refresh
-expect text field "Search" at 16 480, 310 by 46
-expect button "Close Search" at 338 480, 46 by 46
-wait 125 ms
-refresh
 expect text field "Search" at 16 442, 310 by 46
 expect button "Close Search" at 338 442, 46 by 46
 type "Mon"
@@ -93,7 +86,7 @@ expect text "2 results" at 16 398, 86 by 32
 
 # Closing the search gives the text input back to the notebook view without raising the keyboard for it, and as the
 # keyboard hides the controls sink with it.
-expect text input requests start, changed geometry, stop, start, changed geometry, start, raise keyboard, changed geometry, changed geometry
+expect text input requests start, changed geometry, stop, start, changed geometry, start, raise keyboard, changed geometry
 tap button "Close Search"
 refresh
 expect text input requests stop, start

@@ -17,6 +17,7 @@ mod scroller_host_text_input;
 mod scroller_of_text_input_in_sheet;
 mod sheet_fingers;
 mod sheet_presence;
+mod spring_move;
 mod support;
 mod text_input_in_sheet;
 mod text_input_place;

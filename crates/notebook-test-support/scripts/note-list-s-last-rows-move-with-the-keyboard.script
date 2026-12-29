@@ -1,0 +1,83 @@
+# On the iPhone a note list at rest at its end keeps its last row 24 above the search field in every frame as the
+# on-screen keyboard rises and sinks, and the count of the search hits stays over the field (#1090). A list scrolled away
+# from its end stays where it is.
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+note
+  body "Note 9"
+note
+  body "Note 10"
+note
+  body "Note 11"
+note
+  body "Note 12"
+note
+  body "Note 13"
+note
+  body "Note 14"
+note
+  body "Note 15"
+note
+  body "Note 16"
+note
+  body "Note 17"
+note
+  body "Note 18"
+note
+  body "Note 19"
+note
+  body "Note 20"
+host ios
+app area 400 by 800
+launched at 2026-12-28 09:00:00
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect list row 20 at 12 618, 376 by 64
+
+tap button "Search"
+refresh
+keyboard shows 100 pixels tall
+refresh
+expect button "Close Search" at 338 642, 46 by 46
+expect list row 20 at 12 554, 376 by 64
+keyboard shows 250 pixels tall
+refresh
+expect button "Close Search" at 338 492, 46 by 46
+expect list row 20 at 12 404, 376 by 64
+keyboard shows 300 pixels tall
+wait 500 ms
+refresh
+expect list row 20 at 12 354, 376 by 64
+
+type "Note"
+refresh
+wait 1000 ms
+refresh
+expect text "20 results" at 16 398, 96 by 32
+keyboard shows 200 pixels tall
+refresh
+expect text field "Search" at 16 542, 310 by 46
+expect text "20 results" at 16 498, 96 by 32
+expect list row 20 at 12 434, 376 by 64
+keyboard hides
+refresh
+expect text "20 results" at 16 662, 96 by 32
+expect list row 20 at 12 598, 376 by 64

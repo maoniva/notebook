@@ -5,6 +5,7 @@ use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadOnly, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::NSNotification;
+use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink};
 
 use objc2_ui_kit::{
     UIEdgeInsets, UIScrollView, UIScrollViewDelegate, UITraitEnvironment, UIUserInterfaceStyle,
@@ -16,9 +17,13 @@ use super::child_scroll_views::UiKitChildScrollViews;
 use crate::capitals_switch::keyboard_capitalizes_sentences;
 use crate::edge_scrolling::SeenSpan;
 use crate::keyboard_following::{AnnouncedMoveFollowing, KeyboardMove};
+use crate::spring_move::Refresh;
 use crate::text_input_view::TextInputView;
 use host_apple::{ScrollerHost, ViewSize, system_time_zone_offsets, watch_system_time_zone};
 use host_shared::fallback_preferences;
+
+#[cfg(target_abi = "sim")]
+const SIMULATOR_SHOWS_AFTER_REFRESH_IN_SECONDS: f64 = 0.008;
 
 /// What the host last read of the system's own settings that no trait of a view tells.
 pub struct SystemPreferences {
@@ -127,7 +132,8 @@ impl HostScrollView {
     }
 
     pub(super) fn follow_announced_keyboard_move(&self, notification: &NSNotification) {
-        match self.ivars().keyboard.follow_announced_move(notification) {
+        let keyboard = &self.ivars().keyboard;
+        match keyboard.follow_announced_move(notification, self.isTracking()) {
             AnnouncedMoveFollowing::Followed {
                 announced,
                 from_top,
@@ -143,25 +149,54 @@ impl HostScrollView {
                     ),
                 );
             }
+            AnnouncedMoveFollowing::AtOnce { moved } => {
+                self.note_happening("keyboard move announced", "at once");
+                if let Some(moved) = moved {
+                    self.tell_app_of_keyboard(&moved);
+                }
+            }
             AnnouncedMoveFollowing::NotAnnounced { reason } => {
                 self.note_happening("keyboard move not announced", reason);
             }
         }
     }
 
-    pub(super) fn report_keyboard(&self) {
+    pub(super) fn report_keyboard(&self, display_link: &CADisplayLink) {
+        let refreshed = display_link.timestamp();
+        let refresh = Refresh {
+            came_at: refreshed,
+            interval: display_link.targetTimestamp() - refreshed,
+        };
+        let keyboard = &self.ivars().keyboard;
+        keyboard.note_refresh(refresh);
         if let Some(sheet) = self.sheet_view() {
             sheet.report_keyboard();
         }
+        if let Some(moved) = keyboard.moved(shown_at(refresh), self.isTracking()) {
+            self.tell_app_of_keyboard(&moved);
+        }
+    }
+
+    /// Tells the app of the keyboard before a frame is drawn while the keyboard moves. UIKit can lay the view out in a
+    /// refresh before the keyboard's display link calls, and then leaves the link out of it, so the frame would show
+    /// what stands on the keyboard where it was a refresh ago. A refresh has one place, so a second pass in it tells
+    /// nothing.
+    pub fn report_keyboard_before_drawing(&self) {
         let keyboard = &self.ivars().keyboard;
-        if let Some(KeyboardMove { covered }) = keyboard.moved(self.isTracking()) {
-            self.note_happening("keyboard moved", &format!("covered={covered:?}"));
-            if self
-                .with_host(|host, now| host.set_keyboard(covered, now))
-                .is_none()
-            {
-                keyboard.forget_last_move();
-            }
+        if let Some(refresh) = keyboard.last_refresh()
+            && let Some(moved) = keyboard.moved(shown_at(refresh), true)
+        {
+            self.tell_app_of_keyboard(&moved);
+        }
+    }
+
+    fn tell_app_of_keyboard(&self, KeyboardMove { covered }: &KeyboardMove) {
+        self.note_happening("keyboard moved", &format!("covered={covered:?}"));
+        if self
+            .with_host(|host, now| host.set_keyboard(*covered, now))
+            .is_none()
+        {
+            self.ivars().keyboard.forget_last_move();
         }
     }
 
@@ -256,4 +291,19 @@ pub fn insets(edges: UIEdgeInsets) -> Insets {
         bottom: pixels_from_f64(edges.bottom),
         left: pixels_from_f64(edges.left),
     }
+}
+
+#[cfg(not(target_abi = "sim"))]
+const fn shown_after_refresh(interval_to_next_refresh: f64) -> f64 {
+    interval_to_next_refresh
+}
+
+#[cfg(target_abi = "sim")]
+const fn shown_after_refresh(_interval_to_next_refresh: f64) -> f64 {
+    SIMULATOR_SHOWS_AFTER_REFRESH_IN_SECONDS
+}
+
+fn shown_at(refresh: Refresh) -> f64 {
+    let shown_after = shown_after_refresh(refresh.interval);
+    refresh.frame_shown_at(CACurrentMediaTime(), shown_after)
 }
