@@ -32,10 +32,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: The image's name, from the files that build it
         id: name
-        run: |
-          tag=$(cat tools/ci-image/Dockerfile tools/setup-ci-linux.sh tools/install-nextest.sh rust-toolchain.toml \
-            | sha256sum | cut -c1-16)
-          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}/checks:$tag" >>"$GITHUB_OUTPUT"
+        run: echo "name=$(tools/ci-image-name.sh)" >>"$GITHUB_OUTPUT"
       - name: Build the image, unless the registry has it
         env:
           IMAGE: ${{ steps.name.outputs.name }}
