@@ -38,7 +38,7 @@ refresh
 wait 1000 ms
 refresh
 expect strip offset 400
-expect list "Note List" holds list row "Eggs", list row "Milk" marked, list row "Bread"
+expect list "Note List" holds list row "Eggs", list row "Milk", list row "Bread" marked
 expect caret at note 3 block 1 offset 5
 press keys for redo
 refresh

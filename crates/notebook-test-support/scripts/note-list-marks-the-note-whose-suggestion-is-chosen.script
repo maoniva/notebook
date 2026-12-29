@@ -1,0 +1,39 @@
+# A suggestion chosen in the menu of a misspelled word marks the note the word is in, also when a scroll with the menu
+# open had marked another.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "Teh"
+note
+  body "Echo"
+host linux desktop with a spell checker
+app area 1200 by 800
+launched at 2026-12-25 09:00:00
+sidebars at first launch of the app
+setting note_spacing 5000
+
+window gains focus
+refresh
+wait 400 ms
+refresh
+click list row "Echo"
+refresh
+wait 1000 ms
+refresh
+expect list row "Echo" is marked
+right click at 340 110
+refresh
+expect list row "Teh" is marked
+scroll 9000 pixels down at 700 200
+refresh
+expect list row "Echo" is marked
+click menu item "The"
+refresh
+expect note 4 blocks body "The"
+expect list row "The" is marked
+wait 1000 ms
+refresh
