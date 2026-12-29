@@ -4,6 +4,7 @@ use text_layout::{Fonts, ParagraphLayout};
 
 use crate::{BarAppearance, ControlId, Theme};
 
+mod button;
 mod describing;
 mod drawing;
 mod keys;
@@ -12,6 +13,7 @@ mod placing;
 mod pointer;
 mod shown_by_platform;
 
+pub use button::MenuButton;
 pub use menu_view::{MenuEvents, MenuShown, menu};
 pub use placing::room_inside;
 
@@ -19,40 +21,6 @@ pub use placing::room_inside;
 pub trait MenuItemKey: Copy + Eq + std::fmt::Debug {}
 
 impl<K: Copy + Eq + std::fmt::Debug> MenuItemKey for K {}
-
-/// How an item of a menu shows as a button in a row, on a host whose menus have such rows.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MenuButton {
-    short_label: String,
-    destructive: bool,
-    in_a_list: bool,
-}
-
-impl MenuButton {
-    /// A button that shows `short_label` under its item's picture.
-    #[must_use]
-    pub fn new(short_label: &str) -> Self {
-        Self {
-            short_label: short_label.to_owned(),
-            destructive: false,
-            in_a_list: true,
-        }
-    }
-
-    /// The same button, with the platform's look for what deletes. Its item in a list keeps the look it has.
-    #[must_use]
-    pub const fn destructive(mut self) -> Self {
-        self.destructive = true;
-        self
-    }
-
-    /// The same button, whose item is left out where the host shows a list in place of the row, unless `in_a_list`.
-    #[must_use]
-    pub const fn in_a_list(mut self, in_a_list: bool) -> Self {
-        self.in_a_list = in_a_list;
-        self
-    }
-}
 
 /// One entry of a menu.
 #[derive(Clone, Debug, PartialEq, Eq)]
