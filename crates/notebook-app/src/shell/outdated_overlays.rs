@@ -11,16 +11,17 @@ use super::note_list::note_list_rows;
 
 impl NotebookShell {
     /// Forgets a menu, calendar or dialog of the sidebars once the control it opened from has gone, as its views drop
-    /// it then, or the notebook it asks about, and gives the notebook view its text input back once a dialog went so.
-    pub fn follow_openers_gone(&mut self) {
+    /// it then, and a dialog about a notebook once that is no longer the current notebook. Gives the notebook view its
+    /// text input back once a dialog went so.
+    pub fn forget_outdated_overlays_and_take_typing_back(&mut self) {
         let dialog_showed = self.sidebar_dialog_shows();
-        self.forget_overlays_of_openers_gone();
+        self.forget_outdated_overlays();
         if dialog_showed && !self.sidebar_dialog_shows() && self.focus_is_on(NOTEBOOK_VIEW) {
             self.start_text_input();
         }
     }
 
-    fn forget_overlays_of_openers_gone(&mut self) {
+    fn forget_outdated_overlays(&mut self) {
         let opener_shows = self
             .sidebars
             .notes_sidebar_menu
@@ -34,7 +35,7 @@ impl NotebookShell {
         }
         let dialog_opener_shows = (self.sidebars.notes_sidebar_dialog.as_ref())
             .is_none_or(|dialog| self.notes_sidebar_dialog_opener_shows(dialog.opener));
-        if !dialog_opener_shows {
+        if !dialog_opener_shows || !self.notes_sidebar_dialog_applies_to_current_notebook() {
             self.sidebars.notes_sidebar_dialog = None;
         }
         if !self.notes_sidebar_shows() {
@@ -46,7 +47,6 @@ impl NotebookShell {
 
     fn notes_sidebar_dialog_opener_shows(&self, opener: NotesSidebarDialogOpener) -> bool {
         self.notes_sidebar_shows()
-            && self.notes_sidebar_dialog_is_about_notebook_shown()
             && match opener {
                 NotesSidebarDialogOpener::NotebookSwitcher => self.notebook_switcher_shows(),
                 NotesSidebarDialogOpener::NoteListFilter => self.note_list_filter_button_shows(),
@@ -58,7 +58,7 @@ impl NotebookShell {
             }
     }
 
-    fn notes_sidebar_dialog_is_about_notebook_shown(&self) -> bool {
+    pub(super) fn notes_sidebar_dialog_applies_to_current_notebook(&self) -> bool {
         (self.sidebars.notes_sidebar_dialog.as_ref())
             .and_then(NotesSidebarDialog::asks_about_notebook)
             .is_none_or(|notebook| self.model.current_notebook() == Some(notebook))

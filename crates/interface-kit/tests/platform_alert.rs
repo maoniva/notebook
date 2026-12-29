@@ -541,26 +541,24 @@ fn an_alert_takes_text_input_from_the_field_under_it_and_is_closed_before_the_fi
     app.handle_event(at(20, ASKED_FROM_OUTSIDE));
     app.draw_frame(frame_at(21));
     let asked = alert_requests(&mut app);
-    let [_, HostRequest::Service { id: alert, .. }] = asked[..] else {
-        panic!("an alert is asked for after one other request, not {asked:?}");
+    let [
+        HostRequest::TextInput(TextInputRequest::Stop),
+        HostRequest::Service { id: alert, service },
+    ] = asked.as_slice()
+    else {
+        panic!("text input stops and an alert is asked for, not {asked:?}");
     };
     assert_eq!(
-        asked,
-        [
-            HostRequest::TextInput(TextInputRequest::Stop),
-            HostRequest::Service {
-                id: alert,
-                service: ServiceRequest::ShowAlert(Box::new(PlatformAlert {
-                    title: "Throw Away Apples?".to_owned(),
-                    message: Some("It cannot be brought back.".to_owned()),
-                    field: None,
-                    buttons: vec![
-                        alert_button("Cancel", AlertButtonKind::Cancel),
-                        alert_button("Throw Away", AlertButtonKind::Destructive),
-                    ],
-                })),
-            },
-        ]
+        *service,
+        ServiceRequest::ShowAlert(Box::new(PlatformAlert {
+            title: "Throw Away Apples?".to_owned(),
+            message: Some("It cannot be brought back.".to_owned()),
+            field: None,
+            buttons: vec![
+                alert_button("Cancel", AlertButtonKind::Cancel),
+                alert_button("Throw Away", AlertButtonKind::Destructive),
+            ],
+        }))
     );
 
     app.handle_event(at(30, CLOSED_FROM_OUTSIDE));
@@ -569,7 +567,7 @@ fn an_alert_takes_text_input_from_the_field_under_it_and_is_closed_before_the_fi
     assert_eq!(
         alert_requests(&mut app),
         [
-            HostRequest::CloseAlert(alert),
+            HostRequest::CloseAlert(*alert),
             SEARCH_FIELD_STARTS,
             HostRequest::TextInput(TextInputRequest::RaiseKeyboard)
         ]

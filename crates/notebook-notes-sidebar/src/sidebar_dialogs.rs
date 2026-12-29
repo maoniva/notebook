@@ -47,8 +47,6 @@ pub enum NotesSidebarDialogAsks {
     Notebook {
         /// Which one.
         kind: NotebookDialogKind,
-        /// The notebook it renames or deletes, or `None` when it makes one.
-        notebook: Option<NotebookId>,
         /// The names a name typed is checked against.
         other_names: Vec<String>,
     },
@@ -85,20 +83,14 @@ impl NotesSidebarDialog {
     #[must_use]
     pub fn notebook(scene: NotebookDialogScene<'_>) -> Self {
         let kind = scene.kind;
-        let other_names = (scene.notebooks.all.iter())
-            .filter(|notebook| {
-                kind == NotebookDialogKind::New || Some(notebook.id) != scene.notebooks.current
-            })
+        let other_names = (scene.notebooks.iter())
+            .filter(|notebook| Some(notebook.id) != kind.notebook())
             .map(|notebook| notebook.name.clone())
             .collect();
         Self {
             opener: NotesSidebarDialogOpener::NotebookSwitcher,
             content: notebook_dialog_content(scene),
-            asks: NotesSidebarDialogAsks::Notebook {
-                kind,
-                notebook: (scene.notebooks.current).filter(|_| kind != NotebookDialogKind::New),
-                other_names,
-            },
+            asks: NotesSidebarDialogAsks::Notebook { kind, other_names },
         }
     }
 
@@ -155,7 +147,7 @@ impl NotesSidebarDialog {
     #[must_use]
     pub const fn asks_about_notebook(&self) -> Option<NotebookId> {
         match &self.asks {
-            NotesSidebarDialogAsks::Notebook { notebook, .. } => *notebook,
+            NotesSidebarDialogAsks::Notebook { kind, .. } => kind.notebook(),
             NotesSidebarDialogAsks::Note(NoteDialogAsks::DeleteAll { notebook }) => Some(*notebook),
             NotesSidebarDialogAsks::Note(_) => None,
         }
@@ -173,12 +165,10 @@ impl NotesSidebarDialog {
                 NotesSidebarDialogAnswer::Notebook(NotebookDialogAnswer::Cancel)
             }
             NotesSidebarDialogAsks::Notebook {
-                kind: NotebookDialogKind::Delete,
+                kind: NotebookDialogKind::Delete(_),
                 ..
             } => NotesSidebarDialogAnswer::Notebook(NotebookDialogAnswer::Delete),
-            NotesSidebarDialogAsks::Notebook {
-                kind, other_names, ..
-            } => {
+            NotesSidebarDialogAsks::Notebook { kind, other_names } => {
                 let typed = answer.text.as_deref()?;
                 let name = notebook_name(typed, other_names.iter().map(String::as_str)).ok()?;
                 NotesSidebarDialogAnswer::Notebook(if *kind == NotebookDialogKind::New {

@@ -1,6 +1,7 @@
-# The notebook switcher's Delete Notebook… and Rename Notebook… are about the notebook shown, so each goes when another
-# device deletes that notebook, drawn by the kit or shown by the platform. Its answer would otherwise fall on the
-# notebook shown in its place. Typing then goes on in that notebook, and New Notebook…, which is about none, stays.
+# The notebook switcher's Delete Notebook… and Rename Notebook… are about the current notebook, so each goes when
+# another device deletes that notebook, drawn by the kit or shown by the platform. Its answer would otherwise fall on
+# the notebook that is current in its place. Typing then goes on in that notebook, and New Notebook…, which is about
+# none, stays.
 devices A B
 notebook "Journal"
 note

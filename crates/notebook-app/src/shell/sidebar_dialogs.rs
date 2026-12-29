@@ -1,9 +1,10 @@
 use host_contract::{Alerts, HostRequest, HostTime};
 use interface_kit::{DialogAnswer, DialogBody, FocusCause};
 use notebook_editor::Action;
+use notebook_model::NotebookId;
 use notebook_notes_sidebar::{
-    LibraryNotebooks, NoteDialogAsks, NotebookDialogAnswer, NotebookDialogKind,
-    NotebookDialogScene, NotesSidebarDialog, NotesSidebarDialogAnswer,
+    NoteDialogAsks, NotebookDialogAnswer, NotebookDialogKind, NotebookDialogScene,
+    NotesSidebarDialog, NotesSidebarDialogAnswer,
 };
 
 use super::NotebookShell;
@@ -19,8 +20,18 @@ impl NotebookShell {
             || (self.sidebars.note_actions.as_ref()).is_some_and(|open| open.shows.is_dialog())
     }
 
+    pub(super) fn open_dialog_about_current_notebook(
+        &mut self,
+        kind_about: fn(NotebookId) -> NotebookDialogKind,
+        time: HostTime,
+    ) {
+        if let Some(current) = self.model.current_notebook() {
+            self.open_notebook_dialog(kind_about(current), time);
+        }
+    }
+
     pub(super) fn open_notebook_dialog(&mut self, kind: NotebookDialogKind, time: HostTime) {
-        let deleted_note_count = if kind == NotebookDialogKind::Delete {
+        let deleted_note_count = if matches!(kind, NotebookDialogKind::Delete(_)) {
             self.save(time);
             self.library.read_deleted_notes();
             u64::try_from(self.library.deleted_notes().len()).unwrap_or(u64::MAX)
@@ -30,10 +41,7 @@ impl NotebookShell {
         let notebooks = self.library.notebooks();
         let scene = NotebookDialogScene {
             kind,
-            notebooks: LibraryNotebooks {
-                all: &notebooks,
-                current: self.model.current_notebook(),
-            },
+            notebooks: &notebooks,
             deleted_note_count,
         };
         self.show_notes_sidebar_dialog(NotesSidebarDialog::notebook(scene));
@@ -58,6 +66,7 @@ impl NotebookShell {
     pub fn answer_notes_sidebar_dialog(&mut self, answer: &DialogAnswer) {
         let time = self.last_event_time;
         let Some(answered) = (self.sidebars.notes_sidebar_dialog.as_ref())
+            .filter(|_| self.notes_sidebar_dialog_applies_to_current_notebook())
             .and_then(|dialog| dialog.answer_of(answer))
         else {
             return;

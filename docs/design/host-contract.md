@@ -1128,10 +1128,10 @@ HostRequest::CloseAlert(RequestId)
 - **An answer the app refuses:** a dialog stays open until its opener closes it. When the opener keeps it open after an
   answer that was not `Cancel`, the kit asks for the alert again, with the text it was answered.
 - **One alert is open at a time.** A host asked for a second opens it once the first closed. One asked for by a menu's
-  item opens after that menu closed, and a menu asked for while an alert is open opens after that alert closed. When both
-  are asked for in one call the menu opens first, whichever was asked first, and the alert once it closed. Nothing in the
-  app asks for both. The rule is there so that every host does the same: `host-apple` keeps it for iOS and macOS, and
-  the test host does as they do.
+  item opens after that menu closed, and a menu asked for while an alert is open opens after that alert closed. When
+  both are asked for in one call the menu opens first, whichever was asked first, and the alert once it closed.
+  Nothing in the app asks for both. The rule is there so that every host does the same: `host-apple` keeps it for iOS
+  and macOS, and the test host does as they do.
 - **An Apple host opens an alert once it has followed what the app asked of text input** (`ScrollerHost::take_alert_to_open`),
   so that UIKit and AppKit find no text of the app's with the keyboard, which they would give it back to afterwards. The
   app asks for the keyboard again itself where the kit's dialog would leave it up.

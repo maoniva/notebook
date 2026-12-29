@@ -399,6 +399,21 @@ fn an_alert_asked_for_while_a_menu_is_open_opens_once_the_menu_closed() {
     assert!(host.platform_alert().is_some());
 }
 
+#[test]
+fn a_menu_asked_for_after_an_alert_in_the_same_call_opens_before_it() {
+    let app = RecordingApp::responding(|kind| match kind {
+        HostEventKind::Started(_) => vec![ask_for_a_name(), ask_for_a_menu()],
+        _ => Vec::new(),
+    });
+    let mut host = TestHost::new(app, showing_platform_menus_and_alerts());
+    assert!(host.platform_menu().is_some());
+    assert_eq!(host.platform_alert(), None);
+
+    host.close_platform_menu();
+
+    assert!(host.platform_alert().is_some());
+}
+
 fn asked_for_two_alerts() -> Host {
     let app = RecordingApp::responding(|kind| match kind {
         HostEventKind::Started(_) => vec![

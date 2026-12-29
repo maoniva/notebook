@@ -1,6 +1,6 @@
-# Delete All… is about the Recently Deleted of the notebook shown, so its dialog goes when another device deletes that
-# notebook, drawn by the kit or shown by the platform, and the notes in the Recently Deleted of the notebook shown in
-# its place stay.
+# Delete All… is about the Recently Deleted of the current notebook, so its dialog goes when another device deletes that
+# notebook, drawn by the kit or shown by the platform, and the notes in the Recently Deleted of the notebook that is
+# current in its place stay.
 devices A B
 notebook "Journal"
 note

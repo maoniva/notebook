@@ -28,13 +28,13 @@ fn a_press_that_is_down_is_cancelled_by_an_opening_menu_or_alert_and_its_release
     assert!(!presses.follow_and_say_if_taken(&press_at(30.0)));
 
     assert_eq!(
-        presses.cancel_those_down(),
+        presses.take_cancels_of_presses_down(),
         [mouse(PointerPhase::Cancel, None, 30.0)]
     );
     assert!(presses.follow_and_say_if_taken(&RELEASE));
     assert!(!presses.follow_and_say_if_taken(&press_at(30.0)));
     assert!(!presses.follow_and_say_if_taken(&RELEASE));
-    assert_eq!(presses.cancel_those_down(), []);
+    assert_eq!(presses.take_cancels_of_presses_down(), []);
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn a_press_whose_release_never_came_is_replaced_by_the_pointer_s_next() {
     presses.follow_and_say_if_taken(&press_at(70.0));
 
     assert_eq!(
-        presses.cancel_those_down(),
+        presses.take_cancels_of_presses_down(),
         [mouse(PointerPhase::Cancel, None, 70.0)]
     );
 }

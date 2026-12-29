@@ -1,7 +1,7 @@
-# On the iPhone a dialog that asks whether to delete a note a search found goes when another device deletes that note. The
-# search field under it then has the keyboard's typing again, as it does once a dialog is answered, whether the kit drew
-# the dialog or the platform showed it. With the keyboard down as the dialog opened, the
-# notebook view gets its text input again and nothing raises the keyboard.
+# On the iPhone a dialog that asks whether to delete a note a search found goes when another device deletes that note.
+# The search field under it then has the keyboard's typing again, as it does once a dialog is answered, whether the kit
+# drew the dialog or the platform showed it. With the keyboard down as the dialog opened, the notebook view gets its
+# text input again and nothing raises the keyboard.
 devices Phone Mac
 notebook "Journal"
 note

@@ -46,10 +46,10 @@ impl NotebookShell {
                 return self.open_notebook_dialog(NotebookDialogKind::New, time);
             }
             NotesSidebarMenuItem::RenameNotebook => {
-                return self.open_notebook_dialog(NotebookDialogKind::Rename, time);
+                return self.open_dialog_about_current_notebook(NotebookDialogKind::Rename, time);
             }
             NotesSidebarMenuItem::DeleteNotebook => {
-                return self.open_notebook_dialog(NotebookDialogKind::Delete, time);
+                return self.open_dialog_about_current_notebook(NotebookDialogKind::Delete, time);
             }
             NotesSidebarMenuItem::NoteOrder(order) => {
                 Action::Named(NamedAction::SetNoteOrder(order))
