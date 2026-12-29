@@ -176,7 +176,7 @@ With `FindsAndReplaces`, a right-click with the pointer on an underlined word:
 1. selects the word and hides the toolbar, by an action of its own, `SelectMisspelledWord`, and asks
    `SuggestSpellings` with the block's text;
 2. opens the menu when the answer comes, with up to five suggestions, best first, or a disabled "No Suggestions", then a
-   separator, Learn Spelling and Ignore Spelling. On a host whose `menus` is `Platform`, as the Mac's is, it is the
+   separator, Learn Spelling and Ignore Spelling. On a host whose menus are the platform's, as the Mac's are, it is the
    platform's own and opens where the pointer was pressed, as the Mac's context menus do, also when the word
    has moved while the answer was awaited. The kit's opens at the word.
 
@@ -200,7 +200,7 @@ such an event drops the answer. Until then it sends no `ShowToolbar` on a move o
 shows none either, since `PointerSelecting` gives `ReleasePress` for a primary press alone. The model holds nothing for
 it: the action only hides the toolbar. `docs/design/toolbar.md` points here for this.
 
-- **The keys go to the menu while it is open.** On a host whose `menus` is `Platform` they are the platform's, and those
+- **The keys go to the menu while it is open.** On a host whose menus are the platform's they are the platform's, and those
   the menu takes are not sent (`docs/design/host-contract.md`, "Menus the platform shows"). The rest of this bullet is of
   the kit's menu, which the Mac's driven window draws. An arrow, a letter and Return choose in it and type nothing over
   the word. The macOS host gives a key that types to the text input system first, so it asks the app whether something
