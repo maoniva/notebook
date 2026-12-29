@@ -1,0 +1,44 @@
+# The outline of the row a menu was opened on is drawn inside the row, dark on the light appearance's paper and near
+# white on the dark's, and its corners are the marked row's: outside them the paper shows.
+note
+  body "Monday"
+note
+  body "Tuesday"
+test host only
+host linux desktop
+app area 800 by 400
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+right click at 230 72
+wait 300 ms
+refresh
+expect device pixels at 7 72 255 254 252, 55 52 44, 55 52 44, 255 254 252
+expect device pixels at 10 48 255 254 252
+expect device pixels at 12 50 65 63 55
+expect frame like outline-of-a-right-clicked-note-row-in-the-light-appearance
+press key escape
+wait 400 ms
+refresh
+
+appearance changes to dark
+refresh
+right click at 230 72
+wait 300 ms
+refresh
+expect device pixels at 7 72 0 0 0, 240 239 236, 240 239 236, 0 0 0
+expect frame like outline-of-a-right-clicked-note-row-in-the-dark-appearance
+press key escape
+wait 400 ms
+refresh
+right click at 230 130
+wait 300 ms
+refresh
+expect device pixels at 7 130 0 0 0, 240 239 236, 240 239 236, 22 21 19
+expect device pixels at 10 106 0 0 0
+press key escape
+wait 400 ms
+refresh
+expect device pixels at 7 130 0 0 0, 22 21 19, 22 21 19
+expect device pixels at 10 106 0 0 0

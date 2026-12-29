@@ -21,6 +21,9 @@ expect drawn in 0 165 400 by 76 fill paper 0 0 400 by 800, fill paper 0 0 400 by
 expect device pixels at 11 203 255 254 252, 248 247 245, 248 247 245
 expect device pixels at 387 203 248 247 245, 255 254 252
 expect device pixels at 12 171 255 254 252
+expect device pixels at 15 174 255 254 252
+expect device pixels at 18 177 248 247 245
+expect frame like marked-note-row-with-a-finger
 
 appearance changes to dark
 refresh

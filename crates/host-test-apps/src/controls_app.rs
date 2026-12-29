@@ -30,8 +30,7 @@ use crate::store_page::store_page;
 use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
 use applying_overlay_pages::apply_to_overlay_pages;
 
-/// Every how many rows of the list page a row has an action that always shows, beside the one that shows under the
-/// mouse.
+/// Every how many rows of the list page a row has an action that always shows.
 pub const LIST_PAGE_ROWS_PINNED_EVERY: usize = 5;
 
 /// How many rows the list page's list has.
@@ -283,7 +282,6 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
         ControlsAction::RowActionPressed(key, action) => {
             let label = match action {
                 ListPageRowAction::Pin => "Pin",
-                ListPageRowAction::Remove => "Remove",
                 ListPageRowAction::Swipe => "Swipe",
             };
             model

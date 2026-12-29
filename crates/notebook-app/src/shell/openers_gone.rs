@@ -40,9 +40,11 @@ impl NotebookShell {
             && match opener {
                 NotesSidebarDialogOpener::NotebookSwitcher => self.notebook_switcher_shows(),
                 NotesSidebarDialogOpener::NoteListFilter => self.note_list_filter_button_shows(),
-                NotesSidebarDialogOpener::Row(key) => (self.sidebars.notes_sidebar_dialog.as_ref())
-                    .and_then(NotesSidebarDialog::deletes_note)
-                    .is_some_and(|note| self.row_shows_note(key, note)),
+                NotesSidebarDialogOpener::Row(key) | NotesSidebarDialogOpener::RowMenu(key) => {
+                    (self.sidebars.notes_sidebar_dialog.as_ref())
+                        .and_then(NotesSidebarDialog::deletes_note)
+                        .is_some_and(|note| self.row_shows_note(key, note))
+                }
             }
     }
 

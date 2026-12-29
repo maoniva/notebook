@@ -116,7 +116,7 @@ impl<A: Clone + 'static> Node<A> {
         control: ControlId,
         stops: &dyn Fn() -> Vec<ControlId>,
     ) -> Option<ScrolledTo> {
-        if self.is_hidden() || (!self.holds.focusable_views && self.row_key.is_none()) {
+        if self.reach.is_out_of_reach() || (!self.holds.focusable_views && self.row_key.is_none()) {
             return None;
         }
         if self.holds_control(control) {

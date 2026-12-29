@@ -416,7 +416,7 @@ A colour is written by its name in the notebook's theme or the kit's, for the ap
 is what it last asked the host for, or the platform's own where it asked for that (`paper`, `ink`, `checked ink`, `highlight`, `separator`, `selection`, `found word`, `misspelled word`, `row edge`, `row fill`, `floating control
 fill`, which is a finger's, `row shadow`,
 `menu highlight fill`, `on fill`, `held fill`, `divider`, `segment track`, `segment on fill`, `slider fill`, `focus ring`, `disabled
-ink`, `label highlight`, `marked row fill`, `secondary ink`, `panel fill`, `destructive`, `on destructive`, `field
+ink`, `label highlight`, `marked row fill`, `list row outline`, `secondary ink`, `panel fill`, `destructive`, `on destructive`, `field
 fill`, `text selection`, `scrim`, `panel shadow`; a failure writes the first of these that has the colour), and as
 `#rrggbbaa` otherwise, as a faded item's is. A glyph run's font is its full name from the font's `name` table, such as
 `"Inter Italic"`, followed by each variation axis the run sets, by its tag, at its value in the axis's units to a tenth,
@@ -541,7 +541,7 @@ A control is written `<role> "<label>"`:
 - A number after the role, as in `list row 3 "Groceries"`, names the third control of that role and label, in the
   order the app describes them. A list row's number is its place in its list, from 1, so a row keeps its number
   whichever rows are built, and `list row 3` with no label names the third row whatever it says.
-- `in <role> "<label>"` after it, as in `button "Delete Note" in list row "Groceries"`, names the one inside that
+- `in <role> "<label>"` after it, as in `button "Restore" in list row "Groceries"`, names the one inside that
   control, at any depth.
 - A step fails when no control matches, saying which controls of that role the app describes, and when more than
   one matches, saying where each is. While a dialog shows, only the dialog's own controls match.

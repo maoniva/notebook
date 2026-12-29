@@ -1,0 +1,96 @@
+# While the menu a right click opened on a row of the note list shows, that row has an outline and no fill, with the
+# place and size of the marked row's fill, so that the person sees which note the menu is for. It goes as the menu
+# closes, by Escape or by an item, and stays while the dialog that Delete opened over the row shows. The marked row
+# keeps its fill and gains the outline; a right click marks no row and moves no caret. Rows of search hits and of
+# Recently Deleted have it too. The strips read below are the rows' own leading edges, clear of their words.
+note
+  body "Monday"
+note
+  body "Tuesday"
+note
+  body "Wednesday"
+host linux desktop, macos desktop, macos desktop showing the platform's menus
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect list row 1 at 8 46, 234 by 52
+right click list row "Monday"
+expect handled
+refresh
+expect drawn in 8 60 4 by 4 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, stroke list row outline 8 46 234 by 52 width 2 and no others
+expect list row "Wednesday" is marked
+expect caret at note 3 block 1 offset 9
+press key escape
+refresh
+expect drawn in 8 60 4 by 4 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800 and no others
+wait 400 ms
+refresh
+
+right click list row "Wednesday"
+refresh
+expect drawn in 8 176 4 by 4 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, filled path marked row fill 8 162 234 by 52, stroke list row outline 8 162 234 by 52 width 2 and no others
+press key escape
+wait 400 ms
+refresh
+expect drawn in 8 176 4 by 4 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, filled path marked row fill 8 162 234 by 52 and no others
+
+right click list row "Monday"
+refresh
+click menu item "Delete"
+refresh
+expect dialog "Delete “Monday”?" is modal
+expect drawn in 8 60 4 by 4 stroke list row outline 8 46 234 by 52 width 2
+wait 300 ms
+refresh
+expect drawn in 8 60 4 by 4 stroke list row outline 8 46 234 by 52 width 2
+click button "Cancel"
+wait 300 ms
+refresh
+expect drawn in 8 60 4 by 4 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800 and no others
+
+right click list row "Monday"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+wait 300 ms
+refresh
+expect list "Note List" holds list row "Tuesday", list row "Wednesday" marked
+expect drawn in 8 60 4 by 4 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800 and no others
+
+click menu button "Note List Filter"
+refresh
+click menu item "Recently Deleted"
+wait 400 ms
+refresh
+right click list row "Monday"
+refresh
+expect drawn in 8 60 4 by 4 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, stroke list row outline 8 46 234 by 52 width 2 and no others
+click menu item "Delete Permanently…"
+refresh
+expect drawn in 8 60 4 by 4 stroke list row outline 8 46 234 by 52 width 2
+click button "Cancel"
+wait 300 ms
+refresh
+expect drawn in 8 60 4 by 4 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800 and no others
+click button "Delete Permanently" in list row "Monday"
+refresh
+expect dialog "Permanently Delete “Monday”?" is modal
+expect drawn in 8 60 4 by 4 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800 and no others
+click button "Cancel"
+wait 300 ms
+refresh
+
+click button "Search"
+wait 250 ms
+refresh
+type "tues"
+refresh
+right click list row "Tuesday"
+refresh
+expect drawn in 8 60 4 by 4 stroke list row outline 8 46 234 by 52 width 2
+press key escape
+wait 400 ms
+refresh

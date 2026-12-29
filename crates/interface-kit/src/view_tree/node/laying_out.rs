@@ -205,7 +205,7 @@ impl<A: Clone + 'static> Node<A> {
         );
         self.write_drawn_rect();
         let children_in_layer = self.layering.read_laid_out_in_layer(in_layer);
-        let out_of_reach = self.hide_views_of_hovered_row_if_out_of_reach() || parent.out_of_reach;
+        let out_of_reach = self.reach.is_out_of_reach() || parent.out_of_reach;
         let in_sight = self.part_in_sight(parent.in_sight.moved_by(numbers.offset_from_rest));
         self.lay_out_scroller(layouts, parent, in_sight, out_of_reach);
         let inside = ParentPlace {
