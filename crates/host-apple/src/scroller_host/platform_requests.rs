@@ -10,7 +10,7 @@ use geometry::Size;
 use super::ScrollerHost;
 use super::platform_alerts::PlatformAlerts;
 use super::shown_in_turn::ShownInTurn;
-use host_contract::{AlertAnswer, PlatformMenu, ServiceResult};
+use host_contract::{AlertAnswer, PlatformDayPicker, PlatformMenu, ServiceResult};
 
 use host_shared::{
     PlatformClipboard, PlatformHaptics, PlatformKeyStore, PlatformServices, PlatformSpellChecker,
@@ -28,6 +28,7 @@ pub(super) struct PlatformRequests {
     late_answers: LateAnswers,
     pub(super) menus: ShownInTurn<PlatformMenu>,
     pub(super) alerts: PlatformAlerts,
+    pub(super) day_pickers: ShownInTurn<PlatformDayPicker>,
     pub(super) presses: PressesUnderMenusAndAlerts,
     pub(super) wake_at: Option<HostTime>,
     pub(super) pointer_shape: Option<PointerShape>,
@@ -85,6 +86,7 @@ impl PlatformRequests {
         match service {
             ServiceRequest::ShowMenu(menu) => self.menus.wait_to_open(id, menu),
             ServiceRequest::ShowAlert(alert) => self.alerts.shown.wait_to_open(id, *alert),
+            ServiceRequest::ShowDayPicker(picker) => self.day_pickers.wait_to_open(id, picker),
             ServiceRequest::ReadClipboard { ref formats }
             | ServiceRequest::CheckClipboard { ref formats } => {
                 self.pasted_formats = Some(formats.clone());
@@ -105,6 +107,12 @@ impl PlatformRequests {
         if self.alerts.shown.close_and_say_if_it_still_waited(id) {
             self.late_answers
                 .keep(id, ServiceResult::AlertAnswered(AlertAnswer::default()));
+        }
+    }
+
+    pub(super) fn close_day_picker(&mut self, id: RequestId) {
+        if self.day_pickers.close_and_say_if_it_still_waited(id) {
+            self.late_answers.keep(id, ServiceResult::DayPicked(None));
         }
     }
 

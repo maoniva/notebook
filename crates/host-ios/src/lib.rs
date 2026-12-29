@@ -16,6 +16,7 @@ mod capitals_switch;
 mod caret_tap;
 #[cfg(target_os = "ios")]
 mod commit_ends;
+mod day_in_zone;
 mod edge_scrolling;
 mod floating_caret;
 #[cfg(target_os = "ios")]
@@ -43,6 +44,8 @@ mod one_present_per_commit;
 mod paste_control;
 #[cfg(target_os = "ios")]
 mod platform_alert;
+#[cfg(target_os = "ios")]
+mod platform_day_picker;
 #[cfg(target_os = "ios")]
 mod platform_menu;
 #[cfg(target_os = "ios")]
@@ -74,6 +77,7 @@ pub use caret_tap::{
     CARET_TAP_ABOVE_AND_BELOW, CARET_TAP_MOVEMENT, CARET_TAP_SIDEWAYS, CaretPlace, CaretTap,
     DOUBLE_TAP_INTERVAL, FingerPoint,
 };
+pub use day_in_zone::{day_at, noon_of_day};
 pub use edge_scrolling::{
     EdgeScrollRules, EdgeScrolling, FLOATING_CARET_BOTTOM_BAND, FLOATING_CARET_EDGE_RULES,
     FLOATING_CARET_TOP_BAND, HANDLE_BOTTOM_REACH, HANDLE_EDGE_RULES, HANDLE_EDGE_SCROLL_SPEEDS,
@@ -101,7 +105,7 @@ pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
 #[cfg(target_os = "ios")]
 pub use scene_watcher::AppScene;
 pub use scene_watcher::SceneWatcher;
-pub use scroll_view_activity::{PlatformMenuOrAlertPresence, ScrollViewActivity, ScrollViewMotion};
+pub use scroll_view_activity::{ScrollViewActivity, ScrollViewMotion, ShownByPlatformPresence};
 pub use sheet_fingers::SheetFingers;
 pub use sheet_presence::{SheetPresence, SheetStep};
 pub use spring_move::{Refresh, SpringMove};
@@ -128,7 +132,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     edit_menu: EditMenu::OnRequest("Open iOS Menu"),
     menus: host_contract::Menus::PlatformWithButtonRows,
     alerts: host_contract::Alerts::Platform,
-    day_pickers: host_contract::DayPickers::Drawn,
+    day_pickers: host_contract::DayPickers::Platform,
     paste_control: host_contract::PasteControl::Platform,
     covered_top: host_contract::CoveredTop::TextOnly,
     secrets: host_contract::Secrets::Shared,

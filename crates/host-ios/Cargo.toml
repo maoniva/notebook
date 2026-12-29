@@ -77,10 +77,12 @@ objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
 
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2-foundation = { version = "=0.3.2", default-features = false, features = [
+    "NSBundle",
     "NSError",
     "NSLocale",
     "NSRegularExpression",
     "NSTextCheckingResult",
+    "NSTimeZone",
     "NSUserDefaults",
 ] }
 objc2-ui-kit = { version = "=0.3.2", default-features = false, features = [
@@ -93,9 +95,12 @@ objc2-ui-kit = { version = "=0.3.2", default-features = false, features = [
     "UIApplication",
     "UIBezierPath",
     "UIAccessibility",
+    "UIBarButtonItem",
+    "UIBarItem",
     "UIButton",
     "UIColor",
     "UICommand",
+    "UIDatePicker",
     "UIEvent",
     "UIGestureRecognizer",
     "UIGestureRecognizerSubclass",
@@ -120,6 +125,9 @@ objc2-ui-kit = { version = "=0.3.2", default-features = false, features = [
     "UIImageView",
     "UIMenu",
     "UIMenuElement",
+    "UINavigationBar",
+    "UINavigationController",
+    "UINavigationItem",
     "UILayoutGuide",
     "NSLayoutAnchor",
     "NSLayoutConstraint",

@@ -12,20 +12,24 @@ use host_shared::{ThreadWakes, offer_thread_working_time_to_time_limit};
 mod held_rows;
 mod keyboard;
 mod platform_alerts;
+mod platform_day_pickers;
 mod platform_menus;
 mod platform_requests;
 mod scroller_changes;
 mod sheet;
+mod shown_by_platform;
 mod shown_in_turn;
 mod slots;
 mod text_input;
 
-pub use platform_alerts::{AlertsToFollow, MenusAndAlertsToFollow};
+pub use platform_alerts::AlertsToFollow;
+pub use platform_day_pickers::DayPickersToFollow;
 pub use platform_menus::MenusToFollow;
 use platform_requests::PlatformRequests;
 pub use platform_requests::WindowChange;
 pub use sheet::SheetChange;
 use sheet::SheetFollowing;
+pub use shown_by_platform::ShownByPlatformToFollow;
 use slots::SlotsFollowing;
 pub use slots::{SlotArea, SlotInArea};
 use text_input::TextInputFollowing;
@@ -421,7 +425,7 @@ impl<A: App> ScrollerHost<A> {
                 HostRequest::SetMenuBar(menu_bar) => self.platform.set_menu_bar(menu_bar),
                 HostRequest::ShowSheet { height } => self.sheet.show(height),
                 HostRequest::CloseSheet => self.sheet.close(),
-                HostRequest::CloseDayPicker(_) => {}
+                HostRequest::CloseDayPicker(id) => self.platform.close_day_picker(id),
             }
         }
     }

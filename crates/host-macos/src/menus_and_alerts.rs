@@ -1,4 +1,4 @@
-use host_apple::{MenusAndAlertsToFollow, ScrollerHost};
+use host_apple::{ScrollerHost, ShownByPlatformToFollow};
 use host_contract::App;
 
 /// Takes from `host` what is left to do about the menus and the alerts.
@@ -7,7 +7,7 @@ use host_contract::App;
 /// that no alert waits for it.
 pub fn take_menus_and_alerts_dropping_the_sheet<A: App>(
     host: &mut ScrollerHost<A>,
-) -> MenusAndAlertsToFollow {
+) -> ShownByPlatformToFollow {
     let _not_shown_on_the_mac = host.take_sheet_change();
-    host.take_menus_and_alerts_to_follow()
+    host.take_shown_by_platform_to_follow()
 }

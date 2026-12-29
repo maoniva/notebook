@@ -472,12 +472,12 @@ Time and randomness are passed in from outside, so a test can run the whole path
     `Toolbar::control_names`; `notebook-test-support`'s forwarder in `watched_app.rs`; and `TestHost::warm_up` in
     `host-test`.
   - `host-shared`: `warm_up.rs` (`WarmUp`, `AppActivity`) and `FrameLog::warm_up_drawn`.
-  - `host-apple`: `ScrollerHost::has_platform_menu_or_alert`.
+  - `host-apple`: `ScrollerHost::has_shown_by_platform`.
   - The hosts: `host-linux`'s `event_loop/warming_up.rs`, `WindowHost::warm_up_display_list`,
     `WindowDrawing::warm_up`, the call to `RendererPreparation::for_warm_up` in `WindowDrawingPreparation::start`
     and the `programs built from memory` line of `log_compiled_programs`; `host-apple`'s `warm_up_steps.rs`, `warm_up_thread.rs`,
     `LayerDrawing::warm_up`, `LayerDrawing::warm_up_step` and `WarmUpStep`; `host-macos`'s `host_view/warming_up.rs`; `host-ios`'s `scroll_view/warming_up.rs`,
-    `scroll_view_activity.rs` (`ScrollViewActivity`, `ScrollViewMotion`, `PlatformMenuOrAlertPresence`), `FrameDrawing::warm_up_step` and
+    `scroll_view_activity.rs` (`ScrollViewActivity`, `ScrollViewMotion`, `ShownByPlatformPresence`), `FrameDrawing::warm_up_step` and
     `has_app_frame_on_screen`, `Running::warm_up`, `ScrollViewIvars::warm_up_step`, `Launch::first_use`,
     `IosOptions::first_use` and `tests/warm_up.rs`; and `host-driving`'s `linux/driven_window/warming_up.rs` with
     its `checks_the_warm_up` option, which the script driver sets from `NOTEBOOK_WARM_UP_CHECK`.

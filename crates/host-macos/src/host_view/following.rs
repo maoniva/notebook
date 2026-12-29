@@ -21,7 +21,7 @@ use super::input::unmark;
 use super::platform_alerts::AlertShowing;
 use super::platform_menus::OpenMenu;
 use host_apple::{
-    MenusAndAlertsToFollow, ScrollerHost, WakeTimer, WindowChange, system_time_zone_offsets,
+    ScrollerHost, ShownByPlatformToFollow, WakeTimer, WindowChange, system_time_zone_offsets,
     watch_system_time_zone,
 };
 
@@ -350,7 +350,7 @@ type WhatToFollow = (
     Option<PointerShape>,
     (Vec<WindowChange>, Option<AppearanceAsked>),
     (Option<host_contract::MenuBar>, Option<TextToLookUp>),
-    MenusAndAlertsToFollow,
+    ShownByPlatformToFollow,
     (Option<HostTime>, HostTime),
 );
 

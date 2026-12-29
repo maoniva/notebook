@@ -1,0 +1,138 @@
+use std::cell::OnceCell;
+
+use block2::RcBlock;
+use host_apple::{MainThreadWake, ShownByPlatformToFollow};
+use objc2::rc::{Retained, Weak};
+use objc2::{DefinedClass, MainThreadOnly};
+use objc2_quartz_core::CATransaction;
+use objc2_ui_kit::{UIViewController, UIViewControllerTransitionCoordinator as _};
+
+use super::HostScrollView;
+use super::platform_alerts::AlertShowing;
+use super::platform_day_pickers::DayPickerShowing;
+
+/// The alert and the day picker shown over the app, and the wake whose turn of the main loop tells the app how the last
+/// one closed and opens the next one.
+#[derive(Default)]
+pub struct ShownOverApp {
+    pub(super) alert: AlertShowing,
+    pub(super) day_picker: DayPickerShowing,
+    wake: OnceCell<MainThreadWake>,
+}
+
+impl HostScrollView {
+    pub(super) fn follow_shown_by_platform(&self, to_follow: ShownByPlatformToFollow) {
+        self.follow_menus(to_follow.menus);
+        self.follow_shown_over_app(to_follow);
+    }
+
+    pub(super) fn follow_shown_over_app(&self, to_follow: ShownByPlatformToFollow) {
+        if to_follow.alerts.closes_open {
+            self.close_open_alert();
+        }
+        if to_follow.day_pickers.closes_open {
+            self.close_open_day_picker();
+        }
+        if to_follow.alerts.opens_next || to_follow.day_pickers.opens_next {
+            self.wake_for_shown_over_app();
+        }
+    }
+
+    pub(super) fn install_wake_for_shown_over_app(&self) {
+        let scroll_view = Weak::new(self);
+        let wake = MainThreadWake::new(self.mtm(), move || {
+            if let Some(scroll_view) = scroll_view.load() {
+                scroll_view.tell_of_closed_and_open_next();
+            }
+        });
+        let _ = self.ivars().shown_over_app.wake.set(wake);
+    }
+
+    pub(super) fn wake_for_shown_over_app(&self) {
+        if let Some(wake) = self.ivars().shown_over_app.wake.get() {
+            wake.wake();
+        }
+    }
+
+    fn tell_of_closed_and_open_next(&self) {
+        self.tell_of_closed_alert();
+        self.tell_of_closed_day_picker();
+        CATransaction::flush();
+        let top = self.topmost_controller();
+        if let Some(top) = &top
+            && is_moving(top)
+        {
+            let scroll_view = Weak::new(self);
+            let settled = move || {
+                if let Some(scroll_view) = scroll_view.load() {
+                    scroll_view.wake_for_shown_over_app();
+                }
+            };
+            if !once_settled(top, settled.clone()) {
+                settled();
+            }
+            return;
+        }
+        self.open_next_alert(top.as_deref());
+        self.open_next_day_picker(top.as_deref());
+        self.wake_warm_up_step();
+    }
+
+    fn topmost_controller(&self) -> Option<Retained<UIViewController>> {
+        let mut top = self.window()?.rootViewController()?;
+        while let Some(presented) = top.presentedViewController() {
+            top = presented;
+        }
+        Some(top)
+    }
+
+    /// Closes `shown`, which the app closed, with no animation, and calls `closed` once it is gone. While it still comes
+    /// or goes, it is closed after that if `is_open` says that it is still open then, as it is after a drag that let it
+    /// back.
+    pub(super) fn close_for_app(
+        &self,
+        shown: &UIViewController,
+        is_open: impl Fn(&Self) -> bool + Clone + 'static,
+        closed: impl Fn(&Self) + Clone + 'static,
+    ) {
+        let scroll_view = Weak::new(self);
+        if is_moving(shown) {
+            let (scroll_view, moving) = (scroll_view.clone(), Weak::from(shown));
+            let (is_open, closed) = (is_open.clone(), closed.clone());
+            let closes_once_settled = once_settled(shown, move || {
+                if let (Some(scroll_view), Some(shown)) = (scroll_view.load(), moving.load())
+                    && shown.presentingViewController().is_some()
+                    && is_open(&scroll_view)
+                {
+                    scroll_view.close_for_app(&shown, is_open.clone(), closed.clone());
+                }
+            });
+            if closes_once_settled {
+                return;
+            }
+        }
+        if shown.isBeingDismissed() {
+            self.note_happening("closes by the person's hand", "");
+            return;
+        }
+        let gone = RcBlock::new(move || {
+            if let Some(scroll_view) = scroll_view.load()
+                && is_open(&scroll_view)
+            {
+                closed(&scroll_view);
+            }
+        });
+        shown.dismissViewControllerAnimated_completion(false, Some(&gone));
+    }
+}
+
+fn is_moving(controller: &UIViewController) -> bool {
+    controller.isBeingPresented() || controller.isBeingDismissed()
+}
+
+fn once_settled(moving: &UIViewController, settled: impl Fn() + 'static) -> bool {
+    moving.transitionCoordinator().is_some_and(|coordinator| {
+        coordinator
+            .animateAlongsideTransition_completion(None, Some(&RcBlock::new(move |_| settled())))
+    })
+}
