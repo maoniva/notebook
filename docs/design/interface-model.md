@@ -663,11 +663,12 @@ what it depends on:
   the toolbar and one that selects characters leaves it as it was, and a secondary press puts a caret there and
   shows it. `PointerSelecting` gives `ShowToolbar` for a secondary press inside a selection that holds characters,
   which keeps the selection. `ReleasePress`, which `PointerSelecting` gives when a press is released, shows the
-  toolbar when the selection holds characters, and says whether the press dragged the selection (#1083). A mouse move with no button held is not an action yet, so the shell
-  applies `ShowToolbar` for it while a selection holds characters and is not the one Escape last hid the toolbar
-  over, which the shell keeps, but for a move after a remote change ended a drag (`docs/design/toolbar.md`, "When it
-  shows with a mouse"); a toolbar hidden any other way shows again on the next mouse move. Escape puts a dragged list item back when there is one, and otherwise applies `Cancel`,
-  which hides the toolbar.
+  toolbar when the selection holds characters, and says whether the press dragged the selection (#1083). A mouse move
+  with no button held is not an action yet, so the shell applies `ShowToolbar` for it while a selection holds characters
+  and is not the one Escape last hid the toolbar over, which the shell keeps, but for a move after a remote change ended
+  a drag (`docs/design/toolbar.md`, "When it shows with a mouse"); a toolbar hidden any other way shows again on the
+  next mouse move. Escape puts a dragged list item back when there is one, and otherwise applies `Cancel`, which hides
+  the toolbar.
 - **The shell's follow-ups.** The caret's blink restarts and a frame is asked for whenever an action asks
   `TellTextInput`, and only then, so that a move that leaves the caret where it was restarts the blink as before. The
   shell waits for storage before a named action that reads beside the selection, as `load_blocks_beside` did. Since
