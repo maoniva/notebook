@@ -207,7 +207,9 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   underline, after a selection and after a tap on the caret. The app has no toolbar there, so the host sends no
   `EditMenuWanted`, which would otherwise go on to the notebook behind the sheet.
 - The sheet's own pan begins only while no finger has gone across, or went down where the app keeps pans
-  (`SheetFingers`). A scroller that scrolls up and down leaves a control the finger that has gone across it, so a slider
+  (`SheetFingers`), and never over a scroller that scrolls up and down, but on text. `UIKit` drags the sheet by that
+  scroller's pan once its content is at its top, and asks the two pans in either order: the sheet's, asked first, took
+  a short drag from settings that could still scroll (#973). A scroller that scrolls up and down leaves a control the finger that has gone across it, so a slider
   dragged across and then down scrolls nothing. On plain content the platform judges the finger's travel as the pan
   begins. A control keeps its finger from both pans only where no scroller lies under it: over one, a pan takes the
   finger and the app is told it was cancelled, as in a list of buttons.

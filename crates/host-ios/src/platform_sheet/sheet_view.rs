@@ -301,17 +301,19 @@ impl SheetView {
             self.follow_finger(touch_id(touch), place, phase);
             return;
         }
-        let (kind, over_scroller) = (self.ivars().scroll_view.load())
+        let (kind, axes_of_scrollers) = (self.ivars().scroll_view.load())
             .and_then(|scroll_view| {
                 scroll_view.with_host(|host, _| {
-                    let mut scrollers = host.scrollers().into_iter();
-                    let over_scroller = scrollers.any(|kept| kept.region.contains(place));
-                    (host.hit_kind(place), over_scroller)
+                    let axes_there = (host.scrollers().into_iter())
+                        .filter(|scroller| scroller.region.contains(place))
+                        .map(|scroller| scroller.axis)
+                        .collect();
+                    (host.hit_kind(place), axes_there)
                 })
             })
-            .unwrap_or((HitKind::Background, false));
+            .unwrap_or((HitKind::Background, Vec::new()));
         let mut fingers = self.ivars().fingers.borrow_mut();
-        fingers.went_down(touch_id(touch), place, kind, over_scroller);
+        fingers.went_down(touch_id(touch), place, kind, &axes_of_scrollers);
     }
 
     fn follow_finger(&self, id: usize, place: Point, phase: PointerPhase) {

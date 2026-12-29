@@ -25,13 +25,21 @@ struct SheetFinger {
     way: Option<Way>,
     kind: HitKind,
     keeps_every_pan: bool,
+    over_a_scroller_up_and_down: bool,
     on_the_text: bool,
 }
 
 impl SheetFingers {
-    /// Notes finger `id` going down at `place`, where the app answers `kind`, over a scroller of the sheet's or not. A
-    /// control over a scroller lets a pan take the finger from it, as a button in a list does.
-    pub fn went_down(&mut self, id: usize, place: Point, kind: HitKind, over_scroller: bool) {
+    /// Notes finger `id` going down at `place`, where the app answers `kind`, over those of the sheet's scrollers that
+    /// scroll along `axes_of_scrollers`. A control over a scroller lets a pan take the finger from it, as a button in a
+    /// list does.
+    pub fn went_down(
+        &mut self,
+        id: usize,
+        place: Point,
+        kind: HitKind,
+        axes_of_scrollers: &[ScrollAxis],
+    ) {
         self.lifted(id);
         self.fingers.push(SheetFinger {
             id,
@@ -40,9 +48,10 @@ impl SheetFingers {
             kind,
             keeps_every_pan: match kind {
                 HitKind::Toolbar | HitKind::KeepsPans | HitKind::SelectionHandle => true,
-                HitKind::Control => !over_scroller,
+                HitKind::Control => axes_of_scrollers.is_empty(),
                 _ => false,
             },
+            over_a_scroller_up_and_down: axes_of_scrollers.contains(&ScrollAxis::Vertical),
             on_the_text: false,
         });
     }
@@ -83,11 +92,15 @@ impl SheetFingers {
         self.fingers.retain(|finger| finger.id != id);
     }
 
-    /// Whether the platform's drag of the sheet may begin now.
+    /// Whether the platform's own drag of the sheet may begin now. Over a scroller that scrolls up and down it may not:
+    /// `UIKit` drags the sheet by that scroller's pan once its content is at its top, and may ask for its own drag
+    /// first, which would take the finger from the scrolling. No scroller's pan begins on text.
     #[must_use]
     pub fn let_the_sheet_be_dragged(&self) -> bool {
-        !(self.fingers.iter())
-            .any(|finger| finger.keeps_every_pan || finger.way == Some(Way::Across))
+        !(self.fingers.iter()).any(|finger| {
+            let scroller_pans = finger.over_a_scroller_up_and_down && !finger.on_the_text;
+            finger.keeps_every_pan || finger.way == Some(Way::Across) || scroller_pans
+        })
     }
 
     /// Whether the pan of a scroller in the sheet that scrolls along `axis` may begin now. One that scrolls up and down
