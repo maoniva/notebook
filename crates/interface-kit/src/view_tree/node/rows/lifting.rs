@@ -1,5 +1,6 @@
 use drawing::{DisplayItem, DisplayList, Group};
-use geometry::{Point, Rect, Vector};
+use geometry::{Rect, Vector};
+use host_contract::HeldRowId;
 use reactive_values::Readable;
 
 use crate::view_tree::node::Node;
@@ -27,15 +28,15 @@ impl<A> NodeList<A> {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    /// Where the mounted row of `key` in the list of the path `list` was drawn last or would have been.
-    pub fn place_of_row(&self, list: u64, key: u64) -> Option<Rect> {
-        let row = self.node_of_path(list)?.row_of_key(key)?;
+    /// Where the mounted row `id` was drawn last or would have been.
+    pub fn place_of_row(&self, id: HeldRowId) -> Option<Rect> {
+        let row = self.node_of_path(id.list)?.row_of_key(id.row)?;
         Some(row.drawn_rect())
     }
 
     /// Where that row lies, and what it draws with the views inside it, from its own top left corner.
-    pub fn picture_of_row(&self, list: u64, key: u64) -> Option<(Rect, Group)> {
-        let row = self.node_of_path(list)?.row_of_key(key)?;
+    pub fn picture_of_row(&self, id: HeldRowId) -> Option<(Rect, Group)> {
+        let row = self.node_of_path(id.list)?.row_of_key(id.row)?;
         Some((row.drawn_rect(), row.picture()))
     }
 
@@ -66,11 +67,7 @@ impl<A: Clone + 'static> Node<A> {
             inside.push(DisplayItem::Group(child.picture().moved(offset)));
         }
         if self.clips_children() {
-            items.push(DisplayItem::Clip {
-                rect: Rect::new(Point::new(0.0, 0.0), self.rect.size),
-                corner_radius: self.clip_corner_radius(),
-                items: inside,
-            });
+            items.push(self.clipped_to_itself(inside));
         } else {
             items.push_all_of(&inside);
         }

@@ -300,7 +300,7 @@ impl<A: Clone + 'static> Node<A> {
             let lifted = self.rows.as_ref().and_then(NodeRows::lifted_row);
             for child in &mut self.children {
                 if lifted.is_some() && child.row_key == lifted {
-                    let _left_out = child.group(frame, parent.in_layer, content);
+                    let _laid_out_and_not_drawn = child.group(frame, parent.in_layer, content);
                 } else {
                     child.push_group_and_selection_views_slot(frame, parent, content, items);
                 }
@@ -324,11 +324,18 @@ impl<A: Clone + 'static> Node<A> {
                 &mut clipped_items,
             );
         }
-        items.push(DisplayItem::Clip {
+        items.push(self.clipped_to_itself(clipped_items));
+    }
+
+    pub(in crate::view_tree::node) const fn clipped_to_itself(
+        &self,
+        items: DisplayList,
+    ) -> DisplayItem {
+        DisplayItem::Clip {
             rect: Rect::new(Point::new(0.0, 0.0), self.rect.size),
             corner_radius: self.clip_corner_radius(),
-            items: clipped_items,
-        });
+            items,
+        }
     }
 
     /// The item check: for each view that shows inside a layer whose content number is the last frame's, its items,

@@ -15,13 +15,18 @@ impl<A: App> ScrollerHost<A> {
 
     /// Tells the app the platform lifts the row `id`, which a finger holds at `at`, and gives the menu to show beside it,
     /// as [`Self::take_menu_to_open`] does. The app draws a frame in this call when it needs one to ask for the menu,
-    /// and the next one it draws is shown. With no menu, the row is told to be back and `None` given.
+    /// and the next one it draws is shown. With no menu, the row is told to be back and `None` given. While a menu of the
+    /// platform's is open or waits to open, as when another finger opened one since [`Self::held_row`] was asked, the app
+    /// is told nothing and `None` given.
     pub fn lift_held_row(
         &mut self,
         id: HeldRowId,
         at: Point,
         now: HostTime,
     ) -> Option<PlatformMenu> {
+        if self.has_platform_menu() {
+            return None;
+        }
         self.deliver(now, HostEventKind::HeldRowLifted { id, at });
         if !self.wants_menu_opened() {
             self.lay_out_app_without_showing(now);
@@ -33,13 +38,14 @@ impl<A: App> ScrollerHost<A> {
         menu
     }
 
-    /// Where the row `id` lies in the app area after what the app was told last, or `None` when it left its list.
+    /// Where the row `id` lies in the app area after what the app was told last, as [`Self::place_of_row`] gives it.
     pub fn place_of_row_now(&mut self, id: HeldRowId, now: HostTime) -> Option<Rect> {
         self.lay_out_app_without_showing(now);
         self.place_of_row(id)
     }
 
-    /// Where the row `id` lies in the app area as of the last frame, or `None` when it left its list.
+    /// Where the row `id` lies in the app area as of the last frame, or `None` when it left its list or lies out of
+    /// its sight.
     pub fn place_of_row(&self, id: HeldRowId) -> Option<Rect> {
         self.app.place_of_row(id)
     }

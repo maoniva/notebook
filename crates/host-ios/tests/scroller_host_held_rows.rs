@@ -2,8 +2,8 @@ use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_apple::ScrollerHost;
 use host_contract::{
-    HeldRow, HeldRowId, HeldRows, HostEventKind, HostRequest, MenuAnchor, PlatformMenu, RequestId,
-    ServiceRequest, ServiceResult,
+    HeldRow, HeldRowId, HeldRows, HostEventKind, HostRequest, Lifecycle, MenuAnchor, PlatformMenu,
+    RequestId, ServiceRequest, ServiceResult,
 };
 use host_ios::IOS_ABILITIES;
 use host_test_apps::RecordingApp;
@@ -82,6 +82,27 @@ fn a_lifted_row_whose_menu_the_app_does_not_ask_for_is_told_to_be_back() {
         host.app().event_kinds()[1..],
         [LIFTED, HostEventKind::LiftedRowBack]
     );
+}
+
+#[test]
+fn no_row_is_lifted_once_another_finger_asked_for_a_menu() {
+    let mut app = RecordingApp::responding(|kind| match kind {
+        HostEventKind::Lifecycle(_) => vec![show_menu()],
+        _ => Vec::new(),
+    });
+    app.held_row = Some(row());
+    let mut host = ScrollerHost::new(app, starting_on_a_phone(), AT_START);
+    assert_eq!(host.held_row(), Some(row()));
+    host.set_lifecycle(Lifecycle::Foreground, LATER);
+
+    let opened = host.lift_held_row(HELD, HELD_AT, LATER);
+
+    assert_eq!(opened, None);
+    assert_eq!(
+        host.app().event_kinds()[1..],
+        [HostEventKind::Lifecycle(Lifecycle::Foreground)]
+    );
+    assert_eq!(host.take_menu_to_open(LATER), Some(menu()));
 }
 
 #[test]

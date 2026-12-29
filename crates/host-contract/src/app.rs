@@ -64,7 +64,8 @@ pub trait App {
     }
 
     /// Where a row that [`Self::held_row`] gave lies in the app area as of the last frame, whether or not the frame drew
-    /// it, or `None` once it has left its list, and by default.
+    /// it, or `None` once it has left its list or lies so far out of sight that the list keeps no view of it, and by
+    /// default.
     fn place_of_row(&self, _row: HeldRowId) -> Option<Rect> {
         None
     }

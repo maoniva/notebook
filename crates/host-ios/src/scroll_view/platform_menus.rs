@@ -53,12 +53,20 @@ impl HostScrollView {
     /// The row a finger rests on, with a picture of what the app draws for it, or `None` when the platform may lift no row
     /// or the graphics card gave no picture of it.
     pub fn held_row_with_its_picture(&self) -> Option<(HeldRow, Retained<UIImage>)> {
-        let mut running = self.ivars().running.try_borrow_mut().ok()?;
+        let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
+            eprintln!("notebook: a held row was not looked for: the host was busy");
+            return None;
+        };
         let running = &mut *running;
         let host = running.host.as_ref()?;
         let row = host.held_row()?;
-        let image = (running.drawing).picture_of_held_row(&row, host.state().area.scale)?;
-        Some((row, image))
+        match (running.drawing).picture_of_held_row(&row, host.state().area.scale) {
+            Ok(image) => Some((row, image)),
+            Err(reason) => {
+                eprintln!("notebook: a held row was not lifted, with no picture of it: {reason}");
+                None
+            }
+        }
     }
 
     pub(super) fn carry_lifted_row(&self) {

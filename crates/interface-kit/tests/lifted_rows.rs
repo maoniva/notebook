@@ -5,8 +5,7 @@ use host_contract::{
     PointerPhase, ScrollerName, Scrolling,
 };
 use interface_kit::{
-    ControlSizes, KitApp, KitParts, Length, ListLook, ListRows, Placing, Style, Theme, View,
-    column, list,
+    ControlSizes, KitApp, KitParts, Length, ListLook, ListRows, Placing, Style, View, column, list,
 };
 use reactive_values::{Reactive, set_time_limit_clock};
 
@@ -192,7 +191,7 @@ fn a_row_under_a_resting_finger_is_given_whole_over_the_paper_for_the_platform_t
         fills_of(&display_list),
         [
             (
-                Theme::LIGHT.panel_fill,
+                Colour::opaque(255, 254, 252),
                 Rect::new(Point::new(0.0, 0.0), FIRST_ROW.size)
             ),
             (ROW_FILL, Rect::new(Point::new(0.0, 0.0), FIRST_ROW.size)),

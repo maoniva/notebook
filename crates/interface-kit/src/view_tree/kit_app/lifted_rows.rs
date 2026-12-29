@@ -14,7 +14,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn row_under_a_finger(&self) -> Option<HeldRow> {
         let id = self.row_under_a_still_finger()?;
-        let (rect, picture) = self.tree.picture_of_row(id.list, id.row)?;
+        let (rect, picture) = self.tree.picture_of_row(id)?;
         let theme = Theme::for_host(self.host_state.state()?);
         let mut display_list = DisplayList::new();
         display_list.push(DisplayItem::FillRect {

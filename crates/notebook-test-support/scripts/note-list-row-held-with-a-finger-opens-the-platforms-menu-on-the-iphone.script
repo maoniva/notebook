@@ -101,6 +101,16 @@ refresh
 tap menu item "Delete"
 refresh
 expect dialog "Delete “Monday”?" is modal
+tap button "Cancel"
+wait 400 ms
+refresh
+expect drawn in 12 54 376 by 64 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, text ink 25.32 71.09 55.51 by 14.03 "Inter Regular" size 15 baseline 82, text secondary ink 24.63 92.54 29.57 by 9.62 "Inter Regular" size 13 baseline 102 and no others
+finger down at 200 86
+wait 500 ms
+refresh
+tap menu item "Delete"
+refresh
+expect dialog "Delete “Monday”?" is modal
 tap button "Delete"
 wait 400 ms
 refresh

@@ -397,7 +397,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
     }
 
     fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
-        self.tree.place_of_row(row.list, row.row)
+        self.tree.place_of_row(row)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

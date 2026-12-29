@@ -2,6 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use drawing::DisplayList;
 use geometry::Point;
 use host_contract::{HostTime, ScrollAxis, ScrollBar, ScrollerName};
 use reactive_values::{Derived, GatheredReads, Reactive, Readable, ValueData, derived_for_kit};
@@ -10,6 +11,7 @@ use crate::eased::{Ease, Eased};
 use crate::easing::Easing;
 use crate::theme::{ControlSizes, Theme};
 use crate::view_tree::keyed_rows::KeyedRows;
+use crate::view_tree::leaf::DrawContext;
 use crate::view_tree::property::Property;
 use crate::view_tree::row_swipe::{RowSwipe, RowSwiping, draw_swipe_picture};
 use crate::view_tree::scrolled::{ScrollViewOptions, scroll_view};
@@ -272,7 +274,7 @@ where
     let lifted = Reactive::new_for_kit("lifted row", None);
     let mut content = View::new("placed rows", Style::COLUMN, Vec::new())
         .draw_from(swiping.shown(), draw_swipe_picture)
-        .draw_from(lifted, |_, _, _| {});
+        .draw_from(lifted, draw_nothing_more_when_a_row_is_lifted);
     content.rows = Some(RowsParts {
         source: Rc::clone(&source),
         sizes: Rc::clone(&sizing),
@@ -442,4 +444,11 @@ impl<A: 'static> View<A> {
         });
         self
     }
+}
+
+const fn draw_nothing_more_when_a_row_is_lifted<Lifted>(
+    _: &Lifted,
+    _: &DrawContext,
+    _: &mut DisplayList,
+) {
 }

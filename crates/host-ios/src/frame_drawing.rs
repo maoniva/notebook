@@ -120,18 +120,20 @@ impl FrameDrawing {
         Some(layer_drawing.warm_up_step(next_view, scale, size, readied))
     }
 
-    /// A picture of what the app draws for `row` at `scale`, or `None` with no renderer or when the graphics card drew
-    /// nothing.
+    /// A picture of what the app draws for `row` at `scale`.
+    ///
+    /// # Errors
+    ///
+    /// Why there is none, in words for a log.
     pub fn picture_of_held_row(
         &mut self,
         row: &HeldRow,
         scale: Scale,
-    ) -> Option<Retained<UIImage>> {
-        let picture = self
-            .layer_drawing
-            .as_mut()?
-            .picture_of_held_row(row, scale)?;
+    ) -> Result<Retained<UIImage>, String> {
+        let layer_drawing = (self.layer_drawing.as_mut()).ok_or("the renderer is not ready")?;
+        let picture = layer_drawing.picture_of_held_row(row, scale)?;
         UIImage::imageWithData_scale(&NSData::with_bytes(&picture.into_png()), f64::from(scale.0))
+            .ok_or_else(|| "UIKit made no image of it".to_owned())
     }
 
     /// Whether the frame on screen is behind the app's: one is owed, so what the app last laid out is not yet shown.

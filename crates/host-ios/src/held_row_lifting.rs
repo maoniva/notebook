@@ -9,7 +9,7 @@ use host_contract::{HeldRow, HeldRowId};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
-use objc2_core_foundation::{CGPoint, CGRect, CGSize};
+use objc2_core_foundation::CGPoint;
 use objc2_foundation::{NSArray, NSCopying, NSObject, NSObjectProtocol};
 use objc2_quartz_core::kCACornerCurveContinuous;
 use objc2_ui_kit::{
@@ -95,9 +95,10 @@ define_class!(
         ) {
             self.tell_menu_closed();
             let lifting = Weak::from(self);
+            let ended = self.ivars().picture.borrow().clone();
             let put_back = RcBlock::new(move || {
-                if let Some(lifting) = lifting.load() {
-                    lifting.end_lift();
+                if let (Some(lifting), Some(ended)) = (lifting.load(), &ended) {
+                    lifting.end_lift_of(ended);
                 }
             });
             if let Some(animator) = animator {
@@ -176,23 +177,17 @@ impl HeldRowLifting {
         }
     }
 
-    fn take_picture_away(&self) {
-        if let Some(picture) = self.ivars().picture.take() {
-            picture.carrier.removeFromSuperview();
-        }
-    }
-
     fn follow_row_held_at(
         &self,
         location: CGPoint,
     ) -> Option<Retained<UIContextMenuConfiguration>> {
-        if self.ivars().lift.get() != Lift::NotTold {
+        if self.ivars().lift.get() == Lift::MenuOpen {
             return None;
         }
+        self.leave_last_row_to_fade();
         let scroll_view = self.ivars().scroll_view.load()?;
         let (row, image) = scroll_view.held_row_with_its_picture()?;
         let root = scroll_view.superview()?;
-        self.take_picture_away();
         let picture = self.picture_of(&row, &image, location);
         picture.carrier.setFrame(root.bounds());
         root.addSubview(&picture.carrier);
@@ -241,7 +236,10 @@ impl HeldRowLifting {
         let mtm = self.mtm();
         let parameters = UIPreviewParameters::new(mtm);
         parameters.setVisiblePath(Some(&UIBezierPath::bezierPathWithRoundedRect_cornerRadius(
-            bounds_of(picture.place),
+            moved_rect(
+                Rect::new(Point::new(0.0, 0.0), picture.place.size),
+                CGPoint::ZERO,
+            ),
             picture.corner_radius,
         )));
         UITargetedPreview::initWithView_parameters(
@@ -304,15 +302,33 @@ impl HeldRowLifting {
         }
         self.ivars().lift.set(Lift::RowBack);
         if let Some(scroll_view) = self.ivars().scroll_view.load() {
-            scroll_view.with_host(ScrollerHost::lifted_row_back);
+            if (scroll_view.with_host(ScrollerHost::lifted_row_back)).is_none() {
+                eprintln!("notebook: the app was not told a lifted row is back: the host was busy");
+            }
             scroll_view.lay_out_now();
         }
     }
 
-    fn end_lift(&self) {
+    fn leave_last_row_to_fade(&self) {
         self.tell_row_back();
-        self.take_picture_away();
-        self.ivars().lift.set(Lift::NotTold);
+        let nothing_fades = self.ivars().lift.replace(Lift::NotTold) == Lift::NotTold;
+        let Some(picture) = self.ivars().picture.take() else {
+            return;
+        };
+        if nothing_fades {
+            picture.carrier.removeFromSuperview();
+        } else {
+            put_behind_the_app(&picture);
+        }
+    }
+
+    fn end_lift_of(&self, ended: &PictureOfRow) {
+        ended.carrier.removeFromSuperview();
+        let is_the_last = (self.ivars().picture.borrow().as_ref())
+            .is_some_and(|picture| picture.carrier == ended.carrier);
+        if is_the_last {
+            self.leave_last_row_to_fade();
+        }
     }
 }
 
@@ -320,11 +336,4 @@ fn put_behind_the_app(picture: &PictureOfRow) {
     if let Some(root) = picture.carrier.superview() {
         root.sendSubviewToBack(&picture.carrier);
     }
-}
-
-fn bounds_of(rect: Rect) -> CGRect {
-    CGRect::new(
-        CGPoint::new(0.0, 0.0),
-        CGSize::new(f64::from(rect.size.width), f64::from(rect.size.height)),
-    )
 }

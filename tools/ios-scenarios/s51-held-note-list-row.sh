@@ -4,7 +4,8 @@
 # pans the strip lifts nothing, and the swipe asks to delete. Once the menu is open the same finger, slid as far to the right as a swipe
 # that deletes and lifted there, swipes no row and scrolls nothing, and one slid onto an item and lifted there chooses it.
 # A tap outside closes the menu and does nothing else, as does a tap on the lifted row, and going to another app closes
-# it. After each the list looks as before the row was held. Move to Notebook and Copy to Notebook open their submenus,
+# it. After each the list looks as before the row was held, as it does once Delete is cancelled, and a row held again
+# while the last one still fades lifts too. Move to Notebook and Copy to Notebook open their submenus,
 # whose item moves or copies the note, and Delete asks as the swipe does. A row held in Recently Deleted offers Restore
 # and Delete Permanently…, and a search hit the items of a row. Only the app runs it, on a library made by
 # `generate-library` with `--text note.txt` given 20 times, to a copy of which it adds a notebook, "Work", in the
@@ -34,6 +35,7 @@ notes_saved() {
 open_notes="drag:0.05,0.4,0.2,10,450,330,450"
 finger=150,500
 hold="hold:$finger,0.8"
+hold_again="hold:$finger,1.0"
 slide_after_holding="drag:0.8,0.5,0.2,$finger,380,500"
 filter="tap:368,96"
 delete="tap:306,484"
@@ -47,6 +49,11 @@ bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 dump:before scrol
   "$to_the_end" sleep:2.5 "$to_the_end" sleep:2.5 scrolled:at-the-end \
   shot:at-rest "$hold" sleep:1.5 "tap:$finger" sleep:2 everylabel:row-tapped dump:row-tapped shot:row-tapped \
   "$hold" sleep:1.5 away:2 sleep:1 everylabel:been-away shot:been-away \
+  "$hold" sleep:1.5 "label:Delete" sleep:1.5 "$cancel" sleep:2 everylabel:delete-cancelled shot:delete-cancelled \
+  "$hold" wait:1.2 "tap:60,750" wait:0.05 "$hold_again" sleep:1.5 everylabel:again-after-50-ms "tap:60,750" sleep:2 \
+  "$hold" wait:1.2 "tap:60,750" wait:0.3 "$hold_again" sleep:1.5 everylabel:again-after-300-ms "tap:60,750" sleep:2 \
+  "$hold" wait:1.2 "tap:60,750" wait:0.6 "$hold_again" sleep:1.5 everylabel:again-after-600-ms "tap:60,750" sleep:2 \
+  shot:held-again \
   "$to_the_end" sleep:2.5 \
   "$slide_after_holding" sleep:1.5 everylabel:slid shot:slid scrolled:slid \
   "tap:60,750" sleep:1.5 everylabel:slid-closed shot:slid-closed \
@@ -150,6 +157,9 @@ checks = [
     ("the list looks as it did before the row was lifted", lines_changed("row-tapped", "at-rest") == 0, lines_changed("row-tapped", "at-rest")),
     ("going to another app closes the menu", labels("been-away") == [], labels("been-away")),
     ("and leaves no lifted row behind", lines_changed("been-away", "at-rest") == 0, lines_changed("been-away", "at-rest")),
+    ("a row whose Delete was cancelled is back in the list, with nothing left of the lift", labels("delete-cancelled") == [] and lines_changed("delete-cancelled", "at-rest") == 0, lines_changed("delete-cancelled", "at-rest")),
+    *((f"a row held {after} after the last menu closed lifts too", labels(f"again-after-{after}") == NOTE_ITEMS, labels(f"again-after-{after}")) for after in ("50-ms", "300-ms", "600-ms")),
+    ("and leaves the list as it was", lines_changed("held-again", "at-rest") == 0, lines_changed("held-again", "at-rest")),
     ("a finger slid onto an item and lifted there chooses it", labels("slid-onto-duplicate") == [] and notes("duplicated") == "21|0|0", notes("duplicated")),
     ("a held search hit has the items of a row", labels("hit") == NOTE_ITEMS, labels("hit")),
     ("the finger that opened a menu, slid away, leaves it open", labels("slid") == NOTE_ITEMS, labels("slid")),

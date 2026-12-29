@@ -995,7 +995,8 @@ HostRequest::CloseMenu(RequestId)
   that closes it. Which item is highlighted at the start, which keys move and what a letter finds are the platform's too.
 - **A press that is down as the menu opens ends with a pointer `Cancel`**, since the platform follows it into the menu
   from then on: UIKit takes the app's touch away, and `AppKit` keeps the mouse's release. The app takes the
-  `Cancel` as the end of its press, as it takes any other. The app keeps deciding when a press or a hold opens a menu.
+  `Cancel` as the end of its press, as it takes any other. The app keeps deciding when a press or a hold opens a menu, but for a held row that the platform
+  lifts (under "Rows the platform lifts").
 - **The app plays no haptic for a menu**, also not for one a held finger opens, so that none comes twice. iOS plays
   its own as it lifts a held row. That is not checked here, since a simulator plays none (#1075).
 - **`CloseMenu`** closes a menu whose opener is gone, such as a note row a sync removed. The request is still answered, with
@@ -1048,12 +1049,14 @@ menu holds:
 App::held_row() -> Option<HeldRow>
 App::place_of_row(HeldRowId) -> Option<Rect>
 HeldRow { id: HeldRowId, rect: Rect, corner_radius: f32, display_list: DisplayList }
-HostEvent::HeldRowLifted { id: HeldRowId, at: Point }
-HostEvent::LiftedRowBack
+HostEventKind::HeldRowLifted { id: HeldRowId, at: Point }
+HostEventKind::LiftedRowBack
 ```
 
 - **`held_row`** is the row a finger rests on whose menu would open, and `None` once the finger has scrolled, swiped or
-  panned, or a menu is open. The host asks as the platform starts to follow the finger, before anything is lifted. The
+  panned. The host asks as the platform starts to follow the finger, before anything is lifted. The host keeps the rule
+  that one menu opens at a time: it lifts nothing while a menu of the platform's is open or waits to open, and looks again
+  just before it sends `HeldRowLifted`, since another finger may have opened one meanwhile. The
   display list holds what the app draws for the row, with its background.
 - **`HeldRowLifted`** comes as the platform opens the menu. The app takes the finger's press as ended, asks for the
   menu with `ShowMenu`, in this call or in the frame the host draws right after it, and leaves the row out of its
@@ -1062,12 +1065,14 @@ HostEvent::LiftedRowBack
 - **`LiftedRowBack`** comes as the platform puts the row back, after `MenuClosed`, and the app draws the row again. What the
   platform still shows of the row fades over it.
 - **`place_of_row`** says where the row lies as of the last frame, for the platform to put it back there and to keep it
-  over its place while the strip or the list still moves. It is `None` once the row has left its list.
+  over its place while the strip or the list still moves. It is `None` once the row has left its
+  list, or lies so far out of sight that the list keeps no view of it.
 - **The iOS host** has one `UIContextMenuInteraction` on the root view. UIKit copies no Metal layer into what it lifts,
   so the host draws the row off the screen, reads the picture back, and gives UIKit an image view that lies over the
   row's place. As the menu closes that view goes behind the app's drawing, the app draws its row again, and UIKit is
   given an empty view in the row's place to fade to (`docs/research/ios-native-menus.md`, "The row lifted by iOS").
-  It closes the menu as the app goes to the background, where UIKit would leave the row up.
+  It closes the menu as the app goes to the background, where UIKit would leave the row up. A row held while the last one
+  still fades is lifted as any other: the host ends the last lift then, and only its picture stays until UIKit is done.
 
 ### Alerts the platform shows
 
