@@ -611,8 +611,8 @@ ScrollerMove { KeepMotion, Animate, Jump }
 - **On iOS the bar lies at the right edge of the region of a scroller that scrolls up and down**, and the region may
   reach past the app area, so the app moves the bar off the screen by moving the region. The host puts the window's first
   scroller's bar there by the insets of its indicator, and a child's scroll view is as large as its region. The macOS
-  host reads no region for the window's first scroller's bar, since that region is always the whole app area there. A
-  host without scrollers, such as Linux's, shows no bar.
+  host reads no region for the window's first scroller's bar, since that region is always the whole app area there,
+  and frames a child's scroll view at its region too. A host without scrollers, such as Linux's, shows no bar.
 - **The extent** is the full length that scrolls along the axis; for the notebook's scroller, `notebook-app` works it
   out from the notebook height and the margins. **The offset** is how far the scroller is moved from its start;
   `notebook-app` turns the notebook scroller's offset into the viewport offset.

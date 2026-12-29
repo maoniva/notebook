@@ -17,14 +17,14 @@ pub fn bars_across(scene: &AppScene) -> String {
 }
 
 fn bar_across(scroll_view: &UIScrollView) -> Option<String> {
-    let bar = bar_of(scroll_view)?;
+    let bar = vertical_bar_of(scroll_view)?;
     let in_window = scroll_view.convertRect_toView(bar.frame(), None);
     let left = in_window.origin.x;
     let right = left + in_window.size.width;
     Some(format!("bar={left:.2}..{right:.2}@{:.2}", bar.alpha()))
 }
 
-fn bar_of(scroll_view: &UIScrollView) -> Option<objc2::rc::Retained<UIView>> {
+fn vertical_bar_of(scroll_view: &UIScrollView) -> Option<objc2::rc::Retained<UIView>> {
     scroll_view.subviews().iter().find(|view| {
         let object: &AnyObject = view.as_ref();
         let size = view.frame().size;

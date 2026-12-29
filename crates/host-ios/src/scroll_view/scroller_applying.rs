@@ -63,7 +63,7 @@ impl HostScrollView {
         }
     }
 
-    fn put_bar_at_right_edge_of(&self, region: Rect) {
+    fn put_notebook_bar_at_right_edge_of(&self, region: Rect) {
         let edge = f64::from(region.origin.x + region.size.width);
         let insets = UIEdgeInsets {
             top: 0.0,
@@ -80,7 +80,7 @@ impl HostScrollView {
         let width = self.bounds().size.width;
         let decelerating_before = self.isDecelerating();
         set_content_size_keeping_offset(self, CGSize::new(width, scroller.extent));
-        self.put_bar_at_right_edge_of(scroller.region);
+        self.put_notebook_bar_at_right_edge_of(scroller.region);
         let offset = CGPoint::new(0.0, scroller.scroller_offset);
         match (offset_moved, scroller.moved) {
             (false, _) => {}
