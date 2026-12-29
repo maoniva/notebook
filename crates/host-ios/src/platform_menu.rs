@@ -3,7 +3,7 @@ use std::ptr::NonNull;
 use std::rc::Rc;
 
 use block2::RcBlock;
-use host_apple::symbol_name;
+use host_apple::menu_symbol_name;
 use host_contract::{PlatformMenu, PlatformMenuItem};
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
@@ -93,7 +93,7 @@ impl MenuMaking<'_> {
         let chosen = Rc::clone(self.chosen);
         let choose = RcBlock::new(move |_action: NonNull<UIAction>| chosen.set(Some(place)));
         let picture = item.picture.and_then(|picture| {
-            UIImage::systemImageNamed(&NSString::from_str(symbol_name(picture)))
+            UIImage::systemImageNamed(&NSString::from_str(menu_symbol_name(picture)))
         });
         // SAFETY: the handler is a valid block that takes the action as its one argument, and the action copies it.
         let action = unsafe {
