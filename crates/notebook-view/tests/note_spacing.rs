@@ -122,92 +122,121 @@ fn a_place_below_the_last_note_ends_its_note_view_or_lies_right_below_its_blocks
     assert_eq!(view.notebook_height(), 669);
 }
 
+fn viewport_offset_at_second_note(view: &NotebookView, covered: CoveredEnds) -> Option<u64> {
+    view.viewport_offset_at_note(note(2), covered)
+}
+
 #[test]
 fn going_to_a_note_that_fits_with_its_margins_goes_to_its_note_views_top() {
-    let view = a_short_note_then_one_of_height(100);
+    let mut view = a_short_note_then_one_of_height(100);
+    view.set_note_spacing(spaced(10000));
 
     assert_eq!(
-        view.viewport_offset_at_note(note(2), covered(0, 0)),
+        viewport_offset_at_second_note(&view, covered(0, 0)),
         Some(301)
     );
     assert_eq!(
-        view.viewport_offset_at_note(note(2), covered(30, 34)),
+        viewport_offset_at_second_note(&view, covered(30, 34)),
         Some(301)
     );
 }
 
 #[test]
-fn going_to_a_note_taller_than_the_room_puts_its_first_line_just_below_the_covered_top() {
+fn going_to_a_note_taller_than_the_room_leaves_one_line_above_its_first_line() {
     let mut view = a_short_note_then_a_tall_one();
+    view.set_note_spacing(spaced(10000));
     assert_eq!(tops(view.laid_out_blocks()), [96, 341]);
 
     assert_eq!(
-        view.viewport_offset_at_note(note(2), covered(0, 0)),
-        Some(341)
+        viewport_offset_at_second_note(&view, covered(0, 0)),
+        Some(321)
     );
     assert_eq!(
-        view.viewport_offset_at_note(note(2), covered(30, 34)),
-        Some(311)
+        viewport_offset_at_second_note(&view, covered(30, 34)),
+        Some(291)
     );
 
     view.set_note_date_height(52);
+    assert_eq!(tops(view.laid_out_blocks()), [128, 393]);
     assert_eq!(
-        view.viewport_offset_at_note(note(2), covered(30, 34)),
-        Some(311)
+        viewport_offset_at_second_note(&view, covered(30, 34)),
+        Some(291)
     );
 }
 
 #[test]
-fn going_to_a_note_whose_end_is_off_the_screen_goes_just_far_enough_to_show_it() {
-    let view = a_short_note_then_one_of_height(230);
-    assert_eq!(tops(view.laid_out_blocks()), [96, 341]);
+fn the_line_above_a_note_taller_than_the_room_is_the_one_in_effect_in_whole_pixels() {
+    let mut view = a_short_note_then_a_tall_one();
+    view.set_note_spacing(NoteSpacing {
+        line_height: 304_999,
+        share: 10000,
+    });
+    assert_eq!(
+        viewport_offset_at_second_note(&view, covered(0, 0)),
+        Some(311)
+    );
 
+    view.set_note_spacing(NoteSpacing {
+        line_height: 305_000,
+        share: 10000,
+    });
     assert_eq!(
-        view.viewport_offset_at_note(note(2), covered(30, 30)),
-        Some(301)
-    );
-    assert_eq!(
-        view.viewport_offset_at_note(note(2), covered(30, 34)),
-        Some(305)
-    );
-    assert_eq!(
-        view.viewport_offset_at_note(note(2), covered(30, 40)),
-        Some(311)
-    );
-    assert_eq!(
-        view.viewport_offset_at_note(note(2), covered(30, 41)),
-        Some(311)
+        viewport_offset_at_second_note(&view, covered(0, 0)),
+        Some(310)
     );
 }
 
 #[test]
-fn going_to_a_note_clears_the_covered_top_where_its_top_margin_is_shorter() {
-    let mut view = a_short_note_then_one_of_height(100);
-    view.set_note_spacing(spaced(0));
-    assert_eq!(tops(view.laid_out_blocks()), [20, 139]);
+fn going_to_a_note_moves_on_by_as_much_as_it_grows_until_one_line_is_left_above_it() {
+    let viewport_offset_at_height = |height| {
+        let mut view = a_short_note_then_one_of_height(height);
+        view.set_note_spacing(spaced(10000));
+        assert_eq!(tops(view.laid_out_blocks()), [96, 341]);
+        viewport_offset_at_second_note(&view, covered(10, 34))
+    };
 
-    assert_eq!(
-        view.viewport_offset_at_note(note(1), covered(30, 0)),
-        Some(0)
-    );
-    assert_eq!(
-        view.viewport_offset_at_note(note(2), covered(30, 0)),
-        Some(109)
-    );
-    assert_eq!(
-        view.viewport_offset_at_note(note(2), covered(0, 0)),
-        Some(119)
-    );
+    assert_eq!(viewport_offset_at_height(225), Some(301));
+    assert_eq!(viewport_offset_at_height(226), Some(301));
+    assert_eq!(viewport_offset_at_height(227), Some(302));
+    assert_eq!(viewport_offset_at_height(235), Some(310));
+    assert_eq!(viewport_offset_at_height(236), Some(311));
+    assert_eq!(viewport_offset_at_height(237), Some(311));
+    assert_eq!(viewport_offset_at_height(256), Some(311));
+    assert_eq!(viewport_offset_at_height(257), Some(311));
 }
 
 #[test]
-fn going_to_a_note_clears_the_covered_top_for_its_note_date() {
+fn going_to_a_note_at_the_lowest_note_spacing_leaves_its_top_margin_below_the_covered_top() {
+    for height in [100, 500] {
+        let mut view = a_short_note_then_one_of_height(height);
+        view.set_note_spacing(spaced(0));
+        assert_eq!(tops(view.laid_out_blocks()), [20, 139]);
+        assert_eq!(view.note_view_top(note(2)), Some(119));
+
+        assert_eq!(
+            view.viewport_offset_at_note(note(1), covered(30, 0)),
+            Some(0)
+        );
+        assert_eq!(
+            viewport_offset_at_second_note(&view, covered(30, 0)),
+            Some(89)
+        );
+        assert_eq!(
+            viewport_offset_at_second_note(&view, covered(0, 0)),
+            Some(119)
+        );
+    }
+}
+
+#[test]
+fn going_to_a_note_at_the_lowest_note_spacing_leaves_one_line_above_its_note_date() {
     let mut view = a_short_note_then_one_of_height(100);
     view.set_note_date_height(52);
     view.set_note_spacing(spaced(0));
+    assert_eq!(tops(view.laid_out_blocks()), [72, 243]);
 
     assert_eq!(
-        view.viewport_offset_at_note(note(2), covered(30, 0)),
-        Some(161)
+        viewport_offset_at_second_note(&view, covered(30, 0)),
+        Some(141)
     );
 }

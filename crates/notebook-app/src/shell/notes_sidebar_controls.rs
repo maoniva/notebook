@@ -74,9 +74,6 @@ impl NotebookShell {
             keyboard: geometry::pixels_from_f64(rising.value(time)),
             search_mode,
             search_grown: geometry::pixels_from_f64(growing.value(time)),
-            search_found: self
-                .search_found()
-                .map(|(found, gone)| found.len() - gone.len()),
             paper,
             theme,
         })

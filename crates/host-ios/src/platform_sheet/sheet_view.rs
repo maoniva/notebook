@@ -267,7 +267,7 @@ impl SheetView {
         if passed_on.is_empty() {
             return;
         }
-        tell_watcher_of_touch(event);
+        tell_watcher_of_touch(event, phase);
         let Some(scroll_view) = self.ivars().scroll_view.load() else {
             return;
         };
