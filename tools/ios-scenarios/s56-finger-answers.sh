@@ -1,7 +1,8 @@
 #!/bin/bash
 # How soon the app hears of a finger on the info sidebar's Spell Check, Auto-Caps and Note Actions, on a checkbox in a
 # note and on the toolbar, beside New Note, and how soon after that it draws, or opens iOS's menu for Note Actions
-# (#1089). Each finger is held for 0.3 s. The host, which tells the app of these presses in the same call, has to be
+# (#1089). Each finger is held for 0.3 s, but on Note Actions for 0.1 s, since its menu opens under a
+# finger that rests on it for 0.3 s (#1086). The host, which tells the app of these presses in the same call, has to be
 # told of it within 34 ms, two refreshes, of iOS's telling the window, in the phase iOS gives it, going down or lifting
 # and not cancelled. It has to present a frame, or turn to opening the menu, within another 50 ms, but for a checkbox as
 # a finger goes down on it, which looks no different held. The menu has to show. New Note has no such limit: it is there
@@ -33,7 +34,7 @@ press toolbar "on:Toolbar:0:hold:0.3" show:start at:10:tap sleep:1 at:10:tap
 export SCENARIO_KEYBOARD_DOWN=1
 press spell-check hold:199,803,0.3 "$to_info_sidebar"
 press auto-caps hold:257,803,0.3 "$to_info_sidebar"
-press note-actions hold:380,96,0.3 "$to_info_sidebar"
+press note-actions hold:380,96,0.1 "$to_info_sidebar"
 press new-note hold:363,803,0.3 "$open_notes"
 SCENARIO_LIBRARY="$with_checkbox" press checkbox near:0:-12:0:hold:0.3 show:start
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"

@@ -7,25 +7,24 @@ use host_contract::{
 use interface_kit::{MenuButton, MenuFrom, MenuItem, Role};
 
 use crate::menu::{MenuApp, chosen, closed_from_outside, described, open_holding, open_on};
-use crate::support::{draws_nothing, mouse_at};
+use crate::support::{draws_nothing, mouse_at, showing_platform_menus};
 use crate::view_tree::{at, frame_at, state};
 
+const APP_AREA: Size = Size::new(400.0, 300.0);
 const BUTTON: Rect = Rect::new(Point::new(20.0, 20.0), Size::new(100.0, 26.0));
 
-fn showing_platform_menus() -> HostState {
-    let mut state = state(Size::new(400.0, 300.0), 1.0);
-    state.abilities.menus = Menus::Platform;
-    state
-}
-
 fn showing_button_rows() -> HostState {
-    let mut state = showing_platform_menus();
+    let mut state = showing_platform_menus(APP_AREA);
     state.abilities.menus = Menus::PlatformWithButtonRows;
     state
 }
 
 fn below_a_button() -> MenuApp {
-    open_on(MenuFrom::Control(BUTTON), showing_platform_menus(), false)
+    open_on(
+        MenuFrom::Control(BUTTON),
+        showing_platform_menus(APP_AREA),
+        false,
+    )
 }
 
 fn menu_requests(app: &mut MenuApp) -> Vec<HostRequest> {
@@ -115,7 +114,7 @@ fn a_menu_is_handed_to_a_host_that_shows_menus_as_the_app_describes_it_and_only_
 fn a_context_menu_is_handed_over_with_the_point_it_opens_at() {
     let mut app = open_on(
         MenuFrom::Point(Point::new(70.0, 90.0)),
-        showing_platform_menus(),
+        showing_platform_menus(APP_AREA),
         false,
     );
 
@@ -129,7 +128,7 @@ fn a_context_menu_is_handed_over_with_the_point_it_opens_at() {
 fn a_context_menu_over_selected_text_says_so_to_the_platform() {
     let mut app = open_on(
         MenuFrom::PointOverText(Point::new(70.0, 90.0)),
-        showing_platform_menus(),
+        showing_platform_menus(APP_AREA),
         false,
     );
 
@@ -141,7 +140,11 @@ fn a_context_menu_over_selected_text_says_so_to_the_platform() {
 
 #[test]
 fn a_menu_from_text_is_the_kits_below_the_text_on_a_host_that_shows_menus_too() {
-    let mut app = open_on(MenuFrom::Text(BUTTON), showing_platform_menus(), false);
+    let mut app = open_on(
+        MenuFrom::Text(BUTTON),
+        showing_platform_menus(APP_AREA),
+        false,
+    );
 
     assert_eq!(menu_requests(&mut app), []);
     assert_eq!(app.hit_kind(Point::new(60.0, 30.0)), HitKind::Background);
@@ -275,7 +278,7 @@ fn buttons_next_to_each_other_are_one_row_on_a_host_whose_menus_have_rows() {
 
 #[test]
 fn buttons_are_a_list_with_their_pictures_on_a_platform_whose_menus_have_no_rows() {
-    let mut app = holding_buttons(showing_platform_menus());
+    let mut app = holding_buttons(showing_platform_menus(APP_AREA));
     let (id, menu) = menu_asked_for(&mut app);
 
     assert_eq!(
