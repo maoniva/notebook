@@ -1,3 +1,4 @@
+use geometry::Rect;
 use host_contract::{App, Scroller, ScrollerMove};
 use objc2::DefinedClass;
 use objc2_core_foundation::{CGPoint, CGSize};
@@ -6,7 +7,7 @@ use super::HostScrollView;
 use super::child_scroll_views::UiKitChildScrollViews;
 use host_apple::{ScrollerChange, ScrollerHost};
 use host_shared::FrameLog;
-use objc2_ui_kit::UIScrollView;
+use objc2_ui_kit::{UIEdgeInsets, UIScrollView};
 
 impl HostScrollView {
     /// How far a point of the text input view lies down from the same point of the app area: the view lies in this
@@ -62,10 +63,24 @@ impl HostScrollView {
         }
     }
 
+    fn put_notebook_bar_at_right_edge_of(&self, region: Rect) {
+        let edge = f64::from(region.origin.x + region.size.width);
+        let insets = UIEdgeInsets {
+            top: 0.0,
+            left: 0.0,
+            bottom: 0.0,
+            right: self.bounds().size.width - edge,
+        };
+        if insets != self.verticalScrollIndicatorInsets() {
+            self.setVerticalScrollIndicatorInsets(insets);
+        }
+    }
+
     fn apply_set(&self, scroller: Scroller, offset_moved: bool, frame_log: Option<&FrameLog>) {
         let width = self.bounds().size.width;
         let decelerating_before = self.isDecelerating();
         set_content_size_keeping_offset(self, CGSize::new(width, scroller.extent));
+        self.put_notebook_bar_at_right_edge_of(scroller.region);
         let offset = CGPoint::new(0.0, scroller.scroller_offset);
         match (offset_moved, scroller.moved) {
             (false, _) => {}

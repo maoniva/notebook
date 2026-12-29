@@ -20,7 +20,7 @@ finger pans 250 pixels right at 150 400
 expect handled
 expect strip offset 238
 # The notebook view's scroller moves with the strip before the next frame, so it never lies over the note list's.
-expect scroller region notebook 238 0 162 800
+expect scroller region notebook 238 0 400 800
 wait 50 ms
 refresh
 expect strip offset 284.22
@@ -38,8 +38,8 @@ wait 1000 ms
 refresh
 expect strip offset 400
 
-# A pan up and down does not move the strip: the notebook view's scroller, empty while the notes sidebar fills the
-# screen, takes nothing, and the pan goes to no one.
+# A pan up and down does not move the strip: the notebook view's scroller, beside the screen while the notes sidebar
+# fills it, takes nothing, and the pan goes to no one.
 finger pans 300 pixels up at 200 400
 expect strip offset 400
-expect scroller region notebook 400 0 0 800
+expect scroller region notebook 400 0 400 800
