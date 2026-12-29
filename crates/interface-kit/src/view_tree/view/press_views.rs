@@ -1,3 +1,4 @@
+use std::rc::Rc;
 use std::time::Duration;
 
 use host_contract::{Haptic, PointerKind};
@@ -129,6 +130,15 @@ impl<A> View<A> {
         self.press = Some(ViewPressParts::new(
             PressSends::OnDown,
             Sent::Action(action),
+        ));
+        self
+    }
+
+    #[must_use]
+    pub(crate) fn takes_presses_and_sends_nothing(mut self) -> Self {
+        self.press = Some(ViewPressParts::new(
+            PressSends::OnDown,
+            Sent::ToStore(Rc::new(|_| None)),
         ));
         self
     }

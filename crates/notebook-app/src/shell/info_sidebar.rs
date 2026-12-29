@@ -1,17 +1,18 @@
 use std::time::Duration;
 
 use host_contract::{HostRequest, HostState, HostTime};
-use interface_kit::ControlId;
+use interface_kit::{ControlId, HeaderBand, SidebarSide};
 use notebook_drawing::screen_y_anywhere;
 use notebook_editor::{Action, DatesRead, NamedAction};
 use notebook_info_sidebar::{
     HEADER_HEIGHT, HeaderNote, InfoSidebar, InfoSidebarLook, NoteContentOnScreen,
-    PIN_TOP_BELOW_COVERED_TOP, PIN_TOP_BESIDE_THE_NOTEBOOK_VIEW,
+    PIN_TOP_BELOW_COVERED_TOP, PIN_TOP_BELOW_HEADER_BAND,
 };
 use notebook_model::NoteId;
 
 use super::NotebookShell;
 use super::toolbar::theme_for;
+use crate::environment::paper;
 
 /// The info sidebar as a group, which its note headers and buttons are parts of.
 pub const INFO_SIDEBAR: ControlId = ControlId::new("info sidebar", 0);
@@ -99,25 +100,31 @@ impl NotebookShell {
         note_count: usize,
     ) -> InfoSidebarLook {
         let on_strip = self.sidebars.laid_out_strip().is_some();
-        let (pin_top, cut_top) = if on_strip {
-            (state.area.covered.top + PIN_TOP_BELOW_COVERED_TOP, 0.0)
+        let theme = theme_for(state).for_pointer(state.abilities.primary_pointer);
+        let pin_top = if on_strip {
+            state.area.covered.top + PIN_TOP_BELOW_COVERED_TOP
         } else {
-            (
-                PIN_TOP_BESIDE_THE_NOTEBOOK_VIEW,
-                PIN_TOP_BESIDE_THE_NOTEBOOK_VIEW,
-            )
+            f32::from(theme.sizes.header_band_height) + PIN_TOP_BELOW_HEADER_BAND
         };
+        let paper = paper(state);
         InfoSidebarLook {
             content: place.content,
             shown: place.shown,
             pin_top,
-            cut_top,
             now: self.wall_time(time),
             time_zone: self.sidebars.time_zone.clone(),
             dates_read: self.model.dates_read(),
-            theme: theme_for(state).for_pointer(state.abilities.primary_pointer),
+            theme,
             opacity: self.sidebar_opacity(notebook_editor::Sidebar::Info),
-            strip_paper: on_strip.then(|| self.bounced_picture(state).theme.paper),
+            header_band: self.sidebars.started_side_panels().map(|panels| {
+                HeaderBand::new(
+                    &theme.sizes,
+                    paper,
+                    panels.paper_behind_button(SidebarSide::Right),
+                    None,
+                )
+            }),
+            strip_paper: on_strip.then_some(paper),
             note_actions: None,
             note_count,
             controls: Some(self.info_sidebar_controls_in(state)),
@@ -142,12 +149,12 @@ impl NotebookShell {
             content,
             shown,
             pin_top,
-            cut_top,
             now,
             time_zone,
             dates_read,
             theme,
             opacity,
+            header_band,
             strip_paper,
             note_actions,
             note_count,
@@ -158,12 +165,12 @@ impl NotebookShell {
             && *content == placed.content
             && *shown == placed.shown
             && pin_top.total_cmp(&placed.pin_top).is_eq()
-            && cut_top.total_cmp(&placed.cut_top).is_eq()
             && *now == placed.now
             && *time_zone == placed.time_zone
             && *dates_read == placed.dates_read
             && *theme == placed.theme
             && *opacity == placed.opacity
+            && *header_band == placed.header_band
             && *strip_paper == placed.strip_paper
             && *note_count == placed.note_count
             && *controls == placed.controls

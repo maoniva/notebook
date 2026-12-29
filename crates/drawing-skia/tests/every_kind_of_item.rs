@@ -45,10 +45,6 @@ fn push_shapes(display_list: &mut DisplayList) {
         rect: rect(0.0, 0.0, 48.0, 8.0),
         colour: INK,
     });
-    display_list.push(DisplayItem::FillRectFadingUp {
-        rect: rect(0.0, 40.0, 48.0, 8.0),
-        colour: INK,
-    });
     display_list.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
         rect: rect(4.0, 4.0, 20.0, 12.0),
         corner_radius: 6.0,
@@ -149,7 +145,6 @@ enum Held {
 struct KindsOfItem {
     fill_rect: Held,
     fill_rect_fading_down: Held,
-    fill_rect_fading_up: Held,
     fill_rounded_rect: Held,
     rounded_rect_shadow: Held,
     glyph_run: Held,
@@ -166,7 +161,6 @@ impl KindsOfItem {
             match item {
                 DisplayItem::FillRect { .. } => self.fill_rect = Held::Yes,
                 DisplayItem::FillRectFadingDown { .. } => self.fill_rect_fading_down = Held::Yes,
-                DisplayItem::FillRectFadingUp { .. } => self.fill_rect_fading_up = Held::Yes,
                 DisplayItem::FillRoundedRect { .. } => self.fill_rounded_rect = Held::Yes,
                 DisplayItem::RoundedRectShadow(_) => self.rounded_rect_shadow = Held::Yes,
                 DisplayItem::GlyphRun(_) => self.glyph_run = Held::Yes,
@@ -200,7 +194,6 @@ fn the_frame_holds_every_kind_of_display_item() {
         KindsOfItem {
             fill_rect: Held::Yes,
             fill_rect_fading_down: Held::Yes,
-            fill_rect_fading_up: Held::Yes,
             fill_rounded_rect: Held::Yes,
             rounded_rect_shadow: Held::Yes,
             glyph_run: Held::Yes,

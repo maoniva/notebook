@@ -29,9 +29,8 @@ pub struct Theme {
     pub row_edge: Colour,
     /// The see-through fill of a row behind its controls.
     pub row_fill: Colour,
-    /// The fill of a floating control, such as those over a sidebar's foot: the row fill, and for a finger closer to
-    /// opaque wherever the control lies, since on a phone's strip what scrolls under the sidebars' controls does not
-    /// fade there and its words would show through theirs.
+    /// The fill of a floating control, such as those over a sidebar's foot: the row fill, closer to opaque, since what
+    /// scrolls under the sidebars' controls does not fade there and its words would show through theirs.
     pub floating_control_fill: Colour,
     /// The colour of a row's soft shadow where it is deepest. The shadow falls
     /// [`ControlSizes::row_shadow_drop`] below the row, blurred by [`ControlSizes::row_shadow_blur_deviation`], and
@@ -165,6 +164,11 @@ pub struct ControlSizes {
     pub sidebar_button_picture_size: u16,
     /// The radius of the corners of the fill of the button that opens a sidebar, while a press holds it.
     pub sidebar_button_corner_radius: u16,
+    /// How tall the header band at the top of a sidebar beside the middle part is.
+    pub header_band_height: u16,
+    /// How far the paper behind the window's own buttons, where the platform draws them over the area, begins before
+    /// them.
+    pub paper_before_window_buttons: u16,
     /// The room kept clear above and below the label of the kit's button view.
     pub view_button_padding_vertical: u16,
     /// The room kept clear left and right of the label of the kit's button view.
@@ -352,6 +356,8 @@ const fn with_alpha(colour: Colour, alpha: u8) -> Colour {
 const LIGHT_INK: Colour = Colour::opaque(55, 52, 44);
 const DARK_INK: Colour = Colour::opaque(224, 224, 224);
 
+const FLOATING_CONTROL_OPACITY: u8 = 250;
+
 const LIGHT_ROW_FILL: Colour = Colour {
     red: 255,
     green: 254,
@@ -379,7 +385,7 @@ impl Theme {
         segment_slide_millis: 220,
         row_edge: with_alpha(LIGHT_INK, 31),
         row_fill: LIGHT_ROW_FILL,
-        floating_control_fill: LIGHT_ROW_FILL,
+        floating_control_fill: with_alpha(LIGHT_ROW_FILL, FLOATING_CONTROL_OPACITY),
         row_shadow: Colour {
             red: 0,
             green: 0,
@@ -437,7 +443,7 @@ impl Theme {
     pub const DARK: Self = Self {
         row_edge: with_alpha(DARK_INK, 31),
         row_fill: DARK_ROW_FILL,
-        floating_control_fill: DARK_ROW_FILL,
+        floating_control_fill: with_alpha(DARK_ROW_FILL, FLOATING_CONTROL_OPACITY),
         row_shadow: Colour {
             red: 0,
             green: 0,

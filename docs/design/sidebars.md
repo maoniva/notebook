@@ -155,7 +155,7 @@ as the Mac.
 | The window's least width | 440, and the width of each open sidebar |
 | The window's least height | 360 |
 | The resize handle | 16 wide, centred on the sidebar's inner edge, the whole height |
-| The header band at the top of each sidebar | 42 high |
+| The header band at the top of each sidebar, which what the sidebar scrolls runs under | 42 high |
 | The buttons that open the sidebars | 28 by 26 each |
 
 - **Which are open at a first launch.** The notes sidebar is open and the info sidebar closed. The Swift app opened
@@ -164,6 +164,20 @@ as the Mac.
 - **Each sidebar covers the app area's whole height**, the notes sidebar from the left edge and the info sidebar
   from the right, over the paper and above the notebook view. A sidebar is filled with the paper's colour, so what
   it covers does not show through at its full level.
+- **What a sidebar scrolls runs the window's whole height** (#1093), from its top edge to its bottom edge, as the
+  notebook view does, with no fade and no strip of paper at either end: the note list's rows, Recently Deleted's and
+  the search hits, and the info sidebar's note info headers. It lies behind the buttons at the top, the window's own
+  among them, and behind the controls at the foot. What sets each off is a fill of its own:
+  - **The header band** (`HeaderBand`, `header_band` in the kit) lies over what scrolls and under the buttons. It draws
+    paper, opaque, behind the note list filter button and behind the button that opens the sidebar, as large as the
+    button and with its corners. Where the platform draws the window's own buttons, one stretch of it reaches from 6
+    before them to the end of the sidebar's button beside them. Over the bare sidebar it cannot be seen. It belongs to
+    the sidebar and not to the button, whose picture rests at 0.3: paper that rested with it would let the words under
+    it through. So it fades with the sidebar's chrome, slides with it and is gone where the sidebar is closed.
+  - **A press in the band** goes to its buttons or nowhere: none reaches a row or a note info header under it, a right
+    click included. The band is bare paper to the host, so the Mac's window is moved by it whatever lies under it, and
+    the wheel over it scrolls the sidebar.
+  - **The controls at the foot** have the theme's `floating_control_fill`.
 - **The buttons** sit at the top of the app area, the notes sidebar's 12 from the left edge and the info sidebar's
   12 from the right, each 12 from the top, and do not move with the sidebars. Where the platform draws the
   window's own buttons over the app area, the host reports their rectangle (`AppArea::window_buttons`, below), and
@@ -235,16 +249,17 @@ A sidebar's content is laid out once, at its whole set width, whatever its progr
 
 ### The notes sidebar as views
 
-Rewritten by #334 (spec #308, the component kit). `notebook-notes-sidebar`'s `notes_sidebar(props)` is a function
+Rewritten by #334 (spec #308, the component kit). `notebook-notes-sidebar`'s `notes_sidebar_beside(props)`, or
+`notes_sidebar_on_strip(props)` on a phone's strip, so that neither mounts views only the other shows, is a function
 that returns the kit's views (`docs/design/components.md`). `notebook-app` sets it up once, in its root's scope,
-between the notebook view's leaf and the sidebars under it and the toolbar, the keyboard's focus
-ring, the menus and the dialogs over it. The sections below say what each part shows; this one says how it is built.
+between the notebook view's leaf and the sidebars under it and the toolbar, the keyboard's focus ring, the menus and
+the dialogs over it. The sections below say what each part shows; this one says how it is built.
 
 - **What it holds**, in the order it draws: the paper that backs it on a phone's strip; the note list, which is the
   kit's list of rows by key with four lists of which one shows, the notebook's notes or the notes found, each for a
-  mouse or a finger; the paper the list fades into at its foot, and the notes sidebar controls over it; and the Note
-  List Filter button, which draws its own circle under it on the strip. The whole fades with the chrome through its
-  group numbers.
+  mouse or a finger; the header band beside the notebook view, or the paper the list fades into at its foot on the
+  strip, and the notes sidebar controls over it; and the Note List Filter button, which draws its own circle under it
+  on the strip. The whole fades with the chrome through its group numbers.
 - **Its props**, `NotesSidebarProps`: reactive values that `notebook-app` stamps after each action, event and frame's
   advance; the derived values it makes from such values, which are the looks (`NotesSidebarLook`, with the note list
   filter button, whether it sits in a circle, whether the note list shows Recently Deleted, whether the note list
@@ -307,12 +322,11 @@ platform's and the sidebars' own buttons:
 Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`docs/design/components.md`, "The list"). Since
 #334 `NoteList` works out the rows and the places, and the views of `note_list` draw them and take their presses:
 
-- **Where it lies.** From the foot of the header band, 42 below the sidebar's top, to the sidebar's foot, at the
-  sidebar's whole width, with 4 kept clear above the first row. It runs under the notes sidebar controls and fades
-  at its foot, and its last row can be scrolled to end 24 above them (`FloatingControlSizes::ROOM_ABOVE`), a search's
-  last hit too. An empty notebook shows "No
-  Notes" over "Press ⌘N to create one" (Ctrl+N under `ControlKey`), centred in the sidebar. A search that finds nothing
-  shows "No Matches" in the same place, in the first line's type, as the Swift app did.
+- **Where it lies.** Over the whole sidebar, from the window's top to its bottom, with its first row 4 below the header
+  band at the list's start, so 46 down. Its rows scroll under the band and under the notes sidebar controls, and its
+  last row can be scrolled to end 24 above the controls (`NOTE_LIST_ROOM_ABOVE_CONTROLS`), a search's last hit too. An
+  empty notebook shows "No Notes" over "Press ⌘N to create one" (Ctrl+N under `ControlKey`), centred in the sidebar. A
+  search that finds nothing shows "No Matches" in the same place, in the first line's type, as the Swift app did.
 - **A row** reads the note preview, or "New Note" for a blank note, over the date of the note order: the created
   time under Written and Created, and the modified time under Edited, each as the time if it is today, "Nov 22" if
   it is this year, and "Nov 22, 2025" otherwise, counted in the person's time zone (`docs/design/settings.md`,
@@ -579,17 +593,16 @@ their places from the sidebar's content, and the switcher takes the width the tw
   its count, when #956 chose it, and the three are one height. Whether they go to 28 now is
   put off (`docs/open-questions/0031-height-of-the-notes-sidebar-controls-on-the-desktop.md`).
 - **They look alike**, each with the shadow and hairline of a bar round a see-through fill (`draw_floating_glass`).
-  The fill is the paper's colour at 92%, as a bar's is, and at 98% with a finger, where the rows under them are not
-  faded and at 92% showed through the words of the switcher and the search field. The search
+  The fill is a bar's, at 98% in place of 92%, since the rows under them are not faded and at 92% showed through the
+  words of the switcher and the search field. The search
   button, New Note and Close Search are the kit's floating controls (`FloatingControlDrawing`), with the held fill
   while pressed. The notebook switcher is a capsule that draws itself (`SwitcherLook`), with the held fill while
   a finger presses it and the on fill while its menu is open, and the grown search field is the kit's text field, in a
   capsule.
 - **They take every press on them**, a right click too, so a note row under one opens no menu through it.
-- **The note list fades under them** beside the notebook view: the paper is drawn over it from clear 24 above the
-  controls to whole at their foot, and whole below it. On a phone's strip it fades at the screen's bottom instead ("The
-  iPhone: a strip of three", "The edges"), so its rows show beside, between and under the controls, whose own fill sets
-  them off.
+- **The note list's rows show beside, between and under them**, and their own fill sets them off. Beside the notebook
+  view the rows run on to the window's bottom with no fade. On a phone's strip they fade at the screen's bottom ("The
+  iPhone: a strip of three", "The edges").
 - **Search mode.** A press on the search button, or `StartSearch`, turns it on. The button grows into the search field
   over 250 ms, easing out as a cubic, until it ends where the switcher ended. The switcher is squeezed and fades out in
   front of it, and New Note's + turns by 45° into the X of Close Search. Close Search, Escape in an empty field, New
@@ -1024,24 +1037,25 @@ while a host's scroller moves the notebook view by a fraction of a pixel a heade
 
 ### The info sidebar as views
 
-Rewritten by #335 (spec #308, the component kit). `notebook-info-sidebar`'s `info_sidebar(props)` is a function that
-returns the kit's views (`docs/design/components.md`). `notebook-app` sets it up once, in its root's scope, after the
-notes sidebar's views and under the toolbar, the keyboard's focus, the menus and the dialogs.
+Rewritten by #335 (spec #308, the component kit). `notebook-info-sidebar`'s `info_sidebar_beside(props)`, or
+`info_sidebar_on_strip(props)` on a phone's strip, is a function that returns the kit's views
+(`docs/design/components.md`). `notebook-app` sets it up once, in its root's scope, after the notes sidebar's views and
+under the toolbar, the keyboard's focus, the menus and the dialogs.
 
 - **Its props**, `InfoSidebarProps`: two reactive values that `notebook-app` stamps after each action, event and
-  frame's advance, `InfoSidebarLook` (where the content is laid out, what of the sidebar shows, the pin top, the cut
-  top, the wall clock's time now, how dates read, the theme, the opacity the chrome fades it to and how the controls
-  over its foot show) and the notes whose
-  headers may show, each where its content lies on screen, its place in the notebook and its dates; and the plain functions that make
-  the actions a press on a date line and on a Note Actions button send.
+  frame's advance, `InfoSidebarLook` (where the content is laid out, what of the sidebar shows, the pin top, the header
+  band, the wall clock's time now, how dates read, the theme, the opacity the chrome fades it to and how the controls
+  over its foot show) and the notes whose headers may show, each where its content lies on screen, its place in the
+  notebook and its dates; and the plain functions that make the actions a press on a date line and on a Note Actions
+  button send.
 - **The headers are a derived value** of the look and the notes, `shown_headers`: where each header lies, by the rule
   below, and its two lines in words, worked out against the look's time now, so dates read as they did. As the notebook
   view scrolls the shell stamps the notes' new places, the derived value moves the headers, and only a header that
-  comes into view or whose words change draws again; a header that moves, or slides under the header band, draws
+  comes into view or whose words change draws again; a header that moves, also under the header band, draws
   nothing again (`info-sidebar-draws-again-only-the-headers-that-change`). The label of a pressed switch, while it
   shows, draws again as another part of it comes to lie over a header.
 - **What it holds**: the kit's `views_by_key` of the headers, by a key hashed from the note's id, inside a view cut to
-  the part of the sidebar that shows below the cut top. Each header holds its two date lines, each a view drawing its
+  the part of the sidebar that shows. Each header holds its two date lines, each a view drawing its
   label and its date and sending the dates' action on a press, and its Note Actions button, which draws the kit's
   header button, filled only while a press holds it, and sends the note actions' action with the header's note. The
   whole fades with the info sidebar's chrome through its group numbers, as a group of its own over the panel and the
@@ -1057,15 +1071,15 @@ notes sidebar's views and under the toolbar, the keyboard's focus, the menus and
 date when one shows, else of its first block, to `bottom`, the bottom of its last block, on screen:
 
 - A header is 44 high and its top is level with its note's, at `top`, however short the note is.
-- It is pinned: it never rises above `pin_top` while its note's text runs on below it. `pin_top` is 54 beside the notebook view,
-  the header band of 42 and 12 more, and the covered top and 12 on a phone's strip.
+- It is pinned: it never rises above `pin_top` while its note's text runs on below it. `pin_top` is 12 below the header
+  band beside the notebook view, so 54, and 12 below the covered top on a phone's strip.
 - It leaves with its note: a pinned header's bottom never passes the note's `bottom`. No header's bottom passes the top
   of the next note's header, so no two overlap.
 - So its top is `min(max(top, min(pin_top, bottom - 44)), next_header_top - 44)`.
-- It is cut at `cut_top`: `pin_top` beside the notebook view, where the header band is above it, and the top of the
-  screen on a phone's strip, where the paper fades it out under the status bar with the notes (`CoveredTopFade`), so it
-  has no hard cut there, whatever the status bar's height.
-- It is drawn while any of it lies between `cut_top` and the bottom of the app area, which it leaves as the page does.
+- As it leaves it goes on up to the top of the app area with no cut before it. Beside the notebook view it goes under
+  the header band and the info sidebar's button there, and on a phone's strip the paper fades it out under the status
+  bar with the notes (`CoveredTopFade`).
+- It is drawn while any of it lies between the top and the bottom of the app area, which it leaves as the page does.
 
 At the default note spacing the margins of a note view are at least 200 each, so the next header's top never binds: a
 pinned header goes up with its note's last line, and the next arrives level with its own note's top. At a low note
@@ -1079,9 +1093,8 @@ the content's left edge: CREATED and EDITED, upper case at 10 in the ink at 26 i
 48-wide label by its date at 11 in the ink at 50 in 100. A date reads in full, as "Nov 22, 9:00 AM" with the year
 when it is not this year's, or as how long ago in its largest whole unit, as "Just now", "5m ago", "3h ago" or
 "2 weeks ago", the Swift app's words. A press on either line switches every date, and while dates read as how long
-ago the app wakes each minute to work them out again. The headers are drawn clipped to the sidebar as it shows and
-below the cut top, so a header leaving with its note's last line slides under the header band, or fades out under a
-phone's status bar.
+ago the app wakes each minute to work them out again. The headers are drawn clipped to the sidebar as it
+shows.
 
 **The written day** (#132). A note with a written day reads WRITTEN in place of CREATED, with the day alone, as
 "Dec 20" or "Dec 20, 2025" when it is not this year's. At a header's trailing side, 8 in from the sidebar's edge and
@@ -1108,7 +1121,8 @@ button, where Return, Space or Down opens the menu with its first item highlight
 - **A wheel or a trackpad over the info sidebar scrolls the notebook view**, with the platform's own momentum,
   because the info sidebar lies in the notebook scroller's region and has no scroller of its own. So does a
   finger's drag up and down in it under `Strip`.
-- The same holds over the parts of the notes sidebar that no list covers, such as its header, under `Beside`.
+- Under `Beside` the note list covers the whole notes sidebar, so a wheel anywhere over it, its header band too, goes to
+  the list first.
 - **The platform's scroll bar** for the notebook is therefore at the app area's right edge, which is the far edge
   of the info sidebar when it is open and not the edge of the text
   (`docs/open-questions/0005-notebook-scroll-bar-beside-the-info-sidebar.md`).
@@ -1139,14 +1153,14 @@ the sidebar's chrome:
 - **They are the kit's floating controls** (`FloatingControlDrawing`, with the theme's `FloatingControlSizes`): the
   shadow, see-through fill and hairline of the notes sidebar's, filled with the on fill while a switch is on and with
   the held fill while pressed.
-- **The headers fade under them** beside the notebook view: the paper is drawn over the headers from clear 24 above the
-  buttons to whole at the buttons' foot, and whole below it. On a phone's strip they fade at the screen's bottom as the
-  notebook view does ("The edges"), so they show beside, between and under the buttons.
-- **The last header scrolls clear above them** on a phone's strip, however close the notes are (#1091). While the info
-  sidebar is open, the notebook view keeps room below the last note as tall as a header above the buttons' top, since a
-  note of one small line is less tall than its header. The last note's bottom margin is taller at most note spacings,
-  and nothing is added there. Opening the sidebar moves no text, and as it closes the room goes as it does for a
-  platform sheet (`docs/design/scroll-view.md`).
+- **The note info headers show beside, between and under them**, down to the window's bottom with no fade beside the
+  notebook view.
+  On a phone's strip they fade at the screen's bottom as the notebook view does ("The edges").
+- **The last note info header scrolls clear above them** on a phone's strip, however close the notes are (#1091). While
+  the info sidebar is open, the notebook view keeps room below the last note from the foot to a note info header's
+  height above the buttons, since a note of one small line is less tall than its note info header. The last note's
+  bottom margin is taller at most note spacings, and nothing is added there. Opening the sidebar moves no text, and as
+  it closes the room goes as it does for a platform sheet (`docs/design/scroll-view.md`).
 - **Spell Check** shows on a host with a checker of spelling (`HostAbilities::spell_checker`), so Linux shows Appearance
   alone. It is a button whose state is on while spelling is checked, and names the menu bar's action, `"check
   spelling"`, so the button and the Edit menu's item are one setting, `check_spelling`

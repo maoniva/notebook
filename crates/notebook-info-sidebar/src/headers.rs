@@ -1,6 +1,6 @@
 use drawing::Colour;
 use geometry::{Point, Rect, Size};
-use interface_kit::Theme;
+use interface_kit::{HeaderBand, Theme};
 use notebook_editor::DatesRead;
 use notebook_model::{NoteId, Time, TimeZone, written_day_words};
 
@@ -45,9 +45,6 @@ pub struct InfoSidebarLook {
     pub shown: Rect,
     /// The highest a header rises while its note's text runs on below it.
     pub pin_top: f32,
-    /// Where the headers are cut at the top: the pin top below a header band, or the top of the app area on a phone's
-    /// strip, where the paper fades them out.
-    pub cut_top: f32,
     /// The wall clock's time now, which relative dates count from.
     pub now: Time,
     /// The time zone the dates are written in.
@@ -58,6 +55,8 @@ pub struct InfoSidebarLook {
     pub theme: Theme,
     /// How much of it shows: from 0 for none of it to 255 for all of it.
     pub opacity: u8,
+    /// The band at its top over the headers, beside the notebook view alone.
+    pub header_band: Option<HeaderBand>,
     /// The paper it is filled with on a phone's strip, where it is a pane of its own, and nothing where it lies
     /// beside the notebook view.
     pub strip_paper: Option<Colour>,
@@ -75,28 +74,17 @@ impl InfoSidebarLook {
         content: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
         shown: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
         pin_top: 0.0,
-        cut_top: 0.0,
         now: Time::from_unix_millis(0),
         time_zone: TimeZone::UTC,
         dates_read: DatesRead::Full,
         theme: Theme::LIGHT,
         opacity: u8::MAX,
+        header_band: None,
         strip_paper: None,
         note_actions: None,
         note_count: 0,
         controls: None,
     };
-
-    /// The part of the sidebar that shows below the cut at the top, which clips the headers.
-    #[must_use]
-    pub fn clip(&self) -> Rect {
-        let top = self.shown.origin.y.max(self.cut_top);
-        let bottom = self.shown.origin.y + self.shown.size.height;
-        Rect::new(
-            Point::new(self.shown.origin.x, top),
-            Size::new(self.shown.size.width, (bottom - top).max(0.0)),
-        )
-    }
 
     pub(crate) fn note_actions_size(&self) -> Size {
         Size::new(
@@ -167,7 +155,7 @@ pub fn shown_headers(notes: &[HeaderNote], look: &InfoSidebarLook) -> Vec<ShownH
         notes.iter().map(|note| note.content_on_screen).collect();
     let room = HeaderRoom {
         pin_top: look.pin_top,
-        cut_top: look.cut_top,
+        top: look.content.origin.y,
         bottom: look.content.origin.y + look.content.size.height,
     };
     place_headers(&contents, room)

@@ -30,7 +30,7 @@ impl NotebookShell {
         InfoSidebarControls {
             covered_bottom: state.area.covered.bottom,
             paper: paper(state),
-            foot_fade: self.sidebar_foot_fade(state),
+            bottom_fade: self.sidebar_bottom_fade(state),
             switches: self.has_spell_checker().then(|| InfoSidebarSwitches {
                 spell_check: self.checks_spelling(),
                 capitals: self.capitalizes_sentences(),

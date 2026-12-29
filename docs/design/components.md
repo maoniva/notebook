@@ -444,7 +444,7 @@ side panels' middle part is still empty, it is set up under the sidebars and the
 own coordinates: the host scroller's fraction of a pixel is its group's offset, a value of its own, so a scroll that moves
 by less than a pixel draws it again no more. The paper is an item of its own, a view at the root under the strip that
 fills the app area, so a pan shows paper wherever no pane is. The strip's fade at the bottom is a view after the leaf in
-the middle pane, named `strip bottom fade`, so a pan moves it with the pane and draws it again no more; the fade under a
+the middle pane, named `bottom fade`, so a pan moves it with the pane and draws it again no more; the fade under a
 covered top is a view at the end of the root, named `covered top fade` (#342), which fills the app area, so the fade
 spans the app area's width rather than the notebook view's. On a host that draws the selection, the slot of its selection views follows the leaf's content
 layer (#341), so everything drawn after the leaf, the strip's fade, the toolbar and the pane after the middle one among
@@ -1420,12 +1420,10 @@ notebook switcher beside them is none: it is a capsule with a name that draws it
 theme's `floating_control_fill` (`draw_floating_glass`), the on fill while it is a switch that is on or the held fill
 while a press holds it, and its picture, turned by an angle where the control turns into another, as New Note's + does
 into an X. `FloatingControlSizes`, a part of the theme's sizes, holds its size, picture, gap and rooms for a finger and
-for a mouse. How far above it the fade begins, and the room between it and the last row scrolled clear of it, are the
-same for both, so they are its constants, which a comparison of two themes does not read. Where the controls lie is the
-sidebar's (`docs/design/sidebars.md`, "The notes sidebar controls" and "The info sidebar controls").
-
-`ControlsFade` is the paper what lies under the controls fades into, by its `FootFade`: from clear above them to whole
-at their foot, or, on a phone's strip, over the screen's bottom by the `BottomFade` the notebook view has there too.
+for a mouse. Where the controls lie, and the room kept for what is scrolled clear above them, are the sidebar's: the
+note list keeps 24 below its last row, and the info sidebar a note info header's height
+(`docs/design/sidebars.md`, "The notes sidebar controls" and "The info sidebar controls"). What lies under the controls
+does not fade there, but over the screen's bottom on a phone's strip, by the `BottomFade` the notebook view has too.
 
 ## A header button
 
@@ -1434,6 +1432,10 @@ It is 28 by 26 with a picture of 18 across in its middle, in the ink, filled whi
 while what it stands for is on (`HeaderButtonLook`), as that button's is while Recently Deleted shows, with corners of
 radius 6, the same as the buttons that open the sidebars, which draw through the same code (`HeaderButtonDrawing`). The
 sidebars' views place it as a `ShownHeaderButton`, clipped to the part of the app area that shows, and take its presses.
+
+Beside the notebook view the buttons at the top of a sidebar lie over a `header_band` (#1093), 42 tall. It draws opaque
+paper behind each, so that they read over the rows and headers that scroll under them, and takes every press beside them
+(`docs/design/sidebars.md`, "The desktop: three parts side by side").
 
 ## The menu
 
@@ -2196,7 +2198,7 @@ The colours of the panels and fields, with the ink and the paper those of the to
 |---|---|---|---|
 | `panel_fill` | 255, 254, 252 | 28, 27, 24 | A menu, a dialog and the calendar's panel: the paper, opaque |
 | `marked_row_fill` | 248, 247, 245 | 22, 21, 19 | A list's marked row: about halfway between the paper and `menu_highlight_fill`, opaque |
-| `floating_control_fill` | the row's fill, at 92% with a mouse or a pen and at 98% with a finger | the same | A floating control, wherever it lies: those over a sidebar's foot, the note list filter button on a phone's strip and the settings sheet's Done, and a `Capsule` text field |
+| `floating_control_fill` | the row's fill, at 98% in place of 92% | the same | A floating control, wherever it lies: those over a sidebar's foot, the note list filter button on a phone's strip and the settings sheet's Done, and a `Capsule` text field |
 | `list_row_outline` | 55, 52, 44 | 240, 239, 236 | The line around the list row a menu was opened on, opaque: the ink in the light, near white in the dark |
 | `secondary_ink` | the ink at 50% | the ink at 50% | A second line, a placeholder, a message, weekdays, a picture that is not pressed |
 | `destructive` | 201, 52, 37 | 255, 105, 97 | A destructive item's label, a destructive button's fill, a problem line, a swipe past its threshold |
