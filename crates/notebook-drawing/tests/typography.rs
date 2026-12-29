@@ -1,4 +1,6 @@
-use notebook_drawing::{KindTypography, NoteDateTypeSettings, TypeSettings, Typography};
+use notebook_drawing::{
+    KindTypography, NoteDateTypeSettings, TextLayoutEnvironment, TypeSettings, Typography,
+};
 use text_layout::{FontFamily, ParagraphStyle};
 
 #[test]
@@ -326,6 +328,23 @@ fn a_fingerprint_is_left_as_it_is_at_the_defaults_and_differs_for_each_setting_c
     fingerprints.sort_unstable();
     fingerprints.dedup();
     assert_eq!(fingerprints.len(), 10);
+}
+
+#[test]
+fn a_fingerprint_differs_for_each_room_beside_the_text_narrower_than_the_default_side_margin() {
+    let fonts = *b"measured";
+    let fingerprint = |narrow_room_beside_text| {
+        TextLayoutEnvironment {
+            text_width: 360,
+            narrow_room_beside_text,
+            type_settings: TypeSettings::at_text_size(17),
+        }
+        .fingerprint(fonts)
+    };
+
+    assert_eq!(fingerprint(None), fonts);
+    assert_ne!(fingerprint(Some(23)), fonts);
+    assert_ne!(fingerprint(Some(4)), fingerprint(Some(23)));
 }
 
 const fn with_note_date(size: u32, space_below: u8) -> TypeSettings {

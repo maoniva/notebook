@@ -13,6 +13,7 @@ use crate::shell::{NotebookShell, type_settings_in};
 pub(super) struct LayoutSettings {
     type_settings: TypeSettings,
     text_width: u32,
+    side_margin: u16,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -33,6 +34,7 @@ impl SettingsValues {
                     settings.as_ref().map(|settings| LayoutSettings {
                         type_settings: type_settings_in(settings),
                         text_width: settings.text_width,
+                        side_margin: settings.side_margin,
                     })
                 })
             }),

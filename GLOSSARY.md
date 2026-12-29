@@ -344,8 +344,9 @@ _Avoid_: Zoom
 **Text layout environment**:
 Everything outside a notebook's content that changes where lines break and how tall blocks are: the width given to
 text, the text size, the fonts, the weight, the line height, the space below body blocks and between list items,
-the first line indent, and whether a note date shows, its size and the space below it. The same content in the same
-text layout environment always lays out the same way.
+the first line indent, whether a note date shows, its size and the space below it, and the narrow room beside the
+text: what can be seen between the text and the screen's side, where that is narrower than the default side margin. The
+same content in the same text layout environment always lays out the same way.
 _Avoid_: Layout key, layout context, metrics
 _Not in code_: layout key
 
@@ -542,6 +543,12 @@ The widest a block's text is laid out, however wide the app area. It is part of 
 screen its setting is labelled "Note width".
 _Avoid_: Note width (in code), line width, column width
 _Not in code_: note width
+
+**Side margin**:
+The least room between a note's text and each side of the screen, which a person chooses where the primary pointer is a
+finger; elsewhere it is always the default. On screen its setting is labelled "Margin". With a finger, where the
+platform covers more of a side, the text keeps clear of what is covered instead.
+_Avoid_: Margin (on its own, in code), padding, gutter
 
 ### Sync
 
