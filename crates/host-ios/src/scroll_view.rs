@@ -47,7 +47,7 @@ use host_apple::{
 };
 use host_shared::{FirstUse, FrameLog, WarmUp};
 use moving_refreshes::MovingRefreshes;
-pub use notebook_pan::pan_is_across;
+pub use notebook_pan::{is_pan_of_the_window, pan_is_across};
 use platform_following::SystemPreferences;
 pub use platform_following::{insets, moved_rect};
 use root_view::HostRootView;

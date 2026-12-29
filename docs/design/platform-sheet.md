@@ -212,6 +212,15 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   finger and the app is told it was cancelled, as in a list of buttons.
 - A menu of the platform's opened from the sheet opens from a button on the sheet's view, since the sheet lies over the
   app area's, and otherwise from one on the root view (`menu_button_place`, `MenuButton::place_on`).
+- A finger that goes down on the app area and is dragged into the sheet scrolls the notebook on. `UIKit` has a pan on the
+  window that would drag the sheet away with it, and the app area's views let none of the window's pans begin
+  (`is_pan_of_the_window`).
+- With the keyboard up over the sheet, `UIKit` dims what is behind it, whichever detent is named as the largest undimmed
+  one, and a tap there would dismiss the sheet. While the sheet's field has the keyboard its delegate lets nothing
+  dismiss it, so such a tap does nothing. A drag down puts the keyboard away first in any case, and the next closes the
+  sheet.
+- On an iPhone held sideways the sheet keeps to the foot of the screen at its height, with the notebook above it
+  (`prefersEdgeAttachedInCompactHeight`), in place of the whole screen.
 - While a sheet shows, `UIKit` adds a gesture of its own to a finger on the app area. Only a gesture on the text input
   view, or on a view inside it, is one over the text (`TapWatch`), so that this one leaves the notebook its pan.
 - `tools/ios-scenarios/s45-platform-sheet.sh` checks in the simulator that a button and a slider work in the
@@ -221,7 +230,7 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   field after a drag put the keyboard away. `s48-keyboard-over-the-sheet.sh` checks that the app hears of the keyboard
   in the sheet area alone, that the field stays above it, that the notebook stays where it is and where the floating
   caret goes. `s49-selecting-in-the-sheet.sh` checks the double tap, the handles, scrolling at the edges, the edit menu
-  and the paste control.
+  and the paste control. `s51-settings-pane-in-the-sheet.sh` checks the settings pane in it.
 
 ## On the test host
 

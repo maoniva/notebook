@@ -37,6 +37,11 @@ define_class!(
     unsafe impl NSObjectProtocol for SheetDelegate {}
 
     unsafe impl UIAdaptivePresentationControllerDelegate for SheetDelegate {
+        #[unsafe(method(presentationControllerShouldDismiss:))]
+        fn should_dismiss(&self, controller: &UIPresentationController) -> bool {
+            !takes_the_keyboard(controller)
+        }
+
         #[unsafe(method(presentationControllerDidDismiss:))]
         fn did_dismiss(&self, _controller: &UIPresentationController) {
             if let Some(scroll_view) = self.ivars().scroll_view.load() {
@@ -47,6 +52,16 @@ define_class!(
 
     unsafe impl UISheetPresentationControllerDelegate for SheetDelegate {}
 );
+
+fn takes_the_keyboard(controller: &UIPresentationController) -> bool {
+    let view = controller.presentedViewController().view();
+    view.and_then(|view| view.downcast::<SheetView>().ok())
+        .is_some_and(|sheet| {
+            sheet
+                .text_input_view()
+                .is_some_and(|text_input| text_input.isFirstResponder())
+        })
+}
 
 /// `UIKit`'s sheet over the app, with the view inside it that the app draws in.
 ///
