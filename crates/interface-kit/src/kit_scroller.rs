@@ -422,11 +422,17 @@ impl KitScroller {
         self.makes_momentum() && self.offset <= 0.0
     }
 
+    pub(crate) fn is_at_end_past_start(&self) -> bool {
+        self.is_placed()
+            && self.offset > 0.0
+            && self.offset > self.farthest_offset() - LARGEST_OFFSET_ROUNDING_IN_POINTS
+    }
+
     fn makes_momentum(&self) -> bool {
         self.scrolling == Some(Scrolling::AppMomentum) && self.place.is_some()
     }
 
-    fn farthest_offset(&self) -> f64 {
+    pub(crate) fn farthest_offset(&self) -> f64 {
         self.place.map_or(0.0, |place| {
             self.farthest_offset_with_end_held(place.region.size, place.content_length)
         })

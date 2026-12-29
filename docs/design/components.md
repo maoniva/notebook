@@ -1204,6 +1204,9 @@ by the ticket that builds it.
     when `pace` is `RevealPace::AtOnce`, once the row is among the rows and the list has been laid out; asking again for the same row counts up `asked`. A scroll by the person
     ends a reveal where it is. A list set up again, as under `shown_when`, takes the value it is given as newly asked
     for, so it opens eased to that row, unless it opens where it was left, below.
+  - **Its rooms**, through `.rooms_from(property)`, may change while it shows. A list at rest at its end, and not at its
+    start too, moves to its new end as the room below them grows, so its last rows go up by that room (#1090). Anywhere
+    else, and under a finger, it stays where it is.
   - **A heading**, through `.headed_by(view)` (#1099): a view that scrolls with the rows and is described before them,
     such as the notebook's name over the note list. It is placed by its own style in the content that scrolls and takes no
     room of its own, so it goes in the room the list keeps above its first row.

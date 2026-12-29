@@ -134,8 +134,8 @@ define_class!(
         }
 
         #[unsafe(method(followKeyboard:))]
-        fn follow_keyboard(&self, _display_link: &CADisplayLink) {
-            self.report_keyboard();
+        fn follow_keyboard(&self, display_link: &CADisplayLink) {
+            self.report_keyboard(display_link);
         }
 
         #[unsafe(method(keepMovingRefreshRate:))]
