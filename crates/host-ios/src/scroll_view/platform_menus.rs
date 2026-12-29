@@ -3,6 +3,7 @@ use objc2::rc::Weak;
 use objc2::{DefinedClass, MainThreadOnly};
 
 use super::HostScrollView;
+use crate::frame_watcher::tell_frame_watcher;
 use crate::menu_button::MenuButton;
 use crate::menu_shape::{MenuButtonPlace, menu_button_place};
 
@@ -36,6 +37,7 @@ impl HostScrollView {
         let Some(button) = self.ivars().menu_button.get() else {
             return;
         };
+        tell_frame_watcher(|watcher| watcher.platform_menu_opens());
         if self.places_button_for_next_menu(button)
             && let Some(menu) = self.with_host(ScrollerHost::take_menu_to_open).flatten()
             && !button.open(&menu)

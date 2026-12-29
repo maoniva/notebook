@@ -45,6 +45,8 @@ pub trait FrameWatcher {
     fn frame_unchanged(&self);
     /// The host drew a frame in `times`, and presented it unless `presented` is false.
     fn frame_drawn(&self, times: FrameTimes, presented: bool);
+    /// The host opens a menu of the platform's.
+    fn platform_menu_opens(&self) {}
     /// The graphics card finished frames the host presented, each taking its time from the start of drawing it, in
     /// the order presented, after giving up `lost` older ones whose finishing it will never report.
     fn frames_finished(&self, drawing_times: &[Duration], lost: u32);

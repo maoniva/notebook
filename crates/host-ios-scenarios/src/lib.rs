@@ -15,6 +15,8 @@ mod caret_views;
 #[cfg(target_os = "ios")]
 mod child_readings;
 #[cfg(target_os = "ios")]
+mod finger_answers;
+#[cfg(target_os = "ios")]
 mod finger_recording;
 #[cfg(target_os = "ios")]
 mod hooks;

@@ -9,6 +9,7 @@ use objc2_foundation::{NSObject, NSObjectProtocol, NSRunLoop, NSRunLoopCommonMod
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::UIScrollView;
 
+use super::finger_answers::{start_noting_answers, take_answers};
 use super::finger_recording::FingerRecording;
 
 /// Where a recording goes: the scroll view's offsets, and the fingers on its window.
@@ -17,6 +18,8 @@ pub struct RecordingFiles {
     pub offsets: PathBuf,
     /// A line for each touch.
     pub fingers: PathBuf,
+    /// A line for each touch the app was told of, each frame and each menu.
+    pub answers: PathBuf,
 }
 
 struct Recording {
@@ -51,7 +54,7 @@ define_class!(
 
 /// Records where `scroll_view` is scrolled to at each refresh of the screen for `seconds`, then writes a line for
 /// each refresh, its time on the system's clock in seconds, the offset and what `text_reading` gives then, and one for
-/// each touch on its window, to `files`.
+/// each touch on its window, to `files`, and how the app answered the touches.
 pub fn record_scrolling(
     scroll_view: &UIScrollView,
     seconds: f64,
@@ -59,6 +62,7 @@ pub fn record_scrolling(
     text_reading: Box<dyn Fn() -> String>,
 ) {
     let mtm = MainThreadMarker::from(scroll_view);
+    start_noting_answers();
     let target = RecordingTarget::alloc(mtm).set_ivars(());
     // SAFETY: `init` is NSObject's initialiser, which takes no arguments.
     let target: Retained<RecordingTarget> = unsafe { msg_send![super(target), init] };
@@ -100,6 +104,7 @@ fn refreshed(at_s: f64) {
     if let Some(recording) = finished {
         recording.display_link.invalidate();
         let _ = std::fs::write(&recording.files.offsets, recording.lines);
+        let _ = std::fs::write(&recording.files.answers, take_answers());
         if let Some(fingers) = recording.fingers {
             let _ = std::fs::write(&recording.files.fingers, fingers.take_lines());
         }
