@@ -2,7 +2,7 @@ use objc2::DefinedClass;
 use objc2_app_kit::NSMenuItem;
 
 use super::HostContentView;
-use crate::alert_buttons::FieldEditing;
+use crate::field_editing::FieldEditing;
 use crate::key_presses::modifiers_of_flags;
 use crate::menu_bar::action_of;
 

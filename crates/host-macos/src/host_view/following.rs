@@ -14,7 +14,7 @@ use crate::host_views::draw_window_in;
 use crate::host_window::{set_window_buttons_opacity, set_window_edge_opacity};
 use crate::menu_bar::show_app_menu_bar;
 use crate::system_spell_checker::watch_typing_switches;
-use crate::{MainButton, WindowGrowing, WindowMoving, menus_and_alerts_to_follow};
+use crate::{MainButton, WindowGrowing, WindowMoving, take_menus_and_alerts_dropping_the_sheet};
 
 use super::HostContentView;
 use super::input::unmark;
@@ -298,7 +298,7 @@ impl HostContentView {
             host.take_pointer_shape(),
             (host.take_window_changes(), host.take_appearance()),
             (host.take_menu_bar(), host.take_text_to_look_up()),
-            menus_and_alerts_to_follow(host),
+            take_menus_and_alerts_dropping_the_sheet(host),
             (host.wake_at(), now),
         ))
     }

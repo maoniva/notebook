@@ -18,7 +18,7 @@ use crate::platform_alert::AlertOnScreen;
 pub struct AlertShowing {
     open: RefCell<Option<Rc<AlertOnScreen>>>,
     untold_answer: RefCell<Option<AlertAnswer>>,
-    alert_wake: OnceCell<MainThreadWake>,
+    wake: OnceCell<MainThreadWake>,
 }
 
 impl HostScrollView {
@@ -34,7 +34,7 @@ impl HostScrollView {
                 scroll_view.tell_of_closed_and_open_next_alert();
             }
         });
-        let _ = self.ivars().alert.alert_wake.set(alert_wake);
+        let _ = self.ivars().alert.wake.set(alert_wake);
     }
 
     pub(super) fn follow_alerts(&self, alerts: AlertsToFollow) {
@@ -49,7 +49,7 @@ impl HostScrollView {
     }
 
     fn wake_for_alerts(&self) {
-        if let Some(alert_wake) = self.ivars().alert.alert_wake.get() {
+        if let Some(alert_wake) = self.ivars().alert.wake.get() {
             alert_wake.wake();
         }
     }

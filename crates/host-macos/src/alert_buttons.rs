@@ -1,4 +1,4 @@
-use host_contract::{AlertButton, AlertButtonKind, ModifierKey, Modifiers};
+use host_contract::{AlertButton, AlertButtonKind};
 
 const FIRST_BUTTON_RETURN: isize = 1000;
 
@@ -76,44 +76,5 @@ impl AlertButtonsPlaced {
     pub fn place_pressed(&self, modal_response: isize) -> Option<usize> {
         let index = usize::try_from(modal_response.checked_sub(FIRST_BUTTON_RETURN)?).ok()?;
         Some(self.from_the_trailing_side.get(index)?.place_in_alert)
-    }
-}
-
-/// What an item of the Edit menu does to the field of an open alert, in place of the app's text.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FieldEditing {
-    /// Cuts the selected text.
-    Cut,
-    /// Copies the selected text.
-    Copy,
-    /// Pastes over the selected text.
-    Paste,
-    /// Selects all the text.
-    SelectAll,
-    /// Undoes the last change.
-    Undo,
-    /// Makes the change undone last again.
-    Redo,
-}
-
-impl FieldEditing {
-    /// What the item of the menu bar with this key does to the field, or `None` for any other key.
-    #[must_use]
-    pub fn of_key(key_equivalent: &str, modifiers: Modifiers) -> Option<Self> {
-        let command = Modifiers::NONE.with(ModifierKey::Command);
-        if modifiers == command.with(ModifierKey::Shift) {
-            return (key_equivalent.eq_ignore_ascii_case("z")).then_some(Self::Redo);
-        }
-        if modifiers != command {
-            return None;
-        }
-        match key_equivalent {
-            "x" => Some(Self::Cut),
-            "c" => Some(Self::Copy),
-            "v" => Some(Self::Paste),
-            "a" => Some(Self::SelectAll),
-            "z" => Some(Self::Undo),
-            _ => None,
-        }
     }
 }

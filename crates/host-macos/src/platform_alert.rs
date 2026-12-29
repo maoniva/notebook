@@ -11,10 +11,11 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSSize, NSString};
 
-use crate::alert_buttons::{AlertButtonKey, AlertButtonsPlaced, FieldEditing};
+use crate::alert_buttons::{AlertButtonKey, AlertButtonsPlaced};
+use crate::field_editing::FieldEditing;
 use crate::host_view::HostContentView;
 
-const WIDTH_OF_THE_ROW_OF_BUTTONS: f64 = 228.0;
+const FIELD_WIDTH_AS_THE_ROW_OF_BUTTONS: f64 = 228.0;
 
 /// An alert of `AppKit`'s that shows what the app described, as a sheet on the window of `content_view`, which it tells
 /// how it closed and of each change of its field.
@@ -193,7 +194,7 @@ fn new_field(
     field.setUsesSingleLineMode(true);
     field.sizeToFit();
     field.setFrameSize(NSSize::new(
-        WIDTH_OF_THE_ROW_OF_BUTTONS,
+        FIELD_WIDTH_AS_THE_ROW_OF_BUTTONS,
         field.frame().size.height,
     ));
     field.setStringValue(&NSString::from_str(&described.text));

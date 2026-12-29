@@ -12,6 +12,7 @@ mod application;
 #[cfg(target_os = "macos")]
 mod child_scroll_views;
 mod control_click;
+mod field_editing;
 mod host_input;
 #[cfg(target_os = "macos")]
 mod host_view;
@@ -84,8 +85,9 @@ use host_contract::{
     SpellChecker,
 };
 
-pub use alert_buttons::{AlertButtonKey, AlertButtonsPlaced, FieldEditing, PlacedAlertButton};
+pub use alert_buttons::{AlertButtonKey, AlertButtonsPlaced, PlacedAlertButton};
 pub use control_click::MainButton;
+pub use field_editing::FieldEditing;
 pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_presses::{
     KeyTaker, PlatformKey, key_code_of, key_event, modifier_flags, modifiers_of_flags,
@@ -93,7 +95,7 @@ pub use key_presses::{
 pub use key_store_check::check_key_store;
 pub use menu_pictures::pictures_in_menu;
 pub use menu_placing::MenuByControl;
-pub use menus_and_alerts::menus_and_alerts_to_follow;
+pub use menus_and_alerts::take_menus_and_alerts_dropping_the_sheet;
 #[cfg(target_os = "macos")]
 pub use pasteboard::Pasteboard;
 pub use screen_region::{ScreenRegion, WINDOW_REGION_VARIABLE};

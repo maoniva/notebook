@@ -9,7 +9,8 @@ use objc2_app_kit::{NSTextViewDidChangeSelectionNotification, NSWindow};
 use objc2_foundation::NSNotificationCenter;
 
 use super::HostContentView;
-use crate::alert_buttons::{AlertButtonKey, FieldEditing};
+use crate::alert_buttons::AlertButtonKey;
+use crate::field_editing::FieldEditing;
 use crate::platform_alert::AlertOnWindow;
 
 /// The alert of `AppKit`'s that is open, how the last one closed until the app was told, and the wake for a turn of the
