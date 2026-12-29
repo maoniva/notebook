@@ -1,0 +1,115 @@
+# On the iPhone the app closed from the note list opens at the note list again, in its first frame and with no slide,
+# with the current note's row marked and in view and the keyboard down. Closed from the notebook view or the info
+# sidebar it opens at the notebook view, and after five minutes away it opens at a new note.
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+note
+  body "Note 9"
+note
+  body "Note 10"
+note
+  body "Note 11"
+note
+  body "Note 12"
+note
+  body "Note 13"
+note
+  body "Note 14"
+note
+  body "Note 15"
+note
+  body "Note 16"
+note
+  body "Note 17"
+note
+  body "Note 18"
+note
+  body "Note 19"
+note
+  body "Note 20"
+host ios
+app area 400 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+expect strip offset 0
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+
+# Closed by the platform while in the background.
+app goes to background
+launch again
+refresh
+expect strip offset 400
+expect list row "Note 20" is marked
+expect text input requests start, changed geometry, stop, start, changed geometry, start, changed geometry
+wait 100 ms
+refresh
+expect strip offset 400
+
+# Closed by the person.
+close window
+launch again
+refresh
+expect strip offset 400
+expect list row "Note 20" is marked
+
+# From the notebook view.
+tap list row "Note 20"
+wait 1000 ms
+refresh
+expect strip offset 0
+app goes to background
+launch again
+refresh
+expect strip offset 0
+
+# From the info sidebar.
+finger pans 300 pixels left at 350 400
+wait 1000 ms
+refresh
+expect strip offset -240
+app goes to background
+launch again
+refresh
+expect strip offset 0
+
+# From the note list, five minutes before.
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+app goes to background
+device sleeps for 300000 ms
+launch again
+refresh
+expect strip offset 0
+expect caret at note 21 block 1 offset 0
+type "Eggs"
+refresh
+expect note 21 blocks body "Eggs"
+wait 1000 ms
+refresh
+
+# And from its notebook view again, sooner.
+app goes to background
+launch again
+refresh
+expect strip offset 0
+expect note count 21

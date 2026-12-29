@@ -254,8 +254,8 @@ pub struct SavedChoices {
     pub note_order: NoteOrder,
 }
 
-/// The sidebars as the device last had them, beside the notebook view on the desktop: each `None` until the person
-/// first opens, closes or resizes it.
+/// The sidebars as the device last had them, beside the notebook view on the desktop or on a phone's strip with it:
+/// each `None` until the person first opens, closes or resizes it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SavedSidebars {
     /// The notes sidebar.

@@ -120,6 +120,10 @@ impl Saving {
         self.saved_sidebars.unwrap_or_default()
     }
 
+    pub fn sidebars_to_keep(&self) -> SavedSidebars {
+        self.sidebars.unwrap_or_else(|| self.saved_sidebars())
+    }
+
     pub const fn keep_sidebars(&mut self, sidebars: SavedSidebars) {
         self.sidebars = Some(sidebars);
     }

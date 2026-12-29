@@ -208,6 +208,9 @@ pub enum Action {
     /// Goes to the note, as a press on its note list row does, with the caret at its start and the toolbar hidden. On
     /// the strip it closes the notes sidebar, and raises the keyboard for a blank note.
     GoToNote(NoteId),
+    /// Goes to the note from one just taken out of the notebook, as [`Self::GoToNote`] does, but on the strip with the
+    /// notes sidebar open leaves it open and the keyboard down.
+    GoFromNoteTakenOut(NoteId),
     /// Opens another notebook in the notebook view and the note list, reading it first: lets go of the selection,
     /// the typing format and a dragged list item and hides the toolbar, so that a caret is placed as at launch.
     SwitchNotebook(NotebookId),
@@ -479,6 +482,7 @@ impl InterfaceModel {
             | Action::EndKeyboardCaretFloat => self.apply_platform_gesture(&action),
             Action::EndSelection => self.end_selection(applying)?,
             Action::GoToNote(note) => self.go_to_note(note, applying)?,
+            Action::GoFromNoteTakenOut(note) => self.go_from_note_taken_out(note, applying)?,
             Action::SwitchNotebook(notebook) => self.switch_notebook(notebook, applying)?,
             Action::FocusNotebookView(focused) => self.focus_notebook_view(focused),
             Action::Search(text) => self.search(text),

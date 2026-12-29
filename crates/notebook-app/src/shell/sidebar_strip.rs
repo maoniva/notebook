@@ -2,9 +2,11 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, pixels_from_whole_u32, whole_pixels_covering};
 use host_contract::{HostRequest, HostState, HostTime};
 use interface_kit::{OpenSidebars, PanesPlace, PanesRoom, SidebarPlace, SidebarPlaces};
+use notebook_drawing::NOTES_SIDEBAR_WIDTHS;
 use notebook_editor::{Action, SidebarArrangement};
 
 use super::NotebookShell;
+use super::sidebars::sides_of;
 use crate::environment::paper;
 use crate::theme::BOTTOM_FADE_BEYOND_COVERED;
 
@@ -87,14 +89,24 @@ impl NotebookShell {
     }
 
     pub(super) fn open_strip(&mut self, state: &HostState, time: HostTime) {
+        let closed_from_note_list =
+            (self.library.sidebars_at_open().notes).is_some_and(|notes| notes.open);
+        let open = notebook_editor::OpenSidebars {
+            notes: closed_from_note_list && !self.launch_opens_at_a_new_note(),
+            info: false,
+        };
         self.model = self
             .model
             .clone()
-            .with_sidebar_arrangement(SidebarArrangement::Strip);
+            .with_sidebar_arrangement(SidebarArrangement::Strip)
+            .with_open_sidebars(open);
+        if open.notes != closed_from_note_list {
+            self.keep_note_list_open_for_saving(open.notes);
+        }
         let place = self.sidebars.strip_place.expect(
             "the strip's place is made with the root's values, before the host starts the app",
         );
-        place.rest_in(strip_room(state), STRIP_NOTEBOOK_VIEW);
+        place.rest_in(strip_room(state), pane_of(sides_of(open)));
         self.sidebars.strip_laid_out = true;
         self.note_text_column_laid_out(state);
         self.make_notebook_switcher();
@@ -116,9 +128,15 @@ impl NotebookShell {
             return false;
         };
         strip.show(pane_of(open));
+        self.keep_note_list_open_for_saving(open.left);
         self.follow_text_column();
         self.keep_note_list_in_place(time);
         true
+    }
+
+    fn keep_note_list_open_for_saving(&mut self, open: bool) {
+        self.library
+            .keep_notes_sidebar_open(open, u32::from(NOTES_SIDEBAR_WIDTHS.first));
     }
 
     pub(super) fn jump_strip_to_open_sidebars(&self, open: OpenSidebars) {
