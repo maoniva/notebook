@@ -34,7 +34,7 @@ refresh
 expect focus on text field "Search"
 expect text field "Search" at 16 706, 46 by 46
 expect button "Close Search" at 338 706, 46 by 46
-expect group "Notes Sidebar" holds menu button "Note List Filter", list "Note List", text field "Search" focused, button "Close Search"
+expect group "Notes Sidebar" holds menu button "Note List Filter", list "Note List", heading "Journal", text field "Search" focused, button "Close Search"
 
 # Halfway through its time the field has grown 0.875 of the way: 46 + 264 × 0.875 = 277.
 wait 125 ms

@@ -1,0 +1,66 @@
+# At a note spacing of 0% a new note on the iPhone opens where the notebook ends, with no line of space made for it below
+# the status bar: it is the last note and far shorter than the screen, so the end stops the viewport first. Its note view
+# starts at 1500, its block lies at 1526 and the notebook ends at 1586, so the viewport goes to 1586 - 800 = 786.
+note
+  body "Milk"
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+  body "Line 30"
+  body "Line 31"
+  body "Line 32"
+  body "Line 33"
+  body "Line 34"
+  body "Line 35"
+  body "Line 36"
+  body "Line 37"
+  body "Line 38"
+  body "Line 39"
+  body "Line 40"
+host ios
+app area 400 by 800
+launched at 2026-12-29 09:00:00
+setting note_spacing 0
+
+covered insets 47 0 34 0
+refresh
+window gains focus
+refresh
+press keys for "new note"
+wait 1000 ms
+refresh
+expect note count 3
+expect caret at note 3 block 1 offset 0
+expect notebook height 1586
+expect viewport offset 786
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
