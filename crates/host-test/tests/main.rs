@@ -5,6 +5,7 @@ mod held_rows;
 mod key_store;
 mod moving_rectangle;
 mod platform_alerts;
+mod platform_day_pickers;
 mod platform_menus;
 mod recording_app;
 mod requests;

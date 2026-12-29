@@ -1,6 +1,6 @@
 use drawing::DisplayList;
 use geometry::{Point, Scale};
-use host_contract::{Alerts, Frame, Menus, PointerPhase};
+use host_contract::{Alerts, DayPickers, Frame, Menus, PointerPhase};
 use host_test::{TestHost, ios_state, macos_desktop_state};
 use interface_kit::DescribesControls;
 use notebook_app::NotebookApp;
@@ -386,6 +386,29 @@ fn a_warm_up_asks_for_no_alert_of_the_platform_s_and_waits_until_an_open_one_clo
     assert_eq!(host.warm_up(), []);
     assert!(host.platform_alert().is_some());
     host.press_platform_alert_button(0);
+    assert_eq!(host.warm_up().len(), 31);
+}
+
+#[test]
+fn a_warm_up_waits_until_an_open_day_picker_of_the_platform_s_closed() {
+    let mut state = macos_desktop_state(WIDE_WINDOW);
+    state.abilities.menus = Menus::Platform;
+    state.abilities.day_pickers = DayPickers::Platform;
+    let (mut host, _library_folder) = open_small_library_on_with(state, |app| {
+        app.with_sidebars_at_first_launch(sidebars_open(false, true))
+    });
+    host.refresh();
+    let middle = middle_of_control(&host, "note actions button");
+    host.send_pointer(mouse(PointerPhase::Down, middle.x, middle.y));
+    host.send_pointer(mouse(PointerPhase::Up, middle.x, middle.y));
+    let set_written_date = place_of_menu_item(&host, "Set Written Date");
+    host.choose_platform_menu_item(set_written_date);
+    host.refresh();
+    assert!(host.platform_day_picker().is_some());
+
+    assert_eq!(host.warm_up(), []);
+    assert!(host.platform_day_picker().is_some());
+    host.give_up_platform_day_picker();
     assert_eq!(host.warm_up().len(), 31);
 }
 

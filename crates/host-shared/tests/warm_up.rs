@@ -96,7 +96,7 @@ const fn steps_now(warm_up: &WarmUp, frame_or_layout_wanted: bool, wake_due: boo
     warm_up.steps_now(AppActivity {
         frame_or_layout_wanted,
         wake_due,
-        platform_menu_or_alert_open: false,
+        shown_by_platform_open: false,
     })
 }
 
@@ -133,11 +133,11 @@ fn a_host_takes_a_step_only_once_a_frame_is_presented_while_the_app_wants_no_fra
 fn a_step_waits_until_a_menu_of_the_platform_s_has_closed() {
     let mut warm_up = WarmUp::new(&warming_up());
     warm_up.frame_presented();
-    let steps_with_menu = |platform_menu_or_alert_open| {
+    let steps_with_menu = |shown_by_platform_open| {
         warm_up.steps_now(AppActivity {
             frame_or_layout_wanted: false,
             wake_due: false,
-            platform_menu_or_alert_open,
+            shown_by_platform_open,
         })
     };
 

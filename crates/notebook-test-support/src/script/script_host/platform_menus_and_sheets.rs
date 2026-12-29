@@ -1,8 +1,12 @@
-use host_contract::{EventOutcome, InputSelection, PlatformAlert, PlatformMenu};
+use host_contract::{
+    DaysSinceEpoch, EventOutcome, InputSelection, PlatformAlert, PlatformDayPicker, PlatformMenu,
+};
 use host_test::{KeyboardOverSheet, TestHost};
 use notebook_app::NotebookApp;
 
-/// The part of a [`ScriptHost`](super::ScriptHost) that shows menus, alerts and sheets of the platform's.
+const NO_DAY_PICKER: &str = "this host shows no day picker of the platform's";
+
+/// The part of a [`ScriptHost`](super::ScriptHost) that shows menus, alerts, day pickers and sheets of the platform's.
 ///
 /// A host that shows none, such as a driven window, whose menus and dialogs the kit draws, keeps every answer as it is here.
 pub trait PlatformMenusAndSheetsHost {
@@ -41,6 +45,39 @@ pub trait PlatformMenusAndSheetsHost {
         Err(format!(
             "this host shows no alert of the platform's to press button {place} of"
         ))
+    }
+
+    /// The day picker of the platform's that is open, or `None`.
+    fn platform_day_picker(&self) -> Option<&PlatformDayPicker> {
+        None
+    }
+
+    /// Picks `day` in the open day picker, which sets nothing yet.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as one that shows no day pickers of the platform's.
+    fn pick_platform_day(&mut self, day: DaysSinceEpoch) -> Result<(), String> {
+        let _ = day;
+        Err(NO_DAY_PICKER.to_owned())
+    }
+
+    /// Presses Done in the open day picker.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as one that shows no day pickers of the platform's.
+    fn press_done_in_platform_day_picker(&mut self) -> Result<EventOutcome, String> {
+        Err(NO_DAY_PICKER.to_owned())
+    }
+
+    /// Closes the open day picker with no day set.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as one that shows no day pickers of the platform's.
+    fn give_up_platform_day_picker(&mut self) -> Result<EventOutcome, String> {
+        Err(NO_DAY_PICKER.to_owned())
     }
 
     /// The person drags the platform sheet that shows down until it is gone.
@@ -85,6 +122,23 @@ impl PlatformMenusAndSheetsHost for TestHost<NotebookApp> {
 
     fn press_platform_alert_button(&mut self, place: usize) -> Result<EventOutcome, String> {
         Ok(Self::press_platform_alert_button(self, place))
+    }
+
+    fn platform_day_picker(&self) -> Option<&PlatformDayPicker> {
+        Self::platform_day_picker(self)
+    }
+
+    fn pick_platform_day(&mut self, day: DaysSinceEpoch) -> Result<(), String> {
+        Self::pick_platform_day(self, day);
+        Ok(())
+    }
+
+    fn press_done_in_platform_day_picker(&mut self) -> Result<EventOutcome, String> {
+        Ok(Self::press_done_in_platform_day_picker(self))
+    }
+
+    fn give_up_platform_day_picker(&mut self) -> Result<EventOutcome, String> {
+        Ok(Self::give_up_platform_day_picker(self))
     }
 
     fn dismiss_sheet(&mut self) -> Result<EventOutcome, String> {

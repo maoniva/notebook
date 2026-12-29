@@ -3,9 +3,15 @@ use host_contract::{App, HostEventKind, PointerEvent, PointerPhase};
 use super::TestHost;
 
 impl<A: App> TestHost<A> {
-    pub(super) fn open_menu_or_alert_takes_pointer(&mut self, pointer: &PointerEvent) -> bool {
+    pub(super) fn has_open_shown_by_platform(&self) -> bool {
+        self.platform_menu().is_some()
+            || self.platform_alert().is_some()
+            || self.platform_day_picker().is_some()
+    }
+
+    pub(super) fn shown_by_platform_takes_pointer(&mut self, pointer: &PointerEvent) -> bool {
         let menu_is_open = self.platform_menu().is_some();
-        if !menu_is_open && self.platform_alert().is_none() {
+        if !self.has_open_shown_by_platform() {
             return self.presses.follow_and_say_if_taken(pointer);
         }
         if pointer.phase == PointerPhase::Down {

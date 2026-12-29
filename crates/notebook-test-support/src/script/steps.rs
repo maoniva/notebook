@@ -8,6 +8,7 @@ use notebook_editor::ActionRow;
 
 use crate::script::block_lines::{quoted, read_expect_note};
 use crate::script::clipboard_steps::{CLIPBOARD_STEPS, ClipboardStep};
+use crate::script::day_picker_steps::{DAY_PICKER_STEPS, DayPickerStep};
 use crate::script::described_steps::{
     DESCRIBED_STEPS, DescribedStep, read_move_pointer_to_control,
 };
@@ -71,6 +72,8 @@ pub enum Step {
     Described(DescribedStep),
     /// A step about a platform sheet: the person dismissing it, or an expectation.
     Sheet(SheetStep),
+    /// A step about a day picker of the platform's: what the person does in it, or an expectation.
+    DayPicker(DayPickerStep),
     /// A step about spelling: the checker answering or an expectation.
     Spelling(SpellingStep),
     /// Steps taken again and again until a refresh among them draws no frame.
@@ -397,6 +400,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         MENU_BAR_STEPS,
         SPELLING_STEPS,
         SHEET_STEPS,
+        DAY_PICKER_STEPS,
         DESCRIBED_STEPS,
     ];
     let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;

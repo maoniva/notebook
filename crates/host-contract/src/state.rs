@@ -64,6 +64,8 @@ pub struct HostAbilities {
     pub held_rows: HeldRows,
     /// Who shows the app's dialogs.
     pub alerts: Alerts,
+    /// Who shows what a person picks a day in.
+    pub day_pickers: DayPickers,
     /// Whether the host shows the platform's edit menu when the app asks, and under what name the app offers it.
     pub edit_menu: EditMenu,
     /// Whether a paste from the toolbar is the platform's own paste control, laid over the toolbar's Paste control.
@@ -201,7 +203,17 @@ pub enum Alerts {
     Drawn,
     /// The host shows them as the platform's own alerts, each asked for with
     /// [`ServiceRequest::ShowAlert`](crate::ServiceRequest::ShowAlert). A dialog that holds a calendar is never asked
-    /// for: the app draws it on every host.
+    /// for: the app draws it, unless [`DayPickers::Platform`] has the host show a day picker in its place.
+    Platform,
+}
+
+/// Who shows what a person picks a day in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DayPickers {
+    /// The app draws a calendar: with a mouse beside the control that opens it, and with a finger over everything.
+    Drawn,
+    /// The host shows the platform's own over everything, each asked for with
+    /// [`ServiceRequest::ShowDayPicker`](crate::ServiceRequest::ShowDayPicker).
     Platform,
 }
 

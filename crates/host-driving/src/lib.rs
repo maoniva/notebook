@@ -34,6 +34,7 @@ pub mod driven {
         menus: host_contract::Menus::Drawn,
         held_rows: host_contract::HeldRows::TimedByApp,
         alerts: host_contract::Alerts::Drawn,
+        day_pickers: host_contract::DayPickers::Drawn,
         text_look_up: host_contract::TextLookUp::None,
         ..host_macos::MACOS_ABILITIES
     };

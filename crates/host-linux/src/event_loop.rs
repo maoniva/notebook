@@ -303,7 +303,7 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
             let app = AppActivity {
                 frame_or_layout_wanted: open.host.wants_frame(),
                 wake_due: open.host.wake_is_due(now),
-                platform_menu_or_alert_open: NO_MENU_OR_ALERT_IS_OPEN_AS_THE_KIT_DRAWS_THEM,
+                shown_by_platform_open: NO_MENU_OR_ALERT_IS_OPEN_AS_THE_KIT_DRAWS_THEM,
             };
             if self.warm_up.steps_now(app) {
                 warm_up_step(open, &mut self.warm_up, self.frame_log.as_ref());

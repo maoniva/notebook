@@ -1,7 +1,7 @@
 use geometry::Size;
 use host_contract::{
-    Alerts, Haptics, HeldRows, HostAbilities, HostState, Menus, Scrolling, Secrets, SpellChecker,
-    TextLookUp,
+    Alerts, DayPickers, Haptics, HeldRows, HostAbilities, HostState, Menus, Scrolling, Secrets,
+    SpellChecker, TextLookUp,
 };
 use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
 
@@ -58,7 +58,7 @@ impl HostPlatform {
 }
 
 /// A host a script runs under: a platform's, with the checker of spelling its line gives it, and showing the
-/// platform's menus, or its menus and alerts, and looking text up where its line says so.
+/// platform's menus, or its menus and alerts, or those and its day picker, and looking text up where its line says so.
 ///
 /// Each platform reports the abilities and preferences of its host, and iOS's without haptics, as the iOS host reports
 /// so far, and leaving scrolling to the app, as a platform with a touch screen and no scrollers of its own would.
@@ -76,6 +76,7 @@ enum ShownByPlatform {
     Nothing,
     Menus,
     MenusAndAlerts,
+    MenusAlertsAndDayPicker,
 }
 
 impl HostKind {
@@ -83,13 +84,19 @@ impl HostKind {
         let mut state = self.platform.state(size);
         state.abilities.spell_checker = self.spell_checker;
         let menus_of_its_own = self.platform.menus_of_its_own();
-        let (menus, alerts) = match self.shown_by_platform {
-            ShownByPlatform::Nothing => (Menus::Drawn, Alerts::Drawn),
-            ShownByPlatform::Menus => (menus_of_its_own, Alerts::Drawn),
-            ShownByPlatform::MenusAndAlerts => (menus_of_its_own, Alerts::Platform),
+        let (menus, alerts, day_pickers) = match self.shown_by_platform {
+            ShownByPlatform::Nothing => (Menus::Drawn, Alerts::Drawn, DayPickers::Drawn),
+            ShownByPlatform::Menus => (menus_of_its_own, Alerts::Drawn, DayPickers::Drawn),
+            ShownByPlatform::MenusAndAlerts => {
+                (menus_of_its_own, Alerts::Platform, DayPickers::Drawn)
+            }
+            ShownByPlatform::MenusAlertsAndDayPicker => {
+                (menus_of_its_own, Alerts::Platform, DayPickers::Platform)
+            }
         };
         state.abilities.menus = menus;
         state.abilities.alerts = alerts;
+        state.abilities.day_pickers = day_pickers;
         state.abilities.held_rows = self.platform.held_rows_showing(menus);
         state.abilities.text_look_up = self.text_look_up;
         state
@@ -123,6 +130,10 @@ const SHOWN_BY_PLATFORM: &[(&str, ShownByPlatform)] = &[
     (
         "showing the platform's menus and alerts",
         ShownByPlatform::MenusAndAlerts,
+    ),
+    (
+        "showing the platform's menus and alerts and day picker",
+        ShownByPlatform::MenusAlertsAndDayPicker,
     ),
 ];
 
@@ -162,6 +173,7 @@ pub fn scripts_name_a_host_with(abilities: HostAbilities) -> bool {
                 menus: abilities.menus,
                 held_rows: abilities.held_rows,
                 alerts: abilities.alerts,
+                day_pickers: abilities.day_pickers,
                 text_look_up: abilities.text_look_up,
                 ..named
             }
@@ -200,7 +212,7 @@ pub fn read_host(values: &mut Values<'_>) -> Result<HostKind, String> {
     };
     let shown_by_platform = if values.next_is("showing") {
         values.one_of(
-            "\"showing the platform's menus\" or \"showing the platform's menus and alerts\"",
+            "\"showing the platform's menus\", \"showing the platform's menus and alerts\" or \"showing the platform's menus and alerts and day picker\"",
             SHOWN_BY_PLATFORM,
         )?
     } else {

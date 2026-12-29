@@ -1,0 +1,78 @@
+# On the iPhone, Set Written Date opens the platform's day picker, on the day the note was created, or on its written day
+# once it has one. A day picked is set only by Done. Cancel and a drag down of the picker change nothing. The notebook
+# view then has its text input again, as after a dialog. The app draws no dialog and no calendar for it, and takes no
+# key or touch under it.
+note
+  body "Alpha"
+note
+  body "Bravo"
+host ios showing the platform's menus and alerts and day picker
+app area 400 by 800
+launched at 2026-01-06 12:00:00
+
+refresh
+finger pans 200 pixels left at 300 400
+wait 1000 ms
+refresh
+expect text input requests start, changed geometry, stop, start, changed geometry
+tap menu button "Note Actions"
+refresh
+tap menu item "Set Written Date"
+refresh
+expect day picker "Written Date" on 2026-01-01
+expect no dialog "Written Date"
+expect no calendar "Written Date"
+person picks day 2025-12-20
+refresh
+expect day picker "Written Date" on 2025-12-20
+expect group "Note Dates" holds button "Created", button "Edited", menu button "Note Actions"
+person cancels day picker
+refresh
+expect no day picker
+expect text input requests stop, start
+expect group "Note Dates" holds button "Created", button "Edited", menu button "Note Actions"
+
+tap menu button "Note Actions"
+refresh
+tap menu item "Set Written Date"
+refresh
+expect day picker "Written Date" on 2026-01-01
+person picks day 2025-12-20
+person drags day picker away
+refresh
+expect no day picker
+expect group "Note Dates" holds button "Created", button "Edited", menu button "Note Actions"
+
+tap menu button "Note Actions"
+refresh
+tap menu item "Set Written Date"
+refresh
+press key return
+press key escape
+tap at 200 400
+refresh
+expect day picker "Written Date" on 2026-01-01
+person picks day 2025-12-20
+person presses done in day picker
+expect handled
+refresh
+expect no day picker
+expect text input requests stop, start, stop, start, changed geometry
+expect saves saved
+expect note 1 blocks body "Bravo"
+expect note 2 blocks body "Alpha"
+
+finger pans 200 pixels right at 100 400
+wait 1000 ms
+refresh
+finger pans 200 pixels left at 300 400
+wait 1000 ms
+refresh
+expect button "Written" in group 1 "Note Dates" reads "Dec 20, 2025"
+tap menu button "Note Actions" in group 1 "Note Dates"
+refresh
+tap menu item "Set Written Date"
+refresh
+expect day picker "Written Date" on 2025-12-20
+person cancels day picker
+refresh

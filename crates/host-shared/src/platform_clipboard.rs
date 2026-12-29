@@ -59,7 +59,8 @@ pub fn service_result(services: PlatformServices<'_>, service: ServiceRequest) -
         | ServiceRequest::ReplaceTyped { .. }
         | ServiceRequest::LearnSpelling { .. }
         | ServiceRequest::ShowMenu(_)
-        | ServiceRequest::ShowAlert(_) => Err(ServiceFailure::Unavailable),
+        | ServiceRequest::ShowAlert(_)
+        | ServiceRequest::ShowDayPicker(_) => Err(ServiceFailure::Unavailable),
         ServiceRequest::WriteClipboard(_)
         | ServiceRequest::ReadClipboard { .. }
         | ServiceRequest::CheckClipboard { .. } => services

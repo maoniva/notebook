@@ -66,6 +66,7 @@ mod part_timing;
 #[cfg(feature = "part-timing")]
 mod plain_rows;
 mod platform_alert;
+mod platform_day_picker;
 mod platform_menu;
 mod platform_sheet;
 mod platform_view_slots;

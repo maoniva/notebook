@@ -22,6 +22,13 @@ pub fn utc_time(date: &str, time: &str) -> Result<Time, String> {
     Ok(Time::from_unix_millis(seconds_since_1970 * 1_000 + millis))
 }
 
+/// How many days after 1 January 1970 `date` (`yyyy-mm-dd`) is.
+pub fn days_since_epoch(date: &str) -> Result<i32, String> {
+    let midnight = utc_time(date, "00:00:00")?.unix_millis();
+    i32::try_from(midnight.div_euclid(SECONDS_PER_DAY * 1_000))
+        .map_err(|error| format!("the day {date} is out of range: {error}"))
+}
+
 fn parts(text: &str, separator: char, ranges: [(i64, i64); 3]) -> Option<[i64; 3]> {
     let mut values = [0; 3];
     let mut pieces = text.split(separator);
@@ -50,6 +57,18 @@ pub fn utc_words(time: Time) -> String {
     let millis = time.unix_millis();
     let days = millis.div_euclid(SECONDS_PER_DAY * 1_000);
     let millis_of_day = millis.rem_euclid(SECONDS_PER_DAY * 1_000);
+    format!(
+        "{} {:02}:{:02}:{:02}.{:03}",
+        date_words(days),
+        millis_of_day / 3_600_000,
+        millis_of_day / 60_000 % 60,
+        millis_of_day / 1_000 % 60,
+        millis_of_day % 1_000
+    )
+}
+
+/// The day `days` after 1 January 1970, written as `yyyy-mm-dd`.
+pub fn date_words(days: i64) -> String {
     let shifted = days + 719_468;
     let era = shifted.div_euclid(146_097);
     let day_of_era = shifted - era * 146_097;
@@ -64,11 +83,5 @@ pub fn utc_words(time: Time) -> String {
         month_from_march - 9
     };
     let year = year_of_era + era * 400 + i64::from(month <= 2);
-    format!(
-        "{year:04}-{month:02}-{day:02} {:02}:{:02}:{:02}.{:03}",
-        millis_of_day / 3_600_000,
-        millis_of_day / 60_000 % 60,
-        millis_of_day / 1_000 % 60,
-        millis_of_day % 1_000
-    )
+    format!("{year:04}-{month:02}-{day:02}")
 }

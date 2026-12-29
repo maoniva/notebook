@@ -411,7 +411,8 @@ fn ask_spell_checker(
         | ServiceRequest::WriteSecret { .. }
         | ServiceRequest::DeleteSecret { .. }
         | ServiceRequest::ShowMenu(_)
-        | ServiceRequest::ShowAlert(_) => return false,
+        | ServiceRequest::ShowAlert(_)
+        | ServiceRequest::ShowDayPicker(_) => return false,
     }
     true
 }

@@ -1,0 +1,29 @@
+# West of UTC, a note written an hour after midnight in UTC was made the day before, and the iPhone's day picker opens on
+# that day. The day picked is the day set, also the one on which the clocks change.
+note
+  body "Alpha"
+host ios showing the platform's menus and alerts and day picker
+time zone America/New_York
+app area 400 by 800
+launched at 2026-01-06 12:00:00
+
+refresh
+finger pans 200 pixels left at 300 400
+wait 1000 ms
+refresh
+tap menu button "Note Actions"
+refresh
+tap menu item "Set Written Date"
+refresh
+expect day picker "Written Date" on 2025-12-31
+person picks day 2026-03-08
+person presses done in day picker
+refresh
+expect button "Written" in group "Note Dates" reads "Mar 8"
+tap menu button "Note Actions"
+refresh
+tap menu item "Set Written Date"
+refresh
+expect day picker "Written Date" on 2026-03-08
+person cancels day picker
+refresh

@@ -6,9 +6,10 @@ use std::time::Duration;
 use geometry::Point;
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PlatformMenu,
-    PointerEvent, RequestId, ScrollEvent, Scroller, Scrolling, ServiceRequest, ServiceResult,
-    SheetArea, TextCommand, TextInputRequest, ThreadWaker, WindowPlace, can_be_typed,
+    HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PlatformDayPicker,
+    PlatformMenu, PointerEvent, RequestId, ScrollEvent, Scroller, Scrolling, ServiceRequest,
+    ServiceResult, SheetArea, TextCommand, TextInputRequest, ThreadWaker, WindowPlace,
+    can_be_typed,
 };
 
 use host_shared::{PressesUnderMenusAndAlerts, offer_thread_working_time_to_time_limit};
@@ -21,6 +22,7 @@ mod held_rows;
 mod key_store;
 mod menu_bar;
 mod platform_alerts;
+mod platform_day_pickers;
 mod platform_editing;
 mod platform_menus;
 mod platform_presses;
@@ -87,6 +89,7 @@ pub struct TestHost<A: App> {
     menu_bar: host_contract::MenuBar,
     platform_menus: ShownInTurn<PlatformMenu>,
     platform_alerts: PlatformAlerts,
+    platform_day_pickers: ShownInTurn<PlatformDayPicker>,
     presses: PressesUnderMenusAndAlerts,
     held_row_gesture: HeldRowGesture,
     fingers_passed_on: Option<bool>,
@@ -139,6 +142,7 @@ impl<A: App> TestHost<A> {
             menu_bar: host_contract::MenuBar::default(),
             platform_menus: ShownInTurn::default(),
             platform_alerts: PlatformAlerts::default(),
+            platform_day_pickers: ShownInTurn::default(),
             presses: PressesUnderMenusAndAlerts::default(),
             held_row_gesture: HeldRowGesture::default(),
             fingers_passed_on: None,
@@ -198,23 +202,26 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::WindowFocus(focused))
     }
 
-    /// Sends a pointer event, unless a menu or an alert of the platform's takes it.
+    /// Sends a pointer event, unless a menu, an alert or a day picker of the platform's takes it.
     pub fn send_pointer(&mut self, pointer: PointerEvent) -> EventOutcome {
-        if self.open_menu_or_alert_takes_pointer(&pointer) {
+        if self.shown_by_platform_takes_pointer(&pointer) {
             return EventOutcome::Handled;
         }
         self.follow_finger_on_a_row(&pointer);
         self.deliver(HostEventKind::Pointer(pointer))
     }
 
-    /// Sends a key going down or up, unless a menu or an alert of the platform's takes it, or drops a release whose press was
-    /// never sent and gives `None`.
+    /// Sends a key going down or up, unless a menu, an alert or a day picker of the platform's takes it, or drops a
+    /// release whose press was never sent and gives `None`.
     ///
     /// A pressed key the app ignores, with text, is typed through the text input document over the selection when
     /// text input is started, as on a real host, and dropped otherwise. As on a real host too, text that cannot be
     /// typed, such as a control character, is left out of the event.
     pub fn send_key(&mut self, mut key: KeyEvent) -> Option<EventOutcome> {
-        if self.platform_menu_takes_key(&key) || self.platform_alert_takes_key(&key) {
+        if self.platform_menu_takes_key(&key)
+            || self.platform_alert_takes_key(&key)
+            || self.platform_day_picker_takes_key(&key)
+        {
             return Some(EventOutcome::Handled);
         }
         let pressed = key.state == KeyState::Pressed;
@@ -273,6 +280,7 @@ impl<A: App> TestHost<A> {
         self.unanswered_request_ids.remove(place);
         self.platform_menus.forget(id);
         self.platform_alerts.shown.forget(id);
+        self.platform_day_pickers.forget(id);
         let outcome = self.deliver(HostEventKind::ServiceReply { id, result });
         self.put_back_row_of_closed_menu();
         outcome
@@ -355,6 +363,7 @@ impl<A: App> TestHost<A> {
         self.take_requests_and_thread_wakes();
         self.close_and_open_platform_menus();
         self.close_and_open_platform_alerts();
+        self.close_and_open_platform_day_pickers();
     }
 
     fn take_requests_and_thread_wakes(&mut self) {
@@ -414,6 +423,7 @@ impl<A: App> TestHost<A> {
         self.unanswered_request_ids.push(id);
         self.keep_platform_menu(id, service);
         self.keep_platform_alert(id, service);
+        self.keep_platform_day_picker(id, service);
         if matches!(
             service,
             ServiceRequest::ReadSecrets { .. }
@@ -464,6 +474,7 @@ impl<A: App> TestHost<A> {
             HostRequest::SetMenuBar(menu_bar) => self.menu_bar.clone_from(menu_bar),
             HostRequest::CloseMenu(id) => self.keep_platform_menu_to_close(*id),
             HostRequest::CloseAlert(id) => self.keep_platform_alert_to_close(*id),
+            HostRequest::CloseDayPicker(id) => self.keep_platform_day_picker_to_close(*id),
             HostRequest::AlertFieldChecked(id, check) => self.show_alert_field_check(*id, check),
             HostRequest::ShowEditMenu => self.show_edit_menu(),
             HostRequest::LookUp(_) => self.check_text_can_be_looked_up(),

@@ -56,6 +56,7 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
                 edit_menu: host_contract::EditMenu::None,
                 menus: host_contract::Menus::Drawn,
                 alerts: host_contract::Alerts::Drawn,
+                day_pickers: host_contract::DayPickers::Drawn,
                 paste_control: host_contract::PasteControl::Drawn,
                 covered_top: host_contract::CoveredTop::Backed,
                 secrets: host_contract::Secrets::DeviceOnly,

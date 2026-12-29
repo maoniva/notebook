@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 mod block_lines;
 mod clipboard_steps;
 mod controls_run;
+mod day_picker_steps;
 mod described_steps;
 mod devices_run;
 mod drawn_again_steps;

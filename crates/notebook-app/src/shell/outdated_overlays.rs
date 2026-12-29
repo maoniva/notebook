@@ -6,7 +6,6 @@ use notebook_notes_sidebar::{
 };
 
 use super::NotebookShell;
-use super::following_focus::NOTEBOOK_VIEW;
 use super::note_list::note_list_rows;
 
 impl NotebookShell {
@@ -16,8 +15,8 @@ impl NotebookShell {
     pub fn forget_outdated_overlays_and_take_typing_back(&mut self) {
         let dialog_showed = self.sidebar_dialog_shows();
         self.forget_outdated_overlays();
-        if dialog_showed && !self.sidebar_dialog_shows() && self.focus_is_on(NOTEBOOK_VIEW) {
-            self.start_text_input();
+        if dialog_showed && !self.sidebar_dialog_shows() {
+            self.take_typing_back();
         }
     }
 

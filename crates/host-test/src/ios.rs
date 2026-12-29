@@ -33,6 +33,7 @@ pub fn ios_state(size: Size) -> HostState {
             edit_menu: EditMenu::OnRequest("Open iOS Menu"),
             menus: host_contract::Menus::Drawn,
             alerts: host_contract::Alerts::Drawn,
+            day_pickers: host_contract::DayPickers::Drawn,
             paste_control: host_contract::PasteControl::Platform,
             covered_top: host_contract::CoveredTop::TextOnly,
             secrets: host_contract::Secrets::Shared,
