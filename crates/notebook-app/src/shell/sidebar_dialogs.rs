@@ -82,9 +82,7 @@ impl NotebookShell {
             }
             NotesSidebarDialogAnswer::Note(None) => {}
         }
-        if self.focus_is_on(NOTEBOOK_VIEW) {
-            self.start_text_input();
-        }
+        self.take_typing_back();
         self.requests.push(HostRequest::Frame);
     }
 

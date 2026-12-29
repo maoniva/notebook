@@ -70,21 +70,17 @@ impl NotebookShell {
         }
     }
 
-    /// Sets the written day the calendar or the platform's day picker of a note's actions set, which closes it. A note
-    /// that is gone by then gets none.
-    pub fn set_written_date(&mut self, day: CalendarDay) {
+    /// Sets the written day the calendar or the platform's day picker of a note's actions set, which closes it.
+    pub fn set_written_day_picked(&mut self, day: CalendarDay) {
         let closes_day_picker = self.written_date_day_picker_shows();
         let Some(open) = self.sidebars.note_actions.take() else {
             return;
         };
-        if self.library.note_summary(open.note).is_some() {
-            let time = self.last_event_time;
-            self.set_written_day(open.note, Some(day.days_since_epoch()), time);
-        }
+        let time = self.last_event_time;
+        self.set_written_day(open.note, Some(day.days_since_epoch()), time);
         if closes_day_picker {
             self.take_typing_back();
         }
-        self.requests.push(HostRequest::Frame);
     }
 
     fn written_date_day_picker_shows(&self) -> bool {
@@ -92,7 +88,7 @@ impl NotebookShell {
             .is_some_and(|open| matches!(open.shows, NoteActionsShows::DayPicker(_)))
     }
 
-    fn take_typing_back(&mut self) {
+    pub(super) fn take_typing_back(&mut self) {
         if self.focus_is_on(NOTEBOOK_VIEW) {
             self.start_text_input();
         }

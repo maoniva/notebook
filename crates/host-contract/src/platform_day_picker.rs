@@ -1,4 +1,5 @@
-/// A day of the Gregorian calendar, with no time and no time zone.
+/// A day as how many days after 1 January 1970 it is by the Gregorian calendar, below 0 for one before it, with no time
+/// and no time zone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DaysSinceEpoch(pub i32);
 

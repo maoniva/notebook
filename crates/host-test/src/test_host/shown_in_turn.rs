@@ -32,8 +32,9 @@ impl<T> ShownInTurn<T> {
         self.to_close.pop()
     }
 
-    pub(super) fn is_to_close(&self, id: RequestId) -> bool {
-        self.to_close.contains(&id)
+    pub(super) fn stays_open(&self) -> bool {
+        self.now_open()
+            .is_some_and(|(id, _)| !self.to_close.contains(&id))
     }
 
     pub(super) fn forget(&mut self, id: RequestId) {

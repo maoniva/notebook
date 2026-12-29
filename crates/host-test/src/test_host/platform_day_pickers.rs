@@ -79,10 +79,7 @@ impl<A: App> TestHost<A> {
                 if self.unanswered_request_ids.contains(&id) {
                     self.answer_service(id, ServiceResult::DayPicked(None));
                 }
-            } else if self.platform_menu().is_none()
-                && self.platform_alert().is_none()
-                && self.platform_day_pickers.open_next()
-            {
+            } else if !self.has_open_shown_by_platform() && self.platform_day_pickers.open_next() {
                 assert!(
                     self.text_input_content_type.is_none(),
                     "the app still takes text input as a day picker of the platform's opens"

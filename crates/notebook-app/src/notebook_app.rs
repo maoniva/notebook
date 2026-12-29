@@ -181,7 +181,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::NoteActionChose(item) => shell.borrow_mut().choose_note_action(item),
         AppNews::NoteActionsClosed => shell.borrow_mut().close_note_actions_menu(),
         AppNews::WrittenDateCancelled => shell.borrow_mut().cancel_written_date(),
-        AppNews::WrittenDaySet(day) => shell.borrow_mut().set_written_date(day),
+        AppNews::WrittenDaySet(day) => shell.borrow_mut().set_written_day_picked(day),
         AppNews::NoteActionsDialogAnswered(answer) => {
             shell.borrow_mut().answer_note_actions_dialog(&answer);
         }

@@ -1,7 +1,6 @@
 use host_contract::{DaysSinceEpoch, PlatformDayPicker};
-use notebook_model::Time;
 
-use crate::script::launch_time::{days_since_epoch, utc_words};
+use crate::script::launch_time::{date_words, days_since_epoch};
 use crate::script::steps::{ReadStep, Step};
 use crate::script::words::Values;
 
@@ -82,10 +81,10 @@ fn said(picker: Option<&PlatformDayPicker>) -> String {
     picker.map_or_else(
         || "no day picker".to_owned(),
         |PlatformDayPicker { label, day }| {
-            let midnight = Time::from_unix_millis(i64::from(day.0) * 86_400_000);
-            let words = utc_words(midnight);
-            let date = words.split(' ').next().unwrap_or_default();
-            format!("the day picker \"{label}\" on {date}")
+            format!(
+                "the day picker \"{label}\" on {}",
+                date_words(i64::from(day.0))
+            )
         },
     )
 }

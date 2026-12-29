@@ -89,10 +89,7 @@ impl<A: App> TestHost<A> {
                 if self.unanswered_request_ids.contains(&id) {
                     self.answer_service(id, ServiceResult::MenuClosed { chosen: None });
                 }
-            } else if self.platform_alert().is_none()
-                && self.platform_day_picker().is_none()
-                && self.platform_menus.open_next()
-            {
+            } else if !self.has_open_shown_by_platform() && self.platform_menus.open_next() {
                 self.cancel_presses_that_are_down();
             } else {
                 return;

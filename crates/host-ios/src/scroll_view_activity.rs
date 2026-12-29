@@ -66,7 +66,7 @@ impl ScrollViewActivity {
                 || self.frames_held_back
                 || !self.motion.settled(),
             wake_due: NO_WAKE_IS_DUE_AS_RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN,
-            platform_menu_or_alert_open: matches!(
+            shown_by_platform_open: matches!(
                 self.platform_menu_or_alert,
                 PlatformMenuOrAlertPresence::WaitingOrOpen
             ),

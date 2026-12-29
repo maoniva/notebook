@@ -59,7 +59,7 @@ impl WarmUp {
         self.has_step_waiting()
             && !app.frame_or_layout_wanted
             && !app.wake_due
-            && !app.platform_menu_or_alert_open
+            && !app.shown_by_platform_open
     }
 }
 
@@ -72,5 +72,5 @@ pub struct AppActivity {
     /// their own between steps never finds one due.
     pub wake_due: bool,
     /// Whether a menu, an alert or a day picker the app asked the platform to show waits to open or is open.
-    pub platform_menu_or_alert_open: bool,
+    pub shown_by_platform_open: bool,
 }

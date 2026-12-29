@@ -1004,7 +1004,7 @@ HostRequest::CloseMenu(RequestId)
   `chosen: None`. A menu that waits to open is then never opened. One for a menu that closed already does nothing, since the
   two can cross, and the app ignores a reply about a menu whose opener is gone.
 - **One menu is open at a time.** A host asked for a second opens it once the first closed.
-- **The warm-up waits** while a menu waits or is open (`AppActivity::platform_menu_or_alert_open`), since a warm-up's view that
+- **The warm-up waits** while a menu waits or is open (`AppActivity::shown_by_platform_open`), since a warm-up's view that
   shows other sidebars drops the menu's opener, which would close the menu under the person's pointer.
 - **A menu the host cannot place**, as with no window or no screen, is answered `Failed(Unavailable)`, which the kit takes
   as closed with nothing chosen.
@@ -1138,10 +1138,11 @@ HostRequest::CloseAlert(RequestId)
   app asks for the keyboard again itself where the kit's dialog would leave it up.
 - **It follows the app's own appearance**, as asked with `SetAppearance`, and shows over a platform sheet, which stays
   open behind it.
-- **The warm-up waits** while an alert waits or is open, as for a menu (`AppActivity::platform_menu_or_alert_open`).
+- **The warm-up waits** while an alert waits or is open, as for a menu (`AppActivity::shown_by_platform_open`).
 - **A dialog that holds a calendar** is never asked for: the kit draws it on every host whose day pickers are not the
-  platform's (under "Day pickers the platform shows"). So it does
-  one with no `Cancel` button, which an alert that closed with no button pressed would leave unanswered.
+  platform's (under "Day pickers the platform shows").
+- **A dialog with no `Cancel` button** is never asked for either: the kit draws it on every host, since an alert that
+  closed with no button pressed would leave it unanswered.
 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
@@ -1204,7 +1205,7 @@ HostRequest::CloseDayPicker(RequestId)
 | `SetMenuBar(MenuBar)` | As under "The menu bar" |
 | `CloseMenu(RequestId)` | Close the menu this `ShowMenu` asked for (under "Menus the platform shows"). Its reply still comes. |
 | `CloseAlert(RequestId)` | Close the alert this `ShowAlert` asked for (under "Alerts the platform shows"). Its reply still comes. |
-| `CloseDayPicker(RequestId)` | Close the day picker this `ShowDayPicker` asked for (under "Day pickers the platform shows") |
+| `CloseDayPicker(RequestId)` | Close the day picker this `ShowDayPicker` asked for (under "Day pickers the platform shows"). Its reply still comes. |
 | `AlertFieldChecked(RequestId, AlertFieldCheck)` | What the app says of the text in an alert's field, in answer to `AlertTextChanged` (under "Alerts the platform shows") |
 | `SetAppearance(AppearanceAsked)` | As under "The appearance the platform draws in" |
 

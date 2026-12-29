@@ -31,9 +31,7 @@ impl<A: App> TestHost<A> {
         let steps = warm_up.steps_now(AppActivity {
             frame_or_layout_wanted: false,
             wake_due: false,
-            platform_menu_or_alert_open: self.platform_menu().is_some()
-                || self.platform_alert().is_some()
-                || self.platform_day_picker().is_some(),
+            shown_by_platform_open: self.has_open_shown_by_platform(),
         });
         if !steps {
             return Vec::new();

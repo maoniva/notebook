@@ -203,7 +203,7 @@ pub enum Alerts {
     Drawn,
     /// The host shows them as the platform's own alerts, each asked for with
     /// [`ServiceRequest::ShowAlert`](crate::ServiceRequest::ShowAlert). A dialog that holds a calendar is never asked
-    /// for: the app draws it on every host.
+    /// for: the app draws it, unless [`DayPickers::Platform`] has the host show a day picker in its place.
     Platform,
 }
 
