@@ -1,0 +1,20 @@
+# The text is at most 544 wide, in the middle, so on a wide screen a narrower margin changes nothing. Where the screen is
+# not that wide, the text also keeps clear of what the phone covers at its sides.
+note
+  body "Milk from the farm at the end of the lane, and bread from the baker on the corner by the station, before the rain"
+host ios
+app area 844 by 390
+launched at 2026-12-24 09:00:00
+setting side_margin 4
+
+covered insets 0 59 21 59
+refresh
+platform selects 0 to 112
+refresh
+expect selection rects answered 149 130 536 by 26, 149 156 339 by 26
+app area 560 by 390
+refresh
+expect selection rects answered 58 130 414 by 26, 58 156 437 by 26, 58 182 20 by 26
+covered insets 0 0 21 0
+refresh
+expect selection rects answered 7 130 536 by 26, 7 156 339 by 26

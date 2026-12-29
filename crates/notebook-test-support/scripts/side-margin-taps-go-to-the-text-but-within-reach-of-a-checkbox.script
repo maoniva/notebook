@@ -1,0 +1,65 @@
+# A tap on the paper beside a line, a checkbox or a bullet goes to the text in a side margin of 4, 24 and 48, but for the
+# paper within reach of a checkbox, which at 4 is all there is.
+note
+  body "Milk"
+  checkbox unchecked "Eggs"
+  bullet "Tea"
+host ios
+app area 390 by 844
+launched at 2026-12-24 09:00:00
+setting side_margin 4
+
+refresh
+expect block tops 336 370 404
+expect hit kind at 1 350 text
+expect hit kind at 389 350 text
+expect hit kind at 1 383 control
+expect hit kind at 389 383 text
+expect hit kind at 1 417 text
+expect hit kind at 389 417 text
+
+press keys for appearance
+refresh
+finger pans 150 pixels up at 20 200 in sheet
+wait 1000 ms
+refresh
+tap slider "Margin"
+tap slider "Margin"
+refresh
+expect slider "Margin" reads "24"
+
+press key escape
+wait 1000 ms
+refresh
+expect no sheet drawn
+expect block tops 336 370 404
+expect hit kind at 1 350 text
+expect hit kind at 1 383 text
+expect hit kind at 1 417 text
+expect hit kind at 389 350 text
+expect hit kind at 389 383 text
+expect hit kind at 389 417 text
+
+press keys for appearance
+refresh
+finger pans 150 pixels up at 20 200 in sheet
+wait 1000 ms
+refresh
+finger down at 195 210 in sheet
+finger moves to 385 210 in sheet
+refresh
+finger up at 385 210 in sheet
+refresh
+expect slider "Margin" reads "48"
+
+press key escape
+wait 1000 ms
+refresh
+expect no sheet drawn
+expect block tops 336 370 404
+expect hit kind at 1 350 text
+expect hit kind at 1 383 text
+expect hit kind at 1 417 text
+expect hit kind at 389 350 text
+expect hit kind at 389 383 text
+expect hit kind at 389 417 text
