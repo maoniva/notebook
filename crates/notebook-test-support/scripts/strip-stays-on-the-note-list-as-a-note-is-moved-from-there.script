@@ -1,0 +1,33 @@
+# On the iPhone moving a note to another notebook takes it out as deleting does, so the note list goes on showing when the
+# caret was in the note.
+notebook "Journal"
+note
+  body "Monday"
+note
+  body "Tuesday"
+notebook "Work"
+note
+  body "Plan the launch"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect caret at note 2 block 1 offset 7
+finger down at 200 156
+wait 500 ms
+refresh
+finger up at 200 156
+tap menu item "Move to Notebook"
+refresh
+tap menu item "Work"
+refresh
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list "Note List" holds list row "Monday" marked
+expect caret at note 1 block 1 offset 0
+expect library notebooks "Journal" with 1 notes, "Work" with 2 notes

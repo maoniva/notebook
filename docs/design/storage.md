@@ -567,7 +567,9 @@ CREATE TABLE saved_sidebars (
 
 Each sidebar's width and whether it is open, on this device: the person's own state, in a table sync will leave
 alone. A row for each sidebar, `0` the notes sidebar and `1` the info sidebar, and none for a sidebar the person
-has never opened, closed or resized.
+has never opened, closed or resized. On a phone's strip only the notes sidebar's `open` is used and changed: whether the
+note list was showing, which the next launch opens at (`docs/design/sidebars.md`, "The iPhone: a strip of three"). Its
+`width` there is the one saved, or the width of a first launch.
 
 | Column | Why |
 |---|---|

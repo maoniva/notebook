@@ -24,6 +24,10 @@ impl NotebookShell {
         }
     }
 
+    pub(super) const fn launch_opens_at_a_new_note(&self) -> bool {
+        self.time_away.launch_opens_at_a_new_note
+    }
+
     pub(super) const fn forget_opening_at_a_new_note(&mut self) {
         self.time_away.launch_opens_at_a_new_note = false;
     }
