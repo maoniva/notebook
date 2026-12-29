@@ -31,10 +31,10 @@ expect text "Spell check off" at 176 662, 131 by 32
 expect setting check_spelling 0
 wait 60 ms
 refresh
-expect drawn in 180 676 100 by 2 rounded rect #fffefc76 176 662 131 by 32 radius 16
+expect drawn in 180 676 100 by 2 fill paper 0 0 400 by 800, fill paper 160 0 240 by 800, text #37342c40 188.85 671.57 105.48 by 14.49 "Inter Regular" opsz 14 wght 500 size 15 baseline 683 and no others
 wait 60 ms
 refresh
-expect drawn in 180 676 100 by 2 rounded rect row fill 176 662 131 by 32 radius 16
+expect drawn in 180 676 100 by 2 fill paper 0 0 400 by 800, fill paper 160 0 240 by 800, text #37342c7f 188.85 671.57 105.48 by 14.49 "Inter Regular" opsz 14 wght 500 size 15 baseline 683 and no others
 
 wait 1780 ms
 refresh
@@ -54,7 +54,7 @@ refresh
 wait 150 ms
 refresh
 expect text "Spell check on" at 176 662, 129 by 32
-expect drawn in 180 676 100 by 2 rounded rect #fffefc76 176 662 129 by 32 radius 16
+expect drawn in 180 676 100 by 2 fill paper 0 0 400 by 800, fill paper 160 0 240 by 800, text #37342c40 188.85 671.94 102.78 by 14.12 "Inter Regular" opsz 14 wght 500 size 15 baseline 683 and no others
 wait 150 ms
 refresh
 expect no text "Spell check on"

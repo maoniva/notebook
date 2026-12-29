@@ -1,6 +1,6 @@
 use drawing::Colour;
 use geometry::{Point, Rect, Size};
-use interface_kit::{ControlId, ControlsFade, FloatingControlSizes, Theme, floating_label_size};
+use interface_kit::{ControlId, ControlsFade, FloatingControlSizes, Theme};
 use notebook_editor::SearchMode;
 
 use crate::theme::CONTROLS_LEAST_HEIGHT;
@@ -32,8 +32,6 @@ pub struct NotesSidebarControls {
     pub search_mode: SearchMode,
     /// How far the search button has grown into the search field: from 0 for the button to 1 for the field.
     pub search_grown: f32,
-    /// How many notes the search found, while there is an answer to one.
-    pub search_found: Option<usize>,
     /// The paper the note list fades into under them.
     pub paper: Colour,
     /// Their theme, which sizes them.
@@ -44,10 +42,7 @@ impl NotesSidebarControls {
     /// The room below the last row that brings it clear of the controls and of what fades above them.
     #[must_use]
     pub fn room_below_rows(&self) -> f32 {
-        let count = self
-            .search_count_size()
-            .map_or(0.0, |size| size.height + self.gap());
-        self.above_foot() + self.height() + FloatingControlSizes::FADE_ABOVE.max(count)
+        self.above_foot() + self.height() + FloatingControlSizes::FADE_ABOVE
     }
 
     /// Where the search button lies, grown towards the search field as far as it has.
@@ -101,23 +96,6 @@ impl NotesSidebarControls {
         )
     }
 
-    pub(crate) fn search_count(&self) -> Option<String> {
-        match self.search_found? {
-            0 => None,
-            1 => Some("1 result".to_owned()),
-            found => Some(format!("{found} results")),
-        }
-    }
-
-    pub(crate) fn search_count_place(&self) -> Option<Rect> {
-        let size = self.search_count_size()?;
-        let search = self.search();
-        Some(Rect::new(
-            Point::new(search.origin.x, search.origin.y - self.gap() - size.height),
-            size,
-        ))
-    }
-
     pub(crate) fn fade(&self) -> ControlsFade {
         ControlsFade {
             content: self.content,
@@ -125,10 +103,6 @@ impl NotesSidebarControls {
             controls_height: self.height(),
             paper: self.paper,
         }
-    }
-
-    fn search_count_size(&self) -> Option<Size> {
-        Some(floating_label_size(&self.search_count()?, &self.theme))
     }
 
     const fn sizes(&self) -> FloatingControlSizes {

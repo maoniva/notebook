@@ -307,10 +307,9 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
 
 - **Where it lies.** From the foot of the header band, 42 below the sidebar's top, to the sidebar's foot, at the
   sidebar's whole width, with 4 kept clear above the first row. It runs under the notes sidebar controls and fades
-  there, and its last row can be scrolled to end 24 above them, or at the top of the label that counts the search hits
-  while that shows. An empty notebook shows "No Notes" over "Press ⌘N to create one" (Ctrl+N under `ControlKey`),
-  centred in the sidebar. A search that finds nothing shows "No Matches" in the same place, in the first line's type, as
-  the Swift app did.
+  there, and its last row can be scrolled to end 24 above them, a search's last hit too. An empty notebook shows "No
+  Notes" over "Press ⌘N to create one" (Ctrl+N under `ControlKey`), centred in the sidebar. A search that finds nothing
+  shows "No Matches" in the same place, in the first line's type, as the Swift app did.
 - **A row** reads the note preview, or "New Note" for a blank note, over the date of the note order: the created
   time under Written and Created, and the modified time under Edited, each as the time if it is today, "Nov 22" if
   it is this year, and "Nov 22, 2025" otherwise, counted in the person's time zone (`docs/design/settings.md`,
@@ -581,9 +580,10 @@ their places from the sidebar's content, and the switcher takes the width the tw
   stay. With none the scroll leaves search, and then the list stays under the finger rather than going to the current
   note's row. A mouse or a trackpad on the desktop scrolls the list and changes nothing of the search, and neither does
   a scroll while a dialog or the settings pane is open.
-- **The count of the search hits** is a label in a capsule over the field, "1 result" or "<n> results", since the note
-  list then shows only some of the notebook's notes. A search that finds nothing shows none: the list says
-  "No Matches", which "0 results" would only say again.
+- **Nothing over the field counts the search hits** (#1100), as the owner asked. Each hit is described with its place
+  among them and their number (`docs/design/components.md`, "Describing"), so a screen reader can tell the number from
+  the list once a host publishes the descriptions ("What publishing them would need" there). A search that finds nothing
+  shows "No Matches" in the list.
 - **While the sidebar is put away** nothing of them moves, so it comes back with them where they go.
 - **They rise with the keyboard** over its own 250 ms, easing out, and sink as it goes.
 
@@ -1005,7 +1005,8 @@ notes sidebar's views and under the toolbar, the keyboard's focus, the menus and
   below, and its two lines in words, worked out against the look's time now, so dates read as they did. As the notebook
   view scrolls the shell stamps the notes' new places, the derived value moves the headers, and only a header that
   comes into view or whose words change draws again; a header that moves, or slides under the header band, draws
-  nothing again (`info-sidebar-draws-again-only-the-headers-that-change`).
+  nothing again (`info-sidebar-draws-again-only-the-headers-that-change`). The label of a pressed switch, while it
+  shows, draws again as another part of it comes to lie over a header.
 - **What it holds**: the kit's `views_by_key` of the headers, by a key hashed from the note's id, inside a view cut to
   the part of the sidebar that shows below the cut top. Each header holds its two date lines, each a view drawing its
   label and its date and sending the dates' action on a press, and its Note Actions button, which draws the kit's
@@ -1119,6 +1120,14 @@ the sidebar's chrome:
   and starts the two seconds again. A choice in the menu bar shows none, and takes away one that shows, since its words
   no longer hold; the label goes with the sidebar too. The shell keeps what it says and wakes to start its fade; the
   fade is the kit's animated value.
+- **The label looks like plain words of the sidebar** (#1100). They are in the ink of the headers' dates, and the
+  capsule is filled with the paper at 90% (`PRESSED_SWITCH_LABEL_FILL_PERCENT`), with no hairline and no shadow, so over
+  a note's header it sets the words off and the header shows through only faintly. The headers neither move nor fade for
+  it.
+- **The capsule is drawn only where a header lies under it.** Paper laid see-through over paper gives the paper back
+  only to within one step of 255 in a channel, since a renderer rounds, so over bare paper nothing is drawn but the
+  words. A header here is its whole band, 44 tall and as wide as the sidebar, its empty parts too. The label lies
+  under the buttons, so that it cuts nothing off their shadows.
 - **Appearance** toggles the settings pane as its key does. On the strip it first closes the info sidebar, and the pane
   opens once the strip rests on the notebook view, so closing it stays there. A pan that starts meanwhile, or another
   sidebar that opens, leaves the pane closed, and so do opening the pane by its key and closing it again, and coming

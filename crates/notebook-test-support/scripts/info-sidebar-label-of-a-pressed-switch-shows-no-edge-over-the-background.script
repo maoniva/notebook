@@ -1,0 +1,112 @@
+# The label a pressed switch shows over the info sidebar's foot looks like plain words of the sidebar. Its capsule, in the
+# paper's own colour and a little see-through, is drawn only where a note's header lies under it. So over bare paper every
+# pixel away from the words is what it was with no label, the shadows of the buttons among them, in either appearance and
+# while the label fades in and out.
+note
+  body "Tea"
+test host only
+host macos desktop with a spell checker
+app area 1104 by 800
+launched at 2026-12-27 09:00:00
+
+window gains focus
+refresh
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect device pixels at 886 739 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
+expect device pixels at 940 721 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
+expect device pixels at 940 727 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
+expect device pixels at 940 752 253 252 250, 253 252 250, 253 252 250, 253 252 250, 253 252 250, 253 252 250
+expect device pixels at 940 758 251 250 248, 251 250 248, 251 250 248, 251 250 248, 250 249 247, 250 249 247
+expect device pixels at 1000 739 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
+expect device pixels at 900 752 253 252 250, 253 252 250, 253 252 250, 253 252 250, 253 252 250, 253 252 250
+
+click button "Spell Check"
+refresh
+wait 60 ms
+refresh
+expect text "Spell check off" at 890 724, 117 by 30
+expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, text #37342c40 902.74 734.1 91.42 by 12.56 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+expect device pixels at 886 739 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
+expect device pixels at 940 721 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
+expect device pixels at 940 727 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
+expect device pixels at 940 752 253 252 250, 253 252 250, 253 252 250, 253 252 250, 253 252 250, 253 252 250
+expect device pixels at 940 758 251 250 248, 251 250 248, 251 250 248, 251 250 248, 250 249 247, 250 249 247
+expect device pixels at 1000 739 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
+expect device pixels at 900 752 253 252 250, 253 252 250, 253 252 250, 253 252 250, 253 252 250, 253 252 250
+wait 60 ms
+refresh
+expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, text #37342c7f 902.74 734.1 91.42 by 12.56 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+expect device pixels at 886 739 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
+expect device pixels at 940 721 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
+expect device pixels at 940 727 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
+expect device pixels at 940 752 253 252 250, 253 252 250, 253 252 250, 253 252 250, 253 252 250, 253 252 250
+expect device pixels at 940 758 251 250 248, 251 250 248, 251 250 248, 251 250 248, 250 249 247, 250 249 247
+expect device pixels at 1000 739 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
+expect device pixels at 900 752 253 252 250, 253 252 250, 253 252 250, 253 252 250, 253 252 250, 253 252 250
+wait 1880 ms
+refresh
+wait 150 ms
+refresh
+expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, text #37342c40 902.74 734.1 91.42 by 12.56 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+expect device pixels at 886 739 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
+expect device pixels at 940 721 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
+expect device pixels at 940 727 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
+expect device pixels at 940 752 253 252 250, 253 252 250, 253 252 250, 253 252 250, 253 252 250, 253 252 250
+expect device pixels at 940 758 251 250 248, 251 250 248, 251 250 248, 251 250 248, 250 249 247, 250 249 247
+expect device pixels at 1000 739 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
+expect device pixels at 900 752 253 252 250, 253 252 250, 253 252 250, 253 252 250, 253 252 250, 253 252 250
+
+wait 1000 ms
+appearance changes to dark
+refresh
+expect device pixels at 886 739 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 721 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 727 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 752 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 758 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 1000 739 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 900 752 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+
+click button "Spell Check"
+refresh
+wait 60 ms
+refresh
+expect text "Spell check on" at 890 724, 115 by 30
+expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, text #e0e0e040 902.74 734.42 89.08 by 12.24 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+expect device pixels at 886 739 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 721 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 727 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 752 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 758 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 1000 739 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 900 752 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+wait 60 ms
+refresh
+expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, text #e0e0e07f 902.74 734.42 89.08 by 12.24 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+expect device pixels at 886 739 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 721 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 727 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 752 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 758 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 1000 739 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 900 752 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+wait 1880 ms
+refresh
+wait 150 ms
+refresh
+expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, text #e0e0e040 902.74 734.42 89.08 by 12.24 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+expect device pixels at 886 739 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 721 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 727 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 752 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 758 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 1000 739 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 900 752 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
