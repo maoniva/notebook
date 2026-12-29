@@ -1,6 +1,6 @@
 use drawing::Colour;
 use geometry::{Point, Rect, Size};
-use interface_kit::{ControlsFade, Picture, PictureStep, Theme};
+use interface_kit::{ControlsFade, FootFade, Picture, PictureStep, Theme};
 
 use crate::pressed_switch_label::pressed_switch_label_size;
 
@@ -129,8 +129,10 @@ pub struct InfoSidebarSwitches {
 pub struct InfoSidebarControls {
     /// How far up the platform covers the app area at the bottom, as the home indicator does.
     pub covered_bottom: f32,
-    /// The paper the note info headers fade into under them, and that the label's capsule is filled with.
+    /// The paper the label's capsule is filled with.
     pub paper: Colour,
+    /// How the note info headers fade into the paper at the sidebar's foot.
+    pub foot_fade: FootFade,
     /// The switches, or `None` on a host with no checker of spelling, where none shows.
     pub switches: Option<InfoSidebarSwitches>,
     /// The label of the switch pressed last.
@@ -189,7 +191,7 @@ impl InfoSidebarControls {
             content,
             controls_top: self.top(content, theme),
             controls_height: f32::from(sizes.control_size),
-            paper: self.paper,
+            foot_fade: self.foot_fade,
         }
     }
 

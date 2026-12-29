@@ -34,6 +34,7 @@ mod bar_items;
 mod bar_motion;
 mod bar_segments;
 mod bar_views;
+mod bottom_fade;
 mod calendar;
 mod calendar_panel;
 mod centring;
@@ -81,6 +82,7 @@ pub use bar_items::{BarItemSized, BarItems, bar_items_by_key, bar_size};
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
 pub use bar_segments::{BarSegment, bar_segmented_control};
 pub use bar_views::{BarScroll, bar, bar_button, bar_divider, scrolled_bar};
+pub use bottom_fade::BottomFade;
 pub use calendar::{CalendarContent, CalendarDay, CalendarWords, Weekday};
 pub use calendar_panel::{CalendarEvents, CalendarShown, calendar};
 pub use choice::{ChoiceSegment, choice};
@@ -96,7 +98,7 @@ pub use dialog::{
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
-pub use floating_control::{ControlsFade, FloatingControlDrawing, FloatingControlSizes};
+pub use floating_control::{ControlsFade, FloatingControlDrawing, FloatingControlSizes, FootFade};
 pub use form::{
     FormWordsKind, form, form_button, form_group, form_lines, form_row, form_row_across, form_words,
 };

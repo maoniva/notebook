@@ -5,8 +5,13 @@ use super::ControlSizes;
 use crate::FloatingControlSizes;
 
 impl FloatingControlSizes {
-    /// How far above the controls what scrolls under them begins to fade out into the paper, for every pointer.
+    /// How far above the controls what scrolls under them begins to fade out into the paper beside the notebook view,
+    /// for every pointer.
     pub const FADE_ABOVE: f32 = 24.0;
+
+    /// The room between the controls and the last row of what scrolls under them once it is scrolled to its end, for
+    /// every pointer.
+    pub const ROOM_ABOVE: f32 = 24.0;
 }
 
 impl ControlSizes {

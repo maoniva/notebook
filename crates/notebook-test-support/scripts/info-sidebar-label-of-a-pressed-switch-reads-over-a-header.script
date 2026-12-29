@@ -17,7 +17,7 @@ refresh
 move scroller notebook to 379 settled
 refresh
 expect group 2 "Note Dates" at 160 256, 240 by 44
-expect drawn in 160 250 240 by 50 fill paper 0 0 400 by 400, fill paper 160 0 240 by 400, text #37342c42 176.6 265.63 44.65 by 7.47 "Inter Regular" opsz 14 wght 500 size 10 baseline 273, text #37342c7f 230.54 264.89 73.42 by 10.04 "Inter Regular" size 11 baseline 273, text #37342c42 176.88 283.72 34.27 by 7.28 "Inter Regular" opsz 14 wght 500 size 10 baseline 291, text #37342c7f 230.54 282.89 73.42 by 10.04 "Inter Regular" size 11 baseline 291, rounded rect ink 371.92 276.8 2.4 by 2.4 radius 1.2, rounded rect ink 376.8 276.8 2.4 by 2.4 radius 1.2, rounded rect ink 381.67 276.8 2.4 by 2.4 radius 1.2, fill fading up paper 160 282 240 by 70 and no others
+expect drawn in 160 250 240 by 50 fill paper 0 0 400 by 400, fill paper 160 0 240 by 400, text #37342c42 176.6 265.63 44.65 by 7.47 "Inter Regular" opsz 14 wght 500 size 10 baseline 273, text #37342c7f 230.54 264.89 73.42 by 10.04 "Inter Regular" size 11 baseline 273, text #37342c42 176.88 283.72 34.27 by 7.28 "Inter Regular" opsz 14 wght 500 size 10 baseline 291, text #37342c7f 230.54 282.89 73.42 by 10.04 "Inter Regular" size 11 baseline 291, rounded rect ink 371.92 276.8 2.4 by 2.4 radius 1.2, rounded rect ink 376.8 276.8 2.4 by 2.4 radius 1.2, rounded rect ink 381.67 276.8 2.4 by 2.4 radius 1.2 and no others
 
 tap button "Spell Check"
 refresh
@@ -25,15 +25,15 @@ wait 120 ms
 refresh
 expect group 2 "Note Dates" at 160 256, 240 by 44
 expect text "Spell check off" at 176 262, 131 by 32
-expect drawn in 160 250 240 by 50 fill paper 0 0 400 by 400, fill paper 160 0 240 by 400, text #37342c42 176.6 265.63 44.65 by 7.47 "Inter Regular" opsz 14 wght 500 size 10 baseline 273, text #37342c7f 230.54 264.89 73.42 by 10.04 "Inter Regular" size 11 baseline 273, text #37342c42 176.88 283.72 34.27 by 7.28 "Inter Regular" opsz 14 wght 500 size 10 baseline 291, text #37342c7f 230.54 282.89 73.42 by 10.04 "Inter Regular" size 11 baseline 291, rounded rect ink 371.92 276.8 2.4 by 2.4 radius 1.2, rounded rect ink 376.8 276.8 2.4 by 2.4 radius 1.2, rounded rect ink 381.67 276.8 2.4 by 2.4 radius 1.2, fill fading up paper 160 282 240 by 70, rounded rect #fffefce5 176 262 131 by 32 radius 16, text #37342c7f 188.85 271.57 105.48 by 14.49 "Inter Regular" opsz 14 wght 500 size 15 baseline 283 and no others
+expect drawn in 160 250 240 by 50 fill paper 0 0 400 by 400, fill paper 160 0 240 by 400, text #37342c42 176.6 265.63 44.65 by 7.47 "Inter Regular" opsz 14 wght 500 size 10 baseline 273, text #37342c7f 230.54 264.89 73.42 by 10.04 "Inter Regular" size 11 baseline 273, text #37342c42 176.88 283.72 34.27 by 7.28 "Inter Regular" opsz 14 wght 500 size 10 baseline 291, text #37342c7f 230.54 282.89 73.42 by 10.04 "Inter Regular" size 11 baseline 291, rounded rect ink 371.92 276.8 2.4 by 2.4 radius 1.2, rounded rect ink 376.8 276.8 2.4 by 2.4 radius 1.2, rounded rect ink 381.67 276.8 2.4 by 2.4 radius 1.2, rounded rect #fffefce5 176 262 131 by 32 radius 16, text #37342c7f 188.85 271.57 105.48 by 14.49 "Inter Regular" opsz 14 wght 500 size 15 baseline 283 and no others
 
 move scroller notebook to 415 settled
 refresh
 expect group 2 "Note Dates" at 160 220, 240 by 44
-expect drawn in 176 262 131 by 32 fill paper 0 0 400 by 400, fill paper 160 0 240 by 400, fill fading up paper 160 282 240 by 70, rounded rect #fffefce5 176 262 131 by 2 radius 16, text #37342c7f 188.85 271.57 105.48 by 14.49 "Inter Regular" opsz 14 wght 500 size 15 baseline 283 and no others
+expect drawn in 176 262 131 by 32 fill paper 0 0 400 by 400, fill paper 160 0 240 by 400, rounded rect #fffefce5 176 262 131 by 2 radius 16, text #37342c7f 188.85 271.57 105.48 by 14.49 "Inter Regular" opsz 14 wght 500 size 15 baseline 283 and no others
 
 move scroller notebook to 379 settled
 appearance changes to dark
 refresh
 expect group 2 "Note Dates" at 160 256, 240 by 44
-expect drawn in 160 250 240 by 50 fill paper 0 0 400 by 400, fill paper 160 0 240 by 400, text #e0e0e042 176.6 265.63 44.65 by 7.47 "Inter Regular" opsz 14 wght 500 size 10 baseline 273, text #e0e0e07f 230.54 264.89 73.42 by 10.04 "Inter Regular" size 11 baseline 273, text #e0e0e042 176.88 283.72 34.27 by 7.28 "Inter Regular" opsz 14 wght 500 size 10 baseline 291, text #e0e0e07f 230.54 282.89 73.42 by 10.04 "Inter Regular" size 11 baseline 291, rounded rect ink 371.92 276.8 2.4 by 2.4 radius 1.2, rounded rect ink 376.8 276.8 2.4 by 2.4 radius 1.2, rounded rect ink 381.67 276.8 2.4 by 2.4 radius 1.2, fill fading up paper 160 282 240 by 70, rounded rect #000000e5 176 262 131 by 32 radius 16, text #e0e0e07f 188.85 271.57 105.48 by 14.49 "Inter Regular" opsz 14 wght 500 size 15 baseline 283 and no others
+expect drawn in 160 250 240 by 50 fill paper 0 0 400 by 400, fill paper 160 0 240 by 400, text #e0e0e042 176.6 265.63 44.65 by 7.47 "Inter Regular" opsz 14 wght 500 size 10 baseline 273, text #e0e0e07f 230.54 264.89 73.42 by 10.04 "Inter Regular" size 11 baseline 273, text #e0e0e042 176.88 283.72 34.27 by 7.28 "Inter Regular" opsz 14 wght 500 size 10 baseline 291, text #e0e0e07f 230.54 282.89 73.42 by 10.04 "Inter Regular" size 11 baseline 291, rounded rect ink 371.92 276.8 2.4 by 2.4 radius 1.2, rounded rect ink 376.8 276.8 2.4 by 2.4 radius 1.2, rounded rect ink 381.67 276.8 2.4 by 2.4 radius 1.2, rounded rect #000000e5 176 262 131 by 32 radius 16, text #e0e0e07f 188.85 271.57 105.48 by 14.49 "Inter Regular" opsz 14 wght 500 size 15 baseline 283 and no others
