@@ -291,18 +291,21 @@ fn menu_bar_menus(shows: WhatTheMenuBarShows) -> Vec<MenuBarMenu> {
 
 fn menu_bar_edit_menu(shows: WhatTheMenuBarShows) -> MenuBarMenu {
     let acts_on = shows.menu_bar_edit_menu_acts_on;
-    let edit = |label: &str, action| item(label, action, acts_on.enabled(action));
+    let edit = |(label, action): (&str, NamedAction)| item(label, action, acts_on.enabled(action));
+    let [cut, copy, copy_as_markdown, paste, paste_and_match_style] = CLIPBOARD_ITEMS;
     let mut entries = vec![
-        edit("Undo", NamedAction::Undo),
-        edit("Redo", NamedAction::Redo),
+        edit(("Undo", NamedAction::Undo)),
+        edit(("Redo", NamedAction::Redo)),
         MenuBarEntry::Separator,
+        edit(cut),
+        edit(copy),
+        edit(copy_as_markdown),
+        edit(paste),
+        edit(paste_and_match_style),
+        edit(("Select All", NamedAction::SelectAll)),
+        MenuBarEntry::Separator,
+        edit(("Find", NamedAction::StartSearch)),
     ];
-    entries.extend(CLIPBOARD_ITEMS.map(|(label, action)| edit(label, action)));
-    entries.extend([
-        edit("Select All", NamedAction::SelectAll),
-        MenuBarEntry::Separator,
-        edit("Find", NamedAction::StartSearch),
-    ]);
     entries.extend(shows.spelling.map(spelling_submenu));
     MenuBarMenu {
         title: "Edit".to_owned(),
