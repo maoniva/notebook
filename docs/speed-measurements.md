@@ -2566,6 +2566,64 @@ open the menu.
   The time from the glass to the app and from the frame to the glass was not measured on one, nor how soon iOS shows
   the menu it is asked for.
 
+### The first Close Search as the keyboard sinks
+
+On 29 December 2026 (#1121), on the M1 Mac in the iOS 26.5 simulator's iPhone 17 Pro, `scenarios.app` in release on 40
+notes of `note.txt`: the app installed afresh, then launched twice, each time opening search and closing it twice at
+full speed while the screen was recorded. The frame log now says how long each part of a frame's drawing took
+(`frame N drawing:`): waiting for a drawable, Skia making its commands, and waiting until they were scheduled.
+
+**The part that waits is Skia making its commands, where Metal compiles a program on the main thread.** The longest
+stall seen, 397.7 ms, was in an earlier launch with no warm-up, as search opened a second time: that part took 396.3 ms,
+the wait for a drawable 0.03 ms and the wait for the scheduling 1.3 ms. Every frame over 25 ms in a move of the keyboard
+was so. The longest frame drawn in a move, in milliseconds, for each install:
+
+| Build | First launch | Second launch |
+|---|---|---|
+| Before, with the app's warm-up | 34.9, 53.4, 34.8, 37.6 | 8.2, 7.0, 248.2, 7.1 |
+| The warm-up's new view, and the plus turned as a group | 40.9, 53.6, 38.6, 36.1, 38.2, 36.8, 58.8, 37.2, 51.9, 37.7 | 8.4, 8.6, 9.8, 226.5, 7.9, 8.1, 9.2, 6.1, 6.7, 6.1 |
+| And hairlines and clips as below | 5.2, 5.5, 7.4, 6.6, 5.2, 5.1, 4.8, 5.2 | 5.3, 4.9, 5.4, 5.4, 5.1, 6.7, 4.8, 5.1 |
+
+A build that named the programs compiled after the warm-up found three causes, each a program that a first launch may
+not have needed and a later one then compiles, for about 220 to 240 ms where a first launch took 33 to 40. That the later
+one is longer because Metal's compiler has to start again is a guess.
+
+- **The hairline of a capsule was a path.** The notebook switcher and the search field change their width in every
+  frame, so each frame had a new path. Skia draws a path 163 to 324 device pixels wide from a distance field it keeps in
+  an atlas, with a program nothing else needs, and the new paths filled the atlas until it took a second page, for which
+  every program that reads it is compiled again. The hairline is now `StrokeRoundedRect`, which needs no path. The
+  controls over a sidebar have since lost their hairline (#1102), but a search field that marks a problem, and the
+  bars, keep it.
+- **The switcher's name was cut by a clip whose corners were not all alike.** On some frames rounding left two corners'
+  radii longer than their side, Skia shortened them, and Ganesh compiled another program for the clip. The corners are
+  now a thousandth of a point shorter than half the side.
+- **The turning plus was a new path in every frame.** It is now one path in a turned group.
+
+With them the only program compiled after the warm-up, in six launches, was one of 4 to 9 ms before the first search.
+After an install the first two frames of a launch still take about 400 and 60 to 80 ms, before the warm-up
+(`docs/not-yet.md`, the shaders kept compiled across an install).
+
+The new view alone took no stall away, as the table shows. It stays because no other view of a finger's warm-up draws
+the notes sidebar's controls or a turned group. The build with all the changes was not measured without it. Its step
+took 9.7 to 12.4 ms on the main thread, of 95 to 109 ms for all 29 steps.
+
+Three runs of `s58-search-field-on-the-keyboard` at `18dffbee8`, each after an install, kept to every bound on the
+drawing. The app was not run again for the script's last change to its checks, `c17e5d47e`, which read the recordings
+and logs once more and printed these numbers: the longest frame from the first rise of the keyboard to the last took
+36.4, 36.1 and 36.0 ms at full speed, and every other at most 7.8 ms.
+
+Three more runs at `38272b2ef`, after the controls over the sidebars lost their hairline (#1102), each after an
+install, were read with the script as #1121 leaves it. The longest frame took 38.2, 37.3 and 46.9 ms, drawn once in
+each run as a hit was opened and begun before the keyboard's sinking was announced; every other took at most 7.7 ms.
+What that frame waits for is not known (`docs/not-yet.md`, the row on every view in the warm-up). The field was at
+most 18.0, 51.7 and 40.4 points off its place in the first Close Search, against 162.7 with the stall and 60 allowed,
+and at most 53.0 as the keyboard sank in any move.
+
+All three failed one check: at full speed the rising keyboard covered part of the field in some frames, by at most
+2.0, 26.7 and 23.7 points (#1144). The script had taken the foot of the cross in Close Search for the field's when
+that was covered, so the "never covered" of earlier runs at full speed does not show that it was not. At a tenth of
+the speed it was never covered.
+
 ## Frame layers
 
 ADR 0023 keeps frame layers, parts of a frame kept as images and composed into later frames, out of the app. These are

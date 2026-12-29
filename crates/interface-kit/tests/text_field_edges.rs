@@ -71,7 +71,7 @@ fn edges_drawn(frame: &Frame) -> Vec<Colour> {
         .items()
         .iter()
         .filter_map(|item| match item {
-            DisplayItem::StrokePath { colour, .. } => Some(*colour),
+            DisplayItem::StrokeRoundedRect { colour, .. } => Some(*colour),
             _ => None,
         })
         .collect()

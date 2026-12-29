@@ -4,10 +4,10 @@ use host_contract::{App, HeldRow, HeldRowId, HostEventKind, HostTime, PlatformMe
 use super::ScrollerHost;
 
 impl<A: App> ScrollerHost<A> {
-    /// The row a finger rests on, which the platform may lift, or `None` when there is none or a menu of the platform's
-    /// is open or waits to open.
+    /// The row a finger rests on, which the platform may lift, or `None` when there is none or a menu or an alert
+    /// of the platform's is open or waits to open.
     pub fn held_row(&self) -> Option<HeldRow> {
-        if self.has_platform_menu() {
+        if self.has_platform_menu_or_alert() {
             return None;
         }
         self.app.held_row()
@@ -15,16 +15,16 @@ impl<A: App> ScrollerHost<A> {
 
     /// Tells the app the platform lifts the row `id`, which a finger holds at `at`, and gives the menu to show beside it,
     /// as [`Self::take_menu_to_open`] does. The app draws a frame in this call when it needs one to ask for the menu,
-    /// and the next one it draws is shown. With no menu, the row is told to be back and `None` given. While a menu of the
-    /// platform's is open or waits to open, as when another finger opened one since [`Self::held_row`] was asked, the app
-    /// is told nothing and `None` given.
+    /// and the next one it draws is shown. With no menu, the row is told to be back and `None` given. While a menu or an
+    /// alert of the platform's is open or waits to open, as when another finger opened a menu since [`Self::held_row`] was
+    /// asked, the app is told nothing and `None` given.
     pub fn lift_held_row(
         &mut self,
         id: HeldRowId,
         at: Point,
         now: HostTime,
     ) -> Option<PlatformMenu> {
-        if self.has_platform_menu() {
+        if self.has_platform_menu_or_alert() {
             return None;
         }
         self.deliver(now, HostEventKind::HeldRowLifted { id, at });

@@ -24,8 +24,8 @@ dialog"). Should a wheel or a trackpad over its scrim also scroll nothing?
   A dialog's scrim could answer the same, for a finger alone.
 
 - On a host whose dialogs are the platform's own alerts (`docs/design/host-contract.md`, "Alerts the platform shows")
-  the platform says what scrolls behind one. No host shows them yet. Once both do, the question is left for the dialog
-  with a calendar, which stays the kit's.
+  the platform says what scrolls behind one. The iPhone shows them, where nothing scrolls behind an alert, and the Mac does
+  not yet (#1108). Once both do, the question is left for the dialog with a calendar, which stays the kit's.
 
 **Ways to stop it:**
 

@@ -1,10 +1,11 @@
-use host_apple::{MenusToFollow, ScrollViewPlace, ScrollerHost, SheetChange, SlotArea};
+use host_apple::{ScrollViewPlace, ScrollerHost, SheetChange, SlotArea};
 use host_contract::{App, AppearanceAsked, HostTime, TextInputRequest};
 use host_shared::FrameLog;
 use objc2::DefinedClass;
 
 use super::HostScrollView;
 use super::child_scroll_views::UiKitChildScrollViews;
+use super::platform_alerts::MenusAndAlertsToFollow;
 use super::text_input_answering::place_of_text_input;
 use crate::frame_drawing::FrameDrawing;
 use crate::frame_watcher::tell_frame_watcher;
@@ -20,7 +21,7 @@ struct AfterLayout {
     pasted_formats: Option<Vec<String>>,
     sheet: Option<SheetChange>,
     content_moved: bool,
-    menus: MenusToFollow,
+    menus_and_alerts: MenusAndAlertsToFollow,
     wake_at: Option<HostTime>,
     now: HostTime,
 }
@@ -40,7 +41,7 @@ fn waits_for_next_refresh(
 impl AfterLayout {
     const fn waiting(
         content_moved: bool,
-        menus: MenusToFollow,
+        menus_and_alerts: MenusAndAlertsToFollow,
         wake_at: Option<HostTime>,
         now: HostTime,
     ) -> Self {
@@ -52,7 +53,7 @@ impl AfterLayout {
             pasted_formats: None,
             sheet: None,
             content_moved,
-            menus,
+            menus_and_alerts,
             wake_at,
             now,
         }
@@ -76,6 +77,7 @@ impl HostScrollView {
 
     fn do_what_the_app_asked(&self, after: AfterLayout) {
         self.set_wake_timer(after.wake_at, after.now);
+        self.follow_alerts(after.menus_and_alerts.alerts);
         if after.content_moved
             && let Some(view) = self.answering_text_input_view()
         {
@@ -85,7 +87,7 @@ impl HostScrollView {
         if let Some(change) = after.sheet {
             self.change_sheet(change);
         }
-        self.follow_menus(after.menus);
+        self.follow_menus(after.menus_and_alerts.menus);
         if let Some(appearance) = after.appearance {
             self.draw_window_in(appearance);
         }
@@ -122,7 +124,7 @@ impl HostScrollView {
             host.end_layout_pass(now);
             return Some(AfterLayout::waiting(
                 notebook_moved_under_field,
-                host.take_menus_to_follow(),
+                MenusAndAlertsToFollow::of(host),
                 host.wake_at(),
                 now,
             ));
@@ -154,7 +156,7 @@ impl HostScrollView {
             pasted_formats: host.take_pasted_formats(),
             sheet: host.take_sheet_change(),
             content_moved: notebook_moved_under_field || notebook_scroller_set,
-            menus: host.take_menus_to_follow(),
+            menus_and_alerts: MenusAndAlertsToFollow::of(host),
             wake_at: host.wake_at(),
             now,
         })

@@ -49,8 +49,8 @@ run dragged tap:200,300 sleep:1 dtap:200,300 sleep:1 $drag_from_the_top $(read_a
 run typed $to_the_end $custom $(read_as typing) away:1 tap:200,150 sleep:1.5 $(read_as tapped) \
   $drag_while_typing $drag_while_typing $drag_while_typing $(read_as put-away) \
   $drag_from_the_top $drag_from_the_top $drag_from_the_top $drag_from_the_top $(read_as closed)
-run kept $to_the_end tap:90,810 sleep:1.5 shot:asked tap:224,731 sleep:1.5 shot:kept away:1 "$tick" sleep:1.5
-run reset $to_the_end tap:90,810 sleep:1.5 tap:304,731 sleep:1.5 shot:reset away:1 "$tick" sleep:1.5
+run kept $to_the_end tap:90,810 sleep:1.5 shot:asked button:Cancel sleep:1.5 shot:kept away:1 "$tick" sleep:1.5
+run reset $to_the_end tap:90,810 sleep:1.5 button:Reset sleep:1.5 shot:reset away:1 "$tick" sleep:1.5
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
 import json, os, sys
 

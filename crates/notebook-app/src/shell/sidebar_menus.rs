@@ -26,12 +26,7 @@ impl NotebookShell {
             return;
         };
         switcher.place(
-            SwitcherPlace {
-                rect: controls.notebook_switcher(),
-                width_at_rest: controls.notebook_switcher_at_rest().size.width,
-                search_mode: controls.search_mode,
-                name: &notebook.name,
-            },
+            SwitcherPlace::among(controls, &notebook.name),
             &mut self.fonts,
         );
     }

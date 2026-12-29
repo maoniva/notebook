@@ -52,7 +52,7 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
         text_starts(&host.force_frame().display_list.clone()),
         notebook_view
     );
-    assert_eq!(views.len(), 30);
+    assert_eq!(views.len(), 31);
     let [notes_opening, notes_open, notes_closing, info_open] =
         [0, 3, 4, 13].map(|number| text_starts(&views[number]));
     assert_eq!(notes_opening, notebook_view);
@@ -106,7 +106,7 @@ fn the_app_warms_up_with_the_note_list_filter_menu_and_then_a_note_dialog_over_t
         drop: 6.0,
         blur_deviation: 16.0,
     };
-    assert_eq!(views.len(), 30);
+    assert_eq!(views.len(), 31);
     assert_eq!(shadows(&views[3]), vec![controls_shadow; 3]);
     assert_eq!(
         [20, 21].map(|number| shadows(&views[number])[3..].to_vec()),
@@ -137,7 +137,7 @@ fn the_app_warms_up_with_the_new_note_control_wholly_shown_and_then_fading() {
         drop: 6.0,
         blur_deviation: 16.0,
     };
-    assert_eq!(views.len(), 30);
+    assert_eq!(views.len(), 31);
     assert_eq!(
         [22, 23].map(|number| shadows(&views[number])[3..].to_vec()),
         [
@@ -204,7 +204,7 @@ fn the_app_warms_up_with_each_look_of_the_new_note_control_and_then_of_the_costl
     let views = host.warm_up();
 
     let track = (90.0, 24.0, SEGMENT_TRACK);
-    assert_eq!(views.len(), 30);
+    assert_eq!(views.len(), 31);
     assert_eq!(
         bars_and_control_fills(&views[22..28]),
         [
@@ -229,7 +229,7 @@ fn where_the_pointer_is_a_finger_the_app_warms_up_with_the_pulled_new_note_contr
 
     let views = host.warm_up();
 
-    assert_eq!(views.len(), 28);
+    assert_eq!(views.len(), 29);
     assert_eq!(
         bars_and_control_fills(&views[22..26]),
         [
@@ -239,7 +239,31 @@ fn where_the_pointer_is_a_finger_the_app_warms_up_with_the_pulled_new_note_contr
             (Some(448.0), vec![(38.0, 38.0, ON), (58.0, 38.0, HELD)]),
         ]
     );
-    assert_eq!(text_count(&views[27]) - text_count(&views[13]), 39);
+    assert_eq!(text_count(&views[28]) - text_count(&views[13]), 39);
+}
+
+fn shadow_widths(display_list: &DisplayList) -> Vec<f32> {
+    drawn_items(&frame_of(display_list))
+        .into_iter()
+        .filter(|item| matches!(item.shape, DrawnShape::Shadow { .. }))
+        .map(|item| item.bounds.size.width)
+        .collect()
+}
+
+#[test]
+fn the_app_warms_up_with_the_search_button_half_grown_into_the_field_whatever_the_pointer() {
+    for (state, view, widths_of_controls) in [
+        (ios_state(WINDOW), 27, [218.0, 46.0, 160.0]),
+        (macos_desktop_state(WINDOW), 29, [105.0, 36.0, 61.0]),
+    ] {
+        let (mut host, _library_folder) = open_small_library_on(state);
+        host.refresh();
+
+        let views = host.warm_up();
+
+        let widths = shadow_widths(&views[view]);
+        assert_eq!(widths[widths.len() - 3..], widths_of_controls);
+    }
 }
 
 #[test]
@@ -271,7 +295,7 @@ fn each_view_of_the_warm_up_leaves_the_controls_described_as_before_it() {
         number += 1;
     });
 
-    assert_eq!((number, views_that_changed_them), (30, Vec::new()));
+    assert_eq!((number, views_that_changed_them), (31, Vec::new()));
 }
 
 fn text_count(display_list: &DisplayList) -> usize {
@@ -294,7 +318,7 @@ fn the_app_warms_up_with_the_toolbars_row_scrolled_by_a_control_and_by_part_of_o
         .into_iter()
         .filter(|start| !behind.contains(start))
         .collect();
-    assert_eq!(views.len(), 30);
+    assert_eq!(views.len(), 31);
     assert_eq!(
         toolbar_labels,
         [
@@ -302,7 +326,7 @@ fn the_app_warms_up_with_the_toolbars_row_scrolled_by_a_control_and_by_part_of_o
             168.230_47, 195.792_97
         ]
     );
-    assert_eq!(text_count(&views[29]) - text_count(&views[13]), 41);
+    assert_eq!(text_count(&views[30]) - text_count(&views[13]), 41);
 }
 
 #[test]
@@ -312,8 +336,8 @@ fn a_library_not_read_warms_up_with_the_written_days_calendar_over_a_sample_note
 
     let views = host.warm_up();
 
-    assert_eq!(views.len(), 30);
-    assert_eq!(text_count(&views[29]) - text_count(&views[13]), 44);
+    assert_eq!(views.len(), 31);
+    assert_eq!(text_count(&views[30]) - text_count(&views[13]), 44);
 }
 
 #[test]
@@ -335,7 +359,7 @@ fn an_open_menu_of_the_platform_s_stays_through_a_warm_up_which_waits_until_it_c
         assert_eq!(host.warm_up(), []);
         assert_eq!(host.take_requests(), []);
         host.close_platform_menu();
-        assert_eq!(host.warm_up().len(), 30);
+        assert_eq!(host.warm_up().len(), 31);
     }
 }
 
@@ -348,7 +372,7 @@ fn a_warm_up_asks_for_no_alert_of_the_platform_s_and_waits_until_an_open_one_clo
         app.with_sidebars_at_first_launch(sidebars_open(true, false))
     });
     host.refresh();
-    assert_eq!(host.warm_up().len(), 30);
+    assert_eq!(host.warm_up().len(), 31);
     assert!(host.platform_alert().is_none());
 
     let middle = middle_of_control(&host, "notebook switcher");
@@ -362,7 +386,7 @@ fn a_warm_up_asks_for_no_alert_of_the_platform_s_and_waits_until_an_open_one_clo
     assert_eq!(host.warm_up(), []);
     assert!(host.platform_alert().is_some());
     host.press_platform_alert_button(0);
-    assert_eq!(host.warm_up().len(), 30);
+    assert_eq!(host.warm_up().len(), 31);
 }
 
 fn place_of_menu_item(host: &TestHost<NotebookApp>, label: &str) -> usize {

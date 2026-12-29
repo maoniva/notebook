@@ -227,6 +227,7 @@ impl FrameDrawing {
                 Ok(drawn) => {
                     frame_log.frame_presented(frame_started, frame_drawn);
                     frame_log.frame_stretches(drawn.stretches, drawn.splitting);
+                    frame_log.frame_drawing_parts(drawn.parts);
                 }
                 Err(not_presented) => {
                     frame_log.happening("frame not presented", &not_presented.reason());

@@ -11,13 +11,16 @@ use host_shared::{ThreadWakes, offer_thread_working_time_to_time_limit};
 
 mod held_rows;
 mod keyboard;
+mod platform_alerts;
 mod platform_menus;
 mod platform_requests;
 mod scroller_changes;
 mod sheet;
+mod shown_in_turn;
 mod slots;
 mod text_input;
 
+pub use platform_alerts::AlertsToFollow;
 pub use platform_menus::MenusToFollow;
 use platform_requests::PlatformRequests;
 pub use platform_requests::WindowChange;
@@ -380,7 +383,10 @@ impl<A: App> ScrollerHost<A> {
                     self.platform.keep_service_to_answer(id, service);
                 }
                 HostRequest::CloseMenu(id) => self.platform.close_menu(id),
-                HostRequest::CloseAlert(_) | HostRequest::AlertFieldChecked(..) => {}
+                HostRequest::CloseAlert(id) => self.platform.close_alert(id),
+                HostRequest::AlertFieldChecked(id, check) => {
+                    self.platform.alerts.keep_field_check(id, check);
+                }
                 HostRequest::SetScroller(scroller) => self.keep_scroller_change(scroller),
                 HostRequest::RemoveScroller(name) => self.keep_scroller_removal(name),
                 HostRequest::Close => self.close_wanted = self.close_requested,

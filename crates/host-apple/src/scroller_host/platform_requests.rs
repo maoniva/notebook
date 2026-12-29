@@ -8,12 +8,14 @@ use host_contract::{
 use geometry::Size;
 
 use super::ScrollerHost;
-use super::platform_menus::PlatformMenus;
-use host_contract::ServiceResult;
+use super::platform_alerts::PlatformAlerts;
+use super::shown_in_turn::ShownInTurn;
+use host_contract::{AlertAnswer, PlatformMenu, ServiceResult};
 
 use host_shared::{
     PlatformClipboard, PlatformHaptics, PlatformKeyStore, PlatformServices, PlatformSpellChecker,
-    PlatformSpellingSuggester, ReplacementsAskedFor, capital_at_sentence_start, service_result,
+    PlatformSpellingSuggester, PressesUnderMenusAndAlerts, ReplacementsAskedFor,
+    capital_at_sentence_start, service_result,
 };
 
 #[derive(Debug, Default)]
@@ -24,7 +26,9 @@ pub(super) struct PlatformRequests {
     key_store: Option<Box<dyn PlatformKeyStore>>,
     spelling: PlatformSpelling,
     late_answers: LateAnswers,
-    pub(super) menus: PlatformMenus,
+    pub(super) menus: ShownInTurn<PlatformMenu>,
+    pub(super) alerts: PlatformAlerts,
+    pub(super) presses: PressesUnderMenusAndAlerts,
     pub(super) wake_at: Option<HostTime>,
     pub(super) pointer_shape: Option<PointerShape>,
     pub(super) edit_menu_wanted: bool,
@@ -80,6 +84,7 @@ impl PlatformRequests {
     pub(super) fn keep_service_to_answer(&mut self, id: RequestId, service: ServiceRequest) {
         match service {
             ServiceRequest::ShowMenu(menu) => self.menus.wait_to_open(id, menu),
+            ServiceRequest::ShowAlert(alert) => self.alerts.shown.wait_to_open(id, *alert),
             ServiceRequest::ReadClipboard { ref formats }
             | ServiceRequest::CheckClipboard { ref formats } => {
                 self.pasted_formats = Some(formats.clone());
@@ -93,6 +98,13 @@ impl PlatformRequests {
         if self.menus.close_and_say_if_it_still_waited(id) {
             self.late_answers
                 .keep(id, ServiceResult::MenuClosed { chosen: None });
+        }
+    }
+
+    pub(super) fn close_alert(&mut self, id: RequestId) {
+        if self.alerts.shown.close_and_say_if_it_still_waited(id) {
+            self.late_answers
+                .keep(id, ServiceResult::AlertAnswered(AlertAnswer::default()));
         }
     }
 

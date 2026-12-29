@@ -227,14 +227,14 @@ fn a_menu_is_the_platform_s_from_the_app_s_asking_until_it_closed_or_could_not_b
         HostEventKind::Started(_) => vec![show(1, "Fruit")],
         _ => Vec::new(),
     });
-    let waiting = host.has_platform_menu();
+    let waiting = host.has_platform_menu_or_alert();
     host.take_menu_to_open(AT_100);
-    let open = host.has_platform_menu();
+    let open = host.has_platform_menu_or_alert();
 
     host.menu_not_shown(AT_500);
 
     assert_eq!(
-        (waiting, open, host.has_platform_menu()),
+        (waiting, open, host.has_platform_menu_or_alert()),
         (true, true, false)
     );
     assert_eq!(
