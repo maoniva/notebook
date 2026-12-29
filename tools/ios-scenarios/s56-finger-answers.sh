@@ -3,7 +3,8 @@
 # note and on the toolbar, beside New Note, and how soon after that it draws, or opens iOS's menu for Note Actions
 # (#1089). Each finger is held for 0.3 s. The app has to be told of it, as the same finger going down or lifting and not
 # as cancelled, within 34 ms, two refreshes, of iOS's telling the window, and to present a frame, or turn to opening the
-# menu, within another 50 ms; the menu has to show. New Note has no such limit: it is there to compare with. What the
+# menu, within another 50 ms, but for a checkbox as a finger goes down on it, which looks no different held. The menu has
+# to show. New Note has no such limit: it is there to compare with. What the
 # frame shows is not looked at here: the script info-sidebar-buttons-on-the-iphone-answer-in-the-first-frame holds that
 # on the test host. The pictures show that each button did what it does. Only the app runs it, on a library of any size
 # whose first note begins with a line of body text, in the simulator of an iPhone 17 Pro, where the buttons lie under the
@@ -68,7 +69,8 @@ for moment in ("spell-check", "auto-caps", "note-actions", "checkbox", "toolbar"
         what = "menu-asked" if opens_menu else "drawn"
         followed = None if told is None else first(timing, what, told)
         waited, took = milliseconds(fingers[0], told), milliseconds(told, followed)
-        good = moment == "new-note" or (within(waited, TOLD_WITHIN_MS) and within(took, NEXT_WITHIN_MS))
+        looks_no_different = (moment, phase) == ("checkbox", "down")
+        good = moment == "new-note" or (within(waited, TOLD_WITHIN_MS) and (looks_no_different or within(took, NEXT_WITHIN_MS)))
         ok &= good
         rest = ""
         if opens_menu and told is not None:
