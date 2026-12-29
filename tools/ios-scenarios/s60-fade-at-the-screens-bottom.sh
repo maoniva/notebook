@@ -1,5 +1,5 @@
 #!/bin/bash
-# The note list and the info sidebar's headers fade at the screen's foot as the notebook view does, and show beside and
+# The note list and the info sidebar's headers fade at the screen's bottom as the notebook view does, and show beside and
 # under the controls above it (#1091). Only the app runs it, on a library made by `generate-library` with
 # `--text short-note.txt` given 30 times. The places are those of an iPhone 17 Pro. Each picture is taken in the light
 # and the dark appearance, for looking at: `notebook` with the notebook view, `list` with the note list scrolled part
@@ -8,7 +8,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
-name="s60-fade-at-the-screens-foot"
+name="s60-fade-at-the-screens-bottom"
 out="$SCENARIO_RESULTS/$name"
 rm -rf "$out"
 mkdir -p "$out"

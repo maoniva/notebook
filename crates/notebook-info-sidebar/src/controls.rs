@@ -1,6 +1,6 @@
 use drawing::Colour;
 use geometry::{Point, Rect, Size};
-use interface_kit::{ControlsFade, FootFade, Picture, PictureStep, Theme};
+use interface_kit::{ControlsFade, FloatingControlSizes, FootFade, Picture, PictureStep, Theme};
 
 use crate::pressed_switch_label::pressed_switch_label_size;
 
@@ -140,6 +140,14 @@ pub struct InfoSidebarControls {
 }
 
 impl InfoSidebarControls {
+    /// The room below the last note that lets its header be scrolled clear of the controls.
+    #[must_use]
+    pub fn room_below_last_note(&self, theme: &Theme) -> f32 {
+        self.above_foot(theme)
+            + f32::from(theme.sizes.floating_control.control_size)
+            + FloatingControlSizes::ROOM_ABOVE
+    }
+
     pub(crate) fn is_on(&self, control: InfoSidebarControl) -> bool {
         self.switches.is_some_and(|switches| match control {
             InfoSidebarControl::SpellCheck => switches.spell_check,
@@ -196,10 +204,12 @@ impl InfoSidebarControls {
     }
 
     fn top(&self, content: Rect, theme: &Theme) -> f32 {
-        let sizes = theme.sizes.floating_control;
         content.origin.y + content.size.height
-            - self.covered_bottom
-            - f32::from(sizes.foot_room)
-            - f32::from(sizes.control_size)
+            - self.above_foot(theme)
+            - f32::from(theme.sizes.floating_control.control_size)
+    }
+
+    fn above_foot(&self, theme: &Theme) -> f32 {
+        self.covered_bottom + f32::from(theme.sizes.floating_control.foot_room)
     }
 }

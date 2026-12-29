@@ -1,6 +1,6 @@
 # On the iPhone the note list, the notebook view and the info sidebar's headers fade into the paper by one rule: over
 # what the home indicator covers and 10 more, 44 rows here, each more opaque than the one above it, at the screen's
-# very foot. The controls stand above that, so the rows and headers beside and under them are not faded. Scrolled to
+# very bottom. The controls stand above that, so the rows and headers beside and under them are not faded. Scrolled to
 # its end, the note list's last row stands 24 above the controls, and the last note's header clear above them.
 note
   body "Note 1"
@@ -33,6 +33,7 @@ refresh
 expect button "Search" at 16 306, 46 by 46
 expect drawn in 0 356 400 by 44 fill #fffefc06 0 356 400 by 1, fill #fffefc7d 0 377 400 by 1, fill #fffefcf9 0 399 400 by 1
 expect drawn in 0 346 16 by 10 fill paper 0 0 400 by 400, fill paper 0 0 400 by 400 and no others
+expect drawn in 16 306 46 by 46 text ink 25.32 311.09 44.71 by 11.09 "Inter Regular" size 15 baseline 322, text secondary ink 24.63 332.54 29.57 by 9.62 "Inter Regular" size 13 baseline 342, rounded rect floating control fill 16 306 46 by 46 radius 23
 
 finger pans 300 pixels left at 350 200
 wait 1000 ms
@@ -43,6 +44,9 @@ refresh
 expect button "Appearance" at 176 306, 46 by 46
 expect drawn in 160 356 240 by 44 fill #fffefc06 160 356 240 by 1, fill #fffefc7d 160 377 240 by 1, fill #fffefcf9 160 399 240 by 1
 expect drawn in 160 346 16 by 10 fill paper 0 0 400 by 400, fill paper 160 0 240 by 400 and no others
+move scroller notebook to 300 settled
+refresh
+expect drawn in 176 306 46 by 46 text #37342c42 176.6 344.63 44.65 by 7.47 "Inter Regular" opsz 14 wght 500 size 10 baseline 352, rounded rect floating control fill 176 306 46 by 46 radius 23
 move scroller notebook to 10000 settled
 refresh
 expect group 6 "Note Dates" at 160 166, 240 by 44

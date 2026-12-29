@@ -82,7 +82,7 @@ pub enum FootFade {
     ScreenBottom(BottomFade),
 }
 
-/// The paper over a sidebar's foot, under its controls, that what scrolls there fades into.
+/// The paper that what scrolls in a sidebar fades into at its foot, drawn before the controls there.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ControlsFade {
     /// Where the content of the sidebar lies.

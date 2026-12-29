@@ -29,8 +29,9 @@ pub struct Theme {
     pub row_edge: Colour,
     /// The see-through fill of a row behind its controls.
     pub row_fill: Colour,
-    /// The fill of a control that floats over a sidebar's foot: the row fill, and for a finger closer to opaque, since
-    /// on a phone's strip what scrolls under the controls does not fade there and its words would show through theirs.
+    /// The fill of a floating control, such as those over a sidebar's foot: the row fill, and for a finger closer to
+    /// opaque wherever the control lies, since on a phone's strip what scrolls under the sidebars' controls does not
+    /// fade there and its words would show through theirs.
     pub floating_control_fill: Colour,
     /// The colour of a row's soft shadow where it is deepest. The shadow falls
     /// [`ControlSizes::row_shadow_drop`] below the row, blurred by [`ControlSizes::row_shadow_blur_deviation`], and

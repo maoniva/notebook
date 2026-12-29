@@ -71,8 +71,8 @@ pub fn draw_glass(theme: &Theme, rect: Rect, display_list: &mut DisplayList) {
     draw_filled_glass(theme, rect, theme.row_fill, display_list);
 }
 
-/// Adds to a display list the glass behind a control that floats over a sidebar's foot: a bar's, in the theme's fill for
-/// such a control.
+/// Adds to a display list the glass behind a floating control, such as those over a sidebar's foot: a bar's, in the
+/// theme's fill for such a control.
 pub fn draw_floating_glass(theme: &Theme, rect: Rect, display_list: &mut DisplayList) {
     draw_filled_glass(theme, rect, theme.floating_control_fill, display_list);
 }

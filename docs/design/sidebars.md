@@ -749,8 +749,8 @@ moved sideways, and so are the rectangles the text input document gives the plat
 - **What moves the strip without a finger.** A press on a note list row goes to the notebook view. Changing the
   notebook goes to the notes sidebar at once, with no spring, unless the info sidebar is open, which stays. A
   change of the app area's width puts the strip at its resting place for the new width at once.
-- **The edges.** Each pane, the note list, the notebook view and the info sidebar's headers, fades into the paper at
-  the screen's bottom by one rule (`strip_bottom_fade`, drawn by the kit's `BottomFade`): over the bottom safe area and
+- **The edges.** The note list, the notebook view and the info sidebar's headers fade into the paper at the
+  screen's bottom by one rule (`strip_bottom_fade`, drawn by the kit's `BottomFade`): over the bottom safe area and
   10 more, in rows of one pixel, each more opaque than the one above it. The controls over a sidebar's foot stand above
   it, and it stays at the screen's bottom while an on-screen keyboard shows. At the top all three fade under Phase 1's
   fade below the covered top, which the Swift app made 8 deep (`docs/not-yet.md`). Neither sidebar draws a line at its
@@ -769,7 +769,7 @@ control of the notes sidebar takes a finger's sizes, and so do its menus:
   the keyboard shows. Its rows scroll under the button and the controls, and fade behind the status bar and at the
   screen's bottom as the notebook view does.
 - **The note list filter button** is a floating circle 44 across, with New Note's shadow, fill and hairline
-  (`draw_glass`), and with the on fill over them while Recently Deleted shows. It lies with its trailing edge 12 in from
+  (`draw_floating_glass`), and with the on fill over them while Recently Deleted shows. It lies with its trailing edge 12 in from
   the sidebar's, at T + 2, and stays there as the list scrolls.
 - **The current notebook's name heads the list** (#1099), in the room the button leaves empty above the first row, so no
   row lies lower for it. It is on the button's line and level with it, starts where the rows' words do, 24 in, and is 22
@@ -1139,6 +1139,11 @@ the sidebar's chrome:
 - **The headers fade under them** beside the notebook view: the paper is drawn over the headers from clear 24 above the
   buttons to whole at the buttons' foot, and whole below it. On a phone's strip they fade at the screen's bottom as the
   notebook view does ("The edges"), so they show beside, between and under the buttons.
+- **The last header scrolls clear above them** on a phone's strip, however close the notes are (#1091). While the info
+  sidebar is open, the notebook view keeps as much room below the last note as the note list keeps below its last row:
+  from the foot to 24 above the buttons, which is less than the last note's bottom margin at most note spacings and adds
+  nothing there. Opening the sidebar moves no text, and as it closes the room goes as it does for a platform sheet
+  (`docs/design/scroll-view.md`).
 - **Spell Check** shows on a host with a checker of spelling (`HostAbilities::spell_checker`), so Linux shows Appearance
   alone. It is a button whose state is on while spelling is checked, and names the menu bar's action, `"check
   spelling"`, so the button and the Edit menu's item are one setting, `check_spelling`

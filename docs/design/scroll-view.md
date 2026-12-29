@@ -316,7 +316,8 @@ notebook's own:
   text follows the finger alone; what is left goes on from there once the last has lifted.
 - **Room for a platform sheet.** While one shows, the notebook view keeps as much room below the last note as the sheet
   is tall, so the last lines can be scrolled above it. Its coming moves no text, and as it goes the room goes as it does
-  for the keyboard.
+  for the keyboard. The info sidebar open on a phone's strip keeps room for its last header the same way
+  (`docs/design/sidebars.md`, "The info sidebar controls").
 - **Why it moves the scroller.** Keeping the anchor, revealing the caret and jumping to a place stay the notebook's
   reasons, which `notebook-app` maps onto `KeepMotion`, `Animate` and `Jump` when it calls `move_to`.
 - **Reading ahead by scroll speed** (`notebook-view`'s `ScrollSpeed`) and **a far place** (`far_viewport.rs`, ADR 0013)

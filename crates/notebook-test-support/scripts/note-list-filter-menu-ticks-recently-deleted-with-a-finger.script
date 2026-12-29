@@ -17,7 +17,7 @@ wait 1000 ms
 refresh
 expect menu button "Note List Filter" at 344 2, 44 by 44
 expect menu button "Note List Filter" is plain
-expect drawn in 344 2 44 by 44 rounded rect row fill 344 2 44 by 44 radius 22
+expect drawn in 344 2 44 by 44 rounded rect floating control fill 344 2 44 by 44 radius 22
 
 finger down at 200 86
 finger moves to 212 86
@@ -45,7 +45,7 @@ tap menu item "Recently Deleted"
 wait 300 ms
 refresh
 expect menu button "Note List Filter" is on
-expect drawn in 344 2 44 by 44 rounded rect row fill 344 2 44 by 44 radius 22, rounded rect on fill 344 2 44 by 44 radius 22
+expect drawn in 344 2 44 by 44 rounded rect floating control fill 344 2 44 by 44 radius 22, rounded rect on fill 344 2 44 by 44 radius 22
 expect list "Note List" holds list row "Alpha", list row "Bravo"
 
 tap menu button "Note List Filter"

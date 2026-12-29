@@ -2187,7 +2187,7 @@ The colours of the panels and fields, with the ink and the paper those of the to
 |---|---|---|---|
 | `panel_fill` | 255, 254, 252 | 28, 27, 24 | A menu, a dialog and the calendar's panel: the paper, opaque |
 | `marked_row_fill` | 248, 247, 245 | 22, 21, 19 | A list's marked row: about halfway between the paper and `menu_highlight_fill`, opaque |
-| `floating_control_fill` | the row's fill, at 92% with a mouse or a pen and at 98% with a finger | the same | A control over a sidebar's foot, and a `Capsule` text field |
+| `floating_control_fill` | the row's fill, at 92% with a mouse or a pen and at 98% with a finger | the same | A floating control, wherever it lies: those over a sidebar's foot, the note list filter button on a phone's strip and the settings sheet's Done, and a `Capsule` text field |
 | `list_row_outline` | 55, 52, 44 | 240, 239, 236 | The line around the list row a menu was opened on, opaque: the ink in the light, near white in the dark |
 | `secondary_ink` | the ink at 50% | the ink at 50% | A second line, a placeholder, a message, weekdays, a picture that is not pressed |
 | `destructive` | 201, 52, 37 | 255, 105, 97 | A destructive item's label, a destructive button's fill, a problem line, a swipe past its threshold |

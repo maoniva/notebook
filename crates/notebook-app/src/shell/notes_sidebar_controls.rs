@@ -41,7 +41,7 @@ impl NotebookShell {
         let theme = theme_for(state).for_pointer(state.abilities.primary_pointer);
         let foot_fade = self.sidebar_foot_fade(state);
         let area = &state.area;
-        let on_strip = self.sidebars.laid_out_strip().is_some();
+        let on_strip = self.sidebars_on_strip();
         let covered_bottom = if on_strip { area.covered.bottom } else { 0.0 };
         let keyboard = area.keyboard.filter(|_| on_strip).map_or(0.0, |keyboard| {
             (area.size.height - keyboard.origin.y).max(0.0)

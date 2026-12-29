@@ -1,3 +1,4 @@
+use geometry::whole_pixels_covering;
 use host_contract::{HostRequest, HostState, HostTime};
 use notebook_editor::{Action, NamedAction, OpenSidebars};
 use notebook_info_sidebar::{
@@ -6,6 +7,7 @@ use notebook_info_sidebar::{
 };
 
 use super::NotebookShell;
+use super::toolbar::theme_for;
 use crate::environment::paper;
 
 const NO_SIDEBAR_OPEN: OpenSidebars = OpenSidebars {
@@ -35,6 +37,34 @@ impl NotebookShell {
             }),
             label: self.sidebars.pressed_switch_label,
         }
+    }
+
+    /// Keeps room below the last note while the info sidebar is open on the strip, so that the last header can be
+    /// scrolled clear above the controls however close the notes are, and gives it up once the sidebar closes.
+    pub(super) fn follow_room_for_last_header(&mut self, time: HostTime) {
+        let room = self.room_for_last_header_now();
+        if std::mem::replace(&mut self.sidebars.room_for_last_header, room) == room {
+            return;
+        }
+        let room_below_last_note = self.room_below_last_note();
+        if let Some(view) = self.view.as_mut() {
+            self.easing_text
+                .follow_room_below_last_note(view, room_below_last_note, time);
+        }
+    }
+
+    fn room_for_last_header_now(&self) -> u32 {
+        let shows_on_strip = self.sidebars_on_strip() && self.model.open_sidebars().info;
+        self.host_state
+            .as_ref()
+            .filter(|_| shows_on_strip)
+            .map_or(0, |state| {
+                let theme = theme_for(state).for_pointer(state.abilities.primary_pointer);
+                whole_pixels_covering(
+                    self.info_sidebar_controls_in(state)
+                        .room_below_last_note(&theme),
+                )
+            })
     }
 
     /// Does what a press on one of the info sidebar controls, or a key on it, does: a switch turns what it
