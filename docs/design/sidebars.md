@@ -586,7 +586,13 @@ their places from the sidebar's content, and the switcher takes the width the tw
   the list once a host publishes the descriptions ("What publishing them would need" there). A search that finds nothing
   shows "No Matches" in the list.
 - **While the sidebar is put away** nothing of them moves, so it comes back with them where they go.
-- **They rise with the keyboard** over its own 250 ms, easing out, and sink as it goes.
+- **They move with the on-screen keyboard** (#1090), with no easing of their own: in each frame they stand 12 above
+  where the host says its top is, from where it reaches them at their place over the foot, as it rises, changes its
+  height and sinks. The iOS host says where the keyboard will be when the frame is shown (`docs/design/host-contract.md`,
+  "Settled by the iOS editor", "The keyboard"). The search button goes on growing into the field meanwhile.
+- **The note list's last rows move with them.** At rest at its end, the list keeps its last row clear of them as the
+  keyboard rises. Away from its end it stays where it is, and so does a list short enough to stand at its start: moving
+  it would take its first rows out of sight, and a drag brings its last ones up.
 
 ## The motion
 

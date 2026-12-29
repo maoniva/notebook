@@ -38,7 +38,7 @@ pub struct ShownSidebars {
     pub(super) notebook_switcher: Option<notebook_notes_sidebar::NotebookSwitcher>,
     pub(super) notes_header: Option<notebook_notes_sidebar::NotesSidebarHeader>,
     pub(super) controls: Option<notebook_notes_sidebar::NotesSidebarControls>,
-    pub(super) controls_moving: super::notes_sidebar_controls::ControlsMoving,
+    pub(super) search_button_growing: super::notes_sidebar_controls::SearchButtonGrowing,
     laid_out_column: Option<TextColumn>,
     pub(super) info: Option<notebook_info_sidebar::InfoSidebar>,
     pub(super) info_sidebar_notes: Vec<notebook_info_sidebar::HeaderNote>,
