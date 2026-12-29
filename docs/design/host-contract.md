@@ -1032,7 +1032,7 @@ HostRequest::CloseMenu(RequestId)
 |---|---|---|---|---|
 | `menus` | `Drawn` | `Platform`: `NSMenu` | `PlatformWithButtonRows`: `UIMenu` | either; a script's host line says which |
 | A ticked, greyed and destructive item | | the item's `state`, `isEnabled` false, and its label in `systemRedColor`, but over the highlight in the colour of every label there | the action's `state`, and its `Disabled` and `Destructive` attributes | kept for a script to read |
-| A second line | | the item's `subtitle`, from macOS 14.4; left out before | the action's `subtitle` | kept for a script to read |
+| A second line | | the item's `subtitle`, from macOS 14.4; left out before. VoiceOver is given it after the label, as "Journal, 3 notes" | the action's `subtitle`, given to VoiceOver as on the Mac | kept for a script to read |
 | A row of buttons | | never handed one | an inline `UIMenu` whose `preferredElementSize` is `Medium`, each action titled with the short label, its `accessibilityLabel` the whole one without its ellipsis | kept for a script to read, on a host that shows rows |
 | An item's picture | | the item's `image`, the system's symbol `plus`, `pencil` or `trash`, which `AppKit` draws in the ink of the menu's words, over the highlight too; the host colours only the words of a deletion red. In a menu with a picture, each line without one has an empty `image` of the widest one's size, since `AppKit` lines words up only between two separators | the action's `image`, the system's symbol `plus`, `pencil` or `trash` | kept for a script to read in a row of buttons |
 

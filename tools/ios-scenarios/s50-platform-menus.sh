@@ -3,7 +3,7 @@
 # Each menu keeps the app's order from top to bottom, lies whole on the screen and opens over its button, also the first
 # of a launch: downwards from the filter button and Note Actions at the screen's top, upwards from the switcher at its
 # foot. The switcher's menu has New, Rename and Delete side by side at its top, over the notebooks though it opens
-# upwards, each read in full (#1105). With one notebook a tap on Delete does nothing. A tap outside closes the filter's menu and does nothing else, though it falls on a row of the note list, which
+# upwards, each read in full (#1105), and the notebook read with its count of notes (#1098). With one notebook a tap on Delete does nothing. A tap outside closes the filter's menu and does nothing else, though it falls on a row of the note list, which
 # would close the sidebar and go to its note. The search field keeps the keyboard, its text and its caret while the
 # filter's menu opens and closes. New opens the dialog that asks for a name, "Set Written Date" its calendar,
 # over which nothing but the dialog lies under a finger, and a date format chosen in the settings pane's sheet is saved. Only the app runs it, on a
@@ -101,6 +101,7 @@ checks = [
     ("with the field's text and caret as they were", searching["text"] == "lorem" and searched == searching, searched),
     ("the switcher's menu holds New, Rename and Delete side by side", in_order(switcher_menu[:3], NOTEBOOK_BUTTONS) and side_by_side(switcher_menu[:3]), switcher_menu),
     ("over the notebook", any(item[4].startswith(NOTEBOOK) and item[0] >= switcher_menu[0][2] for item in switcher_menu[3:]), switcher_menu),
+    ("read with its count of notes", f"{NOTEBOOK}, 20 notes" in [label for *_, label in switcher_menu], switcher_menu),
     ("a tap on Delete with one notebook leaves it open", in_order(items("delete-tapped", NOTEBOOK_BUTTONS), NOTEBOOK_BUTTONS), items("delete-tapped", NOTEBOOK_BUTTONS)),
     ("it opens over its button, upwards", opens_over(switcher_menu, SWITCHER) and switcher_menu[-1][2] <= SWITCHER[3], switcher_menu),
     ("New opens a dialog whose field has the focus", state("new-notebook")["text"] == "", state("new-notebook")["text"]),
