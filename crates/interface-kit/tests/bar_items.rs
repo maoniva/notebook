@@ -507,7 +507,7 @@ fn a_button_s_changed_face_is_drawn_sized_and_described_in_place() {
         &[
             "shadow 100,50 165x36 radius 18 drop 6 blur 16 #00000021",
             "rounded 100,50 165x36 radius 18 #fffefceb",
-            "stroke 118,50.5 247,50.5 264.5,68 264.5,68 247,85.5 118,85.5 100.5,68 100.5,68 118,50.5 width 1 #37342c1f",
+            "stroke rounded 100.5,50.5 164x35 radius 17.5 width 1 #37342c1f",
             "clip 100,50 165x36 radius 18",
             "  rounded 108,56 90x24 radius 12 #f1f0edff",
             "  rounded 110,58 26x20 radius 10 #fffefcff",

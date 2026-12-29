@@ -99,6 +99,23 @@ fn a_clip_with_square_corners_narrower_than_half_a_device_pixel_lets_nothing_thr
 }
 
 #[test]
+fn a_clip_too_narrow_to_round_lets_through_whole_device_pixels() {
+    let display_list = list([DisplayItem::Clip {
+        rect: rect(0.0013, 0.0, 0.0014, 0.01),
+        corner_radius: 8.0,
+        items: list([DisplayItem::FillRect {
+            rect: rect(0.0, 0.0, 1.0, 1.0),
+            colour: RED,
+        }]),
+    }]);
+    let image = drawn_at_scale(&display_list, 10, 10, 1000.0);
+    assert_eq!(pixel(&image, 0, 5), CLEAR);
+    assert_eq!(pixel(&image, 1, 5), [200, 0, 0, 255]);
+    assert_eq!(pixel(&image, 2, 5), [200, 0, 0, 255]);
+    assert_eq!(pixel(&image, 3, 5), CLEAR);
+}
+
+#[test]
 fn a_scaled_group_draws_its_items_at_the_scaled_size_about_the_point() {
     let display_list = group(
         Group::new(list([DisplayItem::FillRect {

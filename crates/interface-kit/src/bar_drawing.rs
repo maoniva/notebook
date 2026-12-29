@@ -2,7 +2,7 @@ use drawing::{Colour, DisplayItem, DisplayList, RoundedRectShadow};
 use geometry::{Point, Rect, Size};
 
 use crate::bar_button_content::{ButtonShape, Face};
-use crate::outline::{inset, rounded_path};
+use crate::outline::inset;
 use crate::plus::{ControlPlace, draw_plus};
 use crate::{BarButtonContent, Theme};
 
@@ -130,8 +130,9 @@ pub fn draw_edge(
     display_list: &mut DisplayList,
 ) {
     let width = f32::from(theme.sizes.row_edge_width);
-    display_list.push(DisplayItem::StrokePath {
-        path: rounded_path(inset(rect, width / 2.0), corner_radius - width / 2.0),
+    display_list.push(DisplayItem::StrokeRoundedRect {
+        rect: inset(rect, width / 2.0),
+        corner_radius: corner_radius - width / 2.0,
         width,
         colour,
     });

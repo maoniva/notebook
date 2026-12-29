@@ -36,6 +36,18 @@ pub struct GraphicsCardPreparation {
     pub renderer: Duration,
 }
 
+/// How long each part of drawing a frame onto layers that present with the platform's transaction took on the main
+/// thread, each summed over the layers drawn onto.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LayerDrawingParts {
+    /// Waiting for a layer to give its next drawable.
+    pub waiting_for_drawables: Duration,
+    /// Making the graphics card's commands and handing them over, which compiles a program at its first use.
+    pub drawing_commands: Duration,
+    /// Waiting until the graphics card has scheduled the commands.
+    pub waiting_until_scheduled: Duration,
+}
+
 /// The clocks a frame log reads: the program's monotonic clock, which times its moments, and the wall clock, which
 /// places them in Unix time.
 pub trait FrameLogClocks {
@@ -212,6 +224,17 @@ impl FrameLog {
             "frame {} stretches: drawn={drawn} split_ms={:.3}",
             self.presented_frames,
             milliseconds(splitting)
+        ));
+    }
+
+    /// Writes how long each part of drawing the frame last presented onto its layers took.
+    pub fn frame_drawing_parts(&self, parts: LayerDrawingParts) {
+        self.write_line(&format!(
+            "frame {} drawing: drawables_ms={:.3} commands_ms={:.3} scheduled_ms={:.3}",
+            self.presented_frames,
+            milliseconds(parts.waiting_for_drawables),
+            milliseconds(parts.drawing_commands),
+            milliseconds(parts.waiting_until_scheduled)
         ));
     }
 

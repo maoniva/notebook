@@ -115,6 +115,12 @@ fn an_item_moved_by_a_vector_is_drawn_that_far_away_with_whatever_it_holds() {
         width: 1.0,
         colour: ink,
     };
+    let outline = |x: f32, y: f32| DisplayItem::StrokeRoundedRect {
+        rect: Rect::new(Point::new(x, y), Size::new(10.0, 6.0)),
+        corner_radius: 3.0,
+        width: 1.0,
+        colour: ink,
+    };
     let filled = |from: Point, to: Point| DisplayItem::FillPath {
         path: Path::new(vec![PathStep::MoveTo(from), PathStep::LineTo(to)]),
         colour: ink,
@@ -127,6 +133,7 @@ fn an_item_moved_by_a_vector_is_drawn_that_far_away_with_whatever_it_holds() {
 
     let by = Vector::new(-30.0, 0.5);
     assert_eq!(fill(40.0, 10.0).moved_by(by), fill(10.0, 10.5));
+    assert_eq!(outline(30.0, 0.0).moved_by(by), outline(0.0, 0.5));
     assert_eq!(
         line(Point::new(30.0, 0.0), Point::new(32.0, 4.0)).moved_by(by),
         line(Point::new(0.0, 0.5), Point::new(2.0, 4.5))

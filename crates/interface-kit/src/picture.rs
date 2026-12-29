@@ -33,54 +33,12 @@ impl Picture {
     /// Adds the picture to a display list, scaled into `rect`, in `colour`.
     pub fn draw(&self, rect: Rect, colour: Colour, display_list: &mut DisplayList) {
         let scale = rect.size.width / PICTURE_GRID;
-        self.draw_at(
-            |x, y| {
-                Point::new(
-                    x.mul_add(scale, rect.origin.x),
-                    y.mul_add(scale, rect.origin.y),
-                )
-            },
-            scale,
-            colour,
-            display_list,
-        );
-    }
-
-    /// Adds the picture to a display list as [`Self::draw`] does, turned about the middle of `rect` by `degrees`
-    /// clockwise.
-    pub fn draw_turned(
-        &self,
-        rect: Rect,
-        degrees: f32,
-        colour: Colour,
-        display_list: &mut DisplayList,
-    ) {
-        let scale = rect.size.width / PICTURE_GRID;
-        let (sine, cosine) = degrees.to_radians().sin_cos();
-        let middle = PICTURE_GRID / 2.0;
-        self.draw_at(
-            |x, y| {
-                let (right, down) = (x - middle, y - middle);
-                let turned_right = right.mul_add(cosine, -down * sine);
-                let turned_down = right.mul_add(sine, down * cosine);
-                Point::new(
-                    (turned_right + middle).mul_add(scale, rect.origin.x),
-                    (turned_down + middle).mul_add(scale, rect.origin.y),
-                )
-            },
-            scale,
-            colour,
-            display_list,
-        );
-    }
-
-    fn draw_at(
-        &self,
-        at: impl Fn(f32, f32) -> Point,
-        scale: f32,
-        colour: Colour,
-        display_list: &mut DisplayList,
-    ) {
+        let at = |x: f32, y: f32| {
+            Point::new(
+                x.mul_add(scale, rect.origin.x),
+                y.mul_add(scale, rect.origin.y),
+            )
+        };
         let mut path_steps = Vec::new();
         let mut dots = Vec::new();
         for step in self.steps {

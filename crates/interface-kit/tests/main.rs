@@ -25,6 +25,7 @@ mod drawn_words;
 mod easing_numbers;
 mod fading;
 mod finger_on_field_text;
+mod floating_control;
 mod focus_at_start;
 mod focus_request_with_raise;
 mod focus_rings;

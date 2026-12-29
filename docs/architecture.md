@@ -464,7 +464,8 @@ Time and randomness are passed in from outside, so a test can run the whole path
     `shell/sidebars.rs`, the forwarder in `drift_log.rs`,
     `keep_note_list_in_place_showing`'s sample notes in `shell/note_list.rs`,
     `KeptFrame`'s `Clone` in `shell/kept_frame.rs`, and `toolbar_width`'s widening to `pub(super)` in
-    `shell/toolbar.rs`; `interface-kit`'s `view_tree/kit_app/warming_up.rs` (`KitApp::warm_up_display_list`), which
+    `shell/toolbar.rs`, and `notes_sidebar_controls_over`'s to `pub(in crate::shell)` in
+    `shell/notes_sidebar_controls.rs`; `notebook-notes-sidebar`'s `NotesSidebarControls::draw_still`; `interface-kit`'s `view_tree/kit_app/warming_up.rs` (`KitApp::warm_up_display_list`), which
     draws the kit's views for it, and `view_tree/still_views.rs` with `view_tree/node/still_looks.rs` (`StillViews`), which
     draw a bar held or scrolled with no events, `KitScroller::name`, `NodeScroller::is_named`,
     `NodeLayering::declare_none` and `with_frame_time`; `notebook-toolbar`'s `still_toolbar_bar` and

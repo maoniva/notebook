@@ -82,7 +82,7 @@ fn a_narrow_bar_draws_its_items_scrolled_along_inside_its_capsule() {
         &[
             "shadow 100,50 120x36 radius 18 drop 6 blur 16 #00000021",
             "rounded 100,50 120x36 radius 18 #fffefceb",
-            "stroke 118,50.5 202,50.5 219.5,68 219.5,68 202,85.5 118,85.5 100.5,68 100.5,68 118,50.5 width 1 #37342c1f",
+            "stroke rounded 100.5,50.5 119x35 radius 17.5 width 1 #37342c1f",
             "clip 100,50 120x36 radius 18",
             "  1 glyphs 113,73 #37342cff",
             "  rounded 133,55 26x26 radius 13 #e5e4e1ff",
@@ -140,7 +140,7 @@ fn a_bar_stops_at_the_end_of_its_scroll_and_one_wider_than_its_buttons_starts_th
         &[
             "shadow 100,50 200x36 radius 18 drop 6 blur 16 #00000021",
             "rounded 100,50 200x36 radius 18 #fffefceb",
-            "stroke 118,50.5 282,50.5 299.5,68 299.5,68 282,85.5 118,85.5 100.5,68 100.5,68 118,50.5 width 1 #37342c1f",
+            "stroke rounded 100.5,50.5 199x35 radius 17.5 width 1 #37342c1f",
             "clip 100,50 200x36 radius 18",
             "  1 glyphs 113,73 #37342cff",
             "  rounded 133,55 26x26 radius 13 #e5e4e1ff",
