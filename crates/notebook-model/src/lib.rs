@@ -18,6 +18,7 @@ mod id;
 mod ignored_words;
 mod list_numbering;
 mod list_places;
+mod new_ids;
 mod note_order;
 mod note_preview;
 mod notebook_name;
@@ -40,6 +41,7 @@ pub use id::{BlockId, Id, IdTextError, NoteId, NotebookId, Time};
 pub use ignored_words::IgnoredWords;
 pub use list_numbering::{ListNumbering, ListNumberingAbove};
 pub use list_places::{ListPlace, list_places};
+pub use new_ids::NewIds;
 pub use note_order::{NoteDates, NoteOrder};
 pub use note_preview::{NOTE_PREVIEW_CHARACTERS, note_preview};
 pub use notebook_name::{

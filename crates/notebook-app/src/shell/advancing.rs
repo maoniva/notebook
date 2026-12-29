@@ -30,6 +30,7 @@ impl NotebookShell {
         self.advance_new_note_control(state, time, shift);
         self.place_new_note_pull(state);
         self.place_toolbar_for_frame(state, shift);
+        self.place_spelling_bar_for_frame(state, shift);
         self.place_info_sidebar_for_frame(state, time);
         self.wakes.caret_blink = self
             .caret_to_draw()
