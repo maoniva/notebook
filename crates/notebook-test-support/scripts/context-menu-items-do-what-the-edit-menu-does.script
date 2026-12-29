@@ -1,0 +1,52 @@
+# Each item of the context menu does what the item of the same words in the menu bar's Edit menu does, over the
+# selection the right-click made or kept, each change as one undo step.
+
+note
+  body "Milk and bread" bold 0 to 4
+  body "Tea"
+host linux desktop, macos desktop, macos desktop showing the platform's menus
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+window gains focus
+refresh
+right click at 140 262
+clipboard answers
+refresh
+expect menu "Edit" holds menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
+click menu item "Copy as Markdown"
+clipboard answers
+expect clipboard plain text "**Milk**"
+refresh
+
+right click at 140 262
+clipboard answers
+refresh
+click menu item "Cut"
+clipboard answers
+expect clipboard plain text "Milk"
+expect note 1 blocks body " and bread", body "Tea"
+press keys for undo
+expect note 1 blocks body "Milk and bread" bold 0 to 4, body "Tea"
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 4
+press keys for redo
+refresh
+
+right click at 140 296
+clipboard answers
+refresh
+expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 3
+click menu item "Paste"
+clipboard answers
+expect note 1 blocks body " and bread", body "Milk" bold 0 to 4
+press keys for undo
+expect note 1 blocks body " and bread", body "Tea"
+refresh
+right click at 140 296
+clipboard answers
+refresh
+click menu item "Paste and Match Style"
+clipboard answers
+expect note 1 blocks body " and bread", body "Milk"
+wait 400 ms
+refresh

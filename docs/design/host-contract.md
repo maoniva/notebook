@@ -969,7 +969,7 @@ PlatformMenuItem { label: String, second_line: Option<String>, picture: Option<M
                    enabled: bool, destructive: bool }
 PlatformMenuButton { item: PlatformMenuItem, short_label: String }
 MenuPicture::Plus | Pencil | TrashCan
-MenuAnchor::Control { rect: Rect, gap: f32 } | Point(Point)
+MenuAnchor::Control { rect: Rect, gap: f32 } | Point(Point) | PointOverText(Point)
 ServiceResult::MenuClosed { chosen: Option<usize> }
 HostRequest::CloseMenu(RequestId)
 ```
@@ -1017,6 +1017,13 @@ HostRequest::CloseMenu(RequestId)
   The commit may lay out, and the app may close the menu in that pass, so the host takes the menu only after it
   (`ScrollerHost::next_menu_to_open`). UIKit says that a menu displays before `performPrimaryAction` returns, on iOS 26.5
   in the simulator, and the host relies on it: a menu not said to display by then is answered as not shown.
+- **`PointOverText`** is a point over the text the menu acts on, which is what the text input document has selected. The
+  Mac opens such a menu with `popUpContextMenu`, so that `AppKit` adds what it adds to a text view's: AutoFill, and
+  Services while text is selected. The content view gives a service the selected text as plain text
+  (`validRequestorForSendType:returnType:`), and puts what the service gives back over the selection by
+  `replace_range_as_own_step`. Services in the Mac's own menus reach the selection of a focused text field of the
+  app's the same way, since it is the document's selection too. A choice among `AppKit`'s own items is told as nothing
+  chosen. Every other host takes it as `Point`.
 - **A menu from text** is never asked for: the kit draws it on every host (`docs/design/components.md`, "The menu").
 - **A host whose `menus` is `Drawn`** gets no `ShowMenu`, and the kit draws the menu.
 
@@ -1102,6 +1109,7 @@ HostRequest::CloseAlert(RequestId)
 | `Close` | Close the window, after `CloseRequested` |
 | `ShowSheet { height }`, `CloseSheet` | Show a platform sheet for views of the app, and close it (`docs/design/platform-sheet.md`). Sent only to a host whose `sheets` is `Shown`. |
 | `ShowEditMenu` | Show the platform's edit menu at the selection, without cut, copy, paste and select all. Sent only to a host whose `edit_menu` is `OnRequest` (below, and `docs/design/toolbar.md`). |
+| `LookUp(TextToLookUp)` | Show the platform's panel of what it knows of a text, such as its definition: `text`, where it starts on its first line's baseline (`baseline_start`), or where the pointer was pressed when that lies outside the app area or is not laid out, and `text_size`, since the Mac draws the text again, lit, over the app's. Sent only to a host whose `text_look_up` is `Panel`. |
 | `SetMenuBar(MenuBar)` | As under "The menu bar" |
 | `CloseMenu(RequestId)` | Close the menu this `ShowMenu` asked for (under "Menus the platform shows"). Its reply still comes. |
 | `CloseAlert(RequestId)` | Close the alert this `ShowAlert` asked for (under "Alerts the platform shows"). Its reply still comes. |
@@ -1274,6 +1282,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `menus: Menus` | `Drawn`, `Platform`, `PlatformWithButtonRows` | `Drawn` | `Platform` | `PlatformWithButtonRows` | When not `Drawn`, the kit's menu view draws nothing and asks for the menu with `ShowMenu`, but for a menu from text (under "Menus the platform shows") |
 | `alerts: Alerts` | `Drawn`, `Platform` | `Drawn` | `Drawn` until its alerts are built | `Drawn` until its alerts are built | When `Platform`, the kit's dialog view draws nothing and asks for the alert with `ShowAlert`, but for a dialog that holds a calendar (under "Alerts the platform shows") |
 | `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself in the app area, only beside a field in the platform sheet, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
+| `text_look_up: TextLookUp` | `None`, `Panel` | `None` | `Panel`: `showDefinitionForAttributedString:atPoint:` | `None` | When `Panel`, the context menu offers Look Up, which sends `LookUp` (`docs/design/toolbar.md`, "The context menu") |
 | `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |
 | `secrets: Secrets` | `Shared`, `DeviceOnly`, `Unavailable` | `DeviceOnly`: files in the data folder | `Unavailable` until it is signed with a profile | `Shared`: iCloud Keychain | When `Unavailable`, the app starts no sync and holds no sync status (`docs/design/sync.md`, "The host's key store") |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |

@@ -67,6 +67,20 @@ impl HostContentView {
         });
     }
 
+    pub(super) fn selected_text(&self) -> String {
+        self.read_document(|document| document.text(document.selected_range()))
+            .unwrap_or_default()
+    }
+
+    pub(super) fn replace_selection_as_own_step(&self, text: &str) -> bool {
+        let replaced = self.with_host(|host, now| {
+            host.with_text_input_at(now, |document| {
+                document.replace_as_own_step(document.selected_range(), text);
+            })
+        });
+        replaced.flatten().is_some()
+    }
+
     pub(super) fn do_command(&self, selector: Sel) {
         let name = selector.name().to_string_lossy().into_owned();
         let _ = self.with_host(|host, now| host_input::do_command(host, &name, now));

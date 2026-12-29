@@ -49,7 +49,7 @@ fn with_platform_menu(
         let id = ControlId::new(PLATFORM_MENU, 0);
         let corner = match menu.anchor {
             MenuAnchor::Control { rect, .. } => rect.origin,
-            MenuAnchor::Point(point) => point,
+            MenuAnchor::Point(point) | MenuAnchor::PointOverText(point) => point,
         };
         let nowhere = Rect::new(corner, Size::new(0.0, 0.0));
         described.push(control(id, None, Role::Menu, &menu.label, nowhere));

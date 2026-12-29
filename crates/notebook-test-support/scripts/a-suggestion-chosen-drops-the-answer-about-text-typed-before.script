@@ -19,12 +19,13 @@ spell checker holds answers
 type " omw"
 type " "
 right click at 170 276
+clipboard answers
 platform replacement corrected words off
 spell checker answers
 spell checker answers
 spell checker answers
 refresh
-expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling"
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
 click menu item "receive"
 expect note 1 blocks body "I receive it omw "
 expect caret at note 1 block 1 offset 9

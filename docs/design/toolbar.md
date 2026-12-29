@@ -184,13 +184,10 @@ touch's start (`docs/research/ios-caret-drag.md`). That is not fixed yet (issue 
 The owner's rule (spec #87, ticket #99):
 
 - A click that only places the caret shows nothing, and hides a toolbar that showed.
-- A right-click shows it, on the notebook view and not on a view over it, such as the toolbar's own bar or a sidebar
-  (`docs/design/components.md`). Outside the selection it first puts the caret where it was clicked; inside a selection
-  that holds characters it keeps the selection. Where the host's spell checker also replaces, a right-click on an
-  underlined misspelled word selects the word and opens the spelling menu instead, and the shell holds the toolbar back
-  for as long as `docs/design/spelling.md`, "The menu on the Mac", says, also when the iPhone's text interaction asks
-  for an edit menu meanwhile. Once the menu closes with the word still selected, the next move of the mouse shows the
-  toolbar, as after a double click.
+- **A right-click never shows it.** It opens the context menu ("The context menu", below) and hides a toolbar that
+  showed. When the menu closes with nothing chosen, the toolbar comes back over a selection the person had made before,
+  and stays away from a word the right-click selected, whatever the mouse does then, until the selection changes. The
+  shell holds the toolbar back from the right-click until the menu has closed or was dropped.
 - A note date selected alone hides it, and none shows for it, since the toolbar with a mouse has no control for one
   (`docs/design/settings.md`, "The note date in a selection").
 - It shows when a selection holds characters and the mouse moves: when the button of a drag is released, after a
@@ -202,9 +199,40 @@ The owner's rule (spec #87, ticket #99):
   change changes the selection. The last covers a release an open menu or dialog took, which the shell
   never hears.
 - It hides on typing, on keys that move the caret, on scrolling and on Escape, which keeps the selection. Once Escape
-  hid it over a selection, moving the mouse does not show it again until the selection changes; hidden any other
-  way, it shows again on the next move of the mouse while the selection holds characters. Escape puts a lifted list
-  item back first, and hides the toolbar only when no list item is lifted.
+  hid it over a selection, or a right-click selected a word, moving the mouse does not show it again until the
+  selection changes; hidden any other way, it shows again on the next move of the mouse while the selection holds
+  characters. Escape puts a lifted list item back first, and hides the toolbar only when no list item is lifted.
+
+## The context menu
+
+The owner's rule of 28 December 2026 (#1094): with a mouse a right-click in the notebook view opens a menu for the text
+under it, and the toolbar is for a selection alone. It replaces the rule of #99, under which a right-click showed the
+toolbar. The iPhone has no such menu.
+
+- **What it acts on.** A right-click on the selection keeps it. One on a word outside it selects the word, and one on a
+  note date selects the note date. One on a space, an empty block or the paper puts the caret there. A misspelled word
+  inside a longer selection keeps that selection and offers no spellings.
+- **What it holds**, in the Mac's order and words:
+  1. the choices for an underlined misspelled word (`docs/design/spelling.md`, "The menu on the Mac");
+  2. Look Up and the selected text, shortened past 24 characters, when characters are selected and the host's
+     `text_look_up` is `Panel`. It sends `HostRequest::LookUp`, and the Mac shows its own panel at the text;
+  3. Cut, Copy, Copy as Markdown, Paste, and Paste and Match Style, from the table the menu bar's Edit menu is made
+     from. Each runs the same named action, and is dimmed where it can do nothing. One check of the clipboard, asked
+     before the menu opens, decides both pastes: it asks for what Paste takes, and Notebook, the one writer of its own
+     format, always writes plain text beside it, which is what Paste and Match Style takes;
+  4. what macOS adds itself, which is AutoFill and Services (`docs/design/host-contract.md`, "Menus the platform
+     shows").
+- **Who shows it.** On a host whose `menus` is `Platform` it is the platform's own, at the pointer. The kit draws it
+  elsewhere, at the pointer or, for a misspelled word, at the word.
+- **It waits** for the clipboard's answer and the suggested spellings, and what drops the menu of a misspelled word
+  before its answer drops this one.
+- **Views over the notebook view** keep their own right-click, but for one that passes it on, as the new note control
+  does.
+- **A press with the Control key held** is a right-click on the Mac, over every view.
+
+It was looked at in the program's own window on the Mac on 29 December 2026: the menu of a misspelled word and of
+another word, one opened by a Control-click, Look Up's panel over the word, and text given to a service and taken back
+from it as one undo step.
 
 ## How it comes and goes
 

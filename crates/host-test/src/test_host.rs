@@ -425,6 +425,24 @@ impl<A: App> TestHost<A> {
         }
     }
 
+    fn keep_service_request(&mut self, id: RequestId, service: &ServiceRequest) {
+        assert!(
+            self.used_request_ids.insert(id),
+            "the app used the service request id {id:?} twice"
+        );
+        self.unanswered_request_ids.push(id);
+        self.keep_platform_menu(id, service);
+        self.keep_platform_alert(id, service);
+        if matches!(
+            service,
+            ServiceRequest::ReadSecrets { .. }
+                | ServiceRequest::WriteSecret { .. }
+                | ServiceRequest::DeleteSecret { .. }
+        ) {
+            self.key_store_requests.push((id, service.clone()));
+        }
+    }
+
     fn apply(&mut self, request: &HostRequest) {
         match request {
             HostRequest::Frame => self.frame_wanted = true,
@@ -440,23 +458,7 @@ impl<A: App> TestHost<A> {
             HostRequest::TextInput(TextInputRequest::EndComposing) => {
                 self.end_composing_wanted = true;
             }
-            HostRequest::Service { id, service } => {
-                assert!(
-                    self.used_request_ids.insert(*id),
-                    "the app used the service request id {id:?} twice"
-                );
-                self.unanswered_request_ids.push(*id);
-                self.keep_platform_menu(*id, service);
-                self.keep_platform_alert(*id, service);
-                if matches!(
-                    service,
-                    ServiceRequest::ReadSecrets { .. }
-                        | ServiceRequest::WriteSecret { .. }
-                        | ServiceRequest::DeleteSecret { .. }
-                ) {
-                    self.key_store_requests.push((*id, service.clone()));
-                }
-            }
+            HostRequest::Service { id, service } => self.keep_service_request(*id, service),
             HostRequest::Close => {
                 assert_ne!(
                     self.window,
@@ -483,6 +485,7 @@ impl<A: App> TestHost<A> {
             HostRequest::CloseAlert(id) => self.keep_platform_alert_to_close(*id),
             HostRequest::AlertFieldChecked(id, check) => self.show_alert_field_check(*id, check),
             HostRequest::ShowEditMenu => self.show_edit_menu(),
+            HostRequest::LookUp(_) => self.check_text_can_be_looked_up(),
             HostRequest::ShowSheet { height } => self.show_sheet(*height),
             HostRequest::CloseSheet => self.take_sheet_away(),
         }

@@ -386,6 +386,7 @@ impl<A: App> ScrollerHost<A> {
                 HostRequest::TextInput(request) => self.keep_text_input_request(request),
                 HostRequest::WakeAt(time) => self.platform.wake_at = Some(time),
                 HostRequest::PointerShape(shape) => self.platform.pointer_shape = Some(shape),
+                HostRequest::LookUp(text) => self.platform.text_to_look_up = Some(text),
                 HostRequest::ShowEditMenu => self.platform.edit_menu_wanted = true,
                 HostRequest::SetMinimumWindowSize(size) => {
                     self.platform.change_window(WindowChange::LeastSize(size));

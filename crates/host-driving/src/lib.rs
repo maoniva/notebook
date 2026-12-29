@@ -31,6 +31,7 @@ pub mod driven {
     pub const HOST_ABILITIES: host_contract::HostAbilities = host_contract::HostAbilities {
         menus: host_contract::Menus::Drawn,
         alerts: host_contract::Alerts::Drawn,
+        text_look_up: host_contract::TextLookUp::None,
         ..host_macos::MACOS_ABILITIES
     };
 

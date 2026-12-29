@@ -19,7 +19,6 @@ use text_layout::Fonts;
 use crate::service_ids::ServiceIds;
 use crate::settings::BLOCKS_LAID_OUT_IN_A_FRAME;
 use crate::wakes::Wakes;
-use pointer::FingerInMargin;
 
 mod advancing;
 mod applying;
@@ -27,6 +26,7 @@ mod around_viewport;
 mod caret;
 mod chrome_fading;
 mod clipboard;
+mod context_menu;
 mod controls_by_key;
 mod custom_note_date_format;
 mod drawing;
@@ -41,6 +41,7 @@ mod kept_frame;
 mod keys;
 mod kinds;
 mod list_dragging;
+mod looking_up;
 mod menu_bar;
 mod new_note;
 mod new_note_control;
@@ -86,6 +87,7 @@ mod view_up_to_date;
 mod window_place;
 
 use clipboard::ClipboardRequests;
+pub use context_menu::ContextMenuItem;
 pub use controls_by_key::ControlUsedByKey;
 pub use drawing::CoveredTopFade;
 use drawing::{LastFrame, NotebookViewDrawing};
@@ -139,8 +141,7 @@ pub struct NotebookShell {
     frame_time: HostTime,
     selection_head_note: Option<SelectionHeadNote>,
     pointer_selecting: PointerSelecting,
-    mouse_buttons_held: pointer::MouseButtonsHeld,
-    finger_in_margin: Option<FingerInMargin>,
+    pointers_down: pointer::PointersDown,
     note_date_hold: NoteDateHold,
     scroller_move: Option<ScrollerMove>,
     caret_blink: CaretBlink,
@@ -166,6 +167,7 @@ pub struct NotebookShell {
     wakes: Wakes,
     time_away: time_away::TimeAway,
     clipboard: ClipboardRequests,
+    context_menu: Option<context_menu::ContextMenu>,
     spelling: spelling::Spelling,
     menu_bar: menu_bar::ShownMenuBar,
     service_ids: ServiceIds,
@@ -212,8 +214,7 @@ impl NotebookShell {
             frame_time: HostTime::default(),
             selection_head_note: None,
             pointer_selecting: PointerSelecting::default(),
-            mouse_buttons_held: pointer::MouseButtonsHeld::default(),
-            finger_in_margin: None,
+            pointers_down: pointer::PointersDown::default(),
             note_date_hold: NoteDateHold::default(),
             scroller_move: None,
             caret_blink: CaretBlink::new(None),
@@ -239,6 +240,7 @@ impl NotebookShell {
             wakes: Wakes::default(),
             time_away: time_away::TimeAway::default(),
             clipboard: ClipboardRequests::default(),
+            context_menu: None,
             spelling: spelling::Spelling::default(),
             menu_bar: menu_bar::ShownMenuBar::default(),
             service_ids: ServiceIds::default(),

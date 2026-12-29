@@ -1,5 +1,6 @@
-# A press of the secondary button on a selection of note text shows the toolbar over it, and the views then hold the
-# pointer until its release, which reaches nothing: it is ignored and leaves the selection and the toolbar as they were.
+# A press of the secondary button on a selection of note text opens the context menu over it with no toolbar, and the
+# release reaches no text: the open menu takes it, and it chooses no item and leaves the selection and the menu as
+# they were.
 #
 # The note is that of toolbar-shows-with-a-mouse: the toolbar over a selection on its line floats at 241 222.
 
@@ -24,13 +25,17 @@ expect no toolbar
 
 right press at 398 279
 expect handled
+clipboard answers
 refresh
-expect toolbar at 241 222 326 by 36
+expect menu "Edit" at 398 279, 180 by 140
+expect no toolbar
 right release at 398 279
-expect ignored
+expect handled
 refresh
 expect selection from note 1 block 1 offset 34 to note 1 block 1 offset 30
-expect toolbar at 241 222 326 by 36
+expect menu "Edit" at 398 279, 180 by 140
+expect no toolbar
+press key escape
 
 # The chrome finishes fading, so that the script ends with the app at rest.
 wait 2000 ms

@@ -66,6 +66,7 @@ impl<A: App> WindowHost<A> {
                 | HostRequest::SetWindowButtonsOpacity(_)
                 | HostRequest::SetWindowEdgeOpacity(_)
                 | HostRequest::ShowEditMenu
+                | HostRequest::LookUp(_)
                 | HostRequest::ShowSheet { .. }
                 | HostRequest::CloseSheet => {}
             }

@@ -10,6 +10,7 @@
 mod application;
 #[cfg(target_os = "macos")]
 mod child_scroll_views;
+mod control_click;
 mod host_input;
 #[cfg(target_os = "macos")]
 mod host_view;
@@ -78,6 +79,7 @@ use host_contract::{
     SpellChecker,
 };
 
+pub use control_click::MainButton;
 pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_presses::{
     KeyTaker, PlatformKey, key_code_of, key_event, modifier_flags, modifiers_of_flags,
@@ -122,6 +124,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     window_growth: host_contract::WindowGrowth::EitherSide,
     spell_checker: SpellChecker::FindsAndReplaces,
     sheets: Sheets::NotShown,
+    text_look_up: host_contract::TextLookUp::Panel,
     settings_platform: "macos",
 };
 

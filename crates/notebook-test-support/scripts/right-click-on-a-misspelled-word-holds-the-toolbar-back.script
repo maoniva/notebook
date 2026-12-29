@@ -1,5 +1,5 @@
-# From a right-click on a misspelled word, a move of the mouse shows no toolbar over the word it selected, until its
-# menu has closed. A key, a press or a scroll before the suggestions come drops them, and the toolbar shows again.
+# From a right-click on a misspelled word, a move of the mouse shows no toolbar over the word it selected, nor
+# after its menu has closed. A key, a press or a scroll before the suggestions come drops them.
 
 note
   body "I recieve teh post"
@@ -16,12 +16,13 @@ spell checker holds answers
 
 right press at 160 262
 right release at 160 262
+clipboard answers
 move pointer to 170 262
 refresh
 expect no toolbar
 spell checker answers
 refresh
-expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling"
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
 move pointer to 500 100
 refresh
 expect no toolbar
@@ -31,31 +32,35 @@ expect no menu "recieve"
 expect no toolbar
 move pointer to 170 262
 refresh
-expect toolbar at 12 208 326 by 36
+expect no toolbar
 
-# A second right-click on the word hides the toolbar again, and a scroll drops the answer.
+# A second right-click on the word shows none either, and a scroll drops the answer.
 right press at 160 262
 right release at 160 262
+clipboard answers
 refresh
 expect no toolbar
 scroll 1 lines down at 160 262
 move pointer to 172 262
 refresh
-expect toolbar at 12 208 326 by 36
+expect no toolbar
 spell checker answers
 refresh
 expect no menu "recieve"
 
 # So do a key and a press.
 right click at 160 262
+clipboard answers
 press keys for copy
+clipboard answers
 move pointer to 174 262
 refresh
-expect toolbar at 12 208 326 by 36
+expect no toolbar
 spell checker answers
 refresh
 expect no menu "recieve"
 right click at 160 262
+clipboard answers
 click at 300 296
 expect caret at note 1 block 2 offset 19
 spell checker answers
@@ -64,16 +69,18 @@ expect no menu "recieve"
 
 # Fingers that go down on the trackpad and scroll nothing drop no answer.
 right click at 160 262
+clipboard answers
 fingers down
 spell checker answers
 refresh
-expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling"
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste", menu item "Paste and Match Style"
 press key escape
 refresh
 expect no menu "recieve"
 
 # The window losing the keyboard's focus drops the answer.
 right click at 160 262
+clipboard answers
 window loses focus
 spell checker answers
 refresh
@@ -83,6 +90,7 @@ refresh
 
 # Typing over the word drops the answer too.
 right click at 160 262
+clipboard answers
 type "get"
 spell checker answers
 refresh

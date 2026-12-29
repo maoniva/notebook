@@ -19,6 +19,7 @@ use crate::script::frame_checks::{compare_with_stored_image, no_frame_to_compare
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::key_steps::press_key;
 use crate::script::library_names::LibraryNames;
+use crate::script::looked_up_steps::ScriptLookedUp;
 use crate::script::pointer_place::POINTER_SHAPES;
 use crate::script::recorded_storage::RecordedStorage;
 use crate::script::scene::{HostKind, Scene, SceneLibrary};
@@ -88,6 +89,7 @@ pub struct ScriptRun {
     pointer_shape: Option<PointerShape>,
     storage: RecordedStorage,
     haptics: ScriptHaptics,
+    looked_up: ScriptLookedUp,
     clipboard: ScriptClipboard,
     spell_checker: ScriptSpellChecker,
     text_input_requests: ScriptTextInputRequests,
@@ -169,6 +171,7 @@ impl ScriptRun {
             pointer_shape: None,
             storage,
             haptics: ScriptHaptics::default(),
+            looked_up: ScriptLookedUp::default(),
             clipboard: ScriptClipboard::default(),
             spell_checker,
             text_input_requests: ScriptTextInputRequests::default(),
@@ -349,6 +352,7 @@ impl ScriptRun {
                 self.check_device_pixels(*x, *y, colours)
             }
             Expectation::NotebookHeight(expected) => self.check_notebook_height(*expected),
+            Expectation::LookedUp(expected) => self.looked_up.check(expected.as_ref()),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
             Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
             Expectation::NoBlockDrawnAgain => self.check_no_block_drawn_again(),

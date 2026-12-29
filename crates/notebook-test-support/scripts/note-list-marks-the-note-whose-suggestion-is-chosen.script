@@ -1,4 +1,4 @@
-# A suggestion chosen in the menu of a misspelled word marks the note the word is in, also when a scroll with the menu
+# A suggestion chosen in the context menu of a misspelled word marks the note the word is in, also when a scroll with the menu
 # open had marked another.
 note
   body "Alpha"
@@ -26,6 +26,7 @@ wait 1000 ms
 refresh
 expect list row "Echo" is marked
 right click at 340 110
+clipboard answers
 refresh
 expect list row "Teh" is marked
 scroll 9000 pixels down at 700 200

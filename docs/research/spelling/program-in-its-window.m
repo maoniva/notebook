@@ -174,7 +174,7 @@ static void run(void) {
     choose(@"Undo");
     say_text("  after one Undo");
     press(@"word", YES);
-    picture(@"toolbar-on-a-right-word");
+    picture(@"menu-on-a-right-word");
     press_key(@"\033", 53);
     choose(@"Check Spelling While Typing");
     say_edit_menu("checking chosen");

@@ -25,6 +25,7 @@ mod launch_time;
 mod library_file_saves;
 mod library_names;
 mod list_drag_steps;
+mod looked_up_steps;
 mod menu_bar_steps;
 mod mouse_button_steps;
 mod mouse_leave_and_cancel_steps;

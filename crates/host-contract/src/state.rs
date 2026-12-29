@@ -77,6 +77,8 @@ pub struct HostAbilities {
     pub spell_checker: SpellChecker,
     /// Whether the host shows a sheet of the platform's that holds views of the app's own.
     pub sheets: Sheets,
+    /// Whether the host shows what the platform knows of a text, such as its definition.
+    pub text_look_up: TextLookUp,
     /// The name of the platform that a setting's value travels under when it goes only to the devices of one platform,
     /// such as `macos`: at most 16 characters of `a-z0-9`, never empty, and the same on every device of the platform.
     /// Shared code stores it and compares it with stored names, and never with a name of its own.
@@ -200,6 +202,16 @@ pub enum EditMenu {
     /// this name, such as "Open iOS Menu". Beside a field in the platform sheet, where the app has no toolbar, the host
     /// shows it by itself.
     OnRequest(&'static str),
+}
+
+/// Whether a host shows what the platform knows of a text the app gives it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TextLookUp {
+    /// It cannot, and the app offers nothing of it.
+    None,
+    /// The platform's panel shows it at the text, when the app sends
+    /// [`HostRequest::LookUp`](crate::HostRequest::LookUp).
+    Panel,
 }
 
 /// Whether a host plays haptics.
