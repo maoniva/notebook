@@ -398,7 +398,8 @@ fn ask_spell_checker(
         | ServiceRequest::ReadSecrets { .. }
         | ServiceRequest::WriteSecret { .. }
         | ServiceRequest::DeleteSecret { .. }
-        | ServiceRequest::ShowMenu(_) => return false,
+        | ServiceRequest::ShowMenu(_)
+        | ServiceRequest::ShowAlert(_) => return false,
     }
     true
 }

@@ -899,6 +899,7 @@ Phase 1 needs two services, the clipboard and haptics, and Phase 3 adds the key 
 | `ReplaceTyped { text, replaceable: Range<usize>, corrected_words: CorrectedWords, with_capitals: bool }` | `TypedReplaced(Vec<PlatformReplacement>)` | What the platform puts in place of the text just typed, `replaceable` of a block's text: each a range within it and the text put there, in order and not overlapping. A corrected word is among them only where `corrected_words` allow it: `NoWord`, or `AllBut` the words named, each matched as it is written. A capital at a sentence's start is among them only `with_capitals`. Every other kind follows the platform's own switch, which the host reads as it answers (`docs/design/spelling.md`, "Platform replacements"). Sent to a host with `FindsAndSuggests` too, only while the person has chosen capitals on, which answers with the capital at a sentence's start alone ("The capitals switch" there). |
 | `LearnSpelling { word }` | `SpellingLearned` | The word is put in the person's own dictionary. Sent only to a host whose `spell_checker` is `FindsAndReplaces`. Every `FindMisspelledWords` sent after it knows of it. |
 | `ShowMenu(PlatformMenu)` | `MenuClosed { chosen: Option<usize> }` | A menu of the platform's, answered when it closes. Sent only to a host whose `menus` is `Platform` or `PlatformWithButtonRows` (under "Menus the platform shows"). |
+| `ShowAlert(Box<PlatformAlert>)` | `AlertAnswered(AlertAnswer)` | An alert of the platform's, answered when it closes. Sent only to a host whose `alerts` is `Platform` (under "Alerts the platform shows"). |
 
 ```
 ClipboardContent        { representations: Vec<ClipboardRepresentation> }
@@ -1000,7 +1001,7 @@ HostRequest::CloseMenu(RequestId)
   `chosen: None`. A menu that waits to open is then never opened. One for a menu that closed already does nothing, since the
   two can cross, and the app ignores a reply about a menu whose opener is gone.
 - **One menu is open at a time.** A host asked for a second opens it once the first closed.
-- **The warm-up waits** while a menu waits or is open (`AppActivity::platform_menu_open`), since a warm-up's view that
+- **The warm-up waits** while a menu waits or is open (`AppActivity::platform_menu_or_alert_open`), since a warm-up's view that
   shows other sidebars drops the menu's opener, which would close the menu under the person's pointer.
 - **A menu the host cannot place**, as with no window or no screen, is answered `Failed(Unavailable)`, which the kit takes
   as closed with nothing chosen.
@@ -1036,6 +1037,66 @@ HostRequest::CloseMenu(RequestId)
 | A row of buttons | | never handed one | an inline `UIMenu` whose `preferredElementSize` is `Medium`, each action titled with the short label, its `accessibilityLabel` the whole one without its ellipsis | kept for a script to read, on a host that shows rows |
 | An item's picture | | the item's `image`, the system's symbol `plus`, `pencil` or `trash`, which `AppKit` draws in the ink of the menu's words, over the highlight too; the host colours only the words of a deletion red. In a menu with a picture, each line without one has an empty `image` of the widest one's size, since `AppKit` lines words up only between two separators | the action's `image`, the system's symbol `plus`, `pencil` or `trash` | kept for a script to read in a row of buttons |
 
+### Alerts the platform shows
+
+ADR 0024 gives iOS and macOS their own alerts too. The app describes every dialog as data already, for the kit's dialog
+view (`docs/design/components.md`, "The dialog"). On a host whose `alerts` is `Platform`, that view hands the data over
+instead of drawing it, as the menu view does:
+
+```
+ServiceRequest::ShowAlert(Box<PlatformAlert>)
+PlatformAlert { title: String, message: Option<String>, field: Option<AlertField>, buttons: Vec<AlertButton> }
+AlertField { text: String, placeholder: String, label: String, check: AlertFieldCheck }
+AlertFieldCheck::Accepted | Refused { problem: Option<String> }
+AlertButton { label: String, kind: AlertButtonKind }
+AlertButtonKind::Cancel | Default | Destructive
+HostEventKind::AlertTextChanged { alert: RequestId, text: String }
+HostRequest::AlertFieldChecked(RequestId, AlertFieldCheck)
+ServiceResult::AlertAnswered(AlertAnswer)
+AlertAnswer { button: Option<usize>, text: Option<String> }
+HostRequest::CloseAlert(RequestId)
+```
+
+- **It is a service**, for the reasons a menu is one. The reply comes when the alert closes: `button` is the place of
+  the button pressed among `buttons`, from 0, and `text` is all the text its field held then. `button` is `None` when
+  the alert closed with no button pressed, which the kit takes as a press of `Cancel`. So it does `Failed(Unavailable)`,
+  the reply for an alert the host cannot place, as with no window.
+- **The alert opens after the host's call has returned**, and everything but its own input goes on while it is open:
+  wakes, replies, frames and changes of state reach the app, so saving and sync go on. The host never runs an alert in a
+  loop of its own.
+- **The alert's input is the platform's.** While it is open no pointer or key reaches the app, and the app takes no text
+  input: it sends `Stop` in the call it asks in, or before. Which of the two comes first in that call's requests does not
+  matter, since the alert opens after the call has returned. A press that is down as the alert opens ends with a pointer `Cancel`. A press
+  outside the alert does nothing.
+- **Which key presses what:** Escape presses the `Cancel` button. Return presses a `Default` button that is not
+  disabled, and never a `Destructive` one. The kit's own dialog differs: there Return on a focused `Destructive` button
+  presses it.
+- **The field** opens with the keyboard's focus and `text` selected. The host sends `AlertTextChanged` with all the text
+  the field holds each time it changes, however it was changed: typed, composed, pasted or dictated. The app answers
+  with `AlertFieldChecked` among the requests of that same call, so the host never shows a check of older text. While
+  it is `Refused` the `Default` button is disabled (`PlatformAlert::disables`), and `problem`, when there is one, shows
+  in the alert.
+  `AlertField::check` is the check of the text it opens with: a dialog may open refusing its text with no problem to
+  show yet. The app checks what it is answered once more, and trusts no host to have disabled a button.
+- **`CloseAlert`** closes an alert whose opener is gone, as when a sync takes the note or the notebook away, or the app
+  comes back after long away. The request is still answered, with `button: None`. The app asks for it
+  before it starts text input again in the same call. An alert that waits to open is then
+  never opened. One for an alert that closed already does nothing, since the two can cross.
+- **An answer the app refuses:** a dialog stays open until its opener closes it. When the opener keeps it open after an
+  answer that was not `Cancel`, the kit asks for the alert again, with the text it was answered.
+- **One alert is open at a time.** A host asked for a second opens it once the first closed. One asked for by a menu's
+  item opens after that menu closed, and a menu asked for while an alert is open opens after that alert closed.
+- **It follows the app's own appearance**, as asked with `SetAppearance`, and shows over a platform sheet, which stays
+  open behind it.
+- **The warm-up waits** while an alert waits or is open, as for a menu (`AppActivity::platform_menu_or_alert_open`).
+- **A dialog that holds a calendar** is never asked for: the kit draws it on every host (`docs/not-yet.md`). So it does
+  one with no `Cancel` button, which an alert that closed with no button pressed would leave unanswered.
+
+| | Linux desktop | macOS | iOS | Test host |
+|---|---|---|---|---|
+| `alerts` | `Drawn` | `Drawn`; to be `Platform`: `NSAlert` as a sheet on the window | `Drawn`; to be `Platform`: `UIAlertController` | either; a script's host line says which |
+| The field | | one `NSTextField` as the alert's `accessoryView` | the alert's own, from `addTextFieldWithConfigurationHandler:` | its text, and whether it is all selected |
+
 ### Requests that are not services
 
 | Request | What it asks |
@@ -1053,6 +1114,8 @@ HostRequest::CloseMenu(RequestId)
 | `LookUp(TextToLookUp)` | Show the platform's panel of what it knows of a text, such as its definition: `text`, where it starts on its first line's baseline (`baseline_start`), or where the pointer was pressed when that lies outside the app area or is not laid out, and `text_size`, since the Mac draws the text again, lit, over the app's. Sent only to a host whose `text_look_up` is `Panel`. |
 | `SetMenuBar(MenuBar)` | As under "The menu bar" |
 | `CloseMenu(RequestId)` | Close the menu this `ShowMenu` asked for (under "Menus the platform shows"). Its reply still comes. |
+| `CloseAlert(RequestId)` | Close the alert this `ShowAlert` asked for (under "Alerts the platform shows"). Its reply still comes. |
+| `AlertFieldChecked(RequestId, AlertFieldCheck)` | What the app says of the text in an alert's field, in answer to `AlertTextChanged` (under "Alerts the platform shows") |
 | `SetAppearance(AppearanceAsked)` | As under "The appearance the platform draws in" |
 
 None of these has a reply. Their effect shows in later events.
@@ -1219,6 +1282,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `Played`: `NSHapticFeedbackManager` | `Played`: `UIImpactFeedbackGenerator` and `UISelectionFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms, and as a list drag lifts and changes where it would land (under "Haptics") |
 | `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame gives in the slot for it, and a press on it comes as `PlatformPasteControlPressed`, which a focused text field of the kit's takes as Paste, in the app area or the platform sheet, and which the app otherwise takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
 | `menus: Menus` | `Drawn`, `Platform`, `PlatformWithButtonRows` | `Drawn` | `Platform` | `PlatformWithButtonRows` | When not `Drawn`, the kit's menu view draws nothing and asks for the menu with `ShowMenu`, but for a menu from text (under "Menus the platform shows") |
+| `alerts: Alerts` | `Drawn`, `Platform` | `Drawn` | `Drawn` until its alerts are built | `Drawn` until its alerts are built | When `Platform`, the kit's dialog view draws nothing and asks for the alert with `ShowAlert`, but for a dialog that holds a calendar (under "Alerts the platform shows") |
 | `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself in the app area, only beside a field in the platform sheet, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
 | `text_look_up: TextLookUp` | `None`, `Panel` | `None` | `Panel`: `showDefinitionForAttributedString:atPoint:` | `None` | When `Panel`, the context menu offers Look Up, which sends `LookUp` (`docs/design/toolbar.md`, "The context menu") |
 | `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |
@@ -1751,6 +1815,7 @@ pub enum HostEventKind {
     SheetDismissed,
     ServiceReply { id: RequestId, result: ServiceResult },
     WindowPlaced(WindowPlace),
+    AlertTextChanged { alert: RequestId, text: String },
 }
 pub enum EventOutcome { Handled, Ignored }
 
@@ -1767,6 +1832,8 @@ pub struct HostAbilities {
     pub haptics: Haptics,                       // Played, NotPlayed
     pub covered_top: CoveredTop,                // Backed, TextOnly
     pub sheets: Sheets,                         // NotShown, Shown
+    pub menus: Menus,                           // Drawn, Platform
+    pub alerts: Alerts,                         // Drawn, Platform
     pub spell_checker: SpellChecker,            // None, FindsAndSuggests, FindsAndReplaces
 }
 pub struct Preferences {
@@ -1797,6 +1864,9 @@ pub enum HostRequest {
     Service { id: RequestId, service: ServiceRequest },
     ShowSheet { height: f32 },
     CloseSheet,
+    CloseMenu(RequestId),
+    CloseAlert(RequestId),
+    AlertFieldChecked(RequestId, AlertFieldCheck),
     Close,
 }
 ```
@@ -1849,6 +1919,12 @@ against the same promises a real host keeps:
   Escape closes it, no pointer or key reaches the app while it is open, and a mouse button or finger that was down when
   it opened is cancelled. It opens as the call that asked for it is over. A `ShowMenu` on a state whose `menus` is
   `Drawn` panics, and so does one that holds a `ButtonRow` on a state whose `menus` is `Platform`.
+- **Alerts of the platform's:** on a state whose `alerts` is `Platform` it holds the alert a `ShowAlert` asked for as
+  open until the test presses a button of it, or the app sends `CloseAlert`. No pointer or key reaches the app
+  meanwhile: Escape and Return press what "Alerts the platform shows" says, and text, Backspace and select all go to its
+  field, whose caret stays at the end. One asked for while a menu or another alert is open opens once that closed. A
+  press of a disabled button panics, as does a `ShowAlert` on a state whose `alerts` is `Drawn`, a changed text the app
+  does not check, and text input that is started as an alert opens or while it is open.
 - **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a unit
   boundary lies strictly on the side asked for, a `Frame`'s size and scale match the state last sent, a service request
   id is never used twice, `Close` comes only after `CloseRequested`, a change made through the document is never

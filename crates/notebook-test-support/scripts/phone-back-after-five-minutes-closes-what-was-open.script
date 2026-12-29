@@ -4,7 +4,7 @@ note
   body "Milk"
 note
   body "Bread"
-host ios
+host ios, ios showing the platform's menus and alerts
 app area 400 by 800
 launched at 2026-12-24 09:00:00
 

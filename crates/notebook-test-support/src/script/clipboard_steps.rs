@@ -129,7 +129,8 @@ impl ScriptClipboard {
             | ServiceRequest::SuggestSpellings { .. }
             | ServiceRequest::ReplaceTyped { .. }
             | ServiceRequest::LearnSpelling { .. }
-            | ServiceRequest::ShowMenu(_) => {
+            | ServiceRequest::ShowMenu(_)
+            | ServiceRequest::ShowAlert(_) => {
                 unreachable!("the clipboard keeps no request but the clipboard's")
             }
         };

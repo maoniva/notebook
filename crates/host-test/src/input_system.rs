@@ -13,12 +13,16 @@ impl<A: App> TestHost<A> {
             .map(|document| CheckedDocument::new(document))
     }
 
-    /// Commits text from the input system, over the composing text if there is any and the selection otherwise.
+    /// Commits text from the input system, over the composing text if there is any and the selection otherwise, or into
+    /// the field of the alert of the platform's that is open.
     ///
     /// # Panics
     ///
-    /// Panics unless text input is started.
+    /// Panics unless text input is started or such a field takes the text.
     pub fn commit_text(&mut self, text: &str) {
+        if self.platform_alert_field_takes_text(text) {
+            return;
+        }
         self.change_document(|document| {
             let range = composing_range_or_selection(document);
             document.replace_range(range, text);
