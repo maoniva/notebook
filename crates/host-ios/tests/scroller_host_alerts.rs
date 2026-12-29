@@ -214,6 +214,29 @@ fn an_alert_opens_once_the_platform_was_told_that_the_app_s_text_input_stopped()
 }
 
 #[test]
+fn an_alert_opens_once_the_platform_was_told_that_the_app_s_sheet_changed() {
+    for change in [
+        HostRequest::ShowSheet { height: 200.0 },
+        HostRequest::CloseSheet,
+    ] {
+        let mut host = asking(move |kind| match kind {
+            HostEventKind::Started(_) => vec![HostRequest::ShowSheet { height: 300.0 }],
+            HostEventKind::WindowFocus(false) => vec![show(1, "Alert"), change.clone()],
+            _ => Vec::new(),
+        });
+        host.take_sheet_change();
+        host.set_focus(false, LATER);
+
+        assert!(!host.take_alerts_to_follow().opens_next);
+        assert_eq!(title_of_opened(&mut host), None);
+        host.take_sheet_change();
+
+        assert!(host.take_alerts_to_follow().opens_next);
+        assert_eq!(title_of_opened(&mut host).as_deref(), Some("Alert"));
+    }
+}
+
+#[test]
 fn the_app_closes_an_alert_that_is_open_and_one_that_waits_never_opens() {
     let mut host = closing_as_the_focus_goes(
         vec![show(1, "First"), show(2, "Second")],

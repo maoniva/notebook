@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::ptr::NonNull;
 
 use block2::RcBlock;
@@ -19,7 +20,7 @@ use crate::scroll_view::HostScrollView;
 /// change of its field.
 pub struct AlertOnScreen {
     controller: Retained<UIAlertController>,
-    described: PlatformAlert,
+    described: RefCell<PlatformAlert>,
     actions: Vec<Retained<UIAlertAction>>,
 }
 
@@ -38,10 +39,10 @@ impl AlertOnScreen {
         let actions = put_actions_on(&controller, &described, scroll_view, mtm);
         let alert = Self {
             controller,
-            described,
+            described: RefCell::new(described),
             actions,
         };
-        alert.show_check(alert.described.field.as_ref().map(|field| &field.check));
+        alert.show_what_is_described();
         alert
     }
 
@@ -53,7 +54,7 @@ impl AlertOnScreen {
     /// Raises the alert over what `presenting` shows, and says whether `UIKit` took it.
     pub fn present(&self, presenting: &UIViewController) -> bool {
         let selected = self.field().map(|field| {
-            let opened_with = self.opening_text().to_owned();
+            let opened_with = self.opening_text();
             RcBlock::new(move || select_all_that_is_still_as_opened(&field, &opened_with))
         });
         presenting.presentViewController_animated_completion(
@@ -72,20 +73,28 @@ impl AlertOnScreen {
 
     /// Shows what the app says of the field's text: its problem in place of the alert's message, and the button the
     /// text keeps from being pressed as disabled.
-    pub fn show_check(&self, check: Option<&AlertFieldCheck>) {
-        let refused = check.is_some_and(|check| *check != AlertFieldCheck::Accepted);
-        for (button, action) in self.described.buttons.iter().zip(&self.actions) {
-            action.setEnabled(!(refused && button.kind == AlertButtonKind::Default));
+    pub fn show_check(&self, check: AlertFieldCheck) {
+        if let Some(field) = &mut self.described.borrow_mut().field {
+            field.check = check;
         }
-        let shown = check
-            .and_then(AlertFieldCheck::problem)
-            .or(self.described.message.as_deref());
+        self.show_what_is_described();
+    }
+
+    fn show_what_is_described(&self) {
+        let described = self.described.borrow();
+        for (button, action) in described.buttons.iter().zip(&self.actions) {
+            action.setEnabled(!described.disables(button));
+        }
+        let shown = (described.field.as_ref())
+            .and_then(|field| field.check.problem())
+            .or(described.message.as_deref());
         self.controller
             .setMessage(shown.map(NSString::from_str).as_deref());
     }
 
-    fn opening_text(&self) -> &str {
-        (self.described.field.as_ref()).map_or("", |field| field.text.as_str())
+    fn opening_text(&self) -> String {
+        let described = self.described.borrow();
+        (described.field.as_ref()).map_or_else(String::new, |field| field.text.clone())
     }
 
     fn field(&self) -> Option<Retained<UITextField>> {

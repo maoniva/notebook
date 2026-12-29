@@ -3,7 +3,7 @@
 # whose Cancel looks as Cancel does and whose Delete is red; Cancel keeps the note and Delete deletes it, and the
 # keyboard stays down; over a search the search field has its keyboard and text back after it. A press outside the alert
 # does nothing, and another app in front for 2 seconds leaves it as it was. In Recently Deleted, Delete Permanently…
-# asks so too, and the switcher's Delete Notebook. Reset Appearance asks over the settings pane's sheet, which stays
+# and Delete All… ask so too, and the switcher's Delete Notebook. Reset Appearance asks over the settings pane's sheet, which stays
 # open behind the alert, and with the app set to dark while iOS is in light the alert is dark. Another app in front for
 # 301 seconds closes both the alert over the sheet and the sheet, and the app opens at a new note that takes typing, so
 # it takes over five minutes; SCENARIO_LEAVE_OUT_AWAY leaves that part out. Return on a hardware keyboard cancels.
@@ -41,6 +41,7 @@ notes_saved cancelled
 bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 "$swipe_a_row" sleep:1.5 "button:Delete" sleep:2 \
   alert:deleted keyson:deleted shot:deleted "$filter" sleep:1.5 "label:Recently Deleted" sleep:1.5 \
   "$hold_deleted" sleep:1.5 "label:Delete Permanently…" sleep:1.5 alert:permanently shot:permanently "button:Cancel" sleep:1.5 \
+  "$filter" sleep:1.5 "label:Delete All…" sleep:1.5 alert:all shot:all "button:Cancel" sleep:1.5 \
   away:2 >/dev/null
 notes_saved deleted
 bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 "tap:39,803" sleep:1.5 "soft:e" sleep:1.5 dump:searching keyson:searching \
@@ -95,6 +96,7 @@ checks = [
     ("Delete closes it and deletes the note, with the keyboard down", alert("deleted") is None and read("notes-deleted.txt") == "19|1" and keys("deleted") == 0, read("notes-deleted.txt")),
     ("Cancel over a search gives the search field its keyboard, text and caret back", alert("searching") is not None and json.loads(read("app-searched.json")) == json.loads(read("app-searching.json")) and keys("searched") == keys("searching") > 20, (keys("searched"), read("app-searched.json"))),
     ("Delete Permanently… asks in an alert", words("permanently")[0].startswith("Permanently Delete “") and words("permanently")[1] == "This cannot be undone." and buttons("permanently") == asks("Delete Permanently"), alert("permanently")),
+    ("Delete All… asks in an alert", words("all") == ("Permanently Delete All?", "This cannot be undone.") and buttons("all") == asks("Delete All"), alert("all")),
     ("Delete Notebook asks in an alert", buttons("notebook") == asks("Delete"), alert("notebook")),
     ("and deletes it", alert("notebook-deleted") is None and read("notebooks.txt") == "Work", read("notebooks.txt")),
     ("Reset Appearance asks over the sheet", words("reset") == ("Reset Appearance?", "Every setting here goes back to its default.") and buttons("reset") == asks("Reset") and alert("reset")["controllers_under"] == 2, alert("reset")),

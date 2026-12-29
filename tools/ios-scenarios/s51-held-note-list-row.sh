@@ -43,7 +43,7 @@ bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 dump:before scrol
   "$to_the_end" sleep:2.5 "$to_the_end" sleep:2.5 scrolled:at-the-end \
   "$slide_after_holding" sleep:1.5 everylabel:slid shot:slid scrolled:slid \
   "tap:60,750" sleep:1.5 everylabel:slid-closed shot:slid-closed \
-  "drag:0.3,0.3,0.1,100,500,290,500" sleep:1.5 alert:swiped shot:swiped "$cancel" sleep:1.5 away:2 >/dev/null
+  "drag:0.3,0.3,0.1,100,500,290,500" sleep:1.5 alert:swiped everylabel:swiped shot:swiped "$cancel" sleep:1.5 away:2 >/dev/null
 notes_saved untouched
 bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 \
   "$hold" sleep:1.5 "label:Copy to Notebook" sleep:1.5 everylabel:copy "label:Work" sleep:2 everylabel:copied away:2 >/dev/null
@@ -116,7 +116,8 @@ checks = [
     ("the finger that opened a menu, slid away, leaves it open", labels("slid") == NOTE_ITEMS, labels("slid")),
     ("and scrolls nothing", offsets["slid"] == offsets["at-the-end"] == offsets["before"], offsets),
     ("and swipes no row, so nothing asks to delete", labels("slid-closed") == [] and not screen_is_dimmed("slid-closed"), paper_brightness("slid-closed")),
-    ("a swipe that starts on a row opens no menu, and asks to delete", confirms("swiped") == "Delete", confirms("swiped")),
+    ("a swipe that starts on a row opens no menu", set(labels("swiped")) <= {"Delete"}, labels("swiped")),
+    ("and asks to delete", confirms("swiped") == "Delete", confirms("swiped")),
     ("none of it changed a note", notes("untouched") == "20|0|0", notes("untouched")),
     ("Copy to Notebook opens the other notebooks", "Work" in labels("copy"), items("copy")),
     ("and copies the note", labels("copied") == [] and notes("copied") == "20|1|0", notes("copied")),

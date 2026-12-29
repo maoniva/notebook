@@ -1074,7 +1074,8 @@ HostRequest::CloseAlert(RequestId)
   as the emphasized one. The kit's own dialog differs: there Return on a focused `Destructive` button presses it.
 - **The field** opens with the keyboard's focus and `text` selected. The host sends `AlertTextChanged` with all the text
   the field holds each time it changes, however it was changed: typed, composed, pasted or dictated. The app answers
-  with `AlertFieldChecked` among the requests of that same call, so the host never shows a check of older text. While
+  with `AlertFieldChecked` among the requests of that same call, so the host never shows a check of older text. An
+  Apple host shows a check only as that answer, and one sent in any other call shows nothing. While
   it is `Refused` the `Default` button is disabled (`PlatformAlert::disables`), and `problem`, when there is one, shows
   in the alert.
   `AlertField::check` is the check of the text it opens with: a dialog may open refusing its text with no problem to

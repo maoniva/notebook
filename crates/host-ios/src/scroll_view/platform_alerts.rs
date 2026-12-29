@@ -12,16 +12,18 @@ use objc2_ui_kit::{UIViewController, UIViewControllerTransitionCoordinator as _}
 use super::HostScrollView;
 use crate::platform_alert::AlertOnScreen;
 
-/// The alert that is open, if any, and the wake that opens the next one from a turn of the main loop of its own.
+/// The alert that is open, if any, how the last one closed until the app was told, and the wake that opens the next one
+/// from a turn of the main loop of its own.
 #[derive(Default)]
 pub struct AlertShowing {
     open: RefCell<Option<Rc<AlertOnScreen>>>,
+    untold_answer: RefCell<Option<AlertAnswer>>,
     next_alert_wake: OnceCell<MainThreadWake>,
 }
 
 pub struct MenusAndAlertsToFollow {
-    menus: MenusToFollow,
-    alerts: AlertsToFollow,
+    pub(super) menus: MenusToFollow,
+    pub(super) alerts: AlertsToFollow,
 }
 
 impl MenusAndAlertsToFollow {
@@ -71,6 +73,7 @@ impl HostScrollView {
     }
 
     fn open_next_alert(&self) {
+        self.tell_of_closed_alert();
         CATransaction::flush();
         let top = self.topmost_controller();
         if let Some(top) = &top
@@ -119,7 +122,8 @@ impl HostScrollView {
             && let Some(coordinator) = controller.transitionCoordinator()
         {
             let closed = Rc::clone(alert);
-            coordinator.animateAlongsideTransition_completion(
+            let scroll_view = scroll_view.clone();
+            let closes_once_presented = coordinator.animateAlongsideTransition_completion(
                 None,
                 Some(&RcBlock::new(move |_| {
                     if let Some(scroll_view) = scroll_view.load()
@@ -129,7 +133,9 @@ impl HostScrollView {
                     }
                 })),
             );
-            return;
+            if closes_once_presented {
+                return;
+            }
         }
         let gone = RcBlock::new({
             let alert = Rc::clone(alert);
@@ -153,11 +159,18 @@ impl HostScrollView {
             button: place,
             text: alert.text(),
         };
-        if self
-            .with_host(|host, now| host.alert_closed(answer, now))
-            .is_none()
-        {
-            eprintln!("notebook: the app was not told an alert closed: the host was busy");
+        *self.ivars().alert.untold_answer.borrow_mut() = Some(answer);
+        self.tell_of_closed_alert();
+    }
+
+    fn tell_of_closed_alert(&self) {
+        let Some(answer) = self.ivars().alert.untold_answer.take() else {
+            return;
+        };
+        let told = self.with_host(|host, now| host.alert_closed(answer.clone(), now));
+        if told.is_none() {
+            *self.ivars().alert.untold_answer.borrow_mut() = Some(answer);
+            self.wake_next_alert();
         }
         self.wake_warm_up_step();
     }
@@ -167,11 +180,12 @@ impl HostScrollView {
             return;
         };
         let text = alert.text().unwrap_or_default();
-        let check = self
-            .with_host(|host, now| host.alert_text_changed(text, now))
-            .flatten();
-        if check.is_some() {
-            alert.show_check(check.as_ref());
+        match self.with_host(|host, now| host.alert_text_changed(text, now)) {
+            Some(Some(check)) => alert.show_check(check),
+            Some(None) => {}
+            None => eprintln!(
+                "notebook: the app was not told of the text in an alert's field: the host was busy"
+            ),
         }
     }
 }

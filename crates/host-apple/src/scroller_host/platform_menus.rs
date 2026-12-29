@@ -38,9 +38,9 @@ impl<A: App> ScrollerHost<A> {
         self.next_menu_to_open().is_some()
     }
 
-    /// The menu [`Self::take_menu_to_open`] is to give next, by its request and where it opens from, or `None` when one is
-    /// or an alert is open or none waits. A caller that has to make ready for a menu does so before it takes it, since a menu the app
-    /// closes while it still waits is answered and never given.
+    /// The menu [`Self::take_menu_to_open`] is to give next, by its request and where it opens from, or `None` when a menu
+    /// or an alert is open, or none waits. A caller that has to make ready for a menu does so before it takes it, since
+    /// a menu the app closes while it still waits is answered and never given.
     pub fn next_menu_to_open(&self) -> Option<(RequestId, MenuAnchor)> {
         if self.platform.alerts.shown.open().is_some() {
             return None;

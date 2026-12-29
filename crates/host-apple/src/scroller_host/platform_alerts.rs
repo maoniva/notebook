@@ -31,8 +31,8 @@ pub struct AlertsToFollow {
 }
 
 impl<A: App> ScrollerHost<A> {
-    /// What is left to do about the alerts since the last call. A caller that takes the requests of text input too
-    /// takes those first, since no alert opens before them.
+    /// What is left to do about the alerts since the last call. A caller that takes the requests of text input
+    /// and the change of the sheet too takes those first, since no alert opens before them.
     pub fn take_alerts_to_follow(&mut self) -> AlertsToFollow {
         AlertsToFollow {
             closes_open: self.platform.alerts.shown.take_open_to_close(),
@@ -44,12 +44,14 @@ impl<A: App> ScrollerHost<A> {
         self.platform.alerts.shown.next_to_open().is_some()
             && !self.platform.menus.waits_or_is_open()
             && !self.wants_text_input_followed()
+            && !self.sheet.has_change()
     }
 
     /// Takes the next alert, which the caller opens at once, and calls [`Self::alert_closed`] once it closed. It is
     /// `None` when none waits, when a menu or another alert is open, and when a menu waits, which opens before an alert
     /// whichever the app asked for first. It is `None` too until the caller has taken the requests of text input, so
-    /// that the platform keeps no focus of the app's text to give back after the alert.
+    /// that the platform keeps no focus of the app's text to give back after the alert, and the change of the sheet, so
+    /// that no alert opens over a sheet that is about to close and goes with it unanswered.
     ///
     /// The presses that are down are cancelled. When the app closes the alert as they end, it is answered and `None`
     /// given, and one that waits behind it is left for another turn, which [`Self::take_alerts_to_follow`] asks for.
