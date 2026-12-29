@@ -1,6 +1,11 @@
-use geometry::{whole_pixels_at_most, whole_pixels_at_most_from_zero, whole_pixels_covering};
+use geometry::{
+    Insets, whole_pixels_at_most, whole_pixels_at_most_from_zero, whole_pixels_covering,
+};
 use host_contract::{HostState, HostTime, ScrollerMove};
-use notebook_model::TextPosition;
+use notebook_drawing::BlockLayout;
+use notebook_model::{NoteId, TextPosition};
+use notebook_store::Direction;
+use notebook_view::CoveredEnds;
 
 use super::NotebookShell;
 
@@ -13,7 +18,7 @@ impl NotebookShell {
             .host_state
             .clone()
             .map_or(0, |state| self.height_seen_above_keyboard(&state));
-        let covered_top = u64::from(self.covered_top());
+        let covered_top = u64::from(self.covered_ends().top);
         let Some(view) = self.view.as_mut() else {
             return;
         };
@@ -32,10 +37,50 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn covered_top(&self) -> u32 {
-        self.host_state
+    pub(super) fn jump_to_note_view(&mut self, note: NoteId) {
+        self.load_first_screen_from_start_of(note);
+        let covered = self.covered_ends();
+        if let Some(view) = self.view.as_mut()
+            && let Some(offset) = view.viewport_offset_at_note(note, covered)
+        {
+            view.scroll_to(offset);
+            self.jumped();
+        }
+    }
+
+    fn load_first_screen_from_start_of(&mut self, note: NoteId) {
+        self.lay_out_loaded_blocks_missing_from_the_laid_out_run();
+        while self.loaded_blocks_end_within_first_screen_of(note)
+            && self.library.failure().is_none()
+        {
+            self.library
+                .read_more(Direction::Forward, self.blocks_per_screen());
+            self.wait_for_storage();
+        }
+    }
+
+    fn loaded_blocks_end_within_first_screen_of(&self, note: NoteId) -> bool {
+        let loaded = self.library.loaded_blocks();
+        if self.library.reaches_end() || loaded.last().is_none_or(|last| last.note != note) {
+            return false;
+        }
+        let loaded_height: u32 = (loaded.iter().rev())
+            .take_while(|note_block| note_block.note == note)
+            .filter_map(|note_block| self.layouts.get(&note_block.block.id()))
+            .map(BlockLayout::height)
+            .sum();
+        loaded_height < self.viewport_height()
+    }
+
+    fn covered_ends(&self) -> CoveredEnds {
+        let covered = self
+            .host_state
             .as_ref()
-            .map_or(0, |state| whole_pixels_covering(state.area.covered.top))
+            .map_or_else(Insets::default, |state| state.area.covered);
+        CoveredEnds {
+            top: whole_pixels_covering(covered.top),
+            bottom: whole_pixels_covering(covered.bottom),
+        }
     }
 
     pub(super) fn follow_keyboard(
