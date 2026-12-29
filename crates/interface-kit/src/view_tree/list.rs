@@ -377,6 +377,24 @@ impl<A: 'static> View<A> {
         self
     }
 
+    /// The list with `heading`, which scrolls with the rows and is described before them, such as a title.
+    ///
+    /// Its own style places it in the content that scrolls, where it takes no room: in the room above the first row.
+    ///
+    /// # Panics
+    ///
+    /// On a view that is not a list.
+    #[must_use]
+    pub fn headed_by(mut self, heading: Self) -> Self {
+        self.children
+            .first_mut()
+            .filter(|_| self.list.is_some())
+            .expect("only a list has a heading")
+            .children
+            .push(heading.described_before_siblings());
+        self
+    }
+
     /// The person beginning to drag the list's content, with a finger or on a trackpad, sends `action`, once for each
     /// drag and after the content has moved, whoever does the scrolling, the host or the kit. Momentum, a wheel that
     /// clicks and the app's own moves send nothing.

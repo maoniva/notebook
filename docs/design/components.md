@@ -881,7 +881,7 @@ pub struct ControlDescriptions(Vec<ControlDescription>);
 | `Dialog` | `dialog` | A dialog | `Modal` |
 | `Calendar` | `calendar` | A calendar's month | `Focused` |
 | `Day` | `day` | One day of a calendar, labelled in full, as "22 November 2026" | `Marked` for the chosen day, `On` for today, `Focused` |
-| `Heading` | `heading` | The title of what lies below it, such as "Appearance" over the settings in the iPhone's sheet | |
+| `Heading` | `heading` | The title of what lies below it, such as "Appearance" over the settings in the iPhone's sheet or the notebook's name over the iPhone's note list | |
 | `Text` | `text` | Words a person reads and cannot press: a count line, a dialog's message, a field's problem line | |
 | `TextArea` | `text area` | Text of many lines that a person edits: the notebook view | `Focused` |
 
@@ -1200,6 +1200,9 @@ by the ticket that builds it.
     rows and the list has been laid out; asking again for the same row counts up `asked`. A scroll by the person
     ends a reveal where it is. A list set up again, as under `shown_when`, takes the value it is given as newly asked
     for, so it opens eased to that row, unless it opens where it was left, below.
+  - **A heading**, through `.headed_by(view)` (#1099): a view that scrolls with the rows and is described before them,
+    such as the notebook's name over the note list. It is placed by its own style in the content that scrolls and takes no
+    room of its own, so it goes in the room the list keeps above its first row.
   - **A drag of its content**, through `.on_drag_begun(action)` (#957): the person beginning to drag the rows, with a
     finger or on a trackpad, sends `action` once, whether the host's scroller or the kit's own scrolling follows the drag.
     Momentum, a wheel that clicks and the app's own moves send nothing.

@@ -10,6 +10,7 @@ use interface_kit::{
 use notebook_editor::NoteListShows;
 use notebook_model::NoteOrder;
 
+use crate::note_list::RECENTLY_DELETED;
 use crate::sidebar_menus::{NotesSidebarMenu, NotesSidebarMenuItem, NotesSidebarMenuOpener};
 
 use crate::{NotesSidebarControls, NotesSidebarLook};
@@ -157,7 +158,7 @@ impl NotesSidebarHeader {
             .collect();
         items.push(MenuItem::Section);
         items.push(
-            MenuItem::item(NotesSidebarMenuItem::RecentlyDeleted, "Recently Deleted")
+            MenuItem::item(NotesSidebarMenuItem::RecentlyDeleted, RECENTLY_DELETED)
                 .checked(shows_deleted),
         );
         if shows_deleted && offers.any_deleted {

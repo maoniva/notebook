@@ -84,10 +84,21 @@ impl NotebookShell {
 
     fn place_note_list(&mut self, time: HostTime, sample_notes: Option<&[NoteSummary]>) -> bool {
         let marked_row_moved = self.place_note_list_and_its_rows(time, sample_notes);
+        self.head_note_list();
         self.give_a_search_its_own_offset();
         self.write_note_list_revisions();
         self.write_placed_notes_sidebar();
         marked_row_moved
+    }
+
+    fn head_note_list(&mut self) {
+        let notebook = self.library.notebook();
+        if let Some(note_list) = self.sidebars.note_list.as_mut() {
+            note_list.head_with(
+                notebook.map(|notebook| notebook.name.as_str()),
+                &mut self.fonts,
+            );
+        }
     }
 
     fn give_a_search_its_own_offset(&mut self) {

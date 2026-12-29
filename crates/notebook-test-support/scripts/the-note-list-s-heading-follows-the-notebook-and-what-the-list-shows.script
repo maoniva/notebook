@@ -1,0 +1,68 @@
+# The heading of the iPhone's note list is the current notebook's name, or "Recently Deleted" while the list shows that.
+# It follows a renaming and a change of notebook at once, keeps the notebook's name while searching, also when the search
+# finds nothing, and heads an empty notebook too.
+
+notebook "Journal"
+note
+  body "Monday"
+notebook "Work"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+expect heading "Journal" at 24 10, 82 by 28
+
+tap menu button "Journal"
+refresh
+tap menu item "Rename Notebook…"
+refresh
+type "Travel"
+tap button "Rename"
+refresh
+expect heading "Travel" at 24 10, 67 by 28
+expect no heading "Journal"
+wait 1000 ms
+refresh
+
+tap button "Search"
+wait 250 ms
+refresh
+type "Mon"
+refresh
+expect list "Note List" holds list row "Monday" marked
+expect heading "Travel" at 24 10, 67 by 28
+type "key"
+refresh
+expect list "Note List" counts 0 rows
+expect heading "Travel" at 24 10, 67 by 28
+tap button "Close Search"
+wait 400 ms
+refresh
+
+tap menu button "Note List Filter"
+refresh
+tap menu item "Recently Deleted"
+wait 300 ms
+refresh
+expect list "Note List" counts 0 rows
+expect heading "Recently Deleted" at 24 10, 183 by 28
+expect no heading "Travel"
+tap menu button "Note List Filter"
+refresh
+tap menu item "Recently Deleted"
+wait 300 ms
+refresh
+expect heading "Travel" at 24 10, 67 by 28
+
+tap menu button "Travel"
+refresh
+tap menu item "Work"
+wait 1000 ms
+refresh
+expect heading "Work" at 24 10, 58 by 28
+expect no heading "Travel"

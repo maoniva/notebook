@@ -9,6 +9,7 @@ use std::sync::atomic::Ordering;
 use text_layout::Fonts;
 
 mod empty_words;
+mod heading;
 mod note_row;
 mod row_lists;
 mod rows_given;
@@ -28,6 +29,8 @@ const NO_NOTES: &str = "No Notes";
 const NO_DELETED_NOTES: &str = "No Recently Deleted Notes";
 const NO_MATCHES: &str = "No Matches";
 
+/// What the note list filter menu calls the deleted notes, and the note list's heading while it shows them.
+pub const RECENTLY_DELETED: &str = "Recently Deleted";
 const DELETE_NOTE: &str = "Delete Note";
 const RESTORE: &str = "Restore";
 const DELETE_PERMANENTLY: &str = "Delete Permanently";
@@ -146,6 +149,7 @@ pub struct NoteList {
     theme: Theme,
     hint: &'static str,
     place: Option<NoteListPlace>,
+    heading: Option<heading::Heading>,
     count: usize,
     shows_deleted: bool,
     searched: bool,
@@ -178,6 +182,7 @@ impl NoteList {
                 (_, KeyConventions::ControlKey) => "Press Ctrl+N to create one",
             },
             place: None,
+            heading: None,
             count: 0,
             shows_deleted: false,
             searched: false,
@@ -431,6 +436,7 @@ impl NoteList {
             rooms,
             theme: self.theme,
             swipes,
+            heading: self.heading_and_place(),
             empty_words: self
                 .words_and_places()
                 .into_iter()

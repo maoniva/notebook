@@ -700,6 +700,14 @@ control of the notes sidebar takes a finger's sizes, and so do its menus:
 - **The note list filter button** is a floating circle 44 across, with New Note's shadow, fill and hairline
   (`draw_glass`), and with the on fill over them while Recently Deleted shows. It lies with its trailing edge 12 in from
   the sidebar's, at T + 2, and stays there as the list scrolls.
+- **The current notebook's name heads the list** (#1099), in the room the button leaves empty above the first row, so no
+  row lies lower for it. It is on the button's line and level with it, starts where the rows' words do, 24 in, and is 22
+  on 28 at weight 700 in the ink. A name too long for the line is cut with an ellipsis, 12 or more before the button, and
+  described in full, as a heading. It is part of what scrolls: it goes with the rows, under the status bar's fade, and
+  comes back with them, a pull past the top too, and fades in no other way. While the list shows Recently Deleted it
+  says that. While searching it keeps the notebook's name, since the search is of that notebook, and an empty list shows
+  it as any other. It takes no press, so a tap, a scroll and a pan that start on it do what they do on the bare list.
+  The switcher at the foot shows the name as well.
 - **The foot** holds the notes sidebar controls, their foot B + 14 above the sidebar's, or K + 12 while the keyboard
   shows.
 
