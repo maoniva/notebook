@@ -10,7 +10,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
-name="s53-notebook-scroll-bar"
+name="s57-notebook-scroll-bar"
 out="$SCENARIO_RESULTS/$name"
 rm -rf "$out"
 mkdir -p "$out"
