@@ -16,7 +16,7 @@ fn notebook(number: u8, name: &str) -> NotebookToPut {
     }
 }
 
-fn note(number: u8, notebook: &NotebookToPut) -> NoteToPut {
+const fn note(number: u8, notebook: &NotebookToPut) -> NoteToPut {
     NoteToPut {
         id: NoteId::new(Id::from_bytes([number; 16])),
         notebook: notebook.id,
@@ -34,7 +34,7 @@ fn a_note_moved_and_not_saved_yet_stays_counted_in_its_new_notebook_as_a_change_
     let (journal, work) = (notebook(1, "Journal"), notebook(2, "Work"));
     let (moved, stays) = (note(3, &journal), note(4, &journal));
     let library_content = Save {
-        notebooks: vec![journal.clone(), work.clone()],
+        notebooks: vec![journal, work.clone()],
         notes: vec![moved, stays],
         ..Save::default()
     };

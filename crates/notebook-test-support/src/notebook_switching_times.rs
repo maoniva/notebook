@@ -42,7 +42,7 @@ pub fn time_notebook_switching(library_file: PathBuf, out: &mut dyn Write) -> Re
         let (switcher, current_name) = notebook_switcher(&host)?;
         click(&mut host, switcher);
         settle(&mut host);
-        let (other, notes) = notebook_menu_item(&host, &other_name)?;
+        let (other, notes) = item_of_notebook(&host, &other_name)?;
         let started = Instant::now();
         click(&mut host, other);
         host.advance_time(FRAME_INTERVAL);
@@ -77,7 +77,7 @@ fn notebook_switcher(host: &TestHost<NotebookApp>) -> Result<(Rect, String), Str
     Ok((switcher.rect, switcher.label.clone()))
 }
 
-fn notebook_menu_item(host: &TestHost<NotebookApp>, name: &str) -> Result<(Rect, u64), String> {
+fn item_of_notebook(host: &TestHost<NotebookApp>, name: &str) -> Result<(Rect, u64), String> {
     let descriptions = host.app().control_descriptions();
     let item = descriptions
         .as_slice()
