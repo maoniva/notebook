@@ -1,0 +1,48 @@
+# A sidebar dragged wider than the window's room grows the window, and the width it then shows is the one kept in the
+# library file. The info sidebar, dragged from 230 to 300, grows the window by 38 on the left; the notes sidebar,
+# dragged from 250 to 380, grows it by 130 on the right; and both open as wide at the next launch.
+
+library small
+host linux desktop
+app area 1104 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect info sidebar shown 874 0 230 by 800 progress 1
+move pointer to 874 400
+press at 874 400
+move pointer to 804 400
+release at 842 400
+refresh
+expect window growths 38 left 0 right
+expect info sidebar shown 842 0 300 by 800 progress 1
+close window
+expect window closes
+expect saves saved
+
+launch again
+refresh
+expect info sidebar shown 842 0 300 by 800 progress 1
+expect notes sidebar shown 0 0 250 by 800 progress 1
+move pointer to 250 400
+press at 250 400
+move pointer to 380 400
+release at 380 400
+refresh
+expect window growths 0 left 130 right
+expect notes sidebar shown 0 0 380 by 800 progress 1
+expect info sidebar shown 972 0 300 by 800 progress 1
+close window
+expect window closes
+expect saves saved
+
+launch again
+refresh
+expect notes sidebar shown 0 0 380 by 800 progress 1
+expect info sidebar shown 972 0 300 by 800 progress 1
+wait 400 ms
+refresh
