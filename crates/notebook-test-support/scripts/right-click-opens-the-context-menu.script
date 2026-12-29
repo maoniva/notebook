@@ -59,3 +59,6 @@ refresh
 expect caret at note 1 block 3 offset 0
 expect no toolbar
 press key escape
+refresh
+wait 400 ms
+refresh

@@ -43,6 +43,7 @@ mod kept_frame;
 mod keys;
 mod kinds;
 mod list_dragging;
+mod looking_up;
 mod menu_bar;
 mod new_note;
 mod new_note_control;

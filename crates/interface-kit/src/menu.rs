@@ -167,6 +167,9 @@ pub enum MenuFrom {
     Text(Rect),
     /// At a point, as a context menu: its top leading corner there, or its bottom one where there is no room below.
     Point(Point),
+    /// At a point over selected text the menu acts on, as [`Self::Point`], for a platform that adds items of its own to
+    /// such a menu.
+    PointOverText(Point),
 }
 
 /// What opened a menu, which says how it starts.

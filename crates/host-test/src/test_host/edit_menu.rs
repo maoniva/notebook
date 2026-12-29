@@ -1,4 +1,4 @@
-use host_contract::{App, EditMenu, EventOutcome, HostEventKind};
+use host_contract::{App, EditMenu, EventOutcome, HostEventKind, TextLookUp};
 
 use super::TestHost;
 
@@ -20,5 +20,13 @@ impl<A: App> TestHost<A> {
             "the app asked for the platform's edit menu of a host that has none"
         );
         self.edit_menus_shown += 1;
+    }
+
+    pub(super) fn check_text_can_be_looked_up(&self) {
+        assert_eq!(
+            self.state.abilities.text_look_up,
+            TextLookUp::Panel,
+            "the app asked to look up text of a host that cannot"
+        );
     }
 }

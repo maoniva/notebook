@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use geometry::Size;
 
-use crate::{Appearance, HostTime, MenuBar, PlatformMenu, Scroller, ScrollerName};
+use crate::{Appearance, HostTime, MenuBar, PlatformMenu, Scroller, ScrollerName, TextToLookUp};
 
 /// Something the app asks of the host. The host takes requests after every call it makes to the app.
 #[derive(Clone, Debug, PartialEq)]
@@ -26,6 +26,9 @@ pub enum HostRequest {
     /// holds. Sent only to a host whose [`HostAbilities::edit_menu`](crate::HostAbilities) is
     /// [`EditMenu::OnRequest`](crate::EditMenu::OnRequest).
     ShowEditMenu,
+    /// Show the platform's panel of what it knows of this text, such as its definition. Sent only to a host whose
+    /// [`HostAbilities::text_look_up`](crate::HostAbilities) is [`TextLookUp::Panel`](crate::TextLookUp::Panel).
+    LookUp(TextToLookUp),
     /// A host service, which the host answers later with exactly one
     /// [`HostEventKind::ServiceReply`](crate::HostEventKind::ServiceReply).
     Service {

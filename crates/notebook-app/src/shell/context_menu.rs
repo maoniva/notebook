@@ -16,11 +16,12 @@ const CONTEXT_MENU: ControlId = ControlId::new("context menu", 0);
 pub enum ContextMenuItem {
     /// A choice for the misspelled word under the pointer.
     Spelling(SpellingMenuItem),
+    /// Shows what the platform knows of the selected text.
+    LookUp,
     /// What the menu bar's Edit menu holds under the same words.
     Edit(NamedAction),
 }
 
-/// The choices for a misspelled word that lead the context menu, and where that word is drawn.
 #[derive(Clone, Debug)]
 pub(super) struct SpellingChoices {
     pub(super) word: String,
@@ -162,7 +163,7 @@ impl NotebookShell {
             self.host_state_is(|host| host.abilities.menus == Menus::Platform);
         spelling
             .filter(|_| !platform_shows_menus)
-            .map_or(MenuFrom::Point(right_clicked_at), |choices| {
+            .map_or(MenuFrom::PointOverText(right_clicked_at), |choices| {
                 MenuFrom::Text(choices.word_rect)
             })
     }
@@ -184,6 +185,10 @@ impl NotebookShell {
                 (choices.word, items)
             },
         );
+        if let Some(label) = self.look_up_label() {
+            items.push(MenuItem::item(ContextMenuItem::LookUp, &label));
+            items.push(MenuItem::Section);
+        }
         let edit_items = self.clipboard_items_over_selection(can_be_pasted);
         items.extend(edit_items.map(|(label, action, enabled)| {
             MenuItem::item(ContextMenuItem::Edit(action), label).enabled(enabled)
@@ -203,12 +208,19 @@ impl NotebookShell {
 
     /// Carries out the item chosen in the context menu, which closes it.
     pub fn choose_in_context_menu(&mut self, item: ContextMenuItem) {
-        if self.context_menu.take().is_none() {
+        let Some(ContextMenu {
+            right_clicked_at, ..
+        }) = self.context_menu.take()
+        else {
             return;
-        }
+        };
         self.requests.push(HostRequest::Frame);
         match item {
             ContextMenuItem::Spelling(item) => self.choose_in_spelling_menu(item),
+            ContextMenuItem::LookUp => {
+                self.forget_spelling_menu();
+                self.look_up_selection(right_clicked_at);
+            }
             ContextMenuItem::Edit(action) => {
                 self.forget_spelling_menu();
                 self.run_action_named_by_input(action, self.last_event_time);

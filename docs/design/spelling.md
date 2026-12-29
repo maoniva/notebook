@@ -173,10 +173,10 @@ keeps any, so they count alike on every platform.
 
 With `FindsAndReplaces`, a right-click with the pointer on an underlined word:
 
-1. selects the word and hides the toolbar, by an action of its own, `SelectMisspelledWord`, and asks
+1. opens the context menu, which these choices lead (`docs/design/toolbar.md`, "The context menu"): it selects the word and hides the toolbar, by an action of its own, `SelectMisspelledWord`, and asks
    `SuggestSpellings` with the block's text;
 2. opens the menu when the answer comes, with up to five suggestions, best first, or a disabled "No Suggestions", then a
-   separator, Learn Spelling and Ignore Spelling. On a host whose `menus` is `Platform`, as the Mac's is, it is the
+   separator, Learn Spelling and Ignore Spelling, and after them the rest of the context menu. On a host whose `menus` is `Platform`, as the Mac's is, it is the
    platform's own and opens where the pointer was pressed, as the Mac's context menus do, also when the word
    has moved while the answer was awaited. The kit's opens at the word.
 
@@ -195,10 +195,9 @@ kept" says, and the selection with it, so the word stays selected and a suggesti
 the word goes, and at any action that moves the selection elsewhere.
 `Failed` opens the menu with "No Suggestions".
 
-**The shell holds the toolbar back** from that right-click until the menu has closed or, where none has opened, until
-such an event drops the answer. Until then it sends no `ShowToolbar` on a move of the mouse. Releasing the right button
-shows none either, since `PointerSelecting` gives `ReleasePress` for a primary press alone. The model holds nothing for
-it: the action only hides the toolbar. `docs/design/toolbar.md` points here for this.
+**The shell holds the toolbar back** from that right-click until the menu has closed or been dropped, and afterwards
+for as long as the word stays selected, as for any word a right-click selected. The model holds nothing for it: the
+action only hides the toolbar. `docs/design/toolbar.md`, "The context menu", has the rule.
 
 - **The keys go to the menu while it is open.** On a host whose `menus` is `Platform` they are the platform's, and those
   the menu takes are not sent (`docs/design/host-contract.md`, "Menus the platform shows"). The rest of this bullet is of
@@ -215,8 +214,8 @@ it: the action only hides the toolbar. `docs/design/toolbar.md` points here for 
 - **Ignore Spelling** adds the word, as it is written, to the library's ignored words ("Ignored words"), in every notebook
   and for good. It is saved as an edit is and is no undo step.
 - A word learned or forgotten in another app shows once a block is next asked about.
-- **Anywhere else**, also on a misspelled word that is not underlined, a right-click shows the toolbar as
-  `docs/design/toolbar.md` says.
+- **Anywhere else**, also on a misspelled word that is not underlined, a right-click opens the context menu without these
+  choices.
 - **ADR 0014.** The shell looks in the kept words to choose the action, as it looks in the layouts to find the text
   under a press. What the press does to the model is in the action alone. "What stays outside" of
   `docs/design/interface-model.md` has a row for the kept words and the menu.
@@ -635,7 +634,7 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
   - "teh " with its answer held while the note and its date are selected, or between two presses of Down, which ends as
     "the " with the date still selected and the caret in the column it started from.
 - #713's scripts release the right button and move the mouse after the right-click: no toolbar shows before the menu
-  opens or while it is open, and one shows after it has closed and after a scroll dropped the answer.
+  opens, while it is open or after it has closed with the word still selected.
 - #716's scripts tap an underlined word on iOS's host, choose each suggestion and undo it, and have the keyboard
   correct a word, which leaves no underline and is undone in one step.
 - #961's scripts tap a misspelled word on iOS's host, choose a suggestion and Ignore
@@ -684,7 +683,7 @@ scenarios of `tools/ios-scenarios/`, in the simulator.
 | 1. A red dotted line under a word the Mac does not know | `misspelled-words-are-underlined-on-macos`, `misspelled-words-are-underlined-in-the-dark`; in the program's window |
 | 2. The word being typed left alone | `misspelled-word-being-typed-is-not-underlined`, `misspelled-words-are-underlined-on-macos` |
 | 3. Suggestions, Learn Spelling and Ignore Spelling on a right-click | `right-click-on-a-misspelled-word-offers-suggestions`, `learn-spelling-takes-the-underline-from-every-place`, `an-ignored-word-stays-ignored-after-a-relaunch`, `keys-choose-in-the-menu-of-a-misspelled-word-on-macos`; in the program's window, but for learning and ignoring |
-| 4. The toolbar on a right-click anywhere else | `right-click-beside-a-misspelled-word-shows-the-toolbar`; in the program's window |
+| 4. The toolbar on a right-click anywhere else | Replaced by the context menu (#1094): `right-click-beside-a-misspelled-word-offers-no-spellings`, `right-click-opens-the-context-menu` |
 | 5. Corrected words, text replacements, quotes and dashes, as System Settings say | `a-corrected-word-keeps-its-formats`, `typed-text-is-replaced-on-macos`, `typed-text-is-replaced-only-by-the-kinds-switched-on`; in the program's window, but for text replacements, which are the person's own; `host-macos`'s `macos_spell_checker` tests |
 | 6. One Undo gives back what was typed | `a-corrected-word-undone-is-left-as-typed`, `a-smart-quote-undone-stays-straight`; in the program's window |
 | 7. Checking and correcting switched in the Edit menu | `spelling-is-checked-and-corrected-by-the-switches-in-the-edit-menu`, `a-spelling-switch-follows-the-platforms-until-chosen`; in the program's window |

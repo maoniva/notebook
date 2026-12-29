@@ -30,7 +30,7 @@ pub const fn menu_button_place(anchor: MenuAnchor) -> MenuButtonPlace {
 const fn menu_button_rect(anchor: MenuAnchor) -> Rect {
     match anchor {
         MenuAnchor::Control { rect, .. } => rect,
-        MenuAnchor::Point(point) => {
+        MenuAnchor::Point(point) | MenuAnchor::PointOverText(point) => {
             let half = SIDE_OF_A_BUTTON_AT_A_POINT / 2.0;
             Rect::new(
                 Point::new(point.x - half, point.y - half),

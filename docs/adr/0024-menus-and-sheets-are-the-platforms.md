@@ -1,7 +1,8 @@
 # Menus and sheets are the platform's on iOS and macOS
 
 Where a platform has menus and sheets of its own, the app uses them: on iOS and macOS for the notebook switcher, the note
-list filter menu, note rows, Note Actions, the date format and the Mac's spelling menu, and on the iPhone for a sheet that
+list filter menu, note rows, Note Actions, the date format and the Mac's context menu, which the spelling menu became
+part of (#1094), and on the iPhone for a sheet that
 holds the app's own views. The owner decided this on 26 December 2026, because menus that open, look and feel like the
 platform's matter more to them than menus that are the same everywhere. It narrows ADR 0009 and ADR 0021: the kit stays
 our own and goes on drawing every other control, the toolbar and its more menu among them, and Linux's menus.

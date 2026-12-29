@@ -125,6 +125,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     window_growth: host_contract::WindowGrowth::Never,
     spell_checker: SpellChecker::FindsAndSuggests,
     sheets: Sheets::Shown,
+    text_look_up: host_contract::TextLookUp::None,
     settings_platform: "ios",
 };
 

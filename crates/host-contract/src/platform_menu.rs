@@ -55,6 +55,9 @@ pub enum MenuAnchor {
     },
     /// A point, as a context menu's.
     Point(Point),
+    /// A point over the text the menu acts on, which is what the app's text input document has selected. A platform
+    /// that adds items of its own to such a menu, such as macOS's Services, adds them.
+    PointOverText(Point),
 }
 
 impl PlatformMenu {

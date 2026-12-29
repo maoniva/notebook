@@ -356,6 +356,11 @@ the person asks for it from the toolbar, but for a field in the platform sheet, 
 Edit menu of the Mac's menu bar is always "the menu bar's Edit menu".
 _Avoid_: Callout, context menu (for this menu)
 
+**Context menu**:
+The menu a right-click in the notebook view opens for the text under it or the selection. Notebook says what it holds, and
+on the Mac it is the platform's own. The iPhone has none.
+_Avoid_: Right-click menu, popup
+
 **Menu bar**:
 The platform's bar of menus at the top of the screen, which the Mac has. Notebook puts New Note, the items of the menu
 bar's Edit menu and the items that show or hide each sidebar there, each naming an action. A menu opened inside the

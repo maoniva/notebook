@@ -491,11 +491,11 @@ It takes a mouse's primary press through `pointer` (#576), with the list drag's,
 it says it takes the pointer (`Leaf::takes_pointer`): the kit offers it a primary press on its rectangle that no view
 over it takes, and once it uses the press every pointer event of the primary button up to and including the release or a
 cancel, so a selection drag that leaves the notebook view, or scrolls it past the viewport, stays with it. It takes the
-secondary press the same way, which shows the toolbar and gives it the focus over note text (#577), but only the press:
+secondary press the same way, which opens the context menu and gives it the focus over note text (#577), but only the press:
 once it used one, the views hold the pointer, so the moves with the secondary button held and its release reach nothing,
 and show no pointer shape. The kit offers a secondary press only to a leaf that takes the pointer, never to one that
 only takes the focus, such as a text field's, and none while a press of a view, a row or a leaf, or a drag, is held: a
-right click then shows no toolbar and moves no focus, though its release ends a row's hold and a view's held press, and
+right click then opens no menu and moves no focus, though its release ends a row's hold and a view's held press, and
 during a view's drag the drag keeps it. Only a primary or a secondary press on note text gives the notebook view the
 focus; another button's press, such as the middle one, moves none. A leaf that takes the pointer says itself whether it
 used a press, so a press it does not use, as where the platform runs the selection gestures, is ignored. A finger's or a
@@ -1309,7 +1309,7 @@ by the ticket that builds it.
     "Toolbar")` describes it as a group that holds its buttons and segments, which Tab stops at once and whose
     buttons the left and right arrows move among.
   - **A secondary press passed on** (#603): `passes_secondary_presses()`, on a bar or any view, has a secondary press on
-    it go to what lies under it, so a right click on the new note control shows the toolbar as one on the notebook view
+    it go to what lies under it, so a right click on the new note control opens the context menu as one on the notebook view
     does. The toolbar's bar keeps its own.
   - **Hidden while mounted** (#653): `out_of_reach_while(property)`, on a bar or any view, puts it and the views inside
     it out of the person's reach while the property is true. They take no press, scroll or key and show no view for the

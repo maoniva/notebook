@@ -167,7 +167,10 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 |---|---|
 | A highlight control. The owner asked on 21 November 2026 to take it off; its action and keys stay, so nothing highlights with a finger. | `notebook-toolbar` (`controls.rs`) |
 | Showing the toolbar from the keyboard alone. Escape hides it and no key shows it. | `notebook-editor`, `notebook-app` |
-| A right-click away from the text, which does nothing. | `notebook-app` |
+| Translate, Search With, Share, Font, Speech and the other items a text view of the Mac's has in its context menu, which Notebook's leaves out. macOS adds only AutoFill and Services. | `notebook-app` (`shell/context_menu.rs`), `host-contract` |
+| Look Up on Linux, which has no panel of the platform's. The context menu there has no such item (`text_look_up: None`). | `host-linux` (`linux.rs`) |
+| Look Up by the trackpad's force click or its three-finger tap. Only the context menu offers it. | `host-macos` (`host_view.rs`) |
+| Formatted text for the Mac's Services. They get plain text, and what they give back takes the format of the text replaced. | `host-macos` (`host_view/text_services.rs`) |
 | Showing the toolbar again when the platform's edit menu closes. The host contract reports no closing, so it shows at the next selection. | `host-contract`, `host-ios`, `notebook-app` |
 | How far around a selection handle a finger takes hold of it at other text sizes than 13. The app keeps the same distances from the line at every size (`docs/research/ios-selection-handles.md`, #947). | `interface-kit` (`selection_handles.rs`), with a scenario under `tools/ios-scenarios` |
 | Checking a checkbox beside the start of a selected range with a finger. The place where a finger takes hold of the start handle lies over the marker, so the tap is the platform's until the selection changes (#947). | `notebook-app` (`shell/pointer.rs`, `shell/selection_handles.rs`) |
@@ -413,6 +416,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The functions that took a tuple before the tuple check, 56 when the check came, 43 after #600, and 40 after #609. Each takes a struct or separate parameters when its file is next changed, and its `exceptions.txt` line goes. | the functions `exceptions.txt` names under `tuple-parameters` |
 | The script driver's logic in a crate below it. `exceptions.txt` excuses `apps/script-driver/src/main.rs` from `program-main`. | `apps/script-driver`, `notebook-test-support` |
 | `interface-kit` back under 20,000 lines of Rust. The old controls are gone, and it is still over the limit, so `exceptions.txt` excuses it from `source-size`; splitting the crate along a concept is what is left. | `interface-kit` |
+| `notebook-app` split along a concept, such as what the menus hold, the menu bar's and the context menu's among them, now that it holds over 20,000 lines of Rust. `exceptions.txt` excuses it from `source-size`. | `notebook-app` (`shell/menu_bar.rs`, `shell/context_menu.rs`, `shell/spelling_menu.rs`), a new crate |
 | `notebook-test-support` split along a concept, such as its script runner, now that it holds over 20,000 lines of Rust. `exceptions.txt` excuses it from `source-size`. | `notebook-test-support`, a new test-only crate |
 | `xtask` split along a concept, such as its speed measurements and the drawing scenarios, which share the virtual screen and the frame log, now that it holds over 20,000 lines of Rust. `exceptions.txt` excuses it from `source-size`. | `xtask` (`speed/`, `drawing_scenarios/`), a new tool crate |
 | `TYPING_WORK`, `KEY_TO_FRAME` and `SAVING` tightened to what a steady clock allows on Linux. The Mac app is held to them as well, so they wait for runs there (`docs/speed-measurements.md`, "At a steady clock"). | `xtask` (`speed_budgets.rs`) |

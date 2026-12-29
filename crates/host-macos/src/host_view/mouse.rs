@@ -1,7 +1,7 @@
 use host_apple::time_since_event;
 use host_contract::{PointerButton, PointerPhase};
 use objc2::{DefinedClass, Message};
-use objc2_app_kit::{NSEvent, NSWindowStyleMask};
+use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSWindowStyleMask};
 
 use super::HostContentView;
 use crate::host_input;
@@ -32,8 +32,19 @@ impl HostContentView {
         }
     }
 
-    pub(super) fn press_mouse(&self, event: &NSEvent) {
-        let activating_press = self.ivars().following.borrow_mut().activating_press.take();
+    pub(super) fn press_main_button(&self, event: &NSEvent) {
+        let with_control = event
+            .modifierFlags()
+            .contains(NSEventModifierFlags::Control);
+        let (button, activating_press) = {
+            let mut following = self.ivars().following.borrow_mut();
+            let button = following.main_button.pressed(with_control);
+            (button, following.activating_press.take())
+        };
+        if button == PointerButton::Secondary {
+            self.press_secondary_button(event);
+            return;
+        }
         let place = self.press_place(event, activating_press == Some(event.eventNumber()));
         let goes = self
             .ivars()
@@ -59,6 +70,10 @@ impl HostContentView {
         self.send_mouse(event, PointerPhase::Down, Some(PointerButton::Secondary));
     }
 
+    pub(super) fn release_secondary_button(&self, event: &NSEvent) {
+        self.send_mouse(event, PointerPhase::Up, Some(PointerButton::Secondary));
+    }
+
     pub(super) fn drag_mouse(&self, event: &NSEvent) {
         let position = app_point_from_window(self, event.locationInWindow());
         let goes = self
@@ -78,7 +93,12 @@ impl HostContentView {
         }
     }
 
-    pub(super) fn release_mouse(&self, event: &NSEvent) {
+    pub(super) fn release_main_button(&self, event: &NSEvent) {
+        let button = self.ivars().following.borrow_mut().main_button.released();
+        if button == PointerButton::Secondary {
+            self.release_secondary_button(event);
+            return;
+        }
         let goes = self.ivars().following.borrow_mut().window_moving.release();
         match goes {
             ReleaseGoes::ToApp => {}
