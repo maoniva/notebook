@@ -32,6 +32,10 @@ pub struct Theme {
     /// The fill of a floating control, such as those over a sidebar's foot: the row fill, closer to opaque, since what
     /// scrolls under the sidebars' controls does not fade there and its words would show through theirs.
     pub floating_control_fill: Colour,
+    /// Whether the controls that float over a sidebar, and a text field in their look, have the row's hairline edge round
+    /// them. Without one their fill and their shadow alone set them off from what is under them. A control drawn by
+    /// [`FloatingControlDrawing::draw_with_hairline`](crate::FloatingControlDrawing::draw_with_hairline) has one always.
+    pub floating_control_has_hairline: bool,
     /// The colour of a row's soft shadow where it is deepest. The shadow falls
     /// [`ControlSizes::row_shadow_drop`] below the row, blurred by [`ControlSizes::row_shadow_blur_deviation`], and
     /// is drawn only outside the row, so that the row's see-through fill shows the paper with no shadow in it.
@@ -386,6 +390,7 @@ impl Theme {
         row_edge: with_alpha(LIGHT_INK, 31),
         row_fill: LIGHT_ROW_FILL,
         floating_control_fill: with_alpha(LIGHT_ROW_FILL, FLOATING_CONTROL_OPACITY),
+        floating_control_has_hairline: false,
         row_shadow: Colour {
             red: 0,
             green: 0,

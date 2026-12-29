@@ -93,11 +93,11 @@ move pointer to 550 480
 wait 400 ms
 refresh
 expect drawn in 12 12 28 by 26 fill paper 0 0 1104 by 500, fill paper 0 0 250 by 500, text ink 18.77 20.1 132.09 by 10.05 "Inter Regular" size 13 baseline 30, rounded rect paper 12 12 28 by 26 radius 6, stroke #37342c4d 18.59 19.09 14.81 by 11.81 width 1.31 and no others
-expect drawn in 890 462 28 by 28 fill paper 0 0 1104 by 500, fill paper 874 0 230 by 500, text #37342c42 890.6 464.63 44.65 by 7.47 "Inter Regular" opsz 14 wght 500 size 10 baseline 472, text #37342c42 890.88 482.72 34.27 by 7.28 "Inter Regular" opsz 14 wght 500 size 10 baseline 490, shadow row shadow 890 462 28 by 28 radius 14 drop 6 blur 16, rounded rect floating control fill 890 462 28 by 28 radius 14, stroke row edge 890 462 28 by 28 width 1, stroke ink 898.08 470.75 11.83 by 10.5 width 1.17 and no others
+expect drawn in 890 462 28 by 28 fill paper 0 0 1104 by 500, fill paper 874 0 230 by 500, text #37342c42 890.6 464.63 44.65 by 7.47 "Inter Regular" opsz 14 wght 500 size 10 baseline 472, text #37342c42 890.88 482.72 34.27 by 7.28 "Inter Regular" opsz 14 wght 500 size 10 baseline 490, shadow row shadow 890 462 28 by 28 radius 14 drop 6 blur 16, rounded rect floating control fill 890 462 28 by 28 radius 14, stroke ink 898.08 470.75 11.83 by 10.5 width 1.17 and no others
 expect frame like sidebars-scrolled-part-way-in-the-light-appearance
 
 appearance changes to dark
 refresh
 expect drawn in 12 12 28 by 26 fill paper 0 0 1104 by 500, fill paper 0 0 250 by 500, text ink 18.77 20.1 132.09 by 10.05 "Inter Regular" size 13 baseline 30, rounded rect paper 12 12 28 by 26 radius 6, stroke #e0e0e04d 18.59 19.09 14.81 by 11.81 width 1.31 and no others
-expect drawn in 890 462 28 by 28 fill paper 0 0 1104 by 500, fill paper 874 0 230 by 500, text #e0e0e042 890.6 464.63 44.65 by 7.47 "Inter Regular" opsz 14 wght 500 size 10 baseline 472, text #e0e0e042 890.88 482.72 34.27 by 7.28 "Inter Regular" opsz 14 wght 500 size 10 baseline 490, shadow row shadow 890 462 28 by 28 radius 14 drop 6 blur 16, rounded rect floating control fill 890 462 28 by 28 radius 14, stroke row edge 890 462 28 by 28 width 1, stroke ink 898.08 470.75 11.83 by 10.5 width 1.17 and no others
+expect drawn in 890 462 28 by 28 fill paper 0 0 1104 by 500, fill paper 874 0 230 by 500, text #e0e0e042 890.6 464.63 44.65 by 7.47 "Inter Regular" opsz 14 wght 500 size 10 baseline 472, text #e0e0e042 890.88 482.72 34.27 by 7.28 "Inter Regular" opsz 14 wght 500 size 10 baseline 490, shadow row shadow 890 462 28 by 28 radius 14 drop 6 blur 16, rounded rect floating control fill 890 462 28 by 28 radius 14, stroke ink 898.08 470.75 11.83 by 10.5 width 1.17 and no others
 expect frame like sidebars-scrolled-part-way-in-the-dark-appearance

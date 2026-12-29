@@ -66,4 +66,4 @@ expect notes sidebar shown 0 0 230 by 800 progress 1
 expect button "Search" at 16 754, 36 by 36
 expect menu button "Notebook of a text that runs on and on" at 60 754, 110 by 36
 expect button "New Note" in group "Notes Sidebar" at 178 754, 36 by 36
-expect drawn in 60 754 110 by 36 fill paper 0 0 1200 by 800, fill paper 0 0 230 by 800, shadow row shadow 60 754 110 by 36 radius 18 drop 6 blur 16, rounded rect floating control fill 60 754 110 by 36 radius 18, stroke row edge 60 754 110 by 36 width 1, text ink 75.14 767.54 55.04 by 9.61 "Inter Regular" opsz 14 wght 600 size 13 baseline 777, stroke secondary ink 147.06 767.81 5.88 by 8.38 width 0.88 and no others
+expect drawn in 60 754 110 by 36 fill paper 0 0 1200 by 800, fill paper 0 0 230 by 800, shadow row shadow 60 754 110 by 36 radius 18 drop 6 blur 16, rounded rect floating control fill 60 754 110 by 36 radius 18, text ink 75.14 767.54 55.04 by 9.61 "Inter Regular" opsz 14 wght 600 size 13 baseline 777, stroke secondary ink 147.06 767.81 5.88 by 8.38 width 0.88 and no others
