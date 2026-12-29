@@ -24,6 +24,8 @@ tap menu button "Journal"
 expect handled
 refresh
 expect menu "Journal" holds menu item "Journal" on, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
+expect menu item "Journal" reads "2 notes"
+expect menu item "Work" reads "1 note"
 tap at 200 300
 refresh
 expect no menu "Journal"

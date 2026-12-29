@@ -60,8 +60,9 @@ impl OpenLibrary {
     /// Takes in a change from another device: when it meets an unsaved edit, to a note or block the change names, an
     /// unsaved synced setting of the library or of a notebook the change names, or any unsaved notebook change, since
     /// storage answers a change it writes with every notebook as stored and names are unique across notebooks, or when
-    /// it removes a notebook while a block or note is unsaved, which may be the notebook's, it first saves every
-    /// unsaved edit, as an ordinary save with what `view` holds, so that the two never meet; a change that meets none
+    /// it removes a notebook while a block or note is unsaved, which may be the notebook's, or a block that is not
+    /// loaded while a note moved, copied or deleted out of the open notebook's notes is unsaved, which may be the
+    /// block's, it first saves every unsaved edit, as an ordinary save with what `view` holds, so that the two never meet; a change that meets none
     /// saves nothing. An unsaved ignored word meets none, since no change takes a word away. It then sends storage the
     /// change and waits for its answer; and gives what storage wrote and refused, with the patch
     /// [`OpenLibrary::apply_remote`] applies.
@@ -130,7 +131,9 @@ impl OpenLibrary {
                             Some(Content::Block(note_block)) => Some(note_block.note),
                             _ => None,
                         };
+                        let may_be_of_a_note_outside = value.is_none() && note_now.is_none();
                         self.saving.holds(*block)
+                            || (may_be_of_a_note_outside && self.saving.holds_a_note_outside())
                             || note_now.is_some_and(|note| self.saving.holds_note(note))
                             || note_then.is_some_and(|note| self.saving.holds_note(note))
                     }
@@ -278,7 +281,7 @@ impl OpenLibrary {
     fn follow_remote_notes(&mut self, written: &RemoteChangeWritten) -> Option<Vec<NoteId>> {
         if let Some(notebooks) = &written.notebooks {
             self.notebooks.clone_from(notebooks);
-            for notebook in self.saving.notebooks_of_notes_put_outside_unsaved() {
+            for notebook in self.saving.notebooks_of_unsaved_notes_outside() {
                 self.count_note_in(notebook);
             }
         }

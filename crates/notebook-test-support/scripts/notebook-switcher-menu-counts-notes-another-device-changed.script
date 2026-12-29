@@ -1,6 +1,6 @@
 # The notebook switcher's menu counts the notes a sync brought when it opens: those of the open notebook and those of
-# another. A note this device moved to another notebook a moment before the sync, and has not saved yet, stays counted
-# there. A menu that is open as a sync comes keeps the counts it opened with.
+# another. A note this device moved to another notebook before the sync, which saves the move first, is counted there. A
+# menu that is open as a sync comes keeps the counts it opened with.
 devices A B
 notebook "Journal"
 note

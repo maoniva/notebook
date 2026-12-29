@@ -27,3 +27,4 @@ This is not the list of things not built yet (`docs/not-yet.md`) and not the lis
 | [0024 Apple's spell checkers off the main thread](0024-apples-spell-checkers-off-the-main-thread.md) | A checker crashes or answers wrongly on its thread, or Apple says whether it may be called there |
 | [0028 Frame layers](0028-frame-layers.md) | The app shows content that is expensive to draw, such as large images or blur, or an iPhone with a 120 Hz screen misses frames |
 | [0029 Glass behind floating controls](0029-glass-behind-floating-controls.md) | The owner minds the floating controls beside native menus, an iPhone can be used to try things, or Apple's glass can see a Metal layer |
+| [0031 The height of the notes sidebar controls on the desktop](0031-height-of-the-notes-sidebar-controls-on-the-desktop.md) | The owner finds the notes sidebar controls too tall beside the info sidebar's, or the look of either sidebar's controls is changed |

@@ -529,7 +529,8 @@ their places from the sidebar's content, and the switcher takes the width the tw
 | Above an on-screen keyboard | 12 | none shows |
 
 - **Why 36 on the desktop**, where the info sidebar's are 28: the switcher held two lines, the notebook's name over
-  its count, when #956 chose it, and the three are one height. #1098 took the count away and left the height.
+  its count, when #956 chose it, and the three are one height. Whether they go to 28 now is
+  put off (`docs/open-questions/0031-height-of-the-notes-sidebar-controls-on-the-desktop.md`).
 - **They look alike**, each with the shadow, see-through fill and hairline of a bar (`draw_glass`). The search button,
   New Note and Close Search are the kit's floating controls (`FloatingControlDrawing`), with the held fill while
   pressed. The notebook switcher is a capsule that draws itself (`SwitcherLook`), with the on fill while its menu is

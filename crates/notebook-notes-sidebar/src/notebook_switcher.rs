@@ -56,7 +56,7 @@ struct Shown {
     width_at_rest: f32,
     search_mode: SearchMode,
     name: String,
-    name_cut: ParagraphLayout,
+    name_layout: ParagraphLayout,
 }
 
 /// The capsule over the foot of the notes sidebar that shows the current notebook's name.
@@ -64,7 +64,8 @@ struct Shown {
 /// The name is cut to its width, so it keeps one size whatever the notebook is called.
 ///
 /// It opens a menu of every notebook by name over how many notes it holds, with a check mark on the current one, then
-/// the items that make, rename and delete a notebook. Delete Notebook… is there only while there is more than one notebook.
+/// the items that make, rename and delete a notebook. Delete Notebook… is there only while there is more than one
+/// notebook.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NotebookSwitcher {
     theme: Theme,
@@ -89,16 +90,16 @@ impl NotebookSwitcher {
         let laid_out = self.shown.take().filter(|shown| {
             shown.name == place.name && shown.width_at_rest.total_cmp(&place.width_at_rest).is_eq()
         });
-        let name_cut = laid_out.map_or_else(
+        let name_layout = laid_out.map_or_else(
             || self.lay_out(place.name, place.width_at_rest, fonts),
-            |shown| shown.name_cut,
+            |shown| shown.name_layout,
         );
         self.shown = Some(Shown {
             rect: place.rect,
             width_at_rest: place.width_at_rest,
             search_mode: place.search_mode,
             name: place.name.to_owned(),
-            name_cut,
+            name_layout,
         });
     }
 
@@ -113,8 +114,8 @@ impl NotebookSwitcher {
         self.shown = None;
     }
 
-    /// Its menu of every notebook, each over its count of notes, with a check mark on the current one, as a press on it or a key opens it, or
-    /// nothing while it is not placed.
+    /// Its menu of every notebook, each over its count of notes, with a check mark on the current one, as a press
+    /// on it or a key opens it, or nothing while it is not placed.
     #[must_use]
     pub fn menu(&self, notebooks: LibraryNotebooks<'_>, by_key: bool) -> Option<NotesSidebarMenu> {
         let shown = self.shown.as_ref()?;
@@ -123,7 +124,7 @@ impl NotebookSwitcher {
             .iter()
             .map(|notebook| {
                 MenuItem::item(NotesSidebarMenuItem::Notebook(notebook.id), &notebook.name)
-                    .with_second_line(&notes_counted(notebook.note_count))
+                    .with_second_line(&note_count_words(notebook.note_count))
                     .checked(Some(notebook.id) == notebooks.current)
             })
             .collect();
@@ -209,8 +210,9 @@ impl SwitcherLook {
         ControlStates::NONE.with_if(ControlState::Expanded, self.menu_open)
     }
 
-    /// Adds the capsule to a display list: the controls' shadow, fill and
-    /// hairline, the name, and the chevrons. As the search field grows over its room the name is cut off and it fades, and it is gone once no more than a circle is left of it.
+    /// Adds the capsule to a display list: the controls' shadow, fill and hairline, the name, and the chevrons.
+    /// As the search field grows over its room the name is cut off and it fades, and it is gone once no more than a
+    /// circle is left of it.
     pub fn draw(&self, display_list: &mut DisplayList) {
         let Some(shown) = self.shown.as_ref() else {
             return;
@@ -258,7 +260,7 @@ impl SwitcherLook {
         let name_height = f32::from(name_style(theme).line_height);
         let left = rect.origin.x + SWITCHER_INSET;
         let top = rect.origin.y + ((rect.size.height - name_height) / 2.0).round();
-        shown.name_cut.draw(
+        shown.name_layout.draw(
             Point::new(left, top),
             TextColours {
                 ink: theme.ink,
@@ -291,7 +293,7 @@ const fn name_style(theme: &Theme) -> ParagraphStyle {
     }
 }
 
-fn notes_counted(count: u64) -> String {
+fn note_count_words(count: u64) -> String {
     match count {
         0 => "No notes".to_owned(),
         1 => "1 note".to_owned(),

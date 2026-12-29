@@ -2,16 +2,15 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use geometry::Rect;
 use host_test::TestHost;
-use interface_kit::{ControlId, DescribesControls, Role};
+use interface_kit::{ControlDescription, ControlId, Role};
 use notebook_app::NotebookApp;
 use notebook_store::{StorageAnswer, StorageRequest};
 use notebook_store_sqlite::start_storage_thread;
 
 use crate::generated_library::refuse_protected_data_folder;
 use crate::recipe::Recipe;
-use crate::timing_host::{FRAME_INTERVAL, click, open_app, settle};
+use crate::timing_host::{FRAME_INTERVAL, click, described_control, open_app, settle};
 
 const SWITCHES: u32 = 40;
 const NOTEBOOK_SWITCHER: ControlId = ControlId::new("notebook switcher", 0);
@@ -39,12 +38,15 @@ pub fn time_notebook_switching(library_file: PathBuf, out: &mut dyn Write) -> Re
     settle(&mut host);
     let mut other_name = Recipe::SMALL.notebook_name.to_owned();
     for _ in 0..SWITCHES {
-        let (switcher, current_name) = notebook_switcher(&host)?;
-        click(&mut host, switcher);
+        let switcher = notebook_switcher(&host)?;
+        click(&mut host, switcher.rect);
         settle(&mut host);
-        let (other, notes) = item_of_notebook(&host, &other_name)?;
+        let other = described_control(&host, "other notebook's menu item", |description| {
+            description.role == Role::MenuItem && description.label == other_name
+        })?;
+        let notes = note_count_read_in(&other)?;
         let started = Instant::now();
-        click(&mut host, other);
+        click(&mut host, other.rect);
         host.advance_time(FRAME_INTERVAL);
         let drew_a_frame = host.refresh().is_some();
         let milliseconds = started.elapsed().as_secs_f64() * 1000.0;
@@ -53,7 +55,7 @@ pub fn time_notebook_switching(library_file: PathBuf, out: &mut dyn Write) -> Re
                 "pressing {other_name} in the notebook switcher's menu drew no frame"
             ));
         }
-        let (_, switched_into) = notebook_switcher(&host)?;
+        let switched_into = notebook_switcher(&host)?.label;
         if switched_into != other_name {
             return Err(format!(
                 "the frame after pressing {other_name} in the notebook switcher's menu showed {switched_into}"
@@ -62,34 +64,24 @@ pub fn time_notebook_switching(library_file: PathBuf, out: &mut dyn Write) -> Re
         settle(&mut host);
         writeln!(out, "switch notebook: notes={notes} ms={milliseconds:.3}")
             .map_err(|error| error.to_string())?;
-        other_name = current_name;
+        other_name = switcher.label;
     }
     Ok(())
 }
 
-fn notebook_switcher(host: &TestHost<NotebookApp>) -> Result<(Rect, String), String> {
-    let descriptions = host.app().control_descriptions();
-    let switcher = descriptions
-        .as_slice()
-        .iter()
-        .find(|description| description.id == NOTEBOOK_SWITCHER)
-        .ok_or_else(|| "no notebook switcher shows".to_owned())?;
-    Ok((switcher.rect, switcher.label.clone()))
+fn notebook_switcher(host: &TestHost<NotebookApp>) -> Result<ControlDescription, String> {
+    described_control(host, "notebook switcher", |description| {
+        description.id == NOTEBOOK_SWITCHER
+    })
 }
 
-fn item_of_notebook(host: &TestHost<NotebookApp>, name: &str) -> Result<(Rect, u64), String> {
-    let descriptions = host.app().control_descriptions();
-    let item = descriptions
-        .as_slice()
-        .iter()
-        .find(|description| description.role == Role::MenuItem && description.label == name)
-        .ok_or_else(|| format!("no menu item {name} shows"))?;
-    let notes = item
-        .value
-        .as_deref()
-        .and_then(|value| value.split_whitespace().next()?.parse().ok())
-        .ok_or_else(|| format!("the menu item {name} counts no notes: {:?}", item.value))?;
-    Ok((item.rect, notes))
+fn note_count_read_in(item: &ControlDescription) -> Result<u64, String> {
+    match item.value.as_deref() {
+        Some("No notes") => Ok(0),
+        value => value
+            .and_then(|value| value.split_whitespace().next()?.parse().ok())
+            .ok_or_else(|| format!("the menu item {} counts no notes: {value:?}", item.label)),
+    }
 }
 
 fn add_second_notebook(library_file: &std::path::Path) -> Result<(), String> {

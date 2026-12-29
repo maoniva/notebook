@@ -978,7 +978,7 @@ Measured on 22 November 2026 on the Linux machine, with `livetree task speed` in
 
 ## Reading the notebooks
 
-The notebook switcher lists every notebook by name, and the dialog that deletes one says how many notes it holds.
+The notebook switcher's menu lists every notebook by name with its count of notes under it (#1098), and the dialog that deletes one says how many notes it holds.
 Step 1 of the read at launch runs this, and the app holds the answer and keeps it right as it saves notebooks and
 notes:
 
